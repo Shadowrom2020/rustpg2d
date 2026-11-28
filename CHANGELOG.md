@@ -52,7 +52,7 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   Ctrl+Minus / Ctrl+0), and every shortcut, which can be changed (clashes are asked about); menus and the palette show
   the shortcuts as you have them.
 - Where the panels are and how large is kept for the next start; *View › Reset layout* puts it back.
-- **The new editor's window** (`rustpg2d-studio`, part 3 of *The Studio*), egui 0.37 on the
+- **The new editor's window** (`rustpg2d-editor`, part 3 of *The Studio*), egui 0.37 on the
   engine's own renderer: tabs that can be arranged, a Project browser with fixed groups, a
   command palette (Ctrl+Shift+P), *Go to anything* (Ctrl+P), one undo history over maps and
   definitions, the project check, and the game running in a tab. Maps can be looked at, not
@@ -363,7 +363,7 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   first in the browser, a kind's folders come before its categories, the filter finds tags, and
   in a kind's tab several assets are chosen (Ctrl+click) and tagged, moved or deleted together.
 
-- **The agent server runs without a window:** `rustpg2d-studio --headless PROJECT --mcp PORT`
+- **The agent server runs without a window:** `rustpg2d-editor --headless PROJECT --mcp PORT`
   opens a project and serves every agent tool (map screenshots excepted) where there is no
   display. The editor's logic moved into a crate of its own, `crates/editor-core` (part 2).
 - **Started without a project the editor shows its home screen,** also when an `example_project`
@@ -452,10 +452,11 @@ consistent; creators work in the isometric view, what you see is what the game s
   it did, as a frame offset.
 
 ### Maintenance
-- The downloads (AppImage, Flatpak, Windows zip, macOS app) carry the new editor, `rustpg2d-studio`; on Windows it
+- The downloads (AppImage, Flatpak, Windows zip, macOS app) carry the new editor, `rustpg2d-editor`; on Windows it
   needs DirectX 12 or Vulkan instead of OpenGL 3.
-- The 0.35 editor is no longer built on this branch (it needs macroquad); it stays in the tree
-  until the new editor replaces it.
+- **The switch-over:** the new editor took the old one's name (package and binary `rustpg2d-editor`; its folder stays
+  `crates/studio`), the 0.35 editor (`crates/editor`) was deleted, and the starter asset library and its history moved
+  to `assets/` at the repository's root (`assets/starter_library/`, `assets/starter_history.ron`).
 
 ## 0.35.0-alpha.1 — 2026-11-26
 

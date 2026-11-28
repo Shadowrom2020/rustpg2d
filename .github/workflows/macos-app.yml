@@ -1,6 +1,6 @@
 # The macOS download: signs the app that the Packages / Release job assembled on Linux
 # (artifact rustpg2d-macos-app-unsigned, a tar that keeps the file modes) with an ad-hoc
-# signature (`codesign --deep`: the editor, Contents/MacOS/rustpg2d-studio, and the game runner
+# signature (`codesign --deep`: the editor, Contents/MacOS/rustpg2d-editor, and the game runner
 # next to it), verifies it, runs the game runner and the editor's agent server from it once and
 # zips it as rustpg2d-X.Y.Z-macos.zip (artifact rustpg2d-macos-app). Not notarized: users allow
 # the first start (README). Called by ci.yml and release.yml.
@@ -40,7 +40,7 @@ jobs:
           # The editor's agent server needs no window: it answers initialize on a copy of the example.
           export RUSTPG2D_EDITOR_CONFIG="$RUNNER_TEMP/editor-config" RUSTPG2D_LIBRARY="$RUNNER_TEMP/library" RUSTPG2D_REPO=0 RUSTPG2D_FOLDER_PROJECTS=1
           cp -R "app/R(ust)PG2D.app/Contents/Resources/example_project" "$RUNNER_TEMP/agent-example"
-          perl -e 'alarm 120; exec {$ARGV[0]} @ARGV' "app/R(ust)PG2D.app/Contents/MacOS/rustpg2d-studio" --headless "$RUNNER_TEMP/agent-example" --mcp 7743 --seconds 60 > editor.log 2>&1 &
+          perl -e 'alarm 120; exec {$ARGV[0]} @ARGV' "app/R(ust)PG2D.app/Contents/MacOS/rustpg2d-editor" --headless "$RUNNER_TEMP/agent-example" --mcp 7743 --seconds 60 > editor.log 2>&1 &
           agent=$!
           for i in $(seq 1 60); do
             curl -s -m 2 -o mcp-init.txt http://127.0.0.1:7743/mcp -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \

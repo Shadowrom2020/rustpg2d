@@ -20,7 +20,7 @@ updates:
     ignore:
       # The engine draws with the editor's wgpu device (gfx::init takes eframe's device and
       # queue), so wgpu must stay the version egui-wgpu uses: it moves with an egui update, by
-      # hand. The same for winit (the studio asks eframe's event loop for an X11 window, gfx's
+      # hand. The same for winit (the editor asks eframe's event loop for an X11 window, gfx's
       # window is winit too) and glow (gfx reads textures back through wgpu's WebGL context).
       - dependency-name: wgpu
         update-types: ["version-update:semver-major", "version-update:semver-minor"]

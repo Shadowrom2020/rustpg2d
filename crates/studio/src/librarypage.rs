@@ -205,7 +205,7 @@ mod ui_tests {
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("crates/editor/assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         assert!(!ws.project.db.has(RefKind::Character, "owlbear") && ws.project.db.has(RefKind::Prop, "chest"));
         let before = ws.project.db.clone();
         // Looked at before it is taken (the picture *New…* shows of it): the owlbear and what
@@ -299,7 +299,7 @@ mod ui_tests {
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("crates/editor/assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         let said = ws.start_with_basics("My game").unwrap();
         assert!(said.contains("the hero is the player's character") && said.contains("grass on the map start"), "{said}");
         assert!(!ws.is_dirty(), "everything is saved");
@@ -402,7 +402,7 @@ mod ui_tests {
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
         // (The starter library's own folder stands in for the library: it is only read.)
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("crates/editor/assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         assert!(!ws.project.db.has(RefKind::Character, "owlbear"), "the example got an owlbear: pick another library character for this test");
         let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_ui_state(
             |ui, s: &mut State| {

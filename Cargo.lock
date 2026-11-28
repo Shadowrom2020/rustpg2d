@@ -3788,6 +3788,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustpg2d-editor"
+version = "0.35.0-alpha.1"
+dependencies = [
+ "anyhow",
+ "eframe",
+ "egui_dock",
+ "egui_kittest",
+ "rfd",
+ "rmcp",
+ "rustpg2d-editor-core",
+ "rustpg2d-engine",
+ "rustpg2d-gfx",
+ "serde_json",
+ "tokio",
+ "winit",
+]
+
+[[package]]
 name = "rustpg2d-editor-core"
 version = "0.35.0-alpha.1"
 dependencies = [
@@ -3865,24 +3883,6 @@ dependencies = [
  "anyhow",
  "backhand",
  "rustpg2d-engine",
-]
-
-[[package]]
-name = "rustpg2d-studio"
-version = "0.35.0-alpha.1"
-dependencies = [
- "anyhow",
- "eframe",
- "egui_dock",
- "egui_kittest",
- "rfd",
- "rmcp",
- "rustpg2d-editor-core",
- "rustpg2d-engine",
- "rustpg2d-gfx",
- "serde_json",
- "tokio",
- "winit",
 ]
 
 [[package]]

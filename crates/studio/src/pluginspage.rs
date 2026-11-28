@@ -304,7 +304,7 @@ mod ui_tests {
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("crates/editor/assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1100.0)).build_ui_state(
             |ui, s: &mut State| {
                 egui::ScrollArea::vertical().show(ui, |ui| s.page.show(ui, &mut s.ws, &[]));

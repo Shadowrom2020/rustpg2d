@@ -14,7 +14,7 @@ import numpy as np
 
 from kitlib import HERE, StaticMesh, accessor, qmat, read_glb, rgb
 
-LIBRARY = os.path.normpath(f"{HERE}/../../../crates/editor/assets/starter_library/models")
+LIBRARY = os.path.normpath(f"{HERE}/../../../assets/starter_library/models")
 EYE, WHITE, NOSE = "#221c26", "#efe8d0", "#2a2228"
 
 

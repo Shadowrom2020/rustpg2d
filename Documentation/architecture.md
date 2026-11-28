@@ -8,10 +8,10 @@ user manual, [CLAUDE.md](../CLAUDE.md) the working rules and the module-by-modul
 
 This describes the branch of *0.36.0 — The Studio* ([ROADMAP.md](../ROADMAP.md); what is left is
 in [STUDIO_PLAN.md](../STUDIO_PLAN.md)): the engine draws, plays sound and reads input through a
-crate of its own (`crates/gfx`), and the editor is rewritten as `crates/studio` over
-`crates/editor-core`. The 0.35 editor (`crates/editor`, macroquad and egui 0.31) is out of the
-workspace and kept only to read until it is deleted; this document describes it only where
-something of it is still in use.
+crate of its own (`crates/gfx`), and the editor is rewritten as `crates/studio` (package and
+binary `rustpg2d-editor`) over `crates/editor-core`. The 0.35 editor (`crates/editor`, macroquad
+and egui 0.31) was deleted at the switch-over (2026-11-28); its files are in git history at tag
+`v0.35.0-alpha.1`.
 
 ## 1. Technology
 
@@ -21,10 +21,9 @@ something of it is still in use.
 | `crates/engine` | ~94 000 | library shared by game and editor: definitions, maps, save games, the runtime (`runtime/`), rendering, scripting, library bundles and packs, exports |
 | `crates/game` | ~700 | the game binary: command line, window, the `RUSTPG2D_AUTOPLAY` runner |
 | `crates/editor-core` | ~31 000 | the editor without a UI: the workspace, commands, the one undo history, the field schema, the agent (MCP) server |
-| `crates/studio` | ~23 000 | the editor (binary `rustpg2d-studio`): the eframe window, its tabs, forms, map view and the game in a tab |
+| `crates/studio` | ~26 000 | the editor (package and binary `rustpg2d-editor`): the eframe window, its tabs, forms, map view and the game in a tab |
 | `crates/packaging` | ~500 | AppImage and Flatpak bundles from an `AppSpec` |
 | `crates/xtask` | ~800 | `cargo xtask check-version / check-branch / release-notes`, `cargo xtask-dist`, `cargo xtask-web` |
-| `crates/editor` | ~51 000 | the 0.35 editor, excluded from the workspace (`exclude` in `Cargo.toml`), not compiled |
 
 Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.99), clippy with
 `-D warnings`. The stack, as `Cargo.toml` and `Cargo.lock` have it:
@@ -118,7 +117,7 @@ can change lives here; nothing else is persisted.
 
 **Asset library** (`library.rs`): a project folder without maps at
 `~/.local/share/rustpg2d/library` (`RUSTPG2D_LIBRARY` overrides). The editor's starter set is the
-committed folder `crates/editor/assets/starter_library/`. Releases publish it as one file,
+committed folder `assets/starter_library/`. Releases publish it as one file,
 `rustpg2d-starter-library-X.Y.Z.r2dlib` (`starter_pack.rs`: a zip of `starter.ron` = version and
 `FORMAT`, `history.ron` and `library/…`; written by `xtask dist`), which the editor installs beside
 the library (`starter/`, `crates/editor-core/src/starter.rs`: downloaded from the release and checked
@@ -126,7 +125,7 @@ against its `SHA256SUMS`, or loaded from a file; only a pack of the editor's own
 Repository mode and development builds read the folder itself. The starter set is applied to a library when its `starter.stamp` (rules version + hash of the files) differs: new ids
 are added, images the new set only extends are replaced, and `starter.pending` is left for an editor to offer *Update asset library*
 (`starter_update.rs`): it compares the library with the starter set using
-`crates/editor/assets/starter_history.ron` (fingerprints of every definition, file and script
+`assets/starter_history.ron` (fingerprints of every definition, file and script
 function any starter set shipped, written by `cargo run -p rustpg2d-editor-core --example
 starter_history` from git; a test keeps it current), replaces untouched assets, asks about edited
 and retired ones, and backs the library folder up first.
@@ -712,8 +711,8 @@ page's wgpu texture with egui-wgpu (`register_native_texture`) and paints the po
 **Three layers.** The engine holds the data, the game and the renderer. `crates/editor-core` is
 everything the editor knows and does without a UI (it does not depend on egui): the workspace, the
 commands, the one history, the field schema, search, problems, renames, the project file, packs,
-the agent server. `crates/studio` is the window (binary `rustpg2d-studio` until it replaces the old
-editor's name): an eframe application whose tabs, forms and map views work on editor-core's
+the agent server. `crates/studio` is the window (package and binary `rustpg2d-editor`): an eframe
+application whose tabs, forms and map views work on editor-core's
 `Workspace`. Three ways in reach the same workspace: the window, the editor script
 (`RUSTPG2D_STUDIO_SCRIPT`) and the agent server.
 
@@ -854,11 +853,11 @@ mtime changed behind the editor's back isn't overwritten: the work goes to
 open (`<folder>.r2dproject` beside them); `RUSTPG2D_FOLDER_PROJECTS=1` opens them as they are,
 which the smoke script's agent part relies on. **Repository mode** (`repo_mode.rs`): an editor
 whose current folder is a checkout of the repository sets `RUSTPG2D_LIBRARY` (unless set) to the
-starter library, so library writes land in `crates/editor/assets/starter_library/`, and opens
+starter library, so library writes land in `assets/starter_library/`, and opens
 `example_project/` as a folder, not converted; the starter source folder never gets the starter
 set applied (`starter::open_library`), which would bring back deleted assets. `RUSTPG2D_REPO=0`
-turns it off. Started without a project, the window opens `example_project` when the current
-folder has one, else the home screen.
+turns it off. Started without a project, the window opens the checkout's `example_project` in
+repository mode, else the home screen (`repo_mode::project_to_open`).
 
 **The agent server** (`mcp/`) is an MCP server (rmcp, Streamable HTTP on `127.0.0.1:7743/mcp` by
 default) on a tokio thread of its own (`server.rs`). Tool calls travel to the main thread as
@@ -876,7 +875,7 @@ differs from the editor's (`export::runner_check`, the same check *Own window* r
 (mtime and size) and reloads what changed on disk when the editor has no unsaved edits to it,
 else asks. The 71 tools are declared once in `tools.rs` (`mcp_tools!`: description, annotations,
 parameters and the workspace function each one runs); the `Call` enum, the tool names and the
-dispatch are generated from that block. **Without a window**, `rustpg2d-studio --headless PROJECT
+dispatch are generated from that block. **Without a window**, `rustpg2d-editor --headless PROJECT
 [--mcp PORT] [--seconds N]` opens the project with `Gpu::No`, starts the server and loops: drain the
 calls, answer screenshots with an error that names `read_map` instead, check the files and the
 project file once a second. Play-tests still start the game.
@@ -891,9 +890,9 @@ the window's functions (`tab`, `palette`, `goto`, `field KIND ID /POINTER VALUE`
 `[mapview]`, `[script]`…), `quit` ends without asking, `closewindow` is the close button, and any
 other line is a command (`map.open village`, `edit.undo`). CLAUDE.md lists the words.
 
-**The 0.35 editor** (`crates/editor`: macroquad and egui 0.31 through egui-macroquad) is out of the
-workspace and is not built; it stays in the tree to read until its last parts are rebuilt. Its
-UI-free files were copied into editor-core and adapted, with their tests.
+**The 0.35 editor** (macroquad and egui 0.31 through egui-macroquad) was deleted at the
+switch-over (2026-11-28); its UI-free files had been copied into editor-core and adapted, with
+their tests. Its code is in git history (`git show v0.35.0-alpha.1:crates/editor/src/FILE`).
 
 ## 6. Formats and compatibility rules
 

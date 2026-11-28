@@ -1,5 +1,5 @@
 //! The starter asset library as one file: `rustpg2d-starter-library-X.Y.Z.r2dlib`, published with
-//! each release (CI writes it with `xtask dist` from `crates/editor/assets/starter_library`), and
+//! each release (CI writes it with `xtask dist` from `assets/starter_library`), and
 //! installed by the editor (downloaded or loaded from a file) instead of being built into it.
 //!
 //! The file is a zip: `starter.ron` ([`Manifest`]: the editor version that made it and the

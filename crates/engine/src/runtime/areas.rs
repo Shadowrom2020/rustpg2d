@@ -324,7 +324,7 @@ mod tests {
 
     #[test]
     fn the_library_spells_keep_their_areas() {
-        let lib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../editor/assets/starter_library/defs/spells.ron");
+        let lib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library/defs/spells.ron");
         let spells: Vec<SpellDef> = ron::from_str(&std::fs::read_to_string(lib).unwrap()).unwrap();
         let lasting = |id: &str| spells.iter().find(|s| s.id == id).and_then(|s| s.parts.iter().find_map(|p| if let SpellPart::Lasting { effect } = p { Some(effect.clone()) } else { None }));
         let sg = lasting("spirit-guardians").unwrap();
@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn revival_spells_need_their_diamonds() {
-        let lib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../editor/assets/starter_library/defs/spells.ron");
+        let lib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library/defs/spells.ron");
         let spells: Vec<SpellDef> = ron::from_str(&std::fs::read_to_string(lib).unwrap()).unwrap();
         let get = |id: &str| spells.iter().find(|s| s.id == id).unwrap();
         let r = get("revivify");

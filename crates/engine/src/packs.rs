@@ -568,7 +568,7 @@ mod tests {
 
     #[test]
     fn the_starter_library_file_is_the_starter_pack() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../editor/assets");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         let starter = crate::starter_pack::StarterPack::from_dir(&root.join("starter_library"), &root.join("starter_history.ron"), "0.36.0").unwrap();
         let bytes = starter.to_bytes().unwrap();
         assert_eq!(kind_of(&bytes).unwrap(), FileKind::OldStarter);

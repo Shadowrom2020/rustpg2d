@@ -1,7 +1,7 @@
 //! Repository mode: the editor started in a checkout of R(ust)PG2D (the working folder is the
 //! repository's root) works on the repository itself. Without a project argument it opens
 //! `example_project/` as a folder (not converted into a project file), and the asset library is
-//! the starter library `crates/editor/assets/starter_library/`, so *Send to library*, the Asset
+//! the starter library `assets/starter_library/`, so *Send to library*, the Asset
 //! Library window and the agent server's `library_send` change the repository's files.
 //! `RUSTPG2D_LIBRARY` still picks another library, `RUSTPG2D_REPO=0` turns the mode off.
 
@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 /// The example project, relative to the repository's root.
 pub const EXAMPLE: &str = "example_project";
 /// The starter library, relative to the repository's root.
-pub const STARTER: &str = "crates/editor/assets/starter_library";
+pub const STARTER: &str = "assets/starter_library";
 
 /// The repository's root when the editor runs in repository mode.
 pub fn root() -> Option<&'static Path> {
@@ -76,7 +76,7 @@ pub fn library_is_starter() -> bool {
 /// built from never gets the (possibly older) embedded starter set applied to itself, which
 /// would bring back assets deleted there.
 pub fn is_starter_source(dir: &Path) -> bool {
-    same(dir, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../editor/assets/starter_library")) || root().is_some_and(|r| same(dir, &r.join(STARTER)))
+    same(dir, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library")) || root().is_some_and(|r| same(dir, &r.join(STARTER)))
 }
 
 fn same(a: &Path, b: &Path) -> bool {

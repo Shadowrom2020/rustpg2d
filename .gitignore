@@ -7,8 +7,8 @@ example_project/saves-backup-*/
 /dist
 # Release builds made locally (e.g. the web game exported from the example).
 /releases/
-/crates/editor/assets/starter_library/starter.stamp
-/crates/editor/assets/starter_library/starter.pending
+/assets/starter_library/starter.stamp
+/assets/starter_library/starter.pending
 /scripts/art/meshy/work/
 /scripts/art/meshy/work_*/
 __pycache__/

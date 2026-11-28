@@ -1,10 +1,10 @@
 [package]
-name = "rustpg2d-studio"
+name = "rustpg2d-editor"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "The new R(ust)PG2D editor (ROADMAP.md, 0.36.0 — The Studio), growing part by part. It takes the name rustpg2d-editor when it replaces the 0.35 editor."
+description = "The R(ust)PG2D editor: egui on wgpu over editor-core, with the game in a tab."
 
 [dependencies]
 rustpg2d-engine.workspace = true

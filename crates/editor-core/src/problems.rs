@@ -988,7 +988,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("crates/editor/assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         // A recipe that makes a thing that isn't there, from another that isn't there.
         ws.make_def(RefKind::Recipe, "Stew", None).unwrap();
         let mut value = ws.def_value(RefKind::Recipe, "stew").unwrap();

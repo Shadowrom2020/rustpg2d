@@ -1,5 +1,11 @@
 # The Studio: what is left, task by task
 
+> **2026-11-28, the switch-over:** the 0.35 editor (`crates/editor`) was deleted; its files are in
+> git history at tag `v0.35.0-alpha.1` (`git show v0.35.0-alpha.1:crates/editor/src/FILE`). The
+> pointers into `crates/editor/src/…` in the ticked tasks below mean that. The new editor is now
+> the package and binary `rustpg2d-editor` (folder `crates/studio`); the starter library is
+> `assets/starter_library/`.
+
 This file is for an agent that picks up **one task** of the editor rewrite (ROADMAP.md,
 *0.36.0 — The Studio*) and finishes it in one session. It says what to build, where, and how to
 know it works. It was written on 2026-11-28, after part 10; the maintainer's decisions of that
@@ -16,8 +22,9 @@ you were told which one. Do that task and nothing else.
 
 - Branch `feature/studio`. Check with `git branch --show-current` and `git status` before you
   change anything. Never commit to `master`.
-- The new editor is `crates/studio` (the window) over `crates/editor-core` (its logic, no UI).
-  `crates/editor` is the old 0.35 editor: **read it, never change it, never build it**.
+- The editor is `crates/studio` (the window; package and binary `rustpg2d-editor`) over
+  `crates/editor-core` (its logic, no UI). The 0.35 editor is gone from the tree: read its files
+  in git history (`git show v0.35.0-alpha.1:crates/editor/src/FILE`) when a task points to them.
 - Engine code (`crates/engine`, `crates/gfx`, `crates/game`) is changed only when a task says so.
   If you think a task needs an engine change that it doesn't name, stop and say so in your report.
 
@@ -30,7 +37,7 @@ you were told which one. Do that task and nothing else.
   Without those variables the editor reads and writes the user's real settings and library.
 - Never run `cargo fmt` or `rustfmt`. The code has long lines on purpose.
 - Never start a Meshy job without `RUSTPG2D_MESHY_FAKE=<dir>`; a UI test never clicks *Draw it*.
-- `example_project/` and `crates/editor/assets/starter_library/` are content. No task here
+- `example_project/` and `assets/starter_library/` are content. No task here
   changes them.
 
 **Style of the code**
@@ -68,7 +75,7 @@ cargo test --workspace
   and what you saw in the window under **Verify**. In part 12's **parity table**, change the
   task's row to `there` with the date.
 - `CHANGELOG.md`, section *Unreleased › Editor*: one entry in words a creator understands.
-- `CLAUDE.md`: a new script word goes into the long script paragraph of *The Studio branch*; a
+- `CLAUDE.md`: a new script word goes into the long script paragraph of *The editor*; a
   new file goes into the workspace map.
 - This file: tick the task (`- [x]`) and add one line under it: what you did not do, if anything.
 
@@ -97,10 +104,10 @@ rm -rf $S/game && rsync -a --exclude saves example_project/ $S/game/
 cd $S && RUSTPG2D_EDITOR_CONFIG=$S/cfg RUSTPG2D_LIBRARY=$S/lib RUSTPG2D_SETTINGS_DIR=$S/settings \
   HOME=$S/home RUSTPG2D_REPO=0 RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_MUTE=1 \
   RUSTPG2D_STUDIO_SCRIPT="wait 2; tab def:item:potion; wait 0.5; status; shot $S/a.png; quit" \
-  timeout 240 /home/shadowrom/Projects/rust2d/target/debug/rustpg2d-studio game
+  timeout 240 /home/shadowrom/Projects/rust2d/target/debug/rustpg2d-editor game
 ```
 
-- Build first (`cargo build -p rustpg2d-studio`): the script runs the binary, not your sources.
+- Build first (`cargo build -p rustpg2d-editor`): the script runs the binary, not your sources.
 - Script words are in `crates/studio/src/main.rs` (`fn run_script`). A line that is no script
   word is a command of the editor (`map.open village`, `edit.undo`, `file.save_all`).
 - `click X Y`, `click X Y right`, `hover X Y`, `drag X1 Y1 X2 Y2`, `wheel DY`, `type TEXT`,
@@ -534,6 +541,8 @@ the removals "without asking" and the 0.35 to 0.36 conversion are still to do.
 
 2026-11-28 (third): the follow-up is done (ROADMAP part 11, third Progress paragraph) except `RaceDef` `max_hp` / `speed` / `defense`, kept: a rule still reads them and the goblin, orc and troll races set them; the maintainer decides. `apply_effect` and `skill()` stay on purpose. A carried prop is drawn as its model.
 
+2026-11-28 (the switch-over, ROADMAP part 12): `crates/editor` is deleted.
+
 The list for the maintainer is written (2026-11-28: ROADMAP part 11, *For the maintainer's
 word*). Nothing is removed: the rest of this task waits for the maintainer.
 
@@ -569,7 +578,7 @@ in its Help tab, and tests keep their links valid and their script table complet
 4. Don't change what describes the **game** (how fights work, what a spell does): only the
    editor's side.
 5. Screenshots are a later task: leave the picture lines as they are.
-6. `cargo test -p rustpg2d-editor-core manual` and `cargo test -p rustpg2d-studio helpview`
+6. `cargo test -p rustpg2d-editor-core manual` and `cargo test -p rustpg2d-editor helpview`
    must pass (links, and every character drawable: a new sign needs a line in
    `manual::drawable`, or better, don't use it).
 

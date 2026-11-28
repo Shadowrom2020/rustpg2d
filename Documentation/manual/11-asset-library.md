@@ -60,7 +60,7 @@ updates them, as one step (what you changed in the project stays unless ticked).
 
 How it tells your edits from older versions: the library keeps what each version of a pack shipped
 (`packs/<id>/history.ron`; for the starter library the editor knows every version it ever shipped,
-`crates/editor/assets/starter_history.ron`); an asset that matches one of them was never changed by
+`assets/starter_history.ron`); an asset that matches one of them was never changed by
 you.
 
 The library lives in `~/.local/share/rustpg2d/library` (Windows: `%LOCALAPPDATA%\rustpg2d\library`;

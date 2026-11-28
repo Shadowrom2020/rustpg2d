@@ -1,4 +1,4 @@
-//! Writes `crates/editor/assets/starter_history.ron`: the fingerprints of every version of every
+//! Writes `assets/starter_history.ron`: the fingerprints of every version of every
 //! starter asset and script function the editor ever shipped (every commit that changed the
 //! starter set, read from git, plus the working tree). *Update asset library* uses it to tell
 //! assets the creator never touched (replaced) from those they changed (asked), and to find
@@ -17,8 +17,10 @@ use anyhow::{bail, Context, Result};
 use rustpg2d_engine::library::Bundle;
 use rustpg2d_engine::starter_update::{starter_bundle, StarterHistory};
 
-const FOLDER: &str = "crates/editor/assets/starter_library";
-const OUT: &str = "crates/editor/assets/starter_history.ron";
+const FOLDER: &str = "assets/starter_library";
+/// Where the starter folder was until 0.36 (beside the 0.35 editor): older commits have it there.
+const OLD_FOLDER: &str = "crates/editor/assets/starter_library";
+const OUT: &str = "assets/starter_history.ron";
 
 fn git(repo: &Path, args: &[&str]) -> Result<String> {
     let out = Command::new("git").current_dir(repo).args(args).output().context("running git")?;
@@ -58,16 +60,18 @@ impl Blobs {
 
 /// The starter set as it was at commit `rev`.
 fn starter_at(repo: &Path, blobs: &mut Blobs, rev: &str) -> Result<Option<Bundle>> {
-    let paths = git(repo, &["ls-tree", "-r", "--name-only", rev, "--", FOLDER])?;
-    if !paths.trim().is_empty() {
-        let mut files: Vec<(String, Vec<u8>)> = Vec::new();
-        for p in paths.lines() {
-            if let Some(b) = blobs.get(&format!("{rev}:{p}"))? {
-                files.push((p.trim_start_matches(FOLDER).trim_start_matches('/').to_string(), b));
+    for folder in [FOLDER, OLD_FOLDER] {
+        let paths = git(repo, &["ls-tree", "-r", "--name-only", rev, "--", folder])?;
+        if !paths.trim().is_empty() {
+            let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+            for p in paths.lines() {
+                if let Some(b) = blobs.get(&format!("{rev}:{p}"))? {
+                    files.push((p.trim_start_matches(folder).trim_start_matches('/').to_string(), b));
+                }
             }
+            let refs: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
+            return starter_bundle(&refs).map(Some);
         }
-        let refs: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
-        return starter_bundle(&refs).map(Some);
     }
     // (Before 0.11.0 the starter set was a package, `crates/editor/assets/starter.r2dpack`: tiles,
     // which this engine no longer reads. Their fingerprints are kept in the file.)
@@ -96,7 +100,7 @@ fn starter_now(repo: &Path) -> Result<Bundle> {
 
 fn main() -> Result<()> {
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?;
-    let mut revs: Vec<String> = git(&repo, &["log", "--branches", "--tags", "--remotes", "--full-history", "--format=%H", "--", FOLDER])?.lines().map(str::to_string).collect();
+    let mut revs: Vec<String> = git(&repo, &["log", "--branches", "--tags", "--remotes", "--full-history", "--format=%H", "--", FOLDER, OLD_FOLDER])?.lines().map(str::to_string).collect();
     revs.extend(git(&repo, &["tag", "--list", "v*"])?.lines().map(str::to_string));
     revs.sort();
     revs.dedup();

@@ -1,8 +1,8 @@
-//! The new editor (ROADMAP.md, *0.36.0 — The Studio*): an eframe window over `editor-core`'s
+//! The R(ust)PG2D editor: an eframe window over `editor-core`'s
 //! workspace; eframe makes the wgpu device and hands it to `gfx::init`, so the engine draws with it. `shell.rs` is the window, `play.rs` the game in a tab.
 //!
-//! `rustpg2d-studio [PROJECT_DIR] [--map NAME --spawn NAME]`; without a project the repository's
-//! example in repository mode, else the home screen. `rustpg2d-studio --headless PROJECT [--mcp PORT] [--seconds N]` opens no window: the
+//! `rustpg2d-editor [PROJECT_DIR] [--map NAME --spawn NAME]`; without a project the repository's
+//! example in repository mode, else the home screen. `rustpg2d-editor --headless PROJECT [--mcp PORT] [--seconds N]` opens no window: the
 //! agent server works on the project (`editor-core`'s workspace). `RUSTPG2D_STUDIO_SCRIPT="wait 3; status; shot /path/a.png; quit"` drives it for tests
 //! (`wait SECS`, `status`, `shot PATH` = the whole window, `tab NAME`, `palette TEXT` / `goto
 //! TEXT` / `pick N`, `field KIND ID /POINTER VALUE` = a form's field, `setting /POINTER VALUE` = one
@@ -757,5 +757,8 @@ fn window(args: &[String]) -> eframe::Result {
         })),
         ..Default::default()
     };
-    eframe::run_native("rustpg2d-studio", options, Box::new(move |cc| Ok(Box::new(Studio::new(cc, project_dir, start)))))
+    // The name is the window's app id (Wayland) / class (X11): the command's name, as the AppImage's
+    // desktop entry is named (`rustpg2d-editor.desktop`), so the desktop groups the window with it.
+    // (The Flatpak's entry is named by its id; a desktop tells a Flatpak's windows by their sandbox.)
+    eframe::run_native("rustpg2d-editor", options, Box::new(move |cc| Ok(Box::new(Studio::new(cc, project_dir, start)))))
 }

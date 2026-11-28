@@ -1,7 +1,8 @@
 # AGENTS.md
 
 Guidelines for anyone (people and coding agents) working on R(ust)PG2D: a Rust 2D top-down RPG
-engine (`crates/engine`), the game runner (`crates/game`) and the editor (`crates/editor`).
+engine (`crates/engine`), the game runner (`crates/game`) and the editor (`crates/studio`, the
+binary `rustpg2d-editor`, over `crates/editor-core`).
 
 ## Branching concept
 
@@ -144,13 +145,13 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace
 ```
 
-- `example_project/` and the editor's starter asset library (`crates/editor/assets/starter_library/`)
+- `example_project/` and the editor's starter asset library (`assets/starter_library/`)
   are plain files, edited with the editor (or through its AI agent server). An asset the example
   gains or changes goes to the starter library too (*Send to library*, or `library_send` with
   `replace`); the tests check that both agree (`starter_library_has_every_example_asset` and `starter_library_is_consistent` in `crates/editor-core/tests/content.rs`) and that the German translation is complete.
   Never delete or commit `example_project/saves/` (it is ignored; it may hold the user's saves).
 - Build the game in release mode (`cargo build --release --workspace`) before testing
-  *File → Export game* or `cargo xtask-dist`.
+  the editor's *Publishing* page or `cargo xtask-dist`.
 
 ## Commit messages
 
@@ -174,7 +175,7 @@ cargo test --workspace
   fixtures are 0.35's files and an old `project.ron` for that refusal.
 - Tiles are always 32 px (`project::TILE_SIZE`).
 - Features are verified end to end with scripted runs: `RUSTPG2D_AUTOPLAY` for the game and
-  `RUSTPG2D_EDITOR_SCRIPT` for the editor (see `crates/game/src/main.rs` and
-  `crates/editor/src/main.rs` for the commands), plus screenshots. Run destructive tests on a
+  `RUSTPG2D_STUDIO_SCRIPT` for the editor (see `crates/game/src/main.rs` and
+  `crates/studio/src/main.rs` for the commands), plus screenshots. Run destructive tests on a
   copy of `example_project`, and set `RUSTPG2D_EDITOR_CONFIG` / `RUSTPG2D_LIBRARY` to scratch folders
   so the user's recent-projects list and asset library are not touched.

@@ -12,12 +12,12 @@ HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
 S=$1; shift
 mkdir -p "$S/out" "$S/bin"
 [ -d "$S/game" ] || rsync -a --exclude saves "$ROOT/example_project/" "$S/game/"
-cp "$ROOT/target/debug/rustpg2d-studio" "$ROOT/target/debug/rustpg2d-game" "$S/bin/"
+cp "$ROOT/target/debug/rustpg2d-editor" "$ROOT/target/debug/rustpg2d-game" "$S/bin/"
 cd "$S"
 for n in "$@"; do
   h=$(sed -n 's/^#head //p' "$HERE/$n.txt"); h=${h:-head.txt}
   script=$(cat "$HERE/$h" "$HERE/$n.txt" | grep -v '^#' | grep -v '^\s*$' | sed "s#\$S#$S#g" | paste -sd';')
   echo "=== $n"
   RUSTPG2D_EDITOR_CONFIG=$S/cfg RUSTPG2D_LIBRARY=$S/lib RUSTPG2D_SETTINGS_DIR=$S/settings HOME=$S/home RUSTPG2D_REPO=0 \
-    RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_MUTE=1 RUSTPG2D_STUDIO_SCRIPT="$script" timeout 240 "$S/bin/rustpg2d-studio" game 2>&1 | tail -n 5
+    RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_MUTE=1 RUSTPG2D_STUDIO_SCRIPT="$script" timeout 240 "$S/bin/rustpg2d-editor" game 2>&1 | tail -n 5
 done

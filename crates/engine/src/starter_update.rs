@@ -71,7 +71,7 @@ pub struct AssetHistory {
     pub files: BTreeMap<String, BTreeSet<u64>>,
 }
 
-/// Everything the starter set ever shipped (`crates/editor/assets/starter_history.ron`).
+/// Everything the starter set ever shipped (`assets/starter_history.ron`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct StarterHistory {
     /// By "kind:id" (e.g. `sheet:hero`).

@@ -4,7 +4,7 @@
 //! Where it comes from, in this order:
 //! 1. `RUSTPG2D_STARTER_PACK=<file>` (tests; `installed` = only the installed pack, to test
 //!    installing);
-//! 2. repository mode: the folder `crates/editor/assets/starter_library` of the checkout;
+//! 2. repository mode: the folder `assets/starter_library` of the checkout;
 //! 3. the pack installed in `<data>/rustpg2d/starter/` (the folder beside the asset library);
 //! 4. a development build: the folder in the source tree it was built from, when it is there.
 //!
@@ -20,9 +20,9 @@ use rustpg2d_engine::project::Project;
 use rustpg2d_engine::starter_pack::{self, StarterPack};
 
 /// The folder the starter library is made from, in the source tree.
-const SOURCE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../editor/assets/starter_library");
+const SOURCE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/starter_library");
 /// Its history beside it.
-const SOURCE_HISTORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../editor/assets/starter_history.ron");
+const SOURCE_HISTORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/starter_history.ron");
 /// The installed pack's file name (one pack: installing replaces it).
 const INSTALLED: &str = "starter-library.r2dlib";
 /// Where releases are downloaded from (`RUSTPG2D_STARTER_URL` replaces it, without the trailing
@@ -103,7 +103,7 @@ fn find() -> Option<Starter> {
     if !only_installed {
         if let Some(root) = crate::repo_mode::root() {
             let dir = root.join(crate::repo_mode::STARTER);
-            match read_folder(&dir, &root.join("crates/editor/assets/starter_history.ron")) {
+            match read_folder(&dir, &root.join("assets/starter_history.ron")) {
                 Ok(pack) => return Some(Starter { pack, source: Source::Folder(dir) }),
                 Err(e) => eprintln!("[starter] {e:#}"),
             }
@@ -289,7 +289,7 @@ mod tests {
         let b = starter_bundle(&s.files()).unwrap();
         let h = StarterHistory::parse(&s.pack.history).unwrap();
         let missing = h.missing(&b);
-        assert!(missing.is_empty(), "crates/editor/assets/starter_history.ron lacks {missing:?}: run `cargo run -p rustpg2d-editor-core --example starter_history`");
+        assert!(missing.is_empty(), "assets/starter_history.ron lacks {missing:?}: run `cargo run -p rustpg2d-editor-core --example starter_history`");
     }
 
     #[test]

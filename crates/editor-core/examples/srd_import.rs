@@ -18,7 +18,7 @@ fn main() -> anyhow::Result<()> {
     let Some(checkout) = args.first().map(PathBuf::from) else {
         anyhow::bail!("usage: srd_import <5e-database checkout> [library or project folder]");
     };
-    let root = args.get(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("crates/editor/assets/starter_library"));
+    let root = args.get(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("assets/starter_library"));
     let head = std::process::Command::new("git").arg("-C").arg(&checkout).args(["rev-parse", "HEAD"]).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     if head != srd_import::SRD_COMMIT {
         eprintln!("[srd_import] warning: the checkout is at {head:?}, the data is pinned to {} (git checkout it, or update SRD_COMMIT on purpose)", srd_import::SRD_COMMIT);

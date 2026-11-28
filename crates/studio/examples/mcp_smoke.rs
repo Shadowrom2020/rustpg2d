@@ -6,9 +6,9 @@
 //! to be):
 //!
 //! ```sh
-//! cargo build -p rustpg2d-game -p rustpg2d-studio && cargo build -p rustpg2d-studio --example mcp_smoke
+//! cargo build -p rustpg2d-game -p rustpg2d-editor && cargo build -p rustpg2d-editor --example mcp_smoke
 //! RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_REPO=0 RUSTPG2D_LIBRARY=<scratch>/lib RUSTPG2D_EDITOR_CONFIG=<scratch>/cfg \
-//!   target/debug/rustpg2d-studio --headless <copy of example_project> --mcp 7743 --seconds 300 &
+//!   target/debug/rustpg2d-editor --headless <copy of example_project> --mcp 7743 --seconds 300 &
 //! target/debug/examples/mcp_smoke 7743 headless
 //! ```
 //!
@@ -16,7 +16,7 @@
 //!
 //! ```sh
 //! RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_REPO=0 RUSTPG2D_LIBRARY=<scratch>/lib RUSTPG2D_EDITOR_CONFIG=<scratch>/cfg \
-//!   RUSTPG2D_STUDIO_SCRIPT="agents start 7743; wait 300; quit" target/debug/rustpg2d-studio <copy of example_project> &
+//!   RUSTPG2D_STUDIO_SCRIPT="agents start 7743; wait 300; quit" target/debug/rustpg2d-editor <copy of example_project> &
 //! target/debug/examples/mcp_smoke 7743
 //! ```
 //!

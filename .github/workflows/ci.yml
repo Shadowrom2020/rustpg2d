@@ -7,7 +7,7 @@
 # when started by hand (Actions > CI > Run workflow, any branch: all of them, to try platform or
 # packaging changes before a release). Merging a release pull request publishes its packages
 # (release.yml) instead of building them again.
-# Runtime smoke (scripts/ci/smoke.sh: the game and the editor, rustpg2d-studio, running under Xvfb)
+# Runtime smoke (scripts/ci/smoke.sh: the game and the editor, rustpg2d-editor, running under Xvfb)
 # runs for every pull request; it is advisory until it has proven itself stable.
 # A push to master whose tree is the merged pull request's (always: master must be up to date
 # before a merge) only reports the checks; the pull request ran them on that very tree.
@@ -146,9 +146,9 @@ jobs:
       # (The editor: its agent server without a window, driven by mcp_smoke, and the editor in a
       # window opening a map.)
       - if: steps.tested.outputs.skip != 'true'
-        run: cargo build --locked -p rustpg2d-game -p rustpg2d-studio
+        run: cargo build --locked -p rustpg2d-game -p rustpg2d-editor
       - if: steps.tested.outputs.skip != 'true'
-        run: cargo build --locked -p rustpg2d-studio --example mcp_smoke
+        run: cargo build --locked -p rustpg2d-editor --example mcp_smoke
       - if: steps.tested.outputs.skip != 'true'
         run: scripts/ci/smoke.sh
       - uses: actions/upload-artifact@v7
@@ -196,7 +196,7 @@ jobs:
 
   macos:
     name: macOS
-    # Clippy for the editor (rustpg2d-studio) and the game and the engine's tests on a Mac (the
+    # Clippy for the editor (rustpg2d-editor) and the game and the engine's tests on a Mac (the
     # release builds are in builds.yml).
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/'))
     runs-on: macos-latest
@@ -212,7 +212,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: macos
-      - run: cargo clippy --locked -p rustpg2d-game -p rustpg2d-studio -- -D warnings
+      - run: cargo clippy --locked -p rustpg2d-game -p rustpg2d-editor -- -D warnings
       # The engine's tests on macOS (paths, export, signing).
       - run: cargo test --locked -p rustpg2d-engine --lib
 

@@ -89,9 +89,9 @@ Instructions for every session (people and coding agents) that implements roadma
     means: the CI apt lines (`ci.yml`, `release.yml`), the README's build prerequisites, a
     check that the release game still needs glibc ≤ 2.34 (`objdump -T target/release/
     rustpg2d-game | grep GLIBC_`), the Debian 12 container (`ldd`), and the Flatpak permissions
-    (`--device`, `--socket`) in `editor/src/package.rs` and `xtask/src/dist.rs`.
+    (`--device`, `--socket`) in `editor-core/src/package.rs` and `xtask/src/dist.rs`.
 12. **Example content.** `example_project/` and the starter library
-    (`crates/editor/assets/starter_library/`) are plain files: edit them with the editor or its AI
+    (`assets/starter_library/`) are plain files: edit them with the editor or its AI
     agent server (CLAUDE.md, *Example content*), send new or changed example assets to the
     starter library (`library_send` with `replace`, plus `drop_script_triggers` for assets whose
     triggers run the example's story scripts; the library set to that folder) and commit both together; existing entities keep their uids; give new example
@@ -3173,6 +3173,31 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   difference is its `count_coins` story trigger, which the test allows). `starter_history` no
   longer looks for the pre-0.11 `starter.r2dpack`; the README, manual chapter 1, the pull
   request template and `mcp_smoke`'s header name `rustpg2d-studio`.
+
+  **The switch-over** (2026-11-28): the starter library and its history moved out of the old
+  editor's folder to `assets/` at the repository's root (`assets/starter_library/`,
+  `assets/starter_history.ron`, by `git mv`, unchanged); every reader followed (editor-core's
+  `starter.rs`, `repo_mode.rs`, the content tests and examples, the engine's tests, `xtask dist`,
+  the figure kit's `creatures.py`, `.gitignore`), and `starter_history` reads the old folder too
+  for commits before the move (its run changed nothing). The 0.35 editor, `crates/editor`, was
+  deleted (99 files, 61 210 lines; its code stays in git history at tag `v0.35.0-alpha.1`) with
+  `exclude` in `Cargo.toml`. The new editor took the old one's name: package and binary
+  `rustpg2d-editor` (folder `crates/studio`; the window's title and `RUSTPG2D_STUDIO_SCRIPT`
+  stay), the window's app id / X11 class is `rustpg2d-editor` like the AppImage's desktop entry,
+  and `xtask dist`, the workflows, the Packages action, `smoke.sh`, the README, the manual and the
+  notes follow. CLAUDE.md describes one editor (*The editor*; the 0.35 script commands, the
+  Asset Library window and the patched-egui workaround are gone), AGENTS.md, STUDIO_PLAN.md and
+  `architecture.md` too; chapter 1's install table names the right download now. All of it:
+  1 037 files changed, about 330 insertions and 61 551 deletions (most of them the deletion; the move is
+  892 renames).
+
+  **Still open in this part after the switch-over:** the merge itself (the draft pull request
+  #356 made ready, at the maintainer's word); the Windows and macOS builds of the editor and the
+  release workflows have not run in CI yet (the first release pull request or a manual CI run);
+  and of the Design: the editor script clicks by position, not yet by a control's label through
+  the accessibility tree; the UI tests have no snapshot pictures of the main screens; the agent
+  server has no tools for packs and sources yet; the manual's editor screenshots are still
+  0.35's.
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

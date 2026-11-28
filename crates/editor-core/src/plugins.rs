@@ -219,7 +219,7 @@ mod tests {
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("crates/editor/assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         assert!(ws.plugins().is_empty());
         // The library's plugins are offered; one it doesn't have is refused.
         let offered = ws.library_plugins();
@@ -263,7 +263,7 @@ mod tests {
         assert!(ws.remove_plugin("calendar").is_err());
         // A plugin file brings one in too.
         let file = dir.join("hard_mode.r2dplugin");
-        std::fs::write(&file, plugins::pack(&root.join("crates/editor/assets/starter_library"), "hard_mode").unwrap()).unwrap();
+        std::fs::write(&file, plugins::pack(&root.join("assets/starter_library"), "hard_mode").unwrap()).unwrap();
         let said = ws.add_plugin_file(&file).unwrap();
         assert!(said.ends_with("switched on"), "{said}");
         assert!(ws.plugins().iter().any(|p| p.id == "hard_mode" && p.def.is_ok()));

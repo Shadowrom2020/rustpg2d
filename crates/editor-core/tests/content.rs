@@ -1,4 +1,4 @@
-//! Checks of the repository's content: the starter asset library (`crates/editor/assets/starter_library`)
+//! Checks of the repository's content: the starter asset library (`assets/starter_library`)
 //! is whole, it has every asset of the example project, and the figure kit's models in both are what
 //! `scripts/art/kit` builds. (Until 0.35 these were tests of the old editor: `library_ui.rs`,
 //! `library_update.rs`.)
@@ -20,7 +20,7 @@ fn repo() -> PathBuf {
 /// tests are about the repository's files.)
 fn starter() -> Bundle {
     let repo = repo();
-    let pack = StarterPack::from_dir(&repo.join(rustpg2d_editor_core::repo_mode::STARTER), &repo.join("crates/editor/assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
+    let pack = StarterPack::from_dir(&repo.join(rustpg2d_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
     Bundle::from_files(&pack.library_files()).unwrap()
 }
 
@@ -55,7 +55,7 @@ fn starter_library_is_consistent() {
 
 /// Everything the example project has (but its quests, achievements and story scripts) is in
 /// the starter library, identical: send changed example assets with the agent server's
-/// `library_send` (replace), the library being `crates/editor/assets/starter_library` (repository mode).
+/// `library_send` (replace), the library being `assets/starter_library` (repository mode).
 /// A definition matches with its scripted triggers (library features such as the fisher's
 /// restock, whose functions travel along) or without them (`drop_script_triggers`: triggers
 /// that run the example's story scripts stay with the example).

@@ -6,8 +6,8 @@
 # without a window driven by its smoke client (crates/studio/examples/mcp_smoke.rs), and the editor
 # in a window opening a map.
 #
-# Needs target/debug/rustpg2d-game, rustpg2d-studio and examples/mcp_smoke:
-#   cargo build -p rustpg2d-game -p rustpg2d-studio && cargo build -p rustpg2d-studio --example mcp_smoke
+# Needs target/debug/rustpg2d-game, rustpg2d-editor and examples/mcp_smoke:
+#   cargo build -p rustpg2d-game -p rustpg2d-editor && cargo build -p rustpg2d-editor --example mcp_smoke
 #   scripts/ci/smoke.sh            # BIN=<dir> for other binaries, WORK=<dir> to keep the logs
 # Without a display (CI) every run goes through xvfb-run.
 set -uo pipefail
@@ -91,32 +91,32 @@ expect "a turn-based fight" "$line" "rolls=attack:" ",attack:"
 # The new editor without a window (ROADMAP.md, 0.36.0): its agent server on the scratch project,
 # driven by the smoke client (lists the tools, edits the project, writes art, captures a
 # structure, sends assets to the scratch library, play-tests; needs the game next to it).
-if [ -x "$BIN/rustpg2d-studio" ] && [ -x "$BIN/examples/mcp_smoke" ]; then
+if [ -x "$BIN/rustpg2d-editor" ] && [ -x "$BIN/examples/mcp_smoke" ]; then
   cp -r "$WORK/proj" "$WORK/agent-proj"
   # (Under the display the games get: the editor itself opens no window, but its play-tests do.)
-  RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_REPO=0 "${X[@]}" "$BIN/rustpg2d-studio" --headless "$WORK/agent-proj" --mcp "$PORT" --seconds 300 > "$WORK/studio-mcp.log" 2>&1 &
+  RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_REPO=0 "${X[@]}" "$BIN/rustpg2d-editor" --headless "$WORK/agent-proj" --mcp "$PORT" --seconds 300 > "$WORK/studio-mcp.log" 2>&1 &
   studio=$!
   for _ in $(seq 1 120); do
     curl -s -o /dev/null "http://127.0.0.1:$PORT/mcp" && break
     sleep 0.5
   done
   if timeout 280 "$BIN/examples/mcp_smoke" "$PORT" headless > "$WORK/mcp_smoke.log" 2>&1; then echo "PASS agent server smoke client (no window)"; else echo "FAIL agent server smoke client (no window):"; cat "$WORK/mcp_smoke.log"; failed=$((failed + 1)); fi
-  kill "$studio" 2>/dev/null; pkill -f "rustpg2d-studio --headless $WORK/agent-proj" 2>/dev/null; wait "$studio" 2>/dev/null
+  kill "$studio" 2>/dev/null; pkill -f "rustpg2d-editor --headless $WORK/agent-proj" 2>/dev/null; wait "$studio" 2>/dev/null
 else
-  echo "SKIP the agent server: no $BIN/rustpg2d-studio or $BIN/examples/mcp_smoke"
+  echo "SKIP the agent server: no $BIN/rustpg2d-editor or $BIN/examples/mcp_smoke"
 fi
 
 # The new editor in a window: it opens the scratch project (a folder: converted into a project file
 # beside it, which it works on), opens a map, and quits cleanly when its script says so.
-if [ -x "$BIN/rustpg2d-studio" ]; then
-  out=$(RUSTPG2D_STUDIO_SCRIPT="wait 2; map.open village; wait 1; status; quit" timeout 120 "${X[@]}" "$BIN/rustpg2d-studio" "$WORK/proj" 2>&1; echo "[exit] $?")
+if [ -x "$BIN/rustpg2d-editor" ]; then
+  out=$(RUSTPG2D_STUDIO_SCRIPT="wait 2; map.open village; wait 1; status; quit" timeout 120 "${X[@]}" "$BIN/rustpg2d-editor" "$WORK/proj" 2>&1; echo "[exit] $?")
   printf '%s\n' "$out" >> "$WORK/studio.log"
   line=$(grep '^\[status\]' <<<"$out" | tail -1)
   expect "the editor opens a map" "$line" "project=R(ust)PG2D_example" "focus=map:village" "map=village"
   expect "the editor quits cleanly" "$(grep '^\[exit\]' <<<"$out")" "[exit] 0"
   if [ -s "$WORK/proj.r2dproject" ]; then echo "PASS the folder becomes a project file"; else echo "FAIL the folder becomes a project file: no $WORK/proj.r2dproject"; failed=$((failed + 1)); fi
 else
-  echo "SKIP the editor in a window: no $BIN/rustpg2d-studio"
+  echo "SKIP the editor in a window: no $BIN/rustpg2d-editor"
 fi
 
 if [ "$failed" -gt 0 ]; then

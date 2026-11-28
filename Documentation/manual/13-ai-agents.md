@@ -20,7 +20,7 @@ set-ups for the agents' programs, each with *Copy the set-up*, and a first thing
 
 The page also lists every call the agents made (tool, time, ok / error, the parameters). The server
 keeps running when another project is opened in the window. Without a window (a server, a
-container): `rustpg2d-studio --headless PROJECT --mcp PORT`. Editor script words for tests: `agents
+container): `rustpg2d-editor --headless PROJECT --mcp PORT`. Editor script words for tests: `agents
 start [PORT]`, `agents stop`, `agents autostart on|off`, `agents copy claude|cursor|desktop|ask`;
 `agents` prints `off` or the address and the number of calls.
 

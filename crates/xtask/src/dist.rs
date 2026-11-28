@@ -8,9 +8,8 @@
 //!   which the editors download or load from a file;
 //! - `SHA256SUMS` of what it wrote.
 //!
-//! The editor packaged is the binary named by [`EDITOR`] (the new editor, `crates/studio`, while
-//! it keeps its working name). Every editor gets the game runners of the other platforms and the
-//! web game next to it, so it exports games for Linux, Windows, macOS and browsers
+//! The editor packaged is the binary named by [`EDITOR`] (the package in `crates/studio`). Every
+//! editor gets the game runners of the other platforms and the web game next to it, so it exports games for Linux, Windows, macOS and browsers
 //! (`editor-core`'s `export::game_binary` / `web_binary` look next to the editor and, in the macOS
 //! app, in `Contents/Resources`; `files::bundled_example` finds the example project at
 //! `share/rustpg2d/example_project`, next to the editor or in `Contents/Resources`).
@@ -37,10 +36,9 @@ const APP_ID: &str = "io.github.Shadowrom2020.rustpg2d";
 /// The macOS application's folder name.
 pub const MAC_APP: &str = "R(ust)PG2D.app";
 /// The editor's binary (cargo's name of the package `crates/studio`): the command of the Linux
-/// packages, `EDITOR.exe` in the Windows zip, `Contents/MacOS/EDITOR` in the macOS app. It takes
-/// its final name when the new editor replaces the old one (ROADMAP.md, 0.36.0, part 12): the
-/// workflows (`builds.yml`, `actions/packages`, `ci.yml`) name it too.
-pub const EDITOR: &str = "rustpg2d-studio";
+/// packages, `EDITOR.exe` in the Windows zip, `Contents/MacOS/EDITOR` in the macOS app. The
+/// workflows (`builds.yml`, `actions/packages`, `ci.yml`, `macos-app.yml`) name it too.
+pub const EDITOR: &str = "rustpg2d-editor";
 
 fn is_mach_o_universal(b: &[u8]) -> bool {
     b.starts_with(&[0xca, 0xfe, 0xba, 0xbe])
@@ -266,7 +264,7 @@ pub fn starter_pack(out: Option<&Path>) -> Result<PathBuf> {
     let version = workspace_version(&read(&root.join("Cargo.toml"))?)?;
     let out = out.map_or_else(|| root.join("dist"), Path::to_path_buf);
     std::fs::create_dir_all(&out)?;
-    let starter = rustpg2d_engine::starter_pack::StarterPack::from_dir(&root.join("crates/editor/assets/starter_library"), &root.join("crates/editor/assets/starter_history.ron"), &version)?;
+    let starter = rustpg2d_engine::starter_pack::StarterPack::from_dir(&root.join("assets/starter_library"), &root.join("assets/starter_history.ron"), &version)?;
     let file = out.join(rustpg2d_engine::starter_pack::file_name(&version));
     std::fs::write(&file, starter.to_bytes()?).with_context(|| format!("writing {}", file.display()))?;
     println!("{} ({} files, {:.1} MB)", file.display(), starter.files.len(), std::fs::metadata(&file)?.len() as f64 / 1_048_576.0);
@@ -378,11 +376,12 @@ mod tests {
     use super::*;
 
     /// The app starts the binary put into `Contents/MacOS`, and the Windows readme names the
-    /// editor's `.exe` of the zip.
+    /// editor's `.exe` of the zip (no longer the working name it had while it was being built).
     #[test]
     fn the_packages_name_the_editor() {
         assert!(mac_info_plist("1.2.3").contains(&format!("<key>CFBundleExecutable</key>\n    <string>{EDITOR}</string>")));
         assert!(windows_readme("1.2.3").contains(&format!("Start {EDITOR}.exe")));
-        assert!(!windows_readme("1.2.3").contains("rustpg2d-editor"));
+        assert!(windows_readme("1.2.3").contains("Start rustpg2d-editor.exe"));
+        assert!(!windows_readme("1.2.3").contains("rustpg2d-studio"));
     }
 }

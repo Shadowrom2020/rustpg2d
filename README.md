@@ -124,7 +124,7 @@ runners for every platform and the example project, for:
 
 | System | Download | Start |
 |---|---|---|
-| **Windows** 10 / 11, 64-bit | `rustpg2d-X.Y.Z-windows-x86_64.zip` | Unzip, start `rustpg2d-studio.exe`. Not code-signed: SmartScreen needs *More info › Run anyway* once. |
+| **Windows** 10 / 11, 64-bit | `rustpg2d-X.Y.Z-windows-x86_64.zip` | Unzip, start `rustpg2d-editor.exe`. Not code-signed: SmartScreen needs *More info › Run anyway* once. |
 | **macOS** 11 or newer, Apple Silicon and Intel | `rustpg2d-X.Y.Z-macos.zip` | Unzip, drag *R(ust)PG2D* into *Applications*. Not notarized: the first start needs *System Settings › Privacy & Security › Open Anyway*. |
 | **Linux** x86_64, glibc 2.34+ (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) | `rustpg2d-X.Y.Z-x86_64.AppImage` or `rustpg2d-X.Y.Z.flatpak` | `chmod +x` the AppImage and start it, or `flatpak install --user rustpg2d-X.Y.Z.flatpak`. |
 
@@ -169,9 +169,9 @@ toolchain (Visual Studio Build Tools); on macOS the Xcode command line tools
 
 ```sh
 cargo build --workspace                           # the game runner and the editor
-cargo run -p rustpg2d-studio                      # in the repository: the editor on example_project,
+cargo run -p rustpg2d-editor                      # in the repository: the editor on example_project,
                                                   # with the starter library as its asset library
-RUSTPG2D_REPO=0 cargo run -p rustpg2d-studio      # the editor as users see it (welcome screen)
+RUSTPG2D_REPO=0 cargo run -p rustpg2d-editor      # the editor as users see it (welcome screen)
 cargo run -p rustpg2d-game                        # play the example
 cargo build --release --workspace                 # release builds, used by exports
 ```
@@ -189,7 +189,7 @@ themselves or in `target/`. Build the ones you need:
 
 The macOS runner and editor are universal binaries (Apple Silicon and Intel) and can only be built on
 a Mac: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`, build
-`cargo build --release -p rustpg2d-studio -p rustpg2d-game --target aarch64-apple-darwin` and the
+`cargo build --release -p rustpg2d-editor -p rustpg2d-game --target aarch64-apple-darwin` and the
 same for `x86_64-apple-darwin`, then join each pair with
 `lipo -create -output OUT target/aarch64-apple-darwin/release/NAME target/x86_64-apple-darwin/release/NAME`.
 `cargo xtask-dist` packages the downloads (see [AGENTS.md](AGENTS.md)).

@@ -953,7 +953,7 @@ pub fn library_dir() -> PathBuf {
 
 /// The files of a library folder embedded in a program: paths relative to the folder (`/`
 /// separators) and contents. The editor embeds its starter library this way
-/// (`crates/editor/assets/starter_library`).
+/// (`assets/starter_library`).
 pub type LibraryFiles<'a> = [(&'a str, &'a [u8])];
 
 /// Opens the library at `dir`, creating it (filled with the `starter` library's assets) if

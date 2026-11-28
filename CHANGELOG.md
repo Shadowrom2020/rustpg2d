@@ -44,6 +44,13 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   models. The update writes them now and brings back the ones that are missing.
 
 ### Editor
+- The Title & menus page shows the title screen as the game draws it, following your changes as you make them.
+- *Find a setting*: a search at the top of every settings page (and *Settings › Find a setting*, and Go to anything)
+  finds any setting of the game by its name, its help or its group, opens its page and marks it.
+- Publishing shows the game's icon and where it comes from; *Pick a picture…* sets it from a PNG, *Use the hero's
+  portrait* goes back.
+- The export runs while you go on working, with its progress and a *Cancel* button.
+- The Help tab shows the manual's pictures; a click shows one at full size.
 - Back and forward: the documents you looked at, with the arrows at the left of the menu bar, Alt+Left / Alt+Right or
   the mouse's side buttons; a closed tab opens again.
 - Toasts at the bottom right say what a command or a big change did, with *Undo* while it is the latest step; refusals

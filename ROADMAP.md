@@ -1237,6 +1237,29 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
 
   **Engine.** None: `ProjectConfig` keeps its shape; the pages group its fields.
 
+  **2026-11-28 (what the design still owed):** *Title & menus* shows the title screen as the
+  game draws it (`studio/src/titlepreview.rs`: a second game at 1280 x 720 made from the unsaved
+  settings; logo, rows, side, panel, darkening and credits are handed over at once, another
+  background, skin or font rebuilds it half a second after the last change, 1.5 to 2.7 s on the
+  example, in the frame; silent through the engine's new `StartOptions.silent`; while the Play tab
+  has a game it waits, because skin, fonts and language are globals of the engine). *Find a
+  setting* (`editor-core/src/settingsfind.rs`, `studio/src/findsetting.rs`): every setting of
+  every page by label, group, help or page, at the top of each settings page, as `settings.find`
+  and in Go to anything; a hit opens its page, unfolds the way, scrolls to the field and frames
+  it. Publishing shows the game's icon with where it comes from, *Pick a picture…* and *Use the
+  hero's portrait*. The export runs on a thread (`editor-core/src/exportjob.rs`) with its step, a
+  bar and *Cancel* between steps; saving waits meanwhile (the example for Linux: about 7.5 s, the
+  window answering). Tests: `the_preview_is_made_at_once_then_half_a_second_after_the_last_change`,
+  `what_the_title_reads_as_it_draws_needs_no_new_game`,
+  `a_setting_is_found_by_its_label_its_help_and_its_group`,
+  `a_setting_is_found_from_any_page_and_its_field_marked`,
+  `the_games_icon_is_picked_from_a_picture_and_put_aside_again`,
+  `the_export_runs_on_its_thread_and_says_its_steps`,
+  `a_cancelled_export_stops_between_steps_and_leaves_nothing_half_written`,
+  `saving_waits_while_the_game_is_exported`. Not tested: Cancel in the window, exports for
+  Windows / macOS / the web through the job, quitting during an export (a half-written folder can
+  be left), whether a changed start hour shows in the preview.
+
   **Verify.** `egui_kittest`: a change on each page saved and reloaded. Screenshots of Rules,
   Title & menus and Publishing. An export from the page runs.
   - Done so far: `every_setting_is_on_one_page`; `settings_change_as_data_are_saved_and_undone`
@@ -2899,6 +2922,12 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     one thing the window tells a tour is that a map's tab was looked at and that the game
     was started.
 
+  **2026-11-28:** the Help tab shows the manual's pictures: the 40 pictures of
+  `Documentation/images` are built in (`editor-core/build.rs`, `manual::picture`; the `image`
+  crate's `webp` feature), each at most the column's width with its caption, decoded once in
+  view, a click shows it at full size. Tests `every_picture_the_manual_shows_is_built_in_and_decodes`,
+  `the_manuals_pictures_are_shown_as_they_come_into_view`.
+
   **Verify.** Each tour followed on a fresh project by `egui_kittest`, ending with a play-test
   that starts. F1 from five places opens the right chapter. A broken reference fixed from the
   Problems panel.
@@ -3159,7 +3188,12 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   2026-11-28 for agents that take one task a session: the rules, how this code base does
   things, and each open row below as a task with what to read, what to do and how to check it).
 
-  **Progress.** **Agent tools for packs and sources** (2026-11-28; `editor-core/src/mcp/
+  **Progress.** **The first run of every platform job** (2026-11-28, manual CI run 46186386109 on
+  `46b13a5`): the release builds for Linux, Windows, both macOS architectures and the web, the
+  Packages job with its smoke tests, the macOS job and the signed macOS app passed. The Windows
+  test job failed on one test (a plugin's kept-aside place was said with backslashes there):
+  mended; cargo stops at the first failing test binary, so what would have run after it on
+  Windows is not known until the next run. **Agent tools for packs and sources** (2026-11-28; `editor-core/src/mcp/
   exec_packs.rs` over `packs.rs`, the reach of the `packs.*` commands): `pack_list` (installed
   packs, the sources with what each offers; `read_sources: false` fetches nothing), `pack_look`
   (a file or a source's pack: manifest, needs, what it holds and runs, new / same / differing

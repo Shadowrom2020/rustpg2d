@@ -10,7 +10,7 @@ interest you.
 
 ## Contents
 
-1. [Getting started](01-getting-started.md): install, the welcome screen, the example project, a new project, a first play-test
+1. [Getting started](01-getting-started.md): install, the home screen, the example project, a new project, a first play-test
 2. [The editor](02-the-editor.md): the window, tools and shortcuts, saving, play-testing, project files
 3. [Maps](03-maps.md): painted ground, decorations, maps from older versions, collision, structures, copy and paste, map settings
 4. [Objects and zones](04-objects-and-zones.md): placing props, characters and items, the inspector, zones, map transitions, spawners
@@ -41,10 +41,10 @@ change R(ust)PG2D itself.
 
 | Word | Meaning |
 |---|---|
-| **Project** | A folder with a game: its settings, definitions, maps, scripts, images and sounds |
+| **Project** | A game being made, kept as one file (`<name>.r2dproject`) with its settings, definitions, maps, scripts, images and sounds; a project's folder can be opened too and is turned into a project file |
 | **Map** | One area of the game world: painted ground and decorations on a grid of 32 × 32 pixel tiles |
 | **Material** | What a map's ground is painted with: grass, dirt, water… (a repeated texture) |
-| **Decoration** | A prop placed as a picture: a tree, a rock, a wall, a house |
+| **Scenery** | A prop that only stands on a map, without a name or events: a tree, a rock, a wall, a house (*decorations* in the map files) |
 | **Sprite sheet** | An image of frames for characters, props, item icons and effects |
 | **Definition** | A thing of the game with a form of its own: an item, a prop, a character, a quest… |
 | **Entity** | A definition placed on a map: a chest, a villager, a coin on the ground |

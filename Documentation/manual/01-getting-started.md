@@ -14,8 +14,18 @@ them) and the example project.
 | **Linux** x86_64 with glibc 2.34 or newer | `rustpg2d-X.Y.Z-x86_64.AppImage` | `chmod +x` the file and start it. Without FUSE, start it with `--appimage-extract-and-run`. |
 | | `rustpg2d-X.Y.Z.flatpak` | `flatpak install --user rustpg2d-X.Y.Z.flatpak`, then start *R(ust)PG2D* from the app menu or with `flatpak run io.github.Shadowrom2020.rustpg2d`. |
 
-R(ust)PG2D needs a graphics driver with OpenGL 3. In a virtual machine, turn on 3D acceleration.
-To build it yourself instead, see *Building from source* in the [README](../../README.md).
+R(ust)PG2D draws with the graphics card's own interface, and so do the games you export:
+
+| System | It needs |
+|---|---|
+| **Windows** | DirectX 12 (Windows 10 and 11 have it) or a driver with Vulkan |
+| **macOS** | Metal (every Mac that runs macOS 11 has it) |
+| **Linux** | A driver with Vulkan: Mesa 20 or newer for AMD and Intel graphics, NVIDIA's own driver |
+| **A web game** | A browser with WebGL 2 (current Firefox, Chrome, Edge and Safari) |
+
+Without one the editor and the game say so instead of starting: a computer that has only a
+software renderer gets that message too. In a virtual machine, turn on 3D acceleration. To build
+R(ust)PG2D yourself instead, see *Building from source* in the [README](../../README.md).
 
 ### The starter asset library
 
@@ -122,33 +132,39 @@ structures in your own games.
 | Setting | What it does |
 |---|---|
 | **Its name** | The game's name, shown in its window title. The project file's name follows it (e.g. `knight-tales.r2dproject`). |
-| **Kept in** | The folder the project file is made in (*Browse…*); `~/rustpg2d` at first. |
+| **Kept in** | The project file to make, with its whole path: `~/rustpg2d/<its name>.r2dproject` at first, following the name until you type another place. *Browse…* picks the folder and the file's name. |
 | **Start with the basics from the asset library** | Ground to paint with (grass, meadow, dirt, sand, water, cobblestone, flagstones, wooden floor), the *Forest* and *Rocks* scatter sets, a stone wall and a wooden fence, a hero who is the player's character, a few items (a coin, an apple, a potion, a sword, a key) and props (a chest, a sign, a barrel, a well, a boulder), and grass on the first map. Unticked, the project starts empty. |
 
-**Make it** makes the project and opens it, ready to play with **F5**: a hero on grass. What the
-0.35 wizard also asked (the player character's sex, whether players create their character, the
-pixel scale, the inventory's size, the first map's size) are settings: the *Game* and *Hero &
-party* pages, and the map's *Size* in its Inspector.
+**Make it** makes the project and opens it, ready to play with **F5**: a hero on grass. What
+else a game is (the player character's sex, whether players create their character, the pixel
+scale, the inventory's size, the first map's size) are settings you change when you like: the
+*Game* and *Hero & party* pages, and the map's *Size* in its Inspector.
 
 ## Your first ten minutes
 
-A small walk through the most important tools. Each step links to the chapter with the details.
+A small walk through the most important tools, in a new game made with the basics (above). Each
+step links to the chapter with the details. The Overview's three **guided tours** walk the same
+way with the editor pointing at each control.
 
-1. **Paint the ground.** Open the first map (*World › Maps* in the Project browser). Choose
-   **Terrain** (P) in the map's bar, pick *Dirt* in the panel on the left, switch to *Line* and
-   drag across the grass: a path with natural edges. Choose **Place** (N), *Scatter sets*, the
+1. **Paint the ground.** Open the first map, *start* (*World › Maps* in the Project browser).
+   Choose **Terrain** (P) in the map's bar, pick *Dirt* in the panel on the left, switch to *Line*
+   and drag across the grass: a path with natural edges. Choose **Place** (N), *Scatter sets*, the
    *Forest* set, and brush a wood beside it. [Maps](03-maps.md)
-2. **Place a house.** With **Place**, pick *Structures* and a house (the Library tab brings more),
-   and click on the map. [Maps › Structures](03-maps.md#structures)
-3. **Add a villager.** With **Place**, pick *Characters* and a villager, and click on the map. Esc
-   or the right button stops placing. [Objects and zones](04-objects-and-zones.md)
+2. **Place a house.** A new game has no houses yet: the asset library has dozens. Open *Asset
+   library* (in the Project browser's *Game*), find *Small cottage* among the *Structures*, tick it
+   and **Add to the project**. Back on the map, **Place**, *Structures*, the cottage, and click on
+   the map. [Maps › Structures](03-maps.md#structures)
+3. **Add a villager.** **Ctrl+N** (*New…*), *Character*, a name, and *as one of the asset library*:
+   a villager (or a farmer, a guard, a merchant) with its figure; **Create**. On the map, **Place**,
+   *Characters*, your villager, and click on the map. Esc or the right button stops placing.
+   [Characters](06-characters.md), [Objects and zones](04-objects-and-zones.md)
 4. **Make it talk.** With the **Select** tool (V), click the villager. In the Inspector on the
    right, under *Events*: **+ Add an event…** › *When the player uses it or talks to it*, then
-   **+ Add an action…** › *Dialog*, text `Welcome, {player}!`. [Events](07-events.md)
-5. **Play.** Press **F6** to play on this map where the view looks (or *Try it* in the Inspector),
+   **+ Line** in that event and type what they say: `Welcome, {player}!`. [Events](07-events.md)
+5. **Play.** Press **F6** to play on this map where the view looks (or *Try it* beside the event),
    walk to the villager and press E. The game runs in the Play tab.
-6. **Give the player something.** Add a second action to the event: *Give item*, `coin`, 10, and
-   tick *once* so it happens only the first time.
+6. **Give the player something.** Add a second action to the event: **+ Add an action…** › *Give
+   item*, `coin`, 10, and tick *Only once* under the event so it happens only the first time.
 7. **Save.** **Ctrl+S** saves everything.
 
 From here, read [The editor](02-the-editor.md) for the whole window, then whatever your game needs.

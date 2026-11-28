@@ -426,15 +426,17 @@ nothing is produced.
 
 ## Merchants
 
-Tick **Merchant** in the character form to make every copy a trader:
+To make every copy of a character a trader, open its tab and, in the form's *Gear* section,
+click **+ Add** beside **Shop** (it says *none* until then). The shop has:
 
-- an optional **shop title**;
-- the **currency** item (default `coin`);
-- the **sell rate**: what the merchant pays for the player's items, in % of the price (0 = buys
+- **Title**: the trade window's title (empty: the character's name);
+- **Currency**: the item used as money (default `coin`);
+- **Items**: the stock, each an item with a quantity (or *unlimited*) and a price (0 = the item's
+  *Value*);
+- **Sell rate**: what the merchant pays for the player's items, in % of the price (0 = buys
   nothing);
-- whether **talking opens the shop** (otherwise use the *Open shop* action, e.g. after a dialog
-  choice, or `open_shop(target)`);
-- the **stock**: items with a quantity (or *unlimited*) and a price (0 = the item's *Value*).
+- **Open on talk**: talking opens the shop (otherwise use the *Open shop* action, e.g. after a
+  dialog choice, or `open_shop(target)`).
 
 A placed character can have its own stock and prices, or become a merchant on its own (*Shop* in
 the Inspector's *Their own, instead of the definition's*). In the game, talking to a merchant runs its *Interact* triggers (a greeting) and then

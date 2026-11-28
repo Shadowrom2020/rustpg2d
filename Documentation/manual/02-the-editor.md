@@ -66,7 +66,10 @@ places ahead, and a definition deleted meanwhile is passed over.
 A map's tab shows it **isometric**, as the game does: the ground as diamonds, everything standing
 upright at its feet. Its bar holds the **tools**, what is shown (the grid, zone areas, blocked
 tiles, the light at an hour, the weather), the zoom
-and **Events graph** ([Events › The Events graph](07-events.md#the-events-graph)). On the right the
+and **Events graph** ([Events › The Events graph](07-events.md#the-events-graph)). Where the bar
+has no room for all of it (a narrow window, a large size of everything), the switches of what is
+shown move into the **Show** menu and then the zoom and the events graph into **More**: buttons
+with a small triangle, *Show* lit while a switch in it is on. On the right the
 **Outliner** lists what is on the map (characters, objects, items, scenery, zones; searched) and
 the **Inspector** under it shows what is selected, or the map itself when nothing is. The active
 tool's choices are on the left.
@@ -234,6 +237,12 @@ quests, party and bag, seen and changed), *Test setup…* and *Own window* (the 
 game's own window, as players run it: for the last check). *Own window* refuses a game runner
 built from another engine version than the editor (a build from source whose game wasn't
 rebuilt): the message line says so, and `cargo build -p rustpg2d-game` mends it.
+
+The game's own windows (the shop, the character window, the creator) are laid out for a window
+at least 720 high, as the game's window opens. A Play tab smaller than that shows the game larger
+and scaled down to fit, the way a small window of the game would show it: nothing is cut off,
+only smaller. Make the Play tab larger (or the editor's panels beside it smaller) to see it at
+its real size.
 
 ### Test-play from here
 

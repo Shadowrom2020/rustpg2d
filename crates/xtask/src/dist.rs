@@ -379,6 +379,9 @@ mod tests {
     /// editor's `.exe` of the zip (no longer the working name it had while it was being built).
     #[test]
     fn the_packages_name_the_editor() {
+        // (The desktop entries' StartupWMClass is the command: the editor's window has that app
+        // id, `eframe::run_native("rustpg2d-editor", …)` in crates/studio/src/main.rs.)
+        assert_eq!(EDITOR, "rustpg2d-editor");
         assert!(mac_info_plist("1.2.3").contains(&format!("<key>CFBundleExecutable</key>\n    <string>{EDITOR}</string>")));
         assert!(windows_readme("1.2.3").contains(&format!("Start {EDITOR}.exe")));
         assert!(windows_readme("1.2.3").contains("Start rustpg2d-editor.exe"));

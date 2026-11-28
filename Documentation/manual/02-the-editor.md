@@ -31,7 +31,7 @@ to bottom:
 - **Problems** and **History** below (see [Finding things](#finding-things) and [Saving and
   undo](#saving-and-undo)).
 - **The status bar** says what was done last, whether everything is saved, how many errors and
-  warnings the last check found, and the frames a second. A message too long for the bar ends
+  warnings the last check found (both with a project open), and the frames a second. A message too long for the bar ends
   in "…"; rest the pointer on it to read all of it.
 
 ![The Overview: the tours, the checklist to a playable game and what is in the project](../images/editor-overview.webp)
@@ -132,10 +132,14 @@ placed, a structure, a pasted region, a field of a form, a definition made, rena
 a setting, and what an AI agent did. **Ctrl+Z** and **Ctrl+Y** step through it, in whatever tab
 is in front; the **History** tab lists the steps by name, newest first. A change in a form is
 named by the definition and the field: *Small red-roofed cottage: Ridge*, *…: States, an entry
-added* (or *removed*, *moved*), *Game settings: It starts on*. What
+added* (or *removed*, *moved*), *Game settings: It starts on*; a change in a map's Inspector
+by what was changed there: *elder: Facing*, *Zone bark_well: Width*, *village: Darkness* (the
+map's own settings). What
 you type into one field is one step (until you move to another field), named once. A text field you are typing in keeps Ctrl+Z
 for its own text, and a picture being painted has its own undo while the pointer is over it.
-Renaming a definition renames it in the maps and scripts too; undoing renames it back.
+Renaming a definition renames it in the maps and scripts too, and its tab follows it; undoing
+renames it back. Deleting a definition closes its tab (undoing brings the definition back, not the
+tab).
 
 A step that changes much says what it did in a **toast** at the bottom right, for about six
 seconds (longer while the pointer rests on it; its cross closes it): a command from a menu, the
@@ -217,7 +221,8 @@ rebuilt): the message line says so, and `cargo build -p rustpg2d-game` mends it.
 
 The **test setup** holds the hero's **level** and **class**, **items** (into the bag), **flags**,
 **variables**, **quests** at a stage (or done), the **time** (hour and day; off = the project's
-start hour) and the **party**: placed characters by name, on any map, who join as companions.
+start hour; the day as the game counts it, 1 on the first day: a calendar shows *Spring 3* for
+day 3) and the **party**: placed characters by name, on any map, who join as companions.
 Every change in the window is kept at once (*Forget it* empties it); the Play tab's *State* panel
 also keeps what a running game holds as the setup (*Keep as the test setup*). It is kept per
 project in the editor's settings (not in the project). The editor writes it as

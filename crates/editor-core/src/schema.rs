@@ -738,6 +738,19 @@ pub fn reference(site: &str) -> &'static [RefKind] {
     REFERENCES.iter().chain(NOT_FOLLOWED).find(|(s, _)| *s == site).map_or(&[], |(_, kinds)| kinds)
 }
 
+/// Fields that name a character either by its name on a map (a placed character: *tilda*) or
+/// by a character definition's id: the engine takes either (a quest's giver and its talk steps'
+/// characters, `runtime/quests.rs`; *Was knocked out*). Their pickers offer the placed
+/// characters beside the definitions, and a name is missing only when neither has it. (Renames
+/// of definitions still follow them: they stay in [`REFERENCES`].)
+pub const PLACED_NAMES: &[&str] = &["QuestDef.giver", "StepGoal.Talk.character", "Cond.KnockedOut.name"];
+
+/// Whether the field at `site` takes a placed character's name as well as a definition's id
+/// ([`PLACED_NAMES`]).
+pub fn takes_placed_name(site: &str) -> bool {
+    PLACED_NAMES.contains(&site)
+}
+
 /// Ids the engine's renames don't follow (yet): the form still shows a picker there.
 #[rustfmt::skip]
 const NOT_FOLLOWED: &[(&str, &[RefKind])] = {
@@ -917,6 +930,8 @@ pub enum Names {
     /// A crafting station.
     Station,
     Emotion,
+    /// A character, prop or zone placed on a map, by its name there (a quest marker's target).
+    Placed,
 }
 
 /// The kind of name the text field at `site` holds (see [`Names`]); `None`: free text, or a
@@ -969,6 +984,7 @@ const NAMES: &[(&str, Names)] = &[
     ("Action.ChangeShape.who", Names::Target),
     ("*.station", Names::Station),
     ("Action.Emote.emotion", Names::Emotion),
+    ("QuestTarget.name", Names::Placed),
 ];
 
 /// Calls `f(site, pointer, text)` for every text in `value`, walking it with its schema: the
@@ -1379,6 +1395,18 @@ mod tests {
             }
         }
         found
+    }
+
+    #[test]
+    fn placed_names_are_character_references() {
+        // (A field taking a placed character's name also takes a definition's id: its picker is
+        // the definitions' with the placed characters beside them.)
+        for site in PLACED_NAMES {
+            assert_eq!(reference(site), &[RefKind::Character], "{site}");
+            assert!(takes_placed_name(site));
+        }
+        assert!(!takes_placed_name("ProjectConfig.player") && !takes_placed_name("Cond.Defeated.character"));
+        assert_eq!(names("QuestTarget.name", "name"), Some(Names::Placed));
     }
 
     #[test]

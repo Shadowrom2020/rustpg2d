@@ -145,6 +145,7 @@ impl Workspace {
         }
         self.meta_renamed(kind, old, new);
         self.db_hist.record(Extra::Rename { kind, old: old.to_string(), new: new.to_string() });
+        self.gone.push((kind, old.to_string(), Some(new.to_string())));
         Ok(msg)
     }
 

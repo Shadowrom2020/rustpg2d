@@ -1130,6 +1130,7 @@ impl MapView {
                 let changed = crate::form::sections_ui(ui, &mut cx, schema::map_settings(), &mut value, schema::MAP_SECTIONS);
                 crate::sheet::set_tryable(ui.ctx(), false);
                 let tried = crate::sheet::take_tried(ui.ctx());
+                let said = cx.said.words().map(str::to_string);
                 for ask in cx.asks {
                     match ask {
                         crate::form::Ask::Open(RefKind::Map, map) => p.asks.push(Ask::OpenMap(map)),
@@ -1141,6 +1142,9 @@ impl MapView {
                     self.try_event(p, Selection::None, on);
                 }
                 if changed {
+                    // (Named as the definitions' forms name theirs: *village: Darkness*.)
+                    let step = p.ws.object_step_name(Selection::None, said.as_deref());
+                    p.ws.begin(&step);
                     self.pending = p.ws.set_map_settings_value(value.clone()).err().map(|e| (Selection::None, value, e));
                 }
                 if let Some((_, _, why)) = self.pending.as_ref().filter(|(s, ..)| *s == Selection::None) {
@@ -1341,6 +1345,7 @@ impl MapView {
                 crate::tourpanel::set_scope(ui.ctx(), "");
                 crate::sheet::set_tryable(ui.ctx(), false);
                 let tried = crate::sheet::take_tried(ui.ctx());
+                let said = cx.said.words().map(str::to_string);
                 for ask in cx.asks {
                     match ask {
                         crate::form::Ask::Open(RefKind::Map, map) => p.asks.push(Ask::OpenMap(map)),
@@ -1353,6 +1358,9 @@ impl MapView {
                 }
                 if changed {
                     p.ws.open_map(name);
+                    // (Named as the definitions' forms name theirs: *elder: Facing*.)
+                    let step = p.ws.object_step_name(one, said.as_deref().or(state_changed.then_some("State")));
+                    p.ws.begin(&step);
                     let r = match one {
                         Selection::Entity(uid) => p.ws.set_entity_value(uid, value.clone()),
                         Selection::Zone(uid) => p.ws.set_zone_value(uid, value.clone()),
@@ -3191,7 +3199,7 @@ mod ui_tests {
         h.run();
         let now = h.state().ws.doc.as_ref().unwrap().map.entity(uid).unwrap().name.clone();
         assert!(now.contains("_1") && now != "elder", "{now}");
-        assert!(h.state().ws.timeline.done.last().unwrap().label.starts_with("Change "));
+        assert_eq!(h.state().ws.timeline.done.last().unwrap().label, "elder: Name", "named as a definition's form names its steps");
         // The definition is one click away.
         h.get_by_label("Edit definition").click();
         h.run();
@@ -3344,6 +3352,29 @@ mod ui_tests {
     }
 
     #[test]
+    fn the_inspectors_steps_are_named_by_what_changed() {
+        let mut h = village("step-names");
+        h.run();
+        let last = |h: &Harness<'static, State>| h.state().ws.timeline.done.last().map(|c| c.label.clone()).unwrap_or_default();
+        // The map's settings (nothing selected): the map's name and the field.
+        h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Fog").click();
+        h.run();
+        h.run();
+        assert_eq!(last(&h), "village: Fog");
+        // A zone: "Zone", its name, the field.
+        let zone = h.state().ws.doc.as_ref().unwrap().map.zones[0].clone();
+        h.state_mut().view.sel = vec![Selection::Zone(zone.uid)];
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::SpinButton, "Width").set_value_accesskit((zone.w + 1) as f64);
+        h.run();
+        h.run();
+        assert_eq!(h.state().ws.doc.as_ref().unwrap().map.zones[0].w, zone.w + 1);
+        assert_eq!(last(&h), format!("Zone {}: Width", zone.name));
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn an_event_added_in_the_inspector_is_a_step_of_the_map() {
         let mut h = village("events");
         h.run();
@@ -3363,7 +3394,7 @@ mod ui_tests {
         let now = triggers(&h);
         assert_eq!(now.len(), before.len() + 1);
         assert_eq!(now.last().unwrap().on, rustpg2d_engine::events::TriggerOn::Defeat);
-        assert!(h.state().ws.timeline.done.last().unwrap().label.starts_with("Change "));
+        assert_eq!(h.state().ws.timeline.done.last().unwrap().label, "guard: Triggers");
         // An action from the palette; undone twice, the guard is as it was.
         // (Its own event is open too: the new one's list is the last.)
         h.query_all_by_label("+ Add an action…").last().unwrap().scroll_to_me();

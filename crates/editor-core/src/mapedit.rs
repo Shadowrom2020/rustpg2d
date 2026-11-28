@@ -590,6 +590,23 @@ impl Workspace {
         map.entities.iter().find(|e| e.name == name).map(|e| Selection::Entity(e.uid)).or_else(|| map.zones.iter().find(|z| z.name == name).map(|z| Selection::Zone(z.uid)))
     }
 
+    /// The name of the step a change made in the Inspector's form is, as a definition's form
+    /// names its own (*elder: Facing*, *Zone bark_well: Lines, an entry added*, *village:
+    /// Darkness* for the map's settings): `what` is what the form said changed (none: *Change
+    /// elder*). Named before the change: a new name typed is a change of the old one.
+    pub fn object_step_name(&self, sel: Selection, what: Option<&str>) -> String {
+        let map = self.doc.as_ref().map_or_else(String::new, |d| d.map.name.clone());
+        let (who, plain) = match sel {
+            Selection::Zone(_) => (format!("Zone {}", self.describe_object(sel)), format!("Change zone {}", self.describe_object(sel))),
+            Selection::None => (map, "Change the map's settings".to_string()),
+            _ => (self.describe_object(sel), format!("Change {}", self.describe_object(sel))),
+        };
+        match what.filter(|w| !w.trim().is_empty()) {
+            Some(what) => format!("{who}: {what}"),
+            None => plain,
+        }
+    }
+
     /// A placed object as data (how the Inspector's form sees it).
     pub fn entity_value(&self, uid: u32) -> Option<Value> {
         self.doc.as_ref()?.map.entity(uid).and_then(|e| serde_json::to_value(e).ok())

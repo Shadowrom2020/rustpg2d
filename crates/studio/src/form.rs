@@ -118,6 +118,7 @@ impl Cx<'_> {
             Names::Target => r.targets.iter().chain(&r.entity_names).cloned().collect(),
             Names::Station => r.stations.clone(),
             Names::Emotion => r.emotions.clone(),
+            Names::Placed => r.entity_names.iter().chain(&r.zone_names).cloned().collect(),
         };
         let mut seen = std::collections::HashSet::new();
         list.retain(|n| !n.is_empty() && seen.insert(n.clone()));
@@ -127,6 +128,15 @@ impl Cx<'_> {
     /// The kind and name of `id` among `kinds`.
     fn find(&self, kinds: &[RefKind], id: &str) -> Option<(RefKind, String)> {
         kinds.iter().find_map(|k| self.ids(*k).into_iter().find(|(i, _)| i == id).map(|(_, name)| (*k, name)))
+    }
+
+    /// The characters placed on the project's maps: (their name there, their definition), each
+    /// name once.
+    fn placed(&self) -> Vec<(String, String)> {
+        let mut list: Vec<(String, String)> = self.refs.map(|r| r.placed_characters.clone()).unwrap_or_default();
+        list.retain(|(name, _)| !name.trim().is_empty());
+        list.dedup_by(|a, b| a.0 == b.0);
+        list
     }
 }
 
@@ -390,11 +400,21 @@ fn color(ui: &mut egui::Ui, s: &mut String, by: egui::Id) -> bool {
 /// The picker of an id of `kinds`: what it names now (missing ones in red), a searchable list,
 /// *none*, a new one, and a link to what it names.
 pub(crate) fn picker(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], s: &mut String, by: egui::Id) -> bool {
+    pick(ui, cx, kinds, false, s, by)
+}
+
+/// [`picker`]; `placed`: the field also takes a character placed on a map by its name there
+/// (`schema::PLACED_NAMES`): those are offered first, and such a name isn't missing.
+fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, s: &mut String, by: egui::Id) -> bool {
     let known = cx.find(kinds, s);
+    let placed = if placed { cx.placed() } else { Vec::new() };
+    // (A definition's id goes first: the engine finds a placed name or a definition, either.)
+    let on_map = known.is_none().then(|| placed.iter().find(|(name, _)| name == s).map(|(_, def)| def.clone())).flatten();
     let text: egui::WidgetText = match (&known, s.is_empty()) {
         (_, true) => egui::RichText::new("none").weak().into(),
         (Some((_, name)), _) if name != s => format!("{name}  ({s})").into(),
         (Some(_), _) => s.clone().into(),
+        (None, _) if on_map.is_some() => format!("{s}  (placed, {})", on_map.as_deref().unwrap_or_default()).into(),
         (None, _) => egui::RichText::new(format!("{s}  (missing)")).color(ui.visuals().error_fg_color).into(),
     };
     let mut changed = false;
@@ -411,10 +431,23 @@ pub(crate) fn picker(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], s: &mut 
         if ui.selectable_label(s.is_empty(), egui::RichText::new("none").weak()).clicked() {
             pick = Some(String::new());
         }
+        // Characters placed on the maps, by their name there.
+        let hits: Vec<&(String, String)> = placed.iter().filter(|(name, def)| f.is_empty() || name.to_lowercase().contains(&f) || def.to_lowercase().contains(&f)).collect();
+        if !hits.is_empty() {
+            ui.weak("Placed on a map");
+            for (name, def) in hits.iter().take(MAX_PICKS) {
+                if ui.selectable_label(name == s, format!("{name}  (placed, {def})")).clicked() {
+                    pick = Some(name.clone());
+                }
+            }
+            if hits.len() > MAX_PICKS {
+                ui.weak(format!("… {} more: type to find them", hits.len() - MAX_PICKS));
+            }
+        }
         for kind in kinds {
             let all = cx.ids(*kind);
             let hits: Vec<&(String, String)> = all.iter().filter(|(id, name)| f.is_empty() || id.to_lowercase().contains(&f) || name.to_lowercase().contains(&f)).collect();
-            if kinds.len() > 1 {
+            if kinds.len() > 1 || !placed.is_empty() {
                 ui.weak(crate::shell::plural(kind.label()));
             }
             let pictures = crate::thumbs::has_pictures(*kind) && cx.pictures.is_some();
@@ -456,6 +489,10 @@ pub(crate) fn picker(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], s: &mut 
     if let Some((kind, _)) = known.filter(|(k, _)| *k != RefKind::Skill) {
         if ui.small_button("Open").on_hover_text(format!("Open this {} in a tab", crate::shell::lower(kind.label()))).clicked() {
             cx.asks.push(Ask::Open(kind, s.clone()));
+        }
+    } else if let Some(def) = on_map.filter(|d| cx.find(&[RefKind::Character], d).is_some()) {
+        if ui.small_button("Open").on_hover_text("Open its character in a tab").clicked() {
+            cx.asks.push(Ask::Open(RefKind::Character, def));
         }
     }
     changed
@@ -590,7 +627,7 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
             let Value::String(s) = v else { return false };
             let key = site.rsplit('.').next().unwrap_or("");
             if !kinds.is_empty() {
-                picker(ui, cx, kinds, s, by)
+                pick(ui, cx, kinds, schema::takes_placed_name(site), s, by)
             } else if let Some(names) = schema::names(site, key) {
                 named(ui, &cx.names(names), s, by)
             } else if let Some((folder, files, exts)) = schema::file_field(site).filter(|_| !cx.compact) {
@@ -1396,6 +1433,44 @@ mod ui_tests {
 
     fn steps(h: &Harness<Shop>) -> Vec<String> {
         h.state().ws.timeline.done.iter().map(|c| c.label.clone()).collect()
+    }
+
+    #[test]
+    fn a_quests_giver_is_a_placed_character_or_a_definition() {
+        struct Quest {
+            value: Value,
+            lists: Vec<(RefKind, Vec<(String, String)>)>,
+            refs: editor_core::refs::Refs,
+        }
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
+        let db = rustpg2d_engine::project::Project::load(&dir).unwrap().db;
+        let lists: Vec<(RefKind, Vec<(String, String)>)> = RefKind::ALL.iter().map(|k| (*k, editor_core::defs::list(&db, *k))).collect();
+        let value = serde_json::to_value(db.quests.iter().find(|q| q.id == "pest_control").unwrap()).unwrap();
+        assert_eq!(value["giver"], "tilda", "the example's quest is given by Tilda, placed on the shop's map");
+        // (The names on the maps, as the workspace gathers them: sorted by name.)
+        let refs = editor_core::refs::Refs { placed_characters: vec![("mira".into(), "villager".into()), ("tilda".into(), "merchant_f".into())], ..Default::default() };
+        let mut h = Harness::builder().with_size(egui::vec2(900.0, 4000.0)).build_ui_state(
+            |ui, s: &mut Quest| {
+                let mut cx = Cx { lists: &s.lists, maps: &[], show_all: false, compact: false, pictures: None, refs: Some(&s.refs), asks: Vec::new(), said: Default::default() };
+                definition_ui(ui, &mut cx, schema::of_kind(RefKind::Quest).unwrap(), &mut s.value);
+            },
+            Quest { value, lists, refs },
+        );
+        h.run();
+        // A placed name: not missing, said where it comes from, its character a click away.
+        assert!(h.query_all_by_value("tilda  (missing)").next().is_none(), "the giver tilda is placed on a map");
+        assert!(h.query_all_by_value("tilda  (placed, merchant_f)").next().is_some());
+        // The list offers the placed characters first, then the definitions.
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Giver").click();
+        h.run();
+        assert!(h.query_all_by_label("Placed on a map").next().is_some() && h.query_all_by_label("Characters").next().is_some());
+        h.get_by_label("mira  (placed, villager)").click();
+        h.run();
+        assert_eq!(h.state().value["giver"], "mira");
+        // A definition's id is taken as before; a name nothing has is missing.
+        h.state_mut().value["giver"] = "nobody".into();
+        h.run();
+        assert!(h.query_all_by_value("nobody  (missing)").next().is_some());
     }
 
     #[test]

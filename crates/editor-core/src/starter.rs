@@ -8,8 +8,12 @@
 //! 3. the pack installed in `<data>/rustpg2d/starter/` (the folder beside the asset library);
 //! 4. a development build: the folder in the source tree it was built from, when it is there.
 //!
-//! *Assets › Starter asset library…* (the starter library window) downloads the pack of the editor's own
-//! version from the GitHub release (checked against its `SHA256SUMS`) or installs one from a file.
+//! The Library tab's packs (`crates/studio/src/packspage.rs`) offer it while it isn't an installed
+//! pack yet: *Take the one this editor has* ([`as_file`]: the one found above, as a pack file) or
+//! *Download it* ([`fetch`]: the pack of the editor's own version from the GitHub release, checked
+//! against its `SHA256SUMS`); either is shown as a pack first and installed into the asset
+//! library like any other (`crate::packs`), then kept up to date there. A starter library file
+//! picked with *From a file…* is read as a pack too.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -158,9 +162,10 @@ pub fn open_library(dir: &Path) -> Result<Project> {
     library::open_library(dir, files.as_deref().map(|f| f as &LibraryFiles))
 }
 
-/// Installs the starter library file `bytes` (checked first) as the editor's starter library.
-/// Returns its version. (The asset library gets its new assets from [`apply_to_library`], on the
-/// main thread.)
+/// Installs the starter library file `bytes` (checked first) as the editor's starter library
+/// (`starter/` beside the asset library, found as step 3 above). Returns its version. (The asset
+/// library gets its new assets from [`apply_to_library`], on the main thread.) 0.35's starter
+/// library window did this; the Library tab installs the starter library as a pack instead.
 pub fn install(bytes: &[u8]) -> Result<String> {
     let pack = StarterPack::from_bytes(bytes)?;
     pack.check_format()?;
@@ -177,8 +182,9 @@ pub fn install(bytes: &[u8]) -> Result<String> {
     Ok(pack.version)
 }
 
-/// After installing: the asset library gets the assets it doesn't have yet (a new library is
-/// filled with all of them); changed ones wait for *Update asset library*.
+/// After [`install`]: the asset library gets the assets it doesn't have yet (a new library is
+/// filled with all of them); changed ones wait for an update (the Library tab's packs, since
+/// 0.36; 0.35's *Update asset library*).
 pub fn apply_to_library() -> Result<()> {
     open_library(&library::library_dir()).map(|_| ())
 }
@@ -191,7 +197,8 @@ fn release_url(version: &str) -> String {
     }
 }
 
-/// A download in progress (on its own thread).
+/// A download and [`install`] in progress (on its own thread): 0.35's starter library window;
+/// the Library tab fetches with [`fetch`] and installs the result as a pack.
 pub struct Download {
     progress: Arc<Mutex<(u64, u64)>>,
     result: std::sync::mpsc::Receiver<Result<String>>,

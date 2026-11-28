@@ -8,6 +8,7 @@
 //! TEXT` / `pick N`, `field KIND ID /POINTER VALUE` = a form's field, `setting /POINTER VALUE` = one
 //! of the game's settings, `key NAME` = a key for the
 //! game, `pause` / `resume`, `quit`; the window's own input: `click X Y [ctrl]`, `hover X Y`, `drag X1 Y1 X2 Y2`, `wheel DY`,
+//! `clickon LABEL… [#K] [ctrl|right]` / `hoveron LABEL… [#K]` = a control by its name, `where LABEL…`, `labels [TEXT]` (`labels.rs`),
 //! `type TEXT`, `press KEY` (egui's key names: Enter, Escape, Tab, ArrowDown…), `size W H`,
 //! `allfields on|off`, `new [KIND]` = the New… gallery; the map view by tiles: `mapclick`, `mapdrag`,
 //! `maphover`, `mapview`, `maptool`, `mapopt`, `mapplace`, `mapzone`, `mapselect`, `mapact`, `mapshot`; any other line
@@ -24,6 +25,7 @@ mod graphview;
 mod helpview;
 mod itemshop;
 mod keys;
+mod labels;
 mod langpage;
 mod layout;
 mod librarypage;
@@ -69,12 +71,29 @@ struct Script {
     /// Input the script makes, a batch a frame (a click is a press, then a release).
     input: VecDeque<Vec<egui::Event>>,
     pointer: egui::Pos2,
+    /// Frames since the last of that input was taken in.
+    settled: u32,
 }
 
 impl Script {
+    /// The pointer moved to `pos`, and a click there when `click` (`how`: `ctrl` = with Ctrl
+    /// held, `right` = the other button).
+    fn pointer_at(&mut self, pos: egui::Pos2, click: bool, how: &str) {
+        self.pointer = pos;
+        let modifiers = if click && how == "ctrl" { egui::Modifiers::COMMAND | egui::Modifiers::CTRL } else { egui::Modifiers::NONE };
+        self.input.push_back(vec![egui::Event::ModifiersChanged(modifiers), egui::Event::PointerMoved(pos)]);
+        if click {
+            let which = if how == "right" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
+            let button = |pressed| egui::Event::PointerButton { pos, button: which, pressed, modifiers };
+            self.input.push_back(vec![button(true)]);
+            self.input.push_back(vec![button(false)]);
+            self.input.push_back(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+        }
+    }
+
     fn from_env() -> Script {
         let text = std::env::var("RUSTPG2D_STUDIO_SCRIPT").unwrap_or_default();
-        Script { cmds: text.split(';').map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>()).filter(|c| !c.is_empty()).collect(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO }
+        Script { cmds: text.split(';').map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>()).filter(|c| !c.is_empty()).collect(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0 }
     }
 }
 
@@ -107,14 +126,26 @@ impl Studio {
         let mut shell = shell::Shell::open(project_dir, start);
         shell.ws.looking_at = "the overview".into();
         shell.started();
-        Studio { shell, script: Script::from_env(), frames: 0, fps_time: 0.0, fps: 0.0, closing: false, window_shots: std::sync::mpsc::channel() }
+        let script = Script::from_env();
+        // (A scripted run finds controls by their names: `clickon`, `where`, `labels`.)
+        if !script.cmds.is_empty() {
+            labels::start(&cc.egui_ctx);
+        }
+        Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, closing: false, window_shots: std::sync::mpsc::channel() }
     }
 
     fn run_script(&mut self, ctx: &egui::Context, dt: f32) {
         self.script.wait -= dt;
+        self.script.settled = if self.script.input.is_empty() { self.script.settled.saturating_add(1) } else { 0 };
         // (Input the script made is taken in first: a batch a frame.)
         while self.script.wait <= 0.0 && self.script.input.is_empty() {
             let Some(cmd) = self.script.cmds.pop_front() else { return };
+            // (Controls are found by name in what the last frame drew: after the script's own
+            // input, a frame more, so a click's effect has been drawn.)
+            if matches!(cmd[0].as_str(), "clickon" | "hoveron" | "where" | "labels") && self.script.settled < 2 {
+                self.script.cmds.push_front(cmd);
+                return;
+            }
             let arg = |i: usize| cmd.get(i).map(String::as_str).unwrap_or("");
             match arg(0) {
                 "wait" => self.script.wait = arg(1).parse().unwrap_or(1.0),
@@ -527,19 +558,44 @@ impl Studio {
                     None => println!("[script] no game is running"),
                 },
                 // The window's own input, as a mouse and a keyboard would make it.
+                // (`click X Y ctrl`: with Ctrl held; `click X Y right`: the other button, for menus.)
                 "click" | "hover" => {
                     let pos = egui::pos2(arg(1).parse().unwrap_or(0.0), arg(2).parse().unwrap_or(0.0));
-                    self.script.pointer = pos;
-                    // (`click X Y ctrl`: with Ctrl held.)
-                    let modifiers = if arg(0) == "click" && arg(3) == "ctrl" { egui::Modifiers::COMMAND | egui::Modifiers::CTRL } else { egui::Modifiers::NONE };
-                    self.script.input.push_back(vec![egui::Event::ModifiersChanged(modifiers), egui::Event::PointerMoved(pos)]);
-                    if arg(0) == "click" {
-                        // (`click X Y right`: the other button, for menus.)
-                        let which = if arg(3) == "right" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
-                        let button = |pressed| egui::Event::PointerButton { pos, button: which, pressed, modifiers };
-                        self.script.input.push_back(vec![button(true)]);
-                        self.script.input.push_back(vec![button(false)]);
-                        self.script.input.push_back(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+                    self.script.pointer_at(pos, arg(0) == "click", arg(3));
+                }
+                // A control by its name (its accessible name or text, as the UI tests find it):
+                // `clickon LABEL… [#K] [ctrl|right]`, `hoveron LABEL… [#K]` (the K-th of several,
+                // in reading order).
+                "clickon" | "hoveron" => {
+                    let controls = labels::on_screen(ctx);
+                    let (words, how) = labels::how(&controls, &cmd[1..]);
+                    match labels::pick(&controls, words) {
+                        Ok(c) => {
+                            println!("[{}] {}", arg(0), c.describe());
+                            self.script.pointer_at(c.rect.center(), arg(0) == "clickon", how);
+                        }
+                        Err(e) => println!("[{}] {e}", arg(0)),
+                    }
+                }
+                // `where LABEL…`: every control of that name with its place; `labels [TEXT]`: the
+                // named controls on screen (those whose name or value has TEXT).
+                "where" => {
+                    let controls = labels::on_screen(ctx);
+                    let found = labels::matching(&controls, &cmd[1..].join(" "));
+                    if found.is_empty() {
+                        println!("[where] no control on screen is called \"{}\"", cmd[1..].join(" "));
+                    }
+                    for c in found {
+                        println!("[where] {}", c.describe());
+                    }
+                }
+                "labels" => {
+                    let text = cmd[1..].join(" ").to_lowercase();
+                    let controls = labels::on_screen(ctx);
+                    let shown: Vec<&labels::Control> = controls.iter().filter(|c| text.is_empty() || c.name.to_lowercase().contains(&text) || c.value.to_lowercase().contains(&text)).collect();
+                    println!("[labels] {} of {} named controls on screen", shown.len(), controls.len());
+                    for c in shown {
+                        println!("[labels] {}", c.describe());
                     }
                 }
                 // A drag across the window: `drag X1 Y1 X2 Y2` (pressed at the first place, let go at the second).
@@ -696,6 +752,8 @@ fn headless(project: PathBuf, port: u16, seconds: Option<f64>) -> std::process::
     while seconds.is_none_or(|s| started.elapsed().as_secs_f64() < s) {
         ws.mcp_drain();
         ws.mcp_answer_shots(None);
+        // (No tabs to follow what was renamed or deleted.)
+        ws.gone.clear();
         let now = started.elapsed().as_secs_f64();
         if now - last_tick > 1.0 {
             last_tick = now;
@@ -759,6 +817,7 @@ fn window(args: &[String]) -> eframe::Result {
     };
     // The name is the window's app id (Wayland) / class (X11): the command's name, as the AppImage's
     // desktop entry is named (`rustpg2d-editor.desktop`), so the desktop groups the window with it.
-    // (The Flatpak's entry is named by its id; a desktop tells a Flatpak's windows by their sandbox.)
+    // (The Flatpak's entry is named by its id: its `StartupWMClass=rustpg2d-editor` ties the window
+    // to it, as the AppImage's does; crates/packaging's desktop_entry.)
     eframe::run_native("rustpg2d-editor", options, Box::new(move |cc| Ok(Box::new(Studio::new(cc, project_dir, start)))))
 }

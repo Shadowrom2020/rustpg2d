@@ -26,7 +26,9 @@ pub struct TestSetup {
     pub vars: Vec<(String, i64)>,
     /// Quests started: (quest id, stage, completed).
     pub quests: Vec<(String, u32, bool)>,
-    /// The hour (None = the project's start hour) and the day.
+    /// The hour (None = the project's start hour) and the day, as the engine counts it: days
+    /// passed since the game began (0 = the first day; [`TestSetup::calendar_day`] is the day as
+    /// the creator reads it).
     pub hour: Option<f32>,
     pub day: u32,
     /// Party members: names of placed characters (on any map) who join as companions.
@@ -34,8 +36,20 @@ pub struct TestSetup {
 }
 
 impl TestSetup {
+    /// The day as the game's calendar names it (the calendar plugin's *Spring 1* on the first
+    /// day): the window's field and `testsetup day N`. The engine counts days passed (`day()`
+    /// is 0 on the first day), so this is one more than [`TestSetup::day`].
+    pub fn calendar_day(&self) -> u32 {
+        self.day.saturating_add(1)
+    }
+
+    /// Sets the day by the calendar's count (1 = the first day; 0 is taken as 1).
+    pub fn set_calendar_day(&mut self, day: u32) {
+        self.day = day.saturating_sub(1);
+    }
+
     /// For `status` (`testsetup=`): level/class, then counts (the day as the window's field
-    /// shows it: from 1).
+    /// shows it: the calendar's, from 1).
     pub fn summary(&self) -> String {
         format!(
             "L{}{}:items{}:flags{}:vars{}:quests{}:party{}{}",
@@ -46,7 +60,7 @@ impl TestSetup {
             self.vars.len(),
             self.quests.len(),
             self.party.len(),
-            self.hour.map_or(String::new(), |h| format!("@{h:.1}h/d{}", self.day.max(1))),
+            self.hour.map_or(String::new(), |h| format!("@{h:.1}h/d{}", self.calendar_day())),
         )
     }
 }
@@ -194,6 +208,23 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_day_is_the_calendars_and_stored_as_days_passed() {
+        let mut s = TestSetup { hour: Some(9.0), ..Default::default() };
+        // A new setup starts on the first day, which the engine counts as 0 days passed.
+        assert_eq!((s.day, s.calendar_day()), (0, 1));
+        assert!(s.summary().ends_with("@9.0h/d1"), "{}", s.summary());
+        s.set_calendar_day(3);
+        assert_eq!((s.day, s.calendar_day()), (2, 3));
+        assert!(s.summary().ends_with("@9.0h/d3"), "{}", s.summary());
+        // Never before the first day.
+        s.set_calendar_day(0);
+        assert_eq!((s.day, s.calendar_day()), (0, 1));
+        // A running game on its third day (two days passed) gives the setup of day 3.
+        let w = WorldState { day: 2, ..Default::default() };
+        assert_eq!(TestSetup::of(&w).calendar_day(), 3);
+    }
 
     #[test]
     fn a_crafted_save_has_the_setup_and_finds_the_party() {

@@ -2,32 +2,34 @@
 tab kind:item
 wait 2
 # Table view; Columns: Description off, Cost (copper) and Weight on
-click 745 65
+clickon Table
 wait 1
-click 360 208
+clickon Columns
 wait 0.5
-click 341 258
+# (the menu's box: after the column's header)
+clickon Description #2
 wait 0.5
-click 360 208
+clickon Columns
 wait 0.5
-click 341 557
+clickon Cost (copper)
 wait 0.5
-click 360 208
+clickon Columns
 wait 0.5
-hover 400 500
+# (the menu scrolled to its last boxes)
+hoveron Teaches
 wheel -200
 wait 0.5
-click 341 506
+clickon Weight
 wait 0.5
-# sorted by cost, the dearest first
-click 1133 232
+# sorted by cost, the dearest first (the column's header: the first of that name)
+clickon Cost (copper) #1
 wait 0.5
-click 1133 232
+clickon Cost (copper) #1
 wait 0.5
 # three rows chosen
-click 335 266
-click 335 291 ctrl
-click 335 316 ctrl
+clickon Choose ring-of-protection
+clickon Choose plate-armor ctrl
+clickon Choose half-plate-armor ctrl
 wait 0.5
 hover 1500 880
 wait 1

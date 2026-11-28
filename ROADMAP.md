@@ -839,6 +839,17 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   (egui_dock's disabled *close all tabs* cross is drawn transparent); started without a project
   the window has no Problems / History panel: it comes with the first project. Tests
   `counts_of_a_kind_read_as_words`, `the_problems_and_history_panel_comes_with_a_project`.
+  **2026-11-28:** a definition's tab follows its rename (and back with the rename's undo) and
+  closes when the definition is deleted (an undo that brings it back doesn't open it again; a
+  map's tab and its events graph follow a map's rename too): the workspace notes what was
+  renamed or deleted (`Workspace::gone`, also an agent's `delete_def`), the window's tabs follow
+  once a frame and after each command. A tab whose definition went another way (its file
+  changed outside) still says *… is gone (renamed or deleted)*. Without a project the status
+  bar shows neither the problems' counts nor *saved*. Tests
+  `a_definitions_tab_follows_its_rename_and_closes_when_it_is_deleted`,
+  `the_status_bar_counts_problems_and_says_saved_only_with_a_project`; in the window
+  `edit.rename item bread loaf` left the tab `def:item:loaf`, `defs.delete item potion force`
+  closed its tab and `edit.undo` didn't open it; `project close` left only the fps.
 
   **Decided while building.**
   - The new editor grows in `crates/studio` (the old one keeps `crates/editor`, with the
@@ -1060,6 +1071,16 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   label that is a phrase read badly before *changed*). Tests
   `a_change_in_a_form_is_named_in_the_history_by_its_definition_and_field` and the prop
   workshop's updated; `summaries` pins the stops' and patrols' titles.
+  **2026-11-28:** a quest's *Giver* showed the example's `tilda` in red as *(missing)*: the
+  engine takes a placed character's name there as well as a character definition's id
+  (`runtime/quests.rs`), the form took only ids. `schema::PLACED_NAMES` (a quest's giver, a talk
+  step's character, *Was knocked out*'s name) offers the characters placed on the project's maps
+  first (*tilda  (placed, merchant_f)*, *Open* goes to its character), then the definitions; a
+  name is missing only when neither has it. A quest marker's target (`QuestTarget.name`) offers
+  the names placed on the maps, characters, props and zones (`Names::Placed`). Renames still
+  follow the three as definition ids. Tests `a_quests_giver_is_a_placed_character_or_a_definition`,
+  `placed_names_are_character_references`; in the window `tab def:quest:pest_control` shows
+  *tilda  (placed, merchant_f)* and its list *Placed on a map* (ansel, bakery_cat…).
 
   **Decided while building.**
   - *The shape is derived, not written.* A hand-written table per kind would repeat ~300 types
@@ -1422,6 +1443,17 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   at bench_west*, *20:30 at guest_bed in house*), a patrol by its waypoints (*4 waypoints ·
   Ping pong*). The World view cuts a card's name to the card's width (whole on hover) and
   leaves out the size below it when, zoomed out, the cards lie too close for both.
+  **2026-11-28:** the Inspector's changes are steps named as the definitions' forms name
+  theirs: *elder: Facing*, *Zone bark_well: Width*, *village: Darkness* (the map's settings),
+  *guard: Triggers* (`Workspace::object_step_name`; named before the change, so a new name typed
+  is a change of the old one). *Test setup…*'s day is the calendar's as the game shows it (the
+  calendar plugin's *Spring 1* on the first day): the window's field, `testsetup day N` and the
+  summary show the engine's days passed + 1 and store N - 1 (`TestSetup::calendar_day`); the
+  line above (*from 1*) showed 0 and 1 both as day 1. Tests
+  `the_inspectors_steps_are_named_by_what_changed`, the Outliner's and the event's tests updated,
+  `the_day_is_the_calendars_and_stored_as_days_passed`; in the window the History read *village:
+  Darkness*, *Zone bark_well: Width*, *elder: Facing* after those three changes (made with
+  `clickon`), and a test-play from a setup of day 3 had `day=2` and the HUD's *Windday, Spring 3*.
 
   **Decided while building.**
   - **The world is drawn by the engine, the editor's marks by both.** What lies on the ground
@@ -2561,6 +2593,10 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   folded away, packs as cards with their preview pictures; and
   of the tab: pictures of the library's assets, tags and filters, dragging onto a map, the
   starter library's installing and updating from the window.
+  **2026-11-28:** `editor-core/src/starter.rs`'s comments say where the starter library is
+  taken now (the Library tab's packs: *Take the one this editor has*, *Download it*, a file)
+  instead of 0.35's *Assets › Starter asset library…* window; its `install` / `Download` are
+  that window's and unused now.
 
   **Decided.** Packs keep the extension `.r2dpack` (the maintainer, 2026-11-28): one name for
   the new format and 0.35's asset packages; the file itself says which it is
@@ -3190,12 +3226,30 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `architecture.md` too; chapter 1's install table names the right download now. All of it:
   1 037 files changed, about 330 insertions and 61 551 deletions (most of them the deletion; the move is
   892 renames).
+  **2026-11-28:** the editor script finds controls by their label through the accessibility
+  tree, in the live program: `clickon LABEL… [#K] [ctrl|right]`, `hoveron`, `where LABEL…`,
+  `labels [TEXT]` (`studio/src/labels.rs`). A scripted run switches egui's AccessKit tree on and
+  an egui plugin (`output_hook`) keeps each frame's named nodes; their places come from egui's
+  record of the widgets (`read_response`: clipped to what shows, a canvas's places turned into
+  the window's, so the events graph's cards are found where they are drawn). Exact name first,
+  else the one whose name starts with it; of a field and its row's label the field, of a greyed
+  out control and another the other; several: refused with their places, `#K` picks one.
+  `scripts/studio/manual-shots/headc.txt` (the head of 13 of them) and `dbtable.txt` click by
+  label, with the same pictures (`dbtable` now has the three rows chosen it meant to; the old
+  coordinates chose one); `testsetup.txt`'s click on the map has no label and stays. Found on
+  the way: `manual-shots/run.sh` looked for the repository one folder too high. Test
+  `labels::tests::a_control_is_found_by_its_name_exactly_then_by_its_start_then_by_number`; in
+  the window `clickon Terrain` on a map tab gave `[mapview] … tool=terrain`, `clickon Check the
+  project` ran the check (*0 error(s), 0 warning(s)*). The desktop entries of the AppImage and
+  the Flatpak (and of exported games) name the window's class, `StartupWMClass=` the command
+  (`rustpg2d-editor`; a game's window takes its executable's name), so a Flatpak's window
+  groups with its entry (`packaging`'s `desktop_and_metainfo`, xtask's
+  `the_packages_name_the_editor`).
 
   **Still open in this part after the switch-over:** the merge itself (the draft pull request
   #356 made ready, at the maintainer's word); the Windows and macOS builds of the editor and the
   release workflows have not run in CI yet (the first release pull request or a manual CI run);
-  and of the Design: the editor script clicks by position, not yet by a control's label through
-  the accessibility tree; the UI tests have no snapshot pictures of the main screens; the agent
+  and of the Design: the UI tests have no snapshot pictures of the main screens; the agent
   server has no tools for packs and sources yet; the manual's editor screenshots are still
   0.35's.
 

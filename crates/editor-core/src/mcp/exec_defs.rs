@@ -909,6 +909,7 @@ impl Workspace {
         let db = &mut self.project.db;
         on_defs_opt!(db, kind, remove(id));
         self.project.db.reindex();
+        self.gone.push((kind, id.to_string(), None));
         Ok(())
     }
 

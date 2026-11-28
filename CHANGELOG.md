@@ -409,6 +409,17 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   percentage, or a formula of x, as one undo step.
 - Scripts: Ctrl+F finds in the script being written, and *In all scripts* lists every place in
   the project's scripts.
+- A quest's *Giver* (and a talk step's character, *Was knocked out*) takes a character placed on
+  a map by its name, as the game does: the list offers the placed characters first, then the
+  character definitions, and only a name nothing has is shown as missing. A quest marker's
+  target offers the names on the maps.
+- A definition's tab follows it when it is renamed and closes when it is deleted.
+- Changes made in a map's Inspector are named in the history like a form's: *elder: Facing*,
+  *Zone bark_well: Width*, *village: Darkness*.
+- *Test setup…*'s day is the game's calendar day (1 on the first day), as the game shows it.
+- Without a project the status bar no longer shows problem counts or *saved*.
+- The Flatpak's (and AppImage's) window is grouped with its desktop entry
+  (`StartupWMClass`); exported games' entries name their window too.
 
 ### Removed (Breaking)
 - **Projects made before 0.35 no longer open:** the game and the editor say "This project was made with a version before 0.35. Open and save it with R(ust)PG2D 0.35 first." 0.35 still converts tile projects (0.20 and older), 16-pixel projects and the skill tree and status effects of 0.27, each with a backup. Asset libraries and asset packages of tiles or 16-pixel art are refused the same way.
@@ -457,6 +468,8 @@ consistent; creators work in the isometric view, what you see is what the game s
 - **The switch-over:** the new editor took the old one's name (package and binary `rustpg2d-editor`; its folder stays
   `crates/studio`), the 0.35 editor (`crates/editor`) was deleted, and the starter asset library and its history moved
   to `assets/` at the repository's root (`assets/starter_library/`, `assets/starter_history.ron`).
+- The editor's test script clicks controls by their names (`clickon LABEL`, `hoveron`, `where`, `labels`), found
+  through egui's accessibility tree in the running window, instead of coordinates read off a screenshot.
 
 ## 0.35.0-alpha.1 — 2026-11-26
 

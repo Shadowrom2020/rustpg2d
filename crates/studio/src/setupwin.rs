@@ -90,10 +90,11 @@ impl SetupWindow {
                         }
                         if let Some(h) = &mut s.hour {
                             changed |= ui.add(egui::DragValue::new(h).range(0.0..=23.99).speed(0.1).fixed_decimals(1).suffix(" h")).on_hover_text("The hour").changed();
-                            let d = ui.label("day");
-                            let mut day = s.day.max(1);
+                            // (The calendar's day, as the game shows it: 1 on the first day.)
+                            let d = ui.label("day").on_hover_text("The game's day: 1 = the first day");
+                            let mut day = s.calendar_day();
                             if ui.add(egui::DragValue::new(&mut day).range(1..=9999)).labelled_by(d.id).changed() {
-                                s.day = day;
+                                s.set_calendar_day(day);
                                 changed = true;
                             }
                         }
@@ -157,7 +158,8 @@ impl SetupWindow {
 
 /// `testsetup …`: changes the project's test setup without the window: `level N`, `class
 /// ID|-`, `item ID N` (0 = none of it), `flag NAME on|off`, `var NAME N|-`, `quest ID STAGE
-/// [done]|-`, `hour H|-`, `day N`, `party NAME on|off`, `clear`. Returns its summary.
+/// [done]|-`, `hour H|-`, `day N` (the calendar's: 1 = the first day), `party NAME on|off`,
+/// `clear`. Returns its summary.
 pub fn word(ws: &mut Workspace, args: &[String]) -> Result<String, String> {
     let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
     let num = |i: usize| arg(i).parse::<i64>().map_err(|_| format!("testsetup {}: a number after {}", arg(0), arg(i - 1)));
@@ -194,7 +196,7 @@ pub fn word(ws: &mut Workspace, args: &[String]) -> Result<String, String> {
             }
         }
         "hour" => s.hour = if arg(1) == "-" { None } else { Some(arg(1).parse::<f32>().map_err(|_| "testsetup hour H|-")?.clamp(0.0, 23.99)) },
-        "day" => s.day = num(1)?.max(1) as u32,
+        "day" => s.set_calendar_day(num(1)?.clamp(1, 9999) as u32),
         "clear" => s = TestSetup::default(),
         other => return Err(format!("testsetup {other}: level, class, item, flag, var, quest, hour, day, party, clear")),
     }

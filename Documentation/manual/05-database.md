@@ -453,7 +453,7 @@ last step of a given quest is done by talking to the giver again.
 
 | Setting | Meaning |
 |---|---|
-| **Giver** | Who offers the quest when talked to: a placed character's name (just that one, e.g. `ida`) or a character definition (every character placed from it). Empty: Quest actions and `start_quest()` start it, as before |
+| **Giver** | Who offers the quest when talked to: a placed character's name (just that one, e.g. `ida`) or a character definition (every character placed from it). Its list offers the characters placed on the maps first (*tilda  (placed, merchant_f)*), then the definitions; a name that is neither is shown as *missing*. Empty: Quest actions and `start_quest()` start it, as before |
 | **shown as** | The giver's name in the quest's dialogs (empty: its character's name, which may be a generic one such as *Merchant*) |
 | **Offered when** | Conditions (as in triggers) besides not being started yet. A **follow-up** quest has *Quest › completed* with the first one |
 | **Offering it** | The giver's dialog boxes, the **question** with its two **answers** and what the giver says **after accepting** and **after declining** (the quest is offered again next time). Without a question the quest starts after the lines. `{player}`, `{sir\|madam}` and `{var}` work as in dialogs |

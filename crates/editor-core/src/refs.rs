@@ -36,6 +36,8 @@ pub struct Refs {
     pub states: Vec<String>,
     /// Named entities on all maps (script targets).
     pub entity_names: Vec<String>,
+    /// Zones of all maps, by name (quest markers lead to them).
+    pub zone_names: Vec<String>,
     /// Dialog speakers for the open map: (value, explanation).
     pub speakers: Vec<(String, String)>,
     /// Flags and variables used by triggers anywhere in the project.
@@ -77,6 +79,7 @@ pub struct Refs {
 pub struct MapRefs {
     stamp: (u64, u64),
     names: Vec<String>,
+    zones: Vec<String>,
     /// The placed characters: (name, definition) (quest givers and talk targets).
     people: Vec<(String, String)>,
     flags: Vec<String>,
@@ -89,6 +92,7 @@ impl MapRefs {
     fn of(map: &Map, stamp: (u64, u64)) -> Self {
         let mut r = MapRefs { stamp, ..Default::default() };
         r.names.extend(map.entities.iter().filter(|e| !e.name.is_empty()).map(|e| e.name.clone()));
+        r.zones.extend(map.zones.iter().filter(|z| !z.name.is_empty()).map(|z| z.name.clone()));
         r.people.extend(map.entities.iter().filter(|e| !e.name.is_empty() && e.kind == rustpg2d_engine::entity::EntityKind::Character).map(|e| (e.name.clone(), e.def.clone())));
         collect_map_names(map, &mut r.flags, &mut r.vars);
         r.spawns = map.zones.iter().filter(|z| z.kind == ZoneKind::Spawn).map(|z| z.name.clone()).collect();
@@ -191,6 +195,7 @@ impl Workspace {
         let mut transitions: HashMap<String, Vec<(String, String, String)>> = HashMap::new();
         // Names used anywhere in the project (for the script editor's completion).
         let mut all_names: Vec<String> = Vec::new();
+        let mut zone_names: Vec<String> = Vec::new();
         let mut all_flags: Vec<String> = Vec::new();
         let mut all_vars: Vec<String> = Vec::new();
         let mut people: Vec<(String, String)> = Vec::new();
@@ -213,6 +218,7 @@ impl Workspace {
                 }
             };
             all_names.extend(refs.names);
+            zone_names.extend(refs.zones);
             people.extend(refs.people);
             all_flags.extend(refs.flags);
             all_vars.extend(refs.vars);
@@ -220,7 +226,7 @@ impl Workspace {
             transitions.insert(m.clone(), refs.transitions);
         }
         rustpg2d_engine::events::walk_db_triggers(&self.project.db, &mut |_, ts| collect_names(ts, &mut all_flags, &mut all_vars));
-        for v in [&mut all_names, &mut all_flags, &mut all_vars] {
+        for v in [&mut all_names, &mut zone_names, &mut all_flags, &mut all_vars] {
             v.retain(|s| !s.is_empty());
             v.sort();
             v.dedup();
@@ -256,6 +262,7 @@ impl Workspace {
                 v
             },
             entity_names: all_names,
+            zone_names,
             speakers: self.doc.as_ref().map(|d| speakers_of(&d.map, &self.project.db)).unwrap_or_default(),
             all_flags,
             vars: all_vars,

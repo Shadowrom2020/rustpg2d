@@ -112,6 +112,16 @@ cd $S && RUSTPG2D_EDITOR_CONFIG=$S/cfg RUSTPG2D_LIBRARY=$S/lib RUSTPG2D_SETTINGS
   word is a command of the editor (`map.open village`, `edit.undo`, `file.save_all`).
 - `click X Y`, `click X Y right`, `hover X Y`, `drag X1 Y1 X2 Y2`, `wheel DY`, `type TEXT`,
   `press Enter` are real input. Find X and Y in a screenshot (crop it with PIL when small).
+- Better: find a control by its name, as the UI tests do (its text, or the label of its row):
+  `clickon Terrain`, `clickon Check the project`, `clickon Facing` (a form's field), `clickon
+  Choose plate-armor ctrl`, `clickon Close tab #2` (the second of several, in reading order: top
+  to bottom, then left to right), `hoveron LABEL`. `labels [TEXT]` prints the named controls on
+  screen (`X,Y WxH Role "name" = "value"`, X,Y the middle), `where LABEL` every one of a name. A
+  name is matched exactly, else by its start; a field wins over its row's label, a usable control
+  over a greyed-out one; several left: refused with their places. Only what shows is found (a
+  control scrolled out of view isn't; scroll with `hoveron` + `wheel`). Controls on a canvas (the
+  events graph, a visual script) are found where they are drawn. A control drawn without a name
+  (`widget_info`) can't be: give it one.
 - The shell is zsh: a glob that matches nothing (`rm -rf $S/x*`) aborts the whole line.
   `sleep` is blocked; wait with `python3 -c 'import time; time.sleep(5)'`.
 - An empty project to test on: script `project empty $S/p1` (or `project new $S/p1` for one with

@@ -298,14 +298,18 @@ fn run(cmd: &mut Command) -> Result<()> {
 
 // ------------------------------------------------------------------ shared
 
-/// A desktop entry (`exec` = command, `icon` = icon name).
+/// A desktop entry (`exec` = command, `icon` = icon name). `StartupWMClass` is the command's
+/// name: the class (X11) / app id (Wayland) its window has (the editor names its window so; a
+/// game's window takes its executable's name, which is the command), so the desktop groups the
+/// window with the entry also where the entry is named otherwise (the Flatpak's, by its id).
 fn desktop_entry(spec: &AppSpec, exec: &str, icon: &str) -> String {
     let clean = |s: &str| s.chars().filter(|c| !c.is_control()).collect::<String>();
     format!(
-        "[Desktop Entry]\nType=Application\nName={}\nComment={}\nExec={exec}\nIcon={icon}\nTerminal=false\nCategories={}\n",
+        "[Desktop Entry]\nType=Application\nName={}\nComment={}\nExec={exec}\nIcon={icon}\nTerminal=false\nCategories={}\nStartupWMClass={}\n",
         clean(&spec.name),
         clean(&spec.comment),
-        clean(&spec.categories)
+        clean(&spec.categories),
+        clean(&spec.command)
     )
 }
 
@@ -521,6 +525,8 @@ mod tests {
         let s = spec(&tmp);
         let d = desktop_entry(&s, "knight-tales", "org.rustpg2d.knight_tales");
         assert!(d.contains("Exec=knight-tales\n") && d.contains("Icon=org.rustpg2d.knight_tales\n") && d.contains("Categories=Game;RolePlaying;\n"));
+        // The window is told by its class, the command's name (the Flatpak's entry is named by its id).
+        assert!(d.contains("StartupWMClass=knight-tales\n"), "{d}");
         let m = metainfo(&s);
         assert!(m.contains("<category>Game</category><category>RolePlaying</category>"));
         assert!(!m.contains("project_license"), "no license claimed for a game");

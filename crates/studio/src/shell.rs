@@ -1459,6 +1459,39 @@ impl Shell {
         }
     }
 
+    /// Tabs of what was renamed follow it to its new id; those of what was deleted close (an
+    /// undo that brings it back doesn't open them again). A tab whose definition went another
+    /// way (a file changed outside) stays and says so.
+    fn follow_gone(&mut self) {
+        for (kind, old, new) in std::mem::take(&mut self.ws.gone) {
+            let tabs: Vec<Tab> = if kind == RefKind::Map { vec![Tab::Map(old.clone()), Tab::Graph(old.clone())] } else { vec![Tab::Def(kind, old.clone())] };
+            match new {
+                Some(new) => {
+                    for (_, tab) in self.dock.iter_all_tabs_mut() {
+                        match tab {
+                            Tab::Def(k, id) if *k == kind && *id == old => *id = new.clone(),
+                            Tab::Map(m) | Tab::Graph(m) if kind == RefKind::Map && *m == old => *m = new.clone(),
+                            _ => {}
+                        }
+                    }
+                    // (A map's view, its camera and selection, goes with it.)
+                    if kind == RefKind::Map {
+                        if let Some(view) = self.maps.remove(&old) {
+                            self.maps.insert(new.clone(), view);
+                        }
+                    }
+                }
+                None => {
+                    for tab in tabs {
+                        while let Some(at) = self.dock.find_tab(&tab) {
+                            self.dock.remove_tab(at);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// Runs a command line and keeps its answer.
     pub fn run(&mut self, line: &str) -> Result<String, String> {
         // (In the window the clean-up is a list to tick, not a line of text.)
@@ -1568,6 +1601,7 @@ impl Shell {
                 _ => {}
             }
         }
+        self.follow_gone();
         r
     }
 
@@ -1824,6 +1858,7 @@ impl Shell {
                 self.dropped(file);
             }
         }
+        self.follow_gone();
         // A sound stops when its tab is closed.
         let closed: Vec<String> = self.sounds.keys().filter(|id| self.dock.find_tab(&Tab::Def(RefKind::Sound, (*id).clone())).is_none()).cloned().collect();
         for id in closed {
@@ -1896,17 +1931,20 @@ impl Shell {
             // where it would run into it (the whole message on hover).
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(format!("{fps:.0} fps"));
-                ui.separator();
-                let (e, w) = self.ws.problems.counts();
-                let counts = format!("{e} errors, {w} warnings");
-                if self.ws.problems.built && self.ws.problems.stale {
-                    ui.weak(counts).on_hover_text("What the last check found: the project changed since (Problems, Check again)");
-                } else {
-                    ui.label(counts);
+                // (Without a project there is nothing to count or to save.)
+                if self.ws.project_open {
+                    ui.separator();
+                    let (e, w) = self.ws.problems.counts();
+                    let counts = format!("{e} errors, {w} warnings");
+                    if self.ws.problems.built && self.ws.problems.stale {
+                        ui.weak(counts).on_hover_text("What the last check found: the project changed since (Problems, Check again)");
+                    } else {
+                        ui.label(counts);
+                    }
+                    ui.separator();
+                    let r = ui.label(if self.unsaved() { "unsaved changes" } else { "saved" });
+                    crate::tourpanel::mark(ui, "status:saved", r.rect);
                 }
-                ui.separator();
-                let r = ui.label(if self.unsaved() { "unsaved changes" } else { "saved" });
-                crate::tourpanel::mark(ui, "status:saved", r.rect);
                 ui.add_space(12.0);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.add(egui::Label::new(&self.ws.status.0).truncate());
@@ -4044,6 +4082,23 @@ mod ui_tests {
     }
 
     #[test]
+    fn the_status_bar_counts_problems_and_says_saved_only_with_a_project() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-status-bar-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let said = |h: &Harness<Shell>| (h.query_all_by_label_contains("errors, ").count(), h.query_by_label("saved").is_some());
+        let mut h = window(Shell::around(Workspace::empty(), Default::default()));
+        h.run();
+        assert_eq!(said(&h), (0, false), "no project: nothing to count or save");
+        let dir = base.join("game");
+        editor_core::files::create_project(&dir).unwrap();
+        let mut h = window(Shell::around(Workspace::new(dir, Gpu::No).unwrap(), Default::default()));
+        h.run();
+        assert_eq!(said(&h), (1, true));
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
     fn leaving_with_unsaved_changes_asks_and_each_answer_does_what_it_says() {
         let base = std::env::temp_dir().join(format!("rustpg2d-leaving-{}", std::process::id()));
         // (The editor's settings are the test's own.)
@@ -4174,6 +4229,34 @@ mod ui_tests {
         // The script's words and the command do the same.
         assert!(h.state_mut().nav_word(&["back".into()]).starts_with("3/4 at=names"));
         assert!(h.state_mut().run("view.back").unwrap().contains("World"));
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn a_definitions_tab_follows_its_rename_and_closes_when_it_is_deleted() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-gone-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        shell.run("defs.new item lantern").unwrap();
+        shell.run("defs.new item torch").unwrap();
+        let tab = |s: &Shell, id: &str| s.dock.find_tab(&Tab::Def(RefKind::Item, id.into())).is_some();
+        assert!(tab(&shell, "lantern") && tab(&shell, "torch"));
+        // Renamed: the tab follows, and back again with the undo.
+        shell.run("edit.rename item lantern lamp").unwrap();
+        assert!(tab(&shell, "lamp") && !tab(&shell, "lantern"));
+        shell.run("edit.undo").unwrap();
+        assert!(tab(&shell, "lantern") && !tab(&shell, "lamp"));
+        // Deleted: the tab closes; the undo brings the definition back, not its tab.
+        shell.run("defs.delete item torch").unwrap();
+        assert!(!tab(&shell, "torch"));
+        shell.run("edit.undo").unwrap();
+        assert!(shell.ws.project.db.has(RefKind::Item, "torch") && !tab(&shell, "torch"));
+        // A definition gone another way (its file changed outside): the tab stays and says so.
+        shell.ws.project.db.items.retain(|i| i.id != "lantern");
+        let mut h = window(shell);
+        h.run();
+        assert!(tab(h.state(), "lantern"));
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

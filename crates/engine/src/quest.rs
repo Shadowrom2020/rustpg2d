@@ -26,8 +26,8 @@ pub struct QuestDef {
     /// Where each stage leads (by index; missing or empty = no quest marker for that stage).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<QuestTarget>,
-    /// The character definition that offers the quest and takes it back ("" = started by
-    /// triggers or scripts).
+    /// The character that offers the quest and takes it back: the name of one placed on a map,
+    /// or a character definition (every placed one of it). "" = started by triggers or scripts.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub giver: String,
     /// The giver's name in its dialogs ("" = its character's name): e.g. "Tilda" for a placed

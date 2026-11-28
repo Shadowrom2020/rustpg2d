@@ -1,5 +1,7 @@
 //! The window's controls found by their names, for the editor's script: `clickon LABEL… [#K]`,
-//! `hoveron LABEL… [#K]`, `where LABEL…`, `labels [TEXT]`.
+//! `hoveron LABEL… [#K]`, `where LABEL…`, `labels [TEXT]`. A last word `label` means a field's
+//! row label, not the field (`hoveron Stack size label`, then `press F1`); `labels` says a
+//! checkbox's state (`(checked)`, `(not checked)`).
 //!
 //! A scripted run switches egui's accessibility tree on (the names screen readers and the UI
 //! tests find controls by). [`Tap`], an egui plugin, keeps the named nodes of each frame's tree;
@@ -19,6 +21,7 @@ struct Named {
     value: String,
     acts: bool,
     disabled: bool,
+    checked: Option<bool>,
 }
 
 /// A named control on screen.
@@ -33,6 +36,8 @@ pub struct Control {
     /// It can be clicked or typed into (not a label beside a field).
     pub acts: bool,
     pub disabled: bool,
+    /// A checkbox's or a toggle's state (`None`: it has none, or it is mixed).
+    pub checked: Option<bool>,
 }
 
 impl Control {
@@ -42,6 +47,11 @@ impl Control {
         let mut s = format!("{:.0},{:.0} {:.0}x{:.0} {} \"{}\"", c.x, c.y, self.rect.width(), self.rect.height(), self.role, self.name);
         if !self.value.is_empty() && self.value != self.name {
             s += &format!(" = \"{}\"", self.value);
+        }
+        match self.checked {
+            Some(true) => s += " (checked)",
+            Some(false) if self.role == "CheckBox" => s += " (not checked)",
+            _ => {}
         }
         if self.disabled {
             s += " (disabled)";
@@ -95,7 +105,12 @@ fn named(update: &accesskit::TreeUpdate) -> Vec<Named> {
         }
         let Some(name) = own(n).or_else(|| n.labelled_by().iter().find_map(|l| index.get(l).and_then(|m| own(m)))) else { continue };
         let value = if n.role() == Role::Label { String::new() } else { n.value().map(plain).unwrap_or_default() };
-        out.push(Named { id: id.0, name, role: n.role(), value, acts: n.supports_action(Action::Click) || n.supports_action(Action::Focus), disabled: n.is_disabled() });
+        let checked = match n.toggled() {
+            Some(accesskit::Toggled::True) => Some(true),
+            Some(accesskit::Toggled::False) => Some(false),
+            _ => None,
+        };
+        out.push(Named { id: id.0, name, role: n.role(), value, acts: n.supports_action(Action::Click) || n.supports_action(Action::Focus), disabled: n.is_disabled(), checked });
     }
     out
 }
@@ -120,16 +135,30 @@ pub fn on_screen(ctx: &egui::Context) -> Vec<Control> {
         if !rect.is_positive() {
             continue;
         }
-        out.push(Control { name: n.name, role: format!("{:?}", n.role), rect, value: n.value, acts: n.acts, disabled: n.disabled });
+        out.push(Control { name: n.name, role: format!("{:?}", n.role), rect, value: n.value, acts: n.acts, disabled: n.disabled, checked: n.checked });
     }
     out.sort_by_key(|c| (c.rect.top().round() as i64, c.rect.left().round() as i64));
     out
 }
 
+/// The word after a name that means the label of that name, not the field beside it
+/// (`hoveron Stack size label`, then F1: the field's help).
+const THE_LABEL: &str = "label";
+
+/// `LABEL… label` (and no control is called with the last word): the name without it.
+fn label_asked<'a>(controls: &[Control], label: &'a str) -> Option<&'a str> {
+    let name = label.strip_suffix(THE_LABEL)?.strip_suffix(' ')?;
+    (!name.is_empty() && !controls.iter().any(|c| c.name == label)).then_some(name)
+}
+
 /// The controls called `label`: those whose name is it exactly, else those whose name starts
-/// with it (letters' case aside).
+/// with it (letters' case aside). `LABEL… label`: only the labels of that name (a field's row
+/// label, which the field beside it would win over).
 pub fn matching<'a>(controls: &'a [Control], label: &str) -> Vec<&'a Control> {
     let label = plain(label);
+    if let Some(name) = label_asked(controls, &label) {
+        return matching(controls, name).into_iter().filter(|c| c.role == "Label").collect();
+    }
     let exact: Vec<&Control> = controls.iter().filter(|c| c.name == label).collect();
     if !exact.is_empty() || label.is_empty() {
         return exact;
@@ -161,11 +190,13 @@ pub fn pick<'a>(controls: &'a [Control], words: &[String]) -> Result<&'a Control
         return Err("which control? Its name after the word ('labels' lists them)".into());
     }
     let mut found = matching(controls, &label);
-    if found.iter().any(|c| c.acts) {
+    // (Asked for a label: the field beside it doesn't count.)
+    let only_labels = label_asked(controls, &plain(&label)).is_some();
+    if !only_labels && found.iter().any(|c| c.acts) {
         found.retain(|c| c.acts);
     }
     // (A form's row label can be clicked too, for its menu: the field beside it is meant.)
-    if found.iter().any(|c| c.role != "Label") {
+    if !only_labels && found.iter().any(|c| c.role != "Label") {
         found.retain(|c| c.role != "Label");
     }
     // (A control that can't be used now doesn't count beside one that can.)
@@ -192,7 +223,7 @@ mod tests {
     use super::*;
 
     fn control(name: &str, role: &str, x: f32, y: f32, acts: bool) -> Control {
-        Control { name: name.into(), role: role.into(), rect: egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(40.0, 20.0)), value: String::new(), acts, disabled: false }
+        Control { name: name.into(), role: role.into(), rect: egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(40.0, 20.0)), value: String::new(), acts, disabled: false, checked: None }
     }
 
     fn words(line: &str) -> Vec<String> {
@@ -223,6 +254,17 @@ mod tests {
         // A field and its row's label share the name: the field is the one to click.
         assert_eq!(pick(&list, &words("Name")).unwrap().role, "TextInput");
         assert_eq!(matching(&list, "Name").len(), 2, "where lists both");
+        // `… label`: the label is meant, not the field (F1 on a field's label).
+        assert_eq!(pick(&list, &words("Name label")).unwrap().role, "Label");
+        assert_eq!(matching(&list, "Name label").len(), 1);
+        assert!(pick(&list, &words("Terrain label")).is_err(), "no label is called Terrain");
+        // (Unless a control is called so.)
+        let called = vec![control("Pick a label", "Button", 0.0, 0.0, true)];
+        assert_eq!(pick(&called, &words("Pick a label")).unwrap().role, "Button");
+        // A checkbox says its state.
+        let mut tick = control("Only once", "CheckBox", 0.0, 0.0, true);
+        tick.checked = Some(false);
+        assert!(tick.describe().ends_with("CheckBox \"Only once\" (not checked)"), "{}", tick.describe());
         // Also when the label can be clicked (a form's row label has a menu).
         let row = vec![control("Facing", "Label", 10.0, 300.0, true), control("Facing", "ComboBox", 200.0, 300.0, true)];
         assert_eq!(pick(&row, &words("Facing")).unwrap().role, "ComboBox");

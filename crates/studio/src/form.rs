@@ -20,6 +20,45 @@ const MAX_LIST: usize = 200;
 const MAX_PICKS: usize = 150;
 const LABEL_WIDTH: f32 = 190.0;
 
+thread_local! {
+    /// The labels of the lists being drawn, the innermost last: their entries' and buttons'
+    /// names say which list they belong to ("Open entry 1 of Items", "Add to Items").
+    static LISTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The list being drawn (its label), "" outside one.
+fn list_name() -> String {
+    LISTS.with(|l| l.borrow().last().cloned().unwrap_or_default())
+}
+
+/// Draws `f` as the inside of the list labelled `label`.
+fn in_list<R>(label: &str, f: impl FnOnce() -> R) -> R {
+    LISTS.with(|l| l.borrow_mut().push(label.to_string()));
+    let r = f();
+    LISTS.with(|l| l.borrow_mut().pop());
+    r
+}
+
+/// The name of the list's *+ Add*: "Add to Items".
+fn add_name() -> String {
+    match list_name() {
+        of if of.is_empty() => "Add an entry".to_string(),
+        of => format!("Add to {of}"),
+    }
+}
+
+/// Gives a control its name for screen readers, tests and the script's `clickon` (its text
+/// may say less: "+ Add", "x").
+pub fn name(r: &egui::Response, name: impl Into<String>) {
+    let name = name.into();
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, r.enabled(), name.as_str()));
+}
+
+/// Names the triangle that folds a group: "Open Items" / "Close Items".
+pub fn name_toggle(r: &egui::Response, open: bool, what: &str) {
+    name(r, format!("{} {what}", if open { "Close" } else { "Open" }));
+}
+
 /// What a form asks the window for.
 pub enum Ask {
     /// Open this definition (or map) in a tab.
@@ -205,7 +244,7 @@ fn summary(v: &Value) -> String {
         }
         Value::String(s) => short(s),
         Value::Null => "none".into(),
-        Value::Array(a) => format!("{} entries", a.len()),
+        Value::Array(a) => editor_core::words::count_of(a.len(), "entry"),
         other => other.to_string(),
     }
 }
@@ -267,10 +306,22 @@ fn label_width(ui: &egui::Ui) -> f32 {
     }
 }
 
-/// The width of a text field: `wide` in a form with room, less in a narrow one.
+/// The width of a text field: `wide` in a form with room, less in a narrow one: never more than
+/// the row has left beside a button (*8 in use*, *Browse…*), so a narrow panel doesn't scroll
+/// sideways.
 fn text_width(ui: &egui::Ui, wide: f32) -> f32 {
     if narrow(ui) {
-        (wide * 0.6).min(190.0)
+        (wide * 0.6).min(190.0).min(ui.available_width() - 80.0).max(60.0)
+    } else {
+        wide
+    }
+}
+
+/// The width of a choice (a picker, a kind): `wide`, or in a narrow form what the row has
+/// left beside a small button.
+fn choice_width(ui: &egui::Ui, wide: f32) -> f32 {
+    if narrow(ui) {
+        (ui.available_width() - 60.0).clamp(80.0, wide)
     } else {
         wide
     }
@@ -381,7 +432,13 @@ fn group<R>(ui: &mut egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug, [la
     if crate::findsetting::group_open() {
         state.set_open(true);
     }
-    let (_, header, body) = state
+    // (A list's entry is named by its list: "entry 1 of Items".)
+    let what = match label.strip_suffix('.').filter(|n| n.parse::<usize>().is_ok()) {
+        Some(n) if !list_name().is_empty() => format!("entry {n} of {}", list_name()),
+        Some(n) => format!("entry {n}"),
+        None => label.to_string(),
+    };
+    let (toggle, header, body) = state
         .show_header(ui, |ui| {
             let r = ui.label(label);
             if !help.is_empty() {
@@ -393,6 +450,7 @@ fn group<R>(ui: &mut egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug, [la
             extra(ui)
         })
         .body(body);
+    name_toggle(&toggle, body.is_some(), &what);
     (body.is_some_and(|b| b.inner), header.inner)
 }
 
@@ -433,7 +491,7 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, s: &mut
         (None, _) => egui::RichText::new(format!("{s}  (missing)")).color(ui.visuals().error_fg_color).into(),
     };
     let mut changed = false;
-    let combo = egui::ComboBox::from_id_salt("pick").selected_text(text).width(280.0).height(340.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show_ui(ui, |ui| {
+    let combo = egui::ComboBox::from_id_salt("pick").selected_text(text).width(choice_width(ui, 280.0)).height(340.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show_ui(ui, |ui| {
         let fid = ui.scope_id().with("filter");
         let mut filter: String = ui.data_mut(|d| d.get_temp(fid).unwrap_or_default());
         let r = ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Search").desired_width(f32::INFINITY));
@@ -552,7 +610,7 @@ fn variant_combo(ui: &mut egui::Ui, variants: &[Variant], now: Option<usize>, by
     let mut pick = None;
     let many = variants.len() > 12;
     let behavior = if many { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
-    let r = egui::ComboBox::from_id_salt("variant").selected_text(text).width(200.0).height(340.0).close_behavior(behavior).show_ui(ui, |ui| {
+    let r = egui::ComboBox::from_id_salt("variant").selected_text(text).width(choice_width(ui, 200.0)).height(340.0).close_behavior(behavior).show_ui(ui, |ui| {
         pick = variant_list(ui, variants, now, many);
         if pick.is_some() {
             ui.close();
@@ -826,7 +884,9 @@ pub fn node_ui(ui: &mut egui::Ui, cx: &mut Cx, node: Node, row: Row, v: &mut Val
                 ui.horizontal(|ui| {
                     label_cell(ui, label, help);
                     ui.weak("none");
-                    if ui.small_button("+ Add").clicked() {
+                    let add = ui.small_button("+ Add");
+                    name(&add, format!("Add {label}"));
+                    if add.clicked() {
                         *v = inner.blank();
                         if v.is_null() {
                             *v = blank_past_default(inner);
@@ -876,7 +936,7 @@ pub fn node_ui(ui: &mut egui::Ui, cx: &mut Cx, node: Node, row: Row, v: &mut Val
             let about = if n == 0 { "none".to_string() } else { format!("{n}") };
             // (Events are open, also while there are none: what happens is what one comes for.)
             let events = matches!(&shape, Shape::List(inner) if inner.type_name() == "Trigger");
-            group(ui, (label, "list"), [label, help, &about], depth <= 1 && (events || (n > 0 && n <= 6)), |_| (), |ui| body(ui, cx, node, site, v, depth + 1)).0
+            group(ui, (label, "list"), [label, help, &about], depth <= 1 && (events || (n > 0 && n <= 6)), |_| (), |ui| in_list(label, || body(ui, cx, node, site, v, depth + 1))).0
         }
         _ => {
             let about = summary(v);
@@ -1063,14 +1123,23 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
             let n = list.len();
             for (k, item) in list.iter_mut().enumerate() {
                 ui.push_id(k, |ui| {
+                    let entry = match list_name() {
+                        of if of.is_empty() => format!("entry {}", k + 1),
+                        of => format!("entry {} of {of}", k + 1),
+                    };
                     let mut buttons = |ui: &mut egui::Ui| {
-                        if k > 0 && ui.small_button("^").on_hover_text("Move up").clicked() {
+                        let mut button = |text: &str, hover: &str, what: &str| {
+                            let r = ui.small_button(text).on_hover_text(hover);
+                            name(&r, format!("{what} {entry}"));
+                            r.clicked()
+                        };
+                        if k > 0 && button("^", "Move up", "Move up") {
                             up = Some(k);
                         }
-                        if k + 1 < n && ui.small_button("v").on_hover_text("Move down").clicked() {
+                        if k + 1 < n && button("v", "Move down", "Move down") {
                             down = Some(k);
                         }
-                        if ui.small_button("x").on_hover_text("Remove").clicked() {
+                        if button("x", "Remove", "Remove") {
                             remove = Some(k);
                         }
                     };
@@ -1104,7 +1173,9 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
             // A new entry: of an enum, the variant picked from a list; else the plainest value.
             match inner_shape {
                 Shape::Choice(variants) if variants.iter().any(|v| v.data.is_some()) => {
-                    let pick = ui.menu_button("+ Add…", |ui| egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| variant_list(ui, &variants, None, variants.len() > 12)).inner).inner.flatten();
+                    let add = ui.menu_button("+ Add…", |ui| egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| variant_list(ui, &variants, None, variants.len() > 12)).inner);
+                    name(&add.response, add_name());
+                    let pick = add.inner.flatten();
                     if let Some(k) = pick {
                         list.push(variants[k].blank());
                         cx.said.list = Some("added");
@@ -1112,7 +1183,9 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
                     }
                 }
                 _ => {
-                    if ui.button("+ Add").clicked() {
+                    let add = ui.button("+ Add");
+                    name(&add, add_name());
+                    if add.clicked() {
                         let mut new = inner.blank();
                         if new.is_null() {
                             new = blank_past_default(inner);
@@ -1145,7 +1218,9 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
             for (key, item) in map.iter_mut() {
                 ui.push_id(key.as_str(), |ui| {
                     ui.horizontal(|ui| {
-                        if ui.small_button("x").on_hover_text("Remove").clicked() {
+                        let x = ui.small_button("x").on_hover_text("Remove");
+                        name(&x, format!("Remove {key}"));
+                        if x.clicked() {
                             remove = Some(key.clone());
                         }
                         ui.vertical(|ui| changed |= node_ui(ui, cx, inner, Row { site, label: key, help: "", reset: false }, item, depth + 1));
@@ -1161,7 +1236,9 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
                 let id = ui.scope_id().with("new key");
                 let mut name: String = ui.data_mut(|d| d.get_temp(id).unwrap_or_default());
                 ui.add(egui::TextEdit::singleline(&mut name).hint_text("name").desired_width(140.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Name of the new entry"));
-                if ui.add_enabled(!name.trim().is_empty() && !map.contains_key(name.trim()), egui::Button::new("+ Add")).clicked() {
+                let add = ui.add_enabled(!name.trim().is_empty() && !map.contains_key(name.trim()), egui::Button::new("+ Add"));
+                self::name(&add, add_name());
+                if add.clicked() {
                     let mut new = inner.blank();
                     if new.is_null() {
                         new = blank_past_default(inner);
@@ -1210,12 +1287,14 @@ pub fn sections_ui(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Value
         if shown.is_empty() {
             continue;
         }
-        egui::CollapsingHeader::new(egui::RichText::new(*title).strong()).id_salt(("section", *title)).default_open(true).show(ui, |ui| {
+        let section = egui::CollapsingHeader::new(egui::RichText::new(*title).strong()).id_salt(("section", *title)).default_open(true).show(ui, |ui| {
             for field in shown {
                 changed |= field_ui(ui, cx, field, map, 1);
                 field_button(ui, field.key);
             }
         });
+        // (Its own name: a section is often called as a field in it is, *Giver*.)
+        name(&section.header_response, format!("Section {title}"));
     }
     // Fields without a section (a kind the tables don't know yet).
     let rest: Vec<&Field> = fields.iter().filter(|f| !placed.contains(&f.key)).collect();
@@ -1563,16 +1642,12 @@ mod ui_tests {
         }
         assert_eq!(h.state().ws.def_value(RefKind::Prop, "cottage").unwrap()["name"], "Small cottage!!?");
         assert_eq!(steps(&h)[before..], ["Small cottage: Name"]);
-        // A list's buttons: what was done to which list (the first of each button below its label).
-        let below = |h: &Harness<Shop>, label: &str, button: &str| {
-            let top = h.get_by_role_and_label(egui::accesskit::Role::Label, label).rect().top();
-            h.query_all_by_label(button).filter(|n| n.rect().top() > top).min_by(|a, b| a.rect().top().total_cmp(&b.rect().top())).unwrap().rect().center()
-        };
-        let at = below(&h, "States", "+ Add");
-        h.get_all_by_label("+ Add").find(|n| n.rect().center() == at).unwrap().click();
+        // A list's buttons, found by the list's name (their text is only "+ Add", "x"): what
+        // was done to which list.
+        h.get_by_label("Add to States").click();
         h.run();
-        let at = below(&h, "States", "x");
-        h.get_all_by_label("x").find(|n| n.rect().center() == at).unwrap().click();
+        assert!(h.query_all_by_label("Open entry 2 of States").next().is_some(), "an entry's triangle is named by its list");
+        h.get_by_label("Remove entry 1 of States").click();
         h.run();
         assert_eq!(h.state().ws.def_value(RefKind::Prop, "cottage").unwrap()["states"].as_array().map(Vec::len), Some(1));
         // A field of a group: its own label.
@@ -1591,7 +1666,7 @@ mod ui_tests {
     fn a_form_has_sections_labels_and_hides_advanced_fields() {
         let mut h = form(RefKind::Character, "elder");
         h.run();
-        for label in ["Basics", "Look", "Rules", "Gear", "Name", "Race", "Stat block"] {
+        for label in ["Section Basics", "Section Look", "Section Rules", "Section Gear", "Name", "Race", "Stat block"] {
             assert!(h.query_all_by_label(label).next().is_some(), "no \"{label}\"");
         }
         assert!(h.query_all_by_label("Hit points (old)").next().is_none(), "advanced fields stay out of the way");

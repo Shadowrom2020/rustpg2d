@@ -285,7 +285,7 @@ impl BuildTool {
                 });
                 if self.roof_draw != RoofDraw::Rectangle {
                     ui.horizontal(|ui| {
-                        ui.label(format!("{} tiles marked", self.cells.len()));
+                        ui.label(format!("{} marked", editor_core::words::count_of(self.cells.len(), "tile")));
                         if ui.add_enabled(!self.cells.is_empty(), egui::Button::new("Build roof")).on_hover_text("The marked tiles get a roof: cut into rectangles, joined where they meet so their roofs run into each other (Enter)").clicked() {
                             self.make = true;
                         }

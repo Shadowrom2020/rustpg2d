@@ -331,6 +331,11 @@ fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: 
     let Some(fields) = list[k].as_object_mut().and_then(|m| m.values_mut().next()).and_then(Value::as_object_mut) else { return false };
     let mut changed = false;
     let (mut speaker, mut text) = (text_of(fields, "speaker"), text_of(fields, "text"));
+    // (In a narrow panel, an Inspector beside the map, what is said goes under the speaker on
+    // a row of its own rather than into a sliver beside it.)
+    let mut below = false;
+    let hint = if question { "the question" } else { "what is said" };
+    let name = if question { "The question" } else { "What is said" };
     ui.horizontal(|ui| {
         let r = ui.add(egui::Label::new(egui::RichText::new(format!("{}.", k + 1)).weak()).sense(egui::Sense::click_and_drag())).on_hover_text("Drag to move the line; right-click for more");
         handle(ui, &r, Kind::Action, list_id, k, n, &item_now, op);
@@ -361,15 +366,23 @@ fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: 
         if question {
             ui.weak("asks").on_hover_text("A question: the player picks one of the answers under it");
         }
+        below = ui.available_width() < 240.0;
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
             if ui.small_button("x").on_hover_text("Remove this line").clicked() {
                 *op = Some(Op::Remove(k));
             }
-            let said = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(1).desired_width(f32::INFINITY).hint_text(if question { "the question" } else { "what is said" }));
-            said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, if question { "The question" } else { "What is said" }));
-            changed |= said.changed();
+            if !below {
+                let said = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(1).desired_width(f32::INFINITY).hint_text(hint));
+                said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
+                changed |= said.changed();
+            }
         });
     });
+    if below {
+        let said = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(1).desired_width(f32::INFINITY).hint_text(hint));
+        said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
+        changed |= said.changed();
+    }
     if changed {
         fields.insert("speaker".into(), speaker.into());
         fields.insert("text".into(), text.into());
@@ -386,7 +399,8 @@ fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: 
             ui.push_id(o, |ui| {
                 ui.horizontal(|ui| {
                     ui.weak(format!("answer {}", o + 1));
-                    let r = ui.add(egui::TextEdit::singleline(option).hint_text("an answer").desired_width(280.0));
+                    // (As wide as there is room for, beside its two buttons.)
+                    let r = ui.add(egui::TextEdit::singleline(option).hint_text("an answer").desired_width((ui.available_width() - 90.0).clamp(80.0, 280.0)));
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, format!("Answer {}", o + 1)));
                     options_changed |= r.changed();
                     if ui.small_button("x").on_hover_text("Remove this answer and what it leads to").clicked() {
@@ -544,8 +558,17 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
         let within = when_of(item);
         let id = list_id.with(k);
         let state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, n == 1);
+        let tryable = ui.data(|d| d.get_temp::<bool>(egui::Id::unique("events can be tried"))).unwrap_or(false);
         let header = state.show_header(ui, |ui| {
-            let r = ui.add(egui::Label::new(egui::RichText::new(lines[k].as_str()).strong()).truncate().sense(egui::Sense::click()));
+            // (The line is cut short to leave room for the buttons at the end of the row: a
+            // narrow Inspector would scroll sideways for them otherwise.)
+            let buttons = 34.0 + if tryable { 56.0 } else { 0.0 } + if once { 40.0 } else { 0.0 };
+            let line = egui::Label::new(egui::RichText::new(lines[k].as_str()).strong()).truncate().sense(egui::Sense::click());
+            let r = ui.scope(|ui| {
+                ui.set_max_width((ui.available_width() - buttons).max(40.0));
+                ui.add(line)
+            })
+            .inner;
             if once {
                 ui.weak("once");
             }
@@ -558,14 +581,13 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
                 if ui.small_button("x").on_hover_text("Remove this event with all it does").clicked() {
                     op = Some(Op::Remove(k));
                 }
-                let tryable = ui.data(|d| d.get_temp::<bool>(egui::Id::unique("events can be tried"))).unwrap_or(false);
                 if tryable && ui.small_button("Try it").on_hover_text("Plays the game beside it with this event raised: what it does, with the test setup's flags and things").clicked() {
                     let on = item.get("on").cloned().unwrap_or(Value::Null);
                     ui.data_mut(|d| d.insert_temp(egui::Id::unique("event tried"), on));
                 }
             });
         });
-        header.body(|ui| {
+        let (toggle, _, shown) = header.body(|ui| {
             ui.push_id(k, |ui| {
                 let Value::Object(map) = item else { return };
                 for field in &fields {
@@ -613,6 +635,8 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
                 }
             });
         });
+        // (Named by its number and line: "Open event 1: When the player uses it or talks to it".)
+        form::name_toggle(&toggle, shown.is_some(), &format!("event {}: {}", k + 1, lines[k]));
         if k + 1 < n {
             ui.add_space(2.0);
         }

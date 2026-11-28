@@ -471,7 +471,7 @@ impl Workspace {
         for w in points.windows(2) {
             n += self.wall_to(wall, w[0], w[1]);
         }
-        self.commit_map(*snap, &format!("Build {n} pieces of {}", self.def_label(EntityKind::Prop, &p.id)));
+        self.commit_map(*snap, &format!("Build {} of {}", crate::words::count_of(n, "piece"), self.def_label(EntityKind::Prop, &p.id)));
         Ok(n)
     }
 
@@ -682,7 +682,7 @@ impl Workspace {
     pub fn build_roof(&mut self, cells: &BTreeSet<(i32, i32)>, style: &str, kind: RoofKind, wall: &str) -> Result<String, String> {
         let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
         let (parts, height) = self.roof_over(cells, style, kind, wall)?;
-        self.commit_map(*snap, &format!("Build a roof over {} tiles", cells.len()));
+        self.commit_map(*snap, &format!("Build a roof over {}", crate::words::count_of(cells.len(), "tile")));
         Ok(format!("Built a roof over {} tiles ({parts} {}) at {height} px", cells.len(), if parts == 1 { "part" } else { "parts" }))
     }
 

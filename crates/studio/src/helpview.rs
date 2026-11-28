@@ -318,9 +318,6 @@ impl HelpView {
             })
             .response
             .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "In this chapter"));
-            if self.news.is_none() {
-                ui.weak("The manual still describes the editor of 0.35 in places: the menus it names are commands here (Ctrl+Shift+P finds them).");
-            }
         });
         ui.separator();
         let mut follow: Option<String> = None;
@@ -451,10 +448,11 @@ impl HelpView {
     }
 }
 
-/// A release as its list names it: its heading, or what isn't released yet.
+/// A release as its list names it: its heading, or what isn't released yet (the changelog's
+/// *Unreleased*: a build between releases, newer than the version it still carries).
 fn release_title(r: &manual::Release) -> String {
     if r.version.is_empty() {
-        format!("This version ({})", manual::VERSION)
+        "Coming in the next version".to_string()
     } else {
         r.title.clone()
     }

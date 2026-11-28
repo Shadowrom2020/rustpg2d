@@ -313,8 +313,12 @@ impl PixelEdit {
                     let (r, resp) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
                     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Colour #{}", hex(*c))));
                     ui.painter().rect_filled(r, 2.0, c32(*c));
+                    // (An edge in the theme's colour: a white swatch on the light theme's panel
+                    // showed nothing; the chosen one in the text's colour, light or dark.)
                     if self.colors[0] == *c {
-                        ui.painter().rect_stroke(r, 2.0, Stroke::new(2.0_f32, Color32::WHITE), egui::StrokeKind::Inside);
+                        ui.painter().rect_stroke(r, 2.0, Stroke::new(2.0_f32, ui.visuals().strong_text_color()), egui::StrokeKind::Inside);
+                    } else {
+                        ui.painter().rect_stroke(r, 2.0, ui.visuals().widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
                     }
                     if resp.clicked() {
                         self.colors[0] = *c;

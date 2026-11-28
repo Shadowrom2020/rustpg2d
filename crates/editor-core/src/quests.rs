@@ -726,7 +726,7 @@ impl Workspace {
     pub fn quest_move_step(&mut self, id: &str, n: usize) -> Result<String, String> {
         let mut q = self.project.db.quest(id).cloned().ok_or_else(|| format!("there is no quest {id}"))?;
         if n < 2 || n > q.stages.len() {
-            return Err(format!("step {n} can't move up (the quest has {} steps)", q.stages.len()));
+            return Err(format!("step {n} can't move up (the quest has {})", crate::words::count_of(q.stages.len(), "step")));
         }
         align(&mut q);
         q.stages.swap(n - 2, n - 1);
@@ -740,7 +740,7 @@ impl Workspace {
     pub fn quest_remove_step(&mut self, id: &str, n: usize) -> Result<String, String> {
         let mut q = self.project.db.quest(id).cloned().ok_or_else(|| format!("there is no quest {id}"))?;
         if n < 1 || n > q.stages.len() {
-            return Err(format!("there is no step {n} (the quest has {} steps)", q.stages.len()));
+            return Err(format!("there is no step {n} (the quest has {})", crate::words::count_of(q.stages.len(), "step")));
         }
         align(&mut q);
         q.stages.remove(n - 1);

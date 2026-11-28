@@ -252,7 +252,7 @@ impl Workspace {
         rustpg2d_engine::project::write_ron(&path, &file).map_err(|e| format!("{e:#}"))?;
         self.watch_note(&path);
         let open = file.texts.values().filter(|v| v.is_empty()).count();
-        let mut msg = format!("lang/{code}.ron: {} texts, {open} not translated yet", file.texts.len());
+        let mut msg = format!("lang/{code}.ron: {}, {open} not translated yet", crate::words::count_of(file.texts.len(), "text"));
         if !unused.is_empty() {
             msg += &format!(", {} no longer used (kept, at the end of the list in your editor: delete them by hand)", unused.len());
         }

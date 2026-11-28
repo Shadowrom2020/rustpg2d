@@ -432,7 +432,7 @@ impl Workspace {
         }
         self.save_defs();
         self.reload_assets();
-        format!("Rendered the pictures of {} props from their models: {}", done.len(), done.join(", "))
+        format!("Rendered the pictures of {} from their models: {}", crate::words::count_of(done.len(), "prop"), done.join(", "))
     }
 
     /// [`Self::render_prop_pictures`] without saving the definitions: the pictures are written

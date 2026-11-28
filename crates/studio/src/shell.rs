@@ -174,42 +174,16 @@ fn categories_of(cats: Option<&std::collections::HashMap<String, (u32, String)>>
     found
 }
 
-/// "Items", "Classes": several of a kind.
-pub fn plural(label: &str) -> String {
-    if label.ends_with('s') {
-        format!("{label}es")
-    } else if label.ends_with('y') && !label.ends_with("ay") && !label.ends_with("ey") && !label.ends_with("oy") {
-        format!("{}ies", &label[..label.len() - 1])
-    } else {
-        format!("{label}s")
-    }
-}
+// (Counted nouns live in the core, where its messages use them too.)
+pub use editor_core::words::{count_of, lower, plural};
 
-/// A kind's label inside a sentence: "cut-scenes", but "3D models" and "UI skins" (a word with
-/// capitals after its first letter, or starting with a digit, keeps them).
-pub fn lower(label: &str) -> String {
-    label
-        .split(' ')
-        .map(|w| {
-            let mut chars = w.chars();
-            let first = chars.next();
-            if first.is_some_and(|c| c.is_ascii_digit()) || chars.any(char::is_uppercase) {
-                w.to_string()
-            } else {
-                w.to_lowercase()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// "1 disease", "3 3D models": how many of a kind, in a sentence.
-pub fn count_of(n: usize, label: &str) -> String {
-    if n == 1 {
-        format!("1 {}", lower(label))
-    } else {
-        format!("{n} {}", lower(&plural(label)))
-    }
+/// An entry of a menu: its title, its shortcut (if it has one) at the right in weak letters.
+/// Its name is the title alone (screen readers and the script's `clickon` find "Save all", not
+/// "Save all Ctrl+S").
+fn menu_entry(ui: &mut egui::Ui, title: &str, keys: &str) -> egui::Response {
+    let r = ui.add(egui::Button::new(title).shortcut_text(keys));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), title));
+    r
 }
 
 /// A button that opens a small list to take a name from, or type a new one into (a tag, a
@@ -2044,7 +2018,7 @@ impl Shell {
                 if self.ws.project_open {
                     ui.separator();
                     let (e, w) = self.ws.problems.counts();
-                    let counts = format!("{e} error{}, {w} warning{}", if e == 1 { "" } else { "s" }, if w == 1 { "" } else { "s" });
+                    let counts = format!("{}, {}", count_of(e, "error"), count_of(w, "warning"));
                     // (Before the first check there is nothing to count: a click checks.)
                     if !self.ws.problems.built {
                         if ui.button("not checked").on_hover_text("The project hasn't been checked yet: click to check it (what players would run into)").clicked() {
@@ -2411,10 +2385,8 @@ impl Shell {
             let title = format!("{}{}", g[..1].to_uppercase(), &g[1..]);
             ui.menu_button(title, |ui| {
                 for c in COMMANDS.iter().filter(|c| c.id.starts_with(g) && c.id[g.len()..].starts_with('.')) {
-                    let keys = self.prefs.key(c.id);
-                    let label = if keys.is_empty() { c.title.to_string() } else { format!("{}   {keys}", c.title) };
-                    let label = if c.params.is_empty() { label } else { format!("{label}…") };
-                    if ui.button(label).on_hover_text(c.help).clicked() {
+                    let title = if c.params.is_empty() { c.title.to_string() } else { format!("{}…", c.title) };
+                    if menu_entry(ui, &title, &self.prefs.key(c.id)).on_hover_text(c.help).clicked() {
                         run = Some(c.id);
                         ui.close();
                     }
@@ -2426,11 +2398,11 @@ impl Shell {
         }
         ui.separator();
         let play_menu = ui.menu_button("Play", |ui| {
-            if ui.button(format!("From the title screen   {}", self.prefs.key("play.title"))).on_hover_text("The game as players get it, here in a tab").clicked() {
+            if menu_entry(ui, "From the title screen", &self.prefs.key("play.title")).on_hover_text("The game as players get it, here in a tab").clicked() {
                 self.play_from(PlayFrom::Title);
                 ui.close();
             }
-            if ui.button(format!("On this map   {}", self.prefs.key("play.here"))).on_hover_text("On the map being worked on, where its view looks (right-click the map for an exact spot)").clicked() {
+            if menu_entry(ui, "On this map", &self.prefs.key("play.here")).on_hover_text("On the map being worked on, where its view looks (right-click the map for an exact spot)").clicked() {
                 self.play_here();
                 ui.close();
             }
@@ -2999,7 +2971,10 @@ impl Viewer<'_> {
                     3 => ("New quest", "A quest with its steps and rewards"),
                     _ => ("Check the project", "Looks for what players would run into"),
                 };
-                if ui.link(text).on_hover_text(tip).clicked() {
+                // (Named as what is still to do: a tour of the same name is offered above.)
+                let r = ui.link(text).on_hover_text(tip);
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, format!("Still to do: {text}")));
+                if r.clicked() {
                     match k {
                         0 => self.asks.push(Ask::Open(Tab::Settings("Game"))),
                         1 => self.asks.extend(hero_page.map(|p| Ask::Open(Tab::Settings(p)))),
@@ -3016,10 +2991,15 @@ impl Viewer<'_> {
         }
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if ui.button("Play").clicked() {
+            // (Named apart from the Play menu and the Problems tab's own button.)
+            let play = ui.button("Play");
+            play.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Play the game"));
+            if play.clicked() {
                 self.asks.push(Ask::Open(Tab::Play));
             }
-            if ui.button("Check the project").clicked() {
+            let check = ui.button("Check the project");
+            check.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Check the project and list the problems"));
+            if check.clicked() {
                 self.asks.push(Ask::Run("check.problems".into()));
                 self.asks.push(Ask::Open(Tab::Problems));
             }
@@ -3121,7 +3101,7 @@ impl Viewer<'_> {
                 self.asks.push(Ask::Run("check.problems".into()));
             }
             let (e, w) = self.ws.problems.counts();
-            ui.label(if self.ws.problems.status() == "-" { "Not checked yet".to_string() } else { format!("{e} error(s), {w} warning(s)") });
+            ui.label(if self.ws.problems.status() == "-" { "Not checked yet".to_string() } else { format!("{}, {}", count_of(e, "error"), count_of(w, "warning")) });
         });
         // (Checking everything takes a moment: it is done when asked, and what changed since
         // the last check is said, its list dimmed.)
@@ -3549,7 +3529,7 @@ impl Viewer<'_> {
                 }
             }
             if self.ws.usages.of.as_ref().is_some_and(|(k, i)| *k == kind && i == id) {
-                ui.label(format!("{} usage(s)", self.ws.usages.list.len()));
+                ui.label(count_of(self.ws.usages.list.len(), "usage"));
             }
             let hint = "Also the fields that are rarely needed: values from before the SRD rules, data other tools edit";
             if wide {
@@ -4153,7 +4133,7 @@ impl Viewer<'_> {
 
     /// A visual script's tab: what it is called and takes on the left, its nodes on the canvas.
     fn visual_script(&mut self, ui: &mut egui::Ui, id: &str) {
-        egui::Panel::left(egui::Id::unique(("visual script form", id))).default_size(330.0).resizable(true).show(ui, |ui| {
+        egui::Panel::left(egui::Id::unique(("visual script form", id))).default_size((ui.available_width() * 0.3).clamp(220.0, 330.0)).resizable(true).show(ui, |ui| {
             // (A narrow panel: short labels, and fields as wide as it is.)
             crate::form::set_narrow(ui.ctx(), true);
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.definition(ui, RefKind::VisualScript, id));
@@ -4283,6 +4263,41 @@ mod ui_tests {
         assert_eq!(count_of(4, RefKind::Scatter.label()), "4 scatter sets");
         assert_eq!(plural("Proficiency"), "Proficiencies");
         assert_eq!(plural("Day"), "Days");
+    }
+
+    #[test]
+    fn no_two_controls_of_the_overview_share_a_name_and_menus_are_named_by_their_titles() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-overview-names-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let dir = base.join("game");
+        editor_core::files::create_project(&dir).unwrap();
+        let mut h = window(Shell::around(Workspace::new(dir, Gpu::No).unwrap(), Default::default()));
+        h.run_steps(2);
+        // (A new game: its checklist still wants a quest, and a tour of that name is offered.)
+        h.get_by_label("Still to do: A quest");
+        // Every usable control's name once. Left aside: egui_dock's own buttons (one per tab and
+        // panel) and the Project browser's groups, named as the page in them (Game, Rules, World).
+        let aside = ["Close tab", "Collapse leaf", "Close all tabs", "Game", "Rules", "World", "Overview"];
+        let mut seen = std::collections::HashMap::<String, usize>::new();
+        for n in h.query_all(egui_kittest::kittest::By::new().predicate(|n| {
+            use egui::accesskit::Role as R;
+            !n.is_disabled() && matches!(n.role(), R::Button | R::Link | R::CheckBox | R::TextInput | R::ComboBox | R::Tab | R::RadioButton | R::Slider | R::SpinButton)
+        })) {
+            if let Some(name) = n.accesskit_node().label().filter(|l| !aside.contains(&l.as_str())) {
+                *seen.entry(name).or_default() += 1;
+            }
+        }
+        let doubles: Vec<&String> = seen.iter().filter(|(_, n)| **n > 1).map(|(name, _)| name).collect();
+        assert!(doubles.is_empty(), "named twice: {doubles:?}");
+        assert!(seen.contains_key("Play the game") && seen.contains_key("Check the project and list the problems"), "{seen:?}");
+        // A menu's entries are named by their titles; the shortcut beside is not part of it.
+        h.get_by_label("File").click();
+        h.run();
+        h.get_by_label("Save all");
+        assert!(h.query_all_by_label_contains("Ctrl+S").next().is_none(), "the shortcut shows, but isn't in the name");
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
     }
 
     #[test]

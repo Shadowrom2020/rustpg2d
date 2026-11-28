@@ -120,7 +120,7 @@ impl Workspace {
                 self.meta.assets.entry(crate::meta::Meta::key(kind, &id)).or_default().basics = true;
             }
             self.save_meta();
-            said.push(format!("{} things from the asset library", want.len()));
+            said.push(format!("{} from the asset library", crate::words::count_of(want.len(), "thing")));
             let db = &self.project.db;
             let has = |id: &str| db.model(id).is_some();
             let (male, female) = (if has("hero") { "hero" } else { "" }, if has("heroine") { "heroine" } else { "" });

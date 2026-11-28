@@ -329,7 +329,7 @@ impl PacksPage {
                         editor_core::packs::CAME_WITH_EDITOR => " · came with the editor".to_string(),
                         s => format!(" · from {s}"),
                     };
-                    ui.weak(format!("{} assets{}{from}", p.assets.len(), if p.plugins.is_empty() { String::new() } else { format!(" · plugins: {}", p.plugins.join(", ")) }));
+                    ui.weak(format!("{}{}{from}", editor_core::words::count_of(p.assets.len(), "asset"), if p.plugins.is_empty() { String::new() } else { format!(" · plugins: {}", p.plugins.join(", ")) }));
                     // The starter library: the editor's own newer one is offered as its update.
                     if let Some(found) = editor_core::starter::current().filter(|f| p.manifest.id == rustpg2d_engine::packs::STARTER_ID && (p.manifest.version.is_empty() || rustpg2d_engine::packs::compare_versions(&f.pack.version, &p.manifest.version) == std::cmp::Ordering::Greater)) {
                         if ui.add_enabled(self.getting.is_none(), egui::Button::new(format!("Update to {} (this editor has it)", found.pack.version))).on_hover_text("Shown first, as every update: what it adds and updates; what you changed stays yours unless you tick it").clicked() {

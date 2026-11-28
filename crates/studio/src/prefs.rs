@@ -55,6 +55,20 @@ pub fn ok_color(ui: &egui::Ui) -> egui::Color32 {
     }
 }
 
+/// The editor's changes to egui's own looks, in both themes (once, when the editor starts).
+/// - Scroll bars are drawn in the widgets' colours, not the text's: in the light theme egui's
+///   floating bar turns solid black under the pointer (the walkthrough's "thick black bar").
+/// - In the light theme, what can be clicked or typed into has an edge: a checkbox's box, a
+///   text field and a button are a light grey on a white panel otherwise, nearly invisible.
+pub fn looks(ctx: &egui::Context) {
+    ctx.all_styles_mut(|s| s.spacing.scroll.foreground_color = false);
+    ctx.style_mut_of(egui::Theme::Light, |s| {
+        let w = &mut s.visuals.widgets;
+        w.inactive.bg_stroke = egui::Stroke::new(1.0, egui::Color32::from_gray(160));
+        w.inactive.bg_fill = egui::Color32::from_gray(222);
+    });
+}
+
 /// The sizes Ctrl+Plus and Ctrl+Minus step through.
 const SCALES: &[f32] = &[0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
 
@@ -113,6 +127,9 @@ impl Prefs {
             return;
         }
         ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        if self.applied.is_none() {
+            looks(ctx);
+        }
         ctx.set_theme(self.theme.preference());
         ctx.set_zoom_factor(self.scale);
         self.applied = Some((self.theme, self.scale));

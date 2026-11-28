@@ -119,7 +119,7 @@ impl WorldView {
                 ui.colored_label(ui.visuals().warn_fg_color, format!("{unreached} nothing leads to"));
             }
             if problems > 0 {
-                ui.colored_label(ui.visuals().error_fg_color, format!("{problems} ways that lead nowhere"));
+                ui.colored_label(ui.visuals().error_fg_color, format!("{} that {} nowhere", editor_core::words::count_of(problems, "way"), if problems == 1 { "leads" } else { "lead" }));
             }
             ui.separator();
             for (way, label) in [(Way::Portal, "portal"), (Way::Transition, "transition"), (Way::Edge, "edge")] {

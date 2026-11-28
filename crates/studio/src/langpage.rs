@@ -157,9 +157,9 @@ impl LangPage {
                 ui.label(RichText::new(named(&l.code, &l.name)).strong());
                 let left = l.total.saturating_sub(l.done);
                 if left == 0 {
-                    ui.label(format!("all {} texts", l.total));
+                    ui.label(if l.total == 1 { "its 1 text".to_string() } else { format!("all {} texts", l.total) });
                 } else {
-                    ui.colored_label(ui.visuals().warn_fg_color, format!("{} of {} texts, {left} to do", l.done, l.total)).on_hover_text("A text without a translation is shown as it was written");
+                    ui.colored_label(ui.visuals().warn_fg_color, format!("{} of {}, {left} to do", l.done, editor_core::words::count_of(l.total, "text"))).on_hover_text("A text without a translation is shown as it was written");
                 }
                 if ui.button("Translate…").on_hover_text("Its table: every text with its translation").widget_info_named(format!("Translate {}", l.code)).clicked() {
                     open = Some(l.code.clone());
@@ -258,7 +258,13 @@ impl LangPage {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(named(&table.code, &table.file.name)).strong());
                 let missing = table.missing();
-                ui.label(if missing == 0 { format!("all {} texts are translated", table.texts.len()) } else { format!("{missing} of {} texts aren't translated yet", table.texts.len()) });
+                let texts = editor_core::words::count_of(table.texts.len(), "text");
+            ui.label(match (missing, table.texts.len()) {
+                (0, 1) => "its 1 text is translated".to_string(),
+                (0, _) => format!("all {texts} are translated"),
+                (1, 1) => "its 1 text isn't translated yet".to_string(),
+                _ => format!("{missing} of {texts} {} translated yet", if missing == 1 { "isn't" } else { "aren't" }),
+            });
                 ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Search the texts and the translations").desired_width(240.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the texts"));
                 ui.checkbox(&mut self.missing_only, "Only what isn't translated");
                 save = ui.add_enabled(table.dirty, egui::Button::new("Save")).on_hover_text("Writes the language's file (Ctrl+S does too)").widget_info_named("Save the translations").clicked();
@@ -276,7 +282,7 @@ impl LangPage {
             });
             if !table.unused.is_empty() {
                 ui.horizontal_wrapped(|ui| {
-                    ui.weak(format!("{} translations are of texts the game no longer has (a text that was changed needs its translation again):", table.unused.len()));
+                    ui.weak(format!("{} of texts the game no longer has (a text that was changed needs its translation again):", if table.unused.len() == 1 { "1 translation is".to_string() } else { format!("{} translations are", table.unused.len()) }));
                     if ui.small_button("Take them out").clicked() {
                         table.drop_unused();
                     }

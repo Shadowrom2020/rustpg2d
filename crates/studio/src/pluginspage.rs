@@ -147,7 +147,10 @@ impl PluginsPage {
 fn plugin_ui(ui: &mut egui::Ui, p: &PluginRow, k: usize, n: usize, lists: &[(RefKind, Vec<(String, String)>)], maps: &[String], what: &mut Option<Do>) {
     ui.horizontal_wrapped(|ui| {
         let mut on = p.enabled;
-        if ui.checkbox(&mut on, "").on_hover_text("On: the game uses it. Off: it stays in the project with its values, unused.").widget_info_named_as(egui::Role::CheckBox, format!("{} is on", p.id)).changed() {
+        let r = ui.checkbox(&mut on, "").on_hover_text("On: the game uses it. Off: it stays in the project with its values, unused.");
+        // (Named with its state: a checkbox's name alone would tell a screen reader nothing of it.)
+        r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("{} is on", p.id)));
+        if r.changed() {
             *what = Some(Do::Enable(p.id.clone(), on));
         }
         match &p.def {
@@ -287,7 +290,7 @@ impl Named for egui::Response {
 #[cfg(test)]
 mod ui_tests {
     use super::*;
-    use egui_kittest::kittest::Queryable;
+    use egui_kittest::kittest::{NodeT, Queryable};
     use egui_kittest::Harness;
 
     struct State {
@@ -328,10 +331,14 @@ mod ui_tests {
         h.get_by_label("Show the year back to its default").click();
         h.run_steps(3);
         assert!(h.state().ws.plugins()[0].values.is_empty());
-        // Off, then taken out: its files are kept aside, and the library offers it again.
+        // Off, then taken out: its files are kept aside, and the library offers it again. (A
+        // checkbox says its state to screen readers, also one given a name of its own.)
+        let on = |h: &Harness<State>| h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "calendar is on").accesskit_node().toggled();
+        assert_eq!(on(&h), Some(egui::accesskit::Toggled::True));
         h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "calendar is on").click();
         h.run_steps(3);
         assert!(!h.state().ws.plugins()[0].enabled);
+        assert_eq!(on(&h), Some(egui::accesskit::Toggled::False));
         h.get_by_label("Remove calendar").click();
         h.run_steps(3);
         assert!(h.state().ws.plugins().is_empty());

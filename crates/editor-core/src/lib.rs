@@ -54,6 +54,7 @@ pub mod timeline;
 pub mod tours;
 pub mod visualedit;
 pub mod workspace;
+pub mod words;
 pub mod world;
 
 pub use workspace::{Gpu, Workspace};

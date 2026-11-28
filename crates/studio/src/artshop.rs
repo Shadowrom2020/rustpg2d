@@ -192,7 +192,7 @@ impl SheetStage {
             ui.add(egui::DragValue::new(&mut across).range(1..=w.min(256)).speed(0.05)).labelled_by(l.id);
             let l = ui.label("down");
             ui.add(egui::DragValue::new(&mut down).range(1..=h.min(256)).speed(0.05)).labelled_by(l.id);
-            ui.weak(format!("{count} frames of {} x {} pixels · the picture is {w} x {h}", d.frame_w, d.frame_h));
+            ui.weak(format!("{} of {} x {} pixels · the picture is {w} x {h}", editor_core::words::count_of(count as usize, "frame"), d.frame_w, d.frame_h));
             let (rest_x, rest_y) = (w % d.frame_w.max(1), h % d.frame_h.max(1));
             if rest_x > 0 || rest_y > 0 {
                 ui.colored_label(ui.visuals().warn_fg_color, format!("{rest_x} x {rest_y} pixels at the right and lower edge belong to no frame")).on_hover_text("The picture's size isn't a whole number of frames: frames may be cut in the wrong places");
@@ -328,7 +328,7 @@ mod ui_tests {
             State { ws, stage: SheetStage::default(), thumbs: Default::default(), dir },
         );
         h.run();
-        assert!(h.query_all_by_label_contains("1 frames of 96 x 64 pixels").next().is_some());
+        assert!(h.query_all_by_label_contains("1 frame of 96 x 64 pixels").next().is_some());
         // Three across, two down: frames of 32 x 32, as one step.
         let s = h.state_mut();
         assert!(!s.stage.cut(&mut s.ws, &id, 1, 1), "cut so already: nothing to do");

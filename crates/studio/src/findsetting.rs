@@ -90,13 +90,13 @@ impl FindSetting {
     pub fn word(&mut self, args: &[String]) -> Result<(String, Option<SettingHit>), String> {
         if args.first().map(String::as_str) == Some("pick") {
             let k: usize = args.get(1).and_then(|a| a.parse().ok()).ok_or("findsetting pick K")?;
-            let hit = self.hits().get(k).cloned().ok_or_else(|| format!("the search found {} setting(s)", self.hits.len()))?;
+            let hit = self.hits().get(k).cloned().ok_or_else(|| format!("the search found {}", editor_core::words::count_of(self.hits.len(), "setting")))?;
             self.query.clear();
             return Ok((format!("{} {}", hit.page, hit.pointer), Some(hit)));
         }
         self.query = args.join(" ");
         let lines: Vec<String> = self.hits().iter().enumerate().map(|(k, h)| format!("{k} {} {} {}", crate_slug(h.page), h.pointer, h.label)).collect();
-        Ok((format!("{} hit(s){}{}", lines.len(), if lines.is_empty() { "" } else { "\n" }, lines.join("\n")), None))
+        Ok((format!("{}{}{}", editor_core::words::count_of(lines.len(), "hit"), if lines.is_empty() { "" } else { "\n" }, lines.join("\n")), None))
     }
 }
 

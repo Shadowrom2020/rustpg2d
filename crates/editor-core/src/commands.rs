@@ -320,7 +320,7 @@ pub const COMMANDS: &[Command] = &[
                     format!("{} {} ({}): {} · {} bytes · {state}", e.manifest.title, e.manifest.version, e.manifest.id, e.holds.join(", "), e.size)
                 })
                 .collect();
-            Ok(format!("{}: {} pack(s)\n{}", index.title, lines.len(), lines.join("\n")))
+            Ok(format!("{}: {}\n{}", index.title, crate::words::count_of(lines.len(), "pack"), lines.join("\n")))
         },
     },
     Command {
@@ -351,7 +351,7 @@ pub const COMMANDS: &[Command] = &[
             if list.is_empty() {
                 return Ok("No packs are installed".into());
             }
-            Ok(list.iter().map(|p| format!("{} {} ({}): {} assets{}{}", p.manifest.title, p.manifest.version, p.manifest.id, p.assets.len(), if p.plugins.is_empty() { String::new() } else { format!(", plugins {}", p.plugins.join(" ")) }, if p.source.is_empty() { String::new() } else { format!(" · from {}", p.source) })).collect::<Vec<_>>().join("\n"))
+            Ok(list.iter().map(|p| format!("{} {} ({}): {}{}{}", p.manifest.title, p.manifest.version, p.manifest.id, crate::words::count_of(p.assets.len(), "asset"), if p.plugins.is_empty() { String::new() } else { format!(", plugins {}", p.plugins.join(" ")) }, if p.source.is_empty() { String::new() } else { format!(" · from {}", p.source) })).collect::<Vec<_>>().join("\n"))
         },
     },
     Command {
@@ -547,7 +547,7 @@ pub const COMMANDS: &[Command] = &[
         run: |ws, a| {
             need_project(ws)?;
             let hits = ws.search(&a.join(" "));
-            let mut out = format!("{} hit(s)", hits.len());
+            let mut out = crate::words::count_of(hits.len(), "hit");
             for h in hits.iter().take(12) {
                 out += &format!("\n{} {} ({})", h.what.name(), h.label, h.detail);
             }
@@ -564,7 +564,7 @@ pub const COMMANDS: &[Command] = &[
         run: |ws, a| {
             need_project(ws)?;
             let hits = ws.find_setting(&a.join(" "));
-            let mut out = format!("{} setting(s)", hits.len());
+            let mut out = crate::words::count_of(hits.len(), "setting");
             for h in hits.iter().take(12) {
                 out += &format!("\n{} ({}) {}", h.label, h.place(), h.pointer);
             }
@@ -583,7 +583,7 @@ pub const COMMANDS: &[Command] = &[
             let kind = kind_named(arg(a, 0, "kind")?)?;
             let id = arg(a, 1, "id")?;
             let list = ws.find_usages(kind, id);
-            let mut out = format!("{} usage(s) of {} \"{id}\"", list.len(), kind.name());
+            let mut out = format!("{} of {} \"{id}\"", crate::words::count_of(list.len(), "usage"), kind.name());
             for u in list.iter().take(20) {
                 out += &format!("\n{}: {}", u.target.describe(), u.label);
             }
@@ -603,7 +603,7 @@ pub const COMMANDS: &[Command] = &[
             need_project(ws)?;
             ws.refresh_problems();
             let (e, w) = ws.problems.counts();
-            let mut out = format!("{e} error(s), {w} warning(s)");
+            let mut out = format!("{}, {}", crate::words::count_of(e, "error"), crate::words::count_of(w, "warning"));
             for p in ws.problems.list.iter().take(20) {
                 out += &format!("\n{}", p.line());
             }

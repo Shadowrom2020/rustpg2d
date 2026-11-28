@@ -172,14 +172,14 @@ fn commands_run_by_name_and_name_their_changes() {
     assert_eq!(ws.timeline.done.last().map(|c| c.label.as_str()), Some("Rename"));
     assert!(ws.project.db.has(RefKind::Item, "healing_draught"));
     let hits = ws.run_line("find.search healing_draught").unwrap();
-    assert!(hits.contains("hit(s)") && hits.contains("healing_draught"), "{hits}");
+    assert!(hits.starts_with("2 hits") && hits.contains("healing_draught"), "{hits}");
     assert!(ws.run_line("edit.undo").unwrap().contains("Rename"));
     assert!(ws.project.db.has(RefKind::Item, "potion"));
     let usages = ws.run_line("find.usages item potion").unwrap();
-    assert!(usages.contains("usage(s) of item"), "{usages}");
+    assert!(usages.contains("usages of item") || usages.contains("usage of item"), "{usages}");
     assert!(ws.run_line("edit.undo").is_err(), "nothing left");
     let problems = ws.run_line("check.problems").unwrap();
-    assert!(problems.starts_with("0 error(s)"), "the example has no errors: {problems}");
+    assert!(problems.starts_with("0 errors"), "the example has no errors: {problems}");
     assert!(ws.run_line("file.save_all").is_ok() && !ws.is_dirty());
     let _ = std::fs::remove_dir_all(&dir);
 }

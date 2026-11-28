@@ -355,7 +355,7 @@ impl Workspace {
         let cat = Catalog { visual: &all, text_fns };
         let mut g = visual::group(&mut vs, sel, &new, &cat)?;
         g.name = format!("{} (part)", vs.label());
-        self.begin(&format!("Group {} nodes of {} into a function", sel.len(), vs.label()));
+        self.begin(&format!("Group {} of {} into a function", crate::words::count_of(sel.len(), "node"), vs.label()));
         self.project.db.visual_scripts[k] = vs;
         self.project.db.visual_scripts.push(g);
         self.project.db.reindex();

@@ -144,15 +144,27 @@ pub struct Release {
 /// left out: they are on the web).
 pub const RELEASES_SHOWN: usize = 8;
 
-/// The changelog cut into its releases: (heading, text).
+/// The sections of a release's notes written for the engine's developers, not for creators:
+/// the changelog keeps them, *What's new* leaves them out.
+const FOR_DEVELOPERS: [&str; 2] = ["Engine", "Maintenance"];
+
+/// The changelog cut into its releases: (heading, text), without the sections for developers
+/// ([`FOR_DEVELOPERS`]).
 fn release_texts(changelog: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
+    let mut skipping = false;
     for line in changelog.lines() {
         if let Some(title) = line.strip_prefix("## ") {
             out.push((title.trim().to_string(), String::new()));
+            skipping = false;
         } else if let Some((_, text)) = out.last_mut() {
-            text.push_str(line);
-            text.push('\n');
+            if let Some(section) = line.strip_prefix("### ") {
+                skipping = FOR_DEVELOPERS.contains(&section.trim());
+            }
+            if !skipping {
+                text.push_str(line);
+                text.push('\n');
+            }
         }
     }
     out
@@ -597,6 +609,10 @@ mod tests {
         assert_eq!(texts.len(), 2);
         assert_eq!((texts[0].0.as_str(), texts[1].0.as_str()), ("Unreleased", "0.35.0 — 2026-11-26"));
         assert!(texts[0].1.contains("- one") && !texts[0].1.contains("two"));
+        // The sections for the engine's developers are left out; what follows them is kept.
+        let texts = release_texts("## Unreleased\n\n### Engine\n\n- gfx\n\n### Editor\n\n- one\n\n### Maintenance\n\n- ci\n\n### Removed (Breaking)\n\n- old\n\n## 0.35.0\n\n### Engine\n\n- kept out\n");
+        assert!(texts[0].1.contains("- one") && texts[0].1.contains("### Removed (Breaking)") && texts[0].1.contains("- old"), "{}", texts[0].1);
+        assert!(!texts[0].1.contains("gfx") && !texts[0].1.contains("ci") && !texts[1].1.contains("kept out"), "{:?}", texts);
         // The real one: the newest first, each with what changed, its version read from its heading.
         let all = releases();
         assert!(!all.is_empty() && all.len() <= RELEASES_SHOWN);

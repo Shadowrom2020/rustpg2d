@@ -531,7 +531,7 @@ impl ScriptTab {
         // The outline: the file's functions.
         let outline: Vec<(String, usize)> = rustpg2d_engine::script_refs::functions(&self.text).into_iter().filter_map(|f| self.text.find(&format!("fn {}", f.name)).map(|b| (f.name, self.text[..b].chars().count()))).collect();
         egui::Panel::left(egui::Id::unique(("script outline", &self.path))).default_size(170.0).resizable(true).show(ui, |ui| {
-            ui.weak(format!("{} functions", outline.len()));
+            ui.weak(editor_core::words::count_of(outline.len(), "function"));
             egui::ScrollArea::vertical().id_salt("outline").auto_shrink([false, false]).show(ui, |ui| {
                 for (name, at) in &outline {
                     if ui.add(egui::Button::selectable(false, format!("{name}()")).truncate()).clicked() {

@@ -130,7 +130,7 @@ impl ExportJob {
                 Step::Platform(p) => {
                     let (_, bin, dbg) = self.bins.iter().find(|(q, ..)| q == p).ok_or_else(|| missing_runner(*p))?;
                     let r = release::export(&self.project, &self.name, *p, bin, out_dir, self.opts.zip, icon, self.opts.pack).map_err(|e| failed(&lines, &format!("{}: {e:#}", p.label())))?;
-                    lines.push(format!("{} export: {} ({} files, {:.1} MB)", p.label(), r.folder.display(), r.files, r.bytes as f64 / 1_048_576.0));
+                    lines.push(format!("{} export: {} ({}, {:.1} MB)", p.label(), r.folder.display(), crate::words::count_of(r.files, "file"), r.bytes as f64 / 1_048_576.0));
                     if let Some(a) = &r.archive {
                         lines.push(format!("Archive: {}", a.display()));
                     }
@@ -143,7 +143,7 @@ impl ExportJob {
                 Step::Web => {
                     let wasm = self.wasm.as_ref().ok_or(NO_WEB_RUNNER)?;
                     let r = release::export_web(&self.project, &self.name, wasm, out_dir, self.opts.zip).map_err(|e| failed(&lines, &format!("Web: {e:#}")))?;
-                    lines.push(format!("Web export: {} ({} files, {:.1} MB)", r.folder.display(), r.files, r.bytes as f64 / 1_048_576.0));
+                    lines.push(format!("Web export: {} ({}, {:.1} MB)", r.folder.display(), crate::words::count_of(r.files, "file"), r.bytes as f64 / 1_048_576.0));
                     if let Some(a) = &r.archive {
                         lines.push(format!("Archive (itch.io): {}", a.display()));
                     }

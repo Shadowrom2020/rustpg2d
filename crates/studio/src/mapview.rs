@@ -127,6 +127,26 @@ pub struct Picks {
     pub zones: bool,
 }
 
+/// "1 character, object or item", "3 characters, objects and items": what is placed on a map.
+fn things(n: usize) -> String {
+    editor_core::words::counted(n, "character, object or item", "characters, objects and items")
+}
+
+/// A button that opens a menu, with a small triangle pointing down after its text so it reads
+/// as a menu, not as a switch or a caption. `lit`: drawn as a switch that is on (something on
+/// in the menu). Its name is its text alone.
+pub fn menu_caret<R>(ui: &mut egui::Ui, text: &str, lit: bool, hover: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> Option<R> {
+    let button = egui::Button::new(text).right_text("   ").selected(lit);
+    let (r, inner) = egui::containers::menu::MenuButton::from_button(button).ui(ui, add);
+    let r = r.on_hover_text(hover);
+    let s = ui.spacing().button_padding.x.max(4.0) * 0.6;
+    let c = egui::pos2(r.rect.right() - ui.spacing().button_padding.x - s, r.rect.center().y + s * 0.15);
+    let color = ui.style().interact_selectable(&r, lit).fg_stroke.color;
+    ui.painter().add(egui::Shape::convex_polygon(vec![c + egui::vec2(-s, -s * 0.5), c + egui::vec2(s, -s * 0.5), c + egui::vec2(0.0, s * 0.6)], color, egui::Stroke::NONE));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
+    inner.map(|i| i.inner)
+}
+
 /// The parts of the map's bar that fold into a menu when it runs out of room, the least used
 /// first: the switches of what is shown go into *Show*, the events graph and the zoom into *More*.
 const FOLD_WEATHER: usize = 0;
@@ -507,7 +527,7 @@ fn outliner_group(ui: &mut egui::Ui, id: &str, title: &str, default_open: bool, 
     }
     let (all_hidden, all_locked) = (all.iter().all(|s| marks(s).0), all.iter().all(|s| marks(s).1));
     let (mut toggle, mut asked): (bool, MarkAsk) = (false, None);
-    state
+    let (triangle, _, shown) = state
         .show_header(ui, |ui| {
             let row = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), ui.spacing().interact_size.y));
             let near = ui.rect_contains_pointer(row);
@@ -520,6 +540,7 @@ fn outliner_group(ui: &mut egui::Ui, id: &str, title: &str, default_open: bool, 
             toggle = ui.add(egui::Label::new(title).selectable(false).sense(egui::Sense::click())).clicked();
         })
         .body(|ui| body(ui, mark));
+    crate::form::name_toggle(&triangle, shown.is_some(), id);
     if asked.is_some() {
         *mark = asked;
     }
@@ -710,8 +731,12 @@ impl MapView {
         if fold == 0 {
             ui.weak("Show");
         } else {
-            // What doesn't fit on the line: the same switches, in a menu.
-            ui.menu_button("Show", |ui| {
+            // What doesn't fit on the line: the same switches, in a menu that looks like one (a
+            // plain "Show" button read as a caption: the walkthrough's tester never opened it),
+            // lit while a switch in it is on, its hover naming what is inside.
+            let inside: Vec<&str> = [(FOLD_GRID, "Grid"), (FOLD_ZONES, "Zone areas"), (FOLD_BLOCKED, "Blocked tiles"), (FOLD_LIGHT, "Light"), (FOLD_WEATHER, "Weather")].into_iter().filter(|(k, _)| folded(*k)).map(|(_, w)| w).collect();
+            let lit = (folded(FOLD_GRID) && opts.grid) || (folded(FOLD_ZONES) && opts.zones) || (folded(FOLD_BLOCKED) && opts.collision) || (folded(FOLD_LIGHT) && opts.lighting) || (folded(FOLD_WEATHER) && opts.weather);
+            menu_caret(ui, "Show", lit, &format!("What is drawn over the map. In here, for want of room on the bar: {}", inside.join(", ")), |ui| {
                 if folded(FOLD_GRID) {
                     ui.checkbox(&mut opts.grid, "Grid").on_hover_text(GRID);
                 }
@@ -730,9 +755,7 @@ impl MapView {
                 if folded(FOLD_WEATHER) {
                     ui.checkbox(&mut opts.weather, "Weather").on_hover_text(WEATHER);
                 }
-            })
-            .response
-            .on_hover_text("What is drawn over the map");
+            });
         }
         part(ui, FOLD_GRID, &mut |ui| {
             ui.toggle_value(&mut opts.grid, "Grid").on_hover_text(GRID);
@@ -786,16 +809,14 @@ impl MapView {
         }
         if folded(FOLD_GRAPH) && (has_graph || folded(FOLD_ZOOM)) {
             ui.separator();
-            ui.menu_button("More", |ui| {
+            menu_caret(ui, "More", false, "What doesn't fit on the bar: the zoom, the events graph", |ui| {
                 if folded(FOLD_ZOOM) {
                     ui.horizontal(|ui| zoom_parts(ui, cam, &mut fit));
                 }
                 if has_graph && ui.button("Events graph").on_hover_text(GRAPH).clicked() {
                     graph = true;
                 }
-            })
-            .response
-            .on_hover_text("What doesn't fit on the bar: the zoom, the events graph");
+            });
         }
         self.bar.widths = widths;
         if fit {
@@ -1160,17 +1181,17 @@ impl MapView {
             self.sel = doc.map.decor.iter().filter(|d| d.def == slot).map(|d| Selection::Scenery(*d)).collect();
         }
         ui.separator();
-        // (Both ways: a wide row scrolls instead of widening the panel.)
+        // (Up and down only: its rows shrink and wrap to the panel's width (narrow forms), so it
+        // never scrolls sideways; a bar there was a sign of a row that didn't.)
         // (A tour points at the Inspector of a thing that is selected, when the control it
         // means is scrolled out of view.)
         if matches!(self.sel.as_slice(), [Selection::Entity(_)]) {
             crate::tourpanel::mark(ui, "inspector:thing", ui.available_rect_before_wrap());
         }
-        egui::ScrollArea::both().id_salt("inspector").auto_shrink([false, false]).show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt("inspector").auto_shrink([false, false]).show(ui, |ui| {
             crate::form::set_narrow(ui.ctx(), true);
             self.inspector(ui, p, name);
             crate::form::set_narrow(ui.ctx(), false);
-            // (Room under the last row: the bar that scrolls sideways lies over the bottom edge.)
             ui.add_space(18.0);
         });
     }
@@ -1182,7 +1203,7 @@ impl MapView {
         let (mut name, mut category, mut w, mut h) = (def.name.clone(), def.category.clone(), def.w, def.h);
         let was = (name.clone(), category.clone());
         ui.label(egui::RichText::new(if name.is_empty() { id } else { name.as_str() }).strong());
-        ui.weak(format!("A structure · {w} x {h} tiles · {} characters, objects and items · {} pieces of scenery", def.entities.len(), def.decor.len()));
+        ui.weak(format!("A structure · {w} x {h} tiles · {} · {}", things(def.entities.len()), editor_core::words::count_of(def.decor.len(), "piece of scenery")));
         ui.add_space(6.0);
         ui.weak("This is the structure itself: everything here is placed again as one piece by the Place tool. Paint its ground, put things on it, build on it with the tools above; select something to change it here. The darker tiles around it are room for what hangs over its edge: things can stand there, ground and blocked tiles are its own tiles' only.");
         ui.separator();
@@ -1267,7 +1288,7 @@ impl MapView {
             [] => {
                 let m = &doc.map;
                 ui.label(egui::RichText::new(name).strong());
-                ui.weak(format!("{} x {} tiles · {} characters, objects and items · {} pieces of scenery · {} zones", m.width, m.height, m.entities.len(), m.decor.len(), m.zones.len()));
+                ui.weak(format!("{} x {} tiles · {} · {} · {}", m.width, m.height, things(m.entities.len()), editor_core::words::count_of(m.decor.len(), "piece of scenery"), editor_core::words::count_of(m.zones.len(), "zone")));
                 ui.add_space(6.0);
                 ui.weak("Select something on the map or in the list above to see and change it here. Below: the map itself.");
                 ui.separator();
@@ -3431,7 +3452,7 @@ mod ui_tests {
         h.run();
         assert_eq!(h.state().view.sel, [Selection::Entity(uid)]);
         // Its form: what means something for a character, not a prop's fields.
-        for label in ["Placed here", "Daily life", "Name", "Facing", "Schedule"] {
+        for label in ["Section Placed here", "Section Daily life", "Name", "Facing", "Schedule"] {
             assert!(h.query_all_by_label(label).next().is_some(), "no \"{label}\"");
         }
         assert!(h.query_all_by_label("Container").next().is_none() && h.query_all_by_label("Lock").next().is_none());
@@ -3718,7 +3739,7 @@ mod ui_tests {
         let map = &h.state().ws.doc.as_ref().unwrap().map;
         assert_eq!((map.entities.len(), map.decor.len()), (entities + 1, decor - 1));
         assert!(matches!(h.state().view.sel.as_slice(), [Selection::Entity(_)]));
-        assert!(h.query_all_by_label("Placed here").next().is_some(), "an object has the full form");
+        assert!(h.query_all_by_label("Section Placed here").next().is_some(), "an object has the full form");
         h.get_by_label("Make scenery").click();
         h.run();
         let map = &h.state().ws.doc.as_ref().unwrap().map;

@@ -191,7 +191,7 @@ impl Workspace {
             ws.open_map(&m);
         }
         if !ws.assets.errors.is_empty() {
-            ws.set_status(format!("{} asset error(s), see terminal", ws.assets.errors.len()));
+            ws.set_status(format!("{}, see terminal", crate::words::count_of(ws.assets.errors.len(), "asset error")));
         }
         Ok(ws)
     }
@@ -526,6 +526,6 @@ impl Workspace {
             doc.rebuild_overview(&self.assets);
         }
         let n = self.assets.errors.len();
-        self.set_status(if n == 0 { "Assets reloaded".to_string() } else { format!("Assets reloaded with {n} error(s)") });
+        self.set_status(if n == 0 { "Assets reloaded".to_string() } else { format!("Assets reloaded with {}", crate::words::count_of(n, "error")) });
     }
 }

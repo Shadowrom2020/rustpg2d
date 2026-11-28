@@ -50,7 +50,7 @@ pub fn length(ws: &Workspace, d: &AnimationDef) -> f32 {
 fn marks(ws: &Workspace, d: &AnimationDef) -> [Vec<(f32, f32, String)>; 4] {
     [
         d.cels.iter().map(|c| (c.at, c.at + c.seconds(frames_of(ws, &c.sheet)), c.sheet.clone())).collect(),
-        d.emitters.iter().map(|e| (e.at, e.end(), format!("{} particles", e.count))).collect(),
+        d.emitters.iter().map(|e| (e.at, e.end(), editor_core::words::count_of(e.count as usize, "particle"))).collect(),
         d.flashes.iter().map(|f| (f.at, f.at + f.seconds, if f.screen { "the screen".to_string() } else { "the target".to_string() })).collect(),
         d.sounds.iter().map(|s| (s.at, s.at, s.sound.clone())).collect(),
     ]

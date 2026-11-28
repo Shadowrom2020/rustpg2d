@@ -144,7 +144,7 @@ impl Workspace {
         rustpg2d_engine::project::write_ron(&path, &table.file).map_err(|e| format!("{e:#}"))?;
         self.watch_note(&path);
         table.dirty = false;
-        Ok(format!("lang/{}.ron: {} texts, {} not translated yet", table.code, table.texts.len(), table.missing()))
+        Ok(format!("lang/{}.ron: {}, {} not translated yet", table.code, crate::words::count_of(table.texts.len(), "text"), table.missing()))
     }
 }
 

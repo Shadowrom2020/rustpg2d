@@ -127,7 +127,7 @@ fn value_field(ui: &mut egui::Ui, id: egui::Id, name: &str, kind: PinType, arg: 
         PinType::Bool => {
             let mut b = matches!(value, Some(Value::Bool(true)));
             let r = ui.checkbox(&mut b, "");
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::CheckBox, true, name));
+            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, b, name));
             if r.changed() {
                 *value = Some(Value::Bool(b));
             }
@@ -325,7 +325,7 @@ impl NodesView {
         let mut vs = all[k].clone();
         let mut ask = None;
         let mut group = false;
-        egui::Panel::right(egui::Id::unique(("nodes side", id))).default_size(300.0).resizable(true).show(ui, |ui| {
+        egui::Panel::right(egui::Id::unique(("nodes side", id))).default_size((ui.available_width() * 0.35).clamp(200.0, 300.0)).resizable(true).show(ui, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.side(ui, &all, &mut vs, &mut ask, &mut group));
         });
         self.canvas(ui, ws, &all, &mut vs, &mut ask, &mut group);
@@ -644,7 +644,7 @@ impl NodesView {
             if copy || dup {
                 self.clip = visualedit::copy_nodes(vs, &self.selected);
                 // (Something on the clipboard, so that Ctrl+V arrives here afterwards.)
-                ui.ctx().copy_text(format!("{} nodes of {}", self.selected.len(), vs.id));
+                ui.ctx().copy_text(format!("{} of {}", editor_core::words::count_of(self.selected.len(), "node"), vs.id));
             }
             if paste || dup {
                 if let Some(clip) = &self.clip {

@@ -44,6 +44,21 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   models. The update writes them now and brings back the ones that are missing.
 
 ### Editor
+- Guided tours tick a step when it really happened in the game in the Play tab (someone talked to, the quest taken and
+  finished), go on where they were after a restart, and say *Done* on the Overview; *A quest* now makes a quest that can
+  be played through, given by a character.
+- Placing something says what and where; a sign placed as scenery can be made interactive from the status bar at once;
+  lamps and levers are placed as things.
+- A new entry of a chest, a shop or a recipe starts with one item; a number that is 0 says what 0 means. Quests are
+  shown by their title in pickers; new quests start without steps.
+- When the map's bar runs out of room, its switches go into the *Show* menu and then the zoom and the events graph into
+  *More*: buttons with a small triangle, *Show* lit while a switch in it is on.
+- The light theme: checkboxes, text fields and buttons have an edge, and scroll bars no longer turn solid black. The
+  Inspector beside a map never scrolls sideways.
+- The Play tab shows the whole game in a small tab: the shop, the character window and dialogs are scaled down to fit.
+- Counts read right ("1 zone", "0 errors"). *What's new* shows what creators read.
+- Screen readers find every control by a name of its own ("Add to Items", "Open entry 1 of Items"), checkboxes say
+  whether they are ticked, and menu entries are named without their shortcut.
 - **Mended after a first creator's walkthrough:**
   - A project folder that can't be read is no longer turned into a broken project file beside it:
     the message names the folder's own file and its line ("project.ron, line 2: Expected

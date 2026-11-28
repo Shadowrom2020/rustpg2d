@@ -1574,6 +1574,19 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   For the Build tool: `Assets::load_sheet` (one picture read again, a built house's, instead
   of every asset); `iso::Footprint::raised` and `PropDef::raised_by` (the draw order of roofs).
 
+  **Found by the walkthrough (2026-11-28 / 29):** a prop with one state besides its first (a
+  lamp, a lever) is placed as a thing (the test counted the states wrongly); placing says what
+  and on which tile, scenery with a *Make interactive* button on the status line; a new count in a
+  list starts at 1 and a 0 says what it means; quests are listed by title; the bar's *Show* and
+  *More* are menu buttons with a triangle (*Show* lit while a folded switch is on), checked at
+  100 / 125 / 150 % and 1500 / 1100 / 900 px; the light theme gives checkboxes, fields and buttons
+  an edge and no black scroll bar; the Inspector scrolls only up and down; every list's buttons,
+  fold triangles, sections and menu entries have names of their own. Tests
+  `placing_says_what_and_where_and_scenery_offers_make_interactive`,
+  `a_new_entry_counts_one_and_what_zero_means_is_said`,
+  `no_two_controls_of_the_overview_share_a_name_and_menus_are_named_by_their_titles`. Open: at
+  150 % and 900 px the window's own menu bar loses *Help* and *Play* off its right end.
+
   **Verify.** Editor script: each tool on a scratch copy (paint, place, turn, link two maps),
   `status` fields as today; the Play panel started from a tile, a flag set in the State panel
   changes a dialog; `egui_kittest` snapshot of the canvas with the Outliner. Frame times of the
@@ -2946,6 +2959,20 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   crate's `webp` feature), each at most the column's width with its caption, decoded once in
   view, a click shows it at full size. Tests `every_picture_the_manual_shows_is_built_in_and_decodes`,
   `the_manuals_pictures_are_shown_as_they_come_into_view`.
+
+  **Found by the walkthrough (2026-11-28 / 29):** the tours tick game steps on what the Play
+  tab's game shows (a dialog, the quest taken / completed: `Workspace::seen`), the game's own
+  window offers *I did it*; *A quest* makes a quest that can be finished (the giver picked, a step
+  added in the designer, taken and finished in play); tours are kept per project in the editor's
+  settings and say *Done* on the Overview. A Play tab smaller than 1024 x 720 of the game's points
+  shows the game scaled down to fit; counted words through `editor_core::words`; *What's new*
+  leaves out the Engine and Maintenance notes and calls an unreleased build "Coming in the next
+  version"; the manual's chapters 1 and 2 were checked against the editor. Tests `tours::tests::*`,
+  `tourpanel::ui_tests::a_step_played_in_the_games_own_window_is_ticked_by_hand_and_tours_are_kept_after_a_restart`,
+  `words::tests::counted_nouns_agree_with_their_number`; all three tours played through in the
+  window on a fresh project. Open, for the maintainer's word: the library's talkable characters
+  wander (48 of them); E reaches only a character straight ahead, so a wanderer that stepped aside
+  can't be talked to; a sign's definition has nothing that tells it from a rock when placed.
 
   **Verify.** Each tour followed on a fresh project by `egui_kittest`, ending with a play-test
   that starts. F1 from five places opens the right chapter. A broken reference fixed from the

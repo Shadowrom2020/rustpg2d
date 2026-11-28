@@ -913,6 +913,10 @@ impl Shell {
     /// Writes the scripts changed in their tabs and the pictures painted in their sheets' (with
     /// everything else that is saved; the game reads the files). Returns how many files.
     pub fn save_scripts(&mut self) -> usize {
+        // (As everything else: not while the export reads the files.)
+        if self.ws.exporting {
+            return 0;
+        }
         let mut saved = 0;
         for tab in self.scripts.values_mut().filter(|t| t.dirty()) {
             match tab.save() {
@@ -1871,6 +1875,8 @@ impl Shell {
         let ctx = ui.ctx().clone();
         // The theme and the size of everything, as the Preferences have them.
         self.prefs.apply(&ctx);
+        // An export done on its thread, whether its page is in view or not.
+        self.publish.poll(&mut self.ws);
         // A file dropped on the window: *New…* with it (a 3D model or a picture as a prop, a sound).
         if self.ws.project_open {
             let dropped: Vec<std::path::PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());

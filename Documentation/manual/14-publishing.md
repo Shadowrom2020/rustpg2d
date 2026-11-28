@@ -9,8 +9,12 @@ exports for all four, also without the other systems.
 **Before it goes out** says, as you change the page, what would stop the export (a start map that
 doesn't exist, missing files) and what is worth a look (an unset player character, credit lines
 of packs that aren't in the credits yet), and what will be written where; *Check the project* runs
-the whole project check. **Export** saves everything, then writes the game. An earlier export in
-the same place is replaced; other folders are never touched.
+the whole project check. **Export** saves everything, then writes the game while you go on
+working: the page says what is being written (*Writing Linux (1 of 3)*) with a bar, and the status
+bar says when it is done or what went wrong. **Cancel** stops it once the part being written is
+finished: what was written is whole, the rest isn't started. While the game is written, saving
+waits (the export reads the project's files); save once it is done. An earlier export in the same
+place is replaced; other folders are never touched.
 
 **Packs in this game** lists the packs of the asset library the game's assets came from, with
 their licences, how many of their assets are in use and their credit lines; *Add its credit line to

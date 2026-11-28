@@ -20,6 +20,7 @@ pub mod build;
 pub mod bulk;
 pub mod events;
 pub mod export;
+pub mod exportjob;
 pub mod manual;
 pub mod mapedit;
 pub mod mapops;

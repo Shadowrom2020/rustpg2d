@@ -312,15 +312,25 @@ impl Studio {
                 // The Publishing page: `publish name|out VALUE`, `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`,
                 // `publish check` prints the pre-flight, `publish go` exports.
                 "publish" => match arg(1) {
+                    // `publish go` starts the export on its thread (`status` says `result=running:STEP K/N`),
+                    // `publish wait` waits for it and prints what it wrote, `publish cancel` stops it before its next step.
                     "go" => {
                         self.shell.save_scripts();
                         self.shell.publish.export(&mut self.shell.ws);
                         match &self.shell.publish.result {
-                            Some(Ok(m)) => m.lines().for_each(|l| println!("[publish] {l}")),
                             Some(Err(e)) => println!("[publish] failed: {e}"),
-                            None => {}
+                            _ => println!("[publish] started"),
                         }
                     }
+                    "wait" => {
+                        self.shell.publish.wait(&mut self.shell.ws);
+                        match &self.shell.publish.result {
+                            Some(Ok(m)) => m.lines().for_each(|l| println!("[publish] {l}")),
+                            Some(Err(e)) => e.lines().for_each(|l| println!("[publish] failed: {l}")),
+                            None => println!("[publish] nothing runs"),
+                        }
+                    }
+                    "cancel" => println!("[publish] {}", if self.shell.publish.cancel() { "cancelling" } else { "nothing runs" }),
                     // `publish icon PATH|-`: the game's icon from a PNG (copied in as icon.png), or the hero's again.
                     "icon" => println!("[publish] {}", self.shell.publish.set_icon(&mut self.shell.ws, &cmd[2..].join(" ")).unwrap_or_else(|e| format!("failed: {e}"))),
                     "check" => {

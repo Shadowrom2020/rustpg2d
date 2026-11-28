@@ -27,6 +27,13 @@ pub struct PublishPage {
     key: String,
     /// The game's icon as it was looked at last.
     icon: Option<Icon>,
+    /// The export running on its thread.
+    running: Option<editor_core::exportjob::Running>,
+}
+
+/// An export's result that says it was cancelled.
+fn is_cancelled(e: &str) -> bool {
+    e.lines().any(|l| l.starts_with("Cancelled: "))
 }
 
 /// The game's icon: what it was made from, where it comes from, its size, its picture.
@@ -65,16 +72,69 @@ impl PublishPage {
         &self.preflight
     }
 
-    /// Exports with what is set (the script's `publish go` and the button).
+    /// Starts the export with what is set, on a thread of its own (the script's `publish go`
+    /// and the button): everything is saved first; saving then waits until it is done.
     pub fn export(&mut self, ws: &mut Workspace) {
         self.fill(ws);
-        let r = ws.export_game(&self.name, &self.out, &self.opts);
+        if self.running.is_some() {
+            return;
+        }
+        match ws.export_job(&self.name, &self.out, &self.opts) {
+            Ok(job) => {
+                self.result = None;
+                ws.exporting = true;
+                ws.set_status(format!("Exporting {}…", self.name.trim()));
+                self.running = Some(job.spawn());
+            }
+            Err(e) => {
+                ws.set_status(format!("Export failed: {e}"));
+                self.result = Some(Err(e));
+            }
+        }
+        self.key.clear();
+    }
+
+    /// Takes the running export's result once it is done (every frame, from the window).
+    pub fn poll(&mut self, ws: &mut Workspace) {
+        let Some(r) = self.running.as_mut().and_then(|r| r.take()) else { return };
+        self.running = None;
+        ws.exporting = false;
         ws.set_status(match &r {
             Ok(m) => m.lines().next().unwrap_or_default().to_string(),
-            Err(e) => format!("Export failed: {e}"),
+            Err(e) if is_cancelled(e) => "The export was cancelled".to_string(),
+            Err(e) => format!("Export failed: {}", e.lines().next().unwrap_or_default()),
         });
         self.result = Some(r);
         self.key.clear();
+    }
+
+    /// Waits for the running export (the script's `publish wait`).
+    pub fn wait(&mut self, ws: &mut Workspace) {
+        while self.running.is_some() {
+            self.poll(ws);
+            if self.running.is_some() {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        }
+    }
+
+    /// Stops the running export before its next step (the script's `publish cancel`).
+    pub fn cancel(&self) -> bool {
+        self.running.as_ref().inspect(|r| r.cancel()).is_some()
+    }
+
+    /// `running:STEP K/N`, `done`, `cancelled`, `failed` or `-`.
+    fn run_status(&self) -> String {
+        if let Some(r) = &self.running {
+            let p = r.progress();
+            return format!("running:{} {}/{}", p.step.unwrap_or(if p.done == 0 { "starting" } else { "finishing" }), p.done, p.total);
+        }
+        match &self.result {
+            None => "-".into(),
+            Some(Ok(_)) => "done".into(),
+            Some(Err(e)) if is_cancelled(e) => "cancelled".into(),
+            Some(Err(_)) => "failed".into(),
+        }
     }
 
     /// The script's `publish WHAT VALUE`: `name`, `out`, or a switch `linux|windows|macos|web|zip|pack|appimage|flatpak on|off`.
@@ -104,11 +164,7 @@ impl PublishPage {
             self.preflight.stops.len(),
             self.preflight.notes.len(),
             self.preflight.writes.len(),
-            match &self.result {
-                None => "-",
-                Some(Ok(_)) => "ok",
-                Some(Err(_)) => "failed",
-            },
+            self.run_status(),
             self.icon_status()
         )
     }
@@ -290,8 +346,12 @@ impl PublishPage {
             }
         }
         ui.add_space(8.0);
+        self.poll(ws);
         ui.horizontal(|ui| {
-            let r = ui.add_enabled(pre.stops.is_empty(), egui::Button::new(egui::RichText::new("Export").strong())).on_hover_text("Saves everything, then writes the game (the window waits while it is written)").on_disabled_hover_text("Something stands in the way: see above");
+            let r = ui
+                .add_enabled(pre.stops.is_empty() && self.running.is_none(), egui::Button::new(egui::RichText::new("Export").strong()))
+                .on_hover_text("Saves everything, then writes the game while you go on working (saving waits until it is done)")
+                .on_disabled_hover_text(if self.running.is_some() { "The game is being written" } else { "Something stands in the way: see above" });
             if r.clicked() {
                 self.export(ws);
             }
@@ -299,6 +359,27 @@ impl PublishPage {
                 let _ = ws.run_line("check.problems");
             }
         });
+        // The export on its way: the step, how far, *Cancel*.
+        if let Some(r) = &self.running {
+            let p = r.progress();
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                let said = match p.step {
+                    Some(step) => format!("Writing {step} ({} of {})", p.done + 1, p.total),
+                    None if p.done == 0 => "Collecting the game's files".to_string(),
+                    None => "Finishing".to_string(),
+                };
+                ui.label(said);
+                ui.add(egui::ProgressBar::new(if p.total == 0 { 0.0 } else { p.done as f32 / p.total as f32 }).desired_width(240.0).animate(true));
+                if r.cancelled() {
+                    ui.weak("Cancelled: it stops once this part is written");
+                } else if ui.button("Cancel").on_hover_text("Stops once the part being written is done: what is written is whole, the rest isn't started").clicked() {
+                    r.cancel();
+                }
+            });
+            ui.weak("Saving waits until the game is written (the export reads the project's files).");
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+        }
         match &self.result {
             Some(Ok(m)) => {
                 ui.add_space(6.0);

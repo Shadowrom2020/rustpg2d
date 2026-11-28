@@ -28,6 +28,7 @@ mod librarypage;
 mod artpage;
 mod artshop;
 mod buildtool;
+mod bulkbar;
 mod charshop;
 mod cleanupwin;
 mod mapview;
@@ -205,6 +206,15 @@ impl Studio {
                 // The quest designer (a quest's tab in front): `quest` prints the quest in one line, `quest add JOURNAL…`,
                 // `quest up N`, `quest remove N` change its steps.
                 "quest" => println!("[quest] {}", self.shell.quest_word(&cmd[1..])),
+                // A change of many, as a kind's table makes it: `bulk KIND ID,ID… FIELD set|add|percent|formula VALUE…`.
+                "bulk" => {
+                    let ids: Vec<String> = arg(2).split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
+                    let r = match (rustpg2d_engine::refactor::RefKind::parse(arg(1)), editor_core::bulk::BulkOp::parse(arg(4))) {
+                        (Some(kind), Some(op)) => self.shell.ws.bulk_change(kind, &ids, arg(3), op, &cmd[5.min(cmd.len())..].join(" ")),
+                        _ => Err("bulk KIND ID,ID… FIELD set|add|percent|formula VALUE".into()),
+                    };
+                    println!("[bulk] {}", r.unwrap_or_else(|e| format!("failed: {e}")));
+                }
                 // The test setup: `testsetup [open|close|level N|class ID|-|item ID N|flag NAME on|off|var NAME N|-|quest ID STAGE [done]|-|hour H|-|day N|party NAME on|off|clear]`.
                 "testsetup" => println!("[testsetup] {}", self.shell.testsetup_word(&cmd[1..])),
                 // The animation's tab in front: `anim [time SECS|play|pause|loop on|off]`.

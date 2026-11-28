@@ -61,8 +61,15 @@ favourites or deleted together.
 
 The **table** shows one row per definition and a column per field that fits in a cell (*Columns*
 picks them; the first section's at first). Cells are changed in place with the forms' controls; a
-click on a column's title **sorts** by it. **Chosen rows** (a click, Ctrl+click) are changed
-together: a change in one of them is made in all of them, as one step.
+click on a column's title **sorts** by it (again: the other way round). **Chosen rows** (the box at
+a row's start) are changed together: a change in one of them is made in all of them, as one step.
+While rows are chosen, a bar over the table changes **one field of all of them**: pick the field
+(the column sorted by is offered first), then **set to** a value, **add** a number (a negative one
+takes away), **add percent** (`10` adds a tenth, `-25` takes a quarter away) or **a formula of x**
+(a Rhai expression of the field's value: `(x * 1.1).round()`), and *Change N*. Whole numbers are
+rounded and kept within what the field takes (a cost doesn't go below 0); a text, a tick or a
+choice can only be set. It is one step of the history, named for what it did (*Cost (copper) of 3
+items set to 50*), and one undo takes it back. A value that doesn't fit changes nothing and says why.
 
 ### Choosing sprites
 

@@ -519,7 +519,7 @@ impl Shell {
     }
 
     /// The window's parts around a workspace (a project just opened, or none).
-    fn around(mut ws: Workspace, start: rustpg2d_engine::runtime::StartOptions) -> Shell {
+    pub(crate) fn around(mut ws: Workspace, start: rustpg2d_engine::runtime::StartOptions) -> Shell {
         ws.refresh_refs();
         ws.history_frame(None);
         // (The agent server's port and whether it starts with the editor are the editor's settings.)
@@ -3359,6 +3359,8 @@ impl Viewer<'_> {
                 ui.weak(format!("A change in a chosen row is made in all {} chosen.", chosen.len()));
             }
         });
+        // A field of all the chosen rows at once: set, added to, by a percentage or a formula.
+        crate::bulkbar::show(ui, self.ws, kind, chosen, &columns, &sort.0);
         // (In the definition's order, whatever order they were ticked in.)
         let shown: Vec<&schema::Field> = cells.iter().copied().filter(|f| columns.iter().any(|c| c == f.key)).collect();
         // Sorted by a column: the order is worked out again when something changed.
@@ -3431,7 +3433,9 @@ impl Viewer<'_> {
                     ui.push_id(id.as_str(), |ui| {
                         ui.horizontal(|ui| {
                             let mut on = chosen.contains(id);
-                            if ui.checkbox(&mut on, "").changed() {
+                            let r = ui.checkbox(&mut on, "");
+                            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("Choose {id}")));
+                            if r.changed() {
                                 if on {
                                     chosen.insert(id.clone());
                                 } else {

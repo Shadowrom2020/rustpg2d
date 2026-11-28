@@ -37,6 +37,14 @@ to bottom:
   it opens. A message too long for the bar ends
   in "…"; rest the pointer on it to read all of it.
 
+**Guided tours** (the Overview's *Learn by doing*: *Your first map*, *A character who talks*, *A
+quest*) show their steps in a small window and frame the control to use; nothing is done for you.
+A step is ticked when it is done: in the project (a map painted, a quest given a giver), or in the
+game in the Play tab (a character talked to, the quest taken and finished). The game in its own
+window can't be seen: the step says so and offers *I did it*. A tour goes on where it was after the
+editor starts again, and one followed to the end says *Done* on the Overview, where it can be
+started again.
+
 ![The Overview: the tours, the checklist to a playable game and what is in the project](../images/editor-overview.webp)
 
 **F1** opens the manual in the Help tab at the part about the tab in front; with the pointer on a

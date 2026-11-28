@@ -31,6 +31,13 @@ pub fn entity_kind(kind: RefKind) -> Option<EntityKind> {
     }
 }
 
+/// A deed the status line offers beside its message, while that message is the latest.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Offer {
+    /// Scenery just put down on map `.0`: *Make interactive* gives it a name, a text, events.
+    Interactive(String, Decor),
+}
+
 /// A map's objects and scenery at one moment: what [`Workspace::commit_map`] compares with.
 pub struct MapSnap {
     objects: Objects,
@@ -269,12 +276,13 @@ impl Workspace {
 
     // ------------------------------------------------------------ scenery
 
-    /// Whether a prop does something by itself (events, states to switch between, things in
-    /// it, a lock, a use, something to gather): placed, it is an object of the map. A prop that
-    /// only stands there is scenery.
+    /// Whether a prop does something by itself (events, states to switch between (a lamp lit
+    /// and out), things in it, a lock, a use, something to gather, a trap, an object that
+    /// breaks): placed, it is an object of the map. A prop that only stands there is scenery.
+    /// (`states` are the states besides the first, `default_state`.)
     pub fn prop_acts(&self, prop: &str) -> bool {
         self.project.db.prop(prop).is_some_and(|p| {
-            !p.triggers.is_empty() || p.states.len() > 1 || p.container.is_some() || p.lock.is_some() || p.use_spot.is_some() || p.gather.is_some() || p.regrow.is_some() || p.plot || p.door || p.climb || p.object.is_some() || p.trap.is_some()
+            !p.triggers.is_empty() || !p.states.is_empty() || p.container.is_some() || p.lock.is_some() || p.use_spot.is_some() || p.gather.is_some() || p.regrow.is_some() || p.plot || p.door || p.climb || p.object.is_some() || p.trap.is_some()
         })
     }
 
@@ -306,8 +314,11 @@ impl Workspace {
         }
         doc.map.decor.push(d);
         doc.record_decor(vec![d], vec![]);
+        let map = doc.map.name.clone();
         self.begin_unnamed(&format!("Place {label}"));
         self.stale = true;
+        self.set_status(format!("Placed {label} at {}, {} as scenery. Make interactive", (at.x / ts).floor(), ((at.y - 0.5) / ts).floor()));
+        self.offer = Some((Offer::Interactive(map, d), self.status.1));
         Ok(d)
     }
 
@@ -354,14 +365,37 @@ impl Workspace {
             if def.turns() {
                 e.facing = d.facing();
             }
-            if let Some(state) = def.states.get(d.state_index()).filter(|_| d.state_index() > 0) {
-                e.state = state.name.clone();
+            if d.state_index() > 0 {
+                e.state = def.state_name(d.state_index()).to_string();
             }
         }
         doc.map.entities.push(e);
         let label = self.def_label(EntityKind::Prop, &prop);
         self.commit_map(*snap, &format!("Make {label} interactive"));
         Ok(uid)
+    }
+
+    /// What the status line offers beside its message now (nothing once another message came).
+    pub fn status_offer(&self) -> Option<&Offer> {
+        self.offer.as_ref().filter(|(_, at)| *at == self.status.1).map(|(o, _)| o)
+    }
+
+    /// Does what the status line offers (its button). Returns the map and the number of what
+    /// was made.
+    pub fn take_offer(&mut self) -> Result<(String, u32), String> {
+        let offer = self.status_offer().cloned().ok_or("nothing is offered now")?;
+        self.offer = None;
+        match offer {
+            Offer::Interactive(map, d) => {
+                if self.doc.as_ref().is_none_or(|doc| doc.map.name != map) {
+                    self.open_map(&map);
+                }
+                let uid = self.make_interactive(d)?;
+                let label = self.describe_object(Selection::Entity(uid));
+                self.set_status(format!("{label} is interactive: its name, events and what it says are in the Inspector"));
+                Ok((map, uid))
+            }
+        }
     }
 
     /// What keeps a placed prop from being scenery: something of its own that scenery can't
@@ -492,8 +526,10 @@ impl Workspace {
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let origin = (tile.0 - (def.w as i32 - 1) / 2, tile.1 - (def.h as i32 - 1) / 2);
         let made = doc.place_structure(&def, origin.0, origin.1, &self.assets);
-        self.begin_unnamed(&format!("Place {}", if def.name.is_empty() { id } else { &def.name }));
+        let label = if def.name.is_empty() { id } else { &def.name };
+        self.begin_unnamed(&format!("Place {label}"));
         self.stale = true;
+        self.set_status(format!("Placed {label} at {}, {} ({} x {} tiles)", origin.0, origin.1, def.w, def.h));
         Ok(made)
     }
 
@@ -738,6 +774,7 @@ impl Workspace {
         doc.record_objects(before, "place");
         self.begin_unnamed(&format!("Place {label}"));
         self.stale = true;
+        self.set_status(format!("Placed {label} at {}, {}", (feet.x / ts).floor(), ((feet.y - 0.5) / ts).floor()));
         Ok(uid)
     }
 
@@ -1325,6 +1362,55 @@ mod map_tests {
         assert!(ws.run_line("map.new attic wide 6").unwrap_err().contains("isn't a number"));
         ws.run_line("map.resize 10 7").unwrap();
         assert_eq!(ws.doc.as_ref().map(|d| (d.map.name.as_str(), d.map.width, d.map.height)), Some(("cellar", 10, 7)));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn placing_says_what_and_where_and_scenery_offers_make_interactive() {
+        use rustpg2d_engine::defs::{PropDef, PropState, SpriteRef};
+        use rustpg2d_engine::entity::EntityKind;
+        let dir = std::env::temp_dir().join(format!("rustpg2d-placing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        // A sign (nothing of its own: scenery), a lever and a lamp (a state besides the first: things).
+        let sign = PropDef { name: "Sign".into(), ..PropDef::fresh("sign") };
+        let lever = PropDef { name: "Lever".into(), default_state: "off".into(), states: vec![PropState { name: "on".into(), sprite: SpriteRef::default(), solid: false, light: None, model: String::new() }], ..PropDef::fresh("lever") };
+        ws.project.db.props.extend([sign, lever]);
+        ws.project.db.reindex();
+        ws.history_frame(None);
+        assert!(!ws.prop_acts("sign") && ws.prop_acts("lever"), "one state besides the first is enough to switch");
+        let ts = ws.ts();
+        // Scenery: said where, with *Make interactive* offered beside the message.
+        let d = ws.place_scenery("sign", gfx::math::vec2(6.5 * ts, 7.0 * ts), None, false, 0).unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.status.0, "Placed Sign at 6, 6 as scenery. Make interactive");
+        assert_eq!(ws.status_offer(), Some(&super::Offer::Interactive("start".into(), d)));
+        let (map, uid) = ws.take_offer().unwrap();
+        ws.history_frame(None);
+        assert_eq!(map, "start");
+        let doc = ws.doc.as_ref().unwrap();
+        assert!(doc.map.decor.is_empty() && doc.map.entity(uid).is_some_and(|e| e.def == "sign"), "the same sign, now a thing of the map");
+        assert!(ws.status.0.contains("is interactive"), "{}", ws.status.0);
+        assert!(ws.status_offer().is_none() && ws.take_offer().is_err(), "offered once");
+        // Another message takes the offer away with it.
+        ws.place_scenery("sign", gfx::math::vec2(9.5 * ts, 7.0 * ts), None, false, 0).unwrap();
+        ws.set_status("Something else");
+        assert!(ws.status_offer().is_none());
+        // A thing placed says what and where too.
+        ws.place_entity(EntityKind::Prop, "lever", gfx::math::vec2(3.5 * ts, 4.0 * ts)).unwrap();
+        assert_eq!(ws.status.0, "Placed Lever at 3, 3");
+        // Scenery in another state becomes a thing in that state.
+        let mut d = ws.place_scenery("sign", gfx::math::vec2(2.5 * ts, 9.0 * ts), None, false, 0).unwrap();
+        ws.history_frame(None);
+        let slot = ws.doc.as_mut().unwrap().map.decor_slot("lever");
+        let old = d;
+        d.def = slot;
+        d.state = 1;
+        assert!(ws.set_scenery(old, d));
+        let uid = ws.make_interactive(d).unwrap();
+        assert_eq!(ws.doc.as_ref().unwrap().map.entity(uid).map(|e| e.state.as_str()), Some("on"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -4,7 +4,9 @@ Every kind of thing in your game is a **definition**: an item, a prop, a charact
 quest… A map places copies of them; the definition says what they are. They are listed in the
 **Project browser** by what they are (*Objects*, *Characters*, *Items*, *Rules*, *Story*, *Art &
 sound*, and under *World* the materials, scatter sets and structures), and each opens in a tab of
-its own.
+its own. Within a kind your folders come first; a kind with more than fit on a screen is grouped
+by what they are too (items by category, characters by creature type). The one in front is marked
+there, and one just made is shown: its group opened, scrolled to.
 
 ![A definition's tab: the villager's character form](../images/editor-character.webp)
 
@@ -184,7 +186,7 @@ along the line through both fists.
 | **Lockable** | A default lock for every copy: the key item, whether the key is *used up* or *stays*, what happens when unlocked (disappear, or switch to a state such as *open*), the locked / unlocked messages, *Can be locked again with the key*, and a **Lockpicking** difficulty. A lock without a key item is a door that simply opens. |
 | **Object** | *Can be broken*: the SRD's object statistics (since 0.32). *Material* sets the armor class (cloth 11, glass 13, wood 15, stone 17, iron 19, mithral 21, adamantine 23), *Size* and *Resilient* the hit points (tiny 2 / 5, small 3 / 10, medium 4 / 18, large 5 / 27); *Armor class* and *Hit points* override them (0 = by the tables); a hit below the *Damage threshold* does nothing; *Force DC* lets a locked one be forced open with Strength (Athletics); *When broken* it disappears or takes a state (a door's *open*, a crate's *broken*). Objects ignore poison and psychic damage ([Gameplay › Objects](09-gameplay.md#objects)). |
 | **Trap** | *Trapped*: the same fields as a [Trap zone](04-objects-and-zones.md#zones) (since 0.32), starting from the poison needle. It springs when the prop is used (E: opening, unlocking, sitting) unless the hero found and disarmed it first; found, E disarms it before anything else, and the next E uses the prop. The starter library's *Old Chest* (`chest_trapped`, a needle in its lock) and *Dart statue* (`dart_statue`, the look for a dart trap zone in front of it) ([Gameplay › Traps](09-gameplay.md#traps)). |
-| **Lootable container** | Slots, starting contents, *Opens only if* conditions with a locked message, and the state to switch to when first opened. Contents are saved. |
+| **Lootable container** | Slots (each kind of item in it takes one; 0 = one slot), starting contents (a new entry is one of the item), *Opens only if* conditions with a locked message, and the state to switch to when first opened. Contents are saved. |
 | **Furniture** | Makes it sittable or a bed ([Gameplay › Furniture](09-gameplay.md#furniture-sitting-and-sleeping)). |
 | **Gathering** | Mined or picked with a tool ([Gathering and mining](09-gameplay.md#gathering-and-mining)). |
 | **Farm plot** | Takes seeds ([Farming](09-gameplay.md#farming)). |
@@ -454,7 +456,9 @@ Coin, 300 XP"):
 
 **Add a step** (with its journal line), and each step's **Up** and **Remove**, keep a step's
 journal line, marker and *Done when* together (in the form below they are three lists); a new
-last step of a given quest is done by talking to the giver again.
+last step of a given quest is done by talking to the giver again. A quest made new has no steps
+yet (and a giver's lines to offer it): pick its **Giver**, then *Add a step*, and it can be played
+through, the giver offering it and taking it back.
 
 **Quest:** an id, a **title** and a **description** (shown in the journal).
 

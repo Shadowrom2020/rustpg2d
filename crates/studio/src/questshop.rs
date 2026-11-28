@@ -153,7 +153,9 @@ impl QuestShop {
             ui.horizontal(|ui| {
                 let by = ui.label("New step").id;
                 ui.add(egui::TextEdit::singleline(&mut self.new_step).hint_text("its line in the journal").desired_width(220.0)).labelled_by(by);
-                if ui.button("Add a step").on_hover_text("A new last step, with its marker and how it is done kept beside it; with a giver, it is done by talking to them again").clicked() {
+                let add = ui.button("Add a step").on_hover_text("A new last step, with its marker and how it is done kept beside it; with a giver, it is done by talking to them again");
+                crate::tourpanel::mark(ui, "quest:add-step", add.rect);
+                if add.clicked() {
                     todo = Some(("add", 0));
                 }
             });

@@ -35,7 +35,8 @@ pub fn list(db: &Database, kind: rustpg2d_engine::refactor::RefKind) -> Vec<(Str
     rustpg2d_engine::with_def_kind!(kind, |T| T::list(db)
         .iter()
         .map(|d| {
-            let name = serde_json::to_value(d).ok().and_then(|v| v.get("name").and_then(|n| n.as_str()).map(str::to_string)).filter(|n| !n.is_empty());
+            // (A quest is called by its title.)
+            let name = serde_json::to_value(d).ok().and_then(|v| ["name", "title"].iter().find_map(|f| v.get(*f).and_then(|n| n.as_str()).filter(|n| !n.is_empty()).map(str::to_string)));
             (d.id().to_string(), name.unwrap_or_else(|| d.id().to_string()))
         })
         .collect(), else => Vec::new())
@@ -129,7 +130,7 @@ pub fn categories(db: &Database, kind: rustpg2d_engine::refactor::RefKind) -> Ve
                     (5, "Gathering and farming")
                 } else if d.trap.is_some() {
                     (6, "Traps")
-                } else if d.lock.is_some() || !d.triggers.is_empty() || d.states.len() > 1 {
+                } else if d.lock.is_some() || !d.triggers.is_empty() || !d.states.is_empty() {
                     (7, "Things that react")
                 } else {
                     (9, "Scenery")
@@ -274,6 +275,11 @@ mod tests {
         assert_eq!(of(RefKind::Spell, "fire-bolt").as_deref(), Some("Cantrips"));
         assert_eq!(super::categories(&db, RefKind::Item).len(), db.items.len(), "every item has one");
         assert!(super::categories(&db, RefKind::Quest).is_empty(), "quests have none");
+        // A lever (one state besides its first) is a thing that reacts, not scenery.
+        assert_eq!(of(RefKind::Prop, "lever").as_deref(), Some("Things that react"));
+        // Lists name a quest by its title, as pickers do items and characters by their names.
+        let quests = super::list(&db, RefKind::Quest);
+        assert!(quests.iter().any(|(id, name)| id == "strange_lights" && name == "The Strange Lights"), "{quests:?}");
         assert_eq!(super::id_from_name("  Potion of Healing! "), "potion_of_healing");
         assert_eq!(super::id_from_name("+1 Sword"), "1_sword");
         assert_eq!(super::id_from_name("???"), "thing");

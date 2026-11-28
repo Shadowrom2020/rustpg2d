@@ -217,7 +217,9 @@ pub fn trigger_summary(on: &Value, names: Names) -> String {
         "UseItem" if f.text("item").is_empty() => "any item is used on it".into(),
         "UseItem" => format!("{} is used on it", f.def(RefKind::Item, "item")),
         "MapEnter" => "the map is entered".into(),
-        "Custom" => format!("the event {} is raised", if f.text("name").is_empty() { "?" } else { f.text("name") }),
+        // (A new one has no name yet: the menu offers it so.)
+        "Custom" if f.text("name").is_empty() => "an event is raised".into(),
+        "Custom" => format!("the event {} is raised", f.text("name")),
         "Defeat" => "it is defeated".into(),
         "Unlock" => "it is unlocked".into(),
         "Lock" => "it is locked again".into(),
@@ -542,6 +544,9 @@ mod tests {
         for t in TriggerOn::templates() {
             assert!(!trigger_summary(&serde_json::to_value(&t).unwrap(), &none).is_empty(), "{t:?}");
         }
+        // An event raised by name reads as words while it has none yet (the menu's entry).
+        assert_eq!(trigger_summary(&serde_json::json!({ "Custom": { "name": "" } }), &none), "an event is raised");
+        assert_eq!(trigger_summary(&serde_json::json!({ "Custom": { "name": "bell" } }), &none), "the event bell is raised");
         for c in Cond::templates() {
             let v = serde_json::to_value(Condition::new(c.clone())).unwrap();
             assert!(!condition_summary(&v, &none).is_empty(), "{c:?}");

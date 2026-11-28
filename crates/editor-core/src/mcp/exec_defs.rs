@@ -270,13 +270,11 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
                 id: id.into(),
                 title: "New quest".into(),
                 description: String::new(),
-                stages: vec!["Find out more".into(), "Return to the giver".into()],
+                // (No steps: the quest designer's *Add a step* adds them, a given quest's done by
+                // talking to the giver again; a placeholder step would be one nothing moves on.)
+                stages: Vec::new(),
                 giver: String::new(),
                 offer: rustpg2d_engine::quest::QuestOffer { lines: vec!["I need your help.".into()], question: "Will you help?".into(), accept: "Yes".into(), decline: "Not now".into(), accepted: vec!["Thank you!".into()], declined: vec![] },
-                steps: vec![
-                    rustpg2d_engine::quest::QuestStep { done: rustpg2d_engine::quest::StepGoal::Manual, ..Default::default() },
-                    rustpg2d_engine::quest::QuestStep { done: rustpg2d_engine::quest::StepGoal::Talk { character: String::new(), lines: vec!["Well done!".into()], when: vec![], speaker: String::new() }, ..Default::default() },
-                ],
                 rewards: rustpg2d_engine::quest::QuestRewards { items: vec![rustpg2d_engine::quest::RewardItem { item: "coin".into(), count: 10 }], ..Default::default() },
                 ..Default::default()
             }),

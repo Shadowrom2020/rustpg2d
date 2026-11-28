@@ -642,7 +642,10 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
             let Value::String(s) = v else { return false };
             let key = site.rsplit('.').next().unwrap_or("");
             if !kinds.is_empty() {
-                pick(ui, cx, kinds, schema::takes_placed_name(site), s, by)
+                // (A tour may point at the picker: `field:QuestDef.giver`.)
+                let r = ui.scope(|ui| pick(ui, cx, kinds, schema::takes_placed_name(site), s, by));
+                crate::tourpanel::mark(ui, &format!("field:{site}"), r.response.rect);
+                r.inner
             } else if let Some(names) = schema::names(site, key) {
                 named(ui, &cx.names(names), s, by)
             } else if let Some((folder, files, exts)) = schema::file_field(site).filter(|_| !cx.compact) {
@@ -666,6 +669,12 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
             let changed = ui.add(egui::DragValue::new(&mut i).range(range)).labelled_by(by).changed();
             if changed {
                 *v = Value::from(i);
+            }
+            // (What 0 means, where the help says it: a chest of size 0 has one slot.)
+            if i == 0 {
+                if let Some(means) = node.zero_means() {
+                    ui.weak(format!("0 = {means}"));
+                }
             }
             changed
         }
@@ -775,7 +784,7 @@ pub fn cell(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, map: &mut serde_json:
     let changed = match map.get_mut(field.key) {
         Some(v) => inline(ui, cx, field.node, &site, v, by),
         None => {
-            let mut v = field.node.blank();
+            let mut v = field.blank();
             let changed = inline(ui, cx, field.node, &site, &mut v, by);
             if changed {
                 map.insert(field.key.to_string(), v);
@@ -879,7 +888,7 @@ pub fn node_ui(ui: &mut egui::Ui, cx: &mut Cx, node: Node, row: Row, v: &mut Val
 /// A value to start with where the default is "nothing".
 fn blank_past_default(node: Node) -> Value {
     match node.shape() {
-        Shape::Struct(fields) => Value::Object(fields.iter().map(|f| (f.key.to_string(), f.node.blank())).collect()),
+        Shape::Struct(fields) => Value::Object(fields.iter().map(|f| (f.key.to_string(), f.blank())).collect()),
         Shape::Choice(variants) => variants.first().map_or(Value::Null, Variant::blank),
         Shape::List(_) | Shape::Fixed(_) => Value::Array(Vec::new()),
         Shape::Map(_) => Value::Object(Default::default()),
@@ -891,7 +900,7 @@ fn blank_past_default(node: Node) -> Value {
 fn field_ui(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, map: &mut serde_json::Map<String, Value>, depth: usize) -> bool {
     let (site, label, help) = (field.site(), field.label(), field.node.help());
     // What still holds its default is shown dimmed: what was set stands out.
-    let at_default = map.get(field.key).is_none_or(|v| *v == field.node.blank());
+    let at_default = map.get(field.key).is_none_or(|v| *v == field.blank());
     let row = Row { site: &site, label: &label, help: &help, reset: !at_default };
     // (*Find a setting*: the groups on the way to the setting asked for open, the field is marked.)
     let way = crate::findsetting::way(&site);
@@ -917,7 +926,7 @@ fn field_value_ui(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: 
     match map.get_mut(field.key) {
         Some(v) => node_ui(ui, cx, field.node, row, v, depth),
         None => {
-            let mut v = field.node.blank();
+            let mut v = field.blank();
             let changed = node_ui(ui, cx, field.node, row, &mut v, depth);
             if changed {
                 map.insert(field.key.to_string(), v);

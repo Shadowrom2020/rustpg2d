@@ -155,6 +155,10 @@ impl Marks {
     }
 }
 
+/// Rows of a kind in the Project browser that are seen at a glance: more are grouped by what
+/// they are (items by category, characters by creature type).
+const SCREENFUL: usize = 24;
+
 /// The categories among `rows` in their order, with how many rows each has.
 fn categories_of(cats: Option<&std::collections::HashMap<String, (u32, String)>>, rows: &[(String, String)]) -> Vec<(u32, String, usize)> {
     let mut found: Vec<(u32, String, usize)> = Vec::new();
@@ -1855,7 +1859,12 @@ impl Shell {
             }
         }
         match cmd.spawn() {
-            Ok(_) => self.ws.set_status("The game runs in its own window"),
+            Ok(_) => {
+                // (What happens there isn't seen: a tour's step waiting for it says so.)
+                self.ws.seen.started_outside();
+                self.tour.played();
+                self.ws.set_status("The game runs in its own window")
+            }
             Err(e) => self.ws.set_status(format!("The game could not be started: {e}")),
         }
     }
@@ -2052,7 +2061,26 @@ impl Shell {
                 }
                 ui.add_space(12.0);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.add(egui::Label::new(&self.ws.status.0).truncate());
+                    // A message that offers a deed ends in its button (scenery just placed:
+                    // "… as scenery. Make interactive").
+                    match self.ws.status_offer().map(|_| self.ws.status.0.rsplit_once(". ")) {
+                        Some(Some((said, deed))) => {
+                            let (said, deed) = (format!("{said}."), deed.to_string());
+                            ui.scope(|ui| {
+                                ui.set_max_width((ui.available_width() - 140.0).max(40.0));
+                                ui.add(egui::Label::new(said).truncate());
+                            });
+                            if ui.small_button(deed).on_hover_text("Gives it a number and a name to give, events, what it says, states").clicked() {
+                                match self.ws.take_offer() {
+                                    Ok((map, uid)) => self.go_to(&editor_core::search::Target::Entity(map, uid)),
+                                    Err(e) => self.ws.set_status(e),
+                                }
+                            }
+                        }
+                        _ => {
+                            ui.add(egui::Label::new(&self.ws.status.0).truncate());
+                        }
+                    }
                 });
             });
         });
@@ -2070,6 +2098,9 @@ impl Shell {
         }
         let mut asks = Vec::new();
         {
+            // (The browser marks the definition in front.)
+            let front = self.dock.find_active_focused().and_then(|(_, t)| if let Tab::Def(k, id) = t { Some((*k, id.clone())) } else { None });
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique("browser front"), front));
             let mut viewer = Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, clip: &mut self.clip, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, find_setting: &mut self.find_setting, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks: &mut asks };
             // (A group of tabs one of which can't be closed, the Project browser's, shows no cross that does nothing.)
             let mut style = egui_dock::Style::from_egui(ui.style());
@@ -2337,6 +2368,8 @@ impl Shell {
                     self.new_asset = None;
                     self.log.push(format!("Made {} \"{id}\"", kind.name()));
                     self.lists.clear();
+                    // (The browser shows it: its group opened, scrolled to.)
+                    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("browser reveal"), Some((kind, id.clone()))));
                     self.show_tab(Tab::Def(kind, id));
                 }
                 Err(e) => {
@@ -2757,7 +2790,10 @@ impl Viewer<'_> {
             if filtering && found.is_empty() {
                 continue;
             }
-            let group_header = egui::CollapsingHeader::new(*group).default_open(*group == "World").open(filtering.then_some(true)).show(ui, |ui| {
+            // (A definition just made is shown: its group and kind open.)
+            let reveal: Option<(RefKind, String)> = ui.ctx().data(|d| d.get_temp(egui::Id::unique("browser reveal"))).flatten();
+            let revealed = reveal.as_ref().filter(|(k, _)| kinds.contains(k)).map(|(k, _)| *k);
+            let group_header = egui::CollapsingHeader::new(*group).default_open(*group == "World").open((filtering || revealed.is_some()).then_some(true)).show(ui, |ui| {
                 if *group == "World" && !filtering && ui.selectable_label(false, "World view").on_hover_text("Every map and the ways between them").clicked() {
                     self.asks.push(Ask::Open(Tab::World));
                 }
@@ -2768,7 +2804,8 @@ impl Viewer<'_> {
                     self.browser_scripts(ui, &f);
                 }
                 for (kind, rows) in &found {
-                    let header = egui::CollapsingHeader::new(format!("{} ({})", plural(kind.label()), rows.len())).id_salt(("kind", kind.name())).open(filtering.then_some(rows.len() <= 40)).show(ui, |ui| {
+                    let open = if filtering { Some(rows.len() <= 40) } else { (revealed == Some(*kind)).then_some(true) };
+                    let header = egui::CollapsingHeader::new(format!("{} ({})", plural(kind.label()), rows.len())).id_salt(("kind", kind.name())).open(open).show(ui, |ui| {
                         ui.horizontal(|ui| {
                             if ui.small_button(format!("+ New {}", lower(kind.label()))).clicked() {
                                 self.asks.push(Ask::New(Some(*kind)));
@@ -2799,7 +2836,9 @@ impl Viewer<'_> {
                             &rest
                         };
                         let cats = self.cats.get(kind);
-                        let groups = if filtering { Vec::new() } else { categories_of(cats, rows) };
+                        // (Grouped by what they are only when they fill more than a screen: a
+                        // few are found at a glance, and one just made isn't hidden in a group.)
+                        let groups = if filtering || rows.len() <= SCREENFUL { Vec::new() } else { categories_of(cats, rows) };
                         if groups.len() > 1 {
                             for (_, label, n) in &groups {
                                 egui::CollapsingHeader::new(format!("{label} ({n})")).id_salt(("cat", kind.name(), label)).show(ui, |ui| {
@@ -2867,12 +2906,18 @@ impl Viewer<'_> {
 
     fn browser_row(&mut self, ui: &mut egui::Ui, kind: RefKind, id: &str, name: &str) {
         let label = if name == id { id.to_string() } else { format!("{name}  ({id})") };
+        let is = |key: &str| ui.ctx().data(|d| d.get_temp::<Option<(RefKind, String)>>(egui::Id::unique(key))).flatten().is_some_and(|(k, i)| k == kind && i == id);
+        let (front, reveal) = (is("browser front"), is("browser reveal"));
         let clicked = ui
             .horizontal(|ui| {
                 if let (true, Some(rs)) = (crate::thumbs::has_pictures(kind), self.rs) {
                     crate::thumbs::boxed(ui, 18.0, || self.thumbs.of(self.ws, rs, kind, id));
                 }
-                let r = ui.selectable_label(false, label);
+                let r = ui.selectable_label(front, label);
+                if reveal {
+                    r.scroll_to_me(Some(egui::Align::Center));
+                    ui.ctx().data_mut(|d| d.remove::<Option<(RefKind, String)>>(egui::Id::unique("browser reveal")));
+                }
                 // What can stand on a map is dragged out of the list onto one.
                 let r = if matches!(kind, RefKind::Character | RefKind::Prop | RefKind::Item | RefKind::Structure) {
                     let r = r.interact(egui::Sense::click_and_drag());
@@ -2924,7 +2969,7 @@ impl Viewer<'_> {
         ui.add_space(8.0);
         ui.strong("Learn by doing");
         ui.weak("Three short tours through the editor: each shows its steps and points at what to click.");
-        if let Some(k) = self.tour.offer(ui) {
+        if let Some(k) = self.tour.offer(ui, self.ws) {
             self.tour.start(self.ws, k);
         }
         ui.add_space(8.0);
@@ -3024,6 +3069,7 @@ impl Viewer<'_> {
                     if let Some((on, owner, what)) = self.try_next.take() {
                         p.raise_soon(on, owner, what);
                     }
+                    self.ws.seen.started();
                     *self.play = Some(p);
                 }
                 Err(e) => *self.play_error = Some(format!("{e:#}")),
@@ -3033,7 +3079,10 @@ impl Viewer<'_> {
             (Some(p), Some(rs)) => {
                 let setup = self.ws.test_setup();
                 let summary = if setup == Default::default() { String::new() } else { setup.summary() };
-                for ask in p.show(ui, rs, &summary) {
+                let asks = p.show(ui, rs, &summary);
+                // (What the running game shows, for the tours: a dialog, a quest taken.)
+                self.ws.seen.frame(p.world());
+                for ask in asks {
                     use crate::play::PlayAsk;
                     self.asks.push(match ask {
                         PlayAsk::Again => Ask::Play(PlayFrom::Again),

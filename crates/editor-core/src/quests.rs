@@ -708,12 +708,13 @@ impl Workspace {
     }
 
     /// The 0.35 designer's *+ Step*: a new last step (its journal line `journal`); a given
-    /// quest's new last step after the first waits for a talk back with the giver. One step.
+    /// quest's new last step waits for a talk back with the giver (also its first: a quest made
+    /// new has none, and a step nothing moves on would keep it from being finished). One step.
     pub fn quest_add_step(&mut self, id: &str, journal: &str) -> Result<String, String> {
         let mut q = self.project.db.quest(id).cloned().ok_or_else(|| format!("there is no quest {id}"))?;
         align(&mut q);
         q.stages.push(journal.to_string());
-        let back = q.has_giver() && q.stages.len() > 1;
+        let back = q.has_giver();
         q.steps.push(QuestStep { done: if back { StepGoal::Talk { character: String::new(), lines: Vec::new(), when: Vec::new(), speaker: String::new() } } else { StepGoal::Manual }, ..Default::default() });
         q.targets.push(QuestTarget::default());
         let n = q.stages.len();

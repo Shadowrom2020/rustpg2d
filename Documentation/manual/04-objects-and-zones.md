@@ -14,12 +14,16 @@ What stands on a map and does something is an **object**: a placed copy of a def
 1. Choose **Place** (N).
 2. In its panel on the left, pick what to place: a search box (name or id) and the kinds *All*,
    *Characters*, *Props*, *Items*, *Structures*, *Scatter sets*. The panel says what the picked
-   prop will be: an object (it does something) or scenery. A game without any of a kind offers
+   prop will be: an object (it does something: events, a state besides its first such as a lamp
+   that is lit or out or a lever, a container, a lock, a use, something to gather, a trap, an
+   object that breaks) or scenery. A game without any of a kind offers
    *New…*; the asset library has ready-made ones (*Asset library* under *Game* in the Project
    browser, or *New…* › *as one of the asset library*).
 3. Click the map. Objects snap to the tile; hold **Shift** for free placement. Big props snap by
    their footprint (props an even number of tiles wide stand on a tile edge). **R** turns the next
-   one a quarter.
+   one a quarter. The status bar says what was placed and on which tile; for scenery it ends in
+   a **Make interactive** button: a sign put down as scenery becomes a thing of the map with one
+   click, to give it a name and what it says.
 4. **Right-click, Esc or *Stop* ends placing.**
 
 The **Outliner** above the Inspector lists everything placed on the map (characters, objects,

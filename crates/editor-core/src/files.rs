@@ -160,11 +160,13 @@ pub struct EditorSettings {
     /// Where the window's panels are (the dock's arrangement as text, without its documents;
     /// "" = as at first).
     pub layout: String,
+    /// The guided tours per project (its file, else its folder): the one followed, those done.
+    pub tours: std::collections::BTreeMap<String, crate::tours::Kept>,
 }
 
 impl Default for EditorSettings {
     fn default() -> Self {
-        EditorSettings { mcp_autostart: false, mcp_port: crate::DEFAULT_PORT, meshy_model: "nano-banana-2-lite".into(), meshy_budget: 60, meshy_ask: true, test_setups: Default::default(), cleanup_kept: Default::default(), pack_sources: Vec::new(), official_source_removed: false, share_author: String::new(), share_licence: String::new(), share_attribution: String::new(), share_folder: String::new(), seen_version: String::new(), help_at: Default::default(), theme: "system".into(), ui_scale: 1.0, shortcuts: Default::default(), layout: String::new() }
+        EditorSettings { mcp_autostart: false, mcp_port: crate::DEFAULT_PORT, meshy_model: "nano-banana-2-lite".into(), meshy_budget: 60, meshy_ask: true, test_setups: Default::default(), cleanup_kept: Default::default(), pack_sources: Vec::new(), official_source_removed: false, share_author: String::new(), share_licence: String::new(), share_attribution: String::new(), share_folder: String::new(), seen_version: String::new(), help_at: Default::default(), theme: "system".into(), ui_scale: 1.0, shortcuts: Default::default(), layout: String::new(), tours: Default::default() }
     }
 }
 

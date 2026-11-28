@@ -99,6 +99,11 @@ impl PlayView {
         }
     }
 
+    /// The running game's state: its flags, quests, dialog log.
+    pub fn world(&self) -> &rustpg2d_engine::state::WorldState {
+        &self.game.world
+    }
+
     /// The running game's state as a test setup (its level, bag, flags, quests, clock, party).
     pub fn as_setup(&self) -> editor_core::testsetup::TestSetup {
         editor_core::testsetup::TestSetup::of(&self.game.world)

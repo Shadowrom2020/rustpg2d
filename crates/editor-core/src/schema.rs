@@ -232,6 +232,16 @@ impl Field<'_> {
     pub fn reference(&self) -> &'static [RefKind] {
         reference(&self.site())
     }
+
+    /// The value a new entry starts with here: the node's [`Node::blank`], but a count (of an
+    /// item in a chest, a shop, an ingredient) that the file can't leave out starts at 1: an
+    /// entry of nothing is no entry.
+    pub fn blank(&self) -> Value {
+        if self.key == "count" && self.node.default().is_none() && matches!(self.node.shape(), Shape::Int { .. }) {
+            return Value::from(1);
+        }
+        self.node.blank()
+    }
 }
 
 fn site(ty: &str, variant: &str, key: &str) -> String {
@@ -421,8 +431,30 @@ impl<'a> Node<'a> {
             Shape::List(_) => Value::Array(Vec::new()),
             Shape::Fixed(nodes) => Value::Array(nodes.iter().map(|n| n.blank_at(depth + 1)).collect()),
             Shape::Map(_) => Value::Object(Default::default()),
-            Shape::Struct(fields) => Value::Object(fields.iter().map(|f| (f.key.to_string(), f.node.blank_at(depth + 1))).collect()),
+            Shape::Struct(fields) => Value::Object(fields.iter().map(|f| (f.key.to_string(), if f.key == "count" { f.blank() } else { f.node.blank_at(depth + 1) })).collect()),
         }
+    }
+
+    /// What 0 means here, as the help text says it ("0 = never", "(0 = all at once)"): shown
+    /// beside a number that is 0. `None`: the help doesn't say.
+    pub fn zero_means(self) -> Option<String> {
+        let help = self.help();
+        let mut from = 0;
+        while let Some(k) = help[from..].find("0 = ") {
+            let at = from + k;
+            from = at + 4;
+            // (Not the end of 10 = …, nor of 1.0 = ….)
+            if help[..at].ends_with(|c: char| c.is_alphanumeric() || c == '.') {
+                continue;
+            }
+            let rest = &help[at + 4..];
+            let end = rest.find([')', ';', ',', '.', ':']).unwrap_or(rest.len());
+            let means = rest[..end].trim();
+            if !means.is_empty() {
+                return Some(means.to_string());
+            }
+        }
+        None
     }
 }
 
@@ -636,7 +668,7 @@ const SECTIONS: &[(&str, Sections)] = &[
         &[
             ("Basics", "id title description xp"),
             ("Giver", "giver giver_name requires offer"),
-            ("Steps", "steps objects ~stages ~targets"),
+            ("Steps", "stages steps objects ~targets"),
             ("Rewards", "rewards"),
         ],
     ),
@@ -1086,6 +1118,25 @@ mod tests {
             });
             assert!(found, "{ty}.{key} is in no schema");
         }
+    }
+
+    #[test]
+    fn a_new_entry_counts_one_and_what_zero_means_is_said() {
+        // *+ Add* in a chest's items, a recipe's ingredients, a shop, a quest's rewards: one of it.
+        let entry = |kind: RefKind, list: &str| {
+            let node = of_kind(kind).unwrap().at(list).unwrap_or_else(|| panic!("{list}"));
+            let Shape::List(inner) = node.shape() else { panic!("{list} is no list") };
+            inner.blank()["count"].clone()
+        };
+        assert_eq!(entry(RefKind::Prop, "/container/items"), serde_json::json!(1), "a chest's item");
+        assert_eq!(entry(RefKind::Recipe, "/ingredients"), serde_json::json!(1));
+        assert_eq!(entry(RefKind::Character, "/shop/items"), serde_json::json!(1));
+        assert_eq!(entry(RefKind::Quest, "/rewards/items"), serde_json::json!(1));
+        // What 0 means, from the help text, beside a 0.
+        let prop = of_kind(RefKind::Prop).unwrap();
+        assert_eq!(prop.at("/container/size").unwrap().zero_means().as_deref(), Some("one slot"));
+        assert_eq!(prop.at("/snap").unwrap().zero_means().as_deref(), Some("anywhere"));
+        assert_eq!(prop.at("/hitbox").and_then(|n| n.zero_means()), None, "a help that doesn't say says nothing");
     }
 
     #[test]

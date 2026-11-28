@@ -2,10 +2,10 @@
 //! hand with how it is done), and a frame around the control to use next. Controls say where
 //! they are with [`mark`]; a tour's steps name them (`editor_core::tours`).
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use eframe::egui::{self, Color32, RichText};
-use editor_core::tours::{TourRun, TOURS};
+use editor_core::tours::{Kept, TourRun, TOURS};
 use editor_core::Workspace;
 
 fn marks_id() -> egui::Id {
@@ -69,11 +69,58 @@ fn pointed(ctx: &egui::Context, anchors: &[&'static str]) -> Option<(&'static st
 #[derive(Default)]
 pub struct TourPanel {
     pub run: Option<TourRun>,
+    /// The tours of this project followed to the end (by id).
+    pub done: BTreeSet<String>,
+    /// The project the tours are of (its folder), and what the editor's settings hold of them:
+    /// another project brings its own; a change is written there.
+    project: Option<std::path::PathBuf>,
+    kept: Kept,
 }
 
 impl TourPanel {
     pub fn start(&mut self, ws: &Workspace, tour: usize) {
+        self.sync(ws);
         self.run = Some(TourRun::start(ws, tour));
+        self.keep(ws);
+    }
+
+    /// The tours of the project open now: those kept in the editor's settings when it is
+    /// another project than before (a tour followed goes on after a restart).
+    pub fn sync(&mut self, ws: &Workspace) {
+        let now = ws.project_open.then(|| ws.project.root.clone());
+        if now == self.project {
+            return;
+        }
+        self.project = now;
+        self.kept = if ws.project_open { ws.kept_tours() } else { Kept::default() };
+        self.run = self.kept.run();
+        self.done = self.kept.done.clone();
+    }
+
+    /// Looks again at the tour followed (steps done now are ticked for good, one followed to the
+    /// end is done) and writes what changed to the editor's settings.
+    pub fn update(&mut self, ws: &Workspace) {
+        self.sync(ws);
+        if let Some(run) = &mut self.run {
+            run.update(ws);
+            if run.current(ws).is_none() {
+                self.done.insert(run.tour().id.to_string());
+            }
+        }
+        self.keep(ws);
+    }
+
+    fn keep(&mut self, ws: &Workspace) {
+        if !ws.project_open {
+            return;
+        }
+        let kept = Kept { running: self.run.as_ref().map(|r| (r.tour().id.to_string(), r.clone())), done: self.done.clone() };
+        // (Compared as written: the step at hand, which isn't, changes often.)
+        let written = |k: &Kept| (k.done.clone(), k.running.as_ref().map(|(i, r)| (i.clone(), serde_json::to_string(r).ok())));
+        if written(&kept) != written(&self.kept) {
+            ws.keep_tours(&kept);
+            self.kept = kept;
+        }
     }
 
     /// The game was started from the editor.
@@ -84,18 +131,23 @@ impl TourPanel {
     }
 
     /// The script's line: `-`, or the tour's (`first-map 2/5 [x x . . .] now=…`) with where the
-    /// control it points at is (`at=X,Y`).
+    /// control it points at is (`at=X,Y`), and ` outside` when its step happens in a game the
+    /// editor can't see (its own window); ` finished=ID,…` the tours followed to the end.
     pub fn status(&self, ctx: &egui::Context, ws: &Workspace) -> String {
-        let Some(run) = &self.run else { return "-".into() };
+        let finished = if self.done.is_empty() { String::new() } else { format!(" finished={}", self.done.iter().cloned().collect::<Vec<_>>().join(",")) };
+        let Some(run) = &self.run else { return format!("-{finished}") };
         let at = run.current(ws).and_then(|k| pointed(ctx, run.tour().steps[k].anchors)).map(|(a, r)| format!(" at={:.0},{:.0} ({a})", r.center().x, r.center().y)).unwrap_or_default();
         // (The step's tab isn't in view: the window leads there first.)
         let wait = run.tab(ws).filter(|t| marked(ctx, &format!("tab:{t}")).is_none()).map(|t| format!(" wait={t}")).unwrap_or_default();
-        format!("{}{at}{wait}", run.status(ws))
+        let outside = if run.current(ws).is_some_and(|k| run.tour().steps[k].check.in_play()) && ws.seen.outside { " outside" } else { "" };
+        format!("{}{at}{wait}{outside}{finished}", run.status(ws))
     }
 
-    /// The script's words: `start ID`, `skip` (the step at hand), `end`.
+    /// The script's words: `start ID`, `skip` (the step at hand), `did` (*I did it*: the step at
+    /// hand was done in the game's own window), `end`.
     pub fn word(&mut self, ws: &Workspace, args: &[String]) -> Result<(), String> {
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        self.sync(ws);
         match arg(0) {
             "" => {}
             "start" => self.start(ws, editor_core::tours::tour_named(arg(1)).ok_or_else(|| format!("tours: {}", TOURS.iter().map(|t| t.id).collect::<Vec<_>>().join(", ")))?),
@@ -105,20 +157,29 @@ impl TourPanel {
                     run.skipped.insert(k);
                 }
             }
+            "did" => self.run.as_mut().ok_or("no tour is followed")?.did_it(ws),
             "end" => self.run = None,
-            other => return Err(format!("tour {other}: start, skip, end")),
+            other => return Err(format!("tour {other}: start, skip, did, end")),
         }
+        self.update(ws);
         Ok(())
     }
 
     /// The tours to choose from (the Overview's *Learn by doing*). Returns the one clicked.
-    pub fn offer(&self, ui: &mut egui::Ui) -> Option<usize> {
+    /// A tour followed to the end says so, and is started again by its button.
+    pub fn offer(&mut self, ui: &mut egui::Ui, ws: &Workspace) -> Option<usize> {
+        self.sync(ws);
         let mut picked = None;
         for (k, t) in TOURS.iter().enumerate() {
             ui.horizontal(|ui| {
                 let running = self.run.as_ref().is_some_and(|r| r.tour == k);
-                if ui.add_enabled(!running, egui::Button::new(t.title)).on_hover_text("The editor shows each step and points at what to click; nothing is done for you").on_disabled_hover_text("This tour is being followed").clicked() {
+                let done = self.done.contains(t.id);
+                let hover = if done { "Done. Once more: its steps start again on the project as it is now" } else { "The editor shows each step and points at what to click; nothing is done for you" };
+                if ui.add_enabled(!running, egui::Button::new(t.title)).on_hover_text(hover).on_disabled_hover_text("This tour is being followed").clicked() {
                     picked = Some(k);
+                }
+                if done && !running {
+                    ui.strong("Done").on_hover_text("You followed this tour to the end");
                 }
                 ui.weak(t.about);
             });
@@ -128,6 +189,7 @@ impl TourPanel {
 
     /// The tour's window and the frame around the control to use. Nothing while no tour is followed.
     pub fn show(&mut self, ctx: &egui::Context, ws: &Workspace) -> Option<Want> {
+        self.update(ws);
         let run = self.run.as_mut()?;
         let tour = run.tour();
         // (A map's tab is in view: a map was opened where the creator sees it.)
@@ -135,6 +197,7 @@ impl TourPanel {
             run.map_seen = true;
         }
         let done = run.done(ws);
+        let mut did = false;
         let current = run.current(ws);
         // The tab the step is done in, when it isn't in view.
         let away = run.tab(ws).filter(|t| marked(ctx, &format!("tab:{t}")).is_none());
@@ -151,6 +214,15 @@ impl TourPanel {
                         ui.label(RichText::new(step.title).strong());
                     });
                     ui.label(step.how);
+                    // (The game in its own window: the editor can't see what happens there.)
+                    if step.check.in_play() && ws.seen.outside {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.colored_label(ui.visuals().warn_fg_color, "The game runs in its own window: the editor can't see it there. Play it in the Play tab (F6), or say when it is done.");
+                            if ui.button("I did it").on_hover_text("Ticks this step").clicked() {
+                                did = true;
+                            }
+                        });
+                    }
                     if let Some(tab) = &away {
                         let what = match tab.split_once(':') {
                             Some(("map", name)) => format!("the map {name}"),
@@ -208,11 +280,15 @@ impl TourPanel {
                 run.skipped.insert(k);
             }
         }
+        if did {
+            run.did_it(ws);
+        }
         if let Some(k) = next {
             self.start(ws, k);
         } else if end {
             self.run = None;
         }
+        self.update(ws);
         want
     }
 }
@@ -236,6 +312,8 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
+        // (A tour is kept in the editor's settings: the test's own.)
+        editor_core::files::config_dir_here(Some(dir.join("cfg")));
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.close_map("start");
         ws.history_frame(None);
@@ -244,7 +322,7 @@ mod ui_tests {
                 // (A control that says where it is, as the map's tool bar does.)
                 let r = ui.button("Terrain");
                 mark(ui, "tool:Terrain", r.rect);
-                if let Some(picked) = s.panel.offer(ui) {
+                if let Some(picked) = s.panel.offer(ui, &s.ws) {
                     s.panel.start(&s.ws, picked);
                 }
                 // (And a tab that says it is in view, as the window's tabs do.)
@@ -296,6 +374,71 @@ mod ui_tests {
         h.get_by_label("End the tour").click();
         h.run_steps(3);
         assert!(h.state().panel.run.is_none() && h.query_all_by_label("End the tour").next().is_none());
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    struct Two {
+        ws: Workspace,
+        panel: TourPanel,
+    }
+
+    fn harness(ws: Workspace) -> Harness<'static, Two> {
+        Harness::builder().with_size(egui::vec2(900.0, 700.0)).build_ui_state(
+            |ui, s: &mut Two| {
+                if let Some(picked) = s.panel.offer(ui, &s.ws) {
+                    s.panel.start(&s.ws, picked);
+                }
+                s.panel.show(ui.ctx(), &s.ws);
+            },
+            Two { ws, panel: TourPanel::default() },
+        )
+    }
+
+    #[test]
+    fn a_step_played_in_the_games_own_window_is_ticked_by_hand_and_tours_are_kept_after_a_restart() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-tourpanel-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        editor_core::files::create_project(&dir).unwrap();
+        editor_core::files::config_dir_here(Some(dir.join("cfg")));
+        let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let mut h = harness(ws);
+        h.run();
+        h.get_by_label("A character who talks").click();
+        h.run_steps(3);
+        // The steps before talking are skipped; the game was started in its own window.
+        {
+            let s = h.state_mut();
+            let run = s.panel.run.as_mut().unwrap();
+            run.skipped.extend(0..4);
+            s.ws.seen.started_outside();
+        }
+        h.run_steps(3);
+        let status = h.state().panel.status(&h.ctx, &h.state().ws);
+        assert!(status.starts_with("talking-character 0/5 [- - - - .] now=Talk to them") && status.contains(" outside"), "{status}");
+        assert!(h.query_all_by_label_contains("The game runs in its own window").next().is_some(), "the step says the editor can't see it");
+        h.get_by_label("I did it").click();
+        h.run_steps(3);
+        let status = h.state().panel.status(&h.ctx, &h.state().ws);
+        assert!(status.starts_with("talking-character 1/5 [- - - - x] now=through") && status.ends_with("finished=talking-character"), "{status}");
+        h.get_by_label("That was it.");
+        // Another tour begun, then the editor starts again: it goes on where it was, and the one
+        // done shows as done on the Overview (started again from there).
+        h.get_by_label("Next: A quest").click();
+        h.run_steps(3);
+        assert_eq!(h.state().panel.run.as_ref().map(|r| r.tour().id), Some("a-quest"));
+        drop(h);
+        let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let mut h = harness(ws);
+        h.run_steps(3);
+        assert_eq!(h.state().panel.run.as_ref().map(|r| r.tour().id), Some("a-quest"), "the tour followed is kept");
+        h.get_by_label("Tour: A quest");
+        h.get_by_label("Done");
+        h.get_by_label("A character who talks").click();
+        h.run_steps(3);
+        assert!(h.state().panel.status(&h.ctx, &h.state().ws).starts_with("talking-character 0/5 [. . . . .]"), "started again");
+        editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

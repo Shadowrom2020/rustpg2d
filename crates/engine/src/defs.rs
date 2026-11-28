@@ -1382,7 +1382,8 @@ impl Default for LockSpec {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ContainerSpec {
-    /// Number of slots.
+    /// How many slots it has. Its starting items take a slot each (more of the same item share
+    /// one, up to its stack size); what finds no slot is left out. 0 = one slot.
     pub size: u32,
     /// Starting contents, placed into the slots in order.
     #[serde(default)]

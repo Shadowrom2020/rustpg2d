@@ -5,16 +5,19 @@
 ## The window
 
 The editor is one window of **tabs** that can be arranged: drag a tab by its title to another
-place, or to an edge of another tab to split the room between them. From top to bottom:
+place, or to an edge of another tab to split the room between them. Where the panels are is
+kept for the next start ([Preferences](#preferences) puts it back as it was at first). From top
+to bottom:
 
 - **The menu bar**: the arrows *Back* and *Forward* first, then *File* (save all, close the
-  project), *Edit* (undo, redo, rename, preferences), *View* (back, forward, larger, smaller), *Defs* (a
-  new definition, duplicate, delete), *Packs* (share and install packs), *Meta* (tags, folders,
-  favourites, notes), *Map* (open, new, resize, the events graph, close), *Find* (go to anything,
-  find usages), *Check* (check the project), *Assets* (reload art and scripts, clean up unused
-  files), *Agent* (the AI agent server) and **Play** (from the title screen, on this map, again).
-  Every entry is also in the **command palette** (**Ctrl+Shift+P**): type a few letters of what
-  you want to do.
+  project), *Edit* (undo, redo, rename, preferences), *View* (back, forward, the command palette,
+  larger, smaller, reset layout), *Defs* (a new definition, duplicate, delete), *Packs* (share and
+  install packs), *Meta* (tags, folders, favourites, notes), *Map* (open, new, resize, the events
+  graph, close), *Find* (go to anything, find usages), *Check* (check the project), *Assets*
+  (reload art and scripts, clean up unused files), *Agent* (the AI agent server), *Help* (the
+  manual for what is in front) and **Play** (from the title screen, on this map, again). Every
+  entry is also in the **command palette** (**Ctrl+Shift+P**): type a few letters of what you
+  want to do; it shows each command's shortcut.
 - **The Project browser** on the left: everything in the game in fixed groups, the same place for
   the same kind of thing. *Game* holds the game's own pages (the Overview, Game, Hero & party,
   Rules, World, Look & feel, Title & menus, Sound, Languages, Scripts & plugins, Asset library,
@@ -103,6 +106,11 @@ every project and kept on this computer:
 - **Theme**: *Light*, *Dark* or *As the system* (light or dark as the computer is set).
 - **Size of everything**: from 75 % to 200 %. **Ctrl+Plus** and **Ctrl+Minus** make everything
   larger or smaller anywhere in the editor, **Ctrl+0** (*View › Normal size*) puts it back to 100 %.
+- **Layout**: where the panels are and how large they are is kept when you move or resize them,
+  and found again when the editor starts with a project (the documents that were open are not:
+  their place holds the Overview). **Reset layout** (also *View › Reset layout*) puts the
+  Project browser, the documents and the Problems and History panel back where they were at
+  first; the documents open now stay.
 - **Shortcuts**: every command with its shortcut, searched by name or key. Click a shortcut,
   then press the keys it should be (**Escape** leaves it as it is). Keys another command has
   already are asked about: **Replace** (that command has none after) or **Keep**. *Reset* puts one

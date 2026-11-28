@@ -16,7 +16,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # The shell: egui on wgpu, the same device the engine draws with (`gfx::init`).
 eframe = { version = "0.37", default-features = false, features = ["wgpu", "x11", "wayland", "default_fonts"] }
 # Panels and document tabs that can be arranged.
-egui_dock = "0.22"
+# (`serde`: the arrangement of the panels is kept in the editor's settings.)
+egui_dock = { version = "0.22", features = ["serde"] }
 # Only to ask eframe's event loop for an X11 window (the same winit eframe uses).
 winit = "0.30"
 # The system's file dialogs (through the desktop portal on Linux, as the 0.35 editor's).

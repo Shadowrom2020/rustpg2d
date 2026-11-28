@@ -7,7 +7,7 @@ use eframe::egui;
 use editor_core::commands::COMMANDS;
 use editor_core::search::Target;
 use editor_core::{Gpu, Workspace};
-use egui_dock::{DockArea, DockState, NodeIndex};
+use egui_dock::{DockArea, DockState};
 use rustpg2d_engine::refactor::RefKind;
 
 use crate::play::PlayView;
@@ -463,6 +463,8 @@ pub struct Shell {
     pub toasts: crate::toasts::Toasts,
     /// The editor's own settings (the Preferences page).
     pub prefs: crate::prefs::Prefs,
+    /// Where the panels are, kept in the editor's settings.
+    pub layout: crate::layout::Keeper,
 }
 
 /// What leaves the open project: the editor quits, the project is closed, another one is opened
@@ -527,6 +529,8 @@ impl Shell {
         // editor's settings'.)
         shell.help = crate::helpview::HelpView::restored();
         shell.prefs = crate::prefs::Prefs::restored();
+        shell.layout = crate::layout::Keeper::restored();
+        shell.restore_layout();
         shell
     }
 
@@ -537,20 +541,15 @@ impl Shell {
         // (The agent server's port and whether it starts with the editor are the editor's settings.)
         let settings = editor_core::files::load_settings();
         (ws.mcp.port, ws.mcp.autostart) = (settings.mcp_port, settings.mcp_autostart);
-        // Documents in the middle, the browser left, problems and history below.
-        let mut dock = DockState::new(vec![Tab::Overview]);
-        let surface = dock.main_surface_mut();
-        let [center, _left] = surface.split_left(NodeIndex::root(), 0.2, vec![Tab::Browser]);
-        // (Without a project there is nothing to check or undo: the panel comes with one.)
-        if ws.project_open {
-            surface.split_below(center, 0.72, vec![Tab::Problems, Tab::History]);
-        }
+        // Documents in the middle, the browser left, problems and history below (the window puts
+        // the panels where the creator left them: `restore_layout`).
+        let mut dock = crate::layout::first(ws.project_open);
         // (The Overview is in front: the first place to go back to.)
         if let Some(at) = dock.find_tab(&Tab::Overview) {
             dock.set_focused_node_and_surface(at.node_path());
         }
         let toasts = crate::toasts::Toasts::around(&ws);
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None, nav: Default::default(), toasts, prefs: Default::default() }
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default() }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -558,12 +557,13 @@ impl Shell {
     /// connected go on in the new project), the Help tab, the news.
     fn around_another(&mut self, mut ws: Workspace) {
         ws.mcp = std::mem::take(&mut self.ws.mcp);
-        let (log, help, agents, news, prefs) = (std::mem::take(&mut self.log), std::mem::take(&mut self.help), std::mem::take(&mut self.agents), self.news, std::mem::take(&mut self.prefs));
+        let (log, help, agents, news, prefs, layout) = (std::mem::take(&mut self.log), std::mem::take(&mut self.help), std::mem::take(&mut self.agents), self.news, std::mem::take(&mut self.prefs), std::mem::take(&mut self.layout));
         let (port, autostart) = (ws.mcp.port, ws.mcp.autostart);
         *self = Shell::around(ws, rustpg2d_engine::runtime::StartOptions::default());
         // (A server that listens keeps its port, whatever the settings say meanwhile.)
         (self.ws.mcp.port, self.ws.mcp.autostart) = (port, autostart);
-        (self.log, self.help, self.agents, self.news, self.prefs) = (log, help, agents, news, prefs);
+        (self.log, self.help, self.agents, self.news, self.prefs, self.layout) = (log, help, agents, news, prefs, layout);
+        self.restore_layout();
     }
 
     /// Whether anything waits to be saved: definitions, maps, scripts.
@@ -807,6 +807,19 @@ impl Shell {
                 if let Some(path) = self.dock.find_tab(&tab) {
                     self.dock.set_focused_node_and_surface(path.node_path());
                 }
+            }
+        }
+    }
+
+    /// The panels where the creator left them (with a project: without one there are fewer).
+    pub fn restore_layout(&mut self) {
+        if !self.ws.project_open {
+            return;
+        }
+        if let Some(dock) = self.layout.layout() {
+            self.dock = dock;
+            if let Some(at) = self.dock.find_tab(&Tab::Overview) {
+                self.dock.set_focused_node_and_surface(at.node_path());
             }
         }
     }
@@ -1488,6 +1501,11 @@ impl Shell {
                 self.open_help();
                 return Ok("The manual, at the part for what is in front".into());
             }
+            "view.reset_layout" => {
+                self.dock = crate::layout::reset(&self.dock, self.ws.project_open);
+                self.layout.forget();
+                return Ok("The panels are where they were at first".into());
+            }
             "edit.preferences" => {
                 self.show_tab(Tab::Prefs);
                 return Ok("The editor's preferences".into());
@@ -1953,6 +1971,9 @@ impl Shell {
         }
         // (The document in front is a place to go back to.)
         self.note_place();
+        // (Where the panels are, kept when they were moved or resized.)
+        let (now, dragging) = ctx.input(|i| (i.time, i.pointer.any_down()));
+        self.layout.tick(now, dragging, &self.dock, self.ws.project_open);
         self.gallery_ui(&ctx, rs);
         // A tour that is followed: its steps, and a frame around the control to use.
         match self.tour.show(&ctx, &self.ws) {
@@ -2460,6 +2481,7 @@ impl egui_dock::TabViewer for Viewer<'_> {
             }
             Tab::Help => self.help.show(ui),
             Tab::Prefs => match self.prefs.show(ui) {
+                Some(crate::prefs::Want::ResetLayout) => self.asks.push(Ask::Run("view.reset_layout".into())),
                 Some(crate::prefs::Want::Open(tab)) => self.asks.push(Ask::Open(tab)),
                 None => {}
             },
@@ -4288,6 +4310,54 @@ mod ui_tests {
         assert_eq!(h.state_mut().keys_word(&["set".into(), "check.problems".into(), "Ctrl+K".into()]), "[check.problems=Ctrl+K]");
         assert_eq!(h.state_mut().keys_word(&["reset".into()]), "[]");
         assert!(editor_core::files::load_settings().shortcuts.is_empty());
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn the_layout_is_found_again_after_a_restart_and_reset() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-layout-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let dir = base.join("game");
+        // A window as the editor makes it (its layout kept), with the browser made wider.
+        let started = |dir: &std::path::Path| {
+            let mut shell = Shell::around(Workspace::new(dir.to_path_buf(), Gpu::No).unwrap(), Default::default());
+            shell.layout = crate::layout::Keeper::restored();
+            shell.restore_layout();
+            shell
+        };
+        let browser_share = |shell: &Shell| match &shell.dock.main_surface()[egui_dock::NodeIndex::root()] {
+            egui_dock::Node::Horizontal(split) | egui_dock::Node::Vertical(split) => split.fraction,
+            _ => 0.0,
+        };
+        let mut shell = changed(&dir);
+        shell.ws.defs_dirty = false;
+        shell.layout = crate::layout::Keeper::restored();
+        shell.show_tab(Tab::World);
+        let mut h = window(shell);
+        h.run();
+        if let egui_dock::Node::Horizontal(split) | egui_dock::Node::Vertical(split) = &mut h.state_mut().dock.main_surface_mut()[egui_dock::NodeIndex::root()] {
+            split.fraction = 0.35;
+        }
+        // (The dock is looked at once a second.)
+        for _ in 0..80 {
+            h.step();
+        }
+        assert!(!editor_core::files::load_settings().layout.is_empty(), "kept");
+        // Started again: the browser as wide, the documents' place holds the Overview, not the World view.
+        let again = started(&dir);
+        assert!((browser_share(&again) - 0.35).abs() < 0.001, "{}", browser_share(&again));
+        assert!(again.dock.find_tab(&Tab::World).is_none() && again.dock.find_tab(&Tab::Overview).is_some() && again.dock.find_tab(&Tab::Problems).is_some());
+        // Reset layout: as at first, and forgotten.
+        let mut again = again;
+        again.show_tab(Tab::World);
+        again.run("view.reset_layout").unwrap();
+        assert!((browser_share(&again) - 0.2).abs() < 0.001 && again.dock.find_tab(&Tab::World).is_some(), "the documents stay");
+        assert!(editor_core::files::load_settings().layout.is_empty());
+        // A layout that can't be read is the first one, without a word.
+        editor_core::files::save_settings(&editor_core::files::EditorSettings { layout: "{\"surfaces\": 3}".into(), ..editor_core::files::load_settings() });
+        let third = started(&dir);
+        assert!((browser_share(&third) - 0.2).abs() < 0.001 && third.dock.find_tab(&Tab::Problems).is_some());
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

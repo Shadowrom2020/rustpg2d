@@ -163,6 +163,15 @@ pub const COMMANDS: &[Command] = &[
         run: |_, _| Err(WINDOW_ONLY.into()),
     },
     Command {
+        id: "view.reset_layout",
+        title: "Reset layout",
+        keys: "",
+        params: &[],
+        help: "Puts the Project browser, the documents and the Problems and History panel back where they were at first (the open documents stay).",
+        changes: false,
+        run: |_, _| Err(WINDOW_ONLY.into()),
+    },
+    Command {
         id: "view.commands",
         title: "Command palette",
         keys: "Ctrl+Shift+P",

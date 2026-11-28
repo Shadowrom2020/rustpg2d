@@ -25,6 +25,7 @@ mod helpview;
 mod itemshop;
 mod keys;
 mod langpage;
+mod layout;
 mod librarypage;
 mod artpage;
 mod artshop;

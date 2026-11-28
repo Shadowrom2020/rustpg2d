@@ -60,6 +60,8 @@ const SCALES: &[f32] = &[0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
 
 /// What the page asks of the window.
 pub enum Want {
+    /// The dock as it is when the editor starts (the documents stay open).
+    ResetLayout,
     /// Another page: the AI agents, Generate art, the Library.
     Open(crate::shell::Tab),
 }
@@ -210,6 +212,15 @@ impl Prefs {
         if !bigger.is_empty() && !smaller.is_empty() {
             ui.weak(format!("{bigger} and {smaller} make everything larger or smaller anywhere in the editor."));
         }
+        ui.add_space(10.0);
+
+        ui.strong("Layout");
+        ui.horizontal(|ui| {
+            ui.label("Where the panels are and how large they are is kept when you move them.");
+            if ui.button("Reset layout").on_hover_text("The Project browser, the documents and the Problems and History panel as they were at first (the open documents stay)").clicked() {
+                want = Some(Want::ResetLayout);
+            }
+        });
         ui.add_space(10.0);
 
         ui.strong("Elsewhere");

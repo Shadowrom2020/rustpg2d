@@ -65,6 +65,40 @@ impl Default for ExportOpts {
     }
 }
 
+/// Where the game's icon comes from ([`Workspace::game_icon`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum IconFrom {
+    /// The project's `icon.png`.
+    File,
+    Portrait,
+    Model,
+    Emblem,
+}
+
+impl IconFrom {
+    pub fn name(self) -> &'static str {
+        match self {
+            IconFrom::File => "file",
+            IconFrom::Portrait => "portrait",
+            IconFrom::Model => "model",
+            IconFrom::Emblem => "emblem",
+        }
+    }
+
+    /// Where it comes from, in words.
+    pub fn said(self) -> &'static str {
+        match self {
+            IconFrom::File => "The project's icon.png",
+            IconFrom::Portrait => "The player's portrait (the project has no icon.png)",
+            IconFrom::Model => "The player model's head and shoulders (no icon.png, no portrait)",
+            IconFrom::Emblem => "R(ust)PG2D's emblem (no icon.png, portrait or player model)",
+        }
+    }
+}
+
+/// The sizes the icon is written in, in words.
+pub const ICON_SIZES: &str = "The game's window shows it at 16, 32 and 64 px, the macOS app at 128, 256 and 512 px; the AppImage and the Flatpak take the picture as it is (as a 256 px icon). A square picture of 256 px or more suits all.";
+
 /// The oldest glibc the game binary runs on, as a note for the dialog (None = unknown).
 pub fn glibc_note(bin: &std::path::Path) -> Option<(String, bool)> {
     let (maj, min) = package::glibc_needed(&std::fs::read(bin).ok()?)?;
@@ -240,6 +274,54 @@ impl Workspace {
         let img = self.assets.models.bust_image(&self.project.db, &def.appearance)?;
         let rgba = rustpg2d_engine::imageio::Rgba { w: img.width as u32, h: img.height as u32, px: img.bytes };
         rustpg2d_engine::icon::fit_icon(&rgba)
+    }
+
+    /// The game's icon as an export makes it, and where it comes from: the project's `icon.png`,
+    /// else the player's portrait, else the player model's head and shoulders, else R(ust)PG2D's
+    /// emblem (`package::icon` without a typed file).
+    pub fn game_icon(&self) -> (IconFrom, rustpg2d_engine::imageio::Rgba) {
+        use rustpg2d_engine::icon;
+        let own = std::fs::read(self.project.path(icon::ICON_FILE)).ok().and_then(|b| rustpg2d_engine::imageio::Rgba::decode(&b).ok()).filter(|i| i.w > 0 && i.h > 0);
+        if let Some(i) = own {
+            return (IconFrom::File, i);
+        }
+        if let Some(i) = icon::hero_icon(&self.project) {
+            return (IconFrom::Portrait, i);
+        }
+        if let Some(i) = self.model_icon() {
+            return (IconFrom::Model, i);
+        }
+        (IconFrom::Emblem, icon::emblem())
+    }
+
+    /// The game's icon from a picture: `Some(file)` (a PNG) is copied into the project as
+    /// `icon.png`; `None` puts the project's `icon.png` aside (into `editor/backup/`), so the
+    /// player's portrait or model is the icon again.
+    pub fn set_game_icon(&mut self, file: Option<&std::path::Path>) -> Result<String, String> {
+        let dest = self.project.path(rustpg2d_engine::icon::ICON_FILE);
+        let said = match file {
+            Some(file) => {
+                let bytes = std::fs::read(file).map_err(|e| format!("{} can't be read: {e}", file.display()))?;
+                let img = rustpg2d_engine::imageio::Rgba::decode(&bytes).map_err(|_| format!("{} isn't a PNG picture", file.display()))?;
+                std::fs::write(&dest, &bytes).map_err(|e| format!("{} can't be written: {e}", dest.display()))?;
+                format!("The game's icon is {} ({}x{}), kept in the project as {}", file.display(), img.w, img.h, rustpg2d_engine::icon::ICON_FILE)
+            }
+            None => {
+                if !dest.is_file() {
+                    return Err(format!("The project has no {}: the icon is already the hero's portrait or model", rustpg2d_engine::icon::ICON_FILE));
+                }
+                let aside = self.project.root.join("editor").join("backup").join(rustpg2d_engine::icon::ICON_FILE);
+                std::fs::create_dir_all(aside.parent().expect("a folder")).map_err(|e| e.to_string())?;
+                std::fs::rename(&dest, &aside).map_err(|e| format!("{} can't be moved aside: {e}", dest.display()))?;
+                format!("The game's icon is the hero's again ({} was put into editor/backup)", rustpg2d_engine::icon::ICON_FILE)
+            }
+        };
+        self.watch_note(&dest);
+        if let Some(pf) = &mut self.project_file {
+            pf.check_soon();
+        }
+        self.set_status(said.clone());
+        Ok(said)
     }
 
     /// Where exports go unless the creator says otherwise: `releases` beside the project file
@@ -442,6 +524,37 @@ mod tests {
             }
         }
         runner_check_within(exe, wait)
+    }
+
+    #[test]
+    fn the_games_icon_is_picked_from_a_picture_and_put_aside_again() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-icon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("game")).unwrap();
+        crate::files::create_project(&dir.join("game")).unwrap();
+        let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
+        // Without an icon.png (and, here, without graphics to draw the hero): the emblem.
+        let (from, img) = ws.game_icon();
+        assert!(matches!(from, IconFrom::Emblem | IconFrom::Portrait), "{from:?}");
+        assert!(img.w > 0);
+        // A picture picked: copied in as icon.png, what the export takes.
+        let png = rustpg2d_engine::imageio::Rgba::new(48, 32).encode().unwrap();
+        std::fs::write(dir.join("mine.png"), &png).unwrap();
+        ws.set_game_icon(Some(&dir.join("mine.png"))).unwrap();
+        assert_eq!(std::fs::read(dir.join("game/icon.png")).unwrap(), png);
+        let (from, img) = ws.game_icon();
+        assert_eq!((from, img.w, img.h), (IconFrom::File, 48, 32));
+        assert_eq!(package::icon(&ws.project, "", &|| None).unwrap(), png);
+        // Not a picture: refused, the icon stays.
+        std::fs::write(dir.join("notes.png"), "not a picture").unwrap();
+        assert!(ws.set_game_icon(Some(&dir.join("notes.png"))).unwrap_err().contains("isn't a PNG"));
+        assert_eq!(ws.game_icon().0, IconFrom::File);
+        // The hero's again: the file is put aside, not lost; twice says so.
+        ws.set_game_icon(None).unwrap();
+        assert!(!dir.join("game/icon.png").exists() && dir.join("game/editor/backup/icon.png").is_file());
+        assert_ne!(ws.game_icon().0, IconFrom::File);
+        assert!(ws.set_game_icon(None).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

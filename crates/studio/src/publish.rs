@@ -4,7 +4,7 @@
 //! which is there once nothing stands in the way.
 
 use eframe::egui;
-use editor_core::export::{ExportOpts, Preflight};
+use editor_core::export::{ExportOpts, IconFrom, Preflight};
 use editor_core::package;
 use editor_core::Workspace;
 use rustpg2d_engine::release::Platform;
@@ -25,6 +25,16 @@ pub struct PublishPage {
     /// The pre-flight as it was looked at last, and what it was looked at for.
     preflight: Preflight,
     key: String,
+    /// The game's icon as it was looked at last.
+    icon: Option<Icon>,
+}
+
+/// The game's icon: what it was made from, where it comes from, its size, its picture.
+struct Icon {
+    key: String,
+    from: IconFrom,
+    size: (u32, u32),
+    texture: egui::TextureHandle,
 }
 
 impl PublishPage {
@@ -87,13 +97,87 @@ impl PublishPage {
         Ok(())
     }
 
-    /// `stops=N notes=N writes=N result=…` for the script's `status`.
+    /// `stops=N notes=N writes=N result=… icon=…` for the script's `status`.
     pub fn status(&self) -> String {
-        format!("stops={} notes={} writes={} result={}", self.preflight.stops.len(), self.preflight.notes.len(), self.preflight.writes.len(), match &self.result {
-            None => "-",
-            Some(Ok(_)) => "ok",
-            Some(Err(_)) => "failed",
-        })
+        format!(
+            "stops={} notes={} writes={} result={} icon={}",
+            self.preflight.stops.len(),
+            self.preflight.notes.len(),
+            self.preflight.writes.len(),
+            match &self.result {
+                None => "-",
+                Some(Ok(_)) => "ok",
+                Some(Err(_)) => "failed",
+            },
+            self.icon_status()
+        )
+    }
+
+    /// What the icon is made from now: the project's icon.png (its size and time), the player,
+    /// the portrait, the player's definition (its look makes the model's picture).
+    fn icon_key(ws: &Workspace) -> String {
+        let file = std::fs::metadata(ws.project.path(rustpg2d_engine::icon::ICON_FILE)).ok().map(|m| (m.len(), m.modified().ok()));
+        let c = &ws.project.config;
+        format!("{file:?}|{}|{:?}|{:?}", c.player, c.player_portrait, ws.project.db.character(&c.player))
+    }
+
+    /// The game's icon as the export makes it, where it comes from and the sizes it is written in,
+    /// with *Browse…* (a PNG, copied into the project as icon.png) and *Use the hero's portrait*.
+    fn icon_row(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) {
+        let key = Self::icon_key(ws);
+        if self.icon.as_ref().is_none_or(|i| i.key != key) {
+            let (from, img) = ws.game_icon();
+            let picture = egui::ColorImage::from_rgba_unmultiplied([img.w as usize, img.h as usize], &img.px);
+            let texture = ui.ctx().load_texture("the game's icon", picture, egui::TextureOptions::NEAREST);
+            self.icon = Some(Icon { key, from, size: (img.w, img.h), texture });
+        }
+        let Some(icon) = &self.icon else { return };
+        let mut picked = None;
+        let mut aside = false;
+        ui.horizontal(|ui| {
+            let by = ui.allocate_ui_with_layout(egui::vec2(150.0, ui.spacing().interact_size.y), egui::Layout::left_to_right(egui::Align::Center), |ui| ui.label("Icon").id).inner;
+            // (At most 96 points, its own proportions; pixel art stays sharp.)
+            let k = 96.0 / icon.size.0.max(icon.size.1).max(1) as f32;
+            let size = egui::vec2(icon.size.0 as f32 * k, icon.size.1 as f32 * k);
+            ui.add(egui::Image::new((icon.texture.id(), size))).labelled_by(by).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The game's icon"));
+            ui.vertical(|ui| {
+                ui.label(format!("{} ({}x{})", icon.from.said(), icon.size.0, icon.size.1));
+                if icon.size.0 != icon.size.1 {
+                    ui.colored_label(ui.visuals().warn_fg_color, "Not square: it is centred on a square, with see-through sides.");
+                }
+                ui.horizontal(|ui| {
+                    let start = Some(ws.project.root.clone());
+                    picked = crate::pick::browse(ui, crate::pick::Key::PublishIcon, "Pick a picture…", "A PNG picture for the game's icon: it is copied into the project as icon.png", || crate::pick::Want::File("PNG pictures", &["png"]), start);
+                    if icon.from == IconFrom::File && ui.button("Use the hero's portrait").on_hover_text("Puts the project's icon.png aside (into editor/backup): the player's portrait, else the player model's head and shoulders, is the icon").clicked() {
+                        aside = true;
+                    }
+                });
+                ui.weak(editor_core::export::ICON_SIZES);
+            });
+        });
+        let r = match (picked, aside) {
+            (Some(file), _) => Some(ws.set_game_icon(Some(&file))),
+            (None, true) => Some(ws.set_game_icon(None)),
+            _ => None,
+        };
+        if let Some(Err(e)) = r {
+            ws.set_status(e);
+        }
+    }
+
+    /// The script's `publish icon PATH|-`: the picture of the game's icon, or the hero's.
+    pub fn set_icon(&mut self, ws: &mut Workspace, path: &str) -> Result<String, String> {
+        self.icon = None;
+        if path == "-" {
+            ws.set_game_icon(None)
+        } else {
+            ws.set_game_icon(Some(std::path::Path::new(path)))
+        }
+    }
+
+    /// `icon=file|portrait|model|emblem:WxH` once the page showed it.
+    fn icon_status(&self) -> String {
+        self.icon.as_ref().map_or("-".into(), |i| format!("{}:{}x{}", i.from.name(), i.size.0, i.size.1))
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) {
@@ -155,11 +239,7 @@ impl PublishPage {
         if !self.app_id_edited {
             self.opts.app_id = package::default_app_id(&rustpg2d_engine::release::slug(&self.name));
         }
-        if self.opts.appimage || self.opts.flatpak || self.opts.macos {
-            row(ui, "Icon", &mut |ui, by| {
-                ui.add(egui::TextEdit::singleline(&mut self.opts.icon).hint_text("a PNG file; none: the hero's portrait or 3D model").desired_width(420.0)).labelled_by(by);
-            });
-        }
+        self.icon_row(ui, ws);
 
         // Whose work is in the game: the packs its assets came from, with their licences.
         let used = ws.packs_used();
@@ -314,4 +394,34 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    #[test]
+    fn the_icon_is_shown_and_picked_from_a_picture() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-publish-icon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("game")).unwrap();
+        editor_core::files::create_project(&base.join("game")).unwrap();
+        let ws = Workspace::new(base.join("game"), editor_core::Gpu::No).unwrap();
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 1000.0)).build_ui_state(|ui, s: &mut State| s.page.show(ui, &mut s.ws), State { ws, page: PublishPage::default() });
+        h.run();
+        // Without an icon.png: the hero's, or the emblem here (no graphics to draw the hero).
+        h.get_by_label("The game's icon");
+        assert!(h.state().page.icon_status().starts_with("emblem:") || h.state().page.icon_status().starts_with("portrait:"), "{}", h.state().page.icon_status());
+        assert!(h.query_by_label("Use the hero's portrait").is_none());
+        // A picture picked: copied in as icon.png, shown with its size and what it isn't.
+        let png = base.join("wide.png");
+        std::fs::write(&png, rustpg2d_engine::imageio::Rgba::new(64, 32).encode().unwrap()).unwrap();
+        crate::pick::answer_next(&png);
+        h.get_by_label("Pick a picture…").click();
+        h.run_steps(3);
+        assert!(base.join("game/icon.png").is_file());
+        assert_eq!(h.state().page.icon_status(), "file:64x32");
+        assert!(h.query_all_by_label_contains("The project's icon.png (64x32)").next().is_some());
+        h.get_by_label("Not square: it is centred on a square, with see-through sides.");
+        // The hero's again: the file is put aside.
+        h.get_by_label("Use the hero's portrait").click();
+        h.run_steps(2);
+        assert!(!base.join("game/icon.png").exists() && base.join("game/editor/backup/icon.png").is_file());
+        assert_ne!(&h.state().page.icon_status()[..5], "file:");
+        let _ = std::fs::remove_dir_all(base);
+    }
 }

@@ -72,11 +72,17 @@ Two optional packages, built from the bundle:
   old app. The game gets a window, sound, devices (the GPU and gamepads) and the player's Pictures
 folder (photo mode's pictures), nothing else.
 
-Both get a desktop entry and an **icon**: a PNG you pick under *Icon*, else the player's portrait
+Both get a desktop entry and an **icon**: the project's `icon.png`, else the player's portrait
 drawn large, else the head and shoulders of the player character's 3D model, else R(ust)PG2D's
 emblem. Every export (Linux, Windows, macOS) also puts that icon into the game's data as `icon.png`,
-so the game's own window shows it in the title bar and taskbar. An `icon.png` you put next to
-`project.ron` yourself is the game's icon too (it comes before the portrait).
+so the game's own window shows it in the title bar and taskbar.
+
+The page's **Icon** row shows the icon the export will use and where it comes from. **Pick a
+picture…** takes a PNG and copies it into the project as `icon.png` (next to `project.ron`; one you
+put there yourself counts the same); **Use the hero's portrait** puts that file aside again (into
+`editor/backup/`). The game's window shows the icon at 16, 32 and 64 px, a macOS app at 128, 256 and
+512 px, the AppImage and the Flatpak take the picture as it is: a square picture of 256 px or more
+suits all (one that isn't square is centred on a square with see-through sides).
 
 ## Windows
 

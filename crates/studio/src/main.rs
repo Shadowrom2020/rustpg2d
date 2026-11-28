@@ -321,6 +321,8 @@ impl Studio {
                             None => {}
                         }
                     }
+                    // `publish icon PATH|-`: the game's icon from a PNG (copied in as icon.png), or the hero's again.
+                    "icon" => println!("[publish] {}", self.shell.publish.set_icon(&mut self.shell.ws, &cmd[2..].join(" ")).unwrap_or_else(|e| format!("failed: {e}"))),
                     "check" => {
                         let pre = self.shell.publish.preflight(&self.shell.ws).clone();
                         pre.stops.iter().for_each(|s| println!("[publish] stop: {s}"));

@@ -20,8 +20,9 @@ pub enum Key {
     NewProject,
     /// *New…*: the file a new thing starts from.
     NewFromFile,
-    /// Publishing: the folder the game is exported into.
+    /// Publishing: the folder the game is exported into, the picture of its icon.
     PublishOut,
+    PublishIcon,
     /// The Library tab: a pack file to install, a folder that is a source of packs.
     PackFile,
     PackSource,

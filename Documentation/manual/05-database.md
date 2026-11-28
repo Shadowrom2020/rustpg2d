@@ -412,9 +412,33 @@ without credits text.
 ## Quests
 
 The quest editor describes a whole quest in one place: who gives it and when, what the giver says,
-each step, and the rewards. The game plays it by itself: the giver needs no triggers. A summary
-line at the top sums it up ("Given by Elder Rowan · after The Strange Lights · 3 steps · 25 Coin,
-80 XP").
+each step, and the rewards. The game plays it by itself: the giver needs no triggers.
+
+**The quest in words.** At the top of a quest's tab the quest is told from what the project
+holds, with a summary line ("Given by Elder Rowan · after The Strange Lights · 3 steps · 25 x
+Coin, 300 XP"):
+
+- **Who gives it**: the giver's character and **where it stands** (map and tile; a click goes
+  there and selects it), or what starts a quest without a giver (the events and script lines,
+  each a link).
+- **How it starts**: when the giver offers it (its *Offered when* conditions, the quest it comes
+  after), what it says first and the question with its answers.
+- **Steps**: each step's journal line, how it is done, and what it wants **counted on the maps**:
+  for an item, where it lies (on which map, in which chest), who sells or drops it; for a talk,
+  where that character stands; for *defeated*, how many of the character are placed and brought
+  by spawners, on which maps; for a flag or variable, every place that sets it, and when that is
+  a script function run when a character is defeated (Tilda's giant rats: `rat_defeated()`),
+  those characters counted too. Its marker and where it points. A line that names a place is a
+  link there.
+- **Rewards** and **before and after**: the quests it follows and those that follow it (offered
+  once it is done, or started by it).
+- **What could go wrong**: a giver nobody placed, a step whose item, character or marker doesn't
+  exist, an item nothing gives, a flag nothing sets, too few monsters, a quest nothing starts, and
+  what the project check found for it.
+
+**Add a step** (with its journal line), and each step's **Up** and **Remove**, keep a step's
+journal line, marker and *Done when* together (in the form below they are three lists); a new
+last step of a given quest is done by talking to the giver again.
 
 **Quest:** an id, a **title** and a **description** (shown in the journal).
 

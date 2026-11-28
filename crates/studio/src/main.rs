@@ -38,6 +38,7 @@ mod packspage;
 mod pick;
 mod pixeledit;
 mod pluginspage;
+mod questshop;
 mod play;
 mod propshop;
 mod publish;
@@ -201,6 +202,9 @@ impl Studio {
                 "char" => println!("[char] {}", self.shell.char_word(&cmd[1..])),
                 // (`itemshop`: `item` alone is a kind's name in other words.)
                 "itemshop" => println!("[itemshop] {}", self.shell.item_word(&cmd[1..])),
+                // The quest designer (a quest's tab in front): `quest` prints the quest in one line, `quest add JOURNAL…`,
+                // `quest up N`, `quest remove N` change its steps.
+                "quest" => println!("[quest] {}", self.shell.quest_word(&cmd[1..])),
                 // The test setup: `testsetup [open|close|level N|class ID|-|item ID N|flag NAME on|off|var NAME N|-|quest ID STAGE [done]|-|hour H|-|day N|party NAME on|off|clear]`.
                 "testsetup" => println!("[testsetup] {}", self.shell.testsetup_word(&cmd[1..])),
                 // The animation's tab in front: `anim [time SECS|play|pause|loop on|off]`.

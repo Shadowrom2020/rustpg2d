@@ -956,6 +956,12 @@ impl Shell {
         }
     }
 
+    /// The designer of the quest's tab in front: `questshop::word`; "" when no quest's tab is in front.
+    pub fn quest_word(&mut self, args: &[String]) -> String {
+        let Some(Tab::Def(RefKind::Quest, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        crate::questshop::word(&mut self.ws, &id, args)
+    }
+
     /// `testsetup …` (`setupwin::word`; `open` / `close` the window): the setup's summary.
     pub fn testsetup_word(&mut self, args: &[String]) -> String {
         match args.first().map(String::as_str) {
@@ -2860,6 +2866,12 @@ impl Viewer<'_> {
         }
         if kind == RefKind::Item {
             self.item_stages.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
+            ui.separator();
+        }
+        if kind == RefKind::Quest {
+            if let Some(t) = crate::questshop::show(ui, self.ws, id) {
+                self.asks.push(Ask::GoTo(t));
+            }
             ui.separator();
         }
         if kind == RefKind::Animation {

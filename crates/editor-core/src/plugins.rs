@@ -139,7 +139,7 @@ impl Workspace {
         plugins::remove(&mut self.project, id).map_err(|e| format!("{e:#}"))?;
         self.plugins_changed();
         Ok(match kept {
-            Some(to) => format!("{id} is out of the project; its files are kept in {}", to.strip_prefix(&self.project.root).unwrap_or(&to).display()),
+            Some(to) => format!("{id} is out of the project; its files are kept in {}", to.strip_prefix(&self.project.root).unwrap_or(&to).display().to_string().replace('\\', "/")),
             None => format!("{id} is out of the project"),
         })
     }

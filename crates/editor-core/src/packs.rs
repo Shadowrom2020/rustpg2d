@@ -170,6 +170,56 @@ fn write_record(root: &Path, list: &[Installed]) -> Result<(), String> {
     std::fs::write(root.join(RECORD), text).map_err(|e| format!("writing {RECORD}: {e}"))
 }
 
+/// The official source of packs: the index published with the release of this editor's version,
+/// beside the starter library it offers.
+pub fn official_source() -> String {
+    crate::starter::official_index()
+}
+
+/// The sources of packs, as the editor's settings keep them: the official one first (unless it
+/// was removed), then those the creator added.
+pub fn sources() -> Vec<String> {
+    let s = crate::files::load_settings();
+    let official = official_source();
+    let mut out: Vec<String> = if s.official_source_removed { Vec::new() } else { vec![official.clone()] };
+    out.extend(s.pack_sources.into_iter().filter(|a| *a != official));
+    out
+}
+
+/// Adds a source to the list (the official one: back on it). False when it was there.
+pub fn add_source(address: &str) -> Result<bool, String> {
+    let address = address.trim();
+    if address.is_empty() {
+        return Err("a source is a web address of an index.ron, or a folder with one".into());
+    }
+    if sources().iter().any(|s| s == address) {
+        return Ok(false);
+    }
+    let mut s = crate::files::load_settings();
+    if address == official_source() {
+        s.official_source_removed = false;
+    } else {
+        s.pack_sources.push(address.to_string());
+    }
+    crate::files::save_settings(&s);
+    Ok(true)
+}
+
+/// Takes a source off the list (what was installed from it stays). False when it wasn't there.
+pub fn remove_source(address: &str) -> bool {
+    let address = address.trim();
+    if !sources().iter().any(|s| s == address) {
+        return false;
+    }
+    let mut s = crate::files::load_settings();
+    if address == official_source() {
+        s.official_source_removed = true;
+    }
+    s.pack_sources.retain(|a| a != address);
+    crate::files::save_settings(&s);
+    true
+}
+
 /// Reads a source's index: a web address (`https://…/index.ron`), a folder with an `index.ron`,
 /// or that file.
 pub fn read_index(address: &str) -> Result<SourceIndex, String> {
@@ -658,6 +708,67 @@ mod tests {
 
     fn manifest(title: &str, version: &str) -> PackManifest {
         PackManifest { author: "Anna".into(), licence: "CC BY 4.0".into(), attribution: format!("{title} by Anna"), version: version.into(), ..PackManifest::new(title) }
+    }
+
+    /// The reply's text of an agent tool's call.
+    fn tool(ws: &mut Workspace, call: crate::mcp::tools::Call) -> Result<String, String> {
+        match ws.mcp_exec(call)? {
+            crate::mcp::exec::Reply::Text(t) => Ok(t),
+            _ => Err("not text".into()),
+        }
+    }
+
+    #[test]
+    fn the_agent_tools_share_look_install_and_take_a_pack_into_a_project() {
+        use crate::mcp::tools::*;
+        let (mut ws, dir) = scratch("tools");
+        crate::files::config_dir_here(Some(dir.join("cfg")));
+        let out = dir.join("shared");
+        let asset = |kind: &str, id: &str| AssetId { kind: kind.into(), id: id.into() };
+        // Shared: the file and the folder's index.
+        let said = tool(&mut ws, Call::PackShare(PackShareParams { folder: out.display().to_string(), title: "Market things".into(), version: Some("1.2".into()), author: Some("Anna".into()), licence: Some("CC BY 4.0".into()), assets: vec![asset("props", "chest"), asset("items", "potion")], ..Default::default() })).unwrap();
+        assert!(said.contains("market-things-1.2.r2dpack") && said.contains("index.ron"), "{said}");
+        let file = out.join("market-things-1.2.r2dpack").display().to_string();
+        // Looked at: the manifest, what it holds, all of it new to the empty library.
+        let look = tool(&mut ws, Call::PackLook(PackParams { file: Some(file.clone()), ..Default::default() })).unwrap();
+        assert!(look.starts_with("Pack \"Market things\" (id market-things), version 1.2") && look.contains("Author: Anna") && look.contains("Licence: CC BY 4.0"), "{look}");
+        assert!(look.contains("The same as the library's (0)") && look.contains("prop chest") && look.contains("item potion"), "{look}");
+        assert!(tool(&mut ws, Call::PackLook(PackParams { source: Some(out.display().to_string()), ..Default::default() })).unwrap_err().contains("id of a pack"));
+        // The folder as a source: added, listed with what it offers; installed from it.
+        let added = tool(&mut ws, Call::PackSourceAdd(PackSourceParams { address: out.display().to_string() })).unwrap();
+        assert!(added.starts_with("Added the source \"Anna's packs\"") && added.contains("Market things (id market-things) 1.2"), "{added}");
+        let installed = tool(&mut ws, Call::PackInstall(PackInstallParams { source: Some(out.display().to_string()), pack: Some("market-things".into()), ..Default::default() })).unwrap();
+        assert!(installed.starts_with("Installed Market things 1.2"), "{installed}");
+        assert!(ws.lib.lib.as_ref().unwrap().db.prop("chest").is_some());
+        assert!(tool(&mut ws, Call::PackInstall(PackInstallParams { file: Some(file.clone()), same: Some("maybe".into()), ..Default::default() })).unwrap_err().contains("keep, replace or copy"));
+        let list = tool(&mut ws, Call::PackList(PackListParams { read_sources: Some(false) })).unwrap();
+        assert!(list.contains("Market things (id market-things) 1.2 by Anna") && list.contains(&format!("- {}", out.display())), "{list}");
+        assert!(list.contains("(the official source)"), "the official source is listed first: {list}");
+        // (Without the official source, which is on the internet: no test reaches out.)
+        assert!(remove_source(&official_source()));
+        let list = tool(&mut ws, Call::PackList(PackListParams { read_sources: None })).unwrap();
+        assert!(list.contains("\"Anna's packs\": 1 pack(s)") && list.contains("· installed"), "{list}");
+        // Its assets into another project: remembered as the pack's.
+        let game = dir.join("other");
+        std::fs::create_dir_all(&game).unwrap();
+        crate::files::create_project(&game).unwrap();
+        let lib = ws.lib.lib.take();
+        let mut other = Workspace::new(game, crate::Gpu::No).unwrap();
+        other.lib.lib = lib;
+        other.history_frame(None);
+        assert!(tool(&mut other, Call::PackToProject(PackToProjectParams { pack: "market-things".into(), assets: Some(vec![asset("props", "barrel")]) })).unwrap_err().contains("didn't bring prop barrel"));
+        let took = tool(&mut other, Call::PackToProject(PackToProjectParams { pack: "market-things".into(), assets: Some(vec![asset("props", "chest")]) })).unwrap();
+        assert!(took.starts_with("Added to the project"), "{took}");
+        assert!(other.project.db.prop("chest").is_some() && other.project.db.item("potion").is_none());
+        assert_eq!(other.meta.of(RefKind::Prop, "chest").and_then(|m| m.origin.clone()).map(|o| o.version), Some("1.2".to_string()));
+        // Sources removed: the folder, and the official one, which comes back when added again.
+        assert!(tool(&mut other, Call::PackSourceRemove(PackSourceParams { address: out.display().to_string() })).is_ok());
+        assert!(tool(&mut other, Call::PackSourceRemove(PackSourceParams { address: out.display().to_string() })).is_err());
+        assert!(!remove_source(&official_source()) && sources().is_empty());
+        assert_eq!(add_source(&official_source()), Ok(true));
+        assert_eq!(sources(), [official_source()]);
+        crate::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

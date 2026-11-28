@@ -787,7 +787,10 @@ impl Workspace {
             }
         }
         let gone = n - doc.map.entities.len() - doc.map.zones.len() - doc.map.decor.len();
+        let map = doc.map.name.clone();
         self.commit_map(*snap, &label);
+        // (A thing deleted takes its eye and lock in the Outliner with it.)
+        self.forget_gone_marks(&map);
         gone
     }
 
@@ -871,6 +874,60 @@ impl Workspace {
             e.patrol = None;
         }
         self.commit_map(*snap, &format!("Take a waypoint of {who} away"))
+    }
+
+    /// Adds a stop to placed character `uid`'s daily schedule on `tile`, an hour after its
+    /// latest one (08:00 for the first). `at`: a placed prop with a use spot (a bed, a chair, a
+    /// bench) on the map, by number: the stop goes to that prop (named first when it has no
+    /// name: a stop finds its prop by name). One step, named *tomas: a stop at 12:00*. Returns
+    /// that name.
+    pub fn add_stop(&mut self, uid: u32, tile: (i32, i32), at: Option<u32>) -> Result<String, String> {
+        let who = self.describe_object(Selection::Entity(uid));
+        let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
+        let db = &self.project.db;
+        let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
+        if !doc.map.in_bounds(tile.0, tile.1) {
+            return Err("that is outside the map".into());
+        }
+        if !doc.map.entities.iter().any(|e| e.uid == uid && e.kind == EntityKind::Character) {
+            return Err("only a character has a daily schedule".into());
+        }
+        // The prop it goes to: where its feet are, and its name.
+        let ts = rustpg2d_engine::project::TILE_SIZE as f32;
+        let mut prop: Option<(String, (i32, i32))> = None;
+        if let Some(pid) = at {
+            let Some(p) = doc.map.entities.iter().find(|e| e.uid == pid && e.kind == EntityKind::Prop) else { return Err("that is no object of this map".into()) };
+            if db.prop(&p.def).is_none_or(|d| d.use_spot.is_none()) {
+                return Err(format!("{} has no spot to sit or lie on", if p.name.is_empty() { &p.def } else { &p.name }));
+            }
+            let name = if p.name.is_empty() { rustpg2d_engine::refactor::unique_id(&p.def, |c| doc.map.entities.iter().any(|o| o.name == c)) } else { p.name.clone() };
+            let feet = ((p.x / ts).floor() as i32, ((p.y - 1.0) / ts).floor() as i32);
+            if let Some(p) = doc.map.entities.iter_mut().find(|e| e.uid == pid) {
+                p.name = name.clone();
+            }
+            prop = Some((name, feet));
+        }
+        let Some(e) = doc.map.entities.iter_mut().find(|e| e.uid == uid) else { return Err("it is gone from the map".into()) };
+        let hour = e.schedule.iter().map(|s| s.hour).max_by(f32::total_cmp).map_or(8.0, |h| (h.floor() + 1.0) % 24.0);
+        let (x, y) = prop.as_ref().map_or(tile, |p| p.1);
+        let mut stop = rustpg2d_engine::entity::ScheduleStop::new(hour, x, y);
+        if let Some((name, _)) = &prop {
+            stop.prop = name.clone();
+        }
+        let label = format!("{who}: a stop at {}", stop.time_text());
+        e.schedule.push(stop);
+        self.commit_map(*snap, &label);
+        Ok(label)
+    }
+
+    /// Takes the last stop of placed character `uid`'s schedule away. One step. False when it
+    /// has none.
+    pub fn remove_stop(&mut self, uid: u32) -> bool {
+        let who = self.describe_object(Selection::Entity(uid));
+        let Some(snap) = self.snap_map() else { return false };
+        let Some(e) = self.doc.as_mut().and_then(|d| d.map.entities.iter_mut().find(|e| e.uid == uid)) else { return false };
+        let Some(stop) = e.schedule.pop() else { return false };
+        self.commit_map(*snap, &format!("{who}: the stop at {} taken away", stop.time_text()))
     }
 
     /// Where the points of placed character `uid`'s day are on this map: its patrol route's

@@ -238,6 +238,7 @@ jobs:
             dist/*.flatpak
             dist/*.zip
             dist/*.r2dlib
+            dist/index.ron
           retention-days: 30
 
   macos-app:

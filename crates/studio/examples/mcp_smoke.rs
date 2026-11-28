@@ -1,7 +1,8 @@
 //! Smoke test of the editor's AI agent server: an MCP client over Streamable HTTP that lists the
 //! tools, reads and edits the example project, writes art, captures a structure, sends assets to
-//! the library and takes screenshots. Start the editor on a copy of `example_project` (and a
-//! scratch library: `library_send` writes to it) with its server on, then run this. Without a
+//! the library, shares two as a pack (into `shared-pack` beside `$RUSTPG2D_LIBRARY`) and installs
+//! it, and takes screenshots. Start the editor on a copy of `example_project` (and a scratch
+//! library: `library_send` and `pack_install` write to it) with its server on, then run this. Without a
 //! window (as `scripts/ci/smoke.sh` does; map and window pictures are then refused, and checked
 //! to be):
 //!
@@ -117,6 +118,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     check("capture_structure", text(&r).starts_with("New structure \"smoke_square\" (5x5 tiles"), text(&r));
     let r = call("library_send", json!({"assets": [{"kind": "sheet", "id": "smoke"}, {"kind": "structure", "id": "smoke_square"}], "replace": true, "drop_script_triggers": true})).await?;
     check("library_send", text(&r).starts_with("Library (") && text(&r).contains("smoke"), text(&r));
+    // Packs: two assets of the project shared as a pack into the scratch folder beside the
+    // scratch library, looked at, installed into that library; the folder as a source.
+    let shared = std::env::var("RUSTPG2D_LIBRARY").map(|l| std::path::PathBuf::from(l).with_file_name("shared-pack")).unwrap_or_else(|_| std::env::temp_dir().join(format!("rustpg2d-mcp-smoke-{}", std::process::id())));
+    let folder = shared.display().to_string();
+    let r = call("pack_share", json!({"folder": folder, "title": "Smoke things", "version": "1.0", "author": "Smoke", "licence": "CC0", "assets": [{"kind": "prop", "id": "chest"}, {"kind": "item", "id": "potion"}]})).await?;
+    check("pack_share", text(&r).starts_with("Shared Smoke things 1.0 (id smoke-things)") && shared.join("index.ron").is_file(), text(&r));
+    let file = shared.join("smoke-things-1.0.r2dpack").display().to_string();
+    let r = call("pack_look", json!({"file": file})).await?;
+    check("pack_look", text(&r).starts_with("Pack \"Smoke things\" (id smoke-things), version 1.0") && text(&r).contains("Holds: ") && text(&r).contains("prop chest"), text(&r).replace('\n', " | "));
+    let r = call("pack_install", json!({"file": file, "same": "keep"})).await?;
+    check("pack_install", text(&r).starts_with("Installed Smoke things 1.0") && !r.is_error.unwrap_or(false), text(&r));
+    let r = call("pack_list", json!({"read_sources": false})).await?;
+    check("pack_list", text(&r).contains("Smoke things (id smoke-things) 1.0 by Smoke"), text(&r).replace('\n', " | "));
+    let r = call("pack_source_add", json!({"address": folder})).await?;
+    check("pack_source_add", text(&r).starts_with("Added the source") && text(&r).contains("Smoke things (id smoke-things) 1.0"), text(&r));
+    let r = call("pack_source_remove", json!({"address": folder})).await?;
+    check("pack_source_remove", text(&r).starts_with("Took "), text(&r));
     let r = call("library_info", json!({"kind": "sheet", "id": "smoke"})).await?;
     check("library_info of the sent sheet", text(&r).contains("sprites/smoke.png"), text(&r));
     let r = call("play_test", json!({"map": "village", "script": "wait 1; status; shot a", "timeout_secs": 30})).await?;

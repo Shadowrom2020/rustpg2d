@@ -380,8 +380,12 @@ route means "walk there and stay".
 A schedule makes a character live by the clock.
 
 1. Select a placed character; its schedule is in the Inspector's *Daily life*.
-2. *+ Add* a stop for each place it goes to during the day, then drag the stop's mark on the map to
-   its tile (the stops show while the character is selected).
+2. **Add stops on the map** (under the schedule): each click on the map adds a stop on that tile, an
+   hour after the last one (08:00 for the first); a click on a bed, a chair or a bench (a prop with a
+   spot to sit or lie on) makes the stop go to that piece of furniture (it gets a name if it had
+   none). The right button takes the last stop away; Esc or the button again ends it. Each stop is
+   one step of the history (*tomas: a stop at 12:00*). Or *+ Add* a stop in the list and drag its
+   mark on the map to its tile (the stops show while the character is selected).
 3. Give each stop a **time** (from then on the character goes there; type `7:30` or drag in quarter
    hours), optionally a **direction** to face, and:
    - **inside**: the character goes indoors here (e.g. at a door) and is out of sight until the next

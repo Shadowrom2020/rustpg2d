@@ -138,6 +138,9 @@ pub struct EditorSettings {
     pub cleanup_kept: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
     /// The sources of packs the creator added: web addresses of an `index.ron`, or folders.
     pub pack_sources: Vec<String>,
+    /// The official source (the releases' index, `packs::official_source`) was taken off the
+    /// list: it is listed first unless this is set.
+    pub official_source_removed: bool,
     /// *Share…*: who shares, under which licence, with which credit line and into which
     /// folder, as entered last.
     pub share_author: String,
@@ -161,7 +164,7 @@ pub struct EditorSettings {
 
 impl Default for EditorSettings {
     fn default() -> Self {
-        EditorSettings { mcp_autostart: false, mcp_port: crate::DEFAULT_PORT, meshy_model: "nano-banana-2-lite".into(), meshy_budget: 60, meshy_ask: true, test_setups: Default::default(), cleanup_kept: Default::default(), pack_sources: Vec::new(), share_author: String::new(), share_licence: String::new(), share_attribution: String::new(), share_folder: String::new(), seen_version: String::new(), help_at: Default::default(), theme: "system".into(), ui_scale: 1.0, shortcuts: Default::default(), layout: String::new() }
+        EditorSettings { mcp_autostart: false, mcp_port: crate::DEFAULT_PORT, meshy_model: "nano-banana-2-lite".into(), meshy_budget: 60, meshy_ask: true, test_setups: Default::default(), cleanup_kept: Default::default(), pack_sources: Vec::new(), official_source_removed: false, share_author: String::new(), share_licence: String::new(), share_attribution: String::new(), share_folder: String::new(), seen_version: String::new(), help_at: Default::default(), theme: "system".into(), ui_scale: 1.0, shortcuts: Default::default(), layout: String::new() }
     }
 }
 

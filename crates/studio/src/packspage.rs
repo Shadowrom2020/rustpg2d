@@ -125,13 +125,21 @@ fn byline(m: &PackManifest) -> String {
 }
 
 impl PacksPage {
-    fn sources(&mut self) -> &mut Vec<String> {
-        self.sources.get_or_insert_with(|| editor_core::files::load_settings().pack_sources)
+    /// The sources (the official one first, unless it was removed), as the settings keep them.
+    fn sources(&mut self) -> &Vec<String> {
+        self.sources.get_or_insert_with(editor_core::packs::sources)
     }
 
-    fn save_sources(&mut self) {
-        let sources = self.sources().clone();
-        editor_core::files::save_settings(&editor_core::files::EditorSettings { pack_sources: sources, ..editor_core::files::load_settings() });
+    fn add_source_at(&mut self, address: &str) {
+        if let Err(e) = editor_core::packs::add_source(address) {
+            self.said = Some(Err(e));
+        }
+        self.sources = None;
+    }
+
+    fn remove_source_at(&mut self, address: &str) {
+        editor_core::packs::remove_source(address);
+        self.sources = None;
     }
 
     /// Looks at a pack's bytes: it waits for *Install* then.
@@ -231,15 +239,9 @@ impl PacksPage {
             "cancel" => self.pending = None,
             "add" => {
                 let address = arg(1).to_string();
-                if !address.is_empty() && !self.sources().contains(&address) {
-                    self.sources().push(address);
-                    self.save_sources();
-                }
+                self.add_source_at(&address);
             }
-            "remove" => {
-                self.sources().retain(|s| s != arg(1));
-                self.save_sources();
-            }
+            "remove" => self.remove_source_at(arg(1)),
             other => return Err(format!("packs {other}: file, same, install, cancel, add, remove")),
         }
         Ok(())
@@ -513,15 +515,18 @@ impl PacksPage {
         for source in &sources {
             ui.group(|ui| {
                 ui.horizontal(|ui| {
+                    let official = *source == editor_core::packs::official_source();
                     let title = match self.indexes.get(source) {
                         Some(Ok(index)) => index.title.clone(),
+                        _ if official => "R(ust)PG2D's own packs".to_string(),
                         _ => source.clone(),
                     };
                     ui.label(egui::RichText::new(title).strong());
                     if ui.add_enabled(!busy, egui::Button::new(if self.indexes.contains_key(source) { "Read again" } else { "See what it offers" })).clicked() {
                         read = Some(source.clone());
                     }
-                    if ui.small_button("Remove").on_hover_text("Takes the source off this list (what was installed from it stays)").clicked() {
+                    let tip = if official { "Takes the official source off this list (what was installed from it stays; adding its address again brings it back)" } else { "Takes the source off this list (what was installed from it stays)" };
+                    if ui.small_button("Remove").on_hover_text(tip).clicked() {
                         remove = Some(source.clone());
                     }
                     if self.reading.as_ref().is_some_and(|f| f.what == *source) {
@@ -565,8 +570,7 @@ impl PacksPage {
             ui.add(egui::TextEdit::singleline(&mut self.add_source).hint_text("https://…/index.ron, or a folder").desired_width(360.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A source's address"));
             let address = self.add_source.trim().to_string();
             if ui.add_enabled(!address.is_empty() && !sources.contains(&address), egui::Button::new("Add source")).clicked() {
-                self.sources().push(address.clone());
-                self.save_sources();
+                self.add_source_at(&address);
                 self.add_source.clear();
                 read = Some(address);
             }
@@ -581,9 +585,8 @@ impl PacksPage {
             });
         }
         if let Some(source) = remove {
-            self.sources().retain(|s| *s != source);
+            self.remove_source_at(&source);
             self.indexes.remove(&source);
-            self.save_sources();
         }
         if let Some(source) = read {
             let address = source.clone();

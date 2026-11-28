@@ -72,12 +72,23 @@ pub struct Said {
     words: Option<String>,
     /// What a list's buttons did ("added", "removed", "moved"), for the list's field to name.
     list: Option<&'static str>,
+    /// The event sheet named the change in its own words (an inner sheet's stay).
+    sheet: bool,
 }
 
 impl Said {
     /// The words for the change (none while nothing changed).
     pub fn words(&self) -> Option<&str> {
         self.words.as_deref()
+    }
+
+    /// The event sheet's words for what it did: *an action added to When talked to (Say)*.
+    /// They name the change over the words of a field inside a row it opened; the words of a
+    /// sheet inside that row (an *If*'s actions) stay.
+    pub fn sheet(&mut self, words: String) {
+        if !self.sheet {
+            (self.words, self.sheet, self.list) = (Some(words), true, None);
+        }
     }
 
     /// A field labelled `label` changed (only the first, innermost one names the change).
@@ -1183,6 +1194,7 @@ pub fn sections_ui(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Value
         egui::CollapsingHeader::new(egui::RichText::new(*title).strong()).id_salt(("section", *title)).default_open(true).show(ui, |ui| {
             for field in shown {
                 changed |= field_ui(ui, cx, field, map, 1);
+                field_button(ui, field.key);
             }
         });
     }
@@ -1196,6 +1208,50 @@ pub fn sections_ui(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Value
         });
     }
     changed
+}
+
+/// A button the form's owner asks for under one of its fields (*Add stops on the map* under a
+/// placed character's *Schedule*): what it does is the owner's, told by [`field_button_clicked`].
+#[derive(Clone, Default)]
+pub struct FieldButton {
+    /// The field's key.
+    pub key: &'static str,
+    pub text: &'static str,
+    /// Shown as switched on.
+    pub on: bool,
+    pub help: &'static str,
+}
+
+fn field_button_id() -> egui::Id {
+    egui::Id::unique("form's field button")
+}
+
+fn field_button_click_id() -> egui::Id {
+    egui::Id::unique("form's field button clicked")
+}
+
+/// Asks the forms drawn next for a button under a field (`None`: no more).
+pub fn set_field_button(ctx: &egui::Context, button: Option<FieldButton>) {
+    ctx.data_mut(|d| match button {
+        Some(b) => {
+            d.insert_temp(field_button_id(), b);
+        }
+        None => {
+            d.remove_temp::<FieldButton>(field_button_id());
+        }
+    });
+}
+
+/// Whether the field's button was clicked since this was last asked.
+pub fn field_button_clicked(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|d| d.remove_temp::<bool>(field_button_click_id())).unwrap_or(false)
+}
+
+fn field_button(ui: &mut egui::Ui, key: &str) {
+    let Some(b) = ui.ctx().data(|d| d.get_temp::<FieldButton>(field_button_id())).filter(|b| b.key == key) else { return };
+    if ui.add(egui::Button::selectable(b.on, b.text)).on_hover_text(b.help).clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(field_button_click_id(), true));
+    }
 }
 
 /// A page of fields of an object (the settings' pages): the ones `list` names, in its order

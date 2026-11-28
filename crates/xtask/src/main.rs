@@ -34,7 +34,7 @@ fn main() {
         #[cfg(feature = "dist")]
         Some("dist") => dist::dist(&args[1..]),
         #[cfg(feature = "dist")]
-        Some("starter-pack") => dist::starter_pack(args.get(1).map(std::path::Path::new)).map(|_| ()),
+        Some("starter-pack") => dist::starter_pack(args.get(1).map(std::path::Path::new)).and_then(|f| dist::starter_index(&f)).map(|_| ()),
         #[cfg(not(feature = "dist"))]
         Some("dist") => Err(anyhow::anyhow!("dist needs the engine: run `cargo xtask-dist` (xtask with --features dist)")),
         #[cfg(feature = "web")]

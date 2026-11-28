@@ -158,6 +158,23 @@ screenshots as images. The game opens a real window on the person's screen for t
 | `library_add {assets: [{kind, id}]}` | Copies assets with everything they need (sheets, sounds, script functions) into the project. |
 | `library_send {assets: [{kind, id}], replace, drop_script_triggers}` | Sends project assets with everything they need to the library. An id the library has already gets a numbered copy, or with `replace` its definition, files and script functions are updated. `drop_script_triggers` leaves the triggers of items, props and characters that run the project's script functions behind (story scripts stay with the game). The library is `$RUSTPG2D_LIBRARY` or the user's own one. |
 
+### Packs and sources
+Packs are how assets travel between projects and people ([Asset library › Packs](11-asset-library.md)):
+a pack file (`.r2dpack`) holds definitions with their files and script functions, plugins and
+preview pictures under a manifest (id, title, version, author, licence and its credit line, the
+packs it needs). Packs are installed into the asset library; a project takes assets from there. A
+source is a web address of an `index.ron` or a folder with one; the official source (R(ust)PG2D's
+release, with the starter library) is listed first unless it was removed.
+
+| Tool | Does |
+|---|---|
+| `pack_list {read_sources}` | The installed packs (id, title, version, what they hold, where they came from) and the sources, each read for what it offers: the newest version of each pack this editor can use, its size, whether it is installed. `read_sources: false` lists the addresses only (nothing is fetched). |
+| `pack_look {file \| source, pack}` | A pack before anything changes: its manifest, the packs it needs and which are missing, what it holds and what in it runs, its assets new to the library, the same as the library's and differing under the same id, and for an installed pack what this version changes asset by asset. A pack of a source is downloaded and checked against its index. |
+| `pack_install {file \| source, pack, same}` | Installs a pack into the asset library (an installed one is updated asset by asset). `same`: what happens to an asset the library has with other content: `keep` (default), `replace` (a backup of the library first) or `copy` (the pack's comes in under a new id). |
+| `pack_share {folder, title, version, id, author, licence, attribution, description, assets: [{kind, id}], plugins}` | Writes project assets (with what they need) as a pack file into a folder and lists it in the folder's `index.ron`: the folder is a source. |
+| `pack_source_add {address}` / `pack_source_remove {address}` | Adds a source to the editor's list (read once to check it) or takes one off it (what was installed from it stays; the official one comes back when its address is added again). |
+| `pack_to_project {pack, assets}` | Copies an installed pack's assets (all, or the `[{kind, id}]` named) with what they need into the project, remembered as that pack's work and version. Saves. |
+
 ### Drawing art
 With a Meshy key on the *Generate art* page, agents draw art in the project's style the way the
 page does ([Art and sound › Generate art](10-art-and-sound.md#generate-art-with-meshy)).

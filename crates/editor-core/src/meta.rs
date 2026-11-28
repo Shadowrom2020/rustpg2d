@@ -13,7 +13,7 @@ use rustpg2d_engine::refactor::RefKind;
 use serde::{Deserialize, Serialize};
 
 use crate::history::Extra;
-use crate::workspace::Workspace;
+use crate::workspace::{Selection, Workspace};
 
 /// The file, in the project's folder.
 pub const FILE: &str = "editor/meta.ron";
@@ -41,6 +41,86 @@ pub struct AssetMeta {
     /// it came as: whose work it is, and what an update of the pack compares with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+    /// A map: what the creator hid in its view (the Outliner's eyes), and what is locked there
+    /// (drawn, but clicks go through it), as [`mark_of`] names them. The creator's view only:
+    /// not a step of the history, never in the map's file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locked: Vec<String>,
+}
+
+/// How a thing of a map is named among its view marks: `e12` a placed thing, `z3` a zone,
+/// `s:oak` every piece of scenery of prop `oak` (scenery has no number of its own). `None` for
+/// anything else (a region of tiles).
+pub fn mark_of(map: &rustpg2d_engine::map::Map, sel: &Selection) -> Option<String> {
+    match sel {
+        Selection::Entity(uid) => Some(format!("e{uid}")),
+        Selection::Zone(uid) => Some(format!("z{uid}")),
+        Selection::Scenery(d) => map.decor_defs.get(d.def as usize).map(|id| format!("s:{id}")),
+        _ => None,
+    }
+}
+
+/// The marks of everything on `map` now.
+fn live_marks(map: &rustpg2d_engine::map::Map) -> std::collections::HashSet<String> {
+    let mut out: std::collections::HashSet<String> = map.entities.iter().map(|e| format!("e{}", e.uid)).chain(map.zones.iter().map(|z| format!("z{}", z.uid))).collect();
+    for d in &map.decor {
+        if let Some(id) = map.decor_defs.get(d.def as usize) {
+            out.insert(format!("s:{id}"));
+        }
+    }
+    out
+}
+
+/// What of a map is hidden (or locked) in the editor's view, ready to be asked thing by thing.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Marked {
+    pub entities: std::collections::HashSet<u32>,
+    pub zones: std::collections::HashSet<u32>,
+    /// Props whose scenery is marked, by id.
+    pub scenery: std::collections::HashSet<String>,
+}
+
+impl Marked {
+    pub fn of(keys: &[String]) -> Marked {
+        let mut m = Marked::default();
+        for k in keys {
+            if let Some(id) = k.strip_prefix("s:") {
+                m.scenery.insert(id.to_string());
+            } else if let Some(uid) = k.strip_prefix('e').and_then(|u| u.parse().ok()) {
+                m.entities.insert(uid);
+            } else if let Some(uid) = k.strip_prefix('z').and_then(|u| u.parse().ok()) {
+                m.zones.insert(uid);
+            }
+        }
+        m
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entities.is_empty() && self.zones.is_empty() && self.scenery.is_empty()
+    }
+
+    /// Whether `sel` of `map` is marked.
+    pub fn has(&self, map: &rustpg2d_engine::map::Map, sel: &Selection) -> bool {
+        match sel {
+            Selection::Entity(uid) => self.entities.contains(uid),
+            Selection::Zone(uid) => self.zones.contains(uid),
+            Selection::Scenery(d) => map.decor_defs.get(d.def as usize).is_some_and(|id| self.scenery.contains(id)),
+            _ => false,
+        }
+    }
+
+    /// How many marked things are on `map` (a prop's scenery counts once).
+    pub fn count(&self, map: &rustpg2d_engine::map::Map) -> usize {
+        let live = live_marks(map);
+        self.entities.iter().filter(|u| live.contains(&format!("e{u}"))).count() + self.zones.iter().filter(|u| live.contains(&format!("z{u}"))).count() + self.scenery.iter().filter(|id| live.contains(&format!("s:{id}"))).count()
+    }
+
+    /// The scenery slots of `map` (`Decor::def`) that are marked.
+    pub fn slots(&self, map: &rustpg2d_engine::map::Map) -> std::collections::HashSet<u16> {
+        map.decor_defs.iter().enumerate().filter(|(_, id)| self.scenery.contains(*id)).map(|(k, _)| k as u16).collect()
+    }
 }
 
 /// Where an asset of the project came from.
@@ -144,6 +224,21 @@ impl Meta {
         self.assets.get(&Meta::key(kind, id))
     }
 
+    /// Takes the view's own state (maps' cards in the World view, what is hidden and locked)
+    /// from `now`: an undone note doesn't bring back how the view was then, which was never a
+    /// step of the history.
+    pub fn keep_view_of(&mut self, now: &Meta) {
+        let maps: std::collections::BTreeSet<String> = self.assets.keys().chain(now.assets.keys()).filter(|k| k.starts_with("map:")).cloned().collect();
+        for key in maps {
+            let n = now.assets.get(&key).cloned().unwrap_or_default();
+            let entry = self.assets.entry(key.clone()).or_default();
+            (entry.card, entry.hidden, entry.locked) = (n.card, n.hidden, n.locked);
+            if entry.is_empty() {
+                self.assets.remove(&key);
+            }
+        }
+    }
+
     /// The ids of `kind` with something noted, with it.
     pub fn of_kind(&self, kind: RefKind) -> impl Iterator<Item = (&str, &AssetMeta)> {
         let prefix = format!("{}:", kind.name());
@@ -210,6 +305,71 @@ impl Workspace {
             self.meta.assets.remove(&key);
         }
         self.save_meta();
+    }
+
+    /// What of map `map` is hidden (`lock` false) or locked in the editor's view.
+    pub fn view_marks(&self, map: &str, lock: bool) -> Marked {
+        self.meta.of(RefKind::Map, map).map_or_else(Marked::default, |m| Marked::of(if lock { &m.locked } else { &m.hidden }))
+    }
+
+    /// Hides or shows (`lock`: locks or unlocks) things of open map `map` in the editor's view.
+    /// Written at once; no step of the history (it changes nothing of the game). Returns how
+    /// many changed.
+    pub fn set_view_marks(&mut self, map: &str, what: &[Selection], lock: bool, on: bool) -> usize {
+        let Some(doc) = self.doc.as_ref().filter(|d| d.map.name == map).or_else(|| self.parked.get(map)) else { return 0 };
+        let keys: Vec<String> = what.iter().filter_map(|s| mark_of(&doc.map, s)).collect();
+        let live: std::collections::HashSet<String> = live_marks(&doc.map);
+        self.edit_view_marks(map, lock, |list| {
+            // (What is no longer on the map goes on the way.)
+            list.retain(|k| live.contains(k));
+            let before = list.len();
+            if on {
+                for k in keys {
+                    if !list.contains(&k) {
+                        list.push(k);
+                    }
+                }
+                list.len() - before
+            } else {
+                list.retain(|k| !keys.contains(k));
+                before - list.len()
+            }
+        })
+    }
+
+    /// *Show all* / *Unlock all* of map `map`. Returns how many there were.
+    pub fn clear_view_marks(&mut self, map: &str, lock: bool) -> usize {
+        self.edit_view_marks(map, lock, |list| std::mem::take(list).len())
+    }
+
+    /// Things of map `map` that are no longer on it leave its view marks (a deleted thing's
+    /// number isn't hidden for whatever gets it next).
+    pub fn forget_gone_marks(&mut self, map: &str) {
+        let Some(doc) = self.doc.as_ref().filter(|d| d.map.name == map).or_else(|| self.parked.get(map)) else { return };
+        let live = live_marks(&doc.map);
+        for lock in [false, true] {
+            self.edit_view_marks(map, lock, |list| {
+                let before = list.len();
+                list.retain(|k| live.contains(k));
+                before - list.len()
+            });
+        }
+    }
+
+    fn edit_view_marks(&mut self, map: &str, lock: bool, edit: impl FnOnce(&mut Vec<String>) -> usize) -> usize {
+        let key = Meta::key(RefKind::Map, map);
+        let entry = self.meta.assets.entry(key.clone()).or_default();
+        let list = if lock { &mut entry.locked } else { &mut entry.hidden };
+        let was = list.clone();
+        let n = edit(list);
+        let changed = *list != was;
+        if entry.is_empty() {
+            self.meta.assets.remove(&key);
+        }
+        if changed {
+            self.save_meta();
+        }
+        n
     }
 
     /// Changes what is noted about an asset: a step of the history, written at once. False
@@ -309,6 +469,57 @@ mod tests {
         assert!(meta.has_tag(RefKind::Map, "village", "ACT 1") && !meta.has_tag(RefKind::Map, "village", "healing"));
         assert_eq!(meta.folders(), ["Shop"]);
         assert_eq!(meta.of_kind(RefKind::Item).map(|(id, _)| id).collect::<Vec<_>>(), ["potion"]);
+    }
+
+    #[test]
+    fn hidden_and_locked_things_are_kept_in_meta_and_leave_with_the_thing() {
+        use rustpg2d_engine::entity::{EntityInstance, EntityKind};
+        let dir = std::env::temp_dir().join(format!("rustpg2d-marks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.open_map("start");
+        ws.history_frame(None);
+        let doc = ws.doc.as_mut().unwrap();
+        let (a, b) = (doc.map.alloc_uid(), doc.map.alloc_uid());
+        doc.map.entities.push(EntityInstance::new(a, EntityKind::Prop, "barrel", 48.0, 48.0));
+        doc.map.entities.push(EntityInstance::new(b, EntityKind::Prop, "barrel", 80.0, 48.0));
+        doc.map.decor_defs.push("oak".into());
+        doc.map.decor.push(rustpg2d_engine::decor::Decor { def: 0, x: 100, y: 100, flip: false, state: 0, layer: rustpg2d_engine::decor::DecorLayer::Sorted });
+        let oak = Selection::Scenery(doc.map.decor[0]);
+        ws.history_frame(None);
+        let steps = ws.timeline.done.len();
+        // Hidden and locked: written at once into editor/meta.ron, no step of the history.
+        assert_eq!(ws.set_view_marks("start", &[Selection::Entity(a), oak], false, true), 2);
+        assert_eq!(ws.set_view_marks("start", &[Selection::Entity(b)], true, true), 1);
+        ws.history_frame(None);
+        assert_eq!(ws.timeline.done.len(), steps, "the creator's view is no step");
+        let read = Meta::load(&dir);
+        let m = read.of(RefKind::Map, "start").unwrap();
+        assert_eq!((m.hidden.clone(), m.locked.clone()), (vec![format!("e{a}"), "s:oak".to_string()], vec![format!("e{b}")]));
+        let map = &ws.doc.as_ref().unwrap().map;
+        let hidden = ws.view_marks("start", false);
+        assert!(hidden.has(map, &Selection::Entity(a)) && hidden.has(map, &oak) && !hidden.has(map, &Selection::Entity(b)));
+        assert_eq!(hidden.slots(map).into_iter().collect::<Vec<_>>(), [0]);
+        assert_eq!((hidden.count(map), ws.view_marks("start", true).count(map)), (2, 1));
+        // An undone note doesn't bring back how the view was then.
+        ws.meta_edit(RefKind::Item, "potion", |m| m.notes = "a note".into());
+        ws.set_view_marks("start", &[oak], false, false);
+        ws.history_frame(None);
+        ws.undo();
+        assert_eq!(ws.view_marks("start", false).entities.len(), 1);
+        assert!(ws.view_marks("start", false).scenery.is_empty(), "shown again stays shown");
+        // Deleted, a thing's marks go with it; *Show all* / *Unlock all* clear the rest.
+        ws.delete_objects(&[Selection::Entity(a)]);
+        assert!(ws.view_marks("start", false).is_empty());
+        assert_eq!(ws.clear_view_marks("start", true), 1);
+        assert!(Meta::load(&dir).of(RefKind::Map, "start").is_none(), "nothing left noted for the map");
+        // The map's file knows nothing of it.
+        ws.save_all();
+        let bytes = std::fs::read(ws.project.map_path("start")).unwrap();
+        assert!(!bytes.windows(6).any(|w| w == b"hidden") && !bytes.windows(6).any(|w| w == b"locked"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

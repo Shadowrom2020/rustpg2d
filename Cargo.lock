@@ -5819,6 +5819,7 @@ name = "xtask"
 version = "0.35.0-alpha.1"
 dependencies = [
  "anyhow",
+ "rustpg2d-editor-core",
  "rustpg2d-engine",
  "rustpg2d-packaging",
  "wasm-bindgen-cli-support",

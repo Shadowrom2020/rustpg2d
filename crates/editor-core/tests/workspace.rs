@@ -737,6 +737,52 @@ fn a_characters_route_and_day_are_changed_on_the_map() {
 }
 
 #[test]
+fn schedule_stops_are_added_on_the_map_one_step_each() {
+    use rustpg2d_engine::entity::EntityKind;
+    let dir = example_copy("stops");
+    let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
+    ws.history_frame(None);
+    ws.open_map("village");
+    let tomas = ws.doc.as_ref().unwrap().map.entities.iter().find(|e| e.name == "tomas").unwrap().clone();
+    let before = tomas.schedule.clone();
+    let latest = before.iter().map(|s| s.hour).fold(f32::NAN, f32::max);
+    // A click on a tile: a stop there, an hour after his latest one; one step named by it.
+    let first = if before.is_empty() { 8.0 } else { (latest.floor() + 1.0) % 24.0 };
+    let said = ws.add_stop(tomas.uid, (30, 30), None).unwrap();
+    ws.history_frame(None);
+    let time = format!("{:02}:00", first as u32);
+    assert_eq!(said, format!("tomas: a stop at {time}"));
+    assert_eq!(ws.timeline.done.last().unwrap().label, said);
+    let now = ws.doc.as_ref().unwrap().map.entity(tomas.uid).unwrap().schedule.clone();
+    assert_eq!((now.len(), now.last().map(|s| (s.x, s.y, s.hour, s.prop.is_empty()))), (before.len() + 1, Some((30, 30, first, true))));
+    // A click on a chair: the stop goes to the chair, which gets a name to be found by.
+    let ts = ws.ts();
+    let chair = ws.place_entity(EntityKind::Prop, "chair", gfx::math::vec2(40.5 * ts, 41.0 * ts)).unwrap();
+    ws.history_frame(None);
+    let said = ws.add_stop(tomas.uid, (0, 0), Some(chair)).unwrap();
+    ws.history_frame(None);
+    let map = &ws.doc.as_ref().unwrap().map;
+    let named = map.entity(chair).unwrap().name.clone();
+    assert!(named.starts_with("chair"), "{named}");
+    let stop = map.entity(tomas.uid).unwrap().schedule.last().unwrap().clone();
+    assert_eq!((stop.prop.as_str(), stop.x, stop.y, stop.hour), (named.as_str(), 40, 40, (first + 1.0) % 24.0));
+    assert!(said.ends_with(&format!("{:02}:00", ((first + 1.0) % 24.0) as u32)), "{said}");
+    // Refused: outside the map, a prop without a spot, a stop for a prop.
+    assert!(ws.add_stop(tomas.uid, (-1, 3), None).is_err());
+    let barrel = ws.doc.as_ref().unwrap().map.entities.iter().find(|e| e.kind == EntityKind::Prop && ws.project.db.prop(&e.def).is_some_and(|d| d.use_spot.is_none())).unwrap().uid;
+    assert!(ws.add_stop(tomas.uid, (3, 3), Some(barrel)).unwrap_err().contains("no spot"));
+    assert!(ws.add_stop(chair, (3, 3), None).is_err());
+    // The right button: the last one taken away, a step of its own.
+    assert!(ws.remove_stop(tomas.uid));
+    ws.history_frame(None);
+    assert!(ws.timeline.done.last().unwrap().label.contains("taken away"));
+    assert_eq!(ws.doc.as_ref().unwrap().map.entity(tomas.uid).unwrap().schedule.len(), before.len() + 1);
+    while ws.undo().is_some() {}
+    assert_eq!(ws.doc.as_ref().unwrap().map.entity(tomas.uid).unwrap().schedule, before);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_maps_card_place_is_noted_with_the_creators_order() {
     let dir = example_copy("cards");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();

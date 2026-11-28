@@ -15,6 +15,7 @@
 pub mod exec;
 pub mod exec_defs;
 pub mod exec_maps;
+pub mod exec_packs;
 pub mod grid;
 pub mod patch;
 pub mod play;

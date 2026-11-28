@@ -189,6 +189,18 @@ pub fn apply_to_library() -> Result<()> {
     open_library(&library::library_dir()).map(|_| ())
 }
 
+/// The official source of packs: the index the release of this editor's version publishes
+/// beside its starter library (`xtask dist` writes it). `RUSTPG2D_STARTER_URL` moves it with the
+/// starter download (a folder works too).
+pub fn official_index() -> String {
+    let base = release_url(env!("CARGO_PKG_VERSION"));
+    if base.contains("://") {
+        format!("{base}/{}", rustpg2d_engine::packs::INDEX_FILE)
+    } else {
+        base
+    }
+}
+
 /// The base address of the release downloads of `version`.
 fn release_url(version: &str) -> String {
     match std::env::var("RUSTPG2D_STARTER_URL") {

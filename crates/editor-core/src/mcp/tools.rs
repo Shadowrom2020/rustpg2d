@@ -656,6 +656,71 @@ pub struct CaptureStructureParams {
     pub ground: Option<bool>,
 }
 
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct PackListParams {
+    /// Read each source's index to say what it offers (a web address is fetched over the internet; default true). False: the installed packs and the sources' addresses only.
+    pub read_sources: Option<bool>,
+}
+
+/// Which pack: a file, or a pack a source offers.
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct PackParams {
+    /// A pack file on this computer (`.r2dpack`; asset packages `.r2dpack`, plugin files `.r2dplugin` and starter library files `.r2dlib` of 0.35 are read as packs too). Give this, or source and pack.
+    pub file: Option<String>,
+    /// A source as pack_list lists it: a web address of an index.ron, or a folder with one.
+    pub source: Option<String>,
+    /// The id of a pack the source offers (pack_list shows the ids); its newest version this editor can use is downloaded and checked against the size and SHA-256 the index names.
+    pub pack: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct PackInstallParams {
+    /// A pack file on this computer. Give this, or source and pack.
+    pub file: Option<String>,
+    /// A source as pack_list lists it.
+    pub source: Option<String>,
+    /// The id of a pack the source offers.
+    pub pack: Option<String>,
+    /// What happens to an asset the library already has under the same id with other content: "keep" the library's (default), "replace" it with the pack's (a backup of the library is made first; for an update of an installed pack: also take the pack's version of what was changed in the library), or "copy" (the pack's comes in beside it under a new id).
+    pub same: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct PackShareParams {
+    /// Folder to write the pack file into, beside the index.ron that lists it (made or updated): the folder is then a source anyone can add (or upload it to static web space).
+    pub folder: String,
+    /// The pack's title, shown to whoever installs it.
+    pub title: String,
+    /// Its version (default "1.0"); a later version with the same id is an update of it.
+    pub version: Option<String>,
+    /// Its id (default: made from the title): lower-case letters, digits, `_`, `-` and dots, e.g. "anna.forest-props".
+    pub id: Option<String>,
+    pub author: Option<String>,
+    /// The licence its contents are under, by name ("CC BY 4.0", "CC0").
+    pub licence: Option<String>,
+    /// The credit line a game that uses it must show.
+    pub attribution: Option<String>,
+    pub description: Option<String>,
+    /// Project assets to put in (kind as list_defs takes it, id); what they need (sheets, sounds, models, script functions) comes along.
+    pub assets: Vec<AssetId>,
+    /// Plugins of the project (their ids) to put in too.
+    pub plugins: Option<Vec<String>>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct PackSourceParams {
+    /// A web address of an index.ron (`https://…/index.ron`), or a folder on this computer with one.
+    pub address: String,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct PackToProjectParams {
+    /// The id of an installed pack (pack_list).
+    pub pack: String,
+    /// Which of its assets (default: all of them); each with what it needs.
+    pub assets: Option<Vec<AssetId>>,
+}
+
 // ---------------------------------------------------------------- the tools
 
 type R = Result<CallToolResult, ErrorData>;
@@ -938,6 +1003,27 @@ with_params {
     /// Sends project assets (and everything they need) to the shared asset library; with replace, the library's versions of the same ids are updated.
     #[tool]
     library_send: LibrarySend(p: LibrarySendParams) => ed.mcp_library_send(p);
+    /// Packs are how assets travel between projects and people: a pack file (`.r2dpack`) holds definitions (props, characters, items, sounds, structures…) with their files and script functions, plugins and preview pictures, under a manifest (id, title, version, author, licence and its credit line, the packs it needs). Packs are installed into the shared asset library (not into a project: library_add / pack_to_project take assets from there). A source is a place packs are offered at: a web address of an index.ron, or a folder with one; the official source is R(ust)PG2D's release, with the starter library. This lists the installed packs (id, title, version, what they hold, where they came from) and the sources with what each offers (the newest version of each pack this editor can use, its size, whether it is installed).
+    #[tool(annotations(read_only_hint = true))]
+    pack_list: PackList(p: PackListParams) => ed.mcp_pack_list(p);
+    /// What a pack is and what installing it into the asset library would do, before anything changes: its manifest (id, title, version, author, licence, credit line, description, tags, the packs it needs and which of them are missing), what it holds by kind, what in it runs (script functions, plugins), and its assets in three lists: new to the library, the same as the library's, and differing (the library has that id with other content: pack_install's `same` decides). For a pack that is installed already: what this version changes asset by asset. Give a pack file, or a source and a pack id (downloaded and checked).
+    #[tool(annotations(read_only_hint = true))]
+    pack_look: PackLook(p: PackParams) => ed.mcp_pack_look(p);
+    /// Installs a pack into the asset library (a file, or a pack a source offers: downloaded, its size and SHA-256 checked against the source's index; anything else is refused). A pack that is installed already is updated asset by asset. Look at it with pack_look first. Returns what was added, kept, replaced or copied.
+    #[tool]
+    pack_install: PackInstall(p: PackInstallParams) => ed.mcp_pack_install(p);
+    /// Shares assets of the project as a pack: writes the pack file (with everything the assets need) into a folder and lists it in that folder's index.ron, so the folder is a source others can add with pack_source_add. Returns the file's path.
+    #[tool]
+    pack_share: PackShare(p: PackShareParams) => ed.mcp_pack_share(p);
+    /// Adds a source of packs to the editor's list (kept in the editor's settings): a web address of an index.ron or a folder with one. Its index is read once to check it; returns what it offers.
+    #[tool]
+    pack_source_add: PackSourceAdd(p: PackSourceParams) => ed.mcp_pack_source_add(p);
+    /// Takes a source off the editor's list (what was installed from it stays). The official source can be removed too; adding its address again brings it back.
+    #[tool(annotations(destructive_hint = true))]
+    pack_source_remove: PackSourceRemove(p: PackSourceParams) => ed.mcp_pack_source_remove(p);
+    /// Copies assets of an installed pack (all, or those named) from the asset library into the project, each with what it needs; the project remembers which pack and version they came from (the game's credits and later updates). Saves.
+    #[tool]
+    pack_to_project: PackToProject(p: PackToProjectParams) => ed.mcp_pack_to_project(p);
     /// Writes an image (PNG) or sound (WAV / Ogg Vorbis) file into the project (sprites/, materials/, sounds/), a 3D model or clip file (.glb, under models/) or a font, and reloads the art; then point a definition at it with upsert_def.
     #[tool]
     write_asset: WriteAsset(p: WriteAssetParams) => ed.mcp_write_asset(p), summary = format!("{} ({})", p.path, if p.base64.is_some() { "base64" } else { "copy" });

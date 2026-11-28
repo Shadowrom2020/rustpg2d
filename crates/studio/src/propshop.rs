@@ -549,7 +549,7 @@ impl PropStage {
                     draw_rectangle(x as f32 * ts, y as f32 * ts, ts, ts, Color::from_rgba(shade, shade + 6, shade, 255));
                 }
             }
-            scene.draw_objects(&map, look.visible(), false, WHITE, false, (true, true));
+            scene.draw_objects(&map, look.visible(), false, WHITE, false, &crate::scene::Hide::default());
             if dark {
                 if let Some(ambient) = render::lighting::ambient(MapLighting { mode: LightMode::Dark, darkness: 0.85 }, 0.0) {
                     light_pass.get_or_insert_with(LightPass::new).draw(&cam, ambient, &scene.lights(&map), ts, get_time());

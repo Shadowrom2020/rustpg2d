@@ -275,6 +275,8 @@ pub struct MapView {
     replace_filter: String,
     /// The character whose patrol route the map's clicks add waypoints to.
     pub route_edit: Option<u32>,
+    /// The character whose daily schedule the map's clicks add stops to.
+    pub stops_edit: Option<u32>,
     /// A cut-scene's moment to draw (given by the window each frame its timeline is in view).
     scrub: Option<editor_core::cutscene::Preview>,
     /// The Inspector's form holding something that can't be taken yet, and why.
@@ -295,6 +297,10 @@ pub struct MapView {
     pub draw_ms: f32,
     /// How the bar above the map fits its width.
     bar: BarFit,
+    /// The Place tool's structure as a map of its own (with its margin), to be drawn as a ghost
+    /// under the pointer: what it was made from (the id, a fingerprint of the definition), and
+    /// the ground's renderer for it.
+    ghost: Option<(String, u64, Map, GroundRenderer)>,
 }
 
 impl Default for MapView {
@@ -333,6 +339,7 @@ impl Default for MapView {
             outliner_filter: String::new(),
             replace_filter: String::new(),
             route_edit: None,
+            stops_edit: None,
             scrub: None,
             pending: None,
             reveal: None,
@@ -343,6 +350,7 @@ impl Default for MapView {
             shift: false,
             draw_ms: 0.0,
             bar: BarFit::default(),
+            ghost: None,
         }
     }
 }
@@ -400,6 +408,128 @@ fn zone_label(z: &rustpg2d_engine::map::Zone) -> String {
     }
 }
 
+/// Draws structure `def` half see-through with its own tiles' corner on tile `origin` of the
+/// map being drawn: its ground, scenery and things as they would land (the Place tool's ghost).
+/// The structure is made into a small map once (`structdoc::as_map`, as its own tab shows it)
+/// and again only when its definition changes.
+fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Scene, def: &rustpg2d_engine::defs::StructureDef, origin: (i32, i32)) {
+    use gfx::prelude::*;
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    format!("{def:?}").hash(&mut h);
+    let print = h.finish();
+    if !cache.as_ref().is_some_and(|(id, p, ..)| *id == def.id && *p == print) {
+        *cache = Some((def.id.clone(), print, editor_core::structdoc::as_map(def), GroundRenderer::new()));
+    }
+    let Some((_, _, map, ground)) = cache.as_mut() else { return };
+    // The ghost's map seen from where its corner lands: the same view, moved.
+    let ts = scene.ts();
+    let m = editor_core::structdoc::MARGIN as i32;
+    let shift = vec2((origin.0 - m) as f32 * ts, (origin.1 - m) as f32 * ts);
+    let look = Look { center: scene.look.center - shift, ..scene.look };
+    let ghost = Scene { db: scene.db, assets: scene.assets, look };
+    let tint = Color::new(1.0, 1.0, 1.0, 0.55);
+    set_camera(&look.ground());
+    let view = look.visible();
+    ground.draw(map, scene.db, scene.assets, view, tint);
+    ghost.draw_objects(map, view, false, tint, false, &crate::scene::Hide::default());
+}
+
+/// What an eye or a lock of the Outliner asks: these things, the lock (or the eye), set or not.
+type MarkAsk = Option<(Vec<Selection>, bool, bool)>;
+
+/// The Outliner's eye (`lock` false) or lock: drawn while it is set or the pointer is `near`
+/// its row; named `name` for tests and screen readers. True when clicked.
+fn mark_button(ui: &mut egui::Ui, lock: bool, on: bool, near: bool, name: &str) -> bool {
+    let size = egui::vec2(16.0, ui.spacing().interact_size.y);
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+    let resp = resp.on_hover_text(if lock { "Locked: drawn, but a click on the map goes through it to what lies beneath (in this editor only)" } else { "Hidden: not drawn on the map and not clicked there (in this editor only)" });
+    if on || near || resp.hovered() {
+        let color = if on { ui.visuals().strong_text_color() } else if resp.hovered() { ui.visuals().text_color() } else { ui.visuals().weak_text_color() };
+        let stroke = egui::Stroke::new(1.4, color);
+        let c = rect.center();
+        let painter = ui.painter();
+        if lock {
+            // A padlock: its body, and the shackle closed (locked) or lifted open.
+            let body = egui::Rect::from_center_size(c + egui::vec2(0.0, 2.5), egui::vec2(10.0, 7.0));
+            painter.rect_filled(body, 1.5, color);
+            let lift = if on { 0.0 } else { 2.5 };
+            let arch: Vec<egui::Pos2> = (0..=8).map(|k| {
+                let a = std::f32::consts::PI * (1.0 + k as f32 / 8.0);
+                c + egui::vec2(3.2 * a.cos(), -1.0 - lift + 3.5 * a.sin())
+            }).collect();
+            painter.add(egui::Shape::line(arch, stroke));
+            // (Open: the right leg still in the body, the left one out of it.)
+            painter.line_segment([c + egui::vec2(3.2, -1.0 - lift), c + egui::vec2(3.2, -1.0)], stroke);
+        } else {
+            // An eye: open while shown, struck through while hidden.
+            let almond: Vec<egui::Pos2> = (0..16).map(|k| {
+                let t = std::f32::consts::TAU * k as f32 / 16.0;
+                c + egui::vec2(6.5 * t.cos(), 3.6 * t.sin() * (1.0 - 0.25 * t.cos().abs()))
+            }).collect();
+            painter.add(egui::Shape::closed_line(almond, stroke));
+            painter.circle_filled(c, 1.8, color);
+            if on {
+                painter.line_segment([c + egui::vec2(-6.0, 5.0), c + egui::vec2(6.0, -5.0)], egui::Stroke::new(1.8, color));
+            }
+        }
+    }
+    resp.clicked()
+}
+
+/// A row of the Outliner: its eye, its lock and the thing's name (dimmed while hidden).
+fn outliner_row(ui: &mut egui::Ui, label: &str, selected: bool, (hidden, locked): (bool, bool), sel: Selection, mark: &mut MarkAsk) -> egui::Response {
+    ui.horizontal(|ui| {
+        let row = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), ui.spacing().interact_size.y));
+        let near = ui.rect_contains_pointer(row);
+        if mark_button(ui, false, hidden, near, &format!("{} {label}", if hidden { "Show" } else { "Hide" })) {
+            *mark = Some((vec![sel], false, !hidden));
+        }
+        if mark_button(ui, true, locked, near, &format!("{} {label}", if locked { "Unlock" } else { "Lock" })) {
+            *mark = Some((vec![sel], true, !locked));
+        }
+        let text = if hidden { egui::RichText::new(label).weak() } else { egui::RichText::new(label) };
+        ui.add(egui::Button::selectable(selected, text).truncate())
+    })
+    .inner
+}
+
+/// A group of the Outliner (Characters, Scenery, Zones…) with an eye and a lock for all its
+/// rows (`all`: one of each); `force_open` while the list is searched.
+#[allow(clippy::too_many_arguments)]
+fn outliner_group(ui: &mut egui::Ui, id: &str, title: &str, default_open: bool, force_open: bool, all: &[Selection], marks: &dyn Fn(&Selection) -> (bool, bool), mark: &mut MarkAsk, body: impl FnOnce(&mut egui::Ui, &mut MarkAsk)) {
+    use egui::collapsing_header::CollapsingState;
+    let cid = ui.make_persistent_id(("outliner group", id));
+    let mut state = CollapsingState::load_with_default_open(ui.ctx(), cid, default_open);
+    if force_open {
+        state.set_open(true);
+    }
+    let (all_hidden, all_locked) = (all.iter().all(|s| marks(s).0), all.iter().all(|s| marks(s).1));
+    let (mut toggle, mut asked): (bool, MarkAsk) = (false, None);
+    state
+        .show_header(ui, |ui| {
+            let row = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), ui.spacing().interact_size.y));
+            let near = ui.rect_contains_pointer(row);
+            if mark_button(ui, false, all_hidden, near, &format!("{} all {id}", if all_hidden { "Show" } else { "Hide" })) {
+                asked = Some((all.to_vec(), false, !all_hidden));
+            }
+            if mark_button(ui, true, all_locked, near, &format!("{} all {id}", if all_locked { "Unlock" } else { "Lock" })) {
+                asked = Some((all.to_vec(), true, !all_locked));
+            }
+            toggle = ui.add(egui::Label::new(title).selectable(false).sense(egui::Sense::click())).clicked();
+        })
+        .body(|ui| body(ui, mark));
+    if asked.is_some() {
+        *mark = asked;
+    }
+    if toggle {
+        let mut state = CollapsingState::load_with_default_open(ui.ctx(), cid, default_open);
+        state.toggle(ui);
+        state.store(ui.ctx());
+    }
+}
+
 impl MapView {
     /// `map=… tool=… sel=… zoom=…` for the script's `status`.
     pub fn status(&self, ws: &Workspace, name: &str) -> String {
@@ -417,7 +547,8 @@ impl MapView {
             Some("") => "erase",
             Some(m) => m,
         }, self.ground_mode.label().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" });
-        format!("map={name} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} place={place} zonekind={} ground={ground} build={} route={} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.zone_kind, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
+        let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
+        format!("map={name} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} place={place} zonekind={} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.zone_kind, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
     }
 
     /// Selects a thing and brings it into view (a search hit, a problem's place).
@@ -474,6 +605,9 @@ impl MapView {
         }
         if self.route_edit.is_some_and(|uid| self.sel != [Selection::Entity(uid)] || self.tool != Tool::Select) {
             self.route_edit = None;
+        }
+        if self.stops_edit.is_some_and(|uid| self.sel != [Selection::Entity(uid)] || self.tool != Tool::Select) {
+            self.stops_edit = None;
         }
         egui::Panel::top(egui::Id::unique(("map bar", name))).show(ui, |ui| self.bar(ui, p, name));
         egui::Panel::right(egui::Id::unique(("map side", name))).default_size(350.0).resizable(true).show(ui, |ui| self.side(ui, p, name));
@@ -883,16 +1017,46 @@ impl MapView {
     fn side(&mut self, ui: &mut egui::Ui, p: &mut Parts, name: &str) {
         let half = (ui.available_height() * 0.38).max(120.0);
         ui.add_space(4.0);
+        let mut clear: Option<bool> = None;
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new("On this map").strong());
-            ui.add(egui::TextEdit::singleline(&mut self.outliner_filter).hint_text("Search").desired_width(f32::INFINITY)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search this map"));
+            // (The menu on the right, the search taking what is left.)
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.menu_button("...", |ui| {
+                    if ui.button("Show all").on_hover_text("Everything hidden on this map is drawn again").clicked() {
+                        clear = Some(false);
+                        ui.close();
+                    }
+                    if ui.button("Unlock all").on_hover_text("Everything locked on this map can be clicked again").clicked() {
+                        clear = Some(true);
+                        ui.close();
+                    }
+                })
+                .response
+                .on_hover_text("Show all, Unlock all")
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Outliner menu"));
+                ui.add(egui::TextEdit::singleline(&mut self.outliner_filter).hint_text("Search").desired_width(f32::INFINITY)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search this map"));
+            });
         });
+        if let Some(lock) = clear {
+            let n = p.ws.clear_view_marks(name, lock);
+            p.ws.set_status(match (n, lock) {
+                (0, false) => "Nothing on this map is hidden".to_string(),
+                (0, true) => "Nothing on this map is locked".to_string(),
+                (n, false) => format!("Shown again: {n}"),
+                (n, true) => format!("Unlocked: {n}"),
+            });
+        }
         let f = self.outliner_filter.trim().to_lowercase();
         let mut click: Option<(Selection, bool)> = None;
         let mut pick_scenery: Option<u16> = None;
         let mut empty_tool: Option<Tool> = None;
+        // An eye or a lock clicked: these things, the lock or the eye, set or not.
+        let mut mark: Option<(Vec<Selection>, bool, bool)> = None;
         if let Some(doc) = doc_of(p.ws, name) {
             let ws = &*p.ws;
+            let (hidden, locked) = (ws.view_marks(name, false), ws.view_marks(name, true));
+            let marks = |sel: &Selection| (hidden.has(&doc.map, sel), locked.has(&doc.map, sel));
             egui::ScrollArea::vertical().id_salt("outliner").max_height(half).auto_shrink([false, false]).show(ui, |ui| {
                 let groups = [("Characters", EntityKind::Character), ("Objects", EntityKind::Prop), ("Items", EntityKind::Item)];
                 for (title, kind) in groups {
@@ -907,10 +1071,11 @@ impl MapView {
                     if rows.is_empty() {
                         continue;
                     }
-                    egui::CollapsingHeader::new(format!("{title} ({})", rows.len())).id_salt(title).default_open(kind == EntityKind::Character).open((!f.is_empty()).then_some(true)).show(ui, |ui| {
+                    let all: Vec<Selection> = rows.iter().map(|r| Selection::Entity(r.0)).collect();
+                    outliner_group(ui, title, &format!("{title} ({})", rows.len()), kind == EntityKind::Character, !f.is_empty(), &all, &marks, &mut mark, |ui, mark| {
                         for (uid, label, def) in rows {
                             let s = Selection::Entity(uid);
-                            let r = ui.add(egui::Button::selectable(self.sel.contains(&s), label).truncate()).on_hover_text(format!("{def} · number {uid}"));
+                            let r = outliner_row(ui, &label, self.sel.contains(&s), marks(&s), s, mark).on_hover_text(format!("{def} · number {uid}"));
                             if r.clicked() {
                                 click = Some((s, ui.input(|i| i.modifiers.command || i.modifiers.shift)));
                             }
@@ -918,20 +1083,23 @@ impl MapView {
                     });
                 }
                 // Scenery by what it is (there is too much of it to list each piece).
-                let mut scenery: std::collections::BTreeMap<(String, u16), usize> = std::collections::BTreeMap::new();
+                let mut scenery: std::collections::BTreeMap<(String, u16), (usize, Decor)> = std::collections::BTreeMap::new();
                 for d in &doc.map.decor {
                     if let Some(id) = doc.map.decor_defs.get(d.def as usize) {
                         let label = ws.def_label(EntityKind::Prop, id);
                         if f.is_empty() || label.to_lowercase().contains(&f) || id.to_lowercase().contains(&f) {
-                            *scenery.entry((label, d.def)).or_default() += 1;
+                            scenery.entry((label, d.def)).or_insert((0, *d)).0 += 1;
                         }
                     }
                 }
                 if !scenery.is_empty() {
-                    egui::CollapsingHeader::new(format!("Scenery ({})", scenery.values().sum::<usize>())).id_salt("scenery").default_open(false).open((!f.is_empty()).then_some(true)).show(ui, |ui| {
-                        for ((label, slot), n) in &scenery {
+                    let all: Vec<Selection> = scenery.values().map(|(_, d)| Selection::Scenery(*d)).collect();
+                    let title = format!("Scenery ({})", scenery.values().map(|v| v.0).sum::<usize>());
+                    outliner_group(ui, "Scenery", &title, false, !f.is_empty(), &all, &marks, &mut mark, |ui, mark| {
+                        for ((label, slot), (n, one)) in &scenery {
                             let chosen = self.sel.iter().any(|s| matches!(s, Selection::Scenery(d) if d.def == *slot));
-                            if ui.add(egui::Button::selectable(chosen, format!("{label} x {n}")).truncate()).on_hover_text("Selects every one of them on this map").clicked() {
+                            let s = Selection::Scenery(*one);
+                            if outliner_row(ui, &format!("{label} x {n}"), chosen, marks(&s), s, mark).on_hover_text("Selects every one of them on this map").clicked() {
                                 pick_scenery = Some(*slot);
                             }
                         }
@@ -953,11 +1121,12 @@ impl MapView {
                     ui.weak("Nothing on this map fits what is typed.");
                 }
                 if !zones.is_empty() {
-                    egui::CollapsingHeader::new(format!("Zones ({})", zones.len())).id_salt("zones").default_open(true).open((!f.is_empty()).then_some(true)).show(ui, |ui| {
+                    let all: Vec<Selection> = zones.iter().map(|z| Selection::Zone(z.uid)).collect();
+                    outliner_group(ui, "Zones", &format!("Zones ({})", zones.len()), true, !f.is_empty(), &all, &marks, &mut mark, |ui, mark| {
                         for z in zones {
                             let s = Selection::Zone(z.uid);
                             let kind = schema::variant_label(&variant_name(&serde_json::to_value(&z.kind).unwrap_or_default()));
-                            let r = ui.add(egui::Button::selectable(self.sel.contains(&s), z.name.as_str()).truncate()).on_hover_text(format!("{kind} · {} x {} tiles at {}, {}", z.w, z.h, z.x, z.y));
+                            let r = outliner_row(ui, &z.name, self.sel.contains(&s), marks(&s), s, mark).on_hover_text(format!("{kind} · {} x {} tiles at {}, {}", z.w, z.h, z.x, z.y));
                             if r.clicked() {
                                 click = Some((s, ui.input(|i| i.modifiers.command || i.modifiers.shift)));
                             }
@@ -965,6 +1134,9 @@ impl MapView {
                     });
                 }
             });
+        }
+        if let Some((what, lock, on)) = mark {
+            p.ws.set_view_marks(name, &what, lock, on);
         }
         if let Some(t) = empty_tool {
             self.tool = t;
@@ -1266,6 +1438,7 @@ impl MapView {
                             let on = self.route_edit == Some(uid);
                             if ui.add(egui::Button::selectable(on, "Add waypoints")).on_hover_text("Click the map: each click adds a waypoint to its patrol route; the right button takes the last one away. Waypoints and the stops of its day are dragged at any time. Esc ends.").clicked() {
                                 self.route_edit = (!on).then_some(uid);
+                                self.stops_edit = None;
                                 self.tool = Tool::Select;
                             }
                         }
@@ -1341,7 +1514,15 @@ impl MapView {
                 // (A structure is no place to play in: its events are tried where it was placed.)
                 crate::sheet::set_tryable(ui.ctx(), current && !editor_core::structdoc::is_scratch(name));
                 crate::tourpanel::set_scope(ui.ctx(), if matches!(one, Selection::Entity(_)) { "thing:" } else { "" });
+                // A character's schedule: its stops added by clicking the map.
+                let character = matches!(&def, Some((RefKind::Character, _)));
+                if let (true, Selection::Entity(uid)) = (character, one) {
+                    let help = "Click the map: each click adds a stop to its day, an hour after the last one (08:00 for the first); a click on a bed, a chair or a bench makes it go there. The right button takes the last one away. Esc or this button again ends.";
+                    crate::form::set_field_button(ui.ctx(), Some(crate::form::FieldButton { key: "schedule", text: "Add stops on the map", on: self.stops_edit == Some(uid), help }));
+                }
                 let changed = crate::form::sections_ui(ui, &mut cx, node, &mut value, sections) || state_changed;
+                crate::form::set_field_button(ui.ctx(), None);
+                let stops_clicked = crate::form::field_button_clicked(ui.ctx());
                 crate::tourpanel::set_scope(ui.ctx(), "");
                 crate::sheet::set_tryable(ui.ctx(), false);
                 let tried = crate::sheet::take_tried(ui.ctx());
@@ -1367,6 +1548,9 @@ impl MapView {
                         _ => Ok(()),
                     };
                     self.pending = r.err().map(|e| (one, value, e));
+                }
+                if stops_clicked {
+                    self.act(p, name, "stops");
                 }
                 if let Some((_, _, why)) = self.pending.as_ref().filter(|(s, ..)| *s == one) {
                     ui.separator();
@@ -1514,7 +1698,8 @@ impl MapView {
     }
 
     /// Something done with the selection: `delete`, `duplicate`, `turn`, `interactive`,
-    /// `scenery`, `copy`, `cut`, `paste`, `row`, `column`, `route`.
+    /// `scenery`, `copy`, `cut`, `paste`, `row`, `column`, `route`, `hide`, `show`, `lock`,
+    /// `unlock`.
     pub fn act(&mut self, p: &mut Parts, name: &str, what: &str) {
         p.ws.open_map(name);
         match what {
@@ -1611,12 +1796,37 @@ impl MapView {
                     None => p.ws.set_status(format!("It has no event {}", k + 1)),
                 }
             }
+            // The Outliner's eye and lock for what is selected (the creator's view only).
+            "hide" | "show" | "lock" | "unlock" => {
+                let (lock, on) = (matches!(what, "lock" | "unlock"), matches!(what, "hide" | "lock"));
+                let n = p.ws.set_view_marks(name, &self.sel, lock, on);
+                p.ws.set_status(match what {
+                    "hide" => format!("Hidden: {n}"),
+                    "show" => format!("Shown again: {n}"),
+                    "lock" => format!("Locked: {n}"),
+                    _ => format!("Unlocked: {n}"),
+                });
+            }
             // (The map's clicks add waypoints to the selected character's route, or stop doing so.)
             "route" => {
                 self.route_edit = match (self.route_edit, self.sel.as_slice()) {
                     (None, [Selection::Entity(uid)]) => Some(*uid),
                     _ => None,
                 };
+                self.stops_edit = None;
+                self.tool = Tool::Select;
+            }
+            // (The map's clicks add stops to the selected character's daily schedule, or stop doing so.)
+            "stops" => {
+                let character = |uid: u32| p.ws.doc.as_ref().and_then(|d| d.map.entity(uid)).is_some_and(|e| e.kind == EntityKind::Character);
+                self.stops_edit = match (self.stops_edit, self.sel.as_slice()) {
+                    (None, [Selection::Entity(uid)]) if character(*uid) => Some(*uid),
+                    _ => None,
+                };
+                if self.stops_edit.is_some() {
+                    p.ws.set_status("Click the map to add stops to the day; a bed, a chair or a bench is a stop there. Esc ends.");
+                }
+                self.route_edit = None;
                 self.tool = Tool::Select;
             }
             _ => {}
@@ -1697,12 +1907,16 @@ impl MapView {
         if self.opts.zones && self.picks.zones {
             out.extend(self.zones_at(ws, map, at));
         }
+        // What is hidden or locked in the Outliner isn't hit: a click goes on to what is beneath.
+        let (hidden, locked) = (ws.view_marks(&map.name, false), ws.view_marks(&map.name, true));
+        out.retain(|s| !hidden.has(map, s) && !locked.has(map, s));
         out
     }
 
     fn zones_at(&self, ws: &Workspace, map: &Map, at: Vec2) -> Vec<Selection> {
         let p = self.look().to_world(at);
-        let mut zones: Vec<_> = map.zones.iter().filter(|z| z.pixel_rect(ws.ts()).contains(p)).collect();
+        let (hidden, locked) = (ws.view_marks(&map.name, false), ws.view_marks(&map.name, true));
+        let mut zones: Vec<_> = map.zones.iter().filter(|z| z.pixel_rect(ws.ts()).contains(p) && !hidden.zones.contains(&z.uid) && !locked.zones.contains(&z.uid)).collect();
         zones.sort_by_key(|z| z.w * z.h);
         zones.iter().map(|z| Selection::Zone(z.uid)).collect()
     }
@@ -1808,6 +2022,18 @@ impl MapView {
                     }
                     return;
                 }
+                if self.stops_edit == Some(uid) {
+                    // (A bed, a chair or a bench under the pointer: the stop goes to it.)
+                    let seat = self.things_at(p.ws, &doc.map, at).into_iter().find_map(|s| match s {
+                        Selection::Entity(u) => doc.map.entity(u).filter(|e| e.kind == EntityKind::Prop && p.ws.project.db.prop(&e.def).is_some_and(|d| d.use_spot.is_some())).map(|e| e.uid),
+                        _ => None,
+                    });
+                    match p.ws.add_stop(uid, tile, seat) {
+                        Ok(said) => p.ws.set_status(format!("Added {}: click on for more, Esc ends", said.split_once(": ").map_or(said.as_str(), |s| s.1))),
+                        Err(e) => p.ws.set_status(e),
+                    }
+                    return;
+                }
             }
             // Alt+drag: a region of tiles, with whatever is on them (copied with its ground).
             if self.tool == Tool::Select && mods.alt {
@@ -1896,6 +2122,11 @@ impl MapView {
         if let (Some(uid), true) = (self.route_edit, rpressed && over) {
             if !p.ws.remove_waypoint(uid) {
                 p.ws.set_status("It has no waypoint left");
+            }
+        }
+        if let (Some(uid), true) = (self.stops_edit, rpressed && over) {
+            if !p.ws.remove_stop(uid) {
+                p.ws.set_status("It has no stop left");
             }
         }
         if self.tool == Tool::Terrain && rpressed && over {
@@ -2006,6 +2237,8 @@ impl MapView {
                         if self.opts.zones && self.picks.zones {
                             found.extend(doc.map.zones.iter().filter(|z| r.contains(look.to_screen(z.pixel_rect(ts).center()))).map(|z| Selection::Zone(z.uid)));
                         }
+                        let (hidden, locked) = (p.ws.view_marks(name, false), p.ws.view_marks(name, true));
+                        found.retain(|s| !hidden.has(&doc.map, s) && !locked.has(&doc.map, s));
                         for s in found {
                             if !self.sel.contains(&s) {
                                 self.sel.push(s);
@@ -2408,8 +2641,9 @@ impl MapView {
         }
         if escape {
             // Esc: stop placing, else let go of the selection, else back to Select.
-            if self.route_edit.is_some() {
+            if self.route_edit.is_some() || self.stops_edit.is_some() {
                 self.route_edit = None;
+                self.stops_edit = None;
             } else if self.tool == Tool::Place && self.place.is_some() {
                 self.place = None;
             } else if self.tool == Tool::Build && !self.build.cells.is_empty() {
@@ -2433,7 +2667,7 @@ impl MapView {
 
     fn context_menu(&mut self, p: &mut Parts, name: &str, resp: &egui::Response) {
         // (While waypoints are added the right button takes the last one away.)
-        if self.tool != Tool::Select || self.route_edit.is_some() {
+        if self.tool != Tool::Select || self.route_edit.is_some() || self.stops_edit.is_some() {
             return;
         }
         // The right button selects what is under it (unless that is selected already).
@@ -2628,7 +2862,9 @@ impl MapView {
                 render::fish::draw_shadows(z.pixel_rect(ts), z.uid, time as f32, ts);
             }
         }
-        scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), (self.layers[2], self.layers[1]));
+        let hidden = ws.view_marks(&map.name, false);
+        let hide = crate::scene::Hide { things: !self.layers[2], scenery: !self.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(map) };
+        scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), &hide);
         if self.opts.parallax {
             render::parallax::draw(scene.assets, &map.parallax, true, view, time as f32);
         }
@@ -2701,7 +2937,7 @@ impl MapView {
             draw_rectangle_lines(o.x, o.y, o.w, o.h, 2.0 * px, Color::new(1.0, 1.0, 1.0, 0.45));
         }
         if self.opts.zones {
-            for z in &map.zones {
+            for z in map.zones.iter().filter(|z| !hidden.zones.contains(&z.uid)) {
                 let r = z.pixel_rect(ts);
                 let c = zone_color(&z.kind);
                 let selected = self.sel.contains(&Selection::Zone(z.uid));
@@ -2833,8 +3069,9 @@ impl MapView {
                         Some((RefKind::Structure, id)) => {
                             if let Some(def) = scene.db.structure(id) {
                                 let (ox, oy) = (tile.0 - (def.w as i32 - 1) / 2, tile.1 - (def.h as i32 - 1) / 2);
-                                draw_rectangle(ox as f32 * ts, oy as f32 * ts, def.w as f32 * ts, def.h as f32 * ts, Color::new(0.3, 1.0, 0.5, 0.18));
-                                draw_rectangle_lines(ox as f32 * ts, oy as f32 * ts, def.w as f32 * ts, def.h as f32 * ts, 2.0 * px, GREEN);
+                                draw_ghost(&mut self.ghost, scene, def, (ox, oy));
+                                set_camera(&cam);
+                                draw_rectangle_lines(ox as f32 * ts, oy as f32 * ts, def.w as f32 * ts, def.h as f32 * ts, 2.0 * px, Color::new(0.4, 1.0, 0.55, 0.8));
                             }
                         }
                         Some((RefKind::Scatter, _)) => draw_circle_lines(w.x, w.y, self.scatter_size, 1.5 * px, Color::new(0.4, 1.0, 0.5, 1.0)),
@@ -2989,8 +3226,9 @@ impl MapView {
             painter.galley(r.min + egui::vec2(4.0, 1.5), galley, color);
         };
         let back = egui::Color32::from_black_alpha(150);
+        let hidden = p.ws.view_marks(name, false);
         if self.opts.zones {
-            for z in &doc.map.zones {
+            for z in doc.map.zones.iter().filter(|z| !hidden.zones.contains(&z.uid)) {
                 let selected = self.sel.contains(&Selection::Zone(z.uid));
                 let r = z.pixel_rect(ts);
                 if r.w * look.zoom > 26.0 || selected {
@@ -3001,7 +3239,7 @@ impl MapView {
         }
         if look.zoom >= 1.2 {
             let view = look.visible();
-            for e in doc.map.entities.iter().filter(|e| !e.name.is_empty() && view.contains(vec2(e.x, e.y))) {
+            for e in doc.map.entities.iter().filter(|e| !e.name.is_empty() && view.contains(vec2(e.x, e.y)) && self.layers[2] && !hidden.entities.contains(&e.uid)) {
                 tag(self.to_points(look.to_screen(vec2(e.x, e.y))) + egui::vec2(0.0, 9.0), &e.name, egui::Color32::from_rgb(255, 255, 160), egui::Color32::from_black_alpha(110));
             }
         }
@@ -3394,7 +3632,8 @@ mod ui_tests {
         let now = triggers(&h);
         assert_eq!(now.len(), before.len() + 1);
         assert_eq!(now.last().unwrap().on, rustpg2d_engine::events::TriggerOn::Defeat);
-        assert_eq!(h.state().ws.timeline.done.last().unwrap().label, "guard: Triggers");
+        // (Named in the sheet's own words, not by the field the list is in.)
+        assert_eq!(h.state().ws.timeline.done.last().unwrap().label, "guard: an event added (When it is defeated)");
         // An action from the palette; undone twice, the guard is as it was.
         // (Its own event is open too: the new one's list is the last.)
         h.query_all_by_label("+ Add an action…").last().unwrap().scroll_to_me();
@@ -3408,6 +3647,8 @@ mod ui_tests {
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Give experience").click();
         h.run();
         assert!(matches!(triggers(&h).last().unwrap().actions.as_slice(), [rustpg2d_engine::events::Action::GiveXp { .. }]));
+        // (Within a second of the event, the action is part of the same step: the Inspector's
+        // changes of one thing come together as typing does.)
         while h.state_mut().ws.undo().is_some() {}
         assert_eq!(triggers(&h), before);
         let dir = h.state().dir.clone();
@@ -3479,6 +3720,88 @@ mod ui_tests {
         assert_eq!((map.entities.len(), map.decor.len()), (entities, decor));
         assert_eq!(h.state().ws.timeline.done.iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["Make Young Oak interactive", "Make Young Oak scenery"]);
         h.state_mut().asks.clear();
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn things_are_hidden_and_locked_in_the_outliner_and_clicks_go_through_them() {
+        let mut h = village("marks");
+        h.run();
+        let (uid, feet) = {
+            let e = h.state().ws.doc.as_ref().unwrap().map.entities.iter().find(|e| e.name == "elder").unwrap();
+            (e.uid, vec2(e.x, e.y))
+        };
+        let elder = Selection::Entity(uid);
+        let under = |h: &Harness<'static, State>| {
+            let s = h.state();
+            let map = &s.ws.doc.as_ref().unwrap().map;
+            s.view.things_at(&s.ws, map, s.view.look().to_screen(feet - vec2(0.0, 8.0)))
+        };
+        assert!(under(&h).contains(&elder), "the elder is hit where he stands");
+        let steps = h.state().ws.timeline.done.len();
+        // The eye: hidden, he is no longer hit; the menu's *Show all* brings him back.
+        h.get_by_label("Hide elder").click();
+        h.run();
+        assert!(h.state().ws.view_marks("village", false).entities.contains(&uid));
+        assert!(!under(&h).contains(&elder));
+        assert!(h.query_all_by_label("Show elder").next().is_some(), "the eye now shows him again");
+        assert!(h.state().view.status(&h.state().ws, "village").contains("hidden=1 locked=0"));
+        h.get_by_label("Outliner menu").click();
+        h.run();
+        h.get_by_label("Show all").click();
+        h.run();
+        assert!(h.state().ws.view_marks("village", false).is_empty());
+        // The lock: still there, but a click goes through him.
+        h.get_by_label("Lock elder").click();
+        h.run();
+        assert!(!under(&h).contains(&elder));
+        h.get_by_label("Unlock elder").click();
+        h.run();
+        assert!(under(&h).contains(&elder));
+        // A group's eye hides every row of it.
+        let characters = h.state().ws.doc.as_ref().unwrap().map.entities.iter().filter(|e| e.kind == EntityKind::Character).count();
+        h.get_by_label("Hide all Characters").click();
+        h.run();
+        assert_eq!(h.state().ws.view_marks("village", false).entities.len(), characters);
+        assert!(h.query_all_by_label("Show all Characters").next().is_some());
+        // The script's word works on the selection; none of it was a step of the history.
+        h.state_mut().view.sel = vec![elder];
+        {
+            let s = h.state_mut();
+            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, clip: &mut s.clip, scrub: None, asks: Vec::new() };
+            s.view.act(&mut parts, "village", "show");
+        }
+        assert_eq!(h.state().ws.view_marks("village", false).entities.len(), characters - 1);
+        assert_eq!(h.state().ws.timeline.done.len(), steps);
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_schedules_button_makes_the_maps_clicks_add_stops() {
+        let mut h = village("stops");
+        h.run();
+        let uid = h.state().ws.doc.as_ref().unwrap().map.entities.iter().find(|e| e.name == "tomas").unwrap().uid;
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "tomas").click();
+        h.run();
+        h.get_by_label("Add stops on the map").click();
+        h.run();
+        h.run();
+        assert_eq!(h.state().view.stops_edit, Some(uid));
+        assert!(h.state().view.status(&h.state().ws, "village").contains(&format!("stops=e{uid}")));
+        // Waypoints and stops are not added at the same time; the button again ends it.
+        h.get_by_label("Add waypoints").click();
+        h.run();
+        assert_eq!((h.state().view.route_edit, h.state().view.stops_edit), (Some(uid), None));
+        h.get_by_label("Add stops on the map").click();
+        h.run();
+        h.run();
+        assert_eq!((h.state().view.route_edit, h.state().view.stops_edit), (None, Some(uid)));
+        h.get_by_label("Add stops on the map").click();
+        h.run();
+        h.run();
+        assert_eq!(h.state().view.stops_edit, None);
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

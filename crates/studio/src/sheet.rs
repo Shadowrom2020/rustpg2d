@@ -87,6 +87,41 @@ fn name_of(cx: &Cx, kind: RefKind, id: &str) -> Option<String> {
     cx.lists.iter().find(|(k, _)| *k == kind).and_then(|(_, l)| l.iter().find(|(i, _)| i == id)).map(|(_, n)| n.clone()).filter(|n| !n.is_empty())
 }
 
+/// What a condition or an action is called (*Say*, *Has item*), for the steps' names.
+fn label_of(kind: Kind, v: &Value) -> String {
+    match kind {
+        Kind::Action => {
+            let name = events::variant(v).0;
+            events::action_templates().iter().find(|(_, variant, _)| variant == name).map_or_else(|| name.to_string(), |(label, ..)| label.clone())
+        }
+        Kind::Condition => {
+            let name = events::variant(v.get("cond").unwrap_or(v)).0;
+            events::condition_templates().iter().find(|(_, t)| events::variant(t.get("cond").unwrap_or(t)).0 == name).map_or_else(|| name.to_string(), |(label, _)| label.clone())
+        }
+        Kind::Trigger => when_of(v),
+    }
+}
+
+/// An event's words: *When talked to*.
+fn when_of(v: &Value) -> String {
+    let none = |_: RefKind, _: &str| None;
+    format!("When {}", events::trigger_summary(v.get("on").unwrap_or(&Value::Null), &none))
+}
+
+/// What a row's operation was, in words: *an action moved*, *a condition removed (Has item)*.
+fn op_words(kind: Kind, op: &Op, list: &[Value]) -> String {
+    let (one, _) = kind.words();
+    let a = if kind == Kind::Condition { "a" } else { "an" };
+    let named = |k: usize, how: &str| list.get(k).map_or_else(|| format!("{a} {one} {how}"), |v| format!("{a} {one} {how} ({})", label_of(kind, v)));
+    match op {
+        Op::Remove(k) => named(*k, "removed"),
+        Op::Move { .. } => format!("{a} {one} moved"),
+        Op::Duplicate(k) => named(*k, "duplicated"),
+        Op::Paste(_, v) => format!("{a} {one} pasted ({})", label_of(kind, v)),
+        Op::RemoveAnswer { .. } => "an answer removed".to_string(),
+    }
+}
+
 fn line(cx: &Cx, kind: Kind, v: &Value) -> String {
     let names = |k: RefKind, id: &str| name_of(cx, k, id);
     match kind {
@@ -112,7 +147,7 @@ pub fn list(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
     let kind = Kind::of(inner)?;
     Some(match kind {
         Kind::Trigger => triggers(ui, cx, inner, site, list, depth),
-        _ => rows(ui, cx, inner, site, list, depth, kind),
+        _ => rows(ui, cx, inner, site, list, depth, kind, ""),
     })
 }
 
@@ -185,8 +220,10 @@ fn row_menu(ui: &mut egui::Ui, kind: Kind, k: usize, n: usize, item: &Value) -> 
     op
 }
 
-/// Conditions or actions: a line each, the open one with its fields under it.
-fn rows(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<Value>, depth: usize, kind: Kind) -> bool {
+/// Conditions or actions: a line each, the open one with its fields under it. `within`: the
+/// event they are of (*When talked to*; "" = none), for the step's name.
+#[allow(clippy::too_many_arguments)]
+fn rows(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<Value>, depth: usize, kind: Kind, within: &str) -> bool {
     let list_id = ui.make_persistent_id(("event sheet", site, kind));
     let mut open: Option<usize> = ui.data(|d| d.get_temp::<Option<usize>>(list_id)).flatten().filter(|k| *k < list.len());
     let lines: Vec<String> = list.iter().map(|v| line(cx, kind, v)).collect();
@@ -201,7 +238,10 @@ fn rows(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<
         ui.push_id(k, |ui| {
             // A line of a conversation is written where it stands.
             if kind == Kind::Action && matches!(events::variant(&list[k]).0, "Dialog" | "Choice") {
-                changed |= talk_row(ui, cx, inner, list, k, depth, list_id, &mut op);
+                if talk_row(ui, cx, inner, list, k, depth, list_id, &mut op, within) {
+                    cx.said.sheet(format!("{} changed", label_of(kind, &list[k])));
+                    changed = true;
+                }
                 return;
             }
             let item = &mut list[k];
@@ -222,12 +262,14 @@ fn rows(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<
                 open = (!is_open).then_some(k);
             }
             handle(ui, &r, kind, list_id, k, n, item, &mut op);
-            if is_open {
-                ui.indent("open row", |ui| changed |= form::body(ui, cx, inner, site, item, depth + 1));
+            if is_open && ui.indent("open row", |ui| form::body(ui, cx, inner, site, item, depth + 1)).inner {
+                cx.said.sheet(format!("{} changed", label_of(kind, item)));
+                changed = true;
             }
         });
     }
     if let Some(op) = op {
+        cx.said.sheet(op_words(kind, &op, list));
         apply(list, op, &mut open);
         changed = true;
     }
@@ -235,6 +277,9 @@ fn rows(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<
     if let Some(new) = add_menu(ui, inner, site, kind, speaker) {
         // (A line is written where it stands; anything else opens to be filled in.)
         let talk = matches!(events::variant(&new).0, "Dialog" | "Choice");
+        let (one, _) = kind.words();
+        let a = if kind == Kind::Condition { "a" } else { "an" };
+        cx.said.sheet(if within.is_empty() { format!("{a} {one} added ({})", label_of(kind, &new)) } else { format!("{a} {one} added to {within} ({})", label_of(kind, &new)) });
         list.push(new);
         open = (!talk).then_some(list.len() - 1);
         changed = true;
@@ -270,7 +315,7 @@ fn text_of(fields: &serde_json::Map<String, Value>, key: &str) -> String {
 /// A line of a conversation: who speaks and what is said, written where it stands; a question
 /// with its answers and, under each, what it leads to.
 #[allow(clippy::too_many_arguments)]
-fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: usize, depth: usize, list_id: egui::Id, op: &mut Option<Op>) -> bool {
+fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: usize, depth: usize, list_id: egui::Id, op: &mut Option<Op>, within: &str) -> bool {
     let n = list.len();
     let question = events::variant(&list[k]).0 == "Choice";
     // Who has spoken in this list so far, to pick from.
@@ -355,7 +400,7 @@ fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: 
                 if let Some(j) = events::branch_of(list, k, o) {
                     let mut then = list[j].pointer_mut("/If/then").map(Value::take).unwrap_or_default();
                     if let Value::Array(then_list) = &mut then {
-                        ui.indent("then", |ui| changed |= rows(ui, cx, inner, "Action.If.then", then_list, depth + 1, Kind::Action));
+                        ui.indent("then", |ui| changed |= rows(ui, cx, inner, "Action.If.then", then_list, depth + 1, Kind::Action, within));
                     }
                     if let Some(slot) = list[j].pointer_mut("/If/then") {
                         *slot = then;
@@ -496,6 +541,7 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
     let (mut changed, mut op) = (false, None);
     for (k, item) in list.iter_mut().enumerate() {
         let once = item.get("once").and_then(Value::as_bool).unwrap_or(false);
+        let within = when_of(item);
         let id = list_id.with(k);
         let state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, n == 1);
         let header = state.show_header(ui, |ui| {
@@ -530,7 +576,11 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
                     match field.key {
                         "on" => {
                             let v = map.entry("on").or_insert(Value::Null);
-                            changed |= form::node_ui(ui, cx, field.node, Row { site: &fsite, label: "When", help: "The event this waits for", reset: false }, v, depth + 1);
+                            if form::node_ui(ui, cx, field.node, Row { site: &fsite, label: "When", help: "The event this waits for", reset: false }, v, depth + 1) {
+                                let none = |_: RefKind, _: &str| None;
+                                cx.said.sheet(format!("{within} became When {}", events::trigger_summary(v, &none)));
+                                changed = true;
+                            }
                         }
                         "conditions" | "actions" => {
                             let Shape::List(of) = field.node.shape() else { continue };
@@ -547,14 +597,17 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
                                     if conditions && items.is_empty() {
                                         ui.weak("always");
                                     }
-                                    changed |= rows(ui, cx, of, &fsite, items, depth + 1, if conditions { Kind::Condition } else { Kind::Action });
+                                    changed |= rows(ui, cx, of, &fsite, items, depth + 1, if conditions { Kind::Condition } else { Kind::Action }, &within);
                                 });
                             });
                         }
                         _ => {
                             let v = map.entry(field.key).or_insert_with(|| field.node.blank());
                             let (label, help) = (field.label(), field.node.help());
-                            changed |= form::node_ui(ui, cx, field.node, Row { site: &fsite, label: &label, help: &help, reset: false }, v, depth + 1);
+                            if form::node_ui(ui, cx, field.node, Row { site: &fsite, label: &label, help: &help, reset: false }, v, depth + 1) {
+                                cx.said.sheet(format!("{label} of {within} changed"));
+                                changed = true;
+                            }
                         }
                     }
                 }
@@ -565,10 +618,18 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
         }
     }
     if let Some(op) = op {
+        cx.said.sheet(match &op {
+            Op::Remove(k) => format!("an event removed ({})", list.get(*k).map(when_of).unwrap_or_default()),
+            Op::Move { .. } => "an event moved".to_string(),
+            Op::Duplicate(k) => format!("an event duplicated ({})", list.get(*k).map(when_of).unwrap_or_default()),
+            Op::Paste(_, v) => format!("an event pasted ({})", when_of(v)),
+            Op::RemoveAnswer { .. } => "an answer removed".to_string(),
+        });
         apply(list, op, &mut None);
         changed = true;
     }
     if let Some(new) = add_menu(ui, inner, site, Kind::Trigger, None) {
+        cx.said.sheet(format!("an event added ({})", when_of(&new)));
         list.push(new);
         // (A new event is open: its actions are what comes next.)
         let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), list_id.with(list.len() - 1), true);
@@ -591,6 +652,8 @@ mod ui_tests {
         elder: Vec<Value>,
         well: Vec<Value>,
         lists: Vec<(RefKind, Vec<(String, String)>)>,
+        /// What each change was called, in the order they came (the steps' names).
+        said: Vec<String>,
     }
 
     fn sheet() -> Harness<'static, State> {
@@ -601,8 +664,10 @@ mod ui_tests {
                 ui.push_id("elder", |ui| list(ui, &mut cx, schema::trigger(), "CharacterDef.triggers", &mut s.elder, 1));
                 ui.separator();
                 ui.push_id("well", |ui| list(ui, &mut cx, schema::trigger(), "PropDef.triggers", &mut s.well, 1));
+                let said = cx.said.words().map(str::to_string);
+                s.said.extend(said);
             },
-            State { elder: Vec::new(), well: Vec::new(), lists },
+            State { elder: Vec::new(), well: Vec::new(), lists, said: Vec::new() },
         )
     }
 
@@ -617,6 +682,54 @@ mod ui_tests {
 
     fn kinds(actions: &Value) -> Vec<String> {
         actions.as_array().unwrap().iter().map(|a| events::variant(a).0.to_string()).collect()
+    }
+
+    #[test]
+    fn the_sheet_names_what_it_did_in_its_own_words() {
+        let mut h = sheet();
+        h.run();
+        h.query_all_by_label("+ Add an event…").next().unwrap().click();
+        h.run();
+        h.get_by_label("When the player uses it or talks to it").click();
+        h.run();
+        assert_eq!(h.state().said.last().unwrap(), "an event added (When the player uses it or talks to it)");
+        h.get_by_label("+ Add an action…").click();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, label_of("GiveItem")).click();
+        h.run();
+        assert_eq!(*h.state().said.last().unwrap(), format!("an action added to When the player uses it or talks to it ({})", label_of("GiveItem")));
+        h.get_by_label("+ Add a condition…").click();
+        h.run();
+        let first = events::condition_templates()[0].0.clone();
+        h.get_by_label(first.as_str()).click();
+        h.run();
+        assert_eq!(*h.state().said.last().unwrap(), format!("a condition added to When the player uses it or talks to it ({first})"));
+        // A second action, then moved up by its menu; the condition taken away by its x.
+        h.get_by_label("+ Add an action…").click();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, label_of("SetFlag")).click();
+        h.run();
+        let second = events::action_summary(&h.state().elder[0]["actions"][1], &none);
+        h.query_all_by_label_contains(&second).last().unwrap().click_secondary();
+        h.run();
+        h.get_by_label("Move up").click();
+        h.run();
+        assert_eq!(h.state().said.last().unwrap(), "an action moved");
+        let cond = events::condition_summary(&h.state().elder[0]["conditions"][0], &none);
+        h.query_all_by_label_contains(&cond).last().unwrap().click_secondary();
+        h.run();
+        h.get_by_label("Delete").click();
+        h.run();
+        assert_eq!(*h.state().said.last().unwrap(), format!("a condition removed ({first})"));
+        // A line of talk written where it stands: the action changed, by its name.
+        h.get_by_label("+ Line").click();
+        h.run();
+        let said = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "What is said");
+        said.focus();
+        said.type_text("Welcome.");
+        h.run();
+        assert_eq!(*h.state().said.last().unwrap(), format!("{} changed", label_of("Dialog")));
+        assert!(h.state().said.iter().all(|w| w != "Triggers"), "{:?}", h.state().said);
     }
 
     #[test]

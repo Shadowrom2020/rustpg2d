@@ -420,6 +420,22 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - Without a project the status bar no longer shows problem counts or *saved*.
 - The Flatpak's (and AppImage's) window is grouped with its desktop entry
   (`StartupWMClass`); exported games' entries name their window too.
+- The Outliner hides and locks: an eye and a lock on every row and group. Hidden things aren't
+  drawn on the map and can't be clicked there; locked ones are drawn, but clicks go through them.
+  Kept per map in the editor's notes (not in the game), with *Show all* / *Unlock all* in the
+  Outliner's menu.
+- Placing a structure shows it under the pointer as it will land, half see-through: its ground,
+  scenery and things, not only its outline.
+- *Add stops on the map* (a placed character's *Daily life › Schedule*): each click adds a stop
+  there an hour after the last one, a click on a bed, a chair or a bench makes the stop go to it;
+  the right button takes the last one away.
+- The event sheet names its changes in the history: *guard: an event added (When it is
+  defeated)*, *an action added to When the player uses it or talks to it (Dialog)*, *a condition
+  removed*, *an action moved*, *Dialog changed* (it said *guard: Triggers* for all of them).
+- AI agents handle packs: `pack_list`, `pack_look`, `pack_install`, `pack_share`,
+  `pack_source_add`, `pack_source_remove`, `pack_to_project`.
+- The Library tab's sources start with the official one, the release's downloads, whose new
+  `index.ron` offers the starter library of that version (it can be removed and added again).
 
 ### Removed (Breaking)
 - **Projects made before 0.35 no longer open:** the game and the editor say "This project was made with a version before 0.35. Open and save it with R(ust)PG2D 0.35 first." 0.35 still converts tile projects (0.20 and older), 16-pixel projects and the skill tree and status effects of 0.27, each with a backup. Asset libraries and asset packages of tiles or 16-pixel art are refused the same way.

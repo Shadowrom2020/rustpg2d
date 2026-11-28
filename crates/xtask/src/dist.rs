@@ -6,6 +6,9 @@
 //!   carries it there with its file modes);
 //! - `rustpg2d-starter-library-X.Y.Z.r2dlib`: the starter asset library (`engine::starter_pack`),
 //!   which the editors download or load from a file;
+//! - `index.ron`: the index of a source of packs (`engine::packs::SourceIndex`) naming the starter
+//!   library with its size and SHA-256: the release's download folder is the editors' official
+//!   source (`editor_core::packs::official_source`);
 //! - `SHA256SUMS` of what it wrote.
 //!
 //! The editor packaged is the binary named by [`EDITOR`] (the package in `crates/studio`). Every
@@ -246,8 +249,11 @@ pub fn dist(args: &[String]) -> Result<()> {
         println!("{} (+ .tar; sign and zip it on a Mac)", app.display());
     }
 
-    // The starter asset library: a download of its own (the editors no longer carry it).
-    made.push(starter_pack(Some(&out))?);
+    // The starter asset library: a download of its own (the editors no longer carry it), and
+    // the index that makes the release's downloads a source of packs.
+    let starter = starter_pack(Some(&out))?;
+    made.push(starter_index(&starter)?);
+    made.push(starter);
 
     let mut sums = String::new();
     for p in &made {
@@ -268,6 +274,24 @@ pub fn starter_pack(out: Option<&Path>) -> Result<PathBuf> {
     let file = out.join(rustpg2d_engine::starter_pack::file_name(&version));
     std::fs::write(&file, starter.to_bytes()?).with_context(|| format!("writing {}", file.display()))?;
     println!("{} ({} files, {:.1} MB)", file.display(), starter.files.len(), std::fs::metadata(&file)?.len() as f64 / 1_048_576.0);
+    Ok(file)
+}
+
+/// Writes `index.ron` beside the starter library file `pack_file`: the index of a source of
+/// packs (`engine::packs::SourceIndex`) whose one entry is that file, with its manifest (as
+/// the editors read the file as a pack), size, SHA-256 and what it holds. Uploaded with the
+/// release, it makes the release's download folder the editors' official source.
+pub fn starter_index(pack_file: &Path) -> Result<PathBuf> {
+    use rustpg2d_engine::packs::{IndexEntry, Pack, SourceIndex, INDEX_FILE};
+    let bytes = std::fs::read(pack_file).with_context(|| format!("reading {}", pack_file.display()))?;
+    let pack = Pack::from_bytes(&bytes).with_context(|| format!("reading {} as a pack", pack_file.display()))?;
+    let mut entry = IndexEntry::of(&pack, &bytes);
+    // (Beside the index under the name the release gives it.)
+    entry.file = pack_file.file_name().context("the starter library file has no name")?.to_string_lossy().into_owned();
+    let index = SourceIndex { title: "R(ust)PG2D".into(), description: "The packs of the R(ust)PG2D release: the starter asset library.".into(), packs: vec![entry] };
+    let file = pack_file.with_file_name(INDEX_FILE);
+    std::fs::write(&file, index.to_text()?).with_context(|| format!("writing {}", file.display()))?;
+    println!("{}", file.display());
     Ok(file)
 }
 
@@ -386,5 +410,32 @@ mod tests {
         assert!(windows_readme("1.2.3").contains(&format!("Start {EDITOR}.exe")));
         assert!(windows_readme("1.2.3").contains("Start rustpg2d-editor.exe"));
         assert!(!windows_readme("1.2.3").contains("rustpg2d-studio"));
+    }
+
+    /// The index written beside the starter library reads back as a source's index whose entry
+    /// is that file (its bytes, size and SHA-256), and the folder is a source the editor reads
+    /// and installs from.
+    #[test]
+    fn the_starter_library_is_offered_by_an_index_beside_it() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-xtask-index-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let pack = starter_pack(Some(&dir)).unwrap();
+        let index_file = starter_index(&pack).unwrap();
+        assert_eq!(index_file, dir.join("index.ron"));
+        let bytes = std::fs::read(&pack).unwrap();
+        let index = rustpg2d_engine::packs::SourceIndex::from_text(&std::fs::read_to_string(&index_file).unwrap()).unwrap();
+        let [entry] = index.packs.as_slice() else { panic!("{} entries", index.packs.len()) };
+        assert_eq!(entry.file, pack.file_name().unwrap().to_string_lossy());
+        assert_eq!(entry.manifest.id, rustpg2d_engine::packs::STARTER_ID);
+        assert_eq!(entry.manifest.version, workspace_version(&read(&root().join("Cargo.toml")).unwrap()).unwrap());
+        assert!(entry.check(&bytes).is_ok() && entry.size == bytes.len() as u64);
+        assert!(entry.holds.iter().any(|h| h.ends_with("props")), "{:?}", entry.holds);
+        // The folder as the editor reads a source: the pack offered, downloaded and checked.
+        let source = dir.display().to_string();
+        let read = editor_core::packs::read_index(&source).unwrap();
+        assert_eq!(read, index);
+        assert_eq!(read.newest().len(), 1, "this editor can use it");
+        assert_eq!(editor_core::packs::download(&read.packs[0], &source).unwrap(), bytes);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

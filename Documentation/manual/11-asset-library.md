@@ -101,10 +101,15 @@ script functions and plugins. The Library tab's **Packs and sources** side:
 - **Installed packs** are listed with what they brought and where from.
 - **Sources**: a web address or a folder of packs with its index (*Add source*); each pack it offers
   can be installed or updated (downloaded, checked against its size and SHA-256, then shown as
-  above).
+  above). The first one is the **official source**, *R(ust)PG2D's own packs*: the downloads of this
+  editor's release, whose `index.ron` offers the starter library of that version. It can be
+  removed like any other; adding its address again brings it back.
 - **Share…** in a definition's header (or *Packs › Share as a pack* for several) writes them as a pack,
   with what they need, into a folder, and lists it in the folder's `index.ron`: the folder is a
   source as it is, or uploaded anywhere.
+
+AI agents do the same with `pack_list`, `pack_look`, `pack_install`, `pack_share`,
+`pack_source_add`, `pack_source_remove` and `pack_to_project` ([AI agents](13-ai-agents.md#packs-and-sources)).
 
 An asset taken from a pack remembers it, and the Publishing page lists the packs in the game with
 their licences and credit lines, to put into the game's credits ([Publishing](14-publishing.md)).

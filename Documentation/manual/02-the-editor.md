@@ -134,7 +134,9 @@ is in front; the **History** tab lists the steps by name, newest first. A change
 named by the definition and the field: *Small red-roofed cottage: Ridge*, *…: States, an entry
 added* (or *removed*, *moved*), *Game settings: It starts on*; a change in a map's Inspector
 by what was changed there: *elder: Facing*, *Zone bark_well: Width*, *village: Darkness* (the
-map's own settings). What
+map's own settings); a change in an event sheet in its own words: *guard: an event added (When it
+is defeated)*, *…: an action added to When the player uses it or talks to it (Dialog)*, *…: a condition removed*, *…: an
+action moved*. What
 you type into one field is one step (until you move to another field), named once. A text field you are typing in keeps Ctrl+Z
 for its own text, and a picture being painted has its own undo while the pointer is over it.
 Renaming a definition renames it in the maps and scripts too, and its tab follows it; undoing

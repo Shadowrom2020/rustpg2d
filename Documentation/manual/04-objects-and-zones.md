@@ -25,6 +25,17 @@ What stands on a map and does something is an **object**: a placed copy of a def
 The **Outliner** above the Inspector lists everything placed on the map (characters, objects,
 items, scenery, zones; searched): click one to select it on the map.
 
+Each row has an **eye** and a **lock** (shown under the pointer, and always while they are set), and
+each group (*Characters*, *Objects*, *Scenery*, *Zones*…) one for all its rows. A **hidden** thing
+isn't drawn on the map and can't be clicked there (hide the trees to work on the ground under them);
+a **locked** one is drawn, but a click or a drag on the map goes through it to what lies beneath (a
+house you don't want to move by accident). A scenery row is every piece of that prop. Both are your
+view only: kept per map in the editor's notes (`editor/meta.ron`, so they are there after a
+restart), never in the map or the game, and no step of the history. The Outliner's **...** menu has
+*Show all* and *Unlock all*. Selected from the Outliner, a hidden thing is still selected and
+changed in the Inspector; AI agents work on everything, hidden or not. Editor scripts: `mapact
+hide|show|lock|unlock` for the selection.
+
 ### Selecting and moving
 
 With the **Select** tool (V), click an object to select it and drag it to move it. Clicking again on

@@ -1426,9 +1426,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     step; the top left stays, ground and scenery beyond the new edges go). Commands
     `map.new NAME [W H] [GROUND]`, `map.resize W H`. (Missing until part 10's empty places
     asked for them; an agent's `create_map` also closed the map in front, no longer.)
-  Still open: a structure's ghost (its footprint is shown); hiding and locking single
-  things in the Outliner; schedule stops added by clicking the map (they are added in the
-  Inspector, then dragged). Of playing: the
+  Still open, of playing: the
   console and script errors as panels (part 7), a click in the game leading to the thing's
   place on its map (it opens its definition).
 
@@ -1454,6 +1452,29 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `the_day_is_the_calendars_and_stored_as_days_passed`; in the window the History read *village:
   Darkness*, *Zone bark_well: Width*, *elder: Facing* after those three changes (made with
   `clickon`), and a test-play from a setup of day 3 had `day=2` and the HUD's *Windday, Spring 3*.
+  **2026-11-28:** the three points this part still had open. **Hiding and locking in the
+  Outliner:** every row has an eye and a lock (drawn on hover and while set; named *Hide elder*,
+  *Lock elder*, *Hide all Characters* for tests), each group one for all its rows; a scenery row
+  (*Young Oak x 311*) is every piece of that prop. Hidden: not drawn, not hit by a click, a box
+  or the hover frame, its name and zone area not shown; locked: drawn, but clicks and drags go
+  through it. The creator's view only: kept per map in `editor/meta.ron` (`AssetMeta::hidden` /
+  `locked`, keys `e12`, `z3`, `s:oak`; `Workspace::set_view_marks`, `clear_view_marks`), written at
+  once, no step of the history (an undone note keeps the view as it is now:
+  `Meta::keep_view_of`, the World view's card places too), never in the map file; a deleted
+  thing's marks go with it. The Outliner's *...* menu: *Show all*, *Unlock all*. Script `mapact
+  hide|show|lock|unlock`, `[mapview]` `hidden=N locked=N`. **A structure's ghost:** the Place
+  tool draws the structure under the pointer half see-through as it lands (its ground, scenery
+  and things, with its outline): the structure made into its small map once
+  (`structdoc::as_map`, as its tab shows it) and drawn with the view moved to where its corner
+  falls, again only when its definition changes. No red: placing a structure refuses no place
+  (what falls off the map is left out). **Schedule stops by clicking the map:** *Add stops on
+  the map* under the Inspector's *Daily life › Schedule* (a button a form's owner asks for under
+  a field: `form::FieldButton`), or `mapact stops`: each click adds a stop on the tile an hour
+  after the latest one (08:00 the first; 0.35 added two hours), a click on a prop with a use spot
+  (bed, chair, bench) makes the stop go to that prop by name (an unnamed one gets a free name in
+  the same step); the right button takes the last stop away; Esc or the button again ends it;
+  one step a stop, *tomas: a stop at 12:00* (`Workspace::add_stop`, `remove_stop`). Waypoints and
+  stops aren't added at once.
 
   **Decided while building.**
   - **The world is drawn by the engine, the editor's marks by both.** What lies on the ground
@@ -1599,6 +1620,22 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     two-storey cottage; a stone house with a wing over one roof and a window clicked into
     its wall. Not shown: a built house played in the game from the editor (it is the same
     prop data 0.35's tool made).
+  - Hidden, locked, a structure's ghost, stops by clicks (2026-11-28):
+    `meta::tests::hidden_and_locked_things_are_kept_in_meta_and_leave_with_the_thing` (two
+    things and a prop's scenery marked, written to `editor/meta.ron`, no step; an undone note
+    keeps them; deleted, the marks go; *Unlock all*; the map file knows nothing),
+    `mapview::ui_tests::things_are_hidden_and_locked_in_the_outliner_and_clicks_go_through_them`
+    (the elder hit where he stands until his eye or lock is set, *Show all*, a group's eye,
+    `mapact show`, no step), `schedule_stops_are_added_on_the_map_one_step_each` (a tile, then a
+    chair placed for it: the stop goes to the chair, now named; refusals; the right button; all
+    undone), `the_schedules_button_makes_the_maps_clicks_add_stops`. In the window on a scratch
+    copy: the village's oaks (311 pieces) and both oak objects hidden from the searched
+    Outliner, the trees gone from the picture, `hidden=3`, `meta.ron` with `s:oak_tree`; a
+    garden, a pond and a small cottage followed the pointer half see-through, the pond placed
+    where its ghost was; tomas's *Add stops on the map* clicked, two tiles and the west bench
+    clicked: stops 21:00, 22:00 and *23:00 at bench_west*, the right button took the last away,
+    the History read *tomas: a stop at 21:00* … *tomas: the stop at 23:00 taken away*. Not seen:
+    a hidden lamp's light (the light preview still lights it).
 - [~] Part 7: Events, conversations and scripts — `feature/studio`
 
   **Goal.** What happens in the game is as easy to write and to read as it is to place a prop.
@@ -1751,6 +1788,12 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   **2026-11-28:** the event sheet's and the events graph's words say a number as it was
   typed (*Wait 0.4 s*, not the `f32` widened to 0.4000000059604645; test
   `events::tests::lines_say_what_happens`).
+  **2026-11-28:** the event sheet names its steps in its own words through the forms' `Said`
+  (`Said::sheet`: over the words of a field inside a row it opened, an inner sheet's kept):
+  *guard: an event added (When it is defeated)*, *an action added to When the player uses it or
+  talks to it (Give item)*, *a condition removed (…)*, *an action moved*, *Dialog changed*,
+  *Once of When … changed*; it said *guard: Triggers* for all of them. (Within a second the
+  Inspector's changes of one thing are still one step, as typing is.)
   **2026-11-28:** a visual script's *Name* and *Description* fill the panel beside the canvas
   (a narrow form: short labels, fields as wide as the panel); the Rhai there has a solid
   scroll bar for its long lines (dragged in the window). The events graph keeps small text
@@ -1819,7 +1862,11 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     grouped palette, a row closed and moved from its menu, duplicated, the event copied to
     a prop's list and removed; rows keep their place when one is moved, pasted or removed);
     `an_event_added_in_the_inspector_is_a_step_of_the_map` (a guard gets *When it is
-    defeated* and *Give experience* from the searched palette; undone, he is as he was). In
+    defeated* and *Give experience* from the searched palette, the step named *guard: an event
+    added (When it is defeated)*; undone, he is as he was);
+    `sheet::ui_tests::the_sheet_names_what_it_did_in_its_own_words` (an event, an action and a
+    condition added, an action moved, the condition deleted, a line typed: each named, never
+    *Triggers*; 2026-11-28). In
     the window: the campfire's four events read as sentences, one opened with its *If* and
     three *Do* rows, an action opened in place, the palette searched for "stat"; the guard's
     events in the Inspector and the list of events to add.
@@ -2587,8 +2634,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     belongs_to_an_asset`, `an_empty_library_takes_the_whole_starter_as_a_pack` (the real
     starter library into an empty one: every file its assets name is there, and a new game
     gets its basics from it; it fails without the fix).
-  Still open: the release shipping the starter as a pack with an official index (the preset
-  source), the library no longer taking the starter's assets by itself, a large pack read
+  Still open: the library no longer taking the starter's assets by itself, a large pack read
   beside the editor (looking at the starter holds the window for some seconds), the old writers (`.r2dlib`, `.r2dplugin`)
   folded away, packs as cards with their preview pictures; and
   of the tab: pictures of the library's assets, tags and filters, dragging onto a map, the
@@ -2597,6 +2643,19 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   taken now (the Library tab's packs: *Take the one this editor has*, *Download it*, a file)
   instead of 0.35's *Assets › Starter asset library…* window; its `install` / `Download` are
   that window's and unused now.
+
+  **2026-11-28:** **the official source.** `xtask dist` (and `xtask starter-pack`) writes
+  `index.ron` beside `rustpg2d-starter-library-X.Y.Z.r2dlib` (`dist::starter_index`: one
+  `IndexEntry` of the file as the editors read it as a pack, its size, SHA-256 and what it holds);
+  the Packages action checks it names the file, CI keeps it with the downloads, the Release
+  workflow puts it in `SHA256SUMS` and uploads it. The editor's sources start with
+  `packs::official_source()` = the release download folder of its own version (the constant the
+  starter download uses, `starter::official_index`; `RUSTPG2D_STARTER_URL` moves both, a folder
+  too) unless the creator removed it (`EditorSettings::official_source_removed`; adding its
+  address again brings it back); the Library tab shows it as *R(ust)PG2D's own packs*. Not
+  "latest": an editor reads its own version's index, so the starter it is offered is the one made
+  for it (a version released before this has no index: reading it says the address answered 404).
+  **Agents** have packs and sources (part 12).
 
   **Decided.** Packs keep the extension `.r2dpack` (the maintainer, 2026-11-28): one name for
   the new format and 0.35's asset packages; the file itself says which it is
@@ -2677,6 +2736,17 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     house built, the guard placed, *Play here*: the game shows them (and a placeholder for
     the hero: an empty project has none; the Overview's checklist now leads to where each
     missing step is done).
+  - The official source (2026-11-28): `xtask` `dist::tests::the_starter_library_is_offered_by_an_
+    index_beside_it` (the index written beside the starter file of this version reads back as
+    a source's index: one entry, `rustpg2d.starter`, the file's name, size and SHA-256; the
+    folder read by `editor_core::packs::read_index` and the file downloaded and checked through
+    it); `packs::tests::the_agent_tools_share_look_install_and_take_a_pack_into_a_project` (the
+    official source listed first, removed, added back). In the window: `xtask starter-pack`
+    into a scratch folder, the editor started with `RUSTPG2D_STARTER_URL` at it and a fresh
+    settings folder: *Packs and sources* lists *R(ust)PG2D's own packs*, *See what it offers*
+    reads *Starter asset library version 0.35.0-alpha.1 by R(ust)PG2D* with what it holds. Not
+    run: the Release workflow uploading `index.ron`, and reading it from GitHub (no release has
+    one yet).
 
 - [~] Part 10: Help and guidance — `feature/studio`
 
@@ -3089,7 +3159,18 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   2026-11-28 for agents that take one task a session: the rules, how this code base does
   things, and each open row below as a task with what to read, what to do and how to check it).
 
-  **Progress.** **CI and packages** (2026-11-28): the release builds, `xtask dist` (one
+  **Progress.** **Agent tools for packs and sources** (2026-11-28; `editor-core/src/mcp/
+  exec_packs.rs` over `packs.rs`, the reach of the `packs.*` commands): `pack_list` (installed
+  packs, the sources with what each offers; `read_sources: false` fetches nothing), `pack_look`
+  (a file or a source's pack: manifest, needs, what it holds and runs, new / same / differing
+  assets, an update's plan), `pack_install` (`same: keep|replace|copy`), `pack_share`,
+  `pack_source_add` / `pack_source_remove`, `pack_to_project` (an installed pack's assets, all or
+  named, into the project with their origin); `13-ai-agents.md` lists them. Tests
+  `packs::tests::the_agent_tools_share_look_install_and_take_a_pack_into_a_project`,
+  `docs_list_every_tool`; `mcp_smoke` shares the scratch project's chest and potion into
+  `shared-pack` beside the scratch library, looks at the file, installs it, lists it, adds and
+  removes the folder as a source (`scripts/ci/smoke.sh` passed whole, 78 tools).
+  **CI and packages** (2026-11-28): the release builds, `xtask dist` (one
   constant `EDITOR` = `rustpg2d-studio` until the switch-over), the AppImage / Flatpak / Windows
   zip / macOS app and their smoke tests ship the new editor. The Packages job checks the home
   screen, a map opened in the bundled example, the starter library read as a pack, and the agent
@@ -3249,9 +3330,9 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   **Still open in this part after the switch-over:** the merge itself (the draft pull request
   #356 made ready, at the maintainer's word); the Windows and macOS builds of the editor and the
   release workflows have not run in CI yet (the first release pull request or a manual CI run);
-  and of the Design: the UI tests have no snapshot pictures of the main screens; the agent
-  server has no tools for packs and sources yet; the manual's editor screenshots are still
-  0.35's.
+  and of the Design: the UI tests have no snapshot pictures of the main screens; the manual's
+  editor screenshots are still 0.35's. (The agent server's tools for packs and sources came on
+  2026-11-28.)
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

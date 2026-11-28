@@ -346,6 +346,7 @@ impl Workspace {
         let assets_before = asset_defs(&self.project.db);
         if let Some(Extra::Meta(other)) = &mut step.extra {
             std::mem::swap(&mut self.meta, other);
+            self.meta.keep_view_of(other);
         }
         let label = match &step.extra {
             Some(Extra::Meta(_)) => {

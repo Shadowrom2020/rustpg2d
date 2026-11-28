@@ -94,6 +94,8 @@ runs:
         RUSTPG2D_STUDIO_SCRIPT="wait 2; packs file $starter; quit" timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" \
           squashfs-root/AppRun 2>&1 | tee starter.log
         grep -qE '^\[packs\] .*pending=Starter_asset_library [0-9A-Za-z.+-]+ [0-9]+/[0-9]+/[0-9]+ ' starter.log
+        # Beside it the index that makes the release's downloads a source of packs (the editors' official one).
+        grep -q "file: \"$(basename "$starter")\"" "$GITHUB_WORKSPACE/dist/index.ron"
         # The AI agent server without a window (MCP over Streamable HTTP) answers initialize and lists its tools.
         cp -r squashfs-root/usr/share/rustpg2d/example_project agent-example
         RUSTPG2D_FOLDER_PROJECTS=1 timeout 150 squashfs-root/AppRun --headless "$RUNNER_TEMP/agent-example" --mcp 7743 --seconds 90 > mcp-editor.log 2>&1 &

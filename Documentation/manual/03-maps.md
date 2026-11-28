@@ -231,8 +231,10 @@ pool* and a dungeon's *Collapsed hall*. A structure paints ground, places scener
 overrides (e.g. a walkable door) and places its objects (a shop's sign and barrel, a room's chest).
 Tiles it marks *clear* lose the map's scenery first, so no tree stands in a room.
 
-**Placing**: **Place** (N), *Structures* in its panel (searched, with their pictures). Pick one: its
-outline follows the pointer, a click places it with its middle there. Each placement is one step.
+**Placing**: **Place** (N), *Structures* in its panel (searched, with their pictures). Pick one: it
+follows the pointer half see-through as it would land (its ground, scenery and things, drawn as in
+its own tab, with its outline), and a click places it with its middle there. Each placement is one
+step.
 Placed structures are ordinary ground, scenery and objects.
 
 **Capturing your own**: select what should be in it (a box with the Select tool, or **Alt+drag** a

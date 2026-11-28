@@ -40,7 +40,7 @@ pub fn own_tiles(map: &Map) -> (u32, u32, u32, u32) {
 }
 
 /// The structure as a map: its tiles with [`MARGIN`] tiles around them.
-fn as_map(def: &StructureDef) -> Map {
+pub fn as_map(def: &StructureDef) -> Map {
     let mut map = Map::new(&doc_name(&def.id), def.w.max(1) + 2 * MARGIN, def.h.max(1) + 2 * MARGIN);
     def.place(&mut map, MARGIN as i32, MARGIN as i32);
     map

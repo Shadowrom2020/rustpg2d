@@ -56,6 +56,10 @@ impl LibraryPage {
             Ok(m) => m.clone(),
             Err(e) => format!("Not added: {e}"),
         });
+        match &r {
+            Ok(m) => crate::toasts::say(m),
+            Err(e) => crate::toasts::refuse(format!("Not added: {e}")),
+        }
         if r.is_ok() {
             self.ticked.clear();
             ws.refresh_refs();

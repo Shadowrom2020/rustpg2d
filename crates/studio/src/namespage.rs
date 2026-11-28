@@ -180,12 +180,16 @@ impl NamesPage {
         if let Some((kind, old, new)) = renamed {
             match ws.rename_name(kind, &old, &new) {
                 Ok(msg) => {
+                    crate::toasts::say(&msg);
                     ws.set_status(msg);
                     self.open = Some((kind, new.clone()));
                     self.rename = new;
                     self.key.clear();
                 }
-                Err(e) => ws.set_status(format!("Not renamed: {e}")),
+                Err(e) => {
+                    crate::toasts::refuse(format!("Not renamed: {e}"));
+                    ws.set_status(format!("Not renamed: {e}"));
+                }
             }
         }
         go

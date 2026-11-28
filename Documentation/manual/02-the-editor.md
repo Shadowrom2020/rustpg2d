@@ -107,6 +107,15 @@ you type into one field is one step (until you move to another field), named onc
 for its own text, and a picture being painted has its own undo while the pointer is over it.
 Renaming a definition renames it in the maps and scripts too; undoing renames it back.
 
+A step that changes much says what it did in a **toast** at the bottom right, for about six
+seconds (longer while the pointer rests on it; its cross closes it): a command from a menu, the
+palette or a definition's buttons (deleting, duplicating, renaming…), a fix from the Problems
+list, assets added from the library, a pack installed or taken into the project, the clean-up of
+unused files, a flag or variable renamed everywhere, a change to several definitions at once.
+While its step is still the latest of the history the toast has **Undo**. Something refused gets
+a toast in red. Typing into a form, painting and placing on a map make none: the status bar says
+those, and Ctrl+Z is at hand. At most three toasts show; they never take the keyboard.
+
 Closing the editor, closing the project or opening another one with changes that aren't saved
 asks first: **Save and go on**, **Don't save** (what isn't saved is lost; the files stay as they
 were) or **Stay**.

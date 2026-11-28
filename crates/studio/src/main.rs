@@ -51,6 +51,7 @@ mod sheet;
 mod shell;
 mod thumbs;
 mod timeline;
+mod toasts;
 mod tourpanel;
 mod worldview;
 
@@ -586,6 +587,8 @@ impl Studio {
                 // Leaving the project with unsaved changes: `leave` = what is asked, `leave
                 // save|discard|stay` answers.
                 "leave" => println!("[leave] {}", self.shell.leave_word(&cmd[1..])),
+                // The toasts that show (`toasts`), the newest's Undo pressed (`toasts undo`).
+                "toasts" => self.shell.toasts_word(&cmd[1..]).iter().for_each(|l| println!("[toasts] {l}")),
                 // Back and forward among the documents looked at (as Alt+Left / Alt+Right).
                 "back" | "forward" => println!("[nav] {}", self.shell.nav_word(&cmd[..1])),
                 // Anything else is a command of the editor (`map.open village`, `edit.undo`…).

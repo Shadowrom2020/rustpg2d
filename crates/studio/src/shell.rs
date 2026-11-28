@@ -455,6 +455,8 @@ pub struct Shell {
     pub setup: Option<crate::setupwin::SetupWindow>,
     /// The documents looked at, for back and forward.
     pub nav: crate::nav::Nav,
+    /// What big steps did, at the bottom right for a few seconds (with *Undo*).
+    pub toasts: crate::toasts::Toasts,
 }
 
 /// What leaves the open project: the editor quits, the project is closed, another one is opened
@@ -539,7 +541,8 @@ impl Shell {
         if let Some(at) = dock.find_tab(&Tab::Overview) {
             dock.set_focused_node_and_surface(at.node_path());
         }
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None, nav: Default::default() }
+        let toasts = crate::toasts::Toasts::around(&ws);
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None, nav: Default::default(), toasts }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -1472,12 +1475,15 @@ impl Shell {
             return Ok(format!("The events graph of {map}"));
         }
         let scripts = if line.trim() == "file.save_all" { self.save_scripts() } else { 0 };
+        let made = self.ws.timeline.made;
         let r = self.ws.run_line(line);
         // (Scripts and painted pictures are saved with everything; said when they were all there was to save.)
         let r = match r {
             Ok(m) if scripts > 0 && m.starts_with("Nothing") => Ok(format!("Saved {scripts} file{} (scripts, pictures)", if scripts == 1 { "" } else { "s" })),
             other => other,
         };
+        // (A step a command made gets a toast with *Undo*; a refusal one in red.)
+        self.toasts.command(&self.ws, made, &r);
         self.log.push(match &r {
             Ok(m) => format!("{line}: {}", m.lines().next().unwrap_or_default()),
             Err(e) => format!("{line}: failed: {e}"),
@@ -1777,6 +1783,8 @@ impl Shell {
         // (A drag that asked for it last frame counts as typing on in one field: one step.)
         let held = ctx.data_mut(|d| d.remove_temp::<u64>(held_step_id()));
         self.ws.history_frame(held.or(ctx.memory(|m| m.focused()).map(|id| id.value())));
+        // (What the buttons that change much said, with the step the history just noted.)
+        self.toasts.frame(&self.ws);
         self.lists();
         self.shortcuts(&ctx);
         if let Some(rs) = rs {
@@ -1938,6 +1946,28 @@ impl Shell {
             }
         }
         self.palette_ui(&ctx);
+        if let Some(crate::toasts::Want::Undo) = self.toasts.show(&ctx, &self.ws) {
+            let _ = self.run("edit.undo");
+        }
+    }
+
+    /// `toasts`: the toasts that show, a line each (`TEXT (undo)`, `TEXT (refused)`); `toasts
+    /// undo` presses the newest's *Undo*.
+    pub fn toasts_word(&mut self, args: &[String]) -> Vec<String> {
+        self.toasts.frame(&self.ws);
+        if args.first().is_some_and(|a| a == "undo") {
+            if !self.toasts.undo_newest(&self.ws) {
+                return vec!["the newest toast has no Undo".into()];
+            }
+            let r = self.run("edit.undo");
+            return vec![r.unwrap_or_else(|e| format!("failed: {e}"))];
+        }
+        let list = self.toasts.status(&self.ws);
+        if list.is_empty() {
+            vec!["none".into()]
+        } else {
+            list
+        }
     }
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
@@ -2878,8 +2908,14 @@ impl Viewer<'_> {
         }
         if let Some((c, to)) = choose {
             match self.ws.choose_setting(c, &to) {
-                Ok(said) => self.ws.set_status(said),
-                Err(e) => self.ws.set_status(format!("Not fixed: {e}")),
+                Ok(said) => {
+                    crate::toasts::say(&said);
+                    self.ws.set_status(said);
+                }
+                Err(e) => {
+                    crate::toasts::refuse(format!("Not fixed: {e}"));
+                    self.ws.set_status(format!("Not fixed: {e}"));
+                }
             }
         }
         if let Some((kind, id, how)) = fix {
@@ -2891,10 +2927,14 @@ impl Viewer<'_> {
             };
             match r {
                 Ok(said) => {
+                    crate::toasts::say(&said);
                     self.ws.set_status(said);
                     self.asks.extend(open.map(|id| Ask::Open(Tab::Def(kind, id))));
                 }
-                Err(e) => self.ws.set_status(format!("Not fixed: {e}")),
+                Err(e) => {
+                    crate::toasts::refuse(format!("Not fixed: {e}"));
+                    self.ws.set_status(format!("Not fixed: {e}"));
+                }
             }
         }
     }
@@ -3581,7 +3621,9 @@ impl Viewer<'_> {
         for (id, key, new) in edits {
             let targets: Vec<String> = if chosen.contains(&id) { chosen.iter().cloned().collect() } else { vec![id] };
             if targets.len() > 1 {
-                self.ws.begin(&format!("Change {} of {}", key.replace('_', " "), count_of(targets.len(), kind.label())));
+                let step = format!("Change {} of {}", key.replace('_', " "), count_of(targets.len(), kind.label()));
+                crate::toasts::say(&step);
+                self.ws.begin(&step);
             }
             for target in targets {
                 let Some(mut value) = self.ws.def_value(kind, &target) else { continue };
@@ -4053,6 +4095,42 @@ mod ui_tests {
         // The script's words and the command do the same.
         assert!(h.state_mut().nav_word(&["back".into()]).starts_with("3/4 at=names"));
         assert!(h.state_mut().run("view.back").unwrap().contains("World"));
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn a_deletion_is_said_in_a_toast_whose_undo_brings_it_back() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-toasts-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        shell.run("defs.new item lantern").unwrap();
+        let mut h = window(shell);
+        h.run();
+        h.state_mut().run("defs.delete item lantern").unwrap();
+        h.run();
+        let said = "Deleted item \"lantern\"";
+        // Two toasts; only the newest step can be undone from its toast.
+        assert_eq!(h.state_mut().toasts_word(&[]), vec!["New item \"lantern\"".to_string(), format!("{said} (undo)")]);
+        assert!(h.query_by_label("Undo: New item \"lantern\"").is_none());
+        h.get_by_label(&format!("Undo: {said}")).click();
+        h.run();
+        assert!(h.state().ws.project.db.has(RefKind::Item, "lantern"), "brought back");
+        assert!(h.query_by_label(&format!("Undo: {said}")).is_none());
+        assert!(!h.state_mut().toasts_word(&[]).iter().any(|t| t.starts_with("Deleted")), "the toast went");
+        // (The New one's toast offers no Undo: a step came after it, even if it is undone now.)
+        assert_eq!(h.state_mut().toasts_word(&[]), vec!["New item \"lantern\"".to_string()]);
+        // A refusal: in red, without Undo. A form's field makes none.
+        let _ = h.state_mut().run("defs.delete item nothing");
+        h.state_mut().set_field(RefKind::Item, "lantern", "/name", "\"Lamp\"").unwrap();
+        h.run_steps(2);
+        let list = h.state_mut().toasts_word(&[]);
+        assert!(list.last().unwrap().starts_with("Delete definition: ") && list.last().unwrap().contains("nothing") && list.last().unwrap().ends_with("(refused)"), "{list:?}");
+        assert_eq!(list.len(), 2, "{list:?}");
+        // Closed by its cross.
+        h.query_all_by_label("Close the message").next().unwrap().click();
+        h.run();
+        assert_eq!(h.state_mut().toasts_word(&[]).len(), 1);
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

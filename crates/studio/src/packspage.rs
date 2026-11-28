@@ -165,6 +165,7 @@ impl PacksPage {
         self.project = None;
         // (An update goes asset by asset, with what was ticked; a copy beside is the old way.)
         self.said = Some(if p.preview.update.is_some() && p.same != SameId::Copy { ws.update_pack(&p.bytes, &p.take, &p.delete, &p.source) } else { ws.install_pack(&p.bytes, p.same, &p.source) });
+        toast(&self.said);
     }
 
     /// The script's line: `installed=N sources=N pending=TITLE VERSION new/same/differing|- said=…`.
@@ -222,6 +223,7 @@ impl PacksPage {
                     pack => {
                         let take: Vec<AssetRef> = args[2..].iter().filter_map(|w| w.split_once(':').and_then(|(k, id)| Some((rustpg2d_engine::refactor::RefKind::parse(k)?, id.to_string())))).collect();
                         self.said = Some(ws.update_project_from(pack, &take));
+                        toast(&self.said);
                         self.project = None;
                     }
                 }
@@ -379,6 +381,7 @@ impl PacksPage {
         if let Some(pack) = update {
             let take = std::mem::take(&mut self.project_take);
             self.said = Some(ws.update_project_from(&pack, &take));
+            toast(&self.said);
             self.project = None;
         }
     }
@@ -752,6 +755,15 @@ impl ShareWindow {
             });
         });
         open
+    }
+}
+
+/// A pack installed, or the project's assets taken from one: said in a toast too.
+fn toast(said: &Option<Result<String, String>>) {
+    match said {
+        Some(Ok(m)) => crate::toasts::say(m.lines().next().unwrap_or_default()),
+        Some(Err(e)) => crate::toasts::refuse(e.lines().next().unwrap_or_default()),
+        None => {}
     }
 }
 

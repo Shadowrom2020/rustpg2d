@@ -51,6 +51,9 @@ pub struct Timeline {
     seen: HashMap<String, usize>,
     /// The name for the changes the next look finds.
     label: Option<String>,
+    /// How many times new changes were noted (undo and redo don't count): tells a step made
+    /// now from one that only came back by a redo.
+    pub made: u64,
 }
 
 impl Timeline {
@@ -106,6 +109,7 @@ impl Workspace {
         }
         self.timeline.seen = depths.into_iter().collect();
         if !new.is_empty() {
+            self.timeline.made += 1;
             self.timeline.undone.clear();
             self.timeline.done.extend(new);
             let over = self.timeline.done.len().saturating_sub(MAX_CHANGES);

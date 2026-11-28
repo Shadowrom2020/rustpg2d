@@ -91,9 +91,13 @@ impl CleanupWindow {
         });
         if let Some(delete) = answer {
             match ws.cleanup_apply(&self.cleanup, delete) {
-                Ok(said) => ws.set_status(said),
+                Ok(said) => {
+                    crate::toasts::say(&said);
+                    ws.set_status(said);
+                }
                 Err(e) => {
                     self.failed = true;
+                    crate::toasts::refuse(format!("Cleaning up failed: {e}"));
                     ws.set_status(format!("Cleaning up failed: {e}"));
                 }
             }

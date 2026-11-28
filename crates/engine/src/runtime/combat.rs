@@ -903,7 +903,7 @@ impl Game {
 
     /// Hearts in the top-left corner.
     /// The player status in the top-left corner: a framed panel with a small portrait, the
-    /// hero's name, the HP bar with its numbers, the mana bar (with magic) and the ammo of a
+    /// hero's name, the HP bar with its numbers, the spell slots (a caster's), the level and the ammo of a
     /// ranged weapon.
     pub(super) fn draw_hud(&self) {
         let _font = super::text::role(super::text::Role::Hud);

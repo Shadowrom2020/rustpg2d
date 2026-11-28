@@ -146,7 +146,7 @@ fn double_damage(m) {
 | `heal` | `target`, `amount` | Healing of the player or a character (items, spells, *Heal* actions); 0 = none. |
 | `item_use` | `item`, `cancel` | The player uses an item from the inventory (also equipping it): `cancel = true` stops it. |
 | `xp` | `amount` | Experience the player is about to gain (or lose). |
-| `level_up` | `level`, `hp`, `mana` | What reaching `level` gives: HP healed, mana (max HP follows *Experience and levels*). Until 0.27 also skill `points`. |
+| `level_up` | `level`, `hp`, `mana` | What reaching `level` gives: HP healed (max HP follows *Experience and levels*). `mana` is always 0 and does nothing (spells use slots since 0.30). |
 | `buy` | `item`, `price`, `merchant` | The price of one item in a merchant's stock. Asked when the trade window opens and after each trade, so the window shows it. `merchant` is the merchant's name on the map. |
 | `sell` | `item`, `price`, `merchant` | What a merchant pays for one item; -1 = not interested (it may be -1 coming in, too). |
 | `craft` | `recipe`, `count`, `cancel` | Making a recipe: `count` results per make; `cancel = true` stops it ("You can't make that now."). |
@@ -227,7 +227,7 @@ flag and variable suggestions as soon as a script uses them.
 Rhai variables (`let x = …`) only live while a function runs. Anything that must survive until
 the next call, or a save and load, goes into a flag or variable.
 
-The rest of the game state (inventory, quests, abilities, proficiencies, spells, mana, opened chests, defeated
+The rest of the game state (inventory, quests, abilities, proficiencies, spells, spell slots, opened chests, defeated
 enemies, …) is saved too, and scripts change it through the API functions.
 
 ## Targets and `SELF`
@@ -427,7 +427,7 @@ fn shrine_blessing() {
 | `has_resistance(damage)` | Whether the hero resists a damage type (`"fire"`, `"poison"`…): their race's, a dragonborn's ancestry. *(since 0.28)* |
 | `background()` | The hero's background id (*Characters › Backgrounds*), `""` without one. *(since 0.28)* |
 | `race_choice(choice)` | What the hero picked for a racial choice in the creator, as an array: `race_choice("high-elf-cantrip")` = `["fire-bolt"]`, `race_choice("draconic-ancestry")` = `["draconic-ancestry-red"]`; empty when nothing was picked. *(since 0.28)* |
-| `carry(target, prop)` | A character (or `"player"`) carries a prop in both hands, e.g. `carry("player", "crate")` (the prop isn't drawn); while carrying it holds nothing else and the player can't attack. *(queued)* |
+| `carry(target, prop)` | A character (or `"player"`) carries a prop in both hands, e.g. `carry("player", "crate")` (a prop with a 3D model is shown in front of the chest; one drawn from a picture isn't); while carrying it holds nothing else and the player can't attack. *(queued)* |
 | `stop_carrying(target)` | Puts down what a character carries. *(queued)* |
 | `player_carrying()` | The prop the player carries (`""` = none). |
 | `player_faction()` | The player's faction id (the *World* page's factions): their race's, else the player character's; `""` without one. |
@@ -960,7 +960,7 @@ it; a scroll that is used up when read is used up.
 
 These only matter in projects with *Experience and levels* enabled (the *Hero & party* page). Defeated
 characters give the experience set in their definition (*Combat › Experience*), completed quests their
-*Experience reward*; enough experience raises the level, which adds max HP and mana as set in the
+*Experience reward*; enough experience raises the level, which adds max HP as set in the
 project, and the SRD proficiency bonus grows with it (+3 at level 5, +4 at 9, +5 at 13, +6 at 17). *Defeat all enemies* / `defeat_enemies()` gives no experience.
 
 | Function | Description |

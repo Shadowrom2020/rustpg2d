@@ -358,7 +358,6 @@ impl Workspace {
                 e.state = state.name.clone();
             }
         }
-        self.project.db.upgrade_instance(&mut e);
         doc.map.entities.push(e);
         let label = self.def_label(EntityKind::Prop, &prop);
         self.commit_map(*snap, &format!("Make {label} interactive"));
@@ -599,7 +598,7 @@ impl Workspace {
     /// Replaces placed object `uid` with `value` (its data). Nothing changes when the value
     /// isn't a valid object: the error says why.
     pub fn set_entity_value(&mut self, uid: u32, value: Value) -> Result<(), String> {
-        let mut new: EntityInstance = serde_json::from_value(value).map_err(|e| e.to_string())?;
+        let new: EntityInstance = serde_json::from_value(value).map_err(|e| e.to_string())?;
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let Some(old) = doc.map.entity(uid) else { return Err("it is gone from the map".into()) };
         if new.uid != uid || new.kind != old.kind {
@@ -611,7 +610,6 @@ impl Workspace {
         if new == *old {
             return Ok(());
         }
-        self.project.db.upgrade_instance(&mut new);
         let before = Objects::of(&doc.map);
         if let Some(e) = doc.map.entities.iter_mut().find(|e| e.uid == uid) {
             *e = new;
@@ -718,8 +716,7 @@ impl Workspace {
         }
         let before = Objects::of(&doc.map);
         let uid = doc.map.alloc_uid();
-        let mut e = EntityInstance::new(uid, kind, def, feet.x, feet.y);
-        self.project.db.upgrade_instance(&mut e);
+        let e = EntityInstance::new(uid, kind, def, feet.x, feet.y);
         doc.map.entities.push(e);
         doc.record_objects(before, "place");
         self.begin_unnamed(&format!("Place {label}"));

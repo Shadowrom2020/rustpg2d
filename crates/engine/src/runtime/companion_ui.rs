@@ -494,15 +494,7 @@ impl Game {
         }
         let wpn = e.weapon.as_ref().map_or("none".to_string(), |w| w.damage_dice());
         let ac = self.who_ac(super::turns::Who::Npc(e.uid));
-        let mut stats = vec![format!("Health  {} / {}", e.hp, e.max_hp), format!("Armor class {}", ac), format!("Weapon  {wpn}")];
-        // Its magic: mana and the spells it learned from scrolls and books.
-        let max_mana = self.npc_max_mana(i);
-        if max_mana > 0.0 {
-            let mana = e.companion.as_ref().map_or(0.0, |l| l.mana);
-            stats.push(format!("Mana    {:.0} / {:.0}", mana, max_mana));
-            let spells: Vec<String> = self.npc_spell_list(i).iter().map(|s| self.project.db.spell(s).map_or(s.clone(), |d| d.name.clone())).collect();
-            stats.push(if spells.is_empty() { "Spells  none (give it a scroll)".to_string() } else { format!("Spells  {}", spells.join(", ")) });
-        }
+        let stats = [format!("Health  {} / {}", e.hp, e.max_hp), format!("Armor class {}", ac), format!("Weapon  {wpn}")];
         let sy = l.gear.iter().map(|r| r.bottom()).fold(pr.bottom(), f32::max) + 24.0;
         for (n, t) in stats.iter().enumerate() {
             draw_text(t, l.panels[0].x + PAD, sy + n as f32 * 20.0, 18.0, skin::normal());

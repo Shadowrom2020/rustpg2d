@@ -2212,7 +2212,7 @@ impl MapView {
     fn build_press(&mut self, p: &mut Parts, world: Vec2, tile: (i32, i32)) {
         self.sel.clear();
         self.build.defaults(&p.ws.project.db);
-        let (ts, iso) = (p.ws.ts(), true);
+        let ts = p.ws.ts();
         match self.build.mode {
             BuildMode::Walls => {
                 let Some(def) = p.ws.project.db.prop(&self.build.wall).filter(|d| build::is_wall(d)).cloned() else {
@@ -2246,7 +2246,7 @@ impl MapView {
                     build::Put::Window => &self.build.window,
                     build::Put::Gap => "",
                 };
-                let done = p.ws.put_opening(world, iso, self.build.put, piece);
+                let done = p.ws.put_opening(world, self.build.put, piece);
                 p.ws.set_status(done.unwrap_or_else(|e| e));
             }
         }
@@ -2254,10 +2254,9 @@ impl MapView {
 
     /// The Build tool's right button: what was built is taken away again.
     fn build_right(&mut self, p: &mut Parts, world: Vec2, tile: (i32, i32)) {
-        let iso = true;
         let done = match self.build.mode {
-            BuildMode::Walls | BuildMode::Room => p.ws.take_wall(world, iso),
-            BuildMode::Doors => p.ws.take_opening(world, iso, &self.build.wall),
+            BuildMode::Walls | BuildMode::Room => p.ws.take_wall(world),
+            BuildMode::Doors => p.ws.take_opening(world, &self.build.wall),
             BuildMode::Roof if self.build.roof_draw != RoofDraw::Rectangle => {
                 self.build.cells.remove(&tile);
                 return;
@@ -2877,7 +2876,7 @@ impl MapView {
                         (_, BuildMode::Roof) if b.roof_draw != RoofDraw::Rectangle => draw_rectangle_lines(fx, fy, ts, ts, 2.0 * px, col),
                         (_, BuildMode::Doors) => {
                             // What a click would change.
-                            if let Some(hit) = ws.build_pick(w, true, |d| build::is_wall(d) || build::is_house(d)) {
+                            if let Some(hit) = ws.build_pick(w, |d| build::is_wall(d) || build::is_house(d)) {
                                 draw_rectangle_lines(hit.rect.x, hit.rect.y, hit.rect.w, hit.rect.h, 3.0 * px, col);
                             }
                         }

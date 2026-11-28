@@ -1,5 +1,5 @@
-//! The new editor (ROADMAP.md, *0.36.0 — The Studio*): an eframe window on the engine's own wgpu
-//! device, over `editor-core`'s workspace. `shell.rs` is the window, `play.rs` the game in a tab.
+//! The new editor (ROADMAP.md, *0.36.0 — The Studio*): an eframe window over `editor-core`'s
+//! workspace; eframe makes the wgpu device and hands it to `gfx::init`, so the engine draws with it. `shell.rs` is the window, `play.rs` the game in a tab.
 //!
 //! `rustpg2d-studio [PROJECT_DIR] [--map NAME --spawn NAME]`; without a project the repository's
 //! example in repository mode, else the home screen. `rustpg2d-studio --headless PROJECT [--mcp PORT] [--seconds N]` opens no window: the

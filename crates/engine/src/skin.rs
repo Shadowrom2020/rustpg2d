@@ -117,7 +117,8 @@ pub struct TextColors {
     pub negative: Option<SkinColor>,
 }
 
-/// The look of a HUD bar (hit points, mana, experience). Empty = built-in.
+/// The look of a HUD bar (hit points; `mana`: the spell slots' pips and scripts' bars; experience).
+/// Empty = built-in.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct BarStyle {
@@ -195,6 +196,8 @@ pub struct SkinDef {
     pub text: TextColors,
     #[serde(default, skip_serializing_if = "BarStyle::is_empty")]
     pub hp: BarStyle,
+    /// The spell slots' pips and scripts' bars (`hud_bar`); called `mana` since the HUD's mana bar of
+    /// 0.29 and older.
     #[serde(default, skip_serializing_if = "BarStyle::is_empty")]
     pub mana: BarStyle,
     #[serde(default, skip_serializing_if = "BarStyle::is_empty")]

@@ -158,17 +158,14 @@ pub fn wall_run(map: &mut Map, p: &PropDef, a: Vec2, b: Vec2, outside: bool, ts:
     added
 }
 
-/// Screen lift (at zoom 1) of a point one world pixel above the ground.
-const LIFT: f32 = iso::HEIGHT * iso::UPRIGHT;
+/// Screen lift (at zoom 1) of a point one world pixel above the ground: in the game's view a
+/// point `z` world pixels up is seen where ground point `p - (z, z) * LIFT` is.
+pub const LIFT: f32 = iso::HEIGHT * iso::UPRIGHT;
 
 /// Where the line of sight through ground point `g` (what the cursor shows on the ground) first
 /// meets box `r` raised `h` world pixels: the height of that point and its face (0 = the top,
-/// 1 = the south face, 2 = the east face). Seen from straight above (`iso` false): `g` inside
-/// `r` meets its top.
-pub fn sight_hit(g: Vec2, r: Rect, h: f32, iso: bool) -> Option<(f32, u8)> {
-    if !iso {
-        return r.contains(g).then_some((h, 0));
-    }
+/// 1 = the south face, 2 = the east face), as the game's isometric view shows it.
+pub fn sight_hit(g: Vec2, r: Rect, h: f32) -> Option<(f32, u8)> {
     // Points at height z on the line: g + (z, z) * LIFT.
     let (zx0, zx1) = ((r.x - g.x) / LIFT, (r.x + r.w - g.x) / LIFT);
     let (zy0, zy1) = ((r.y - g.y) / LIFT, (r.y + r.h - g.y) / LIFT);
@@ -185,6 +182,15 @@ pub fn sight_hit(g: Vec2, r: Rect, h: f32, iso: bool) -> Option<(f32, u8)> {
         1
     };
     Some((hi, face))
+}
+
+/// How high the Build tool takes a piece of scenery to be when the pointer looks for it: a
+/// building's walls, else the prop's block (at least 8 px).
+pub fn pick_height(prop: &PropDef) -> f32 {
+    match &prop.building {
+        Some(b) => b.height,
+        None => prop.block.max(8.0),
+    }
 }
 
 /// How much higher every further storey makes a house (world pixels).
@@ -390,9 +396,9 @@ impl Workspace {
         Some((p, Rect::new(x, y, w, h)))
     }
 
-    /// The scenery the pointer (ground point `g`; `iso`: in the game's view, not from above)
-    /// shows nearest the viewer among those `keep` accepts.
-    pub fn build_pick(&self, g: Vec2, iso: bool, keep: impl Fn(&PropDef) -> bool) -> Option<Hit> {
+    /// The scenery the pointer (ground point `g`, in the game's view) shows nearest the viewer
+    /// among those `keep` accepts.
+    pub fn build_pick(&self, g: Vec2, keep: impl Fn(&PropDef) -> bool) -> Option<Hit> {
         let doc = self.doc.as_ref()?;
         let db = &self.project.db;
         let mut best: Option<(usize, &PropDef, Rect, f32, u8)> = None;
@@ -403,11 +409,7 @@ impl Workspace {
             }
             let [w, h] = if prop.turns() && d.turn() % 2 == 1 { [prop.hitbox[1], prop.hitbox[0]] } else { prop.hitbox };
             let rect = Rect::new(d.x as f32 - w / 2.0, d.y as f32 - h, w, h);
-            let height = match &prop.building {
-                Some(b) => b.height,
-                None => prop.block.max(8.0),
-            };
-            let Some((z, face)) = sight_hit(g, rect, height, iso) else { continue };
+            let Some((z, face)) = sight_hit(g, rect, pick_height(prop)) else { continue };
             if best.as_ref().is_none_or(|b| z > b.3) {
                 best = Some((index, prop, rect, z, face));
             }
@@ -474,8 +476,8 @@ impl Workspace {
     }
 
     /// Takes the wall piece the pointer shows away.
-    pub fn take_wall(&mut self, g: Vec2, iso: bool) -> Result<String, String> {
-        let Some(hit) = self.build_pick(g, iso, is_wall) else { return Err("there is no wall piece here".into()) };
+    pub fn take_wall(&mut self, g: Vec2) -> Result<String, String> {
+        let Some(hit) = self.build_pick(g, is_wall) else { return Err("there is no wall piece here".into()) };
         let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
         if let Some(doc) = &mut self.doc {
             doc.map.decor.remove(hit.index);
@@ -788,11 +790,11 @@ impl Workspace {
     /// `g`) shows. A house gets an opening of its own where the pointer meets its south or
     /// east wall; a wall piece becomes door prop `piece` (an object: it opens in play), window
     /// wall prop `piece`, or nothing.
-    pub fn put_opening(&mut self, g: Vec2, iso: bool, what: Put, piece: &str) -> Result<String, String> {
-        let Some(hit) = self.build_pick(g, iso, |p| is_wall(p) || is_house(p)) else { return Err("click a wall or a house".into()) };
+    pub fn put_opening(&mut self, g: Vec2, what: Put, piece: &str) -> Result<String, String> {
+        let Some(hit) = self.build_pick(g, |p| is_wall(p) || is_house(p)) else { return Err("click a wall or a house".into()) };
         let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
         if hit.prop.building.is_some() {
-            return self.house_opening(hit, g, iso, what == Put::Door, what == Put::Gap, *snap);
+            return self.house_opening(hit, g, what == Put::Door, what == Put::Gap, *snap);
         }
         let wall_name = self.def_label(EntityKind::Prop, &hit.prop.id);
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
@@ -824,7 +826,7 @@ impl Workspace {
     }
 
     /// A door or window where the pointer meets a house's south or east wall.
-    fn house_opening(&mut self, hit: Hit, g: Vec2, iso: bool, door: bool, gap: bool, snap: crate::mapedit::MapSnap) -> Result<String, String> {
+    fn house_opening(&mut self, hit: Hit, g: Vec2, door: bool, gap: bool, snap: crate::mapedit::MapSnap) -> Result<String, String> {
         if gap {
             return Err("houses get doors and windows; right-click one to take it away".into());
         }
@@ -832,8 +834,7 @@ impl Workspace {
             return Err("that is the roof: click a wall".into());
         }
         let (r, z) = (hit.rect, hit.z);
-        let k = if iso { LIFT } else { 0.0 };
-        let at = g + vec2(z, z) * k;
+        let at = g + vec2(z, z) * LIFT;
         let (side, along, len) = if hit.face == 2 { (WallSide::East, at.y - r.y, r.h) } else { (WallSide::South, at.x - r.x, r.w) };
         let style = self.build_style("");
         let Some(id) = self.own_building(hit.index) else { return Err("that house can't be changed".into()) };
@@ -857,7 +858,7 @@ impl Workspace {
 
     /// Takes away the house's door or window the pointer shows, or a door put into a wall
     /// (wall prop `wall` comes back in its place; "" = a gap stays).
-    pub fn take_opening(&mut self, g: Vec2, iso: bool, wall: &str) -> Result<String, String> {
+    pub fn take_opening(&mut self, g: Vec2, wall: &str) -> Result<String, String> {
         let ts = self.ts();
         let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
         let door = self.doc.as_ref().and_then(|doc| {
@@ -866,7 +867,7 @@ impl Workspace {
                 .iter()
                 .filter(|e| e.kind == EntityKind::Prop)
                 .filter_map(|e| Some((e, self.project.db.prop(&e.def).filter(|d| d.door)?)))
-                .find(|(e, d)| sight_hit(g, Rect::new(e.x - ts / 2.0, e.y - ts, ts, ts), d.block.max(ts), iso).is_some())
+                .find(|(e, d)| sight_hit(g, Rect::new(e.x - ts / 2.0, e.y - ts, ts, ts), d.block.max(ts)).is_some())
                 .map(|(e, _)| (e.uid, e.x, e.y, e.facing))
         });
         if let Some((uid, x, y, facing)) = door {
@@ -881,10 +882,9 @@ impl Workspace {
             self.commit_map(*snap, "Take a door out of the wall");
             return Ok("Took the door away".into());
         }
-        let Some(hit) = self.build_pick(g, iso, is_house).filter(|h| h.face != 0) else { return Err("right-click a door or window in a wall".into()) };
+        let Some(hit) = self.build_pick(g, is_house).filter(|h| h.face != 0) else { return Err("right-click a door or window in a wall".into()) };
         let Some(shape) = &hit.prop.building else { return Err("right-click a door or window in a wall".into()) };
-        let k = if iso { LIFT } else { 0.0 };
-        let at = g + vec2(hit.z, hit.z) * k;
+        let at = g + vec2(hit.z, hit.z) * LIFT;
         let (side, along) = if hit.face == 2 { (WallSide::East, at.y - hit.rect.y) } else { (WallSide::South, at.x - hit.rect.x) };
         let Some(n) = shape.openings.iter().position(|o| o.side == side && (o.at - along).abs() <= o.size[0] / 2.0 + 4.0 && (o.sill - 4.0..=o.sill + o.size[1] + 4.0).contains(&hit.z)) else { return Err("there is no door or window here".into()) };
         let Some(id) = self.own_building(hit.index) else { return Err("that house can't be changed".into()) };
@@ -1185,14 +1185,14 @@ mod tests {
     fn the_line_of_sight_meets_the_nearest_face() {
         let r = Rect::new(0.0, 0.0, 64.0, 32.0);
         // Straight onto the top.
-        assert_eq!(sight_hit(vec2(32.0 - 40.0 * LIFT, 16.0 - 40.0 * LIFT), r, 40.0, true).map(|h| h.1), Some(0));
+        assert_eq!(sight_hit(vec2(32.0 - 40.0 * LIFT, 16.0 - 40.0 * LIFT), r, 40.0).map(|h| h.1), Some(0));
         // Low on the south face: the ground point lies a little north-west of the wall's foot.
-        let (z, face) = sight_hit(vec2(30.0 - 10.0 * LIFT, 32.0 - 10.0 * LIFT), r, 40.0, true).unwrap();
+        let (z, face) = sight_hit(vec2(30.0 - 10.0 * LIFT, 32.0 - 10.0 * LIFT), r, 40.0).unwrap();
         assert!(face == 1 && (z - 10.0).abs() < 1e-3, "{z} {face}");
         // The east face.
-        let (_, face) = sight_hit(vec2(64.0 - 5.0 * LIFT, 10.0 - 5.0 * LIFT), r, 40.0, true).unwrap();
+        let (_, face) = sight_hit(vec2(64.0 - 5.0 * LIFT, 10.0 - 5.0 * LIFT), r, 40.0).unwrap();
         assert_eq!(face, 2);
-        assert!(sight_hit(vec2(200.0, 200.0), r, 40.0, true).is_none());
+        assert!(sight_hit(vec2(200.0, 200.0), r, 40.0).is_none());
     }
 
     #[test]

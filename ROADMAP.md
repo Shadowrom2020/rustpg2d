@@ -2925,7 +2925,37 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   script functions `apply_effect` and `skill()`; `SAVE_VERSION` below 2, the old inventory map
   reader and `migrate_equipment` in `state.rs`.
 
-  **Engine.** The removals above (no `convert_035.rs`: see Progress).
+  2026-11-28 (third): the follow-up list. **Gone:** `SpellDef.mana` / `cooldown` / `skill` (read by
+  nothing in play; all 0 / "" in the example, the library and the 0.35 fixture),
+  `SkillSettings.max_mana` / `mana_regen`, and with them the whole dead mana pool (`npc_max_mana`
+  was always 0): `CharacterDef.max_mana` / `mana_regen`, `Progression.mana_per_level`, the saves'
+  `Companion.mana` (`WorldState.mana` stays, unread: the 0.35 save fixture has `mana: 20.0` and
+  `save_of_0_35_0_loads` writes it again unchanged), the runtime's `Link.mana`, the companions' mana bar and
+  the companion window's mana / spells lines (never shown), nine unused mana texts of the built-in
+  languages; *Add mana* left the action templates (the variant stays, as `GiveSkillPoints` did).
+  `upgrade_states` / `upgrade_prop_states` / `upgrade_instance` (no prop of the example, the
+  library, the 0.35 fixture or a map has a frame offset or an `Open` lock; for 0.35 data the
+  calls when placing did nothing); `OnUnlock::Open` stays in the enum and works as before;
+  `state_of_offset` stays (saves from before named states). Old saves: the `version < 2` step of
+  `adopt_world`, the `{item: count}` inventory reader, `equipped` with `migrate_equipment`
+  (`saves/minimal.ron` loads by serde defaults alone and stays as it is). The Build tool's `iso`
+  flag (`build_pick`, `take_wall`, `put_opening`, `take_opening`, `sight_hit`; `build::LIFT` and
+  `pick_height` are public for the tests' isometric clicks). Stale comments of the macroquad era;
+  `desktop.rs` recognises wgpu's and `gfx`'s "no graphics driver" (`graphics_failure`) in a panic
+  and in `fatal`. The web game builds again (part 11's removals had left `#[cfg]` lines in front of
+  `decor` and `model`) and links without `--allow-undefined` (checked: no `env` imports). **Kept:**
+  `RaceDef.max_hp` / `speed` / `defense`: alive (the hero's max HP, `player_defense` outside fights,
+  `speed_factor`) and set in the example's and library's goblin (-2 HP, +10 % speed), orc (+2 HP)
+  and troll (+6 HP, -15 % speed, +1 defense), which aren't playable: the maintainer decides whether
+  the SRD's numbers (`hp_per_level`, `walk_ft`) replace them. The deprecated `apply_effect` and
+  `skill()` with what they need (no script of the example or the library calls them).
+  **A carried prop is drawn** (`hands::carried_model`, `render/model.rs` `carried_prop`): its own
+  model upright in front of the chest, turned with the figure, at most `ARMFUL` (0.36) of the
+  figure's height; a painted prop is carried, not shown. There is no carry animation: the arms
+  keep swinging beside it.
+
+  **Engine.** The removals above (no `convert_035.rs`: see Progress); a carried prop drawn as its
+  model.
 
   **Verify.** Run on 2026-11-28: `cargo test --workspace` passes; `scripts/ci/smoke.sh` passes
   (13 checks); the game reaches the village of a scratch copy of the example and the editor opens
@@ -2933,6 +2963,18 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   headless editor (exit 1) and by the editor in a window (the message as its status, on the home
   screen). Not tested: a release build, the Windows message box, the web game, a real old library
   or old pack opened in the running editor.
+  The follow-up (2026-11-28, third): `cargo test --workspace` (689 tests; new or changed:
+  `hands::tests::a_carried_prop_is_shown_by_its_model`, `defs::tests::prop_states_and_frame_offsets`,
+  `inventory::tests::reads_saves`, `desktop::tests::graphics_failures_are_recognised`,
+  `skills::tests::old_skill_settings_still_load`, `walls_rooms_houses_and_roofs_are_built_as_one_step_each`
+  with isometric clicks, `the_line_of_sight_meets_the_nearest_face`; the compat tests untouched,
+  the headless golden picture unchanged), clippy and `scripts/ci/smoke.sh` (13 checks) pass. In
+  the game (a scratch copy of the example, the 0.35 save moved to the village square, `--dev`,
+  `console carry("player", "crate")`): the crate's model in front of the chest standing and
+  walking in four directions, behind the body when the hero faces away, gone after
+  `stop_carrying`; `held=` names it. The web game builds (release, wasm32) without
+  `--allow-undefined`; not run in a browser. Not tested: the Windows message box (no Windows
+  build made), the Build tool clicked by hand in the editor's window.
 
 - [ ] Part 12: Tests, documentation, switch-over — `feature/studio`
 
@@ -2984,8 +3026,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   branch. Found by it, **mended 2026-11-28**: *Own window* of the Play tab checks the runner's
   engine build (`export::runner_check`, shared with `play_test`, which warns) and refuses a
   runner of another engine; the agent tool `screenshot_editor` answers with the window's
-  picture (taken with the next frame; without a window it says so). Still open: a carried prop (*Carry prop*) is not drawn since
-  held pictures left (part 11): it needs the prop's model in the hands. **The parity table, first written 2026-11-28** from the 0.35 editor's menus
+  picture (taken with the next frame; without a window it says so). A carried prop (*Carry prop*),
+  not drawn since held pictures left, is drawn as its model again (part 11, 2026-11-28). **The parity table, first written 2026-11-28** from the 0.35 editor's menus
   and its script commands (each command is a feature the tests reached). *there* = in the new
   editor; *partly* = what is missing is named; *open* = not there yet; *decide* = leaves only
   with the maintainer's word (part 11). Rows are ticked here as they close.

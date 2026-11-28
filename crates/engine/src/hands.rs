@@ -1,7 +1,9 @@
 //! What characters hold in their hands: the weapon (or a tool in use) and what is in the left
 //! hand, each in the hand its kind puts it in ([`Hand`]). Items are shown in the hand by their
 //! own 3D model (`ItemDef.model`, placed on the hand bones by `render::model`); an item without
-//! one is held but not shown. A carried prop (`Action::Carry`) fills both hands.
+//! one is held but not shown. A carried prop (`Action::Carry`) fills both hands: it is shown by
+//! its own 3D model ([`carried_model`]) in front of the body; a prop drawn from a picture is
+//! carried but not shown.
 
 use crate::defs::Database;
 use crate::state::Equipment;
@@ -54,6 +56,13 @@ pub fn in_hands(db: &Database, eq: &Equipment, carrying: &str, tool: Option<&str
     out
 }
 
+/// The 3D model a carried prop is shown as: the model of its first state (`PropDef::model`, a
+/// building's own); `None` for a prop drawn from a picture (or no prop by that id).
+pub fn carried_model(db: &Database, carrying: &str) -> Option<String> {
+    let model = db.prop(carrying)?.model_at(0);
+    (!model.is_empty()).then(|| model.into_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,5 +103,21 @@ mod tests {
         assert_eq!(hands(&long, "", None)[0].1, Hand::Both);
         let long_shield = Equipment { offhand: Some(ItemStack::new("shield", 1)), ..long };
         assert_eq!(hands(&long_shield, "", None)[0].1, Hand::Right);
+    }
+
+    #[test]
+    fn a_carried_prop_is_shown_by_its_model() {
+        let mut db = db();
+        // A painted crate is carried but not shown; one with a model shows it (its first
+        // state's: an open state's model doesn't count); a building, its own.
+        assert_eq!(carried_model(&db, "crate"), None);
+        assert_eq!(carried_model(&db, ""), None);
+        assert_eq!(carried_model(&db, "nothing"), None);
+        let p = &mut db.props[0];
+        p.model = "crate_3d".into();
+        p.states.push(crate::defs::PropState { name: "open".into(), sprite: SpriteRef::new("props", 4), solid: false, light: None, model: "crate_open_3d".into() });
+        assert_eq!(carried_model(&db, "crate").as_deref(), Some("crate_3d"));
+        db.props.push(crate::defs::PropDef { building: Some(Default::default()), ..crate::defs::PropDef::fresh("hut") });
+        assert_eq!(carried_model(&db, "hut"), Some(crate::building::model_id("hut")));
     }
 }

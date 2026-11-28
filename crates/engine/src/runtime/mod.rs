@@ -2720,7 +2720,6 @@ impl Game {
 
     /// Applies project rules (inventory size, stack limits) to the world state, e.g. after loading.
     fn prepare_world(&mut self) {
-        self.migrate_equipment();
         self.world.coins = self.coin_kinds();
         // (Coins in an older save's bag go into the purse.)
         self.world.bank_coins();
@@ -3238,21 +3237,11 @@ impl Game {
         }
     }
 
-    /// Takes a loaded save's world over (a save, or `--load` at the start): older saves are
-    /// brought up to date, the hero's derived state follows.
+    /// Takes a loaded save's world over (a save, or `--load` at the start): the hero's derived
+    /// state follows.
     fn adopt_world(&mut self, world: WorldState) {
         self.player.facing = world.player_facing;
         self.world = world;
-        // A save from before the SRD rules (0.27 and older): the hero gets the project's starting
-        // ability scores and proficiencies, and their race's.
-        if self.world.version < 2 {
-            let race = self.project.db.race_full(&self.world.player_race);
-            let hero = crate::races::build_hero(race.as_ref(), &self.project.config.rules, None, &Default::default(), None);
-            *self.world.base_abilities_mut() = hero.abilities;
-            self.world.proficiencies = hero.proficiencies;
-            self.world.languages = hero.languages;
-            self.world.resistances = hero.resistances;
-        }
         self.prepare_world();
         // (What the class adds to checks isn't saved: it follows from the class.)
         self.refresh_training();

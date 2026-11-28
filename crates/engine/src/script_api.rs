@@ -450,7 +450,7 @@ pub const API: &[ApiFn] = api! {
     "patrol"(target: Target) "Starts a character's own patrol route (queued)";
     "patrol"(target: Target, points: List) "Patrols [[x, y], ...] tile waypoints (queued)";
     "stop_patrol"(target: Target) "Stops a character's patrol (queued)";
-    "sleep"(hours: Num) "The player sleeps that many hours: the night passes, HP and mana are restored (queued, blocks)";
+    "sleep"(hours: Num) "The player sleeps that many hours: the night passes, HP and spell slots are restored (a long rest) (queued, blocks)";
     "is_sitting"() -> Bool "Whether the player sits on a chair or bench";
     "is_sleeping"() -> Bool "Whether the player lies in a bed or the night is passing";
     "lockpick"(dc: Num, var: Var) "Picks a lock in a custom puzzle: a DEX (Thieves' Tools) check against the DC; 1 (picked) or 0 goes into the variable (queued)";

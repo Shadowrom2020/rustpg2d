@@ -463,7 +463,7 @@ fn the_world_is_surveyed_and_two_maps_are_linked() {
 
 #[test]
 fn walls_rooms_houses_and_roofs_are_built_as_one_step_each() {
-    use gfx::prelude::{vec2, Rect};
+    use gfx::prelude::{vec2, Rect, Vec2};
     use rustpg2d_editor_core::build::{self, Put};
     use rustpg2d_engine::defs::RoofKind;
     let dir = example_copy("build");
@@ -491,10 +491,14 @@ fn walls_rooms_houses_and_roofs_are_built_as_one_step_each() {
     ws.history_frame(None);
     assert_eq!(count(&ws), (entities, decor + 5, props));
     assert!(ws.build_walls("small_rock", &[(1, 1), (2, 1)]).is_err());
-    // A piece taken away where the pointer shows it (from above: on its footprint).
+    // A piece taken away where the pointer shows it: in the game's view, the middle of its top is
+    // seen over the ground point up and to the left of it (`build::LIFT` per pixel of height).
+    let seen = |ws: &Workspace, d: &rustpg2d_engine::decor::Decor| {
+        let (p, r) = ws.build_footprint(d).unwrap();
+        r.center() - Vec2::splat(build::pick_height(&p)) * build::LIFT
+    };
     let piece = *ws.doc.as_ref().unwrap().map.decor.last().unwrap();
-    let (_, r) = ws.build_footprint(&piece).unwrap();
-    ws.take_wall(r.center(), false).unwrap();
+    ws.take_wall(seen(&ws, &piece)).unwrap();
     ws.history_frame(None);
     assert_eq!(count(&ws).1, decor + 4);
 
@@ -529,14 +533,21 @@ fn walls_rooms_houses_and_roofs_are_built_as_one_step_each() {
     assert!(ws.roof_fill(at(-3.5, -3.5)).is_err());
     // A window piece and a door put into its walls: the door is an object.
     let wall_piece = *ws.doc.as_ref().unwrap().map.decor.iter().rev().find(|d| ws.build_footprint(d).is_some_and(|(p, _)| p.id == thick)).unwrap();
-    let (_, r) = ws.build_footprint(&wall_piece).unwrap();
-    ws.put_opening(r.center(), false, Put::Window, &window).unwrap();
+    ws.put_opening(seen(&ws, &wall_piece), Put::Window, &window).unwrap();
     ws.history_frame(None);
-    ws.put_opening(r.center(), false, Put::Door, &door).unwrap();
+    let window_piece = *ws.doc.as_ref().unwrap().map.decor.last().unwrap();
+    assert_eq!((window_piece.x, window_piece.y), (wall_piece.x, wall_piece.y));
+    ws.put_opening(seen(&ws, &window_piece), Put::Door, &door).unwrap();
     ws.history_frame(None);
     assert_eq!(count(&ws).0, entities + 1);
-    // The door taken away again: the wall comes back.
-    ws.take_opening(r.center(), false, &thick).unwrap();
+    // The door taken away again: the wall comes back. (A door is a box of a tile, as high as its
+    // block, standing on its feet.)
+    let door_at = {
+        let e = ws.doc.as_ref().unwrap().map.entities.last().unwrap();
+        let high = ws.project.db.prop(&e.def).unwrap().block.max(ts);
+        vec2(e.x, e.y - ts / 2.0) - Vec2::splat(high) * build::LIFT
+    };
+    ws.take_opening(door_at, &thick).unwrap();
     ws.history_frame(None);
     assert_eq!(count(&ws).0, entities);
 
@@ -563,8 +574,15 @@ fn walls_rooms_houses_and_roofs_are_built_as_one_step_each() {
     let joins = &wing.building.as_ref().unwrap().joins;
     assert_eq!(joins.len(), 1);
     assert_eq!(ws.project.db.prop(&joins[0].prop).unwrap().building.as_ref().unwrap().joins[0].prop, wing.id);
-    // A door clicked into the first house's south wall (from above the click meets the roof).
-    assert!(ws.put_opening(vec2(22.5 * ts, 52.0 * ts), false, Put::Door, "").unwrap_err().contains("roof"));
+    // A door clicked into the first house: the middle of its top is the roof; low on its south
+    // wall, a door where the pointer meets the wall (in the middle: the front door's place).
+    let (house_box, house_high) = (Rect::new(20.0 * ts, 50.0 * ts, 5.0 * ts, 4.0 * ts), build::pick_height(&built));
+    assert!(ws.put_opening(house_box.center() - Vec2::splat(house_high) * build::LIFT, Put::Door, "").unwrap_err().contains("roof"));
+    let south = vec2(house_box.center().x, house_box.bottom()) - Vec2::splat(10.0) * build::LIFT;
+    assert!(ws.put_opening(south, Put::Door, "").unwrap().contains("Put a door into"));
+    ws.history_frame(None);
+    let front = ws.project.db.prop(&built.id).unwrap().building.clone().unwrap().openings;
+    assert!(front.iter().any(|o| o.side == rustpg2d_engine::defs::WallSide::South && o.sill <= 0.0 && (o.at - 2.5 * ts).abs() < 1.0), "{front:?}");
 
     // A roof over an L of tiles: two parts, joined; over the room: as high as its walls.
     let l: std::collections::BTreeSet<(i32, i32)> = build::tiles_in(Rect::new(30.0 * ts, 50.0 * ts, 6.0 * ts, 3.0 * ts), ts).into_iter().chain(build::tiles_in(Rect::new(33.0 * ts, 53.0 * ts, 3.0 * ts, 3.0 * ts), ts)).collect();

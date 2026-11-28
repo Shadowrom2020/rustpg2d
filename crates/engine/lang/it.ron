@@ -259,7 +259,6 @@
         "Out of {}!": "{} esaurito!",
         "+{} HP": "+{} PS",
         "{} HP": "{} PS",
-        "+{} mana": "+{} mana",
         "Level {}!": "Livello {}!",
         "Level {}!  {}": "Livello {}!  {}",
 
@@ -282,9 +281,6 @@
         "{} learned {}.": "{} ha imparato {}.",
         "{} can't learn {}.": "{} non può imparare {}.",
         "{} casts {}.": "{} lancia {}.",
-        "Mana    {} / {}": "Mana    {} / {}",
-        "Spells  {}": "Incantesimi {}",
-        "Spells  none (give it a scroll)": "Incantesimi nessuno (dagli una pergamena)",
         "{} stays here.": "{} resta qui.",
         "{} is knocked out and limps home.": "{} è stordito e torna a casa zoppicando.",
         "{} heads home.": "{} torna a casa.",
@@ -314,7 +310,6 @@
         // ---- healing, magic, skills
         "{} is for companions - none is here.": "{} è per i compagni - qui non ce n'è nessuno.",
         "Cancelled": "Annullato",
-        "Not enough mana": "Mana insufficiente",
         "Nothing happens.": "Non succede nulla.",
         "{} +{} HP": "{} +{} PS",
         "{}: heal whom?": "{}: chi curare?",
@@ -327,11 +322,8 @@
         "{}: click a target  (right-click cancels, X: straight ahead)": "{}: fai clic su un bersaglio  (clic destro annulla, X: dritto)",
         "Magic": "Magia",
         "Spell cancelled": "Incantesimo annullato",
-        "Mana {} / {}   -   spells known: {}": "Mana {} / {}   -   incantesimi conosciuti: {}",
         "{key:up}/{key:down}: select   {key:confirm}: cast   1-8: put on the quick bar   {key:next_tab}: next tab   {key:spells} / {key:cancel}: close": "{key:up}/{key:down}: scegli   {key:confirm}: lancia   1-8: metti nella barra rapida   {key:next_tab}: scheda successiva   {key:spells} / {key:cancel}: chiudi",
         "No spells in this game.": "Nessun incantesimo in questo gioco.",
-        "{} mana  -  quick slot {}": "{} mana  -  slot rapido {}",
-        "{} mana": "{} mana",
         "  -  {}s cooldown": "  -  ricarica {}s",
         "Heals {} heart{}": "Cura {0} cuore/i",
         "Bolt: {} damage, {} tiles": "Dardo: {} danni, {} caselle",
@@ -339,7 +331,6 @@
         "Light of {} tiles for {}s": "Luce di {} caselle per {}s",
         "Not learned": "Non imparato",
         "Cast  (Enter)": "Lancia  (Invio)",
-        "Mana {} / {}": "Mana {} / {}",
 
         // ---- journal
         "Quests": "Missioni",

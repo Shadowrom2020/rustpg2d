@@ -260,7 +260,6 @@
         "Out of {}!": "{} が切れた！",
         "+{} HP": "+{} HP",
         "{} HP": "{} HP",
-        "+{} mana": "+{} MP",
         "Level {}!": "レベル {}！",
         "Level {}!  {}": "レベル {}！  {}",
 
@@ -283,9 +282,6 @@
         "{} learned {}.": "{} は {} を覚えた。",
         "{} can't learn {}.": "{} は {} を覚えられない。",
         "{} casts {}.": "{} は {} を唱えた。",
-        "Mana    {} / {}": "MP      {} / {}",
-        "Spells  {}": "魔法    {}",
-        "Spells  none (give it a scroll)": "魔法    なし（巻物を渡そう）",
         "{} stays here.": "{} はここに残る。",
         "{} is knocked out and limps home.": "{} は倒れ、足を引きずって家に帰った。",
         "{} heads home.": "{} は家に帰る。",
@@ -315,7 +311,6 @@
         // ---- healing, magic, skills
         "{} is for companions - none is here.": "{} は仲間用だが、ここには誰もいない。",
         "Cancelled": "キャンセルしました",
-        "Not enough mana": "MPが足りない",
         "Nothing happens.": "何も起こらない。",
         "{} +{} HP": "{} +{} HP",
         "{}: heal whom?": "{}：誰を回復する？",
@@ -328,11 +323,8 @@
         "{}: click a target  (right-click cancels, X: straight ahead)": "{}：目標をクリック  （右クリックでキャンセル、X：まっすぐ）",
         "Magic": "魔法",
         "Spell cancelled": "魔法をキャンセルした",
-        "Mana {} / {}   -   spells known: {}": "MP {} / {}   -   覚えた魔法：{}",
         "{key:up}/{key:down}: select   {key:confirm}: cast   1-8: put on the quick bar   {key:next_tab}: next tab   {key:spells} / {key:cancel}: close": "{key:up}/{key:down}：選択   {key:confirm}：唱える   1-8：クイックバーに置く   {key:next_tab}：次のタブ   {key:spells} / {key:cancel}：閉じる",
         "No spells in this game.": "このゲームに魔法はありません。",
-        "{} mana  -  quick slot {}": "MP {}  -  クイックスロット {}",
-        "{} mana": "MP {}",
         "  -  {}s cooldown": "  -  再使用 {}秒",
         "Heals {} heart{}": "ハート {0} 個分回復",
         "Bolt: {} damage, {} tiles": "弾：{} ダメージ、{} マス",
@@ -340,7 +332,6 @@
         "Light of {} tiles for {}s": "{} マスの光が {}秒",
         "Not learned": "未修得",
         "Cast  (Enter)": "唱える  （Enter）",
-        "Mana {} / {}": "MP {} / {}",
 
         // ---- journal
         "Quests": "クエスト",

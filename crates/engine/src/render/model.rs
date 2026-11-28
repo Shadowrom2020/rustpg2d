@@ -1,6 +1,6 @@
 //! Drawing 3D character models as 2D images. A pose (model, colours, gear, animation frame,
 //! facing) is rendered once off screen: the skinned model softly lit (a warm sun from the
-//! north-west over a cool sky, like the pre-rendered props), the held items and a carried prop as pictures at its hands, from an orthographic
+//! north-west over a cool sky, like the pre-rendered props), the held items' models at its hands and a carried prop's model in front, from an orthographic
 //! camera looking down 30° (portraits 20°), at the figures' pixel density (2 image pixels per world pixel); then a
 //! dark outline is added while it is copied into an atlas page. The world draws that image like a
 //! sprite, so depth sorting, lights, tints and the UI work as for any picture. Pages fill lazily;
@@ -41,8 +41,10 @@ pub const ATLAS_MB: std::ops::RangeInclusive<u32> = 8..=128;
 pub fn atlas_pages(mb: u32) -> usize {
     (mb.clamp(*ATLAS_MB.start(), *ATLAS_MB.end()) / PAGE_MB) as usize
 }
-/// Draw-call capacity the game and editor windows ask for: a model is one draw (up to about
-/// 32k vertices and 30k triangles; generated models are kept near 5k triangles).
+/// The largest model the checks accept for one draw (up to about 32k vertices and 30k triangles;
+/// generated models are kept near 5k triangles): a bigger one is reported ([`oversize`]). (The
+/// draw-call capacity macroquad's windows were asked for until 0.35; `gfx` takes a mesh of up to
+/// 65535 vertices in one draw.)
 pub const DRAW_VERTICES: usize = 32_768;
 pub const DRAW_INDICES: usize = 98_304;
 /// New poses rendered per frame at most (the rest wait a frame, drawn from a nearby pose).
@@ -908,6 +910,7 @@ impl Models {
         let anim = if req.bust { "@bust" } else { req.anim };
         let part_ids = parts_of(db, &req.look.model, req.look, req.gear);
         let parts: Vec<&Loaded> = part_ids.iter().filter_map(|id| self.loaded.get(id)).collect();
+        let carried = crate::hands::carried_model(db, &req.gear.carrying).and_then(|id| self.loaded.get(&id));
         let key = PoseKey { model: req.look.model.clone(), colors: hash(&req.look.colors), gear: hash(req.gear), parts: hash(&part_ids), anim: anim.to_string(), frame, facing: req.facing as u8, turn: if req.bust { 0 } else { req.turn } };
         let mut c = self.cache.borrow_mut();
         if let Some(cell) = c.poses.get(&key).cloned() {
@@ -924,7 +927,7 @@ impl Models {
         }
         c.renders += 1;
         c.renders_total += 1;
-        let cell = render(&mut c, l, &parts, &self.items, db, req, clip_name.as_deref(), time);
+        let cell = render(&mut c, l, &parts, carried, &self.items, db, req, clip_name.as_deref(), time);
         c.poses.insert(key, cell.clone());
         Some(cell)
     }
@@ -1537,9 +1540,10 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     Some(t)
 }
 
-/// Renders one pose into the atlas.
+/// Renders one pose into the atlas. `carried`: the model of the prop the figure carries
+/// ([`crate::hands::carried_model`]).
 #[allow(clippy::too_many_arguments)]
-fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Cell {
+fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &HashMap<String, ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Cell {
     let (w, h) = if req.bust { (BUST, BUST) } else { l.frame };
     let clip_ref = clip.and_then(|n| l.model.clip(n));
     let world = l.model.pose(clip_ref, time);
@@ -1633,7 +1637,7 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, 
     };
     let hands3 = [hand(&l.hands[0]), hand(&l.hands[1])];
     let eq = req.gear.equipment();
-    // (A carried prop has no item model: it is held, not shown.)
+    // (A carried prop is no item: it is put in front of the body below.)
     let layers: Vec<InHand> = if req.bust { Vec::new() } else { crate::hands::in_hands(db, &eq, &req.gear.carrying, None).into_iter().filter(|h| !h.carried).collect() };
     // Held items, placed (not drawn yet): their models shaded on the hand; with their far tips.
     let mut held: Vec<(Mesh, String, Vec3)> = Vec::new();
@@ -1710,6 +1714,14 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, 
         let out = turn.transform_vector3(m.transform_vector3(bb.out)).normalize_or(-Vec3::Z);
         let (mesh, far) = placed_item(spec, mesh, anchor, up, out, spec.size * PX / l.ppu);
         held.push((mesh, req.gear.back.clone().unwrap_or_default(), far));
+    }
+    // A carried prop: its own model, at the figure's scale as it stands on the map, upright in
+    // front of the chest between the hands, turned with the figure (the clip's own turn left
+    // out: that one only puts the figure's front where `facing` says).
+    if let Some(p) = carried.filter(|_| !req.bust) {
+        let face = Mat4::from_rotation_y(facing_yaw(req.facing) + extra);
+        let (mesh, middle) = carried_prop(p, l, &vertices, &hands3, face);
+        held.push((mesh, req.gear.carrying.clone(), middle));
     }
     // The frame: the standard one, grown by whatever sticks out of it (a spear, a swung arm),
     // in steps of 8 pixels and at most one and a half figures each way.
@@ -1835,6 +1847,48 @@ fn page_camera(rt: &RenderTarget) -> Camera2D {
     cam.zoom.y = -cam.zoom.y;
     cam.render_target = Some(rt.clone());
     cam
+}
+
+/// The longest side of a carried prop, in parts of the figure's height.
+const ARMFUL: f32 = 0.36;
+
+/// A carried prop's model `p` placed in figure `l`'s pose (posed vertices `body`, grip points of
+/// the hands `hands`, the figure's front turn `face`): as large as it stands on the map beside the
+/// figure (at most an [`ARMFUL`]), its middle a little above the hands (its bottom no lower than the knees),
+/// its back against the front of the chest, its front the figure's front. With its middle.
+fn carried_prop(p: &Loaded, l: &Loaded, body: &[Vertex], hands: &[Option<(Vec3, Vec3, Vec3)>; 2], face: Mat4) -> (Mesh, Vec3) {
+    let world = p.model.pose(None, 0.0);
+    let mut points = Vec::new();
+    p.model.skin(&world, &mut points);
+    let (lo, hi) = points.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (q, _)| (lo.min(*q), hi.max(*q)));
+    // Prop units into the figure's: both as large as their definitions draw them on the map, but
+    // no side longer than an armful (a crate as large as the figure would hide it).
+    let longest = (hi - lo).max_element().max(1e-3);
+    let k = (p.ppu / l.ppu).min(ARMFUL * l.height / longest);
+    let (size, mid) = ((hi - lo) * k, (lo + hi) / 2.0);
+    let front = face.transform_vector3(Vec3::Z);
+    // The hands' height (hanging at the sides while walking, a little lower or higher).
+    let hand_y = match (hands[0], hands[1]) {
+        (Some(a), Some(b)) => (a.0.y + b.0.y) / 2.0,
+        (a, b) => a.or(b).map_or(l.height * 0.45, |h| h.0.y),
+    };
+    let y = (hand_y + l.height * 0.06).max(size.y / 2.0 + l.height * 0.15);
+    // The front of the chest: the body's points between the hands and the shoulders (the arms
+    // hang below that band, so a swing doesn't push the prop about).
+    let band = (hand_y + l.height * 0.08)..(l.height * 0.8);
+    let chest = body.iter().filter(|v| band.contains(&v.position.y)).map(|v| v.position.dot(front)).fold(f32::MIN, f32::max);
+    let chest = if chest > f32::MIN { chest } else { l.height * 0.12 };
+    let centre = front * (chest + size.z / 2.0) + Vec3::Y * y;
+    let place = |q: Vec3| centre + face.transform_vector3((q - mid) * k);
+    let vertices = points
+        .iter()
+        .zip(&p.model.vertices)
+        .map(|((q, n), v)| {
+            let n = face.transform_vector3(*n);
+            Vertex { position: place(*q), uv: v.uv, color: [255; 4], normal: vec4(n.x, n.y, n.z, 0.0) }
+        })
+        .collect();
+    (Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, &Appearance::default(), None) }, centre)
 }
 
 /// An item's model as a mesh in the pose: its hold point at `anchor`, its handle along `to_axis`

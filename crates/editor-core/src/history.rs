@@ -4,7 +4,7 @@
 //! everything (a project's definitions are megabytes): the lists that changed, and of a list in
 //! which one definition changed only that one. Typing into the same text field is one step. Renames rewrite maps and scripts on disk as well, so their steps
 //! undo by renaming back instead of restoring a snapshot. Map edits keep their own history
-//! (`doc.rs`); Ctrl+Z / Ctrl+Y follow the open mode.
+//! (`doc.rs`); `timeline.rs` makes both one history that Ctrl+Z / Ctrl+Y take back in order.
 
 use std::path::PathBuf;
 

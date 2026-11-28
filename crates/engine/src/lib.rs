@@ -7,7 +7,6 @@ pub mod classes;
 pub mod diseases;
 pub mod audio;
 pub mod crafting;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod decor;
 pub mod defs;
 pub mod dialog_codes;
@@ -41,12 +40,11 @@ pub mod imageio;
 pub mod inventory;
 pub mod item_category;
 pub mod lang;
-// Asset library, old-project migration and game export: editor features (zip), not in the web game.
+// Asset library and game export: editor features (zip), not in the web game.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod library;
 pub mod macsign;
 pub mod map;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod model;
 pub mod path;
 pub mod pack;
@@ -73,7 +71,6 @@ pub mod visual;
 pub mod settings;
 pub mod skills;
 pub mod srd;
-#[cfg(not(target_arch = "wasm32"))]
 #[cfg(not(target_arch = "wasm32"))]
 pub mod starter_pack;
 #[cfg(not(target_arch = "wasm32"))]

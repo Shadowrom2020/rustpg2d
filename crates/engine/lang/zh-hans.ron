@@ -260,7 +260,6 @@
         "Out of {}!": "{} 用完了！",
         "+{} HP": "+{} 生命",
         "{} HP": "{} 生命",
-        "+{} mana": "+{} 法力",
         "Level {}!": "升到 {} 级！",
         "Level {}!  {}": "升到 {} 级！  {}",
 
@@ -283,9 +282,6 @@
         "{} learned {}.": "{} 学会了 {}。",
         "{} can't learn {}.": "{} 无法学习 {}。",
         "{} casts {}.": "{} 施放了 {}。",
-        "Mana    {} / {}": "法力    {} / {}",
-        "Spells  {}": "法术    {}",
-        "Spells  none (give it a scroll)": "法术    无（给它一张卷轴）",
         "{} stays here.": "{} 留在这里。",
         "{} is knocked out and limps home.": "{} 被击倒，一瘸一拐地回家了。",
         "{} heads home.": "{} 回家了。",
@@ -315,7 +311,6 @@
         // ---- healing, magic, skills
         "{} is for companions - none is here.": "{} 是给同伴用的 - 这里没有同伴。",
         "Cancelled": "已取消",
-        "Not enough mana": "法力不足",
         "Nothing happens.": "什么也没发生。",
         "{} +{} HP": "{} +{} 生命",
         "{}: heal whom?": "{}：治疗谁？",
@@ -328,11 +323,8 @@
         "{}: click a target  (right-click cancels, X: straight ahead)": "{}：点击目标  （右键取消，X：正前方）",
         "Magic": "魔法",
         "Spell cancelled": "法术已取消",
-        "Mana {} / {}   -   spells known: {}": "法力 {} / {}   -   已学法术：{}",
         "{key:up}/{key:down}: select   {key:confirm}: cast   1-8: put on the quick bar   {key:next_tab}: next tab   {key:spells} / {key:cancel}: close": "{key:up}/{key:down}：选择   {key:confirm}：施放   1-8：放到快捷栏   {key:next_tab}：下一页   {key:spells} / {key:cancel}：关闭",
         "No spells in this game.": "本游戏没有法术。",
-        "{} mana  -  quick slot {}": "{} 法力  -  快捷栏 {}",
-        "{} mana": "{} 法力",
         "  -  {}s cooldown": "  -  冷却 {} 秒",
         "Heals {} heart{}": "恢复 {0} 颗心",
         "Bolt: {} damage, {} tiles": "飞弹：{} 伤害，{} 格",
@@ -340,7 +332,6 @@
         "Light of {} tiles for {}s": "{} 格光照，持续 {} 秒",
         "Not learned": "未学会",
         "Cast  (Enter)": "施放  （Enter）",
-        "Mana {} / {}": "法力 {} / {}",
 
         // ---- journal
         "Quests": "任务",

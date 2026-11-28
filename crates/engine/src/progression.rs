@@ -1,7 +1,7 @@
 //! Experience and levels (optional per project, `ProjectConfig::progression`): defeated
 //! characters and completed quests give XP, levels follow the SRD 5.1's experience table, and
-//! every level raises the hero's hit points (a hit die: its average or a roll, plus CON), the
-//! mana (with magic) and the proficiency bonus. The hero's XP and level are in the save game
+//! every level raises the hero's hit points (a hit die: its average or a roll, plus CON) and the
+//! proficiency bonus. The hero's XP and level are in the save game
 //! (`WorldState::xp`, `WorldState::level`); the runtime part is `runtime/progression.rs`.
 
 use serde::{Deserialize, Serialize};
@@ -29,13 +29,11 @@ pub struct Progression {
     pub max_level: u32,
     /// How hit points grow per level.
     pub hit_points: HitPoints,
-    /// Max mana gained per level (with magic).
-    pub mana_per_level: u32,
 }
 
 impl Default for Progression {
     fn default() -> Self {
-        Progression { enabled: false, max_level: 20, hit_points: HitPoints::Average, mana_per_level: 2 }
+        Progression { enabled: false, max_level: 20, hit_points: HitPoints::Average }
     }
 }
 
@@ -153,6 +151,6 @@ mod tests {
         assert_eq!(p, Progression::default());
         assert!(!p.enabled);
         let old: Progression = ron::from_str("(enabled: true, base_xp: 60, growth: 1.4, max_level: 20, hp_per_level: 2, mana_per_level: 2)").unwrap();
-        assert_eq!((old.enabled, old.hit_points, old.mana_per_level), (true, HitPoints::Average, 2));
+        assert_eq!((old.enabled, old.hit_points, old.max_level), (true, HitPoints::Average, 20));
     }
 }

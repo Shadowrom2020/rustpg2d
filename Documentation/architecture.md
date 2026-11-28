@@ -620,11 +620,13 @@ What a character does is an `Anim` (`render/character.rs`: walk, idle, attack, h
 `paperdoll.rs` picks it (`player_anim`, `npc_anim`: attack phase, `RtEntity::hurt`, moving,
 breathing) and `Game::look` / `Models::look_of` say which model draws it: the look's model, else the
 mannequin (built into the engine,
-`models/mannequin*.glb`, unless the project has its own). Held items (`hands.rs`): an item's
-`HeldSprite` (picture, hold point, orientation mark) is laid onto a hand's `Grip` by `lay` (mirrored
-across the axis when it points left; carried props upright), two-handed things on `both_hands`;
-`held_with` turns a character's equipment (or the tool of its activity, or a carried prop) into
-`HeldLayer`s at given grips. An item with a 3D model (`ItemModel`) is drawn as that mesh instead: `render/model.rs`
+`models/mannequin*.glb`, unless the project has its own). Held items (`hands.rs`): `in_hands` says
+what is in which `Hand` (the weapon or the tool of an activity, the left hand's item, or a carried
+prop in both); an item is drawn only as its 3D model (`ItemModel`; without one it is held, not
+shown). A carried prop is drawn as its own model (`hands::carried_model`: its first state's) by
+`render/model.rs`'s `carried_prop`: upright in front of the chest at the hands' height, at its map
+size but no side longer than `ARMFUL` of the figure, turned with the figure's facing (not the
+clip's own turn); a prop drawn from a picture isn't shown. For items `render/model.rs`
 builds each hand's frame (grip point, thumb-side grip axis, forearm direction) and
 `model::hold_rotation` turns the item's handle direction and front onto it by its `HoldStyle`
 (*Grip*: grip axis and forearm; *Upright*: up and the facing; *Hang*: down and the facing; *Strap*:
@@ -916,8 +918,10 @@ ones with a message naming 0.35 (ROADMAP.md, 0.36.0). What the rules mean per fo
   reader refuses packs of a newer format instead of half-reading them. 0.35's asset packages,
   plugin files and starter library files are still read as packs.
 - **Saves**: `WorldState` fields all default; unknown fields are ignored, so a newer save loads in
-  an older game minus what it does not know. `SAVE_VERSION` (2 since 0.28) lets loading migrate:
-  a save below 2 gets the project's starting SRD scores and proficiencies.
+  an older game minus what it does not know. `SAVE_VERSION` (2 since 0.28) is written into every
+  save; nothing is migrated by it any more (a save below 2, of 0.27 or older, loads with what its
+  fields say). Prop frame offsets of saves from before named states are still read as the state
+  showing that frame (`PropDef::state_of_offset`).
 - **Libraries**: existing libraries only gain new ids from a changed starter set on their own
   (images that are pure extensions are replaced); changed assets arrive through *Update asset
   library*. Bump `STARTER_RULES` when the way starter sets are applied changes, and regenerate
@@ -1039,7 +1043,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   cut-scene in the Play tab from the playhead.
 - UI skins (`skin.rs`: `SkinDef` in `defs/skins.ron`, `ProjectConfig.skin` = the game's) are drawn
   by `runtime/skin.rs`, the one place window chrome comes from: `panel`, `dialog_box`, `name_box`,
-  `hud_frame`, `button_picture` / `button_fill`, `cursor`, `toast_box`, `bar` (HP, mana, XP) and
+  `hud_frame`, `button_picture` / `button_fill`, `cursor`, `toast_box`, `bar` (HP, spell slots, XP) and
   `text(kind, builtin)` for window texts. Every function takes the colour its place always used and
   returns it unchanged unless the skin sets that part, so the built-in look stays pixel for pixel
   (high contrast always draws the built-in look: `cur()` returns the empty skin then). `install`

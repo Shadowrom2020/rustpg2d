@@ -109,7 +109,9 @@ across map changes and in save games.
 - **Show emotion** / **Clear emotion**: an icon over a character's head (below).
 - **Bark (speech bubble)**: a short line over a character's head that doesn't stop play (below).
 - **Carry prop**: a character (or the player) carries a prop in both hands (empty = puts it
-  down); while carrying it holds nothing else and the player can't attack.
+  down); while carrying it holds nothing else and the player can't attack. A prop with a 3D model
+  is shown upright in front of the chest, turned with the figure (no side longer than about a
+  third of the figure); a prop drawn from a picture is carried but not shown.
 
 **Game state**
 - **Set flag**, **Set variable** (= or +=), **Give item**, **Take item**, **Heal player** (negative
@@ -266,7 +268,7 @@ lower chamber hides a miner's stash behind a loose stone (*Searched*, *Search fo
 
 **Magic**
 - **Learn spell** (only when the hero's class lists the spell), **Teach spell** (a party member
-  whose class lists it), **Add mana** (does nothing since spells use slots).
+  whose class lists it).
 - **Cast spell** (spell, target, free): the hero casts a spell outside a fight on *player* or a
   character on this map; with a slot unless *free* (a scroll, the story's casting: a priest's
   blessing). Story-only spells act only this way.

@@ -8,24 +8,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::defs::SpriteRef;
 
-/// Project settings for magic (`project.ron` `skills`; its old `enabled` and `start_points` of
-/// the skill tree are ignored, and so are `max_mana` and `mana_regen` since spells use slots).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// Project settings for magic (`project.ron` `skills`; what older versions wrote there besides
+/// `magic` (the skill tree's `enabled` and `start_points`, the mana of 0.29 and older:
+/// `max_mana`, `mana_regen`) is skipped when it is read).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct SkillSettings {
-    /// Magic: spells learned from items, cast with mana.
+    /// Magic: spells learned from items and scrolls (the Spells page of the character window,
+    /// for a hero without a spellcasting class too).
     pub magic: bool,
-    /// Mana at level 1.
-    pub max_mana: u32,
-    /// Mana regained per second.
-    pub mana_regen: f32,
-}
-
-impl Default for SkillSettings {
-    fn default() -> Self {
-        SkillSettings { magic: false, max_mana: 20, mana_regen: 0.5 }
-    }
 }
 
 impl SkillSettings {
@@ -43,16 +35,6 @@ pub struct SpellDef {
     pub description: String,
     #[serde(default)]
     pub icon: SpriteRef,
-    /// Mana spent per cast.
-    #[serde(default)]
-    pub mana: u32,
-    /// Seconds before it can be cast again.
-    #[serde(default)]
-    pub cooldown: f32,
-    /// Needs proficiency in this skill (an SRD skill such as `arcana`, or a tool) to be learned
-    /// and cast ("" = no requirement).
-    #[serde(default)]
-    pub skill: String,
     /// The SRD spell level: 0 = a cantrip, 1-9 (until 0.29 the skill tree's level, unused).
     #[serde(default)]
     pub level: u32,
@@ -455,15 +437,12 @@ pub fn dice_at(by_level: &[(u32, String)], level: u32) -> Option<&str> {
 }
 
 impl SpellDef {
-    pub fn new(id: &str, name: &str, description: &str, icon: SpriteRef, mana: u32, cooldown: f32) -> Self {
+    pub fn new(id: &str, name: &str, description: &str, icon: SpriteRef) -> Self {
         SpellDef {
             id: id.into(),
             name: name.into(),
             description: description.into(),
             icon,
-            mana,
-            cooldown,
-            skill: String::new(),
             level: 0,
             school: String::new(),
             casting: SpellCast::Action,
@@ -485,7 +464,7 @@ impl SpellDef {
 
     /// The editor's "+ New" value: a level 1 spell of an action.
     pub fn fresh(id: &str) -> Self {
-        let mut d = SpellDef::new(id, "New spell", "", SpriteRef::default(), 0, 0.0);
+        let mut d = SpellDef::new(id, "New spell", "", SpriteRef::default());
         d.level = 1;
         d.components = "V, S".into();
         d.duration = "Instantaneous".into();
@@ -516,10 +495,6 @@ impl SpellDef {
 
     pub fn offensive(&self) -> bool {
         self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. }))
-    }
-    pub fn requires(mut self, skill: &str) -> Self {
-        self.skill = skill.into();
-        self
     }
 }
 
@@ -564,9 +539,8 @@ mod tests {
 
     #[test]
     fn old_skill_settings_still_load() {
-        let s: SkillSettings = ron::from_str("(enabled: true, magic: true, start_points: 3, max_mana: 30)").unwrap();
-        assert!(s.magic_on());
-        assert_eq!(s.max_mana, 30);
+        let s: SkillSettings = ron::from_str("(enabled: true, magic: true, start_points: 3, max_mana: 30, mana_regen: 0.5)").unwrap();
+        assert_eq!(s, SkillSettings { magic: true });
     }
 
     #[test]

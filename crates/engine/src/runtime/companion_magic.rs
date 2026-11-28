@@ -3,18 +3,12 @@
 //! it) under the SRD's rule (only a class whose list has the spell learns it: a known caster adds
 //! it, a wizard copies it into its spellbook), and spells told to other characters for the story
 //! (`WorldState::npc_spells`, what `npc_knows_spell` reads). Party members cast in fights when
-//! the player plays their turns; the AI's casting is 0.32. (Until 0.29 companions healed from
-//! their own mana in real time.)
+//! the player plays their turns; the AI's casting is 0.32.
 
 use super::turns::Who;
 use super::Game;
 
 impl Game {
-    /// Mana went with the SRD's spell slots (0.30): no character has any.
-    pub(super) fn npc_max_mana(&self, _i: usize) -> f32 {
-        0.0
-    }
-
     /// Where character `i` is placed: the key of its story spells.
     fn spell_key(&self, i: usize) -> (String, u32) {
         let e = &self.loaded.entities[i];

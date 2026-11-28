@@ -8,8 +8,9 @@
 //! answered through a oneshot; only long operations (running the game for a play-test) finish on
 //! the tokio side (`play.rs`), and screenshots are taken after the next frame was drawn
 //! ([`Workspace::mcp_answer_shots`]). `tools.rs` is the catalogue the agent sees, `watcher.rs`
-//! reloads project files other programs (an agent's own file tools) change on disk, `ui.rs` the
-//! *Assets › AI agent server…* window.
+//! reloads project files other programs (an agent's own file tools) change on disk. The window's
+//! *AI agents* page is the studio's `agentspage.rs`; without a window `--headless … --mcp PORT`
+//! serves it.
 
 pub mod exec;
 pub mod exec_defs;

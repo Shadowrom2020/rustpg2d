@@ -5,7 +5,6 @@ use gfx::prelude::*;
 
 use super::Game;
 use crate::defs::{EquipSlot, Weapon};
-use crate::inventory::ItemStack;
 
 /// Player stats shown on the character sheet.
 pub(super) struct Stats {
@@ -201,14 +200,6 @@ impl Game {
             cooldown: w.cooldown,
             reach: w.ranged.as_ref().map_or(w.reach, |r| r.range),
             ranged: w.ranged.is_some(),
-        }
-    }
-
-    /// Old saves referenced the equipped weapon by id; move it into the weapon slot.
-    pub(super) fn migrate_equipment(&mut self) {
-        let id = std::mem::take(&mut self.world.equipped);
-        if !id.is_empty() && self.world.equipment.weapon.is_none() && self.world.inventory.remove(&id, 1) == 1 {
-            self.world.equipment.weapon = Some(ItemStack::new(&id, 1));
         }
     }
 

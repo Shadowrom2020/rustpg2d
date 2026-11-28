@@ -532,6 +532,8 @@ the removals "without asking" and the 0.35 to 0.36 conversion are still to do.
 
 2026-11-28 (second half): both lists of part 11 are done (the conversions and the rust2d adoption; no 0.35 to 0.36 conversion was needed). Follow-up, not done: `SpellDef.mana` / `cooldown` / `skill`, `RaceDef` `max_hp` / `speed` / `defense`, `SkillSettings.max_mana` / `mana_regen`; `upgrade_states` / `upgrade_instance` and `OnUnlock::Open`; the deprecated script functions `apply_effect` and `skill()`; `SAVE_VERSION` below 2, the old inventory map reader, `migrate_equipment` in `state.rs`.
 
+2026-11-28 (third): the follow-up is done (ROADMAP part 11, third Progress paragraph) except `RaceDef` `max_hp` / `speed` / `defense`, kept: a rule still reads them and the goblin, orc and troll races set them; the maintainer decides. `apply_effect` and `skill()` stay on purpose. A carried prop is drawn as its model.
+
 The list for the maintainer is written (2026-11-28: ROADMAP part 11, *For the maintainer's
 word*). Nothing is removed: the rest of this task waits for the maintainer.
 

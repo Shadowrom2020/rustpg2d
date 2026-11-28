@@ -1,5 +1,5 @@
 //! Experience and levels at runtime: XP for defeated characters and completed quests,
-//! level-ups (SRD hit points, mana) and the numbers the HUD and the character window
+//! level-ups (SRD hit points) and the numbers the HUD and the character window
 //! show. The settings and the level math are in [`crate::progression`].
 
 use super::Game;
@@ -72,7 +72,7 @@ impl Game {
     }
 
     /// Adds (negative: removes) experience and raises the level as far as it reaches; every
-    /// level gives max HP (healed by as much) and mana, with one message each.
+    /// level gives max HP (healed by as much), with one message each.
     /// Losing experience never lowers the level.
     pub(super) fn give_xp(&mut self, n: i64) {
         if !self.progression_on() || n == 0 {
@@ -114,13 +114,13 @@ impl Game {
         let con = self.world.abilities.modifier(crate::srd::Ability::Con);
         let per_level = self.player_race().map_or(0, |r| r.hp_per_level) + self.hero_traits().map_or(0, |t| t.hp_per_level);
         // Script hook: what the level gives can change.
-        let (mut hp_gain, mut mana_gain) = ((die + con).max(1) + per_level, p.mana_per_level);
+        let mut hp_gain = (die + con).max(1) + per_level;
         if self.hooked("level_up") {
             use crate::hooks::{int, map};
             let level = self.world.level as i64;
-            let m = self.hook("level_up", map([("level", level.into()), ("hp", (hp_gain as i64).into()), ("mana", (mana_gain as i64).into())]));
+            // (`mana` stays in the map for scripts of 0.29 and older: always 0, spells use slots.)
+            let m = self.hook("level_up", map([("level", level.into()), ("hp", (hp_gain as i64).into()), ("mana", 0i64.into())]));
             hp_gain = int(&m, "hp", hp_gain as i64) as i32;
-            mana_gain = int(&m, "mana", mana_gain as i64).max(0) as u32;
         }
         // (A hook's gain: the die part that gives it, so the max HP follows.)
         self.world.hp_rolls.push(hp_gain - per_level - con);
@@ -134,7 +134,6 @@ impl Game {
             self.world.player_hp = Some((hp + hp_gain).clamp(1, max));
             gains.push(format!("{:+} HP", hp_gain));
         }
-        let _ = mana_gain;
         let msg = if gains.is_empty() { format!("Level {}!", self.world.level) } else { format!("Level {}!  {}", self.world.level, gains.join(", ")) };
         self.ui.toast(msg);
         // A class: the level's choices wait for the level-up window; its features count now.

@@ -7,8 +7,5 @@ xtask-dist = "run --quiet --package xtask --features dist -- dist"
 # The web game runner: `cargo build --release --target wasm32-unknown-unknown -p rustpg2d-game`, then this.
 xtask-web = "run --quiet --release --package xtask --features web -- web"
 
-# The web game: macroquad's JS loader (mq_js_bundle.js) provides the functions miniquad /
-# quad-snd declare in `extern` blocks; current Rust no longer leaves undefined symbols to the
-# loader by default for this target.
-[target.wasm32-unknown-unknown]
-rustflags = ["-C", "link-arg=--allow-undefined"]
+# (The web game needs no linker flags: wasm-bindgen's imports are declared with their module, so
+# nothing is left undefined. Until 0.35 macroquad's JS loader needed `--allow-undefined` here.)

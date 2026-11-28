@@ -34,35 +34,11 @@ impl ItemStack {
 /// Fixed number of slots, each empty or holding one stack.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(from = "InventoryRepr")]
 pub struct Inventory {
     pub slots: Vec<Option<ItemStack>>,
     /// Max stack size per item id (not saved; installed from the item definitions).
     #[serde(skip)]
     limits: Arc<HashMap<String, u32>>,
-}
-
-/// Accepts the current format and the old `{ item: count }` map from earlier saves.
-#[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(untagged)]
-enum InventoryRepr {
-    Slots { slots: Vec<Option<ItemStack>> },
-    Legacy(BTreeMap<String, u32>),
-}
-
-impl From<InventoryRepr> for Inventory {
-    fn from(r: InventoryRepr) -> Self {
-        match r {
-            InventoryRepr::Slots { slots } => Inventory { slots, limits: Arc::default() },
-            InventoryRepr::Legacy(map) => {
-                let slots = map.into_iter().filter(|(_, n)| *n > 0).map(|(item, count)| Some(ItemStack::new(&item, count))).collect();
-                let mut inv = Inventory { slots, limits: Arc::default() };
-                inv.resize(DEFAULT_CAPACITY);
-                inv
-            }
-        }
-    }
 }
 
 impl Default for Inventory {
@@ -409,10 +385,9 @@ mod tests {
     }
 
     #[test]
-    fn reads_legacy_and_current_saves() {
-        let legacy: Inventory = ron::from_str(r#"{"key": 1, "coin": 30}"#).unwrap();
-        assert_eq!(legacy.count("coin"), 30);
-        assert_eq!(legacy.capacity(), DEFAULT_CAPACITY);
+    fn reads_saves() {
+        // The `{ item: count }` map of 0.11's saves isn't read any more.
+        assert!(ron::from_str::<Inventory>(r#"{"key": 1, "coin": 30}"#).is_err());
         let mut inv = Inventory::new(3);
         inv.add("bow", 1);
         let back: Inventory = ron::from_str(&ron::to_string(&inv).unwrap()).unwrap();

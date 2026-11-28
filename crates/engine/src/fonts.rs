@@ -1,7 +1,8 @@
 //! Project fonts: [`FontDef`] (`defs/fonts.ron`: a TTF / OTF file under `fonts/` with its
 //! pixel size and licence) and [`FontRoles`] (`ProjectConfig::fonts`: which font the dialogs,
 //! windows, HUD and title screen use, and the fallbacks tried per character). Without fonts the
-//! game draws with macroquad's built-in ProggyClean, which has Latin-1 only ([`builtin_covers`]).
+//! game draws with the built-in ProggyClean (`gfx`'s, as macroquad's was), which has Latin-1 only
+//! ([`builtin_covers`]).
 //! `runtime/text.rs` draws with them; the editor's problem check asks [`Coverage`].
 
 use std::collections::BTreeSet;
@@ -172,7 +173,7 @@ impl FontRoles {
     }
 }
 
-/// Whether macroquad's built-in font (ProggyClean) has a glyph for `c`: Latin-1 and the euro sign.
+/// Whether the built-in font (ProggyClean) has a glyph for `c`: Latin-1 and the euro sign.
 pub fn builtin_covers(c: char) -> bool {
     matches!(c as u32, 0x20..=0x7e | 0xa0..=0xff | 0x20ac)
 }

@@ -15,7 +15,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ("Talking", "Dialog Choice Mood Emote ClearEmote Bark Carry InputNumber InputText"),
     (
         "Game state",
-        "SetFlag SetVar GiveItem TakeItem GiveMoney TakeMoney Heal HealCharacter GiveXp Quest UnlockAchievement ChangeStanding SetFaction If Parallel Wait Emit RunScript CallCommon StartTimer StopTimer Autosave Sleep Fall Nourish AddMana",
+        "SetFlag SetVar GiveItem TakeItem GiveMoney TakeMoney Heal HealCharacter GiveXp Quest UnlockAchievement ChangeStanding SetFaction If Parallel Wait Emit RunScript CallCommon StartTimer StopTimer Autosave Sleep Fall Nourish",
     ),
     (
         "Entities and the world",

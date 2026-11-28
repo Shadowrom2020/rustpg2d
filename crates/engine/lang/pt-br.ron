@@ -259,7 +259,6 @@
         "Out of {}!": "Sem {}!",
         "+{} HP": "+{} PV",
         "{} HP": "{} PV",
-        "+{} mana": "+{} mana",
         "Level {}!": "Nível {}!",
         "Level {}!  {}": "Nível {}!  {}",
 
@@ -282,9 +281,6 @@
         "{} learned {}.": "{} aprendeu {}.",
         "{} can't learn {}.": "{} não pode aprender {}.",
         "{} casts {}.": "{} lança {}.",
-        "Mana    {} / {}": "Mana    {} / {}",
-        "Spells  {}": "Magias  {}",
-        "Spells  none (give it a scroll)": "Magias  nenhuma (dê um pergaminho)",
         "{} stays here.": "{} fica aqui.",
         "{} is knocked out and limps home.": "{} desmaiou e volta mancando para casa.",
         "{} heads home.": "{} volta para casa.",
@@ -314,7 +310,6 @@
         // ---- healing, magic, skills
         "{} is for companions - none is here.": "{} é para companheiros - nenhum está aqui.",
         "Cancelled": "Cancelado",
-        "Not enough mana": "Mana insuficiente",
         "Nothing happens.": "Nada acontece.",
         "{} +{} HP": "{} +{} PV",
         "{}: heal whom?": "{}: curar quem?",
@@ -327,11 +322,8 @@
         "{}: click a target  (right-click cancels, X: straight ahead)": "{}: clique num alvo  (botão direito cancela, X: em frente)",
         "Magic": "Magia",
         "Spell cancelled": "Magia cancelada",
-        "Mana {} / {}   -   spells known: {}": "Mana {} / {}   -   magias conhecidas: {}",
         "{key:up}/{key:down}: select   {key:confirm}: cast   1-8: put on the quick bar   {key:next_tab}: next tab   {key:spells} / {key:cancel}: close": "{key:up}/{key:down}: escolher   {key:confirm}: lançar   1-8: pôr na barra rápida   {key:next_tab}: próxima aba   {key:spells} / {key:cancel}: fechar",
         "No spells in this game.": "Não há magias neste jogo.",
-        "{} mana  -  quick slot {}": "{} mana  -  espaço rápido {}",
-        "{} mana": "{} mana",
         "  -  {}s cooldown": "  -  recarga {}s",
         "Heals {} heart{}": "Cura {0} coração(ões)",
         "Bolt: {} damage, {} tiles": "Projétil: {} de dano, {} casas",
@@ -339,7 +331,6 @@
         "Light of {} tiles for {}s": "Luz de {} casas por {}s",
         "Not learned": "Não aprendida",
         "Cast  (Enter)": "Lançar  (Enter)",
-        "Mana {} / {}": "Mana {} / {}",
 
         // ---- journal
         "Quests": "Missões",

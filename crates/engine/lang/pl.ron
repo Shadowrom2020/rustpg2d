@@ -260,7 +260,6 @@
         "Out of {}!": "Brak {}!",
         "+{} HP": "+{} PŻ",
         "{} HP": "{} PŻ",
-        "+{} mana": "+{} many",
         "Level {}!": "Poziom {}!",
         "Level {}!  {}": "Poziom {}!  {}",
 
@@ -283,9 +282,6 @@
         "{} learned {}.": "{} nauczył(a) się: {}.",
         "{} can't learn {}.": "{} nie może się nauczyć: {}.",
         "{} casts {}.": "{} rzuca {}.",
-        "Mana    {} / {}": "Mana    {} / {}",
-        "Spells  {}": "Zaklęcia {}",
-        "Spells  none (give it a scroll)": "Zaklęcia brak (daj zwój)",
         "{} stays here.": "{} zostaje tutaj.",
         "{} is knocked out and limps home.": "{} traci przytomność i kuśtyka do domu.",
         "{} heads home.": "{} wraca do domu.",
@@ -315,7 +311,6 @@
         // ---- healing, magic, skills
         "{} is for companions - none is here.": "{} jest dla towarzyszy - nikogo tu nie ma.",
         "Cancelled": "Anulowano",
-        "Not enough mana": "Za mało many",
         "Nothing happens.": "Nic się nie dzieje.",
         "{} +{} HP": "{} +{} PŻ",
         "{}: heal whom?": "{}: kogo uleczyć?",
@@ -328,11 +323,8 @@
         "{}: click a target  (right-click cancels, X: straight ahead)": "{}: kliknij cel  (prawy przycisk anuluje, X: na wprost)",
         "Magic": "Magia",
         "Spell cancelled": "Zaklęcie anulowane",
-        "Mana {} / {}   -   spells known: {}": "Mana {} / {}   -   znane zaklęcia: {}",
         "{key:up}/{key:down}: select   {key:confirm}: cast   1-8: put on the quick bar   {key:next_tab}: next tab   {key:spells} / {key:cancel}: close": "{key:up}/{key:down}: wybierz   {key:confirm}: rzuć   1-8: na pasek   {key:next_tab}: następna karta   {key:spells} / {key:cancel}: zamknij",
         "No spells in this game.": "W tej grze nie ma zaklęć.",
-        "{} mana  -  quick slot {}": "{} many  -  szybki slot {}",
-        "{} mana": "{} many",
         "  -  {}s cooldown": "  -  odnowienie {}s",
         "Heals {} heart{}": "Leczy serca: {0}",
         "Bolt: {} damage, {} tiles": "Pocisk: {} obrażeń, {} pól",
@@ -340,7 +332,6 @@
         "Light of {} tiles for {}s": "Światło na {} pól przez {}s",
         "Not learned": "Nienauczone",
         "Cast  (Enter)": "Rzuć  (Enter)",
-        "Mana {} / {}": "Mana {} / {}",
 
         // ---- journal
         "Quests": "Zadania",

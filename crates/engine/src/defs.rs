@@ -1308,8 +1308,9 @@ pub enum OnUnlock {
     Nothing,
     /// The prop disappears (gates, rubble, ...).
     Disappear,
-    /// Legacy: switches to a frame offset and stops blocking movement. Converted to
-    /// [`OnUnlock::ToState`] when definitions and maps are loaded (if a matching state exists).
+    /// From before named states: shows the prop's picture `frame` frames further on and stops
+    /// blocking movement. Files of 0.35 use [`OnUnlock::ToState`]; this stays read (the variants
+    /// are stored by their place in maps) and works as it did.
     Open { frame: u32 },
     /// Switches the prop to one of its states (sprite + whether it blocks movement).
     ToState { state: String },
@@ -1392,7 +1393,8 @@ pub struct ContainerSpec {
     /// Message shown when the conditions don't hold.
     #[serde(default)]
     pub locked_text: String,
-    /// Legacy frame offset set the first time it is opened (converted to `open_state`).
+    /// From before named states: the frame offset shown the first time it is opened (0 = none;
+    /// `open_state` names the state instead).
     #[serde(default)]
     pub open_frame: u32,
     /// State the prop switches to the first time it is opened ("" = no change).
@@ -1915,51 +1917,8 @@ impl PropDef {
             None => (&self.sprite, self.solid),
         }
     }
-    /// The state whose sprite is the default sprite shifted by `offset` frames (old frame
-    /// offsets); created as `name` if there is none.
-    fn state_for_offset(&mut self, offset: u32, name: &str, solid: bool) -> String {
-        let sprite = SpriteRef { frame: self.sprite.frame + offset, ..self.sprite.clone() };
-        if offset == 0 {
-            return self.default_state.clone();
-        }
-        if let Some(s) = self.states.iter().find(|s| s.sprite == sprite) {
-            return s.name.clone();
-        }
-        let mut n = name.to_string();
-        let mut k = 2;
-        while self.state_index(&n).is_some() {
-            n = format!("{name}_{k}");
-            k += 1;
-        }
-        self.states.push(PropState { name: n.clone(), sprite, solid, light: None, model: String::new() });
-        n
-    }
-    /// Converts the legacy frame offsets of the lock / container to named states.
-    pub fn upgrade_states(&mut self) {
-        let lock_offset = match self.lock.as_ref().map(|l| &l.on_unlock) {
-            Some(OnUnlock::Open { frame }) => Some(*frame),
-            _ => None,
-        };
-        if let Some(off) = lock_offset {
-            if self.states.is_empty() && self.default_state == default_state_name() {
-                self.default_state = "closed".into();
-            }
-            let st = self.state_for_offset(off, "open", false);
-            self.lock.as_mut().unwrap().on_unlock = OnUnlock::ToState { state: st };
-        }
-        let open_frame = self.container.as_ref().map_or(0, |c| c.open_frame);
-        if open_frame > 0 && self.container.as_ref().is_some_and(|c| c.open_state.is_empty()) {
-            if self.states.is_empty() && self.default_state == default_state_name() {
-                self.default_state = "closed".into();
-            }
-            let solid = self.solid;
-            let st = self.state_for_offset(open_frame, "open", solid);
-            let c = self.container.as_mut().unwrap();
-            c.open_state = st;
-            c.open_frame = 0;
-        }
-    }
-    /// The state a legacy frame offset of an instance refers to (if any).
+    /// The state a frame offset refers to (if any): saves from before named states kept a
+    /// prop's frame offset instead of its state.
     pub fn state_of_offset(&self, offset: u32) -> Option<String> {
         if offset == 0 {
             return Some(self.default_state.clone());
@@ -2090,12 +2049,6 @@ pub struct CharacterDef {
     /// Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub moods: std::collections::BTreeMap<String, SpriteRef>,
-    /// As a companion: its mana for spells it learns (0 = it can't learn any).
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub max_mana: u32,
-    /// Mana it regains per second.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
-    pub mana_regen: f32,
     /// Its SRD stat block (abilities, armor class, hit points, attacks, challenge; `None` = none):
     /// fights use it; scripts read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2148,8 +2101,6 @@ impl Default for CharacterDef {
             gear_locked: false,
             portrait: SpriteRef::default(),
             moods: Default::default(),
-            max_mana: 0,
-            mana_regen: 0.0,
             stats: None,
             class: None,
             level: 0,
@@ -2612,40 +2563,6 @@ impl Database {
             return None;
         }
         e.shop.as_ref().or_else(|| self.character(&e.def).and_then(|d| d.shop.as_ref()))
-    }
-
-    /// Converts legacy frame offsets in all prop definitions to named states.
-    pub fn upgrade_prop_states(&mut self) {
-        for d in &mut self.props {
-            d.upgrade_states();
-        }
-    }
-
-    /// Converts a placed prop's legacy frame offsets (start frame, lock, container) to the
-    /// definition's named states, where one matches.
-    pub fn upgrade_instance(&self, e: &mut crate::entity::EntityInstance) {
-        let Some(d) = (e.kind == EntityKind::Prop).then(|| self.prop(&e.def)).flatten() else { return };
-        if e.frame > 0 && e.state.is_empty() {
-            if let Some(st) = d.state_of_offset(e.frame) {
-                e.state = st;
-                e.frame = 0;
-            }
-        }
-        if let Some(l) = &mut e.lock {
-            if let OnUnlock::Open { frame } = l.on_unlock {
-                if let Some(st) = d.state_of_offset(frame) {
-                    l.on_unlock = OnUnlock::ToState { state: st };
-                }
-            }
-        }
-        if let Some(c) = &mut e.container {
-            if c.open_frame > 0 && c.open_state.is_empty() {
-                if let Some(st) = d.state_of_offset(c.open_frame) {
-                    c.open_state = st;
-                    c.open_frame = 0;
-                }
-            }
-        }
     }
 
     /// The lock of a placed entity: its own override, else the prop definition's.
@@ -3245,46 +3162,25 @@ mod tests {
     }
 
     #[test]
-    fn prop_states_and_legacy_offsets() {
-        // A gate saved with the old frame-offset lock and a chest with an open frame.
-        let mut gate: PropDef = ron::from_str(
-            r#"(id: "gate", name: "Gate", sprite: (sheet: "props", frame: 3), solid: true,
+    fn prop_states_and_frame_offsets() {
+        // A gate with a closed and an open state (as 0.35 writes it); a lock of the frame-offset
+        // kind (`Open`, before named states) is read as it is: nothing converts it any more.
+        let gate: PropDef = ron::from_str(
+            r#"(id: "gate", name: "Gate", sprite: (sheet: "props", frame: 3), solid: true, default_state: "closed",
+                states: [(name: "open", sprite: (sheet: "props", frame: 15), solid: false)],
                 lock: Some((key: "key", on_unlock: Open(frame: 12))))"#,
         )
         .unwrap();
-        assert_eq!(gate.state_names(), vec!["default"]);
-        gate.upgrade_states();
         assert_eq!(gate.state_names(), vec!["closed", "open"]);
-        assert_eq!(gate.lock.as_ref().unwrap().on_unlock, OnUnlock::ToState { state: "open".into() });
+        assert_eq!(gate.lock.as_ref().unwrap().on_unlock, OnUnlock::Open { frame: 12 });
         let (sprite, solid) = gate.state_look(1);
         assert_eq!((sprite.frame, solid), (15, false));
         assert!(gate.state_look(0).1);
         assert_eq!(gate.state_index(""), Some(0));
+        // A save from before named states names a frame offset: the state that shows it.
         assert_eq!(gate.state_of_offset(12).as_deref(), Some("open"));
+        assert_eq!(gate.state_of_offset(0).as_deref(), Some("closed"));
         assert_eq!(gate.state_of_offset(5), None);
-        // Upgrading twice changes nothing.
-        let once = gate.clone();
-        gate.upgrade_states();
-        assert_eq!(gate, once);
-
-        let mut chest: PropDef = ron::from_str(
-            r#"(id: "chest", name: "Chest", sprite: (sheet: "props", frame: 0), solid: true,
-                container: Some((size: 8, open_frame: 1)))"#,
-        )
-        .unwrap();
-        chest.upgrade_states();
-        let c = chest.container.as_ref().unwrap();
-        assert_eq!((c.open_state.as_str(), c.open_frame), ("open", 0));
-        assert!(chest.state_look(1).1, "an open chest still blocks movement");
-
-        // Placed instances with old offsets follow the definition's states.
-        let db = Database { props: vec![gate], ..Default::default() };
-        let mut e = crate::entity::EntityInstance::new(1, EntityKind::Prop, "gate", 0.0, 0.0);
-        e.frame = 12;
-        e.lock = Some(LockSpec { key: "k".into(), on_unlock: OnUnlock::Open { frame: 12 }, ..Default::default() });
-        db.upgrade_instance(&mut e);
-        assert_eq!((e.state.as_str(), e.frame), ("open", 0));
-        assert_eq!(e.lock.unwrap().on_unlock, OnUnlock::ToState { state: "open".into() });
     }
 
     /// Fields of earlier versions that are gone (pictures in the hand, a carried prop's marks,

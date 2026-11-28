@@ -81,7 +81,7 @@ pub struct EntityInstance {
     /// Inactive entities are hidden and not interactable (e.g. spawned later by an event).
     #[serde(default = "yes")]
     pub active: bool,
-    /// Legacy prop frame offset (converted to `state` when the map is loaded).
+    /// A prop's frame offset from before named states (0 = none; `state` names what it shows).
     #[serde(default)]
     pub frame: u32,
     /// State a prop starts in ("" = its definition's default state).

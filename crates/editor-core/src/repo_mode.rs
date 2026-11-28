@@ -31,9 +31,9 @@ pub fn is_repository(dir: &Path) -> bool {
     dir.join("Cargo.toml").is_file() && dir.join(EXAMPLE).join("project.ron").is_file() && dir.join(STARTER).join("project.ron").is_file()
 }
 
-/// Turns the mode on for this process and the ones it starts (the Asset Library window): the
+/// Turns the mode on for this process and the programs it starts (a play-test's game): the
 /// starter library becomes the asset library unless `RUSTPG2D_LIBRARY` names one. Call before
-/// anything opens the library (`window_conf` runs before `main`); later calls do nothing.
+/// anything opens the library (at the start of `main`); later calls do nothing.
 pub fn init() {
     static DONE: std::sync::Once = std::sync::Once::new();
     DONE.call_once(|| {

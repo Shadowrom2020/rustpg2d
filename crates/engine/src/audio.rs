@@ -1,14 +1,14 @@
-//! Sound effects and looping music: WAV or Ogg Vorbis files, decoded by macroquad (quad-snd)
-//! and mixed at 44.1 kHz stereo - other rates are resampled roughly, so 44.1 kHz plays best.
-//! A file is checked before it reaches the decoder, and a file in another format is reported
-//! by name (Opus, FLAC, MP3) so the creator knows what to convert.
+//! Sound effects and looping music: WAV or Ogg Vorbis files, decoded and mixed by kira (through
+//! `gfx::audio`). A file is checked before it reaches the decoder, and a file in another format is
+//! reported by name (Opus, FLAC, MP3) so the creator knows what to convert.
 //!
-//! **Gapless music.** quad-snd (0.2.8) leaves a short silence where a looped sound wraps unless
-//! its length is a whole number of mixer buffers (see `rain_samples`). Music is therefore decoded
-//! here (`loop_ready`): resampled to 44.1 kHz and stretched to whole buffers (tracks under 30 s
-//! are repeated first, so the stretch stays below 0.32 %, about 5 cents), then handed to
-//! macroquad as a WAV. Long sound files are prepared in a background thread when the project
-//! loads; any other sound is prepared the first time it is played as music.
+//! **Gapless music.** Music is decoded here (`loop_ready`): resampled to 44.1 kHz and stretched to
+//! a whole number of 4096-frame buffers (tracks under 30 s are repeated first, so the stretch stays
+//! below 0.32 %, about 5 cents), then handed to the mixer as a WAV. That shape was needed by
+//! macroquad's mixer (quad-snd), which left a short silence where a loop of another length
+//! wrapped (see `rain_samples`); kira loops any length, and the prepared loops play the same.
+//! Long sound files are prepared in a background thread when the project loads; any other sound
+//! is prepared the first time it is played as music.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -21,7 +21,7 @@ use gfx::audio::{load_sound_from_bytes, play_sound, set_sound_volume, stop_sound
 
 use crate::project::Project;
 
-/// Polls a future once. macroquad's native sound loading completes immediately.
+/// Polls a future once. Loading a sound (`gfx::audio`) completes immediately.
 fn poll_now<F: Future>(f: F) -> Option<F::Output> {
     let mut cx = Context::from_waker(Waker::noop());
     match pin!(f).poll(&mut cx) {
@@ -194,7 +194,7 @@ impl Audio {
         }
     }
 
-    /// Loads all sounds of the project. Needs a macroquad window.
+    /// Loads all sounds of the project (without a sound device they load and stay silent).
     pub fn load(project: &Project) -> Audio {
         let mut sounds = HashMap::new();
         let mut errors = Vec::new();
@@ -769,9 +769,9 @@ impl Audio {
     }
 }
 
-/// Sample rate of macroquad's mixer (sounds at other rates are resampled when loaded).
+/// The sample rate music loops are prepared at (that of macroquad's mixer until 0.35).
 pub const MIX_RATE: u32 = 44_100;
-/// Frames macroquad's mixer (quad-snd) fills per pass on Linux.
+/// Frames macroquad's mixer (quad-snd, until 0.35) filled per pass on Linux: loops are whole buffers.
 pub const MIX_BUFFER_FRAMES: usize = 4096;
 
 /// About six seconds of rain that loop seamlessly: filtered noise (the hiss) with soft drop

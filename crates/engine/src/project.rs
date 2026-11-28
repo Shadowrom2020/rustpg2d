@@ -483,7 +483,6 @@ pub fn parse_defs_with(read: impl Fn(&str) -> Result<Option<String>>, warn: &mut
         visual_scripts: parse_list(r(22)?, DEFS[22], warn)?,
         ..Default::default()
     };
-    db.upgrade_prop_states();
     db.reindex();
     Ok(db)
 }
@@ -698,9 +697,6 @@ impl Project {
     pub fn load_map(&self, name: &str) -> Result<Map> {
         let mut m = map_io::load(&self.map_path(name))?;
         m.name = name.to_string();
-        for e in &mut m.entities {
-            self.db.upgrade_instance(e);
-        }
         Ok(m)
     }
 

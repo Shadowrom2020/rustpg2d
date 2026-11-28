@@ -1,15 +1,11 @@
-//! Binary map format.
+//! Binary map format, version 3 (R(ust)PG2D 0.21, painted maps): `MAGIC | version (u32 LE) |
+//! lz4(postcard(Core3))`, where `Core3` holds the painted ground (`materials`, `ground`), the
+//! decorations (`decor_defs`, `decor`) and the collision in compact binary form, and everything
+//! else (entities, zones, links, triggers, properties) as a RON string ([`Meta`]). RON is
+//! self-describing, so new optional fields can be added to [`Meta`] without breaking existing maps.
 //!
-//! Version 2: `MAGIC | version (u32 LE) | lz4(postcard(Core))`, where `Core` holds the
-//! tile data in compact binary form and everything else (entities, zones, links,
-//! triggers, properties) as a RON string. RON is self-describing, so new optional
-//! fields can be added to [`Meta`] without breaking existing maps.
-//!
-//! Version 3 (R(ust)PG2D 0.21, painted maps) replaced the tile layers with the painted ground
-//! (`materials`, `ground`) and decorations (`decor_defs`, `decor`).
-//!
-//! Versions 1 (the whole map with postcard) and 2 are tile maps, written before 0.21: they are
-//! refused, with the message that the project needs R(ust)PG2D 0.35 first (0.35 converted them).
+//! Versions 1 and 2 (tile maps, before 0.21) are refused, with the message that the project needs
+//! R(ust)PG2D 0.35 first.
 
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};

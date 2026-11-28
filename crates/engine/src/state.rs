@@ -189,9 +189,10 @@ pub struct PatrolState {
     pub route: Option<crate::entity::PatrolRoute>,
 }
 
-/// The save game layout this version writes (`WorldState::version`). Saves of older versions
-/// carry none (0); every field they lack has a default. 2 (0.28): the SRD rules; older saves get
-/// the project's starting ability scores and proficiencies when they load.
+/// The save game layout this version writes (`WorldState::version`): 2 since 0.28 (the SRD
+/// rules). Older layouts aren't brought up to date any more: a save of 0.27 or older loads with
+/// what its fields say (no ability scores of its own: 10 each); every field a save lacks has a
+/// default.
 pub const SAVE_VERSION: u32 = 2;
 
 fn save_version<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> {
@@ -221,7 +222,8 @@ pub struct HeroShape {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct WorldState {
-    /// [`SAVE_VERSION`] of the program that wrote the save (0: before 0.12).
+    /// [`SAVE_VERSION`] of the program that wrote the save (0: before 0.12, or a save written by
+    /// hand without it); written as the current one.
     #[serde(default, serialize_with = "save_version")]
     pub version: u32,
     pub flags: BTreeSet<String>,
@@ -237,9 +239,6 @@ pub struct WorldState {
     /// `None` until the game starts (then set to the player's max HP).
     #[serde(default)]
     pub player_hp: Option<i32>,
-    /// Old saves only: item id of the equipped weapon (migrated into `equipment`).
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub equipped: String,
     #[serde(default)]
     pub equipment: Equipment,
     /// Seconds since the Unix epoch when this was saved.
@@ -338,7 +337,8 @@ pub struct WorldState {
     /// Learned spells.
     #[serde(default)]
     pub spells: BTreeSet<String>,
-    /// Current mana.
+    /// The hero's mana of 0.29 and older: nothing reads it (spells use slots); kept so a save of
+    /// 0.35 (which wrote it) is written again as it was read.
     #[serde(default)]
     pub mana: f32,
     /// Fog of war: explored tiles per map (only maps with fog of war).
@@ -496,9 +496,6 @@ pub struct Companion {
     /// Told to stay: where it waits on the current map (world pixels); None = follows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub post: Option<[f32; 2]>,
-    /// Its mana (None = full).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mana: Option<f32>,
     /// In fights the AI plays its turns (else the player does).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ai: bool,
@@ -1359,9 +1356,9 @@ mod tests {
         assert_eq!(w.item_count("sword"), 2);
         assert_eq!(w.take_item("sword", 2), 2);
         assert!(w.equipment.weapon.is_none() && w.inventory.is_empty());
-        // Old saves without `equipment` still load; `equipped` is kept for migration.
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: {"bow": 1}, entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, equipped: "bow")"#).unwrap();
-        assert_eq!((old.equipped.as_str(), old.equipment.weapon.is_none()), ("bow", true));
+        // A save without `equipment` (and with the `equipped` weapon of 0.11, skipped) loads.
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: [Some((item: "bow", count: 1))]), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, equipped: "bow")"#).unwrap();
+        assert!(old.equipment.weapon.is_none() && old.inventory.count("bow") == 1);
         // Saves from before experience and levels start at level 1 without XP.
         assert_eq!((old.xp, old.player_level()), (0, 1));
         assert!(old.effects.is_empty() && old.bestiary.is_empty() && old.dialog_log.is_empty());
@@ -1374,14 +1371,14 @@ mod tests {
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!((back.defeated("slime"), back.defeated("goblin")), (4, 0));
         // A save of 0.31 and older with its quick bar still loads (the quick bar is gone).
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: {}, entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, quickbar: ["potion", "", "spell:cure-wounds"])"#).unwrap();
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, quickbar: ["potion", "", "spell:cure-wounds"])"#).unwrap();
         assert_eq!(old.current_map, "m");
     }
 
     #[test]
     fn weather_overrides_are_saved() {
         use crate::map::{Weather, WeatherKind};
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: {}, entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
         assert!(old.weather.is_empty(), "saves from before weather load");
         let mut w = WorldState::default();
         w.weather.insert("forest".into(), Weather::new(WeatherKind::Rain, 0.8));
@@ -1471,7 +1468,7 @@ mod tests {
         assert!(!old.contains("companions"));
         assert!(WorldState::from_ron(&old).unwrap().companions.is_empty());
         let mut w = WorldState::default();
-        w.companions.push(Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), mana: None, ..Default::default() });
+        w.companions.push(Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.companions, w.companions);
         assert!(back.is_companion("village", 22) && !back.is_companion("forest", 22));

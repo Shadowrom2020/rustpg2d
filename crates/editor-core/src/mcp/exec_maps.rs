@@ -588,7 +588,6 @@ impl Workspace {
         if let Some(patch) = &p.patch {
             e = patch::patch_entity(&e, patch, ts)?;
         }
-        self.project.db.upgrade_instance(&mut e);
         let warnings = self.mcp_check_triggers(owner_of(kind), &e.triggers)?;
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         doc.map.entities.push(e.clone());
@@ -607,7 +606,7 @@ impl Workspace {
         let ts = self.ts();
         let doc = self.mcp_doc()?;
         let Some(old) = doc.map.entities.iter().find(|e| e.uid == p.uid).cloned() else { return Err(format!("no entity with uid {} on \"{}\"", p.uid, doc.map.name)) };
-        let mut new = patch::patch_entity(&old, &p.patch, ts)?;
+        let new = patch::patch_entity(&old, &p.patch, ts)?;
         let ids = self.project.db.ids(new.kind);
         if !ids.contains(&new.def) {
             return Err(format!("\"{}\" is not a {:?} definition.{}", new.def, new.kind, suggestions(&new.def, ids.iter().map(String::as_str))));
@@ -615,7 +614,6 @@ impl Workspace {
         if !doc.map.in_bounds((new.x / ts).floor() as i32, (new.y / ts).floor() as i32) {
             return Err("the new position is outside the map".into());
         }
-        self.project.db.upgrade_instance(&mut new);
         let warnings = self.mcp_check_triggers(owner_of(new.kind), &new.triggers)?;
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let before = Objects::of(&doc.map);

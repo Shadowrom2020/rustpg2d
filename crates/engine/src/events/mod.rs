@@ -604,7 +604,7 @@ pub enum Action {
     SetSkill { skill: String, level: u32 },
     /// Teaches a spell.
     LearnSpell { spell: String },
-    /// Mana (negative = drain).
+    /// Until 0.29: mana (negative = drain). Does nothing since spells use slots (no template).
     AddMana { amount: i32 },
     /// Damages every character within `radius` tiles of the player (spell effects).
     DamageAround {
@@ -624,8 +624,7 @@ pub enum Action {
     },
     /// Starts magic targeting: the player's next click (an enemy or a spot) calls the Rhai
     /// function `function(x, y)` with the target in tile coordinates (X: straight ahead,
-    /// right-click / Esc cancel). Started by a spell's script, the spell's mana and cooldown are
-    /// only spent once a target is chosen.
+    /// right-click / Esc cancel).
     Aim { function: String },
     /// An animated sprite flies from the player to tile point (`x`, `y`) at `speed` tiles per
     /// second, then calls `function(x, y)` (if set).
@@ -712,7 +711,7 @@ pub enum Action {
     /// difficulty; the editor converts old levels to DCs.)
     Lockpick { difficulty: u32, var: String },
     /// The player sleeps `hours` (camping, an inn's "Rest"): the screen fades, the clock jumps,
-    /// HP and mana are restored; blocks until the player is awake again.
+    /// HP and spell slots are restored (a long rest); blocks until the player is awake again.
     Sleep { hours: f32 },
     /// Heals a character (negative = hurts it): `"player"`, `"self"` or a character's name. On
     /// an item's *on use* the player's choice of target replaces a plain *Heal player*.
@@ -759,8 +758,8 @@ pub enum Action {
         price: u32,
     },
     /// Teaches a character a spell (`target`: a companion, or any character on the map, which
-    /// casts it once it follows the player). Companions cast *Heal* and *Bolt* spells from their
-    /// definition's mana.
+    /// casts it once it follows the player): under the SRD's rule only a character whose class
+    /// lists the spell learns it.
     TeachSpell { target: TargetName, spell: String },
     /// Shows an emotion over a character's head (`player` too): a tag of an *Emotions* sprite
     /// sheet. `seconds` 0 = 2.5 s, below 0 = until cleared; `wait`: the event goes on when it is over.
@@ -1321,7 +1320,6 @@ impl Action {
             Action::SetTime { hour: 8.0 },
             Action::SetSkill { skill: String::new(), level: 1 },
             Action::LearnSpell { spell: String::new() },
-            Action::AddMana { amount: 10 },
             Action::DamageAround { damage: 2, radius: 2.0, damage_type: None },
             Action::PlayerLight { radius: 5.0, seconds: 30.0, color: spell_light_color(), flicker: false },
             Action::Aim { function: s() },

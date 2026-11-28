@@ -52,8 +52,6 @@ pub(super) struct Link {
     pub fighting: bool,
     /// The AI plays its turns in fights (else the player; `Companion::ai`).
     pub ai: bool,
-    /// Mana until 0.29 (unused since spells take slots).
-    pub mana: f32,
 }
 
 impl Game {
@@ -83,12 +81,10 @@ impl Game {
             if let Some(hp) = c.hp {
                 rt.hp = hp.clamp(1, rt.max_hp.max(1));
             }
-            let max_mana = self.project.db.character(&rt.def).map_or(0, |d| d.max_mana) as f32;
             if let Some(l) = &mut rt.companion {
                 l.order = c.order;
                 l.ai = c.ai;
                 l.post = c.post.map(|[x, y]| vec2(x, y));
-                l.mana = c.mana.unwrap_or(max_mana).min(max_mana);
             }
             if let Some([x, y]) = c.post {
                 rt.body.pos = vec2(x, y);
@@ -285,11 +281,8 @@ impl Game {
             _ => (e.hp, e.max_hp),
         };
         let hp = (hp < max).then_some(hp);
-        let max_mana = self.npc_max_mana(i);
-        let mana = (l.mana < max_mana).then_some(l.mana);
         if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == l.map && c.uid == l.uid) {
             c.hp = hp;
-            c.mana = mana;
         }
     }
 
@@ -307,7 +300,7 @@ impl Game {
         let Some(inst) = self.loaded.map.entity(e.uid).cloned() else { return };
         // Its runtime uid: one past the companions here (uids stay unique on this map).
         let k = self.loaded.entities.iter().filter(|e| (COMPANION_UID_BASE..super::schedule::VISITOR_UID_BASE).contains(&e.uid)).map(|e| e.uid - COMPANION_UID_BASE + 1).max().unwrap_or(0) as usize;
-        self.world.companions.push(Companion { ai: false, map: map.clone(), uid: e.uid, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, mana: None, ..Default::default() });
+        self.world.companions.push(Companion { ai: false, map: map.clone(), uid: e.uid, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
         make_companion(&mut self.loaded.entities[i], &map, inst.triggers, k);
         // A party member with a class: its hit points, and the choices of its levels so far that
         // its definition doesn't make (the level-up window asks for them).
@@ -322,10 +315,6 @@ impl Game {
                 }
             }
             self.refresh_member(uid);
-        }
-        let max_mana = self.npc_max_mana(i);
-        if let Some(l) = self.loaded.entities[i].companion.as_mut() {
-            l.mana = max_mana;
         }
         let name = self.display_name(i);
         self.ui.toast(format!("{name} joins you."));
@@ -665,7 +654,6 @@ fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger>, k: usize
         post: None,
         fighting: false,
         ai: false,
-        mana: 0.0,
     }));
 }
 

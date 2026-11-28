@@ -234,9 +234,11 @@ crates/engine/src/      library: everything shared by game and editor
                         the chosen colour by brightness. ModelDef.playable / female = offered by the
                         creator. Old figure sheets (`kind: Body`) load as plain sprites.
   hands.rs              held items: in_hands() = what is in which Hand (the weapon or a tool in use, the left
-                        hand's item, by their kind; a carried prop fills both, not drawn); render/model.rs
+                        hand's item, by their kind; a carried prop fills both); render/model.rs
                         puts their 3D models (ItemDef.model) on the hand bones (an item without one isn't
-                        shown), held_tip = a held item's far end
+                        shown), held_tip = a held item's far end; carried_model() = a carried prop's 3D
+                        model (its first state's), drawn upright in front of the chest at most ARMFUL of
+                        the figure's height (render/model.rs carried_prop; a painted prop isn't drawn)
   (pieces)              figures from pieces: ModelDef.part (ModelPart: slot, style, fits, hides, offer) = a model worn
                         by others, ModelDef.parts = a figure's own pieces, ModelDef.stand = the figure's height when
                         its file is only its head, Appearance.parts (slot -> piece id or style, NO_PART), ItemDef.wear
@@ -341,7 +343,7 @@ crates/engine/src/      library: everything shared by game and editor
                         ClassFx (rage…), ai_class_step; casting.rs = spells (Aim::Cast(spell, slot)); status combat= / death_saves= / resources= / class_fx=,
                         autoplay `turn …` = Game::turn_command, `turn class ACT`, `turn cast SPELL [NAME|X Y] [slot N]`, `turn aim`, `turn log`), equipment, locks,
                         inventory_ui, shop_ui, crafting_ui (Open crafting window; quality steps roll a check), achievements (checks, toasts), minigame (fishing; locks are DEX checks in locks.rs), furniture (sitting, sleeping: PropDef.use_spot), gather (gathering props with a tool, regrowing prop states), farm (farm plots: planting seeds, crops growing, harvest), activities (characters seen fishing / hammering / reading at their spot), crafting_ui also checks RecipeDef.station_state against the station prop (cooking fires), orders (companion orders menu, G / pad LB: AI fights / I command, stay, follow, gear), companion_ui (a companion's window: gear, bag, the player's inventory), npc_use (characters use the items they carry: potions when critical, cures, buffs; companion ammo), healing ("heal whom?" choice for heal spells / items with ItemDef.use_on, companions' HUD rows, Action::HealCharacter), journal, creator, patrol (routes; walk_to_tile = A* walking shared with schedule = daily routines, stops on other maps = visitors, furniture), companions (follow, carried across maps via WorldState.companions, Companion.ai = the AI plays their turns), lights (light sources,
-                        clock), skills (skill bonuses, mana, spells, aiming, K screen), fx (Fly /
+                        clock), skills (skill bonuses, spells, aiming, K screen), fx (Fly /
                         Effect actions: scripted flying sprites and one-shot animations), menu (title/pause/options),
                         worldmap (M map screen), paperdoll (drawing characters: Game::look, model poses),
                         npc_items (NPC equipment / carried items: combat, drops, saved changes), mouse,

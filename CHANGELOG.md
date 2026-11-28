@@ -24,6 +24,15 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   `ScriptHost::compile_check` (a script checked before it is saved); `Game::raise` (an event
   raised for a thing as if it had just happened: the editor's *Try it*).
 
+- **A carried prop is drawn as its 3D model** (*Carry prop*, `carry()`): upright in front of the
+  chest, at the size it stands on the map (no side longer than about a third of the figure),
+  turned with the figure and shaded and outlined with it. A prop drawn from a picture is carried
+  but not shown.
+- The Windows message box for a computer without a usable graphics driver names DirectX 12 and
+  Vulkan (it named OpenGL 3.2), also when the failure comes as an error at the start.
+- The web game no longer links with `--allow-undefined` (macroquad's loader needed it), and it
+  builds again: removing the old converters had left the 3D models and decorations out of it.
+
 - **A roof alone covers what stands under it:** wall pieces in the southern and eastern rows of
   a roofed room were drawn over the roof's eaves, and someone standing in that corner over the
   roof. A building without walls is now drawn after everything under it (it is still cut away
@@ -398,7 +407,7 @@ consistent; creators work in the isometric view, what you see is what the game s
   are a prop's *Carried* marks: a carried prop (*Carry prop*, `carry()`) fills both hands and
   isn't drawn. The example's and the starter library's items all have their own models: they look
   as before; their old `held` entries were taken out of the files. `status`'s `held=` no longer
-  ends a hand with `/back`.
+  ends a hand with `/back`. (A carried prop with a 3D model is drawn again: see *Engine*.)
 - **What was left of sprite-sheet figures and props:** a prop's *Pictures from four sides*, its
   *Animation* (a picture cycling through frames: a 3D model, or an *Effect* with a sheet's
   animation, does that now), the wall sets of earlier versions (`pieces`), and a look's old
@@ -410,6 +419,21 @@ consistent; creators work in the isometric view, what you see is what the game s
   edited in the game's isometric view only. The game's map screen and minimap are unchanged.
 - **The old Meshy pipeline for 2D figures** (`scripts/art/meshy/`, 0.16 / 0.17). The editor's
   *Generate art* keeps its icons, portraits and pictures.
+- **Mana:** what was left of it since spells use slots (0.30) did nothing and is gone: a spell's
+  *mana*, *cooldown* and *skill*, the project's *Mana at level 1* / *Mana regained per second*
+  (`skills`) and *Mana per level* (`progression`), a character's *max mana* / *mana regained*,
+  and a companion's mana in save games (the hero's stays in saves, unread, so a 0.35 save is
+  written again as it was). Files that have them load; the fields are skipped and vanish
+  on the next save. The action *Add mana* is no longer offered (it still does nothing where a
+  map has one); `mana()`, `add_mana()` and the `level_up` hook's `mana` stay for old scripts.
+  The companion window's mana and spells lines, which never showed, are gone.
+- **Save games of 0.27 and older** are no longer brought up to date: a save without the SRD's
+  ability scores keeps 10 in each (a save written by hand for a test too), an inventory written as
+  `{item: count}` (0.11) no longer loads, and the equipped weapon of 0.11's saves (`equipped`) is
+  skipped.
+- **Prop frame offsets** of definitions and maps are no longer turned into named states when a
+  project loads (0.35 had saved them as states): a lock that *opens to a frame* (`Open`) works as
+  it did, as a frame offset.
 
 ### Maintenance
 - The downloads (AppImage, Flatpak, Windows zip, macOS app) carry the new editor, `rustpg2d-studio`; on Windows it

@@ -152,7 +152,7 @@ def_facts!(CharacterDef, |d| format!(
 def_facts!(SoundDef, |d| format!("file {}; volume {}", d.file, d.volume));
 def_facts!(QuestDef, |d| format!("\"{}\"; {} stages [{}]; xp {}", d.title, d.stages.len(), d.stages.join(" | "), d.xp));
 def_facts!(StructureDef, |d| format!("\"{}\"; {}x{} tiles; category {}; {} entities", d.name, d.w, d.h, d.category, d.entities.len()));
-def_facts!(SpellDef, |d| format!("\"{}\"; level {}; needs proficiency {}; {} part(s)", d.name, d.level, if d.skill.is_empty() { "-" } else { d.skill.as_str() }, d.parts.len()));
+def_facts!(SpellDef, |d| format!("\"{}\"; level {}; {} part(s)", d.name, d.level, d.parts.len()));
 def_facts!(RecipeDef, |d| format!("makes {} x{} from [{}]{}{}", d.result, d.count, d.ingredients.iter().map(|i| format!("{} x{}", i.item, i.count)).collect::<Vec<_>>().join(", "), if d.station.is_empty() { String::new() } else { format!(" at {}", d.station) }, if d.skill.is_empty() { String::new() } else { format!("; {}{}", d.skill, if d.level > 0 { " (proficiency needed)" } else { "" }) }));
 def_facts!(AchievementDef, |d| format!("\"{}\"; {}{} conditions", d.name, if d.hidden { "hidden; " } else { "" }, d.conditions.len()));
 def_facts!(rustpg2d_engine::defs::ModelDef, |d| format!(
@@ -759,13 +759,6 @@ impl Workspace {
                     }
                     if !r.station.is_empty() && db.prop(&r.station).is_none() {
                         return Err(format!("station \"{}\" is not a prop", r.station));
-                    }
-                }
-            }
-            RefKind::Spell => {
-                if let Some(s) = db.spell(id) {
-                    if !s.skill.is_empty() && rustpg2d_engine::srd::Spec::parse(&s.skill, false).is_none() {
-                        return Err(format!("\"{}\" is no SRD skill or tool (arcana, religion, ...)", s.skill));
                     }
                 }
             }

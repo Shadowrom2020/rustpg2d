@@ -2,7 +2,7 @@
 //!
 //! - **Native**: `std::fs` and the system clock.
 //! - **Web** (`wasm32`): there is no file system. The exported game's files are fetched before
-//!   the game starts ([`web::mount`], from `data/files.ron`) and kept in memory; what the game
+//!   the game starts ([`web::mount`], the files of `data.pack`) and kept in memory; what the game
 //!   writes (save games, settings, achievements, thumbnails) is kept in memory too and stored in
 //!   the browser's `localStorage` (`gfx::web`), from where [`web::mount`] restores it
 //!   next time. Paths are the same relative paths as natively (`data/maps/village.map`).

@@ -181,6 +181,9 @@ pub struct StartOptions {
     /// Start from this save file (`--load FILE`): the editor's *Play from here* with a test
     /// setup writes one. Loaded like a saved game (no *Map enter* triggers).
     pub load: Option<std::path::PathBuf>,
+    /// No sound at all, the project's sounds not even loaded (the editor's preview of the title
+    /// screen: a game drawn beside the one being played, rebuilt as its settings change).
+    pub silent: bool,
 }
 
 /// A moving thing: the player or a runtime entity.
@@ -715,7 +718,7 @@ impl Game {
             eprintln!("[skin] the project's skin {:?} is not defined: using the built-in look", project.config.skin);
         }
         skin::install(skin, &|n| assets.sheets.get(&n.sheet).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture.clone(), s.src_rect(n.frame))));
-        let audio = Audio::load(&project);
+        let audio = if start.silent { Audio::silent() } else { Audio::load(&project) };
         let combat = PlayerCombat::new(project.db.character(&project.config.player));
         let mut scripts = ScriptHost::new();
         scripts.set_extra_dirs(plugins.script_dirs.clone());

@@ -49,6 +49,7 @@ mod play;
 mod prefs;
 mod propshop;
 mod publish;
+mod titlepreview;
 mod scene;
 mod scriptedit;
 mod setupwin;
@@ -278,6 +279,8 @@ impl Studio {
                 // The Help tab: `help topic` (as F1: the manual for the tab in front), `help open FILE [ANCHOR]`,
                 // `help search TEXT…`, `help hit K`, `help back`.
                 "help" => println!("[help] {}", self.shell.help_word(&cmd[1..])),
+                // The title screen's preview on the Title & menus page: `shown|hidden|held|waiting WxH rebuilt=N ms=M`.
+                "titlepreview" => println!("[titlepreview] {}", self.shell.title_preview.status()),
                 // Generate art: `art kind KIND`, `art id ID`, `art describe TEXT…`, `art for CHARACTER`, `art attack NAME`,
                 // `art extras A,B`, `art draw` (the cost confirmed), `art redo JOB PICTURE`, `art add JOB [ID]`.
                 "art" => println!("[art] {}", self.shell.art_word(&cmd[1..])),

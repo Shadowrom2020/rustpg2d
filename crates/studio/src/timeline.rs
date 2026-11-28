@@ -166,7 +166,7 @@ impl Timeline {
             let mut press = None;
             for (ti, strip, sresp, lane) in &rows {
                 let painter = ui.painter_at(*strip);
-                painter.rect_filled(*strip, 3.0, Color32::from_gray(30));
+                painter.rect_filled(*strip, 3.0, if ui.visuals().dark_mode { Color32::from_gray(30) } else { Color32::from_gray(215) });
                 let tr = &d.tracks[*ti];
                 for (ci, c) in tr.cues.iter().enumerate() {
                     let x = strip.left() + c.at * pps;

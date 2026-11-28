@@ -118,7 +118,7 @@ impl LibraryPage {
                 self.ticked.clear();
             }
             match &self.said {
-                Some(Ok(m)) => ui.colored_label(egui::Color32::from_rgb(140, 220, 140), m.as_str()),
+                Some(Ok(m)) => ui.colored_label(crate::prefs::ok_color(ui), m.as_str()),
                 Some(Err(e)) => ui.colored_label(ui.visuals().error_fg_color, format!("Not added: {e}")),
                 None => ui.label(""),
             };

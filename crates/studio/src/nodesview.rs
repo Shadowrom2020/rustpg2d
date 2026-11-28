@@ -64,7 +64,8 @@ impl Default for NodesView {
 
 fn pin_color(k: PinType) -> Color32 {
     match k {
-        PinType::Flow => Color32::from_gray(235),
+        // (Flow links run over the canvas: lighter than it in the dark theme, darker in the light.)
+        PinType::Flow => Color32::from_gray(if crate::prefs::dark() { 235 } else { 120 }),
         PinType::Num => Color32::from_rgb(110, 200, 120),
         PinType::Bool => Color32::from_rgb(220, 90, 90),
         PinType::Text => Color32::from_rgb(230, 120, 220),
@@ -405,7 +406,7 @@ impl NodesView {
             }
         });
         ui.weak("What the game runs (written into scripts/visual_scripts.rhai when you save).");
-        egui::Frame::new().fill(Color32::from_rgb(20, 22, 26)).inner_margin(6.0).show(ui, |ui| {
+        egui::Frame::new().fill(ui.visuals().extreme_bg_color).inner_margin(6.0).show(ui, |ui| {
             // (Long lines scroll: the panel keeps its width. A solid bar, seen without the
             // pointer on it: the floating one hides that there is more to the right.)
             ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();

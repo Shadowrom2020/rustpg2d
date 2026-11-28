@@ -78,6 +78,16 @@ impl Crisp {
 }
 
 pub fn edge_color(kind: EdgeKind) -> Color32 {
+    // (On a light background: the same hues, darker.)
+    if !crate::prefs::dark() {
+        return match kind {
+            EdgeKind::Owns => Color32::from_gray(110),
+            EdgeKind::Calls => Color32::from_rgb(30, 140, 50),
+            EdgeKind::Event => Color32::from_rgb(200, 110, 0),
+            EdgeKind::State => Color32::from_rgb(0, 120, 180),
+            EdgeKind::Travel => Color32::from_rgb(140, 60, 210),
+        };
+    }
     match kind {
         EdgeKind::Owns => Color32::from_gray(120),
         EdgeKind::Calls => Color32::from_rgb(110, 210, 120),

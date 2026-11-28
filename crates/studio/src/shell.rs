@@ -48,6 +48,8 @@ pub enum Tab {
     Help,
     /// AI agents: the agent server, the set-up for an agent's program, what the agents did.
     Agents,
+    /// The editor's own settings: the theme, the size of everything, the shortcuts.
+    Prefs,
 }
 
 impl Tab {
@@ -64,6 +66,7 @@ impl Tab {
             Tab::Art => "Generate art".into(),
             Tab::Help => "Help".into(),
             Tab::Agents => "AI agents".into(),
+            Tab::Prefs => "Preferences".into(),
             Tab::Play => "Play".into(),
             Tab::Problems => {
                 let (e, w) = ws.problems.counts();
@@ -98,6 +101,7 @@ impl Tab {
             Tab::Art => "art".into(),
             Tab::Help => "help".into(),
             Tab::Agents => "agents".into(),
+            Tab::Prefs => "prefs".into(),
             Tab::Play => "play".into(),
             Tab::Problems => "problems".into(),
             Tab::History => "history".into(),
@@ -457,6 +461,8 @@ pub struct Shell {
     pub nav: crate::nav::Nav,
     /// What big steps did, at the bottom right for a few seconds (with *Undo*).
     pub toasts: crate::toasts::Toasts,
+    /// The editor's own settings (the Preferences page).
+    pub prefs: crate::prefs::Prefs,
 }
 
 /// What leaves the open project: the editor quits, the project is closed, another one is opened
@@ -517,8 +523,10 @@ impl Shell {
             },
         };
         let mut shell = Shell::around(ws, start);
-        // (The window's Help tab opens where it was left.)
+        // (The window's Help tab opens where it was left; its theme, size and shortcuts are the
+        // editor's settings'.)
         shell.help = crate::helpview::HelpView::restored();
+        shell.prefs = crate::prefs::Prefs::restored();
         shell
     }
 
@@ -542,7 +550,7 @@ impl Shell {
             dock.set_focused_node_and_surface(at.node_path());
         }
         let toasts = crate::toasts::Toasts::around(&ws);
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None, nav: Default::default(), toasts }
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None, nav: Default::default(), toasts, prefs: Default::default() }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -550,12 +558,12 @@ impl Shell {
     /// connected go on in the new project), the Help tab, the news.
     fn around_another(&mut self, mut ws: Workspace) {
         ws.mcp = std::mem::take(&mut self.ws.mcp);
-        let (log, help, agents, news) = (std::mem::take(&mut self.log), std::mem::take(&mut self.help), std::mem::take(&mut self.agents), self.news);
+        let (log, help, agents, news, prefs) = (std::mem::take(&mut self.log), std::mem::take(&mut self.help), std::mem::take(&mut self.agents), self.news, std::mem::take(&mut self.prefs));
         let (port, autostart) = (ws.mcp.port, ws.mcp.autostart);
         *self = Shell::around(ws, rustpg2d_engine::runtime::StartOptions::default());
         // (A server that listens keeps its port, whatever the settings say meanwhile.)
         (self.ws.mcp.port, self.ws.mcp.autostart) = (port, autostart);
-        (self.log, self.help, self.agents, self.news) = (log, help, agents, news);
+        (self.log, self.help, self.agents, self.news, self.prefs) = (log, help, agents, news, prefs);
     }
 
     /// Whether anything waits to be saved: definitions, maps, scripts.
@@ -788,7 +796,7 @@ impl Shell {
             return;
         }
         // Next to another document when there is one, else in the first leaf.
-        let doc = self.dock.find_tab_from(|t| matches!(t, Tab::Overview | Tab::World | Tab::Graph(_) | Tab::Settings(_) | Tab::Kind(_) | Tab::Def(..) | Tab::Map(_) | Tab::Script(_) | Tab::Names | Tab::Publish | Tab::Library | Tab::Art | Tab::Help | Tab::Agents | Tab::Play));
+        let doc = self.dock.find_tab_from(|t| matches!(t, Tab::Overview | Tab::World | Tab::Graph(_) | Tab::Settings(_) | Tab::Kind(_) | Tab::Def(..) | Tab::Map(_) | Tab::Script(_) | Tab::Names | Tab::Publish | Tab::Library | Tab::Art | Tab::Help | Tab::Agents | Tab::Prefs | Tab::Play));
         match doc {
             Some(path) => {
                 self.dock.set_focused_node_and_surface(path.node_path());
@@ -1116,6 +1124,7 @@ impl Shell {
             Some(Tab::Settings(page)) => ("05-database.md", vec![page.to_lowercase(), "project".into()]),
             Some(Tab::Help) => (manual_file(self.help.chapter), Vec::new()),
             Some(Tab::Agents) => ("13-ai-agents.md", Vec::new()),
+            Some(Tab::Prefs) => ("02-the-editor.md", words(&["preferences"])),
             _ => ("01-getting-started.md", Vec::new()),
         }
     }
@@ -1398,6 +1407,7 @@ impl Shell {
             ("art", None, _) => Tab::Art,
             ("help", None, _) => Tab::Help,
             ("agents", None, _) => Tab::Agents,
+            ("prefs", None, _) => Tab::Prefs,
             ("play", None, _) => Tab::Play,
             ("problems", None, _) => Tab::Problems,
             ("history", None, _) => Tab::History,
@@ -1458,6 +1468,24 @@ impl Shell {
             }
             self.leave(Leaving::Close);
             return Ok(if self.leaving_asks() { "Asked first: there is something to answer".into() } else { "Closed the project".into() });
+        }
+        // (The editor's own settings: its page, the size of everything.)
+        match line.trim() {
+            "edit.preferences" => {
+                self.show_tab(Tab::Prefs);
+                return Ok("The editor's preferences".into());
+            }
+            "view.zoom_in" | "view.zoom_out" | "view.zoom_reset" => {
+                self.prefs.zoom(match line.trim() {
+                    "view.zoom_in" => 1,
+                    "view.zoom_out" => -1,
+                    _ => 0,
+                });
+                let said = format!("Everything is drawn at {:.0} %", self.prefs.scale * 100.0);
+                self.ws.set_status(said.clone());
+                return Ok(said);
+            }
+            _ => {}
         }
         // (Back and forward are the window's: the documents looked at.)
         if matches!(line.trim(), "view.back" | "view.forward") {
@@ -1752,6 +1780,8 @@ impl Shell {
     /// One frame of the window.
     pub fn ui(&mut self, ui: &mut egui::Ui, rs: Option<&eframe::egui_wgpu::RenderState>, fps: f32) {
         let ctx = ui.ctx().clone();
+        // The theme and the size of everything, as the Preferences have them.
+        self.prefs.apply(&ctx);
         // A file dropped on the window: *New…* with it (a 3D model or a picture as a prop, a sound).
         if self.ws.project_open {
             let dropped: Vec<std::path::PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
@@ -1851,7 +1881,7 @@ impl Shell {
 
         let mut asks = Vec::new();
         {
-            let mut viewer = Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, clip: &mut self.clip, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks: &mut asks };
+            let mut viewer = Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, clip: &mut self.clip, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks: &mut asks };
             // (A group of tabs one of which can't be closed, the Project browser's, shows no cross that does nothing.)
             let mut style = egui_dock::Style::from_egui(ui.style());
             style.buttons.close_all_tabs_disabled_color = egui::Color32::TRANSPARENT;
@@ -2005,6 +2035,14 @@ impl Shell {
             self.go_back(false);
         } else if forward || (!typing && ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowRight))) {
             self.go_back(true);
+        }
+        // The size of everything (Ctrl+Plus / Ctrl+Minus / Ctrl+0) and the Preferences (Ctrl+Comma).
+        let c = egui::Modifiers::COMMAND;
+        let (bigger, smaller, normal, prefs) = ctx.input_mut(|i| (i.consume_key(c, egui::Key::Plus) || i.consume_key(c, egui::Key::Equals), i.consume_key(c, egui::Key::Minus), i.consume_key(c, egui::Key::Num0), i.consume_key(c, egui::Key::Comma)));
+        for (pressed, line) in [(bigger, "view.zoom_in"), (smaller, "view.zoom_out"), (normal, "view.zoom_reset"), (prefs, "edit.preferences")] {
+            if pressed {
+                let _ = self.run(line);
+            }
         }
         let (f5, f6) = ctx.input(|i| (i.key_pressed(egui::Key::F5), i.key_pressed(egui::Key::F6)));
         if f5 {
@@ -2274,7 +2312,7 @@ impl Shell {
                     ui.separator();
                     match a {
                         Ok(m) => ui.label(m),
-                        Err(e) => ui.colored_label(egui::Color32::LIGHT_RED, e),
+                        Err(e) => ui.colored_label(ui.visuals().error_fg_color, e),
                     };
                 }
             });
@@ -2320,6 +2358,7 @@ struct Viewer<'a> {
     help: &'a mut crate::helpview::HelpView,
     tour: &'a mut crate::tourpanel::TourPanel,
     agents: &'a mut crate::agentspage::AgentsPage,
+    prefs: &'a mut crate::prefs::Prefs,
     langs: &'a mut crate::langpage::LangPage,
     plugins: &'a mut crate::pluginspage::PluginsPage,
     play_lang: &'a Option<String>,
@@ -2406,6 +2445,10 @@ impl egui_dock::TabViewer for Viewer<'_> {
                 }
             }
             Tab::Help => self.help.show(ui),
+            Tab::Prefs => match self.prefs.show(ui) {
+                Some(crate::prefs::Want::Open(tab)) => self.asks.push(Ask::Open(tab)),
+                None => {}
+            },
             Tab::Agents => {
                 if let Some(crate::agentspage::Want::Help) = self.agents.show(ui, self.ws) {
                     self.asks.push(Ask::Help("13-ai-agents.md"));
@@ -2798,7 +2841,7 @@ impl Viewer<'_> {
                 }
             }
             _ => {
-                ui.colored_label(egui::Color32::LIGHT_RED, self.play_error.clone().unwrap_or_else(|| "The game can't run here.".into()));
+                ui.colored_label(ui.visuals().error_fg_color, self.play_error.clone().unwrap_or_else(|| "The game can't run here.".into()));
                 if ui.button("Try again").clicked() {
                     self.asks.push(Ask::Play(PlayFrom::Again));
                 }
@@ -2861,7 +2904,7 @@ impl Viewer<'_> {
                 egui::CollapsingHeader::new(format!("{} ({})", area.label(), of.len())).id_salt(("problems of", area.name())).default_open(true).show(ui, |ui| {
                     for p in of {
                         ui.horizontal_wrapped(|ui| {
-                            let color = if p.severity == editor_core::problems::Severity::Error { egui::Color32::from_rgb(235, 110, 100) } else { egui::Color32::from_rgb(230, 190, 90) };
+                            let color = if p.severity == editor_core::problems::Severity::Error { ui.visuals().error_fg_color } else { ui.visuals().warn_fg_color };
                             ui.colored_label(color, p.severity.name());
                             if ui.link(&p.place).on_hover_text("Go there").clicked() {
                                 go = Some(p.target.clone());
@@ -3078,7 +3121,7 @@ impl Viewer<'_> {
         }
         if let Some((_, why)) = self.forms.get(&key) {
             ui.separator();
-            ui.colored_label(egui::Color32::LIGHT_RED, format!("Not taken yet: {why}"));
+            ui.colored_label(ui.visuals().error_fg_color, format!("Not taken yet: {why}"));
             if ui.button("Back to how it was").clicked() {
                 self.forms.remove(&key);
             }
@@ -4131,6 +4174,46 @@ mod ui_tests {
         h.query_all_by_label("Close the message").next().unwrap().click();
         h.run();
         assert_eq!(h.state_mut().toasts_word(&[]).len(), 1);
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn the_preferences_set_the_theme_and_the_size_and_keep_them() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-prefs-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        // (As the window's: what is chosen is written into the editor's settings, the test's own.)
+        shell.prefs.kept = true;
+        let mut h = window(shell);
+        h.run();
+        // Ctrl+Comma opens the page.
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Comma);
+        h.run();
+        assert_eq!(front(&mut h), Some(Tab::Prefs));
+        h.get_by_label("Light").click();
+        h.run_steps(2);
+        assert!(h.state().prefs.theme == crate::prefs::Theme::Light && !h.ctx.global_style().visuals.dark_mode);
+        h.get_by_label("Dark").click();
+        h.run_steps(2);
+        assert!(h.ctx.global_style().visuals.dark_mode);
+        // The size: Ctrl+Plus, the script's word.
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Plus);
+        h.run_steps(2);
+        assert!((h.state().prefs.scale - 1.1).abs() < 0.001 && (h.ctx.zoom_factor() - 1.1).abs() < 0.001, "{}", h.state().prefs.scale);
+        assert_eq!(h.state_mut().prefs.word(&["scale".into(), "900".into()]), "theme=dark scale=200%", "at most 200 %");
+        assert_eq!(h.state_mut().prefs.word(&["scale".into(), "150".into()]), "theme=dark scale=150%");
+        h.run_steps(2);
+        h.get_by_label("Normal size").click();
+        // (egui takes a new zoom with the frame after it was asked for.)
+        h.run_steps(3);
+        assert!((h.ctx.zoom_factor() - 1.0).abs() < 0.001, "{} {}", h.state().prefs.scale, h.ctx.zoom_factor());
+        h.state_mut().prefs.word(&["scale".into(), "125".into()]);
+        // Kept, and read again as the next start reads them.
+        let s = editor_core::files::load_settings();
+        assert_eq!((s.theme.as_str(), s.ui_scale), ("dark", 1.25));
+        let again = crate::prefs::Prefs::restored();
+        assert!(again.theme == crate::prefs::Theme::Dark && again.scale == 1.25);
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

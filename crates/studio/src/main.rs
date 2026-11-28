@@ -42,6 +42,7 @@ mod pixeledit;
 mod pluginspage;
 mod questshop;
 mod play;
+mod prefs;
 mod propshop;
 mod publish;
 mod scene;
@@ -587,6 +588,8 @@ impl Studio {
                 // Leaving the project with unsaved changes: `leave` = what is asked, `leave
                 // save|discard|stay` answers.
                 "leave" => println!("[leave] {}", self.shell.leave_word(&cmd[1..])),
+                // The editor's own settings: `prefs theme dark|light|system`, `prefs scale N` (percent); alone it prints them.
+                "prefs" => println!("[prefs] {}", self.shell.prefs.word(&cmd[1..])),
                 // The toasts that show (`toasts`), the newest's Undo pressed (`toasts undo`).
                 "toasts" => self.shell.toasts_word(&cmd[1..]).iter().for_each(|l| println!("[toasts] {l}")),
                 // Back and forward among the documents looked at (as Alt+Left / Alt+Right).

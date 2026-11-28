@@ -40,6 +40,14 @@ pub struct WorldView {
 }
 
 fn way_color(way: Way) -> egui::Color32 {
+    // (On a light background: the same hues, darker.)
+    if !crate::prefs::dark() {
+        return match way {
+            Way::Portal => egui::Color32::from_rgb(140, 60, 210),
+            Way::Transition => egui::Color32::from_rgb(200, 110, 0),
+            Way::Edge => egui::Color32::from_rgb(30, 140, 50),
+        };
+    }
     match way {
         Way::Portal => egui::Color32::from_rgb(200, 120, 255),
         Way::Transition => egui::Color32::from_rgb(255, 160, 60),
@@ -177,7 +185,7 @@ impl WorldView {
             } else if !m.reached {
                 ui.visuals().warn_fg_color
             } else if r.hovered() {
-                egui::Color32::WHITE
+                ui.visuals().strong_text_color()
             } else {
                 egui::Color32::from_gray(110)
             };
@@ -194,17 +202,19 @@ impl WorldView {
             // width, and the size below is left out when the gap to the next card is too small
             // for it and that card's name (the cards of a column lie GAP apart).
             let room = (card.width() + 4.0).max(36.0);
-            let name = cut(&painter, title.clone(), font.clone(), egui::Color32::from_gray(230), room);
+            // (The labels lie on the canvas: the theme's colour for strong text.)
+            let ink = ui.visuals().strong_text_color();
+            let name = cut(&painter, title.clone(), font.clone(), ink, room);
             // (A name cut short is there in full under the pointer.)
             let r = if name.elided { r.on_hover_text(title) } else { r };
-            painter.galley(card.left_top() - egui::vec2(2.0, 6.0 + name.size().y), name, egui::Color32::from_gray(230));
+            painter.galley(card.left_top() - egui::vec2(2.0, 6.0 + name.size().y), name, ink);
             let small = egui::FontId::proportional(11.0);
             if GAP * zoom >= 12.0 + font.size + small.size + 6.0 {
                 let mut note = format!("{} x {}", m.width, m.height);
                 if !m.reached {
                     note += " · nothing leads here";
                 }
-                let color = if m.reached { egui::Color32::from_gray(150) } else { ui.visuals().warn_fg_color };
+                let color = if m.reached { ui.visuals().weak_text_color() } else { ui.visuals().warn_fg_color };
                 let note = cut(&painter, note, small, color, room);
                 painter.galley(card.left_bottom() + egui::vec2(-2.0, 6.0), note, color);
             }

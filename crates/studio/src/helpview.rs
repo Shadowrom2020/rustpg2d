@@ -5,7 +5,7 @@
 //!
 //! The manual's text, its parsing and its search are `editor_core::manual`.
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, RichText};
 use editor_core::manual::{self, Block, Span};
 
 #[derive(Default)]
@@ -309,7 +309,7 @@ impl HelpView {
                         ui.add_space(4.0);
                     }
                     Block::Code(code) => {
-                        egui::Frame::group(ui.style()).fill(Color32::from_rgb(28, 30, 34)).show(ui, |ui| {
+                        egui::Frame::group(ui.style()).fill(ui.visuals().extreme_bg_color).show(ui, |ui| {
                             ui.add(egui::Label::new(RichText::new(code).monospace()).wrap_mode(egui::TextWrapMode::Extend).selectable(true));
                         });
                         ui.add_space(4.0);
@@ -391,7 +391,7 @@ fn line(ui: &mut egui::Ui, spans: &[Span], follow: &mut Option<String>) {
                     ui.label(RichText::new(t).italics());
                 }
                 Span::Code(t) => {
-                    ui.label(RichText::new(t).monospace().background_color(Color32::from_rgb(40, 42, 48)));
+                    ui.label(RichText::new(t).monospace().background_color(ui.visuals().code_bg_color));
                 }
                 Span::Link(text, target) => {
                     let leads = !target.starts_with("../");

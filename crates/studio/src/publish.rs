@@ -223,7 +223,7 @@ impl PublishPage {
             Some(Ok(m)) => {
                 ui.add_space(6.0);
                 for line in m.lines() {
-                    ui.colored_label(egui::Color32::from_rgb(140, 220, 140), line);
+                    ui.colored_label(crate::prefs::ok_color(ui), line);
                 }
             }
             Some(Err(e)) => {

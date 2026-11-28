@@ -15,6 +15,20 @@ use editor_core::Workspace;
 const CHECK_AFTER: f64 = 0.4;
 
 fn color(p: Paint) -> Color32 {
+    // (On a light background: the same hues, darker.)
+    if !crate::prefs::dark() {
+        return match p {
+            Paint::Comment => Color32::from_rgb(70, 120, 70),
+            Paint::Str => Color32::from_rgb(170, 90, 20),
+            Paint::Num => Color32::from_rgb(70, 120, 30),
+            Paint::Keyword => Color32::from_rgb(140, 50, 180),
+            Paint::Api => Color32::from_rgb(140, 100, 0),
+            Paint::Func => Color32::from_rgb(20, 100, 180),
+            Paint::Const => Color32::from_rgb(0, 130, 130),
+            Paint::Text => Color32::from_rgb(30, 30, 30),
+            Paint::Punct => Color32::from_rgb(90, 90, 90),
+        };
+    }
     match p {
         Paint::Comment => Color32::from_rgb(110, 150, 110),
         Paint::Str => Color32::from_rgb(230, 170, 110),
@@ -36,7 +50,7 @@ fn highlight(src: &str, font: FontId, issues: &[Issue], user_fns: &[String], fou
         let bad = issues.iter().find(|i| s < i.span.1 && i.span.0 < e);
         let (color, underline) = match bad {
             Some(i) if i.warning => (color(what), Stroke::new(1.5_f32, Color32::from_rgb(230, 190, 60))),
-            Some(_) => (Color32::from_rgb(255, 120, 110), Stroke::new(1.5_f32, Color32::RED)),
+            Some(_) => (if crate::prefs::dark() { Color32::from_rgb(255, 120, 110) } else { Color32::from_rgb(190, 20, 20) }, Stroke::new(1.5_f32, Color32::RED)),
             None => (color(what), Stroke::NONE),
         };
         // (Cut where a hit starts or ends: its part gets the background.)
@@ -494,8 +508,8 @@ impl ScriptTab {
             match call.as_ref().and_then(|c| scripts::signature_of(c, &self.signatures).map(|s| (c, s))) {
                 Some((c, (params, doc))) => {
                     let mut job = LayoutJob::default();
-                    let normal = TextFormat { font_id: font.clone(), color: Color32::LIGHT_GRAY, ..Default::default() };
-                    let strong = TextFormat { font_id: font.clone(), color: Color32::YELLOW, underline: Stroke::new(1.0_f32, Color32::YELLOW), ..Default::default() };
+                    let normal = TextFormat { font_id: font.clone(), color: ui.visuals().text_color(), ..Default::default() };
+                    let strong = TextFormat { font_id: font.clone(), color: ui.visuals().strong_text_color(), underline: Stroke::new(1.0_f32, ui.visuals().warn_fg_color), ..Default::default() };
                     job.append(&format!("{}(", c.name), 0.0, normal.clone());
                     for (k, p) in params.iter().enumerate() {
                         if k > 0 {
@@ -504,7 +518,7 @@ impl ScriptTab {
                         job.append(p, 0.0, if k == c.arg { strong.clone() } else { normal.clone() });
                     }
                     job.append(")", 0.0, normal);
-                    job.append(&format!("   {doc}"), 0.0, TextFormat { font_id: FontId::proportional(12.0), color: Color32::GRAY, ..Default::default() });
+                    job.append(&format!("   {doc}"), 0.0, TextFormat { font_id: FontId::proportional(12.0), color: ui.visuals().weak_text_color(), ..Default::default() });
                     ui.label(job);
                 }
                 None => {
@@ -565,7 +579,7 @@ impl ScriptTab {
             .show(ui, |ui| {
                 ui.horizontal_top(|ui| {
                     let numbers: String = (1..=rows).map(|n| format!("{n:>4}\n")).collect();
-                    ui.add(egui::Label::new(egui::RichText::new(numbers).font(font.clone()).color(Color32::from_gray(110))).selectable(false));
+                    ui.add(egui::Label::new(egui::RichText::new(numbers).font(font.clone()).color(ui.visuals().weak_text_color())).selectable(false));
                     let out = egui::TextEdit::multiline(text).id(id).code_editor().desired_width(f32::INFINITY).desired_rows(30).lock_focus(true).layouter(&mut layouter).show(ui);
                     out.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MultilineTextInput, true, "The script"));
                     if let Some(ci) = scroll_to {
@@ -634,9 +648,9 @@ impl ScriptTab {
                     egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
                         for (k, cand) in comp.cands.iter().enumerate() {
                             let mut job = LayoutJob::default();
-                            job.append(&cand.label, 0.0, TextFormat { font_id: font.clone(), color: if k == comp.sel { Color32::WHITE } else { Color32::LIGHT_GRAY }, ..Default::default() });
+                            job.append(&cand.label, 0.0, TextFormat { font_id: font.clone(), color: if k == comp.sel { ui.visuals().strong_text_color() } else { ui.visuals().text_color() }, ..Default::default() });
                             if !cand.detail.is_empty() {
-                                job.append(&format!("   {}", cand.detail), 0.0, TextFormat { font_id: FontId::proportional(12.0), color: Color32::GRAY, ..Default::default() });
+                                job.append(&format!("   {}", cand.detail), 0.0, TextFormat { font_id: FontId::proportional(12.0), color: ui.visuals().weak_text_color(), ..Default::default() });
                             }
                             let resp = ui.selectable_label(k == comp.sel, job);
                             if k == comp.sel {

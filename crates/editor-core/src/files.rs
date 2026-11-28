@@ -148,11 +148,15 @@ pub struct EditorSettings {
     pub seen_version: String,
     /// Where the Help tab was left: the chapter's file and the heading's anchor ("" = never).
     pub help_at: (String, String),
+    /// The editor's theme: `light`, `dark` or `system` (as the computer is set).
+    pub theme: String,
+    /// How large everything is drawn: 0.75 to 2 (1 = as made).
+    pub ui_scale: f32,
 }
 
 impl Default for EditorSettings {
     fn default() -> Self {
-        EditorSettings { mcp_autostart: false, mcp_port: crate::DEFAULT_PORT, meshy_model: "nano-banana-2-lite".into(), meshy_budget: 60, meshy_ask: true, test_setups: Default::default(), cleanup_kept: Default::default(), pack_sources: Vec::new(), share_author: String::new(), share_licence: String::new(), share_attribution: String::new(), share_folder: String::new(), seen_version: String::new(), help_at: Default::default() }
+        EditorSettings { mcp_autostart: false, mcp_port: crate::DEFAULT_PORT, meshy_model: "nano-banana-2-lite".into(), meshy_budget: 60, meshy_ask: true, test_setups: Default::default(), cleanup_kept: Default::default(), pack_sources: Vec::new(), share_author: String::new(), share_licence: String::new(), share_attribution: String::new(), share_folder: String::new(), seen_version: String::new(), help_at: Default::default(), theme: "system".into(), ui_scale: 1.0 }
     }
 }
 

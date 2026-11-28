@@ -8,7 +8,7 @@ The editor is one window of **tabs** that can be arranged: drag a tab by its tit
 place, or to an edge of another tab to split the room between them. From top to bottom:
 
 - **The menu bar**: the arrows *Back* and *Forward* first, then *File* (save all, close the
-  project), *Edit* (undo, redo, rename), *View* (back, forward), *Defs* (a
+  project), *Edit* (undo, redo, rename, preferences), *View* (back, forward, larger, smaller), *Defs* (a
   new definition, duplicate, delete), *Packs* (share and install packs), *Meta* (tags, folders,
   favourites, notes), *Map* (open, new, resize, the events graph, close), *Find* (go to anything,
   find usages), *Check* (check the project), *Assets* (reload art and scripts, clean up unused
@@ -87,9 +87,23 @@ Every map remembers where you were looking.
 | Ctrl+P | **Go to anything** ([Finding things](#finding-things)) |
 | Ctrl+Shift+P | The command palette |
 | Alt+Left / Alt+Right | Back / forward through the documents looked at (also the mouse's side buttons) |
+| Ctrl+Plus / Ctrl+Minus / Ctrl+0 | Everything larger / smaller / at its normal size |
+| Ctrl+Comma | Preferences |
 | F5 | Play from the title screen, in the Play tab |
 | F6 | Play on the map in front, where its view looks |
 | F1 | The manual, at the part for what is in front |
+
+### Preferences
+
+*Edit › Preferences…* (**Ctrl+Comma**) opens the editor's own settings as a tab, the same for
+every project and kept on this computer:
+
+- **Theme**: *Light*, *Dark* or *As the system* (light or dark as the computer is set).
+- **Size of everything**: from 75 % to 200 %. **Ctrl+Plus** and **Ctrl+Minus** make everything
+  larger or smaller anywhere in the editor, **Ctrl+0** (*Normal size*) puts it back to 100 %.
+- **Elsewhere**: the editor's other settings have pages of their own: the agent server's port and
+  start on [AI agents](13-ai-agents.md), the Meshy account on *Generate art*, where packs come from
+  on the [Library](11-asset-library.md) tab.
 
 ## Saving and undo
 

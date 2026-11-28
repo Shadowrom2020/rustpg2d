@@ -3,7 +3,7 @@
 //!
 //! The server itself is `editor_core::mcp`.
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, RichText};
 use editor_core::mcp::{Client, FIRST_ASK};
 use editor_core::Workspace;
 
@@ -71,7 +71,7 @@ impl AgentsPage {
         match ws.mcp.url() {
             Some(url) => {
                 ui.horizontal(|ui| {
-                    ui.colored_label(Color32::from_rgb(140, 210, 140), format!("Listening on {url}"));
+                    ui.colored_label(crate::prefs::ok_color(ui), format!("Listening on {url}"));
                     stop = ui.button("Stop").on_hover_text("Closes the port: agents can't reach the editor any more").clicked();
                 });
             }
@@ -152,7 +152,7 @@ impl AgentsPage {
                 for e in &ws.mcp.log {
                     ui.horizontal(|ui| {
                         ui.monospace(format!("{:>5.0} s ago", (now - e.at).max(0.0)));
-                        ui.colored_label(if e.ok { Color32::from_rgb(140, 210, 140) } else { ui.visuals().error_fg_color }, if e.ok { "ok" } else { "failed" });
+                        ui.colored_label(if e.ok { crate::prefs::ok_color(ui) } else { ui.visuals().error_fg_color }, if e.ok { "ok" } else { "failed" });
                         ui.monospace(format!("{:<20} {:>5} ms", e.tool, e.ms));
                         ui.weak(&e.summary);
                     });

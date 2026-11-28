@@ -260,7 +260,7 @@ impl PacksPage {
         }
         match &self.said {
             Some(Ok(m)) => {
-                ui.colored_label(egui::Color32::from_rgb(140, 220, 140), m.as_str());
+                ui.colored_label(crate::prefs::ok_color(ui), m.as_str());
             }
             Some(Err(e)) => {
                 ui.colored_label(ui.visuals().error_fg_color, e.as_str());
@@ -742,7 +742,7 @@ impl ShareWindow {
                 ui.colored_label(ui.visuals().warn_fg_color, p);
             }
             if let Some(file) = &self.done {
-                ui.colored_label(egui::Color32::from_rgb(140, 220, 140), format!("Written: {}", file.display()));
+                ui.colored_label(crate::prefs::ok_color(ui), format!("Written: {}", file.display()));
                 ui.weak("Give the file to someone (they drop it on their editor), or upload the folder and give them its address as a source.");
             }
             ui.horizontal(|ui| {

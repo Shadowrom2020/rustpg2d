@@ -1661,6 +1661,9 @@ impl MapView {
                     id
                 }
             };
+            // (The picture isn't fully opaque everywhere: it is laid on the dark it was made for, not
+            // on the theme's background, which would wash it out in the light theme.)
+            ui.painter().rect_filled(rect, 0.0, egui::Color32::from_gray(27));
             ui.painter().image(id, rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
         }
         self.labels(ui, p, name);

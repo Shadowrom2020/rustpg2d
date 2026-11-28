@@ -26,6 +26,20 @@ pub enum PlayAsk {
     EditSetup,
 }
 
+/// The smallest screen, in the game's points, its own windows are laid out for: the game's
+/// window opens 720 high, and the tallest of them needs that (the character window with an
+/// item's details under it, above the action bar: 712); the widest (the character creator) is
+/// 860 wide. A Play tab smaller than this shows the game drawn larger and scaled down to fit,
+/// as a small window of the game would look scaled: nothing is cut off.
+pub const MIN_SCREEN: (f32, f32) = (1024.0, 720.0);
+
+/// How much smaller than the editor's points the game is drawn in a panel of `size` points:
+/// 1 when it has room for [`MIN_SCREEN`], else as much as fits it on both sides (the panel's
+/// shape kept: the game sees a screen of the panel's shape, at least the minimum each way).
+pub fn fit_scale(size: egui::Vec2) -> f32 {
+    (size.x / MIN_SCREEN.0).min(size.y / MIN_SCREEN.1).clamp(0.05, 1.0)
+}
+
 pub struct PlayView {
     game: Game,
     screen: gfx::Screen,
@@ -64,8 +78,11 @@ impl PlayView {
         Ok(PlayView { game, screen, input, texture: None, paused: false, speed: 1.0, step_once: false, raise: None, raised: None, inspect: false, show_state: false, state_filter: String::new(), add: Default::default(), tapped: Vec::new(), held: Vec::new() })
     }
 
+    /// The game's own `status` line, and `playsize=WxH` (the size in points the game lays out
+    /// in: the Play tab's, or larger when the tab is smaller than [`MIN_SCREEN`]).
     pub fn status(&self) -> String {
-        self.game.status()
+        let (w, h) = self.screen.logical_size();
+        format!("{} playsize={w:.0}x{h:.0}", self.game.status())
     }
 
     /// A key press for the game from outside (the script).
@@ -294,7 +311,10 @@ impl PlayView {
         let response = ui.allocate_rect(rect, egui::Sense::click());
         let ppp = ui.ctx().pixels_per_point();
         let size = ((rect.width() * ppp).round().max(1.0) as u32, (rect.height() * ppp).round().max(1.0) as u32);
-        self.screen.resize(size.0, size.1, ppp);
+        // A tab too small for the game's windows: the game gets a screen of at least its
+        // minimum, drawn at the tab's pixels (each of the game's points is less than one of the
+        // editor's). The pointer is told in pixels: the game turns them into its points.
+        self.screen.resize(size.0, size.1, ppp * fit_scale(rect.size()));
 
         // The panel's input becomes the game's. While inspecting (or with Alt held) the
         // pointer's buttons stay here: a click asks what is under it.

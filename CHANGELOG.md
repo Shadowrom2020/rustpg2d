@@ -44,6 +44,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   models. The update writes them now and brings back the ones that are missing.
 
 ### Editor
+- Back and forward: the documents you looked at, with the arrows at the left of the menu bar, Alt+Left / Alt+Right or
+  the mouse's side buttons; a closed tab opens again.
+- Toasts at the bottom right say what a command or a big change did, with *Undo* while it is the latest step; refusals
+  in red.
+- *Edit › Preferences…*: a light or dark theme (or the system's), the size of everything (75 to 200 %, Ctrl+Plus /
+  Ctrl+Minus / Ctrl+0), and every shortcut, which can be changed (clashes are asked about); menus and the palette show
+  the shortcuts as you have them.
+- Where the panels are and how large is kept for the next start; *View › Reset layout* puts it back.
 - **The new editor's window** (`rustpg2d-studio`, part 3 of *The Studio*), egui 0.37 on the
   engine's own renderer: tabs that can be arranged, a Project browser with fixed groups, a
   command palette (Ctrl+Shift+P), *Go to anything* (Ctrl+P), one undo history over maps and
@@ -393,6 +401,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   its Rhai scrolls sideways; the events graph keeps `_` and `-` sharp when zoomed out; the
   Project browser shows no close cross that does nothing; the home screen has no Problems
   panel until a project is open; Help lists *18. Plugins* with its number.
+- A quest's tab tells the quest in words: who gives it and where they stand, how it is offered,
+  what each step wants and where it is on the maps (items, people, monsters counted), the
+  rewards, what comes before and after, and what would keep a player from finishing it. A click
+  on a place goes there. Steps are added, moved and removed with their markers.
+- A kind's table changes one field of all chosen rows at once: set to a value, add a number or a
+  percentage, or a formula of x, as one undo step.
+- Scripts: Ctrl+F finds in the script being written, and *In all scripts* lists every place in
+  the project's scripts.
 
 ### Removed (Breaking)
 - **Projects made before 0.35 no longer open:** the game and the editor say "This project was made with a version before 0.35. Open and save it with R(ust)PG2D 0.35 first." 0.35 still converts tile projects (0.20 and older), 16-pixel projects and the skill tree and status effects of 0.27, each with a backup. Asset libraries and asset packages of tiles or 16-pixel art are refused the same way.

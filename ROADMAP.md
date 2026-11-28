@@ -109,7 +109,7 @@ Instructions for every session (people and coding agents) that implements roadma
 16. **Cutting a release.** `release/X.Y.Z` from master: version in `Cargo.toml` (the build
     updates `Cargo.lock`), `## Unreleased` → `## X.Y.Z — date`, README *Current version*,
     the version's roadmap section removed from this file (the CHANGELOG is its record),
-    `starter_history.ron` current (`cargo run -p rustpg2d-editor --example starter_history`; the
+    `starter_history.ron` current (`cargo run -p rustpg2d-editor-core --example starter_history`; the
     tests fail otherwise), `cargo xtask check-version release/X.Y.Z`, pull request into master, merge after the
     checks: the Release workflow tags and publishes it.
 
@@ -848,6 +848,28 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   **Engine.** None. New: `crates/studio` (the eframe application over `editor-core`), the dock,
   the theme, `ui.rs`' icon helpers carried over.
 
+  **2026-11-28 (the comforts):** back and forward through the documents looked at
+  (`nav.rs`: the arrows at the left of the menu bar, Alt+Left / Alt+Right, the mouse's side buttons,
+  `view.back` / `view.forward`; a closed tab opens again, a map gets its selection back); toasts
+  (`toasts.rs`: a step made by a command or by a button that changes much, with *Undo* while it is
+  the latest step; refusals in red; typing in forms, map tools and workshop handles make none);
+  *Edit › Preferences…* (`prefs.rs`: light / dark / as the system, the size of everything 75 to
+  200 % with Ctrl+Plus / Ctrl+Minus / Ctrl+0, the editor's colours looked at in the light theme);
+  every shortcut through one lookup (`keys.rs`: `Keymap`, the shortcut sheet with rebinding, clashes
+  asked, only the changed ones kept, shown in the menus and the palette; F1, F5, F6, Ctrl+Shift+P are
+  commands now; map tools' and the pixel editor's keys stay their own); the layout kept (`layout.rs`:
+  the panels' places and sizes in the editor's settings, *View › Reset layout*). Tests:
+  `shell::ui_tests::back_and_forward_go_through_the_documents_looked_at`,
+  `a_deletion_is_said_in_a_toast_whose_undo_brings_it_back`,
+  `the_preferences_set_the_theme_and_the_size_and_keep_them`,
+  `a_shortcut_given_on_the_preferences_works_at_once_and_clashes_are_asked`,
+  `the_layout_is_found_again_after_a_restart_and_reset`, `nav::tests`, `keys::tests`, `layout::tests`.
+  In the window: nav 4/4, 2/4, 3/4; a deletion's toast undone; the village, an item, a script, a
+  visual script, the events graph, the World view, a cut-scene in the light theme; panels moved,
+  the editor restarted, the same. Not seen in light: the animation stage, the Play tab with a game
+  running. Still open of this part: pictures of the projects on the home screen, layout presets,
+  tabs torn off into windows; a definition's tab stays open after the definition is deleted.
+
   **Verify.** `egui_kittest`: open the example, open three documents, split, tear one off, restart
   and find the layout again; Ctrl+P and the palette reach a map, an item and a command.
   Screenshots of Home, Overview and a mixed layout in both themes.
@@ -981,6 +1003,12 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     schema says which; *Columns* picks, the first section's by default), cells changed in
     place with the forms' controls, a click on a column's head sorts by it. A change in a
     chosen row is made in every chosen row, as one history step.
+  - **Bulk change in a kind's table** (2026-11-28; `editor-core/src/bulk.rs`,
+    `studio/src/bulkbar.rs`): one field of all chosen rows set, added to, changed by a
+    percentage or by a formula of x, as one step named for what it did; tests
+    `bulk::tests::bulk_changes_set_add_percent_and_formula_each_one_step`,
+    `bulkbar::ui_tests::the_item_table_sorts_and_sets_three_prices_in_one_undo_step`. Left out:
+    0.35's Shift+click range of rows.
   - **Names in use** (`schema::names`, table `NAMES`): where a flag, a variable, a script
     function, a faction, a prop's state, a target, a crafting station or an emotion is typed,
     a button beside the field lists the ones the project uses (`Workspace::refs`); a new one
@@ -1636,14 +1664,23 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     the selected nodes away, Ctrl+C / Ctrl+V / Ctrl+D copy them with the links between
     them, *Group into a function* (Ctrl+G) makes them a visual script of their own, called
     in their place; a node that calls a visual script opens it with a double click.
+  - **The quest designer and find in scripts** (2026-11-28; `editor-core/src/quests.rs`,
+    `studio/src/questshop.rs`, `editor-core/src/scriptfind.rs`, `studio/src/scriptedit.rs`): a
+    quest's tab starts with the quest told from the project (giver and where it stands, how it
+    is offered, each step's target counted on the maps, rewards, before and after, what would
+    keep a player from finishing it), every place a link, and 0.35's step buttons (*Add a
+    step*, *Up*, *Remove* keeping a step's line, marker and *Done when* together). A script's
+    tab has Ctrl+F (find as typed, Enter / F3, *Same case*, Escape) and *In all scripts* (file,
+    line, text; a click goes there). Found on the way, open: the quest form's *Giver* field
+    shows a placed character's name (`tilda`) in red as missing: it is treated as a character
+    definition's id.
   Still open: rows dragged from one list into another and several rows selected at once
   (copy and paste does it one by one); *Try it* for a definition's events (they have no
   place to be tried from: a placed one of them is); of conversations: the game's own dialog
   box drawing the line being written (fonts, skin, message codes), answers side by side; of
   flags and variables: `{name}` placeholders in texts aren't counted as reading one; of scripts: a
-  function run in the Play tab, *Find in scripts*; of visual scripts: a box drawn around
-  nodes to select them, *Fit all*; the
-  documents still to come: the quest designer.
+  function run in the Play tab; of visual scripts: a box drawn around
+  nodes to select them, *Fit all*.
   - **An animation is seen and played in its tab** (2026-11-28, STUDIO_PLAN.md task 6;
     `studio/src/animshop.rs`, 0.35's `anim_editor.rs` preview): a stage of 260 x 220 with a
     straw dummy and the animation at the playhead drawn as the game draws it at twice its size
@@ -1835,6 +1872,17 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     --dev`, `console effect("slash", 7.5, 7.5)`, shots at the same moments): the same frames
     at the same moments; the game draws them at its camera's zoom (the stage at 2x), and
     additive parts over the house's floor look oranger than over the stage's green.
+  - The quest designer and find in scripts: `quests::tests::the_strange_lights_are_told_with_giver_key_shrine_and_reward`,
+    `pest_control_counts_the_giant_rats_through_the_script_that_counts_them`,
+    `every_quest_of_the_example_is_told_and_a_broken_one_is_worried_about`,
+    `steps_are_added_moved_and_removed_with_their_markers_each_one_step`;
+    `questshop::ui_tests::the_quest_designer_tells_the_quest_leads_to_the_giver_and_adds_a_step`;
+    `scriptfind::tests::text_is_found_in_a_script_and_in_all_of_them`;
+    `scriptedit::ui_tests::ctrl_f_finds_in_the_script_and_in_all_scripts`. In the window:
+    *The Strange Lights* and *Pest Control* told, a click on Tilda's line opened the shop with
+    her selected, a broken giver shown as two errors; `add_var` found in main.rhai and in all
+    scripts, a click opened visual_scripts.rhai at line 27. Not run in the window: Ctrl+F by
+    real keys (the script's `press` sends no modifiers).
 
 - [~] Part 8: Workshops — `feature/studio`
 
@@ -3047,7 +3095,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   | View: grid, collision, zones, lighting at an hour, weather, parallax | the map's bar | there |
   | View: top-down | — | removed (the maintainer, 2026-11-28): maps are edited in the game's isometric view |
   | View: minimap | — | removed (the maintainer, 2026-11-28): the World view shows every map |
-  | **Database**: 25 tabs, search, item categories, table, sort, bulk change, undo | Project browser, kind tabs, forms from the schema | there |
+  | **Database**: 25 tabs, search, item categories, table, sort, bulk change, undo | Project browser, kind tabs, forms from the schema; the table's bulk change by value, number, percent or formula of x as one step (2026-11-28) | there |
   | Project settings (one long form) | the *Game* pages | there |
   | *Browse…* in a form: a sheet's picture, a sound's file, a material's texture, a font's file and its licence copied in | *Browse…* beside every field that names a file (`schema::FILES`); *New…* from a file also for ground (a picture) and fonts (2026-11-28) | there |
   | Languages: translation template exported, play-test in a language | *Translations* on the Languages page: languages with how far each is, a language added, its table (every text, its translation typed beside it), *Play in it* (2026-11-28) | there |
@@ -3055,7 +3103,9 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   | Clean up unused files (definitions nothing uses, stray files; a backup first; offered on close) | *Assets › Clean up unused files* (`assets.cleanup`): the list to tick, a copy beside the project, what is kept remembered (2026-11-28); offered when the project is left: quitting, closing, opening or making another (2026-11-28) | there |
   | **Events**: trigger editors | the event sheet | there |
   | Events graph (a map's triggers, scripts and maps as a graph) | *Events graph* in a map's bar: its own tab, a click leads where the thing is edited; editing inside the graph (0.35's pencil) is not built (2026-11-28) | there |
+  | Quest designer: summary (giver, follow-up, steps, rewards), giver / offer / steps / objects / rewards, + Step | the quest told in words over a quest's form, with links, problems and the step buttons (2026-11-28) | there |
   | Scripts: editor with completion, check, API help | script tabs | there |
+  | Scripts: find | Ctrl+F in a script's tab, *In all scripts* (2026-11-28; 0.35 had no find) | there |
   | Visual scripts | the canvas in their tab | there |
   | Cut-scene timeline, scrubbed on the map, played from here | the timeline in their tab | there |
   | Animation editor (cels, emitters, flashes and sounds on a time line, played) | the stage and its strip of time over the form (2026-11-28); the sounds aren't played there | there |
@@ -3102,7 +3152,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     (its tab is the structure), *Add from library…* in the palettes, a switch for parallax
     layers; of objects, the palette's *Recent* row and [ ] stepping, *Place more like this*,
     *Go to <map>* on a portal, a Transition tool of its own (drawn with Zones); of definitions,
-    the table's bulk edit by percent or formula, a sprite chooser that drags over cells, *Edit
+    a sprite chooser that drags over cells, *Edit
     art* and *+ New blank icon*, the UI skin's preview, the title screen's sketch and *Play title
     screen* (F5 does it), the material's *Preview next to* / *Swap*, *Draw a new one* and *Size*,
     the factions' *Members* list, the item preview held by any model and its *Numbers*; of
@@ -3115,6 +3165,14 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     (packs carry them); of languages, the editor drawing CJK with the project's fonts. The
     install table of chapter 1 still names 0.35's downloads (`rustpg2d-editor`): it changes with
     the new editor's packaging (this part).
+
+  **Content checks** (2026-11-28): the three content checks (`starter_library_is_consistent`,
+  `starter_library_has_every_example_asset`, `the_figure_kit_is_built_and_applied`) run again, as
+  `crates/editor-core/tests/content.rs`; they read the checkout's starter folder, never an
+  installed pack. All three passed at once: the example and the library agree (the coin's
+  difference is its `count_coins` story trigger, which the test allows). `starter_history` no
+  longer looks for the pre-0.11 `starter.r2dpack`; the README, manual chapter 1, the pull
+  request template and `mcp_smoke`'s header name `rustpg2d-studio`.
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

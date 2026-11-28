@@ -711,8 +711,8 @@ impl Workspace {
         let result = (cmd.run)(self, args);
         self.history_frame(None);
         match &result {
-            Ok(msg) => self.status = (msg.lines().next().unwrap_or_default().to_string(), crate::now()),
-            Err(e) => self.status = (format!("{}: {e}", cmd.title), crate::now()),
+            Ok(msg) => self.status = (crate::project_file::creator_words(msg.lines().next().unwrap_or_default()), crate::now()),
+            Err(e) => self.status = (crate::project_file::creator_words(&format!("{}: {e}", cmd.title)), crate::now()),
         }
         result
     }

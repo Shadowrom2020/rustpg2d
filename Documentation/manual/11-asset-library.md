@@ -39,10 +39,12 @@ better values) wait for you:
 
 ### Updating the library
 
-The starter library is a **pack** like any other ([Packs](#packs)): the Library tab's *Packs and
-sources* offers it while the library doesn't list it as one yet (*Take the one this editor has*, or
-*Download it*: the file of this editor's version, checked against the release's checksums), and
-afterwards a newer version of it like any newer pack. What a newer version would do is shown before
+The starter library is a **pack** like any other ([Packs](#packs)). When the editor filled your
+library from it (the first start, or any library it was ever applied to), it is listed there as the
+installed *Starter asset library*, *came with the editor*; when the editor carries a newer one,
+**Update to X (this editor has it)** shows it as an update. A library without it offers it (*Take
+the one this editor has*, or *Download it*: the file of this editor's version, checked against the
+release's checksums), and afterwards a newer version of it like any newer pack. What a newer version would do is shown before
 anything is done:
 
 - **New**: assets your library doesn't have; they are added.

@@ -574,6 +574,11 @@ impl MapView {
 
     /// The window position (points) showing the middle of tile `(x, y)` (fractions allowed):
     /// where the script's `mapclick` clicks.
+    /// Whether the map has been drawn in the window (its tab shown): only then has a tile a place there.
+    pub fn shown(&self) -> bool {
+        self.rect.width() > 0.0 && self.rect.height() > 0.0
+    }
+
     pub fn window_pos(&self, ts: f32, x: f32, y: f32) -> egui::Pos2 {
         let s = self.look().to_screen(vec2((x + 0.5) * ts, (y + 0.5) * ts));
         self.rect.min + egui::vec2(s.x, s.y) / self.ppp

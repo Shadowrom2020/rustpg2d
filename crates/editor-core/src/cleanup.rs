@@ -40,7 +40,13 @@ pub struct Cleanup {
     /// Looked for in the project as it is on disk (offered when the project is left): what is
     /// deleted goes from there, and changes of the editor's own that were dropped stay dropped.
     pub from_disk: bool,
+    /// The keys of what came with the new game (its basics): listed apart, never ticked first.
+    pub basics: BTreeSet<String>,
 }
+
+/// Fewer unused things than this aren't offered when the project is left (the window opened on
+/// purpose lists them all): a few spare files are no reason to stop someone leaving.
+pub const OFFER_FROM: usize = 5;
 
 /// One line of the list.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,6 +54,8 @@ pub struct Entry {
     pub key: String,
     /// "3D model old_guard", "sprites/old.png".
     pub label: String,
+    /// It came with the new game.
+    pub basics: bool,
     /// The files that go with it.
     pub files: Vec<String>,
     pub bytes: u64,
@@ -57,8 +65,8 @@ pub struct Entry {
 
 impl Cleanup {
     pub fn entries(&self) -> Vec<Entry> {
-        let mut out: Vec<Entry> = self.unused.defs.iter().map(|d| Entry { key: def_key(d.kind, &d.id), label: format!("{} {}", d.kind.label(), d.id), files: d.files.clone(), bytes: d.bytes, def: Some((d.kind, d.id.clone())) }).collect();
-        out.extend(self.unused.files.iter().map(|(f, b)| Entry { key: file_key(f), label: f.clone(), files: vec![f.clone()], bytes: *b, def: None }));
+        let mut out: Vec<Entry> = self.unused.defs.iter().map(|d| Entry { key: def_key(d.kind, &d.id), label: format!("{} {}", d.kind.label(), d.id), basics: self.basics.contains(&def_key(d.kind, &d.id)), files: d.files.clone(), bytes: d.bytes, def: Some((d.kind, d.id.clone())) }).collect();
+        out.extend(self.unused.files.iter().map(|(f, b)| Entry { key: file_key(f), label: f.clone(), basics: false, files: vec![f.clone()], bytes: *b, def: None }));
         out
     }
 
@@ -78,6 +86,11 @@ impl Cleanup {
 }
 
 impl Workspace {
+    /// The keys of what the project was started with (`AssetMeta::basics`).
+    fn basics_keys(&self) -> BTreeSet<String> {
+        self.meta.assets.iter().filter(|(_, m)| m.basics).map(|(k, _)| k.clone()).collect()
+    }
+
     /// The open project in the editor's settings: its project file, else its folder.
     fn cleanup_key(&self) -> String {
         self.project_location().display().to_string()
@@ -94,14 +107,16 @@ impl Workspace {
         }
         let unused = unused::find_in(&self.project).map_err(|e| format!("{e:#}"))?.deletable();
         let kept = crate::files::load_settings().cleanup_kept.get(&self.cleanup_key()).cloned().unwrap_or_default();
-        let mut c = Cleanup { unused, picks: BTreeMap::new(), from_disk: false };
-        c.picks = c.entries().into_iter().map(|e| (e.key.clone(), !kept.contains(&e.key))).collect();
+        let mut c = Cleanup { unused, picks: BTreeMap::new(), from_disk: false, basics: self.basics_keys() };
+        // (What came with the new game is listed, never ticked first.)
+        c.picks = c.entries().into_iter().map(|e| (e.key.clone(), !kept.contains(&e.key) && !e.basics)).collect();
         Ok(c)
     }
 
-    /// What is offered when the project is left: the unused things that weren't kept before,
-    /// all ticked; `None` when there are none. Nothing is saved: it looks at the project as it
-    /// is on disk (after *Don't save* the editor's own copy still holds what was dropped).
+    /// What is offered when the project is left: the unused things that weren't kept before
+    /// and didn't come with the new game, all ticked; `None` when there are fewer than
+    /// [`OFFER_FROM`]. Nothing is saved: it looks at the project as it is on disk (after *Don't
+    /// save* the editor's own copy still holds what was dropped).
     pub fn cleanup_offer(&self) -> Option<Cleanup> {
         if !self.project_open {
             return None;
@@ -115,14 +130,15 @@ impl Workspace {
             }
         };
         let kept = crate::files::load_settings().cleanup_kept.get(&self.cleanup_key()).cloned().unwrap_or_default();
+        let basics = self.basics_keys();
         let unused = Unused {
-            defs: found.defs.into_iter().filter(|d| !kept.contains(&def_key(d.kind, &d.id))).collect(),
+            defs: found.defs.into_iter().filter(|d| !kept.contains(&def_key(d.kind, &d.id)) && !basics.contains(&def_key(d.kind, &d.id))).collect(),
             files: found.files.into_iter().filter(|(f, _)| !kept.contains(&file_key(f))).collect(),
         };
-        if unused.defs.is_empty() && unused.files.is_empty() {
+        if unused.defs.len() + unused.files.len() < OFFER_FROM {
             return None;
         }
-        let mut c = Cleanup { unused, picks: BTreeMap::new(), from_disk: true };
+        let mut c = Cleanup { unused, picks: BTreeMap::new(), from_disk: true, basics: BTreeSet::new() };
         c.picks = c.entries().into_iter().map(|e| (e.key, true)).collect();
         Some(c)
     }
@@ -258,6 +274,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// What a new game starts with (the basics from the library) is noted as such: never offered
+    /// on leaving, listed unticked when the window is opened on purpose.
+    #[test]
+    fn the_basics_a_new_game_came_with_are_not_offered() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-cleanup-basics-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let game = dir.join("game");
+        std::fs::create_dir_all(&game).unwrap();
+        crate::files::config_dir_here(Some(dir.join("config")));
+        crate::files::create_project(&game).unwrap();
+        let mut ws = Workspace::new(game.clone(), crate::Gpu::No).unwrap();
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.start_with_basics("First").unwrap();
+        // (Noted in the project's editor data, for the next time it is opened.)
+        assert!(crate::meta::Meta::load(&game).of(RefKind::Material, "cobblestone").is_some_and(|m| m.basics));
+        let found = unused::find_in(&rustpg2d_engine::project::Project::load(&game).unwrap()).unwrap().deletable();
+        assert!(found.defs.iter().any(|d| d.kind == RefKind::Material && d.id == "cobblestone"), "the unpainted ground is unused: {:?}", found.defs.iter().map(|d| &d.id).collect::<Vec<_>>());
+        assert_eq!(ws.cleanup_offer(), None, "nothing of the basics is offered on leaving");
+        let c = ws.cleanup_find().unwrap();
+        let cobble = c.entries().into_iter().find(|e| e.key == "material:cobblestone").expect("listed in the window");
+        assert!(cobble.basics && !c.ticked(&cobble.key), "listed apart, unticked");
+        crate::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn what_is_offered_on_leaving_is_what_is_on_disk_and_was_not_kept() {
         let dir = std::env::temp_dir().join(format!("rustpg2d-cleanup-offer-{}", std::process::id()));
@@ -276,28 +318,34 @@ mod tests {
             ws.history_frame(None);
             ws.save_all();
         };
-        sound(&mut ws, "Old bell");
+        // A few spare things aren't worth asking about on leaving.
+        for n in 1..OFFER_FROM {
+            sound(&mut ws, &format!("Old bell {n}"));
+        }
+        assert_eq!(ws.cleanup_offer(), None, "fewer than {OFFER_FROM}");
         sound(&mut ws, "Old horn");
-        // Both offered, ticked, from the project on disk.
+        // All offered, ticked, from the project on disk.
         let c = ws.cleanup_offer().unwrap();
-        assert!(c.from_disk && c.status() == "2/2", "{c:?}");
+        assert!(c.from_disk && c.status() == format!("{OFFER_FROM}/{OFFER_FROM}"), "{c:?}");
         // *Keep all*: not offered again.
         ws.cleanup_apply(&c, false).unwrap();
         assert_eq!(ws.cleanup_offer(), None);
-        // A third, then a change that isn't saved: the offer saves nothing, and deleting what
+        // More, then a change that isn't saved: the offer saves nothing, and deleting what
         // it offers leaves the editor's unsaved copy alone.
-        sound(&mut ws, "Old drum");
+        for n in 0..OFFER_FROM {
+            sound(&mut ws, &format!("Old drum {n}"));
+        }
         let name = ws.project.config.name.clone();
         ws.project.config.name = "Changed".into();
         ws.defs_dirty = true;
         let c = ws.cleanup_offer().unwrap();
-        assert_eq!(c.entries().iter().map(|e| e.key.as_str()).collect::<Vec<_>>(), ["sound:old_drum"]);
+        assert_eq!(c.entries().iter().map(|e| e.key.as_str()).collect::<Vec<_>>(), (0..OFFER_FROM).map(|n| format!("sound:old_drum_{n}")).collect::<Vec<_>>());
         assert!(ws.is_dirty() && rustpg2d_engine::project::Project::load(&game).unwrap().config.name == name, "nothing was saved");
         let said = ws.cleanup_apply(&c, true).unwrap();
-        assert!(said.starts_with("Deleted 1 unused definition(s) and 1 file(s)"), "{said}");
+        assert!(said.starts_with(&format!("Deleted {OFFER_FROM} unused definition(s) and {OFFER_FROM} file(s)")), "{said}");
         let disk = rustpg2d_engine::project::Project::load(&game).unwrap();
-        assert!(disk.db.sound("old_drum").is_none() && disk.db.sound("old_bell").is_some() && disk.config.name == name);
-        assert!(!game.join("sounds/old_drum.ogg").exists() && dir.join("game-backup-cleanup/sounds/old_drum.ogg").is_file());
+        assert!(disk.db.sound("old_drum_0").is_none() && disk.db.sound("old_horn").is_some() && disk.config.name == name);
+        assert!(!game.join("sounds/old_drum_0.ogg").exists() && dir.join("game-backup-cleanup/sounds/old_drum_0.ogg").is_file());
         assert!(ws.is_dirty() && ws.project.config.name == "Changed", "the editor's copy is left as it was");
         crate::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(dir);

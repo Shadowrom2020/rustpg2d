@@ -44,6 +44,33 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   models. The update writes them now and brings back the ones that are missing.
 
 ### Editor
+- **Mended after a first creator's walkthrough:**
+  - A project folder that can't be read is no longer turned into a broken project file beside it:
+    the message names the folder's own file and its line ("project.ron, line 2: Expected
+    string"), and messages about a project file name the file inside it ("inside My
+    Game.r2dproject: maps/start.map"), never the editor's hidden working copy.
+  - *Check the project* lists what a quest's tab worries about (a step that waits for a giver
+    the quest hasn't, nothing that starts it…), so the Problems list, the status bar and the
+    Overview agree with the quest's tab. A new game checks with nothing to say (its hair, beards
+    and outfits made for other peoples are no warning); errors come first, and many of one kind
+    fold behind *and N more of this kind*.
+  - The status bar says *not checked* until the project is checked (a click checks it), and a
+    project is checked by itself a moment after it opens.
+  - A rename (a new id) and *Use another…* in Problems are written to the project at once, and
+    now say so; *Use another…* is undone with everything it wrote, as a rename is.
+  - *Delete…* asks first when something uses the definition, listing every place (maps, quests,
+    other definitions, scripts) as a link, with *Delete anyway*; *Rename…* takes a new name and,
+    under *More*, a new id. Both from the definition's tab, a right-click in the Project browser
+    and the Defs menu.
+  - The starter library the editor filled your library with is listed on the Library tab as the
+    installed starter pack (*came with the editor*), with its update when the editor has a newer
+    one.
+  - Closing a new game no longer offers to delete the ground, sounds and models it started with:
+    what a game starts with is never offered on leaving (listed apart, unticked, under *Came with
+    the new game* when *Clean up unused files* is opened), and the clean-up isn't offered for a
+    project made in this window or with only a few unused files.
+  - A script's bare `publish` (and other words with their words left out) no longer stops the
+    editor, nor does `mapclick` / `mapdrag` / `maphover` while no map's tab is shown (it says so).
 - The Title & menus page shows the title screen as the game draws it, following your changes as you make them.
 - *Find a setting*: a search at the top of every settings page (and *Settings › Find a setting*, and Go to anything)
   finds any setting of the game by its name, its help or its group, opens its page and marks it.

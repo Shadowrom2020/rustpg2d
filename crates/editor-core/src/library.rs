@@ -113,7 +113,13 @@ impl Workspace {
         if want.is_empty() {
             said.push("the asset library has none of the basics: the project starts empty".to_string());
         } else {
+            let before: std::collections::BTreeSet<AssetRef> = library::all_assets(&self.project.db).into_iter().collect();
             self.library_to_project(&want).map_err(|e| format!("{e:#}"))?;
+            // What came is the new game's own: noted, so the clean-up never offers it on leaving.
+            for (kind, id) in library::all_assets(&self.project.db).into_iter().filter(|a| !before.contains(a)) {
+                self.meta.assets.entry(crate::meta::Meta::key(kind, &id)).or_default().basics = true;
+            }
+            self.save_meta();
             said.push(format!("{} things from the asset library", want.len()));
             let db = &self.project.db;
             let has = |id: &str| db.model(id).is_some();

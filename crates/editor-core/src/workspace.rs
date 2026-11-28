@@ -205,8 +205,33 @@ impl Workspace {
                 files::remember_recent(&path);
                 return Ok(ws);
             }
-            let (file, made) = ProjectFile::convert_folder(&path)?;
-            let mut ws = Workspace::open_path(file.clone(), gpu)?;
+            // A folder becomes a project file only once it loads: what can't be read is said
+            // about the folder's own files (which the creator can mend), and nothing is left
+            // beside it.
+            let (file, made) = match crate::project_file::converted_name(&path) {
+                f if crate::project_file::is_project_file(&f) => (f, false),
+                _ => {
+                    rustpg2d_engine::project::refuse_before_035(&path)?;
+                    Project::load_with_warnings(&path)?;
+                    ProjectFile::convert_folder(&path)?
+                }
+            };
+            let mut ws = match Workspace::open_path(file.clone(), gpu) {
+                Ok(ws) => ws,
+                Err(e) => {
+                    if made {
+                        ProjectFile::discard_conversion(&file);
+                        files::forget_recent(&file);
+                        return Err(e);
+                    }
+                    // (A project file an older editor made from the folder while it couldn't be
+                    // read: the folder may be mended since. The file may hold work: it is left.)
+                    if Project::load_with_warnings(&path).is_ok() {
+                        bail!("{} was made from this folder before and can't be opened ({e:#}). The folder itself reads fine: move that file away and open the folder again to make it anew.", file.display());
+                    }
+                    return Err(e);
+                }
+            };
             files::forget_recent(&path);
             ws.set_status(if made {
                 format!("Converted the project folder {} into the project file {} (the folder is left as it was)", path.display(), file.display())
@@ -281,7 +306,8 @@ impl Workspace {
     }
 
     pub fn set_status(&mut self, s: impl Into<String>) {
-        let s = s.into();
+        // (Never the editor's hidden working copy: the file the creator knows and can mend.)
+        let s = crate::project_file::creator_words(&s.into());
         println!("[editor] {s}");
         self.status = (s, crate::now());
     }

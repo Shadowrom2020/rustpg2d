@@ -904,7 +904,7 @@ impl Workspace {
         }
         let users = self.users_of(kind, id);
         if !users.is_empty() && !force {
-            return Err(format!("{} \"{id}\" is used by {} (delete with `force` to remove it anyway)", kind.name(), users.join(", ")));
+            return Err(format!("{} \"{id}\" is used by {}: its Delete… button lists where and deletes it anyway (for scripts and agents: the word force)", kind.name(), users.join(", ")));
         }
         let db = &mut self.project.db;
         on_defs_opt!(db, kind, remove(id));

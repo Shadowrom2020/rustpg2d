@@ -206,6 +206,16 @@ fn by_map<'a>(maps: impl Iterator<Item = (&'a str, u32)>) -> String {
     m.iter().map(|(map, n)| format!("{map} ({n})")).collect::<Vec<_>>().join(", ")
 }
 
+/// What telling quests looks through, gathered once ([`Workspace::quest_cx`]).
+pub(crate) struct QuestCx {
+    /// Every action of the maps, definitions and quests: where it is, and the way there.
+    actions: Vec<(Target, String, Action)>,
+    /// Quests named in scripts: (quest, function, "file:line", the way there).
+    script_quests: Vec<(String, String, String, Target)>,
+    /// Flags and variables: who sets and reads them (read when first asked).
+    survey: std::cell::OnceCell<Vec<crate::names::Named>>,
+}
+
 impl Workspace {
     /// What is placed on every map: the open ones as they are being worked on, the others from
     /// their files.
@@ -226,13 +236,95 @@ impl Workspace {
         out
     }
 
+    /// [`Workspace::places`] from the maps the project check has just read (the open ones as
+    /// they are being worked on): the check reads no map twice.
+    pub(crate) fn places_checked(&self) -> Places {
+        let ts = self.project.config.tile_size as f32;
+        let mut out = Places::default();
+        let open = self.open_maps();
+        for name in &self.maps {
+            match open.iter().find(|d| d.map.name == *name) {
+                Some(doc) => places_of_map(&doc.map, ts, &mut out),
+                None => {
+                    if let Some(map) = self.problems.checked_map(name) {
+                        places_of_map(map, ts, &mut out);
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Quest `id` told in words, counted on the maps as they are now.
     pub fn quest_story(&self, id: &str) -> Option<QuestStory> {
         self.quest_story_in(id, &self.places())
     }
 
-    /// [`Workspace::quest_story`] over places read before (the window keeps them a moment).
+    /// [`Workspace::quest_story`] over places read before (the window keeps them a moment): its
+    /// worries with what the project check found besides about it (after a check).
     pub fn quest_story_in(&self, id: &str, places: &Places) -> Option<QuestStory> {
+        let mut story = self.quest_told(id, places)?;
+        if self.problems.built {
+            // (The check lists the quest's own worries too, word for word: those aren't doubled.)
+            let own: Vec<String> = story.worries.iter().map(|w| w.1.clone()).collect();
+            for p in self.problems.list.iter().filter(|p| p.target == Target::Def(RefKind::Quest, id.to_string()) && !own.contains(&p.text)) {
+                let text = format!("It {}", p.text);
+                if !story.worries.iter().any(|(_, w)| w.eq_ignore_ascii_case(&text)) {
+                    story.worries.push((p.severity == crate::problems::Severity::Error, text));
+                }
+            }
+            story.worries.sort_by_key(|w| !w.0);
+            story.worries.dedup();
+        }
+        Some(story)
+    }
+
+    /// The quest told in words with its own worries only (what the project check lists of it).
+    pub(crate) fn quest_told(&self, id: &str, places: &Places) -> Option<QuestStory> {
+        self.quest_told_with(id, places, &self.quest_cx(places))
+    }
+
+    /// What telling any quest looks through, gathered once (the check tells every quest): every
+    /// action of the maps, definitions and quests with where it is, the quests scripts name.
+    pub(crate) fn quest_cx(&self, places: &Places) -> QuestCx {
+        let db = &self.project.db;
+        let title = |q: &str| db.quest(q).map(|d| d.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| q.to_string());
+        let mut actions: Vec<(Target, String, Action)> = places.actions.clone();
+        rustpg2d_engine::events::walk_db_triggers(db, &mut |site, ts| {
+            let (target, place) = match site {
+                rustpg2d_engine::events::TriggerSite::Item(d) => (Target::Def(RefKind::Item, d.id.clone()), format!("item {}", if d.name.is_empty() { &d.id } else { &d.name })),
+                rustpg2d_engine::events::TriggerSite::Prop(d) => (Target::Def(RefKind::Prop, d.id.clone()), format!("prop {}", d.id)),
+                rustpg2d_engine::events::TriggerSite::Character(d) => (Target::Def(RefKind::Character, d.id.clone()), format!("character {}", if d.name.is_empty() { &d.id } else { &d.name })),
+                _ => return,
+            };
+            let mut acts = Vec::new();
+            actions_of(ts, &mut acts);
+            actions.extend(acts.into_iter().map(|a| (target.clone(), place.clone(), a)));
+        });
+        for other in &db.quests {
+            let mut acts: Vec<Action> = Vec::new();
+            let lists = other.steps.iter().flat_map(|s| [&s.on_start, &s.on_done]).chain([&other.rewards.actions]);
+            for l in lists {
+                rustpg2d_engine::events::walk_actions(l, &mut |a| acts.push(a.clone()));
+            }
+            actions.extend(acts.into_iter().map(|a| (Target::Def(RefKind::Quest, other.id.clone()), format!("the quest {}", title(&other.id)), a)));
+        }
+        let mut script_quests = Vec::new();
+        for f in self.project.script_files() {
+            let Ok(src) = std::fs::read_to_string(&f) else { continue };
+            let file = f.file_name().unwrap_or_default().to_string_lossy().to_string();
+            for (a, kind) in rustpg2d_engine::script_refs::id_refs(&src) {
+                if kind == rustpg2d_engine::script_refs::IdKind::Quest {
+                    let at = src[..a.span.0.min(src.len())].chars().count();
+                    script_quests.push((a.value.clone(), a.func.clone(), format!("{file}:{}", a.line), Target::Script(f.clone(), at)));
+                }
+            }
+        }
+        QuestCx { actions, script_quests, survey: Default::default() }
+    }
+
+    /// [`Workspace::quest_told`] with what was gathered once.
+    pub(crate) fn quest_told_with(&self, id: &str, places: &Places, cx: &QuestCx) -> Option<QuestStory> {
         let db = &self.project.db;
         let q = db.quest(id)?.clone();
         let names = |k: RefKind, id: &str| -> Option<String> {
@@ -250,38 +342,9 @@ impl Workspace {
         let cond_text = |c: &Condition| serde_json::to_value(c).map(|v| crate::events::condition_summary(&v, &names)).unwrap_or_default();
         let mut worries: Vec<(bool, String)> = Vec::new();
         // The quest's own actions and every definition's and map's: what starts it, what moves it on.
-        let mut all_actions: Vec<(Target, String, Action)> = places.actions.clone();
-        rustpg2d_engine::events::walk_db_triggers(db, &mut |site, ts| {
-            let (target, place) = match site {
-                rustpg2d_engine::events::TriggerSite::Item(d) => (Target::Def(RefKind::Item, d.id.clone()), format!("item {}", if d.name.is_empty() { &d.id } else { &d.name })),
-                rustpg2d_engine::events::TriggerSite::Prop(d) => (Target::Def(RefKind::Prop, d.id.clone()), format!("prop {}", d.id)),
-                rustpg2d_engine::events::TriggerSite::Character(d) => (Target::Def(RefKind::Character, d.id.clone()), format!("character {}", if d.name.is_empty() { &d.id } else { &d.name })),
-                _ => return,
-            };
-            let mut acts = Vec::new();
-            actions_of(ts, &mut acts);
-            all_actions.extend(acts.into_iter().map(|a| (target.clone(), place.clone(), a)));
-        });
-        for other in &db.quests {
-            let mut acts: Vec<Action> = Vec::new();
-            let lists = other.steps.iter().flat_map(|s| [&s.on_start, &s.on_done]).chain([&other.rewards.actions]);
-            for l in lists {
-                rustpg2d_engine::events::walk_actions(l, &mut |a| acts.push(a.clone()));
-            }
-            all_actions.extend(acts.into_iter().map(|a| (Target::Def(RefKind::Quest, other.id.clone()), format!("the quest {}", quest_title(&other.id)), a)));
-        }
+        let all_actions = &cx.actions;
         // What scripts do with it: (function called, place, target).
-        let mut script_calls: Vec<(String, String, Target)> = Vec::new();
-        for f in self.project.script_files() {
-            let Ok(src) = std::fs::read_to_string(&f) else { continue };
-            let file = f.file_name().unwrap_or_default().to_string_lossy().to_string();
-            for (a, kind) in rustpg2d_engine::script_refs::id_refs(&src) {
-                if kind == rustpg2d_engine::script_refs::IdKind::Quest && a.value == id {
-                    let at = src[..a.span.0.min(src.len())].chars().count();
-                    script_calls.push((a.func.clone(), format!("{file}:{}", a.line), Target::Script(f.clone(), at)));
-                }
-            }
-        }
+        let script_calls: Vec<(String, String, Target)> = cx.script_quests.iter().filter(|(q, ..)| q == id).map(|(_, f, place, t)| (f.clone(), place.clone(), t.clone())).collect();
         let quest_ops = |ops: &[QuestOp], calls: &[&str]| -> Vec<Line> {
             let mut out: Vec<Line> = all_actions
                 .iter()
@@ -386,7 +449,6 @@ impl Workspace {
         }
 
         // The steps.
-        let mut named_survey: Option<Vec<crate::names::Named>> = None;
         let mut steps = Vec::new();
         for (k, journal) in q.stages.iter().enumerate() {
             let n = k + 1;
@@ -425,7 +487,7 @@ impl Workspace {
                             worries.push((true, format!("Step {n} waits for a talk with {shown}, who isn't placed on any map")));
                         }
                         for c in when {
-                            self.condition_lines(c, n, places, &mut named_survey, &mut lines, &mut worries);
+                            self.condition_lines(c, n, places, &cx.survey, &mut lines, &mut worries);
                         }
                     }
                 }
@@ -437,7 +499,7 @@ impl Workspace {
                         lines.push(Line::plain(format!("Done when {}", conds.iter().map(cond_text).collect::<Vec<_>>().join(" and "))));
                         short_of = conds.first().map(|c| short(&cond_key(c))).unwrap_or_default();
                         for c in conds {
-                            self.condition_lines(c, n, places, &mut named_survey, &mut lines, &mut worries);
+                            self.condition_lines(c, n, places, &cx.survey, &mut lines, &mut worries);
                         }
                     }
                 }
@@ -497,15 +559,6 @@ impl Workspace {
         if q.has_giver() && q.offer.lines.iter().chain([&q.offer.question]).all(|l| l.trim().is_empty()) {
             worries.push((false, "Its giver says nothing when offering it: the quest starts silently when they are talked to".into()));
         }
-        // What the project check found besides (after *Check the project*).
-        if self.problems.built {
-            for p in self.problems.list.iter().filter(|p| p.target == Target::Def(RefKind::Quest, id.to_string())) {
-                let text = format!("It {}", p.text);
-                if !worries.iter().any(|(_, w)| w.eq_ignore_ascii_case(&text)) {
-                    worries.push((p.severity == crate::problems::Severity::Error, text));
-                }
-            }
-        }
         worries.sort_by_key(|w| !w.0);
         worries.dedup();
 
@@ -515,7 +568,7 @@ impl Workspace {
 
     /// What a condition of step `n` asks for, counted on the maps: where the item is, how many
     /// of the character there are, what sets the flag or variable.
-    fn condition_lines(&self, c: &Condition, n: usize, places: &Places, survey: &mut Option<Vec<crate::names::Named>>, lines: &mut Vec<Line>, worries: &mut Vec<(bool, String)>) {
+    fn condition_lines(&self, c: &Condition, n: usize, places: &Places, survey: &std::cell::OnceCell<Vec<crate::names::Named>>, lines: &mut Vec<Line>, worries: &mut Vec<(bool, String)>) {
         let db = &self.project.db;
         if c.negate {
             return;
@@ -592,7 +645,7 @@ impl Workspace {
             }
             Cond::Flag { name } | Cond::Var { name, .. } => {
                 let kind = if matches!(c.cond, Cond::Flag { .. }) { crate::names::NameKind::Flag } else { crate::names::NameKind::Variable };
-                let all = survey.get_or_insert_with(|| self.survey_names());
+                let all = survey.get_or_init(|| self.survey_names());
                 let setters: Vec<crate::names::NameUse> = all.iter().find(|x| x.kind == kind && x.name == *name).map(|x| x.uses.iter().filter(|u| u.how == crate::names::How::Set).cloned().collect()).unwrap_or_default();
                 if setters.is_empty() {
                     worries.push((true, format!("Step {n} waits for the {} {name}, but nothing sets it", kind.label())));
@@ -881,6 +934,37 @@ mod tests {
         let s = ws.quest_story("lonely").unwrap();
         assert!(s.worries.iter().any(|w| w.0 && w.1.starts_with("Nothing starts it")), "{:?}", s.worries);
         assert!(s.summary.starts_with("Started by events or scripts"));
+    }
+
+    /// The project check and the quest's tab tell one truth: a step that waits for the giver of
+    /// a quest without one is an error in both, once each (not doubled after the check).
+    #[test]
+    fn the_check_lists_what_the_quests_tab_worries_about() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-quests-check-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let talk = QuestStep { done: StepGoal::Talk { character: String::new(), lines: Vec::new(), when: Vec::new(), speaker: String::new() }, ..Default::default() };
+        ws.project.db.quests.push(QuestDef { id: "ring".into(), title: "The ring".into(), stages: vec!["Find it".into(), "Bring it back".into()], steps: vec![QuestStep::default(), talk], ..Default::default() });
+        ws.project.db.reindex();
+        ws.refresh_refs();
+        let tab = ws.quest_story("ring").unwrap().worries;
+        let want = "Step 2 waits for a talk with the giver, but the quest has no giver";
+        assert!(tab.iter().any(|w| w.0 && w.1 == want), "{tab:?}");
+        ws.refresh_problems();
+        let lines: Vec<String> = ws.problems.list.iter().map(|p| p.line()).collect();
+        assert!(lines.contains(&format!("error [definitions] quest ring: {want}")), "{lines:#?}");
+        // Every worry of the tab is in the check, errors as errors, and leads to the quest.
+        for (error, text) in &tab {
+            let p = ws.problems.list.iter().find(|p| p.text == *text).unwrap_or_else(|| panic!("{text}: {lines:#?}"));
+            assert_eq!(p.severity == crate::problems::Severity::Error, *error);
+            assert_eq!(p.target, Target::Def(RefKind::Quest, "ring".into()));
+        }
+        assert!(ws.problems.counts().0 >= 2, "and nothing starts it: {lines:#?}");
+        // After the check the tab says each once.
+        let after = ws.quest_story("ring").unwrap().worries;
+        assert_eq!(after, tab, "nothing doubled");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

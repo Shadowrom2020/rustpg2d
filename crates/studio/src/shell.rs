@@ -315,6 +315,9 @@ enum Ask {
     TestSetup,
     /// *Try it*: the game on this map with the hero on the tile and the event raised.
     Try(String, (i32, i32), Box<(rustpg2d_engine::events::TriggerOn, rustpg2d_engine::runtime::EventOwner, String)>),
+    /// *Delete* / *Rename…* of a definition: asked in a window of its own.
+    Delete(RefKind, String),
+    Rename(RefKind, String),
 }
 
 /// Where a game in the Play tab starts.
@@ -459,6 +462,14 @@ pub struct Shell {
     pub quit_now: bool,
     /// The clean-up was offered for this leaving already.
     cleanup_passed: bool,
+    /// The window checks a project by itself a few frames after it opened (`check_in` frames
+    /// from now), so the status bar shows real counts (not in tests: they check when they ask).
+    pub checks_itself: bool,
+    check_in: u32,
+    /// The project made in this window (*New game*): the clean-up isn't offered when it is left.
+    made_here: Option<PathBuf>,
+    /// *Delete* or *Rename* of a definition, asking.
+    pub def_ask: Option<crate::defwin::DefAsk>,
     /// *Test setup…* while it is open.
     pub setup: Option<crate::setupwin::SetupWindow>,
     /// The documents looked at, for back and forward.
@@ -535,6 +546,7 @@ impl Shell {
         shell.prefs = crate::prefs::Prefs::restored();
         shell.layout = crate::layout::Keeper::restored();
         shell.restore_layout();
+        shell.checks_itself = true;
         shell
     }
 
@@ -553,7 +565,7 @@ impl Shell {
             dock.set_focused_node_and_surface(at.node_path());
         }
         let toasts = crate::toasts::Toasts::around(&ws);
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default() }
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default() }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -562,11 +574,13 @@ impl Shell {
     fn around_another(&mut self, mut ws: Workspace) {
         ws.mcp = std::mem::take(&mut self.ws.mcp);
         let (log, help, agents, news, prefs, layout) = (std::mem::take(&mut self.log), std::mem::take(&mut self.help), std::mem::take(&mut self.agents), self.news, std::mem::take(&mut self.prefs), std::mem::take(&mut self.layout));
+        let (checks_itself, made_here) = (self.checks_itself, self.made_here.take());
         let (port, autostart) = (ws.mcp.port, ws.mcp.autostart);
         *self = Shell::around(ws, rustpg2d_engine::runtime::StartOptions::default());
         // (A server that listens keeps its port, whatever the settings say meanwhile.)
         (self.ws.mcp.port, self.ws.mcp.autostart) = (port, autostart);
         (self.log, self.help, self.agents, self.news, self.prefs, self.layout) = (log, help, agents, news, prefs, layout);
+        (self.checks_itself, self.made_here) = (checks_itself, made_here);
         self.restore_layout();
     }
 
@@ -586,7 +600,7 @@ impl Shell {
 
     /// Opens another project, whatever wasn't saved in this one (it is dropped).
     fn open_now(&mut self, path: &std::path::Path) -> Result<(), String> {
-        let ws = Workspace::open_path(path.to_path_buf(), Gpu::Yes).map_err(|e| format!("{}: {e:#}", path.display()))?;
+        let ws = Workspace::open_path(path.to_path_buf(), Gpu::Yes).map_err(|e| editor_core::project_file::creator_words(&format!("{}: {e:#}", path.display())))?;
         self.ws.finish_project_file();
         self.around_another(ws);
         self.ws.set_status(format!("Opened {}", path.display()));
@@ -626,6 +640,7 @@ impl Shell {
             new.close_project();
         }
         self.open_now(&made)?;
+        self.made_here = Some(self.ws.project_location());
         if !said.is_empty() {
             self.ws.set_status(format!("Made {}: {said}", self.ws.project.config.name));
         }
@@ -681,9 +696,11 @@ impl Shell {
     }
 
     /// Does what leaves the project: the clean-up of unused files is offered first (once a
-    /// leaving) when the project has some it didn't keep.
+    /// leaving) when the project has some it didn't keep, unless it was made in this window
+    /// (a new game has nothing to clean up yet).
     fn leave_now(&mut self, what: Leaving) {
-        if !std::mem::take(&mut self.cleanup_passed) {
+        let made_here = self.ws.project_open && self.made_here.as_ref() == Some(&self.ws.project_location());
+        if !std::mem::take(&mut self.cleanup_passed) && !made_here {
             if let Some(c) = self.ws.cleanup_offer() {
                 self.cleanup = Some(crate::cleanupwin::CleanupWindow::leaving(c, what));
                 return;
@@ -759,12 +776,13 @@ impl Shell {
             ui.heading("Unsaved changes");
             ui.label("There are changes that aren't saved.");
             ui.label(format!("Save them before you {doing}?"));
+            ui.weak("Renames and fixes across the project (a new id, Use another…) were written at once: they stay either way; Undo takes them back.");
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 if ui.button("Save and go on").on_hover_text(format!("Saves everything, then does what you asked: {doing}")).clicked() {
                     answer = Some(Some(true));
                 }
-                if ui.button("Don't save").on_hover_text(format!("What isn't saved is lost: {doing}")).clicked() {
+                if ui.button("Don't save").on_hover_text(format!("What isn't saved is lost (renames and fixes across the project were written at once): {doing}")).clicked() {
                     answer = Some(Some(false));
                 }
                 if ui.button("Stay").on_hover_text("Back to work: nothing is saved, nothing is lost").clicked() {
@@ -780,6 +798,61 @@ impl Shell {
                 self.ws.set_status(e);
             }
         }
+    }
+
+    /// The tab in front of the documents.
+    fn front_tab(&mut self) -> Option<Tab> {
+        self.dock.find_active_focused().map(|(_, t)| t.clone())
+    }
+
+    /// *Delete*: at once when nothing uses it (the toast's Undo brings it back), else asked in
+    /// a window that says where it is used.
+    pub fn ask_delete(&mut self, kind: RefKind, id: &str) {
+        match crate::defwin::DefAsk::delete(&self.ws, kind, id) {
+            Some(ask) => self.def_ask = Some(ask),
+            None => {
+                let _ = self.run(&format!("defs.delete {} {id}", kind.name()));
+            }
+        }
+    }
+
+    /// *Rename…*: its window.
+    pub fn ask_rename(&mut self, kind: RefKind, id: &str) {
+        self.def_ask = Some(crate::defwin::DefAsk::rename(&self.ws, kind, id));
+    }
+
+    /// The *Delete* / *Rename* window while it asks.
+    fn def_ask_ui(&mut self, ctx: &egui::Context) {
+        let Some(mut ask) = self.def_ask.take() else { return };
+        match ask.show(ctx, &mut self.ws) {
+            crate::defwin::Outcome::Open => self.def_ask = Some(ask),
+            crate::defwin::Outcome::Run(Some(line)) => {
+                let _ = self.run(&line);
+            }
+            crate::defwin::Outcome::Run(None) => {}
+            crate::defwin::Outcome::Go(target) => self.go_to(&target),
+            crate::defwin::Outcome::Renamed(r) => {
+                let said = r.unwrap_or_else(|e| e);
+                self.lists.clear();
+                self.log.push(said.clone());
+                crate::toasts::say(&said);
+                self.ws.set_status(said);
+            }
+        }
+    }
+
+    /// `defask`: what the Delete / Rename window asks (`-` when none); `defask delete|rename KIND
+    /// ID` opens it as its buttons do, `defask cancel` closes it.
+    pub fn defask_word(&mut self, args: &[String]) -> String {
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        match (arg(0), RefKind::parse(arg(1))) {
+            ("delete", Some(kind)) => self.ask_delete(kind, arg(2)),
+            ("rename", Some(kind)) => self.ask_rename(kind, arg(2)),
+            ("cancel", _) => self.def_ask = None,
+            ("", _) => {}
+            _ => return "defask [delete|rename KIND ID|cancel]".into(),
+        }
+        self.def_ask.as_ref().map_or_else(|| "-".to_string(), |a| a.status())
     }
 
     /// Shows `tab`: brings it to the front when it is open, else opens it beside the documents.
@@ -1952,6 +2025,7 @@ impl Shell {
                 self.ws.watch_answer(reload);
             }
         }
+        let mut check_now = false;
         egui::Panel::bottom("status").show(ui, |ui| {
             // The right-hand part first: the message has what is left of the line, cut short
             // where it would run into it (the whole message on hover).
@@ -1961,8 +2035,13 @@ impl Shell {
                 if self.ws.project_open {
                     ui.separator();
                     let (e, w) = self.ws.problems.counts();
-                    let counts = format!("{e} errors, {w} warnings");
-                    if self.ws.problems.built && self.ws.problems.stale {
+                    let counts = format!("{e} error{}, {w} warning{}", if e == 1 { "" } else { "s" }, if w == 1 { "" } else { "s" });
+                    // (Before the first check there is nothing to count: a click checks.)
+                    if !self.ws.problems.built {
+                        if ui.button("not checked").on_hover_text("The project hasn't been checked yet: click to check it (what players would run into)").clicked() {
+                            check_now = true;
+                        }
+                    } else if self.ws.problems.stale {
                         ui.weak(counts).on_hover_text("What the last check found: the project changed since (Problems, Check again)");
                     } else {
                         ui.label(counts);
@@ -1978,6 +2057,17 @@ impl Shell {
             });
         });
 
+        if check_now {
+            let _ = self.run("check.problems");
+        }
+        // A project just opened is checked by itself, a few frames after its first picture.
+        if self.checks_itself && self.ws.project_open && !self.ws.library_mode && !self.ws.problems.built {
+            if self.check_in > 0 {
+                self.check_in -= 1;
+            } else {
+                self.ws.refresh_problems();
+            }
+        }
         let mut asks = Vec::new();
         {
             let mut viewer = Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, clip: &mut self.clip, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, find_setting: &mut self.find_setting, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks: &mut asks };
@@ -2031,6 +2121,8 @@ impl Shell {
                     self.try_next = Some(*what);
                     self.play_from(PlayFrom::Tile(map, tile, true));
                 }
+                Ask::Delete(kind, id) => self.ask_delete(kind, &id),
+                Ask::Rename(kind, id) => self.ask_rename(kind, &id),
             }
         }
         // (The document in front is a place to go back to.)
@@ -2071,6 +2163,7 @@ impl Shell {
         }
         // Leaving the project with changes that aren't saved: asked first.
         self.leaving_ui(&ctx);
+        self.def_ask_ui(&ctx);
         // The *Share…* window.
         if let Some(mut w) = self.share.take() {
             if w.show(&ctx, &mut self.ws) {
@@ -2151,6 +2244,16 @@ impl Shell {
                 Some((label, help)) => self.open_field_help(&label, &help),
                 None => self.open_help(),
             },
+            // The definition in front, asked in its window (with none in front: the palette).
+            "defs.delete" | "edit.rename" if matches!(self.front_tab(), Some(Tab::Def(..))) => {
+                if let Some(Tab::Def(kind, def)) = self.front_tab() {
+                    if id == "defs.delete" {
+                        self.ask_delete(kind, &def);
+                    } else {
+                        self.ask_rename(kind, &def);
+                    }
+                }
+            }
             _ => match editor_core::commands::find(id) {
                 Some(c) if !c.params.is_empty() => self.open_palette(PaletteKind::Commands, &format!("{id} ")),
                 _ => {
@@ -2779,6 +2882,18 @@ impl Viewer<'_> {
                     r
                 };
                 let clicked = r.clicked();
+                if kind != RefKind::Map {
+                    r.context_menu(|ui| {
+                        if ui.button("Rename…").clicked() {
+                            self.asks.push(Ask::Rename(kind, id.to_string()));
+                            ui.close();
+                        }
+                        if ui.button("Delete…").clicked() {
+                            self.asks.push(Ask::Delete(kind, id.to_string()));
+                            ui.close();
+                        }
+                    });
+                }
                 if let Some((error, text)) = self.marks.problems_of(kind, id).first() {
                     let color = if *error { ui.visuals().error_fg_color } else { ui.visuals().warn_fg_color };
                     ui.colored_label(color, "!").on_hover_text(text);
@@ -2991,19 +3106,20 @@ impl Viewer<'_> {
         if self.ws.problems.list.iter().any(|p| p.missing().is_some()) {
             self.ws.lib.ensure_loaded();
         }
-        let (mut go, mut fix, mut choose) = (None, None, None);
-        let list = &self.ws.problems.list;
+        let (mut go, mut fix, mut choose, mut unfold) = (None, None, None, None);
+        let groups = self.ws.problems.groups();
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            // By where they are, each group with how many.
-            let mut areas: Vec<editor_core::problems::Area> = Vec::new();
-            for p in list {
-                if !areas.contains(&p.area) {
-                    areas.push(p.area);
-                }
-            }
-            for area in areas {
-                let of: Vec<&editor_core::problems::Problem> = list.iter().filter(|p| p.area == area).collect();
-                egui::CollapsingHeader::new(format!("{} ({})", area.label(), of.len())).id_salt(("problems of", area.name())).default_open(true).show(ui, |ui| {
+            // Errors first, then warnings, each by where they are, with how many; many of a kind
+            // are folded after the first ones.
+            for (sev, area, of, folded) in groups {
+                let total = of.len() + folded.iter().map(|(_, n)| n).sum::<usize>();
+                let what = match (sev, total) {
+                    (editor_core::problems::Severity::Error, 1) => "1 error".to_string(),
+                    (editor_core::problems::Severity::Error, n) => format!("{n} errors"),
+                    (_, 1) => "1 warning".to_string(),
+                    (_, n) => format!("{n} warnings"),
+                };
+                egui::CollapsingHeader::new(format!("{}: {what}", area.label())).id_salt(("problems of", area.name(), sev.name())).default_open(true).show(ui, |ui| {
                     for p in of {
                         ui.horizontal_wrapped(|ui| {
                             let color = if p.severity == editor_core::problems::Severity::Error { ui.visuals().error_fg_color } else { ui.visuals().warn_fg_color };
@@ -3045,9 +3161,17 @@ impl Viewer<'_> {
                             }
                         });
                     }
+                    for (kind, n) in &folded {
+                        if ui.push_id(("unfold", kind), |ui| ui.small_button(format!("and {n} more of this kind"))).inner.on_hover_text("Shows them all").clicked() {
+                            unfold = Some(kind.clone());
+                        }
+                    }
                 });
             }
         });
+        if let Some(kind) = unfold {
+            self.ws.problems.unfolded.insert(kind);
+        }
         if let Some(target) = go {
             self.go(&target);
         }
@@ -3126,7 +3250,9 @@ impl Viewer<'_> {
             });
         });
         self.notes(ui, kind, id);
-        for (error, text) in self.marks.problems_of(kind, id).iter().take(6) {
+        // (A quest's designer below says what the check found of it, with its own worries: once.)
+        let listed = if kind == RefKind::Quest { &[][..] } else { self.marks.problems_of(kind, id) };
+        for (error, text) in listed.iter().take(6) {
             ui.horizontal_wrapped(|ui| {
                 ui.colored_label(if *error { ui.visuals().error_fg_color } else { ui.visuals().warn_fg_color }, if *error { "Error" } else { "Warning" });
                 ui.label(text);
@@ -3340,14 +3466,14 @@ impl Viewer<'_> {
         // (Beside a canvas the form is narrow: the buttons wrap.)
         let wide = ui.available_width() > 620.0;
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Rename…").on_hover_text("Changes the id, and every place that names it").clicked() {
-                self.asks.push(Ask::Palette(format!("edit.rename {} {id} ", kind.name())));
+            if ui.button("Rename…").on_hover_text("Its name, and under More its id (every place that names it follows)").clicked() {
+                self.asks.push(Ask::Rename(kind, id.to_string()));
             }
             if ui.button("Duplicate…").clicked() {
                 self.asks.push(Ask::Palette(format!("defs.duplicate {} {id} ", kind.name())));
             }
-            if ui.button("Delete").on_hover_text("Refused while something still uses it").clicked() {
-                self.asks.push(Ask::Run(format!("defs.delete {} {id}", kind.name())));
+            if ui.button("Delete…").on_hover_text("Asks first when something uses it, and says where").clicked() {
+                self.asks.push(Ask::Delete(kind, id.to_string()));
             }
             if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Share…").on_hover_text("Writes it as a pack file with what it needs (pictures, sounds, models, the script functions its events call), under your name and a licence: to give to others, or to offer from a web address").clicked() {
                 self.asks.push(Ask::Share(vec![(kind, id.to_string())]));
@@ -4132,8 +4258,20 @@ mod ui_tests {
         assert_eq!(said(&h), (0, false), "no project: nothing to count or save");
         let dir = base.join("game");
         editor_core::files::create_project(&dir).unwrap();
-        let mut h = window(Shell::around(Workspace::new(dir, Gpu::No).unwrap(), Default::default()));
+        let mut h = window(Shell::around(Workspace::new(dir.clone(), Gpu::No).unwrap(), Default::default()));
         h.run();
+        // Before the first check: no counts, a button that checks.
+        assert_eq!(said(&h), (0, true));
+        h.get_by_label("not checked").click();
+        h.run();
+        assert!(h.state().ws.problems.built);
+        assert_eq!(said(&h), (1, true));
+        // The window checks a project by itself a few frames after it opened.
+        let mut shell = Shell::around(Workspace::new(dir, Gpu::No).unwrap(), Default::default());
+        shell.checks_itself = true;
+        let mut h = window(shell);
+        h.run_steps(6);
+        assert!(h.state().ws.problems.built && h.query_by_label("not checked").is_none());
         assert_eq!(said(&h), (1, true));
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
@@ -4492,15 +4630,27 @@ mod ui_tests {
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);
-        // A sound nothing plays, saved with the rest.
-        let file = base.join("old_bell.ogg");
-        std::fs::write(&file, b"OggS").unwrap();
-        shell.ws.make_from_file(RefKind::Sound, &file, "Old bell").unwrap();
-        shell.ws.history_frame(None);
-        shell.ws.save_all();
+        // Sounds nothing plays (enough to be worth asking about), saved with the rest.
+        let sounds = |shell: &mut Shell, name: &str| {
+            for k in 0..editor_core::cleanup::OFFER_FROM {
+                let file = base.join(format!("{name}_{k}.ogg"));
+                std::fs::write(&file, b"OggS").unwrap();
+                shell.ws.make_from_file(RefKind::Sound, &file, &format!("{name} {k}")).unwrap();
+            }
+            shell.ws.history_frame(None);
+            shell.ws.save_all();
+        };
+        sounds(&mut shell, "old_bell");
+        // A project made in this window isn't offered the clean-up when it is left.
+        shell.made_here = Some(shell.ws.project_location());
+        shell.leave(Leaving::Close);
+        assert_eq!(shell.cleanup_word(&[]), "closed", "made here: not offered");
+        assert!(!shell.ws.project_open, "closed at once");
+        let mut shell = Shell::around(Workspace::new(dir.clone(), Gpu::No).unwrap(), Default::default());
         // Closing: the clean-up first, then the project is closed.
         shell.leave(Leaving::Close);
-        assert_eq!(shell.cleanup_word(&[]), "1/1:leaving\n[cleanup] x sound:old_bell 1 KB sounds/old_bell.ogg");
+        let n = editor_core::cleanup::OFFER_FROM;
+        assert!(shell.cleanup_word(&[]).starts_with(&format!("{n}/{n}:leaving\n[cleanup] x sound:old_bell_0 1 KB sounds/old_bell_0.ogg")), "{}", shell.cleanup_word(&[]));
         let mut h = harness(shell);
         h.run();
         h.get_by_label("Before you go: this project has files nothing uses.");
@@ -4513,21 +4663,17 @@ mod ui_tests {
         assert!(shell.cleanup.is_none() && !shell.ws.project_open);
         // Unsaved changes are asked about first, the clean-up after: a second sound, unsaved name.
         let mut shell = Shell::around(Workspace::new(dir.clone(), Gpu::No).unwrap(), Default::default());
-        let file = base.join("old_horn.ogg");
-        std::fs::write(&file, b"OggS").unwrap();
-        shell.ws.make_from_file(RefKind::Sound, &file, "Old horn").unwrap();
-        shell.ws.history_frame(None);
-        shell.ws.save_all();
+        sounds(&mut shell, "old_horn");
         shell.ws.project.config.name = "Dropped".into();
         shell.ws.defs_dirty = true;
         shell.leave(Leaving::Quit);
         assert_eq!(shell.leave_word(&[]), "quit");
         assert!(shell.leave_word(&["discard".into()]).starts_with("- "));
-        assert!(shell.cleanup_word(&[]).starts_with("1/1:leaving"), "offered after the answer");
+        assert!(shell.cleanup_word(&[]).starts_with(&format!("{n}/{n}:leaving")), "offered after the answer");
         assert!(!shell.quit_now, "not yet");
         // Deleted: then the editor may quit.
         assert_eq!(shell.cleanup_word(&["delete".into()]), "closed");
-        assert!(shell.quit_now && !dir.join("sounds/old_horn.ogg").exists());
+        assert!(shell.quit_now && !dir.join("sounds/old_horn_0.ogg").exists());
         assert_eq!(rustpg2d_engine::project::Project::load(&dir).unwrap().config.name, "Changed", "the dropped name wasn't written");
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);

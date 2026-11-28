@@ -64,7 +64,14 @@ impl CleanupWindow {
             });
             ui.separator();
             egui::ScrollArea::vertical().max_height(380.0).auto_shrink([false, true]).show(ui, |ui| {
-                for e in &entries {
+                // (What the new game came with is listed apart, after the rest.)
+                let (own, basics): (Vec<&editor_core::cleanup::Entry>, Vec<&editor_core::cleanup::Entry>) = entries.iter().partition(|e| !e.basics);
+                for (k, e) in own.iter().chain(&basics).enumerate() {
+                    if k == own.len() {
+                        ui.add_space(4.0);
+                        ui.strong("Came with the new game");
+                        ui.weak("The basics the project was started with: ground to paint, walls, the hero. Unused until you use them.");
+                    }
                     ui.horizontal(|ui| {
                         let mut on = self.cleanup.ticked(&e.key);
                         if ui.checkbox(&mut on, e.label.as_str()).on_hover_text(if e.def.is_some() { "A definition nothing names, with the files only it uses" } else { "A file in an asset folder that no definition names" }).changed() {

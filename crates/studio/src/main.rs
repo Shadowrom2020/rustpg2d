@@ -35,6 +35,7 @@ mod buildtool;
 mod bulkbar;
 mod charshop;
 mod cleanupwin;
+mod defwin;
 mod mapview;
 mod modelshop;
 mod namespage;
@@ -148,547 +149,565 @@ impl Studio {
                 self.script.cmds.push_front(cmd);
                 return;
             }
-            let arg = |i: usize| cmd.get(i).map(String::as_str).unwrap_or("");
-            match arg(0) {
-                "wait" => self.script.wait = arg(1).parse().unwrap_or(1.0),
-                "status" => {
-                    let game = self.shell.play.as_ref().map(|p| p.status()).unwrap_or_else(|| "play=none".into());
-                    println!("[status] fps={:.0} {} | {}", self.fps, self.shell.status(), &game[..game.len().min(300)]);
-                    // (The running game's own line in full: its clock, flags, variables…)
-                    if self.shell.play.is_some() {
-                        println!("[game] {game}");
-                    }
-                    let map = self.shell.map_status();
-                    if !map.is_empty() {
-                        println!("[mapview] {map}");
-                    }
-                    println!("[names] {}", self.shell.names.status());
-                    println!("[publish] {}", self.shell.publish.status());
-                    let script = self.shell.script_status();
-                    if !script.is_empty() {
-                        println!("[script] {script}");
-                    }
-                    let sound = self.shell.sound_word(&[], ctx.input(|i| i.time));
-                    if !sound.is_empty() {
-                        println!("[sound] {sound}");
-                    }
-                    let sheet = self.shell.sheet_word(&[]);
-                    if !sheet.is_empty() {
-                        println!("[sheet] {sheet}");
-                    }
-                    let figure = self.shell.char_word(&[]);
-                    if !figure.is_empty() {
-                        println!("[char] {figure}");
-                    }
-                    let prop = self.shell.prop_word(&[]);
-                    if !prop.is_empty() {
-                        println!("[prop] {prop}");
-                    }
-                    let nodes = self.shell.nodes_word(&[]);
-                    if !nodes.is_empty() {
-                        println!("[nodes] {nodes}");
-                    }
-                    // (What the editor last told the person.)
-                    println!("[said] {}", self.shell.ws.status.0);
-                    println!("[world] {} link={}", self.shell.world_status(), self.shell.link.as_ref().map_or("-".to_string(), |(m, z)| format!("{m}:{z}")));
+            self.word(ctx, cmd);
+        }
+    }
+
+    /// One line of the script (its words; the first is never missing). Words that want
+    /// something not given say so and do nothing: no word panics on what is left out
+    /// (`every_script_word_survives_missing_words`).
+    fn word(&mut self, ctx: &egui::Context, cmd: Vec<String>) {
+        let arg = |i: usize| cmd.get(i).map(String::as_str).unwrap_or("");
+        match arg(0) {
+            "wait" => self.script.wait = arg(1).parse().unwrap_or(1.0),
+            "status" => {
+                let game = self.shell.play.as_ref().map(|p| p.status()).unwrap_or_else(|| "play=none".into());
+                println!("[status] fps={:.0} {} | {}", self.fps, self.shell.status(), game.chars().take(300).collect::<String>());
+                // (The running game's own line in full: its clock, flags, variables…)
+                if self.shell.play.is_some() {
+                    println!("[game] {game}");
                 }
-                // Projects: `project new PATH`, `project open PATH`, `project example`, `project close`.
-                "project" => {
-                    let path = PathBuf::from(cmd[2.min(cmd.len())..].join(" "));
-                    let r = match arg(1) {
-                        // (`project new PATH`: with the basics from the library, as the home screen
-                        // makes one; `project empty PATH`: nothing in it.)
-                        "new" => self.shell.new_project(&path, "", true),
-                        "empty" => self.shell.new_project(&path, "", false),
-                        "open" => self.shell.switch_project(&path),
-                        "close" => self.shell.close_project(),
-                        // (`project example`: the home screen's *The example game*, the user's own copy of it.)
-                        "example" => editor_core::files::example_copy().map_err(|e| format!("{e:#}")).and_then(|copy| self.shell.switch_project(&copy)),
-                        other => Err(format!("project {other}: new PATH, empty PATH, open PATH, example, close")),
-                    };
-                    println!("[project] {}", r.map_or_else(|e| format!("failed: {e}"), |()| if self.shell.ws.project_open { format!("{} at {}", self.shell.ws.project.config.name, self.shell.ws.project_location().display()) } else { "none".to_string() }));
+                let map = self.shell.map_status();
+                if !map.is_empty() {
+                    println!("[mapview] {map}");
                 }
-                // The Library tab: `library tick KIND ID`, `library add` (what is ticked, into the project).
-                "library" => match arg(1) {
-                    "tick" => match rustpg2d_engine::refactor::RefKind::parse(arg(2)) {
-                        Some(kind) if self.shell.library.tick(&mut self.shell.ws, kind, arg(3)) => {}
-                        _ => println!("[script] the library has no {} {}", arg(2), arg(3)),
+                println!("[names] {}", self.shell.names.status());
+                println!("[publish] {}", self.shell.publish.status());
+                let script = self.shell.script_status();
+                if !script.is_empty() {
+                    println!("[script] {script}");
+                }
+                let sound = self.shell.sound_word(&[], ctx.input(|i| i.time));
+                if !sound.is_empty() {
+                    println!("[sound] {sound}");
+                }
+                let sheet = self.shell.sheet_word(&[]);
+                if !sheet.is_empty() {
+                    println!("[sheet] {sheet}");
+                }
+                let figure = self.shell.char_word(&[]);
+                if !figure.is_empty() {
+                    println!("[char] {figure}");
+                }
+                let prop = self.shell.prop_word(&[]);
+                if !prop.is_empty() {
+                    println!("[prop] {prop}");
+                }
+                let nodes = self.shell.nodes_word(&[]);
+                if !nodes.is_empty() {
+                    println!("[nodes] {nodes}");
+                }
+                // (What the editor last told the person.)
+                println!("[said] {}", self.shell.ws.status.0);
+                println!("[world] {} link={}", self.shell.world_status(), self.shell.link.as_ref().map_or("-".to_string(), |(m, z)| format!("{m}:{z}")));
+            }
+            // Projects: `project new PATH`, `project open PATH`, `project example`, `project close`.
+            "project" => {
+                let path = PathBuf::from(cmd[2.min(cmd.len())..].join(" "));
+                let r = match arg(1) {
+                    // (`project new PATH`: with the basics from the library, as the home screen
+                    // makes one; `project empty PATH`: nothing in it.)
+                    "new" => self.shell.new_project(&path, "", true),
+                    "empty" => self.shell.new_project(&path, "", false),
+                    "open" => self.shell.switch_project(&path),
+                    "close" => self.shell.close_project(),
+                    // (`project example`: the home screen's *The example game*, the user's own copy of it.)
+                    "example" => editor_core::files::example_copy().map_err(|e| format!("{e:#}")).and_then(|copy| self.shell.switch_project(&copy)),
+                    other => Err(format!("project {other}: new PATH, empty PATH, open PATH, example, close")),
+                };
+                println!("[project] {}", r.map_or_else(|e| format!("failed: {e}"), |()| if self.shell.ws.project_open { format!("{} at {}", self.shell.ws.project.config.name, self.shell.ws.project_location().display()) } else { "none".to_string() }));
+            }
+            // The Library tab: `library tick KIND ID`, `library add` (what is ticked, into the project).
+            "library" => match arg(1) {
+                "tick" => match rustpg2d_engine::refactor::RefKind::parse(arg(2)) {
+                    Some(kind) if self.shell.library.tick(&mut self.shell.ws, kind, arg(3)) => {}
+                    _ => println!("[script] the library has no {} {}", arg(2), arg(3)),
+                },
+                "add" => {
+                    self.shell.library.add(&mut self.shell.ws);
+                    println!("[library] {}", self.shell.library.status(&self.shell.ws));
+                }
+                _ => println!("[library] {}", self.shell.library.status(&self.shell.ws)),
+            },
+            // A cut-scene's timeline (its tab in front): `timeline time SECS`, `timeline cue TRACK CUE`,
+            // `timeline add TRACK ACTION…`, `timeline play`; alone it prints where everyone is.
+            "timeline" => println!("[timeline] {}", self.shell.timeline_word(&cmd[1..])),
+            // A file dropped on the window: `dropfile PATH` opens *New…* with it, as a real drop does.
+            "dropfile" => {
+                let path = PathBuf::from(cmd[1.min(cmd.len())..].join(" "));
+                self.shell.dropped(&path);
+            }
+            // The packs of the Library tab: `packs file PATH` (a pack file looked at), `packs same keep|replace|copy`,
+            // `packs install`, `packs cancel`, `packs add ADDRESS` / `packs remove ADDRESS` (a source).
+            "packs" => println!("[packs] {}", self.shell.packs_word(&cmd[1..])),
+            // What the next file dialog answers (a script never opens a real one): `pickanswer PATH`.
+            "pickanswer" => pick::answer_next(PathBuf::from(cmd[1.min(cmd.len())..].join(" "))),
+            // A sound's tab in front: `sound play|loop|stop`; a sprite sheet's: `sheet cut ACROSS DOWN`, `sheet frame K`.
+            "sound" => println!("[sound] {}", self.shell.sound_word(&cmd[1..], ctx.input(|i| i.time))),
+            "sheet" => println!("[sheet] {}", self.shell.sheet_word(&cmd[1..])),
+            // A character's workshop (its tab in front): `char model ID`, `char part SLOT ID|-|own`,
+            // `char color FEATURE RRGGBB|-`, `char random`, `char face front|left|back|right|turn`, `char anim walk|idle|attack|hurt`.
+            "char" => println!("[char] {}", self.shell.char_word(&cmd[1..])),
+            // (`itemshop`: `item` alone is a kind's name in other words.)
+            "itemshop" => println!("[itemshop] {}", self.shell.item_word(&cmd[1..])),
+            // The quest designer (a quest's tab in front): `quest` prints the quest in one line, `quest add JOURNAL…`,
+            // `quest up N`, `quest remove N` change its steps.
+            "quest" => println!("[quest] {}", self.shell.quest_word(&cmd[1..])),
+            // A script's find bar (its tab in front): `find open TEXT…`, `find next|prev`, `find case on|off`,
+            // `find all` (in all scripts), `find hit K` (goes there), `find close`; prints the tab's line.
+            "find" => println!("[find] {}", self.shell.find_word(&cmd[1..])),
+            // A change of many, as a kind's table makes it: `bulk KIND ID,ID… FIELD set|add|percent|formula VALUE…`.
+            "bulk" => {
+                let ids: Vec<String> = arg(2).split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
+                let r = match (rustpg2d_engine::refactor::RefKind::parse(arg(1)), editor_core::bulk::BulkOp::parse(arg(4))) {
+                    (Some(kind), Some(op)) => self.shell.ws.bulk_change(kind, &ids, arg(3), op, &cmd[5.min(cmd.len())..].join(" ")),
+                    _ => Err("bulk KIND ID,ID… FIELD set|add|percent|formula VALUE".into()),
+                };
+                println!("[bulk] {}", r.unwrap_or_else(|e| format!("failed: {e}")));
+            }
+            // The test setup: `testsetup [open|close|level N|class ID|-|item ID N|flag NAME on|off|var NAME N|-|quest ID STAGE [done]|-|hour H|-|day N|party NAME on|off|clear]`.
+            "testsetup" => println!("[testsetup] {}", self.shell.testsetup_word(&cmd[1..])),
+            // The animation's tab in front: `anim [time SECS|play|pause|loop on|off]`.
+            "anim" => println!("[anim] {}", self.shell.anim_word(&cmd[1..])),
+            // A guided tour: `tour start first-map|talking-character|a-quest`, `tour skip`, `tour end`; `tour` prints
+            // `ID done/steps [x - .] now=STEP at=X,Y` (where the control it points at is).
+            "tour" => println!("[tour] {}", self.shell.tour_word(ctx, &cmd[1..])),
+            "agents" => println!("[agents] {}", self.shell.agents_word(ctx, &cmd[1..])),
+            "lang" => println!("[lang] {}", self.shell.lang_word(&cmd[1..])),
+            "plugins" => println!("[plugins] {}", self.shell.plugins_word(&cmd[1..])),
+            "cleanup" => println!("[cleanup] {}", self.shell.cleanup_word(&cmd[1..])),
+            // What another program changed in the project's files: `watch` prints `clean` or
+            // `changed:FILES` (waiting for an answer), `watch reload|keep` answers.
+            "watch" => {
+                match arg(1) {
+                    "reload" => self.shell.ws.watch_answer(true),
+                    "keep" => self.shell.ws.watch_answer(false),
+                    _ => {}
+                }
+                println!("[watch] {}", self.shell.ws.watch.status());
+            }
+            // The Help tab: `help topic` (as F1: the manual for the tab in front), `help open FILE [ANCHOR]`,
+            // `help search TEXT…`, `help hit K`, `help back`.
+            "help" => println!("[help] {}", self.shell.help_word(&cmd[1..])),
+            // The title screen's preview on the Title & menus page: `shown|hidden|held|waiting WxH rebuilt=N ms=M`.
+            "titlepreview" => println!("[titlepreview] {}", self.shell.title_preview.status()),
+            // *Find a setting*: `findsetting TEXT…` prints the hits (`K page pointer label`), `findsetting pick K`
+            // goes to one; alone: `-` or `SITE:waiting|marked` (the setting gone to).
+            "findsetting" if cmd.len() == 1 => println!("[findsetting] {}", findsetting::status()),
+            "findsetting" => match self.shell.find_setting.word(&cmd[1..]) {
+                Ok((said, hit)) => {
+                    println!("[findsetting] {said}");
+                    if let Some(h) = hit {
+                        self.shell.go_to(&editor_core::search::Target::Setting(h.pointer));
+                    }
+                }
+                Err(e) => println!("[findsetting] failed: {e}"),
+            },
+            // Generate art: `art kind KIND`, `art id ID`, `art describe TEXT…`, `art for CHARACTER`, `art attack NAME`,
+            // `art extras A,B`, `art draw` (the cost confirmed), `art redo JOB PICTURE`, `art add JOB [ID]`.
+            "art" => println!("[art] {}", self.shell.art_word(&cmd[1..])),
+            // The pixel editor of the sprite sheet's tab in front: `pixels open|close|frame K|tool NAME|color RRGGBB [2]|dot X Y [2]|
+            // line|rect X1 Y1 X2 Y2 [2]|fill X Y [2]|undo|redo|copy|paste|flip|clear|nudge DX DY|replace FROM TO [all]|save`.
+            "pixels" => println!("[pixels] {}", self.shell.pixels_word(&cmd[1..])),
+            // A 3D model's workshop (its tab in front): `model play ANIM CLIP|-`, `model fps ANIM N`, `model guess`,
+            // `model rig TEMPLATE|- [TURN]`, `model face …`, `model anim NAME`, `model check`.
+            "model" => println!("[model] {}", self.shell.model_word(&cmd[1..])),
+            // A prop's workshop (its tab in front): `prop state NAME`, `prop turn`, `prop dark on|off`; prints
+            // where its handles are in the window (for `drag`).
+            "prop" => println!("[prop] {}", self.shell.prop_word(&cmd[1..])),
+            // A visual script's canvas (its tab in front): `nodes add KIND X Y`, `nodes link FROM OUT TO IN`,
+            // `nodes value NODE INPUT VALUE`, `nodes select N…`, `nodes delete|group|copy|paste [X Y]|code`.
+            "nodes" => println!("[nodes] {}", self.shell.nodes_word(&cmd[1..])),
+            // The Publishing page: `publish name|out VALUE`, `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`,
+            // `publish check` prints the pre-flight, `publish go` exports.
+            "publish" => match arg(1) {
+                // `publish go` starts the export on its thread (`status` says `result=running:STEP K/N`),
+                // `publish wait` waits for it and prints what it wrote, `publish cancel` stops it before its next step.
+                "go" => {
+                    self.shell.save_scripts();
+                    self.shell.publish.export(&mut self.shell.ws);
+                    match &self.shell.publish.result {
+                        Some(Err(e)) => println!("[publish] failed: {e}"),
+                        _ => println!("[publish] started"),
+                    }
+                }
+                "wait" => {
+                    self.shell.publish.wait(&mut self.shell.ws);
+                    match &self.shell.publish.result {
+                        Some(Ok(m)) => m.lines().for_each(|l| println!("[publish] {l}")),
+                        Some(Err(e)) => e.lines().for_each(|l| println!("[publish] failed: {l}")),
+                        None => println!("[publish] nothing runs"),
+                    }
+                }
+                "cancel" => println!("[publish] {}", if self.shell.publish.cancel() { "cancelling" } else { "nothing runs" }),
+                // `publish icon PATH|-`: the game's icon from a PNG (copied in as icon.png), or the hero's again.
+                "icon" => println!("[publish] {}", self.shell.publish.set_icon(&mut self.shell.ws, &cmd[2..].join(" ")).unwrap_or_else(|e| format!("failed: {e}"))),
+                "check" => {
+                    let pre = self.shell.publish.preflight(&self.shell.ws).clone();
+                    pre.stops.iter().for_each(|s| println!("[publish] stop: {s}"));
+                    pre.notes.iter().for_each(|s| println!("[publish] note: {s}"));
+                    pre.writes.iter().for_each(|s| println!("[publish] writes: {s}"));
+                }
+                // (Alone: what it takes.)
+                "" => println!("[publish] say what: name VALUE, out FOLDER, linux|windows|macos|web|zip|pack|appimage|flatpak on|off, icon PATH|-, check, go, wait, cancel"),
+                what => {
+                    if let Err(e) = self.shell.publish.set(&self.shell.ws, what, &cmd.get(2..).unwrap_or_default().join(" ")) {
+                        println!("[script] {e}");
+                    }
+                }
+            },
+            // The Flags and variables page: `names open KIND NAME` opens a name's row,
+            // `names rename KIND OLD NEW` renames it everywhere (KIND: flag, variable, text).
+            "names" => {
+                let Some(kind) = editor_core::names::NameKind::parse(arg(2)) else {
+                    println!("[script] names open|rename flag|variable|text NAME [NEW]");
+                    return;
+                };
+                match arg(1) {
+                    "rename" => println!("[names] {}", self.shell.ws.rename_name(kind, arg(3), arg(4)).unwrap_or_else(|e| format!("not renamed: {e}"))),
+                    _ => self.shell.names.pick(&self.shell.ws, kind, arg(3)),
+                }
+            }
+            // A picture of tiles of the map being worked on, as agents get it:
+            // `mapshot X Y W H PATH [ZOOM]`.
+            "mapshot" => {
+                let n = |i: usize| arg(i).parse::<u32>().unwrap_or(1);
+                let spec = editor_core::mcp::exec::ShotSpec { rect: Some((n(1), n(2), n(3), n(4))), zoom: arg(6).parse().ok(), grid: None, collision: None, zones: None, text: String::new() };
+                let r = mapview::MapView::shot(&mut self.shell.ws, &spec).and_then(|img| img.encode().map_err(|e| e.to_string())).and_then(|png| std::fs::write(arg(5), png).map_err(|e| e.to_string()));
+                println!("[mapshot] {}", r.map_or_else(|e| format!("failed: {e}"), |()| arg(5).to_string()));
+            }
+            // The view of the map being worked on. Places are tiles (fractions allowed; a whole
+            // number is the tile's middle): `mapclick X Y [ctrl|shift|right|double]`,
+            // `mapdrag X1 Y1 X2 Y2`, `maphover X Y` use the window's pointer for real;
+            // `mapview CX CY ZOOM`, `maptool NAME`, `mapopt grid|zones|collision|light|weather|ground|scenery|things on|off`,
+            // `mapplace KIND ID|-`, `mapzone KIND`, `mapbuild MODE …` (`BuildTool::script`),
+            // `mapselect NAME…|-`, `mapact delete|duplicate|turn`.
+            "mapclick" | "maphover" | "mapdrag" | "mapview" | "maptool" | "mapopt" | "mapplace" | "mapzone" | "mapground" | "mapbuild" | "mapselect" | "mapact" => {
+                let ts = self.shell.ws.ts();
+                let num = |i: usize| arg(i).parse::<f32>().unwrap_or(0.0);
+                if arg(0) == "mapact" {
+                    self.shell.map_act(&cmd[1..].join(" "));
+                    return;
+                }
+                if arg(0) == "mapselect" {
+                    let what = cmd[1..].join(" ");
+                    let found = self.shell.ws.find_object(&what);
+                    if let Some((view, _)) = self.shell.map_view() {
+                        match found {
+                            Some(s) => view.select(s),
+                            None => view.sel.clear(),
+                        }
+                    }
+                    if found.is_none() && what != "-" {
+                        println!("[script] nothing on the map is called '{what}'");
+                    }
+                    return;
+                }
+                let Some((view, on)) = self.shell.map_view() else {
+                    println!("[script] no map is open");
+                    return;
+                };
+                match arg(0) {
+                    "mapview" => view.look_at(gfx::math::vec2((num(1) + 0.5) * ts, (num(2) + 0.5) * ts), if arg(3).is_empty() { 1.0 } else { num(3) }),
+                    "maptool" => match mapview::Tool::named(arg(1)) {
+                        Some(t) if !mapview::Tool::offered(&on).any(|o| o == t) => println!("[script] a structure's map has no {} tool", t.label()),
+                        Some(t) => view.tool = t,
+                        None => println!("[script] no tool '{}'", arg(1)),
                     },
-                    "add" => {
-                        self.shell.library.add(&mut self.shell.ws);
-                        println!("[library] {}", self.shell.library.status(&self.shell.ws));
-                    }
-                    _ => println!("[library] {}", self.shell.library.status(&self.shell.ws)),
-                },
-                // A cut-scene's timeline (its tab in front): `timeline time SECS`, `timeline cue TRACK CUE`,
-                // `timeline add TRACK ACTION…`, `timeline play`; alone it prints where everyone is.
-                "timeline" => println!("[timeline] {}", self.shell.timeline_word(&cmd[1..])),
-                // A file dropped on the window: `dropfile PATH` opens *New…* with it, as a real drop does.
-                "dropfile" => {
-                    let path = PathBuf::from(cmd[1.min(cmd.len())..].join(" "));
-                    self.shell.dropped(&path);
-                }
-                // The packs of the Library tab: `packs file PATH` (a pack file looked at), `packs same keep|replace|copy`,
-                // `packs install`, `packs cancel`, `packs add ADDRESS` / `packs remove ADDRESS` (a source).
-                "packs" => println!("[packs] {}", self.shell.packs_word(&cmd[1..])),
-                // What the next file dialog answers (a script never opens a real one): `pickanswer PATH`.
-                "pickanswer" => pick::answer_next(PathBuf::from(cmd[1.min(cmd.len())..].join(" "))),
-                // A sound's tab in front: `sound play|loop|stop`; a sprite sheet's: `sheet cut ACROSS DOWN`, `sheet frame K`.
-                "sound" => println!("[sound] {}", self.shell.sound_word(&cmd[1..], ctx.input(|i| i.time))),
-                "sheet" => println!("[sheet] {}", self.shell.sheet_word(&cmd[1..])),
-                // A character's workshop (its tab in front): `char model ID`, `char part SLOT ID|-|own`,
-                // `char color FEATURE RRGGBB|-`, `char random`, `char face front|left|back|right|turn`, `char anim walk|idle|attack|hurt`.
-                "char" => println!("[char] {}", self.shell.char_word(&cmd[1..])),
-                // (`itemshop`: `item` alone is a kind's name in other words.)
-                "itemshop" => println!("[itemshop] {}", self.shell.item_word(&cmd[1..])),
-                // The quest designer (a quest's tab in front): `quest` prints the quest in one line, `quest add JOURNAL…`,
-                // `quest up N`, `quest remove N` change its steps.
-                "quest" => println!("[quest] {}", self.shell.quest_word(&cmd[1..])),
-                // A script's find bar (its tab in front): `find open TEXT…`, `find next|prev`, `find case on|off`,
-                // `find all` (in all scripts), `find hit K` (goes there), `find close`; prints the tab's line.
-                "find" => println!("[find] {}", self.shell.find_word(&cmd[1..])),
-                // A change of many, as a kind's table makes it: `bulk KIND ID,ID… FIELD set|add|percent|formula VALUE…`.
-                "bulk" => {
-                    let ids: Vec<String> = arg(2).split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
-                    let r = match (rustpg2d_engine::refactor::RefKind::parse(arg(1)), editor_core::bulk::BulkOp::parse(arg(4))) {
-                        (Some(kind), Some(op)) => self.shell.ws.bulk_change(kind, &ids, arg(3), op, &cmd[5.min(cmd.len())..].join(" ")),
-                        _ => Err("bulk KIND ID,ID… FIELD set|add|percent|formula VALUE".into()),
-                    };
-                    println!("[bulk] {}", r.unwrap_or_else(|e| format!("failed: {e}")));
-                }
-                // The test setup: `testsetup [open|close|level N|class ID|-|item ID N|flag NAME on|off|var NAME N|-|quest ID STAGE [done]|-|hour H|-|day N|party NAME on|off|clear]`.
-                "testsetup" => println!("[testsetup] {}", self.shell.testsetup_word(&cmd[1..])),
-                // The animation's tab in front: `anim [time SECS|play|pause|loop on|off]`.
-                "anim" => println!("[anim] {}", self.shell.anim_word(&cmd[1..])),
-                // A guided tour: `tour start first-map|talking-character|a-quest`, `tour skip`, `tour end`; `tour` prints
-                // `ID done/steps [x - .] now=STEP at=X,Y` (where the control it points at is).
-                "tour" => println!("[tour] {}", self.shell.tour_word(ctx, &cmd[1..])),
-                "agents" => println!("[agents] {}", self.shell.agents_word(ctx, &cmd[1..])),
-                "lang" => println!("[lang] {}", self.shell.lang_word(&cmd[1..])),
-                "plugins" => println!("[plugins] {}", self.shell.plugins_word(&cmd[1..])),
-                "cleanup" => println!("[cleanup] {}", self.shell.cleanup_word(&cmd[1..])),
-                // What another program changed in the project's files: `watch` prints `clean` or
-                // `changed:FILES` (waiting for an answer), `watch reload|keep` answers.
-                "watch" => {
-                    match arg(1) {
-                        "reload" => self.shell.ws.watch_answer(true),
-                        "keep" => self.shell.ws.watch_answer(false),
-                        _ => {}
-                    }
-                    println!("[watch] {}", self.shell.ws.watch.status());
-                }
-                // The Help tab: `help topic` (as F1: the manual for the tab in front), `help open FILE [ANCHOR]`,
-                // `help search TEXT…`, `help hit K`, `help back`.
-                "help" => println!("[help] {}", self.shell.help_word(&cmd[1..])),
-                // The title screen's preview on the Title & menus page: `shown|hidden|held|waiting WxH rebuilt=N ms=M`.
-                "titlepreview" => println!("[titlepreview] {}", self.shell.title_preview.status()),
-                // *Find a setting*: `findsetting TEXT…` prints the hits (`K page pointer label`), `findsetting pick K`
-                // goes to one; alone: `-` or `SITE:waiting|marked` (the setting gone to).
-                "findsetting" if cmd.len() == 1 => println!("[findsetting] {}", findsetting::status()),
-                "findsetting" => match self.shell.find_setting.word(&cmd[1..]) {
-                    Ok((said, hit)) => {
-                        println!("[findsetting] {said}");
-                        if let Some(h) = hit {
-                            self.shell.go_to(&editor_core::search::Target::Setting(h.pointer));
+                    "mapopt" => {
+                        let on = arg(2) != "off";
+                        match arg(1) {
+                            "grid" => view.opts.grid = on,
+                            "zones" => view.opts.zones = on,
+                            "collision" => view.opts.collision = on,
+                            "light" => {
+                                view.opts.lighting = on;
+                                if let Ok(h) = arg(3).parse() {
+                                    view.opts.hour = h;
+                                }
+                            }
+                            "weather" => view.opts.weather = on,
+                            "ground" => view.layers[0] = on,
+                            "scenery" => view.layers[1] = on,
+                            "things" => view.layers[2] = on,
+                            other => println!("[script] no view option '{other}'"),
                         }
                     }
-                    Err(e) => println!("[findsetting] failed: {e}"),
-                },
-                // Generate art: `art kind KIND`, `art id ID`, `art describe TEXT…`, `art for CHARACTER`, `art attack NAME`,
-                // `art extras A,B`, `art draw` (the cost confirmed), `art redo JOB PICTURE`, `art add JOB [ID]`.
-                "art" => println!("[art] {}", self.shell.art_word(&cmd[1..])),
-                // The pixel editor of the sprite sheet's tab in front: `pixels open|close|frame K|tool NAME|color RRGGBB [2]|dot X Y [2]|
-                // line|rect X1 Y1 X2 Y2 [2]|fill X Y [2]|undo|redo|copy|paste|flip|clear|nudge DX DY|replace FROM TO [all]|save`.
-                "pixels" => println!("[pixels] {}", self.shell.pixels_word(&cmd[1..])),
-                // A 3D model's workshop (its tab in front): `model play ANIM CLIP|-`, `model fps ANIM N`, `model guess`,
-                // `model rig TEMPLATE|- [TURN]`, `model face …`, `model anim NAME`, `model check`.
-                "model" => println!("[model] {}", self.shell.model_word(&cmd[1..])),
-                // A prop's workshop (its tab in front): `prop state NAME`, `prop turn`, `prop dark on|off`; prints
-                // where its handles are in the window (for `drag`).
-                "prop" => println!("[prop] {}", self.shell.prop_word(&cmd[1..])),
-                // A visual script's canvas (its tab in front): `nodes add KIND X Y`, `nodes link FROM OUT TO IN`,
-                // `nodes value NODE INPUT VALUE`, `nodes select N…`, `nodes delete|group|copy|paste [X Y]|code`.
-                "nodes" => println!("[nodes] {}", self.shell.nodes_word(&cmd[1..])),
-                // The Publishing page: `publish name|out VALUE`, `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`,
-                // `publish check` prints the pre-flight, `publish go` exports.
-                "publish" => match arg(1) {
-                    // `publish go` starts the export on its thread (`status` says `result=running:STEP K/N`),
-                    // `publish wait` waits for it and prints what it wrote, `publish cancel` stops it before its next step.
-                    "go" => {
-                        self.shell.save_scripts();
-                        self.shell.publish.export(&mut self.shell.ws);
-                        match &self.shell.publish.result {
-                            Some(Err(e)) => println!("[publish] failed: {e}"),
-                            _ => println!("[publish] started"),
+                    "mapplace" => {
+                        let kind = rustpg2d_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1));
+                        view.place = kind.map(|k| (k, arg(2).to_string()));
+                        view.tool = mapview::Tool::Place;
+                    }
+                    // The Terrain tool: `mapground MATERIAL|erase [brush|line|rect|fill] [WIDTH_TILES] [square] [snap]`.
+                    "mapground" => {
+                        view.tool = mapview::Tool::Terrain;
+                        view.material = Some(if arg(1) == "erase" { String::new() } else { arg(1).to_string() });
+                        if let Some(m) = mapview::GroundMode::named(arg(2)) {
+                            view.ground_mode = m;
                         }
-                    }
-                    "wait" => {
-                        self.shell.publish.wait(&mut self.shell.ws);
-                        match &self.shell.publish.result {
-                            Some(Ok(m)) => m.lines().for_each(|l| println!("[publish] {l}")),
-                            Some(Err(e)) => e.lines().for_each(|l| println!("[publish] failed: {l}")),
-                            None => println!("[publish] nothing runs"),
+                        if let Ok(w) = arg(3).parse::<f32>() {
+                            view.brush.size = w * ts / 2.0;
                         }
+                        view.brush.square = cmd.iter().any(|a| a == "square");
+                        view.brush.snap = cmd.iter().any(|a| a == "snap");
                     }
-                    "cancel" => println!("[publish] {}", if self.shell.publish.cancel() { "cancelling" } else { "nothing runs" }),
-                    // `publish icon PATH|-`: the game's icon from a PNG (copied in as icon.png), or the hero's again.
-                    "icon" => println!("[publish] {}", self.shell.publish.set_icon(&mut self.shell.ws, &cmd[2..].join(" ")).unwrap_or_else(|e| format!("failed: {e}"))),
-                    "check" => {
-                        let pre = self.shell.publish.preflight(&self.shell.ws).clone();
-                        pre.stops.iter().for_each(|s| println!("[publish] stop: {s}"));
-                        pre.notes.iter().for_each(|s| println!("[publish] note: {s}"));
-                        pre.writes.iter().for_each(|s| println!("[publish] writes: {s}"));
+                    "mapzone" => {
+                        view.zone_kind = arg(1).to_string();
+                        view.tool = mapview::Tool::Zones;
                     }
-                    what => {
-                        if let Err(e) = self.shell.publish.set(&self.shell.ws, what, &cmd[2..].join(" ")) {
+                    "mapbuild" => {
+                        view.tool = mapview::Tool::Build;
+                        if let Err(e) = view.build.script(&cmd[1..]) {
                             println!("[script] {e}");
                         }
                     }
-                },
-                // The Flags and variables page: `names open KIND NAME` opens a name's row,
-                // `names rename KIND OLD NEW` renames it everywhere (KIND: flag, variable, text).
-                "names" => {
-                    let Some(kind) = editor_core::names::NameKind::parse(arg(2)) else {
-                        println!("[script] names open|rename flag|variable|text NAME [NEW]");
-                        continue;
-                    };
-                    match arg(1) {
-                        "rename" => println!("[names] {}", self.shell.ws.rename_name(kind, arg(3), arg(4)).unwrap_or_else(|e| format!("not renamed: {e}"))),
-                        _ => self.shell.names.pick(&self.shell.ws, kind, arg(3)),
-                    }
-                }
-                // A picture of tiles of the map being worked on, as agents get it:
-                // `mapshot X Y W H PATH [ZOOM]`.
-                "mapshot" => {
-                    let n = |i: usize| arg(i).parse::<u32>().unwrap_or(1);
-                    let spec = editor_core::mcp::exec::ShotSpec { rect: Some((n(1), n(2), n(3), n(4))), zoom: arg(6).parse().ok(), grid: None, collision: None, zones: None, text: String::new() };
-                    let r = mapview::MapView::shot(&mut self.shell.ws, &spec).and_then(|img| img.encode().map_err(|e| e.to_string())).and_then(|png| std::fs::write(arg(5), png).map_err(|e| e.to_string()));
-                    println!("[mapshot] {}", r.map_or_else(|e| format!("failed: {e}"), |()| arg(5).to_string()));
-                }
-                // The view of the map being worked on. Places are tiles (fractions allowed; a whole
-                // number is the tile's middle): `mapclick X Y [ctrl|shift|right|double]`,
-                // `mapdrag X1 Y1 X2 Y2`, `maphover X Y` use the window's pointer for real;
-                // `mapview CX CY ZOOM`, `maptool NAME`, `mapopt grid|zones|collision|light|weather|ground|scenery|things on|off`,
-                // `mapplace KIND ID|-`, `mapzone KIND`, `mapbuild MODE …` (`BuildTool::script`),
-                // `mapselect NAME…|-`, `mapact delete|duplicate|turn`.
-                "mapclick" | "maphover" | "mapdrag" | "mapview" | "maptool" | "mapopt" | "mapplace" | "mapzone" | "mapground" | "mapbuild" | "mapselect" | "mapact" => {
-                    let ts = self.shell.ws.ts();
-                    let num = |i: usize| arg(i).parse::<f32>().unwrap_or(0.0);
-                    if arg(0) == "mapact" {
-                        self.shell.map_act(&cmd[1..].join(" "));
-                        continue;
-                    }
-                    if arg(0) == "mapselect" {
-                        let what = cmd[1..].join(" ");
-                        let found = self.shell.ws.find_object(&what);
-                        if let Some((view, _)) = self.shell.map_view() {
-                            match found {
-                                Some(s) => view.select(s),
-                                None => view.sel.clear(),
-                            }
+                    _ => {
+                        let a = view.window_pos(ts, num(1), num(2));
+                        // (A map whose tab isn't drawn has no place in the window: a pointer there
+                        // would be no number at all, which egui refuses.)
+                        let b = view.window_pos(ts, num(3), num(4));
+                        if !(view.shown() && a.x.is_finite() && a.y.is_finite() && b.x.is_finite() && b.y.is_finite()) {
+                            println!("[script] the map {on} isn't shown: show its tab first (tab map:{on}), then wait a moment");
+                            return;
                         }
-                        if found.is_none() && what != "-" {
-                            println!("[script] nothing on the map is called '{what}'");
-                        }
-                        continue;
-                    }
-                    let Some((view, on)) = self.shell.map_view() else {
-                        println!("[script] no map is open");
-                        continue;
-                    };
-                    match arg(0) {
-                        "mapview" => view.look_at(gfx::math::vec2((num(1) + 0.5) * ts, (num(2) + 0.5) * ts), if arg(3).is_empty() { 1.0 } else { num(3) }),
-                        "maptool" => match mapview::Tool::named(arg(1)) {
-                            Some(t) if !mapview::Tool::offered(&on).any(|o| o == t) => println!("[script] a structure's map has no {} tool", t.label()),
-                            Some(t) => view.tool = t,
-                            None => println!("[script] no tool '{}'", arg(1)),
-                        },
-                        "mapopt" => {
-                            let on = arg(2) != "off";
-                            match arg(1) {
-                                "grid" => view.opts.grid = on,
-                                "zones" => view.opts.zones = on,
-                                "collision" => view.opts.collision = on,
-                                "light" => {
-                                    view.opts.lighting = on;
-                                    if let Ok(h) = arg(3).parse() {
-                                        view.opts.hour = h;
-                                    }
-                                }
-                                "weather" => view.opts.weather = on,
-                                "ground" => view.layers[0] = on,
-                                "scenery" => view.layers[1] = on,
-                                "things" => view.layers[2] = on,
-                                other => println!("[script] no view option '{other}'"),
-                            }
-                        }
-                        "mapplace" => {
-                            let kind = rustpg2d_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1));
-                            view.place = kind.map(|k| (k, arg(2).to_string()));
-                            view.tool = mapview::Tool::Place;
-                        }
-                        // The Terrain tool: `mapground MATERIAL|erase [brush|line|rect|fill] [WIDTH_TILES] [square] [snap]`.
-                        "mapground" => {
-                            view.tool = mapview::Tool::Terrain;
-                            view.material = Some(if arg(1) == "erase" { String::new() } else { arg(1).to_string() });
-                            if let Some(m) = mapview::GroundMode::named(arg(2)) {
-                                view.ground_mode = m;
-                            }
-                            if let Ok(w) = arg(3).parse::<f32>() {
-                                view.brush.size = w * ts / 2.0;
-                            }
-                            view.brush.square = cmd.iter().any(|a| a == "square");
-                            view.brush.snap = cmd.iter().any(|a| a == "snap");
-                        }
-                        "mapzone" => {
-                            view.zone_kind = arg(1).to_string();
-                            view.tool = mapview::Tool::Zones;
-                        }
-                        "mapbuild" => {
-                            view.tool = mapview::Tool::Build;
-                            if let Err(e) = view.build.script(&cmd[1..]) {
-                                println!("[script] {e}");
-                            }
-                        }
-                        _ => {
-                            let a = view.window_pos(ts, num(1), num(2));
-                            // (`mapclick X Y ctrl|shift|right|double`, `mapdrag X1 Y1 X2 Y2 alt` = a region of tiles.)
-                            let how = match arg(0) {
-                                "mapclick" => arg(3),
-                                "mapdrag" => arg(5),
-                                _ => "",
-                            };
-                            let modifiers = match how {
-                                "ctrl" => egui::Modifiers::COMMAND | egui::Modifiers::CTRL,
-                                "shift" => egui::Modifiers::SHIFT,
-                                "alt" => egui::Modifiers::ALT,
-                                _ => egui::Modifiers::NONE,
-                            };
-                            let button = if how == "right" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
-                            let press = |pos, pressed| egui::Event::PointerButton { pos, button, pressed, modifiers };
-                            self.script.pointer = a;
-                            self.script.input.push_back(vec![egui::Event::ModifiersChanged(modifiers), egui::Event::PointerMoved(a)]);
-                            match arg(0) {
-                                "mapclick" => {
-                                    for _ in 0..if how == "double" { 2 } else { 1 } {
-                                        self.script.input.push_back(vec![press(a, true)]);
-                                        self.script.input.push_back(vec![press(a, false)]);
-                                    }
-                                    self.script.input.push_back(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
-                                }
-                                "mapdrag" => {
-                                    let b = view.window_pos(ts, num(3), num(4));
+                        // (`mapclick X Y ctrl|shift|right|double`, `mapdrag X1 Y1 X2 Y2 alt` = a region of tiles.)
+                        let how = match arg(0) {
+                            "mapclick" => arg(3),
+                            "mapdrag" => arg(5),
+                            _ => "",
+                        };
+                        let modifiers = match how {
+                            "ctrl" => egui::Modifiers::COMMAND | egui::Modifiers::CTRL,
+                            "shift" => egui::Modifiers::SHIFT,
+                            "alt" => egui::Modifiers::ALT,
+                            _ => egui::Modifiers::NONE,
+                        };
+                        let button = if how == "right" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
+                        let press = |pos, pressed| egui::Event::PointerButton { pos, button, pressed, modifiers };
+                        self.script.pointer = a;
+                        self.script.input.push_back(vec![egui::Event::ModifiersChanged(modifiers), egui::Event::PointerMoved(a)]);
+                        match arg(0) {
+                            "mapclick" => {
+                                for _ in 0..if how == "double" { 2 } else { 1 } {
                                     self.script.input.push_back(vec![press(a, true)]);
-                                    for k in 1..=4 {
-                                        self.script.input.push_back(vec![egui::Event::PointerMoved(a + (b - a) * (k as f32 / 4.0))]);
-                                    }
-                                    self.script.input.push_back(vec![press(b, false)]);
-                                    self.script.input.push_back(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
-                                    self.script.pointer = b;
+                                    self.script.input.push_back(vec![press(a, false)]);
                                 }
-                                _ => {}
+                                self.script.input.push_back(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
                             }
+                            "mapdrag" => {
+                                let b = view.window_pos(ts, num(3), num(4));
+                                self.script.input.push_back(vec![press(a, true)]);
+                                for k in 1..=4 {
+                                    self.script.input.push_back(vec![egui::Event::PointerMoved(a + (b - a) * (k as f32 / 4.0))]);
+                                }
+                                self.script.input.push_back(vec![press(b, false)]);
+                                self.script.input.push_back(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+                                self.script.pointer = b;
+                            }
+                            _ => {}
                         }
                     }
                 }
-                "shot" => {
-                    let path = arg(1).to_string();
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img: std::sync::Arc<egui::ColorImage>| {
-                        let png = rgba_of(&img).encode();
-                        match png.map_err(|e| e.to_string()).and_then(|b| std::fs::write(&path, b).map_err(|e| e.to_string())) {
-                            Ok(()) => println!("[shot] {path}"),
-                            Err(e) => println!("[shot] {path} failed: {e}"),
-                        }
-                    })));
-                    // (The picture is taken with the next frame.)
-                    self.script.wait = 0.2;
-                }
-                // A tab by its name (`overview`, `play`, `problems`, `history`, `def:item:potion`, `map:village`).
-                "tab" => match self.shell.tab_named(arg(1)) {
-                    Some(t) => self.shell.show_tab(t),
-                    None => println!("[script] no tab '{}'", arg(1)),
-                },
-                // The palettes: `palette TEXT…` (commands) and `goto TEXT…`; `pick N` = Enter on entry N.
-                "palette" | "goto" => {
-                    let kind = if arg(0) == "palette" { shell::PaletteKind::Commands } else { shell::PaletteKind::Search };
-                    self.shell.open_palette(kind, &cmd[1..].join(" "));
-                    for (k, (label, detail, _)) in self.shell.palette_entries().iter().enumerate().take(8) {
-                        println!("[palette] {k} {label} | {detail}");
+            }
+            "shot" => {
+                let path = arg(1).to_string();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img: std::sync::Arc<egui::ColorImage>| {
+                    let png = rgba_of(&img).encode();
+                    match png.map_err(|e| e.to_string()).and_then(|b| std::fs::write(&path, b).map_err(|e| e.to_string())) {
+                        Ok(()) => println!("[shot] {path}"),
+                        Err(e) => println!("[shot] {path} failed: {e}"),
                     }
+                })));
+                // (The picture is taken with the next frame.)
+                self.script.wait = 0.2;
+            }
+            // A tab by its name (`overview`, `play`, `problems`, `history`, `def:item:potion`, `map:village`).
+            "tab" => match self.shell.tab_named(arg(1)) {
+                Some(t) => self.shell.show_tab(t),
+                None => println!("[script] no tab '{}'", arg(1)),
+            },
+            // The palettes: `palette TEXT…` (commands) and `goto TEXT…`; `pick N` = Enter on entry N.
+            "palette" | "goto" => {
+                let kind = if arg(0) == "palette" { shell::PaletteKind::Commands } else { shell::PaletteKind::Search };
+                self.shell.open_palette(kind, &cmd[1..].join(" "));
+                for (k, (label, detail, _)) in self.shell.palette_entries().iter().enumerate().take(8) {
+                    println!("[palette] {k} {label} | {detail}");
                 }
-                "pick" => {
-                    if self.shell.palette_pick(arg(1).parse().unwrap_or(0)) {
-                        self.shell.palette.open = None;
+            }
+            "pick" => {
+                if self.shell.palette_pick(arg(1).parse().unwrap_or(0)) {
+                    self.shell.palette.open = None;
+                }
+                if let Some(a) = &self.shell.palette.answer {
+                    println!("[palette] answer: {a:?}");
+                }
+            }
+            // A form's field: `field KIND ID /POINTER VALUE…` (the value as data: 12, "text", true).
+            "field" => {
+                let kind = rustpg2d_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1));
+                let r = match kind {
+                    Some(k) => self.shell.set_field(k, arg(2), arg(3), &cmd[4.min(cmd.len())..].join(" ")),
+                    None => Err(format!("'{}' is not a kind", arg(1))),
+                };
+                println!("[field] {}", r.unwrap_or_else(|e| format!("failed: {e}")));
+            }
+            // One of the game's settings: `setting /POINTER VALUE…`.
+            "setting" => println!("[setting] {}", self.shell.set_setting(arg(1), &cmd[2.min(cmd.len())..].join(" ")).unwrap_or_else(|e| format!("failed: {e}"))),
+            "key" => {
+                if let (Some(p), Some(k)) = (self.shell.play.as_mut(), play::key_named(arg(1))) {
+                    p.tap(k);
+                }
+            }
+            // `keyhold NAME SECS`: a key held down for the game (walking: a tap is one frame).
+            "keyhold" => {
+                if let (Some(p), Some(k)) = (self.shell.play.as_mut(), play::key_named(arg(1))) {
+                    p.hold(k, arg(2).parse().unwrap_or(0.3));
+                }
+            }
+            "pause" | "resume" => {
+                if let Some(p) = self.shell.play.as_mut() {
+                    p.paused = arg(0) == "pause";
+                }
+            }
+            // The Play tab: `play title|start|here|again|window|MAP X Y [setup]`, `playstep` (one step
+            // while paused), `playspeed N`, `playflag NAME on|off`, `playvar NAME VALUE`,
+            // `playstate on|off` (the State panel), `playinspect on|off`.
+            // (A word with a tile after it is a map, also when the map is called `start`.)
+            "play" => match arg(1) {
+                "title" if arg(2).is_empty() => self.shell.play_from(shell::PlayFrom::Title),
+                "start" if arg(2).is_empty() => self.shell.play_from(shell::PlayFrom::Start),
+                "again" if arg(2).is_empty() => self.shell.play_from(shell::PlayFrom::Again),
+                "here" | "" => self.shell.play_here(),
+                "window" if arg(2).is_empty() => self.shell.play_window(),
+                map => self.shell.play_from(shell::PlayFrom::Tile(map.to_string(), (arg(2).parse().unwrap_or(0), arg(3).parse().unwrap_or(0)), arg(4) == "setup")),
+            },
+            // The running game's state becomes the test setup (`playkeep`; `playkeep -` forgets it).
+            "playkeep" => {
+                let setup = if arg(1) == "-" { Some(Default::default()) } else { self.shell.play.as_ref().map(|p| p.as_setup()) };
+                match setup {
+                    Some(s) => {
+                        println!("[testsetup] {}", s.summary());
+                        self.shell.ws.set_test_setup(s);
                     }
-                    if let Some(a) = &self.shell.palette.answer {
-                        println!("[palette] answer: {a:?}");
-                    }
-                }
-                // A form's field: `field KIND ID /POINTER VALUE…` (the value as data: 12, "text", true).
-                "field" => {
-                    let kind = rustpg2d_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1));
-                    let r = match kind {
-                        Some(k) => self.shell.set_field(k, arg(2), arg(3), &cmd[4.min(cmd.len())..].join(" ")),
-                        None => Err(format!("'{}' is not a kind", arg(1))),
-                    };
-                    println!("[field] {}", r.unwrap_or_else(|e| format!("failed: {e}")));
-                }
-                // One of the game's settings: `setting /POINTER VALUE…`.
-                "setting" => println!("[setting] {}", self.shell.set_setting(arg(1), &cmd[2.min(cmd.len())..].join(" ")).unwrap_or_else(|e| format!("failed: {e}"))),
-                "key" => {
-                    if let (Some(p), Some(k)) = (self.shell.play.as_mut(), play::key_named(arg(1))) {
-                        p.tap(k);
-                    }
-                }
-                // `keyhold NAME SECS`: a key held down for the game (walking: a tap is one frame).
-                "keyhold" => {
-                    if let (Some(p), Some(k)) = (self.shell.play.as_mut(), play::key_named(arg(1))) {
-                        p.hold(k, arg(2).parse().unwrap_or(0.3));
-                    }
-                }
-                "pause" | "resume" => {
-                    if let Some(p) = self.shell.play.as_mut() {
-                        p.paused = arg(0) == "pause";
-                    }
-                }
-                // The Play tab: `play title|start|here|again|window|MAP X Y [setup]`, `playstep` (one step
-                // while paused), `playspeed N`, `playflag NAME on|off`, `playvar NAME VALUE`,
-                // `playstate on|off` (the State panel), `playinspect on|off`.
-                // (A word with a tile after it is a map, also when the map is called `start`.)
-                "play" => match arg(1) {
-                    "title" if arg(2).is_empty() => self.shell.play_from(shell::PlayFrom::Title),
-                    "start" if arg(2).is_empty() => self.shell.play_from(shell::PlayFrom::Start),
-                    "again" if arg(2).is_empty() => self.shell.play_from(shell::PlayFrom::Again),
-                    "here" | "" => self.shell.play_here(),
-                    "window" if arg(2).is_empty() => self.shell.play_window(),
-                    map => self.shell.play_from(shell::PlayFrom::Tile(map.to_string(), (arg(2).parse().unwrap_or(0), arg(3).parse().unwrap_or(0)), arg(4) == "setup")),
-                },
-                // The running game's state becomes the test setup (`playkeep`; `playkeep -` forgets it).
-                "playkeep" => {
-                    let setup = if arg(1) == "-" { Some(Default::default()) } else { self.shell.play.as_ref().map(|p| p.as_setup()) };
-                    match setup {
-                        Some(s) => {
-                            println!("[testsetup] {}", s.summary());
-                            self.shell.ws.set_test_setup(s);
-                        }
-                        None => println!("[script] no game is running"),
-                    }
-                }
-                "playstep" | "playspeed" | "playflag" | "playvar" | "playstate" | "playinspect" => match self.shell.play.as_mut() {
-                    Some(p) => match arg(0) {
-                        "playstep" => p.step(),
-                        "playspeed" => p.speed = arg(1).parse().unwrap_or(1.0),
-                        "playflag" => p.set_flag(arg(1), arg(2) != "off"),
-                        "playvar" => p.set_var(arg(1), arg(2).parse().unwrap_or(0)),
-                        "playstate" => p.show_state = arg(1) != "off",
-                        _ => p.inspect = arg(1) != "off",
-                    },
                     None => println!("[script] no game is running"),
+                }
+            }
+            "playstep" | "playspeed" | "playflag" | "playvar" | "playstate" | "playinspect" => match self.shell.play.as_mut() {
+                Some(p) => match arg(0) {
+                    "playstep" => p.step(),
+                    "playspeed" => p.speed = arg(1).parse().unwrap_or(1.0),
+                    "playflag" => p.set_flag(arg(1), arg(2) != "off"),
+                    "playvar" => p.set_var(arg(1), arg(2).parse().unwrap_or(0)),
+                    "playstate" => p.show_state = arg(1) != "off",
+                    _ => p.inspect = arg(1) != "off",
                 },
-                // The window's own input, as a mouse and a keyboard would make it.
-                // (`click X Y ctrl`: with Ctrl held; `click X Y right`: the other button, for menus.)
-                "click" | "hover" => {
-                    let pos = egui::pos2(arg(1).parse().unwrap_or(0.0), arg(2).parse().unwrap_or(0.0));
-                    self.script.pointer_at(pos, arg(0) == "click", arg(3));
-                }
-                // A control by its name (its accessible name or text, as the UI tests find it):
-                // `clickon LABEL… [#K] [ctrl|right]`, `hoveron LABEL… [#K]` (the K-th of several,
-                // in reading order).
-                "clickon" | "hoveron" => {
-                    let controls = labels::on_screen(ctx);
-                    let (words, how) = labels::how(&controls, &cmd[1..]);
-                    match labels::pick(&controls, words) {
-                        Ok(c) => {
-                            println!("[{}] {}", arg(0), c.describe());
-                            self.script.pointer_at(c.rect.center(), arg(0) == "clickon", how);
-                        }
-                        Err(e) => println!("[{}] {e}", arg(0)),
+                None => println!("[script] no game is running"),
+            },
+            // The window's own input, as a mouse and a keyboard would make it.
+            // (`click X Y ctrl`: with Ctrl held; `click X Y right`: the other button, for menus.)
+            "click" | "hover" => {
+                let pos = egui::pos2(arg(1).parse().unwrap_or(0.0), arg(2).parse().unwrap_or(0.0));
+                self.script.pointer_at(pos, arg(0) == "click", arg(3));
+            }
+            // A control by its name (its accessible name or text, as the UI tests find it):
+            // `clickon LABEL… [#K] [ctrl|right]`, `hoveron LABEL… [#K]` (the K-th of several,
+            // in reading order).
+            "clickon" | "hoveron" => {
+                let controls = labels::on_screen(ctx);
+                let (words, how) = labels::how(&controls, &cmd[1..]);
+                match labels::pick(&controls, words) {
+                    Ok(c) => {
+                        println!("[{}] {}", arg(0), c.describe());
+                        self.script.pointer_at(c.rect.center(), arg(0) == "clickon", how);
                     }
+                    Err(e) => println!("[{}] {e}", arg(0)),
                 }
-                // `where LABEL…`: every control of that name with its place; `labels [TEXT]`: the
-                // named controls on screen (those whose name or value has TEXT).
-                "where" => {
-                    let controls = labels::on_screen(ctx);
-                    let found = labels::matching(&controls, &cmd[1..].join(" "));
-                    if found.is_empty() {
-                        println!("[where] no control on screen is called \"{}\"", cmd[1..].join(" "));
-                    }
-                    for c in found {
-                        println!("[where] {}", c.describe());
-                    }
+            }
+            // `where LABEL…`: every control of that name with its place; `labels [TEXT]`: the
+            // named controls on screen (those whose name or value has TEXT).
+            "where" => {
+                let controls = labels::on_screen(ctx);
+                let found = labels::matching(&controls, &cmd[1..].join(" "));
+                if found.is_empty() {
+                    println!("[where] no control on screen is called \"{}\"", cmd[1..].join(" "));
                 }
-                "labels" => {
-                    let text = cmd[1..].join(" ").to_lowercase();
-                    let controls = labels::on_screen(ctx);
-                    let shown: Vec<&labels::Control> = controls.iter().filter(|c| text.is_empty() || c.name.to_lowercase().contains(&text) || c.value.to_lowercase().contains(&text)).collect();
-                    println!("[labels] {} of {} named controls on screen", shown.len(), controls.len());
-                    for c in shown {
-                        println!("[labels] {}", c.describe());
-                    }
+                for c in found {
+                    println!("[where] {}", c.describe());
                 }
-                // A drag across the window: `drag X1 Y1 X2 Y2` (pressed at the first place, let go at the second).
-                "drag" => {
-                    let n = |i: usize| arg(i).parse::<f32>().unwrap_or(0.0);
-                    let (a, b) = (egui::pos2(n(1), n(2)), egui::pos2(n(3), n(4)));
-                    let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
-                    self.script.input.push_back(vec![egui::Event::PointerMoved(a)]);
-                    self.script.input.push_back(vec![button(a, true)]);
-                    for k in 1..=6 {
-                        self.script.input.push_back(vec![egui::Event::PointerMoved(a + (b - a) * (k as f32 / 6.0))]);
-                    }
-                    self.script.input.push_back(vec![button(b, false)]);
-                    self.script.pointer = b;
+            }
+            "labels" => {
+                let text = cmd[1..].join(" ").to_lowercase();
+                let controls = labels::on_screen(ctx);
+                let shown: Vec<&labels::Control> = controls.iter().filter(|c| text.is_empty() || c.name.to_lowercase().contains(&text) || c.value.to_lowercase().contains(&text)).collect();
+                println!("[labels] {} of {} named controls on screen", shown.len(), controls.len());
+                for c in shown {
+                    println!("[labels] {}", c.describe());
                 }
-                "wheel" => {
-                    let delta = egui::vec2(0.0, arg(1).parse().unwrap_or(0.0));
-                    self.script.input.push_back(vec![egui::Event::PointerMoved(self.script.pointer)]);
-                    self.script.input.push_back(vec![egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers: egui::Modifiers::NONE }]);
+            }
+            // A drag across the window: `drag X1 Y1 X2 Y2` (pressed at the first place, let go at the second).
+            "drag" => {
+                let n = |i: usize| arg(i).parse::<f32>().unwrap_or(0.0);
+                let (a, b) = (egui::pos2(n(1), n(2)), egui::pos2(n(3), n(4)));
+                let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+                self.script.input.push_back(vec![egui::Event::PointerMoved(a)]);
+                self.script.input.push_back(vec![button(a, true)]);
+                for k in 1..=6 {
+                    self.script.input.push_back(vec![egui::Event::PointerMoved(a + (b - a) * (k as f32 / 6.0))]);
                 }
-                "type" => self.script.input.push_back(vec![egui::Event::Text(cmd[1..].join(" "))]),
-                "press" => match egui::Key::from_name(arg(1)) {
-                    Some(key) => {
-                        let event = |pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE };
-                        self.script.input.push_back(vec![event(true)]);
-                        self.script.input.push_back(vec![event(false)]);
-                    }
-                    None => println!("[script] no key '{}'", arg(1)),
-                },
-                "size" => ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(arg(1).parse().unwrap_or(1500.0), arg(2).parse().unwrap_or(800.0)))),
-                "allfields" => self.shell.show_all = arg(1) != "off",
-                // The *New…* gallery (Ctrl+N), with a kind picked: `new [KIND]`.
-                "new" => self.shell.new_asset = Some(gallery::NewAsset::of(rustpg2d_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1)))),
-                // (A script's `quit` never asks about unsaved changes: the run would wait for an
-                // answer until its timeout.)
-                "quit" => {
-                    self.shell.quit_now = true;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                self.script.input.push_back(vec![button(b, false)]);
+                self.script.pointer = b;
+            }
+            "wheel" => {
+                let delta = egui::vec2(0.0, arg(1).parse().unwrap_or(0.0));
+                self.script.input.push_back(vec![egui::Event::PointerMoved(self.script.pointer)]);
+                self.script.input.push_back(vec![egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers: egui::Modifiers::NONE }]);
+            }
+            "type" => self.script.input.push_back(vec![egui::Event::Text(cmd[1..].join(" "))]),
+            "press" => match egui::Key::from_name(arg(1)) {
+                Some(key) => {
+                    let event = |pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE };
+                    self.script.input.push_back(vec![event(true)]);
+                    self.script.input.push_back(vec![event(false)]);
                 }
-                // The events graph in front: `graph [dump|focus entity UID|zone UID|-|functions all|map|find TEXT|-|click NODE]`.
-                "graph" => {
-                    for l in self.shell.graph_word(&cmd[1..]) {
-                        println!("[graph] {l}");
-                    }
+                None => println!("[script] no key '{}'", arg(1)),
+            },
+            "size" => ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(arg(1).parse().unwrap_or(1500.0), arg(2).parse().unwrap_or(800.0)))),
+            "allfields" => self.shell.show_all = arg(1) != "off",
+            // The *New…* gallery (Ctrl+N), with a kind picked: `new [KIND]`.
+            "new" => self.shell.new_asset = Some(gallery::NewAsset::of(rustpg2d_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1)))),
+            // (A script's `quit` never asks about unsaved changes: the run would wait for an
+            // answer until its timeout.)
+            "quit" => {
+                self.shell.quit_now = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            // The events graph in front: `graph [dump|focus entity UID|zone UID|-|functions all|map|find TEXT|-|click NODE]`.
+            "graph" => {
+                for l in self.shell.graph_word(&cmd[1..]) {
+                    println!("[graph] {l}");
                 }
-                // The window's close button: asks first when something isn't saved.
-                "closewindow" => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-                // Leaving the project with unsaved changes: `leave` = what is asked, `leave
-                // save|discard|stay` answers.
-                "leave" => println!("[leave] {}", self.shell.leave_word(&cmd[1..])),
-                // The editor's own settings: `prefs theme dark|light|system`, `prefs scale N` (percent); alone it prints them.
-                "prefs" => println!("[prefs] {}", self.shell.prefs.word(&cmd[1..])),
-                // The shortcuts: `keys` = those changed, `keys set COMMAND SHORTCUT|-`, `keys reset [COMMAND]`.
-                "keys" => println!("[keys] {}", self.shell.keys_word(&cmd[1..])),
-                // The toasts that show (`toasts`), the newest's Undo pressed (`toasts undo`).
-                "toasts" => self.shell.toasts_word(&cmd[1..]).iter().for_each(|l| println!("[toasts] {l}")),
-                // Back and forward among the documents looked at (as Alt+Left / Alt+Right).
-                "back" | "forward" => println!("[nav] {}", self.shell.nav_word(&cmd[..1])),
-                // Anything else is a command of the editor (`map.open village`, `edit.undo`…).
-                _ => {
-                    let line = cmd.join(" ");
-                    match self.shell.run(&line) {
-                        Ok(m) => println!("[cmd] {line}: {}", m.replace('\n', " | ")),
-                        Err(e) => println!("[cmd] {line}: failed: {e}"),
-                    }
+            }
+            // The window's close button: asks first when something isn't saved.
+            "closewindow" => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            // Leaving the project with unsaved changes: `leave` = what is asked, `leave
+            // save|discard|stay` answers.
+            "leave" => println!("[leave] {}", self.shell.leave_word(&cmd[1..])),
+            // The editor's own settings: `prefs theme dark|light|system`, `prefs scale N` (percent); alone it prints them.
+            "prefs" => println!("[prefs] {}", self.shell.prefs.word(&cmd[1..])),
+            // The shortcuts: `keys` = those changed, `keys set COMMAND SHORTCUT|-`, `keys reset [COMMAND]`.
+            "keys" => println!("[keys] {}", self.shell.keys_word(&cmd[1..])),
+            // The Delete / Rename window: `defask delete|rename KIND ID`, `defask cancel`; alone it prints what it asks.
+            "defask" => println!("[defask] {}", self.shell.defask_word(&cmd[1..])),
+            // The toasts that show (`toasts`), the newest's Undo pressed (`toasts undo`).
+            "toasts" => self.shell.toasts_word(&cmd[1..]).iter().for_each(|l| println!("[toasts] {l}")),
+            // Back and forward among the documents looked at (as Alt+Left / Alt+Right).
+            "back" | "forward" => println!("[nav] {}", self.shell.nav_word(&cmd[..1])),
+            // Anything else is a command of the editor (`map.open village`, `edit.undo`…).
+            _ => {
+                let line = cmd.join(" ");
+                match self.shell.run(&line) {
+                    Ok(m) => println!("[cmd] {line}: {}", m.replace('\n', " | ")),
+                    Err(e) => println!("[cmd] {line}: failed: {e}"),
                 }
             }
         }
@@ -765,7 +784,7 @@ fn headless(project: PathBuf, port: u16, seconds: Option<f64>) -> std::process::
     let mut ws = match Workspace::open_path(project.clone(), Gpu::No) {
         Ok(ws) => ws,
         Err(e) => {
-            eprintln!("[studio] {}: {e:#}", project.display());
+            eprintln!("[studio] {}", editor_core::project_file::creator_words(&format!("{}: {e:#}", project.display())));
             return std::process::ExitCode::FAILURE;
         }
     };
@@ -848,4 +867,73 @@ fn window(args: &[String]) -> eframe::Result {
     // (The Flatpak's entry is named by its id: its `StartupWMClass=rustpg2d-editor` ties the window
     // to it, as the AppImage's does; crates/packaging's desktop_entry.)
     eframe::run_native("rustpg2d-editor", options, Box::new(move |cc| Ok(Box::new(Studio::new(cc, project_dir, start)))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The words `Studio::word` matches, read from this file: every arm that starts a line
+    /// (the nested ones too: alone they are commands the editor doesn't have, which is fine).
+    fn script_words() -> Vec<String> {
+        let src = include_str!("main.rs");
+        let body = &src[src.find("    fn word(&mut self").expect("the word table")..src.find("impl eframe::App for Studio").expect("its end")];
+        let mut out: Vec<String> = Vec::new();
+        for line in body.lines().map(str::trim).filter(|l| l.starts_with('"') && l.contains("=>")) {
+            let arms = line.split("=>").next().unwrap_or_default().split(" if ").next().unwrap_or_default();
+            for w in arms.split('|').map(|w| w.trim().trim_matches('"')) {
+                if !w.is_empty() && w.chars().all(|c| c.is_ascii_lowercase()) && !out.iter().any(|o| o == w) {
+                    out.push(w.to_string());
+                }
+            }
+        }
+        out
+    }
+
+    /// Every script word alone, and with one word of junk after it, on a project without a
+    /// window: none panics (a bare `publish` did, slicing words that weren't there).
+    #[test]
+    fn every_script_word_survives_missing_words() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-script-words-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        // (Settings, library and the game's settings of the test's own: nothing of the person running it.)
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        std::env::set_var("RUSTPG2D_LIBRARY", base.join("lib"));
+        std::env::set_var("RUSTPG2D_SETTINGS_DIR", base.join("settings"));
+        let dir = base.join("game");
+        editor_core::files::create_project(&dir).unwrap();
+        let ws = editor_core::Workspace::new(dir, editor_core::Gpu::No).unwrap();
+        let shell = shell::Shell::around(ws, Default::default());
+        let script = Script { cmds: VecDeque::new(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0 };
+        let mut studio = Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, closing: false, window_shots: std::sync::mpsc::channel() };
+        let ctx = egui::Context::default();
+        let words = script_words();
+        for w in ["status", "publish", "project", "mapclick", "pixels", "graph", "leave", "testsetup"] {
+            assert!(words.iter().any(|x| x == w), "{w} is read from the table: {words:?}");
+        }
+        // (A word of junk that is a path in the test's folder: words that take a file look there.)
+        let junk = base.join("zzq").display().to_string();
+        // (The input a word makes goes through egui as a frame takes it: a pointer at no place
+        // at all, as `mapclick` made with no map shown, panics there.)
+        let frame = |studio: &mut Studio| {
+            let events: Vec<egui::Event> = studio.script.input.drain(..).flatten().collect();
+            let mut out = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |_| {});
+            out.textures_delta.clear();
+        };
+        for w in &words {
+            studio.word(&ctx, vec![w.clone()]);
+            frame(&mut studio);
+            studio.word(&ctx, vec![w.clone(), junk.clone()]);
+            frame(&mut studio);
+        }
+        // A map word with the map's tab not shown (the project's map is open, its view never drawn).
+        studio.shell.ws.open_map("start");
+        for line in ["mapclick 3 3", "mapdrag 1 1 4 4", "maphover 2 2"] {
+            studio.word(&ctx, line.split(' ').map(str::to_string).collect());
+            assert!(studio.script.input.is_empty(), "{line}: no input made");
+            frame(&mut studio);
+        }
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
 }

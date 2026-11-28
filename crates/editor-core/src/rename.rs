@@ -4,7 +4,7 @@
 use rustpg2d_engine::entity::{EntityInstance, EntityKind};
 use rustpg2d_engine::refactor::{self, RefKind};
 
-use crate::history::Extra;
+use crate::history::{Extra, Written};
 use crate::workspace::Workspace;
 
 /// Ids are letters, digits, `_` and `-`.
@@ -135,8 +135,8 @@ impl Workspace {
         } else {
             self.project.db.rename(kind, old, new);
         }
-        let (refs, maps_changed, scripts, errors) = self.rename_references(kind, old, new);
-        let mut msg = format!("Renamed '{old}' to '{new}': {refs} reference(s) updated in {maps_changed} map file(s)");
+        let (refs, maps_changed, scripts, errors, _) = self.rename_references(kind, old, new);
+        let mut msg = format!("Renamed '{old}' to '{new}' (written to the project): {refs} reference(s) updated in {maps_changed} map file(s)");
         if !scripts.is_empty() {
             msg.push_str(&format!(", scripts: {}", scripts.join(", ")));
         }
@@ -151,9 +151,11 @@ impl Workspace {
 
     /// Everything that names `old` (definitions, settings, every map on disk and open,
     /// scripts) names `new` instead; the definitions are saved. Returns how many references
-    /// changed, in how many map files, the scripts' changed lines, and what went wrong.
-    fn rename_references(&mut self, kind: RefKind, old: &str, new: &str) -> (usize, usize, Vec<String>, Vec<String>) {
+    /// changed, in how many map files, the scripts' changed lines, what went wrong, and the
+    /// files written and open maps changed as they were before (to undo it).
+    fn rename_references(&mut self, kind: RefKind, old: &str, new: &str) -> (usize, usize, Vec<String>, Vec<String>, Written) {
         let mut refs = refactor::rename_in_db(&mut self.project.db, &mut self.project.config, kind, old, new);
+        let mut was = Written::default();
         // Every map on disk, then the open ones (which may have unsaved edits).
         let mut maps_changed = 0;
         let mut errors = Vec::new();
@@ -164,6 +166,8 @@ impl Workspace {
                     if n > 0 {
                         refs += n;
                         maps_changed += 1;
+                        let path = self.project.map_path(&name);
+                        was.files.push((path.clone(), std::fs::read(&path).ok()));
                         if let Err(e) = self.project.save_map(&map) {
                             errors.push(format!("{name}: {e:#}"));
                         }
@@ -173,7 +177,9 @@ impl Workspace {
             }
         }
         for doc in self.doc.iter_mut().chain(self.parked.values_mut()) {
+            let (before, dirty) = (doc.map.clone(), doc.is_dirty());
             if refactor::rename_in_map(&mut doc.map, kind, old, new) > 0 {
+                was.docs.push((before.name.clone(), Box::new(before), dirty));
                 // Old snapshots still contain the old id.
                 doc.mark_changed();
                 doc.clear_history();
@@ -185,13 +191,49 @@ impl Workspace {
         }
         self.refresh_refs();
         // Ids passed to script functions (give_item("old"), teleport("old", ...), ...).
-        let scripts = self.rename_in_scripts(kind, old, new, &mut errors);
-        (refs, maps_changed, scripts, errors)
+        let scripts = self.rename_in_scripts(kind, old, new, &mut errors, &mut was);
+        (refs, maps_changed, scripts, errors, was)
+    }
+
+    /// Puts back the files a step wrote at once and the open maps it changed (undo / redo of a
+    /// fix across the project): `was` then holds the side they were on, for the way back.
+    pub(crate) fn swap_written(&mut self, was: &mut Written) {
+        for (path, bytes) in &mut was.files {
+            let now = std::fs::read(&*path).ok();
+            let res = match bytes {
+                Some(b) => std::fs::write(&*path, b),
+                None => std::fs::remove_file(&*path),
+            };
+            if let Err(e) = res {
+                eprintln!("[editor] putting back {}: {e}", path.display());
+            }
+            *bytes = now;
+        }
+        for (name, map, dirty) in &mut was.docs {
+            if let Some(doc) = self.doc.iter_mut().chain(self.parked.values_mut()).find(|d| d.map.name == *name) {
+                let now_dirty = doc.is_dirty();
+                std::mem::swap(&mut doc.map, &mut **map);
+                doc.clear_history();
+                // (As it was then: a map that was saved is again, its file written back above.)
+                if *dirty {
+                    doc.mark_changed();
+                } else {
+                    doc.mark_saved();
+                }
+                *dirty = now_dirty;
+            }
+        }
+        if !was.files.is_empty() {
+            self.scripts_rev += 1;
+            self.watch_resnapshot();
+        }
+        self.stale = true;
+        self.problems.stale = true;
     }
 
     /// *Use another*: something names `missing`, which doesn't exist; every place that does
     /// names `to` instead (definitions, settings, maps, scripts: written at once, as a rename
-    /// is). Says what changed.
+    /// is; undo writes them back). Says what changed.
     pub fn use_another(&mut self, kind: RefKind, missing: &str, to: &str) -> Result<String, String> {
         let there = |ws: &Workspace, id: &str| if kind == RefKind::Map { ws.maps.iter().any(|m| m == id) } else { ws.project.db.has(kind, id) };
         if there(self, missing) {
@@ -201,11 +243,13 @@ impl Workspace {
             return Err(format!("there is no {} \"{to}\"", kind.label().to_lowercase()));
         }
         self.begin(&format!("Use {to} for the missing {} {missing}", kind.label().to_lowercase()));
-        let (refs, maps_changed, scripts, errors) = self.rename_references(kind, missing, to);
+        let (refs, maps_changed, scripts, errors, was) = self.rename_references(kind, missing, to);
         if refs == 0 && scripts.is_empty() {
             return Err(format!("nothing names {} \"{missing}\" in a way the editor can change: go there and pick another by hand", kind.label().to_lowercase()));
         }
-        let mut msg = format!("What named '{missing}' names '{to}' now: {refs} reference(s), {maps_changed} map file(s)");
+        // (Undone, the files it wrote are written back.)
+        self.db_hist.record(Extra::Written(Box::new(was)));
+        let mut msg = format!("What named '{missing}' names '{to}' now (written to the project): {refs} reference(s), {maps_changed} map file(s)");
         if !scripts.is_empty() {
             msg.push_str(&format!(", scripts: {}", scripts.join(", ")));
         }
@@ -219,7 +263,7 @@ impl Workspace {
     /// Applies a rename to the project's scripts (backups as `<file>.rhai.bak`). Returns
     /// "file:line,line" for every changed file. Whoever shows a script reloads it when
     /// [`Workspace::scripts_rev`] moved.
-    fn rename_in_scripts(&mut self, kind: RefKind, old: &str, new: &str, errors: &mut Vec<String>) -> Vec<String> {
+    fn rename_in_scripts(&mut self, kind: RefKind, old: &str, new: &str, errors: &mut Vec<String>, was: &mut Written) -> Vec<String> {
         let mut changed = Vec::new();
         for f in self.project.script_files() {
             let Ok(disk) = std::fs::read_to_string(&f) else { continue };
@@ -227,6 +271,7 @@ impl Workspace {
             if lines.is_empty() {
                 continue;
             }
+            was.files.push((f.clone(), Some(disk.clone().into_bytes())));
             let mut bak = f.clone().into_os_string();
             bak.push(".bak");
             if let Err(e) = std::fs::write(&bak, &disk).and_then(|_| std::fs::write(&f, &text)) {
@@ -241,5 +286,41 @@ impl Workspace {
             self.scripts_rev += 1;
         }
         changed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A rename is written to the project at once (the maps that aren't open name the new id on
+    /// disk, so the definitions must too), it says so, and undo writes everything back.
+    #[test]
+    fn a_rename_is_written_at_once_and_undo_writes_it_back() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-rename-written-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.make_def(RefKind::Item, "Sword", None).unwrap();
+        ws.open_map("start");
+        let ts = ws.ts();
+        ws.place_entity(EntityKind::Item, "sword", gfx::prelude::vec2(3.5 * ts, 3.5 * ts)).unwrap();
+        ws.save_all();
+        ws.history_frame(None);
+        // (The map isn't open: it is renamed on disk.)
+        ws.close_map("start");
+        let on_disk = |dir: &std::path::Path| {
+            let p = rustpg2d_engine::project::Project::load(dir).unwrap();
+            let placed = p.load_map("start").unwrap().entities.iter().map(|e| e.def.clone()).collect::<Vec<_>>();
+            (p.db.item("sword").is_some(), p.db.item("blade").is_some(), placed)
+        };
+        let said = ws.run_line("edit.rename item sword blade").unwrap();
+        assert!(said.contains("(written to the project)"), "{said}");
+        assert_eq!(on_disk(&dir), (false, true, vec!["blade".to_string()]));
+        assert!(!ws.is_dirty(), "nothing waits: it was written");
+        ws.undo().unwrap();
+        ws.history_frame(None);
+        assert_eq!(on_disk(&dir), (true, false, vec!["sword".to_string()]), "undone: written back");
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

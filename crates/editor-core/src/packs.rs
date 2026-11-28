@@ -170,6 +170,40 @@ fn write_record(root: &Path, list: &[Installed]) -> Result<(), String> {
     std::fs::write(root.join(RECORD), text).map_err(|e| format!("writing {RECORD}: {e}"))
 }
 
+/// Where the starter library came from when the editor filled the library with it.
+pub const CAME_WITH_EDITOR: &str = "came with the editor";
+
+/// The starter library the editor filled the library at `root` with (a first start fills an
+/// empty library from it; `starter.stamp` says it did), recorded as the installed pack it is:
+/// listed with the others, updated like them. A library filled before this was recorded is
+/// recognised the same way; its assets aren't touched. The version is the starter's when the
+/// library has every asset as that version ships it, else "" (an earlier one: the update is
+/// offered). Returns whether it was recorded now.
+pub fn record_starter(lib_project: &rustpg2d_engine::project::Project, starter: &rustpg2d_engine::starter_pack::StarterPack) -> Result<bool, String> {
+    let (root, lib) = (lib_project.root.as_path(), &lib_project.db);
+    // (The engine's mark of a library the starter was applied to.)
+    if !root.join("starter.stamp").is_file() || read_record(root).iter().any(|p| p.manifest.id == packs::STARTER_ID) {
+        return Ok(false);
+    }
+    let bundle = Bundle::from_files(&starter.library_files()).map_err(|e| format!("{e:#}"))?;
+    let mut history = StarterHistory::parse(&starter.history).unwrap_or_default();
+    history.merge(&read_history(root, packs::STARTER_ID));
+    let plan = starter_update::plan(lib_project, &bundle, &history);
+    let current = plan.added.is_empty() && plan.updated.is_empty();
+    let mut plugins: Vec<String> = starter.files.iter().filter_map(|(rel, _)| rel.strip_prefix("plugins/").and_then(|r| r.split_once('/')).map(|(id, _)| id.to_string())).collect();
+    plugins.dedup();
+    let manifest = PackManifest { format: packs::FORMAT, id: packs::STARTER_ID.into(), title: "Starter asset library".into(), author: "R(ust)PG2D".into(), version: if current { starter.version.clone() } else { String::new() }, legacy: true, ..Default::default() };
+    let assets: Vec<(String, String)> = library::all_assets(&bundle.db).into_iter().filter(|(k, id)| lib.has(*k, id)).map(|(k, id)| (k.name().to_string(), id)).collect();
+    history.record(&bundle);
+    let dir = root.join("packs").join(packs::STARTER_ID);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
+    std::fs::write(history_path(root, packs::STARTER_ID), history.to_ron().map_err(|e| format!("{e:#}"))?).map_err(|e| format!("writing the starter's history: {e}"))?;
+    let mut list = read_record(root);
+    list.push(Installed { manifest, assets, plugins, source: CAME_WITH_EDITOR.into() });
+    write_record(root, &list)?;
+    Ok(true)
+}
+
 /// The official source of packs: the index published with the release of this editor's version,
 /// beside the starter library it offers.
 pub fn official_source() -> String {
@@ -676,6 +710,55 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The starter library that filled an empty library (a first start) is recorded as the
+    /// installed starter pack, once; a library filled before that was recorded (a stamp, no
+    /// record) is recognised the same way without its assets being touched; one the starter
+    /// never filled gets no record. An older library than the editor's starter is recorded as
+    /// an earlier version (its update is then offered).
+    #[test]
+    fn the_starter_that_filled_a_library_is_an_installed_pack() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-starter-record-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let src = dir.join("starter");
+        crate::files::create_project(&src).unwrap();
+        let mut ws = Workspace::new(src.clone(), crate::Gpu::No).unwrap();
+        ws.make_def(RefKind::Item, "Lamp", None).unwrap();
+        ws.save_defs();
+        std::fs::write(dir.join("history.ron"), "").unwrap();
+        let starter = rustpg2d_engine::starter_pack::StarterPack::from_dir(&src, &dir.join("history.ron"), "1.0").unwrap();
+        // A first start: the empty library is filled from it, and that is the pack installed.
+        let lib_dir = dir.join("lib");
+        let lib = library::open_library(&lib_dir, Some(&starter.library_files())).unwrap();
+        assert!(record_starter(&lib, &starter).unwrap());
+        let rec = read_record(&lib_dir);
+        assert_eq!(rec.len(), 1);
+        assert_eq!((rec[0].manifest.id.as_str(), rec[0].manifest.version.as_str(), rec[0].source.as_str()), (packs::STARTER_ID, "1.0", CAME_WITH_EDITOR));
+        assert!(rec[0].assets.contains(&("item".to_string(), "lamp".to_string())), "{:?}", rec[0].assets);
+        assert!(history_path(&lib_dir, packs::STARTER_ID).is_file(), "what it shipped, for its updates");
+        assert!(!record_starter(&lib, &starter).unwrap(), "recorded once");
+        // Filled before this was recorded: recognised on open, nothing else changes.
+        std::fs::remove_file(lib_dir.join(RECORD)).unwrap();
+        let items = std::fs::read(lib_dir.join("defs/items.ron")).unwrap();
+        let lib = crate::starter::open_library_with(&lib_dir, Some(&starter)).unwrap();
+        assert_eq!(read_record(&lib_dir).len(), 1);
+        assert_eq!(std::fs::read(lib_dir.join("defs/items.ron")).unwrap(), items, "its assets aren't touched");
+        // The editor carries a newer starter whose lamp changed: the library is older.
+        std::fs::remove_file(lib_dir.join(RECORD)).unwrap();
+        let mut lamp = ws.def_value(RefKind::Item, "lamp").unwrap();
+        lamp["name"] = "Bright lamp".into();
+        ws.set_def_value(RefKind::Item, "lamp", lamp).unwrap();
+        ws.save_defs();
+        let mut newer = rustpg2d_engine::starter_pack::StarterPack::from_dir(&src, &dir.join("history.ron"), "1.1").unwrap();
+        newer.history = { let mut h = StarterHistory::default(); h.record(&Bundle::from_files(&starter.library_files()).unwrap()); h.to_ron().unwrap() };
+        assert!(record_starter(&lib, &newer).unwrap());
+        assert_eq!(read_record(&lib_dir)[0].manifest.version, "", "an earlier version than the editor's");
+        // A library the starter never filled: no record.
+        let other = dir.join("other");
+        let lib = library::open_library(&other, None).unwrap();
+        assert!(!record_starter(&lib, &starter).unwrap() && read_record(&other).is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     fn copy(from: &Path, to: &Path) {
         std::fs::create_dir_all(to).unwrap();

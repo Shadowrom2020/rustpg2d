@@ -114,7 +114,9 @@ fn size_text(bytes: u64) -> String {
 }
 
 fn byline(m: &PackManifest) -> String {
-    let mut parts = vec![format!("version {}", m.version)];
+    // (A starter library the editor filled the library with before it was recorded, of an
+    // earlier version than the editor's: which one isn't known.)
+    let mut parts = vec![if m.version.is_empty() { "an earlier version".to_string() } else { format!("version {}", m.version) }];
     if !m.author.is_empty() {
         parts.push(format!("by {}", m.author));
     }
@@ -322,7 +324,18 @@ impl PacksPage {
                     ui.label(&p.manifest.description);
                 }
                 ui.horizontal(|ui| {
-                    ui.weak(format!("{} assets{}{}", p.assets.len(), if p.plugins.is_empty() { String::new() } else { format!(" · plugins: {}", p.plugins.join(", ")) }, if p.source.is_empty() { " · from a file".to_string() } else { format!(" · from {}", p.source) }));
+                    let from = match p.source.as_str() {
+                        "" => " · from a file".to_string(),
+                        editor_core::packs::CAME_WITH_EDITOR => " · came with the editor".to_string(),
+                        s => format!(" · from {s}"),
+                    };
+                    ui.weak(format!("{} assets{}{from}", p.assets.len(), if p.plugins.is_empty() { String::new() } else { format!(" · plugins: {}", p.plugins.join(", ")) }));
+                    // The starter library: the editor's own newer one is offered as its update.
+                    if let Some(found) = editor_core::starter::current().filter(|f| p.manifest.id == rustpg2d_engine::packs::STARTER_ID && (p.manifest.version.is_empty() || rustpg2d_engine::packs::compare_versions(&f.pack.version, &p.manifest.version) == std::cmp::Ordering::Greater)) {
+                        if ui.add_enabled(self.getting.is_none(), egui::Button::new(format!("Update to {} (this editor has it)", found.pack.version))).on_hover_text("Shown first, as every update: what it adds and updates; what you changed stays yours unless you tick it").clicked() {
+                            self.getting = Some((editor_core::packs::CAME_WITH_EDITOR.into(), Fetch::start(ui.ctx(), "the starter library".into(), || editor_core::starter::as_file().unwrap_or_else(|| Err(anyhow::anyhow!("no starter library was found"))).map_err(|e| format!("{e:#}")))));
+                        }
+                    }
                     if ui.small_button("Forget").on_hover_text("Takes the pack off this list. What it brought stays in the library: projects may use it.").clicked() {
                         forget = Some(p.manifest.id.clone());
                     }

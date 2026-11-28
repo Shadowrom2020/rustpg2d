@@ -164,6 +164,24 @@ pub enum Extra {
     /// Tags, folders, notes or favourites changed (`meta.rs`): what was noted on the step's
     /// other side (definitions that changed with it, a copy's, are restored too).
     Meta(Box<crate::meta::Meta>),
+    /// A fix across the project (*Use another…*) wrote files at once: they are written back as
+    /// they were on the step's other side, and the definitions saved as they are restored.
+    Written(Box<Written>),
+}
+
+/// Files a step wrote at once, as they were on its other side (`None`: there was no file), and
+/// the open maps it changed, as they were (and whether they waited to be saved).
+#[derive(Clone, Debug, Default)]
+pub struct Written {
+    pub files: Vec<(PathBuf, Option<Vec<u8>>)>,
+    pub docs: Vec<(String, Box<rustpg2d_engine::map::Map>, bool)>,
+}
+
+impl PartialEq for Written {
+    fn eq(&self, other: &Written) -> bool {
+        // (Maps have no equality of their own: which maps, then.)
+        self.files == other.files && self.docs.iter().map(|d| &d.0).eq(other.docs.iter().map(|d| &d.0))
+    }
 }
 
 struct Step {
@@ -348,11 +366,20 @@ impl Workspace {
             std::mem::swap(&mut self.meta, other);
             self.meta.keep_view_of(other);
         }
+        if let Some(Extra::Written(was)) = &mut step.extra {
+            self.swap_written(was);
+        }
         let label = match &step.extra {
             Some(Extra::Meta(_)) => {
                 self.restore_defs(&mut step.part);
                 self.save_meta();
                 "a change to tags, folders or notes".to_string()
+            }
+            // (The step wrote the definitions too: they are written as they are now again.)
+            Some(Extra::Written(_)) => {
+                self.restore_defs(&mut step.part);
+                self.save_defs();
+                "a change written across the project".to_string()
             }
             Some(Extra::Rename { kind, old, new }) => {
                 let (from, to) = if undo { (new, old) } else { (old, new) };

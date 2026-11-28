@@ -28,7 +28,10 @@ release's `SHA256SUMS` and shows what it brings before installing) or **Take the
 has** (one found beside the editor, or a file you downloaded, e.g. for a computer without
 internet). The editor reads only a starter library made for its own version line: an editor
 refuses one of another format and says which version it is for. Its assets go into your
-[asset library](11-asset-library.md).
+[asset library](11-asset-library.md). When the editor has a starter library of its own (beside it,
+or one you installed) and your asset library is still empty, the first start fills the library
+from it: that is the starter pack installed, and the Library tab lists it as such (*came with the
+editor*), with its update once the editor brings a newer one.
 
 ### Where your things are kept
 
@@ -69,7 +72,11 @@ project opens.
 
 A project folder is turned into a project file when you open it: the editor writes
 `<folder>.r2dproject` beside it and opens that. The folder itself is left as it was; delete it once
-you no longer need it. Opening the folder again opens the project file made from it.
+you no longer need it. Opening the folder again opens the project file made from it. A folder
+whose files can't be read is not turned into anything: the editor says which file and line to mend
+(*project.ron, line 2: Expected string*) and leaves nothing beside it, so opening the mended folder
+converts it then. Messages about a project file name the file inside it (*inside My
+Game.r2dproject: maps/start.map*), never the editor's own working copy.
 
 If the project file is changed by something else while it is open (another editor, a sync tool),
 the editor doesn't overwrite it: it saves your work as `<name> (changed 1).r2dproject` beside it

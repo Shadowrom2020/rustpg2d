@@ -721,6 +721,11 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   and maps notes the files written (`Workspace::watch_note_defs`, the map's path after
   `save_doc`), where before only the defs being clean at the next look hid the save. Test
   `mcp::watcher::tests::a_change_right_after_saving_is_no_change_on_disk`.
+  **2026-11-28, found by the walkthrough:**
+  - A project folder becomes a project file only once it loads: a folder whose `project.ron` can't be read leaves nothing beside it (no `.r2dproject`, no working copy, no recent entry), and every message about a project's files names the file the creator can mend (`project_file::creator_words`: "inside My Game.r2dproject: maps/start.map", "project.ron, line 2"), never the hidden working copy.
+  - A rename and *Use another…* stay written to the project at once (decided: holding closed maps and scripts as unsaved documents is a larger rebuild than the fix), but honestly: their messages say "(written to the project)", the leave question says so, and *Use another…* is undone with the files it wrote (`Extra::Written`), as a rename is by renaming back.
+  - Verify: `a_folder_that_does_not_load_leaves_nothing_behind`, `working_copy_paths_are_said_in_the_creators_words`, `a_rename_is_written_at_once_and_undo_writes_it_back`, the undo part of `a_broken_reference_is_fixed_by_making_what_is_missing_or_taking_it_from_the_library`; in the window a broken folder opened from the home screen said "…/broken1/project.ron, line 2: Expected string" and left nothing, mended it converted and opened.
+
   **Decided while building.**
   - **Changes are observed, not funnelled:** forms and tools change the definitions directly
     and the history turns the difference into a step (as 0.35's did), so a widget needn't
@@ -850,6 +855,13 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `the_status_bar_counts_problems_and_says_saved_only_with_a_project`; in the window
   `edit.rename item bread loaf` left the tab `def:item:loaf`, `defs.delete item potion force`
   closed its tab and `edit.undo` didn't open it; `project close` left only the fps.
+
+  **2026-11-28, found by the walkthrough:**
+  - The project check lists every quest's worries as the quest designer shows them (errors as errors, each leading to the quest, nothing doubled on the quest's tab), so Problems, the status bar, the Overview and the agents' `problems` agree with the quest's tab.
+  - A new game from the basics checks with nothing to say: a piece (hair, beard, outfit) is warned about only when it fits none of the project's figures and is no item's shown style (the basics carry every body's pieces of the styles their items are shown as); the Problems list puts errors before warnings across areas, and more than 20 of a kind fold behind *and N more of this kind*.
+  - Before its first check the status bar says *not checked* (a button that checks), and the window checks a project by itself a few frames after it opened (about 0.2 s on the example: every quest is told once, from what one gathering found).
+  - No script word panics on missing words any more (a bare `publish` did, and `mapclick` with no map's tab shown made egui panic on a pointer at no place): the word table is `Studio::word`, and a test feeds every word alone and with one junk word through a frame of egui, and the map words with the map not shown.
+  - Verify: `a_new_game_with_the_basics_checks_with_nothing_to_say`, `errors_come_first_and_many_of_a_kind_fold`, `the_check_lists_what_the_quests_tab_worries_about`, `the_status_bar_counts_problems_and_says_saved_only_with_a_project`, `every_script_word_survives_missing_words`; in the window `project new` checked by itself to `problems=0/0` (first frame: *not checked*), and the tester's quest with its giver taken away showed one error in Problems and on its tab.
 
   **Decided while building.**
   - The new editor grows in `crates/studio` (the old one keeps `crates/editor`, with the
@@ -1081,6 +1093,11 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   follow the three as definition ids. Tests `a_quests_giver_is_a_placed_character_or_a_definition`,
   `placed_names_are_character_references`; in the window `tab def:quest:pest_control` shows
   *tilda  (placed, merchant_f)* and its list *Placed on a map* (ansel, bakery_cat…).
+
+  **2026-11-28, found by the walkthrough:**
+  - What a new game starts with is noted as such (`AssetMeta::basics` in `editor/meta.ron`): never offered by the clean-up when the project is left, listed unticked under *Came with the new game* when the window is opened on purpose; and the clean-up isn't offered at all for a project made in this window or with fewer than five unused things (`cleanup::OFFER_FROM`).
+  - *Delete…* and *Rename…* are windows (`studio/src/defwin.rs`, script `defask`): a used definition lists every place that uses it as a link (maps, quests, other definitions, scripts) with *Delete anyway* / *Cancel*, an unused one goes at once with the toast's Undo; *Rename* takes a new name and under *More* a new id with how many places follow; the header's buttons, the browser's context menu and the Defs menu open them.
+  - Verify: `the_basics_a_new_game_came_with_are_not_offered`, `the_clean_up_is_offered_once_on_leaving_and_keep_all_is_not_asked_again`, `deleting_a_used_definition_says_where_it_is_used`, `renaming_takes_a_name_and_under_more_an_id`; in the window *Delete…* on the tester's Bram listed the quest and both placed Brams, the Defs menu and a right-click in the browser opened the same window.
 
   **Decided while building.**
   - *The shape is derived, not written.* A hand-written table per kind would repeat ~300 types
@@ -2678,6 +2695,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   address again brings it back); the Library tab shows it as *R(ust)PG2D's own packs*. Not
   "latest": an editor reads its own version's index, so the starter it is offered is the one made
   for it (a version released before this has no index: reading it says the address answered 404).
+  **2026-11-28, found by the walkthrough:** the starter library that filled the library (a first start) is recorded as the installed starter pack, *came with the editor*; a library filled before that is recognised on open without touching its assets, recorded as an earlier version when it isn't the editor's; the page lists it, offers *Update to X (this editor has it)* when the editor carries a newer one, and no longer offers *Take the one this editor has* then. Verify: `the_starter_that_filled_a_library_is_an_installed_pack`; in the window a fresh library listed *Starter asset library … 2681 assets … came with the editor*, and with its record set to 0.30.0 the update was offered and shown.
+
   **Agents** have packs and sources (part 12).
 
   **Decided.** Packs keep the extension `.r2dpack` (the maintainer, 2026-11-28): one name for

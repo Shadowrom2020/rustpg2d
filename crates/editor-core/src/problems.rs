@@ -131,6 +131,24 @@ impl Problem {
         }
     }
 
+    /// What kind of problem it is, whatever it is about: the sentence without what it names
+    /// (quoted ids, the words in between). "fits elf, …, none of which is a figure" and "fits
+    /// dwarf, …" are one kind. The Problems list folds many of a kind.
+    pub fn kind(&self) -> String {
+        let mut plain = String::new();
+        let mut quoted = false;
+        for c in self.text.chars() {
+            if c == '"' {
+                quoted = !quoted;
+            } else if !quoted {
+                plain.push(c);
+            }
+        }
+        let words: Vec<&str> = plain.split_whitespace().collect();
+        let last = words.len().saturating_sub(3).max(1).min(words.len());
+        format!("{}|{}|{} {}", self.severity.name(), self.area.name(), words.first().copied().unwrap_or_default(), words[last..].join(" "))
+    }
+
     /// One line for scripts and the agent server.
     pub fn line(&self) -> String {
         format!("{} [{}] {}: {}", self.severity.name(), self.area.name(), self.place, self.text)
@@ -183,7 +201,16 @@ pub struct Problems {
     maps: HashMap<String, MapFile>,
     /// When the maps were last read for Database › Factions (`ui::now()`).
     factions_read: f64,
+    /// The kinds ([`Problem::kind`]) shown in full though there are many of them.
+    pub unfolded: BTreeSet<String>,
 }
+
+/// A group of the Problems panel: (severity, area, the entries shown, the kinds folded with how
+/// many of each are hidden).
+pub type Group<'a> = (Severity, Area, Vec<&'a Problem>, Vec<(String, usize)>);
+
+/// How many entries of one kind the list shows before it folds the rest.
+pub const FOLD_AFTER: usize = 20;
 
 impl Problems {
     pub fn new() -> Self {
@@ -202,6 +229,39 @@ impl Problems {
         }
         let (e, w) = self.counts();
         format!("{e}/{w}")
+    }
+
+    /// The list as the panel shows it: errors first, then warnings, each by area; in a group
+    /// the entries of a kind past [`FOLD_AFTER`] are folded (unless unfolded): (severity, area,
+    /// entries, folded kinds with how many are hidden).
+    pub fn groups(&self) -> Vec<Group<'_>> {
+        let mut out = Vec::new();
+        for sev in [Severity::Error, Severity::Warning] {
+            for area in Area::ALL {
+                let all: Vec<&Problem> = self.list.iter().filter(|p| p.severity == sev && p.area == area).collect();
+                if all.is_empty() {
+                    continue;
+                }
+                let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+                let mut shown = Vec::new();
+                for p in all {
+                    let kind = p.kind();
+                    let n = seen.entry(kind.clone()).or_default();
+                    *n += 1;
+                    if *n <= FOLD_AFTER || self.unfolded.contains(&kind) {
+                        shown.push(p);
+                    }
+                }
+                let folded = seen.into_iter().filter(|(k, n)| *n > FOLD_AFTER && !self.unfolded.contains(k)).map(|(k, n)| (k, n - FOLD_AFTER)).collect();
+                out.push((sev, area, shown, folded));
+            }
+        }
+        out
+    }
+
+    /// A map as the last check read it from its file.
+    pub(crate) fn checked_map(&self, name: &str) -> Option<&Map> {
+        self.maps.get(name).and_then(|f| f.map.as_ref())
     }
 
     /// The entries the filters let through.
@@ -360,7 +420,7 @@ impl Workspace {
             let map = match rustpg2d_engine::map::io::load_with(&path, &mut |w| warnings.push(w)) {
                 Ok(m) => Some(m),
                 Err(e) => {
-                    warnings.push(format!("{e:#}"));
+                    warnings.push(crate::project_file::creator_words(&format!("{e:#}")));
                     None
                 }
             };
@@ -399,6 +459,9 @@ impl Workspace {
 
     fn definition_problems(&self, out: &mut Vec<Problem>) {
         let db = &self.project.db;
+        // (Where things stand, for the quests: from the maps just read.)
+        let places = if db.quests.is_empty() { Default::default() } else { self.places_checked() };
+        let quest_cx = (!db.quests.is_empty()).then(|| self.quest_cx(&places));
         for k in RefKind::DEFS {
             for id in db.ids_of(k) {
                 let place = format!("{} {id}", k.name());
@@ -477,8 +540,16 @@ impl Workspace {
                         out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: w.split_once(": ").map_or(w.as_str(), |x| x.1).to_string(), target: target.clone() });
                     }
                     // Pieces: what they fit and what a figure wears must exist and be the right kind.
-                    for b in m.part.iter().flat_map(|p| &p.fits).filter(|b| db.model(b).is_none_or(|x| x.part.is_some())) {
-                        out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("fits {b}, which is no figure of this project"), target: target.clone() });
+                    // (A piece made for many bodies fits those the project has: only one that fits
+                    // none of them can't be worn. The basics' hair and beards fit every people.)
+                    // (Nor is one of the pieces an item is shown as: an item brings its style for
+                    // every body, and the project's bodies take theirs.)
+                    let figure = |b: &String| db.model(b).is_some_and(|x| x.part.is_none());
+                    let item_style = |p: &rustpg2d_engine::defs::ModelPart| !p.style.is_empty() && db.items.iter().any(|i| i.wear == p.style);
+                    if let Some(p) = m.part.as_ref().filter(|p| !p.fits.is_empty() && !p.fits.iter().any(figure) && !item_style(p)) {
+                        let shown: Vec<&str> = p.fits.iter().take(4).map(String::as_str).collect();
+                        let more = if p.fits.len() > 4 { format!(" and {} more", p.fits.len() - 4) } else { String::new() };
+                        out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("fits {}{more}, none of which is a figure of this project (nobody can wear it)", shown.join(", ")), target: target.clone() });
                     }
                     if m.part.as_ref().is_some_and(|p| p.slot.is_empty()) {
                         out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: "is a piece without a slot (it never shows)".into(), target: target.clone() });
@@ -510,20 +581,11 @@ impl Workspace {
                 if let Some(f) = faction.filter(|f| !f.is_empty() && !factions.is_empty() && factions.get(f).is_none()) {
                     out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("belongs to the faction \"{f}\", which isn't in Database › Factions (it has no faction until it is added there)"), target: target.clone() });
                 }
-                if k == RefKind::Quest && db.quest(&id).is_some_and(|q| q.stages.is_empty()) {
-                    out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: "has no stages: the journal shows nothing while it is active".into(), target: target.clone() });
-                }
                 if let Some(q) = db.quest(&id).filter(|_| k == RefKind::Quest) {
-                    use rustpg2d_engine::quest::StepGoal;
-                    let warn = |text: String, out: &mut Vec<Problem>| out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text, target: target.clone() });
-                    // Givers and talk characters: a placed character's name or a definition.
-                    let known = |who: &str| who.trim().is_empty() || self.refs.people.iter().any(|p| p == who);
-                    let talks = q.steps.iter().filter_map(|s| match &s.done {
-                        StepGoal::Talk { character, .. } => Some(character.as_str()),
-                        _ => None,
-                    });
-                    for who in std::iter::once(q.giver.as_str()).chain(talks).filter(|w| !known(w)) {
-                        out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: format!("names the character \"{who}\", which is neither a placed character's name nor a character definition"), target: target.clone() });
+                    // What the quest's tab worries about (its giver, its steps, its markers, its
+                    // rewards) is the check's too: one truth, errors as errors.
+                    for (error, text) in quest_cx.as_ref().and_then(|cx| self.quest_told_with(&id, &places, cx)).map(|s| s.worries).unwrap_or_default() {
+                        out.push(Problem { severity: if error { Severity::Error } else { Severity::Warning }, area: Area::Definitions, place: place.clone(), text, target: target.clone() });
                     }
                     // Quest objects (placed things) and where Talk steps lead first (also zones): on
                     // their map under that name.
@@ -535,17 +597,6 @@ impl Workspace {
                             None => out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: format!("names \"{}\" on map \"{}\", which doesn't exist", o.name, o.map), target: target.clone() }),
                             Some(false) => out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: format!("names \"{}\", which isn't placed on map {} (name it in its inspector)", o.name, o.map), target: target.clone() }),
                             Some(true) => {}
-                        }
-                    }
-                    if q.has_giver() && q.offer.lines.iter().chain([&q.offer.question]).all(|l| l.trim().is_empty()) {
-                        warn("its giver says nothing when offering it: the quest starts silently when they are talked to".into(), out);
-                    }
-                    for (n, s) in q.steps.iter().enumerate().take(q.stages.len()) {
-                        match &s.done {
-                            StepGoal::Conditions(c) if c.is_empty() => warn(format!("step {n} is done when its conditions hold, but has none: it is done at once"), out),
-                            StepGoal::Reach if q.target_of(n as u32).is_none() => warn(format!("step {n} is done on reaching its marker target, but has none (map and name)"), out),
-                            StepGoal::Talk { character, .. } if character.trim().is_empty() && !q.has_giver() => warn(format!("step {n} waits for a talk with the giver, but the quest has no giver"), out),
-                            _ => {}
                         }
                     }
                 }
@@ -980,6 +1031,51 @@ mod tests {
         // A character without its own look names no body of its own.
         assert!(!refs.iter().any(|(k, _)| *k == RefKind::Sheet), "{refs:?}");
     }
+    /// The panel's groups: errors before warnings whatever their area, and many of a kind folded.
+    #[test]
+    fn errors_come_first_and_many_of_a_kind_fold() {
+        let p = |severity, area, text: String| Problem { severity, area, place: "x".into(), text, target: Target::Project };
+        let mut problems = Problems::new();
+        problems.list = (0..25).map(|k| p(Severity::Warning, Area::Definitions, format!("fits body{k}, none of which is a figure of this project (nobody can wear it)"))).collect();
+        problems.list.push(p(Severity::Warning, Area::Definitions, "has no file".into()));
+        problems.list.push(p(Severity::Error, Area::Maps, "the portal leads nowhere (no target map)".into()));
+        let g = problems.groups();
+        assert_eq!(g.iter().map(|(s, a, of, _)| (*s, *a, of.len())).collect::<Vec<_>>(), [(Severity::Error, Area::Maps, 1), (Severity::Warning, Area::Definitions, FOLD_AFTER + 1)]);
+        let folded = &g[1].3;
+        assert_eq!(folded.len(), 1);
+        assert_eq!(folded[0].1, 25 - FOLD_AFTER);
+        let kind = folded[0].0.clone();
+        problems.unfolded.insert(kind);
+        assert_eq!(problems.groups()[1].2.len(), 26);
+        assert!(problems.groups()[1].3.is_empty());
+    }
+
+    /// A new game made with the basics from the starter library checks clean: its hair, beards
+    /// and outfits are made for many bodies (the project has two of them), which is no problem
+    /// of the creator's game. A piece that fits none of the project's figures is still said.
+    #[test]
+    fn a_new_game_with_the_basics_checks_with_nothing_to_say() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-basics-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.start_with_basics("First").unwrap();
+        ws.refresh_refs();
+        ws.refresh_problems();
+        assert_eq!(ws.problems.counts(), (0, 0), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
+        // A piece of its own for a body it doesn't have: that one can't be worn.
+        let mut value = ws.def_value(RefKind::Model, "kit_hair_short_10").or_else(|| ws.project.db.models.iter().find(|m| m.part.as_ref().is_some_and(|p| p.slot == "hair")).and_then(|m| ws.def_value(RefKind::Model, &m.id))).expect("a hair piece");
+        let id = value["id"].as_str().unwrap().to_string();
+        value["part"]["fits"] = serde_json::json!(["elf", "tiefling"]);
+        ws.set_def_value(RefKind::Model, &id, value).unwrap();
+        ws.refresh_problems();
+        let lines: Vec<String> = ws.problems.list.iter().map(|p| p.line()).collect();
+        assert_eq!(lines, [format!("warning [definitions] model {id}: fits elf, tiefling, none of which is a figure of this project (nobody can wear it)")]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn a_broken_reference_is_fixed_by_making_what_is_missing_or_taking_it_from_the_library() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -1044,6 +1140,23 @@ mod tests {
         assert!(std::fs::read_to_string(ws.project.scripts_dir().join("main.rhai")).unwrap().contains("give_item(\"apple\", 1)"));
         assert!(!ws.problems.list.iter().any(|p| p.missing().is_some()), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
         assert!(ws.use_another(RefKind::Item, "moon_stew", "apple").is_err(), "nothing names it any more");
+        assert!(said.contains("(written to the project)"), "{said}");
+        // It was written at once, and undo writes it all back: the definitions, the map, the script.
+        let on_disk = |ws: &Workspace| {
+            let recipe = rustpg2d_engine::project::Project::load(&ws.project.root).unwrap().db.recipe("stew").unwrap().result.clone();
+            let map = ws.project.load_map("start").unwrap().entities.iter().any(|e| e.def == "moon_stew");
+            let script = std::fs::read_to_string(ws.project.scripts_dir().join("main.rhai")).unwrap().contains("moon_stew");
+            (recipe, map, script)
+        };
+        assert_eq!(on_disk(&ws), ("apple".to_string(), false, false));
+        ws.undo().unwrap();
+        ws.history_frame(None);
+        assert_eq!(on_disk(&ws), ("moon_stew".to_string(), true, true), "undone: the files are as they were");
+        assert_eq!(ws.def_value(RefKind::Recipe, "stew").unwrap()["result"], "moon_stew");
+        assert!(!ws.is_dirty(), "and nothing waits to be saved");
+        ws.redo().unwrap();
+        ws.history_frame(None);
+        assert_eq!(on_disk(&ws), ("apple".to_string(), false, false), "redone");
         // The two texts a missing thing is told by.
         let p = |text: String| Problem { severity: Severity::Error, area: Area::Maps, place: String::new(), text, target: Target::Project };
         assert_eq!(p(own_text(RefKind::Prop, "old chest")).missing(), Some((RefKind::Prop, "old chest".to_string())));

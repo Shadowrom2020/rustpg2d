@@ -158,8 +158,20 @@ pub fn status() -> String {
 /// does; none for the starter's own source folder, whose assets are edited there).
 pub fn open_library(dir: &Path) -> Result<Project> {
     let starter = (!crate::repo_mode::is_starter_source(dir)).then(current).flatten();
-    let files = starter.as_ref().map(|s| s.files());
-    library::open_library(dir, files.as_deref().map(|f| f as &LibraryFiles))
+    open_library_with(dir, starter.as_ref().map(|s| &s.pack))
+}
+
+/// [`open_library`] with this starter library. What filled the library is the starter pack,
+/// installed: the Library tab lists it (also for a library filled before that was recorded).
+pub(crate) fn open_library_with(dir: &Path, starter: Option<&StarterPack>) -> Result<Project> {
+    let files = starter.map(|s| s.library_files());
+    let lib = library::open_library(dir, files.as_deref().map(|f| f as &LibraryFiles))?;
+    if let Some(s) = starter {
+        if let Err(e) = crate::packs::record_starter(&lib, s) {
+            eprintln!("[starter] recording the starter library as a pack: {e}");
+        }
+    }
+    Ok(lib)
 }
 
 /// Installs the starter library file `bytes` (checked first) as the editor's starter library

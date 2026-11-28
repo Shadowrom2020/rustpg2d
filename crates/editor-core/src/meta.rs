@@ -48,6 +48,10 @@ pub struct AssetMeta {
     pub hidden: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locked: Vec<String>,
+    /// It came with the new game (the basics from the asset library it was started with): the
+    /// clean-up never offers it when the project is left.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub basics: bool,
 }
 
 /// How a thing of a map is named among its view marks: `e12` a placed thing, `z3` a zone,

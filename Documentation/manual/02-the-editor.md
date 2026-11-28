@@ -32,7 +32,9 @@ to bottom:
 - **Problems** and **History** below (see [Finding things](#finding-things) and [Saving and
   undo](#saving-and-undo)).
 - **The status bar** says what was done last, whether everything is saved, how many errors and
-  warnings the last check found (both with a project open), and the frames a second. A message too long for the bar ends
+  warnings the last check found (both with a project open; *not checked* before the first check,
+  a button that checks), and the frames a second. A project is checked by itself a moment after
+  it opens. A message too long for the bar ends
   in "…"; rest the pointer on it to read all of it.
 
 ![The Overview: the tours, the checklist to a playable game and what is in the project](../images/editor-overview.webp)
@@ -157,7 +159,16 @@ those, and Ctrl+Z is at hand. At most three toasts show; they never take the key
 
 Closing the editor, closing the project or opening another one with changes that aren't saved
 asks first: **Save and go on**, **Don't save** (what isn't saved is lost; the files stay as they
-were) or **Stay**.
+were) or **Stay**. A rename that changes an id and *Use another…* in Problems change every map and
+script that names it, open or not: they are written to the project at once (their toasts say so),
+so *Don't save* doesn't take them back; **Undo** does, writing the files back.
+
+**Delete…** on a definition (its tab's button, a right-click in the Project browser, *Defs ›
+Delete definition…*) deletes it at once when nothing uses it (the toast's *Undo* brings it back).
+When something does, it asks first: *Mara is used in 3 places*, each place a link (a map where she
+stands, a quest she gives, another definition, a script), with **Delete anyway** (one step; what
+pointed at her shows up in the project check) and **Cancel**. **Rename…** asks for the new name;
+under **More** the id can change too, with how many places follow it.
 
 ## Finding things
 
@@ -190,13 +201,15 @@ in the tab or on the Overview) lists what is broken in the project, grouped by w
   an export (the start spawn, the player character, languages without a file).
 
 A click on the place goes there: a definition opens, a thing or zone is selected on its map, a
-script opens at the line. Some entries have their fix beside them: something that doesn't exist
+script opens at the line. Errors come first, then warnings, each by area; more than twenty of one
+kind are folded behind *and N more of this kind*. A quest's own worries (what its tab says: a
+step that waits for a giver it hasn't, nothing that starts it) are in the list too. Some entries have their fix beside them: something that doesn't exist
 can be **Created**, **taken from the library** when the asset library has it, or replaced
 everywhere by **another** one that exists (*Use another…*); *No player character is set* and a
 start map that doesn't exist offer the ones to **choose** from (*Choose one…*). After a fix the
 project is checked again. The status bar shows the counts of the last check.
 
-Checking everything takes a moment, so it is done when you ask. Once something changed after the
+Checking everything takes a moment, so it is done once when the project opens and then when you ask. Once something changed after the
 check (a field, a map, an undo, a script saved, files another program changed), the tab says
 **The project changed since this check.** with **Check again** beside it, and its list and the
 status bar's counts are dimmed: what you mended by hand stays listed until you check again.
@@ -315,7 +328,10 @@ from there to undo. The history is emptied of the definitions' steps (they would
 definition back without its files).
 
 When you **close the project or the editor**, or open another project, the same window opens by
-itself first if the project has unused assets you haven't kept, with *Before you go: this project
+itself first if the project has at least five unused assets you haven't kept (not for a project
+made in this window, which has nothing to clean up yet; what a new game came with, its ground,
+walls and hero, is never offered then, and the window from the Assets menu lists it apart,
+unticked, under *Came with the new game*), with *Before you go: this project
 has files nothing uses* on top: *Delete the ticked*, *Keep all* or the window's close button, and
 the editor goes on (it looks at the project as it is saved: changes left with *Don't save* aren't
 written). What you keep (unticked, or *Keep all*) is remembered for the project: it isn't offered

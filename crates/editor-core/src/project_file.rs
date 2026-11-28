@@ -250,6 +250,17 @@ impl ProjectFile {
         Ok((dest, true))
     }
 
+    /// Takes back a conversion whose project didn't open: the project file made from the folder
+    /// and its working copy go, so nothing broken is left beside the folder.
+    pub fn discard_conversion(file: &Path) {
+        let file = canonical(file);
+        let work = work_dir_for(&file);
+        if Record::load(&work).is_some_and(|r| r.file == file) {
+            let _ = std::fs::remove_dir_all(&work);
+        }
+        let _ = std::fs::remove_file(&file);
+    }
+
     /// Whether a pack is being written.
     pub fn busy(&self) -> bool {
         self.job.is_some()
@@ -386,6 +397,106 @@ fn write_pack(work: &Path, dest: &Path, current: Record) -> Result<Record> {
     Ok(done)
 }
 
+/// The project file a working copy belongs to, as the creator names it (`My Game.r2dproject`):
+/// from its record, else from the folder's name (`<stem>-<hash>`).
+fn project_file_name(work: &Path) -> String {
+    if let Some(name) = Record::load(work).and_then(|r| r.file.file_name().map(|n| n.to_string_lossy().into_owned())) {
+        return name;
+    }
+    let dir = work.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let stem = dir.rsplit_once('-').map_or(dir.as_str(), |(s, _)| s);
+    format!("{stem}.{EXT}")
+}
+
+/// A message about the project's files in the creator's words. A working copy is the editor's
+/// own hidden folder: a path inside one is said as the file inside the project file the creator
+/// knows ("inside My Game.r2dproject: project.ron"), and a reading position after a file
+/// (`2:10:`, as RON reports it) as its line ("project.ron, line 2: Expected string").
+pub fn creator_words(text: &str) -> String {
+    let base = work_base();
+    let mut text = text.to_string();
+    // (The folder as set, and as resolved: a message may carry either.)
+    let mut prefixes = vec![base.display().to_string(), canonical(&base).display().to_string()];
+    prefixes.dedup();
+    for prefix in prefixes.into_iter().filter(|p| !p.is_empty()) {
+        text = working_copies_named(&text, &prefix, &base);
+    }
+    lines_in_words(&text)
+}
+
+/// [`creator_words`] for one way of writing the working copies' folder.
+fn working_copies_named(text: &str, prefix: &str, base: &Path) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(prefix) {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + prefix.len()..];
+        // `/<copy>/<file>`: the copy's folder name is the editor's (letters, digits, - and _).
+        let Some(after) = after.strip_prefix(['/', '\\']) else {
+            out.push_str(prefix);
+            rest = after;
+            continue;
+        };
+        let dir_len = after.find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_')).unwrap_or(after.len());
+        let file = project_file_name(&base.join(&after[..dir_len]));
+        let after = &after[dir_len..];
+        match after.strip_prefix(['/', '\\']) {
+            Some(inner) => {
+                let end = inner.find([':', '\n']).unwrap_or(inner.len());
+                out.push_str(&format!("inside {file}: {}", inner[..end].replace('\\', "/")));
+                rest = &inner[end..];
+            }
+            None => {
+                out.push_str(&format!("the project file {file}"));
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// "project.ron: 2:10: Expected string" as "project.ron, line 2: Expected string": a reading
+/// position after a file's name said as its line.
+fn lines_in_words(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(": ") {
+        let head = &rest[..at];
+        let tail = &rest[at + 2..];
+        // `L:C:` right after a file's name (a word with a dot in it).
+        // `L:C:` or a span `L:C-L:C:`.
+        let digits = |s: &str| s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+        let place = |s: &str| -> Option<usize> {
+            let l = digits(s);
+            let c = (l > 0 && s[l..].starts_with(':')).then(|| digits(&s[l + 1..]))?;
+            (c > 0).then_some(l + 1 + c)
+        };
+        let l = digits(tail);
+        let pos = place(tail).and_then(|mut end| {
+            if tail[end..].starts_with('-') {
+                end += 1 + place(&tail[end + 1..])?;
+            }
+            tail[end..].starts_with(':').then_some(end + 1)
+        });
+        let file_before = head.rsplit([' ', '/', '\\']).next().is_some_and(|w| w.contains('.'));
+        match pos.filter(|_| file_before) {
+            Some(end) => {
+                out.push_str(head);
+                out.push_str(&format!(", line {}:", &tail[..l]));
+                rest = &tail[end..];
+            }
+            None => {
+                out.push_str(head);
+                out.push_str(": ");
+                rest = tail;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
@@ -456,6 +567,70 @@ mod tests {
         assert!(!pf.work.join("scripts/extra.rhai").exists() && pf.note.is_none());
         // Converting again keeps the existing file.
         assert!(!ProjectFile::convert_folder(&folder).unwrap().1);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A folder whose project.ron can't be read is not turned into a project file: the error
+    /// names the folder's own file with its line, and nothing is left beside it (no project file,
+    /// no working copy, nothing on the recent list). Mended, it opens and converts.
+    #[test]
+    fn a_folder_that_does_not_load_leaves_nothing_behind() {
+        let base = scratch("broken");
+        work_in(&base);
+        crate::files::config_dir_here(Some(base.join("config")));
+        let folder = base.join("broken1");
+        crate::files::create_project(&folder).unwrap();
+        let good = std::fs::read_to_string(folder.join("project.ron")).unwrap();
+        // (As the tester broke it: a number where the name's text belongs.)
+        std::fs::write(folder.join("project.ron"), good.replacen("name: \"", "name: 12, was: \"", 1)).unwrap();
+        let copies = || std::fs::read_dir(work_base()).map_or(0, |d| d.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("broken1-")).count());
+        let e = format!("{:#}", crate::workspace::Workspace::open_path(folder.clone(), crate::Gpu::No).err().expect("refused"));
+        let said = creator_words(&e);
+        assert!(said.contains(&format!("{}, line ", folder.join("project.ron").display())) && said.contains("Expected string"), "{said}");
+        assert!(!said.contains(&work_base().display().to_string()), "{said}");
+        if !folders_allowed() {
+            assert!(!converted_name(&folder).exists(), "no project file is left beside the folder");
+            assert_eq!(copies(), 0, "no working copy is left");
+        }
+        assert!(!crate::files::recent_projects().iter().any(|p| p.to_string_lossy().contains("broken1")));
+        // A broken project file an older editor left beside it: the mended folder says what to do.
+        if !folders_allowed() {
+            pack::pack_dir(&folder, &converted_name(&folder)).unwrap();
+            std::fs::write(folder.join("project.ron"), &good).unwrap();
+            let e = format!("{:#}", crate::workspace::Workspace::open_path(folder.clone(), crate::Gpu::No).err().expect("the old file can't be opened"));
+            assert!(e.contains("was made from this folder before") && e.contains("move that file away"), "{e}");
+            std::fs::remove_file(converted_name(&folder)).unwrap();
+            let _ = std::fs::remove_dir_all(work_dir_for(&canonical(&folder).with_extension(EXT)));
+        }
+        // Mended: it opens (converted, unless folders are allowed here).
+        std::fs::write(folder.join("project.ron"), good).unwrap();
+        crate::workspace::Workspace::open_path(folder.clone(), crate::Gpu::No).unwrap();
+        if !folders_allowed() {
+            assert!(is_project_file(&converted_name(&folder)));
+        }
+        crate::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Messages that carry a working copy's path name the project file the creator knows and
+    /// the file inside it, with the line instead of RON's position.
+    #[test]
+    fn working_copy_paths_are_said_in_the_creators_words() {
+        let base = scratch("words");
+        work_in(&base);
+        let file = base.join("My Game.r2dproject");
+        let work = work_dir_for(&file);
+        std::fs::create_dir_all(&work).unwrap();
+        Record { file: file.clone(), ..Default::default() }.save(&work);
+        let said = creator_words(&format!("Failed to open start: loading map {}: decompressing map: expected another byte", work.join("maps/start.map").display()));
+        assert_eq!(said, "Failed to open start: loading map inside My Game.r2dproject: maps/start.map: decompressing map: expected another byte");
+        let said = creator_words(&format!("parsing {}: 2:10-2:11: Expected string", work.join("project.ron").display()));
+        assert_eq!(said, "parsing inside My Game.r2dproject: project.ron, line 2: Expected string");
+        // (Without a record: named after the copy's folder.)
+        let other = work_base().join("Old_one-0123456789abcdef");
+        assert_eq!(creator_words(&format!("{} is gone", other.display())), "the project file Old_one.r2dproject is gone");
+        assert_eq!(creator_words("nothing: 1:2: here"), "nothing: 1:2: here", "only after a file's name");
+        let _ = std::fs::remove_dir_all(&work);
         let _ = std::fs::remove_dir_all(&base);
     }
 

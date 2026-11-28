@@ -9,7 +9,7 @@ them) and the example project.
 
 | System | File | How to start it |
 |---|---|---|
-| **Windows** 10 / 11, 64-bit | `rustpg2d-X.Y.Z-windows-x86_64.zip` | Unzip it anywhere and start `rustpg2d-editor.exe`. The program isn't code-signed, so the first start shows *Windows protected your PC*: choose *More info*, then *Run anyway*. |
+| **Windows** 10 / 11, 64-bit | `rustpg2d-X.Y.Z-windows-x86_64.zip` | Unzip it anywhere and start `rustpg2d-studio.exe`. The program isn't code-signed, so the first start shows *Windows protected your PC*: choose *More info*, then *Run anyway*. |
 | **macOS** 11 or newer (Apple Silicon and Intel) | `rustpg2d-X.Y.Z-macos.zip` | Unzip it, drag *R(ust)PG2D* into *Applications* and open it. The app is signed ad hoc but not notarized by Apple: the first start needs *System Settings › Privacy & Security › Open Anyway*, or `xattr -dr com.apple.quarantine "/Applications/R(ust)PG2D.app"` in Terminal. Shortcuts this manual writes with *Ctrl* use *Cmd* on a Mac; the editor shows them that way. |
 | **Linux** x86_64 with glibc 2.34 or newer | `rustpg2d-X.Y.Z-x86_64.AppImage` | `chmod +x` the file and start it. Without FUSE, start it with `--appimage-extract-and-run`. |
 | | `rustpg2d-X.Y.Z.flatpak` | `flatpak install --user rustpg2d-X.Y.Z.flatpak`, then start *R(ust)PG2D* from the app menu or with `flatpak run io.github.Shadowrom2020.rustpg2d`. |

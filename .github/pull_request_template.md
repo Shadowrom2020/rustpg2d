@@ -9,11 +9,11 @@
 
 ## How it was tested
 
-<!-- Scripted game / editor runs (RUSTPG2D_AUTOPLAY, RUSTPG2D_EDITOR_SCRIPT), screenshots, unit tests. -->
+<!-- Scripted game / editor runs (RUSTPG2D_AUTOPLAY, RUSTPG2D_STUDIO_SCRIPT), screenshots, unit tests. -->
 
 ## Checklist
 
 - [ ] `cargo build --workspace`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo test --workspace` pass
 - [ ] CHANGELOG.md (*Unreleased*), the manual (Documentation/manual/; every script function in 08-scripting.md) and README.md highlights updated where users see a change
 - [ ] Old maps, definitions and save games still load (new enum variants appended, new fields have serde defaults)
-- [ ] Example assets that changed are in `crates/editor/assets/starter_library/` too
+- [ ] Example assets that changed are in `crates/editor/assets/starter_library/` too, identical (`cargo test` checks it: `starter_library_has_every_example_asset` in `crates/editor-core/tests/content.rs`), and `cargo run -p rustpg2d-editor-core --example starter_history` ran after the starter library changed

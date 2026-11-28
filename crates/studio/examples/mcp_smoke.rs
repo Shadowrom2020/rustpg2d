@@ -1,11 +1,23 @@
 //! Smoke test of the editor's AI agent server: an MCP client over Streamable HTTP that lists the
 //! tools, reads and edits the example project, writes art, captures a structure, sends assets to
 //! the library and takes screenshots. Start the editor on a copy of `example_project` (and a
-//! scratch library: `library_send` writes to it) with its server on, then run this:
+//! scratch library: `library_send` writes to it) with its server on, then run this. Without a
+//! window (as `scripts/ci/smoke.sh` does; map and window pictures are then refused, and checked
+//! to be):
 //!
 //! ```sh
-//! RUSTPG2D_LIBRARY=<scratch>/lib RUSTPG2D_EDITOR_SCRIPT="mcp on 7743; wait 300; quit" target/debug/rustpg2d-editor <copy of example_project> &
-//! cargo run -p rustpg2d-editor --example mcp_smoke -- 7743
+//! cargo build -p rustpg2d-game -p rustpg2d-studio && cargo build -p rustpg2d-studio --example mcp_smoke
+//! RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_REPO=0 RUSTPG2D_LIBRARY=<scratch>/lib RUSTPG2D_EDITOR_CONFIG=<scratch>/cfg \
+//!   target/debug/rustpg2d-studio --headless <copy of example_project> --mcp 7743 --seconds 300 &
+//! target/debug/examples/mcp_smoke 7743 headless
+//! ```
+//!
+//! With a window, the server started by the editor's script (the AI agents page's *Start*):
+//!
+//! ```sh
+//! RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_REPO=0 RUSTPG2D_LIBRARY=<scratch>/lib RUSTPG2D_EDITOR_CONFIG=<scratch>/cfg \
+//!   RUSTPG2D_STUDIO_SCRIPT="agents start 7743; wait 300; quit" target/debug/rustpg2d-studio <copy of example_project> &
+//! target/debug/examples/mcp_smoke 7743
 //! ```
 //!
 //! Prints one PASS / FAIL line per check and exits with 1 when something failed.

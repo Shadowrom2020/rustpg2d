@@ -1,0 +1,114 @@
+//! Checks of the repository's content: the starter asset library (`crates/editor/assets/starter_library`)
+//! is whole, it has every asset of the example project, and the figure kit's models in both are what
+//! `scripts/art/kit` builds. (Until 0.35 these were tests of the old editor: `library_ui.rs`,
+//! `library_update.rs`.)
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use rustpg2d_engine::library::{self, kind_label, Bundle};
+use rustpg2d_engine::project::Project;
+use rustpg2d_engine::starter_pack::StarterPack;
+
+/// The repository's root.
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The starter library of the checkout, read as the editor reads its source folder. (Not through
+/// `starter::current()`, which prefers a pack installed beside the user's asset library: these
+/// tests are about the repository's files.)
+fn starter() -> Bundle {
+    let repo = repo();
+    let pack = StarterPack::from_dir(&repo.join(rustpg2d_editor_core::repo_mode::STARTER), &repo.join("crates/editor/assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
+    Bundle::from_files(&pack.library_files()).unwrap()
+}
+
+/// The starter library loads, has every id once per kind, and everything its assets refer
+/// to (other assets, files, script functions) is in it.
+#[test]
+fn starter_library_is_consistent() {
+    // (`Bundle::from_files` also fails when a file an asset names is missing.)
+    let b = starter();
+    let assets = library::all_assets(&b.db);
+    let mut seen = BTreeSet::new();
+    for a in &assets {
+        assert!(seen.insert(a.clone()), "the starter library has the {} {} twice", kind_label(a.0), a.1);
+    }
+    for a in &assets {
+        for d in library::deps(&b.db, a) {
+            assert!(library::exists(&b.db, &d), "{} {} needs the {} {}, which the starter library lacks", kind_label(a.0), a.1, kind_label(d.0), d.1);
+        }
+        for f in library::script_roots(&b.db, a) {
+            assert!(b.scripts.contains_key(&f), "{} {} runs {f}(), which scripts/library.rhai lacks", kind_label(a.0), a.1);
+        }
+    }
+    for a in library::script_asset_refs(b.scripts.values().map(String::as_str)) {
+        assert!(library::exists(&b.db, &a), "a starter script uses the {} {}, which the library lacks", kind_label(a.0), a.1);
+    }
+    assert!(b.db.materials.len() >= 15 && b.db.sheets.len() > 15 && b.db.models.len() > 60, "{} materials, {} sheets, {} models", b.db.materials.len(), b.db.sheets.len(), b.db.models.len());
+    // Every character is a model (none falls back to the mannequin).
+    for c in &b.db.characters {
+        assert!(b.db.model(&c.appearance.model).is_some(), "character {} has no model", c.id);
+    }
+}
+
+/// Everything the example project has (but its quests, achievements and story scripts) is in
+/// the starter library, identical: send changed example assets with the agent server's
+/// `library_send` (replace), the library being `crates/editor/assets/starter_library` (repository mode).
+/// A definition matches with its scripted triggers (library features such as the fisher's
+/// restock, whose functions travel along) or without them (`drop_script_triggers`: triggers
+/// that run the example's story scripts stay with the example).
+#[test]
+fn starter_library_has_every_example_asset() {
+    let root = repo().join(rustpg2d_editor_core::repo_mode::EXAMPLE);
+    let example = Project::load(&root).unwrap();
+    let full = Bundle::collect(&example.db, &root, rustpg2d_engine::project::TILE_SIZE, "", &library::all_assets(&example.db)).unwrap();
+    let mut ex = full.clone();
+    ex.drop_script_triggers();
+    let st = starter();
+    let mut wrong = Vec::new();
+    for a in library::all_assets(&ex.db) {
+        if !library::exists(&st.db, &a) {
+            wrong.push(format!("{} {} is missing", kind_label(a.0), a.1));
+        } else if !library::same_def(&ex.db, &st.db, &a) && !library::same_def(&full.db, &st.db, &a) {
+            wrong.push(format!("{} {} differs", kind_label(a.0), a.1));
+        }
+    }
+    for (rel, bytes) in &ex.files {
+        if st.files.get(rel) != Some(bytes) {
+            wrong.push(format!("file {rel} differs or is missing"));
+        }
+    }
+    assert!(wrong.is_empty(), "the starter library is out of date with the example project:\n{}", wrong.join("\n"));
+}
+
+/// The figure kit's models in the starter library and the example are what its sources
+/// build: `scripts/art/kit/manifest.json` (written by `build.py`) names the sources' hash and
+/// every output's. No Python here: the hashes say whether someone rebuilt and applied.
+#[test]
+fn the_figure_kit_is_built_and_applied() {
+    let repo = repo();
+    let kit = repo.join("scripts/art/kit");
+    let hex = |b: &[u8]| rustpg2d_engine::hash::sha256(b).iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let manifest: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(kit.join("manifest.json")).expect("scripts/art/kit/manifest.json")).unwrap();
+    let mut all = Vec::new();
+    for f in manifest["source_files"].as_array().unwrap() {
+        let f = f.as_str().unwrap();
+        all.extend_from_slice(f.as_bytes());
+        all.push(0);
+        all.extend(std::fs::read(kit.join(f)).unwrap_or_else(|e| panic!("kit source {f}: {e}")));
+    }
+    assert_eq!(hex(&all), manifest["sources"].as_str().unwrap(), "the kit's sources changed: run `python3 scripts/art/kit/build.py --out DIR` and `apply.py` (scripts/art/kit/README.md)");
+    for (file, facts) in manifest["files"].as_object().unwrap() {
+        for root in [rustpg2d_editor_core::repo_mode::STARTER, rustpg2d_editor_core::repo_mode::EXAMPLE] {
+            let path = repo.join(root).join(file);
+            // (The example carries only the creatures its characters use: apply.py --used-creatures.)
+            if root == rustpg2d_editor_core::repo_mode::EXAMPLE && facts["creature"].as_bool() == Some(true) && !path.exists() {
+                continue;
+            }
+            let got = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e} (apply the kit: scripts/art/kit/apply.py)", path.display()));
+            assert_eq!(hex(&got), facts["sha256"].as_str().unwrap(), "{} isn't what the kit builds: run build.py and apply.py", path.display());
+        }
+    }
+}

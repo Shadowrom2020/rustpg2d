@@ -18,8 +18,6 @@ use rustpg2d_engine::library::Bundle;
 use rustpg2d_engine::starter_update::{starter_bundle, StarterHistory};
 
 const FOLDER: &str = "crates/editor/assets/starter_library";
-/// Where the starter set lived before 0.11.0.
-const PACK: &str = "crates/editor/assets/starter.r2dpack";
 const OUT: &str = "crates/editor/assets/starter_history.ron";
 
 fn git(repo: &Path, args: &[&str]) -> Result<String> {
@@ -71,13 +69,9 @@ fn starter_at(repo: &Path, blobs: &mut Blobs, rev: &str) -> Result<Option<Bundle
         let refs: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
         return starter_bundle(&refs).map(Some);
     }
-    match blobs.get(&format!("{rev}:{PACK}"))? {
-        Some(bytes) => {
-            let b = Bundle::from_pack(&bytes)?;
-            Ok(Some(b))
-        }
-        None => Ok(None),
-    }
+    // (Before 0.11.0 the starter set was a package, `crates/editor/assets/starter.r2dpack`: tiles,
+    // which this engine no longer reads. Their fingerprints are kept in the file.)
+    Ok(None)
 }
 
 /// The working tree's starter folder.
@@ -102,7 +96,7 @@ fn starter_now(repo: &Path) -> Result<Bundle> {
 
 fn main() -> Result<()> {
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?;
-    let mut revs: Vec<String> = git(&repo, &["log", "--branches", "--tags", "--remotes", "--full-history", "--format=%H", "--", FOLDER, PACK])?.lines().map(str::to_string).collect();
+    let mut revs: Vec<String> = git(&repo, &["log", "--branches", "--tags", "--remotes", "--full-history", "--format=%H", "--", FOLDER])?.lines().map(str::to_string).collect();
     revs.extend(git(&repo, &["tag", "--list", "v*"])?.lines().map(str::to_string));
     revs.sort();
     revs.dedup();

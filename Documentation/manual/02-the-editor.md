@@ -7,7 +7,8 @@
 The editor is one window of **tabs** that can be arranged: drag a tab by its title to another
 place, or to an edge of another tab to split the room between them. From top to bottom:
 
-- **The menu bar**: *File* (save all, close the project), *Edit* (undo, redo, rename), *Defs* (a
+- **The menu bar**: the arrows *Back* and *Forward* first, then *File* (save all, close the
+  project), *Edit* (undo, redo, rename), *View* (back, forward), *Defs* (a
   new definition, duplicate, delete), *Packs* (share and install packs), *Meta* (tags, folders,
   favourites, notes), *Map* (open, new, resize, the events graph, close), *Find* (go to anything,
   find usages), *Check* (check the project), *Assets* (reload art and scripts, clean up unused
@@ -34,6 +35,13 @@ place, or to an edge of another tab to split the room between them. From top to 
 
 **F1** opens the manual in the Help tab at the part about the tab in front; with the pointer on a
 field's label it explains that field.
+
+**Back and forward**: the editor remembers the documents you looked at, in order, as a browser
+remembers pages. The two small arrows at the left of the menu bar, **Alt+Left** / **Alt+Right**
+(not while typing in a field) and the mouse's back and forward buttons go back and forward
+through them; *View › Back* and *View › Forward* do too. A tab you closed meanwhile opens again;
+a map gets back what was selected on it. Going somewhere new after going back forgets the
+places ahead, and a definition deleted meanwhile is passed over.
 
 ![The Help tab with this chapter](../images/editor-help.webp)
 
@@ -78,6 +86,7 @@ Every map remembers where you were looking.
 | Ctrl+N | *New…*: a new definition or map, picked from what can be made |
 | Ctrl+P | **Go to anything** ([Finding things](#finding-things)) |
 | Ctrl+Shift+P | The command palette |
+| Alt+Left / Alt+Right | Back / forward through the documents looked at (also the mouse's side buttons) |
 | F5 | Play from the title screen, in the Play tab |
 | F6 | Play on the map in front, where its view looks |
 | F1 | The manual, at the part for what is in front |

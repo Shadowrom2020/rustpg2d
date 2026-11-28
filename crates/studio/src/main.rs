@@ -34,6 +34,7 @@ mod cleanupwin;
 mod mapview;
 mod modelshop;
 mod namespage;
+mod nav;
 mod nodesview;
 mod packspage;
 mod pick;
@@ -585,6 +586,8 @@ impl Studio {
                 // Leaving the project with unsaved changes: `leave` = what is asked, `leave
                 // save|discard|stay` answers.
                 "leave" => println!("[leave] {}", self.shell.leave_word(&cmd[1..])),
+                // Back and forward among the documents looked at (as Alt+Left / Alt+Right).
+                "back" | "forward" => println!("[nav] {}", self.shell.nav_word(&cmd[..1])),
                 // Anything else is a command of the editor (`map.open village`, `edit.undo`…).
                 _ => {
                     let line = cmd.join(" ");

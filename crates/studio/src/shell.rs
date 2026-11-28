@@ -453,6 +453,8 @@ pub struct Shell {
     cleanup_passed: bool,
     /// *Test setup…* while it is open.
     pub setup: Option<crate::setupwin::SetupWindow>,
+    /// The documents looked at, for back and forward.
+    pub nav: crate::nav::Nav,
 }
 
 /// What leaves the open project: the editor quits, the project is closed, another one is opened
@@ -533,7 +535,11 @@ impl Shell {
         if ws.project_open {
             surface.split_below(center, 0.72, vec![Tab::Problems, Tab::History]);
         }
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None }
+        // (The Overview is in front: the first place to go back to.)
+        if let Some(at) = dock.find_tab(&Tab::Overview) {
+            dock.set_focused_node_and_surface(at.node_path());
+        }
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None, nav: Default::default() }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -774,6 +780,8 @@ impl Shell {
         }
         if let Some(path) = self.dock.find_tab(&tab) {
             let _ = self.dock.set_active_tab(path);
+            // (The tab shown is the one in front: back and forward go from it.)
+            self.dock.set_focused_node_and_surface(path.node_path());
             return;
         }
         // Next to another document when there is one, else in the first leaf.
@@ -783,8 +791,60 @@ impl Shell {
                 self.dock.set_focused_node_and_surface(path.node_path());
                 self.dock.push_to_focused_leaf(tab);
             }
-            None => self.dock.push_to_first_leaf(tab),
+            None => {
+                self.dock.push_to_first_leaf(tab.clone());
+                if let Some(path) = self.dock.find_tab(&tab) {
+                    self.dock.set_focused_node_and_surface(path.node_path());
+                }
+            }
         }
+    }
+
+    /// The selection on the map the creator is at (kept with that place when it is left).
+    fn here_sel(&self) -> Option<Vec<editor_core::workspace::Selection>> {
+        match self.nav.peek(0).map(|p| &p.tab) {
+            Some(Tab::Map(m)) => self.maps.get(m).map(|v| v.sel.clone()),
+            _ => None,
+        }
+    }
+
+    /// Back (or forward) to the document looked at before (after); a tab that was closed opens
+    /// again, a map gets back what was selected on it. False when there is nowhere to go.
+    pub fn go_back(&mut self, forward: bool) -> bool {
+        // (What can't be shown any more, a definition deleted, a map renamed, is passed over.)
+        let known: Vec<bool> = self.nav.tabs().map(|t| self.tab_named(&t.name()).is_some()).collect();
+        self.nav.keep(&known);
+        let left = self.here_sel();
+        let Some(place) = (if forward { self.nav.forward(left) } else { self.nav.back(left) }) else { return false };
+        if let Tab::Map(m) = &place.tab {
+            self.maps.entry(m.clone()).or_default().sel = place.sel.clone();
+        }
+        self.show_tab(place.tab);
+        true
+    }
+
+    /// Notes the document in front as a place (each frame, after the tabs are drawn).
+    fn note_place(&mut self) {
+        let Some(front) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return };
+        if crate::nav::Nav::counts(&front) {
+            let left = self.here_sel();
+            self.nav.visit(&front, left);
+        }
+    }
+
+    /// `nav`: where the creator is among the places (`K/N`); `back`, `forward` go.
+    pub fn nav_word(&mut self, args: &[String]) -> String {
+        match args.first().map(String::as_str) {
+            Some("back") => {
+                self.go_back(false);
+            }
+            Some("forward") => {
+                self.go_back(true);
+            }
+            _ => {}
+        }
+        let here = self.nav.peek(0).map_or("-".to_string(), |p| p.tab.name());
+        format!("{} at={here}", self.nav.status())
     }
 
     /// Shows `tab` above `beside` (both in view: a map over the timeline that scrubs it). A
@@ -1396,6 +1456,15 @@ impl Shell {
             self.leave(Leaving::Close);
             return Ok(if self.leaving_asks() { "Asked first: there is something to answer".into() } else { "Closed the project".into() });
         }
+        // (Back and forward are the window's: the documents looked at.)
+        if matches!(line.trim(), "view.back" | "view.forward") {
+            let forward = line.trim() == "view.forward";
+            return if self.go_back(forward) {
+                Ok(format!("{} to {}", if forward { "Forward" } else { "Back" }, self.nav.peek(0).map_or_else(String::new, |p| p.tab.title(&self.ws))))
+            } else {
+                Err(format!("there is nothing to go {} to", if forward { "forward" } else { "back" }))
+            };
+        }
         // (In the window the events graph is a tab.)
         if line.trim() == "map.graph" {
             let Some(map) = self.ws.doc.as_ref().map(|d| d.map.name.clone()).filter(|m| !m.starts_with('@')) else { return Err("no map is open".into()) };
@@ -1634,7 +1703,7 @@ impl Shell {
         let tabs: Vec<String> = self.dock.iter_all_tabs().map(|(_, t)| t.name()).collect();
         let focus = self.dock.find_active_focused().map(|(_, t)| t.name()).unwrap_or_else(|| "-".into());
         format!(
-            "project={} tabs=[{}] focus={focus} map={} history={} problems={} dirty={} palette={}",
+            "project={} tabs=[{}] focus={focus} map={} history={} problems={} dirty={} palette={} nav={}",
             if self.ws.project_open { self.ws.project.config.name.replace(' ', "_") } else { "-".into() },
             tabs.join(","),
             self.ws.doc.as_ref().map_or("-".into(), |d| d.map.name.clone()),
@@ -1645,7 +1714,8 @@ impl Shell {
                 Some(PaletteKind::Commands) => format!("commands:{}", self.palette.text),
                 Some(PaletteKind::Search) => format!("search:{}", self.palette.text),
                 None => "closed".into(),
-            }
+            },
+            self.nav.status()
         )
     }
 
@@ -1826,6 +1896,8 @@ impl Shell {
                 }
             }
         }
+        // (The document in front is a place to go back to.)
+        self.note_place();
         self.gallery_ui(&ctx, rs);
         // A tour that is followed: its steps, and a frame around the control to use.
         match self.tour.show(&ctx, &self.ws) {
@@ -1894,6 +1966,15 @@ impl Shell {
             }
         } else if let Some((label, help)) = asked {
             self.open_field_help(&label, &help);
+        }
+        // Back and forward: the mouse's side buttons anywhere, Alt+Left / Alt+Right (not while
+        // typing: there they move the cursor).
+        let (back, forward) = ctx.input(|i| (i.pointer.button_pressed(egui::PointerButton::Extra1), i.pointer.button_pressed(egui::PointerButton::Extra2)));
+        let typing = ctx.text_edit_focused();
+        if back || (!typing && ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft))) {
+            self.go_back(false);
+        } else if forward || (!typing && ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowRight))) {
+            self.go_back(true);
         }
         let (f5, f6) = ctx.input(|i| (i.key_pressed(egui::Key::F5), i.key_pressed(egui::Key::F6)));
         if f5 {
@@ -2000,6 +2081,16 @@ impl Shell {
 
     /// The menu bar: a menu per group of the command list.
     fn menus(&mut self, ui: &mut egui::Ui) {
+        // Back and forward first, as a browser has them.
+        let to = |p: Option<&crate::nav::Place>, ws: &Workspace| p.map_or_else(String::new, |p| format!(": {}", p.tab.title(ws)));
+        let (back_to, forward_to) = (to(self.nav.peek(-1), &self.ws), to(self.nav.peek(1), &self.ws));
+        if crate::nav::arrow(ui, false, self.nav.can_back(), &format!("Back{back_to} (Alt+Left)")).clicked() {
+            self.go_back(false);
+        }
+        if crate::nav::arrow(ui, true, self.nav.can_forward(), &format!("Forward{forward_to} (Alt+Right)")).clicked() {
+            self.go_back(true);
+        }
+        ui.separator();
         let mut groups: Vec<&str> = Vec::new();
         for c in COMMANDS {
             let g = c.id.split('.').next().unwrap_or_default();
@@ -3779,7 +3870,7 @@ pub fn hold_step(ctx: &egui::Context, key: impl std::hash::Hash + std::fmt::Debu
 #[cfg(test)]
 mod ui_tests {
     use super::*;
-    use egui_kittest::kittest::Queryable;
+    use egui_kittest::kittest::{NodeT, Queryable};
     use egui_kittest::Harness;
 
     /// A window around a new project whose game's name was changed and not saved.
@@ -3914,6 +4005,54 @@ mod ui_tests {
         h.state_mut().run("edit.undo").unwrap();
         h.run();
         h.get_by_label("The project changed since this check.");
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// The whole window around `shell` (the dock, the menu bar, the status bar).
+    fn window(shell: Shell) -> Harness<'static, Shell> {
+        Harness::builder().with_size(egui::vec2(1200.0, 800.0)).with_accessibility_check(false).build_ui_state(|ui, s: &mut Shell| s.ui(ui, None, 60.0), shell)
+    }
+
+    fn front(h: &mut Harness<Shell>) -> Option<Tab> {
+        h.state_mut().dock.find_active_focused().map(|(_, t)| t.clone())
+    }
+
+    #[test]
+    fn back_and_forward_go_through_the_documents_looked_at() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-nav-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut h = window(changed(&base.join("game")));
+        h.run();
+        for t in [Tab::World, Tab::Names, Tab::Kind(RefKind::Item)] {
+            h.state_mut().show_tab(t);
+            h.run();
+        }
+        assert_eq!(h.state().nav.status(), "4/4", "the Overview and three documents");
+        assert!(h.get_by_label("Go forward").accesskit_node().is_disabled() && !h.get_by_label("Go back").accesskit_node().is_disabled());
+        // The World view is closed: going back to it opens it again.
+        let world = h.state().dock.find_tab(&Tab::World).unwrap();
+        h.state_mut().dock.remove_tab(world);
+        h.run();
+        h.get_by_label("Go back").click();
+        h.run();
+        assert_eq!(front(&mut h), Some(Tab::Names));
+        h.get_by_label("Go back").click();
+        h.run();
+        assert_eq!((front(&mut h), h.state().nav.status()), (Some(Tab::World), "2/4".to_string()));
+        h.get_by_label("Go forward").click();
+        h.run();
+        assert_eq!((front(&mut h), h.state().nav.status()), (Some(Tab::Names), "3/4".to_string()));
+        // Somewhere new: what was ahead (the items) is gone.
+        h.state_mut().show_tab(Tab::Settings(editor_core::schema::PAGES[0].0));
+        h.run();
+        h.run();
+        assert_eq!(h.state().nav.status(), "4/4");
+        assert!(h.get_by_label("Go forward").accesskit_node().is_disabled());
+        assert!(h.state_mut().run("view.forward").is_err());
+        // The script's words and the command do the same.
+        assert!(h.state_mut().nav_word(&["back".into()]).starts_with("3/4 at=names"));
+        assert!(h.state_mut().run("view.back").unwrap().contains("World"));
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

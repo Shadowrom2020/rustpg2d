@@ -67,6 +67,9 @@ fn need_project(ws: &Workspace) -> Result<(), String> {
     }
 }
 
+/// What a command the window does says without one.
+const WINDOW_ONLY: &str = "only the editor's window does this";
+
 /// Every command, in the order menus show their groups.
 pub const COMMANDS: &[Command] = &[
     Command {
@@ -129,6 +132,26 @@ pub const COMMANDS: &[Command] = &[
             let kind = kind_named(arg(a, 0, "kind")?)?;
             ws.try_rename_id(kind, arg(a, 1, "id")?, arg(a, 2, "new id")?)
         },
+    },
+    // (What only the window can do: listed here for its menus, the palette and its shortcuts,
+    // done by the window, `Shell::run`. Without a window they say so.)
+    Command {
+        id: "view.back",
+        title: "Back",
+        keys: "Alt+Left",
+        params: &[],
+        help: "Goes back to the document looked at before, as a browser does (the mouse's back button too).",
+        changes: false,
+        run: |_, _| Err(WINDOW_ONLY.into()),
+    },
+    Command {
+        id: "view.forward",
+        title: "Forward",
+        keys: "Alt+Right",
+        params: &[],
+        help: "Goes forward again to the document left by going back.",
+        changes: false,
+        run: |_, _| Err(WINDOW_ONLY.into()),
     },
     Command {
         id: "defs.new",

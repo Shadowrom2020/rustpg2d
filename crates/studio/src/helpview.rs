@@ -27,6 +27,34 @@ pub struct HelpView {
     /// Where it is is kept in the editor's settings (the window's own Help tab; a view made
     /// elsewhere, in a test, never writes them): the place last written.
     kept: Option<(usize, String)>,
+    /// The pictures of the chapter shown that came into view, decoded.
+    pictures: Pictures,
+    /// The picture shown at its full size (its file and caption).
+    zoom: Option<(String, String)>,
+}
+
+/// The pictures of one chapter (or release), by file: decoded when they first come into view,
+/// freed when another chapter is shown.
+#[derive(Default)]
+struct Pictures {
+    of: (usize, Option<usize>),
+    loaded: std::collections::HashMap<String, Option<egui::TextureHandle>>,
+}
+
+impl Pictures {
+    /// The picture `file` as a texture (decoded now if it wasn't; None when it can't be).
+    fn texture(&mut self, ctx: &egui::Context, file: &str) -> Option<egui::TextureHandle> {
+        self.loaded
+            .entry(file.to_string())
+            .or_insert_with(|| match manual::decode_picture(file) {
+                Ok((w, h, px)) => Some(ctx.load_texture(format!("manual {file}"), egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &px), egui::TextureOptions::LINEAR)),
+                Err(e) => {
+                    eprintln!("[help] {e}");
+                    None
+                }
+            })
+            .clone()
+    }
 }
 
 impl HelpView {
@@ -118,7 +146,9 @@ impl HelpView {
             None => all[self.chapter].file.to_string(),
         };
         let about = self.about.as_ref().map_or(String::new(), |(label, _)| format!(" field={}", label.replace(' ', "_")));
-        format!("chapter={shown} at={} hits={}{first}{about}", if self.at.is_empty() { "-" } else { &self.at }, self.hits.len())
+        let pictures = self.pictures.loaded.values().filter(|t| t.is_some()).count();
+        let zoom = self.zoom.as_ref().map_or(String::new(), |(file, _)| format!(" zoom={file}"));
+        format!("chapter={shown} at={} hits={}{first} pictures={pictures}{zoom}{about}", if self.at.is_empty() { "-" } else { &self.at }, self.hits.len())
     }
 
     /// The script's words: `open FILE [ANCHOR]`, `search TEXT…`, `hit K` (opens the K-th hit),
@@ -145,6 +175,34 @@ impl HelpView {
             other => return Err(format!("help {other}: open, search, hit, back, news")),
         }
         Ok(())
+    }
+
+    /// The picture clicked, at its full size over the window (scrolled when it is larger); a
+    /// click outside, *Close* or Escape puts it away.
+    fn zoomed(&mut self, ctx: &egui::Context) {
+        let Some((file, alt)) = self.zoom.clone() else { return };
+        let Some(t) = self.pictures.texture(ctx, &file) else {
+            self.zoom = None;
+            return;
+        };
+        let screen = ctx.content_rect().size();
+        let shown = egui::Modal::new(egui::Id::unique("help picture")).show(ctx, |ui| {
+            // (A size that stays: a modal whose size changes is measured again and takes no clicks.)
+            let view = t.size_vec2().min(egui::vec2(screen.x * 0.9, screen.y * 0.8));
+            egui::ScrollArea::both().max_width(view.x).max_height(view.y).min_scrolled_width(view.x).min_scrolled_height(view.y).show(ui, |ui| {
+                ui.add(egui::Image::new((t.id(), t.size_vec2()))).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("At full size: {alt}")));
+            });
+            ui.horizontal(|ui| {
+                ui.weak(format!("{alt} ({}x{})", t.size()[0], t.size()[1]));
+                let r = ui.button("Close");
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Close the picture"));
+                r.clicked()
+            })
+            .inner
+        });
+        if shown.inner || shown.should_close() {
+            self.zoom = None;
+        }
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui) {
@@ -267,6 +325,13 @@ impl HelpView {
         ui.separator();
         let mut follow: Option<String> = None;
         let jump = self.jump.take();
+        // Another chapter: the pictures of the one before are freed.
+        if self.pictures.of != (self.chapter, self.news) {
+            self.pictures = Pictures { of: (self.chapter, self.news), ..Default::default() };
+            self.zoom = None;
+        }
+        let pictures = &mut self.pictures;
+        let mut zoom = None;
         egui::ScrollArea::vertical().id_salt(("help text", self.chapter, self.news)).auto_shrink([false, false]).show(ui, |ui| {
             ui.set_max_width(ui.available_width().min(860.0));
             if let Some(r) = self.news.and_then(|k| releases.get(k)) {
@@ -337,9 +402,35 @@ impl HelpView {
                         });
                         ui.add_space(6.0);
                     }
-                    Block::Picture(alt) => {
-                        ui.weak(format!("(Picture: {alt})"));
-                        ui.add_space(4.0);
+                    Block::Picture(alt, file) => {
+                        match manual::picture_size(file) {
+                            Some((w, h)) => {
+                                // The column's width at most, never larger than the picture; decoded
+                                // only once it is in view.
+                                let k = (ui.available_width() / w as f32).min(1.0);
+                                let (rect, r) = ui.allocate_exact_size(egui::vec2(w as f32 * k, h as f32 * k), egui::Sense::click());
+                                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("Picture: {alt}")));
+                                if ui.is_rect_visible(rect) {
+                                    match pictures.texture(ui.ctx(), file) {
+                                        Some(t) => {
+                                            ui.painter().image(t.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+                                        }
+                                        None => {
+                                            ui.painter().rect_filled(rect, 4.0, ui.visuals().extreme_bg_color);
+                                        }
+                                    }
+                                }
+                                if r.on_hover_text(if k < 1.0 { "Click: at its full size" } else { "Click: by itself" }).clicked() {
+                                    zoom = Some((file.clone(), alt.clone()));
+                                }
+                                ui.label(RichText::new(alt).small().weak());
+                            }
+                            // (Not built in: a picture the manual names that isn't there.)
+                            None => {
+                                ui.weak(format!("(Picture: {alt})"));
+                            }
+                        }
+                        ui.add_space(6.0);
                     }
                     Block::Rule => {
                         ui.separator();
@@ -348,6 +439,10 @@ impl HelpView {
             }
             ui.add_space(40.0);
         });
+        if zoom.is_some() {
+            self.zoom = zoom;
+        }
+        self.zoomed(ui.ctx());
         if let Some(target) = follow {
             if let Some(web) = self.follow(&target) {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(web));
@@ -535,5 +630,37 @@ mod ui_tests {
         assert_eq!(editor_core::files::load_settings().help_at.0, "03-maps.md");
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_manuals_pictures_are_shown_as_they_come_into_view() {
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(|ui, v: &mut HelpView| v.show(ui), HelpView::default());
+        let k = manual::chapters().iter().position(|c| c.file == "02-the-editor.md").unwrap();
+        let in_chapter = manual::chapters()[k].blocks.iter().filter(|b| matches!(b, Block::Picture(..))).count();
+        assert!(in_chapter >= 3);
+        h.state_mut().open(k, "");
+        h.run_steps(2);
+        // The editor's first picture is drawn (not its caption alone), with its caption beneath.
+        assert!(h.query_all_by_label_contains("(Picture:").next().is_none());
+        h.get_by_label("Picture: The editor with the village map open");
+        h.get_by_label("The editor with the village map open");
+        // Only what is in view was decoded.
+        let loaded = |h: &Harness<HelpView>| h.state().pictures.loaded.values().filter(|t| t.is_some()).count();
+        assert!(loaded(&h) >= 1 && loaded(&h) < in_chapter, "{} of {in_chapter}", loaded(&h));
+        assert!(h.state().status().contains(" pictures="), "{}", h.state().status());
+        // A click shows it at its full size; Close puts it away.
+        h.get_by_label("Picture: The editor with the village map open").click();
+        h.run_steps(2);
+        assert!(h.state().status().contains("zoom=editor-map.webp"), "{}", h.state().status());
+        h.get_by_label("At full size: The editor with the village map open");
+        h.get_by_label("Close the picture").click();
+        h.run_steps(2);
+        assert!(h.state().zoom.is_none());
+        // Another chapter: the pictures of this one are freed.
+        let maps = manual::chapters().iter().position(|c| c.file == "03-maps.md").unwrap();
+        h.state_mut().open(maps, "");
+        h.run_steps(2);
+        assert!(!h.state().pictures.loaded.contains_key("editor-map.webp"));
+        assert_eq!(h.state().pictures.of, (maps, None));
     }
 }

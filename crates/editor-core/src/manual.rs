@@ -26,8 +26,8 @@ pub enum Block {
     Code(String),
     /// A table: its rows of cells (the first row is the header).
     Table(Vec<Vec<Vec<Span>>>),
-    /// A picture's caption (the pictures themselves aren't in the editor).
-    Picture(String),
+    /// A picture: its caption, and its file in `Documentation/images` (built in: [`picture`]).
+    Picture(String, String),
     Rule,
 }
 
@@ -94,6 +94,36 @@ pub fn chapters() -> &'static [Chapter] {
             })
             .collect()
     })
+}
+
+/// The manual's pictures (`Documentation/images`: lossless WebP), by file name, built into the
+/// editor like its text (the list is written by `build.rs`).
+const PICTURES: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/manual_pictures.rs"));
+
+/// The file of a picture of the manual (`editor-map.webp`).
+pub fn picture(name: &str) -> Option<&'static [u8]> {
+    PICTURES.iter().find(|(n, _)| *n == name).map(|(_, b)| *b)
+}
+
+/// The names of the manual's pictures.
+pub fn picture_names() -> impl Iterator<Item = &'static str> {
+    PICTURES.iter().map(|(n, _)| *n)
+}
+
+fn reader(bytes: &[u8]) -> Result<image::ImageReader<std::io::Cursor<&[u8]>>, String> {
+    image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| e.to_string())
+}
+
+/// A picture's size, read from its header (nothing decoded).
+pub fn picture_size(name: &str) -> Option<(u32, u32)> {
+    reader(picture(name)?).ok()?.into_dimensions().ok()
+}
+
+/// A picture decoded: its width, height and pixels (RGBA, not premultiplied).
+pub fn decode_picture(name: &str) -> Result<(u32, u32, Vec<u8>), String> {
+    let bytes = picture(name).ok_or_else(|| format!("the manual has no picture {name}"))?;
+    let img = reader(bytes)?.decode().map_err(|e| format!("{name}: {e}"))?.into_rgba8();
+    Ok((img.width(), img.height(), img.into_raw()))
 }
 
 /// The editor's version.
@@ -350,8 +380,10 @@ pub fn parse(text: &str) -> Vec<Block> {
             i += 1;
             continue;
         }
-        if let Some(alt) = t.strip_prefix("![").and_then(|r| r.split_once("](")).map(|(alt, _)| alt) {
-            out.push(Block::Picture(alt.to_string()));
+        if let Some((alt, rest)) = t.strip_prefix("![").and_then(|r| r.split_once("](")) {
+            // (`../images/a.webp`, maybe with a title after it: the file's name.)
+            let path = rest.split([')', ' ']).next().unwrap_or("");
+            out.push(Block::Picture(alt.to_string(), path.rsplit('/').next().unwrap_or(path).to_string()));
             i += 1;
             continue;
         }
@@ -488,12 +520,29 @@ mod tests {
         assert!(matches!(&blocks[3], Block::List(true, items) if items.len() == 2));
         assert_eq!(blocks[4], Block::Table(vec![vec![vec![Span::Text("Key".into())], vec![Span::Text("Does".into())]], vec![vec![Span::Bold("G".into())], vec![Span::Text("grid | lines".into())]]]));
         assert_eq!(blocks[5], Block::Code("let x = 1;".into()));
-        assert_eq!(blocks[6], Block::Picture("The editor".into()));
+        assert_eq!(blocks[6], Block::Picture("The editor".into(), "a.webp".into()));
         assert_eq!(blocks[7], Block::Heading(2, "Painted ground".into(), "painted-ground".into()));
         // Marks that aren't marks stay text: a lone star, a bracket without a link.
         assert_eq!(plain("2 * 3 = 6 and [not a link] and `code`"), "2 * 3 = 6 and [not a link] and code");
         assert_eq!(anchor_of("Low and high obstacles"), "low-and-high-obstacles");
         assert_eq!(anchor_of("The *Ground* tool (G)"), "the-ground-tool-g");
+    }
+
+    #[test]
+    fn every_picture_the_manual_shows_is_built_in_and_decodes() {
+        let mut shown = 0;
+        for c in chapters() {
+            for b in &c.blocks {
+                let Block::Picture(alt, file) = b else { continue };
+                let (w, h) = picture_size(file).unwrap_or_else(|| panic!("{}: the picture {file} ({alt}) isn't in Documentation/images", c.file));
+                let (dw, dh, px) = decode_picture(file).unwrap();
+                assert_eq!((dw, dh), (w, h), "{file}");
+                assert_eq!(px.len(), (w * h * 4) as usize, "{file}");
+                shown += 1;
+            }
+        }
+        assert!(shown >= 30, "{shown} pictures");
+        assert!(picture("nothing.webp").is_none() && decode_picture("nothing.webp").is_err());
     }
 
     #[test]

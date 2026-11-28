@@ -38,7 +38,9 @@ to bottom:
 ![The Overview: the tours, the checklist to a playable game and what is in the project](../images/editor-overview.webp)
 
 **F1** opens the manual in the Help tab at the part about the tab in front; with the pointer on a
-field's label it explains that field.
+field's label it explains that field. The Help tab shows the manual with its pictures (built into
+the editor: it works offline), each as wide as the text at most, its caption beneath; a click shows
+a picture at its full size (*Close*, Escape or a click beside it puts it away).
 
 **Back and forward**: the editor remembers the documents you looked at, in order, as a browser
 remembers pages. The two small arrows at the left of the menu bar, **Alt+Left** / **Alt+Right**

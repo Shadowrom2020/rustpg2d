@@ -7,6 +7,7 @@
 use std::path::PathBuf;
 
 use eframe::egui::{self, text::LayoutJob, Color32, FontId, Key, Modifiers, Stroke, TextFormat};
+use editor_core::scriptfind;
 use editor_core::scripts::{self, Completion, Issue, Known, Paint};
 use editor_core::Workspace;
 
@@ -27,8 +28,9 @@ fn color(p: Paint) -> Color32 {
     }
 }
 
-/// The script as egui lays it out: its colours, what is wrong underlined in red.
-fn highlight(src: &str, font: FontId, issues: &[Issue], user_fns: &[String]) -> LayoutJob {
+/// The script as egui lays it out: its colours, what is wrong underlined in red, what the find
+/// bar found on a background (`found`: byte ranges, true for the one gone to).
+fn highlight(src: &str, font: FontId, issues: &[Issue], user_fns: &[String], found: &[(usize, usize, bool)]) -> LayoutJob {
     let mut job = LayoutJob::default();
     for (what, s, e) in scripts::paint(src, user_fns) {
         let bad = issues.iter().find(|i| s < i.span.1 && i.span.0 < e);
@@ -37,15 +39,44 @@ fn highlight(src: &str, font: FontId, issues: &[Issue], user_fns: &[String]) -> 
             Some(_) => (Color32::from_rgb(255, 120, 110), Stroke::new(1.5_f32, Color32::RED)),
             None => (color(what), Stroke::NONE),
         };
-        job.append(&src[s..e], 0.0, TextFormat { font_id: font.clone(), color, underline, ..Default::default() });
+        // (Cut where a hit starts or ends: its part gets the background.)
+        let mut cuts: Vec<usize> = found.iter().flat_map(|(a, b, _)| [*a, *b]).filter(|c| s < *c && *c < e).collect();
+        cuts.sort_unstable();
+        cuts.dedup();
+        let mut from = s;
+        for to in cuts.into_iter().chain([e]) {
+            let background = match found.iter().find(|(a, b, _)| *a <= from && to <= *b) {
+                Some((.., true)) => Color32::from_rgb(150, 100, 20),
+                Some(_) => Color32::from_rgb(80, 70, 30),
+                None => Color32::TRANSPARENT,
+            };
+            job.append(&src[from..to], 0.0, TextFormat { font_id: font.clone(), color, underline, background, ..Default::default() });
+            from = to;
+        }
     }
     job
+}
+
+/// The find bar (Ctrl+F): what is looked for, the hit gone to, and the hits in all scripts.
+#[derive(Default)]
+struct Find {
+    query: String,
+    case: bool,
+    /// The hit gone to (an index into this text's hits).
+    at: usize,
+    /// The field wants the keyboard with the next frame.
+    focus: bool,
+    /// *In all scripts*: what was looked for and where it was found.
+    all: Option<(String, Vec<scriptfind::ScriptHit>)>,
 }
 
 /// What a script tab asks of the window.
 pub enum Ask {
     /// Go to the definition of this function (in whichever script it is).
     Function(String),
+    /// Show this script at this char, with the find bar looking for this text (a hit of
+    /// *In all scripts* in another file).
+    Found(PathBuf, usize, String),
 }
 
 pub struct ScriptTab {
@@ -55,6 +86,10 @@ pub struct ScriptTab {
     comp: Option<Completion>,
     /// Char index to put the cursor at with the next frame, and one to scroll to.
     set_cursor: Option<usize>,
+    /// Chars to select with the next frame (a hit of the find bar), the keyboard left where it is.
+    select: Option<(usize, usize)>,
+    /// Where the cursor was last (a char index): the find bar starts looking there.
+    cursor: usize,
     scroll_to: Option<usize>,
     /// What is wrong in the text as it was when it was checked last.
     issues: Vec<Issue>,
@@ -68,12 +103,14 @@ pub struct ScriptTab {
     /// or written here (changed by a rename, an agent, another program).
     looked: f64,
     on_disk: Option<String>,
+    /// The find bar, while it is open.
+    find: Option<Find>,
 }
 
 impl ScriptTab {
     pub fn open(path: PathBuf) -> ScriptTab {
         let text = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
-        ScriptTab { path, saved: text.clone(), text, comp: None, set_cursor: None, scroll_to: None, issues: Vec::new(), checked: None, changed_at: Some(0.0), signatures: Vec::new(), functions: Vec::new(), looked: 0.0, on_disk: None }
+        ScriptTab { path, saved: text.clone(), text, comp: None, set_cursor: None, select: None, cursor: 0, scroll_to: None, issues: Vec::new(), checked: None, changed_at: Some(0.0), signatures: Vec::new(), functions: Vec::new(), looked: 0.0, on_disk: None, find: None }
     }
 
     pub fn name(&self) -> String {
@@ -112,7 +149,101 @@ impl ScriptTab {
         if let Some(c) = &self.comp {
             s += &format!(":suggestions {}", c.cands.iter().take(5).map(|c| c.insert.as_str()).collect::<Vec<_>>().join(","));
         }
+        if let Some(f) = &self.find {
+            let n = self.hits().len();
+            s += &format!(":find={}:{}/{n}", f.query, if n == 0 { 0 } else { f.at.min(n - 1) + 1 });
+            if let Some((q, all)) = &f.all {
+                s += &format!(":all={q}:{}", all.len());
+            }
+        }
         s
+    }
+
+    /// Where the find bar's text is in this script (char ranges).
+    fn hits(&self) -> Vec<(usize, usize)> {
+        self.find.as_ref().map(|f| scriptfind::find_in(&self.text, &f.query, f.case)).unwrap_or_default()
+    }
+
+    /// The find bar open, looking for `query` (the field gets the keyboard), at the first hit
+    /// from the cursor on.
+    pub fn find_open(&mut self, query: Option<&str>) {
+        let f = self.find.get_or_insert_with(Find::default);
+        if let Some(q) = query {
+            f.query = q.to_string();
+        }
+        f.focus = true;
+        self.go_hit(0);
+    }
+
+    /// Goes to the next hit (`step` 1), the previous one (-1), or the first at or after the
+    /// cursor (0): the text is scrolled to it and it is selected.
+    fn go_hit(&mut self, step: i32) {
+        let hits = self.hits();
+        let cursor = self.cursor;
+        let Some(f) = self.find.as_mut() else { return };
+        if hits.is_empty() {
+            f.at = 0;
+            return;
+        }
+        let n = hits.len();
+        f.at = match step {
+            0 => hits.iter().position(|(a, _)| *a >= cursor).unwrap_or(0),
+            1 => (f.at.min(n - 1) + 1) % n,
+            _ => (f.at.min(n - 1) + n - 1) % n,
+        };
+        let (a, b) = hits[f.at];
+        self.select = Some((a, b));
+        self.scroll_to = Some(a);
+    }
+
+    /// The find bar at char `at`, looking for `query` (a hit of another tab's *In all scripts*).
+    pub fn find_at(&mut self, query: &str, at: usize) {
+        self.cursor = at;
+        self.find_open(Some(query));
+    }
+
+    /// The script's words for the find bar: `find open TEXT…`, `find next`, `find prev`,
+    /// `find case on|off`, `find all` (in all scripts), `find hit K` (the K-th of those, from
+    /// 1), `find close`. A hit in another file is asked of the window.
+    pub fn find_word(&mut self, ws: &Workspace, args: &[String]) -> Result<Option<Ask>, String> {
+        match args.first().map(String::as_str) {
+            Some("open") => self.find_open(Some(&args[1..].join(" "))),
+            Some("next") => self.go_hit(1),
+            Some("prev") => self.go_hit(-1),
+            Some("case") => {
+                self.find.get_or_insert_with(Find::default).case = args.get(1).map(String::as_str) == Some("on");
+                self.go_hit(0);
+            }
+            Some("all") => self.find_all(ws),
+            Some("hit") => {
+                let k = args.get(1).and_then(|k| k.parse::<usize>().ok()).filter(|k| *k > 0).ok_or("find hit K (from 1)")?;
+                let hit = self.find.as_ref().and_then(|f| f.all.as_ref()).and_then(|(_, all)| all.get(k - 1)).cloned().ok_or(format!("there is no hit {k}: find all first"))?;
+                return Ok(self.go_found(&hit));
+            }
+            Some("close") => self.find = None,
+            None => {}
+            Some(other) => return Err(format!("find {other}: open TEXT, next, prev, case on|off, all, hit K, close")),
+        }
+        Ok(None)
+    }
+
+    /// *In all scripts*: the find bar's text in every script of the project (this one as it is written).
+    fn find_all(&mut self, ws: &Workspace) {
+        let Some(f) = self.find.as_mut() else { return };
+        let hits = ws.find_in_scripts(&f.query, f.case, Some((&self.path, &self.text)));
+        f.all = Some((f.query.clone(), hits));
+    }
+
+    /// A hit of *In all scripts*: gone to here, or asked of the window.
+    fn go_found(&mut self, hit: &scriptfind::ScriptHit) -> Option<Ask> {
+        let query = self.find.as_ref().map(|f| f.query.clone()).unwrap_or_default();
+        if hit.path == self.path {
+            self.cursor = hit.at;
+            self.go_hit(0);
+            None
+        } else {
+            Some(Ask::Found(hit.path.clone(), hit.at, query))
+        }
     }
 
     /// The file changed under the tab: taken when nothing was changed here, else asked about.
@@ -148,6 +279,104 @@ impl ScriptTab {
         self.issues = ws.script_issues(&self.text, &self.functions);
         self.checked = Some(self.text.clone());
         self.changed_at = None;
+    }
+
+    /// The find bar and the hits of *In all scripts* under it (while it is open). Returns what a
+    /// hit in another file asks of the window.
+    fn find_bar(&mut self, ui: &mut egui::Ui, ws: &Workspace, find_id: egui::Id) -> Option<Ask> {
+        let n = self.hits().len();
+        let f = self.find.as_mut()?;
+        let (mut step, mut close, mut all, mut went) = (None, false, false, None);
+        ui.horizontal_wrapped(|ui| {
+            let by = ui.label("Find").id;
+            let r = ui.add(egui::TextEdit::singleline(&mut f.query).id(find_id).hint_text("text in the script").desired_width(240.0)).labelled_by(by);
+            if std::mem::take(&mut f.focus) {
+                r.request_focus();
+            }
+            if r.changed() {
+                step = Some(0);
+            }
+            // (A field of one line gives up the keyboard on Enter and Escape: what they were for is done here.)
+            if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                step = Some(if ui.input(|i| i.modifiers.shift) { -1 } else { 1 });
+                r.request_focus();
+            }
+            if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
+                close = true;
+            }
+            if ui.add_enabled(n > 0, egui::Button::new("Previous")).on_hover_text("The hit before (Shift+Enter, Shift+F3)").clicked() {
+                step = Some(-1);
+            }
+            if ui.add_enabled(n > 0, egui::Button::new("Next")).on_hover_text("The next hit (Enter, F3)").clicked() {
+                step = Some(1);
+            }
+            if ui.checkbox(&mut f.case, "Same case").on_hover_text("Upper and lower case must be as typed").changed() {
+                step = Some(0);
+            }
+            match n {
+                _ if f.query.is_empty() => ui.weak(""),
+                0 => ui.colored_label(ui.visuals().warn_fg_color, "not found"),
+                n => ui.weak(format!("{} of {n}", f.at.min(n - 1) + 1)),
+            };
+            if ui.add_enabled(!f.query.is_empty(), egui::Button::new("In all scripts")).on_hover_text("Lists where it is in every script of the project; a click goes to the line").clicked() {
+                all = true;
+            }
+            if ui.button("Close").on_hover_text("Escape").clicked() {
+                close = true;
+            }
+        });
+        if let Some((q, hits)) = &f.all {
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.strong(match hits.len() {
+                        0 => format!("\"{q}\" is in no script"),
+                        1 => format!("\"{q}\": 1 place in the scripts"),
+                        n => format!("\"{q}\": {n} places in the scripts"),
+                    });
+                    if ui.small_button("Close the list").clicked() {
+                        went = Some(None);
+                    }
+                });
+                egui::ScrollArea::vertical().id_salt("found in all").max_height(150.0).show(ui, |ui| {
+                    for (k, h) in hits.iter().enumerate() {
+                        let mut job = LayoutJob::default();
+                        job.append(&format!("{}:{}  ", h.file, h.line), 0.0, TextFormat { font_id: FontId::proportional(13.0), color: ui.visuals().weak_text_color(), ..Default::default() });
+                        job.append(&h.text, 0.0, TextFormat { font_id: egui::TextStyle::Monospace.resolve(ui.style()), color: ui.visuals().text_color(), ..Default::default() });
+                        let r = ui.add(egui::Label::new(job).truncate().sense(egui::Sense::click()));
+                        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}:{}", h.file, h.line)));
+                        if r.on_hover_text("Go to this line").clicked() {
+                            went = Some(Some(k));
+                        }
+                    }
+                });
+            });
+        }
+        if ui.input(|i| i.key_pressed(Key::F3)) && n > 0 {
+            step = Some(if ui.input(|i| i.modifiers.shift) { -1 } else { 1 });
+        }
+        if close {
+            self.find = None;
+            return None;
+        }
+        if all {
+            self.find_all(ws);
+        }
+        if let Some(s) = step {
+            self.go_hit(s);
+        }
+        match went {
+            Some(None) => {
+                if let Some(f) = self.find.as_mut() {
+                    f.all = None;
+                }
+                None
+            }
+            Some(Some(k)) => {
+                let hit = self.find.as_ref().and_then(|f| f.all.as_ref()).and_then(|(_, a)| a.get(k)).cloned()?;
+                self.go_found(&hit)
+            }
+            None => None,
+        }
     }
 
     /// The tab. Returns what it asks of the window.
@@ -198,8 +427,23 @@ impl ScriptTab {
             }
         });
 
-        // Keys for the open suggestions (taken before the text field sees them).
+        // The find bar: Ctrl+F opens it (with the text chosen in the script), Enter / F3 go to the
+        // next hit, Shift with them to the one before, Escape closes it.
         let focused = ui.memory(|m| m.has_focus(id));
+        let find_id = egui::Id::unique(("script find", &self.path));
+        let in_find = ui.memory(|m| m.has_focus(find_id));
+        if (focused || in_find || ui.ui_contains_pointer()) && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
+            let chosen = egui::text_edit::TextEditState::load(ui.ctx(), id).and_then(|s| s.cursor.char_range()).filter(|r| !r.is_empty()).map(|r| {
+                let (a, b) = (usize::from(r.primary.index.min(r.secondary.index)), usize::from(r.primary.index.max(r.secondary.index)));
+                self.text.chars().skip(a).take(b - a).collect::<String>()
+            });
+            self.find_open(chosen.as_deref().filter(|t| !t.contains('\n')));
+        }
+        if let Some(ask_here) = self.find_bar(ui, ws, find_id) {
+            ask = Some(ask_here);
+        }
+
+        // Keys for the open suggestions (taken before the text field sees them).
         let mut accept_now = None;
         if let Some(comp) = &mut self.comp {
             if focused {
@@ -219,6 +463,8 @@ impl ScriptTab {
             if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
                 self.comp = None;
             }
+        } else if self.find.is_some() && focused && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            self.find = None;
         }
         let force = focused && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Space));
         let mut changed = false;
@@ -227,6 +473,11 @@ impl ScriptTab {
                 self.set_cursor = Some(at);
                 changed = true;
             }
+        }
+        if let Some((a, b)) = self.select.take() {
+            let mut state = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
+            state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(a), egui::text::CCursor::new(b))));
+            state.store(ui.ctx(), id);
         }
         if let Some(ci) = self.set_cursor.take() {
             let mut state = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
@@ -296,8 +547,12 @@ impl ScriptTab {
         let typed: Vec<String> = ui.input(|i| i.events.iter().filter_map(|e| if let egui::Event::Text(t) = e { Some(t.clone()) } else { None }).collect());
         let enter = ui.input(|i| i.key_pressed(Key::Enter)) && accept_now.is_none();
         let (issues, user_fns) = (self.issues.clone(), self.functions.clone());
+        // (What the find bar found, in bytes; worked out again for the text being laid out.)
+        let find = self.find.as_ref().map(|f| (f.query.clone(), f.case, f.at));
         let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, _wrap: f32| {
-            let mut job = highlight(buf.as_str(), font.clone(), &issues, &user_fns);
+            let src = buf.as_str();
+            let found: Vec<(usize, usize, bool)> = find.as_ref().map(|(q, case, at)| scriptfind::find_in(src, q, *case).into_iter().enumerate().map(|(k, (a, b))| (scripts::byte_of(src, a), scripts::byte_of(src, b), k == *at)).collect()).unwrap_or_default();
+            let mut job = highlight(src, font.clone(), &issues, &user_fns, &found);
             job.wrap.max_width = f32::INFINITY;
             ui.fonts_mut(|f| f.layout_job(job))
         };
@@ -324,6 +579,9 @@ impl ScriptTab {
             .inner;
         changed |= out.response.changed();
         let cursor = out.cursor_range.map(|r| usize::from(r.primary.index));
+        if let Some(ci) = cursor.filter(|_| out.response.has_focus()) {
+            self.cursor = ci;
+        }
 
         // What typing adds by itself: the indent of a new line, the closer of a bracket.
         if out.response.changed() {
@@ -446,10 +704,10 @@ mod ui_tests {
         ws.refresh_refs();
         let state = State { ws, tab: ScriptTab::open(path), asked: Vec::new(), dir };
         Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_ui_state(
-            |ui, s: &mut State| {
-                if let Some(Ask::Function(f)) = s.tab.show(ui, &mut s.ws) {
-                    s.asked.push(f);
-                }
+            |ui, s: &mut State| match s.tab.show(ui, &mut s.ws) {
+                Some(Ask::Function(f)) => s.asked.push(f),
+                Some(Ask::Found(path, at, query)) => s.asked.push(format!("{}:{at}:{query}", path.file_name().unwrap().to_string_lossy())),
+                None => {}
             },
             state,
         )
@@ -483,6 +741,63 @@ mod ui_tests {
         h.state_mut().tab.changed_at = Some(-1.0);
         h.run();
         assert!(h.state().tab.issues.iter().any(|i| i.line == 2 && !i.warning), "{:?}", h.state().tab.issues);
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn ctrl_f_finds_in_the_script_and_in_all_scripts() {
+        let mut h = script("find", "fn greet() {\n    say(\"quorble\");\n}\n\nfn other() {\n    say(\"Quorble again\");\n}\n");
+        let other = h.state().dir.join("scripts/other.rhai");
+        std::fs::write(&other, "fn far() {\n    say(\"quorble from afar\");\n}\n").unwrap();
+        h.run();
+        // Ctrl+F in the text opens the bar with the keyboard in its field; typing finds as it goes.
+        h.get_by_label("The script").click();
+        h.run();
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::F);
+        h.run_steps(2);
+        h.get_by_label("Find").type_text("quorble");
+        h.run_steps(2);
+        assert!(h.state().tab.status().ends_with(":find=quorble:1/2"), "{}", h.state().tab.status());
+        h.get_by_label("1 of 2");
+        // Next and back; Same case leaves the one in capitals out.
+        h.get_by_label("Next").click();
+        h.run();
+        assert!(h.state().tab.status().ends_with(":find=quorble:2/2"), "{}", h.state().tab.status());
+        h.get_by_label("Previous").click();
+        h.run();
+        assert!(h.state().tab.status().ends_with(":find=quorble:1/2"));
+        h.get_by_label("Same case").click();
+        h.run();
+        assert!(h.state().tab.status().ends_with(":find=quorble:1/1"), "{}", h.state().tab.status());
+        h.get_by_label("Same case").click();
+        h.run();
+        // In all scripts: this one and the other file, a click on the other's line asks for its tab.
+        h.get_by_label("In all scripts").click();
+        h.run_steps(2);
+        h.get_by_label("\"quorble\": 3 places in the scripts");
+        h.get_by_label("test.rhai:6").click();
+        h.run();
+        assert!(h.state().tab.status().ends_with(":find=quorble:2/2:all=quorble:3"), "a hit here is gone to: {}", h.state().tab.status());
+        h.get_by_label("other.rhai:2").click();
+        h.run();
+        assert_eq!(h.state().asked, ["other.rhai:20:quorble"]);
+        // Escape in the field closes the bar.
+        h.get_by_label("Find").click();
+        h.run();
+        h.key_press(egui::Key::Escape);
+        h.run_steps(2);
+        assert!(h.query_by_label("Find").is_none() && !h.state().tab.status().contains(":find="));
+        // The script's words do the same.
+        {
+            let s = h.state_mut();
+            assert!(s.tab.find_word(&s.ws, &["open".into(), "quorble".into()]).unwrap().is_none());
+            s.tab.find_word(&s.ws, &["all".into()]).unwrap();
+            assert!(s.tab.status().contains(":find=quorble:") && s.tab.status().ends_with(":all=quorble:3"), "{}", s.tab.status());
+            let k = s.tab.find.as_ref().and_then(|f| f.all.as_ref()).map(|(_, all)| all.iter().position(|h| h.path == other).unwrap() + 1).unwrap();
+            assert!(matches!(s.tab.find_word(&s.ws, &["hit".into(), k.to_string()]).unwrap(), Some(Ask::Found(p, 20, q)) if p == other && q == "quorble"));
+            assert!(s.tab.find_word(&s.ws, &["hit".into(), "9".into()]).is_err());
+        }
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

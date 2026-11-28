@@ -206,6 +206,9 @@ impl Studio {
                 // The quest designer (a quest's tab in front): `quest` prints the quest in one line, `quest add JOURNAL…`,
                 // `quest up N`, `quest remove N` change its steps.
                 "quest" => println!("[quest] {}", self.shell.quest_word(&cmd[1..])),
+                // A script's find bar (its tab in front): `find open TEXT…`, `find next|prev`, `find case on|off`,
+                // `find all` (in all scripts), `find hit K` (goes there), `find close`; prints the tab's line.
+                "find" => println!("[find] {}", self.shell.find_word(&cmd[1..])),
                 // A change of many, as a kind's table makes it: `bulk KIND ID,ID… FIELD set|add|percent|formula VALUE…`.
                 "bulk" => {
                     let ids: Vec<String> = arg(2).split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();

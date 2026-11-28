@@ -40,6 +40,7 @@ pub mod rename;
 pub mod repo_mode;
 pub mod schema;
 pub mod scripts;
+pub mod scriptfind;
 pub mod search;
 // (The SRD 5.1 import is a tool run by hand, the `srd_import` example: here for its tests.)
 #[cfg(test)]

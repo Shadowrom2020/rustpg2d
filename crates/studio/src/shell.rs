@@ -1297,6 +1297,23 @@ impl Shell {
         stage.status(&self.ws, &id)
     }
 
+    /// The find bar of the script tab in front: `ScriptTab::find_word`; returns the tab's line
+    /// ("" when no script's tab is in front).
+    pub fn find_word(&mut self, args: &[String]) -> String {
+        let Some(Tab::Script(f)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(tab) = self.scripts.get_mut(&f) else { return String::new() };
+        match tab.find_word(&self.ws, args) {
+            Ok(Some(crate::scriptedit::Ask::Found(path, at, query))) => {
+                let n = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+                self.scripts.entry(n.clone()).or_insert_with(|| crate::scriptedit::ScriptTab::open(path)).find_at(&query, at);
+                self.show_tab(Tab::Script(n));
+            }
+            Ok(_) => {}
+            Err(e) => return e,
+        }
+        self.script_status()
+    }
+
     /// `script=…` of the script tab in front ("" when none is).
     pub fn script_status(&mut self) -> String {
         match self.dock.find_active_focused().map(|(_, t)| t.clone()) {
@@ -3693,7 +3710,14 @@ impl Viewer<'_> {
             return;
         };
         let tab = self.scripts.entry(file.to_string()).or_insert_with(|| crate::scriptedit::ScriptTab::open(path));
-        if let Some(crate::scriptedit::Ask::Function(name)) = tab.show(ui, self.ws) {
+        let asked = tab.show(ui, self.ws);
+        // A hit of *In all scripts* in another file: its tab, at the hit, looking for the same.
+        if let Some(crate::scriptedit::Ask::Found(path, at, query)) = &asked {
+            let n = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+            self.scripts.entry(n.clone()).or_insert_with(|| crate::scriptedit::ScriptTab::open(path.clone())).find_at(query, *at);
+            self.asks.push(Ask::Open(Tab::Script(n)));
+        }
+        if let Some(crate::scriptedit::Ask::Function(name)) = asked {
             // Defined in another file: that file's tab, at the function.
             let found = self.ws.script_names().into_iter().find_map(|(n, p)| {
                 let src = std::fs::read_to_string(&p).ok()?;

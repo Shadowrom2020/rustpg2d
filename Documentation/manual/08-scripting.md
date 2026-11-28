@@ -291,6 +291,11 @@ file. The text is checked as you type; *Save all* (Ctrl+S) writes it.
 - **Parameter hint**: the line above the editor shows the call around the cursor with the current
   parameter highlighted and a short description, for engine functions and your own functions.
 - **Ctrl+click** a function name to jump to its definition, also in another file.
+- **Find** (Ctrl+F, with the text chosen in the script if any): finds as you type and marks every
+  place in the text; Enter or F3 goes to the next, Shift with them to the one before, *Same case*
+  makes upper and lower case count, Escape closes the bar. **In all scripts** lists the places in
+  every script of the project (file, line and the line's text); a click goes there, in another
+  file's tab too.
 - **Problems**: what doesn't compile and ids that don't exist in the project (a misspelled item, a
   missing spawn point, an unknown sprite sheet) are said at their line, underlined in red.
 - **Renames**: renaming an item, map, sound or sprite sheet in the editor also updates the ids in

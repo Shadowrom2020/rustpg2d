@@ -163,6 +163,15 @@ pub const COMMANDS: &[Command] = &[
         run: |_, _| Err(WINDOW_ONLY.into()),
     },
     Command {
+        id: "view.commands",
+        title: "Command palette",
+        keys: "Ctrl+Shift+P",
+        params: &[],
+        help: "Do anything by its name: type a few letters of a command.",
+        changes: false,
+        run: |_, _| Err(WINDOW_ONLY.into()),
+    },
+    Command {
         id: "view.zoom_in",
         title: "Larger",
         keys: "Ctrl+Plus",
@@ -629,6 +638,33 @@ pub const COMMANDS: &[Command] = &[
             ws.mcp.stop();
             Ok("The agent server is off".into())
         },
+    },
+    Command {
+        id: "play.title",
+        title: "Play from the title screen",
+        keys: "F5",
+        params: &[],
+        help: "The game as players get it, in the Play tab (everything is saved first).",
+        changes: false,
+        run: |_, _| Err(WINDOW_ONLY.into()),
+    },
+    Command {
+        id: "play.here",
+        title: "Play on this map",
+        keys: "F6",
+        params: &[],
+        help: "The game on the map being worked on, where its view looks.",
+        changes: false,
+        run: |_, _| Err(WINDOW_ONLY.into()),
+    },
+    Command {
+        id: "help.topic",
+        title: "Help for what is in front",
+        keys: "F1",
+        params: &[],
+        help: "The manual at the part about the tab in front; with the pointer on a field's label, about that field.",
+        changes: false,
+        run: |_, _| Err(WINDOW_ONLY.into()),
     },
 ];
 

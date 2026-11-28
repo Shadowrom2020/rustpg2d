@@ -1469,8 +1469,25 @@ impl Shell {
             self.leave(Leaving::Close);
             return Ok(if self.leaving_asks() { "Asked first: there is something to answer".into() } else { "Closed the project".into() });
         }
-        // (The editor's own settings: its page, the size of everything.)
+        // (The editor's own settings: its page, the size of everything. What else only the
+        // window does: the palette, play, the manual.)
         match line.trim() {
+            "view.commands" => {
+                self.open_palette(PaletteKind::Commands, "");
+                return Ok("The command palette".into());
+            }
+            "play.title" => {
+                self.play_from(PlayFrom::Title);
+                return Ok(self.ws.status.0.clone());
+            }
+            "play.here" => {
+                self.play_here();
+                return Ok(self.ws.status.0.clone());
+            }
+            "help.topic" => {
+                self.open_help();
+                return Ok("The manual, at the part for what is in front".into());
+            }
             "edit.preferences" => {
                 self.show_tab(Tab::Prefs);
                 return Ok("The editor's preferences".into());
@@ -2000,68 +2017,68 @@ impl Shell {
         }
     }
 
+    /// The window's shortcuts: every command's through the one lookup (`keys::Keymap`, as the
+    /// Preferences have them), the mouse's side buttons, Escape for the palette.
     fn shortcuts(&mut self, ctx: &egui::Context) {
-        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::N)) && self.ws.project_open {
-            self.new_asset = Some(crate::gallery::NewAsset::of(None));
+        // (A shortcut being given on the Preferences page: the keys are its.)
+        if self.prefs.sheet.capturing() {
+            return;
         }
-        let (commands, search, save, undo, redo, escape) = ctx.input(|i| {
-            let c = i.modifiers.command;
-            (c && i.modifiers.shift && i.key_pressed(egui::Key::P), c && !i.modifiers.shift && i.key_pressed(egui::Key::P), c && i.key_pressed(egui::Key::S), c && !i.modifiers.shift && i.key_pressed(egui::Key::Z), c && (i.key_pressed(egui::Key::Y) || (i.modifiers.shift && i.key_pressed(egui::Key::Z))), i.key_pressed(egui::Key::Escape))
-        });
-        if commands {
-            self.open_palette(PaletteKind::Commands, "");
-        } else if search {
-            self.open_palette(PaletteKind::Search, "");
-        }
-        if escape && self.palette.open.is_some() {
+        if self.palette.open.is_some() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.palette.open = None;
         }
-        // F1: the manual, at the chapter for what is in front; with the pointer on a field's
-        // label, about that field. (A field's menu asks the same.)
-        let asked = crate::form::asked_field(ctx);
-        if ctx.input(|i| i.key_pressed(egui::Key::F1)) {
-            match crate::form::pointed_field(ctx) {
-                Some((label, help)) => self.open_field_help(&label, &help),
-                None => self.open_help(),
-            }
-        } else if let Some((label, help)) = asked {
+        // A field's menu asks for its help (F1 itself is a command's shortcut).
+        if let Some((label, help)) = crate::form::asked_field(ctx) {
             self.open_field_help(&label, &help);
         }
-        // Back and forward: the mouse's side buttons anywhere, Alt+Left / Alt+Right (not while
-        // typing: there they move the cursor).
+        // Back and forward with the mouse's side buttons, anywhere.
         let (back, forward) = ctx.input(|i| (i.pointer.button_pressed(egui::PointerButton::Extra1), i.pointer.button_pressed(egui::PointerButton::Extra2)));
-        let typing = ctx.text_edit_focused();
-        if back || (!typing && ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft))) {
-            self.go_back(false);
-        } else if forward || (!typing && ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowRight))) {
-            self.go_back(true);
+        if back || forward {
+            self.go_back(forward);
         }
-        // The size of everything (Ctrl+Plus / Ctrl+Minus / Ctrl+0) and the Preferences (Ctrl+Comma).
-        let c = egui::Modifiers::COMMAND;
-        let (bigger, smaller, normal, prefs) = ctx.input_mut(|i| (i.consume_key(c, egui::Key::Plus) || i.consume_key(c, egui::Key::Equals), i.consume_key(c, egui::Key::Minus), i.consume_key(c, egui::Key::Num0), i.consume_key(c, egui::Key::Comma)));
-        for (pressed, line) in [(bigger, "view.zoom_in"), (smaller, "view.zoom_out"), (normal, "view.zoom_reset"), (prefs, "edit.preferences")] {
-            if pressed {
-                let _ = self.run(line);
+        // While typing only shortcuts with Ctrl and the function keys count (Alt+Left moves the
+        // cursor there); Ctrl+Z and Ctrl+Y are the text field's own, and the picture's being
+        // painted while the pointer is on it.
+        let (typing, painting) = (ctx.text_edit_focused(), crate::pixeledit::has_pointer(ctx));
+        let pressed = self.prefs.sheet.keys.pressed(ctx, |id, sc| match id {
+            "edit.undo" | "edit.redo" => !typing && !painting,
+            _ => !typing || sc.modifiers.command || crate::keys::is_function_key(sc.logical_key),
+        });
+        if let Some(id) = pressed {
+            self.invoke(Some(ctx), id);
+        }
+    }
+
+    /// Does a command as its menu entry or shortcut does: what opens something opens it, a
+    /// command that takes words is typed into the palette, the rest runs (`Shell::run`).
+    pub fn invoke(&mut self, ctx: Option<&egui::Context>, id: &str) {
+        match id {
+            "find.search" => self.open_palette(PaletteKind::Search, ""),
+            "view.commands" => self.open_palette(PaletteKind::Commands, ""),
+            "defs.new" => {
+                if self.ws.project_open {
+                    self.new_asset = Some(crate::gallery::NewAsset::of(None));
+                }
             }
+            // F1: the manual at the chapter for what is in front; with the pointer on a field's
+            // label, about that field.
+            "help.topic" => match ctx.and_then(crate::form::pointed_field) {
+                Some((label, help)) => self.open_field_help(&label, &help),
+                None => self.open_help(),
+            },
+            _ => match editor_core::commands::find(id) {
+                Some(c) if !c.params.is_empty() => self.open_palette(PaletteKind::Commands, &format!("{id} ")),
+                _ => {
+                    let _ = self.run(id);
+                }
+            },
         }
-        let (f5, f6) = ctx.input(|i| (i.key_pressed(egui::Key::F5), i.key_pressed(egui::Key::F6)));
-        if f5 {
-            self.play_from(PlayFrom::Title);
-        } else if f6 {
-            self.play_here();
-        }
-        // (A text field with the keyboard keeps Ctrl+Z for its own typing.)
-        if save {
-            let _ = self.run("file.save_all");
-        }
-        // (And the pointer over a picture being painted: there they are the picture's.)
-        if !ctx.text_edit_focused() && !crate::pixeledit::has_pointer(ctx) {
-            if undo {
-                let _ = self.run("edit.undo");
-            } else if redo {
-                let _ = self.run("edit.redo");
-            }
-        }
+    }
+
+    /// `keys`: the shortcuts that aren't their default; `keys set COMMAND SHORTCUT|-`, `keys
+    /// reset [COMMAND]` change them (kept in the editor's settings).
+    pub fn keys_word(&mut self, args: &[String]) -> String {
+        self.prefs.keys_word(args)
     }
 
     /// The *New…* gallery: makes what it asks for and opens it.
@@ -2152,10 +2169,11 @@ impl Shell {
         // Back and forward first, as a browser has them.
         let to = |p: Option<&crate::nav::Place>, ws: &Workspace| p.map_or_else(String::new, |p| format!(": {}", p.tab.title(ws)));
         let (back_to, forward_to) = (to(self.nav.peek(-1), &self.ws), to(self.nav.peek(1), &self.ws));
-        if crate::nav::arrow(ui, false, self.nav.can_back(), &format!("Back{back_to} (Alt+Left)")).clicked() {
+        let (back_key, forward_key) = (self.prefs.key("view.back"), self.prefs.key("view.forward"));
+        if crate::nav::arrow(ui, false, self.nav.can_back(), &format!("Back{back_to} ({})", if back_key.is_empty() { "the mouse's back button" } else { &back_key })).clicked() {
             self.go_back(false);
         }
-        if crate::nav::arrow(ui, true, self.nav.can_forward(), &format!("Forward{forward_to} (Alt+Right)")).clicked() {
+        if crate::nav::arrow(ui, true, self.nav.can_forward(), &format!("Forward{forward_to} ({})", if forward_key.is_empty() { "the mouse's forward button" } else { &forward_key })).clicked() {
             self.go_back(true);
         }
         ui.separator();
@@ -2167,38 +2185,31 @@ impl Shell {
             }
         }
         let mut run = None;
-        for g in groups {
+        // (The Play menu is the window's own, below: its commands are in it.)
+        for g in groups.into_iter().filter(|g| *g != "play") {
             let title = format!("{}{}", g[..1].to_uppercase(), &g[1..]);
             ui.menu_button(title, |ui| {
                 for c in COMMANDS.iter().filter(|c| c.id.starts_with(g) && c.id[g.len()..].starts_with('.')) {
-                    let label = if c.keys.is_empty() { c.title.to_string() } else { format!("{}   {}", c.title, c.keys) };
+                    let keys = self.prefs.key(c.id);
+                    let label = if keys.is_empty() { c.title.to_string() } else { format!("{}   {keys}", c.title) };
                     let label = if c.params.is_empty() { label } else { format!("{label}…") };
                     if ui.button(label).on_hover_text(c.help).clicked() {
-                        run = Some(c);
+                        run = Some(c.id);
                         ui.close();
                     }
                 }
             });
         }
-        if let Some(c) = run {
-            if c.id == "find.search" {
-                self.open_palette(PaletteKind::Search, "");
-            } else if c.id == "defs.new" {
-                self.new_asset = Some(crate::gallery::NewAsset::of(None));
-            } else if c.params.is_empty() {
-                let _ = self.run(c.id);
-            } else {
-                // It needs words: the palette, with the command typed.
-                self.open_palette(PaletteKind::Commands, &format!("{} ", c.id));
-            }
+        if let Some(id) = run {
+            self.invoke(None, id);
         }
         ui.separator();
         let play_menu = ui.menu_button("Play", |ui| {
-            if ui.button("From the title screen   F5").on_hover_text("The game as players get it, here in a tab").clicked() {
+            if ui.button(format!("From the title screen   {}", self.prefs.key("play.title"))).on_hover_text("The game as players get it, here in a tab").clicked() {
                 self.play_from(PlayFrom::Title);
                 ui.close();
             }
-            if ui.button("On this map   F6").on_hover_text("On the map being worked on, where its view looks (right-click the map for an exact spot)").clicked() {
+            if ui.button(format!("On this map   {}", self.prefs.key("play.here"))).on_hover_text("On the map being worked on, where its view looks (right-click the map for an exact spot)").clicked() {
                 self.play_here();
                 ui.close();
             }
@@ -2231,7 +2242,10 @@ impl Shell {
                     .filter(|c| if typed_args { c.id == word } else { word.is_empty() || c.id.contains(&word) || c.title.to_lowercase().contains(&word) })
                     .map(|c| {
                         let params = if c.params.is_empty() { String::new() } else { format!(" <{}>", c.params.join("> <")) };
-                        (format!("{}{params}", c.title), format!("{}  {}", c.id, c.help), PaletteHit::Command(c.id, !c.params.is_empty()))
+                        // (With its shortcut as the creator has it.)
+                        let keys = self.prefs.key(c.id);
+                        let keys = if keys.is_empty() { keys } else { format!("{keys}  ") };
+                        (format!("{}{params}", c.title), format!("{}  {keys}{}", c.id, c.help), PaletteHit::Command(c.id, !c.params.is_empty()))
                     })
                     .collect()
             }
@@ -4201,10 +4215,10 @@ mod ui_tests {
         h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Plus);
         h.run_steps(2);
         assert!((h.state().prefs.scale - 1.1).abs() < 0.001 && (h.ctx.zoom_factor() - 1.1).abs() < 0.001, "{}", h.state().prefs.scale);
-        assert_eq!(h.state_mut().prefs.word(&["scale".into(), "900".into()]), "theme=dark scale=200%", "at most 200 %");
-        assert_eq!(h.state_mut().prefs.word(&["scale".into(), "150".into()]), "theme=dark scale=150%");
+        assert_eq!(h.state_mut().prefs.word(&["scale".into(), "900".into()]), "theme=dark scale=200% keys=0", "at most 200 %");
+        assert_eq!(h.state_mut().prefs.word(&["scale".into(), "150".into()]), "theme=dark scale=150% keys=0");
         h.run_steps(2);
-        h.get_by_label("Normal size").click();
+        h.get_by_label("Back to 100 %").click();
         // (egui takes a new zoom with the frame after it was asked for.)
         h.run_steps(3);
         assert!((h.ctx.zoom_factor() - 1.0).abs() < 0.001, "{} {}", h.state().prefs.scale, h.ctx.zoom_factor());
@@ -4214,6 +4228,66 @@ mod ui_tests {
         assert_eq!((s.theme.as_str(), s.ui_scale), ("dark", 1.25));
         let again = crate::prefs::Prefs::restored();
         assert!(again.theme == crate::prefs::Theme::Dark && again.scale == 1.25);
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn a_shortcut_given_on_the_preferences_works_at_once_and_clashes_are_asked() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-keys-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        shell.prefs.kept = true;
+        shell.show_tab(Tab::Prefs);
+        // (A tall window: every row of the sheet is in view.)
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 2800.0)).with_accessibility_check(false).build_ui_state(|ui, s: &mut Shell| s.ui(ui, None, 60.0), shell);
+        h.run();
+        let key = |h: &Harness<Shell>, id: &str| h.state().prefs.key(id);
+        let give = |h: &mut Harness<Shell>, key: egui::Key| {
+            h.get_by_label("Shortcut of Check the project").click();
+            h.run();
+            h.key_press_modifiers(egui::Modifiers::COMMAND, key);
+            h.run();
+        };
+        // Ctrl+K: Check the project, at once.
+        give(&mut h, egui::Key::K);
+        assert_eq!(key(&h, "check.problems"), "Ctrl+K", "{} {}", h.state().prefs.sheet.said, h.state().prefs.sheet.capturing());
+        assert!(!h.state().ws.problems.built);
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::K);
+        h.run();
+        assert!(h.state().ws.problems.built, "the new shortcut checks the project");
+        // Ctrl+S is Save all's: asked, and kept.
+        give(&mut h, egui::Key::S);
+        h.get_by_label("Ctrl+S is the shortcut of Save all.");
+        h.get_by_label("Keep").click();
+        h.run();
+        assert_eq!((key(&h, "check.problems"), key(&h, "file.save_all")), ("Ctrl+K".to_string(), "Ctrl+S".to_string()));
+        // Escape leaves it as it is.
+        h.get_by_label("Shortcut of Check the project").click();
+        h.run();
+        h.key_press(egui::Key::Escape);
+        h.run();
+        assert!(!h.state().prefs.sheet.capturing() && key(&h, "check.problems") == "Ctrl+K");
+        // Replaced: Save all has none after; kept in the editor's settings.
+        give(&mut h, egui::Key::S);
+        h.get_by_label("Replace").click();
+        h.run();
+        assert_eq!((key(&h, "check.problems"), key(&h, "file.save_all")), ("Ctrl+S".to_string(), String::new()));
+        let kept = editor_core::files::load_settings().shortcuts;
+        assert_eq!((kept.get("check.problems").map(String::as_str), kept.get("file.save_all").map(String::as_str)), (Some("Ctrl+S"), Some("")));
+        // The menus show it.
+        assert!(h.state_mut().palette_entries().is_empty());
+        h.state_mut().open_palette(PaletteKind::Commands, "check");
+        assert!(h.state_mut().palette_entries().iter().any(|(_, detail, _)| detail.contains("Ctrl+S")));
+        h.state_mut().palette.open = None;
+        // Save all reset: Check the project loses Ctrl+S.
+        h.get_by_label("Reset the shortcut of Save all").click();
+        h.run();
+        assert_eq!((key(&h, "check.problems"), key(&h, "file.save_all")), (String::new(), "Ctrl+S".to_string()));
+        // The script's words.
+        assert_eq!(h.state_mut().keys_word(&["set".into(), "check.problems".into(), "Ctrl+K".into()]), "[check.problems=Ctrl+K]");
+        assert_eq!(h.state_mut().keys_word(&["reset".into()]), "[]");
+        assert!(editor_core::files::load_settings().shortcuts.is_empty());
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

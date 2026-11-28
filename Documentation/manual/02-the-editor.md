@@ -79,6 +79,8 @@ Every map remembers where you were looking.
 
 ### Keys of the whole window
 
+These are the first shortcuts; each can be changed on the [Preferences](#preferences) page.
+
 | Key | Action |
 |---|---|
 | Ctrl+S | Save everything: maps, definitions, settings, scripts, painted pictures, translations |
@@ -100,7 +102,13 @@ every project and kept on this computer:
 
 - **Theme**: *Light*, *Dark* or *As the system* (light or dark as the computer is set).
 - **Size of everything**: from 75 % to 200 %. **Ctrl+Plus** and **Ctrl+Minus** make everything
-  larger or smaller anywhere in the editor, **Ctrl+0** (*Normal size*) puts it back to 100 %.
+  larger or smaller anywhere in the editor, **Ctrl+0** (*View › Normal size*) puts it back to 100 %.
+- **Shortcuts**: every command with its shortcut, searched by name or key. Click a shortcut,
+  then press the keys it should be (**Escape** leaves it as it is). Keys another command has
+  already are asked about: **Replace** (that command has none after) or **Keep**. *Reset* puts one
+  back, *Reset all* every one. The menus and the command palette show the shortcuts as you have
+  them, and they work at once. A map's tool keys (V, P, N…) and a text field's own keys stay
+  theirs; while you type in a field only shortcuts with Ctrl and the function keys count.
 - **Elsewhere**: the editor's other settings have pages of their own: the agent server's port and
   start on [AI agents](13-ai-agents.md), the Meshy account on *Generate art*, where packs come from
   on the [Library](11-asset-library.md) tab.

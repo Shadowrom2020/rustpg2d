@@ -1,6 +1,7 @@
 //! The editor's own settings as a page (*Edit › Preferences…*, script `tab prefs`): the theme,
-//! the size of everything; links to the pages that hold the editor's other settings (the agent
-//! server, the Meshy account, pack sources). Kept in the editor's settings (`editor.ron`), applied when the editor starts.
+//! the size of everything, the shortcuts of every command (`keys.rs`); links to the pages that
+//! hold the editor's other settings (the agent server, the Meshy account, pack sources). Kept in
+//! the editor's settings (`editor.ron`), applied when the editor starts.
 
 use eframe::egui;
 
@@ -72,11 +73,13 @@ pub struct Prefs {
     pub kept: bool,
     /// What was given to egui last.
     applied: Option<(Theme, f32)>,
+    /// Every command's shortcut, on the page.
+    pub sheet: crate::keys::KeySheet,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { theme: Theme::System, scale: 1.0, kept: false, applied: None }
+        Prefs { theme: Theme::System, scale: 1.0, kept: false, applied: None, sheet: Default::default() }
     }
 }
 
@@ -84,7 +87,7 @@ impl Prefs {
     /// As the editor's settings have them (the window's: changes are written back).
     pub fn restored() -> Prefs {
         let s = editor_core::files::load_settings();
-        Prefs { theme: Theme::named(&s.theme).unwrap_or(Theme::System), scale: clamp(s.ui_scale), kept: true, ..Default::default() }
+        Prefs { theme: Theme::named(&s.theme).unwrap_or(Theme::System), scale: clamp(s.ui_scale), kept: true, sheet: crate::keys::KeySheet::of(crate::keys::Keymap::of(&s.shortcuts)), ..Default::default() }
     }
 
     /// Writes them into the editor's settings (only the window's).
@@ -95,6 +98,7 @@ impl Prefs {
         let mut s = editor_core::files::load_settings();
         s.theme = self.theme.word().to_string();
         s.ui_scale = self.scale;
+        s.shortcuts = self.sheet.keys.changed().clone();
         editor_core::files::save_settings(&s);
     }
 
@@ -133,9 +137,23 @@ impl Prefs {
         self.set_scale(to);
     }
 
-    /// `theme=dark scale=125%` for scripts.
+    /// `theme=dark scale=125% keys=N` (N: shortcuts that aren't their default) for scripts.
     pub fn status(&self) -> String {
-        format!("theme={} scale={:.0}%", self.theme.word(), self.scale * 100.0)
+        format!("theme={} scale={:.0}% keys={}", self.theme.word(), self.scale * 100.0, self.sheet.keys.changed().len())
+    }
+
+    /// The shortcut of a command now, as text ("" = none).
+    pub fn key(&self, id: &str) -> String {
+        self.sheet.keys.text(id)
+    }
+
+    /// `keys …` (`KeySheet::word`), kept.
+    pub fn keys_word(&mut self, args: &[String]) -> String {
+        let said = self.sheet.word(args);
+        if std::mem::take(&mut self.sheet.changed) {
+            self.save();
+        }
+        said
     }
 
     /// `prefs theme dark|light|system`, `prefs scale N` (a percentage, or a factor up to 3).
@@ -182,13 +200,16 @@ impl Prefs {
                 if r.drag_stopped() || (r.changed() && !r.dragged()) {
                     self.set_scale(percent / 100.0);
                 }
-                if ui.button("Normal size").on_hover_text("100 %, as it was made (Ctrl+0)").clicked() {
+                if ui.button("Back to 100 %").on_hover_text(format!("100 %, as it was made ({})", self.key("view.zoom_reset"))).clicked() {
                     self.set_scale(1.0);
                 }
             });
             ui.end_row();
         });
-        ui.weak("Ctrl+Plus and Ctrl+Minus make everything larger or smaller anywhere in the editor.");
+        let (bigger, smaller) = (self.key("view.zoom_in"), self.key("view.zoom_out"));
+        if !bigger.is_empty() && !smaller.is_empty() {
+            ui.weak(format!("{bigger} and {smaller} make everything larger or smaller anywhere in the editor."));
+        }
         ui.add_space(10.0);
 
         ui.strong("Elsewhere");
@@ -205,6 +226,11 @@ impl Prefs {
                 ui.end_row();
             }
         });
+        ui.add_space(10.0);
+        self.sheet.show(ui);
+        if std::mem::take(&mut self.sheet.changed) {
+            self.save();
+        }
         want
     }
 }

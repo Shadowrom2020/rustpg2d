@@ -23,6 +23,7 @@ mod gallery;
 mod graphview;
 mod helpview;
 mod itemshop;
+mod keys;
 mod langpage;
 mod librarypage;
 mod artpage;
@@ -590,6 +591,8 @@ impl Studio {
                 "leave" => println!("[leave] {}", self.shell.leave_word(&cmd[1..])),
                 // The editor's own settings: `prefs theme dark|light|system`, `prefs scale N` (percent); alone it prints them.
                 "prefs" => println!("[prefs] {}", self.shell.prefs.word(&cmd[1..])),
+                // The shortcuts: `keys` = those changed, `keys set COMMAND SHORTCUT|-`, `keys reset [COMMAND]`.
+                "keys" => println!("[keys] {}", self.shell.keys_word(&cmd[1..])),
                 // The toasts that show (`toasts`), the newest's Undo pressed (`toasts undo`).
                 "toasts" => self.shell.toasts_word(&cmd[1..]).iter().for_each(|l| println!("[toasts] {l}")),
                 // Back and forward among the documents looked at (as Alt+Left / Alt+Right).

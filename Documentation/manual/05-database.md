@@ -606,7 +606,14 @@ magic), **World** (the day's length, the hour new games start at, factions, the 
 **Look & feel** (the UI skin, fonts, dialog portraits, emotions, facings), **Title & menus** (the
 title screen, the pause menu, the action bar), **Sound** (the game's own sounds, battle music),
 **Languages** ([Languages](12-languages.md)), **Scripts & plugins** (hooks and plugins) and
-**Publishing** ([Publishing](14-publishing.md)). What they hold:
+**Publishing** ([Publishing](14-publishing.md)).
+
+**Find a setting**: the search field at the top of every page (and *Settings › Find a setting*)
+finds a setting on any page by its name, by what its help says or by the group it is in, down to
+the fields inside a setting (the title screen's logo, the SRD's *Camp item*). Each hit says its page
+and group; a click (or **Enter** for the first) opens the page, unfolds the groups on the way,
+scrolls to the field and frames it for a moment. A setting for advanced use switches *Show all
+fields* on. What the pages hold:
 
 | Setting | |
 |---|---|

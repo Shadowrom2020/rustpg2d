@@ -377,7 +377,11 @@ fn field_label(ui: &mut egui::Ui, row: Row) -> (egui::Id, bool) {
 /// (`[label, help, about]`), and what `extra` adds at its end. Returns (changed in the body, what `extra` returned).
 fn group<R>(ui: &mut egui::Ui, salt: impl std::hash::Hash + std::fmt::Debug, [label, help, about]: [&str; 3], open: bool, extra: impl FnOnce(&mut egui::Ui) -> R, body: impl FnOnce(&mut egui::Ui) -> bool) -> (bool, R) {
     let id = ui.make_persistent_id(salt);
-    let (_, header, body) = CollapsingState::load_with_default_open(ui.ctx(), id, open)
+    let mut state = CollapsingState::load_with_default_open(ui.ctx(), id, open);
+    if crate::findsetting::group_open() {
+        state.set_open(true);
+    }
+    let (_, header, body) = state
         .show_header(ui, |ui| {
             let r = ui.label(label);
             if !help.is_empty() {
@@ -889,13 +893,19 @@ fn field_ui(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, map: &mut serde_json:
     // What still holds its default is shown dimmed: what was set stands out.
     let at_default = map.get(field.key).is_none_or(|v| *v == field.node.blank());
     let row = Row { site: &site, label: &label, help: &help, reset: !at_default };
-    let changed = ui.push_id(field.key, |ui| {
+    // (*Find a setting*: the groups on the way to the setting asked for open, the field is marked.)
+    let way = crate::findsetting::way(&site);
+    let drawn = ui.push_id(field.key, |ui| {
         if at_default {
             ui.visuals_mut().widgets.noninteractive.fg_stroke.color = ui.visuals().weak_text_color();
         }
         field_value_ui(ui, cx, field, row, map, depth)
-    })
-    .inner;
+    });
+    if way {
+        crate::findsetting::way_done();
+    }
+    crate::findsetting::mark(ui, &site, drawn.response.rect);
+    let changed = drawn.inner;
     if changed {
         cx.said.field(&label);
     }

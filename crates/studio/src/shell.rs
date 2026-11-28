@@ -409,6 +409,8 @@ pub struct Shell {
     pub publish: crate::publish::PublishPage,
     /// The title screen's preview on the *Title & menus* page.
     pub title_preview: crate::titlepreview::TitlePreview,
+    /// *Find a setting* at the top of the settings' pages.
+    pub find_setting: crate::findsetting::FindSetting,
     /// The Library tab.
     pub library: crate::librarypage::LibraryPage,
     pub art: crate::artpage::ArtPage,
@@ -551,7 +553,7 @@ impl Shell {
             dock.set_focused_node_and_surface(at.node_path());
         }
         let toasts = crate::toasts::Toasts::around(&ws);
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default() }
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default() }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -1458,6 +1460,13 @@ impl Shell {
                 self.show_tab(Tab::Script(file));
             }
             Target::Project => self.show_tab(Tab::Overview),
+            Target::Setting(pointer) => {
+                if let Some(hit) = editor_core::settingsfind::at(pointer) {
+                    crate::findsetting::want(hit);
+                    self.show_all |= hit.advanced;
+                    self.show_tab(Tab::Settings(hit.page));
+                }
+            }
         }
     }
 
@@ -1496,6 +1505,15 @@ impl Shell {
 
     /// Runs a command line and keeps its answer.
     pub fn run(&mut self, line: &str) -> Result<String, String> {
+        // (In the window *Find a setting* is the search at the top of the pages, filled in: the
+        // first page that has a hit.)
+        if let Some(words) = line.trim().strip_prefix("settings.find").filter(|w| w.is_empty() || w.starts_with(' ')) {
+            let said = self.ws.run_line(line)?;
+            self.find_setting.query = words.trim().to_string();
+            let page = self.ws.find_setting(words).first().map_or(editor_core::schema::PAGES[0].0, |h| h.page);
+            self.show_tab(Tab::Settings(page));
+            return Ok(said);
+        }
         // (In the window the clean-up is a list to tick, not a line of text.)
         if line.trim() == "assets.cleanup" {
             self.save_scripts();
@@ -1956,7 +1974,7 @@ impl Shell {
 
         let mut asks = Vec::new();
         {
-            let mut viewer = Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, clip: &mut self.clip, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks: &mut asks };
+            let mut viewer = Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, clip: &mut self.clip, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, find_setting: &mut self.find_setting, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks: &mut asks };
             // (A group of tabs one of which can't be closed, the Project browser's, shows no cross that does nothing.)
             let mut style = egui_dock::Style::from_egui(ui.style());
             style.buttons.close_all_tabs_disabled_color = egui::Color32::TRANSPARENT;
@@ -2429,6 +2447,7 @@ struct Viewer<'a> {
     names: &'a mut crate::namespage::NamesPage,
     publish: &'a mut crate::publish::PublishPage,
     title_preview: &'a mut crate::titlepreview::TitlePreview,
+    find_setting: &'a mut crate::findsetting::FindSetting,
     library: &'a mut crate::librarypage::LibraryPage,
     art: &'a mut crate::artpage::ArtPage,
     help: &'a mut crate::helpview::HelpView,
@@ -3266,6 +3285,10 @@ impl Viewer<'_> {
                 ui.checkbox(self.show_all, "Show all fields");
             });
         });
+        // *Find a setting*, on any page.
+        if let Some(hit) = self.find_setting.show(ui) {
+            self.asks.push(Ask::GoTo(Target::Setting(hit.pointer)));
+        }
         ui.separator();
         // The Languages page: the translations before the settings.
         if page == "Languages" {
@@ -3883,6 +3906,7 @@ impl Viewer<'_> {
                 self.asks.push(Ask::Open(Tab::Script(file)));
             }
             Target::Project => self.asks.push(Ask::Open(Tab::Overview)),
+            Target::Setting(_) => self.asks.push(Ask::GoTo(target.clone())),
         }
     }
 

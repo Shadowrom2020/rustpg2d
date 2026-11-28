@@ -25,6 +25,9 @@ pub enum Target {
     Zone(String, u32),
     /// Database › Project.
     Project,
+    /// A setting of the game (its JSON pointer in the settings, `/title/logo`): its page,
+    /// scrolled to it.
+    Setting(String),
 }
 
 impl Target {
@@ -42,6 +45,7 @@ impl Target {
             Target::Entity(m, uid) => format!("map {m}, entity uid {uid}"),
             Target::Zone(m, uid) => format!("map {m}, zone uid {uid}"),
             Target::Project => "project settings".into(),
+            Target::Setting(p) => format!("setting {p}"),
         }
     }
 }
@@ -56,6 +60,7 @@ pub enum What {
     Zone,
     Line,
     Project,
+    Setting,
 }
 
 impl What {
@@ -69,6 +74,7 @@ impl What {
             What::Zone => "zone",
             What::Line => "line",
             What::Project => "project",
+            What::Setting => "setting",
         }
     }
 }
@@ -291,6 +297,10 @@ impl Workspace {
         let db = &self.project.db;
         for m in &self.maps {
             out.push(Entry::new(What::Map, m.clone(), "map", Target::Map(m.clone())));
+        }
+        // The game's settings, on their pages (the fields inside them too).
+        for s in crate::settingsfind::all() {
+            out.push(Entry::new(What::Setting, s.label.clone(), s.place(), Target::Setting(s.pointer.clone())));
         }
         let kinds = [
             RefKind::VisualScript,

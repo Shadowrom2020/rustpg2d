@@ -555,6 +555,23 @@ pub const COMMANDS: &[Command] = &[
         },
     },
     Command {
+        id: "settings.find",
+        title: "Find a setting",
+        keys: "",
+        params: &["text…"],
+        help: "Finds the game's settings, on every page, by their name, their help or the group they are in.",
+        changes: false,
+        run: |ws, a| {
+            need_project(ws)?;
+            let hits = ws.find_setting(&a.join(" "));
+            let mut out = format!("{} setting(s)", hits.len());
+            for h in hits.iter().take(12) {
+                out += &format!("\n{} ({}) {}", h.label, h.place(), h.pointer);
+            }
+            Ok(out)
+        },
+    },
+    Command {
         id: "find.usages",
         title: "Find usages",
         keys: "",

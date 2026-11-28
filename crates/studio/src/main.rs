@@ -50,6 +50,7 @@ mod prefs;
 mod propshop;
 mod publish;
 mod titlepreview;
+mod findsetting;
 mod scene;
 mod scriptedit;
 mod setupwin;
@@ -281,6 +282,18 @@ impl Studio {
                 "help" => println!("[help] {}", self.shell.help_word(&cmd[1..])),
                 // The title screen's preview on the Title & menus page: `shown|hidden|held|waiting WxH rebuilt=N ms=M`.
                 "titlepreview" => println!("[titlepreview] {}", self.shell.title_preview.status()),
+                // *Find a setting*: `findsetting TEXT…` prints the hits (`K page pointer label`), `findsetting pick K`
+                // goes to one; alone: `-` or `SITE:waiting|marked` (the setting gone to).
+                "findsetting" if cmd.len() == 1 => println!("[findsetting] {}", findsetting::status()),
+                "findsetting" => match self.shell.find_setting.word(&cmd[1..]) {
+                    Ok((said, hit)) => {
+                        println!("[findsetting] {said}");
+                        if let Some(h) = hit {
+                            self.shell.go_to(&editor_core::search::Target::Setting(h.pointer));
+                        }
+                    }
+                    Err(e) => println!("[findsetting] failed: {e}"),
+                },
                 // Generate art: `art kind KIND`, `art id ID`, `art describe TEXT…`, `art for CHARACTER`, `art attack NAME`,
                 // `art extras A,B`, `art draw` (the cost confirmed), `art redo JOB PICTURE`, `art add JOB [ID]`.
                 "art" => println!("[art] {}", self.shell.art_word(&cmd[1..])),

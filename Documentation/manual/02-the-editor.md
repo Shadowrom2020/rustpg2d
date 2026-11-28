@@ -13,7 +13,8 @@ to bottom:
   project), *Edit* (undo, redo, rename, preferences), *View* (back, forward, the command palette,
   larger, smaller, reset layout), *Defs* (a new definition, duplicate, delete), *Packs* (share and
   install packs), *Meta* (tags, folders, favourites, notes), *Map* (open, new, resize, the events
-  graph, close), *Find* (go to anything, find usages), *Check* (check the project), *Assets*
+  graph, close), *Find* (go to anything, find usages), *Settings* (find a setting of the game),
+  *Check* (check the project), *Assets*
   (reload art and scripts, clean up unused files), *Agent* (the AI agent server), *Help* (the
   manual for what is in front) and **Play** (from the title screen, on this map, again). Every
   entry is also in the **command palette** (**Ctrl+Shift+P**): type a few letters of what you
@@ -160,7 +161,8 @@ were) or **Stay**.
 
 **Go to anything** (**Ctrl+P**, *Find › Go to anything*) opens a search box at the top of the
 window. It finds maps, definitions of every kind (by id and name), script functions, the named
-characters and objects and the zones of every map, and the lines of dialogs and choices. Letters
+characters and objects and the zones of every map, the lines of dialogs and choices, and the
+game's settings (by their names: a setting opens its page, as *Find a setting* does). Letters
 only need to come in order (`hpot` finds *health_potion*); exact ids and names come first. Arrow
 keys and **Enter** (or a click) go there: a map opens, a definition opens in its tab, a function
 opens in its script at its line, a character or zone is selected on its map, a dialog line

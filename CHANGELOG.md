@@ -119,8 +119,8 @@ tabs by the engine itself, so what you see is what players see.
   - **The events graph** (*Events graph* in a map's bar) shows the map's events in a tab of its
     own: who has events, their events in the event sheet's words (*Wait 0.4 s*), the script
     functions they run and the maps they lead to, with lines for what runs, raises, sets and
-    leads where. A click on a card goes where it is edited; *Only what is selected* and *Find*
-    narrow it.
+    leads where. A click on a card goes where it is edited; *Only what is selected* narrows it,
+    *Find* goes to the cards that have a text (Enter: the next).
 
 - **Events, scripts and cut-scenes**
   - **The event sheet:** wherever events are edited (a placed character, a zone, a map, a
@@ -129,12 +129,14 @@ tabs by the engine itself, so what you see is what players see.
     condition and action is one line that says what it does (*Elder: "Welcome, traveller."*,
     *Give 2 x Healing Potion*), opened in place to change it, dragged to another place, copied to
     another event, character or map from its menu. New actions come from a searched list in the
-    manual's groups, new events from the events that owner can get.
+    manual's groups, new events from a searched list of the events that can reach that owner (a
+    prop by what it is: a lock, a bed, a trap, something that breaks).
   - **Conversations:** a line of talk is written where it stands, who speaks and what is said;
     *+ Line* adds the next. A question shows its answers under it, and under each answer what it
     leads to: more lines, any actions, another question.
   - **Try it:** an event of a placed character, prop, zone or map has a *Try it* button: the game
-    starts beside the thing with the event raised, so you see at once what it does.
+    starts beside the thing with the event raised, so you see at once what it does (as in the
+    game, every event of the thing that waits for the same thing plays).
   - **Scripts in tabs** (*Story › Scripts*): a script file with its colours, line numbers and its
     functions as an outline. While you type it suggests script functions with what they do, your
     own functions, and inside a text the ids it can name (items with their names, maps, spawn
@@ -149,10 +151,10 @@ tabs by the engine itself, so what you see is what players see.
   - **The cut-scene timeline:** a cut-scene's tab starts with its timeline: tracks, cues as boxes
     in time, a playhead to drag. *Show its map* puts the map above it, showing where everyone is
     at that moment and what the camera frames; *Play from here* plays it from the playhead.
-    Moving a cue is one step to undo.
+    A character has one track. Moving a cue is one step to undo.
   - **Flags and variables** (*Story › Flags and variables*): every flag, variable and text
     variable of the game with how often it is set and read, marking the ones that are only ever
-    set or only ever read, with a note for each, every place one stands (a click goes there), and
+    set or only ever read (enabled plugins count), with a note for each, every place one stands (a click goes there), and
     a rename everywhere (definitions, maps and scripts) as one step.
 
 - **Definitions and their workshops**

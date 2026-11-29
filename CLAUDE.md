@@ -37,7 +37,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `RUSTPG2D_FOLDER_PROJECTS=1` for test runs. The script can use the window for real: `click X Y`,
   `click X Y ctrl`, `click X Y right` (menus), `hover X Y`, `drag X1 Y1 X2 Y2`, `wheel DY` (at the pointer), `type TEXT`, `press Enter|Escape|Tab|…`, `size W H`;
   controls by their name instead of coordinates (`labels.rs`: egui's accessibility tree of the running window, the names the UI tests use): `clickon LABEL… [#K] [ctrl|right]`, `hoveron LABEL… [#K]`
-  (exact name, else its start; a field over its row's label, a usable control over a greyed-out one; several: refused with their places, `#K` = the K-th in reading order), `where LABEL…` (`[where] X,Y WxH Role "name"` each), `labels [TEXT]` (the named controls on screen; only what shows, canvases' controls where they are drawn);
+  (exact name, else its start; a field over its row's label, a usable control over a greyed-out one; several: refused with their places, `#K` = the K-th in reading order), `where LABEL…` (`[where] X,Y WxH Role "name"` each), `labels [TEXT]` (the named controls on screen; only what shows, canvases' controls where they are drawn; a control covered by a window or modal at its middle is left out; a colour well is named by its row's label, a value's parts `<Label> red|green|blue|alpha` or `<Label> 1|2`, a translation's field `Translation of <text…>`, a World view card by its map's name; the `[world]` status adds `picked=MAP:ZONE|- cards=[MAP@X,Y …]`, a way is picked by `click X Y` on its line, a second quick click opens its map at its zone);
   `field KIND ID /POINTER VALUE` changes a field without the UI, `allfields on|off` = *Show all
   fields*, `setting /POINTER VALUE` changes one of the game's settings (tabs `settings:rules`,
   `settings:hero-party`…; the value is JSON: `setting /player "hero"`), the map view by tiles (a whole number is a tile's middle):
@@ -85,7 +85,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG2D_FIXED_STEP` makes the frames equal;
   the 0.35 runner needs a macroquad patched for it, see ROADMAP part 1).
 - **Environment:** `RUSTPG2D_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
-  containers); `RUSTPG2D_GFX_INFO=1` prints the adapter; `RUSTPG2D_VSYNC=0`;
+  containers); `RUSTPG2D_GFX_INFO=1` prints the adapter; `RUSTPG2D_PERF=1` in the editor also prints `[perf] play-test: project read N ms, game made N ms` and the first frames' times; `RUSTPG2D_VSYNC=0`;
   `RUSTPG2D_WAYLAND=1` (windows are X11 by default on Linux).
 
 ## Working with the user

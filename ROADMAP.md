@@ -3433,6 +3433,28 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   there is no window). Not seen: the Windows build (it can't be built here) and the window's icon
   (a `shot` shows no title bar).
 
+  **The second walkthrough (2026-11-29)** went through the workshops, events and scripts, the
+  library and packs, languages, the agent server with a real client, the World view, settings,
+  publishing and staying power on a fresh project and a copy of the example: no blocker, the first
+  walkthrough's mends hold, 60 fps with six maps open (1024 x 1024 among them), 185 steps undone
+  and redone, no growth of memory in a minute idle or in play. What it found was mended in three
+  batches. Decided while mending: *Send to library* asks when the library has an asset in another
+  version; pack installs and updates back up only what they touch (`packs::backup_touched`), and a
+  dropped asset is deleted only with the dropped ones that use it (`Retired.with`);
+  `export::runner_stops` is the one check of the runners, for the pre-flight and the export job;
+  a form's default for a field the file leaves out comes from the schema with
+  `LEFT_OUT_DEFAULTS` for what schemars leaves out (test
+  `a_field_left_out_shows_what_the_game_reads`); the event list is by owner and by what a prop is
+  (`events::TriggerPlace`); enabled plugins count on the Flags and variables page; *Add a window*
+  picks between the two walls the view shows; a tour's steps about the project's state untick when
+  their check fails again. Left open: *Try it* raises the event as the game does, so every event of
+  the thing waiting for it plays (one alone needs an engine function such as `Game::raise_one`:
+  the maintainer's word); a play-test's start takes about 2 s on the example, nearly all of it
+  `Assets::load` in `Game::new` (sharing the editor's loaded assets would need an engine API; the
+  Play tab says it is starting); the *Kind* choice inside an existing event still lists every
+  event; the game's slug of a name with brackets (`r-ust-pg2d-example`) stays, since players'
+  settings folders are named by it.
+
 ## 0.37.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on

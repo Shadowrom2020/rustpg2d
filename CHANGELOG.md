@@ -108,8 +108,9 @@ tabs by the engine itself, so what you see is what players see.
   - **The World view** (*World › World view*) shows every map as a card with the ways between
     them as arrows, and marks a way that leads nowhere and a map nothing leads to. A Transition
     zone drawn on one map and the next one drawn on another become each other's other side. The
-    cards stay where you put them, and their names no longer run into each other when zoomed
-    out.
+    cards stay where you put them (one let go on another moves to the nearest free place), and
+    their names no longer run into each other when zoomed out. A click on a way says which it
+    is, a double click opens its map at its zone.
   - **Structures are edited on a map of their own:** a structure's tab is the structure itself
     with every map tool (paint its ground, place and move things, build on it); its name,
     category and size are in the Inspector, and what you do is undone like anything else. Around
@@ -314,7 +315,7 @@ tabs by the engine itself, so what you see is what players see.
 
 - **Play-testing and test setup**
   - **Play inside the editor:** right-click a map, *Play from here*, and the game runs in the Play
-    tab with the hero on that tile (F5: from the title screen, F6: on the open map). The tab shows
+    tab with the hero on that tile (F5: from the title screen, F6: on the map in front, else the start map). The tab shows
     the whole game even when small: the shop, the character window and dialogs are scaled down to
     fit. Pause, single steps, a slower or faster clock; *Inspect* opens what is clicked in the
     running game; the **State** panel shows and changes its flags, variables, quests, party and

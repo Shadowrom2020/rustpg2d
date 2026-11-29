@@ -31099,6 +31099,11 @@
                 18181624628994741747,
             ],
         ),
+        "structure:market_trader_with_stall": (
+            defs: [
+                4440079908456775783,
+            ],
+        ),
         "structure:mill": (
             defs: [
                 6316820321062212253,

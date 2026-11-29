@@ -4177,7 +4177,11 @@ impl Viewer<'_> {
             ui.separator();
         }
         if kind == RefKind::Character {
-            self.figures.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
+            let figure = self.figures.entry(id.to_string()).or_default();
+            figure.show(ui, self.ws, self.rs, self.thumbs, id);
+            if let Some((map, uid)) = figure.go_to.take() {
+                self.asks.push(Ask::GoTo(Target::Entity(map, uid)));
+            }
             ui.separator();
         }
         if kind == RefKind::Model {

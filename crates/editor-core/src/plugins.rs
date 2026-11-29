@@ -99,17 +99,23 @@ impl Workspace {
         Ok(self.plugin_installed(done))
     }
 
-    /// Adds the plugin of a plugin file (`.r2dplugin`).
+    /// Adds the plugins of a file someone shared: a pack (`.r2dpack`, what a plugin is shared
+    /// as; a pack holding several adds each), or a plugin file of 0.35 (`.r2dplugin`).
     pub fn add_plugin_file(&mut self, file: &Path) -> Result<String, String> {
         let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
-        let (id, def, files) = plugins::unpack(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
-        if !plugins::valid_id(&id) {
+        let found = plugins::from_file(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
+        if let Some((id, ..)) = found.iter().find(|(id, ..)| !plugins::valid_id(id)) {
             return Err(format!("\"{id}\" is no plugin's id"));
         }
-        self.keep_plugin_aside(&id)?;
-        self.begin(&format!("Add the plugin {id}"));
-        let done = plugins::install(&mut self.project, &id, &def, &files).map_err(|e| format!("{e:#}"))?;
-        Ok(self.plugin_installed(done))
+        let ids: Vec<&str> = found.iter().map(|(id, ..)| id.as_str()).collect();
+        self.begin(&format!("Add the plugin {}", ids.join(", ")));
+        let mut said = Vec::new();
+        for (id, def, files) in &found {
+            self.keep_plugin_aside(id)?;
+            let done = plugins::install(&mut self.project, id, def, files).map_err(|e| format!("{e:#}"))?;
+            said.push(self.plugin_installed(done));
+        }
+        Ok(said.join("; "))
     }
 
     /// A plugin's folder copied under `editor/backup/<time>/plugins/` before it is replaced or
@@ -262,12 +268,17 @@ mod tests {
         assert!(kept, "its files are kept under editor/backup");
         assert!(ws.remove_plugin("calendar").is_err());
         // A plugin file brings one in too.
-        let file = dir.join("hard_mode.r2dplugin");
+        let file = dir.join("hard_mode.r2dpack");
         std::fs::write(&file, plugins::pack(&root.join("assets/starter_library"), "hard_mode").unwrap()).unwrap();
         let said = ws.add_plugin_file(&file).unwrap();
         assert!(said.ends_with("switched on"), "{said}");
         assert!(ws.plugins().iter().any(|p| p.id == "hard_mode" && p.def.is_ok()));
         assert!(ws.add_plugin_file(&dir.join("nothing.r2dplugin")).is_err());
+        // A pack without a plugin brings none.
+        let chest = dir.join("chest.r2dpack");
+        ws.make_def(rustpg2d_engine::refactor::RefKind::Prop, "Chest", None).unwrap();
+        std::fs::write(&chest, ws.make_pack(&rustpg2d_engine::packs::PackManifest::new("Chest"), &[(rustpg2d_engine::refactor::RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap().to_bytes().unwrap()).unwrap();
+        assert!(ws.add_plugin_file(&chest).unwrap_err().contains("holds no plugin"));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -237,7 +237,7 @@ jobs:
             dist/*.AppImage
             dist/*.flatpak
             dist/*.zip
-            dist/*.r2dlib
+            dist/rustpg2d-starter-library-*.r2dpack
             dist/index.ron
           retention-days: 30
 

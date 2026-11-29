@@ -117,14 +117,17 @@ can change lives here; nothing else is persisted.
 
 **Asset library** (`library.rs`): a project folder without maps at
 `~/.local/share/rustpg2d/library` (`RUSTPG2D_LIBRARY` overrides). The editor's starter set is the
-committed folder `assets/starter_library/`. Releases publish it as one file,
-`rustpg2d-starter-library-X.Y.Z.r2dlib` (`starter_pack.rs`: a zip of `starter.ron` = version and
-`FORMAT`, `history.ron` and `library/…`; written by `xtask dist`), which the editor installs beside
-the library (`starter/`, `crates/editor-core/src/starter.rs`: downloaded from the release and checked
-against its `SHA256SUMS`, or loaded from a file; only a pack of the editor's own `FORMAT` is read).
-Repository mode and development builds read the folder itself. The starter set is applied to a library when its `starter.stamp` (rules version + hash of the files) differs: new ids
-are added, images the new set only extends are replaced, and `starter.pending` is left for an editor to offer *Update asset library*
-(`starter_update.rs`): it compares the library with the starter set using
+committed folder `assets/starter_library/`. Releases publish it as a pack,
+`rustpg2d-starter-library-X.Y.Z.r2dpack` (`packs::starter_from_dir`: id `rustpg2d.starter`, its
+plugins and `history.ron`; written by `xtask dist` with the `index.ron` that offers it; 0.35's
+`.r2dlib`, `starter_pack.rs`, is still read as that pack). `crates/editor-core/src/starter.rs` finds
+it (`RUSTPG2D_STARTER_PACK`, the checkout's folder, an installed file beside the library, a
+development build's source folder; the Library tab downloads it from the release, checked against
+its `SHA256SUMS`). A new library is filled once by installing it as a pack; nothing comes into a
+library by itself afterwards (`library::open_library` only opens or makes an empty one). A library
+an editor before 0.36 filled (its `starter.stamp`) is recorded as having the starter pack installed
+(`packs::record_starter`), and the editor says once when it has a newer starter (`starter::news`).
+New and changed starter assets arrive as the pack's update (`starter_update.rs`): it compares the library with the starter set using
 `assets/starter_history.ron` (fingerprints of every definition, file and script
 function any starter set shipped, written by `cargo run -p rustpg2d-editor-core --example
 starter_history` from git; a test keeps it current), replaces untouched assets, asks about edited
@@ -133,8 +136,11 @@ and retired ones, and backs the library folder up first.
 **Packs** (`packs.rs`, 0.36) are the one file format shared work travels in: a `.r2dpack` is a zip
 of `pack.ron` (`PackManifest`: id, title, author, version, licence, what it needs), `assets/` (a
 `Bundle`: definitions, their files and script functions), `plugins/<id>/`, `previews/` and an
-optional `history.ron`; `Pack::from_bytes` also reads 0.35's asset packages, plugin files
-(`.r2dplugin`) and the starter library file as packs (`PackManifest::legacy`). A source (a web
+optional `history.ron`; a plugin shared alone (`Pack::of_plugin`) and the starter library are packs
+too, and `Pack::from_bytes` also reads 0.35's asset packages, plugin files (`.r2dplugin`) and the
+starter library file (`.r2dlib`) as packs (`PackManifest::legacy`); nothing writes those any more.
+The Library tab reads, compares and installs a pack on a thread (`editor-core/src/packjob.rs`, as
+`exportjob.rs` exports: a copy of the library, the changed one handed back). A source (a web
 address or a folder) offers packs through a `SourceIndex` with each pack's size and SHA-256. The
 editor's side is editor-core's `packs.rs`: installing into the library (record `packs.ron`, same
 ids kept, replaced or copied), updating a pack asset by asset over `starter_update::plan` /

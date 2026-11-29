@@ -109,3 +109,46 @@ fn minimal_save_loads_with_defaults() {
     assert!(text.contains(&format!("version: {SAVE_VERSION}")));
     assert_eq!(WorldState::from_ron(&text).unwrap().to_ron().unwrap(), text);
 }
+
+/// The three files 0.35 shared things in (an asset package, a plugin file, the starter library
+/// file) are read as packs: what they hold comes back, under a manifest made up from what the
+/// file says (`legacy`); written again, each is a pack of now.
+#[test]
+fn shared_files_of_0_35_0_are_read_as_packs() {
+    use rustpg2d_engine::packs::{kind_of, FileKind, Pack, STARTER_ID};
+    let read = |name: &str| std::fs::read(fixture(&format!("packs/{name}"))).unwrap();
+    // An asset package: the barrel, its picture, a script function.
+    let bytes = read("asset-package-0.35.0.r2dpack");
+    assert_eq!(kind_of(&bytes).unwrap(), FileKind::OldPackage);
+    let pack = Pack::from_bytes(&bytes).unwrap();
+    assert!(pack.manifest.legacy && pack.manifest.id == "barrels" && pack.manifest.title == "Barrels");
+    let barrel = pack.assets.db.prop("barrel").expect("the barrel");
+    assert_eq!((barrel.name.as_str(), barrel.sprite.sheet.as_str()), ("Barrel", "barrel_painted"));
+    assert!(pack.assets.files.contains_key("sprites/painted/barrel.png") && pack.assets.scripts.contains_key("barrel_knock"));
+    assert_eq!(pack.code(), ["script function barrel_knock"]);
+    // A plugin file: the plugin with its definition and script.
+    let bytes = read("plugin-0.35.0.r2dplugin");
+    assert_eq!(kind_of(&bytes).unwrap(), FileKind::OldPlugin);
+    let pack = Pack::from_bytes(&bytes).unwrap();
+    assert_eq!((pack.manifest.id.as_str(), pack.manifest.title.as_str(), pack.manifest.version.as_str(), pack.manifest.legacy), ("plugin.hard_mode", "Hard mode", "1.0", true));
+    assert_eq!(pack.plugins.len(), 1);
+    assert!(pack.plugins[0].files.iter().any(|(f, _)| f == "scripts/hard_mode.rhai"));
+    let (id, def, _) = rustpg2d_engine::plugins::from_file(&bytes).unwrap().remove(0);
+    assert_eq!((id.as_str(), def.name.as_str()), ("hard_mode", "Hard mode"));
+    // The starter library file: the starter pack, with its plugin and history.
+    let bytes = read("starter-0.35.0.r2dlib");
+    assert_eq!(kind_of(&bytes).unwrap(), FileKind::OldStarter);
+    let pack = Pack::from_bytes(&bytes).unwrap();
+    assert_eq!((pack.manifest.id.as_str(), pack.manifest.version.as_str(), pack.manifest.legacy), (STARTER_ID, "0.35.0-alpha.1", true));
+    assert!(pack.assets.db.prop("barrel").is_some() && pack.plugins.iter().any(|p| p.id == "hard_mode"));
+    assert!(pack.history.as_deref().is_some_and(|h| h.contains("prop:barrel")));
+    // Written again: packs of now, holding the same.
+    for name in ["asset-package-0.35.0.r2dpack", "plugin-0.35.0.r2dplugin", "starter-0.35.0.r2dlib"] {
+        let old = Pack::from_bytes(&read(name)).unwrap();
+        let now = old.to_bytes().unwrap();
+        assert_eq!(kind_of(&now).unwrap(), FileKind::Pack, "{name}");
+        let back = Pack::from_bytes(&now).unwrap();
+        assert!(!back.manifest.legacy && back.manifest.id == old.manifest.id, "{name}");
+        assert!(back.assets.db == old.assets.db && back.assets.files == old.assets.files && back.plugins == old.plugins && back.history == old.history, "{name}");
+    }
+}

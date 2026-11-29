@@ -31,17 +31,18 @@ R(ust)PG2D yourself instead, see *Building from source* in the [README](../../RE
 
 The ready-made assets (ground materials, props, characters with their 3D models, items, sounds,
 music, structures and fonts: everything the example game is made of, and more) are a download of
-their own, `rustpg2d-starter-library-X.Y.Z.r2dlib` on the same releases page, about 40 MB. The
+their own, the pack `rustpg2d-starter-library-X.Y.Z.r2dpack` on the same releases page, about 40 MB
+(0.35 published it as a `.r2dlib` file, which is read too). The
 editor installs it as a [pack](11-asset-library.md#packs): the Library tab's *Packs and sources*
 offers **Download it** (it fetches the file of the editor's own version, checks it against the
 release's `SHA256SUMS` and shows what it brings before installing) or **Take the one this editor
 has** (one found beside the editor, or a file you downloaded, e.g. for a computer without
-internet). The editor reads only a starter library made for its own version line: an editor
-refuses one of another format and says which version it is for. Its assets go into your
-[asset library](11-asset-library.md). When the editor has a starter library of its own (beside it,
-or one you installed) and your asset library is still empty, the first start fills the library
+internet). A pack made for a newer R(ust)PG2D is refused with the version it needs. Its assets go
+into your [asset library](11-asset-library.md). When the editor has a starter library of its own
+(beside it, or one you installed) and your asset library is new, the first start fills the library
 from it: that is the starter pack installed, and the Library tab lists it as such (*came with the
-editor*), with its update once the editor brings a newer one.
+editor*). Later, nothing comes into the library by itself: when the editor brings a newer starter
+library it says so once, and the Library tab shows its update before anything changes.
 
 ### Where your things are kept
 

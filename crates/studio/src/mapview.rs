@@ -2133,9 +2133,21 @@ impl MapView {
         let (Some(at), Some(world)) = (at, world) else { return };
         let tile = tile_of(world);
         let add = mods.shift || mods.command;
-        // A definition dragged out of the Project browser is put down where it is let go.
-        if let Some(dropped) = resp.dnd_release_payload::<(RefKind, String)>() {
+        // A definition dragged out of the Project browser is put down where it is let go; an
+        // asset of the Library tab comes into the project first (with what it needs), the same step.
+        let from_library = resp.dnd_release_payload::<crate::librarypage::FromLibrary>().map(|d| (d.0, d.1.clone()));
+        if let Some(dropped) = resp.dnd_release_payload::<(RefKind, String)>().map(|d| (d.0, d.1.clone())).or(from_library.clone()) {
             p.ws.open_map(name);
+            if from_library.is_some() {
+                if !editor_core::library::placeable(dropped.0) {
+                    p.ws.set_status(format!("A {} isn't put on a map: drag it onto the Project browser to bring it in", dropped.0.label().to_lowercase()));
+                    return;
+                }
+                if let Err(e) = p.ws.bring_from_library(dropped.0, &dropped.1, &format!("Place {} from the library", dropped.1)) {
+                    p.ws.set_status(e);
+                    return;
+                }
+            }
             let (kind, id) = (dropped.0, dropped.1.as_str());
             let r = match kind {
                 RefKind::Structure => p.ws.place_structure(id, tile).map(|made| self.sel = made.into_iter().map(Selection::Entity).collect()),

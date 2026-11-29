@@ -6,9 +6,11 @@ once, use it in every game.
 
 ## What's in it
 
-The library is filled from the **starter asset library**, a download of its own for each version
+The library is filled from the **starter asset library**, a pack of its own for each version
 ([Getting started › The starter asset library](01-getting-started.md#the-starter-asset-library)):
-when you install it, or the first time the editor opens the library with it installed. The
+the first time the editor opens a new, empty library it installs the starter library it has into
+it, as it installs any pack; with none at hand the library starts empty and the Library tab offers it
+([Updating the library](#updating-the-library)). The
 **starter set** holds all of the example
 game's art (the village's buildings and some 60 props, its villagers, children and animals in both
 sexes, goods, recipes, sounds and music, structures, its ground materials and scatter sets) plus the
@@ -33,15 +35,17 @@ Korean; the forms differ in how some characters are drawn), and three UI skins: 
 example's), **Stone** and **Classic** (the built-in look, to copy) ([Definitions › UI
 skins](05-database.md#ui-skins)).
 
-When a newer starter library (installed with a newer editor) brings more assets, the library adds
-the ones it doesn't have yet the next time it's opened. Changed assets (redrawn art, new animations,
-better values) wait for you:
+Nothing comes into the library by itself afterwards: a newer editor's starter library brings its
+new and changed assets (more assets, redrawn art, new animations, better values) only as an update
+you look at first.
 
 ### Updating the library
 
 The starter library is a **pack** like any other ([Packs](#packs)). When the editor filled your
-library from it (the first start, or any library it was ever applied to), it is listed there as the
-installed *Starter asset library*, *came with the editor*; when the editor carries a newer one,
+library from it (a new library, or a library an editor before 0.36 filled: it is recognised as it is,
+nothing in it is touched), it is listed there as the installed *Starter asset library*, *came with the
+editor*. When the editor carries a newer one, it **says so once** (a line in the status bar and a
+toast, not a window: *This editor has the starter library X; your asset library has Y…*), and
 **Update to X (this editor has it)** shows it as an update. A library without it offers it (*Take
 the one this editor has*, or *Download it*: the file of this editor's version, checked against the
 release's checksums), and afterwards a newer version of it like any newer pack. What a newer version would do is shown before
@@ -70,18 +74,36 @@ How it tells your edits from older versions: the library keeps what each version
 you.
 
 The library lives in `~/.local/share/rustpg2d/library` (Windows: `%LOCALAPPDATA%\rustpg2d\library`;
-macOS: `~/Library/Application Support/rustpg2d/library`). `RUSTPG2D_LIBRARY` moves it. The installed
-starter asset library is the file `starter/starter-library.r2dlib` beside it.
+macOS: `~/Library/Application Support/rustpg2d/library`). `RUSTPG2D_LIBRARY` moves it. An installed
+starter library file is `starter/starter-library.r2dpack` beside it (0.35's
+`starter/starter-library.r2dlib` is read too).
 
 ## Taking assets into a project
 
 The **Library tab** (*Asset library* under *Game* in the Project browser) shows what the library
-holds, by kind with how many of each (*All*, *Characters*, *Items*…), searched, with pictures; what
-the project has already is marked (a click opens the project's one). Tick what you want and **Add N
-to the project**: they come with **everything they need** (their sprite sheets, ammunition, keys,
-sounds, models and script functions), as one step of the history. Assets already in the project
-with identical content are reused; an id or file name taken by something different gets a `_2`
-suffix, and all references follow.
+holds with a **picture** of each (an item's icon, a prop's picture, a character standing, a ground
+material, a structure; only what is on screen is drawn), by kind with how many of each (*All*,
+*Characters*, *Items*…), searched (names, ids and tags), with the pack each came from; what the
+project has already is marked (a click opens the project's one). Three **filters** narrow it:
+**Pack** (a pack installed, or *Your own*: what you sent from a project), **Licence** (as the packs
+say) and **Tag** (the packs' tags and your own); *Any* shows everything again.
+
+A click on an asset's picture **looks at it closely** beside the list: a large picture (a character
+or a model turns, a sound can be played), the pack it is from with its version, author,
+**licence** and **credit line**, its tags, what comes along with it (pictures, sounds, models, what
+it uses, script functions) and *Add it to the project*. Tags of your own go on there (*Add the tag*;
+or on everything ticked: *Tag them*) and come off with *TAG (take off)*; they are kept in the
+library's `editor/meta.ron`.
+
+Tick what you want and **Add N to the project**: they come with **everything they need** (their
+sprite sheets, ammunition, keys, sounds, models and script functions), as one step of the history.
+Assets already in the project with identical content are reused; an id or file name taken by
+something different gets a `_2` suffix, and all references follow.
+
+**Drag a picture onto a map** to put a character, prop, item or structure there: it comes into the
+project with what it needs and stands where it was let go, as one step (an undo takes both back);
+one the project has already is placed as the project's. Dragged onto the **Project browser**, any
+asset comes into the project with what it needs.
 
 A single asset also comes in from *New…* (*as one of the asset library*), and a problem about
 something missing offers *Take it from the library* when the library has it.
@@ -103,6 +125,10 @@ A **pack** (`.r2dpack`) is the one way to share assets with other creators: a fi
 version, who made it, a licence and a credit line, pictures of what it holds, and its assets,
 script functions and plugins. The Library tab's **Packs and sources** side:
 
+- Reading a pack, comparing it with the library, installing and updating it happen **beside the
+  window**: the page says the step (*Reading the pack*, *Comparing it with the library*, *Writing
+  what it brings*, a download's progress) and stays usable; **Stop** ends it before it writes (from
+  then on it finishes, so nothing is left half-written).
 - **A pack file** (*From a file…*, or dropped on the window) or one from a source is **shown before
   anything is installed**: what it holds, what in it runs (script functions, plugins), how much is
   new to the library, there as it is, or there under the same id but different, and for those the
@@ -125,15 +151,18 @@ AI agents do the same with `pack_list`, `pack_look`, `pack_install`, `pack_share
 
 An asset taken from a pack remembers it, and the Publishing page lists the packs in the game with
 their licences and credit lines, to put into the game's credits ([Publishing](14-publishing.md)).
-Asset packages, plugin files and starter library files of 0.35 are read as packs too.
+
+There is one file kind: a plugin shared on its own and the starter library are packs too (the
+release's `rustpg2d-starter-library-X.Y.Z.r2dpack`). The files of 0.35, asset packages
+(`.r2dpack`), plugin files (`.r2dplugin`) and starter library files (`.r2dlib`), are read as packs;
+nothing writes them any more.
 
 ## Plugins
 
 The library also keeps **plugins** (its `plugins/` folder): add-ons a project uses without copying
 them in ([Plugins](18-plugins.md)). The *Scripts & plugins* page adds them to a project. The starter library brings four: a calendar,
 hard mode, a minimap and damage-number styles ([The starter plugins](18-plugins.md#the-starter-plugins)).
-A newer starter set updates the library's copies of them unless you changed one without raising
-its version.
+A newer starter library's update brings newer versions of them with it.
 
 ## The SRD 5.1 data
 

@@ -86,12 +86,13 @@ runs:
         RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_STUDIO_SCRIPT="wait 2; map.open village; wait 1; status; quit" timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" \
           squashfs-root/AppRun "$RUNNER_TEMP/example" 2>&1 | tee editor-map.log
         grep -q '^\[status\] .* focus=map:village map=village ' editor-map.log
-        # The starter asset library: a download of its own, which the packaged editor reads as a pack.
-        starter=$(ls "$GITHUB_WORKSPACE"/dist/rustpg2d-starter-library-*.r2dlib)
+        # The starter asset library: a download of its own, a pack the packaged editor reads (beside
+        # the window: `packs wait` until it is read).
+        starter=$(ls "$GITHUB_WORKSPACE"/dist/rustpg2d-starter-library-*.r2dpack)
         # (Through a file: grep -q stops reading early, and pipefail fails on unzip's broken pipe.)
         unzip -l "$starter" > starter-files.txt
-        grep -q ' starter.ron$' starter-files.txt
-        RUSTPG2D_STUDIO_SCRIPT="wait 2; packs file $starter; quit" timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" \
+        grep -q ' pack.ron$' starter-files.txt
+        RUSTPG2D_STUDIO_SCRIPT="wait 2; packs file $starter; packs wait; quit" timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" \
           squashfs-root/AppRun 2>&1 | tee starter.log
         grep -qE '^\[packs\] .*pending=Starter_asset_library [0-9A-Za-z.+-]+ [0-9]+/[0-9]+/[0-9]+ ' starter.log
         # Beside it the index that makes the release's downloads a source of packs (the editors' official one).

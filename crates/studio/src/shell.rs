@@ -1195,6 +1195,14 @@ impl Shell {
                 Ok(format!("{} {}", t.name(), if word == "pin" { "pinned" } else { "unpinned" }))
             }
             ("closeothers", Some(t)) => Ok(format!("closed {}", self.close_others(t))),
+            // (`above TAB BESIDE`: TAB above BESIDE, both in view: a drag from one to the other.)
+            ("above", Some(t)) => match args.get(1).and_then(|b| self.tab_named(b)) {
+                Some(beside) => {
+                    self.show_above(t.clone(), &beside);
+                    Ok(format!("{} above {}", t.name(), beside.name()))
+                }
+                None => Err("above TAB BESIDE".into()),
+            },
             (_, None) if word != "windows" => Err(format!("no tab '{name}'")),
             ("windows", _) => Ok(String::new()),
             _ => Err(format!("{} isn't in a window of its own", name)),
@@ -2721,6 +2729,12 @@ impl Shell {
             }
         }
         self.library.send_ui(&ctx, &mut self.ws);
+        // The editor has a newer starter library than the asset library: said once, a line.
+        self.ws.lib.check_news();
+        if let Some(line) = self.ws.lib.news.take() {
+            crate::toasts::say(line.clone());
+            self.ws.set_status(line);
+        }
         self.palette_ui(&ctx);
         if let Some(crate::toasts::Want::Undo) = self.toasts.show(&ctx, &self.ws) {
             let _ = self.run("edit.undo");
@@ -3545,7 +3559,7 @@ impl egui_dock::TabViewer for Viewer<'_> {
             Tab::Map(m) => self.map(ui, m),
             Tab::Script(f) => self.script(ui, f),
             Tab::Library => {
-                if let Some((kind, id)) = self.library.show(ui, self.ws) {
+                if let Some((kind, id)) = self.library.show(ui, self.ws, self.rs) {
                     self.asks.push(Ask::Open(Tab::Def(kind, id)));
                 }
             }
@@ -3744,6 +3758,26 @@ impl Viewer<'_> {
                     crate::tourpanel::mark(ui, &name, group_header.header_response.rect);
                 }
             }
+        }
+        self.library_drop(ui);
+    }
+
+    /// An asset dragged from the Library tab onto the Project browser comes into the project
+    /// with what it needs (one step); the browser is framed while one is carried over it.
+    fn library_drop(&mut self, ui: &mut egui::Ui) {
+        let zone = ui.interact(ui.max_rect(), egui::Id::unique("library drop"), egui::Sense::hover());
+        if zone.dnd_hover_payload::<crate::librarypage::FromLibrary>().is_some() {
+            ui.painter().rect_stroke(zone.rect.shrink(2.0), 4.0, egui::Stroke::new(2.0, crate::prefs::ok_color(ui)), egui::StrokeKind::Inside);
+        }
+        let Some(d) = zone.dnd_release_payload::<crate::librarypage::FromLibrary>() else { return };
+        match self.ws.bring_from_library(d.0, &d.1, &format!("Add {} from the library", d.1)) {
+            Ok(true) => {
+                let said = format!("Added the {} {} from the library, with what it needs", lower(d.0.label()), d.1);
+                crate::toasts::say(said.clone());
+                self.ws.set_status(said);
+            }
+            Ok(false) => self.ws.set_status(format!("The project has the {} {} already", lower(d.0.label()), d.1)),
+            Err(e) => crate::toasts::refuse(format!("Not added: {e}")),
         }
     }
 

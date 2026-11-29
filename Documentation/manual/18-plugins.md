@@ -11,7 +11,8 @@ replaces the old one, keeping your settings.
 The **Scripts & plugins** page (under *Game* in the Project browser) lists the project's plugins at
 its top, in the order the game loads them.
 
-- **Add a plugin**: *From a file…* adds a `.r2dplugin` file someone shared; below it the plugins of
+- **Add a plugin**: *From a file…* adds the plugins of a pack someone shared (`.r2dpack`), or a
+  plugin file of 0.35 (`.r2dplugin`); below it the plugins of
   your asset library are offered (*Add*, or *Update to …* when the library has a newer version). A
   plugin the project already has is replaced when the new one has the same or a newer version; an
   older one is refused (remove the plugin first to go back).
@@ -109,7 +110,8 @@ The example game uses the Calendar and the Minimap.
 
 A plugin travels in a **pack** ([The asset library › Packs](11-asset-library.md#packs)): a pack
 holds plugins beside its assets (the command `packs.share FOLDER TITLE VERSION … plugin:ID`), and
-installing it puts them into your asset library, where every project is offered them. A
-`.r2dplugin` file (the `data.pack` format with the folder's files under `<id>/`, as 0.35 wrote
-them) is added with *From a file…*. Raise `version` when you change a plugin, so projects
+installing it puts them into your asset library, where every project is offered them. A pack
+holding only a plugin (tagged `plugin`, its id `plugin.<id>`: what a plugin shared on its own is
+now) and a `.r2dplugin` file of 0.35 (the `data.pack` format with the folder's files under `<id>/`)
+are both added with *From a file…* too. Raise `version` when you change a plugin, so projects
 that have it can update.

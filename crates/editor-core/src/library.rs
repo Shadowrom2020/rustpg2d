@@ -4,6 +4,7 @@
 use anyhow::{Context, Result};
 use rustpg2d_engine::library::{self, AssetRef, Bundle};
 use rustpg2d_engine::project::Project;
+use rustpg2d_engine::refactor::RefKind;
 
 use crate::workspace::Workspace;
 
@@ -14,6 +15,11 @@ pub struct LibState {
     pub error: Option<String>,
     /// The library changed: whoever shows its pictures loads them again.
     pub tex_dirty: bool,
+    /// Said once, then taken by the window: the editor has a newer starter library than the
+    /// library has installed (`crate::starter::news`).
+    pub news: Option<String>,
+    /// [`LibState::check_news`] looked already.
+    news_checked: bool,
 }
 
 impl LibState {
@@ -24,10 +30,25 @@ impl LibState {
         let dir = library::library_dir();
         match crate::starter::open_library(&dir) {
             Ok(p) => {
+                if self.news.is_none() {
+                    self.news = crate::starter::news(&p.root);
+                }
+                self.news_checked = true;
                 self.lib = Some(p);
                 self.tex_dirty = true;
             }
             Err(e) => self.error = Some(format!("Cannot open the asset library at {}: {e:#}", library::library_dir().display())),
+        }
+    }
+
+    /// Once a session, without opening the library: whether the editor has a newer starter
+    /// library than the one the library has installed ([`LibState::news`] then says so).
+    pub fn check_news(&mut self) {
+        if !std::mem::replace(&mut self.news_checked, true) && self.news.is_none() {
+            let dir = library::library_dir();
+            if dir.join(crate::packs::RECORD).is_file() {
+                self.news = crate::starter::news(&dir);
+            }
         }
     }
 }
@@ -64,6 +85,170 @@ pub const BASICS: [(rustpg2d_engine::refactor::RefKind, &str); 25] = {
         (Prop, "boulder"),
     ]
 };
+
+/// One asset of the library as the Library tab lists and filters it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LibAsset {
+    pub kind: RefKind,
+    pub id: String,
+    pub name: String,
+    /// The pack whose work it is (id and title); `None`: the creator's own (sent from a project).
+    pub pack: Option<(String, String)>,
+    /// Its pack's licence ("" = none said, or the creator's own).
+    pub licence: String,
+    /// Its pack's tags and the creator's own, in the alphabet's order.
+    pub tags: Vec<String>,
+}
+
+/// An asset of the library looked at closely: where it is from, under which licence, what
+/// comes along when it is added.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LibDetail {
+    pub asset: LibAsset,
+    /// Its pack's manifest (`None`: the creator's own).
+    pub pack: Option<rustpg2d_engine::packs::PackManifest>,
+    /// The creator's own tags (the others are the pack's).
+    pub own_tags: Vec<String>,
+    /// What comes into a project with it (pictures, sounds, models, what it uses).
+    pub needs: Vec<AssetRef>,
+    /// The script functions that come along.
+    pub functions: Vec<String>,
+    /// The project has it (under the same id).
+    pub in_project: bool,
+}
+
+/// The kinds whose assets can stand on a map (dragged from the Library tab onto one).
+pub fn placeable(kind: RefKind) -> bool {
+    matches!(kind, RefKind::Character | RefKind::Prop | RefKind::Item | RefKind::Structure)
+}
+
+impl Workspace {
+    /// Everything the library holds, by kind (in [`library::KINDS`]' order) and name, with the
+    /// pack each is the work of, its licence and tags (the packs' and the creator's own).
+    pub fn library_assets(&mut self) -> Vec<LibAsset> {
+        self.lib.ensure_loaded();
+        let Some(lib) = self.lib.lib.as_ref() else { return Vec::new() };
+        let installed = crate::packs::installed_at(&lib.root);
+        let meta = crate::meta::Meta::load(&lib.root);
+        // (Which packs brought each id: most were brought by one.)
+        let mut claims: std::collections::HashMap<(&str, &str), Vec<usize>> = std::collections::HashMap::new();
+        for (k, p) in installed.iter().enumerate() {
+            for (kind, id) in &p.assets {
+                claims.entry((kind.as_str(), id.as_str())).or_default().push(k);
+            }
+        }
+        let mut out = Vec::new();
+        for kind in library::KINDS {
+            for (id, name) in crate::defs::list(&lib.db, kind) {
+                let pack = match claims.get(&(kind.name(), id.as_str())).map(Vec::as_slice) {
+                    None | Some([]) => None,
+                    Some([one]) => installed.get(*one),
+                    Some(_) => crate::packs::owner_of(&installed, &lib.db, &lib.root, &(kind, id.clone())),
+                };
+                let mut tags: Vec<String> = pack.map(|p| p.manifest.tags.clone()).unwrap_or_default();
+                tags.extend(meta.of(kind, &id).map(|m| m.tags.clone()).unwrap_or_default());
+                tags.sort_by_key(|t| t.to_lowercase());
+                tags.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+                out.push(LibAsset { kind, name, pack: pack.map(|p| (p.manifest.id.clone(), p.manifest.title.clone())), licence: pack.map(|p| p.manifest.licence.clone()).unwrap_or_default(), tags, id });
+            }
+        }
+        out
+    }
+
+    /// One asset of the library looked at closely (`None`: the library has none such).
+    pub fn library_detail(&mut self, kind: RefKind, id: &str) -> Option<LibDetail> {
+        let asset = self.library_assets().into_iter().find(|a| a.kind == kind && a.id == id)?;
+        let lib = self.lib.lib.as_ref()?;
+        let pack = asset.pack.as_ref().and_then(|(pid, _)| crate::packs::installed_at(&lib.root).into_iter().find(|p| p.manifest.id == *pid)).map(|p| p.manifest);
+        let own_tags = crate::meta::Meta::load(&lib.root).of(kind, id).map(|m| m.tags.clone()).unwrap_or_default();
+        let bundle = Bundle::collect_with_needed_scripts(&lib.db, &lib.root, rustpg2d_engine::project::TILE_SIZE, "", &[(kind, id.to_string())]).ok();
+        let needs = bundle.as_ref().map(|b| library::all_assets(&b.db).into_iter().filter(|a| !(a.0 == kind && a.1 == id)).collect()).unwrap_or_default();
+        let functions = bundle.map(|b| b.scripts.keys().cloned().collect()).unwrap_or_default();
+        Some(LibDetail { in_project: self.project.db.has(kind, id), asset, pack, own_tags, needs, functions })
+    }
+
+    /// The creator's own tag `tag` put on (`on`) or taken off `assets` of the library (kept in
+    /// the library's `editor/meta.ron`; the packs' own tags come with them and stay).
+    pub fn library_tag(&mut self, assets: &[AssetRef], tag: &str, on: bool) -> Result<(), String> {
+        let tag = tag.trim();
+        if tag.is_empty() {
+            return Err("a tag needs a word".into());
+        }
+        self.lib.ensure_loaded();
+        let lib = self.lib.lib.as_ref().ok_or("the asset library isn't available")?;
+        let mut meta = crate::meta::Meta::load(&lib.root);
+        for (kind, id) in assets {
+            let m = meta.assets.entry(crate::meta::Meta::key(*kind, id)).or_default();
+            m.tags.retain(|t| !t.eq_ignore_ascii_case(tag));
+            if on {
+                m.tags.push(tag.to_string());
+            }
+        }
+        let db = &lib.db;
+        meta.save(&lib.root, |key| key.split_once(':').and_then(|(k, id)| Some((RefKind::parse(k)?, id))).is_some_and(|(k, id)| db.has(k, id))).map_err(|e| format!("{e:#}"))?;
+        self.lib.tex_dirty = true;
+        Ok(())
+    }
+
+    /// An asset dragged from the library onto the project (a map, the Project browser): the
+    /// project's own when it has one under that id, else brought in with what it needs (as
+    /// *Add to the project* does). `step` names the step it is part of. Returns whether it was
+    /// brought in.
+    pub fn bring_from_library(&mut self, kind: RefKind, id: &str, step: &str) -> Result<bool, String> {
+        if self.project.db.has(kind, id) {
+            return Ok(false);
+        }
+        self.lib.ensure_loaded();
+        if !self.lib.lib.as_ref().is_some_and(|l| l.db.has(kind, id)) {
+            return Err(format!("the asset library has no {} \"{id}\"", kind.label().to_lowercase()));
+        }
+        self.begin(step);
+        self.library_to_project(&[(kind, id.to_string())]).map_err(|e| format!("{e:#}"))?;
+        self.refresh_refs();
+        self.stale = true;
+        Ok(true)
+    }
+
+    /// The whole library as a workspace of its own to draw pictures of its assets from: nothing
+    /// is loaded at first; the sheets and ground materials are read when one is first shown
+    /// ([`Workspace::picture_ready`]). Nothing is written.
+    pub fn library_pictures(&mut self) -> Option<Workspace> {
+        self.lib.ensure_loaded();
+        let lib = self.lib.lib.as_ref()?;
+        let project = Project { root: lib.root.clone(), config: lib.config.clone(), db: lib.db.clone() };
+        Some(Workspace::with_project(project, false, self.gpu))
+    }
+
+    /// Reads what the picture of `kind` `id` is drawn from when it isn't loaded yet (a sheet, a
+    /// ground material's texture): for [`Workspace::library_pictures`]. False when its picture
+    /// needs more (a figure's model, a structure: [`Workspace::library_look`]).
+    pub fn picture_ready(&mut self, kind: RefKind, id: &str) -> bool {
+        let db = &self.project.db;
+        let sheet = match kind {
+            RefKind::Item => db.item(id).map(|d| d.icon.sheet.clone()),
+            RefKind::Spell => db.spell(id).map(|d| d.icon.sheet.clone()),
+            RefKind::Prop => db.prop(id).map(|p| if p.sprite.sheet.is_empty() { p.states.first().map(|s| s.sprite.sheet.clone()).unwrap_or_default() } else { p.sprite.sheet.clone() }),
+            RefKind::Sheet => Some(id.to_string()),
+            RefKind::Material => {
+                // (Read here rather than with `Assets::load_material`, which counts as the art
+                // loaded anew: every picture shown would be made again.)
+                if let Some(def) = db.material(id).filter(|d| !d.texture.is_empty() && !self.assets.materials.contains_key(id)) {
+                    let image = std::fs::read(self.project.path(&def.texture)).ok().and_then(|b| gfx::texture::Image::from_file_with_format(&b, None).ok());
+                    if let Some(image) = image {
+                        self.assets.material_frames.insert(id.to_string(), def.frames.max(1) as u32);
+                        self.assets.materials.insert(id.to_string(), image);
+                    }
+                }
+                return true;
+            }
+            _ => return false,
+        };
+        if let Some(def) = sheet.filter(|s| !s.is_empty() && !self.assets.sheets.contains_key(s)).and_then(|s| self.project.db.sheet(&s).cloned()) {
+            self.assets.load_sheet(&self.project, &def);
+        }
+        true
+    }
+}
 
 impl Workspace {
     /// Adds library assets (with their dependencies) to the project.
@@ -272,5 +457,58 @@ impl Workspace {
             self.db.script_text = std::fs::read_to_string(&path).unwrap_or_default();
             self.db.script_saved = self.db.script_text.clone();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An asset of the library put on a map (dragged from the Library tab): brought into the
+    /// project with what it needs and placed, one step; undone, both are gone. One the project
+    /// has is placed as the project's. Its listing says whose it is and its tags.
+    #[test]
+    fn a_library_asset_dropped_on_a_map_comes_in_and_stands_there_as_one_step() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-library-drop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for part in ["library", "game"] {
+            std::fs::create_dir_all(dir.join(part)).unwrap();
+            crate::files::create_project(&dir.join(part)).unwrap();
+        }
+        {
+            let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
+            lib.make_def(RefKind::Prop, "Lantern", None).unwrap();
+            lib.save_defs();
+        }
+        let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
+        ws.lib.lib = Some(Project::load(&dir.join("library")).unwrap());
+        ws.history_frame(None);
+        let map = ws.project.config.start_map.clone();
+        ws.open_map(&map);
+        let listed = ws.library_assets();
+        assert!(listed.iter().any(|a| a.kind == RefKind::Prop && a.id == "lantern" && a.pack.is_none()), "{listed:?}");
+        assert!(placeable(RefKind::Prop) && !placeable(RefKind::Sound));
+        let done = ws.timeline.done.len();
+        assert!(ws.bring_from_library(RefKind::Prop, "lantern", "Place lantern from the library").unwrap());
+        let uid = ws.place_entity(rustpg2d_engine::entity::EntityKind::Prop, "lantern", gfx::math::vec2(80.0, 80.0)).unwrap();
+        ws.history_frame(None);
+        let on_map = |ws: &Workspace| ws.doc.as_ref().unwrap().map.entities.iter().any(|e| e.uid == uid);
+        assert!(ws.project.db.prop("lantern").is_some() && on_map(&ws));
+        let steps = &ws.timeline.done[done..];
+        assert_eq!(steps.len(), 2, "{steps:?}");
+        assert!(steps[0].label == "Place lantern from the library" && steps[1].joined, "{steps:?}");
+        // Undone: the lantern is neither on the map nor in the project.
+        ws.undo().unwrap();
+        assert!(ws.project.db.prop("lantern").is_none() && !on_map(&ws));
+        // One the project has stays the project's: nothing is brought.
+        ws.make_def(RefKind::Prop, "Lantern", None).unwrap();
+        assert!(!ws.bring_from_library(RefKind::Prop, "lantern", "x").unwrap());
+        assert!(ws.bring_from_library(RefKind::Prop, "no_such", "x").is_err());
+        // Tags of the creator's own on the library's assets: listed with them.
+        ws.library_tag(&[(RefKind::Prop, "lantern".into())], "light", true).unwrap();
+        assert!(ws.library_assets().iter().any(|a| a.id == "lantern" && a.tags == ["light"]));
+        let d = ws.library_detail(RefKind::Prop, "lantern").unwrap();
+        assert!(d.pack.is_none() && d.own_tags == ["light"] && d.in_project);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

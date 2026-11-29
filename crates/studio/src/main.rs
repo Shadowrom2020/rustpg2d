@@ -272,7 +272,9 @@ impl Studio {
                 };
                 println!("[project] {}", r.map_or_else(|e| format!("failed: {e}"), |()| if self.shell.ws.project_open { format!("{} at {}", self.shell.ws.project.config.name, self.shell.ws.project_location().display()) } else { "none".to_string() }));
             }
-            // The Library tab: `library tick KIND ID`, `library add` (what is ticked, into the project).
+            // The Library tab: `library tick KIND ID`, `library add` (what is ticked, into the project);
+            // `library look KIND ID|-`, `library filter pack|licence|tag VALUE|-`, `library search TEXT|-`,
+            // `library kind KIND|-`, `library tag KIND ID TAG [off]` (librarypage.rs `word`).
             "library" => match arg(1) {
                 "tick" => match rustpg2d_engine::refactor::RefKind::parse(arg(2)) {
                     Some(kind) if self.shell.library.tick(&mut self.shell.ws, kind, arg(3)) => {}
@@ -297,7 +299,14 @@ impl Studio {
                     }
                     println!("[library] {} | {}", shell.library.status(&shell.ws), shell.ws.status.0);
                 }
-                _ => println!("[library] {}", self.shell.library.status(&self.shell.ws)),
+                "" | "status" => println!("[library] {}", self.shell.library.status(&self.shell.ws)),
+                _ => {
+                    let shell = &mut self.shell;
+                    if let Err(e) = shell.library.word(&mut shell.ws, &cmd[1..]) {
+                        println!("[script] {e}");
+                    }
+                    println!("[library] {}", shell.library.status(&shell.ws));
+                }
             },
             // A cut-scene's timeline (its tab in front): `timeline time SECS`, `timeline cue TRACK CUE`,
             // `timeline add TRACK ACTION…`, `timeline play`; alone it prints where everyone is.
@@ -798,7 +807,7 @@ impl Studio {
             // Windows torn off: `tearoff TAB [X Y W H]` (as *Move to a new window*), `tearback
             // TAB|WINDOW|all`, `windows` = the windows and the pinned tabs; `pin TAB`, `unpin TAB`,
             // `closeothers TAB` (a tab's menu).
-            "tearoff" | "tearback" | "windows" | "pin" | "unpin" | "closeothers" => println!("[windows] {}", self.shell.windows_word(arg(0), &cmd[1..])),
+            "tearoff" | "tearback" | "windows" | "pin" | "unpin" | "closeothers" | "above" => println!("[windows] {}", self.shell.windows_word(arg(0), &cmd[1..])),
             // A picture of window K torn off: `windowshot K PATH` (through the system's X server:
             // ImageMagick's `import`, as eframe takes no pictures of windows drawn at once).
             "windowshot" => println!("[windowshot] {}", self.window_shot(arg(1), arg(2))),

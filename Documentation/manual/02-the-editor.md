@@ -381,8 +381,8 @@ on the command line opens instead of the example; `RUSTPG2D_LIBRARY` still picks
 and `RUSTPG2D_REPO=0` turns the mode off. The starter library isn't filled from a starter set in
 this mode (it is the starter set), so assets deleted there stay deleted; after changing it, run
 `cargo run -p rustpg2d-editor-core --example starter_history`. Releases publish it as
-`rustpg2d-starter-library-X.Y.Z.r2dlib` (`cargo xtask-dist` writes it, or
-`cargo run -p xtask --features dist -- starter-pack DIR` alone).
+the pack `rustpg2d-starter-library-X.Y.Z.r2dpack` with the `index.ron` that offers it
+(`cargo xtask-dist` writes them, or `cargo run -p xtask --features dist -- starter-pack DIR` alone).
 
 ### Cleaning up unused files
 

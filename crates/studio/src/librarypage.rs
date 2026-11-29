@@ -1,9 +1,17 @@
-//! The Library tab: what the asset library holds, by kind, searched; what is ticked is added
-//! to the project with everything it needs (a character's model, a prop's pictures and
-//! sounds, the script functions its events call). The other way round a definition's tab
+//! The Library tab: what the asset library holds, with pictures, by kind, searched and filtered
+//! (pack, licence, tags: the packs' and the creator's own); what is ticked is added to the
+//! project with everything it needs (a character's model, a prop's pictures and sounds, the
+//! script functions its events call). An asset looked at closely shows a large picture (a
+//! figure turning, a sound to play), its pack, licence and credit line, its tags and what comes
+//! along. A picture dragged onto a map puts the asset there (brought into the project first,
+//! one step), onto the Project browser brings it in. The other way round a definition's tab
 //! sends it to the library.
 
+use std::collections::HashMap;
+
 use eframe::egui;
+use eframe::egui_wgpu::RenderState;
+use editor_core::library::{LibAsset, LibDetail};
 use editor_core::Workspace;
 use rustpg2d_engine::library::{AssetRef, KINDS};
 use rustpg2d_engine::refactor::RefKind;
@@ -15,6 +23,10 @@ pub struct LibraryPage {
     kind: Option<RefKind>,
     /// Only what the project doesn't have yet.
     only_new: bool,
+    /// Only a pack's (by id; "" = the creator's own), of a licence, with a tag (`None`: any).
+    pub pack_filter: Option<String>,
+    pub licence_filter: Option<String>,
+    pub tag_filter: Option<String>,
     pub ticked: Vec<AssetRef>,
     /// What the last *Add* said.
     pub said: Option<Result<String, String>>,
@@ -23,6 +35,135 @@ pub struct LibraryPage {
     pub packs: crate::packspage::PacksPage,
     /// *Send to library* waiting for an answer: the library has some of it in another version.
     pub sending: Option<Sending>,
+    /// The asset looked at closely, beside the list.
+    pub detail: Option<AssetRef>,
+    detail_of: Option<LibDetail>,
+    /// A tag typed for what is ticked, and for the asset looked at.
+    tag_text: String,
+    detail_tag: String,
+    /// What the library holds (read again when it changed).
+    list: Option<Vec<LibAsset>>,
+    /// Pictures of its assets (the window only).
+    pics: Option<LibPictures>,
+}
+
+/// What is dragged out of the Library tab: an asset of the library (kind and id). A map puts it
+/// down there and the Project browser brings it in; either brings it into the project first,
+/// with what it needs, as one step.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FromLibrary(pub RefKind, pub String);
+
+/// "Owlbear  (owlbear)", or the id when it has no other name.
+fn label_of(a: &LibAsset) -> String {
+    if a.name.is_empty() || a.name == a.id {
+        a.id.clone()
+    } else {
+        format!("{}  ({})", a.name, a.id)
+    }
+}
+
+/// Pictures of the library's assets, made only for what is on screen: the library as a
+/// workspace of its own whose sheets and ground are read when one is first shown; a figure
+/// (characters, models, races) and a structure each from a small workspace of its own
+/// (`Workspace::library_look`), at most one made a frame and the ones not shown for a while
+/// given back. Sounds of the library are played from here too.
+pub struct LibPictures {
+    ws: Box<Workspace>,
+    thumbs: crate::thumbs::Thumbs,
+    looks: HashMap<AssetRef, (Box<Workspace>, crate::thumbs::Thumbs, u64)>,
+    /// Looks made this frame, and the frame.
+    made: u32,
+    frame: u64,
+    pub sound: crate::artshop::SoundStage,
+}
+
+/// Frames a figure's look is kept without being shown.
+const KEEP_LOOK: u64 = 900;
+
+impl LibPictures {
+    fn new(ws: &mut Workspace) -> Option<LibPictures> {
+        let lib = ws.library_pictures()?;
+        Some(LibPictures { ws: Box::new(lib), thumbs: Default::default(), looks: HashMap::new(), made: 0, frame: 0, sound: Default::default() })
+    }
+
+    fn begin_frame(&mut self, rs: &RenderState) {
+        self.frame += 1;
+        self.made = 0;
+        self.thumbs.begin_frame(&self.ws, rs);
+        let frame = self.frame;
+        let old: Vec<AssetRef> = self.looks.iter().filter(|(_, l)| frame - l.2 > KEEP_LOOK).map(|(k, _)| k.clone()).collect();
+        for key in old {
+            if let Some((_, mut thumbs, _)) = self.looks.remove(&key) {
+                thumbs.free(rs);
+            }
+        }
+        for (ws, thumbs, _) in self.looks.values_mut() {
+            thumbs.begin_frame(ws, rs);
+        }
+    }
+
+    /// Gives every picture back (the library changed, or the tab went).
+    fn free(mut self, rs: &RenderState) {
+        self.sound.stop();
+        self.thumbs.free(rs);
+        for (_, (_, mut thumbs, _)) in self.looks.drain() {
+            thumbs.free(rs);
+        }
+    }
+
+    /// The small workspace a figure or a structure is drawn from (made when first asked for, one
+    /// a frame).
+    fn look(&mut self, main: &mut Workspace, kind: RefKind, id: &str) -> Option<&mut (Box<Workspace>, crate::thumbs::Thumbs, u64)> {
+        let key = (kind, id.to_string());
+        if !self.looks.contains_key(&key) {
+            if self.made > 0 {
+                return None;
+            }
+            self.made += 1;
+            let look = main.library_look(kind, id)?;
+            self.looks.insert(key.clone(), (Box::new(look), Default::default(), self.frame));
+        }
+        let l = self.looks.get_mut(&key)?;
+        l.2 = self.frame;
+        Some(l)
+    }
+
+    /// The picture of an asset of the library (`None`: none, or not made yet).
+    fn of(&mut self, main: &mut Workspace, rs: &RenderState, kind: RefKind, id: &str) -> Option<crate::thumbs::Thumb> {
+        if !crate::thumbs::has_pictures(kind) {
+            return None;
+        }
+        if self.ws.picture_ready(kind, id) {
+            return self.thumbs.of(&self.ws, rs, kind, id);
+        }
+        let frame = self.frame;
+        let l = self.look(main, kind, id)?;
+        l.2 = frame;
+        l.1.of(&l.0, rs, kind, id)
+    }
+
+    /// The large picture: a figure turns (a facing a second, idling), anything else as in the list.
+    fn large(&mut self, main: &mut Workspace, rs: &RenderState, kind: RefKind, id: &str, time: f32) -> Option<crate::thumbs::Thumb> {
+        use rustpg2d_engine::entity::Facing;
+        if !matches!(kind, RefKind::Character | RefKind::Model | RefKind::Race) {
+            return self.of(main, rs, kind, id);
+        }
+        let l = self.look(main, kind, id)?;
+        let db = &l.0.project.db;
+        let look = match kind {
+            RefKind::Character => db.character(id)?.appearance.clone(),
+            RefKind::Model => rustpg2d_engine::defs::Appearance { model: id.to_string(), ..Default::default() },
+            _ => {
+                let r = db.race(id)?;
+                rustpg2d_engine::defs::Appearance { model: r.bodies_male.first().or(r.bodies_female.first())?.clone(), ..Default::default() }
+            }
+        };
+        let look = l.0.assets.models.look_of(&look);
+        let facing = [Facing::Down, Facing::Right, Facing::Up, Facing::Left][(time as usize) % 4];
+        let gear = rustpg2d_engine::render::model::Gear::default();
+        let req = rustpg2d_engine::render::model::PoseReq { look: &look, gear: &gear, anim: "idle", time, once: false, facing, turn: 0, bust: false };
+        l.1.pose(&l.0, rs, &req).map(|p| p.thumb)
+    }
 }
 
 /// *Send to library* asked first.
@@ -40,8 +181,10 @@ fn names(v: &[AssetRef]) -> String {
 }
 
 impl LibraryPage {
-    /// `assets=N ticked=N said=… asking=KIND:ID,…|-` for the script's `status` (`asking`: what
-    /// the *Send to library* window asks about).
+    /// `assets=N shown=N|- ticked=N detail=KIND:ID|- filters=pack:ID,licence:L,tag:T|- figures=N
+    /// said=… asking=KIND:ID,…|-` for the script's `status` (`shown`: what the list shows now,
+    /// `-` before it was drawn; `figures`: the small workspaces figures are drawn from; `asking`:
+    /// what the *Send to library* window asks about).
     pub fn status(&self, ws: &Workspace) -> String {
         let n: usize = ws.lib.lib.as_ref().map_or(0, |lib| KINDS.iter().map(|k| editor_core::defs::list(&lib.db, *k).len()).sum());
         let asking = self.sending.as_ref().map_or("-".to_string(), |s| s.differing.iter().map(|(k, id)| format!("{}:{id}", k.name())).collect::<Vec<_>>().join(","));
@@ -50,7 +193,11 @@ impl LibraryPage {
             Some(Ok(m)) => m.chars().take(80).collect(),
             Some(Err(e)) => format!("failed: {}", e.chars().take(80).collect::<String>()),
         };
-        format!("assets={n} ticked={} said={said} asking={asking}", self.ticked.len())
+        let detail = self.detail.as_ref().map_or("-".to_string(), |(k, id)| format!("{}:{id}", k.name()));
+        let filters = [("pack", &self.pack_filter), ("licence", &self.licence_filter), ("tag", &self.tag_filter)].iter().filter_map(|(w, f)| f.as_ref().map(|v| format!("{w}:{}", if v.is_empty() { "-" } else { v.as_str() }).replace(' ', "_"))).collect::<Vec<_>>().join(",");
+        let shown = self.list.as_ref().map_or("-".to_string(), |l| self.rows(l, ws).len().to_string());
+        let pictures = self.pics.as_ref().map_or(0, |p| p.looks.len());
+        format!("assets={n} shown={shown} ticked={} detail={detail} filters={} figures={pictures} said={said} asking={asking}", self.ticked.len(), if filters.is_empty() { "-" } else { filters.as_str() })
     }
 
     /// *Send to library* of `assets` (a definition's button): sent at once when the library has
@@ -155,7 +302,8 @@ impl LibraryPage {
     }
 
     /// The tab. Returns a definition of the project to open (one that was added, clicked).
-    pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) -> Option<AssetRef> {
+    /// `rs`: the window's graphics (`None` in tests: no pictures).
+    pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>) -> Option<AssetRef> {
         ws.lib.ensure_loaded();
         let mut open = None;
         // Its two sides: what it holds, and the packs that came in (with where more come from).
@@ -172,36 +320,61 @@ impl LibraryPage {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.packs.show(ui, ws));
             return None;
         }
+        // (A job of the packs side ends while the assets are shown.)
+        self.packs.poll(ws);
+        if self.packs.busy() {
+            ui.weak("A pack is being read or installed beside the window: Packs and sources says how far it is.");
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+        }
+        if let Some(e) = &ws.lib.error {
+            ui.colored_label(ui.visuals().error_fg_color, e.as_str());
+            return None;
+        }
+        ws.lib.lib.as_ref()?;
+        // What the library holds, read again when it changed.
+        if std::mem::take(&mut ws.lib.tex_dirty) || self.list.is_none() {
+            self.list = Some(ws.library_assets());
+            self.detail_of = None;
+            if let (Some(p), Some(rs)) = (self.pics.take(), rs) {
+                p.free(rs);
+            }
+        }
+        let list = self.list.clone().unwrap_or_default();
         ui.horizontal_wrapped(|ui| {
             ui.label(egui::RichText::new("Asset library").strong());
             ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Search").desired_width(200.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the library"));
             ui.checkbox(&mut self.only_new, "Only what the project doesn't have");
         });
-        if let Some(e) = &ws.lib.error {
-            ui.colored_label(ui.visuals().error_fg_color, e.as_str());
-            return None;
-        }
-        let Some(lib) = &ws.lib.lib else { return None };
-        ui.weak(format!("{}. What you add comes with what it needs: a character's model, a prop's pictures and sounds, the script functions its events call.", lib.root.display()));
+        let root = ws.lib.lib.as_ref().map(|l| l.root.display().to_string()).unwrap_or_default();
+        ui.weak(format!("{root}. What you add comes with what it needs: a character's model, a prop's pictures and sounds, the script functions its events call. Drag a picture onto a map to put it there."));
         // The kinds, with how many of each there are.
-        let lists: Vec<(RefKind, Vec<(String, String)>)> = KINDS.iter().map(|k| (*k, editor_core::defs::list(&lib.db, *k))).filter(|(_, l)| !l.is_empty()).collect();
         ui.horizontal_wrapped(|ui| {
-            if ui.selectable_label(self.kind.is_none(), format!("All ({})", lists.iter().map(|(_, l)| l.len()).sum::<usize>())).clicked() {
+            if ui.selectable_label(self.kind.is_none(), format!("All ({})", list.len())).clicked() {
                 self.kind = None;
             }
-            for (kind, list) in &lists {
-                if ui.selectable_label(self.kind == Some(*kind), format!("{} ({})", crate::shell::plural(kind.label()), list.len())).clicked() {
-                    self.kind = Some(*kind);
+            for kind in KINDS {
+                let n = list.iter().filter(|a| a.kind == kind).count();
+                if n > 0 && ui.selectable_label(self.kind == Some(kind), format!("{} ({n})", crate::shell::plural(kind.label()))).clicked() {
+                    self.kind = Some(kind);
                 }
             }
         });
+        self.filters_ui(ui, &list);
         ui.separator();
         let mut add = false;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let n = self.ticked.len();
             add = ui.add_enabled(n > 0, egui::Button::new(egui::RichText::new(if n == 0 { "Add to the project".to_string() } else { format!("Add {n} to the project") }).strong())).on_disabled_hover_text("Tick what you want first").clicked();
             if n > 0 && ui.button("Untick all").clicked() {
                 self.ticked.clear();
+            }
+            if n > 0 {
+                // The creator's own tags on what is ticked.
+                ui.add(egui::TextEdit::singleline(&mut self.tag_text).hint_text("A tag").desired_width(110.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Tag of the ticked"));
+                if ui.add_enabled(!self.tag_text.trim().is_empty(), egui::Button::new("Tag them")).on_hover_text("Your own tag on what is ticked, to find it again with the tag filter").clicked() {
+                    let tag = std::mem::take(&mut self.tag_text);
+                    self.said = Some(ws.library_tag(&self.ticked, &tag, true).map(|()| format!("Tagged {} as {}", editor_core::words::count_of(n, "asset"), tag.trim())));
+                }
             }
             match &self.said {
                 Some(Ok(m)) => ui.colored_label(crate::prefs::ok_color(ui), m.as_str()),
@@ -209,49 +382,323 @@ impl LibraryPage {
                 None => ui.label(""),
             };
         });
-        let f = self.filter.trim().to_lowercase();
-        let db = &ws.project.db;
+        // An asset looked at closely: beside the list.
+        if self.detail.is_some() {
+            egui::Panel::right(egui::Id::unique("library asset")).default_size(300.0).resizable(true).show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("library asset detail").show(ui, |ui| {
+                    if let Some(a) = self.detail_ui(ui, ws, rs) {
+                        open = Some(a);
+                    }
+                });
+            });
+        }
+        let rows = self.rows(&list, ws);
+        if let (Some(rs), Some(p)) = (rs, self.pictures(ws)) {
+            p.begin_frame(rs);
+        }
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            let mut shown = 0;
-            for (kind, list) in lists.iter().filter(|(k, _)| self.kind.is_none_or(|x| x == *k)) {
-                let rows: Vec<&(String, String)> = list.iter().filter(|(id, name)| (f.is_empty() || id.to_lowercase().contains(&f) || name.to_lowercase().contains(&f)) && !(self.only_new && db.has(*kind, id))).collect();
-                if rows.is_empty() {
+            if rows.is_empty() {
+                ui.weak("Nothing fits.");
+            }
+            let mut shown_kind = None;
+            let mut of_kind = 0;
+            for a in rows.iter() {
+                if shown_kind != Some(a.kind) {
+                    shown_kind = Some(a.kind);
+                    of_kind = 0;
+                    if self.kind.is_none() {
+                        ui.add_space(4.0);
+                        ui.weak(format!("{} ({})", crate::shell::plural(a.kind.label()), rows.iter().filter(|r| r.kind == a.kind).count()));
+                    }
+                }
+                of_kind += 1;
+                // (A long kind is cut: searching finds the rest.)
+                if of_kind > 400 {
+                    if of_kind == 401 {
+                        ui.weak(format!("… and {} more: search for them.", rows.iter().filter(|r| r.kind == a.kind).count() - 400));
+                    }
                     continue;
                 }
-                if self.kind.is_none() {
-                    ui.add_space(4.0);
-                    ui.weak(format!("{} ({})", crate::shell::plural(kind.label()), rows.len()));
-                }
-                // (A long kind is cut: searching finds the rest.)
-                for (id, name) in rows.iter().take(400) {
-                    shown += 1;
-                    let has = db.has(*kind, id);
-                    ui.horizontal(|ui| {
-                        let mut on = self.ticked.iter().any(|(k, i)| k == kind && i == id);
-                        let label = if name.is_empty() || name == id { id.clone() } else { format!("{name}  ({id})") };
-                        if ui.checkbox(&mut on, label).changed() {
-                            if on {
-                                self.ticked.push((*kind, id.clone()));
-                            } else {
-                                self.ticked.retain(|(k, i)| !(k == kind && i == id));
-                            }
+                let has = ws.project.db.has(a.kind, &a.id);
+                ui.horizontal(|ui| {
+                    // Its picture: a click looks at it closely, a drag takes it onto a map or the Project browser.
+                    let r = self.picture_box(ui, ws, rs, a, 36.0);
+                    if r.clicked() {
+                        self.detail = Some((a.kind, a.id.clone()));
+                    }
+                    let mut on = self.ticked.iter().any(|(k, i)| *k == a.kind && *i == a.id);
+                    if ui.checkbox(&mut on, label_of(a)).changed() {
+                        if on {
+                            self.ticked.push((a.kind, a.id.clone()));
+                        } else {
+                            self.ticked.retain(|(k, i)| !(*k == a.kind && *i == a.id));
                         }
-                        if has && ui.link("in the project").on_hover_text("Open the project's one. Adding it again leaves the project's as it is.").clicked() {
-                            open = Some((*kind, id.clone()));
-                        }
-                    });
-                }
-                if rows.len() > 400 {
-                    ui.weak(format!("… and {} more: search for them.", rows.len() - 400));
-                }
-            }
-            if shown == 0 {
-                ui.weak("Nothing fits.");
+                    }
+                    if let Some((_, title)) = &a.pack {
+                        ui.weak(format!("· {title}"));
+                    }
+                    if has && ui.link("in the project").on_hover_text("Open the project's one. Adding it again leaves the project's as it is.").clicked() {
+                        open = Some((a.kind, a.id.clone()));
+                    }
+                });
             }
         });
         if add {
             self.add(ws);
         }
+        open
+    }
+
+    /// What the list shows of `list`: of the kind picked, searched, filtered.
+    fn rows<'a>(&self, list: &'a [LibAsset], ws: &Workspace) -> Vec<&'a LibAsset> {
+        let f = self.filter.trim().to_lowercase();
+        list.iter()
+            .filter(|a| self.kind.is_none_or(|k| k == a.kind))
+            .filter(|a| f.is_empty() || a.id.to_lowercase().contains(&f) || a.name.to_lowercase().contains(&f) || a.tags.iter().any(|t| t.to_lowercase().contains(&f)))
+            .filter(|a| !(self.only_new && ws.project.db.has(a.kind, &a.id)))
+            .filter(|a| self.pack_filter.as_ref().is_none_or(|p| a.pack.as_ref().map_or(p.is_empty(), |(id, _)| id == p)))
+            .filter(|a| self.licence_filter.as_ref().is_none_or(|l| a.licence == *l))
+            .filter(|a| self.tag_filter.as_ref().is_none_or(|t| a.tags.iter().any(|x| x.eq_ignore_ascii_case(t))))
+            .collect()
+    }
+
+    /// The script's words: `look KIND ID` (looked at closely; `look -` closes it), `filter
+    /// pack|licence|tag VALUE…|-` (`pack own` = the creator's own), `search TEXT…|-`, `tag KIND
+    /// ID TAG… [off]` (the creator's own tag), `kind KIND|-`.
+    pub fn word(&mut self, ws: &mut Workspace, args: &[String]) -> Result<(), String> {
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let rest = |i: usize| args.get(i..).unwrap_or_default().join(" ");
+        // (The words are about the assets: that side is shown.)
+        self.on_packs = false;
+        match arg(0) {
+            "look" if arg(1) == "-" => self.detail = None,
+            "look" => {
+                let kind = RefKind::parse(arg(1)).ok_or("look KIND ID")?;
+                ws.lib.ensure_loaded();
+                if !ws.lib.lib.as_ref().is_some_and(|l| l.db.has(kind, arg(2))) {
+                    return Err(format!("the library has no {} {}", arg(1), arg(2)));
+                }
+                self.detail = Some((kind, arg(2).to_string()));
+            }
+            "filter" => {
+                let value = (rest(2) != "-").then(|| rest(2));
+                match arg(1) {
+                    "pack" => self.pack_filter = value.map(|v| if v == "own" { String::new() } else { v }),
+                    "licence" | "license" => self.licence_filter = value.map(|v| if v == "none" { String::new() } else { v }),
+                    "tag" => self.tag_filter = value,
+                    _ => return Err("filter pack|licence|tag VALUE|-".into()),
+                }
+            }
+            "search" => self.filter = if rest(1) == "-" { String::new() } else { rest(1) },
+            "kind" => self.kind = if arg(1) == "-" { None } else { Some(RefKind::parse(arg(1)).ok_or("kind KIND|-")?) },
+            "tag" => {
+                let kind = RefKind::parse(arg(1)).ok_or("tag KIND ID TAG [off]")?;
+                let off = args.last().is_some_and(|w| w == "off");
+                let words = &args[3.min(args.len())..args.len() - usize::from(off)];
+                ws.library_tag(&[(kind, arg(2).to_string())], &words.join(" "), !off)?;
+            }
+            other => return Err(format!("library {other}: tick, add, send, look, filter, search, kind, tag")),
+        }
+        self.list = None;
+        Ok(())
+    }
+
+    /// The pack, licence and tag filters (each "any" at first), from what the library holds.
+    fn filters_ui(&mut self, ui: &mut egui::Ui, list: &[LibAsset]) {
+        let mut packs: Vec<(String, String)> = list.iter().filter_map(|a| a.pack.clone()).collect();
+        packs.sort_by_key(|p| p.1.to_lowercase());
+        packs.dedup();
+        let own = list.iter().any(|a| a.pack.is_none());
+        let mut licences: Vec<String> = list.iter().map(|a| a.licence.clone()).collect();
+        licences.sort();
+        licences.dedup();
+        let mut tags: Vec<String> = list.iter().flat_map(|a| a.tags.iter().cloned()).collect();
+        tags.sort_by_key(|t| t.to_lowercase());
+        tags.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+        ui.horizontal_wrapped(|ui| {
+            let pack_text = match &self.pack_filter {
+                None => "Any pack".to_string(),
+                Some(p) if p.is_empty() => "Your own".to_string(),
+                Some(p) => packs.iter().find(|x| x.0 == *p).map_or(p.clone(), |x| x.1.clone()),
+            };
+            egui::ComboBox::from_label("Pack").selected_text(pack_text).show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.pack_filter, None, "Any pack");
+                if own {
+                    ui.selectable_value(&mut self.pack_filter, Some(String::new()), "Your own").on_hover_text("What you sent to the library from a project: no pack's");
+                }
+                for (id, title) in &packs {
+                    ui.selectable_value(&mut self.pack_filter, Some(id.clone()), title);
+                }
+            });
+            let licence_text = match &self.licence_filter {
+                None => "Any licence".to_string(),
+                Some(l) if l.is_empty() => "None said".to_string(),
+                Some(l) => l.clone(),
+            };
+            egui::ComboBox::from_label("Licence").selected_text(licence_text).show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.licence_filter, None, "Any licence");
+                for l in &licences {
+                    ui.selectable_value(&mut self.licence_filter, Some(l.clone()), if l.is_empty() { "None said" } else { l.as_str() });
+                }
+            });
+            let tag_text = self.tag_filter.clone().unwrap_or_else(|| "Any tag".to_string());
+            egui::ComboBox::from_label("Tag").selected_text(tag_text).show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.tag_filter, None, "Any tag");
+                for t in &tags {
+                    ui.selectable_value(&mut self.tag_filter, Some(t.clone()), t);
+                }
+            });
+            if (self.pack_filter.is_some() || self.licence_filter.is_some() || self.tag_filter.is_some()) && ui.small_button("Any").on_hover_text("Shows everything again: any pack, licence and tag").clicked() {
+                (self.pack_filter, self.licence_filter, self.tag_filter) = (None, None, None);
+            }
+        });
+    }
+
+    /// The library's pictures (made when first asked for; `None`: no library).
+    fn pictures(&mut self, ws: &mut Workspace) -> Option<&mut LibPictures> {
+        if self.pics.is_none() {
+            self.pics = LibPictures::new(ws);
+        }
+        self.pics.as_mut()
+    }
+
+    /// A box of `side` points with the asset's picture (asked for only while it is on screen),
+    /// to click (its detail) and drag (onto a map, or the Project browser).
+    fn picture_box(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, a: &LibAsset, side: f32) -> egui::Response {
+        let (rect, r) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::click_and_drag());
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Picture of {}", label_of(a))));
+        if let (true, Some(rs)) = (ui.is_rect_visible(rect), rs) {
+            ui.painter().rect_filled(rect, 3.0, ui.visuals().faint_bg_color);
+            if let Some(t) = self.pictures(ws).and_then(|p| p.of(ws, rs, a.kind, &a.id)) {
+                t.paint(ui, rect.shrink(2.0));
+            }
+        }
+        r.dnd_set_drag_payload(FromLibrary(a.kind, a.id.clone()));
+        if r.dragged() {
+            // (What it is, beside the pointer, while it is carried.)
+            if let Some(at) = ui.ctx().pointer_latest_pos() {
+                egui::Area::new(egui::Id::unique("library drag")).fixed_pos(at + egui::vec2(14.0, 10.0)).order(egui::Order::Tooltip).interactable(false).show(ui.ctx(), |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        ui.label(if editor_core::library::placeable(a.kind) { format!("{}: onto a map, or the Project browser", a.name) } else { format!("{}: onto the Project browser", a.name) });
+                    });
+                });
+            }
+        }
+        r.on_hover_text(if editor_core::library::placeable(a.kind) { "Click to look at it closely; drag it onto a map to put it there (it comes into the project with what it needs), or onto the Project browser" } else { "Click to look at it closely; drag it onto the Project browser to bring it into the project" })
+    }
+
+    /// The asset looked at closely: a large picture, its pack and licence, its tags, what comes
+    /// along with it. Returns the project's one to open.
+    fn detail_ui(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>) -> Option<AssetRef> {
+        let (kind, id) = self.detail.clone()?;
+        if self.detail_of.as_ref().is_none_or(|d| d.asset.kind != kind || d.asset.id != id) {
+            self.detail_of = ws.library_detail(kind, &id);
+        }
+        let Some(d) = self.detail_of.clone() else {
+            self.detail = None;
+            return None;
+        };
+        let mut open = None;
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(&d.asset.name).heading());
+            if ui.small_button("Close").clicked() {
+                self.detail = None;
+            }
+        });
+        ui.weak(format!("{} {}", kind.label(), d.asset.id));
+        // Large: a figure turns, a sound plays (what has no picture shows none).
+        let side = ui.available_width().clamp(120.0, 260.0);
+        let (rect, r) = ui.allocate_exact_size(if crate::thumbs::has_pictures(kind) { egui::vec2(side, side) } else { egui::vec2(side, 0.0) }, egui::Sense::click_and_drag());
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("Large picture of {}", d.asset.name)));
+        r.dnd_set_drag_payload(FromLibrary(kind, id.clone()));
+        if let (Some(rs), true) = (rs, crate::thumbs::has_pictures(kind)) {
+            ui.painter().rect_filled(rect, 4.0, ui.visuals().extreme_bg_color);
+            let time = ui.input(|i| i.time) as f32;
+            if let Some(t) = self.pictures(ws).and_then(|p| p.large(ws, rs, kind, &id, time)) {
+                t.paint(ui, rect.shrink(6.0));
+            }
+            if matches!(kind, RefKind::Character | RefKind::Model | RefKind::Race) {
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+            }
+        }
+        if kind == RefKind::Sound {
+            if let Some(pics) = self.pictures(ws) {
+                pics.sound.show(ui, &pics.ws, &id);
+            }
+        }
+        ui.add_space(4.0);
+        match &d.pack {
+            Some(m) => {
+                ui.label(format!("From the pack {} {}", m.title, if m.version.is_empty() { String::new() } else { format!("(version {})", m.version) }));
+                if !m.author.is_empty() {
+                    ui.label(format!("By {}", m.author));
+                }
+                ui.label(format!("Licence: {}", if m.licence.is_empty() { "none said" } else { m.licence.as_str() }));
+                if !m.attribution.is_empty() {
+                    ui.weak(format!("Credit line: {}", m.attribution)).on_hover_text("A game that uses it shows this in its credits (the Publishing page offers it)");
+                }
+                if !m.description.is_empty() {
+                    ui.weak(&m.description);
+                }
+            }
+            None => {
+                ui.label("Your own: sent to the library from a project.");
+            }
+        }
+        // Tags: the pack's, and the creator's own (which can be taken off).
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Tags:");
+            if d.asset.tags.is_empty() {
+                ui.weak("none");
+            }
+            let mut untag = None;
+            for t in &d.asset.tags {
+                if d.own_tags.iter().any(|o| o.eq_ignore_ascii_case(t)) {
+                    if ui.small_button(format!("{t} (take off)")).on_hover_text("Your own tag: takes it off").clicked() {
+                        untag = Some(t.clone());
+                    }
+                } else {
+                    ui.weak(t).on_hover_text("The pack's tag");
+                }
+            }
+            if let Some(t) = untag {
+                self.said = Some(ws.library_tag(&[(kind, id.clone())], &t, false).map(|()| format!("Took the tag {t} off {}", d.asset.name)));
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.add(egui::TextEdit::singleline(&mut self.detail_tag).hint_text("A tag of your own").desired_width(140.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A tag of your own"));
+            if ui.add_enabled(!self.detail_tag.trim().is_empty(), egui::Button::new("Add the tag")).clicked() {
+                let tag = std::mem::take(&mut self.detail_tag);
+                self.said = Some(ws.library_tag(&[(kind, id.clone())], &tag, true).map(|()| format!("Tagged {} as {}", d.asset.name, tag.trim())));
+            }
+        });
+        ui.add_space(4.0);
+        if d.needs.is_empty() {
+            ui.weak("It needs nothing else.");
+        } else {
+            ui.label(format!("Comes with what it needs ({}): {}", d.needs.len(), names(&d.needs)));
+        }
+        if !d.functions.is_empty() {
+            ui.weak(format!("Script functions: {}", d.functions.join(", ")));
+        }
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            if d.in_project {
+                if ui.link("In the project: open it").clicked() {
+                    open = Some((kind, id.clone()));
+                }
+            } else if ui.button(egui::RichText::new("Add it to the project").strong()).on_hover_text("With what it needs, as one step").clicked() {
+                let ticked = std::mem::replace(&mut self.ticked, vec![(kind, id.clone())]);
+                self.add(ws);
+                if self.said.as_ref().is_some_and(|r| r.is_err()) {
+                    self.ticked = ticked;
+                } else {
+                    self.ticked = ticked.into_iter().filter(|a| *a != (kind, id.clone())).collect();
+                    self.detail_of = None;
+                }
+            }
+        });
         open
     }
 }
@@ -555,7 +1002,7 @@ mod ui_tests {
         let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_ui_state(
             |ui, s: &mut State| {
                 s.ws.history_frame(None);
-                if let Some(a) = s.page.show(ui, &mut s.ws) {
+                if let Some(a) = s.page.show(ui, &mut s.ws, None) {
                     s.opened.push(a);
                 }
             },
@@ -592,6 +1039,92 @@ mod ui_tests {
         h.state_mut().ws.undo().unwrap();
         assert!(!h.state().ws.project.db.has(RefKind::Character, "owlbear"));
         let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The library's assets filtered by pack, licence and tag (the packs' and the creator's own);
+    /// one looked at closely says its pack, licence and credit line and what comes along; a tag
+    /// of the creator's own is put on and taken off there.
+    #[test]
+    fn the_library_is_filtered_by_pack_licence_and_tag_and_an_asset_looked_at_closely() {
+        use rustpg2d_engine::packs::PackManifest;
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-library-filters-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir.join("game"));
+        std::fs::create_dir_all(dir.join("library")).unwrap();
+        editor_core::files::create_project(&dir.join("library")).unwrap();
+        let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&dir.join("library")).unwrap());
+        // A pack with the chest (a licence, a credit line, a tag), and the barrel sent from the project: the creator's own.
+        let manifest = PackManifest { author: "Anna".into(), licence: "CC BY 4.0".into(), attribution: "Chests by Anna".into(), tags: vec!["market".into()], ..PackManifest::new("Market things") };
+        let pack = ws.make_pack(&manifest, &[(RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap();
+        ws.install_pack_of(&pack, editor_core::packs::SameId::Keep, "").unwrap();
+        ws.project_to_library(&[(RefKind::Prop, "barrel".into())], false, false).unwrap();
+        let mut h = Harness::builder().with_size(egui::vec2(1300.0, 900.0)).build_ui_state(
+            |ui, s: &mut State| {
+                s.ws.history_frame(None);
+                if let Some(a) = s.page.show(ui, &mut s.ws, None) {
+                    s.opened.push(a);
+                }
+            },
+            State { ws, page: LibraryPage::default(), opened: Vec::new(), dir: dir.clone() },
+        );
+        h.run();
+        let shown = |h: &Harness<'_, State>, label: &str| h.query_all_by_label(label).next().is_some();
+        assert!(shown(&h, "Chest  (chest)") && shown(&h, "Barrel  (barrel)"));
+        // The pack's: only the chest. The creator's own: only the barrel. A tag; a licence.
+        let filter = |h: &mut Harness<'_, State>, words: &[&str]| {
+            let s = h.state_mut();
+            s.page.word(&mut s.ws, &words.iter().map(|w| w.to_string()).collect::<Vec<_>>()).unwrap();
+            h.run();
+        };
+        filter(&mut h, &["filter", "pack", "market-things"]);
+        assert!(shown(&h, "Chest  (chest)") && !shown(&h, "Barrel  (barrel)"));
+        filter(&mut h, &["filter", "pack", "own"]);
+        assert!(!shown(&h, "Chest  (chest)") && shown(&h, "Barrel  (barrel)"));
+        filter(&mut h, &["filter", "pack", "-"]);
+        filter(&mut h, &["filter", "tag", "market"]);
+        assert!(shown(&h, "Chest  (chest)") && !shown(&h, "Barrel  (barrel)"));
+        filter(&mut h, &["filter", "tag", "-"]);
+        filter(&mut h, &["filter", "licence", "CC", "BY", "4.0"]);
+        assert!(shown(&h, "Chest  (chest)") && !shown(&h, "Barrel  (barrel)"));
+        assert!(h.state().page.status(&h.state().ws).contains("filters=licence:CC_BY_4.0"), "{}", h.state().page.status(&h.state().ws));
+        // The filters' own controls: *Any* shows everything again.
+        h.get_by_label("Any").click();
+        h.run();
+        assert!(shown(&h, "Chest  (chest)") && shown(&h, "Barrel  (barrel)"));
+        // The chest looked at closely: its pack, licence and credit line, its tag (the pack's).
+        h.get_by_label("Picture of Chest  (chest)").click();
+        h.run();
+        assert!(h.query_all_by_label_contains("From the pack Market things").next().is_some());
+        h.get_by_label("By Anna");
+        h.get_by_label("Licence: CC BY 4.0");
+        h.get_by_label("Credit line: Chests by Anna");
+        h.get_by_label("market");
+        assert!(h.query_all_by_label_contains("Comes with what it needs").next().is_some());
+        h.get_by_label("In the project: open it").click();
+        h.run();
+        assert_eq!(h.state().opened, [(RefKind::Prop, "chest".to_string())]);
+        // A tag of the creator's own: kept in the library, found by the tag filter, taken off again.
+        let tag = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "A tag of your own");
+        tag.focus();
+        tag.type_text("treasure");
+        h.run();
+        h.get_by_label("Add the tag").click();
+        h.run();
+        let meta = std::fs::read_to_string(dir.join("library/editor/meta.ron")).unwrap();
+        assert!(meta.contains("prop:chest") && meta.contains("treasure"), "{meta}");
+        filter(&mut h, &["filter", "tag", "treasure"]);
+        assert!(shown(&h, "Chest  (chest)") && !shown(&h, "Barrel  (barrel)"));
+        h.get_by_label("treasure (take off)").click();
+        h.run();
+        assert!(!std::fs::read_to_string(dir.join("library/editor/meta.ron")).unwrap_or_default().contains("treasure"));
+        // The barrel, the creator's own, says so.
+        filter(&mut h, &["filter", "tag", "-"]);
+        filter(&mut h, &["look", "prop", "barrel"]);
+        h.get_by_label("Your own: sent to the library from a project.");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

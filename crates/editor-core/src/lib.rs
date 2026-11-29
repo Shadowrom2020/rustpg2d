@@ -32,6 +32,7 @@ pub mod modelcheck;
 pub mod models;
 pub mod names;
 pub mod package;
+pub mod packjob;
 pub mod packs;
 pub mod pixels;
 pub mod plugins;

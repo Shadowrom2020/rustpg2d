@@ -313,7 +313,7 @@ mod tests {
             }
             fn ui(&mut self, _ui: &mut egui::Ui, _tab: &mut Tab) {}
             fn id(&mut self, tab: &mut Tab) -> egui::Id {
-                egui::Id::new(tab.name())
+                egui::Id::unique(tab.name())
             }
         }
         let mut dock = DockState::new(vec![Tab::Overview]);

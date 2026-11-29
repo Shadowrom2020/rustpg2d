@@ -655,7 +655,7 @@ pub fn cards_in_rows(ui: &mut egui::Ui, cards: &[(&str, Vec<String>, &str)]) {
     let gap = ui.spacing().item_spacing.x;
     let avail = ui.available_width().max(60.0);
     let across = (((avail + gap) / (CARD + edge + gap)).floor() as usize).max(1);
-    let width = if across == 1 { (avail - edge).min(CARD).max(40.0) } else { CARD };
+    let width = if across == 1 { (avail - edge).clamp(40.0, CARD) } else { CARD };
     for row in cards.chunks(across) {
         ui.horizontal_top(|ui| {
             for (title, lines, none) in row {

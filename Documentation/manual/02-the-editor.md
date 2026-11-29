@@ -91,8 +91,9 @@ places ahead, and a definition deleted meanwhile is passed over.
   works there as in the main window, with the same shortcuts. In a window of its own a tab's menu
   has **Back into the main window**; closing the window puts all of its tabs back. A tab dragged
   out of such a window and let go over the main window goes back into it; let go over another
-  window it moves into that one. (Tabs are dragged between groups inside one window; between
-  windows they move by being let go over the other window, or with these entries.)
+  window it moves into that one, into the group it was let go on. An asset dragged from the
+  Project browser or the Library tab can be let go on a field or a map in another window too
+  (the field doesn't light up there while it is carried over it).
 
 The **Window** menu:
 
@@ -427,12 +428,16 @@ Exported games leave unused assets out whether or not you clean up (see
 The editor watches the project's files (in a project file's working copy). When something else
 changes them (another program, an AI agent, a `git pull` in a folder project), it reads them again
 by itself if you have no unsaved changes there, also on a map that is open; otherwise a bar at the
-top asks: *Take the files' version* or *Keep mine*.
+top asks: *Take the files' version* or *Keep mine*. A script open in a tab does the same, in view
+or not, also when the editor itself writes it (a hook's *+ New function*): unchanged, it takes the
+new text; with changes typed in it, its tab asks *Take the file's* or *Keep mine*, and saving it
+waits for the answer, so nothing is written over.
 
 ### Files the editor can only read in part
 
 A definition entry or a map object that can't be read (a typo from editing a file by hand, or
 something written by a newer version) is left out instead of stopping the whole project from
-loading. The Problems tab lists which entry it was, and the file is backed up next to itself
-(`items.ron.bak`, `village.map.bak`) before the editor could save it without that entry. The game
+loading. A bar under the menus says so until you dismiss it, the Problems tab lists which entry
+it was, and the file is backed up next to itself (`items.ron.bak`, `village.map.bak`) before the
+editor could save it without that entry. The game
 logs the same and runs with the rest. Fix the entry in the backup or the original and reload.

@@ -46,7 +46,7 @@ frames, a cut-scene's timeline, a visual script's canvas ([Art and sound](10-art
 - A field that names another definition is a **picker**: what it names (in red when it doesn't
   exist), a searchable list with pictures, *none*, **+ New…** (makes one and comes back) and
   **Open**. **From library…** at the top of its list shows what the asset library has of that kind
-  that the project hasn't (what is typed into its search finds them too, after the project's own):
+  that the project hasn't, with their pictures (what is typed into its search finds them too, after the project's own):
   the one picked comes into the project with what it needs (its pictures, sounds, models, script
   functions) in the same step as the field's change, so one undo takes both back.
 - A field that names a file has **Browse…**; a flag, a variable, a script function or a faction is

@@ -1,0 +1,68 @@
+//! Assets dragged from the Project browser onto a form's field that names one (an item's sound,
+//! a quest's giver): the payload is the asset's kind and id, as a map takes it to put it down.
+//! A field of the right kind lights up green while one hovers over it and takes it when it is
+//! let go (a step of the history, as a pick from its list); one of another kind lights up red,
+//! says why beside the pointer, and is refused in a toast when let go.
+
+use eframe::egui;
+use rustpg2d_engine::refactor::RefKind;
+
+/// What is dragged: an asset of the project.
+pub type Payload = (RefKind, String);
+
+/// Whether a field naming `kinds` takes an asset of `kind`.
+pub fn fits(kinds: &[RefKind], kind: RefKind) -> bool {
+    kinds.contains(&kind)
+}
+
+/// Why a field naming `kinds` doesn't take a `kind`: "This field names a sound, not an item".
+pub fn refusal(kinds: &[RefKind], kind: RefKind) -> String {
+    let wanted: Vec<String> = kinds.iter().map(|k| crate::shell::lower(k.label())).collect();
+    format!("This field names {}, not {}", a(&wanted.join(" or ")), a(&crate::shell::lower(kind.label())))
+}
+
+/// "a sound", "an item".
+fn a(noun: &str) -> String {
+    let article = if noun.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
+    format!("{article} {noun}")
+}
+
+/// The field `r` (naming `kinds`) while an asset is dragged over it: marked green when it takes
+/// it, red with the reason beside the pointer when not. Returns the id of the asset let go on
+/// it when it takes it (a wrong one is refused in a toast).
+pub fn onto(ui: &egui::Ui, r: &egui::Response, kinds: &[RefKind]) -> Option<String> {
+    if let Some(p) = r.dnd_hover_payload::<Payload>() {
+        let ok = fits(kinds, p.0);
+        let color = if ok { crate::prefs::ok_color(ui) } else { ui.visuals().error_fg_color };
+        ui.painter().rect_stroke(r.rect.expand(2.0), 3.0, egui::Stroke::new(2.0, color), egui::StrokeKind::Outside);
+        if !ok {
+            if let Some(at) = ui.ctx().pointer_latest_pos() {
+                let text = refusal(kinds, p.0);
+                egui::Area::new(egui::Id::unique("refused drop")).fixed_pos(at + egui::vec2(16.0, 12.0)).order(egui::Order::Tooltip).interactable(false).show(ui.ctx(), |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        ui.colored_label(ui.visuals().error_fg_color, text);
+                    });
+                });
+            }
+        }
+    }
+    let dropped = r.dnd_release_payload::<Payload>()?;
+    if fits(kinds, dropped.0) {
+        Some(dropped.1.clone())
+    } else {
+        crate::toasts::refuse(refusal(kinds, dropped.0));
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_field_takes_its_kind_and_says_why_not_another() {
+        assert!(fits(&[RefKind::Sound], RefKind::Sound) && !fits(&[RefKind::Sound], RefKind::Item));
+        assert_eq!(refusal(&[RefKind::Sound], RefKind::Item), "This field names a sound, not an item");
+        assert_eq!(refusal(&[RefKind::Character, RefKind::Prop], RefKind::Achievement), "This field names a character or prop, not an achievement");
+    }
+}

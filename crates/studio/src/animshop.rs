@@ -163,7 +163,11 @@ impl AnimStage {
         let (rect, resp) = ui.allocate_exact_size(vec2(width, ruler + row_h * ROWS.len() as f32), Sense::click_and_drag());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, "The animation's time"));
         let p = ui.painter_at(rect);
-        p.rect_filled(rect, 3.0, Color32::from_gray(28));
+        // (In the theme's colours: a dark strip on the light theme's white page stood apart.)
+        let v = ui.visuals();
+        let (ground, weak, text, dark, edge) = (v.extreme_bg_color, v.weak_text_color(), v.text_color(), v.dark_mode, v.widgets.noninteractive.bg_stroke);
+        p.rect_filled(rect, 3.0, ground);
+        p.rect_stroke(rect, 3.0, edge, egui::StrokeKind::Inside);
         let left = rect.left() + label_w;
         let x_of = |t: f32| left + 4.0 + (t / len) * (rect.right() - left - 8.0);
         // A tick every tenth of a second, a number every half (every tenth when it is short).
@@ -172,16 +176,16 @@ impl AnimStage {
         while k as f32 * 0.1 <= len + 1e-4 {
             let x = x_of(k as f32 * 0.1);
             let big = k % every == 0;
-            p.line_segment([pos2(x, rect.top()), pos2(x, rect.top() + if big { 8.0 } else { 4.0 })], Stroke::new(1.0, Color32::GRAY));
+            p.line_segment([pos2(x, rect.top()), pos2(x, rect.top() + if big { 8.0 } else { 4.0 })], Stroke::new(1.0, weak));
             if big {
-                p.text(pos2(x + 2.0, rect.top()), egui::Align2::LEFT_TOP, format!("{:.1}", k as f32 * 0.1), egui::FontId::proportional(9.0), Color32::GRAY);
+                p.text(pos2(x + 2.0, rect.top()), egui::Align2::LEFT_TOP, format!("{:.1}", k as f32 * 0.1), egui::FontId::proportional(9.0), weak);
             }
             k += 1;
         }
         let colors = [Color32::from_rgb(70, 90, 140), Color32::from_rgb(140, 90, 50), Color32::from_rgb(150, 140, 60), Color32::from_rgb(60, 110, 80)];
         for (row, (name, list)) in ROWS.iter().zip(marks(ws, d)).enumerate() {
             let y = rect.top() + ruler + row as f32 * row_h;
-            p.text(pos2(rect.left() + 6.0, y + row_h / 2.0), egui::Align2::LEFT_CENTER, *name, egui::FontId::proportional(11.0), Color32::from_gray(180));
+            p.text(pos2(rect.left() + 6.0, y + row_h / 2.0), egui::Align2::LEFT_CENTER, *name, egui::FontId::proportional(11.0), text);
             for (a, b, what) in list {
                 if b > a {
                     let r = Rect::from_min_max(pos2(x_of(a), y + 3.0), pos2(x_of(b).max(x_of(a) + 5.0), y + row_h - 3.0));
@@ -191,12 +195,12 @@ impl AnimStage {
                     // A moment: a mark with its name beside it.
                     let x = x_of(a);
                     p.line_segment([pos2(x, y + 3.0), pos2(x, y + row_h - 3.0)], Stroke::new(3.0, colors[row]));
-                    p.text(pos2(x + 4.0, y + row_h / 2.0), egui::Align2::LEFT_CENTER, what, egui::FontId::proportional(10.0), Color32::from_gray(220));
+                    p.text(pos2(x + 4.0, y + row_h / 2.0), egui::Align2::LEFT_CENTER, what, egui::FontId::proportional(10.0), text);
                 }
             }
         }
         let x = x_of(self.time);
-        p.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(1.5, Color32::from_rgb(255, 90, 90)));
+        p.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(1.5, if dark { Color32::from_rgb(255, 90, 90) } else { Color32::from_rgb(210, 30, 30) }));
         if let Some(pt) = resp.interact_pointer_pos().filter(|_| resp.clicked() || resp.dragged()) {
             self.time = ((pt.x - left - 4.0) / (rect.right() - left - 8.0) * len).clamp(0.0, len);
             self.playing = false;

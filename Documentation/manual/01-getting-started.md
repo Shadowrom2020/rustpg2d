@@ -63,7 +63,10 @@ Started without a project, the editor shows its home screen (with a project open
 - **A new game** makes a project (below).
 - **Open a project** by where it is: a project file (`.r2dproject`, *Browse…*) or a project's
   folder (*A folder…*).
-- **Worked on lately** reopens one with a click.
+- **Worked on lately** reopens one with a click, on its name or its picture: a small picture of
+  its start map where the hero starts, drawn when the project is closed, another one is opened or
+  the editor quits (and when it is saved and has none yet). The pictures are kept beside the
+  editor's settings (`pictures/`); a project never left yet says *no picture yet*.
 - **The example game** (in a packaged R(ust)PG2D) copies the bundled example game to
   `~/rustpg2d/example_project.r2dproject` (Windows: `%USERPROFILE%\rustpg2d\example_project.r2dproject`)
   and opens it. Your copy is yours to change; choosing it again later opens it.

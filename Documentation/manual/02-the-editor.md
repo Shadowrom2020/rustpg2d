@@ -6,8 +6,9 @@
 
 The editor is one window of **tabs** that can be arranged: drag a tab by its title to another
 place, or to an edge of another tab to split the room between them. Where the panels are is
-kept for the next start ([Preferences](#preferences) puts it back as it was at first). From top
-to bottom:
+kept for the next start, for each project ([Layouts and windows](#layouts-and-windows);
+[Preferences](#preferences) puts it back as it was at first). Any tab can also be **torn off**
+into a window of its own: a map on one screen, an item on the other. From top to bottom:
 
 - **The menu bar**: the arrows *Back* and *Forward* first, then *File* (save all, close the
   project), *Edit* (undo, redo, rename, preferences), *View* (back, forward, the command palette,
@@ -16,19 +17,32 @@ to bottom:
   graph, close), *Find* (go to anything, find usages), *Settings* (find a setting of the game),
   *Check* (check the project), *Assets*
   (reload art and scripts, clean up unused files), *Agent* (the AI agent server), *Help* (the
-  manual for what is in front) and **Play** (from the title screen, on this map, again). Every
+  manual for what is in front), **Play** (from the title screen, on this map, again) and
+  **Window** (the [layouts](#layouts-and-windows), the windows torn off). Every
   entry is also in the **command palette** (**Ctrl+Shift+P**): type a few letters of what you
-  want to do; it shows each command's shortcut.
+  want to do; it shows each command's shortcut. Where the bar has no room for every menu (a
+  narrow window, a large size of everything), the last ones move into **More** at its end, each
+  as a submenu there: nothing is out of reach at any size.
+- **The breadcrumbs** under the menu bar say where the document in front is: its group of the
+  Project browser, its kind and its name (`Characters > Elder`, `World > Maps > village`,
+  `Settings > Rules`). Each part is a link: the kind opens all of that kind as a tab, the group and
+  the name show it in the Project browser.
 - **The Project browser** on the left: everything in the game in fixed groups, the same place for
   the same kind of thing. *Game* holds the game's own pages (the Overview, Game, Hero & party,
   Rules, World, Look & feel, Title & menus, Sound, Languages, Scripts & plugins, Asset library,
   Generate art, AI agents, Publishing); *World* the World view, the maps, structures, ground
   materials and scatter sets; then *Objects*, *Characters*, *Items*, *Rules*, *Story* and *Art &
   sound* with their kinds and how many there are. A click opens it as a tab, *+ New* beside a
-  kind makes one. The filter at the top keeps what fits.
+  kind makes one. The filter at the top keeps what fits. **Drag** a row onto a form's field that
+  names one of its kind (an item onto a recipe's result, a character onto a quest's giver): the
+  field lights up green and takes it when you let go, one step to undo. A field of another kind
+  lights up red, says what it names beside the pointer and refuses it. Characters, objects, items
+  and structures can also be dragged onto a map to put them down there.
 - **The documents** in the middle: the **Overview** (the checklist to a playable game, the guided
-  tours, what is in the project, another project), a map, a definition with its form and its
-  workshop, a script, a settings page, the World view, the Play tab, the Help tab, each as a tab.
+  tours, what is in the project, the documents you worked on last in this project, the **notes**
+  you wrote on its assets, each a link to it, another project), a map, a definition with its form
+  and its workshop, a script, a settings page, the World view, the Play tab, the Help tab, each as
+  a tab.
 - **Problems** and **History** below (see [Finding things](#finding-things) and [Saving and
   undo](#saving-and-undo)).
 - **The status bar** says what was done last, whether everything is saved, how many errors and
@@ -60,6 +74,39 @@ a map gets back what was selected on it. Going somewhere new after going back fo
 places ahead, and a definition deleted meanwhile is passed over.
 
 ![The Help tab with this chapter](../images/editor-help.webp)
+
+### Layouts and windows
+
+**A tab's menu** (right-click its title):
+
+- **Pin** keeps the tab at the left of its group, marked `|` and bold, without a cross; *Close
+  others* passes it over, and it opens again with the project. *Unpin* makes it an ordinary tab.
+- **Close others** closes the other tabs of the group, but the pinned ones.
+- **Move to a new window** puts the tab into a window of its own, beside the main window, as large
+  as its group was. Dragging a tab out of the window, or dropping it where no group takes it, does
+  the same where you let go. A map's tab, the Play tab with the game running, a form: everything
+  works there as in the main window, with the same shortcuts. In a window of its own a tab's menu
+  has **Back into the main window**; closing the window puts all of its tabs back. A tab dragged
+  out of such a window and let go over the main window goes back into it; let go over another
+  window it moves into that one. (Tabs are dragged between groups inside one window; between
+  windows they move by being let go over the other window, or with these entries.)
+
+The **Window** menu:
+
+- **Layouts**: *Standard* (the Project browser left, Problems and History below), *Maps* (a narrow
+  browser and a low strip below: room for the map), *Writing* (the manual and Problems at the right
+  of the documents, for scripts, dialogs and quests) and *Wide* (the documents across the whole
+  window, the browser, Problems and History sharing a narrow column). They arrange the main
+  window: the documents open there go into the layout's documents' place, the windows torn off
+  stay as they are.
+- **Save this layout**: keeps the arrangement as it is now (the panels, the windows torn off and
+  where they stand, the pinned tabs) under a name of yours; it is listed under *Yours* (with
+  *Forget*) in every project.
+- **Move the tab in front to a new window**, the windows torn off (a click brings one forward) and
+  **Bring all windows back**.
+
+Each project keeps its own layout: where the panels are, its pinned tabs, its windows torn off
+with what they show. A project opened for the first time starts from the layout you used last.
 
 ### A map's tab
 
@@ -123,10 +170,11 @@ every project and kept on this computer:
 - **Size of everything**: from 75 % to 200 %. **Ctrl+Plus** and **Ctrl+Minus** make everything
   larger or smaller anywhere in the editor, **Ctrl+0** (*View › Normal size*) puts it back to 100 %.
 - **Layout**: where the panels are and how large they are is kept when you move or resize them,
-  and found again when the editor starts with a project (the documents that were open are not:
-  their place holds the Overview). **Reset layout** (also *View › Reset layout*) puts the
-  Project browser, the documents and the Problems and History panel back where they were at
-  first; the documents open now stay.
+  for each project, and found again when the project opens (the documents that were open in the
+  main window are not: their place holds the Overview; the pinned tabs and the windows torn off
+  are). **Reset layout** (also *View › Reset layout*) puts the Project browser, the documents and
+  the Problems and History panel back where they were at first; the documents open now stay. More
+  in [Layouts and windows](#layouts-and-windows).
 - **Shortcuts**: every command with its shortcut, searched by name or key. Click a shortcut,
   then press the keys it should be (**Escape** leaves it as it is). Keys another command has
   already are asked about: **Replace** (that command has none after) or **Keep**. *Reset* puts one

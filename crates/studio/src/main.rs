@@ -86,6 +86,8 @@ struct Script {
     /// What the editor put on the clipboard last (a script's Ctrl+V pastes it, as the system's
     /// clipboard would; empty: nothing is pasted, as egui-winit sends no paste then).
     clipboard: String,
+    /// Whether a script drives the window (`RUSTPG2D_STUDIO_SCRIPT` was given).
+    drives: bool,
 }
 
 impl Script {
@@ -110,7 +112,7 @@ impl Script {
 
     fn from_env() -> Script {
         let text = std::env::var("RUSTPG2D_STUDIO_SCRIPT").unwrap_or_default();
-        Script { cmds: text.split(';').map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>()).filter(|c| !c.is_empty()).collect(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new() }
+        Script { cmds: text.split(';').map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>()).filter(|c| !c.is_empty()).collect(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new(), drives: !text.trim().is_empty() }
     }
 
     /// A key, or a chord (`ctrl+f`, `ctrl+shift+p`, `Enter`), as the window gets it from a
@@ -910,6 +912,13 @@ impl eframe::App for Studio {
 
     /// The script's clicks and keys join what the window got.
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // A window a script drives has the keyboard, as a person's would: the system may give it
+        // to another window, and egui keeps no widget's focus (the map view's Ctrl+C, a field
+        // being written) in a window without it.
+        if self.script.drives {
+            raw.focused = true;
+            raw.events.retain(|e| !matches!(e, egui::Event::WindowFocused(false)));
+        }
         if let Some(batch) = self.script.input.pop_front() {
             raw.events.extend(batch);
         }
@@ -1068,7 +1077,7 @@ mod tests {
         editor_core::files::create_project(&dir).unwrap();
         let ws = editor_core::Workspace::new(dir, editor_core::Gpu::No).unwrap();
         let shell = shell::Shell::around(ws, Default::default());
-        let script = Script { cmds: VecDeque::new(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new() };
+        let script = Script { cmds: VecDeque::new(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new(), drives: false };
         let mut studio = Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, closing: false, window_shots: std::sync::mpsc::channel() };
         let ctx = egui::Context::default();
         let words = script_words();

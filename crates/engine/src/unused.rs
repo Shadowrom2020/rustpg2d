@@ -392,7 +392,7 @@ mod tests {
     use crate::defs::{CharacterDef, ModelDef, ModelPart, SheetDef, SoundDef};
 
     fn sound(id: &str, file: &str) -> SoundDef {
-        SoundDef { id: id.into(), file: file.into(), volume: 1.0, caption: String::new() }
+        SoundDef { id: id.into(), file: file.into(), volume: 1.0, caption: String::new(), loop_from: 0.0, loop_to: 0.0 }
     }
 
     fn project(name: &str) -> Project {

@@ -66,11 +66,18 @@ pub struct PixelEdit {
     followed: Option<u32>,
     /// What adding a frame said last.
     said: String,
+    /// The wheel zoomed at the pointer: where the canvas scrolls to in the next frame, so the
+    /// pixel under the pointer stays there.
+    scroll_to: Option<egui::Vec2>,
+    /// A material's texture is also shown on a patch of ground, repeated as the ground repeats
+    /// it; its texture (repeating), for which version and frame.
+    pub ground: bool,
+    ground_tex: Option<(egui::TextureHandle, u64, u32)>,
 }
 
 impl Default for PixelEdit {
     fn default() -> PixelEdit {
-        PixelEdit { material: false, open: false, doc: None, error: None, tool: PxTool::Pencil, colors: [[0, 0, 0, 255], [255, 255, 255, 255]], stroke: None, moving: false, tex: None, used: None, place: None, zoom: None, followed: None, said: String::new() }
+        PixelEdit { material: false, open: false, doc: None, error: None, tool: PxTool::Pencil, colors: [[0, 0, 0, 255], [255, 255, 255, 255]], stroke: None, moving: false, tex: None, used: None, place: None, zoom: None, followed: None, said: String::new(), scroll_to: None, ground: true, ground_tex: None }
     }
 }
 
@@ -158,7 +165,8 @@ impl PixelEdit {
         let Some(d) = self.doc.as_ref().filter(|_| self.open) else { return format!("{id} closed{}", self.error.as_ref().map(|e| format!(": {e}")).unwrap_or_default()) };
         let place = self.place.map(|(r, k)| format!(" canvas@{:.0},{:.0} zoom={k}", r.min.x, r.min.y)).unwrap_or_default();
         let sel = d.selection().map(|(x, y, w, h)| format!(" sel={x},{y}+{w}x{h}{}", if d.floating() { " floating" } else { "" })).unwrap_or_default();
-        format!("{id} frame={} {}x{} tool={} colors={}/{} {} used={}{sel}{place}", d.cur, d.frame.0, d.frame.1, self.tool.label().to_lowercase().replace(' ', "_"), hex(self.colors[0]), hex(self.colors[1]), if d.is_dirty() { "changed" } else { "saved" }, d.colors(64).len())
+        let ground = if self.material { format!(" ground={}", if self.ground { "on" } else { "off" }) } else { String::new() };
+        format!("{id} frame={} {}x{} tool={} colors={}/{} {} used={}{sel}{place}{ground}", d.cur, d.frame.0, d.frame.1, self.tool.label().to_lowercase().replace(' ', "_"), hex(self.colors[0]), hex(self.colors[1]), if d.is_dirty() { "changed" } else { "saved" }, d.colors(64).len())
     }
 
     /// The script's words: `open`, `close`, `frame K`, `tool NAME`, `color RRGGBB[AA] [2]`, `zoom N|fit`,
@@ -188,6 +196,7 @@ impl PixelEdit {
                 self.colors[(arg(2) == "2") as usize] = parse_hex(arg(1)).ok_or("color RRGGBB[AA] [2]")?;
                 return Ok(());
             }
+"ground" => self.ground = arg(1) != "off",
             "zoom" => {
                 self.zoom = arg(1).parse::<f32>().ok().map(|k| k.clamp(1.0, 32.0));
                 return Ok(());
@@ -395,13 +404,65 @@ impl PixelEdit {
             }
         });
         let zoom = self.zoom;
-        let room = vec2(ui.available_width().clamp(200.0, 900.0), 560.0);
-        egui::ScrollArea::both().id_salt(("pixel canvas", id)).max_height(room.y + 16.0).max_width(room.x).auto_shrink([true, true]).show(ui, |ui| self.canvas(ui, room, zoom));
+        // (A ground's texture has its patch of ground beside it.)
+        let beside = if self.material && self.ground { 340.0 } else { 0.0 };
+        let room = vec2((ui.available_width() - beside).clamp(200.0, 900.0), 560.0);
+        let mut area = egui::ScrollArea::both().id_salt(("pixel canvas", id)).max_height(room.y + 16.0).max_width(room.x).auto_shrink([true, true]);
+        if let Some(to) = self.scroll_to.take() {
+            area = area.scroll_offset(to);
+        }
+        ui.horizontal_top(|ui| {
+            area.show(ui, |ui| self.canvas(ui, room, zoom));
+            if self.material {
+                ui.vertical(|ui| self.ground_patch(ui));
+            }
+        });
         if save {
             if let Err(e) = self.save(ws, id) {
                 ws.set_status(e);
             }
         }
+    }
+
+    /// A material's texture on a patch of ground, seen as the game's view sees ground (a
+    /// diamond of four tiles a side), repeated as the ground repeats it: one pixel of the
+    /// texture to a pixel of the world. It follows each stroke.
+    fn ground_patch(&mut self, ui: &mut egui::Ui) {
+        let Some(doc) = self.doc.as_ref().filter(|_| self.open) else { return };
+        ui.horizontal(|ui| {
+            ui.toggle_value(&mut self.ground, "On the ground").on_hover_text("The texture on a patch of ground, as the game's view shows ground: four tiles a side, repeated as the ground repeats it");
+        });
+        if !self.ground {
+            return;
+        }
+        if !self.ground_tex.as_ref().is_some_and(|(_, v, f)| (*v, *f) == (doc.version, doc.cur)) {
+            let px = doc.view();
+            let image = egui::ColorImage::from_rgba_unmultiplied([px.w as usize, px.h as usize], &px.px);
+            match &mut self.ground_tex {
+                Some((t, v, f)) => {
+                    t.set(image, egui::TextureOptions::NEAREST_REPEAT);
+                    (*v, *f) = (doc.version, doc.cur);
+                }
+                None => self.ground_tex = Some((ui.ctx().load_texture(format!("pixels-ground:{}", doc.rel), image, egui::TextureOptions::NEAREST_REPEAT), doc.version, doc.cur)),
+            }
+        }
+        let Some((t, ..)) = &self.ground_tex else { return };
+        // Four tiles a side, the game's diamond (x - y, (x + y) / 2), as large as fits.
+        let side = 4.0 * rustpg2d_engine::project::TILE_SIZE as f32;
+        let (rect, resp) = ui.allocate_exact_size(vec2(320.0, 170.0), Sense::hover());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The texture on the ground"));
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, 4.0, Color32::from_rgb(32, 34, 40));
+        let k = ((rect.width() - 16.0) / (2.0 * side)).min((rect.height() - 16.0) / side);
+        let at = |x: f32, y: f32| rect.center() + vec2((x - y) - 0.0, (x + y) / 2.0 - side / 2.0) * k;
+        let (fw, fh) = (doc.frame.0.max(1) as f32, doc.frame.1.max(1) as f32);
+        let mut mesh = egui::Mesh::with_texture(t.id());
+        for (x, y) in [(0.0, 0.0), (side, 0.0), (side, side), (0.0, side)] {
+            mesh.vertices.push(egui::epaint::Vertex { pos: at(x, y), uv: pos2(x / fw, y / fh), color: Color32::WHITE });
+        }
+        mesh.indices.extend([0, 1, 2, 0, 2, 3]);
+        painter.add(egui::Shape::mesh(mesh));
+        painter.text(rect.left_bottom() + vec2(6.0, -4.0), egui::Align2::LEFT_BOTTOM, "On the ground", egui::FontId::proportional(11.0), Color32::from_gray(160));
     }
 
     fn canvas(&mut self, ui: &mut egui::Ui, room: egui::Vec2, zoom: Option<f32>) {
@@ -419,6 +480,20 @@ impl PixelEdit {
         let k = zoom.unwrap_or(fit).clamp(1.0, 32.0);
         let (outer, resp) = ui.allocate_exact_size(vec2(fw, fh) * k * (1.0 + 2.0 * around), Sense::click_and_drag());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The frame to paint"));
+        // The wheel over the picture zooms, keeping the pixel under the pointer where it is
+        // (Shift and the wheel: the picture scrolls).
+        if resp.hovered() && !ui.input(|i| i.modifiers.shift) {
+            let wheel: f32 = ui.input(|i| i.events.iter().filter_map(|e| if let egui::Event::MouseWheel { delta, .. } = e { Some(delta.y) } else { None }).sum());
+            ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
+            let to = (k + wheel.signum()).clamp(1.0, 32.0);
+            if wheel != 0.0 && to != k {
+                if let Some(p) = resp.hover_pos() {
+                    let (inside, seen) = (p - outer.min, p - ui.clip_rect().min);
+                    self.scroll_to = Some((inside * (to / k) - seen).max(egui::Vec2::ZERO));
+                }
+                self.zoom = Some(to);
+            }
+        }
         // The frame itself, in the middle of what is shown.
         let rect = egui::Rect::from_min_size(outer.min + vec2((fw * around).floor(), (fh * around).floor()) * k, vec2(fw, fh) * k);
         self.place = Some((rect, k));
@@ -704,6 +779,47 @@ mod ui_tests {
         assert!(file.get(2, 5) == red && file.get(9, 5) == red && file.get(16 + 7, 7) == [0; 4]);
         let _ = std::fs::remove_dir_all(dir);
     }
+    #[test]
+    fn the_wheel_zooms_at_the_pointer_and_a_ground_texture_shows_on_ground() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-pixeledit-wheel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        editor_core::files::create_project(&dir).unwrap();
+        std::fs::create_dir_all(dir.join("materials")).unwrap();
+        std::fs::write(dir.join("materials/moss.png"), Rgba::new(32, 32).encode().unwrap()).unwrap();
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.project.db.materials.push(rustpg2d_engine::ground::MaterialDef { id: "moss".into(), name: "Moss".into(), texture: "materials/moss.png".into(), frames: 1, ..Default::default() });
+        ws.project.db.reindex();
+        ws.history_frame(None);
+        let mut h = Harness::builder().with_size(egui::vec2(900.0, 1000.0)).build_ui_state(|ui, s: &mut State| s.edit.show(ui, &mut s.ws, "moss", None), State { ws, edit: PixelEdit::of_material(), frame: None });
+        h.run();
+        h.get_by_label("Paint").click();
+        h.run();
+        h.run();
+        // The texture is on a patch of ground below, and its toggle says so.
+        h.get_by_label("The texture on the ground");
+        assert!(h.state().edit.status("moss").ends_with(" ground=on"));
+        // The wheel over the picture: a step closer, the pointer's pixel held under it.
+        let k = h.state().edit.place.unwrap().1;
+        let p = at(&h, (5, 5));
+        h.hover_at(p);
+        h.run();
+        h.event(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, 40.0), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers: egui::Modifiers::NONE });
+        h.run();
+        h.run();
+        assert_eq!(h.state().edit.zoom, Some(k + 1.0));
+        assert_eq!(h.state().edit.place.unwrap().1, k + 1.0);
+        h.event(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, -40.0), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers: egui::Modifiers::NONE });
+        h.run();
+        h.run();
+        assert_eq!(h.state().edit.zoom, Some(k));
+        // Switched off, the patch goes.
+        h.get_by_label("On the ground").click();
+        h.run();
+        assert!(h.query_all_by_label("The texture on the ground").next().is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn a_materials_texture_is_painted_across_its_seam() {
         // A ground material whose texture is two frames of 16 x 16 side by side.

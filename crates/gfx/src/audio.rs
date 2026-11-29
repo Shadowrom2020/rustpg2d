@@ -19,6 +19,8 @@ use crate::Error;
 struct Entry {
     data: StaticSoundData,
     playing: Vec<StaticSoundHandle>,
+    /// The part a loop repeats (seconds from the start; `None` = to the end); `None` = all of it.
+    region: Option<(f64, Option<f64>)>,
 }
 
 struct Mixer {
@@ -114,7 +116,7 @@ fn decibels(volume: f32) -> Decibels {
 pub async fn load_sound_from_bytes(data: &[u8]) -> Result<Sound, Error> {
     let decoded = StaticSoundData::from_cursor(Cursor::new(data.to_vec())).map_err(|e| Error::File(format!("sound: {e}")))?;
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    with_mixer(|m| m.sounds.insert(id, Entry { data: decoded, playing: Vec::new() }));
+    with_mixer(|m| m.sounds.insert(id, Entry { data: decoded, playing: Vec::new(), region: None }));
     Ok(Sound(Arc::new(Handle(id))))
 }
 
@@ -132,12 +134,30 @@ fn play_id(id: u64, params: PlaySoundParams) {
         e.playing.retain(|h| h.state() != PlaybackState::Stopped);
         let mut data = e.data.volume(decibels(params.volume));
         if params.looped {
-            data = data.loop_region(..);
+            data = match e.region {
+                Some((from, Some(to))) if to > from => data.loop_region(from..to),
+                Some((from, _)) => data.loop_region(from..),
+                None => data.loop_region(..),
+            };
         }
         match manager.play(data) {
             Ok(h) => e.playing.push(h),
             Err(err) => crate::logging::write("warn", &format!("[audio] {err}")),
         }
+    });
+}
+
+/// The part of the sound a loop repeats: from `from` seconds to `to` (`None` = the end); what
+/// comes before `from` plays once, as an intro. `from` 0 and no `to` = all of it. Loops
+/// started from then on take it.
+pub fn set_loop_region(sound: &Sound, from: f64, to: Option<f64>) {
+    with_mixer(|m| {
+        let Some(e) = m.sounds.get_mut(&sound.0 .0) else { return };
+        let region = (from > 0.0 || to.is_some()).then_some((from.max(0.0), to));
+        if e.region == region {
+            return;
+        }
+        e.region = region;
     });
 }
 

@@ -1783,7 +1783,12 @@ impl Shell {
             Some("play") => stage.play(&self.ws, &id, false, now),
             Some("loop") => stage.play(&self.ws, &id, true, now),
             Some("stop") => stage.stop(),
-            _ => {}
+            Some(_) => {
+                if let Err(e) = stage.word(&mut self.ws, &id, args) {
+                    return format!("{id}: {e}");
+                }
+            }
+            None => {}
         }
         stage.status(&self.ws, &id)
     }

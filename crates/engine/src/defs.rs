@@ -103,6 +103,21 @@ pub struct SoundDef {
     /// Translated like dialogs. Empty = no caption (footsteps, UI blips).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub caption: String,
+    /// Where its loop starts, seconds into the file, when it loops (music, ambience): what comes
+    /// before plays once, as an intro. 0 = the start.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub loop_from: f32,
+    /// Where its loop ends and goes back to *Loop from*, seconds into the file. 0 = the end.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub loop_to: f32,
+}
+
+impl SoundDef {
+    /// The part a loop of it repeats, as the mixer takes it: from, and to (None = the end).
+    pub fn loop_region(&self) -> (f64, Option<f64>) {
+        let from = self.loop_from.max(0.0) as f64;
+        (from, (self.loop_to > self.loop_from && self.loop_to > 0.0).then_some(self.loop_to as f64))
+    }
 }
 
 fn full_volume() -> f32 {

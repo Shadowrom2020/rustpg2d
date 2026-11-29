@@ -977,10 +977,11 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   map and the Play tab with a running game torn off (`tearoff`, a script `drag` past the window's
   edge) and back after a restart, Ctrl+C / Ctrl+V on a map's selection, Ctrl+F, Ctrl+P,
   Ctrl+Shift+P from the script, *More* at 900 px / 150 %, the light theme of the animation stage
-  and the Play tab. Limits that stay: a tab can't be dropped onto a group inside another window
-  (egui_dock's drag and drop works within one `DockState`: it joins that window's first group), an
-  asset can't be dragged into another window's field (egui's pointer belongs to one window), and
-  eframe takes no screenshot of such a window (the script's `windowshot` uses ImageMagick). By
+  and the Play tab. Limits then: a tab couldn't be dropped onto a group inside another window
+  (egui_dock's drag and drop works within one `DockState`), an asset couldn't be dragged into
+  another window's field (egui's pointer belongs to one window); both were mended on 2026-11-29
+  (`windows::put_at`, `dragref::carry`: part 12, part 6). Eframe still takes no screenshot of such
+  a window (the script's `windowshot` uses ImageMagick). By
   hand only: a real mouse, two monitors, Wayland, macOS and Windows.
 
   **Verify.** `egui_kittest`: open the example, open three documents, split, tear one off, restart
@@ -1008,7 +1009,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     *Don't save* opens the other project and leaves the first one's files alone; a scripted
     `quit` with the change unsaved ends the run at once (4 s) and writes nothing.
 
-- [~] Part 4: The Project browser and asset editors — `feature/studio`
+- [x] Part 4: The Project browser and asset editors — `feature/studio`
 
   **Goal.** The Database, restructured: every kind of thing has an obvious place, lists show what
   they hold, and an asset's editor shows the asset.
@@ -1195,9 +1196,26 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     table (as sorted), the list and the cards (`bulkbar::choose_range`).
   - **The round trip of every kind:** a plain field of each kind changed, saved, read again,
     every definition compared (`tests/workspace.rs`).
-  Left of the design: a picker's *last used*, and a live preview of a spell's area beside its
-  form (a prop with its states, an item in a hand and a moving character are part 8's
-  workshops). A picker's *+ New…* opens the new definition's tab, not a side panel.
+  - **A picker's *Last used*** (2026-11-29, second round): the five ids of its kind picked last,
+    newest first, each with its picture, at the top of every reference picker while nothing is
+    searched (rows named `Last used: <label>`; `form::note_pick`, `RECENT_PICKS`); a pick counts
+    whether clicked, dragged onto the field or brought from the library. Kept per project in the
+    editor's settings (`EditorSettings.recent_picks`: project, kind, ids), loaded with the
+    project and written by `layout::Keeper` beside `recent_docs` at most once a second.
+  - **A spell's area beside its form** (`studio/src/spellshop.rs`, at the top of a spell's tab):
+    the tiles it covers on the isometric grid with the caster and the aimed tile, and a sentence
+    (*15 ft cone: 11 tiles covered*), redrawn as *Range* and *Area* change; a click on a tile aims
+    there, *Straight ahead* puts the aim back, an aim out of range is said in red. The tiles are
+    the fights': the point rule moved out of `Game::area_tiles` into `SpellDef::area_tiles(origin,
+    point)` (also a sphere on the caster and a cube in front of it), which both call (no format
+    change). Script `spell` (its tab in front).
+  - **Pictures in *From library…*** (the being-mended list's): a picker's library list shows each
+    asset's picture from the Library tab's own, asked for only while its row is on screen
+    (definition tabs and settings pages; the map Inspector's pickers still list names only).
+  - **A definition's tab narrower than 640 points draws its form narrow** (`form::NARROW_BELOW`,
+    `is_narrow` / `set_narrow`), as the Inspector does, so the event sheet's buttons stay in view.
+  Nothing of the design is left (a prop with its states, an item in a hand and a moving
+  character are part 8's workshops).
 
   **2026-11-28:** a change made in a form, or by the script's `field` / `setting`, is named in
   the History by what the form knows: *Small red-roofed cottage: Ridge*, *…: States, an
@@ -1266,11 +1284,20 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     one moves it for all of them, as one step.
   - *An asset from the library comes in with the field's change,* as one step, so one undo takes
     both back.
-  - *A drop zone checks the payload's type first* (`has_payload_of_type`): egui's
-    `dnd_release_payload` takes a payload of any type and eats a drop of the wrong one.
+  - *A drop zone takes only its own payload:* egui's `dnd_release_payload` takes a payload of any
+    type and eats a drop of the wrong one; since 2026-11-29 every zone takes its drop through
+    `dragref::released::<T>(resp, accept)` (the folders checked `has_payload_of_type` first).
   - *The field reference is generated, not written:* `21-field-reference.md` is the schema as
     Markdown and a test fails when they differ; the agents' `fields` tool and `def_template` read
     the same schema.
+  - *A picker's *+ New…* opens the new definition's own tab*, not a side panel as the design
+    said: the tab is where a definition is edited, with its workshop, and the picker's field
+    already names the new one.
+  - *The last used are the editor's, per project,* like the documents worked on last: no part of
+    the project, and another project's aren't offered.
+  - *A spell's preview is aimed straight ahead, just past its area,* not at its full range (a
+    150 ft Fireball would be a strip too thin to see); its tiles come from the function the fights
+    use.
 
   **Engine.** The schema tables (in `editor-core`, beside the definitions' use) and
   `editor/meta.ron` (folders, tags, notes, origin per asset). Definition formats unchanged.
@@ -1350,8 +1377,20 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     checked: a folder dragged onto the kind's head (unit test only), *Take it from the library*
     at a field in the window, the Meshy flow for props, characters and sheets (items only; no job
     started), *From library…* in the map Inspector's pickers, the class table's features menu and
-    typing into its cells in the window. Being mended: *From library…* lists without pictures
-    (part 12).
+    typing into its cells in the window.
+  - Second round (2026-11-29): `form::ui_tests::a_picker_offers_the_last_used_first`,
+    `a_pickers_library_list_shows_the_librarys_pictures_of_what_is_on_screen`,
+    `spellshop::tests::the_tiles_drawn_are_the_ones_a_fight_hits` (cone, ranged sphere, Self cube,
+    diagonal line), `the_script_aims_and_says_what_is_covered`,
+    `charshop::ui_tests::the_whole_characters_cards_keep_to_the_tabs_width`. In the window: two
+    sheets picked on the Iron Sword's *Sheet*, then *Last used* listing them newest first, still
+    there after a restart (the Potion's picker), `recent_picks` in `editor.ron`; Burning Hands 11
+    tiles, 8 aimed diagonally, aimed by a real click and put back; Fireball 61 tiles drawn 6 tiles
+    away, 21 with its feet set to 10; a recipe's *Result* picker's *From library…* with the items'
+    icons. Not checked: figure pictures (characters, models) in a picker's library list; the map
+    Inspector's pickers show the library's names only. Found, a question for the maintainer: the
+    engine's cone (`Area::tiles`) aimed diagonally hits 8 tiles in a checkered shape where a
+    straight 15 ft cone hits 11; the preview shows it as fights have it.
 
 - [x] Part 5: Game settings and rules — `feature/studio`
 
@@ -1974,11 +2013,24 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     and its glow gone, the Layers menu; `shrine_lit` set through the State panel's field; a house
     built on a new map and played; Ctrl+C / Ctrl+V in the view, then `map.paste` from the same
     clipboard with the command's selection shown and undone. Not seen: a character's line
-    changing with a flag set in the State panel (villagers walking past took the E), a library
-    asset dragged onto a map in a torn-off window (the script's pointer reaches only the main
-    window). Being mended (part 12): Inspect's *Its place* not scrolling the view to the thing, a
-    clicked error's line not marked in the script, a drop of the wrong type eaten by the map view.
-- [~] Part 7: Events, conversations and scripts — `feature/studio`
+    changing with a flag set in the State panel (villagers walking past took the E).
+  - Mended in the second round (2026-11-29): a thing gone to (Inspect's *Its place on MAP*, Go to
+    anything, problems, usages) is centred in the view, zoomed in to at least 80 % (`MapView::go_to`;
+    an Outliner click still moves the view only when the thing is out of it; the `[mapview]`
+    status's `at=X,Y` = the tile in the middle: `at=28.0,18.0` at 0.60 became `at=34.0,22.5` at
+    0.80 after *Its place on village*; no unit test: the canvas needs a GPU); drop zones take only
+    the payload they accept (`dragref::released::<T>`: the map view called
+    `dnd_release_payload::<FromLibrary>` first, which takes any type, so a definition dragged
+    from the Project browser onto a map was lost; test
+    `dragref::tests::a_drop_of_another_type_is_left_for_the_zone_that_takes_it`, in the window the
+    potion dragged onto the village placed); assets dragged onto a map or a field in a torn-off
+    window are taken there (`dragref::carry`: the system gives the release to the window the drag
+    began in, the shell hands the payload to the window under the pointer; test
+    `a_drop_handed_from_another_window_is_taken_where_it_was_let_go`; in the window a potion from
+    the browser dropped on a torn-off recipe's *Result*). Not checked: drags that start in a
+    torn-off window and a real mouse (the script's pointer is the main window's); the target field
+    doesn't light up while an asset is carried over another window.
+- [x] Part 7: Events, conversations and scripts — `feature/studio`
 
   **Goal.** What happens in the game is as easy to write and to read as it is to place a prop.
 
@@ -2111,9 +2163,24 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   when none runs); what comes back shows in *Console*. **Visual scripts:** Shift+drag on the
   background draws a box that selects the nodes it touches (Ctrl adds), the view holding still;
   *Fit all* above the canvas, and Home (`visualedit::boxed` / `bounds`).
-  Still open: *Try it* from a definition's own tab (a definition's events are tried from a placed
-  one's Inspector, where they show under its own; `sheet::set_tryable` is only switched on by the
-  map view).
+  **2026-11-29, second round:** ***Try it* in a prop's or a character's own tab** (the only kinds
+  with definition events): the event is played for a placed one of the definition
+  (`Workspace::placed_one`, the start map first; `Game::raise_one` with `EventAt::Definition`),
+  the hero on a free tile beside it (`mapedit::beside`, shared with the Inspector). A definition
+  placed nowhere can't be tried from its tab: a toast says to place it first (a stand-in would
+  need an engine function to add a thing to a running game). **A script's line gone to is
+  marked:** a clicked script error, a problem or a function puts the caret past the line's
+  indent, scrolls there and marks the line for 4 seconds (a band and a bar in the margin; typing
+  ends it; the `[script]` status adds `:line=N`). **The *Run … in the game* window** opens in the
+  middle of the window, at least 380 points wide. **Open script tabs follow what the editor
+  writes** (`scripts_rev`, raised by the file watcher too): every open script tab, in view or not,
+  compares itself with its file; an unchanged one takes the new text, one with changes shows its
+  *Take the file's* / *Keep mine* bar, and saving it is refused with a toast until that is
+  answered (`watch` lists such scripts, `watch reload|keep` answers them). Still open, found on
+  the way: errors of a *Run in the game* call show only in the Console, not under *Script
+  errors*; `hook_new_function` refuses while the script is unsaved but reads `ws.db`, which knows
+  only the script tab shown last (and its refusal can be scrolled out of view on the Scripts &
+  plugins page). Nothing of the design is left.
   - **An animation is seen and played in its tab** (2026-11-28, STUDIO_PLAN.md task 6;
     `studio/src/animshop.rs`, 0.35's `anim_editor.rs` preview): a stage of 260 x 220 with a
     straw dummy and the animation at the playhead drawn as the game draws it at twice its size
@@ -2361,10 +2428,18 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     another event (UI test only), *Switch off* then *Try it* on the same event, a real Shift+drag
     on the node canvas (the script's `drag` holds no keys), the *When* list inside an event, the
     dialog preview inside a torn-off window scrolled to (`[dialog] shown`, but the window opens at
-    its top). Being mended (part 12): the *Run … in the game* window's place (top left, over the
-    menu bar), an open script tab not taking a script the editor wrote (`hooks.rhai`).
+    its top).
+  - Second round (2026-11-29): `mapedit::map_tests::a_definitions_events_are_tried_for_a_placed_one_of_it`,
+    `scriptedit::ui_tests::a_line_gone_to_has_the_caret_and_is_marked`, the run test asserting
+    the window's middle, `shell::ui_tests::a_script_the_editor_writes_is_taken_by_its_tab_or_asked_about`.
+    In the window: the chicken's tab, `clickon Try it`: the Play tab showed its "Bok bok... bok?";
+    `signs.rhai` broken, a placed sign's event run with `mapact try def 0`, the error clicked in
+    *Script errors*: `line=4`, the caret on the line; `restock_from_activity()`'s window in the
+    middle; `hooks.rhai` hidden and unchanged took two *+ New function* stubs, changed and hidden
+    behind `main.rhai` showed its bar, `watch` printed `changed:scripts/hooks.rhai`, *Save all*
+    didn't write over it, after `watch keep` it saved.
 
-- [~] Part 8: Workshops — `feature/studio`
+- [x] Part 8: Workshops — `feature/studio`
 
   **Goal.** Making a prop, a structure or a character is done on the thing itself, not in number
   fields.
@@ -2617,9 +2692,28 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     (`art_figure_sheets`, `art_figure_views`); a finished 3D job's model as a turnable point cloud
     (*Turn left* / *Turn right*, dragged) before *Add to project*. (*From Meshy* in *New…* came with
     part 4.)
-  Still open: how large a prop's 3D model is shown, as a handle on the picture (it is the model's
-  own size), and pictures in the rows of *New…*'s list of the library's assets (the Library tab
-  and the character's *Start from…* have them; *New…* shows the one picked).
+  **2026-11-29, second round.**
+  - **How tall a prop's 3D model is shown:** a yellow handle at the model's top over the middle of
+    the hitbox, with a line to the ground, dragged up or down (2 px steps, Shift 0.5), one step a
+    drag (*Chest (3D): its size*); the line under the picture says *model N px tall*. It is the
+    model's own `ModelDef.height` (`Workspace::model_height`: no engine field, the loaded model
+    takes it without reading files); after an undo or a redo the loaded models follow their
+    definitions (`sync_models`; an undone change of a model, its joints or clips included, stayed
+    on screen before).
+  - **Pictures in *New…*'s list of the library's assets:** each row with the Library tab's picture
+    (`LibPictures` through `Pics.lib` / `Pictures::library`), asked for only while it is on screen.
+  - **The whole character's cards keep to the tab** (`charshop::cards_in_rows`: rows counted from
+    the tab's width, one under the other when narrow), with the narrow form of part 4.
+  - **Someone lying in a bed lies along it in every facing** (engine: `render::lie_direction` turns
+    the bed's facing, a direction on the ground, into the isometric screen's; the sleeper 10 px
+    above the floor); the example's and the starter library's `bed` and `inn_bed` use spot moved
+    from (0, -17) to (0, -6) so the head rests on the pillow (`starter_history` written again).
+  - **A picture made a prop or a sheet** (`defs.make … file:`) no longer reads a placeholder
+    `sprites/<file>.png` (the sheet is made with its picture in one go), and command words take
+    double quotes (`commands::words`: `defs.make prop file:"/a b/Oak tree.jpg" Old oak`; the
+    script runner joins words with single spaces, so several spaces inside quotes become one).
+  - **`map.resize` on a structure's map resizes the structure** (1 to 64 tiles, one step).
+  Nothing of the design is left.
 
   **2026-11-28:** a chimney is added in the prop workshop like a door or a window: *Add a
   chimney* (`Workspace::building_chimney`, script `prop add chimney`) puts one like the last
@@ -2700,7 +2794,9 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     (`Workspace::library_look`: it and what it needs, read from the library's folder when it
     is picked; `Shell::lib_look` with pictures of its own): its picture is drawn as a
     project's is, a figure included, without loading the library's 300 models for a list.
-    The rows of the list have no pictures for the same reason.
+    (The rows of the list got pictures after all on 2026-11-29: the Library tab's
+    `LibPictures` draws only what is on screen and keeps a few, so a list of hundreds costs
+    what it shows.)
   - **Named like the library files it, a new thing from the library is that asset**: *Hero*
     from the library's `hero` is `hero`, not a `hero_2` beside nothing.
   - **Presets are the library's assets, not a list of their own**: *New… › as one of the
@@ -2725,7 +2821,12 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     stands, as the engine has it; the southern corners change the width only.
   - **Someone at the use spot is drawn by the code the game uses** (2026-11-29:
     `Assets::draw_on_furniture`), so the workshop shows exactly what the game does, also where the
-    game's rule looks wrong (a bed facing up draws its user standing: being mended, part 12).
+    game's rule looks wrong (a bed facing up drew its user standing: the rule was mended in the
+    engine on 2026-11-29).
+  - **A prop's model size is its model's height, not a field of the prop** (2026-11-29): the
+    engine draws a prop's model as tall as its `ModelDef.height` already; a scale on the prop would
+    be a second size for the same thing. A model several props share changes for all of them (its
+    hover says so).
   - **A multi-asset preset is a structure of the starter library** (*Market trader with stall*),
     not code: placed, it brings the trader, her shop, the stall and its goods.
   - **A picture other than PNG is copied in as PNG**: the engine reads one picture format.
@@ -2952,9 +3053,22 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     job or figure-sheet job, how dragging joints on the front and top views feels with a real
     mouse (on the front a dog's joints overlap: the topmost gets the drag), the loop region on the
     web or Windows, library pictures on a slow disk; the wheel keeps the pointer's pixel only once
-    the picture is larger than its room. Being mended (part 12): the character tab's row of cards
-    too wide, a bed facing up drawing its user standing, `defs.make … file:` with a path with
-    spaces, `map.resize` on a structure's map.
+    the picture is larger than its room.
+  - Second round (2026-11-29): `propshop::ui_tests::a_models_size_is_dragged_on_the_picture_as_one_step_and_undone`,
+    `gallery::ui_tests::the_librarys_list_has_the_pictures_of_the_rows_on_screen`,
+    `charshop::ui_tests::the_whole_characters_cards_keep_to_the_tabs_width` (1000, 620 and 300
+    wide), `lying_follows_the_bed_in_every_facing`,
+    `commands::tests::a_word_with_spaces_is_written_in_double_quotes`,
+    `structdoc::tests::map_resize_on_a_structures_map_resizes_the_structure`. In the window: the
+    chest's model dragged from 22 to 38 px (`size@798,422`), undone (drawn at 22 again), redone,
+    `prop size 40`; *New…* as one of the library for props (231), characters (378) and items, a
+    sword searched and picked; the chicken's tab at 1600, 1000 and 700 points wide with the event
+    sheet's buttons inside; a prop and a sheet from a `.jpg` and a prop from a `.glb`, quoted paths
+    with spaces, no `[assets]` error; `cottage_small` resized from 5 x 5 to 9 x 7 with `map.resize`.
+    In the game: the house's bed (facing up) `pose=lie#7`, the sideways one `pose=lie#12`, down and
+    right on a scratch copy, a tavern character asleep at night. Not checked: a game played with a
+    resized model (it reads the same field). Found, not mended: turning a placed bed doesn't turn
+    its use spot (offset and facing are the definition's); the lying figure is drawn untinted.
 
 - [x] Part 9: Library and sharing — `feature/studio`
 
@@ -3963,19 +4077,49 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     Ctrl+V and a field being typed into work in scripted runs whatever window has the system's
     focus.
 
-  **Being mended (2026-11-29, by other sessions; not done):** the character tab's row of cards
-  (Rules, Day, Talk, Shop, Loot) too wide for the tab; pickers' *From library…* listing names
-  without pictures; a clicked script error opening its file without marking the line; the *Run …
-  in the game* window opening at the top left over the menu bar; Inspect's *Its place* not
-  scrolling the view to the thing; `Workspace.notices` filled but shown nowhere; an open script
-  tab not taking a script the editor wrote (`scripts/hooks.rhai`); a drop of the wrong type eaten
-  by the map view (`dnd_release_payload` without `has_payload_of_type`); `defs.make … file:`
-  printing `[assets] …/<file>.png: No such file` and not taking a path with spaces; `map.resize`
-  doing nothing on a structure's map (`field structure ID /w N` works); a tab dropped between
-  torn-off windows; the web game's dice not repeatable under autoplay (`dice.rs` reads
-  `RUSTPG2D_AUTOPLAY`, which a browser hasn't: `seed 1` needed); the first key of an autoplay run
-  ignored; a bed whose use spot faces up drawing its user standing. Open for the maintainer's
-  word: whether the Build tool should refuse a house standing over water (part 6).
+  **Mended in the second round (2026-11-29).** The list of misbehaviours found by the
+  integration run is done; each is recorded in its part (4: library pictures in pickers, narrow
+  forms; 6: things gone to centred, drop zones, assets dropped in torn-off windows; 7: a script's
+  line marked, the *Run* window centred, script tabs following writes, *Try it* in a definition's
+  tab; 8: the character's cards, beds, `defs.make … file:`, `map.resize` on a structure). Of this
+  part's own:
+  - **What a load left out is said** (`Workspace.notices`: definition entries or map objects
+    that couldn't be read, lost when the file is saved again after its backup): a warning bar under
+    the menus, each with *Dismiss*; the status line adds `notices=N` (test
+    `shell::ui_tests::what_a_load_left_out_is_said_until_dismissed`; in the window a broken entry
+    of `items.ron`, then *Dismiss*; not checked: a map with an unreadable object).
+  - **A tab let go over another window joins the group under the pointer** (`windows::put_at`:
+    egui_dock had already made it a floating window of its own in that frame; test
+    `a_tab_put_where_it_was_let_go_joins_the_group_there`); the script word `windows places`
+    prints each window's place on the screen, so a script's `drag` from the main window can end
+    over a torn-off one (in the window: the World tab dragged onto a torn-off window,
+    `windows=[1:names,world]`).
+  - **The web game's automated runs roll the same dice:** on wasm32 `srd/dice.rs` starts at seed 1
+    when the page's address begins with `?autoplay=` (two web runs and the desktop all rolled
+    `religion:13/12:ok`; `seed 2` gave 19 on both; one roll compared: the web game can't start on
+    a map).
+  - **An autoplay press at the start is no longer lost:** the game binary's autoplay holds
+    `press`, `pad`, `click`, `rclick`, `clickenemy` and `talkto` while the screen fades
+    (`Game::fading()`: the 0.25 s fade-in froze the world while the first, slow frames passed), at
+    most a second of game time (test `a_press_waits_for_the_fade`; `press e`, `wait 0.1; press e`,
+    `wait 0.3; press e` beside a bed all open the sleep question now; an `rclick` at the start not
+    run again).
+  - **Clippy for the web game is clean again** (`audio.rs`' `mut` allowed on wasm32 only,
+    `render/shared.rs`' `forgotten` native only): the required CI job's `cargo clippy --locked
+    --target wasm32-unknown-unknown -p rustpg2d-game -- -D warnings` passes. **`model_sheet` says
+    what is missing** without a graphics device, and that `RUSTPG2D_ALLOW_SOFTWARE=1` lets it
+    render on llvmpipe or lavapipe. **The unused held-items sheet** (`sprites/held.png`, sheet
+    `held`) left the example and the starter library (`starter_history` written again).
+  - The gates of the three merged branches: build, clippy and every test passed (855 tests in
+    the engine fixes' run), `scripts/ci/smoke.sh` 13 of 13.
+
+  **Still open (2026-11-29):** the test
+  `findsetting::ui_tests::a_setting_is_found_from_any_page_and_its_field_marked` failed once in a
+  full parallel run and passed alone and in two more full runs (probably global state shared
+  between parallel tests: `config_dir_here`). (`smoke.sh` now sets the XDG folders as well as `HOME`.) Questions for the maintainer: whether the Build tool should refuse a house
+  standing over water (part 6), and whether a cone aimed diagonally should hit what a straight one
+  does (the engine's `Area::tiles` gives a diagonal 15 ft cone 8 tiles in a checkered shape, a
+  straight one 11: part 4).
 
   **Still open in this part after the switch-over:** the merge itself (the draft pull request
   #356 made ready, at the maintainer's word); the Release workflow has not run in CI yet (the

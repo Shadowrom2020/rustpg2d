@@ -198,25 +198,46 @@ impl Audio {
     pub fn load(project: &Project) -> Audio {
         let mut sounds = HashMap::new();
         let mut errors = Vec::new();
-        for def in &project.db.sounds {
-            let path = project.path(&def.file);
-            if let Some(pre) = PRELOADED.with(|p| p.borrow_mut().remove(&def.id)) {
-                match pre {
-                    Ok(s) => {
-                        sounds.insert(def.id.clone(), (s, def.volume.clamp(0.0, 1.0)));
-                    }
-                    Err(e) => errors.push(format!("{}: {e}", path.display())),
-                }
-                continue;
-            }
-            let res = crate::sys::read(&path).map_err(|e| e.to_string()).and_then(|bytes| {
+        let decode = |def: &crate::defs::SoundDef| -> Result<Sound, String> {
+            crate::sys::read(&project.path(&def.file)).map_err(|e| e.to_string()).and_then(|bytes| {
                 check_format(&bytes)?;
                 // The decoder panics on some malformed files; don't take the game down.
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| poll_now(load_sound_from_bytes(&bytes))))
                     .map_err(|_| "could not decode".to_string())?
                     .ok_or("loading did not complete".to_string())?
                     .map_err(|e| e.to_string())
+            })
+        };
+        // (The web game's are decoded already.)
+        let mut decoded: Vec<Option<Result<Sound, String>>> = project.db.sounds.iter().map(|def| PRELOADED.with(|p| p.borrow_mut().remove(&def.id))).collect();
+        // The editor's play-test decodes them side by side, as many at once as there are cores
+        // (the game's own binary one after the other, as it always did).
+        #[cfg(not(target_arch = "wasm32"))]
+        if crate::render::shared::enabled() {
+            let todo: Vec<usize> = (0..decoded.len()).filter(|&i| decoded[i].is_none()).collect();
+            let next = std::sync::atomic::AtomicUsize::new(0);
+            let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8).min(todo.len());
+            let done: Vec<(usize, Result<Sound, String>)> = std::thread::scope(|s| {
+                let workers: Vec<_> = (0..threads)
+                    .map(|_| {
+                        s.spawn(|| {
+                            let mut out = Vec::new();
+                            while let Some(&i) = todo.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                                out.push((i, decode(&project.db.sounds[i])));
+                            }
+                            out
+                        })
+                    })
+                    .collect();
+                workers.into_iter().flat_map(|w| w.join().unwrap_or_default()).collect()
             });
+            for (i, r) in done {
+                decoded[i] = Some(r);
+            }
+        }
+        for (def, res) in project.db.sounds.iter().zip(decoded) {
+            let path = project.path(&def.file);
+            let res = res.unwrap_or_else(|| decode(def));
             match res {
                 Ok(s) => {
                     sounds.insert(def.id.clone(), (s, def.volume.clamp(0.0, 1.0)));

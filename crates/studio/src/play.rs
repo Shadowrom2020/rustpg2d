@@ -26,6 +26,16 @@ pub enum PlayAsk {
     EditSetup,
 }
 
+/// An event to try (*Try it*): what it waits for, whose it is, which of its events (`None`: every
+/// one waiting for it, as the game raises it) and what to say of it.
+#[derive(Clone, Debug)]
+pub struct Tried {
+    pub on: rustpg2d_engine::events::TriggerOn,
+    pub owner: rustpg2d_engine::runtime::EventOwner,
+    pub at: Option<rustpg2d_engine::runtime::EventAt>,
+    pub what: String,
+}
+
 /// The smallest screen, in the game's points, its own windows are laid out for: the game's
 /// window opens 720 high, and the tallest of them needs that (the character window with an
 /// item's details under it, above the action bar: 712); the widest (the character creator) is
@@ -44,16 +54,18 @@ pub struct PlayView {
     game: Game,
     screen: gfx::Screen,
     input: Input,
-    /// The screen's picture as egui knows it, and the size it was registered at.
+    /// The screen's picture as egui knows it, and the size it was registered at; the renderer
+    /// it is registered with (let go of when the game goes: restarting doesn't pile them up).
     texture: Option<(egui::TextureId, (u32, u32))>,
+    renderer: Option<std::sync::Arc<egui::mutex::RwLock<eframe::egui_wgpu::Renderer>>>,
     pub paused: bool,
     /// How fast the game's clock runs against the real one (0.25 to 4).
     pub speed: f32,
     /// One step while paused, with the next frame.
     step_once: bool,
     /// An event to raise once the game has run for a moment (*Try it*): seconds left, the
-    /// event, whose it is, and what to say of it. Then what came of it.
-    raise: Option<(f32, rustpg2d_engine::events::TriggerOn, rustpg2d_engine::runtime::EventOwner, String)>,
+    /// event. Then what came of it.
+    raise: Option<(f32, Tried)>,
     pub raised: Option<String>,
     /// Clicks tell what is under them instead of playing (Alt+click does it at any time).
     pub inspect: bool,
@@ -82,7 +94,7 @@ impl PlayView {
         if std::env::var_os("RUSTPG2D_PERF").is_some() {
             eprintln!("[perf] play-test: project read {:.0} ms, game made {:.0} ms", (t1 - t0).as_secs_f64() * 1000.0, t1.elapsed().as_secs_f64() * 1000.0);
         }
-        Ok(PlayView { game, screen, input, texture: None, paused: false, speed: 1.0, step_once: false, raise: None, raised: None, inspect: false, show_state: false, state_filter: String::new(), add: Default::default(), tapped: Vec::new(), held: Vec::new(), frames: 0 })
+        Ok(PlayView { game, screen, input, texture: None, renderer: None, paused: false, speed: 1.0, step_once: false, raise: None, raised: None, inspect: false, show_state: false, state_filter: String::new(), add: Default::default(), tapped: Vec::new(), held: Vec::new(), frames: 0 })
     }
 
     /// The game's own `status` line, and `playsize=WxH` (the size in points the game lays out
@@ -105,8 +117,8 @@ impl PlayView {
     }
 
     /// Raises an event for a thing of the map once the game has settled (*Try it*).
-    pub fn raise_soon(&mut self, on: rustpg2d_engine::events::TriggerOn, owner: rustpg2d_engine::runtime::EventOwner, what: String) {
-        self.raise = Some((0.4, on, owner, what));
+    pub fn raise_soon(&mut self, tried: Tried) {
+        self.raise = Some((0.4, tried));
     }
 
     /// One step with the next frame, while paused.
@@ -374,13 +386,18 @@ impl PlayView {
             (false, _) => (1, real * self.speed),
         };
         // An event to try: raised once the game has run for a moment.
-        if let Some((left, on, owner, what)) = self.raise.take() {
+        if let Some((left, t)) = self.raise.take() {
             let left = left - if self.paused { 0.0 } else { real.min(0.1) };
             if left > 0.0 {
-                self.raise = Some((left, on, owner, what));
+                self.raise = Some((left, t));
             } else {
-                let ran = self.game.raise(&on, owner);
-                self.raised = Some(if ran { format!("Tried: {what}") } else { format!("Tried: {what}. Nothing ran: its conditions don't hold in this game") });
+                // (One event alone, as the button was on; by its name, all that wait for it.)
+                let ran = match t.at {
+                    Some(at) => self.game.raise_one(&t.on, t.owner, at),
+                    None => self.game.raise(&t.on, t.owner),
+                };
+                let why = if t.at.is_some() { "its conditions don't hold in this game, or it plays once and has played" } else { "the conditions of its events don't hold in this game" };
+                self.raised = Some(if ran { format!("Tried: {}", t.what) } else { format!("Tried: {}. Nothing ran: {why}", t.what) });
                 println!("[try] {}", self.raised.as_deref().unwrap_or_default());
             }
         }
@@ -429,6 +446,7 @@ impl PlayView {
             None => {
                 let id = rs.renderer.write().register_native_texture(&rs.device, view, eframe::wgpu::FilterMode::Nearest);
                 self.texture = Some((id, size));
+                self.renderer = Some(rs.renderer.clone());
                 id
             }
         };
@@ -446,6 +464,14 @@ impl PlayView {
             if clicked {
                 asks.push(PlayAsk::Open(p));
             }
+        }
+    }
+}
+
+impl Drop for PlayView {
+    fn drop(&mut self) {
+        if let (Some((id, _)), Some(r)) = (self.texture, &self.renderer) {
+            r.write().free_texture(&id);
         }
     }
 }

@@ -292,7 +292,7 @@ enum Ask {
     /// *Test setup…*.
     TestSetup,
     /// *Try it*: the game on this map with the hero on the tile and the event raised.
-    Try(String, (i32, i32), Box<(rustpg2d_engine::events::TriggerOn, rustpg2d_engine::runtime::EventOwner, String)>),
+    Try(String, (i32, i32), Box<crate::play::Tried>),
     /// *Delete* / *Rename…* of a definition: asked in a window of its own.
     Delete(RefKind, String),
     Rename(RefKind, String),
@@ -430,7 +430,7 @@ pub struct Shell {
     /// looked at in): the map's tab shows it while the timeline is in view.
     pub scrub: Option<(String, editor_core::cutscene::Preview, u64)>,
     /// The event the next game in the Play tab raises once it runs (*Try it*).
-    pub try_next: Option<(rustpg2d_engine::events::TriggerOn, rustpg2d_engine::runtime::EventOwner, String)>,
+    pub try_next: Option<crate::play::Tried>,
     /// Answers of commands, newest last (the script prints them too).
     pub log: Vec<String>,
     /// What the creator asked for that leaves the project, waiting for the answer to *There
@@ -1898,7 +1898,7 @@ impl Shell {
         view.act(&mut parts, &name, what);
         // (What the script's word asks of the window: an event to try.)
         for ask in parts.asks {
-            if let crate::mapview::Ask::Try(tile, on, whose, what) = ask {
+            if let crate::mapview::Ask::Try(tile, on, whose, at, what) = ask {
                 use editor_core::workspace::Selection;
                 use rustpg2d_engine::runtime::EventOwner;
                 let owner = match whose {
@@ -1906,7 +1906,7 @@ impl Shell {
                     Selection::Zone(uid) => EventOwner::Zone(uid),
                     _ => EventOwner::Map,
                 };
-                self.try_next = Some((on, owner, what));
+                self.try_next = Some(crate::play::Tried { on, owner, at, what });
                 self.play_from(PlayFrom::Tile(name.clone(), tile, true));
             }
         }
@@ -2635,7 +2635,7 @@ struct Viewer<'a> {
     sounds: &'a mut std::collections::HashMap<String, crate::artshop::SoundStage>,
     sheets: &'a mut std::collections::HashMap<String, crate::artshop::SheetStage>,
     scrub: &'a mut Option<(String, editor_core::cutscene::Preview, u64)>,
-    try_next: &'a mut Option<(rustpg2d_engine::events::TriggerOn, rustpg2d_engine::runtime::EventOwner, String)>,
+    try_next: &'a mut Option<crate::play::Tried>,
     rs: Option<&'a eframe::egui_wgpu::RenderState>,
     asks: &'a mut Vec<Ask>,
 }
@@ -3095,20 +3095,21 @@ impl Viewer<'_> {
 
     fn play_tab(&mut self, ui: &mut egui::Ui) {
         if self.play.is_none() && self.play_error.is_none() && self.ws.project_open {
-            // (Making the game reads every picture and model of the project: the window stands
-            // still a second or two. What it does is drawn first, so the wait is explained.)
+            // (Making the game takes the pictures and models loaded here (render::shared) and
+            // reads its sounds and scripts: the window stands still for a moment. What it does is
+            // drawn first, so the wait is explained.)
             let said = egui::Id::unique("play tab: starting");
             if !ui.data(|d| d.get_temp::<bool>(said).unwrap_or(false)) {
                 ui.data_mut(|d| d.insert_temp(said, true));
-                ui.centered_and_justified(|ui| ui.label(egui::RichText::new("Starting the game: reading its pictures and models…").heading()));
+                ui.centered_and_justified(|ui| ui.label(egui::RichText::new("Starting the game…").heading()));
                 ui.ctx().request_repaint();
                 return;
             }
             ui.data_mut(|d| d.remove::<bool>(said));
             match PlayView::open(&self.ws.project.root, self.start.clone()) {
                 Ok(mut p) => {
-                    if let Some((on, owner, what)) = self.try_next.take() {
-                        p.raise_soon(on, owner, what);
+                    if let Some(tried) = self.try_next.take() {
+                        p.raise_soon(tried);
                     }
                     self.ws.seen.started();
                     *self.play = Some(p);
@@ -4254,7 +4255,7 @@ impl Viewer<'_> {
                     self.asks.push(Ask::Run(format!("find.usages {} {id}", k.name())));
                     self.asks.push(Ask::Open(Tab::Def(k, id)));
                 }
-                crate::mapview::Ask::Try(tile, on, whose, what) => {
+                crate::mapview::Ask::Try(tile, on, whose, at, what) => {
                     use editor_core::workspace::Selection;
                     use rustpg2d_engine::runtime::EventOwner;
                     let owner = match whose {
@@ -4262,7 +4263,7 @@ impl Viewer<'_> {
                         Selection::Zone(uid) => EventOwner::Zone(uid),
                         _ => EventOwner::Map,
                     };
-                    self.asks.push(Ask::Try(name.to_string(), tile, Box::new((on, owner, what))));
+                    self.asks.push(Ask::Try(name.to_string(), tile, Box::new(crate::play::Tried { on, owner, at, what })));
                 }
             }
         }

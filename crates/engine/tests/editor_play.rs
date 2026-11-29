@@ -1,0 +1,142 @@
+//! What the editor's Play tab asks of the game: *Try it* plays one event of a thing alone
+//! (`Game::raise_one`), and a game made in the editor's process takes the models and pictures
+//! the editor has loaded instead of reading them again (`render::shared`), unless their files
+//! or definitions changed.
+//!
+//! Needs a graphics adapter (skipped without one, unless `RUSTPG2D_GPU_TESTS=1`). One test: the
+//! environment and the process-wide sharing switch are this binary's own.
+
+use std::path::{Path, PathBuf};
+
+use rustpg2d_engine::defs::{ModelDef, PropDef, SheetDef};
+use rustpg2d_engine::entity::EntityInstance;
+use rustpg2d_engine::events::TriggerOn;
+use rustpg2d_engine::gfx;
+use rustpg2d_engine::map::Map;
+use rustpg2d_engine::project::{Project, ProjectConfig};
+use rustpg2d_engine::render::{shared, Assets};
+use rustpg2d_engine::runtime::{EventAt, EventOwner, Game, StartOptions};
+
+/// A trigger in the defs' own words.
+fn trigger(text: &str) -> rustpg2d_engine::events::Trigger {
+    ron::from_str(text).unwrap()
+}
+
+/// A small project: a map with a box whose definition and placement both have events, a sheet and
+/// a model.
+fn project(root: &Path) -> Project {
+    let mut config = ProjectConfig::new("Try");
+    config.start_map = "m".into();
+    let mut db = rustpg2d_engine::defs::Database::default();
+    db.props.push(PropDef {
+        id: "box".into(),
+        name: "Box".into(),
+        triggers: vec![trigger("(on: Interact, actions: [SetFlag(name: \"def_a\", value: true)])"), trigger("(on: Interact, actions: [SetFlag(name: \"def_b\", value: true)])")],
+        ..Default::default()
+    });
+    db.sheets.push(SheetDef { id: "pic".into(), image: "sprites/pic.png".into(), frame_w: 4, frame_h: 4, ..Default::default() });
+    db.models.push(ModelDef::new("hoe", "models/hoe.glb"));
+    std::fs::create_dir_all(root.join("sprites")).unwrap();
+    std::fs::create_dir_all(root.join("models")).unwrap();
+    std::fs::write(root.join("sprites/pic.png"), picture(8, [200, 40, 40, 255])).unwrap();
+    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project/models/hoe.glb"), root.join("models/hoe.glb")).unwrap();
+    let mut map = Map::new("m", 12, 12);
+    let mut b: EntityInstance = ron::from_str("(uid: 1, kind: Prop, def: \"box\", x: 176.0, y: 176.0)").unwrap();
+    b.triggers = vec![
+        trigger("(on: Interact, actions: [SetFlag(name: \"own_a\", value: true)])"),
+        trigger("(on: Interact, once: true, actions: [SetFlag(name: \"own_b\", value: true)])"),
+        trigger("(on: Interact, conditions: [(cond: Flag(name: \"never\"))], actions: [SetFlag(name: \"own_c\", value: true)])"),
+    ];
+    map.entities.push(b);
+    let p = Project { root: root.to_path_buf(), config, db };
+    p.save_config().unwrap();
+    p.save_defs().unwrap();
+    p.save_map(&map).unwrap();
+    Project::load(root).unwrap()
+}
+
+fn picture(side: u32, px: [u8; 4]) -> Vec<u8> {
+    rustpg2d_engine::imageio::Rgba { w: side, h: side, px: px.repeat((side * side) as usize) }.encode().unwrap()
+}
+
+/// A few frames: what was raised runs.
+fn run(game: &mut Game) {
+    for _ in 0..20 {
+        gfx::begin_frame();
+        game.frame();
+        gfx::end_frame();
+    }
+}
+
+fn flags(game: &Game) -> Vec<&str> {
+    let mut f: Vec<&str> = game.world.flags.iter().map(String::as_str).filter(|f| f.starts_with("own_") || f.starts_with("def_")).collect();
+    f.sort();
+    f
+}
+
+#[test]
+fn the_editor_plays_one_event_and_shares_what_it_loaded() {
+    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
+    if let Err(e) = gfx::init_headless(640, 400) {
+        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+        eprintln!("skipped (no graphics adapter): {e}");
+        return;
+    }
+    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg2d-editor-play-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::env::set_var("RUSTPG2D_MUTE", "1");
+    std::env::set_var("RUSTPG2D_SETTINGS_DIR", tmp.join("settings"));
+    gfx::time::set_fixed_step(Some(1.0 / 60.0));
+    let root = tmp.join("proj");
+    let p = project(&root);
+
+    // The game's own binary shares nothing: two loads are two.
+    let (a, b) = (Assets::load(&p), Assets::load(&p));
+    assert!(a.errors.is_empty(), "{:?}", a.errors);
+    assert!(a.sheets["pic"].texture != b.sheets["pic"].texture && !a.models.shares(&b.models, "hoe"));
+
+    // *Try it*: one event alone.
+    let start = || StartOptions { map: Some("m".into()), title: false, silent: true, ..Default::default() };
+    let mut game = Game::new(Project::load(&root).unwrap(), start()).unwrap();
+    let interact = TriggerOn::Interact;
+    assert!(game.raise_one(&interact, EventOwner::Entity(1), EventAt::Own(1)));
+    run(&mut game);
+    assert_eq!(flags(&game), ["own_b"]);
+    // (It plays once: kept as played.)
+    assert!(!game.raise_one(&interact, EventOwner::Entity(1), EventAt::Own(1)));
+    // Its conditions don't hold: nothing.
+    assert!(!game.raise_one(&interact, EventOwner::Entity(1), EventAt::Own(2)));
+    // The definition's second event, alone.
+    assert!(game.raise_one(&interact, EventOwner::Entity(1), EventAt::Definition(1)));
+    run(&mut game);
+    assert_eq!(flags(&game), ["def_b", "own_b"]);
+    // No such event, or one waiting for something else.
+    assert!(!game.raise_one(&interact, EventOwner::Entity(1), EventAt::Own(7)));
+    assert!(!game.raise_one(&TriggerOn::Enter, EventOwner::Entity(1), EventAt::Own(0)));
+    // Raised as the game does: every event waiting for it whose conditions hold.
+    assert!(game.raise(&interact, EventOwner::Entity(1)));
+    run(&mut game);
+    assert_eq!(flags(&game), ["def_a", "def_b", "own_a", "own_b"]);
+    drop(game);
+
+    // The editor's process: a game takes what the editor has loaded.
+    shared::enable();
+    let editor = Assets::load(&p);
+    let game = Game::new(Project::load(&root).unwrap(), start()).unwrap();
+    assert!(editor.sheets["pic"].texture == game.assets.sheets["pic"].texture);
+    assert!(editor.models.shares(&game.assets.models, "hoe") && editor.models.shares(&game.assets.models, "mannequin"));
+    drop(game);
+
+    // A picture painted since, a model's definition changed: read again.
+    std::fs::write(root.join("sprites/pic.png"), picture(12, [40, 200, 40, 255])).unwrap();
+    let mut p2 = Project::load(&root).unwrap();
+    p2.db.models[0].height += 8.0;
+    let fresh = Assets::load(&p2);
+    assert!(fresh.sheets["pic"].texture != editor.sheets["pic"].texture && fresh.sheets["pic"].image.width == 12);
+    assert!(!fresh.models.shares(&editor.models, "hoe") && fresh.models.shares(&editor.models, "mannequin"));
+    // What no one holds any more is gone: nothing is kept for later.
+    drop((editor, fresh, a, b));
+    let again = Assets::load(&p2);
+    assert_eq!(again.sheets["pic"].image.width, 12);
+    let _ = std::fs::remove_dir_all(&tmp);
+}

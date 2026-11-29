@@ -172,6 +172,11 @@ impl Workspace {
     }
 
     pub(crate) fn with_project(project: Project, project_open: bool, gpu: Gpu) -> Workspace {
+        if gpu == Gpu::Yes {
+            // (The game in the Play tab takes the models and pictures loaded here, unless their
+            // files or definitions changed since: it starts without reading them again.)
+            rustpg2d_engine::render::shared::enable();
+        }
         let assets = if gpu == Gpu::Yes && project_open { Assets::load(&project) } else { no_assets() };
         let maps = if project_open { project.list_maps() } else { Vec::new() };
         let defs_saved = Box::new((project.db.clone(), project.config.clone()));

@@ -46,9 +46,10 @@ change its fields; it closes again with another click.
 - **Conversations** read as talk: a *Dialog* is a line with who speaks (*+ Line*), a *Choice* its
   answers (*+ Answer*), each answer with what it leads to (*+ then…*).
 - **Try it** (in a placed thing's Inspector) plays the game on its map at once with that event
-  raised for it: the quickest way to see what a trigger does. The event is raised as the game
-  raises it, so every event of the thing that waits for the same (its definition's too) plays
-  when its conditions hold; the status line says how many there are.
+  raised for it: the quickest way to see what a trigger does. Only the event the button is on
+  plays, when its conditions hold (an event that plays once is then kept as played, as in the
+  game); the thing's other events, its definition's too, wait. The Play tab's bar says what was
+  tried, and when nothing ran, that its conditions don't hold in that game.
 
 ### The events
 

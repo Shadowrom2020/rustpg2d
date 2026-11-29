@@ -87,9 +87,10 @@ fn new_events(ctx: &egui::Context, site: &str) -> Vec<Value> {
     }
 }
 
-/// The event *Try it* was pressed on since the last look (its `on`), if any.
-pub fn take_tried(ctx: &egui::Context) -> Option<Value> {
-    ctx.data_mut(|d| d.remove_temp::<Value>(egui::Id::unique("event tried")))
+/// The event *Try it* was pressed on since the last look (its `on` and its place in its list),
+/// if any.
+pub fn take_tried(ctx: &egui::Context) -> Option<(Value, usize)> {
+    ctx.data_mut(|d| d.remove_temp::<(Value, usize)>(egui::Id::unique("event tried")))
 }
 
 fn clip_id(kind: Kind) -> egui::Id {
@@ -602,9 +603,9 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
                 if ui.small_button("x").on_hover_text("Remove this event with all it does").clicked() {
                     op = Some(Op::Remove(k));
                 }
-                if tryable && ui.small_button("Try it").on_hover_text("Plays the game beside it with this event raised: what it does, with the test setup's flags and things").clicked() {
+                if tryable && ui.small_button("Try it").on_hover_text("Plays the game beside it with this event alone raised: what it does, with the test setup's flags and things").clicked() {
                     let on = item.get("on").cloned().unwrap_or(Value::Null);
-                    ui.data_mut(|d| d.insert_temp(egui::Id::unique("event tried"), on));
+                    ui.data_mut(|d| d.insert_temp(egui::Id::unique("event tried"), (on, k)));
                 }
             });
         });

@@ -609,7 +609,16 @@ decorations by chunk, `DecorIndex::near`). Characters are 3D models (below); fig
 load as plain sprites. `render/lighting.rs` renders the lights into a
 half-resolution target (ambient colour, one additive glow per light in view) and multiplies it
 over the scene. `Assets::load` loads every sheet and material texture up front (materials' average
-colours for overviews); a missing image becomes a checkerboard.
+colours for overviews); a missing image becomes a checkerboard. In the editor's process
+(`render::shared::enable`, called by `Workspace` with a graphics device) loaded things are shared:
+a sheet's picture (`SheetTex` derefs to an `Arc<SheetPicture>`: texture and image) and a model's
+`Core` (`Loaded` derefs to an `Arc<Core>`: the mesh, clips, texture, fit; its own pose textures and
+binds stay per owner) are kept in `shared::Cache`s by id with what they were made from (the
+definition, a rig template's, each file's modified time, length and path: `shared::Stamp`) as weak
+references. A later load (the Play tab's `Game::new`, the editor's own `reload_assets`) takes them
+when nothing changed and reads the rest; nothing is kept that no one holds. A model changed in the
+editor (`Models::set_def`) is copied first (`Arc::make_mut`). The editor's process also decodes the
+sounds on several threads (`Audio::load`). The game's own binary never enables it: it loads as before.
 A sheet's `SheetTex` cuts frames in image pixels (`frame_w`, `src_rect`) but every draw function
 draws them at `world_size()` = image size / `SheetDef::scale`, so high-resolution (2x) sheets
 take the same place as 1x ones; code that needs a sprite's size in the world uses `world_size()`
@@ -813,7 +822,11 @@ a rectangle of tiles off screen for an agent's `screenshot_map`.
 
 **The game in a tab** (`play.rs`). A `PlayView` holds a `Game`, its own `Screen` and its own
 `gfx::input::Input`; the game is made inside `with_screen`, because it sizes things by its screen.
-The game reads the project's files, like the runner, so starting it saves everything first. Each
+The game reads the project's files, like the runner, so starting it saves everything first; the
+pictures and models the editor has loaded from the same files come along without being read again
+(*Rendering and assets*: `render::shared`). *Try it* raises one event of a thing (`Game::raise_one`
+with `EventAt::Own(k)` / `Definition(k)`: its conditions, its run-once key and the queue as a
+raised event's), the script's `mapact try NAME` every event waiting for it (`Game::raise`). Each
 frame the screen is resized to the tab (in physical pixels, at egui's pixels per point), the tab's
 egui events become the game's input (keys and text while the pointer is over the tab, releases
 always, buttons, wheel, the pointer in pixels), and the game runs inside `with_screen`: at normal

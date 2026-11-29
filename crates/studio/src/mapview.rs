@@ -222,7 +222,7 @@ pub enum Ask {
     Usages(RefKind, String),
     /// Play with the hero on this tile and this event raised for the thing (`Selection::None`:
     /// the map itself); the last is what to say of it.
-    Try((i32, i32), rustpg2d_engine::events::TriggerOn, Selection, String),
+    Try((i32, i32), rustpg2d_engine::events::TriggerOn, Selection, Option<rustpg2d_engine::runtime::EventAt>, String),
 }
 
 /// What the window lends a map tab for a frame.
@@ -1340,8 +1340,8 @@ impl MapView {
                         crate::form::Ask::New(k) => p.asks.push(Ask::New(k)),
                     }
                 }
-                if let Some(on) = tried.and_then(|v| serde_json::from_value(v).ok()) {
-                    self.try_event(p, Selection::None, on);
+                if let Some((on, k)) = tried.and_then(|(v, k)| serde_json::from_value(v).ok().map(|on| (on, k))) {
+                    self.try_event(p, Selection::None, on, Some(rustpg2d_engine::runtime::EventAt::Own(k)));
                 }
                 if changed {
                     // (Named as the definitions' forms name theirs: *village: Darkness*.)
@@ -1569,8 +1569,8 @@ impl MapView {
                         crate::form::Ask::New(k) => p.asks.push(Ask::New(k)),
                     }
                 }
-                if let Some(on) = tried.and_then(|v| serde_json::from_value(v).ok()) {
-                    self.try_event(p, one, on);
+                if let Some((on, k)) = tried.and_then(|(v, k)| serde_json::from_value(v).ok().map(|on| (on, k))) {
+                    self.try_event(p, one, on, Some(rustpg2d_engine::runtime::EventAt::Own(k)));
                 }
                 if changed {
                     p.ws.open_map(name);
@@ -1659,21 +1659,27 @@ impl MapView {
     }
 
     /// *Try it*: asks for the game with the hero beside the thing (in the zone; for the map's
-    /// own events where the view looks) and the event raised.
-    pub fn try_event(&mut self, p: &mut Parts, whose: Selection, on: rustpg2d_engine::events::TriggerOn) {
+    /// own events where the view looks) and the event raised: event `at` alone, or (`None`) every
+    /// event of the thing that waits for `on`, as the game raises it.
+    pub fn try_event(&mut self, p: &mut Parts, whose: Selection, on: rustpg2d_engine::events::TriggerOn, at: Option<rustpg2d_engine::runtime::EventAt>) {
+        use rustpg2d_engine::runtime::EventAt;
         let ts = p.ws.ts();
         let Some(doc) = p.ws.doc.as_ref() else { return };
         let map = &doc.map;
         let none = |_: RefKind, _: &str| None;
         let when = editor_core::events::trigger_summary(&serde_json::to_value(&on).unwrap_or_default(), &none);
-        // (The game raises the event: every event of the owner that waits for it plays, its
-        // definition's first. Said, so that what plays is no surprise.)
+        // (Raised by its name, every event of the owner that waits for it plays, its definition's
+        // first. Said, so that what plays is no surprise.)
         let waiting = match whose {
             Selection::Entity(uid) => map.entity(uid).map_or(0, |e| e.triggers.iter().chain(p.ws.project.db.def_triggers(e.kind, &e.def)).filter(|t| t.on == on).count()),
             Selection::Zone(uid) => map.zones.iter().find(|z| z.uid == uid).map_or(0, |z| z.triggers.iter().filter(|t| t.on == on).count()),
             _ => map.triggers.iter().filter(|t| t.on == on).count(),
         };
-        let more = if waiting > 1 { format!("; all {waiting} of its events that wait for it play, as in the game") } else { String::new() };
+        let more = match at {
+            None if waiting > 1 => format!("; all {waiting} of its events that wait for it play, as in the game"),
+            Some(EventAt::Definition(k)) => format!("; its definition's event {}", k + 1),
+            _ => String::new(),
+        };
         let (tile, what) = match whose {
             Selection::Entity(uid) => {
                 let Some(e) = map.entity(uid) else { return };
@@ -1699,7 +1705,7 @@ impl MapView {
                 (((c.x / ts).floor() as i32, (c.y / ts).floor() as i32), format!("when {when} ({})", map.name))
             }
         };
-        p.asks.push(Ask::Try(tile, on, whose, format!("{what}{more}")));
+        p.asks.push(Ask::Try(tile, on, whose, at, format!("{what}{more}")));
     }
 
     /// *Replace with…*: a searched list of the definitions of `kind`; the one clicked.
@@ -1822,21 +1828,33 @@ impl MapView {
                 None => p.ws.set_status("Nothing was copied yet (Ctrl+C on a selection)"),
             },
             "row" | "column" => self.sel = p.ws.align_objects(&self.sel, what == "row"),
-            // (`try K`: event K of the selected thing, from 1; with nothing selected the map's own.)
+            // (`try K`: event K of the selected thing alone, from 1; with nothing selected the
+            // map's own. `try def K`: event K of the selected thing's definition.)
             what if what.starts_with("try") => {
+                use rustpg2d_engine::runtime::EventAt;
                 let word = what.trim_start_matches("try").trim();
+                let (def, word) = match word.strip_prefix("def") {
+                    Some(rest) if rest.is_empty() || rest.starts_with(' ') => (true, rest.trim()),
+                    _ => (false, word),
+                };
                 let k = word.parse::<usize>().unwrap_or(1).max(1) - 1;
                 let whose = self.sel.first().copied().unwrap_or(Selection::None);
-                // (An event by its name, `try Interact`: also what its definition does then.)
+                // (An event by its name, `try Interact`: every event waiting for it, its
+                // definition's too, as the game raises it.)
                 let named: Option<rustpg2d_engine::events::TriggerOn> = serde_json::from_value(serde_json::Value::String(word.to_string())).ok();
-                let on = named.or_else(|| p.ws.doc.as_ref().and_then(|d| match whose {
+                let db = &p.ws.project.db;
+                let one = p.ws.doc.as_ref().and_then(|d| match whose {
+                    Selection::Entity(uid) if def => d.map.entity(uid).and_then(|e| db.def_triggers(e.kind, &e.def).get(k)).map(|t| t.on.clone()),
                     Selection::Entity(uid) => d.map.entity(uid).and_then(|e| e.triggers.get(k)).map(|t| t.on.clone()),
                     Selection::Zone(uid) => d.map.zones.iter().find(|z| z.uid == uid).and_then(|z| z.triggers.get(k)).map(|t| t.on.clone()),
                     _ => d.map.triggers.get(k).map(|t| t.on.clone()),
-                }));
-                match on {
-                    Some(on) => self.try_event(p, whose, on),
-                    None => p.ws.set_status(format!("It has no event {}", k + 1)),
+                });
+                let at = if def { EventAt::Definition(k) } else { EventAt::Own(k) };
+                match (named, one) {
+                    (Some(on), _) => self.try_event(p, whose, on, None),
+                    (None, Some(on)) => self.try_event(p, whose, on, Some(at)),
+                    (None, None) if def => p.ws.set_status(format!("Its definition has no event {}", k + 1)),
+                    (None, None) => p.ws.set_status(format!("It has no event {}", k + 1)),
                 }
             }
             // The Outliner's eye and lock for what is selected (the creator's view only).
@@ -3401,7 +3419,7 @@ mod ui_tests {
                         Ask::New(k) => format!("new {}", k.name()),
                         Ask::PlayHere(t, setup) => format!("play {},{}{}", t.0, t.1, if setup { " setup" } else { "" }),
                         Ask::Usages(k, id) => format!("usages {} {id}", k.name()),
-                        Ask::Try(t, on, ..) => format!("try {},{} {on:?}", t.0, t.1),
+                        Ask::Try(t, on, _, at, _) => format!("try {},{} {on:?} {at:?}", t.0, t.1),
                     });
                 }
             },
@@ -3724,7 +3742,8 @@ mod ui_tests {
         let ts = h.state().ws.ts();
         let at = ((guard.x / ts).floor() as i32, ((guard.y - 0.5) / ts).floor() as i32);
         let [ask] = h.state().asks.as_slice() else { panic!("{:?}", h.state().asks) };
-        let near = [(0, 1), (-1, 0), (1, 0), (0, -1), (0, 2)].iter().any(|d| *ask == format!("try {},{} Interact", at.0 + d.0, at.1 + d.1));
+        // (The event the button is on alone: the guard's first own event.)
+        let near = [(0, 1), (-1, 0), (1, 0), (0, -1), (0, 2)].iter().any(|d| *ask == format!("try {},{} Interact Some(Own(0))", at.0 + d.0, at.1 + d.1));
         assert!(near, "{ask} (the guard stands on {at:?})");
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);

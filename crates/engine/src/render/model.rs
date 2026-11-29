@@ -248,7 +248,33 @@ struct HandBone {
     thumb: Vec3,
 }
 
+/// A loaded model: what was read from its files and worked out once ([`Core`], shared with the
+/// other owners of the same model in this process, see [`super::shared`]) and this owner's
+/// textures and binds made from it.
 struct Loaded {
+    core: std::sync::Arc<Core>,
+    textures: RefCell<HashMap<u64, Texture2D>>,
+    /// A piece's joints as nodes of the bodies it was worn on (by body id; [`Model::bind_to`]).
+    binds: RefCell<HashMap<String, std::rc::Rc<Vec<Option<usize>>>>>,
+}
+
+impl std::ops::Deref for Loaded {
+    type Target = Core;
+    fn deref(&self) -> &Core {
+        &self.core
+    }
+}
+
+/// (Changed by the editor only, its model workshop: a shared core is copied first.)
+impl std::ops::DerefMut for Loaded {
+    fn deref_mut(&mut self) -> &mut Core {
+        std::sync::Arc::make_mut(&mut self.core)
+    }
+}
+
+/// What a model is once its files are read: the same for every owner.
+#[derive(Clone)]
+struct Core {
     def: ModelDef,
     model: Model,
     texture: Option<Image>,
@@ -265,12 +291,9 @@ struct Loaded {
     height: f32,
     ppu: f32,
     target_y: f32,
-    textures: RefCell<HashMap<u64, Texture2D>>,
     /// Rig templates: the unfitted model, the template and the template's clip map (refitting
     /// when the fit is edited).
     fitted: Option<Box<Fitted>>,
-    /// A piece's joints as nodes of the bodies it was worn on (by body id; [`Model::bind_to`]).
-    binds: RefCell<HashMap<String, std::rc::Rc<Vec<Option<usize>>>>>,
     /// Longer from nose to tail than it is wide ([`long_body`]): a still picture shows its side.
     long: bool,
     /// A still model standing on the ground: where it stands (model units, x east / z south
@@ -389,6 +412,7 @@ fn hip_bone(model: &Model, rest: &[Mat4]) -> Option<HipBone> {
     Some(HipBone { node, at: inv.transform_point3(point), down: dir(-Vec3::Y), fwd: dir(Vec3::Z), out: dir(Vec3::X) })
 }
 
+#[derive(Clone)]
 struct Fitted {
     base: Model,
     template: Model,
@@ -514,6 +538,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 impl Models {
     /// Loads the models of `db` (files through `read`, relative to the project).
     pub fn load(db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> Models {
+        Models::load_shared(db, read, &|_| None)
+    }
+
+    /// [`Models::load`], taking a model already loaded in this process when its definition and
+    /// files are the same (`stamp`: a file's [`super::shared::stamp`]; None for one never shares).
+    pub fn load_shared(db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> Models {
         let mut m = Models::default();
         // Characters without a model are drawn as the mannequin: the project's, else the engine's.
         if db.model(MANNEQUIN).is_none() {
@@ -524,7 +554,7 @@ impl Models {
                     _ => MANNEQUIN_CLIPS.to_vec(),
                 })
             };
-            match load_one(&def, db, &builtin) {
+            match load_one(&def, db, &builtin, &|_| Some((0, 0, 0))) {
                 Ok(l) => {
                     m.loaded.insert(MANNEQUIN.into(), l);
                 }
@@ -532,7 +562,7 @@ impl Models {
             }
         }
         for def in &db.models {
-            match load_one(def, db, read) {
+            match load_one(def, db, read, stamp) {
                 Ok(l) => {
                     if let Some(w) = oversize(&def.id, &l.model) {
                         eprintln!("[models] {w}");
@@ -609,6 +639,12 @@ impl Models {
                 self.loaded.insert(id, loaded(&def, &Database::default(), built.model, None));
             }
         }
+    }
+
+    /// Whether model `id` is the very same loaded model here and in `other`: read once and shared
+    /// ([`super::shared`]).
+    pub fn shares(&self, other: &Models, id: &str) -> bool {
+        matches!((self.loaded.get(id), other.loaded.get(id)), (Some(a), Some(b)) if std::sync::Arc::ptr_eq(&a.core, &b.core))
     }
 
     /// Sets the pose atlas's size in MB (`ProjectConfig::model_atlas_mb`); when it has more pages
@@ -1208,7 +1244,30 @@ pub fn oversize(id: &str, model: &Model) -> Option<String> {
     })
 }
 
-fn load_one(def: &ModelDef, db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> anyhow::Result<Loaded> {
+/// What a shared model was made from: its definition, its rig template's, its files' stamps.
+type CoreKey = (ModelDef, Option<ModelDef>, Vec<super::shared::Stamp>);
+
+/// Models loaded in this process (the editor's and its play-test's), see [`super::shared`].
+static SHARED: super::shared::Cache<CoreKey, Core> = super::shared::Cache::new();
+
+/// Model `def` loaded, or taken from another owner in this process when it is loaded from the
+/// same definition and files (`stamp`).
+fn load_one(def: &ModelDef, db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> anyhow::Result<Loaded> {
+    let template = def.rig.as_ref().and_then(|r| db.model(&r.template)).filter(|t| t.id != def.id);
+    let files = |d: &'_ ModelDef| std::iter::once(d.file.clone()).chain(d.clip_files.iter().cloned()).chain(d.shared_clips.iter().cloned()).collect::<Vec<_>>();
+    let stamps: Option<Vec<_>> = files(def).iter().chain(template.map(files).unwrap_or_default().iter()).map(|f| stamp(f)).collect();
+    let Some(stamps) = stamps else { return read_one(def, db, read) };
+    let key = (def.clone(), template.cloned(), stamps);
+    if let Some(core) = SHARED.get(&def.id, &key) {
+        return Ok(Loaded::of(core));
+    }
+    let l = read_one(def, db, read)?;
+    SHARED.put(&def.id, key, &l.core);
+    Ok(l)
+}
+
+/// Model `def` read from its files.
+fn read_one(def: &ModelDef, db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> anyhow::Result<Loaded> {
     use anyhow::Context;
     let load = |def: &ModelDef| -> anyhow::Result<Model> {
         let bytes = read(&def.file).with_context(|| format!("reading {}", def.file))?;
@@ -1266,7 +1325,13 @@ fn loaded(def: &ModelDef, _db: &Database, model: Model, fitted: Option<Box<Fitte
         .then(|| model.bounds())
         .filter(|(lo, _)| lo.y < height * 0.1)
         .map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
-    Loaded { def: effective(def, fitted.as_deref()), model, texture, align, hands, back, hip, frame, height, ppu, target_y, textures: RefCell::new(HashMap::new()), fitted, binds: RefCell::new(HashMap::new()), long, ground }
+    Loaded::of(std::sync::Arc::new(Core { def: effective(def, fitted.as_deref()), model, texture, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground }))
+}
+
+impl Loaded {
+    fn of(core: std::sync::Arc<Core>) -> Loaded {
+        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()) }
+    }
 }
 
 /// The standing figure's height in model units: [`ModelDef::stand`] when the file is only a
@@ -1937,7 +2002,7 @@ mod tests {
     fn loaded() -> Loaded {
         let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
         let def = ModelDef { clips: vec![ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None }], ..ModelDef::new("m", "models/m.glb") };
-        load_one(&def, &Database::default(), &|_| Ok(glb.clone())).unwrap()
+        read_one(&def, &Database::default(), &|_| Ok(glb.clone())).unwrap()
     }
 
     #[test]

@@ -11,6 +11,7 @@ pub mod ground;
 pub mod lighting;
 pub mod model;
 pub mod recolor;
+pub mod shared;
 pub mod parallax;
 pub mod weather;
 
@@ -22,9 +23,16 @@ use crate::defs::SpriteRef;
 use crate::map::Map;
 use crate::project::Project;
 
-pub struct SheetTex {
+/// A sheet's picture: on the graphics card and in memory. Shared by the sheets of the same file
+/// loaded in this process ([`shared`]): the editor's and its play-test's.
+pub struct SheetPicture {
     pub texture: Texture2D,
     pub image: Image,
+}
+
+/// A sheet: its picture (`texture`, `image` through it) cut into frames.
+pub struct SheetTex {
+    picture: std::sync::Arc<SheetPicture>,
     /// Frame size in image pixels (where frames are cut).
     pub frame_w: f32,
     pub frame_h: f32,
@@ -32,6 +40,13 @@ pub struct SheetTex {
     pub count: u32,
     /// Image pixels per world pixel (`SheetDef::scale`): frames are drawn at their size divided by it.
     pub scale: f32,
+}
+
+impl std::ops::Deref for SheetTex {
+    type Target = SheetPicture;
+    fn deref(&self) -> &SheetPicture {
+        &self.picture
+    }
 }
 
 impl SheetTex {
@@ -60,11 +75,28 @@ impl SheetTex {
 
 /// A sheet's image read and cut into frames as its definition says.
 fn sheet_tex(project: &Project, def: &crate::defs::SheetDef, errors: &mut Vec<String>) -> SheetTex {
-    let image = load_image(project, &def.image, errors);
+    // (The same file as one loaded in this process, unchanged: its picture is taken.)
+    static PICTURES: shared::Cache<shared::Stamp, SheetPicture> = shared::Cache::new();
+    let path = project.path(&def.image);
+    let stamp = shared::stamp(&path);
+    let id = path.to_string_lossy();
+    let picture = match stamp.and_then(|st| PICTURES.get(&id, &st)) {
+        Some(p) => p,
+        None => {
+            let before = errors.len();
+            let image = load_image(project, &def.image, errors);
+            let p = std::sync::Arc::new(SheetPicture { texture: texture(&image), image });
+            // (A file that didn't load is read again: its error is said each time.)
+            if let (Some(st), true) = (stamp, errors.len() == before) {
+                PICTURES.put(&id, st, &p);
+            }
+            p
+        }
+    };
     let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
-    let columns = (image.width as u32 / fw).max(1);
-    let rows = (image.height as u32 / fh).max(1);
-    SheetTex { texture: texture(&image), image, frame_w: fw as f32, frame_h: fh as f32, columns, count: columns * rows, scale: def.scale.clamp(1, 4) as f32 }
+    let columns = (picture.image.width as u32 / fw).max(1);
+    let rows = (picture.image.height as u32 / fh).max(1);
+    SheetTex { picture, frame_w: fw as f32, frame_h: fh as f32, columns, count: columns * rows, scale: def.scale.clamp(1, 4) as f32 }
 }
 
 pub struct Assets {
@@ -182,7 +214,7 @@ impl Assets {
             eprintln!("[assets] {e}");
         }
         let generation = next_generation();
-        let models = model::Models::load(&project.db, &|rel| crate::sys::read(&project.path(rel)));
+        let models = model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel)));
         models.set_atlas_mb(project.config.model_atlas_mb);
         errors.extend(models.errors.iter().cloned());
         Assets { tile_size: ts, sheets, materials, material_colors, material_frames, generation, errors, models }

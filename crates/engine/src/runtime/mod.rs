@@ -461,6 +461,15 @@ pub enum EventOwner {
     Zone(u32),
 }
 
+/// One event of an owner by its place in its list, from 0 ([`Game::raise_one`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EventAt {
+    /// The owner's own events: those of a placed character, prop or item, of a zone, of the map.
+    Own(usize),
+    /// The events of a placed thing's definition.
+    Definition(usize),
+}
+
 /// Which owner's triggers an event is delivered to.
 #[derive(Clone, Debug)]
 enum Source {
@@ -1727,11 +1736,19 @@ impl Game {
 
     /// Collects actions of all triggers reacting to `ev` from `source`.
     fn collect(&mut self, ev: &GameEvent, source: &Source) -> Vec<(Action, ActionCtx)> {
+        self.collect_only(ev, source, None)
+    }
+
+    /// [`Game::collect`]; with `only`, of that one trigger of the source alone.
+    fn collect_only(&mut self, ev: &GameEvent, source: &Source, only: Option<EventAt>) -> Vec<(Action, ActionCtx)> {
         let map = &self.loaded.map;
         let mut candidates: Vec<(String, Trigger, Option<u32>)> = Vec::new();
         let mut add = |key: String, triggers: &[Trigger], owner: Option<u32>| {
+            // (A definition's triggers are those whose once-key names it: `…/def:…`.)
+            let def = key.contains("/def:");
             for (i, t) in triggers.iter().enumerate() {
-                if t.on.matches(ev) {
+                let at = if def { EventAt::Definition(i) } else { EventAt::Own(i) };
+                if t.on.matches(ev) && only.is_none_or(|o| o == at) {
                     candidates.push((format!("{key}/{i}"), t.clone(), owner));
                 }
             }
@@ -1842,8 +1859,35 @@ impl Game {
     /// *Try it*): every trigger of the owner that waits for it runs, when its conditions hold.
     /// False when none ran.
     pub fn raise(&mut self, on: &crate::events::TriggerOn, owner: EventOwner) -> bool {
+        let source = match (owner, on) {
+            // (A raised event reaches the map, its zones and everything on it.)
+            (_, crate::events::TriggerOn::Custom { .. }) => Source::Broadcast,
+            _ => Self::source_of(owner),
+        };
+        self.fire(Self::event_of(on), source)
+    }
+
+    /// Plays one event of `owner` as if what it waits for (`on`) had just happened (an editor's
+    /// *Try it* on one event): its conditions are checked, an event that plays once is kept as
+    /// played, its actions queue as a raised event's do; the owner's other events wait. False
+    /// when it didn't run (its conditions don't hold, it played once already, it is no event of
+    /// the owner waiting for `on`).
+    pub fn raise_one(&mut self, on: &crate::events::TriggerOn, owner: EventOwner, at: EventAt) -> bool {
+        self.fire_only(Self::event_of(on), Self::source_of(owner), Some(at))
+    }
+
+    fn source_of(owner: EventOwner) -> Source {
+        match owner {
+            EventOwner::Map => Source::Map,
+            EventOwner::Entity(uid) => Source::Entity(uid),
+            EventOwner::Zone(uid) => Source::Zone(uid),
+        }
+    }
+
+    /// The event a trigger waiting for `on` reacts to.
+    fn event_of(on: &crate::events::TriggerOn) -> GameEvent {
         use crate::events::TriggerOn as T;
-        let ev = match on {
+        match on {
             T::Interact => GameEvent::Interact,
             T::Enter => GameEvent::Enter,
             T::Leave => GameEvent::Leave,
@@ -1862,25 +1906,22 @@ impl Game {
             T::Search => GameEvent::Search,
             T::TrapSprung => GameEvent::TrapSprung,
             T::TrapDisarmed => GameEvent::TrapDisarmed,
-        };
-        let source = match (owner, on) {
-            // (A raised event reaches the map, its zones and everything on it.)
-            (_, T::Custom { .. }) => Source::Broadcast,
-            (EventOwner::Map, _) => Source::Map,
-            (EventOwner::Entity(uid), _) => Source::Entity(uid),
-            (EventOwner::Zone(uid), _) => Source::Zone(uid),
-        };
-        self.fire(ev, source)
+        }
     }
 
     fn fire(&mut self, ev: GameEvent, source: Source) -> bool {
+        self.fire_only(ev, source, None)
+    }
+
+    /// [`Game::fire`]; with `only`, that one trigger of the source alone.
+    fn fire_only(&mut self, ev: GameEvent, source: Source, only: Option<EventAt>) -> bool {
         // Entering a zone may be where a quest step leads.
         if let (GameEvent::Enter, Source::Zone(uid)) = (&ev, &source) {
             if let Some(name) = self.loaded.map.zones.iter().find(|z| z.uid == *uid).map(|z| z.name.clone()) {
                 self.quest_reach(&name);
             }
         }
-        let actions = self.collect(&ev, &source);
+        let actions = self.collect_only(&ev, &source, only);
         let any = !actions.is_empty();
         for (a, ctx) in actions {
             self.runner.push(&[a], &ctx);

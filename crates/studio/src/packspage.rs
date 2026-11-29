@@ -14,6 +14,7 @@ use editor_core::packs::{Preview, SameId};
 use editor_core::Workspace;
 use rustpg2d_engine::library::AssetRef;
 use rustpg2d_engine::packs::{IndexEntry, PackManifest, SourceIndex};
+use rustpg2d_engine::refactor::RefKind;
 
 /// A pack that was looked at and waits for *Install*.
 pub struct Pending {
@@ -216,8 +217,22 @@ impl PacksPage {
             "take" | "delete" => {
                 let kind = rustpg2d_engine::refactor::RefKind::parse(arg(1)).ok_or("take|delete KIND ID")?;
                 let p = self.pending.as_mut().ok_or("no pack is looked at")?;
-                let list = if arg(0) == "take" { &mut p.take } else { &mut p.delete };
-                list.push((kind, arg(2).to_string()));
+                let a = (kind, arg(2).to_string());
+                if arg(0) == "take" {
+                    p.take.push(a);
+                } else {
+                    // (As its box: what uses it and goes too comes along; what something still needs is refused.)
+                    let r = p.preview.update.as_ref().and_then(|u| u.retired.iter().find(|r| r.asset == a)).ok_or_else(|| format!("{} {} isn't one the pack no longer has", arg(1), arg(2)))?;
+                    if !r.used_by.is_empty() {
+                        return Err(format!("{} {} stays: still needed by {}", arg(1), arg(2), r.used_by.join(", ")));
+                    }
+                    let with = r.with.clone();
+                    for x in std::iter::once(a).chain(with) {
+                        if !p.delete.contains(&x) {
+                            p.delete.push(x);
+                        }
+                    }
+                }
             }
             "install" => self.install(ws),
             "project" => {
@@ -461,7 +476,7 @@ impl PacksPage {
                         ui.colored_label(ui.visuals().warn_fg_color, format!("Changed by you and by the pack ({}): yours stay unless you tick them.", u.edited.len()));
                         for a in &u.edited {
                             let mut on = p.take.contains(a);
-                            if ui.checkbox(&mut on, format!("Take the pack's {} {}", a.0.label().to_lowercase(), a.1)).on_hover_text("Your version is overwritten (the library is copied first)").changed() {
+                            if ui.checkbox(&mut on, format!("Take the pack's {} {}", a.0.label().to_lowercase(), a.1)).on_hover_text("Your version is overwritten (what is overwritten is copied beside the library first)").changed() {
                                 p.take.retain(|x| x != a);
                                 if on {
                                     p.take.push(a.clone());
@@ -471,20 +486,40 @@ impl PacksPage {
                     }
                     if !u.retired.is_empty() {
                         ui.label(format!("No longer in the pack ({}): they stay unless you tick them.", u.retired.len()));
+                        let mut ticked: Option<(AssetRef, bool)> = None;
                         for r in &u.retired {
                             let a = &r.asset;
                             let mut on = p.delete.contains(a);
-                            let label = format!("Delete the {} {}{}", a.0.label().to_lowercase(), a.1, if r.untouched { "" } else { " (you changed it)" });
-                            let free = r.used_by.is_empty();
-                            if ui.add_enabled(free, egui::Checkbox::new(&mut on, label)).on_disabled_hover_text(format!("Still needed by {}", r.used_by.join(", "))).changed() {
-                                p.delete.retain(|x| x != a);
-                                if on {
-                                    p.delete.push(a.clone());
+                            let together = if r.with.is_empty() { String::new() } else { format!(", with the {} that use{} it", names(&r.with), if r.with.len() == 1 { "s" } else { "" }) };
+                            let label = format!("Delete the {} {}{}{together}", a.0.label().to_lowercase(), a.1, if r.untouched { "" } else { " (you changed it)" });
+                            if r.used_by.is_empty() {
+                                if ui.checkbox(&mut on, label).changed() {
+                                    ticked = Some((a.clone(), on));
                                 }
+                            } else {
+                                // (What something in the library still needs can't go: greyed, with what needs it.)
+                                ui.add_enabled(false, egui::Checkbox::new(&mut on, label));
+                                let shown = r.used_by.iter().take(8).cloned().collect::<Vec<_>>().join(", ");
+                                let more = if r.used_by.len() > 8 { format!(" and {} more", r.used_by.len() - 8) } else { String::new() };
+                                ui.indent(a.1.as_str(), |ui| ui.weak(format!("Stays: still needed by {shown}{more}")).on_hover_text(r.used_by.join(", ")));
+                            }
+                        }
+                        // Ticked, it takes along what uses it and goes too; unticked, what needs it to go stays too.
+                        if let Some((a, on)) = ticked {
+                            p.delete.retain(|x| *x != a);
+                            if on {
+                                p.delete.push(a.clone());
+                                for w in u.retired.iter().find(|r| r.asset == a).map_or(&[][..], |r| r.with.as_slice()) {
+                                    if !p.delete.contains(w) {
+                                        p.delete.push(w.clone());
+                                    }
+                                }
+                            } else {
+                                p.delete.retain(|x| !u.retired.iter().any(|r| r.asset == *x && r.with.contains(&a)));
                             }
                         }
                     }
-                    ui.weak("The library's folder is copied first; what was done says where to.");
+                    ui.weak("What it overwrites or deletes is copied beside the library first; what was done says where to.");
                 }
                 // A first install: what the library has under the same ids.
                 None => {
@@ -494,7 +529,7 @@ impl PacksPage {
                         ui.horizontal(|ui| {
                             ui.label("Those");
                             ui.radio_value(&mut p.same, SameId::Keep, "stay as the library has them").on_hover_text("What you have is kept; the pack's other assets use the library's");
-                            ui.radio_value(&mut p.same, SameId::Replace, "are replaced by the pack's").on_hover_text("The library's versions are overwritten (the library is copied first)");
+                            ui.radio_value(&mut p.same, SameId::Replace, "are replaced by the pack's").on_hover_text("The library's versions are overwritten (what is overwritten is copied beside the library first)");
                             ui.radio_value(&mut p.same, SameId::Copy, "come in beside them, as copies").on_hover_text("Under new ids: both versions are there");
                         });
                     }
@@ -621,6 +656,9 @@ const LICENCES: [(&str, &str); 5] = [
     ("All rights reserved", "Nobody may use it without asking you"),
 ];
 
+/// A kind with its definitions (id and name).
+type KindList = (RefKind, Vec<(String, String)>);
+
 /// *Share…*: a selection of the project as a pack.
 pub struct ShareWindow {
     pub manifest: PackManifest,
@@ -637,9 +675,149 @@ pub struct ShareWindow {
     pub error: Option<String>,
     /// The file that was written.
     pub done: Option<PathBuf>,
+    /// The project's assets are offered to tick (*Packs › Share as a pack…*), by kind, searched:
+    /// what can be shared, by kind (id and name).
+    choices: Option<Vec<KindList>>,
+    filter: String,
+    /// The kind the list shows (`None`: every kind).
+    kind: Option<RefKind>,
 }
 
 impl ShareWindow {
+    /// *Packs › Share as a pack…*: the window with the project's assets to tick, `start` ticked
+    /// (the definition in front, what the Library tab has ticked that the project has).
+    pub fn choosing(ws: &Workspace, start: Vec<AssetRef>) -> ShareWindow {
+        let mut w = ShareWindow::of(ws, start);
+        if w.assets.is_empty() {
+            w.manifest = PackManifest { id: rustpg2d_engine::packs::id_from(&format!("{} assets", ws.project.config.name)), title: format!("{} assets", ws.project.config.name), ..w.manifest };
+        }
+        let lists = rustpg2d_engine::library::KINDS.iter().map(|k| (*k, editor_core::defs::list(&ws.project.db, *k))).filter(|(_, l)| !l.is_empty()).collect();
+        w.choices = Some(lists);
+        w
+    }
+
+    /// Ticks or unticks one of the project's assets; what the pack holds is worked out again.
+    pub fn pick(&mut self, ws: &Workspace, asset: AssetRef, on: bool) {
+        self.assets.retain(|a| *a != asset);
+        if on {
+            self.assets.push(asset);
+        }
+        self.holds = ws.make_pack(&self.manifest, &self.assets, &self.plugins, Vec::new()).map(|p| rustpg2d_engine::packs::holds(&p));
+        self.done = None;
+    }
+
+    /// `assets=N[kind:id,…] title=… id=… version=… by=… licence=… out=… holds=…|problem done=FILE|-` for scripts.
+    pub fn status(&self) -> String {
+        let m = &self.manifest;
+        let holds = match &self.holds {
+            Ok(h) => h.join(",").replace(' ', "_"),
+            Err(e) => format!("problem:{e}"),
+        };
+        format!(
+            "assets={}[{}] title={} id={} version={} by={} licence={} out={} holds={holds} done={}",
+            self.assets.len(),
+            self.assets.iter().map(|(k, id)| format!("{}:{id}", k.name())).collect::<Vec<_>>().join(","),
+            m.title.replace(' ', "_"),
+            m.id,
+            m.version,
+            m.author.replace(' ', "_"),
+            m.licence.replace(' ', "_"),
+            self.out,
+            self.done.as_ref().map_or("-".to_string(), |f| f.display().to_string())
+        )
+    }
+
+    /// The script's `packs share …` words: `pick KIND ID on|off`, `title TEXT…`, `version V`,
+    /// `author TEXT…`, `licence TEXT…`, `out FOLDER`, `write` (*Write the pack*), `close`. False
+    /// when the window was closed.
+    pub fn word(&mut self, ws: &mut Workspace, args: &[String]) -> Result<bool, String> {
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let rest = args.get(1..).map(|r| r.join(" ")).unwrap_or_default();
+        match arg(0) {
+            "" => {}
+            "pick" => {
+                let kind = RefKind::parse(arg(1)).ok_or("pick KIND ID on|off")?;
+                if !ws.project.db.has(kind, arg(2)) {
+                    return Err(format!("the project has no {} {}", arg(1), arg(2)));
+                }
+                self.pick(ws, (kind, arg(2).to_string()), arg(3) != "off");
+            }
+            "title" => {
+                self.manifest.title = rest;
+                if !self.id_typed {
+                    self.manifest.id = rustpg2d_engine::packs::id_from(&self.manifest.title);
+                }
+            }
+            "version" => self.manifest.version = arg(1).to_string(),
+            "author" => self.manifest.author = rest,
+            "licence" => self.manifest.licence = rest,
+            "out" => self.out = rest,
+            "write" => {
+                self.share(ws)?;
+            }
+            "close" => return Ok(false),
+            other => return Err(format!("packs share {other}: pick, title, version, author, licence, out, write, close")),
+        }
+        Ok(true)
+    }
+
+    /// The list of the project's assets to tick: the kinds, a search, a box each.
+    fn choices_ui(&mut self, ui: &mut egui::Ui, ws: &Workspace) {
+        let Some(lists) = &self.choices else { return };
+        let mut changed: Option<(AssetRef, bool)> = None;
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new("What goes in").strong());
+            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Search").desired_width(160.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the project's assets"));
+            if !self.assets.is_empty() && ui.small_button("Untick all").clicked() {
+                // (The last one unticked as the others are cleared: what the pack holds is worked out again.)
+                changed = self.assets.pop().map(|a| (a, false));
+                self.assets.clear();
+            }
+        });
+        // The kinds, with how many of each the project has.
+        ui.horizontal_wrapped(|ui| {
+            if ui.selectable_label(self.kind.is_none(), format!("All ({})", lists.iter().map(|(_, l)| l.len()).sum::<usize>())).clicked() {
+                self.kind = None;
+            }
+            for (k, l) in lists {
+                if ui.selectable_label(self.kind == Some(*k), format!("{} ({})", crate::shell::plural(k.label()), l.len())).clicked() {
+                    self.kind = Some(*k);
+                }
+            }
+        });
+        let f = self.filter.trim().to_lowercase();
+        egui::ScrollArea::vertical().max_height(150.0).auto_shrink([false, true]).show(ui, |ui| {
+            let mut shown = 0;
+            for (kind, list) in lists.iter().filter(|(k, _)| self.kind.is_none_or(|x| x == *k)) {
+                let rows: Vec<&(String, String)> = list.iter().filter(|(id, name)| f.is_empty() || id.to_lowercase().contains(&f) || name.to_lowercase().contains(&f)).collect();
+                if rows.is_empty() {
+                    continue;
+                }
+                if self.kind.is_none() {
+                    ui.weak(format!("{} ({})", crate::shell::plural(kind.label()), rows.len()));
+                }
+                // (A long kind is cut: searching finds the rest.)
+                for (id, name) in rows.iter().take(200) {
+                    shown += 1;
+                    let a = (*kind, id.clone());
+                    let mut on = self.assets.contains(&a);
+                    let label = if name.is_empty() || name == id { id.clone() } else { format!("{name}  ({id})") };
+                    if ui.checkbox(&mut on, label).changed() {
+                        changed = Some((a, on));
+                    }
+                }
+                if rows.len() > 200 {
+                    ui.weak(format!("… and {} more: search for them.", rows.len() - 200));
+                }
+            }
+            if shown == 0 {
+                ui.weak("Nothing fits.");
+            }
+        });
+        if let Some((a, on)) = changed {
+            self.pick(ws, a, on);
+        }
+    }
     /// The window for `assets`, with who shares and where as entered last.
     pub fn of(ws: &Workspace, assets: Vec<AssetRef>) -> ShareWindow {
         let s = editor_core::files::load_settings();
@@ -651,7 +829,7 @@ impl ShareWindow {
         let out = if s.share_folder.is_empty() { rustpg2d_engine::paths::home().map(|h| h.join("rustpg2d").join("shared").display().to_string()).unwrap_or_default() } else { s.share_folder };
         let holds = ws.make_pack(&manifest, &assets, &[], Vec::new()).map(|p| rustpg2d_engine::packs::holds(&p));
         let offered = rustpg2d_engine::plugins::installed(&ws.project.root).into_iter().map(|id| (rustpg2d_engine::plugins::read_def(&ws.project.root, &id).map(|d| d.name).ok().filter(|n| !n.is_empty()).unwrap_or_else(|| id.clone()), id)).map(|(name, id)| (id, name)).collect();
-        ShareWindow { manifest, id_typed: false, assets, plugins: Vec::new(), offered, out, holds, error: None, done: None }
+        ShareWindow { manifest, id_typed: false, assets, plugins: Vec::new(), offered, out, holds, error: None, done: None, choices: None, filter: String::new(), kind: None }
     }
 
     /// Writes the pack. Remembers who shares and where.
@@ -677,8 +855,11 @@ impl ShareWindow {
         }
         egui::Window::new("Share as a pack").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, -30.0]).order(egui::Order::Foreground).show(ctx, |ui| {
             ui.set_width(520.0);
+            self.choices_ui(ui, ws);
             let names: Vec<String> = self.assets.iter().take(6).map(|(k, id)| format!("{} {id}", k.label().to_lowercase())).collect();
-            ui.label(format!("{}{}", names.join(", "), if self.assets.len() > 6 { format!(" and {} more", self.assets.len() - 6) } else { String::new() }));
+            if !self.assets.is_empty() {
+                ui.label(format!("{}{}", names.join(", "), if self.assets.len() > 6 { format!(" and {} more", self.assets.len() - 6) } else { String::new() }));
+            }
             match &self.holds {
                 Ok(h) => ui.weak(format!("With what they need, the pack holds {}.", h.join(", "))),
                 Err(e) => ui.colored_label(ui.visuals().error_fg_color, e.as_str()),
@@ -926,6 +1107,96 @@ mod ui_tests {
             s.page.open_file(&mut s.ws, &dir.join("notes.r2dpack"));
         }
         assert!(h.state().page.said.as_ref().is_some_and(|r| r.is_err()) && PacksPage::takes(Path::new("a.R2DPACK")) && !PacksPage::takes(Path::new("a.png")));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// *Packs › Share as a pack…*: the project's assets to tick, searched and by kind; what the
+    /// pack holds follows what is ticked; a title with spaces.
+    #[test]
+    fn several_assets_are_ticked_in_the_share_window() {
+        let (ws, dir) = scratch("choose");
+        let share = ShareWindow::choosing(&ws, Vec::new());
+        assert!(share.holds.is_err(), "nothing is ticked yet");
+        let mut h = Harness::builder().with_size(egui::vec2(1000.0, 900.0)).build_ui_state(
+            |ui, s: &mut State| {
+                if let Some(w) = &mut s.share {
+                    w.show(ui.ctx(), &mut s.ws);
+                }
+            },
+            State { ws, page: PacksPage::default(), share: Some(share) },
+        );
+        h.run();
+        h.get_by_label("What goes in");
+        let search = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search the project's assets");
+        search.focus();
+        search.type_text("chest");
+        h.run();
+        // (Its model is called so too: among the props there is one.)
+        assert!(h.query_all_by_label("Chest  (chest)").count() > 1);
+        h.query_all_by_label_contains("Props (").next().unwrap().click();
+        h.run();
+        h.get_by_label("Chest  (chest)").click();
+        h.run();
+        let s = h.state();
+        let w = s.share.as_ref().unwrap();
+        assert_eq!(w.assets, [(RefKind::Prop, "chest".to_string())]);
+        assert!(w.holds.as_ref().is_ok_and(|x| x.iter().any(|t| t == "1 prop")), "{:?}", w.holds);
+        // The script's words do the same: another ticked, a title with spaces (the id follows it).
+        let st = h.state_mut();
+        let w = st.share.as_mut().unwrap();
+        w.word(&mut st.ws, &["pick".into(), "prop".into(), "barrel".into(), "on".into()]).unwrap();
+        w.word(&mut st.ws, &["title".into(), "Sea".into(), "things".into()]).unwrap();
+        assert!(w.status().starts_with("assets=2[prop:chest,prop:barrel] title=Sea_things id=sea-things "), "{}", w.status());
+        assert!(w.word(&mut st.ws, &["pick".into(), "prop".into(), "nothing_like_it".into()]).is_err());
+        assert!(!w.word(&mut st.ws, &["close".into()]).unwrap());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// What the pack no longer has: an asset only other dropped ones use goes with them (its box
+    /// names them and ticks them too); the update then deletes them all, refusing nothing.
+    #[test]
+    fn a_dropped_asset_goes_together_with_the_dropped_ones_that_use_it() {
+        let (ws, dir) = scratch("together");
+        let out = dir.join("shared");
+        let prop = |id: &str| (RefKind::Prop, id.to_string());
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_ui_state(
+            |ui, s: &mut State| {
+                s.page.pending_ui(ui, &mut s.ws);
+                if let Some(said) = &s.page.said {
+                    ui.label(format!("{said:?}"));
+                }
+            },
+            State { ws, page: PacksPage::default(), share: None },
+        );
+        // 1.0 has the chest (with its picture), 1.1 only a barrel.
+        let (v1, v2) = {
+            let s = h.state_mut();
+            let v1 = s.ws.share_pack(&PackManifest { version: "1.0".into(), ..PackManifest::new("Things") }, &[prop("chest")], &[], Vec::new(), &out).unwrap();
+            s.page.open_file(&mut s.ws, &v1);
+            s.page.install(&mut s.ws);
+            let v2 = s.ws.share_pack(&PackManifest { version: "1.1".into(), ..PackManifest::new("Things") }, &[prop("barrel")], &[], Vec::new(), &out).unwrap();
+            s.page.open_file(&mut s.ws, &v2);
+            (v1, v2)
+        };
+        assert!(v1.is_file() && v2.is_file());
+        h.run();
+        // The chest's picture is used only by the chest, which goes too: offered together.
+        h.get_by_label("Delete the sprite sheet chest_picture, with the prop chest that uses it").click();
+        h.run();
+        let delete = h.state().page.pending.as_ref().unwrap().delete.clone();
+        assert!(delete.contains(&(RefKind::Sheet, "chest_picture".to_string())) && delete.contains(&prop("chest")), "{delete:?}");
+        // Unticking the chest leaves the picture too.
+        h.get_by_label("Delete the prop chest").click();
+        h.run();
+        assert!(h.state().page.pending.as_ref().unwrap().delete.is_empty());
+        h.get_by_label("Delete the sprite sheet chest_picture, with the prop chest that uses it").click();
+        h.run();
+        h.get_by_label("Update it").click();
+        h.run();
+        let s = h.state();
+        let lib = &s.ws.lib.lib.as_ref().unwrap().db;
+        assert!(lib.prop("chest").is_none() && lib.sheet("chest_picture").is_none(), "{:?}", s.page.said);
+        assert!(s.page.said.as_ref().is_some_and(|r| r.as_ref().is_ok_and(|m| !m.contains("not deleted"))), "{:?}", s.page.said);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -53,10 +53,14 @@ anything is done:
 - **Changed by you and in the pack**: assets you edited that the new version changed too. Your
   version stays unless you tick it.
 - **No longer in the pack**: assets earlier versions had and this one dropped. Ticked ones are
-  deleted; one that other assets in your library still use isn't offered.
+  deleted. One that other assets in your library still use can't be ticked: it is greyed, with what
+  still needs it. One that only other dropped assets use goes together with them (its box names them,
+  and ticking it ticks them).
 
-Before anything is replaced the whole library folder is copied beside itself
-(`<folder>.bak-…`); what was done names the copy. Your projects aren't touched by it: *In this
+Before anything is replaced, what the update overwrites or deletes is copied beside the library
+(`<folder>.bak-…`: the definitions, the script functions, the list of packs, the pack's own folder
+and the pictures, sounds and models it replaces or deletes, with a `README.txt`); what was done names
+the copy. To undo it, copy that folder's contents back over the library. Your projects aren't touched by it: *In this
 project* on the same side then lists the project's assets that are older than the library's and
 updates them, as one step (what you changed in the project stays unless ticked).
 
@@ -85,7 +89,11 @@ something missing offers *Take it from the library* when the library has it.
 ## Putting assets into the library
 
 **Send to library** in a definition's header sends it (with everything it needs) to the library;
-**Share…** writes it as a pack file instead ([Packs](#packs)). Library assets are always used as
+**Share…** writes it as a pack file instead ([Packs](#packs)). What the library has exactly as it is
+is skipped. When it has the asset, or something it needs, in another version, a window names those
+and asks: **Replace them** (the project's versions take their place; what is overwritten is copied
+beside the library first, as for a pack), **Add as copies** (beside the library's under new ids, such
+as `axe_2`) or **Cancel**. Library assets are always used as
 last saved. To work on the library's own assets, open its folder as a project (*Open a project* ›
 *A folder…*).
 
@@ -98,17 +106,19 @@ script functions and plugins. The Library tab's **Packs and sources** side:
 - **A pack file** (*From a file…*, or dropped on the window) or one from a source is **shown before
   anything is installed**: what it holds, what in it runs (script functions, plugins), how much is
   new to the library, there as it is, or there under the same id but different, and for those the
-  choice (replaced by the pack's, kept, or brought in as copies). The packs it needs that aren't
-  installed are named.
+  choice (replaced by the pack's, kept, or brought in as copies; what is replaced is copied beside
+  the library first). The packs it needs that aren't installed are named.
 - **Installed packs** are listed with what they brought and where from.
 - **Sources**: a web address or a folder of packs with its index (*Add source*); each pack it offers
   can be installed or updated (downloaded, checked against its size and SHA-256, then shown as
   above). The first one is the **official source**, *R(ust)PG2D's own packs*: the downloads of this
   editor's release, whose `index.ron` offers the starter library of that version. It can be
   removed like any other; adding its address again brings it back.
-- **Share…** in a definition's header (or *Packs › Share as a pack* for several) writes them as a pack,
-  with what they need, into a folder, and lists it in the folder's `index.ron`: the folder is a
-  source as it is, or uploaded anywhere.
+- **Share…** in a definition's header (or *Packs › Share as a pack…* for several: the same window with
+  the project's assets to tick, searched and by kind, starting with the definition in front) writes
+  them as a pack, with what they need, under a title, version, author and licence, into a folder
+  (*Browse…*), and lists it in the folder's `index.ron`: the folder is a source as it is, or uploaded
+  anywhere.
 
 AI agents do the same with `pack_list`, `pack_look`, `pack_install`, `pack_share`,
 `pack_source_add`, `pack_source_remove` and `pack_to_project` ([AI agents](13-ai-agents.md#packs-and-sources)).

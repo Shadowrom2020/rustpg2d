@@ -178,8 +178,11 @@ pub struct Retired {
     pub asset: AssetRef,
     /// As the starter set once shipped it (not changed by the creator).
     pub untouched: bool,
-    /// Library assets that still need it (it can't be deleted while they do).
+    /// Library assets that still need it (it can't be deleted while they do): assets that stay,
+    /// and retired ones that can't go themselves.
     pub used_by: Vec<String>,
+    /// Retired assets that use it and can go too: it is deleted only together with them.
+    pub with: Vec<AssetRef>,
 }
 
 /// What an update would do.
@@ -227,12 +230,40 @@ pub fn plan(lib: &Project, starter: &Bundle, history: &StarterHistory) -> Starte
         }
     }
     let retired: BTreeSet<AssetRef> = history.ids().filter(|a| KINDS.contains(&a.0) && exists(&lib.db, a) && !exists(&starter.db, a)).collect();
+    // What still uses each: assets this update replaces by a starter version that no longer uses
+    // it don't (the update runs before the deletions).
+    let users: BTreeMap<AssetRef, Vec<AssetRef>> = retired
+        .iter()
+        .map(|a| {
+            let replaced = |d: &AssetRef| out.updated.contains(d) && !starter.db.refs_of(d.0, &d.1).iter().any(|r| r == a);
+            (a.clone(), dependents(&lib.db, a).into_iter().filter(|d| !replaced(d)).collect())
+        })
+        .collect();
+    // A retired asset that something staying uses can't go; nor can one that such an asset uses
+    // in turn (a sheet of an animation that a kept item still plays).
+    let mut blocked: BTreeSet<AssetRef> = retired.iter().filter(|a| users[*a].iter().any(|d| !retired.contains(d))).cloned().collect();
+    loop {
+        let more: Vec<AssetRef> = retired.iter().filter(|a| !blocked.contains(*a) && users[*a].iter().any(|d| blocked.contains(d))).cloned().collect();
+        if more.is_empty() {
+            break;
+        }
+        blocked.extend(more);
+    }
     for a in &retired {
-        // (Other retired assets that use it can go with it, and so can assets this update replaces
-        // by a starter version that no longer uses it: the update runs before the deletions.)
-        let replaced = |d: &AssetRef| out.updated.contains(d) && !starter.db.refs_of(d.0, &d.1).iter().any(|r| r == a);
-        let used_by = dependents(&lib.db, a).into_iter().filter(|d| !retired.contains(d) && !replaced(d)).map(|(k, id)| format!("{} {id}", k.name())).collect();
-        out.retired.push(Retired { untouched: history.untouched(&lib.db, &lib.root, a), used_by, asset: a.clone() });
+        let used_by = users[a].iter().filter(|d| !retired.contains(*d) || blocked.contains(*d)).map(|(k, id)| format!("{} {id}", k.name())).collect();
+        // Retired assets that use it and can go too: it goes only together with them.
+        let mut with: Vec<AssetRef> = Vec::new();
+        if !blocked.contains(a) {
+            let mut todo: Vec<&AssetRef> = users[a].iter().filter(|d| retired.contains(*d)).collect();
+            while let Some(d) = todo.pop() {
+                if d != a && !with.contains(d) {
+                    with.push(d.clone());
+                    todo.extend(users[d].iter().filter(|e| retired.contains(*e)));
+                }
+            }
+            with.sort();
+        }
+        out.retired.push(Retired { untouched: history.untouched(&lib.db, &lib.root, a), used_by, with, asset: a.clone() });
     }
     out
 }
@@ -594,6 +625,48 @@ mod tests {
         assert!(p.retired.iter().all(|r| r.used_by.is_empty()), "the bow that used the relic is replaced: {:?}", p.retired);
         let r = apply(&mut lib, &v2, &p, &history, &[], &[a(RefKind::Item, "relic")]).unwrap();
         assert!(r.refused.is_empty() && lib.db.item("relic").is_none());
+        let _ = std::fs::remove_dir_all(root.parent().unwrap());
+    }
+
+    /// A retired asset that only other retired ones use goes only with them; one that a retired
+    /// asset uses which itself has to stay (something kept uses it) stays too, and says why.
+    #[test]
+    fn retired_assets_go_together_or_stay_with_what_still_needs_them() {
+        let a = |k: RefKind, id: &str| (k, id.to_string());
+        let shooting = |id: &str, ammo: &str| {
+            let mut d = item(id, id);
+            d.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: ammo.into(), long_range: 0.0 }));
+            d
+        };
+        // v1: a bow that shoots relics; v2 has neither.
+        let v1 = starter([255, 0, 0, 255], vec![shooting("bow", "relic"), item("relic", "Relic")], "v1");
+        let v2 = starter([255, 0, 0, 255], vec![], "v1");
+        let mut history = StarterHistory::default();
+        history.record(&v1);
+        history.record(&v2);
+        let root = std::env::temp_dir().join(format!("rustpg2d_starter_together_{}", std::process::id())).join("lib");
+        let _ = std::fs::remove_dir_all(root.parent().unwrap());
+        std::fs::create_dir_all(&root).unwrap();
+        let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
+        v1.clone().merge_into(&mut lib.db, &root).unwrap();
+        lib.save_config().unwrap();
+        lib.save_defs().unwrap();
+        let p = plan(&lib, &v2, &history);
+        let of = |id: &str| p.retired.iter().find(|r| r.asset.1 == id).unwrap().clone();
+        // Both can go; the relic only with the bow that shoots it.
+        assert!(of("bow").used_by.is_empty() && of("bow").with.is_empty());
+        assert_eq!((of("relic").used_by.len(), of("relic").with.clone()), (0, vec![a(RefKind::Item, "bow")]));
+        // A sling of the creator's that shoots bows: the bow stays, and so does the relic it shoots.
+        lib.db.items.push(shooting("sling", "bow"));
+        let p = plan(&lib, &v2, &history);
+        let of = |id: &str| p.retired.iter().find(|r| r.asset.1 == id).unwrap().clone();
+        assert_eq!(of("bow").used_by, ["item sling"]);
+        assert_eq!((of("relic").used_by.clone(), of("relic").with.len()), (vec!["item bow".to_string()], 0));
+        // Deleted together (without the sling), nothing is refused.
+        lib.db.items.retain(|d| d.id != "sling");
+        let p = plan(&lib, &v2, &history);
+        let r = apply(&mut lib, &v2, &p, &history, &[], &[a(RefKind::Item, "relic"), a(RefKind::Item, "bow")]).unwrap();
+        assert!(r.refused.is_empty() && lib.db.item("relic").is_none() && lib.db.item("bow").is_none(), "{:?}", r.refused);
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
     }
 

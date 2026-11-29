@@ -376,10 +376,11 @@ impl Workspace {
         let rel = "sprites/icons_3d.png";
         let path = self.project.root.join(rel);
         let mut img = std::fs::read(&path).ok().and_then(|b| Rgba::decode(&b).ok()).unwrap_or_else(|| Rgba::new(CELL * COLS, CELL));
-        // The first empty cell, else a new row.
         let cells = (img.w / CELL) * (img.h / CELL);
+        // Rendered again: into the frame it was rendered into before, when the item's icon is
+        // a frame of this sheet that nothing else shows; else the first empty cell, else a new row.
         let empty = |img: &Rgba, k: u32| (0..CELL).all(|y| (0..CELL).all(|x| img.get(((k % COLS) * CELL + x) as i32, ((k / COLS) * CELL + y) as i32)[3] == 0));
-        let k = match (0..cells).find(|k| empty(&img, *k)) {
+        let k = match self.own_rendered_icon(id, cells).or_else(|| (0..cells).find(|k| empty(&img, *k))) {
             Some(k) => k,
             None => {
                 let mut bigger = Rgba::new(img.w, img.h + CELL);
@@ -417,6 +418,34 @@ impl Workspace {
         self.save_defs();
         self.reload_assets();
         format!("{id}'s icon is rendered from its model (icons_3d frame {k})")
+    }
+
+    /// The frame of the rendered icons (`sprites/icons_3d.png`, `cells` frames of 32 x 32) that
+    /// item `id` already has as its icon and nothing else shows: *Render its icon* draws into it
+    /// again instead of taking a new one each time.
+    pub(crate) fn own_rendered_icon(&self, id: &str, cells: u32) -> Option<u32> {
+        let icon = &self.project.db.item(id)?.icon;
+        let sheet = self.project.db.sheet("icons_3d")?;
+        let ours = icon.sheet == "icons_3d" && icon.frame < cells && icon.w <= 1 && icon.h <= 1 && sheet.image == "sprites/icons_3d.png" && (sheet.frame_w, sheet.frame_h) == (32, 32);
+        (ours && !self.frame_shown_elsewhere("icons_3d", icon.frame, (rustpg2d_engine::refactor::RefKind::Item, id))).then_some(icon.frame)
+    }
+
+    /// Whether a definition other than `except`, or the game's settings, shows frame `frame` of
+    /// sheet `sheet` (any picture field naming them: icons, pictures, portraits).
+    fn frame_shown_elsewhere(&self, sheet: &str, frame: u32, except: (rustpg2d_engine::refactor::RefKind, &str)) -> bool {
+        use rustpg2d_engine::defs::Def;
+        fn shows(v: &serde_json::Value, sheet: &str, frame: u32) -> bool {
+            match v {
+                serde_json::Value::Object(m) => (m.get("sheet").and_then(|s| s.as_str()) == Some(sheet) && m.get("frame").and_then(|f| f.as_u64()) == Some(frame as u64)) || m.values().any(|x| shows(x, sheet, frame)),
+                serde_json::Value::Array(a) => a.iter().any(|x| shows(x, sheet, frame)),
+                _ => false,
+            }
+        }
+        let db = &self.project.db;
+        let in_defs = rustpg2d_engine::refactor::RefKind::DEFS.iter().any(|kind| {
+            rustpg2d_engine::with_def_kind!(*kind, |T| T::list(db).iter().filter(|d| !(*kind == except.0 && d.id() == except.1)).any(|d| serde_json::to_value(d).is_ok_and(|v| shows(&v, sheet, frame))), else => false)
+        });
+        in_defs || serde_json::to_value(&self.project.config).is_ok_and(|v| shows(&v, sheet, frame))
     }
 }
 
@@ -669,5 +698,33 @@ impl Workspace {
         self.assets.models.clear_poses();
         let m = self.project.db.item(id).and_then(|d| d.model.clone());
         m.map_or_else(String::new, |m| format!("{id}: {} grip {:?} axis {:?} front {:?} size {}", m.hold.label(), m.grip, m.axis, m.front, m.size))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::workspace::Workspace;
+    use rustpg2d_engine::defs::{ItemDef, SheetDef, SpriteRef};
+
+    /// *Render its icon* again draws into the frame it rendered into before, while nothing else shows it.
+    #[test]
+    fn a_rendered_icon_is_rendered_again_into_its_own_frame() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-icon-frame-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let db = &mut ws.project.db;
+        db.sheets.push(SheetDef::new("icons_3d", "sprites/icons_3d.png", 32, 32));
+        db.sheets.push(SheetDef::new("items", "sprites/items.png", 32, 32));
+        db.items.push(ItemDef { id: "axe".into(), icon: SpriteRef::new("icons_3d", 3), ..ItemDef::fresh("axe") });
+        db.items.push(ItemDef { id: "saw".into(), icon: SpriteRef::new("items", 3), ..ItemDef::fresh("saw") });
+        assert_eq!(ws.own_rendered_icon("axe", 8), Some(3));
+        assert_eq!(ws.own_rendered_icon("saw", 8), None, "not a rendered icon");
+        assert_eq!(ws.own_rendered_icon("axe", 3), None, "past the sheet's end");
+        // Another item shows that frame too: it is left alone, the next render takes a new one.
+        ws.project.db.items[1].icon = SpriteRef::new("icons_3d", 3);
+        assert_eq!(ws.own_rendered_icon("axe", 8), None);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

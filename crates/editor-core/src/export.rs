@@ -163,26 +163,67 @@ pub fn web_binary() -> Option<PathBuf> {
         return Some(p);
     }
     let in_target = dir.file_name().is_some_and(|n| n == "debug" || n == "release");
-    let built = dir.parent()?.join("wasm32-unknown-unknown/release").join(release::WEB_WASM);
-    (in_target && built.is_file()).then_some(built)
+    // (What `cargo xtask-web` writes: the module with its loader beside it; the bare build of
+    // `cargo build --target wasm32-unknown-unknown` has no loader, and the export needs one.)
+    let target = dir.parent()?;
+    [target.join("web").join(release::WEB_WASM), target.join("wasm32-unknown-unknown/release").join(release::WEB_WASM)].into_iter().find(|p| in_target && p.is_file() && p.with_extension("js").is_file())
 }
 
-pub const NO_WEB_RUNNER: &str = "rustpg2d-game.wasm (the web game runner) was not found next to the editor. Packaged R(ust)PG2D includes it; from source: `rustup target add wasm32-unknown-unknown`, then `cargo build --release --target wasm32-unknown-unknown -p rustpg2d-game`.";
+/// The folder the editor's program is in: where a game runner it doesn't find goes.
+fn editor_dir() -> String {
+    std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.display().to_string())).unwrap_or_else(|| "the editor's folder".into())
+}
 
-/// How to get a missing game runner (the dialog and the error).
+pub const NO_WEB_RUNNER: &str = "rustpg2d-game.wasm (the web game runner) and its loader rustpg2d-game.js were not found beside the editor. Packaged R(ust)PG2D includes them; from source: `rustup target add wasm32-unknown-unknown`, `cargo build --release --target wasm32-unknown-unknown -p rustpg2d-game`, then `cargo xtask-web` (writes both into target/web, where the editor finds them).";
+
+/// How to get a missing game runner (the dialog and the error): where it goes (beside the
+/// editor) and how it is built.
 pub fn missing_runner(platform: Platform) -> String {
+    let dir = editor_dir();
+    let name = platform.game_runner();
     match platform {
-        Platform::Windows if Platform::host() != Platform::Windows => {
-            "rustpg2d-game.exe (the Windows game runner) was not found next to the editor. Packaged R(ust)PG2D includes it; from source: `cargo build --release --target x86_64-pc-windows-gnu -p rustpg2d-game` (needs the MinGW-w64 cross compiler).".into()
-        }
-        Platform::MacOS if Platform::host() != Platform::MacOS => {
-            "rustpg2d-game-macos (the macOS game runner, a universal binary) was not found next to the editor. Packaged R(ust)PG2D includes it; from source it has to be built on a Mac (see README, Exporting for macOS) and copied to target/release/rustpg2d-game-macos.".into()
-        }
-        Platform::Linux if Platform::host() != Platform::Linux => {
-            "rustpg2d-game-linux (the Linux game runner) was not found next to the editor. The R(ust)PG2D downloads for Windows and macOS include it; from source: build rustpg2d-game on Linux and copy it to target/release/rustpg2d-game-linux.".into()
-        }
-        p => format!("{} was not found next to the editor. Build it with `cargo build --release -p rustpg2d-game`.", p.game_runner()),
+        Platform::Windows if Platform::host() != Platform::Windows => format!(
+            "{name} (the Windows game runner) was not found. Put it beside the editor, into {dir} (packaged R(ust)PG2D has it there); from source: `cargo build --release --target x86_64-pc-windows-gnu -p rustpg2d-game` (needs the MinGW-w64 cross compiler), which the editor finds in target/x86_64-pc-windows-gnu/release."
+        ),
+        Platform::MacOS if Platform::host() != Platform::MacOS => format!(
+            "{name} (the macOS game runner, a universal binary) was not found. Put it beside the editor, into {dir}, under that name (packaged R(ust)PG2D has it there); from source it has to be built on a Mac (see README, Exporting for macOS)."
+        ),
+        Platform::Linux if Platform::host() != Platform::Linux => format!(
+            "{name} (the Linux game runner) was not found. Put it beside the editor, into {dir}, under that name (the R(ust)PG2D downloads for Windows and macOS have it there); from source: build rustpg2d-game on Linux."
+        ),
+        _ => format!("{name} was not found beside the editor ({dir}). Build it with `cargo build --release -p rustpg2d-game`."),
     }
+}
+
+/// What stands in the way of the runners an export with `opts` needs, as the export itself would
+/// refuse them: a runner that isn't there (where it goes, how it is made), and one made from
+/// another engine build than this editor's (it might not read what the editor writes). The web
+/// runner the same way, and its loader. Both the pre-flight and the export ask this first.
+pub fn runner_stops(opts: &ExportOpts) -> Vec<String> {
+    let mut stops = Vec::new();
+    let other = |runner: &std::path::Path, tag: Option<String>, rebuild: &str| {
+        (tag.as_deref() != Some(rustpg2d_engine::ENGINE_BUILD)).then(|| {
+            format!(
+                "{} was built from {} than this editor, so the exported game might not read this project. Rebuild it from the editor's sources ({rebuild}), or use the runner that came with this R(ust)PG2D.",
+                runner.display(),
+                if tag.is_some() { "another engine" } else { "an older engine" }
+            )
+        })
+    };
+    for platform in opts.platforms() {
+        match game_binary(platform) {
+            Some((b, _)) => stops.extend(other(&b, runner_tag(&b), "`cargo build --release -p rustpg2d-game`")),
+            None => stops.push(missing_runner(platform)),
+        }
+    }
+    if opts.web {
+        match web_binary() {
+            Some(w) if !w.with_extension("js").is_file() => stops.push(format!("{} has no loader beside it ({}): `cargo xtask-web` writes both.", w.display(), w.with_extension("js").display())),
+            Some(w) => stops.extend(other(&w, runner_tag(&w), "`cargo build --release --target wasm32-unknown-unknown -p rustpg2d-game`, then `cargo xtask-web`")),
+            None => stops.push(NO_WEB_RUNNER.into()),
+        }
+    }
+    stops
 }
 
 
@@ -356,22 +397,11 @@ impl Workspace {
         let slug = release::slug(name);
         let out = out.trim().trim_end_matches(['/', '\\']);
         let sep = std::path::MAIN_SEPARATOR;
+        // Every ticked platform's runner (and the web's): there, and of this editor's engine.
+        p.stops.extend(runner_stops(opts));
         for platform in &platforms {
-            // A runner made from another engine than this editor couldn't read what it writes.
-            if let Some((b, _)) = game_binary(*platform) {
-                let tag = runner_tag(&b);
-                if tag.as_deref() != Some(rustpg2d_engine::ENGINE_BUILD) {
-                    p.stops.push(format!(
-                        "{} was built from {} than this editor, so the exported game might not read this project. Rebuild it from the editor's sources (`cargo build --release -p rustpg2d-game`), or use the runner that came with this R(ust)PG2D.",
-                        b.display(),
-                        if tag.is_some() { "another engine" } else { "an older engine" }
-                    ));
-                }
-            }
-            match game_binary(*platform) {
-                Some((_, false)) => {}
-                Some((b, true)) => p.notes.push(format!("Only a debug build of the game was found ({}). It works but runs slower; `cargo build --release -p rustpg2d-game` gives a fast one.", b.display())),
-                None => p.stops.push(missing_runner(*platform)),
+            if let Some((b, true)) = game_binary(*platform) {
+                p.notes.push(format!("Only a debug build of the game was found ({}). It works but runs slower; `cargo build --release -p rustpg2d-game` gives a fast one.", b.display()));
             }
             p.writes.push(match platform {
                 Platform::Linux => format!("Linux: {out}{sep}{slug}{sep}{slug} (run it to play); saves go to {}", Platform::Linux.saves_hint(&slug)),
@@ -385,9 +415,6 @@ impl Workspace {
             p.notes.push(format!("The game's credits don't hold: {}. The packs this game uses ask to be named (Packs in this game, above).", unnamed.join("; ")));
         }
         if opts.web {
-            if web_binary().is_none() {
-                p.stops.push(NO_WEB_RUNNER.into());
-            }
             p.writes.push(format!("Web: {out}{sep}{slug}-web{sep}index.html (serve the folder, or upload {slug}-web.zip to itch.io); saves stay in the player's browser"));
         }
         if opts.appimage {

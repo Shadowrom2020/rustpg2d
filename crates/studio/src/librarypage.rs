@@ -21,17 +21,103 @@ pub struct LibraryPage {
     /// The packs and sources are shown instead of the assets.
     pub on_packs: bool,
     pub packs: crate::packspage::PacksPage,
+    /// *Send to library* waiting for an answer: the library has some of it in another version.
+    pub sending: Option<Sending>,
+}
+
+/// *Send to library* asked first.
+pub struct Sending {
+    /// What is sent (what it needs goes along).
+    pub assets: Vec<AssetRef>,
+    /// Of those and what they need, what the library has under the same id with other content.
+    pub differing: Vec<AssetRef>,
+}
+
+/// "item axe, sprite sheet items" (the first few, and how many more).
+fn names(v: &[AssetRef]) -> String {
+    let shown: Vec<String> = v.iter().take(8).map(|(k, id)| format!("{} {id}", k.label().to_lowercase())).collect();
+    format!("{}{}", shown.join(", "), if v.len() > 8 { format!(" and {} more", v.len() - 8) } else { String::new() })
 }
 
 impl LibraryPage {
-    /// `assets=N ticked=N said=…` for the script's `status`.
+    /// `assets=N ticked=N said=… asking=KIND:ID,…|-` for the script's `status` (`asking`: what
+    /// the *Send to library* window asks about).
     pub fn status(&self, ws: &Workspace) -> String {
         let n: usize = ws.lib.lib.as_ref().map_or(0, |lib| KINDS.iter().map(|k| editor_core::defs::list(&lib.db, *k).len()).sum());
-        format!("assets={n} ticked={} said={}", self.ticked.len(), match &self.said {
+        let asking = self.sending.as_ref().map_or("-".to_string(), |s| s.differing.iter().map(|(k, id)| format!("{}:{id}", k.name())).collect::<Vec<_>>().join(","));
+        let said = match &self.said {
             None => "-".to_string(),
             Some(Ok(m)) => m.chars().take(80).collect(),
             Some(Err(e)) => format!("failed: {}", e.chars().take(80).collect::<String>()),
-        })
+        };
+        format!("assets={n} ticked={} said={said} asking={asking}", self.ticked.len())
+    }
+
+    /// *Send to library* of `assets` (a definition's button): sent at once when the library has
+    /// none of them, or of what they need, in another version (what it has as it is is skipped);
+    /// else the window asks first whether they replace the library's or come in as copies.
+    pub fn send(&mut self, ws: &mut Workspace, assets: Vec<AssetRef>) {
+        match ws.library_differing(&assets) {
+            Ok(differing) if differing.is_empty() => self.sent(ws, &assets, false),
+            Ok(differing) => self.sending = Some(Sending { assets, differing }),
+            Err(e) => {
+                ws.set_status(format!("Not sent: {e:#}"));
+                crate::toasts::refuse(format!("Not sent: {e:#}"));
+            }
+        }
+    }
+
+    /// The window's answer: `Some(true)` = *Replace them*, `Some(false)` = *Add as copies*,
+    /// `None` = *Cancel*.
+    pub fn answer_send(&mut self, ws: &mut Workspace, replace: Option<bool>) {
+        let Some(s) = self.sending.take() else { return };
+        match replace {
+            Some(replace) => self.sent(ws, &s.assets, replace),
+            None => ws.set_status("Nothing was sent to the library"),
+        }
+    }
+
+    fn sent(&mut self, ws: &mut Workspace, assets: &[AssetRef], replace: bool) {
+        match ws.send_to_library(assets, replace) {
+            Ok(m) => {
+                crate::toasts::say(m.lines().next().unwrap_or_default());
+                ws.set_status(m);
+            }
+            Err(e) => {
+                crate::toasts::refuse(format!("Not sent: {e:#}"));
+                ws.set_status(format!("Not sent: {e:#}"));
+            }
+        }
+    }
+
+    /// The *Send to library* window, while it asks (every frame, from the window).
+    pub fn send_ui(&mut self, ctx: &egui::Context, ws: &mut Workspace) {
+        let Some(s) = &self.sending else { return };
+        let mut answer = None;
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            answer = Some(None);
+        }
+        egui::Window::new("Send to library").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, -30.0]).order(egui::Order::Foreground).show(ctx, |ui| {
+            ui.set_width(460.0);
+            let n = s.differing.len();
+            ui.label(format!("The asset library has {} in another version: {}.", if n == 1 { "one of these".to_string() } else { format!("{n} of these") }, names(&s.differing)));
+            ui.weak(format!("Sending {} with what {} need{}. What the library has as it is, is skipped.", names(&s.assets), if s.assets.len() == 1 { "it" } else { "they" }, if s.assets.len() == 1 { "s" } else { "" }));
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if ui.button(egui::RichText::new("Replace them").strong()).on_hover_text("The library's versions are overwritten by the project's (what is overwritten is copied beside the library first)").clicked() {
+                    answer = Some(Some(true));
+                }
+                if ui.button("Add as copies").on_hover_text("The project's versions come in beside the library's under new ids (axe_2): both are there").clicked() {
+                    answer = Some(Some(false));
+                }
+                if ui.button("Cancel").clicked() {
+                    answer = Some(None);
+                }
+            });
+        });
+        if let Some(a) = answer {
+            self.answer_send(ws, a);
+        }
     }
 
     /// Ticks a library asset (the script's `library tick KIND ID`). False when the library has none such.
@@ -390,6 +476,68 @@ mod ui_tests {
         h.run();
         h.run();
         assert_eq!(h.state().state.file, sound.display().to_string());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// *Send to library*: what the library doesn't have goes at once; what it has in another
+    /// version is asked about first: replaced, added as copies, or nothing sent.
+    #[test]
+    fn sending_what_the_library_has_in_another_version_asks_first() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-library-send-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir.join("game"));
+        std::fs::create_dir_all(dir.join("library")).unwrap();
+        editor_core::files::create_project(&dir.join("library")).unwrap();
+        let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&dir.join("library")).unwrap());
+        let chest = (RefKind::Prop, "chest".to_string());
+        let mut h = Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_ui_state(
+            |ui, s: &mut State| {
+                ui.label(s.ws.status.0.clone());
+                s.page.send_ui(ui.ctx(), &mut s.ws);
+            },
+            State { ws, page: LibraryPage::default(), opened: Vec::new(), dir: dir.clone() },
+        );
+        // New to the library: sent without a question.
+        {
+            let s = h.state_mut();
+            s.page.send(&mut s.ws, vec![chest.clone()]);
+        }
+        h.run();
+        assert!(h.state().page.sending.is_none() && h.state().ws.lib.lib.as_ref().unwrap().db.prop("chest").is_some());
+        assert!(h.query_by_label("Send to library").is_none());
+        let name = |h: &Harness<'_, State>, id: &str| h.state().ws.lib.lib.as_ref().unwrap().db.prop(id).map(|p| p.name.clone());
+        // Changed in the project: asked; *Cancel* sends nothing.
+        let changed = |s: &mut State, to: &str| {
+            let mut value = s.ws.def_value(RefKind::Prop, "chest").unwrap();
+            value["name"] = to.into();
+            s.ws.set_def_value(RefKind::Prop, "chest", value).unwrap();
+            s.page.send(&mut s.ws, vec![(RefKind::Prop, "chest".to_string())]);
+        };
+        changed(h.state_mut(), "Sea chest");
+        h.run();
+        assert_eq!(h.state().page.sending.as_ref().unwrap().differing, std::slice::from_ref(&chest));
+        assert!(h.query_all_by_label_contains("The asset library has one of these in another version: prop chest").next().is_some());
+        h.get_by_label("Cancel").click();
+        h.run();
+        assert!(h.state().page.sending.is_none() && name(&h, "chest").as_deref() == Some("Chest") && name(&h, "chest_2").is_none());
+        // *Add as copies*: beside it under a new id.
+        changed(h.state_mut(), "Sea chest");
+        h.run();
+        h.get_by_label("Add as copies").click();
+        h.run();
+        assert_eq!((name(&h, "chest").as_deref(), name(&h, "chest_2").as_deref()), (Some("Chest"), Some("Sea chest")));
+        // *Replace them*: the library's takes the project's version; what it was is kept beside the library.
+        changed(h.state_mut(), "Old chest");
+        h.run();
+        h.get_by_label("Replace them").click();
+        h.run();
+        assert_eq!(name(&h, "chest").as_deref(), Some("Old chest"));
+        assert!(h.state().ws.status.0.contains("Backup of what was replaced"), "{}", h.state().ws.status.0);
+        let backup = dir.read_dir().unwrap().flatten().map(|e| e.path()).find(|p| p.file_name().unwrap().to_string_lossy().starts_with("library.bak-")).expect("a copy of what was replaced");
+        assert!(std::fs::read_to_string(backup.join("defs/props.ron")).unwrap().contains("\"Chest\""));
         let _ = std::fs::remove_dir_all(dir);
     }
 

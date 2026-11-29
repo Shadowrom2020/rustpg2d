@@ -257,7 +257,8 @@ tabs by the engine itself, so what you see is what players see.
 - **The Library and packs**
   - **The asset library in a tab** (*Game › Asset library*): what the library holds by kind,
     searched; tick what you want and *Add to the project* brings it in with what it needs. A
-    definition's tab has *Send to library*. The starter library the editor filled your library
+    definition's tab has *Send to library*, which asks when the library has the asset, or
+    something it needs, in another version: replace, add as copies, or cancel. The starter library the editor filled your library
     with is listed as the installed starter pack (*came with the editor*), with its update when
     the editor has a newer one. *Update asset library* writes an item's own 3D model with the
     item (a sword's, a bow's, a backpack's) and brings back the ones that are missing.
@@ -273,7 +274,8 @@ tabs by the engine itself, so what you see is what players see.
     starter library can be installed as a pack too (taken from the editor or downloaded).
   - **Updates:** a newer version of an installed pack is applied asset by asset: what you didn't
     change is updated, what you changed stays unless you tick it, what the pack dropped stays
-    unless you tick it; the library is copied first. A project is told when the library has a
+    unless you tick it (one the library still needs is shown greyed with what needs it); what
+    the update overwrites or deletes is copied beside the library first. A project is told when the library has a
     newer version of a pack its assets came from, and takes it as one undoable step. A project
     remembers which pack each asset came from; the Publishing page lists the packs in the game
     with their licences and puts their credit lines into the game's credits.
@@ -302,8 +304,9 @@ tabs by the engine itself, so what you see is what players see.
     language.
   - **Publishing** (*Game › Publishing*): exports the game to play without the editor, for Linux,
     Windows, macOS and the web, with a zip, an AppImage and a Flatpak on request. Before it goes
-    out the page says what stands in the way and what is worth knowing, and where everything will
-    be written. It shows the game's icon and where it comes from; *Pick a picture…* sets it from a
+    out the page says what stands in the way (a missing game runner for a ticked platform, or
+    one built from another version, with where to put it) and what is worth knowing, and where
+    everything will be written. It shows the game's icon and where it comes from; *Pick a picture…* sets it from a
     PNG, *Use the hero's portrait* goes back. The export runs while you go on working, with its
     progress and a *Cancel* button.
 

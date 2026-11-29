@@ -122,6 +122,72 @@ fn def_json(db: &rustpg2d_engine::defs::Database, kind: RefKind, id: &str) -> Op
     rustpg2d_engine::with_def_kind!(kind, |T| T::list(db).iter().find(|d| d.id() == id).and_then(|d| serde_json::to_value(d).ok()), else => None)
 }
 
+/// The files of `bundle` the library at `root` has with other content (what writing the bundle's
+/// versions would overwrite).
+pub(crate) fn files_differing(root: &Path, bundle: &Bundle) -> Vec<String> {
+    bundle.files.iter().filter(|(rel, bytes)| std::fs::read(root.join(rel)).is_ok_and(|have| have != **bytes)).map(|(rel, _)| rel.clone()).collect()
+}
+
+/// The assets of `bundle` that `lib` (files under `root`) doesn't have, has as they are, and has
+/// under the same id with other content (its definition, or a file it shows).
+pub(crate) fn compare(lib: &rustpg2d_engine::defs::Database, root: &Path, bundle: &Bundle) -> (Vec<AssetRef>, Vec<AssetRef>, Vec<AssetRef>) {
+    let (mut new, mut same, mut differing) = (Vec::new(), Vec::new(), Vec::new());
+    // (A file the bundle would write over a different one makes the assets that show it differ.)
+    let changed_files = files_differing(root, bundle);
+    for (kind, id) in library::all_assets(&bundle.db) {
+        let (ours, theirs) = (def_json(lib, kind, &id), def_json(&bundle.db, kind, &id));
+        let files_differ = || theirs.as_ref().is_some_and(|t| changed_files.iter().any(|f| t.to_string().contains(&format!("\"{f}\""))));
+        match ours {
+            None => new.push((kind, id)),
+            Some(o) if Some(&o) == theirs.as_ref() && !files_differ() => same.push((kind, id)),
+            Some(_) => differing.push((kind, id)),
+        }
+    }
+    (new, same, differing)
+}
+
+/// Before the library at `root` is changed (`what`: "installing Forest props 1.2"): a copy of
+/// what will be overwritten or deleted, beside it as `<folder>.bak-…` with the same paths: the
+/// `files` named that are there, the definitions, the script functions, the record of packs and
+/// `dirs` (a pack's own folder, its plugins). Not the whole library (it is large); copying the
+/// folder's contents back over the library undoes the change (what it added stays, unused).
+/// Returns where.
+pub(crate) fn backup_touched(root: &Path, files: &[String], dirs: &[String], what: &str) -> Result<PathBuf, String> {
+    let to = starter_update::backup_path(root);
+    std::fs::create_dir_all(&to).map_err(|e| format!("making {}: {e}", to.display()))?;
+    let always = ["project.ron", RECORD, "defs", "scripts"];
+    for rel in always.iter().map(|s| s.to_string()).chain(dirs.iter().cloned()).chain(files.iter().cloned()) {
+        if library::safe_rel(&rel) {
+            copy_rel(root, &to, &rel)?;
+        }
+    }
+    let readme = format!(
+        "What {what} overwrote or deleted in the asset library\n{}\nas it was before. To undo it, copy everything in this folder (but this README.txt) back into that folder, replacing what is there. What it added stays there, unused.\n",
+        root.display()
+    );
+    std::fs::write(to.join("README.txt"), readme).map_err(|e| format!("writing the backup's README.txt: {e}"))?;
+    Ok(to)
+}
+
+/// The folders of the library a pack's install replaces: its own (previews, history) and its plugins'.
+fn pack_dirs(pack: &Pack) -> Vec<String> {
+    std::iter::once(format!("packs/{}", pack.manifest.id)).chain(pack.plugins.iter().map(|p| format!("plugins/{}", p.id))).collect()
+}
+
+/// [`backup_touched`]'s copy of one file or folder `rel` of `root` into `to`.
+fn copy_rel(root: &Path, to: &Path, rel: &str) -> Result<(), String> {
+    let (from, dest) = (root.join(rel), to.join(rel));
+    if from.is_dir() {
+        for e in std::fs::read_dir(&from).map_err(|e| format!("reading {}: {e}", from.display()))?.flatten() {
+            copy_rel(root, to, &format!("{rel}/{}", e.file_name().to_string_lossy()))?;
+        }
+    } else if from.is_file() {
+        std::fs::create_dir_all(dest.parent().unwrap_or(to)).map_err(|e| format!("making {}: {e}", to.display()))?;
+        std::fs::copy(&from, &dest).map_err(|e| format!("copying {rel}: {e}"))?;
+    }
+    Ok(())
+}
+
 fn read_record(root: &Path) -> Vec<Installed> {
     std::fs::read_to_string(root.join(RECORD)).ok().and_then(|t| ron::from_str(&t).ok()).unwrap_or_default()
 }
@@ -333,18 +399,7 @@ impl Workspace {
         let pack = Pack::from_bytes(bytes).map_err(|e| format!("{e:#}"))?;
         let root = self.library_root()?;
         let lib = self.lib.lib.as_ref().ok_or("the asset library isn't available")?;
-        let (mut new, mut same, mut differing) = (Vec::new(), Vec::new(), Vec::new());
-        // (A file the pack would write over a different one makes the assets that show it differ.)
-        let changed_files: Vec<&String> = pack.assets.files.iter().filter(|(rel, bytes)| std::fs::read(root.join(rel)).is_ok_and(|have| have != **bytes)).map(|(rel, _)| rel).collect();
-        for (kind, id) in library::all_assets(&pack.assets.db) {
-            let (ours, theirs) = (def_json(&lib.db, kind, &id), def_json(&pack.assets.db, kind, &id));
-            let files_differ = || theirs.as_ref().is_some_and(|t| changed_files.iter().any(|f| t.to_string().contains(&format!("\"{f}\""))));
-            match ours {
-                None => new.push((kind, id)),
-                Some(o) if Some(&o) == theirs.as_ref() && !files_differ() => same.push((kind, id)),
-                Some(_) => differing.push((kind, id)),
-            }
-        }
+        let (new, same, differing) = compare(&lib.db, &root, &pack.assets);
         let installed = read_record(&root);
         let missing = pack.manifest.needs.iter().filter(|n| !installed.iter().any(|p| p.manifest.id == n.id && (n.version.is_empty() || packs::compare_versions(&p.manifest.version, &n.version) != std::cmp::Ordering::Less))).cloned().collect();
         let was = installed.iter().find(|p| p.manifest.id == pack.manifest.id).map(|p| p.manifest.version.clone());
@@ -379,8 +434,13 @@ impl Workspace {
             return self.update_pack(bytes, &take, &[], source);
         }
         let root = self.library_root()?;
-        // What the library has differently is overwritten: a copy of the library first.
-        let backup = if same == SameId::Replace && !preview.differing.is_empty() { Some(starter_update::backup(&root).map_err(|e| format!("{e:#}"))?) } else { None };
+        // What the library has differently is overwritten: a copy of what is overwritten first.
+        let backup = if same == SameId::Replace && !preview.differing.is_empty() {
+            let what = format!("installing {} {}", pack.manifest.title, pack.manifest.version);
+            Some(backup_touched(&root, &files_differing(&root, &pack.assets), &pack_dirs(&pack), &what)?)
+        } else {
+            None
+        };
         let lib = self.lib.lib.as_mut().ok_or("the asset library isn't available")?;
         let bundle = pack.assets.clone();
         let all = library::all_assets(&bundle.db);
@@ -426,7 +486,19 @@ impl Workspace {
         let summary = if idle {
             if plan.edited.is_empty() { "the library has it as it is".to_string() } else { format!("nothing to change; kept your version of {}", plan.edited.iter().map(|a| a.1.as_str()).collect::<Vec<_>>().join(", ")) }
         } else {
-            starter_update::apply(lib, &bundle, &plan, &history, take_edited, delete).map_err(|e| format!("{e:#}"))?.summary()
+            // A copy of what the update overwrites or deletes first (not the whole library: it is large).
+            let take: Vec<&AssetRef> = take_edited.iter().filter(|a| plan.edited.contains(a)).collect();
+            let mut files: Vec<String> = plan.added.iter().chain(&plan.updated).chain(take).flat_map(|a| starter_update::own_files(&bundle.db, a)).collect();
+            files.extend(delete.iter().flat_map(|a| starter_update::own_files(&lib.db, a)));
+            files.retain(|f| root.join(f).is_file());
+            files.sort();
+            files.dedup();
+            let what = format!("updating {} to {}", pack.manifest.title, pack.manifest.version);
+            let backup = backup_touched(&root, &files, &pack_dirs(&pack), &what)?;
+            let mut report = starter_update::apply_in_place(lib, &bundle, &plan, &history, take_edited, delete).map_err(|e| format!("{e:#}"))?;
+            lib.save_defs().map_err(|e| format!("{e:#}"))?;
+            report.backup = backup;
+            report.summary()
         };
         lib.db.reindex();
         // What is the pack's in the library now: what this version has, and what it retired but is kept.
@@ -958,7 +1030,13 @@ mod tests {
         let lib = ws.lib.lib.as_ref().unwrap();
         assert_eq!(lib.db.prop("chest").unwrap().name, "My chest");
         assert!(lib.db.prop("sign").is_some() && lib.db.prop("barrel").is_some(), "the sign came, the barrel stays until it is asked to go");
-        assert!(dir.read_dir().unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("library.bak-")), "the library was copied first");
+        // What the update could overwrite was copied first: the definitions, the record of packs,
+        // the pack's folder; not the whole library (the barrel's picture, untouched, isn't there).
+        let backup = dir.read_dir().unwrap().flatten().map(|e| e.path()).find(|p| p.file_name().unwrap().to_string_lossy().starts_with("library.bak-")).expect("a copy was made first");
+        assert!(backup.join("defs/props.ron").is_file() && backup.join(RECORD).is_file() && backup.join("packs/chests/history.ron").is_file());
+        assert!(std::fs::read_to_string(backup.join("README.txt")).unwrap().contains("copy everything in this folder"));
+        let barrel_picture = ws.lib.lib.as_ref().unwrap().db.sheet("barrel_painted").map(|s| s.image.clone()).unwrap_or_default();
+        assert!(!barrel_picture.is_empty() && dir.join("library").join(&barrel_picture).is_file() && !backup.join(&barrel_picture).exists(), "{barrel_picture}");
         // A project that took the chest when the library had 1.0 is told that the library has
         // 1.1 now; nothing in it is touched before it says so.
         ws.lib.lib.as_mut().unwrap().db.props.iter_mut().find(|p| p.id == "chest").unwrap().name = "My chest".into();

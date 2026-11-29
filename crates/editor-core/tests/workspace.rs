@@ -890,7 +890,7 @@ fn the_preflight_says_what_stands_in_the_way_of_an_export() {
     match game_binary(host) {
         Some(_) => assert!(p.stops.is_empty(), "{:?}", p.stops),
         None => {
-            assert!(p.stops.iter().any(|s| s.contains("was not found next to the editor")), "{:?}", p.stops);
+            assert!(p.stops.iter().any(|s| s.contains("was not found beside the editor")), "{:?}", p.stops);
             assert!(ws.export_game("Emberbrook", &out_s, &opts).unwrap_err().contains("was not found"));
             assert!(!out.exists(), "nothing is written when the export can't be made");
         }

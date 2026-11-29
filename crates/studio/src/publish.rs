@@ -380,18 +380,61 @@ impl PublishPage {
             ui.weak("Saving waits until the game is written (the export reads the project's files).");
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
         }
-        match &self.result {
-            Some(Ok(m)) => {
-                ui.add_space(6.0);
-                for line in m.lines() {
-                    ui.colored_label(crate::prefs::ok_color(ui), line);
-                }
+        if let Some(r) = &self.result {
+            ui.add_space(6.0);
+            for (said, line) in result_lines(r) {
+                let color = match said {
+                    Said::Done => crate::prefs::ok_color(ui),
+                    Said::Worth => ui.visuals().warn_fg_color,
+                    Said::Failed => ui.visuals().error_fg_color,
+                    Said::Plain => ui.visuals().weak_text_color(),
+                };
+                ui.colored_label(color, line);
             }
-            Some(Err(e)) => {
-                ui.add_space(6.0);
-                ui.colored_label(ui.visuals().error_fg_color, e.as_str());
-            }
-            None => {}
+        }
+    }
+}
+
+/// What a line of an export's result says: written, worth knowing, failed, or a heading.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Said {
+    Done,
+    Worth,
+    Failed,
+    Plain,
+}
+
+/// An export's result a line each with what it says, so what was written shows as done even
+/// when a later step failed: the failure first (before *Written before it:*), then what was
+/// written; notes, warnings and a cancel as worth knowing; a package that failed as failed.
+fn result_lines(r: &Result<String, String>) -> Vec<(Said, &str)> {
+    let of = |line: &str| {
+        if ["Cancelled: ", "Warning: ", "Note: ", "Exported without an icon", "No AppImage", "No Flatpak"].iter().any(|p| line.starts_with(p)) {
+            Said::Worth
+        } else if line.contains(" failed: ") || line.starts_with("AppImage failed") || line.starts_with("Flatpak failed") {
+            Said::Failed
+        } else {
+            Said::Done
+        }
+    };
+    match r {
+        Ok(m) => m.lines().map(|l| (of(l), l)).collect(),
+        // Cancelled: what was written, then what wasn't.
+        Err(e) if is_cancelled(e) => e.lines().map(|l| (of(l), l)).collect(),
+        Err(e) => {
+            let mut before = true;
+            e.lines()
+                .map(|l| {
+                    if l == editor_core::exportjob::WRITTEN_BEFORE {
+                        before = false;
+                        (Said::Plain, l)
+                    } else if before {
+                        (Said::Failed, l)
+                    } else {
+                        (of(l), l)
+                    }
+                })
+                .collect()
         }
     }
 }
@@ -427,6 +470,8 @@ mod ui_tests {
         assert!(h.state().page.opts.web);
         assert_eq!(writes(&h), 2);
         assert!(h.state().page.preflight.writes[1].starts_with("Web: "));
+        // (A test's program has no web runner beside it: the pre-flight says how it is made.)
+        assert!(h.state().page.preflight.stops.iter().any(|s| s.contains("cargo xtask-web")), "{:?}", h.state().page.preflight.stops);
         // The app id follows the game's name until it is typed by hand.
         h.state_mut().page.name = "Knight Tales".into();
         h.run();
@@ -437,6 +482,18 @@ mod ui_tests {
         assert!(h.state().page.preflight.stops.iter().any(|s| s.contains("needs a name")));
         assert!(h.query_all_by_label_contains("The game needs a name").next().is_some());
     }
+    /// What was written shows as done even when a later step failed; only the failure is one.
+    #[test]
+    fn an_exports_result_says_line_by_line_what_was_done_and_what_failed() {
+        let failed: Result<String, String> = Err(format!("Web: the web runner was built from another engine\n{}\nLinux export: /out/game (706 files, 680.7 MB)\nArchive: /out/game-linux.zip", editor_core::exportjob::WRITTEN_BEFORE));
+        let said: Vec<Said> = result_lines(&failed).into_iter().map(|(s, _)| s).collect();
+        assert_eq!(said, [Said::Failed, Said::Plain, Said::Done, Said::Done]);
+        let cancelled: Result<String, String> = Err("Linux export: /out/game (1 file, 0.1 MB)\nCancelled: Windows not written.".into());
+        assert_eq!(result_lines(&cancelled).into_iter().map(|(s, _)| s).collect::<Vec<_>>(), [Said::Done, Said::Worth]);
+        let done: Result<String, String> = Ok("Linux export: /out/game (1 file, 0.1 MB)\nAppImage failed: no runtime\nWarning: a map is empty".into());
+        assert_eq!(result_lines(&done).into_iter().map(|(s, _)| s).collect::<Vec<_>>(), [Said::Done, Said::Failed, Said::Worth]);
+    }
+
     #[test]
     fn the_packs_in_the_game_are_listed_and_their_credit_lines_added() {
         // A new project in which the hero came from a pack (as adding him from the library notes it).

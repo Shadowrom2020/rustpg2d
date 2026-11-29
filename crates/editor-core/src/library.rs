@@ -230,6 +230,40 @@ impl Workspace {
         Ok(format!("Library ({}): {}", lib.root.display(), report.summary()))
     }
 
+    /// What *Send to library* of `assets` meets before anything is sent: of them and what they
+    /// need, the assets the library has under the same id with other content (its definition, or
+    /// a picture, sound or model it shows). Identical ones are skipped by any send; these are asked
+    /// about: replaced by the project's, or added beside as copies under new ids.
+    pub fn library_differing(&mut self, assets: &[AssetRef]) -> Result<Vec<AssetRef>> {
+        let b = Bundle::collect_for_library(&self.project.db, &self.project.root, rustpg2d_engine::project::TILE_SIZE, &self.project.config.name, assets, false)?;
+        self.lib.ensure_loaded();
+        let lib = self.lib.lib.as_ref().with_context(|| self.lib.error.clone().unwrap_or_else(|| "library not available".into()))?;
+        Ok(crate::packs::compare(&lib.db, &lib.root, &b).2)
+    }
+
+    /// *Send to library* as the window answers it: `replace` puts the project's versions in place
+    /// of the library's (what is overwritten is copied beside the library first, as a pack's
+    /// install does; not when the library is the repository's starter library, which git keeps),
+    /// else what differs comes in as copies under new ids. Returns what was done.
+    pub fn send_to_library(&mut self, assets: &[AssetRef], replace: bool) -> Result<String> {
+        let mut backup = None;
+        if replace && !self.library_differing(assets)?.is_empty() {
+            let root = self.lib.lib.as_ref().context("library not available")?.root.clone();
+            if !crate::repo_mode::is_starter_source(&root) {
+                let b = Bundle::collect_for_library(&self.project.db, &self.project.root, rustpg2d_engine::project::TILE_SIZE, &self.project.config.name, assets, false)?;
+                let files = crate::packs::files_differing(&root, &b);
+                let names: Vec<&str> = assets.iter().map(|a| a.1.as_str()).collect();
+                backup = Some(crate::packs::backup_touched(&root, &files, &[], &format!("sending {} to the library", names.join(", "))).map_err(anyhow::Error::msg)?);
+            }
+        }
+        // (The engine's report says renames with an arrow, which the editor's font lacks.)
+        let said = self.project_to_library(assets, replace, false)?.replace(" → ", " as ");
+        Ok(match backup {
+            Some(b) => format!("{said}. Backup of what was replaced: {}", b.display()),
+            None => said,
+        })
+    }
+
     /// A merge may have appended functions to the project's scripts/library.rhai: an unchanged
     /// open copy of it in the script editor is reloaded.
     pub(crate) fn after_scripts_merged(&mut self) {

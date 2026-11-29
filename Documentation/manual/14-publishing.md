@@ -7,11 +7,14 @@ exports for all four, also without the other systems.
 ![The Publishing page with its pre-flight](../images/editor-publish.webp)
 
 **Before it goes out** says, as you change the page, what would stop the export (a start map that
-doesn't exist, missing files) and what is worth a look (an unset player character, credit lines
+doesn't exist, missing files, a game runner of a ticked platform that isn't there or was built from
+another engine version, the web runner too) and what is worth a look (an unset player character, credit lines
 of packs that aren't in the credits yet), and what will be written where; *Check the project* runs
 the whole project check. **Export** saves everything, then writes the game while you go on
 working: the page says what is being written (*Writing Linux (1 of 3)*) with a bar, and the status
-bar says when it is done or what went wrong. **Cancel** stops it once the part being written is
+bar says when it is done or what went wrong. Under the button each line of the result says what was
+written (green), what is worth knowing and what failed (red); when a later part fails, what was
+written before it is listed as written. **Cancel** stops it once the part being written is
 finished: what was written is whole, the rest isn't started. While the game is written, saving
 waits (the export reads the project's files); save once it is done. An earlier export in the same
 place is replaced; other folders are never touched.
@@ -139,8 +142,13 @@ In the browser:
 The release downloads ship every game runner. In a source build, build the runners first
 (`cargo build --release --workspace`, plus the web and Windows runners described in the
 [README](../../README.md#building-from-source)). The export picks `target/release/rustpg2d-game` and
-warns when only a debug build exists. It refuses a runner built from another engine version than the
-editor and names the command that rebuilds it, because such a game could fail to read the project.
+warns when only a debug build exists; the web runner is what `cargo xtask-web` writes into `target/web`
+(after `cargo build --release --target wasm32-unknown-unknown -p rustpg2d-game`), the Windows runner a
+cross build in `target/x86_64-pc-windows-gnu/release`. A runner can also be put beside the editor's
+program (`rustpg2d-game.exe`, `rustpg2d-game-macos`, `rustpg2d-game.wasm` with its `.js`), where the
+release downloads keep them; the pre-flight names the folder. It refuses a runner built from another
+engine version than the editor before anything is written, and names the command that rebuilds it,
+because such a game could fail to read the project.
 
 ## Your game, your license
 

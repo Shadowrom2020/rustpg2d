@@ -71,6 +71,12 @@ impl Workspace {
         if platforms.is_empty() && !opts.web {
             return Err("Choose at least one platform (Linux, Windows, macOS, Web).".into());
         }
+        // Every runner first, as the pre-flight checks them: nothing is written when one of them
+        // would be refused half way (Linux written, then the web runner of another engine).
+        let stops = crate::export::runner_stops(opts);
+        if !stops.is_empty() {
+            return Err(stops.join("\n"));
+        }
         let mut bins = Vec::new();
         for p in &platforms {
             let (bin, debug) = game_binary(*p).ok_or_else(|| missing_runner(*p))?;
@@ -194,14 +200,18 @@ impl ExportJob {
     }
 }
 
-/// What was written before a step failed, and the failure.
+/// The failure, then what was written before the step failed (a line each, after a line
+/// [`WRITTEN_BEFORE`]: the page shows those as done).
 fn failed(lines: &[String], e: &str) -> String {
     if lines.is_empty() {
         e.to_string()
     } else {
-        format!("{e}\n(Written before it: {})", lines.join("; "))
+        format!("{e}\n{WRITTEN_BEFORE}\n{}", lines.join("\n"))
     }
 }
+
+/// The line of a failed export's result after which come what was written before it failed.
+pub const WRITTEN_BEFORE: &str = "Written before it:";
 
 /// An export running on its thread.
 pub struct Running {

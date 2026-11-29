@@ -1374,11 +1374,44 @@ impl Shell {
 
     /// The packs of the Library tab: the words of `PacksPage::word`; returns its `status` line.
     pub fn packs_word(&mut self, args: &[String]) -> String {
+        // `packs share …`: the *Share as a pack* window (opened as the menu opens it).
+        if args.first().is_some_and(|a| a == "share") {
+            if self.share.is_none() {
+                if let Err(e) = self.open_share() {
+                    return format!("failed: {e}");
+                }
+            }
+            let w = self.share.as_mut().expect("opened above");
+            return match w.word(&mut self.ws, &args[1..]) {
+                Ok(true) => w.status(),
+                Ok(false) => {
+                    self.share = None;
+                    "closed".into()
+                }
+                Err(e) => format!("failed: {e} | {}", w.status()),
+            };
+        }
         self.library.on_packs = true;
         match self.library.packs.word(&mut self.ws, args) {
             Ok(()) => self.library.packs.status(&mut self.ws),
             Err(e) => format!("failed: {e}"),
         }
+    }
+
+    /// *Packs › Share as a pack…*: the *Share…* window with the project's assets to tick, the
+    /// definition in front ticked and what the Library tab has ticked that the project has too.
+    pub fn open_share(&mut self) -> Result<String, String> {
+        if !self.ws.project_open {
+            return Err("no project is open".into());
+        }
+        let mut start: Vec<rustpg2d_engine::library::AssetRef> = match self.front_tab() {
+            Some(Tab::Def(kind, id)) if rustpg2d_engine::library::KINDS.contains(&kind) => vec![(kind, id)],
+            _ => Vec::new(),
+        };
+        let ticked: Vec<_> = self.library.ticked.iter().filter(|a| self.ws.project.db.has(a.0, &a.1) && !start.contains(a)).cloned().collect();
+        start.extend(ticked);
+        self.share = Some(crate::packspage::ShareWindow::choosing(&self.ws, start));
+        Ok("The Share as a pack window".into())
     }
 
     /// The pixel editor of the sprite sheet's or ground material's tab in front: the words of
@@ -1597,6 +1630,8 @@ impl Shell {
                 self.open_palette(PaletteKind::Commands, "");
                 return Ok("The command palette".into());
             }
+            // (Without words: the *Share as a pack* window, as the Packs menu opens it.)
+            "packs.share" => return self.open_share(),
             "play.title" => {
                 self.play_from(PlayFrom::Title);
                 return Ok(self.ws.status.0.clone());
@@ -2169,12 +2204,13 @@ impl Shell {
         // Leaving the project with changes that aren't saved: asked first.
         self.leaving_ui(&ctx);
         self.def_ask_ui(&ctx);
-        // The *Share…* window.
+        // The *Share…* window, and *Send to library* asking first.
         if let Some(mut w) = self.share.take() {
             if w.show(&ctx, &mut self.ws) {
                 self.share = Some(w);
             }
         }
+        self.library.send_ui(&ctx, &mut self.ws);
         self.palette_ui(&ctx);
         if let Some(crate::toasts::Want::Undo) = self.toasts.show(&ctx, &self.ws) {
             let _ = self.run("edit.undo");
@@ -2238,6 +2274,12 @@ impl Shell {
         match id {
             "find.search" => self.open_palette(PaletteKind::Search, ""),
             "view.commands" => self.open_palette(PaletteKind::Commands, ""),
+            // (A window to tick assets in, not a line to type.)
+            "packs.share" => {
+                if let Err(e) = self.open_share() {
+                    self.ws.set_status(e);
+                }
+            }
             "defs.new" => {
                 if self.ws.project_open {
                     self.new_asset = Some(crate::gallery::NewAsset::of(None));
@@ -3507,11 +3549,8 @@ impl Viewer<'_> {
             if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Share…").on_hover_text("Writes it as a pack file with what it needs (pictures, sounds, models, the script functions its events call), under your name and a licence: to give to others, or to offer from a web address").clicked() {
                 self.asks.push(Ask::Share(vec![(kind, id.to_string())]));
             }
-            if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Send to library").on_hover_text("Puts it into the asset library with what it needs (pictures, sounds, models, the script functions its events call), for your other projects. One that is there already is added under a new id.").clicked() {
-                match self.ws.project_to_library(&[(kind, id.to_string())], false, false) {
-                    Ok(m) => self.ws.set_status(m),
-                    Err(e) => self.ws.set_status(format!("Not sent: {e:#}")),
-                }
+            if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Send to library").on_hover_text("Puts it into the asset library with what it needs (pictures, sounds, models, the script functions its events call), for your other projects. When the library has it, or something it needs, in another version, you are asked whether to replace that or add copies.").clicked() {
+                self.library.send(self.ws, vec![(kind, id.to_string())]);
             }
             if ui.button("Find usages").clicked() {
                 self.asks.push(Ask::Run(format!("find.usages {} {id}", kind.name())));

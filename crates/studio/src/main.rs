@@ -227,6 +227,21 @@ impl Studio {
                     self.shell.library.add(&mut self.shell.ws);
                     println!("[library] {}", self.shell.library.status(&self.shell.ws));
                 }
+                // *Send to library* of a definition (`library send KIND ID`), and the answer of
+                // the window it may open (`library send replace|copy|cancel`).
+                "send" => {
+                    let shell = &mut self.shell;
+                    match (arg(2), rustpg2d_engine::refactor::RefKind::parse(arg(2))) {
+                        ("replace" | "copy" | "cancel", _) => shell.library.answer_send(&mut shell.ws, match arg(2) {
+                            "replace" => Some(true),
+                            "copy" => Some(false),
+                            _ => None,
+                        }),
+                        (_, Some(kind)) if shell.ws.project.db.has(kind, arg(3)) => shell.library.send(&mut shell.ws, vec![(kind, arg(3).to_string())]),
+                        _ => println!("[script] library send KIND ID, or replace|copy|cancel: the project has no {} {}", arg(2), arg(3)),
+                    }
+                    println!("[library] {} | {}", shell.library.status(&shell.ws), shell.ws.status.0);
+                }
                 _ => println!("[library] {}", self.shell.library.status(&self.shell.ws)),
             },
             // A cut-scene's timeline (its tab in front): `timeline time SECS`, `timeline cue TRACK CUE`,

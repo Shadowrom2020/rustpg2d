@@ -76,7 +76,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Description** `description` | Basics | a text | What the bestiary says about it (shown once the player has defeated one). |
 | **Hitbox** `hitbox` | Look | 2 numbers in px | Default: [24.0,16.0]. |
 | **Light** `light` | Look | a LightSpec or null | A light the character carries (placed instances can override it). |
-| **Appearance** `appearance` | Look | a Appearance | The model: body, skin, hair (dressed by equipment). |
+| **Appearance** `appearance` | Look | an Appearance | The model: body, skin, hair (dressed by equipment). |
 | **Portrait** `portrait` | Look | a SpriteRef | A drawn portrait for dialogs and the HUD (empty = the head and shoulders of its model). |
 | **Moods** `moods` | Look | named entries of a SpriteRef | Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood. |
 | **Experience** `xp` | Rules | a whole number | Experience the player gains for defeating the character (with experience and levels on). |
@@ -85,7 +85,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Level** `level` | Rules | a whole number, 0 to 20 | The level it joins at (with a class; 0 = 1). |
 | **Shop** `shop` | Gear | a ShopSpec or null | Makes the character a merchant (placed instances can override it). |
 | **Loot** `loot` | Gear | a list of LootEntry | What the character can drop when defeated (placed instances and spawners can override it). |
-| **Equipment** `equipment` | Gear | a Equipment | What the character wears and holds (players: what a new game starts with). |
+| **Equipment** `equipment` | Gear | an Equipment | What the character wears and holds (players: what a new game starts with). |
 | **Inventory** `inventory` | Gear | a list of ItemStack | What the character carries (dropped when it is defeated; players: start inventory). |
 | **Gear can't be changed** `gear_locked` | Gear | true or false | As a companion it can't be given gear (a wolf, a slime); it still carries items. |
 | **Triggers** `triggers` | Events | a list of Trigger |  |
@@ -187,16 +187,16 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Teaches** `teaches` | Using it | the id of a spell | Using the item teaches this spell (scrolls, spell books); "" = none. |
 | **Used on** `use_on` | Using it | one of Player, Ally, Choose | Whom a healing item (its *on use* heals) is used on: the player, a companion, or a choice between them while companions are around. |
 | **Food** `food` | Using it | true or false | Food: its *on use* healing gets the player's *Food* skill bonus. |
-| **Animation when used** `use_anim` | Using it | the id of a animation | An animation (defs/animations.ron) played on whoever uses it ("" = none). |
+| **Animation when used** `use_anim` | Using it | the id of an animation | An animation (defs/animations.ron) played on whoever uses it ("" = none). |
 | **Uses** `uses` | Using it | a whole number | Uses of a plain item (a healer's kit's 10), counted like a magic item's charges (ItemStack::spent); 0 = none. |
 | **Weapon** `weapon` | Equipment | a Weapon or null | Using a weapon item from the inventory equips it. |
-| **Armor** `armor` | Equipment | a Armor or null | Helmet / body armor (equipped like weapons). |
+| **Armor** `armor` | Equipment | an Armor or null | Helmet / body armor (equipped like weapons). |
 | **Light** `light` | Equipment | a LightSpec or null | Gives light while equipped (e.g. a lantern in the left hand) or lying on the ground. |
 | **Shown as** `wear` | Equipment | a style name | The piece style a 3D model character shows while it wears the item (an armour, a helmet, a cloak: ModelPart::style); "" = nothing changes on the figure. |
 | **Tool** `tool` | Equipment | a tool name | What kind of tool it is ("fishing rod", "pickaxe", …; "" = no tool): tools go into the Tool slot and are what activities ask for (a fishing spot needs a fishing rod). |
 | **Extra bag slots** `bag_slots` | Equipment | a whole number in slots | A backpack (armor in the Back slot): this many more inventory slots while the player wears it. |
-| **3D model in the hand** `model` | In the hand | a ItemModel or null | Its 3D model, shown in a character's hand (an item without one is held but not shown). |
-| **Animations** `anims` | In the hand | a ItemAnims | The animations a character plays with it in hand (weapons, shields): names that models map to clips. Empty ones are estimated from the weapon (ItemAnims::estimate). |
+| **3D model in the hand** `model` | In the hand | an ItemModel or null | Its 3D model, shown in a character's hand (an item without one is held but not shown). |
+| **Animations** `anims` | In the hand | an ItemAnims | The animations a character plays with it in hand (weapons, shields): names that models map to clips. Empty ones are estimated from the weapon (ItemAnims::estimate). |
 | **SRD name** `srd` | Rules | a text | The SRD equipment it is (longsword, thieves-tools, chain-mail): proficiency by name, the tools rules; "" = none. |
 | **Cost (copper)** `cost_cp` | Rules | a whole number in cp | Its cost in copper pieces (the SRD's; 0 = its value in the shop's currency). |
 | **Weight** `weight` | Rules | a number in lb | Its weight in pounds (encumbrance comes with 0.32). |
@@ -249,7 +249,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Container** `container` | Behaviour | a ContainerSpec or null | Default container for every placed instance (instances can override it). |
 | **Lock** `lock` | Behaviour | a LockSpec or null | Default lock for every placed instance (instances can override it). |
 | **Light** `light` | Behaviour | a LightSpec or null | Light of the default state (e.g. a lit lamp). |
-| **Sitting / sleeping spot** `use_spot` | Behaviour | a UseSpot or null | Furniture: where and how a character uses it (sits, lies, stands at it). |
+| **Sitting / sleeping spot** `use_spot` | Behaviour | an UseSpot or null | Furniture: where and how a character uses it (sits, lies, stands at it). |
 | **Door** `door` | Behaviour | true or false | A door: E opens it (its "open" state) and closes it again (its first state); a lock keeps it shut until its key or a lockpick opens it, and with the key closing it locks it again. Characters walking their routes open unlocked doors (and locked ones they carry the key of) and close them behind them. |
 | **Interactive when placed** `interactive` | Behaviour | true or false | A thing to use (a sign to read, a lever, a notice board): placed on a map it is an object there straight away, with a name to give and events of its own, instead of scenery that only stands there. Props with events, states, things in them, a lock or a spot to sit on are objects anyway. |
 | **Difficult** `difficult` | Terrain | true or false | Difficult terrain where it stands (undergrowth, rubble): moving there costs double in fights (as a decoration or a placed prop's tile). |
@@ -259,7 +259,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Gather** `gather` | Gathering and farming | a Gather or null | Gathering: hitting it with a tool gives items (ore veins, trees, bushes). |
 | **Regrow** `regrow` | Gathering and farming | a Regrow or null | A state that changes back after some in-game time (a depleted vein refills). |
 | **Plot** `plot` | Gathering and farming | true or false | A farm plot: seeds (items with a crop) are planted on it and grow over in-game time. |
-| **Object** `object` | Rules | a ObjectStats or null | The SRD's object statistics: armor class, hit points, a damage threshold, forcing it open, what breaking does (None = it can't be broken or forced). |
+| **Object** `object` | Rules | an ObjectStats or null | The SRD's object statistics: armor class, hit points, a damage threshold, forcing it open, what breaking does (None = it can't be broken or forced). |
 | **Trap** `trap` | Rules | a TrapSpec or null | A trap on it (a needle in a chest's lock): it springs when the prop is used unless found and disarmed first (srd::traps). |
 | **Building** `building` | Building | a BuildingShape or null | A building built from its measurements: walls around the hitbox, a roof, doors, windows and chimneys, turned by the engine into a 3D model (crate::building) drawn like PropDef::model (that one, when set, wins). |
 
@@ -311,7 +311,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | Field | Section | Holds | What it is for |
 |---|---|---|---|
 | **Id** `id` | Basics | a text |  |
-| **Result** `result` | Basics | the id of a item | Item made. |
+| **Result** `result` | Basics | the id of an item | Item made. |
 | **Count** `count` | Basics | a whole number | How many are made at once. Default: 1. |
 | **Ingredients** `ingredients` | Basics | a list of ItemStack | Items used up. |
 | **Station** `station` | Needs | a station name | Where it is made ("" = the recipes of open_crafting(""), e.g. a crafting kit). |
@@ -355,7 +355,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Classes** `classes` | Basics | a list of ids of classes | The classes whose spell list has it (wizard, cleric). |
 | **Casting** `casting` | Casting | one of Action, Bonus, Reaction, Minutes {…} | How long casting takes. Default: "Action". |
 | **Range** `range` | Casting | one of Touch, Caster, Feet {…}, Sight | How far a spell reaches. Default: {"Feet":30}. |
-| **Area** `area` | Casting | a Area or null |  |
+| **Area** `area` | Casting | an Area or null |  |
 | **Components** `components` | Casting | a text | "V, S, M" and the material ("a tiny ball of bat guano and sulfur"). |
 | **Material** `material` | Casting | a text |  |
 | **Ritual** `ritual` | Casting | true or false | Default: false. |
@@ -447,12 +447,12 @@ A character, prop or item placed on a map (the map's Inspector); what it has of 
 | **Faction** `faction` | Placed here | a faction name | Characters: the faction it belongs to instead of its definition's (or race's); "" = theirs. |
 | **Patrol** `patrol` | Daily life | a PatrolRoute or null | Characters: a route the NPC walks along (instead of its definition's behaviour). |
 | **Schedule** `schedule` | Daily life | a list of ScheduleStop | Characters: a daily routine of places to be at (instead of the patrol route; the definition's behaviour applies at each stop). |
-| **Activity** `activity` | Daily life | a Activity or null | Characters: what it does all day where it stands (fishing, reading...; only the look). |
+| **Activity** `activity` | Daily life | an Activity or null | Characters: what it does all day where it stands (fishing, reading...; only the look). |
 | **Loot** `loot` | Their own, instead of the definition's | a list of LootEntry or null | Characters: loot table used instead of the definition's (None = definition's). |
 | **Shop** `shop` | Their own, instead of the definition's | a ShopSpec or null | Overrides the character definition's merchant spec (stock, prices). |
 | **Light** `light` | Their own, instead of the definition's | a LightSpec or null | Light of this placed entity, instead of its definition's (props: of its current state). |
-| **Appearance** `appearance` | Their own, instead of the definition's | a Appearance or null | Characters: own figure / colours instead of the definition's. |
-| **Equipment** `equipment` | Their own, instead of the definition's | a Equipment or null | Characters: equipment instead of the definition's. |
+| **Appearance** `appearance` | Their own, instead of the definition's | an Appearance or null | Characters: own figure / colours instead of the definition's. |
+| **Equipment** `equipment` | Their own, instead of the definition's | an Equipment or null | Characters: equipment instead of the definition's. |
 | **Inventory** `inventory` | Their own, instead of the definition's | a list of ItemStack or null | Characters: carried items instead of the definition's. |
 | **Portrait** `portrait` | Their own, instead of the definition's | a SpriteRef or null | The placed character's own portrait (None = its definition's). |
 | **Stats** `stats` | Their own, instead of the definition's | a StatBlock or null | Characters: its own SRD stat block instead of its definition's. |
@@ -483,7 +483,7 @@ A character, prop or item placed on a map (the map's Inspector); what it has of 
 | **Music** `music` | Sound | the id of a sound | The music that loops on this map (none: whatever is playing goes on). |
 | **Battle music** `battle_music` | Sound | the id of a sound or null | The music of fights on this map: not set = the game's battle music, empty = none. |
 | **Parallax** `parallax` | Beyond the edges | a list of ParallaxLayer | Pictures moving at their own speed behind the map (a sky, an abyss) or over it (cloud shadows, mist). |
-| **Edges** `edges` | Beyond the edges | a EdgeLinks | The maps that begin where this one ends: walking off an edge arrives on the other. Default: {"north":null,"south":null,"east":null,"west":null}. |
+| **Edges** `edges` | Beyond the edges | an EdgeLinks | The maps that begin where this one ends: walking off an edge arrives on the other. Default: {"north":null,"south":null,"east":null,"west":null}. |
 | **Triggers** `triggers` | Events | a list of Trigger | The map's own events: on entering it, at an hour, on a custom event. |
 
 ## The game's settings

@@ -179,7 +179,7 @@ pub fn matching<'a>(controls: &'a [Control], label: &str) -> Vec<&'a Control> {
 /// button), and that word: unless a control is called by the words with it.
 pub fn how<'a>(controls: &[Control], words: &'a [String]) -> (&'a [String], &'a str) {
     match words.split_last() {
-        Some((last, rest)) if matches!(last.as_str(), "ctrl" | "right") && !controls.iter().any(|c| c.name == plain(&words.join(" "))) => (rest, last.as_str()),
+        Some((last, rest)) if matches!(last.as_str(), "ctrl" | "shift" | "right") && !controls.iter().any(|c| c.name == plain(&words.join(" "))) => (rest, last.as_str()),
         _ => (words, ""),
     }
 }

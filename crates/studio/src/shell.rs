@@ -3019,13 +3019,16 @@ impl Viewer<'_> {
         if def_here || folder_here {
             ui.painter().rect_stroke(r.rect.expand(1.0), 3.0, ui.visuals().selection.stroke, egui::StrokeKind::Outside);
         }
-        if let Some(p) = r.dnd_release_payload::<(RefKind, String)>().filter(|p| p.0 == kind) {
+        // (Taking a payload takes it whatever its type: asked for by type first.)
+        let carries_def = egui::DragAndDrop::has_payload_of_type::<(RefKind, String)>(ui.ctx());
+        let carries_folder = egui::DragAndDrop::has_payload_of_type::<FolderDrag>(ui.ctx());
+        if let Some(p) = carries_def.then(|| r.dnd_release_payload::<(RefKind, String)>()).flatten().filter(|p| p.0 == kind) {
             let what = if folder.is_empty() { "out of its folder".to_string() } else { format!("to {folder}") };
             self.ws.begin(&format!("Move {} {what}", p.1));
             let to = folder.to_string();
             self.ws.meta_edit(kind, &p.1, |m| m.folder = to);
         }
-        if let Some(f) = r.dnd_release_payload::<FolderDrag>() {
+        if let Some(f) = carries_folder.then(|| r.dnd_release_payload::<FolderDrag>()).flatten() {
             match self.ws.meta_move_folder(&f.0, folder) {
                 Ok(said) => {
                     crate::toasts::say(&said);

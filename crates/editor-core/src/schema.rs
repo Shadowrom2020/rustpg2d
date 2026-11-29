@@ -554,6 +554,12 @@ const LABELS: &[(&str, &str)] = &[
     ("*.cost_cp", "Cost (copper)"),
     ("*.coin_cp", "Coin value (copper)"),
     ("*.walk_ft", "Walking speed (feet)"),
+    ("*.speed_ft", "Speed (feet)"),
+    ("*.ac", "Armor class"),
+    ("*.base_ac", "Base armor class"),
+    ("*.cr", "Challenge rating"),
+    ("*.dex_max", "Most DEX bonus"),
+    ("*.str_min", "STR needed"),
     ("*.darkvision_ft", "Darkvision (feet)"),
     ("*.offset_y", "Line offset"),
     ("ItemDef.max_stack", "Stack size"),
@@ -1197,7 +1203,7 @@ pub fn holds(node: Node, site: &str, key: &str) -> String {
     };
     let ids = |kinds: &[RefKind]| kinds.iter().map(|k| k.name()).collect::<Vec<_>>().join(" or ");
     let mut s = match node.shape() {
-        Shape::Text if !kinds.is_empty() => format!("the id of a {}", ids(kinds)),
+        Shape::Text if !kinds.is_empty() => format!("the id of {}", a_word(&ids(kinds))),
         Shape::Text => match names(site, key) {
             Some(n) => format!("a {} name", variant_label(&format!("{n:?}")).to_lowercase()),
             None if file_field(site).is_some() => "a file of the project".into(),
@@ -1217,7 +1223,7 @@ pub fn holds(node: Node, site: &str, key: &str) -> String {
             if t.is_empty() {
                 // ("a text" -> "texts", "the id of a model" -> "ids of models")
                 let one = holds(inner, site, key);
-                let many = match (one.strip_prefix("the id of a "), one.strip_prefix("a ")) {
+                let many = match (one.strip_prefix("the id of a ").or_else(|| one.strip_prefix("the id of an ")), one.strip_prefix("a ")) {
                     (Some(kinds), _) => format!("ids of {}", kinds.split(" or ").map(crate::words::plural).collect::<Vec<_>>().join(" or ")),
                     (None, Some(rest)) => match rest.split_once(' ') {
                         Some((first, more)) if first == "whole" || first == "colour" => format!("{first} {}", plural_words(more)),
@@ -1237,7 +1243,7 @@ pub fn holds(node: Node, site: &str, key: &str) -> String {
             if t.is_empty() {
                 "a group of fields".into()
             } else {
-                format!("a {t}")
+                a_word(t)
             }
         }
         Shape::Optional(_) | Shape::Any => "any value".into(),
@@ -1246,6 +1252,15 @@ pub fn holds(node: Node, site: &str, key: &str) -> String {
         s += " or null";
     }
     s
+}
+
+/// "a sheet", "an item".
+pub fn a_word(word: &str) -> String {
+    if word.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
+        format!("an {word}")
+    } else {
+        format!("a {word}")
+    }
 }
 
 /// "text" -> "texts", "number in px" -> "numbers in px", "flag name" -> "flag names".

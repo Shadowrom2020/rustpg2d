@@ -158,7 +158,7 @@ pub fn body(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, dep
         for (key, label, hint) in [("hit_dice", "Hit dice", "2d8+2"), ("cr", "Challenge", "1/8"), ("senses", "Senses", "blindsight 30 ft., passive Perception 10")] {
             let by = ui.label(label).id;
             let mut s = map.get(key).and_then(Value::as_str).unwrap_or("").to_string();
-            let r = ui.add(egui::TextEdit::singleline(&mut s).hint_text(hint).desired_width(if key == "senses" { 260.0 } else { 90.0 })).labelled_by(by);
+            let r = ui.add(egui::TextEdit::singleline(&mut s).hint_text(hint).desired_width(if key == "senses" { 260.0 } else { 110.0 })).labelled_by(by);
             if r.changed() {
                 map.insert(key.into(), Value::String(s));
                 cx.said.field(label);

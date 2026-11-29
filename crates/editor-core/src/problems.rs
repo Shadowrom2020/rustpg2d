@@ -533,8 +533,10 @@ impl Workspace {
         for k in kinds {
             for id in self.project.db.ids_of(k) {
                 let named = used.contains(&(k, id.clone())) || scripts.contains(&format!("\"{id}\""));
-                // (The player's character is used by the game itself.)
-                if !named && !(k == RefKind::Character && self.project.config.player == id) {
+                // (The player's character and money are used by the game itself: the purse pays
+                // in coins by their worth.)
+                let by_rule = (k == RefKind::Character && self.project.config.player == id) || (k == RefKind::Item && self.project.db.item(&id).is_some_and(|i| i.coin_cp > 0));
+                if !named && !by_rule {
                     out.insert((k, id));
                 }
             }

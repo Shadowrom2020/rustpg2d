@@ -731,7 +731,7 @@ impl Workspace {
             "trigger" | "triggers" => ("a trigger".to_string(), crate::schema::trigger()),
             other => {
                 let kind = parse_def_kind(other).map_err(|e| format!("{e}; or entity, zone, settings, map_settings, trigger"))?;
-                (format!("a {}", kind.name()), crate::schema::of_kind(kind).ok_or_else(|| format!("{} has no field schema", kind.name()))?)
+                (crate::schema::a_word(kind.name()), crate::schema::of_kind(kind).ok_or_else(|| format!("{} has no field schema", kind.name()))?)
             }
         };
         let pointer = p.pointer.unwrap_or_default();

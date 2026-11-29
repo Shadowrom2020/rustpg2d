@@ -8,7 +8,7 @@
 //! TEXT` / `pick N`, `field KIND ID /POINTER VALUE` = a form's field, `setting /POINTER VALUE` = one
 //! of the game's settings, `key NAME` = a key for the
 //! game, `pause` / `resume`, `quit`; the window's own input: `click X Y [ctrl]`, `hover X Y`, `drag X1 Y1 X2 Y2`, `wheel DY`,
-//! `clickon LABEL… [#K] [ctrl|right]` / `hoveron LABEL… [#K]` = a control by its name, `where LABEL…`, `labels [TEXT]` (`labels.rs`),
+//! `clickon LABEL… [#K] [ctrl|shift|right]` / `hoveron LABEL… [#K]` = a control by its name, `where LABEL…`, `labels [TEXT]` (`labels.rs`),
 //! `type TEXT`, `press KEY` (egui's key names: Enter, Escape, Tab, ArrowDown…), `size W H`,
 //! `allfields on|off`, `new [KIND]` = the New… gallery; the map view by tiles: `mapclick`, `mapdrag`,
 //! `maphover`, `mapview`, `maptool`, `mapopt`, `mapplace`, `mapzone`, `mapselect`, `mapact`, `mapshot`; any other line
@@ -85,7 +85,11 @@ impl Script {
     /// held, `right` = the other button).
     fn pointer_at(&mut self, pos: egui::Pos2, click: bool, how: &str) {
         self.pointer = pos;
-        let modifiers = if click && how == "ctrl" { egui::Modifiers::COMMAND | egui::Modifiers::CTRL } else { egui::Modifiers::NONE };
+        let modifiers = match how {
+            "ctrl" if click => egui::Modifiers::COMMAND | egui::Modifiers::CTRL,
+            "shift" if click => egui::Modifiers::SHIFT,
+            _ => egui::Modifiers::NONE,
+        };
         self.input.push_back(vec![egui::Event::ModifiersChanged(modifiers), egui::Event::PointerMoved(pos)]);
         if click {
             let which = if how == "right" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
@@ -621,7 +625,7 @@ impl Studio {
                 None => println!("[script] no game is running"),
             },
             // The window's own input, as a mouse and a keyboard would make it.
-            // (`click X Y ctrl`: with Ctrl held; `click X Y right`: the other button, for menus.)
+            // (`click X Y ctrl|shift`: with Ctrl or Shift held; `click X Y right`: the other button, for menus.)
             "click" | "hover" => {
                 let pos = egui::pos2(arg(1).parse().unwrap_or(0.0), arg(2).parse().unwrap_or(0.0));
                 self.script.pointer_at(pos, arg(0) == "click", arg(3));

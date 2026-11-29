@@ -731,6 +731,21 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles:
         if ui.selectable_label(s.is_empty(), egui::RichText::new("none").weak()).clicked() {
             pick = Some(String::new());
         }
+        // *From library…*: what the asset library has of the kind that the project hasn't, at the
+        // top (picked, it comes in with what it needs).
+        for (kind, offered) in &library {
+            let what = crate::shell::lower(&crate::shell::plural(kind.label()));
+            let opened = ui.data(|d| d.get_temp::<bool>(fid.with(("lib", kind.name())))).unwrap_or(false);
+            let b = ui.add(egui::Button::selectable(opened, format!("From library… ({})", offered.len()))).on_hover_text(format!("The asset library's {what} this project hasn't: the one picked comes in with what it needs"));
+            name(&b, format!("From library: {what}"));
+            if b.clicked() {
+                ui.data_mut(|d| d.insert_temp(fid.with(("lib", kind.name())), !opened));
+            }
+            if opened {
+                library_hits(ui, *kind, offered, &f, &mut pick);
+                ui.separator();
+            }
+        }
         // Characters placed on the maps, by their name there.
         let hits: Vec<&(String, String)> = placed.iter().filter(|(name, def)| f.is_empty() || name.to_lowercase().contains(&f) || def.to_lowercase().contains(&f)).collect();
         if !hits.is_empty() {
@@ -787,25 +802,10 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles:
                 ui.close();
             }
         }
-        // *From library…*: what the asset library has of the kind, brought in with what it needs.
+        // (Typed: what the library has that fits, after the project's own.)
         for (kind, offered) in &library {
-            let what = crate::shell::lower(&crate::shell::plural(kind.label()));
-            let opened = ui.data(|d| d.get_temp::<bool>(fid.with(("lib", kind.name())))).unwrap_or(false) || !f.is_empty();
-            let b = ui.button(format!("From library… ({})", offered.len())).on_hover_text(format!("The asset library's {what} this project hasn't: the one picked comes in with what it needs"));
-            name(&b, format!("From library: {what}"));
-            if b.clicked() {
-                ui.data_mut(|d| d.insert_temp(fid.with(("lib", kind.name())), !opened));
-            }
-            if opened {
-                let lib_hits: Vec<&(String, String)> = offered.iter().filter(|(id, name)| f.is_empty() || id.to_lowercase().contains(&f) || name.to_lowercase().contains(&f)).collect();
-                ui.weak(format!("In the asset library ({})", lib_hits.len()));
-                for (id, n) in lib_hits.iter().take(MAX_PICKS) {
-                    let label = if n == id || n.is_empty() { format!("{id}  (library)") } else { format!("{n}  ({id}, library)") };
-                    if ui.selectable_label(false, label).clicked() {
-                        pick = Some(id.clone());
-                        ask_extra(Extra::Bring(*kind, id.clone()));
-                    }
-                }
+            if !f.is_empty() && !ui.data(|d| d.get_temp::<bool>(fid.with(("lib", kind.name())))).unwrap_or(false) {
+                library_hits(ui, *kind, offered, &f, &mut pick);
             }
         }
         if let Some(id) = pick {
@@ -827,6 +827,22 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles:
         }
     }
     changed
+}
+
+/// The library's assets of `kind` that fit what is typed, to pick (one picked is brought in).
+fn library_hits(ui: &mut egui::Ui, kind: RefKind, offered: &[(String, String)], f: &str, pick: &mut Option<String>) {
+    let hits: Vec<&(String, String)> = offered.iter().filter(|(id, name)| f.is_empty() || id.to_lowercase().contains(f) || name.to_lowercase().contains(f)).collect();
+    if hits.is_empty() {
+        return;
+    }
+    ui.weak(format!("In the asset library ({})", hits.len()));
+    for (id, n) in hits.iter().take(MAX_PICKS) {
+        let label = if n == id || n.is_empty() { format!("{id}  (library)") } else { format!("{n}  ({id}, library)") };
+        if ui.selectable_label(false, label).clicked() {
+            *pick = Some(id.clone());
+            ask_extra(Extra::Bring(kind, id.clone()));
+        }
+    }
 }
 
 /// A name the project makes up (a flag, a script function): typed, or taken from the ones in

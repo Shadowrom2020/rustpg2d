@@ -409,20 +409,21 @@ impl Scene<'_> {
     }
 
     /// The lights of `map` for the lighting preview: decorations, placed props, characters and
-    /// items.
-    pub fn lights(&self, map: &Map) -> Vec<render::lighting::Light> {
+    /// items. What `hide` leaves out of the picture gives no light either (a lamp hidden in the
+    /// Outliner, the scenery or the things switched off as layers).
+    pub fn lights(&self, map: &Map, hide: &Hide) -> Vec<render::lighting::Light> {
         use render::lighting::Light;
         let ts = self.ts();
         let db = self.db;
         let mut out = Vec::new();
-        for d in &map.decor {
+        for d in map.decor.iter().filter(|d| !hide.scenery && !hide.slots.contains(&d.def)) {
             let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) else { continue };
             if let Some(l) = p.state_light(d.state_index()) {
                 let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
                 out.push(Light::of(vec2(d.x as f32, d.y as f32), lift, l));
             }
         }
-        for e in map.entities.iter().filter(|e| e.active) {
+        for e in map.entities.iter().filter(|e| e.active && !hide.things && !hide.uids.contains(&e.uid)) {
             let (spec, lift) = match e.kind {
                 EntityKind::Prop => {
                     let Some(d) = db.prop(&e.def) else { continue };

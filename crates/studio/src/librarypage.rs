@@ -623,7 +623,7 @@ impl LibraryPage {
         }
         if kind == RefKind::Sound {
             if let Some(pics) = self.pictures(ws) {
-                pics.sound.show(ui, &pics.ws, &id);
+                pics.sound.listen(ui, &pics.ws, &id);
             }
         }
         ui.add_space(4.0);

@@ -239,9 +239,18 @@ impl SoundStage {
         }
     }
 
-    /// The row at the top of a sound's tab.
+    /// The row at the top of a sound's tab: listening, and its volume and loop dragged.
     pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str) {
-        let Some(def) = ws.project.db.sounds.iter().find(|s| s.id == id) else { return };
+        if let Some(secs) = self.listen(ui, ws, id) {
+            let now = ui.input(|i| i.time);
+            self.loop_points(ui, ws, id, secs, now);
+        }
+    }
+
+    /// Only listening (where the sound is not the project's: the Library tab's): Play, Loop, Stop
+    /// and what it is. Its length in seconds once it is read.
+    pub fn listen(&mut self, ui: &mut egui::Ui, ws: &Workspace, id: &str) -> Option<f32> {
+        let def = ws.project.db.sounds.iter().find(|s| s.id == id)?;
         let (file, volume) = (def.file.clone(), def.volume);
         self.load(ws, &file);
         let now = ui.input(|i| i.time);
@@ -286,9 +295,7 @@ impl SoundStage {
                 _ => {}
             }
         });
-        if let Some(secs) = length {
-            self.loop_points(ui, ws, id, secs, now);
-        }
+        length
     }
 }
 

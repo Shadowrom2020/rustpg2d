@@ -340,6 +340,8 @@ impl ScriptHost {
     }
 
     fn report(&mut self, msg: String) {
+        // (A call of a function the API no longer has says what replaces it.)
+        let msg = format!("{msg}{}", crate::script_api::removed_hint(&msg));
         eprintln!("[script] error: {msg}");
         self.errors.push(msg);
     }
@@ -808,11 +810,8 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("proficiency", with!(ctx, |c| crate::srd::abilities::proficiency_bonus(c.world.player_level()) as i64));
     engine.register_fn("is_proficient", with!(ctx, |c, what: &str| c.world.is_proficient(what)));
     engine.register_fn("set_proficient", with!(ctx, |c, what: &str, on: bool| c.world.set_proficient(what, on)));
-    // Until 0.27 a skill tree's level; now 1 when the hero is proficient (deprecated).
-    engine.register_fn("skill", with!(ctx, |c, id: &str| c.world.is_proficient(id) as i64));
     // Magic.
     engine.register_fn("knows_spell", with!(ctx, |c, id: &str| c.world.spells.contains(id) || c.player.prepared.iter().any(|s| s == id)));
-    engine.register_fn("mana", with!(ctx, |_c| 0.0f64));
     // Money in copper pieces (every coin item counts by its worth; change comes back).
     engine.register_fn("carried_weight", with!(ctx, |c| c.player.carried as f64));
     engine.register_fn("money", with!(ctx, |c| c.world.money_cp() as i64));
@@ -943,12 +942,6 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("combat_round", with!(ctx, |c| c.player.combat_round as i64));
     engine.register_fn("long_rest", with!(ctx, |c| c.actions.push(Action::LongRest { hours: 8.0 })));
     engine.register_fn("long_rest", with!(ctx, |c, h: Dynamic| c.actions.push(Action::LongRest { hours: num(&h).max(0.0) })));
-    engine.register_fn("apply_effect", with!(ctx, |c, t: &str, kind: &str, s: Dynamic, secs: Dynamic| {
-        match crate::srd::conditions::from_effect(kind, num(&s), num(&secs)) {
-            Some(spec) => c.actions.push(Action::ApplyEffect { target: t.into(), effect: spec }),
-            None => eprintln!("[script] unknown effect '{kind}'"),
-        }
-    }));
     engine.register_fn("cure", with!(ctx, |c, t: &str, kind: &str| {
         if let Some(k) = condition(kind) {
             c.actions.push(Action::CureEffect { target: t.into(), kind: Some(k) });
@@ -958,7 +951,6 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("has_effect", with!(ctx, |c, kind: &str| condition(kind).is_some_and(|k| crate::srd::conditions::has(&c.world.effects, k))));
     engine.register_fn("set_skill", with!(ctx, |c, id: &str, l: i64| c.actions.push(Action::SetSkill { skill: id.into(), level: l.max(0) as u32 })));
     engine.register_fn("learn_spell", with!(ctx, |c, id: &str| c.actions.push(Action::LearnSpell { spell: id.into() })));
-    engine.register_fn("add_mana", with!(ctx, |c, n: i64| c.actions.push(Action::AddMana { amount: n as i32 })));
     // (Numbers may be integers or floats in any mix.)
     engine.register_fn("damage_around", with!(ctx, |c, d: Dynamic, r: Dynamic| c.actions.push(Action::DamageAround { damage: num(&d).round() as i32, radius: num(&r), damage_type: None })));
     engine.register_fn("damage_around", with!(ctx, |c, d: Dynamic, r: Dynamic, t: &str| c.actions.push(Action::DamageAround { damage: num(&d).round() as i32, radius: num(&r), damage_type: damage_type(t) })));

@@ -167,7 +167,7 @@ impl Game {
     }
 
     pub(super) fn player_defense(&self) -> i32 {
-        self.combat.defense + self.armor_pieces().map(|a| a.defense).sum::<i32>() + self.player_race().map_or(0, |r| r.defense)
+        self.combat.defense + self.armor_pieces().map(|a| a.defense).sum::<i32>()
     }
 
     /// What the hero does with damage of a type: the race's resistances, the armor's, and every

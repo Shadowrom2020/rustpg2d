@@ -216,7 +216,7 @@ portrait and moods. They have their own chapter: [Characters](06-characters.md).
 ## Races
 
 Humans, goblins, elves…: each race's bodies, the looks the creator offers, what a player of the
-race gets (max HP, speed, defense, proficiencies), its size, and its SRD 5.1 data (subrace,
+race gets (HP per level, proficiencies), its size, and its SRD 5.1 data (subrace,
 ability increases, speed in feet, darkvision, languages, resistances, colours, traits, choices).
 See [Characters › Races](06-characters.md#races).
 

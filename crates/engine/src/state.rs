@@ -337,10 +337,6 @@ pub struct WorldState {
     /// Learned spells.
     #[serde(default)]
     pub spells: BTreeSet<String>,
-    /// The hero's mana of 0.29 and older: nothing reads it (spells use slots); kept so a save of
-    /// 0.35 (which wrote it) is written again as it was read.
-    #[serde(default)]
-    pub mana: f32,
     /// Fog of war: explored tiles per map (only maps with fog of war).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub explored: BTreeMap<String, crate::fog::Explored>,

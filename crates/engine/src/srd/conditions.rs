@@ -276,55 +276,6 @@ impl ConditionSpec {
     }
 }
 
-/// 0.27's effect kinds, for the deprecated script function `apply_effect`.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum OldKind {
-    Poison,
-    Burn,
-    Regen,
-    Slow,
-    Haste,
-    Stun,
-    Strength,
-    Weakness,
-    Shield,
-}
-
-/// An old effect (`kind`, `strength` per second / percent / points) as a condition: poison =
-/// poisoned + poison damage per round, burning = fire per round, regeneration = healing per
-/// round, stun = stunned, slow = restrained; haste, strength, weakness and shield = nothing.
-fn from_old(kind: OldKind, strength: f32, seconds: f32) -> ConditionSpec {
-    let per_round = || ((strength * ROUND).round() as i64).max(1).to_string();
-    let ongoing = |t: Option<DamageType>| Some(Ongoing { dice: per_round(), damage_type: t });
-    let (condition, ongoing) = match kind {
-        OldKind::Poison => (Some(Condition::Poisoned), ongoing(Some(DamageType::Poison))),
-        OldKind::Burn => (None, ongoing(Some(DamageType::Fire))),
-        OldKind::Regen => (None, ongoing(None)),
-        OldKind::Stun => (Some(Condition::Stunned), None),
-        OldKind::Slow => (Some(Condition::Restrained), None),
-        OldKind::Haste | OldKind::Strength | OldKind::Weakness | OldKind::Shield => (None, None),
-    };
-    ConditionSpec { condition, seconds: seconds.max(0.0), level: 0, save: None, ongoing, buff: None }
-}
-
-/// What a script's `apply_effect(target, name, strength, seconds)` (deprecated since 0.28) gives:
-/// an effect name of 0.27 as its condition, or a condition's id (`None` = unknown name).
-pub fn from_effect(name: &str, strength: f32, seconds: f32) -> Option<ConditionSpec> {
-    let old = match name.trim().to_ascii_lowercase().as_str() {
-        "poison" => OldKind::Poison,
-        "burn" => OldKind::Burn,
-        "regen" => OldKind::Regen,
-        "slow" => OldKind::Slow,
-        "haste" => OldKind::Haste,
-        "stun" => OldKind::Stun,
-        "strength" => OldKind::Strength,
-        "weakness" => OldKind::Weakness,
-        "shield" => OldKind::Shield,
-        other => return Condition::ALL.into_iter().find(|c| c.id() == other).map(|c| ConditionSpec::new(c, seconds)),
-    };
-    Some(from_old(old, strength, seconds))
-}
-
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]

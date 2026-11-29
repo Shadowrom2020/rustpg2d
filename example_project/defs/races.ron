@@ -61,9 +61,14 @@
         bodies_female: [
             "goblin_scout",
         ],
-        max_hp: -2,
-        speed: 10.0,
         faction: "goblins",
+        ability_bonuses: {
+            "con": -2,
+            "dex": 2,
+        },
+        walk_ft: 35,
+        size_category: "Small",
+        darkvision_ft: 60,
     ),
     (
         id: "elf",
@@ -219,8 +224,13 @@
         bodies_female: [
             "orc_f",
         ],
-        max_hp: 2,
         faction: "orcs",
+        ability_bonuses: {
+            "con": 2,
+            "str": 2,
+        },
+        size_category: "Medium",
+        darkvision_ft: 60,
     ),
     (
         id: "troll",
@@ -233,10 +243,29 @@
         bodies_female: [
             "troll",
         ],
-        max_hp: 6,
-        speed: -15.0,
-        defense: 1,
         size: 1.5,
+        ability_bonuses: {
+            "con": 4,
+            "str": 4,
+        },
+        walk_ft: 25,
+        darkvision_ft: 60,
+        traits: [
+            (
+                id: "thick-hide",
+                name: "Thick Hide",
+                description: "A troll\'s hide turns blades: without armor its Armor Class is 12 + its Dexterity modifier.",
+                effects: [
+                    ArmorClass(
+                        base: 12,
+                        abilities: [
+                            Dex,
+                        ],
+                        shield: true,
+                    ),
+                ],
+            ),
+        ],
     ),
     (
         id: "halfling",

@@ -1,5 +1,5 @@
 //! Races at runtime: the player's race (`WorldState::player_race`, merged with its parent race
-//! for a subrace) adds its max HP, speed and defense; a new hero gets its SRD data (scores,
+//! for a subrace) sets the walking speed; a new hero gets its SRD data (scores,
 //! proficiencies, languages, resistances, the creator's choices and background:
 //! [`crate::races::build_hero`]); characters whose body belongs to a race with a size are drawn
 //! and collide at that size.
@@ -120,7 +120,7 @@ impl Game {
     /// `race=` for `status`: the player's race and its effect ("-" without one).
     pub(super) fn race_status(&self) -> String {
         match self.player_race() {
-            Some(r) => format!("{}(hp{:+},speed{:+}%,def{:+},size{})", r.id, r.max_hp, r.speed, r.defense, self.player_appearance().map_or(1.0, |a| self.look_size(&a))),
+            Some(r) => format!("{}(walk{},hp{:+}/level,size{})", r.id, r.walk_feet(), r.hp_per_level, self.player_appearance().map_or(1.0, |a| self.look_size(&a))),
             None => "-".into(),
         }
     }

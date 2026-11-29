@@ -737,7 +737,6 @@ const SECTIONS: &[(&str, Sections)] = &[
             ("Basics", "id name description parent playable faction"),
             ("Look", "bodies_male bodies_female size colors"),
             ("Rules", "ability_bonuses walk_ft size_category darkvision_ft hp_per_level languages resistances skills traits choices"),
-            ("Values from before the SRD rules", "~max_hp ~speed ~defense"),
         ],
     ),
     (

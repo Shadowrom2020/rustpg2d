@@ -131,24 +131,56 @@ pub fn api_version() -> &'static str {
     API_VERSION
 }
 
+/// Functions the API had and no longer has: (name, the release that removed it, what to use
+/// instead). A script calling one fails with Rhai's "Function not found"; the script check and
+/// the game's error line say what replaces it.
+pub const REMOVED: &[(&str, &str, &str)] = &[
+    ("mana", "0.36", "slots_left(level)"),
+    ("add_mana", "0.36", "restore_slots()"),
+    ("apply_effect", "0.36", "apply_condition(target, condition, seconds, options)"),
+    ("skill", "0.36", "is_proficient(skill)"),
+];
+
 /// The deprecated functions a script calls: (line, 1-based; function; what to use instead).
 /// Comments and strings are skipped.
 pub fn deprecated_calls(src: &str) -> Vec<(usize, &'static str, &'static str)> {
+    calls_of(src, API.iter().filter_map(|f| f.deprecated.map(|d| (f.name, d))))
+}
+
+/// The removed functions ([`REMOVED`]) a script calls: (line, 1-based; function; what to use
+/// instead). A function the script defines itself under such a name isn't one.
+pub fn removed_calls(src: &str) -> Vec<(usize, &'static str, &'static str)> {
+    let own = crate::script_refs::functions(src);
+    calls_of(src, REMOVED.iter().filter(|(n, _, _)| !own.iter().any(|f| f.name == *n)).map(|(n, _, instead)| (*n, *instead)))
+}
+
+/// What to say after a script error that is a call of a removed function (Rhai's "Function not
+/// found: mana ()"): " (mana() was removed in 0.36: use slots_left(level))".
+pub fn removed_hint(error: &str) -> String {
+    REMOVED
+        .iter()
+        .find(|(n, _, _)| error.contains(&format!("Function not found: {n} (")))
+        .map(|(n, v, instead)| format!(" ({n}() was removed in {v}: use {instead})"))
+        .unwrap_or_default()
+}
+
+/// Calls of the named functions in a script: (line, function, its note), one per function a line.
+fn calls_of<'a>(src: &str, names: impl Iterator<Item = (&'a str, &'a str)> + Clone) -> Vec<(usize, &'a str, &'a str)> {
     let mut out = Vec::new();
     for (k, line) in src.lines().enumerate() {
         let code = strip_strings_and_comments(line);
-        for f in API.iter().filter(|f| f.deprecated.is_some()) {
+        for (name, note) in names.clone() {
             let mut from = 0;
-            while let Some(i) = code[from..].find(f.name) {
+            while let Some(i) = code[from..].find(name) {
                 let at = from + i;
                 let before = code[..at].chars().next_back();
-                let after = code[at + f.name.len()..].trim_start();
+                let after = code[at + name.len()..].trim_start();
                 let word_start = before.is_none_or(|c| !(c.is_alphanumeric() || c == '_' || c == '.'));
                 if word_start && after.starts_with('(') && !code[..at].trim_end().ends_with("fn") {
-                    out.push((k + 1, f.name, f.deprecated.unwrap_or_default()));
+                    out.push((k + 1, name, note));
                     break;
                 }
-                from = at + f.name.len();
+                from = at + name.len();
             }
         }
     }
@@ -221,7 +253,6 @@ pub const API: &[ApiFn] = api! {
     "is_night"() -> Bool "Whether it is night (dark outdoors)";
     "is_sneaking"() -> Bool "Whether the player is sneaking (the sneak key: Left Ctrl, V or the left stick)";
     "set_hour"(hour: Num) "Sets the time of day, e.g. set_hour(22) (queued)";
-    [deprecated "is_proficient(skill)"] "skill"(skill: Skill) -> Num "1 when the hero is proficient in a skill or tool, else 0 (until 0.27 a skill tree's level). Deprecated: use is_proficient";
     [deprecated "set_proficient(skill, on)"] "set_skill"(skill: Skill, level: Num) "Makes the hero proficient in a skill or tool (level above 0) or not (0). Deprecated: use set_proficient (queued)";
     [since "0.28"] "roll"(dice: Text) => Num "Rolls dice such as \"2d6+3\", \"1d20+DEX\" or \"8d6\" (STR to CHA = the hero's ability modifier, PROF = the proficiency bonus) and returns the total; the roll goes into the roll log (immediately)";
     [since "0.32"] "trap_state"(target: Text) -> Text "The state of the trap of the zone or prop of that name on this map: \"armed\", \"found\", \"disarmed\", \"sprung\" (\"\" = no such trap)";
@@ -256,8 +287,6 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "npc_stat"(target: Target, field: Text) -> Num "A value of a character's SRD stat block: \"str\" to \"cha\", \"ac\", \"hp\", \"speed\" (feet), \"darkvision\" (feet) or \"xp\"; target \"self\" (also SELF) or a name on this map; -1 without a stat block";
     "knows_spell"(spell: Spell) -> Bool "Whether the hero knows the spell (a cantrip or a known spell, the spellbook's) or has it prepared";
     "learn_spell"(spell: Spell) "Teaches the hero a spell: only when their class's spell list has it (the SRD's rule; a wizard adds it to the spellbook) (queued)";
-    [deprecated "slots_left(level)"] "mana"() -> Num "Deprecated: spells use slots since 0.30; always 0";
-    [deprecated "restore_slots()"] "add_mana"(amount: Num) "Deprecated: spells use slots since 0.30; does nothing (queued)";
     [since "0.31"] "money"() -> Num "The hero's money in copper pieces: every coin carried by its worth (gp 100, sp 10, cp 1, ep 50, pp 1000)";
     [since "0.31"] "give_money"(cp: Num) "Gives the hero money in the fewest gold, silver and copper pieces, e.g. give_money(250) = 2 gp 5 sp";
     [since "0.31"] "take_money"(cp: Num) => Bool "Takes money from the hero's coins, the change given back; false (nothing taken) when they have less";
@@ -298,7 +327,6 @@ pub const API: &[ApiFn] = api! {
     [since "0.30"] "level_up_pending"() -> Bool "Whether level-up choices (the hero's or a party member's) wait for the level-up window";
     [since "0.30"] "set_class"(target: Target, class: Class) "Gives the hero (\"player\") or a party member a class: its saving throws and proficiencies; the level's choices open the level-up window (queued)";
     [since "0.30"] "set_class"(target: Target, class: Class, level: Num) "Like set_class(target, class); a party member also gets this level (queued)";
-    [deprecated "apply_condition(target, condition, seconds, options)"] "apply_effect"(target: Target, effect: Effect, strength: Num, seconds: Num) "Deprecated: use apply_condition. The status effects of 0.27 as conditions: \"poison\" = poisoned + poison damage per round, \"burn\" = fire damage per round, \"regen\" = healing per round (strength x 6 per round), \"stun\" = stunned, \"slow\" = restrained; \"haste\", \"strength\", \"weakness\", \"shield\" do nothing (queued)";
     [deprecated "remove_condition(target, condition)"] "cure"(target: Target, effect: Effect) "Deprecated: use remove_condition. Ends a condition, e.g. cure(\"player\", \"poison\") (queued)";
     [deprecated "remove_condition(target, \"all\")"] "cure"(target: Target) "Deprecated: use remove_condition. Ends every condition (queued)";
     "defeated_count"(character: Character) -> Num "How many characters of this definition the player has defeated (the bestiary's count), e.g. defeated_count(\"slime\")";
@@ -600,6 +628,21 @@ mod tests {
         assert_eq!(deprecated_calls(src), vec![(2, "heal_npc", "heal_character(target, amount)")]);
     }
 
+    #[test]
+    fn removed_functions_are_named_with_what_replaces_them() {
+        assert!(REMOVED.iter().all(|(n, _, _)| API.iter().all(|f| f.name != *n)), "a removed function is not in the table");
+        for (n, _, instead) in REMOVED {
+            let new = instead.split('(').next().unwrap();
+            assert!(API.iter().any(|g| g.name == new && g.deprecated.is_none()), "{n} is replaced by {new}, which the table lacks");
+        }
+        let src = "fn a() {\n    if skill(\"stealth\") > 0 { set_skill(\"x\", 1); }\n    let m = mana(); // apply_effect(\n    my_mana();\n}";
+        assert_eq!(removed_calls(src), vec![(2, "skill", "is_proficient(skill)"), (3, "mana", "slots_left(level)")]);
+        // A script's own function of that name is its own.
+        assert!(removed_calls("fn mana() { 3 }\nfn b() { mana() }").is_empty());
+        assert_eq!(removed_hint("Function not found: mana () (line 3, position 13)"), " (mana() was removed in 0.36: use slots_left(level))");
+        assert_eq!(removed_hint("Function not found: my_mana () (line 4)"), "");
+    }
+
     /// The id arguments derived from the table are the ones renames and the script check knew
     /// (the list this replaced).
     #[test]
@@ -637,7 +680,6 @@ mod tests {
             ("quest_active", 0, IdKind::Quest),
             ("quest_done", 0, IdKind::Quest),
             ("set_state", 1, IdKind::State),
-            ("skill", 0, IdKind::Skill),
             ("set_skill", 0, IdKind::Skill),
             ("check", 0, IdKind::Skill),
             ("passive", 0, IdKind::Skill),

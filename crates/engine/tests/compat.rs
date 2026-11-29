@@ -92,7 +92,9 @@ fn save_of_0_35_0_loads() {
     assert_eq!(w.vars.get("fixture_var"), Some(&7));
     assert_eq!(w.inventory.count("potion"), 2);
     assert!(w.quests.contains_key("lost_cat") && w.player_hp.is_some());
-    assert_eq!(w.to_ron().unwrap(), s.trim_end(), "written again unchanged");
+    // (0.35 wrote the hero's mana of before the SRD rules; 0.36 reads and drops it.)
+    assert!(s.contains("\n    mana: 20.0,\n"));
+    assert_eq!(w.to_ron().unwrap(), s.trim_end().replace("\n    mana: 20.0,\n", "\n"), "written again unchanged but for the mana");
 }
 
 #[test]

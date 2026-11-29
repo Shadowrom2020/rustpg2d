@@ -11,8 +11,8 @@ impl Game {
     }
 
     /// The player's max HP (SRD): the hit die (a d10 until classes) at level 1 plus the CON
-    /// modifier, each level's roll or average plus CON, the race's per-level bonus and its old
-    /// extra HP. 0 = the game has no combat (the player character has no HP).
+    /// modifier, each level's roll or average plus CON and the race's per-level bonus. 0 = the
+    /// game has no combat (the player character has no HP).
     pub(super) fn player_max_hp(&self) -> i32 {
         if self.combat.max_hp <= 0 {
             return self.combat.max_hp;
@@ -27,7 +27,7 @@ impl Game {
         let per_level = race.as_ref().map_or(0, |r| r.hp_per_level) + self.hero_traits().map_or(0, |t| t.hp_per_level);
         let hp = crate::progression::max_hp_die(self.hit_die(), level, con, &self.world.hp_rolls, per_level);
         // (A disease can lower it: a diseased rat's bite; at 0 the hero dies.)
-        let hp = (hp + race.as_ref().map_or(0, |r| r.max_hp) - self.disease_hp_lost()).max(1);
+        let hp = (hp - self.disease_hp_lost()).max(1);
         // Exhaustion 4 and up halves it.
         if crate::srd::conditions::exhaustion(&self.world.effects) >= 4 {
             (hp / 2).max(1)

@@ -166,14 +166,14 @@ def_facts!(rustpg2d_engine::defs::ModelDef, |d| format!(
     if d.playable { "; playable" } else { "" }
 ));
 def_facts!(rustpg2d_engine::races::RaceDef, |d| format!(
-    "\"{}\"{}; bodies [{}] / [{}]; hp {:+}, speed {:+}%, defense {:+}; proficiencies [{}]{}",
+    "\"{}\"{}; bodies [{}] / [{}]; {}walk {} ft, hp {:+}/level; proficiencies [{}]{}",
     d.name,
     if d.playable { "; playable" } else { "" },
     d.bodies_male.join(", "),
     d.bodies_female.join(", "),
-    d.max_hp,
-    d.speed,
-    d.defense,
+    if d.bonus_text().is_empty() { String::new() } else { format!("{}, ", d.bonus_text()) },
+    d.walk_feet(),
+    d.hp_per_level,
     d.skills.iter().map(|s| s.skill.clone()).collect::<Vec<_>>().join(", "),
     if d.size != 1.0 { format!("; size {}", d.size) } else { String::new() }
 ));
@@ -284,7 +284,7 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         RefKind::Spell => (val(&SpellDef { icon: icon.clone(), ..SpellDef::fresh(id) }), "An SRD spell: level (0 = a cantrip), school, casting, range, area, components, concentration, duration, classes (whose lists it is on); parts = what it does, in order: Attack {ranged} | Save {ability, half} | Damage {by_level: [[slot level, dice]], damage_type} | Heal {by_level} | Condition {condition, on_fail} | Script {function} | …; visual: its projectile, impact effect and sound; story_only: cast only by events and scripts. Items with teaches = this id teach it."),
         RefKind::Recipe => (val(&RecipeDef::new(id, "<item id>", 1, vec![], "")), "result + count from ingredients [{item, count}]; station: a prop id the player must use (empty = anywhere, craftable from the inventory), station_state: the state it must be in (a lit fire); skill + level required; tools: item ids that must be in the inventory; quality: [{level, result}] better results at higher skill."),
         RefKind::Achievement => (val(&AchievementDef { id: id.into(), name: "New achievement".into(), description: String::new(), icon, hidden: false, conditions: vec![] }), "conditions: checked while playing (same shapes as trigger conditions: Quest, Flag, Var, Defeated, Level, HasItem, …); hidden: shown as ??? until unlocked; also unlocked by the UnlockAchievement action / unlock_achievement()."),
-        RefKind::Race => (val(&rustpg2d_engine::races::RaceDef::fresh(id)), "bodies_male / bodies_female: model ids (the creator offers them with a colour row per colour feature, and they get the race's size); max_hp / defense: added for a player of this race, speed: percent; skills: [{skill, level: 1}] = proficiencies (SRD skills like perception, tools like smiths-tools, saves like save:con) a hero of the race has; size: 1 = as drawn (trolls 1.5: bigger sprite and hitbox); playable: offered in the creator. Characters name their race in `race`. choices: [{id, label, kind: Ability|Skill|Tool|Language|Ancestry|Cantrip, choose, options, grants, names, colors: {option: {feature: [r,g,b]}}}] (colors: picking the option colours the models' features; the creator offers such a choice on page 1 and no rows for those features)."),
+        RefKind::Race => (val(&rustpg2d_engine::races::RaceDef::fresh(id)), "bodies_male / bodies_female: model ids (the creator offers them with a colour row per colour feature, and they get the race's size); walk_ft: walking speed in feet (0 = 30), hp_per_level: extra hit points per level, ability_bonuses: {\"con\": 2}, size_category: Small / Medium / Large, traits: [{id, name, description, effects}] (FeatureEffects: ArmorClass, Resistance, Speed…); skills: [{skill, level: 1}] = proficiencies (SRD skills like perception, tools like smiths-tools, saves like save:con) a hero of the race has; size: 1 = as drawn (trolls 1.5: bigger sprite and hitbox); playable: offered in the creator. Characters name their race in `race`. choices: [{id, label, kind: Ability|Skill|Tool|Language|Ancestry|Cantrip, choose, options, grants, names, colors: {option: {feature: [r,g,b]}}}] (colors: picking the option colours the models' features; the creator offers such a choice on page 1 and no rows for those features)."),
         RefKind::Model => (
             val(&rustpg2d_engine::defs::ModelDef::new(id, "models/<file>.glb")),
             "file: a rigged .glb under models/ (Meshy, Blender…); clip_files: more .glb files with clips of the same rig; shared_clips: clip files of another model with the same bone names, fitted to this one's bones (share_model_clips sets them); height: standing height in world px (40 = a person); clips: [{anim: walk|idle|attack|hurt|sit|sleep|fish|farm|craft|chop|mine|sweep|read|sneak or a weapon animation (attack_1h, attack_2h, attack_thrust, attack_bow, attack_crossbow, attack_cast, attack_unarmed, idle_1h, idle_2h, idle_bow, idle_spear, block_shield, block_weapon, block_2h), clip: the clip's name in the files, fps (12), hit: 0..1 where an attack's blow lands / a block's guard is up (0.42)}]; features: colour features of its texture (as a figure sheet's); playable / female: offered in the character creator. Characters use it with appearance.model.",

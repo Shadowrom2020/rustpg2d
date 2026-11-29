@@ -930,7 +930,6 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | `armor_class()` | The hero's armor class: 10 + the DEX modifier + the worn armor's defense. *(since 0.28)* |
 | `hit_dice()` | The hit dice the hero has left (one per level; resting spends and regains them). *(since 0.28)* |
 | `npc_stat(target, field)` | A value of a character's SRD stat block: `"str"` to `"cha"`, `"ac"`, `"hp"`, `"speed"` and `"darkvision"` (feet) or `"xp"`; target `"self"` (also `SELF`) or a name on this map. `-1` when it has no stat block. *(since 0.28)* |
-| `skill(skill)` | **Deprecated** since 0.28: use `is_proficient`. `1` when the hero is proficient in the skill or tool, else `0` (until 0.27 a skill tree's level). |
 | `set_skill(skill, level)` | **Deprecated** since 0.28: use `set_proficient`. Makes the hero proficient (level above 0) or not. *(queued)* |
 
 **Removed in 0.28** with the skill tree: `skill_points()` and `give_skill_points(amount)`. Scripts
@@ -955,8 +954,6 @@ Spells are the SRD's (since 0.30): casters cast them with spell slots by their c
 | `cast_spell(spell, target, free)` | The hero casts a spell on `"player"` or a character on this map; `free` = without a slot (a scroll, the story's casting: a priest's blessing). *(queued; since 0.30)* |
 | `teach_spell(target, spell)` | Teaches a party member a spell when its class's list has it; it casts it in fights when the player plays its turns. *(queued)* |
 | `npc_knows_spell(target, spell)` | Whether a character on the map knows a spell (a party member's class spells, `teach_spell`, a scroll given to it). |
-| `mana()` | **Deprecated** since 0.30: use `slots_left(level)`. Always `0`: spells use slots. |
-| `add_mana(amount)` | **Deprecated** since 0.30: use `restore_slots()`. Does nothing. *(queued)* |
 
 A scroll or spell book handed to a party member teaches it the spell when its class's list has
 it; a scroll that is used up when read is used up.
@@ -1018,7 +1015,6 @@ running keeps the longer duration; exhaustion adds a level.
 | `level_up_pending()` | Whether level-up choices (the hero's or a party member's) wait for the level-up window. *(since 0.30)* |
 | `set_class(target, class)` | Gives the hero (`"player"`) or a party member on this map a class: its saving throws and proficiencies; the choices of the levels it has open the level-up window (the *Set class* action). *(queued, since 0.30)* |
 | `set_class(target, class, level)` | Like above; a party member also gets this level (it joins at it: its experience and hit points follow). The example's `set_class("finn", "ranger", level())` makes Old Finn a ranger at the hero's level. *(queued, since 0.30)* |
-| `apply_effect(target, effect, strength, seconds)` | **Deprecated** since 0.28: use `apply_condition`. The status effects of 0.27 as conditions: `"poison"` = poisoned + poison damage per round (`strength` × 6), `"burn"` = fire damage per round, `"regen"` = healing per round, `"stun"` = stunned, `"slow"` = restrained; `"haste"`, `"strength"`, `"weakness"`, `"shield"` do nothing. *(queued)* |
 | `cure(target, effect)` | **Deprecated** since 0.28: use `remove_condition`. *(queued)* |
 | `cure(target)` | **Deprecated** since 0.28: use `remove_condition(target, "all")`. *(queued)* |
 | `has_effect(effect)` | **Deprecated** since 0.28: use `has_condition`. |
@@ -1339,6 +1335,14 @@ or a [plugin](18-plugins.md) knows what it may count on; a plugin names the vers
 A **deprecated** function still works, but has a better replacement: the reference says which. The
 editor's completion marks it, and the script check (while typing in a script's tab, the project check, the agent
 server's `check_script`) warns about every call with the line and what to use instead.
+
+A **removed** function is gone: a call of it stops the script with *Function not found*, and the
+game's error line, like the script check, says what replaces it. Removed in 0.36: `mana()` (use
+`slots_left(level)`), `add_mana(amount)` (`restore_slots()`), `apply_effect(target, effect,
+strength, seconds)` (`apply_condition(target, condition, seconds, options)`: `"poison"` is
+`apply_condition(target, "poisoned", seconds, #{ damage: "1d4", type: "poison" })`, `"stun"` is
+`"stunned"`, `"slow"` is `"restrained"`) and `skill(skill)` (`is_proficient(skill)`, which says
+`true` / `false` instead of `1` / `0`).
 
 - **Until 1.0** a function may still change or go away; the CHANGELOG says so in a *Breaking:*
   line.

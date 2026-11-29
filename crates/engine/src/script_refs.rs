@@ -582,10 +582,25 @@ pub fn check_script(src: &str, db: &Database, maps: &[String], spawns: &HashMap<
     }
     // Deprecated functions: they still work, but have a replacement.
     let starts: Vec<usize> = std::iter::once(0).chain(src.match_indices('\n').map(|(i, _)| i + 1)).collect();
-    for (line, name, instead) in crate::script_api::deprecated_calls(src) {
+    // (The name's place on its line as a word: `skill` in `set_skill(…); skill(…)` is the second.)
+    let place = |line: usize, name: &str| -> (usize, usize) {
         let start = starts.get(line - 1).copied().unwrap_or(0);
-        let at = src[start..].find(name).map_or(start, |i| start + i);
-        out.push(ScriptIssue { line, message: format!("{name}() is deprecated: use {instead}"), span: (at, at + name.len()), warning: true });
+        let text = &src[start..];
+        let text = &text[..text.find('\n').unwrap_or(text.len())];
+        let at = text
+            .match_indices(name)
+            .map(|(i, _)| i)
+            .find(|&i| text[..i].chars().next_back().is_none_or(|c| !(c.is_alphanumeric() || c == '_' || c == '.')) && text[i + name.len()..].trim_start().starts_with('('))
+            .map_or(start, |i| start + i);
+        (at, at + name.len())
+    };
+    for (line, name, instead) in crate::script_api::deprecated_calls(src) {
+        out.push(ScriptIssue { line, message: format!("{name}() is deprecated: use {instead}"), span: place(line, name), warning: true });
+    }
+    // Removed functions: the call fails.
+    for (line, name, instead) in crate::script_api::removed_calls(src) {
+        let since = crate::script_api::REMOVED.iter().find(|r| r.0 == name).map_or("", |r| r.1);
+        out.push(ScriptIssue { line, message: format!("{name}() was removed in {since}: use {instead}"), span: place(line, name), warning: false });
     }
     out
 }
@@ -707,5 +722,16 @@ fn reward() {
                 "9: set_state(\"open\"): unknown prop state".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn removed_and_deprecated_functions_say_what_replaces_them() {
+        let src = "fn a() {\n    set_skill(\"stealth\", 1); if skill(\"stealth\") > 0 { heal_npc(\"x\", 1); }\n}";
+        let issues = check_script(src, &Database::default(), &[], &HashMap::new());
+        let got: Vec<(String, &str, bool)> = issues.iter().map(|i| (i.message.clone(), &src[i.span.0..i.span.1], i.warning)).collect();
+        assert!(got.contains(&("skill() was removed in 0.36: use is_proficient(skill)".into(), "skill", false)), "{got:?}");
+        let skill = issues.iter().find(|i| i.message.starts_with("skill()")).unwrap();
+        assert_eq!(skill.span.0, src.find(" skill(").unwrap() + 1, "the call, not set_skill");
+        assert!(got.iter().any(|(m, s, w)| m.starts_with("heal_npc() is deprecated") && *s == "heal_npc" && *w));
     }
 }

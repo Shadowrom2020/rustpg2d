@@ -483,6 +483,12 @@ pub fn parse_defs_with(read: impl Fn(&str) -> Result<Option<String>>, warn: &mut
         visual_scripts: parse_list(r(22)?, DEFS[22], warn)?,
         ..Default::default()
     };
+    // (0.35's races: a speed in percent becomes a walking speed; logged, not warned: nothing is lost.)
+    if let Some(t) = read(DEFS[10])? {
+        for line in crate::races::adopt_old_speeds(&mut db.races, &t) {
+            eprintln!("[defs] {line}");
+        }
+    }
     db.reindex();
     Ok(db)
 }

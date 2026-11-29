@@ -230,10 +230,6 @@ impl SrdData {
             r.parent.clear();
             r.ability_bonuses = list(j, "ability_bonuses").iter().map(|b| (b.pointer("/ability_score/index").and_then(Value::as_str).unwrap_or("").to_string(), b.get("bonus").and_then(Value::as_i64).unwrap_or(0) as i32)).collect();
             r.walk_ft = j.get("speed").and_then(Value::as_u64).unwrap_or(30) as u32;
-            r.speed = 0.0;
-            // Hit points and armor class follow the SRD rules (0.27's race bonuses would count twice).
-            r.max_hp = 0;
-            r.defense = 0;
             r.size_category = s(j, "size").into();
             r.languages = list(j, "languages").iter().map(|l| s(l, "index").to_string()).collect();
             let subraces = !list(j, "subraces").is_empty();
@@ -271,9 +267,6 @@ impl SrdData {
             r.ability_bonuses = list(j, "ability_bonuses").iter().map(|b| (b.pointer("/ability_score/index").and_then(Value::as_str).unwrap_or("").to_string(), b.get("bonus").and_then(Value::as_i64).unwrap_or(0) as i32)).collect();
             r.description = desc(j);
             r.walk_ft = 0;
-            r.speed = 0.0;
-            r.max_hp = 0;
-            r.defense = 0;
             r.languages.clear();
             if new {
                 r.playable = true;
@@ -2702,14 +2695,13 @@ mod tests {
     #[test]
     fn races_and_backgrounds_import_and_a_second_run_changes_nothing() {
         let data = SrdData::read(&fixture()).unwrap();
-        // An existing dwarf keeps its looks and faction; its old speed percent, HP and defense go.
-        let mut races = vec![RaceDef { id: "dwarf".into(), name: "Dwarf".into(), playable: true, bodies_male: vec!["dwarf".into()], faction: "dwarves".into(), speed: -10.0, max_hp: 3, defense: 1, ..Default::default() }];
+        // An existing dwarf keeps its looks and faction.
+        let mut races = vec![RaceDef { id: "dwarf".into(), name: "Dwarf".into(), playable: true, bodies_male: vec!["dwarf".into()], faction: "dwarves".into(), ..Default::default() }];
         let mut bgs = Vec::new();
         let (added, updated) = data.import(&mut races, &mut bgs);
         assert_eq!((added, updated), (4, 1), "{:?}", races.iter().map(|r| &r.id).collect::<Vec<_>>());
         let dwarf = races.iter().find(|r| r.id == "dwarf").unwrap();
-        assert_eq!((dwarf.bodies_male.len(), dwarf.faction.as_str(), dwarf.speed, dwarf.walk_ft, dwarf.playable), (1, "dwarves", 0.0, 25, false));
-        assert_eq!((dwarf.max_hp, dwarf.defense), (0, 0));
+        assert_eq!((dwarf.bodies_male.len(), dwarf.faction.as_str(), dwarf.walk_ft, dwarf.playable), (1, "dwarves", 25, false));
         assert_eq!(dwarf.ability_bonuses.get("con"), Some(&2));
         assert_eq!((dwarf.darkvision_ft, dwarf.resistances.clone()), (60, vec!["poison".to_string()]));
         assert!(dwarf.skills.iter().any(|s| s.skill == "battleaxes"));

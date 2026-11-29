@@ -604,9 +604,8 @@ Gnome), and goblins, orcs and trolls for the world's characters. A race has:
   copper, gold, green, red, silver, white): the scales in the dragon's colour, the clothes in a
   darker tone of it. The SRD races without models of their own borrow the library's: halflings the
   hero / heroine and gnomes the dwarf models at size 0.75, half-orcs the orc models, half-elves the elf models, tieflings the hero / heroine with a red skin (*Colours*);
-- for **a player of this race**: extra **max HP** once (negative: fewer; the SRD's races add none),
-  **HP per level** (the hill dwarf's *Dwarven Toughness*: +1), **speed** in percent (from 0.27 and
-  older; the SRD's speed in feet replaces it) and **defense**, and **proficiencies**:
+- for **a player of this race**: **HP per level** (the hill dwarf's *Dwarven Toughness*: +1) and
+  **proficiencies**:
   SRD skills, tools, weapon and armor proficiencies and saving throws (`perception`,
   `smiths-tools`, `battleaxes`, `save:con`) the hero adds to the project's starting ones
   ([Gameplay › Rules](09-gameplay.md#rules-srd-51));
@@ -649,6 +648,17 @@ Gnome), and goblins, orcs and trolls for the world's characters. A race has:
   features it colours get no row of their own. The dragonborn's *Draconic Ancestry* does this: red
   scales and deep red clothes for a red dragon, gold for a gold one, and the same pick gives the
   ancestry's damage resistance.
+
+The goblins, orcs and trolls are made of the same SRD fields: goblins are Small, quick (35 ft)
+and frail (+2 DEX, -2 CON), orcs strong (+2 STR, +2 CON), trolls slow (25 ft) and very tough
+(+4 STR, +4 CON) with a **Thick Hide** trait (armor class 12 + DEX without armor); all three see
+in the dark (60 ft). (A troll hero stays Medium in the rules: a Large one would take 2 x 2 tiles in
+fights and squeeze through every door.) This is what a hero of the race gets; the world's goblins, orcs and trolls
+fight with their own [stat blocks](#stat-blocks). Races of 0.35 and older also had an extra max
+HP, a speed in percent and a defense: 0.36 no longer reads them. A race's old speed becomes its
+walking speed when it has none of its own (`+10 %` = 35 ft, `-15 %` = 25 ft, to the nearest 5 ft),
+and the editor writes it so when it saves the races; the extra HP and the defense are gone (give
+the race ability increases, *HP per level* or a trait instead).
 
 The player's race is kept in the save game, with what the creator made of it: scores,
 proficiencies, languages, resistances and choices. The player character's own race (*Race* in its

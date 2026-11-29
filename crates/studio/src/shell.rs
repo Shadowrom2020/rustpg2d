@@ -458,6 +458,8 @@ pub struct Shell {
     pub pixels: std::collections::HashMap<String, crate::pixeledit::PixelEdit>,
     /// The sounds and sprite sheets open in tabs, by id: listened to, cut into frames.
     pub sounds: std::collections::HashMap<String, crate::artshop::SoundStage>,
+    /// The spells open in tabs, by id: where their area is aimed in the drawing.
+    pub spells: std::collections::HashMap<String, crate::spellshop::SpellStage>,
     pub sheets: std::collections::HashMap<String, crate::artshop::SheetStage>,
     /// Where a cut-scene has everyone at its playhead (its map, the moment, the frame it was
     /// looked at in): the map's tab shows it while the timeline is in view.
@@ -583,7 +585,7 @@ impl Shell {
             dock.set_focused_node_and_surface(at.node_path());
         }
         let toasts = crate::toasts::Toasts::around(&ws);
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default(), windows: Default::default(), pinned: Vec::new(), menu_fold: Vec::new() }
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), spells: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default(), windows: Default::default(), pinned: Vec::new(), menu_fold: Vec::new() }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -1824,6 +1826,17 @@ impl Shell {
         stage.status(&self.ws, &id)
     }
 
+    /// The spell's tab in front: `aim DX DY`, `aim -`; returns its `status` line ("" when no
+    /// spell's tab is in front).
+    pub fn spell_word(&mut self, args: &[String]) -> String {
+        let Some(Tab::Def(RefKind::Spell, id)) = self.in_front() else { return String::new() };
+        let stage = self.spells.entry(id.clone()).or_default();
+        if let Err(e) = stage.word(&mut self.ws, &id, args) {
+            return format!("{id}: {e}");
+        }
+        stage.status(&self.ws, &id)
+    }
+
     /// The sprite sheet's tab in front: `cut ACROSS DOWN`, `frame K`; returns its `status`
     /// line ("" when no sheet's tab is in front).
     pub fn sheet_word(&mut self, args: &[String]) -> String {
@@ -2768,7 +2781,7 @@ impl Shell {
     /// What draws the tabs, over the window's parts (the dock and the windows are taken out
     /// meanwhile). `window`: the window torn off it draws in (`None`: the main window).
     fn viewer<'a>(&'a mut self, rs: Option<&'a eframe::egui_wgpu::RenderState>, asks: &'a mut Vec<Ask>, window: Option<u64>) -> Viewer<'a> {
-        Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, find_setting: &mut self.find_setting, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks, pinned: &self.pinned, window, recent: self.layout.recent() }
+        Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, find_setting: &mut self.find_setting, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, spells: &mut self.spells, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks, pinned: &self.pinned, window, recent: self.layout.recent() }
     }
 
     /// `toasts`: the toasts that show, a line each (`TEXT (undo)`, `TEXT (refused)`); `toasts
@@ -3495,6 +3508,7 @@ struct Viewer<'a> {
     anim_stages: &'a mut std::collections::HashMap<String, crate::animshop::AnimStage>,
     pixels: &'a mut std::collections::HashMap<String, crate::pixeledit::PixelEdit>,
     sounds: &'a mut std::collections::HashMap<String, crate::artshop::SoundStage>,
+    spells: &'a mut std::collections::HashMap<String, crate::spellshop::SpellStage>,
     sheets: &'a mut std::collections::HashMap<String, crate::artshop::SheetStage>,
     scrub: &'a mut Option<(String, editor_core::cutscene::Preview, u64)>,
     try_next: &'a mut Option<crate::play::Tried>,
@@ -4468,6 +4482,10 @@ impl Viewer<'_> {
         }
         if kind == RefKind::Sound {
             self.sounds.entry(id.to_string()).or_default().show(ui, self.ws, id);
+            ui.separator();
+        }
+        if kind == RefKind::Spell {
+            self.spells.entry(id.to_string()).or_default().show(ui, self.ws, id);
             ui.separator();
         }
         if kind == RefKind::Sheet {

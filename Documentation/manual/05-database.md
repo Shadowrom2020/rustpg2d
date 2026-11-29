@@ -592,7 +592,18 @@ the **classes** whose list has it, **story only** (only events and scripts cast 
 `1:1d10,5:2d10` with `MOD` for the spellcasting modifier, temporary hit points, a condition, the
 number of targets, a boon or bane, light, unlocking, *ends* conditions (the first of those ticked
 the target has: Lesser Restoration, Protection from Poison), a script function `(caster, x, y, slot)`), its
-**look** (a projectile, an impact effect sheet and its scale or an [animation](#animations), a sound) and an icon. Spells, recipes
+**look** (a projectile, an impact effect sheet and its scale or an [animation](#animations), a sound) and an icon.
+
+A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the
+game's isometric grid, with the caster (the blue ring) and the tile it is aimed at (outlined), as
+*Range* and *Area* are changed below. They are the tiles a fight hits: a sphere or cylinder of a
+spell with range *Self* lies around the caster, one cast at a distance around the tile aimed at; a
+cube of a *Self* spell stands in front of the caster; cones and lines start at the caster toward the
+aim. A click on a tile aims there (a cone or a line turns toward it, a sphere moves onto it; one too
+far for the range is said in red), **Straight ahead** aims it as at first: ahead, as far as the
+range reaches but just past the area, so a Fireball at 150 ft is drawn near enough to see.
+
+Spells, recipes
 and achievements belong to the game systems they drive: [Spellcasting](09-gameplay.md#spellcasting),
 [Crafting](09-gameplay.md#crafting-cooking-and-blacksmithing) and
 [Achievements](09-gameplay.md#achievements).

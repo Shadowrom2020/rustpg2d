@@ -606,7 +606,7 @@ pub(crate) fn named(ui: &mut egui::Ui, known: &[String], s: &mut String, by: egu
 
 /// The choice among an enum's variants. Returns the one picked now.
 fn variant_combo(ui: &mut egui::Ui, variants: &[Variant], now: Option<usize>, by: egui::Id) -> Option<usize> {
-    let text = now.map_or_else(|| "?".to_string(), |k| schema::variant_label(variants[k].name));
+    let text = now.map_or_else(|| "?".to_string(), |k| variants[k].label());
     let mut pick = None;
     let many = variants.len() > 12;
     let behavior = if many { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
@@ -637,7 +637,7 @@ fn variant_list(ui: &mut egui::Ui, variants: &[Variant], now: Option<usize>, sea
     let f = filter.trim().to_lowercase();
     let mut pick = None;
     for (k, v) in variants.iter().enumerate() {
-        let label = schema::variant_label(v.name);
+        let label = v.label();
         if !f.is_empty() && !label.to_lowercase().contains(&f) {
             continue;
         }
@@ -1274,6 +1274,17 @@ pub fn definition_ui(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Val
 /// [`definition_ui`] with the sections given: (title, the fields' keys; `~` before a key: for
 /// advanced use). A section without a title is not shown (what the form's owner shows itself).
 pub fn sections_ui(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Value, sections: &[(&str, &str)]) -> bool {
+    // (Its event sheet offers the events that reach it; a placed thing's Inspector tells its own,
+    // which needs the definition.)
+    if node.type_name() != "EntityInstance" {
+        crate::sheet::set_place(ui.ctx(), editor_core::events::TriggerPlace::of_value(node.type_name(), value, None));
+    }
+    let changed = sections_inner(ui, cx, node, value, sections);
+    crate::sheet::set_place(ui.ctx(), None);
+    changed
+}
+
+fn sections_inner(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Value, sections: &[(&str, &str)]) -> bool {
     let (Shape::Struct(fields), Value::Object(map)) = (node.shape(), value) else { return false };
     let mut changed = false;
     let mut placed: Vec<&str> = vec!["id"];

@@ -37,11 +37,13 @@ pub struct Timeline {
     new_target: String,
     /// A cue being dragged in time: track, cue, its time at the press, the pointer's x then.
     drag: Option<(usize, usize, f32, f32)>,
+    /// Why *+ Track* was refused, for the track asked for (kind, character).
+    refused: Option<(String, TrackKind, String)>,
 }
 
 impl Default for Timeline {
     fn default() -> Timeline {
-        Timeline { time: 0.0, sel: None, pps: PPS, new_kind: TrackKind::Actor, new_target: "player".into(), drag: None }
+        Timeline { time: 0.0, sel: None, pps: PPS, new_kind: TrackKind::Actor, new_target: "player".into(), drag: None, refused: None }
     }
 }
 
@@ -52,6 +54,21 @@ fn action_node() -> Option<schema::Node<'static>> {
         Shape::List(inner) => Some(inner),
         _ => None,
     }
+}
+
+/// Why a new track of `kind` for `target` can't be added (`None`: it can): one track an actor,
+/// its cues all on that one (two would move the same character at the same time).
+pub fn track_refused(d: &CutsceneDef, kind: TrackKind, target: &str) -> Option<String> {
+    if kind != TrackKind::Actor {
+        return None;
+    }
+    if target.is_empty() {
+        return Some("Whose track is it? Type a character's name.".into());
+    }
+    d.tracks
+        .iter()
+        .any(|t| t.kind == TrackKind::Actor && t.target.eq_ignore_ascii_case(target))
+        .then(|| format!("{target} has a track already: its cues go on that one (one track a character)"))
 }
 
 impl Timeline {
@@ -116,6 +133,8 @@ impl Timeline {
                 }
             }
             let mut rows = Vec::new();
+            // (Whose tracks there are: a character's name given twice is said in its menu.)
+            let actors: Vec<String> = d.tracks.iter().filter(|t| t.kind == TrackKind::Actor).map(|t| t.target.to_lowercase()).collect();
             for (ti, tr) in d.tracks.iter_mut().enumerate() {
                 // A row: the track's name in a column of fixed width, then its strip (so every
                 // strip starts where the axis does).
@@ -146,6 +165,9 @@ impl Timeline {
                                 });
                             });
                         });
+                        if !tr.target.is_empty() && actors.iter().filter(|a| **a == tr.target.to_lowercase()).count() > 1 {
+                            ui.colored_label(ui.visuals().warn_fg_color, format!("{} has another track: put its cues on one (one track a character)", tr.target));
+                        }
                         ui.separator();
                     }
                     ui.label(format!("Add a cue at {:.1} s:", self.time));
@@ -238,10 +260,23 @@ impl Timeline {
             if self.new_kind == TrackKind::Actor {
                 ui.add(egui::TextEdit::singleline(&mut self.new_target).hint_text("who").desired_width(120.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "The new track's character"));
             }
+            let target = if self.new_kind == TrackKind::Actor { self.new_target.trim().to_string() } else { String::new() };
             if ui.button("+ Track").clicked() {
-                let target = if self.new_kind == TrackKind::Actor { self.new_target.trim().to_string() } else { String::new() };
-                d.tracks.push(CutsceneTrack { kind: self.new_kind, target, cues: Vec::new() });
-                changed = true;
+                match track_refused(d, self.new_kind, &target) {
+                    None => {
+                        d.tracks.push(CutsceneTrack { kind: self.new_kind, target: target.clone(), cues: Vec::new() });
+                        self.refused = None;
+                        changed = true;
+                    }
+                    Some(why) => self.refused = Some((why, self.new_kind, target.clone())),
+                }
+            }
+            // (Said until another track is asked for.)
+            match &self.refused {
+                Some((why, kind, who)) if *kind == self.new_kind && *who == target => {
+                    ui.colored_label(ui.visuals().warn_fg_color, why.as_str());
+                }
+                _ => self.refused = None,
             }
         });
         ui.separator();
@@ -334,6 +369,11 @@ mod ui_tests {
         h.run();
         assert_eq!(h.state().def.tracks.len(), 2);
         assert_eq!(h.state().def.tracks[1].target, "guard");
+        // A second track for the guard is refused with a sentence: one track a character.
+        h.get_by_label("+ Track").click();
+        h.run();
+        assert_eq!(h.state().def.tracks.len(), 2);
+        assert!(h.query_all_by_label_contains("guard has a track already").next().is_some());
         h.state_mut().tl.time = 2.5;
         h.get_by_role_and_label(egui::accesskit::Role::Button, "guard").click();
         h.run();

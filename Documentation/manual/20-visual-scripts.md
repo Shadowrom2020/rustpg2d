@@ -10,16 +10,23 @@ script can do, and the game runs both the same way. *Since 0.35.*
 ## A visual script's tab
 
 Visual scripts are definitions (*Story › Visual scripts* in the Project browser; *New…* › Visual
-script makes one with a *Start* node). A visual script's tab has:
+script makes one with a *Start* node and a first step to build on). A visual script's tab has
+three parts side by side:
 
-- **At the top:** the canvas with the nodes. Drag the background to move around and use
-  Ctrl+wheel to zoom. Beside it, what the selected node does (with *Group into a function*, *Copy*
-  and *Delete* for what is selected), the script's **problems**, and the **Rhai** it turns into
+- **On the left:** its header and form: *Rename…*, *Duplicate…*, *Delete…* as for every
+  definition (Ctrl+Z brings a deleted one back), then the **name** (what the editor shows), a
+  **description**, its **parameters** (values the caller passes in) and its **result** (*Returns*:
+  what it gives back, if anything).
+- **In the middle:** the canvas with the nodes. Drag the background to move around and use
+  Ctrl+wheel to zoom.
+- **On the right:** what the selected node does (with *Group into a function*, *Copy* and
+  *Delete* for what is selected), the script's **problems**, and the **Rhai** it turns into
   (*Copy the code* puts it on the clipboard).
-- **Below:** its form: the **name** (what the editor shows), its **function name** (what triggers
-  and scripts call: small letters, digits and `_`), a **description**, its **parameters** (values
-  the caller passes in) and its **result** (what it gives back, if anything). *Duplicate…* and
-  *Delete* are in its header, as for every definition (Ctrl+Z brings a deleted one back).
+
+**Its function name** is its id, shown beside the name in the tab's header (`hero_check`): what
+triggers and scripts call. It is made from the name given in *New…* (small letters, digits and
+`_`: "Hero check" becomes `hero_check`); **Rename…** gives it another one and changes the
+triggers, hooks and scripts that call it.
 
 ## Nodes and links
 
@@ -64,8 +71,8 @@ Ctrl+G). The nodes move into a new visual script, and a single node calling it t
 - one value used outside the group becomes its **result** (a *Return* gives it back).
 
 A group has one flow in and one flow out, and at most one value going out; otherwise the editor
-says why it can't group them. Rename the new script (*Name*, *Function*) and use it like any
-other: it is in the palette under *Visual scripts*, in every script, triggers and hooks.
+says why it can't group them. Name the new script (*Name*, and *Rename…* for its function name)
+and use it like any other: it is in the palette under *Visual scripts*, in every script, triggers and hooks.
 **Open** on a call node (or a double-click on its title) shows the visual script it calls.
 
 ## Kinds of nodes
@@ -116,9 +123,10 @@ nothing and prints why in the game's log.
 
 Ctrl+Z and Ctrl+Y undo and redo changes to visual scripts like any definition change.
 
-**Convert to text script…** moves a visual script into a text script for good
-(`scripts/<function name>.rhai`) and removes its nodes, for when you want to go on in code. Visual
-scripts turn into code, never the other way round.
+To go on in code, **Copy the code** beside the canvas puts the visual script's Rhai on the
+clipboard: paste it into a text script of your own (*Story › Scripts*), then delete the visual
+script, or give one of the two another function name, since two functions of the same name can't
+both be called. Visual scripts turn into code, never the other way round.
 
 ## In the example
 
@@ -130,7 +138,7 @@ running three steps, *And*, and a quest's stage.
 
 ## An example: a door that opens with a strength check
 
-1. *New*, then name it *Force the door* with the function name `force_door`.
+1. *New…* › *Visual script*, named *Force the door*: its function name is `force_door`.
 2. Add `check` (palette: *Rules (SRD 5.1)*), link *Start*'s *out* to its *in*, type `athletics`
    into *what* and 12 into *dc*.
 3. Add *If*, link `check`'s *out* to its *in* and `check`'s *result* to its *condition*.

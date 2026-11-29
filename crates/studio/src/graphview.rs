@@ -122,6 +122,10 @@ pub struct GraphView {
     pub all_fns: bool,
     /// Cards that don't have this are dimmed.
     pub search: String,
+    /// The match of the search in view (from 0, in the cards' order), and whether the view is
+    /// to move to it with the next frame.
+    hit: usize,
+    seek: bool,
     /// The owner the graph is focused on (with `only_selected`).
     pub focus: Option<Owner>,
 }
@@ -237,7 +241,43 @@ impl GraphView {
     /// `MAP nodes=N edges=N focus=-|entity 12` for scripts.
     pub fn status(&self) -> String {
         let edges = self.graph.edges.iter().filter(|e| e.kind != EdgeKind::Owns).count();
-        format!("{} nodes={} edges={edges} focus={} functions={} search={}", self.graph.map, self.graph.nodes.len(), self.focus.map_or("-".to_string(), |o| o.name()), if self.all_fns { "all" } else { "map" }, if self.search.is_empty() { "-" } else { &self.search })
+        let mut s = format!("{} nodes={} edges={edges} focus={} functions={} search={}", self.graph.map, self.graph.nodes.len(), self.focus.map_or("-".to_string(), |o| o.name()), if self.all_fns { "all" } else { "map" }, if self.search.is_empty() { "-" } else { &self.search });
+        if !self.search.trim().is_empty() {
+            let n = self.hits().len();
+            s += &format!(" hit={}/{n}", if n == 0 { 0 } else { self.hit % n + 1 });
+        }
+        s
+    }
+
+    /// The cards that have what is searched for, in the graph's order.
+    fn hits(&self) -> Vec<NodeKey> {
+        if self.search.trim().is_empty() {
+            return Vec::new();
+        }
+        self.graph.nodes.iter().filter(|k| self.matches(k)).cloned().collect()
+    }
+
+    /// Brings the first match of the search into view (`next`: the one after the one shown).
+    fn find_next(&mut self, next: bool) {
+        self.hit = if next { self.hit + 1 } else { 0 };
+        self.seek = true;
+    }
+
+    /// Moves the view so that match `self.hit` is in it (where the cards were last frame): left
+    /// as it is when that card is in view already.
+    fn seek_hit(&mut self, view: &mut Rect) {
+        let hits = self.hits();
+        if hits.is_empty() {
+            return;
+        }
+        self.hit %= hits.len();
+        let key = &hits[self.hit];
+        let Some(card) = self.rects.get(key).copied().or_else(|| self.pos.get(key).map(|p| Rect::from_min_size(*p, vec2(WIDTHS[key.column()], 90.0)))) else { return };
+        if !view.contains_rect(card) {
+            // (The card near the top left, with room around it, at the zoom there is.)
+            let room = vec2(40.0, 40.0).min(view.size() * 0.1);
+            *view = Rect::from_min_size(card.min - room, view.size());
+        }
     }
 
     /// Whether a card has what is searched for.
@@ -273,7 +313,22 @@ impl GraphView {
             }
             ui.separator();
             let find = ui.label("Find");
-            ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("a name, a flag, a word").desired_width(150.0)).labelled_by(find.id);
+            let r = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("a name, a flag, a word").desired_width(150.0)).labelled_by(find.id);
+            if r.changed() {
+                self.find_next(false);
+            }
+            // (A field of one line gives up the keyboard on Enter: the next match, and it keeps it.)
+            if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                self.find_next(true);
+                r.request_focus();
+            }
+            r.on_hover_text("The cards that have it stay lit and the view goes to the first; Enter: to the next");
+            if !self.search.trim().is_empty() {
+                match self.hits().len() {
+                    0 => ui.colored_label(ui.visuals().warn_fg_color, "not found"),
+                    n => ui.weak(format!("{} of {n}", self.hit % n + 1)),
+                };
+            }
             if ui.button("Arrange").on_hover_text("Lays the cards out again (forgets where you dragged them)").clicked() {
                 self.moved.clear();
                 self.pos.clear();
@@ -310,6 +365,9 @@ impl GraphView {
             // (At 100 %: a smaller zoom loses thin strokes of small text, `_` and `i`.)
             Rect::from_min_size(pos2(-20.0, -20.0), ui.available_size().max(vec2(100.0, 100.0)))
         });
+        if std::mem::take(&mut self.seek) {
+            self.seek_hit(&mut scene_rect);
+        }
         let mut drags: Vec<(NodeKey, egui::Vec2)> = Vec::new();
         let mut hovered: Option<NodeKey> = None;
         let mut new_rects = HashMap::new();
@@ -441,7 +499,12 @@ impl GraphView {
         match arg(0) {
             "focus" => self.only_selected = arg(1) != "-",
             "functions" => self.all_fns = arg(1) == "all",
-            "find" => self.search = if arg(1) == "-" { String::new() } else { args[1..].join(" ") },
+            "find" => {
+                self.search = if arg(1) == "-" { String::new() } else { args[1..].join(" ") };
+                self.find_next(false);
+            }
+            // (The next card that has what is searched for: Enter in the Find field.)
+            "next" => self.find_next(true),
             // (What is in view: its top-left corner on the canvas and the zoom, for screenshots.)
             "view" => {
                 let (x, y, zoom) = (arg(1).parse().unwrap_or(0.0), arg(2).parse().unwrap_or(0.0), arg(3).parse::<f32>().unwrap_or(1.0).max(0.1));
@@ -538,6 +601,31 @@ mod ui_tests {
         for (i, a) in rects.iter().enumerate() {
             assert!(rects[i + 1..].iter().all(|b| !a.intersects(*b)), "cards overlap");
         }
+        // Find: the view, looking far away, goes to the first card that has it; Enter to the next.
+        let prison = NodeKey::Map("prison".into());
+        {
+            let s = h.state_mut();
+            s.view.word(&s.ws, "start", None, &["view".into(), "6000".into(), "6000".into(), "1".into()]);
+        }
+        h.run();
+        assert!(!h.state().view.scene_rect.unwrap().contains_rect(h.state().view.rects[&prison]));
+        {
+            let s = h.state_mut();
+            let (out, _) = s.view.word(&s.ws, "start", None, &["find".into(), "prison".into()]);
+            assert!(out[0].ends_with("search=prison hit=1/2"), "{out:?}");
+        }
+        h.run();
+        let first = h.state().view.hits()[0].clone();
+        assert!(h.state().view.scene_rect.unwrap().contains_rect(h.state().view.rects[&first]), "the first match is in view");
+        h.get_by_label("1 of 2");
+        let field = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Find");
+        field.focus();
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run_steps(2);
+        assert_eq!(h.state().view.hit, 1);
+        let second = h.state().view.hits()[1].clone();
+        assert!(h.state().view.scene_rect.unwrap().contains_rect(h.state().view.rects[&second]), "Enter: the next match is in view");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -69,6 +69,24 @@ pub fn set_tryable(ctx: &egui::Context, on: bool) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique("events can be tried"), on));
 }
 
+fn place_id() -> egui::Id {
+    egui::Id::unique("whose events these are")
+}
+
+/// Whose the events shown from here on are (`None`: the form's site tells): *+ Add an event…*
+/// offers only those that reach it there.
+pub fn set_place(ctx: &egui::Context, place: Option<events::TriggerPlace>) {
+    ctx.data_mut(|d| d.insert_temp(place_id(), place));
+}
+
+/// The events *+ Add an event…* offers at `site`, each as a new trigger.
+fn new_events(ctx: &egui::Context, site: &str) -> Vec<Value> {
+    match ctx.data(|d| d.get_temp::<Option<events::TriggerPlace>>(place_id())).flatten() {
+        Some(place) => place.templates(),
+        None => events::trigger_templates(events::owner_of(site)),
+    }
+}
+
 /// The event *Try it* was pressed on since the last look (its `on`), if any.
 pub fn take_tried(ctx: &egui::Context) -> Option<Value> {
     ctx.data_mut(|d| d.remove_temp::<Value>(egui::Id::unique("event tried")))
@@ -480,12 +498,10 @@ fn add_menu(ui: &mut egui::Ui, inner: Node, site: &str, kind: Kind, speaker: Opt
             ui.set_min_width(260.0);
             let fid = ui.scope_id().with("search");
             let mut filter: String = ui.data_mut(|d| d.get_temp(fid).unwrap_or_default());
-            if kind != Kind::Trigger {
-                let r = ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Search").desired_width(f32::INFINITY));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, format!("Search the {one}s")));
-                if ui.memory(|m| m.focused().is_none()) {
-                    r.request_focus();
-                }
+            let r = ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Search").desired_width(f32::INFINITY));
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, format!("Search the {one}s")));
+            if ui.memory(|m| m.focused().is_none()) {
+                r.request_focus();
             }
             let f = filter.trim().to_lowercase();
             // What each kind is for, from the engine's own comments.
@@ -521,9 +537,14 @@ fn add_menu(ui: &mut egui::Ui, inner: Node, site: &str, kind: Kind, speaker: Opt
                 }
                 Kind::Trigger => {
                     let none = |_: RefKind, _: &str| None;
-                    for value in events::trigger_templates(events::owner_of(site)) {
-                        let when = events::trigger_summary(value.get("on").unwrap_or(&Value::Null), &none);
-                        if ui.button(format!("When {when}")).clicked() {
+                    for value in new_events(ui.ctx(), site) {
+                        let when = format!("When {}", events::trigger_summary(value.get("on").unwrap_or(&Value::Null), &none));
+                        // (Searched by its words and by the name the manual's table gives it.)
+                        let name = serde_json::from_value::<rustpg2d_engine::events::TriggerOn>(value["on"].clone()).map(|t| t.label().to_lowercase()).unwrap_or_default();
+                        if !f.is_empty() && !when.to_lowercase().contains(&f) && !name.contains(&f) {
+                            continue;
+                        }
+                        if ui.button(when).clicked() {
                             pick = Some(value);
                         }
                     }
@@ -888,6 +909,43 @@ mod ui_tests {
         h.run();
         assert_eq!(actions(&h).as_array().unwrap().len(), 4);
         assert_eq!(h.query_all_by_label("+ then…").count(), 1);
+    }
+
+    #[test]
+    fn a_placed_thing_is_offered_only_the_events_that_reach_it_searched() {
+        // A placed character, then a plain placed prop, as the map's Inspector shows them.
+        let mut h = Harness::builder().with_size(egui::vec2(900.0, 1400.0)).build_ui_state(
+            |ui, s: &mut (Vec<Value>, Value)| {
+                let mut cx = Cx { lists: &[], maps: &[], show_all: false, compact: false, pictures: None, refs: None, asks: Vec::new(), said: Default::default() };
+                set_place(ui.ctx(), events::TriggerPlace::of_value("EntityInstance", &s.1, Some(&serde_json::json!({"id": "barrel"}))));
+                list(ui, &mut cx, schema::trigger(), "EntityInstance.triggers", &mut s.0, 1);
+                set_place(ui.ctx(), None);
+            },
+            (Vec::new(), serde_json::json!({"uid": 1, "kind": "Character", "def": "elder", "x": 0.0, "y": 0.0})),
+        );
+        h.run();
+        h.get_by_label("+ Add an event…").click();
+        h.run();
+        for never in ["When it is unlocked", "When it is locked again", "When the player wakes up", "When its trap springs", "When its trap is disarmed", "When the player steps in"] {
+            assert!(h.query_all_by_label(never).next().is_none(), "a character never gets {never}");
+        }
+        assert!(h.query_all_by_label("When it is defeated").next().is_some());
+        // Searched: by its words, or by the name the manual's table gives it.
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search the events").type_text("fight");
+        h.run();
+        assert!(h.query_all_by_label("When a fight starts").next().is_some() && h.query_all_by_label("When it is defeated").next().is_none());
+        h.get_by_label("When a fight starts").click();
+        h.run();
+        assert_eq!(h.state().0[0]["on"], "CombatStart");
+        // A barrel: neither locked nor a bed, no trap, nothing that breaks.
+        h.state_mut().1 = serde_json::json!({"uid": 2, "kind": "Prop", "def": "barrel", "x": 0.0, "y": 0.0});
+        h.run();
+        h.get_by_label("+ Add an event…").click();
+        h.run();
+        for never in ["When it is unlocked", "When the player wakes up", "When its trap springs", "When it is defeated", "When a fight starts"] {
+            assert!(h.query_all_by_label(never).next().is_none(), "a barrel never gets {never}");
+        }
+        assert!(h.query_all_by_label("When the hero searches here").next().is_some());
     }
 
     #[test]

@@ -193,9 +193,26 @@ pub struct Variant<'a> {
     doc: &'a str,
     /// What the variant holds; `None` = just its name.
     pub data: Option<Node<'a>>,
+    /// The enum it is a variant of (`StepGoal`).
+    pub of: &'a str,
 }
 
+/// Variants that are called otherwise than their names say (`StepGoal.Talk`: a quest step's
+/// *Done when*), by `Enum.Variant`. The file keeps the names.
+const VARIANT_LABELS: &[(&str, &str)] = &[
+    ("StepGoal.Manual", "Triggers or scripts move it on"),
+    ("StepGoal.Conditions", "These conditions hold"),
+    ("StepGoal.Talk", "The player talks to…"),
+    ("StepGoal.Reach", "The player reaches the marker target"),
+];
+
 impl Variant<'_> {
+    /// What it is called in a form: the table's words, else its name in words.
+    pub fn label(&self) -> String {
+        let site = format!("{}.{}", self.of, self.name);
+        VARIANT_LABELS.iter().find(|(s, _)| *s == site).map_or_else(|| variant_label(self.name), |(_, l)| l.to_string())
+    }
+
     /// The variant's doc comment, tidied; may be empty.
     pub fn help(&self) -> String {
         tidy(self.doc)
@@ -359,17 +376,17 @@ impl<'a> Node<'a> {
             for alt in one {
                 let doc = alt.get("description").and_then(Value::as_str).unwrap_or("");
                 if let Some(names) = alt.get("enum").and_then(Value::as_array) {
-                    variants.extend(names.iter().filter_map(Value::as_str).map(|name| Variant { name, doc: "", data: None }));
+                    variants.extend(names.iter().filter_map(Value::as_str).map(|name| Variant { name, doc: "", data: None, of: n.ty }));
                 } else if let Some(name) = alt.get("const").and_then(Value::as_str) {
-                    variants.push(Variant { name, doc, data: None });
+                    variants.push(Variant { name, doc, data: None, of: n.ty });
                 } else if let Some((name, data)) = alt.get("properties").and_then(Value::as_object).and_then(|p| p.iter().next()) {
-                    variants.push(Variant { name, doc, data: Some(Node { root: n.root, at: data, ty: n.ty, variant: name }) });
+                    variants.push(Variant { name, doc, data: Some(Node { root: n.root, at: data, ty: n.ty, variant: name }), of: n.ty });
                 }
             }
             return Shape::Choice(variants);
         }
         if let Some(names) = at.get("enum").and_then(Value::as_array) {
-            return Shape::Choice(names.iter().filter_map(Value::as_str).map(|name| Variant { name, doc: "", data: None }).collect());
+            return Shape::Choice(names.iter().filter_map(Value::as_str).map(|name| Variant { name, doc: "", data: None, of: n.ty }).collect());
         }
         match ty(at) {
             Some("object") => {
@@ -546,7 +563,27 @@ const LABELS: &[(&str, &str)] = &[
     ("CharacterDef.max_hp", "Hit points (old)"),
     ("CharacterDef.stats", "Stat block"),
     ("CharacterDef.gear_locked", "Gear can't be changed"),
-    ("QuestDef.giver_name", "Giver's name"),
+    // (A quest in the words of the manual's quest chapter, 05-database.md.)
+    ("QuestDef.giver_name", "Shown as"),
+    ("QuestDef.requires", "Offered when"),
+    ("QuestDef.offer", "Offering it"),
+    ("QuestDef.stages", "Journal lines"),
+    ("QuestDef.targets", "Leads to"),
+    ("QuestDef.objects", "Quest objects"),
+    ("QuestOffer.lines", "The giver says first"),
+    ("QuestOffer.accept", "Answer that accepts"),
+    ("QuestOffer.decline", "Answer that declines"),
+    ("QuestOffer.accepted", "After accepting"),
+    ("QuestOffer.declined", "After declining"),
+    ("QuestStep.done", "Done when"),
+    ("QuestStep.giver_line", "The giver says meanwhile"),
+    ("QuestStep.on_start", "When the step starts"),
+    ("QuestStep.on_done", "When it is done"),
+    ("QuestStep.first_to", "Until then, leads to"),
+    ("StepGoal.Talk.when", "Only when"),
+    ("StepGoal.Talk.speaker", "Shown as"),
+    ("Condition.cond", "Condition"),
+    ("Condition.negate", "Not (true when it doesn't hold)"),
     ("SpellDef.parts", "What it does"),
     ("ModelDef.clip_files", "More animation files"),
     ("ModelDef.shared_clips", "Animations from other models"),
@@ -1118,6 +1155,26 @@ mod tests {
             });
             assert!(found, "{ty}.{key} is in no schema");
         }
+    }
+
+    #[test]
+    fn a_quest_is_shown_in_the_words_of_the_manual() {
+        let quest = of_kind(RefKind::Quest).unwrap();
+        let Shape::Choice(goals) = quest.at("/steps/0/done").unwrap().shape() else { panic!("a step's goal is a choice") };
+        let labels: Vec<String> = goals.iter().map(Variant::label).collect();
+        assert_eq!(labels, ["Triggers or scripts move it on", "These conditions hold", "The player talks to…", "The player reaches the marker target"]);
+        let Shape::Struct(step) = quest.at("/steps/0").unwrap().shape() else { panic!("a step is a struct") };
+        let label = |key: &str| step.iter().find(|f| f.key == key).unwrap().label();
+        assert_eq!((label("done").as_str(), label("first_to").as_str(), label("giver_line").as_str()), ("Done when", "Until then, leads to", "The giver says meanwhile"));
+        let talk = quest.at("/steps/0/done/Talk").unwrap();
+        let Shape::Struct(fields) = talk.shape() else { panic!("Talk holds fields") };
+        assert_eq!(fields.iter().find(|f| f.key == "when").unwrap().label(), "Only when");
+        // A condition opened in a sheet: no "Cond".
+        let Shape::Struct(cond) = quest.at("/requires/0").unwrap().shape() else { panic!("a condition is a struct") };
+        assert_eq!(cond.iter().find(|f| f.key == "cond").unwrap().label(), "Condition");
+        // Other enums keep their names in words.
+        let Shape::Choice(conds) = quest.at("/requires/0/cond").unwrap().shape() else { panic!("a condition's kind is a choice") };
+        assert!(conds.iter().any(|v| v.label() == "Has item"));
     }
 
     #[test]

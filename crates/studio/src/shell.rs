@@ -953,8 +953,10 @@ impl Shell {
                     self.dock.remove_tab(t);
                 }
                 // (Found again: taking a tab out may have moved the leaf.)
+                // (The new tab, above, takes a third: the timeline below keeps the larger share,
+                // its tracks under the tab's own header.)
                 if let Some(a) = self.dock.find_tab(beside) {
-                    self.dock.main_surface_mut().split_above(a.node, 0.55, vec![tab]);
+                    self.dock.main_surface_mut().split_above(a.node, 0.35, vec![tab]);
                 }
             }
             _ => self.show_tab(tab),
@@ -970,7 +972,7 @@ impl Shell {
         }
         let mut saved = 0;
         for tab in self.scripts.values_mut().filter(|t| t.dirty()) {
-            match tab.save() {
+            match tab.save(&mut self.ws) {
                 Ok(()) => saved += 1,
                 Err(e) => self.ws.set_status(e),
             }

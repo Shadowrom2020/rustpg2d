@@ -177,6 +177,12 @@ pub fn categories(db: &Database, kind: rustpg2d_engine::refactor::RefKind) -> Ve
     }
 }
 
+/// A definition of `db` as JSON (how forms see it).
+pub fn value_of(db: &Database, kind: rustpg2d_engine::refactor::RefKind, id: &str) -> Option<serde_json::Value> {
+    use rustpg2d_engine::defs::Def;
+    rustpg2d_engine::with_def_kind!(kind, |T| T::list(db).iter().find(|d| d.id() == id).and_then(|d| serde_json::to_value(d).ok()), else => None)
+}
+
 /// A definition as the text of its file entry (RON).
 pub fn ron_of(db: &Database, kind: rustpg2d_engine::refactor::RefKind, id: &str) -> Option<String> {
     use rustpg2d_engine::defs::Def;
@@ -198,9 +204,11 @@ impl Workspace {
             Some(from) => self.duplicate_def(kind, from, &id)?,
             None => self.new_def(kind, &id)?,
         }
-        // (A quest has a title, most others a name, a few only their id.)
+        // (A quest has a title, most others a name, a few only their id. A name left out of the
+        // file while it is empty, a visual script's, is a field of its kind all the same.)
         if let Some(mut value) = self.def_value(kind, &id) {
-            let field = ["name", "title"].into_iter().find(|f| value.get(*f).is_some_and(|v| v.is_string()));
+            let of_kind = |f: &str| matches!(crate::schema::of_kind(kind).map(|n| n.shape()), Some(crate::schema::Shape::Struct(fields)) if fields.iter().any(|x| x.key == f));
+            let field = ["name", "title"].into_iter().find(|f| value.get(*f).map_or_else(|| of_kind(f), |v| v.is_string()));
             if let Some(field) = field {
                 value[field] = serde_json::Value::String(name.to_string());
                 self.set_def_value(kind, &id, value)?;
@@ -264,6 +272,25 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use rustpg2d_engine::refactor::RefKind;
+
+    #[test]
+    fn a_new_definition_keeps_the_name_it_was_made_with() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-make-def-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = crate::Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        // (A visual script's name is left out of its file while it is empty.)
+        let id = ws.make_def(RefKind::VisualScript, "Hero check", None).unwrap();
+        let vs = ws.project.db.visual_scripts.iter().find(|v| v.id == id).unwrap();
+        assert_eq!((id.as_str(), vs.name.as_str()), ("hero_check", "Hero check"));
+        // Its first nodes stand apart (the canvas draws a node 230 points wide).
+        let (a, b) = (vs.nodes[0].pos, vs.nodes[1].pos);
+        assert!((b[0] - a[0]).abs() >= 280.0, "{a:?} {b:?}");
+        let id = ws.make_def(RefKind::Item, "Silver Key", None).unwrap();
+        assert_eq!(ws.project.db.item(&id).unwrap().name, "Silver Key");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn definitions_are_put_into_categories_by_what_they_are() {

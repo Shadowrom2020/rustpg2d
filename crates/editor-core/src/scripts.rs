@@ -380,6 +380,27 @@ pub fn after_typing(text: &mut String, ci: usize, typed: Option<char>, enter: bo
         return None;
     }
     let c = typed?;
+    // A '}' typed as the first thing on its line goes one step back (four spaces or a tab).
+    let mut moved = None;
+    let (mut b, mut ci) = (b, ci);
+    if c == '}' && text[..b].ends_with('}') {
+        let start = text[..b - 1].rfind('\n').map_or(0, |i| i + 1);
+        let indent = &text[start..b - 1];
+        if !indent.is_empty() && indent.chars().all(|ch| ch == ' ' || ch == '\t') {
+            let cut = if indent.ends_with('\t') {
+                1
+            } else {
+                let spaces = indent.len() - indent.trim_end_matches(' ').len();
+                match spaces % 4 {
+                    0 => 4.min(spaces),
+                    n => n,
+                }
+            };
+            text.replace_range(b - 1 - cut..b - 1, "");
+            (b, ci) = (b - cut, ci - cut);
+            moved = Some(ci);
+        }
+    }
     let next = text[b..].chars().next();
     let closer = match c {
         '(' => Some(')'),
@@ -391,9 +412,9 @@ pub fn after_typing(text: &mut String, ci: usize, typed: Option<char>, enter: bo
     if matches!(c, ')' | ']' | '}' | '"') && next == Some(c) && b > 0 {
         // Typed over an auto-inserted closer: drop the duplicate.
         text.remove(b);
-        return None;
+        return moved;
     }
-    let cl = closer?;
+    let Some(cl) = closer else { return moved };
     let line_before = text[..b].rsplit('\n').next().unwrap_or("");
     let open_quote = c != '"' || line_before.matches('"').count() % 2 == 1;
     let free = next.is_none_or(|n| n.is_whitespace() || matches!(n, ')' | ']' | '}' | ',' | ';'));
@@ -588,6 +609,19 @@ mod tests {
         assert_eq!(t, "fn a() {\n    ");
         let mut t = "    if x {\n        y();\n}".to_string();
         assert_eq!(after_typing(&mut t, 24, None, true), Some(28));
+        // A '}' typed first on its line goes back a step; elsewhere on a line it stays.
+        let mut t = "fn a() {\n    say(1);\n    }".to_string();
+        assert_eq!(after_typing(&mut t, 26, Some('}'), false), Some(22));
+        assert_eq!(t, "fn a() {\n    say(1);\n}");
+        let mut t = "if x {\n    if y {\n        z();\n        }".to_string();
+        assert_eq!(after_typing(&mut t, 40, Some('}'), false), Some(36));
+        assert!(t.ends_with("\n    }"), "{t:?}");
+        let mut t = "\t\t}".to_string();
+        assert_eq!(after_typing(&mut t, 3, Some('}'), false), Some(2));
+        assert_eq!(t, "\t}");
+        let mut t = "let m = #{a: 1}".to_string();
+        assert_eq!(after_typing(&mut t, 15, Some('}'), false), None);
+        assert_eq!(t, "let m = #{a: 1}");
         // A suggestion taken: the name with its brackets, the cursor inside them.
         let db = Database::default();
         let (none, spawns): (Vec<String>, HashMap<String, Vec<String>>) = Default::default();

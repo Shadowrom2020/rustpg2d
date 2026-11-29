@@ -345,7 +345,8 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
             val(&{
                 use rustpg2d_engine::visual::{Link, Node, NodeKind, Value as V};
                 let mut s = rustpg2d_engine::visual::VisualScript::fresh(id);
-                let mut give = Node { id: 2, kind: NodeKind::Call { function: "give_item".into(), arity: 0 }, pos: [260.0, 80.0], values: Default::default() };
+                // (Beside the Start node with room between them: the canvas draws a node 230 wide.)
+                let mut give = Node { id: 2, kind: NodeKind::Call { function: "give_item".into(), arity: 0 }, pos: [340.0, 80.0], values: Default::default() };
                 give.values.insert("item".into(), V::Text("potion".into()));
                 give.values.insert("count".into(), V::Num(1.0));
                 s.nodes.push(give);

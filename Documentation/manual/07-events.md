@@ -33,15 +33,22 @@ what it does ("Give 2 x Healing Potion", "Elder: "Welcome, traveller.""). A clic
 change its fields; it closes again with another click.
 
 - **+ Add an event…**, **+ Add a condition…** and **+ Add an action…** offer what fits there,
-  searched; actions in the groups this chapter lists them in (*Talking*, *Game state*, *Entities
-  and the world*, *Cut-scenes and effects*, *Rules (SRD 5.1)*, *Magic*).
-- A row is **dragged** to another place in its list; its **…** menu has *Duplicate*, *Copy*,
-  *Cut*, *Paste above* and *Delete*; *Paste* at the end of a list puts what was copied there,
-  also from another character, another map. **x** removes a row.
+  with a search field at the top; actions in the groups this chapter lists them in (*Talking*,
+  *Game state*, *Entities and the world*, *Cut-scenes and effects*, *Rules (SRD 5.1)*, *Magic*).
+  The events are those of the table above, and for a prop those of what it is: *Unlocked* and
+  *Locked* only with a lock (its definition's or its own), *Woke up* only for a bed, *Trap sprung*
+  and *Trap disarmed* only for a trapped prop or a trap zone, *Defeated* only for a prop that can
+  break.
+- A row is **dragged** to another place in its list. A **right-click** on it opens its menu:
+  *Move up*, *Move down*, *Duplicate*, *Copy*, *Cut*, *Paste above* (once something was copied)
+  and *Delete*; *Paste* at the end of a list puts what was copied there, also from another
+  character, another map. **x** removes a row.
 - **Conversations** read as talk: a *Dialog* is a line with who speaks (*+ Line*), a *Choice* its
   answers (*+ Answer*), each answer with what it leads to (*+ then…*).
 - **Try it** (in a placed thing's Inspector) plays the game on its map at once with that event
-  raised for it: the quickest way to see what a trigger does.
+  raised for it: the quickest way to see what a trigger does. The event is raised as the game
+  raises it, so every event of the thing that waits for the same (its definition's too) plays
+  when its conditions hold; the status line says how many there are.
 
 ### The events
 
@@ -494,11 +501,13 @@ moment and the scene goes on (a pan while a title card fades in).
 
 **Editing.** A cut-scene's tab shows its timeline above the form: one row per track, the cues as
 boxes at their time. Drag a cue to move it in time, click it to change its action, its time and
-*Waits* below; a track's **…** menu adds one of the actions that fit it, **+ Track** a new row.
-Click or drag along the time axis to move the **playhead**: **Show its map** puts the cut-scene's
-map beside the timeline, where each actor stands at that moment (a ring with its name; a thinner
-ring while it walks) and the camera's frame. The preview doesn't play animations and doesn't count
-waits for dialogs.
+*Waits* below; a click on a track's name opens its menu, which adds one of the actions that fit
+it at the playhead (and, for an actor, changes whose track it is); **+ Track** adds a new row. A
+character has one track: a second one for the same character is refused (its cues go on the one
+it has). Click or drag along the time axis to move the **playhead**: **Show its map** puts the
+cut-scene's map above the timeline (the timeline keeps the larger share), where each actor stands
+at that moment (a ring with its name; a thinner ring while it walks) and the camera's frame. The
+preview doesn't play animations and doesn't count waits for dialogs.
 
 **Play from here** play-tests the cut-scene from the playhead: what happened before that moment
 is done at once (walkers stand where they were going, the camera and pictures are where they
@@ -538,7 +547,8 @@ function opens its script at the function, a map opens that map. *Everything on 
 *Only what is selected* switches between the whole map and only what the events of the thing
 selected on the map lead to; *Functions: those the map reaches / all* also shows the functions
 nothing on the map runs. *Find* dims the cards that don't have what is typed (a name, a flag, a
-word of a line). Drag a card to move it (*Arrange* lays them out again); drag the background or
+word of a line) and moves the view to the first card that has it (*1 of 3* beside the field);
+**Enter** goes on to the next. Drag a card to move it (*Arrange* lays them out again); drag the background or
 turn the wheel to move the view, Ctrl+wheel zooms. The pointer on a card lights its lines.
 
 ## The JSON form (AI agents, hand-written files)

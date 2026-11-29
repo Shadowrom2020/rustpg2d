@@ -69,7 +69,84 @@ pub fn trigger_templates(owner: Option<TriggerOwner>) -> Vec<Value> {
         Some(o) => o.templates(),
         None => TriggerOn::templates().into_iter().filter(|t| [TriggerOwner::Character, TriggerOwner::Prop, TriggerOwner::Pickup].iter().any(|o| o.allows(t))).collect(),
     };
+    as_triggers(events)
+}
+
+fn as_triggers(events: Vec<TriggerOn>) -> Vec<Value> {
     events.into_iter().filter_map(|on| serde_json::to_value(rustpg2d_engine::events::Trigger::new(on)).ok()).collect()
+}
+
+/// Whose a list of triggers is, as far as which events can reach it goes: the owner, and for a
+/// prop or a zone what it is. The game sends *Unlocked* / *Locked again* only to a prop with a
+/// lock, *Woke up* to a bed (furniture one lies on), *Trap sprung* / *Trap disarmed* to a trapped
+/// prop or a trap zone, *Defeated* to a prop that can break (object statistics).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TriggerPlace {
+    pub owner: TriggerOwner,
+    pub lock: bool,
+    pub bed: bool,
+    pub trap: bool,
+    pub breaks: bool,
+}
+
+impl TriggerPlace {
+    /// An owner that is nothing in particular (a character, a map, a zone without a trap).
+    pub fn of(owner: TriggerOwner) -> TriggerPlace {
+        TriggerPlace { owner, lock: false, bed: false, trap: false, breaks: false }
+    }
+
+    /// A prop of definition `def` (a JSON `PropDef`); `own_lock`: the placed one has a lock of its own.
+    pub fn prop(def: &Value, own_lock: bool) -> TriggerPlace {
+        let has = |key: &str| def.get(key).is_some_and(|v| !v.is_null());
+        TriggerPlace {
+            owner: TriggerOwner::Prop,
+            lock: own_lock || has("lock"),
+            bed: def.pointer("/use_spot/pose").and_then(Value::as_str) == Some("Lie"),
+            trap: has("trap"),
+            breaks: has("object"),
+        }
+    }
+
+    /// The events that reach it, the likeliest first.
+    pub fn events(self) -> Vec<TriggerOn> {
+        let prop = self.owner == TriggerOwner::Prop;
+        let trapped = !matches!(self.owner, TriggerOwner::Prop | TriggerOwner::Zone) || self.trap;
+        self.owner
+            .templates()
+            .into_iter()
+            .filter(|t| match t {
+                TriggerOn::Unlock | TriggerOn::Lock => !prop || self.lock,
+                TriggerOn::Sleep => !prop || self.bed,
+                TriggerOn::Defeat => !prop || self.breaks,
+                TriggerOn::TrapSprung | TriggerOn::TrapDisarmed => trapped,
+                _ => true,
+            })
+            .collect()
+    }
+
+    /// [`Self::events`], each as a trigger to start with.
+    pub fn templates(self) -> Vec<Value> {
+        as_triggers(self.events())
+    }
+
+    /// The place of a form's value of type `type_name` (a definition, a zone, a map's settings, a
+    /// placed thing); `prop_def`: a placed prop's definition (JSON). `None`: no triggers of its own.
+    pub fn of_value(type_name: &str, v: &Value, prop_def: Option<&Value>) -> Option<TriggerPlace> {
+        Some(match type_name {
+            "MapSettings" | "Map" => TriggerPlace::of(TriggerOwner::Map),
+            "Zone" => TriggerPlace { trap: v.get("kind").is_some_and(|k| variant(k).0 == "Trap"), ..TriggerPlace::of(TriggerOwner::Zone) },
+            "CharacterDef" => TriggerPlace::of(TriggerOwner::Character),
+            "ItemDef" => TriggerPlace::of(TriggerOwner::ItemUse),
+            "PropDef" => TriggerPlace::prop(v, false),
+            "EntityInstance" => match v.get("kind").and_then(Value::as_str) {
+                Some("Character") => TriggerPlace::of(TriggerOwner::Character),
+                Some("Item") => TriggerPlace::of(TriggerOwner::Pickup),
+                Some("Prop") => TriggerPlace::prop(prop_def.unwrap_or(&Value::Null), v.get("lock").is_some_and(|l| !l.is_null())),
+                _ => return None,
+            },
+            _ => return None,
+        })
+    }
 }
 
 /// A value's variant and what it holds: `"Name"` or `{"Name": data}`.
@@ -515,6 +592,43 @@ mod tests {
 
     fn none(_: RefKind, _: &str) -> Option<String> {
         None
+    }
+
+    fn offered(place: Option<TriggerPlace>) -> Vec<&'static str> {
+        place.unwrap().events().iter().map(|t| t.label()).collect()
+    }
+
+    #[test]
+    fn only_the_events_that_reach_a_trigger_are_offered_there() {
+        // (The table of 07-events.md, *Where triggers live*.)
+        let elder = json!({"uid": 1, "kind": "Character", "def": "elder", "x": 0.0, "y": 0.0});
+        assert_eq!(
+            offered(TriggerPlace::of_value("EntityInstance", &elder, None)),
+            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched"]
+        );
+        assert_eq!(offered(TriggerPlace::of_value("CharacterDef", &json!({}), None)), offered(TriggerPlace::of_value("EntityInstance", &elder, None)));
+        // A plain prop: no lock, no bed, no trap, nothing that breaks.
+        let barrel = json!({"uid": 2, "kind": "Prop", "def": "barrel", "x": 0.0, "y": 0.0});
+        assert_eq!(offered(TriggerPlace::of_value("EntityInstance", &barrel, Some(&json!({"id": "barrel"})))), ["Interact", "Use item", "Custom event", "Searched"]);
+        // A chest with a lock and a trap, which breaks; a bed.
+        let chest = json!({"id": "chest", "lock": {"key": "k"}, "trap": {}, "object": {}});
+        let all = offered(TriggerPlace::of_value("PropDef", &chest, None));
+        for e in ["Unlocked", "Locked again", "Trap sprung", "Trap disarmed", "Defeated"] {
+            assert!(all.contains(&e), "{e} in {all:?}");
+        }
+        assert!(!all.contains(&"Woke up"));
+        assert!(offered(TriggerPlace::of_value("PropDef", &json!({"use_spot": {"pose": "Lie"}}), None)).contains(&"Woke up"));
+        // A lock of the placed prop's own.
+        let locked = json!({"uid": 3, "kind": "Prop", "def": "barrel", "lock": {"key": "k"}, "x": 0.0, "y": 0.0});
+        assert!(offered(TriggerPlace::of_value("EntityInstance", &locked, Some(&json!({})))).contains(&"Unlocked"));
+        // Zones: the trap's events for a trap zone only; an item lying on a map; an item's use.
+        let zone = |kind: Value| offered(TriggerPlace::of_value("Zone", &json!({"kind": kind}), None));
+        assert_eq!(zone(json!("Trigger")), ["Enter", "Interact", "Leave", "Custom event", "Searched"]);
+        assert!(zone(json!({"Trap": {}})).contains(&"Trap sprung"));
+        let coin = json!({"uid": 4, "kind": "Item", "def": "coin", "x": 0.0, "y": 0.0});
+        assert_eq!(offered(TriggerPlace::of_value("EntityInstance", &coin, None)), ["Interact", "Use item", "Custom event"]);
+        assert_eq!(offered(TriggerPlace::of_value("ItemDef", &json!({}), None)), ["Use item"]);
+        assert_eq!(offered(TriggerPlace::of_value("MapSettings", &json!({}), None)), ["Map enter", "Custom event", "Woke up", "Time reached", "Fight starts", "Fight ends"]);
     }
 
     #[test]

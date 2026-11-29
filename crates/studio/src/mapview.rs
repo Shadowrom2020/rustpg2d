@@ -1546,6 +1546,11 @@ impl MapView {
                     let help = "Click the map: each click adds a stop to its day, an hour after the last one (08:00 for the first); a click on a bed, a chair or a bench makes it go there. The right button takes the last one away. Esc or this button again ends.";
                     crate::form::set_field_button(ui.ctx(), Some(crate::form::FieldButton { key: "schedule", text: "Add stops on the map", on: self.stops_edit == Some(uid), help }));
                 }
+                if let (Selection::Entity(_), Some((rk, id))) = (one, &def) {
+                    // (What reaches a placed prop: its lock, a bed, a trap… of its definition.)
+                    let prop = (*rk == RefKind::Prop).then(|| p.ws.project.db.prop(id).and_then(|d| serde_json::to_value(d).ok())).flatten();
+                    crate::sheet::set_place(ui.ctx(), editor_core::events::TriggerPlace::of_value("EntityInstance", &value, prop.as_ref()));
+                }
                 let changed = crate::form::sections_ui(ui, &mut cx, node, &mut value, sections) || state_changed;
                 crate::form::set_field_button(ui.ctx(), None);
                 let stops_clicked = crate::form::field_button_clicked(ui.ctx());
@@ -1657,6 +1662,14 @@ impl MapView {
         let map = &doc.map;
         let none = |_: RefKind, _: &str| None;
         let when = editor_core::events::trigger_summary(&serde_json::to_value(&on).unwrap_or_default(), &none);
+        // (The game raises the event: every event of the owner that waits for it plays, its
+        // definition's first. Said, so that what plays is no surprise.)
+        let waiting = match whose {
+            Selection::Entity(uid) => map.entity(uid).map_or(0, |e| e.triggers.iter().chain(p.ws.project.db.def_triggers(e.kind, &e.def)).filter(|t| t.on == on).count()),
+            Selection::Zone(uid) => map.zones.iter().find(|z| z.uid == uid).map_or(0, |z| z.triggers.iter().filter(|t| t.on == on).count()),
+            _ => map.triggers.iter().filter(|t| t.on == on).count(),
+        };
+        let more = if waiting > 1 { format!("; all {waiting} of its events that wait for it play, as in the game") } else { String::new() };
         let (tile, what) = match whose {
             Selection::Entity(uid) => {
                 let Some(e) = map.entity(uid) else { return };
@@ -1682,7 +1695,7 @@ impl MapView {
                 (((c.x / ts).floor() as i32, (c.y / ts).floor() as i32), format!("when {when} ({})", map.name))
             }
         };
-        p.asks.push(Ask::Try(tile, on, whose, what));
+        p.asks.push(Ask::Try(tile, on, whose, format!("{what}{more}")));
     }
 
     /// *Replace with…*: a searched list of the definitions of `kind`; the one clicked.

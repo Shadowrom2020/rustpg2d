@@ -280,7 +280,43 @@ impl Workspace {
                 add(k, name, how, format!("{file}:{line}"), Target::Script(f.clone(), src[..span.0.min(src.len())].chars().count()));
             }
         }
+        for (k, how, name, place, target) in self.names_in_plugins() {
+            add(k, name, how, place, target);
+        }
         all.into_iter().map(|((kind, name), uses)| Named { kind, name, uses }).collect()
+    }
+
+    /// The names in the project's enabled plugins, as the game adds them: their scripts, and
+    /// their definitions the project doesn't have one of its own of. (Kind, how, name, the place
+    /// in words, where it is.)
+    fn names_in_plugins(&self) -> Vec<(NameKind, How, String, String, Target)> {
+        let mut out = Vec::new();
+        let (plugins, _) = rustpg2d_engine::plugins::enabled(&self.project);
+        for (id, _) in plugins {
+            let dir = rustpg2d_engine::plugins::plugin_dir(&self.project.root, &id);
+            for f in rustpg2d_engine::project::script_files_in(&dir.join("scripts")) {
+                let Ok(src) = std::fs::read_to_string(&f) else { continue };
+                let file = f.file_name().unwrap_or_default().to_string_lossy().to_string();
+                for (k, how, name, span, line) in names_in_script(&src) {
+                    out.push((k, how, name, format!("plugin {id}: {file}:{line}"), Target::Script(f.clone(), src[..span.0.min(src.len())].chars().count())));
+                }
+            }
+            let Ok(db) = rustpg2d_engine::plugins::plugin_defs(&dir, &format!("{}/{id}", rustpg2d_engine::plugins::PLUGINS_DIR)) else { continue };
+            for kind in RefKind::ALL.iter().copied() {
+                let Some(node) = schema::of_kind(kind) else { continue };
+                for (def, _) in crate::defs::list(&db, kind) {
+                    // (The project's own of that id is the one the game plays.)
+                    if self.project.db.has(kind, &def) {
+                        continue;
+                    }
+                    let Some(value) = crate::defs::value_of(&db, kind, &def) else { continue };
+                    for (k, how, name, _) in names_in(node, &value) {
+                        out.push((k, how, name, format!("plugin {id}: {} {def}", kind.label()), Target::Setting("/plugins".into())));
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// What the creator noted about a name ("" = nothing).
@@ -408,6 +444,11 @@ impl Workspace {
         if !scripts.is_empty() {
             msg.push_str(&format!(", scripts: {}", scripts.join(", ")));
         }
+        // (A plugin is its own: what it names stays as it is.)
+        let in_plugins = self.names_in_plugins().into_iter().filter(|(k, _, name, ..)| *k == kind && name == old).count();
+        if in_plugins > 0 {
+            msg.push_str(&format!("; {} in plugins kept the old name (a plugin is changed in its own files)", crate::words::count_of(in_plugins, "place")));
+        }
         if !errors.is_empty() {
             msg = format!("{msg}; errors: {}", errors.join("; "));
         }
@@ -439,6 +480,35 @@ mod tests {
         assert_eq!(lines, [2, 3]);
         assert!(text.contains("flag(\"met_elder\")") && text.contains("set_flag(\"met_elder\", true)") && text.contains("say(\"met\")"));
         assert_eq!(rename_in_script(src, NameKind::Variable, "met", "x").1, Vec::<usize>::new());
+    }
+
+    #[test]
+    fn an_enabled_plugin_sets_and_reads_names_too() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-names-plugins-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        // The project reads a flag a plugin's script sets; the plugin's own common event reads it too.
+        let plugin = dir.join("plugins/cal");
+        std::fs::create_dir_all(plugin.join("scripts")).unwrap();
+        std::fs::create_dir_all(plugin.join("defs")).unwrap();
+        std::fs::write(plugin.join("plugin.ron"), "(name: \"Cal\", version: \"1.0\")").unwrap();
+        std::fs::write(plugin.join("scripts/cal.rhai"), "fn cal_start() {\n    set_flag(\"cal_on\", true);\n}\n").unwrap();
+        std::fs::write(plugin.join("defs/common_events.ron"), "[(id: \"cal_tick\", name: \"Tick\", trigger: Parallel(flag: \"cal_on\"), actions: [])]").unwrap();
+        std::fs::write(dir.join("scripts/main.rhai"), "fn x() {\n    if flag(\"cal_on\") { say(\"day\"); }\n}\n").unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let of = |ws: &Workspace| ws.survey_names().into_iter().find(|n| n.kind == NameKind::Flag && n.name == "cal_on").unwrap();
+        // Not enabled: read, and nothing sets it.
+        assert_eq!(of(&ws).warning(), Some("read, but nothing sets it"));
+        ws.project.config.plugins.push(rustpg2d_engine::plugins::PluginRef::new("cal"));
+        let named = of(&ws);
+        assert_eq!((named.count(How::Set), named.count(How::Read), named.warning()), (1, 2, None), "{:?}", named.uses);
+        assert!(named.uses.iter().any(|u| u.place == "plugin cal: cal.rhai:2"), "{:?}", named.uses);
+        assert!(named.uses.iter().any(|u| u.place.starts_with("plugin cal: ") && u.target == Target::Setting("/plugins".into())), "{:?}", named.uses);
+        // Switched off: left out again.
+        ws.project.config.plugins[0].enabled = false;
+        assert_eq!(of(&ws).count(How::Set), 0);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

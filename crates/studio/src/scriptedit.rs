@@ -105,6 +105,13 @@ pub struct ScriptTab {
     /// Where the cursor was last (a char index): the find bar starts looking there.
     cursor: usize,
     scroll_to: Option<usize>,
+    /// The cursor is to be kept in view with the next frame (the problems under the text came or
+    /// went, and the text's place changed size).
+    keep_cursor: bool,
+    /// Where the text is scrolled to with the next frame (worked out from where a place to show is).
+    offset: Option<egui::Vec2>,
+    /// Problems were shown under the text last frame.
+    issues_shown: bool,
     /// What is wrong in the text as it was when it was checked last.
     issues: Vec<Issue>,
     checked: Option<String>,
@@ -124,7 +131,7 @@ pub struct ScriptTab {
 impl ScriptTab {
     pub fn open(path: PathBuf) -> ScriptTab {
         let text = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
-        ScriptTab { path, saved: text.clone(), text, comp: None, set_cursor: None, select: None, cursor: 0, scroll_to: None, issues: Vec::new(), checked: None, changed_at: Some(0.0), signatures: Vec::new(), functions: Vec::new(), looked: 0.0, on_disk: None, find: None }
+        ScriptTab { path, saved: text.clone(), text, comp: None, set_cursor: None, select: None, cursor: 0, scroll_to: None, keep_cursor: false, offset: None, issues_shown: false, issues: Vec::new(), checked: None, changed_at: Some(0.0), signatures: Vec::new(), functions: Vec::new(), looked: 0.0, on_disk: None, find: None }
     }
 
     pub fn name(&self) -> String {
@@ -136,13 +143,19 @@ impl ScriptTab {
     }
 
     /// Writes the file. The project's functions and ids are read again by the caller.
-    pub fn save(&mut self) -> Result<(), String> {
+    pub fn save(&mut self, ws: &mut Workspace) -> Result<(), String> {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         std::fs::write(&self.path, &self.text).map_err(|e| format!("{}: {e}", self.name()))?;
         self.saved = self.text.clone();
         self.on_disk = None;
+        // (The editor's own write: no change on disk for the watcher of files to report.)
+        ws.watch_note(&self.path);
+        if ws.db.script_file.as_ref() == Some(&self.path) {
+            ws.db.script_text = self.text.clone();
+            ws.db.script_saved = self.text.clone();
+        }
         Ok(())
     }
 
@@ -410,7 +423,7 @@ impl ScriptTab {
             ui.label(egui::RichText::new(self.name()).strong());
             if self.dirty() {
                 if ui.button("Save").on_hover_text("Ctrl+S saves everything").clicked() {
-                    match self.save() {
+                    match self.save(ws) {
                         Ok(()) => {
                             ws.refresh_refs();
                             ws.set_status(format!("Saved {}", self.name()));
@@ -571,26 +584,40 @@ impl ScriptTab {
             ui.fonts_mut(|f| f.layout_job(job))
         };
         let rows = self.text.lines().count().max(1) + usize::from(self.text.ends_with('\n'));
-        let scroll_to = self.scroll_to.take();
+        // (The problems under the text came or went: the cursor being typed at stays where it
+        // can be seen.)
+        if self.issues_shown != !self.issues.is_empty() {
+            self.issues_shown = !self.issues.is_empty();
+            self.keep_cursor = ui.memory(|m| m.has_focus(id));
+        }
+        // A place gone to (a hit, a problem, a function): a third down from the top; the cursor
+        // kept in view: as little as needed.
+        let scroll_to = self.scroll_to.take().map(|ci| (ci, true)).or_else(|| std::mem::take(&mut self.keep_cursor).then_some((self.cursor, false)));
         let text = &mut self.text;
-        let out = egui::ScrollArea::both()
-            .id_salt("script text")
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                ui.horizontal_top(|ui| {
-                    let numbers: String = (1..=rows).map(|n| format!("{n:>4}\n")).collect();
-                    ui.add(egui::Label::new(egui::RichText::new(numbers).font(font.clone()).color(ui.visuals().weak_text_color())).selectable(false));
-                    let out = egui::TextEdit::multiline(text).id(id).code_editor().desired_width(f32::INFINITY).desired_rows(30).lock_focus(true).layouter(&mut layouter).show(ui);
-                    out.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MultilineTextInput, true, "The script"));
-                    if let Some(ci) = scroll_to {
-                        let r = out.galley.pos_from_cursor(egui::text::CCursor::new(ci)).translate(out.galley_pos.to_vec2());
-                        ui.scroll_to_rect(r.expand2(egui::vec2(0.0, 2.0)), Some(egui::Align::TOP));
-                    }
-                    out
-                })
-                .inner
+        let mut area = egui::ScrollArea::both().id_salt("script text").auto_shrink([false, false]);
+        if let Some(o) = self.offset.take() {
+            area = area.scroll_offset(o);
+        }
+        let scrolled = area.show(ui, |ui| {
+            // (Where the content starts: places in it are measured from here.)
+            let origin = ui.max_rect().min.to_vec2();
+            ui.horizontal_top(|ui| {
+                let numbers: String = (1..=rows).map(|n| format!("{n:>4}\n")).collect();
+                ui.add(egui::Label::new(egui::RichText::new(numbers).font(font.clone()).color(ui.visuals().weak_text_color())).selectable(false));
+                let out = egui::TextEdit::multiline(text).id(id).code_editor().desired_width(f32::INFINITY).desired_rows(30).lock_focus(true).layouter(&mut layouter).show(ui);
+                out.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MultilineTextInput, true, "The script"));
+                let place = scroll_to.map(|(ci, jump)| (out.galley.pos_from_cursor(egui::text::CCursor::new(ci)).translate(out.galley_pos.to_vec2() - origin), jump));
+                (out, place)
             })
-            .inner;
+            .inner
+        });
+        let (out, place) = scrolled.inner;
+        if let Some((r, jump)) = place {
+            if let Some(o) = reveal_offset(r, jump, scrolled.inner_rect.size(), scrolled.state.clamped_offset()) {
+                self.offset = Some(o);
+                ui.ctx().request_repaint();
+            }
+        }
         changed |= out.response.changed();
         let cursor = out.cursor_range.map(|r| usize::from(r.primary.index));
         if let Some(ci) = cursor.filter(|_| out.response.has_focus()) {
@@ -680,6 +707,35 @@ impl ScriptTab {
     }
 }
 
+/// Where the text is scrolled to show `r` (a place in it, measured from the content's top left)
+/// in a view of `view` scrolled to `now`: `jump` (a place gone to) a third down from the top,
+/// else as little as needed. Sideways only as far as needed: the line numbers stay in view
+/// whenever the place fits beside them. `None`: it is in view as it is.
+fn reveal_offset(r: egui::Rect, jump: bool, view: egui::Vec2, now: egui::Vec2) -> Option<egui::Vec2> {
+    let row = r.height().max(1.0);
+    // (Room under the place: a floating scroll bar lies over the last line in view.)
+    let below = row * 1.5;
+    let y = if jump {
+        r.top() - view.y / 3.0
+    } else if r.top() < now.y {
+        r.top() - row
+    } else if r.bottom() + below > now.y + view.y {
+        r.bottom() + below - view.y
+    } else {
+        now.y
+    };
+    let margin = 48.0;
+    let x = if r.right() + margin <= view.x {
+        0.0
+    } else if r.left() >= now.x + margin && r.right() + margin <= now.x + view.x {
+        now.x
+    } else {
+        r.right() + margin - view.x
+    };
+    let to = egui::vec2(x.max(0.0), y.max(0.0));
+    ((to - now).length() > 0.5).then_some(to)
+}
+
 #[cfg(test)]
 mod ui_tests {
     use super::*;
@@ -744,12 +800,18 @@ mod ui_tests {
         h.run();
         assert!(h.state().tab.issues.is_empty(), "{:?}", h.state().tab.issues);
         assert!(h.query_all_by_label("no problems").next().is_some());
+        h.state_mut().ws.watch_resnapshot();
         h.get_by_label("Save").click();
         h.run();
         let s = h.state();
         assert!(!s.tab.dirty());
         assert_eq!(std::fs::read_to_string(&s.tab.path).unwrap(), fixed);
         assert!(s.ws.refs.functions.contains(&"reward".to_string()), "the project knows the new functions");
+        // The editor's own write is no change on disk (the watcher of files looks once a second).
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        h.state_mut().ws.watch_project();
+        assert!(!h.state().ws.status.0.contains("Changed on disk"), "{}", h.state().ws.status.0);
+        assert_eq!(h.state().ws.watch.status(), "clean");
         // Something that doesn't compile is said with the compiler's line.
         h.state_mut().tab.text = "fn broken() {\n    let x = ;\n}\n".into();
         h.state_mut().tab.changed_at = Some(-1.0);
@@ -814,6 +876,23 @@ mod ui_tests {
         }
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_place_gone_to_is_shown_with_the_line_numbers_beside_it() {
+        let view = egui::vec2(800.0, 400.0);
+        let at = |x: f32, y: f32| egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(60.0, 15.0));
+        // A hit far down, near the left: a third down from the top, not scrolled sideways.
+        assert_eq!(reveal_offset(at(300.0, 3000.0), true, view, egui::vec2(0.0, 0.0)), Some(egui::vec2(0.0, 3000.0 - 400.0 / 3.0)));
+        // Scrolled sideways before: back to the line numbers when the hit fits beside them.
+        assert_eq!(reveal_offset(at(300.0, 3000.0), true, view, egui::vec2(200.0, 0.0)).unwrap().x, 0.0);
+        // A hit beyond the right edge: only as far as needed.
+        let o = reveal_offset(at(1200.0, 100.0), true, view, egui::vec2(0.0, 0.0)).unwrap();
+        assert!(o.x > 400.0 && o.x < 600.0, "{o:?}");
+        // The cursor kept in view: nothing when it shows; just above the scroll bar when it is under it.
+        assert_eq!(reveal_offset(at(100.0, 200.0), false, view, egui::vec2(0.0, 0.0)), None);
+        let o = reveal_offset(at(100.0, 395.0), false, view, egui::vec2(0.0, 0.0)).unwrap();
+        assert!(o.y >= 395.0 + 15.0 - 400.0 + 15.0, "{o:?}");
     }
 
     #[test]

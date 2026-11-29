@@ -419,6 +419,8 @@ pub struct Shell {
     pub scripts: std::collections::HashMap<String, crate::scriptedit::ScriptTab>,
     /// `Workspace::scripts_rev` when the open scripts were last compared with their files.
     scripts_seen: u64,
+    /// Where the main window's inside is on the screen, as seen last (`windows places`).
+    main_at: Option<egui::Rect>,
     /// The Flags and variables page.
     pub names: crate::namespage::NamesPage,
     /// The Publishing page.
@@ -585,7 +587,7 @@ impl Shell {
             dock.set_focused_node_and_surface(at.node_path());
         }
         let toasts = crate::toasts::Toasts::around(&ws);
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, scripts: Default::default(), scripts_seen: 0, names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default(), windows: Default::default(), pinned: Vec::new(), menu_fold: Vec::new() }
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, scripts: Default::default(), scripts_seen: 0, main_at: None, names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default(), windows: Default::default(), pinned: Vec::new(), menu_fold: Vec::new() }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -1122,30 +1124,62 @@ impl Shell {
         }
     }
 
+    /// Takes the tab dragged out of window `from` (`None`: the main window) to be put into
+    /// another: from there, or from the window egui_dock made of it in the same frame (a tab let
+    /// go outside its dock floats, and the floating one became a window); never from `into`.
+    fn take_dragged(&mut self, tab: &Tab, from: Option<u64>, into: Option<u64>) -> Option<Tab> {
+        let there = match from {
+            Some(f) => self.windows.by_id(f).and_then(|w| crate::windows::take(&mut w.dock, tab)),
+            None => crate::windows::take(&mut self.dock, tab),
+        };
+        there.or_else(|| {
+            let w = self.windows.list.iter_mut().find(|w| Some(w.id) != into && w.dock.find_tab(tab).is_some())?;
+            crate::windows::take(&mut w.dock, tab)
+        })
+    }
+
     /// A tab dragged out of its window and let go at `at` on the screen: into the main window
     /// when it is there (from a window torn off), into another window torn off when it is let go
     /// over one, else into a new window there. (`main`: the main window's inside on the screen.)
     fn dropped_tab(&mut self, tab: &Tab, from: Option<u64>, at: egui::Pos2, main: Option<egui::Rect>) {
-        let over = self.windows.list.iter().find(|w| Some(w.id) != from && w.at.is_some_and(|r| r.contains(at))).map(|w| w.id);
+        // (Not a window that holds it: the one it came from, or the one egui_dock just made of it.)
+        let over = self.windows.list.iter().find(|w| Some(w.id) != from && w.dock.find_tab(tab).is_none() && w.at.is_some_and(|r| r.contains(at))).map(|w| w.id);
         let source_tabs = match from {
             Some(id) => self.windows.by_id(id).map_or(0, |w| w.dock.iter_all_tabs().count()),
             None => self.dock.iter_all_tabs().count(),
         };
         match over {
             Some(id) => {
-                let taken = match from {
-                    Some(f) => self.windows.by_id(f).and_then(|w| crate::windows::take(&mut w.dock, tab)),
-                    None => crate::windows::take(&mut self.dock, tab),
-                };
+                let taken = self.take_dragged(tab, from, Some(id));
                 if let (Some(t), Some(w)) = (taken, self.windows.by_id(id)) {
-                    crate::windows::put_back(&mut w.dock, t);
+                    // (Into the group it was let go on.)
+                    let local = w.inner.map(|o| at - o.to_vec2());
+                    crate::windows::put_at_or_back(&mut w.dock, t, local);
                     self.windows.front = Some(id);
+                }
+                for t in self.windows.closed().into_iter().flatten() {
+                    crate::windows::put_back(&mut self.dock, t);
                 }
                 if self.dock.iter_all_tabs().next().is_none() {
                     self.dock = DockState::new(vec![Tab::Overview]);
                 }
             }
-            None if from.is_some() && main.is_some_and(|m| m.contains(at)) => self.bring_back(Some(tab), None),
+            // Into the main window: the group it was let go on.
+            None if from.is_some() && main.is_some_and(|m| m.contains(at)) => {
+                let local = main.map(|m| at - m.min.to_vec2());
+                let taken = self.take_dragged(tab, from, None);
+                if let Some(t) = taken {
+                    crate::windows::put_at_or_back(&mut self.dock, t, local);
+                }
+                for t in self.windows.closed().into_iter().flatten() {
+                    crate::windows::put_back(&mut self.dock, t);
+                }
+                self.windows.front = None;
+                if let Some(p) = self.dock.find_tab(tab) {
+                    let _ = self.dock.set_active_tab(p);
+                    self.dock.set_focused_node_and_surface(p.node_path());
+                }
+            }
             // (The only tab of its window: the window itself is moved by its title bar.)
             None if source_tabs < 2 => {}
             None => {
@@ -1225,6 +1259,13 @@ impl Shell {
                 None => Err("above TAB BESIDE".into()),
             },
             (_, None) if word != "windows" => Err(format!("no tab '{name}'")),
+            // (`windows places`: where each window's inside is on the screen, to drag between them.)
+            ("windows", _) if name == "places" => {
+                let at = |r: egui::Rect| format!("{:.0},{:.0},{:.0}x{:.0}", r.min.x, r.min.y, r.width(), r.height());
+                let mut list = vec![format!("main:{}", self.main_at.map_or("-".into(), at))];
+                list.extend(self.windows.list.iter().map(|w| format!("{}:{}", w.id, w.inner.zip(w.at).map_or("-".into(), |(o, r)| at(egui::Rect::from_min_size(o, r.size()))))));
+                Ok(format!("places=[{}]", list.join(" ")))
+            }
             ("windows", _) => Ok(String::new()),
             _ => Err(format!("{} isn't in a window of its own", name)),
         };
@@ -2604,6 +2645,7 @@ impl Shell {
         // (The tab dragged in the frame before, and the window it was in.)
         let dragged: Option<(Tab, Option<u64>)> = ctx.data_mut(|d| d.remove_temp(dragged_tab_id())).flatten();
         let main_inner = ctx.input(|i| i.viewport().inner_rect);
+        self.main_at = main_inner;
         let mut dropped: Option<(Tab, Option<u64>, egui::Pos2)> = None;
         let mut dock = std::mem::replace(&mut self.dock, DockState::new(Vec::new()));
         let mut windows = std::mem::take(&mut self.windows);
@@ -2625,6 +2667,8 @@ impl Shell {
         if let (Some((tab, None)), Some(at)) = (&dragged, released_outside(&ctx)) {
             dropped = Some((tab.clone(), None, at));
         }
+        // An asset let go outside the window it was dragged in: for the window under the pointer.
+        let mut carried = released_outside(&ctx).and_then(|at| crate::dragref::payload_now(&ctx).map(|p| (at, p)));
         // A tab dropped where no group takes it, or *Move to a new window*: a window of its own,
         // where it was let go.
         let screen = |ctx: &egui::Context, p: egui::Pos2| ctx.input(|i| i.viewport().inner_rect.map(|r| r.min + p.to_vec2()));
@@ -2676,6 +2720,9 @@ impl Shell {
                         dropped = Some((tab.clone(), Some(w.id), at));
                     }
                 }
+                if let Some(c) = released_outside(&wctx).and_then(|at| crate::dragref::payload_now(&wctx).map(|p| (at, p))) {
+                    carried = Some(c);
+                }
             });
             // (A tab dragged out of this window: another window.)
             let pointer = ctx.input(|i| i.pointer.latest_pos()).and_then(|p| w.inner.map(|o| o + p.to_vec2()));
@@ -2692,6 +2739,15 @@ impl Shell {
         }
         if let Some(id) = front_here {
             windows.front = Some(id);
+        }
+        // The asset let go over another window: taken there with its next frame.
+        if let Some((at, payload)) = carried {
+            let torn = windows.list.iter().filter(|w| w.at.is_some_and(|r| r.contains(at))).find_map(|w| w.inner.map(|o| (w.viewport(), at - o.to_vec2())));
+            let main = main_inner.filter(|m| m.contains(at)).map(|m| (egui::ViewportId::ROOT, at - m.min.to_vec2()));
+            if let Some((viewport, local)) = torn.or(main) {
+                crate::dragref::carry(&ctx, viewport, local, payload);
+                ctx.request_repaint_of(viewport);
+            }
         }
         // A window closed: its tabs go back into the main window.
         for tab in windows.closed().into_iter().flatten() {

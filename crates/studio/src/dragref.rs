@@ -16,10 +16,56 @@ pub type Payload = (RefKind, String);
 pub fn released<T: std::any::Any + Send + Sync>(r: &egui::Response, accept: impl Fn(&T) -> bool) -> Option<std::sync::Arc<T>> {
     let fits = egui::DragAndDrop::payload::<T>(&r.ctx).is_some_and(|p| accept(&p));
     if fits {
-        r.dnd_release_payload::<T>()
-    } else {
-        None
+        if let Some(p) = r.dnd_release_payload::<T>() {
+            return Some(p);
+        }
     }
+    take_carried(r, accept)
+}
+
+/// A drop let go over another window of the editor (a window torn off, or the main one): the
+/// window it was dragged in gets the button's release, wherever the pointer is (the system
+/// keeps the pointer with the window the drag began in), so it is handed to the window under
+/// the pointer, to be taken there as if it was let go there.
+#[derive(Clone)]
+struct Carried {
+    viewport: egui::ViewportId,
+    /// Where it was let go, in that window's points.
+    at: egui::Pos2,
+    payload: std::sync::Arc<dyn std::any::Any + Send + Sync>,
+    since: std::time::Instant,
+}
+
+fn carried_id() -> egui::Id {
+    egui::Id::unique("a drop carried to another window")
+}
+
+/// What is dragged now that a field or a map of another window could take: an asset of the
+/// project or of the library.
+pub fn payload_now(ctx: &egui::Context) -> Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> {
+    let project = egui::DragAndDrop::payload::<Payload>(ctx).map(|p| p as std::sync::Arc<dyn std::any::Any + Send + Sync>);
+    project.or_else(|| egui::DragAndDrop::payload::<crate::librarypage::FromLibrary>(ctx).map(|p| p as std::sync::Arc<dyn std::any::Any + Send + Sync>))
+}
+
+/// Hands `payload`, let go at `at` (in the points of window `viewport`), to that window: what
+/// lies there takes it in its next frames as a drop of its own ([`released`]).
+pub fn carry(ctx: &egui::Context, viewport: egui::ViewportId, at: egui::Pos2, payload: std::sync::Arc<dyn std::any::Any + Send + Sync>) {
+    ctx.data_mut(|d| d.insert_temp(carried_id(), Some(Carried { viewport, at, payload, since: std::time::Instant::now() })));
+}
+
+/// A drop handed to this window that `r` lies under and takes (once; gone after a moment).
+fn take_carried<T: std::any::Any + Send + Sync>(r: &egui::Response, accept: impl Fn(&T) -> bool) -> Option<std::sync::Arc<T>> {
+    let c = r.ctx.data(|d| d.get_temp::<Option<Carried>>(carried_id())).flatten()?;
+    if c.since.elapsed().as_secs_f32() > 0.5 {
+        r.ctx.data_mut(|d| d.remove_temp::<Option<Carried>>(carried_id()));
+        return None;
+    }
+    if r.ctx.viewport_id() != c.viewport || !r.rect.contains(c.at) {
+        return None;
+    }
+    let p = c.payload.downcast::<T>().ok().filter(|p| accept(p))?;
+    r.ctx.data_mut(|d| d.remove_temp::<Option<Carried>>(carried_id()));
+    Some(p)
 }
 
 /// Whether a field naming `kinds` takes an asset of `kind`.
@@ -70,6 +116,36 @@ pub fn onto(ui: &egui::Ui, r: &egui::Response, kinds: &[RefKind]) -> Option<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An asset let go over another window is handed to it: what lies at that place there takes
+    /// it, once.
+    #[test]
+    fn a_drop_handed_from_another_window_is_taken_where_it_was_let_go() {
+        use egui_kittest::Harness;
+        let mut h = Harness::builder().with_size(egui::vec2(300.0, 200.0)).build_ui_state(
+            |ui, got: &mut Vec<String>| {
+                let (_, top) = ui.allocate_exact_size(egui::vec2(200.0, 50.0), egui::Sense::hover());
+                let (_, below) = ui.allocate_exact_size(egui::vec2(200.0, 50.0), egui::Sense::hover());
+                for (name, r) in [("top", top), ("below", below)] {
+                    if let Some(p) = released::<Payload>(&r, |_| true) {
+                        got.push(format!("{name}:{}", p.1));
+                    }
+                }
+            },
+            Vec::new(),
+        );
+        h.run();
+        // (As the window a drag began in does when it is let go over this one.)
+        let below = egui::pos2(40.0, 80.0);
+        carry(&h.ctx, egui::ViewportId::ROOT, below, std::sync::Arc::new((RefKind::Item, "bread".to_string())));
+        h.run();
+        h.run();
+        assert_eq!(h.state(), &vec!["below:bread".to_string()], "taken once, where it was let go");
+        // For another window: not taken here.
+        carry(&h.ctx, egui::ViewportId::from_hash_of("another"), below, std::sync::Arc::new((RefKind::Item, "salt".to_string())));
+        h.run();
+        assert_eq!(h.state().len(), 1);
+    }
 
     /// A drop zone asking for another type leaves the drop for the one under it that takes it.
     #[test]

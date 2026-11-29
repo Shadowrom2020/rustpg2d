@@ -7,8 +7,12 @@
 //! makes one of its floating windows inside the main window for it, and the shell turns that into
 //! a window of the system at once (`Windows::take_floating`), where it was dropped. A window's
 //! tabs go back with *Back into the main window* in a tab's menu, or all of them when it is
-//! closed. Tabs can't be dragged from one window into another: egui_dock's drag and drop works
-//! inside one dock, and each window has its own (egui_dock 0.22 has no windows of the system).
+//! closed. egui_dock's drag and drop works inside one dock, and each window has its own
+//! (egui_dock 0.22 has no windows of the system): a tab dragged out of its window and let go
+//! over another goes into the group under the pointer there (`put_at`, from the shell's
+//! `dropped_tab`). An asset dragged from the Project browser or the Library tab and let go over
+//! another window is handed to it (`dragref::carry`): the system gives the release to the window
+//! the drag began in, so that window passes it on.
 //!
 //! The windows are part of the layout (`layout.rs`): where they stand and what they show come
 //! back with the project.
@@ -211,6 +215,31 @@ pub fn put_back(dock: &mut DockState<Tab>, tab: Tab) {
     }
 }
 
+/// Puts `tab` into the group of `dock` that lies at `at` (in its window's points, where the
+/// groups were drawn last), in front: a tab dragged from another window and let go on a group.
+/// Gives the tab back when no group is there.
+pub fn put_at(dock: &mut DockState<Tab>, tab: Tab, at: egui::Pos2) -> Result<(), Tab> {
+    if dock.find_tab(&tab).is_some() {
+        return Ok(());
+    }
+    let Some(path) = dock.iter_leaves().find(|(_, l)| l.rect.contains(at)).map(|(p, _)| p) else { return Err(tab) };
+    dock.set_focused_node_and_surface(path);
+    dock.push_to_focused_leaf(tab);
+    Ok(())
+}
+
+/// [`put_at`], else where [`put_back`] puts it.
+pub fn put_at_or_back(dock: &mut DockState<Tab>, tab: Tab, at: Option<egui::Pos2>) {
+    let tab = match at {
+        Some(at) => match put_at(dock, tab, at) {
+            Ok(()) => return,
+            Err(t) => t,
+        },
+        None => tab,
+    };
+    put_back(dock, tab);
+}
+
 /// Keeps the pinned tabs of every group at its left, in the order they were pinned; the tab in
 /// front stays in front.
 pub fn pinned_left(dock: &mut DockState<Tab>, pinned: &[Tab]) {
@@ -271,6 +300,42 @@ mod tests {
         let browser = take(&mut dock, &Tab::Browser).unwrap();
         put_back(&mut dock, browser);
         assert!(dock.find_tab(&Tab::Browser).is_some());
+    }
+
+    /// A tab let go on a group of another window goes into that group, in front.
+    #[test]
+    fn a_tab_put_where_it_was_let_go_joins_the_group_there() {
+        struct Plain;
+        impl egui_dock::TabViewer for Plain {
+            type Tab = Tab;
+            fn title(&mut self, tab: &mut Tab) -> egui::WidgetText {
+                tab.name().into()
+            }
+            fn ui(&mut self, _ui: &mut egui::Ui, _tab: &mut Tab) {}
+            fn id(&mut self, tab: &mut Tab) -> egui::Id {
+                egui::Id::new(tab.name())
+            }
+        }
+        let mut dock = DockState::new(vec![Tab::Overview]);
+        dock.main_surface_mut().split_right(NodeIndex::root(), 0.5, vec![Tab::World]);
+        // (Drawn once: the groups know where they are.)
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(800.0, 400.0)).with_accessibility_check(false).build_ui_state(
+            |ui, dock: &mut DockState<Tab>| {
+                egui_dock::DockArea::new(dock).show_inside(ui, &mut Plain);
+            },
+            dock,
+        );
+        h.run();
+        let mut dock = std::mem::replace(h.state_mut(), DockState::new(Vec::new()));
+        let right = dock.iter_leaves().find(|(_, l)| l.tabs().contains(&Tab::World)).map(|(_, l)| l.rect).unwrap();
+        put_at(&mut dock, Tab::Names, right.center()).unwrap();
+        let (_, leaf) = dock.iter_leaves().find(|(_, l)| l.tabs().contains(&Tab::Names)).unwrap();
+        assert!(leaf.tabs().contains(&Tab::World), "beside the World view, where it was let go");
+        assert_eq!(leaf.tabs()[leaf.active.0], Tab::Names, "in front");
+        // Nowhere a group is: given back, and put where such a tab goes.
+        let back = put_at(&mut dock, Tab::Help, egui::pos2(-50.0, -50.0)).unwrap_err();
+        put_at_or_back(&mut dock, back, None);
+        assert_eq!(dock.find_tab(&Tab::Help).unwrap().node_path(), dock.find_tab(&Tab::Overview).unwrap().node_path());
     }
 
     #[test]

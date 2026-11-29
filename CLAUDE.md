@@ -74,10 +74,9 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   it into any view with its own input, `gfx::init_headless` / `gfx::window::run_headless` draw
   without a window (tests, `model_sheet`).
 - **Until `feature/studio` merges** (ROADMAP.md, *0.36.0 — The Studio*, the long-lived branch
-  AGENTS.md allows): what is left of it is in `STUDIO_PLAN.md` (root), one task a session, with
-  what to read, what to do and how to check it; its sections 1 and 2 are the short form of the
-  rules and recipes below. Tick a task there when it is done. Work the roadmap's parts in order on
-  this branch, push to it (the draft pull request #356 runs CI), and keep each part's
+  AGENTS.md allows): what is left of it is in each part's notes there (the task list
+  `STUDIO_PLAN.md` was finished and removed on 2026-11-29; its recipes are in the *Coding guide*
+  below). Work the roadmap's parts in order on this branch, push to it (the draft pull request #356 runs CI), and keep each part's
   *Progress*, *Decided while building* and *Verify* notes in ROADMAP.md true.
 - **Checks that draw:** `cargo test` runs `crates/engine/tests/headless.rs` (the example's house
   off screen against `tests/golden/house.png`; `RUSTPG2D_BLESS=1` rewrites the picture, look at
@@ -523,7 +522,73 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
   in `shell.rs`), which borrows the fields of `Shell` it needs one by one; what a tab wants from
   the window (a tab opened, a thing gone to, a command run, a project left) it pushes as an `Ask`,
   which `Shell::ui` handles after the dock is drawn. A page or workshop is a struct with
-  `show(&mut self, ui, ws, …)`, `status` and `word` (STUDIO_PLAN.md, section 2).
+  `show(&mut self, ui, ws, …)`, `status` and `word` (*Adding something to the editor* below).
+
+- In scripted runs: build first (`cargo build -p rustpg2d-editor`: the script runs the binary, not the sources); the
+  shell is zsh, where a glob that matches nothing (`rm -rf $S/x*`) aborts the whole line; an empty project to test on is
+  the script's `project empty $S/p1` (`project new $S/p1` = with a hero and grass, which needs a library with the starter
+  set); the 0.35 editor's files are in git history (`git show v0.35.0-alpha.1:crates/editor/src/FILE`).
+- Something that changes the project is one step of the history: `ws.begin("What was done")` before changing, or
+  `ws.begin_unnamed(..)` inside a function a command may wrap.
+- A report on finished work says, in this order: what works now; what was tested and how (test names, what was done in
+  the window); what was **not** tested; anything found wrong outside the task. Never "should work". A failed CI job's log:
+  `gh api --allow-escape-sequences repos/Shadowrom2020/rustpg2d/actions/jobs/<JOB>/logs`.
+
+### Adding something to the editor: the usual four places
+
+1. **Logic** in `crates/editor-core/src/<area>.rs` as `impl Workspace { pub fn … }`, returning
+   `Result<String, String>` (what was done, or why not, in a sentence). A unit test beside it on a
+   project made with `crate::files::create_project(&dir)` in `std::env::temp_dir()`.
+   A test that writes the editor's settings calls `crate::files::config_dir_here(Some(dir))` first.
+2. **UI** in `crates/studio/src/<name>.rs`: a struct with `show(&mut self, ui, ws, …)`,
+   `status(&self, ws) -> String` (one line for scripts) and `word(&mut self, ws, args) ->
+   Result<(), String>` (the script's words). Copy the shape of `pluginspage.rs` (a block on a
+   settings page), `itemshop.rs` (a block at the top of a definition's tab) or `cleanupwin.rs`
+   (a window).
+3. **Wiring** in `crates/studio/src/shell.rs`: a field of `Shell`, the same field borrowed in
+   `Viewer` (two places: the struct and where `Viewer { … }` is built in `Shell::ui`), the call
+   where it is shown (`Viewer::definition` for a definition's tab, `Viewer::settings` for a
+   settings page, `impl TabViewer for Viewer` for a tab of its own), and a `*_word` function.
+   What a tab's UI wants from the window goes through the `Ask` enum (handled in `Shell::ui`).
+4. **Script word** in `crates/studio/src/main.rs`: `mod <name>;` at the top, and one line in
+   `run_script`: `"word" => println!("[word] {}", self.shell.word_word(&cmd[1..])),`.
+
+A **new tab** also needs: a variant of `Tab`, its `title` and `name`, `tab_named`, the list in
+`show_tab` (`find_tab_from`), and `help_topic` (which manual chapter F1 opens).
+
+### UI tests
+
+`egui_kittest`, in a `#[cfg(test)] mod ui_tests` at the end of the UI file. The harness draws
+a page's `show` and you click by label:
+
+```rust
+let mut h = Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_ui_state(|ui, s: &mut State| s.page.show(ui, &mut s.ws), state);
+h.run();
+h.get_by_label("Add calendar").click();
+h.run_steps(3);
+assert_eq!(h.state().ws.plugins_status(), "…");
+```
+
+- `Workspace::new(dir, editor_core::Gpu::No)`: no graphics device. Anything that needs loaded
+  models or textures does nothing there; test that part in the window and say so.
+- A file dialog never opens in a test: `crate::pick::answer_next(path)` says what the next one
+  answers.
+- `get_by_label` panics when two things have the label. Use `query_all_by_label(..).next()` or
+  give your control its own name.
+
+### Things that already exist (use them, do not write them again)
+
+| You need | It is |
+|---|---|
+| A sentence for an event, a condition, an action | `editor_core::events::trigger_summary`, `condition_summary`, `action_summary` |
+| The script functions of the project, what a script calls | `rustpg2d_engine::script_refs`, `ws.refs` (`editor_core::refs::Refs`) |
+| A picture of a definition, a sprite, a figure in a pose | `crate::thumbs::Thumbs` (`of`, `sprite`, `pose`), `crate::charshop::draw_figure` |
+| A *Browse…* button | `crate::pick::browse(ui, Key::…, label, title, want, start)` |
+| Going to a definition, a map, a place in a script | `Ask::Open(Tab::…)`, `Shell::go_to(&Target)` |
+| A pannable, zoomable canvas with cards and lines | `crates/studio/src/worldview.rs` |
+| A strip of time with marks, a playhead, play / pause | `crates/studio/src/timeline.rs` |
+| What the project doesn't use | `editor_core::cleanup` (`ws.cleanup_find()`) |
+| Whether anything is unsaved; saving everything | `Shell::unsaved()`, `Shell::run("file.save_all")` |
 
 ### Content route (the default for every feature)
 

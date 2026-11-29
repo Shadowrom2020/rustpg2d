@@ -3042,7 +3042,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     (*Items* of chapter 5), a cut-scene (*A cut-scene* of chapter 7); a search for fishing
     opened *Fishing* in chapter 9.
 
-- [~] Part 11: Old things leave — `feature/studio`
+- [x] Part 11: Old things leave — `feature/studio`
 
   **Goal.** Nothing remains that only older versions needed, in the code or in the UI.
 
@@ -3239,9 +3239,10 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   - **The merge:** the draft pull request is made ready and merged; 0.36.0 is cut when the user
     asks.
 
-  **What is left, task by task:** `STUDIO_PLAN.md` at the repository's root (written
-  2026-11-28 for agents that take one task a session: the rules, how this code base does
-  things, and each open row below as a task with what to read, what to do and how to check it).
+  **The task list `STUDIO_PLAN.md`** (written 2026-11-28 for agents that took one task a
+  session: fourteen tasks, one for each row that was open below) was finished and removed on
+  2026-11-29; its recipes went into CLAUDE.md (*Adding something to the editor*). Mentions of
+  "STUDIO_PLAN.md task N" in the parts' notes mean that list (in git history).
 
   **Progress.** **The first run of every platform job** (2026-11-28, manual CI run 46186386109 on
   `46b13a5`): the release builds for Linux, Windows, both macOS architectures and the web, the

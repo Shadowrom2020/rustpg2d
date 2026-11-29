@@ -7,7 +7,7 @@ Written for people (and agents) changing the code; the [Creator's Manual](manual
 user manual, [CLAUDE.md](../CLAUDE.md) the working rules and the module-by-module map.
 
 This describes the branch of *0.36.0 — The Studio* ([ROADMAP.md](../ROADMAP.md); what is left is
-in [STUDIO_PLAN.md](../STUDIO_PLAN.md)): the engine draws, plays sound and reads input through a
+in its parts' notes): the engine draws, plays sound and reads input through a
 crate of its own (`crates/gfx`), and the editor is rewritten as `crates/studio` (package and
 binary `rustpg2d-editor`) over `crates/editor-core`. The 0.35 editor (`crates/editor`, macroquad
 and egui 0.31) was deleted at the switch-over (2026-11-28); its files are in git history at tag

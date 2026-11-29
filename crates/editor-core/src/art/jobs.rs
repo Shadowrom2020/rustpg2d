@@ -28,6 +28,43 @@ impl Workspace {
         References { icons, ..Default::default() }
     }
 
+    /// The sprite sheets a 3D character or creature can be modelled from: figure sheets (the
+    /// character layout: standing frames in rows 4 to 7), id and name.
+    pub fn art_figure_sheets(&self) -> Vec<(String, String)> {
+        self.project
+            .db
+            .sheets
+            .iter()
+            .filter(|d| d.kind != rustpg2d_engine::defs::SheetKind::Emotions)
+            .filter(|d| {
+                let rows = std::fs::read(self.project.root.join(&d.image)).ok().and_then(|b| png_size(&b)).map_or(0, |(_, h)| h / d.frame_h.max(1));
+                rows >= 8
+            })
+            .map(|d| (d.id.clone(), d.id.clone()))
+            .collect()
+    }
+
+    /// The three frames a 3D job is modelled from when it is made from figure sheet `sheet`:
+    /// standing facing the viewer, to the left and away, side by side (what *Generate art*
+    /// shows before the job is started).
+    pub fn art_figure_views(&self, sheet: &str) -> anyhow::Result<Rgba> {
+        let d = self.project.db.sheet(sheet).ok_or_else(|| anyhow::anyhow!("no sprite sheet \"{sheet}\""))?;
+        let im = Rgba::decode(&std::fs::read(self.project.root.join(&d.image))?)?;
+        let (fw, fh) = (d.frame_w.max(1), d.frame_h.max(1));
+        if im.h / fh < 8 {
+            anyhow::bail!("\"{sheet}\" isn't a figure with standing frames (rows 4-7)");
+        }
+        let mut out = Rgba::new(fw * 3, fh);
+        for (k, row) in [4u32, 5, 7].iter().enumerate() {
+            for y in 0..fh {
+                for x in 0..fw {
+                    out.set((k as u32 * fw + x) as i32, y as i32, im.get(x as i32, (row * fh + y) as i32));
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// The references of one request: 3D characters from a figure get its front, side and back
     /// frames, an item's 3D model its icon.
     pub fn art_references_for(&self, req: &ArtRequest) -> anyhow::Result<References> {
@@ -293,4 +330,12 @@ fn framed(im: &Rgba, x0: u32, y0: u32, w: u32, h: u32, size: u32) -> anyhow::Res
         }
     }
     Ok(meshy::data_uri(&out.encode()?))
+}
+
+/// A PNG's width and height from its header (no pixels read).
+fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    if bytes.len() < 24 || &bytes[1..4] != b"PNG" {
+        return None;
+    }
+    Some((u32::from_be_bytes(bytes[16..20].try_into().ok()?), u32::from_be_bytes(bytes[20..24].try_into().ok()?)))
 }

@@ -8,10 +8,13 @@
 
 use std::collections::HashMap;
 
-use eframe::egui;
+use eframe::egui::{self, Color32, Sense};
 use editor_core::art::{api_key, meshy, save_key, ArtKind, ArtRequest, ArtState, Job, Stage, ATTACKS, CLIP_CHOICES, EXTRAS};
 use editor_core::Workspace;
 use rustpg2d_engine::refactor::RefKind;
+
+/// A model's points with their colours (a 3D result's turntable).
+type Points = Vec<(gfx::prelude::glam::Vec3, Color32)>;
 
 pub struct ArtPage {
     pub kind: ArtKind,
@@ -30,11 +33,18 @@ pub struct ArtPage {
     pub message: Option<String>,
     /// The results as egui shows them, by job: for which version.
     previews: HashMap<u32, (u32, egui::TextureHandle)>,
+    /// The figure sheets offered to model from (read when the list is first opened), and the
+    /// views of the one picked.
+    figures: Option<Vec<(String, String)>>,
+    from_views: Option<(String, Option<egui::TextureHandle>)>,
+    /// A 3D result turned before it is added: by job, its points (with their colours) for which
+    /// version, and how far it is turned (degrees).
+    turned: HashMap<u32, (u32, Points, f32)>,
 }
 
 impl Default for ArtPage {
     fn default() -> ArtPage {
-        ArtPage { kind: ArtKind::Icon, id: String::new(), description: String::new(), attack: "none".into(), portrait_for: String::new(), female: false, from: String::new(), extras: Vec::new(), confirm: false, message: None, previews: HashMap::new() }
+        ArtPage { kind: ArtKind::Icon, id: String::new(), description: String::new(), attack: "none".into(), portrait_for: String::new(), female: false, from: String::new(), extras: Vec::new(), confirm: false, message: None, previews: HashMap::new(), figures: None, from_views: None, turned: HashMap::new() }
     }
 }
 
@@ -126,6 +136,12 @@ impl ArtPage {
     pub fn status(&self, ws: &Workspace) -> String {
         let cost = ArtState::cost(&self.request(), &ws.art_settings.model);
         let mut out = format!("kind={} id={} cost={cost} left={} key={} jobs={}", self.kind.name(), if self.id.is_empty() { "-" } else { &self.id }, ws.art.budget_left(&ws.art_settings), if has_key() { "yes" } else { "no" }, ws.art.jobs.len());
+        if !self.from.is_empty() {
+            out += &format!(" from={}", self.from);
+        }
+        for (job, (_, points, yaw)) in &self.turned {
+            out += &format!(" turned={job}@{yaw:.0}:{}", points.len());
+        }
         if let Some(m) = &self.message {
             out += &format!(" said={m}");
         }
@@ -147,6 +163,20 @@ impl ArtPage {
             "for" => self.portrait_for = arg(1).to_string(),
             "attack" => self.attack = arg(1).to_string(),
             "extras" => self.extras = arg(1).split(',').filter(|e| !e.is_empty()).map(str::to_string).collect(),
+            "from" => {
+                let sheet = if arg(1) == "-" { "" } else { arg(1) };
+                if !sheet.is_empty() {
+                    ws.art_figure_views(sheet).map_err(|e| format!("{e:#}"))?;
+                }
+                self.from = sheet.to_string();
+            }
+            "turn" => {
+                let (job, deg) = (arg(1).parse::<u32>().map_err(|_| "turn JOB DEGREES")?, arg(2).parse::<f32>().map_err(|_| "turn JOB DEGREES")?);
+                match self.turned.get_mut(&job) {
+                    Some(t) => t.2 = (t.2 + deg).rem_euclid(360.0),
+                    None => return Err(format!("job {job} has no 3D result shown")),
+                }
+            }
             "draw" => {
                 self.draw(ws)?;
             }
@@ -154,7 +184,7 @@ impl ArtPage {
             "add" => {
                 self.apply(ws, arg(1).parse().map_err(|_| "add JOB [ID]")?, Some(arg(2)))?;
             }
-            other => return Err(format!("art {other}: kind, id, describe, for, attack, extras, draw, redo, add")),
+            other => return Err(format!("art {other}: kind, id, describe, for, attack, extras, from, turn, draw, redo, add")),
         }
         Ok(())
     }
@@ -203,11 +233,14 @@ impl ArtPage {
                 if !j.req.description.is_empty() {
                     ui.weak(&j.req.description);
                 }
-                if let Some(t) = j.result.as_ref().and_then(|png| self.preview(ui.ctx(), j, png)) {
-                    let size = t.size_vec2();
-                    let k = (220.0 / size.y).min(420.0 / size.x).min(4.0);
-                    ui.add(egui::Image::new((t.id(), size * k))).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("The result of job {}", j.id)));
-                }
+                ui.horizontal_top(|ui| {
+                    if let Some(t) = j.result.as_ref().and_then(|png| self.preview(ui.ctx(), j, png)) {
+                        let size = t.size_vec2();
+                        let k = (220.0 / size.y).min(420.0 / size.x).min(4.0);
+                        ui.add(egui::Image::new((t.id(), size * k))).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("The result of job {}", j.id)));
+                    }
+                    self.turntable(ui, j);
+                });
                 ui.horizontal(|ui| {
                     if !matches!(j.stage, Stage::Drawing | Stage::Converting) {
                         for p in &j.pictures {
@@ -252,6 +285,56 @@ impl ArtPage {
             }
         }
         open.filter(|(k, id)| ws.project.db.has(*k, id))
+    }
+
+    /// A 3D result seen turned before it is added: its model as a cloud of coloured points,
+    /// dragged round (or turned a quarter with the buttons).
+    fn turntable(&mut self, ui: &mut egui::Ui, j: &Job) {
+        let Some(glb) = ["clips.glb", "rig.glb", "model.glb"].iter().find_map(|n| j.made.files.iter().find(|f| f.0 == *n)).map(|f| &f.1) else { return };
+        if self.turned.get(&j.id).is_none_or(|t| t.0 != j.version) {
+            let yaw = self.turned.get(&j.id).map_or(30.0, |t| t.2);
+            self.turned.insert(j.id, (j.version, model_points(glb), yaw));
+        }
+        let Some((_, points, yaw)) = self.turned.get_mut(&j.id) else { return };
+        if points.is_empty() {
+            return;
+        }
+        ui.vertical(|ui| {
+            let (rect, r) = ui.allocate_exact_size(egui::vec2(220.0, 220.0), Sense::drag());
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("The 3D result of job {}", j.id)));
+            if r.dragged() {
+                *yaw = (*yaw + r.drag_delta().x * 0.8).rem_euclid(360.0);
+            }
+            r.on_hover_cursor(egui::CursorIcon::Grab).on_hover_text("Drag it round to see it from every side");
+            let p = ui.painter_at(rect);
+            p.rect_filled(rect, 4.0, Color32::from_rgb(32, 34, 40));
+            let (s, c) = yaw.to_radians().sin_cos();
+            let turned: Vec<(f32, f32, f32, Color32)> = points.iter().map(|(v, col)| (v.x * c - v.z * s, v.y, v.x * s + v.z * c, *col)).collect();
+            let (mut lo, mut hi) = (egui::vec2(f32::MAX, f32::MAX), egui::vec2(f32::MIN, f32::MIN));
+            for (x, y, _, _) in &turned {
+                lo = lo.min(egui::vec2(*x, *y));
+                hi = hi.max(egui::vec2(*x, *y));
+            }
+            let size = (hi - lo).max(egui::vec2(1e-4, 1e-4));
+            let k = ((rect.width() - 20.0) / size.x).min((rect.height() - 20.0) / size.y);
+            let mid = (lo + hi) / 2.0;
+            let mut order: Vec<usize> = (0..turned.len()).collect();
+            // (The far side first: what is nearer covers it.)
+            order.sort_by(|a, b| turned[*a].2.total_cmp(&turned[*b].2));
+            for i in order {
+                let (x, y, _, col) = turned[i];
+                p.circle_filled(rect.center() + egui::vec2((x - mid.x) * k, -(y - mid.y) * k), 1.6, col);
+            }
+            ui.horizontal(|ui| {
+                if ui.small_button("Turn left").clicked() {
+                    *yaw = (*yaw - 90.0).rem_euclid(360.0);
+                }
+                if ui.small_button("Turn right").clicked() {
+                    *yaw = (*yaw + 90.0).rem_euclid(360.0);
+                }
+                ui.weak(format!("{yaw:.0} deg"));
+            });
+        });
     }
 
     /// The result of a job as a picture egui can show (made again when the job's changed).
@@ -415,6 +498,50 @@ impl ArtPage {
                 ui.checkbox(&mut self.female, "A woman").on_hover_text("The women's sitting clip, and the model is offered to players who choose a woman");
                 ui.end_row();
             }
+            if matches!(self.kind, ArtKind::Model3d | ArtKind::Creature3d) {
+                // The figure to model from: its standing frames are the views Meshy takes,
+                // instead of a turnaround picture it draws first.
+                let l = ui.label("Model it from").on_hover_text("A figure sheet of the project: its frames standing to the front, the left and the back are the views Meshy models from (the picture step is left out). Without one Meshy draws a turnaround picture first.");
+                ui.vertical(|ui| {
+                    egui::ComboBox::from_id_salt("art from")
+                        .selected_text(if self.from.is_empty() { "a picture Meshy draws first".to_string() } else { self.from.clone() })
+                        .width(280.0)
+                        .show_ui(ui, |ui| {
+                            if ui.selectable_label(self.from.is_empty(), "a picture Meshy draws first").clicked() {
+                                self.from.clear();
+                                self.confirm = false;
+                            }
+                            for (id, name) in self.figures.get_or_insert_with(|| ws.art_figure_sheets()).clone() {
+                                if ui.selectable_label(self.from == id, name).clicked() {
+                                    self.from = id;
+                                    self.confirm = false;
+                                }
+                            }
+                        })
+                        .response
+                        .labelled_by(l.id);
+                    if !self.from.is_empty() {
+                        if self.from_views.as_ref().is_none_or(|(s, _)| *s != self.from) {
+                            let views = ws.art_figure_views(&self.from).ok().map(|im| {
+                                let image = egui::ColorImage::from_rgba_unmultiplied([im.w as usize, im.h as usize], &im.px);
+                                ui.ctx().load_texture(format!("art views {}", self.from), image, egui::TextureOptions::NEAREST)
+                            });
+                            self.from_views = Some((self.from.clone(), views));
+                        }
+                        match self.from_views.as_ref().and_then(|v| v.1.clone()) {
+                            Some(t) => {
+                                let size = t.size_vec2();
+                                let k = (96.0 / size.y).min(300.0 / size.x);
+                                ui.add(egui::Image::new((t.id(), size * k))).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The views it is modelled from"));
+                            }
+                            None => {
+                                ui.colored_label(ui.visuals().warn_fg_color, "Its standing frames can't be read.");
+                            }
+                        }
+                    }
+                });
+                ui.end_row();
+            }
             if matches!(self.kind, ArtKind::Model3d | ArtKind::Clips3d) {
                 ui.label("Animations").on_hover_text("3 credits each: a clip from Meshy's animation library under this name");
                 ui.horizontal_wrapped(|ui| {
@@ -465,6 +592,30 @@ impl ArtPage {
     }
 }
 
+/// A model file's points at rest, each with its texture's colour there: the corners and the
+/// middles of its triangles (at most a few thousand). Empty when the file can't be read.
+fn model_points(glb: &[u8]) -> Points {
+    let Ok(m) = rustpg2d_engine::model::Model::load(glb) else { return Vec::new() };
+    let mut pts = Vec::new();
+    m.skin(&m.pose(None, 0.0), &mut pts);
+    let colour = |uv: gfx::prelude::glam::Vec2| -> Color32 {
+        let Some(t) = &m.texture else { return Color32::from_gray(200) };
+        let (x, y) = ((uv.x.rem_euclid(1.0) * t.width as f32) as usize, (uv.y.rem_euclid(1.0) * t.height as f32) as usize);
+        let k = (y.min(t.height as usize - 1) * t.width as usize + x.min(t.width as usize - 1)) * 4;
+        t.bytes.get(k..k + 3).map_or(Color32::from_gray(200), |p| Color32::from_rgb(p[0], p[1], p[2]))
+    };
+    let mut out: Vec<(gfx::prelude::glam::Vec3, Color32)> = Vec::new();
+    let tris = m.indices.as_chunks::<3>().0;
+    let step = (tris.len() / 4000).max(1);
+    for tri in tris.iter().step_by(step) {
+        let (Some(a), Some(b), Some(c)) = (pts.get(tri[0] as usize), pts.get(tri[1] as usize), pts.get(tri[2] as usize)) else { continue };
+        let (Some(va), Some(vb), Some(vc)) = (m.vertices.get(tri[0] as usize), m.vertices.get(tri[1] as usize), m.vertices.get(tri[2] as usize)) else { continue };
+        out.push(((a.0 + b.0 + c.0) / 3.0, colour((va.uv + vb.uv + vc.uv) / 3.0)));
+        out.push((a.0, colour(va.uv)));
+    }
+    out
+}
+
 #[cfg(test)]
 mod ui_tests {
     use super::*;
@@ -495,6 +646,69 @@ mod ui_tests {
 
     // (Nothing here clicks *Draw it*: with a real key on this machine that would spend credits.
     // A job that is finished is put there as Meshy's answer would leave it.)
+    #[test]
+    fn a_figure_sheet_is_picked_to_model_from_and_a_3d_result_turned() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-artpage-figure-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir);
+        // A figure sheet in the character layout: 4 x 8 frames of 16 x 24, each row its colour.
+        let mut im = rustpg2d_engine::imageio::Rgba::new(64, 192);
+        for y in 0..192 {
+            for x in 0..64 {
+                im.set(x, y, [(y / 24 * 30) as u8, 90, 200, 255]);
+            }
+        }
+        std::fs::write(dir.join("sprites/scout_figure.png"), im.encode().unwrap()).unwrap();
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.project.db.sheets.push(rustpg2d_engine::defs::SheetDef { image: "sprites/scout_figure.png".into(), frame_w: 16, frame_h: 24, ..rustpg2d_engine::defs::SheetDef::fresh("scout_figure") });
+        ws.project.db.reindex();
+        ws.history_frame(None);
+        assert!(ws.art_figure_sheets().iter().any(|(id, _)| id == "scout_figure"));
+        assert!(!ws.art_figure_sheets().iter().any(|(id, _)| ws.project.db.sheet(id).is_some_and(|d| d.kind == rustpg2d_engine::defs::SheetKind::Emotions)), "emotions are no figures");
+        let views = ws.art_figure_views("scout_figure").unwrap();
+        assert_eq!((views.w, views.h, views.get(1, 1), views.get(17, 1), views.get(33, 1)), (48, 24, [120, 90, 200, 255], [150, 90, 200, 255], [210, 90, 200, 255]));
+        // A finished prop job with its model file.
+        let glb = std::fs::read(root.join("example_project/models/anvil_3d.glb")).unwrap();
+        let req = ArtRequest { kind: ArtKind::Prop3d, id: "anvil".into(), description: String::new(), attack: "none".into(), portrait_for: String::new(), by_agent: false, female: false, from: String::new(), extras: Vec::new() };
+        let made = Made3d { tasks: Vec::new(), files: vec![("model.glb", glb)] };
+        let job = Job { id: 2, req, model: "nano-banana-2-lite".into(), cost: 33, pictures: vec![Picture { name: "model", task: None, status: "SUCCEEDED".into(), progress: 100, png: None, credits: 30 }], stage: Stage::Done, result: None, frame: (0, 0), applied: None, version: 1, told: true, made };
+        ws.art.jobs.push(Arc::new(Mutex::new(job)));
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1000.0)).build_ui_state(
+            |ui, s: &mut State| {
+                s.ws.history_frame(None);
+                if let Some(open) = s.page.show(ui, &mut s.ws) {
+                    s.opened.push(open);
+                }
+            },
+            State { ws, page: ArtPage::default(), opened: Vec::new() },
+        );
+        h.run();
+        // A 3D character modelled from the figure: its three views shown, no picture step.
+        h.get_by_label("3D character").click();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Model it from").click();
+        h.run();
+        h.get_by_label("scout_figure").click();
+        h.run();
+        h.run();
+        h.get_by_label("The views it is modelled from");
+        assert_eq!(h.state().page.request().pictures(), vec!["model", "rig", "clips"]);
+        assert!(h.state().page.status(&h.state().ws).contains(" from=scout_figure"));
+        // The finished model turned before it is added.
+        h.get_by_label("The 3D result of job 2");
+        h.get_by_label("Turn right").click();
+        h.run();
+        let st = h.state().page.status(&h.state().ws);
+        assert!(st.contains(" turned=2@120:"), "{st}");
+        let s = h.state_mut();
+        s.page.word(&mut s.ws, &["turn".into(), "2".into(), "-30".into()]).unwrap();
+        assert!(h.state().page.status(&h.state().ws).contains(" turned=2@90:"));
+        // (Nothing was drawn: no Draw it clicked.)
+        assert_eq!(h.state().ws.art.jobs.len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn a_workshop_fills_the_form_and_a_finished_job_is_added_to_the_project() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

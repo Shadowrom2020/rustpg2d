@@ -3,22 +3,29 @@
 //! the sources the creator added with what they offer; and the *Share…* window, which writes a
 //! selection of the project as a pack.
 //!
-//! What all of that does is `editor_core::packs`.
+//! What all of that does is `editor_core::packs`. Looking at a pack, installing and updating it
+//! run beside the window (`editor_core::packjob`): the page says the step, can stop a job until
+//! it writes, and stays usable meanwhile.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
+use std::sync::Arc;
 
 use eframe::egui;
+use editor_core::packjob::{Choice, Input, Job, Looked};
 use editor_core::packs::{Preview, SameId};
 use editor_core::Workspace;
 use rustpg2d_engine::library::AssetRef;
-use rustpg2d_engine::packs::{IndexEntry, PackManifest, SourceIndex};
+use rustpg2d_engine::packs::{IndexEntry, Pack, PackManifest, SourceIndex};
+use rustpg2d_engine::project::Project;
 use rustpg2d_engine::refactor::RefKind;
 
 /// A pack that was looked at and waits for *Install*.
 pub struct Pending {
-    pub bytes: Vec<u8>,
+    pub pack: Arc<Pack>,
+    /// Its file's size (0: it was no file, the starter library this editor has).
+    pub size: u64,
     pub preview: Preview,
     /// The index it came from ("" = a file).
     pub source: String,
@@ -29,7 +36,44 @@ pub struct Pending {
     pub delete: Vec<AssetRef>,
 }
 
-/// Something fetched beside the editor (a source's index, a pack's file).
+/// A job on the packs beside the window: a pack looked at (read, maybe downloaded first, and
+/// compared with the library) or installed.
+pub enum Running {
+    /// `source`: the index it comes from ("" = a file).
+    Look { job: Job<Looked>, source: String },
+    Install { job: Job<(Project, String)>, writes: bool },
+}
+
+impl Running {
+    fn progress(&self) -> editor_core::packjob::Progress {
+        match self {
+            Running::Look { job, .. } => job.progress(),
+            Running::Install { job, .. } => job.progress(),
+        }
+    }
+
+    fn what(&self) -> &str {
+        match self {
+            Running::Look { job, .. } => &job.what,
+            Running::Install { job, .. } => &job.what,
+        }
+    }
+
+    fn cancel(&self) {
+        match self {
+            Running::Look { job, .. } => job.cancel(),
+            Running::Install { job, .. } => job.cancel(),
+        }
+    }
+}
+
+/// What a job ended with.
+enum Outcome {
+    Looked(Box<Looked>),
+    Installed(Box<Project>, String),
+}
+
+/// Something fetched beside the editor (a source's index).
 struct Fetch<T> {
     what: String,
     rx: Receiver<Result<T, String>>,
@@ -65,7 +109,10 @@ pub struct PacksPage {
     /// What each source offers, as last read.
     indexes: HashMap<String, Result<SourceIndex, String>>,
     reading: Option<Fetch<SourceIndex>>,
-    getting: Option<(String, Fetch<Vec<u8>>)>,
+    /// A pack being looked at or installed beside the window.
+    pub job: Option<Running>,
+    /// Where the pack whose look just ended came from.
+    looked_from: Option<String>,
     /// What the last install, read or download said.
     pub said: Option<Result<String, String>>,
     /// Packs' preview pictures as egui shows them: by pack id and version ("" = the pack looked at).
@@ -145,13 +192,17 @@ impl PacksPage {
         self.sources = None;
     }
 
-    /// Looks at a pack's bytes: it waits for *Install* then.
-    pub fn look(&mut self, ws: &mut Workspace, bytes: Vec<u8>, source: &str) {
-        match ws.pack_preview(&bytes) {
-            Ok(preview) => {
-                let same = SameId::Keep;
-                (self.pending, self.said) = (Some(Pending { bytes, preview, source: source.to_string(), same, take: Vec::new(), delete: Vec::new() }), None);
-                self.pictures.remove("");
+    /// Looks at a pack beside the window (`what` names it while it is read): it waits for
+    /// *Install* then. `source`: the index it comes from ("" = a file).
+    pub fn look(&mut self, ws: &mut Workspace, input: Input, source: &str, what: &str) {
+        if self.job.is_some() {
+            self.said = Some(Err(format!("{} is being looked at or installed: wait for it, or stop it", self.job.as_ref().map_or("A pack", |j| j.what()))));
+            return;
+        }
+        match ws.look_at_pack(input, what) {
+            Ok(job) => {
+                self.job = Some(Running::Look { job, source: source.to_string() });
+                self.said = None;
             }
             Err(e) => self.said = Some(Err(e)),
         }
@@ -159,9 +210,66 @@ impl PacksPage {
 
     /// A pack file picked or dropped.
     pub fn open_file(&mut self, ws: &mut Workspace, file: &Path) {
-        match std::fs::read(file) {
-            Ok(bytes) => self.look(ws, bytes, ""),
-            Err(e) => self.said = Some(Err(format!("reading {}: {e}", file.display()))),
+        let name = file.file_name().map_or_else(|| file.display().to_string(), |n| n.to_string_lossy().into_owned());
+        self.look(ws, Input::File(file.to_path_buf()), "", &name);
+    }
+
+    /// Whether a pack is being looked at or installed.
+    pub fn busy(&self) -> bool {
+        self.job.is_some()
+    }
+
+    /// A job that is over: what it found or did.
+    fn finish(&mut self, ws: &mut Workspace, done: Running, result: Result<Outcome, String>) {
+        match (done, result) {
+            (_, Ok(Outcome::Looked(l))) => {
+                let (l, source) = (*l, self.looked_from.take().unwrap_or_default());
+                (self.pending, self.said) = (Some(Pending { pack: l.pack, size: l.size, preview: l.preview, source, same: SameId::Keep, take: Vec::new(), delete: Vec::new() }), None);
+                self.pictures.remove("");
+            }
+            (_, Ok(Outcome::Installed(lib, said))) => {
+                ws.library_changed(*lib, &said);
+                self.project = None;
+                self.said = Some(Ok(said));
+                toast(&self.said);
+            }
+            (Running::Install { writes, .. }, Err(e)) => {
+                // (It stopped while writing: the library is read again as its files are now.)
+                if writes {
+                    ws.lib.lib = ws.lib.lib.as_ref().and_then(|l| Project::load(&l.root).ok());
+                    ws.lib.tex_dirty = true;
+                }
+                self.said = Some(Err(e));
+                toast(&self.said);
+            }
+            (_, Err(e)) => self.said = Some(Err(e)),
+        }
+    }
+
+    /// Once a frame: takes what a job found or did when it is over.
+    pub fn poll(&mut self, ws: &mut Workspace) {
+        let Some(running) = self.job.as_mut() else { return };
+        let (result, from) = match running {
+            Running::Look { job, source } => (job.take().map(|r| r.map(|l| Outcome::Looked(Box::new(l)))), Some(source.clone())),
+            Running::Install { job, writes } => {
+                *writes |= job.progress().writing;
+                (job.take().map(|r| r.map(|(lib, said)| Outcome::Installed(Box::new(lib), said))), None)
+            }
+        };
+        if let Some(result) = result {
+            self.looked_from = from;
+            let done = self.job.take().expect("checked above");
+            self.finish(ws, done, result);
+        }
+    }
+
+    /// Waits for the job there is (scripts, tests).
+    pub fn wait(&mut self, ws: &mut Workspace) {
+        while self.job.is_some() {
+            self.poll(ws);
+            if self.job.is_some() {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
         }
     }
 
@@ -170,16 +278,26 @@ impl PacksPage {
         file.extension().and_then(|e| e.to_str()).is_some_and(|e| ["r2dpack", "r2dplugin", "r2dlib"].contains(&e.to_lowercase().as_str()))
     }
 
-    /// Installs the pack that waits.
+    /// Installs the pack that waits, beside the window.
     pub fn install(&mut self, ws: &mut Workspace) {
+        if self.job.is_some() {
+            return;
+        }
         let Some(p) = self.pending.take() else { return };
         self.project = None;
         // (An update goes asset by asset, with what was ticked; a copy beside is the old way.)
-        self.said = Some(if p.preview.update.is_some() && p.same != SameId::Copy { ws.update_pack(&p.bytes, &p.take, &p.delete, &p.source) } else { ws.install_pack(&p.bytes, p.same, &p.source) });
-        toast(&self.said);
+        let choice = if p.preview.update.is_some() && p.same != SameId::Copy { Choice::Update { take: p.take, delete: p.delete } } else { Choice::Install(p.same) };
+        match ws.install_pack_job(p.pack, choice, &p.source) {
+            Ok(job) => self.job = Some(Running::Install { job, writes: false }),
+            Err(e) => {
+                self.said = Some(Err(e));
+                toast(&self.said);
+            }
+        }
     }
 
-    /// The script's line: `installed=N sources=N pending=TITLE VERSION new/same/differing|- said=…`.
+    /// The script's line: `installed=N sources=N pending=TITLE VERSION new/same/differing|-
+    /// job=WHAT:STEP[:writing]|- said=…`.
     pub fn status(&mut self, ws: &mut Workspace) -> String {
         let pending = self.pending.as_ref().map_or("-".to_string(), |p| format!("{} {} {}/{}/{} {:?}", p.preview.manifest.title.replace(' ', "_"), p.preview.manifest.version, p.preview.new.len(), p.preview.same.len(), p.preview.differing.len(), p.same));
         let said = match &self.said {
@@ -187,10 +305,16 @@ impl PacksPage {
             Some(Ok(m)) => m.chars().take(90).collect(),
             Some(Err(e)) => format!("failed: {}", e.chars().take(120).collect::<String>()),
         };
-        format!("installed={} sources={} pending={pending} said={said}", ws.installed_packs().len(), self.sources().len(), )
+        let job = self.job.as_ref().map_or("-".to_string(), |j| {
+            let p = j.progress();
+            format!("{}:{}{}", j.what().replace(' ', "_"), p.step.replace(' ', "_"), if p.writing { ":writing" } else { "" })
+        });
+        format!("installed={} sources={} pending={pending} job={job} said={said}", ws.installed_packs().len(), self.sources().len())
     }
 
-    /// The script's words: `file PATH` (a pack file looked at), `same keep|replace|copy`,
+    /// The script's words: `file PATH` (a pack file looked at, beside the window), `starter`
+    /// (the starter library this editor has, looked at), `wait` (until that is done; also
+    /// after `install`), `stop` (the job, before it writes), `same keep|replace|copy`,
     /// `take KIND ID` / `delete KIND ID` (an update: the pack's version of what was changed
     /// here; what the pack no longer has), `install`, `cancel`, `add ADDRESS` (a source),
     /// `remove ADDRESS`, `project` (the project's assets older than the library's packs) /
@@ -202,9 +326,11 @@ impl PacksPage {
             "file" => self.open_file(ws, Path::new(&args[1..].join(" "))),
             // (*Take the one this editor has*: the starter library looked at as a pack.)
             "starter" => {
-                let bytes = editor_core::starter::as_file().ok_or("no starter library was found")?.map_err(|e| format!("{e:#}"))?;
-                self.look(ws, bytes, "");
+                editor_core::starter::found().ok_or("no starter library was found")?;
+                self.look(ws, Input::Starter, "", "the starter library");
             }
+            "wait" => self.wait(ws),
+            "stop" => self.job.as_ref().ok_or("nothing is being done")?.cancel(),
             "same" => {
                 let same = match arg(1) {
                     "keep" => SameId::Keep,
@@ -259,7 +385,7 @@ impl PacksPage {
                 self.add_source_at(&address);
             }
             "remove" => self.remove_source_at(arg(1)),
-            other => return Err(format!("packs {other}: file, same, install, cancel, add, remove")),
+            other => return Err(format!("packs {other}: file, starter, wait, stop, same, take, delete, install, cancel, project, add, remove")),
         }
         Ok(())
     }
@@ -270,13 +396,8 @@ impl PacksPage {
             self.indexes.insert(r.0, r.1);
             self.reading = None;
         }
-        if let Some((source, r)) = self.getting.as_ref().and_then(|(s, f)| f.poll().map(|r| (s.clone(), r))) {
-            self.getting = None;
-            match r {
-                Ok(bytes) => self.look(ws, bytes, &source),
-                Err(e) => self.said = Some(Err(e)),
-            }
-        }
+        self.poll(ws);
+        self.job_ui(ui);
         match &self.said {
             Some(Ok(m)) => {
                 ui.colored_label(crate::prefs::ok_color(ui), m.as_str());
@@ -309,20 +430,21 @@ impl PacksPage {
             ui.group(|ui| {
                 ui.label(egui::RichText::new("The starter library").strong());
                 ui.weak("Characters, props, items, ground, sounds and music to start from. Installed as a pack, it is listed here and kept up to date like any other; what you changed of it stays yours.");
-                let busy = self.getting.is_some();
+                let busy = self.job.is_some();
                 ui.horizontal(|ui| {
-                    if let Some(found) = editor_core::starter::current() {
-                        if ui.add_enabled(!busy, egui::Button::new(format!("Take the one this editor has ({})", found.describe()))).on_hover_text("Shown first, as every pack: what it would add and update").clicked() {
-                            self.getting = Some((String::new(), Fetch::start(ui.ctx(), "the starter library".into(), || editor_core::starter::as_file().unwrap_or_else(|| Err(anyhow::anyhow!("no starter library was found"))).map_err(|e| format!("{e:#}")))));
+                    if let Some((source, version)) = editor_core::starter::found() {
+                        if ui.add_enabled(!busy, egui::Button::new(format!("Take the one this editor has ({version} {})", source.word()))).on_hover_text("Shown first, as every pack: what it would add and update").clicked() {
+                            self.look(ws, Input::Starter, "", "the starter library");
                         }
                     }
                     if ui.add_enabled(!busy, egui::Button::new("Download it")).on_hover_text(format!("The starter library of R(ust)PG2D {} from its release, checked against the release's SHA256SUMS; shown before anything is installed", env!("CARGO_PKG_VERSION"))).clicked() {
-                        self.getting = Some(("the R(ust)PG2D release".into(), Fetch::start(ui.ctx(), "the starter library".into(), || editor_core::starter::fetch().map_err(|e| format!("{e:#}")))));
+                        self.look(ws, Input::Fetch(Box::new(|p| editor_core::starter::fetch(p).map_err(|e| format!("{e:#}")))), "the R(ust)PG2D release", "the starter library");
                     }
                 });
             });
         }
         let mut forget = None;
+        let mut starter_update = false;
         for p in &installed {
             let key = format!("{} {}", p.manifest.id, p.manifest.version);
             if !self.pictures.contains_key(&key) {
@@ -346,9 +468,9 @@ impl PacksPage {
                     };
                     ui.weak(format!("{}{}{from}", editor_core::words::count_of(p.assets.len(), "asset"), if p.plugins.is_empty() { String::new() } else { format!(" · plugins: {}", p.plugins.join(", ")) }));
                     // The starter library: the editor's own newer one is offered as its update.
-                    if let Some(found) = editor_core::starter::current().filter(|f| p.manifest.id == rustpg2d_engine::packs::STARTER_ID && (p.manifest.version.is_empty() || rustpg2d_engine::packs::compare_versions(&f.pack.version, &p.manifest.version) == std::cmp::Ordering::Greater)) {
-                        if ui.add_enabled(self.getting.is_none(), egui::Button::new(format!("Update to {} (this editor has it)", found.pack.version))).on_hover_text("Shown first, as every update: what it adds and updates; what you changed stays yours unless you tick it").clicked() {
-                            self.getting = Some((editor_core::packs::CAME_WITH_EDITOR.into(), Fetch::start(ui.ctx(), "the starter library".into(), || editor_core::starter::as_file().unwrap_or_else(|| Err(anyhow::anyhow!("no starter library was found"))).map_err(|e| format!("{e:#}")))));
+                    if let Some((_, version)) = editor_core::starter::found().filter(|(_, v)| p.manifest.id == rustpg2d_engine::packs::STARTER_ID && (p.manifest.version.is_empty() || rustpg2d_engine::packs::compare_versions(v, &p.manifest.version) == std::cmp::Ordering::Greater)) {
+                        if ui.add_enabled(self.job.is_none(), egui::Button::new(format!("Update to {version} (this editor has it)"))).on_hover_text("Shown first, as every update: what it adds and updates; what you changed stays yours unless you tick it").clicked() {
+                            starter_update = true;
                         }
                     }
                     if ui.small_button("Forget").on_hover_text("Takes the pack off this list. What it brought stays in the library: projects may use it.").clicked() {
@@ -360,8 +482,42 @@ impl PacksPage {
         if let Some(id) = forget {
             self.said = Some(ws.forget_pack(&id).map(|()| format!("Forgot the pack {id}")));
         }
+        if starter_update {
+            self.look(ws, Input::Starter, editor_core::packs::CAME_WITH_EDITOR, "the starter library");
+        }
         ui.add_space(6.0);
-        self.sources_ui(ui, &installed);
+        let get = self.sources_ui(ui, &installed);
+        if let Some((source, entry)) = get {
+            let (address, title) = (source.clone(), entry.manifest.title.clone());
+            self.look(ws, Input::Fetch(Box::new(move |_| editor_core::packs::download(&entry, &address))), &source, &title);
+        }
+    }
+
+    /// The job beside the window: its step, a download's progress, *Stop* until it writes.
+    fn job_ui(&mut self, ui: &mut egui::Ui) {
+        let Some(job) = &self.job else { return };
+        let p = job.progress();
+        let mut stop = false;
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                let step = if p.step.is_empty() { "Starting" } else { p.step.as_str() };
+                ui.label(format!("{}: {step}…", job.what()));
+                if p.bytes.0 > 0 {
+                    ui.weak(if p.bytes.1 > 0 { format!("{} of {}", size_text(p.bytes.0), size_text(p.bytes.1)) } else { size_text(p.bytes.0) });
+                }
+                let tip = if p.writing { "It writes into the library now: it finishes, so nothing is left half-written" } else { "Stops it before its next step: nothing is changed" };
+                stop = ui.add_enabled(!p.writing && !matches!(job, Running::Look { job, .. } if job.cancelled()), egui::Button::new("Stop")).on_hover_text(tip).on_disabled_hover_text(tip).clicked();
+            });
+            if p.bytes.1 > 0 {
+                ui.add(egui::ProgressBar::new(p.bytes.0 as f32 / p.bytes.1 as f32).desired_width(320.0));
+            }
+        });
+        if stop {
+            job.cancel();
+        }
+        // (The thread says nothing to the window: it is looked at again shortly.)
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
     }
 
     /// The project's assets that came from a pack as an older version than the library has now.
@@ -418,6 +574,7 @@ impl PacksPage {
 
     /// The pack that was looked at: what it is and what installing it does.
     fn pending_ui(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) {
+        let busy = self.job.is_some();
         let Some(p) = self.pending.as_mut() else { return };
         let (mut install, mut cancel) = (false, false);
         let m = &p.preview.manifest;
@@ -457,12 +614,16 @@ impl PacksPage {
                 Some(u) => {
                     match &p.preview.installed {
                         Some(v) if *v == m.version => ui.label(format!("Version {v} is installed already.")),
+                        Some(v) if v.is_empty() => ui.label(format!("An earlier version is installed: this is {}.", m.version)),
                         Some(v) => ui.label(format!("Version {v} is installed: this is {}.", m.version)),
                         // (The starter library, until now part of every library without being a pack.)
+                        None if p.preview.same.is_empty() && p.preview.differing.is_empty() => ui.label("Your library has none of it yet. Installed as a pack, it is kept up to date like the others."),
                         None => ui.label("Your library has what it had of this already. Installed as a pack, it is kept up to date like the others."),
                     };
-                    if u.is_empty() && p.preview.installed.is_some() {
+                    if u.is_empty() && p.preview.installed.as_deref() == Some(m.version.as_str()) {
                         ui.weak("Your library has everything of it as it is: there is nothing to do.");
+                    } else if u.is_empty() && p.preview.installed.is_some() {
+                        ui.weak("Your library has everything of it as it is: updating only notes the new version.");
                     } else if u.is_empty() {
                         ui.weak("Everything of it is there as it is: installing only puts it on the list.");
                     }
@@ -539,10 +700,13 @@ impl PacksPage {
                 ui.colored_label(ui.visuals().error_fg_color, format!("It needs {}: install that first.", p.preview.missing.iter().map(|n| if n.version.is_empty() { n.id.clone() } else { format!("{} {} or newer", n.id, n.version) }).collect::<Vec<_>>().join(" and ")));
             }
             ui.horizontal(|ui| {
-                let nothing = p.preview.installed.is_some() && p.preview.update.as_ref().is_some_and(|u| u.is_empty());
-                install = ui.add_enabled(p.preview.missing.is_empty() && !nothing, egui::Button::new(egui::RichText::new(if p.preview.installed.is_some() { "Update it" } else { "Install it" }).strong())).clicked();
+                // (The same version, as it is: nothing to do. Another version as it is: its number is noted.)
+                let nothing = p.preview.installed.as_deref() == Some(p.preview.manifest.version.as_str()) && p.preview.update.as_ref().is_some_and(|u| u.is_empty());
+                install = ui.add_enabled(p.preview.missing.is_empty() && !nothing && !busy, egui::Button::new(egui::RichText::new(if p.preview.installed.is_some() { "Update it" } else { "Install it" }).strong())).clicked();
                 cancel = ui.button("Not now").clicked();
-                ui.weak(size_text(p.bytes.len() as u64));
+                if p.size > 0 {
+                    ui.weak(size_text(p.size));
+                }
             });
         });
         ui.add_space(6.0);
@@ -554,11 +718,11 @@ impl PacksPage {
     }
 
     /// The sources: each with what it offers, read when asked.
-    fn sources_ui(&mut self, ui: &mut egui::Ui, installed: &[editor_core::packs::Installed]) {
+    fn sources_ui(&mut self, ui: &mut egui::Ui, installed: &[editor_core::packs::Installed]) -> Option<(String, IndexEntry)> {
         ui.strong("Sources");
         ui.weak("A source is a place packs are offered at: a web address of an index.ron, or a folder with one (what Share… writes). Downloads are checked against the size and SHA-256 its index names.");
         let sources = self.sources().clone();
-        let busy = self.reading.is_some() || self.getting.is_some();
+        let busy = self.reading.is_some() || self.job.is_some();
         let (mut read, mut remove, mut get): (Option<String>, Option<String>, Option<(String, IndexEntry)>) = (None, None, None);
         for source in &sources {
             ui.group(|ui| {
@@ -592,10 +756,10 @@ impl PacksPage {
                             ui.weak("It offers nothing this editor can use.");
                         }
                         for e in offered {
-                            ui.horizontal(|ui| {
+                            // (Its button before the long list of what it holds: in view at any width.)
+                            ui.horizontal_wrapped(|ui| {
                                 let have = installed.iter().find(|p| p.manifest.id == e.manifest.id).map(|p| p.manifest.version.clone());
                                 ui.label(&e.manifest.title);
-                                ui.weak(format!("{} · {} · {}", byline(&e.manifest), if e.holds.is_empty() { "?".to_string() } else { e.holds.join(", ") }, size_text(e.size)));
                                 let (label, tip) = match &have {
                                     Some(v) if *v == e.manifest.version => ("Installed", "This version is installed: look at it again"),
                                     Some(_) => ("Update…", "A newer version than the one installed: downloaded, checked, and shown before anything changes"),
@@ -607,6 +771,7 @@ impl PacksPage {
                                 if ui.add_enabled(!busy, egui::Button::new(label)).on_hover_text(tip).clicked() {
                                     get = Some((source.clone(), e.clone()));
                                 }
+                                ui.weak(format!("{} · {} · {}", byline(&e.manifest), if e.holds.is_empty() { "?".to_string() } else { e.holds.join(", ") }, size_text(e.size)));
                             });
                         }
                     }
@@ -626,12 +791,6 @@ impl PacksPage {
                 self.add_source = folder.display().to_string();
             }
         });
-        if let Some((_, f)) = &self.getting {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(format!("Downloading {}…", f.what));
-            });
-        }
         if let Some(source) = remove {
             self.remove_source_at(&source);
             self.indexes.remove(&source);
@@ -640,10 +799,7 @@ impl PacksPage {
             let address = source.clone();
             self.reading = Some(Fetch::start(ui.ctx(), source, move || editor_core::packs::read_index(&address)));
         }
-        if let Some((source, entry)) = get {
-            let (address, title) = (source.clone(), entry.manifest.title.clone());
-            self.getting = Some((source, Fetch::start(ui.ctx(), title, move || editor_core::packs::download(&entry, &address))));
-        }
+        get
     }
 }
 
@@ -1005,6 +1161,13 @@ mod ui_tests {
         (ws, dir)
     }
 
+    /// Until the job beside the window is done, and a frame after it.
+    fn settle(h: &mut Harness<'_, State>) {
+        let s = h.state_mut();
+        s.page.wait(&mut s.ws);
+        h.run();
+    }
+
     #[test]
     fn a_selection_is_shared_in_the_window_and_the_pack_looked_at_and_installed() {
         let (ws, dir) = scratch("share");
@@ -1050,6 +1213,7 @@ mod ui_tests {
         {
             let s = h.state_mut();
             s.page.open_file(&mut s.ws, &file);
+            s.page.wait(&mut s.ws);
         }
         h.run();
         h.get_by_label("Sea chests");
@@ -1058,7 +1222,9 @@ mod ui_tests {
         assert!(h.state().ws.lib.lib.as_ref().unwrap().db.prop("chest").is_none(), "nothing is installed yet");
         h.get_by_label("Install it").click();
         h.run();
-        h.run();
+        // (It installs beside the window: the page says so until it is done.)
+        assert!(h.state().page.busy());
+        settle(&mut h);
         let s = h.state();
         assert!(s.ws.lib.lib.as_ref().unwrap().db.prop("chest").is_some() && s.page.pending.is_none());
         assert!(h.query_all_by_label_contains("Installed Sea chests 1.0").next().is_some());
@@ -1066,6 +1232,7 @@ mod ui_tests {
         {
             let s = h.state_mut();
             s.page.open_file(&mut s.ws, &file);
+            s.page.wait(&mut s.ws);
         }
         h.run();
         assert!(h.query_all_by_label_contains("Version 1.0 is installed already").next().is_some());
@@ -1089,6 +1256,7 @@ mod ui_tests {
         {
             let s = h.state_mut();
             s.page.open_file(&mut s.ws, &v2);
+            s.page.wait(&mut s.ws);
         }
         h.run();
         assert!(h.query_all_by_label_contains("Version 1.0 is installed: this is 1.1.").next().is_some());
@@ -1097,7 +1265,7 @@ mod ui_tests {
         h.run();
         h.get_by_label("Update it").click();
         h.run();
-        h.run();
+        settle(&mut h);
         assert_eq!(h.state().ws.lib.lib.as_ref().unwrap().db.prop("chest").unwrap().name, "Sea chest");
         assert!(h.query_all_by_label_contains("Updated Sea chests from 1.0 to 1.1").next().is_some());
         // What is no pack says so.
@@ -1105,6 +1273,7 @@ mod ui_tests {
         {
             let s = h.state_mut();
             s.page.open_file(&mut s.ws, &dir.join("notes.r2dpack"));
+            s.page.wait(&mut s.ws);
         }
         assert!(h.state().page.said.as_ref().is_some_and(|r| r.is_err()) && PacksPage::takes(Path::new("a.R2DPACK")) && !PacksPage::takes(Path::new("a.png")));
         let _ = std::fs::remove_dir_all(dir);
@@ -1173,9 +1342,12 @@ mod ui_tests {
             let s = h.state_mut();
             let v1 = s.ws.share_pack(&PackManifest { version: "1.0".into(), ..PackManifest::new("Things") }, &[prop("chest")], &[], Vec::new(), &out).unwrap();
             s.page.open_file(&mut s.ws, &v1);
+            s.page.wait(&mut s.ws);
             s.page.install(&mut s.ws);
+            s.page.wait(&mut s.ws);
             let v2 = s.ws.share_pack(&PackManifest { version: "1.1".into(), ..PackManifest::new("Things") }, &[prop("barrel")], &[], Vec::new(), &out).unwrap();
             s.page.open_file(&mut s.ws, &v2);
+            s.page.wait(&mut s.ws);
             (v1, v2)
         };
         assert!(v1.is_file() && v2.is_file());
@@ -1193,6 +1365,7 @@ mod ui_tests {
         h.run();
         h.get_by_label("Update it").click();
         h.run();
+        settle(&mut h);
         let s = h.state();
         let lib = &s.ws.lib.lib.as_ref().unwrap().db;
         assert!(lib.prop("chest").is_none() && lib.sheet("chest_picture").is_none(), "{:?}", s.page.said);

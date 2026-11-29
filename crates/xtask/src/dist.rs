@@ -4,8 +4,9 @@
 //! - macOS: `macos/R(ust)PG2D.app` (needs the macOS build), unsigned and not zipped: CI's macOS job
 //!   signs it with `codesign` and zips it as `rustpg2d-X.Y.Z-macos.zip` (`macos/macos-app.tar`
 //!   carries it there with its file modes);
-//! - `rustpg2d-starter-library-X.Y.Z.r2dlib`: the starter asset library (`engine::starter_pack`),
-//!   which the editors download or load from a file;
+//! - `rustpg2d-starter-library-X.Y.Z.r2dpack`: the starter asset library as a pack
+//!   (`engine::packs::starter_from_dir`, id `rustpg2d.starter`), which the editors download or
+//!   load from a file (0.35 wrote it as a `.r2dlib` file of its own);
 //! - `index.ron`: the index of a source of packs (`engine::packs::SourceIndex`) naming the starter
 //!   library with its size and SHA-256: the release's download folder is the editors' official
 //!   source (`editor_core::packs::official_source`);
@@ -263,23 +264,24 @@ pub fn dist(args: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// `xtask starter-pack [DIR]` (also part of `dist`): writes the starter asset library file of
-/// this version (`rustpg2d-starter-library-X.Y.Z.r2dlib`) into `DIR` (default `dist/`).
+/// `xtask starter-pack [DIR]` (also part of `dist`): writes the starter asset library of this
+/// version as a pack (`rustpg2d-starter-library-X.Y.Z.r2dpack`) into `DIR` (default `dist/`).
 pub fn starter_pack(out: Option<&Path>) -> Result<PathBuf> {
     let root = root();
     let version = workspace_version(&read(&root.join("Cargo.toml"))?)?;
     let out = out.map_or_else(|| root.join("dist"), Path::to_path_buf);
     std::fs::create_dir_all(&out)?;
-    let starter = rustpg2d_engine::starter_pack::StarterPack::from_dir(&root.join("assets/starter_library"), &root.join("assets/starter_history.ron"), &version)?;
-    let file = out.join(rustpg2d_engine::starter_pack::file_name(&version));
+    let starter = rustpg2d_engine::packs::starter_from_dir(&root.join("assets/starter_library"), &root.join("assets/starter_history.ron"), &version)?;
+    let file = out.join(rustpg2d_engine::packs::starter_file_name(&version));
     std::fs::write(&file, starter.to_bytes()?).with_context(|| format!("writing {}", file.display()))?;
-    println!("{} ({} files, {:.1} MB)", file.display(), starter.files.len(), std::fs::metadata(&file)?.len() as f64 / 1_048_576.0);
+    let assets = rustpg2d_engine::library::all_assets(&starter.assets.db).len();
+    println!("{} ({assets} assets, {} files, {} plugins, {:.1} MB)", file.display(), starter.assets.files.len(), starter.plugins.len(), std::fs::metadata(&file)?.len() as f64 / 1_048_576.0);
     Ok(file)
 }
 
-/// Writes `index.ron` beside the starter library file `pack_file`: the index of a source of
-/// packs (`engine::packs::SourceIndex`) whose one entry is that file, with its manifest (as
-/// the editors read the file as a pack), size, SHA-256 and what it holds. Uploaded with the
+/// Writes `index.ron` beside the starter library's pack `pack_file`: the index of a source of
+/// packs (`engine::packs::SourceIndex`) whose one entry is that file, with its manifest, size,
+/// SHA-256 and what it holds. Uploaded with the
 /// release, it makes the release's download folder the editors' official source.
 pub fn starter_index(pack_file: &Path) -> Result<PathBuf> {
     use rustpg2d_engine::packs::{IndexEntry, Pack, SourceIndex, INDEX_FILE};

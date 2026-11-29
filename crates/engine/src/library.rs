@@ -956,81 +956,30 @@ pub fn library_dir() -> PathBuf {
     data.join("rustpg2d/library")
 }
 
-/// The files of a library folder embedded in a program: paths relative to the folder (`/`
-/// separators) and contents. The editor embeds its starter library this way
-/// (`assets/starter_library`).
+/// The files of a library folder: paths relative to the folder (`/` separators) and contents
+/// (a starter library's folder read as a pack, `starter_update::starter_bundle`).
 pub type LibraryFiles<'a> = [(&'a str, &'a [u8])];
 
-/// Opens the library at `dir`, creating it (filled with the `starter` library's assets) if
-/// needed. A changed starter set (a newer editor) adds the assets the library doesn't have yet
-/// and leaves [`crate::starter_update::PENDING_FILE`]: changed assets wait for the creator's update.
-pub fn open_library(dir: &Path, starter: Option<&LibraryFiles>) -> Result<Project> {
-    let stamp_file = dir.join(STARTER_STAMP);
-    // The stamp includes how starter sets are applied, so libraries get a changed rule once.
-    let stamp = starter.map(|f| format!("{STARTER_RULES}:{:016x}", files_hash(f)));
+/// Opens the library at `dir`, creating it (empty) if needed. Nothing comes into it by itself:
+/// the editor installs the starter library into a new one as a pack (`editor_core::starter`),
+/// and every pack's new and changed assets come as an update the creator sees.
+pub fn open_library(dir: &Path) -> Result<Project> {
     if !dir.join("project.ron").exists() {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
-        let bundle = starter.map(Bundle::from_files).transpose().context("reading the starter assets")?;
-        let mut lib = Project { root: dir.to_path_buf(), config: ProjectConfig::new("Asset library"), db: Database::default() };
-        if let Some(b) = bundle {
-            b.merge_into(&mut lib.db, dir)?;
-        }
+        let lib = Project { root: dir.to_path_buf(), config: ProjectConfig::new("Asset library"), db: Database::default() };
         lib.save_config()?;
         lib.save_defs()?;
-        if let Some(f) = starter {
-            crate::plugins::sync_from_files(f, dir)?;
-        }
-        if let Some(s) = &stamp {
-            std::fs::write(&stamp_file, s)?;
-        }
     }
     // (A library of a version before 0.35 is refused, as projects are: 0.35 converts it.)
     crate::project::refuse_before_035(dir).with_context(|| format!("the asset library {}", dir.display()))?;
-    let mut lib = Project::load(dir)?;
-    // A newer starter set (new editor version): add the assets the library doesn't have yet.
-    if let (Some(files), Some(s)) = (starter, &stamp) {
-        if std::fs::read_to_string(&stamp_file).ok().as_deref() != Some(s.as_str()) {
-            let b = Bundle::from_files(files).context("reading the starter assets")?;
-            let report = b.add_missing(&mut lib.db, dir)?;
-            if !report.added.is_empty() || !report.upgraded.is_empty() {
-                lib.save_defs()?;
-            }
-            // Plugins it lacks, and newer versions of the starter's plugins.
-            crate::plugins::sync_from_files(files, dir)?;
-            std::fs::write(&stamp_file, s)?;
-            // Changed assets need the creator's *Update asset library* (the editor offers it).
-            std::fs::write(dir.join(crate::starter_update::PENDING_FILE), s)?;
-        }
-    }
-    Ok(lib)
+    Project::load(dir)
 }
 
-/// File in the library recording which starter set was last applied.
-const STARTER_STAMP: &str = "starter.stamp";
-/// Version of the rules for applying starter sets (2: images that only grew are upgraded;
-/// 4: bodies get the playable flag; 5: tilesets get their auto-tiling terrains; 6: the terrain
-/// sheet is 16 columns wide with a 47-tile set per terrain — not an extension of the old
-/// sheet, so existing libraries keep their art until they are rebuilt; 7: an image of the
-/// same size that only fills empty cells is an upgrade too, and the new tiles bring their
-/// solid / ladder / light / animation flags; 8: tilesets and props get the low flags; 9: a
-/// changed starter set also leaves `starter.pending`, so the editor offers *Update asset library*;
-/// 10: files the library's assets use but lacks are added (0.18.0 left items' 3D models out);
-/// 11: painted maps (tilesets and tile structures converted, materials and decorations);
-/// 12: the starter's plugins (`plugins/<id>`) are copied, newer versions replace older ones.
-const STARTER_RULES: u32 = 12;
-
-/// 64-bit FNV-1a hash of every path and content (a cheap fingerprint of the starter set that
-/// only changes when the files do).
-fn files_hash(files: &LibraryFiles) -> u64 {
-    let mut sorted: Vec<&(&str, &[u8])> = files.iter().collect();
-    sorted.sort_by_key(|(p, _)| *p);
-    let step = |h: u64, b: &u8| (h ^ *b as u64).wrapping_mul(0x100000001b3);
-    sorted.iter().fold(0xcbf29ce484222325u64, |h, (p, b)| {
-        let h = p.as_bytes().iter().chain(&[0u8]).fold(h, step);
-        let h = (b.len() as u64).to_le_bytes().iter().fold(h, step);
-        b.iter().fold(h, step)
-    })
-}
+/// The mark of a library an editor before 0.36 filled: until then the starter library's new
+/// assets came into a library by themselves whenever the editor's starter set changed, and this
+/// file named the set last applied. Such a library is recognised as having the starter pack
+/// installed (`editor_core::packs::record_starter`); nothing writes the file any more.
+pub const OLD_STARTER_STAMP: &str = "starter.stamp";
 
 /// Adds a bundle to the library and saves it.
 pub fn add_to_library(lib: &mut Project, bundle: Bundle) -> Result<MergeReport> {
@@ -1327,7 +1276,17 @@ mod tests {
         let pack = Bundle::collect(&db, &root, 32, "starter", &all_assets(&db)).unwrap().to_files().unwrap();
         let dir = tmp("lib");
         let _ = std::fs::remove_dir_all(&dir);
-        let mut lib = open_library(&dir, Some(&borrowed(&pack))).unwrap();
+        // A new library is empty: nothing comes into it by itself (the editor installs the
+        // starter library into it as a pack, whose assets come in as add_missing brings them).
+        assert!(open_library(&dir).unwrap().db.items.is_empty());
+        assert!(!dir.join(OLD_STARTER_STAMP).exists());
+        let fill = |files: &[(String, Vec<u8>)]| -> Project {
+            let mut lib = open_library(&dir).unwrap();
+            Bundle::from_files(&borrowed(files)).unwrap().add_missing(&mut lib.db, &dir).unwrap();
+            lib.save_defs().unwrap();
+            Project::load(&dir).unwrap()
+        };
+        let mut lib = fill(&pack);
         assert_eq!(lib.config.tile_size, 32);
         assert_eq!(lib.db.items.len(), 2);
         // The sheet is still used by the items.
@@ -1338,7 +1297,7 @@ mod tests {
         db2.sheets.push(SheetDef { id: "extra".into(), image: "sprites/extra.png".into(), frame_w: 16, frame_h: 16, ..Default::default() });
         std::fs::write(root.join("sprites/extra.png"), png(16, 16, [1, 2, 3, 255])).unwrap();
         let pack2 = Bundle::collect(&db2, &root, 32, "starter", &all_assets(&db2)).unwrap().to_files().unwrap();
-        let lib = open_library(&dir, Some(&borrowed(&pack2))).unwrap();
+        let lib = fill(&pack2);
         assert!(lib.db.sheet("extra").is_some(), "new sheet added");
         // A newer set whose "items" image only grew (frames added on the right) upgrades it;
         // one that changed existing pixels doesn't.
@@ -1354,7 +1313,7 @@ mod tests {
         let mut db3 = Database { sheets: lib.db.sheets.iter().filter(|s| s.id == "items").cloned().collect(), items: lib.db.items.clone(), ..Default::default() };
         db3.items.push(ItemDef { id: "gem".into(), icon: SpriteRef::new("items", 3), ..db3.items[0].clone() });
         let pack3 = Bundle::collect(&db3, &src3, 32, "starter", &all_assets(&db3)).unwrap().to_files().unwrap();
-        let lib3 = open_library(&dir, Some(&borrowed(&pack3))).unwrap();
+        let lib3 = fill(&pack3);
         assert_eq!(Rgba::decode(&std::fs::read(dir.join("sprites/items.png")).unwrap()).unwrap().w, old.w * 2, "extended image upgraded");
         assert!(lib3.db.item("gem").is_some());
         assert!(extends(&old.encode().unwrap(), &wider.encode().unwrap()));

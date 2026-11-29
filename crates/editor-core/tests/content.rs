@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 
 use rustpg2d_engine::library::{self, kind_label, Bundle};
 use rustpg2d_engine::project::Project;
-use rustpg2d_engine::starter_pack::StarterPack;
 
 /// The repository's root.
 fn repo() -> PathBuf {
@@ -20,8 +19,8 @@ fn repo() -> PathBuf {
 /// tests are about the repository's files.)
 fn starter() -> Bundle {
     let repo = repo();
-    let pack = StarterPack::from_dir(&repo.join(rustpg2d_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
-    Bundle::from_files(&pack.library_files()).unwrap()
+    let pack = rustpg2d_engine::packs::starter_from_dir(&repo.join(rustpg2d_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
+    pack.assets
 }
 
 /// The starter library loads, has every id once per kind, and everything its assets refer

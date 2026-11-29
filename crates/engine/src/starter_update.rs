@@ -1,7 +1,8 @@
-//! Updating the asset library from a newer starter set (*Update asset library*).
+//! Updating the asset library from a newer version of a pack, asset by asset (the starter
+//! library's and every other pack's: `editor_core::packs`).
 //!
-//! Opening the library only adds the starter's new ids ([`Bundle::add_missing`]); changed
-//! assets need this update. To replace only what the creator didn't change, the editor ships a
+//! Nothing comes into a library by itself: new and changed assets come with this update, which
+//! the creator sees first. To replace only what the creator didn't change, the editor ships a
 //! [`StarterHistory`]: for every asset the starter set ever had (every release), the
 //! fingerprints of its definitions, of the files it owns and of the script functions. A library
 //! asset whose definition and files are in that history is *untouched* and can be replaced; one
@@ -430,20 +431,6 @@ pub fn apply_in_place(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate,
         }
     }
     Ok(report)
-}
-
-/// The library's record that a newer starter set arrived and may bring updates (written by
-/// [`crate::library::open_library`], removed after an update or when the creator says not now).
-pub const PENDING_FILE: &str = "starter.pending";
-
-/// Does the library at `root` wait for the creator to look at a newer starter set?
-pub fn pending(root: &Path) -> bool {
-    root.join(PENDING_FILE).exists()
-}
-
-/// Forgets the waiting newer starter set (updated, or not now).
-pub fn clear_pending(root: &Path) {
-    let _ = std::fs::remove_file(root.join(PENDING_FILE));
 }
 
 /// "sheet hero" for messages.

@@ -1,30 +1,26 @@
-//! The starter asset library as one file: `rustpg2d-starter-library-X.Y.Z.r2dlib`, published with
-//! each release (CI writes it with `xtask dist` from `assets/starter_library`), and
-//! installed by the editor (downloaded or loaded from a file) instead of being built into it.
+//! The starter asset library's file of 0.35 (`rustpg2d-starter-library-X.Y.Z.r2dlib`), read
+//! only: since 0.36 the starter library is a pack like any other (`crate::packs`,
+//! `packs::starter_from_dir`, `rustpg2d-starter-library-X.Y.Z.r2dpack`), and a file of 0.35 is
+//! read as that pack (`packs::Pack::from_bytes`).
 //!
 //! The file is a zip: `starter.ron` ([`Manifest`]: the editor version that made it and the
 //! [`FORMAT`] of its contents), `history.ron` (the starter history, `starter_update::StarterHistory`)
 //! and `library/…` (the files of the library folder: `project.ron`, `defs/`, `sprites/`, …).
 //! An editor loads a pack only when its format is the editor's own [`FORMAT`].
 
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Read};
 use std::path::Path;
 
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
-/// The file extension.
+/// The file extension of 0.35's starter library files.
 pub const EXT: &str = "r2dlib";
 
 /// The version of what a pack holds. Raise it when a pack's contents need a newer editor (a new
 /// definition list, a new file kind): older editors then refuse the newer packs instead of
 /// half-reading them, and newer editors refuse the older ones.
 pub const FORMAT: u32 = 1;
-
-/// The pack's file name for R(ust)PG2D `version`.
-pub fn file_name(version: &str) -> String {
-    format!("rustpg2d-starter-library-{version}.{EXT}")
-}
 
 /// `starter.ron`: what made the pack.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -51,6 +47,15 @@ fn skipped(name: &str) -> bool {
     name.starts_with('.') || name == "starter.stamp" || name == "starter.pending"
 }
 
+/// The files of a library folder (paths relative to it, `/` separators, sorted), without the
+/// marks a library gets when it is used and hidden files.
+pub fn folder_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut files = Vec::new();
+    walk(dir, dir, &mut files)?;
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(files)
+}
+
 fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) -> Result<()> {
     for e in std::fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
         let e = e?;
@@ -70,11 +75,11 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) -> Result<()>
 }
 
 impl StarterPack {
-    /// The starter library folder `dir` with the history in `history` (a file), for `version`.
+    /// The starter library folder `dir` with the history in `history` (a file), for `version`
+    /// (the tests' files of 0.35).
+    #[cfg(test)]
     pub fn from_dir(dir: &Path, history: &Path, version: &str) -> Result<StarterPack> {
-        let mut files = Vec::new();
-        walk(dir, dir, &mut files)?;
-        files.sort_by(|a, b| a.0.cmp(&b.0));
+        let files = folder_files(dir)?;
         if !files.iter().any(|(rel, _)| rel == "project.ron") {
             bail!("{} is no library folder (no project.ron)", dir.display());
         }
@@ -82,8 +87,10 @@ impl StarterPack {
         Ok(StarterPack { version: version.to_string(), format: FORMAT, files, history })
     }
 
-    /// The pack as a file.
+    /// The pack as a file of 0.35 (only the tests write one: the starter library is a pack now).
+    #[cfg(test)]
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
+        use std::io::Write;
         let mut zw = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
         let manifest = crate::project::ron_text(&Manifest { version: self.version.clone(), format: self.format })?;
@@ -188,8 +195,8 @@ mod tests {
 
     #[test]
     fn sums_are_found_by_file_name() {
-        let sums = "abc123  rustpg2d-0.24.0.flatpak\nDEF456 *rustpg2d-starter-library-0.24.0.r2dlib\n";
-        assert_eq!(sum_for(sums, &file_name("0.24.0")).as_deref(), Some("def456"));
+        let sums = "abc123  rustpg2d-0.24.0.flatpak\nDEF456 *rustpg2d-starter-library-0.24.0.r2dpack\n";
+        assert_eq!(sum_for(sums, &crate::packs::starter_file_name("0.24.0")).as_deref(), Some("def456"));
         assert_eq!(sum_for(sums, "other"), None);
     }
 }

@@ -15,10 +15,16 @@
 //! history.ron              optional: the versions of its assets it shipped before (updates)
 //! ```
 //!
+//! Everything that travels is written as a pack: what *Share…* puts together, a plugin on its
+//! own ([`Pack::of_plugin`], tagged [`PLUGIN_TAG`], id `plugin.<id>`) and the starter library
+//! ([`starter_from_dir`], id [`STARTER_ID`], tagged [`STARTER_TAG`]; the release's
+//! `rustpg2d-starter-library-X.Y.Z.r2dpack`, [`starter_file_name`]).
+//!
 //! The three file kinds of 0.35 are still read ([`Pack::from_bytes`] tells them apart): an
 //! asset package (`.r2dpack` with `manifest.ron` at its top), a plugin file (`.r2dplugin`) and
 //! the starter library file (`.r2dlib`). Each comes back as a pack with a manifest made up
-//! from what the file says about itself, marked [`PackManifest::legacy`].
+//! from what the file says about itself, marked [`PackManifest::legacy`]. Nothing writes them
+//! any more.
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};
@@ -40,6 +46,29 @@ pub const STARTER_ID: &str = "rustpg2d.starter";
 
 /// The name of a source's index file.
 pub const INDEX_FILE: &str = "index.ron";
+
+/// The tag of the starter library's pack.
+pub const STARTER_TAG: &str = "starter";
+/// The tag of a pack that is one plugin (what a plugin file of 0.35 was).
+pub const PLUGIN_TAG: &str = "plugin";
+
+/// The starter library's file of R(ust)PG2D `version`, as the release publishes it.
+pub fn starter_file_name(version: &str) -> String {
+    format!("rustpg2d-starter-library-{version}.{EXT}")
+}
+
+/// The starter library's folder `dir` (as `assets/starter_library` is: `project.ron`, `defs/`,
+/// the files, `scripts/`, `plugins/`) as the starter pack of `version`, with the history in the
+/// file `history` (`assets/starter_history.ron`): what `xtask` writes for a release, and what a
+/// development build takes from its source tree.
+pub fn starter_from_dir(dir: &std::path::Path, history: &std::path::Path, version: &str) -> Result<Pack> {
+    let files = crate::starter_pack::folder_files(dir)?;
+    if !files.iter().any(|(rel, _)| rel == "project.ron") {
+        bail!("{} is no library folder (no project.ron)", dir.display());
+    }
+    let history = std::fs::read_to_string(history).with_context(|| format!("reading {}", history.display()))?;
+    Pack::starter(&files, history, version, false)
+}
 
 /// Another pack this one needs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -301,24 +330,61 @@ impl Pack {
             }
             FileKind::OldPlugin => {
                 let (id, def, files) = crate::plugins::unpack(bytes)?;
-                let manifest = PackManifest { id: format!("plugin.{}", id_from(&id)), title: if def.name.is_empty() { id.clone() } else { def.name.clone() }, author: def.author.clone(), version: if def.version.is_empty() { "0".into() } else { def.version.clone() }, description: def.description.clone(), legacy: true, format: FORMAT, ..Default::default() };
-                Ok(Pack { manifest, plugins: vec![PackedPlugin { id, files }], ..Default::default() })
+                let mut pack = Pack::of_plugin(&id, &def, files);
+                pack.manifest.legacy = true;
+                Ok(pack)
             }
             FileKind::OldStarter => {
                 let starter = crate::starter_pack::StarterPack::from_bytes(bytes)?;
                 starter.check_format()?;
-                let assets = Bundle::from_files(&starter.library_files())?;
-                // (Its plugins lie in the library's `plugins/` folder.)
-                let mut plugins: BTreeMap<String, Vec<(String, Vec<u8>)>> = BTreeMap::new();
-                for (rel, bytes) in &starter.files {
-                    if let Some((id, file)) = rel.strip_prefix("plugins/").and_then(|r| r.split_once('/')) {
-                        plugins.entry(id.to_string()).or_default().push((file.to_string(), bytes.clone()));
-                    }
-                }
-                let manifest = PackManifest { format: FORMAT, id: STARTER_ID.into(), title: "Starter asset library".into(), author: "R(ust)PG2D".into(), version: starter.version.clone(), legacy: true, ..Default::default() };
-                Ok(Pack { manifest, assets, plugins: plugins.into_iter().map(|(id, files)| PackedPlugin { id, files }).collect(), previews: Vec::new(), history: Some(starter.history).filter(|h| !h.trim().is_empty()) })
+                Pack::starter(&starter.files, starter.history, &starter.version, true)
             }
         }
+    }
+
+    /// A plugin folder's files (`id`, its `plugin.ron` read as `def`) as a pack of its own: what
+    /// a plugin is shared as (0.35 wrote a `.r2dplugin` file).
+    pub fn of_plugin(id: &str, def: &crate::plugins::PluginDef, files: Vec<(String, Vec<u8>)>) -> Pack {
+        let version = if def.version.trim().is_empty() { "0".to_string() } else { def.version.trim().to_string() };
+        let manifest = PackManifest {
+            format: FORMAT,
+            id: format!("plugin.{}", id_from(id)),
+            title: if def.name.is_empty() { id.to_string() } else { def.name.clone() },
+            author: def.author.clone(),
+            version,
+            description: def.description.clone(),
+            tags: vec![PLUGIN_TAG.into()],
+            ..Default::default()
+        };
+        Pack { manifest, plugins: vec![PackedPlugin { id: id.to_string(), files }], ..Default::default() }
+    }
+
+    /// The files of a starter library folder (paths relative to it) with its history as the
+    /// starter pack of `version`: its assets, its plugins (`plugins/<id>/…`), its history.
+    /// `legacy`: read from 0.35's starter library file.
+    fn starter(files: &[(String, Vec<u8>)], history: String, version: &str, legacy: bool) -> Result<Pack> {
+        let refs: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
+        let assets = Bundle::from_files(&refs)?;
+        // (Its plugins lie in the library's `plugins/` folder.)
+        let mut plugins: BTreeMap<String, Vec<(String, Vec<u8>)>> = BTreeMap::new();
+        for (rel, bytes) in files {
+            if let Some((id, file)) = rel.strip_prefix("plugins/").and_then(|r| r.split_once('/')) {
+                plugins.entry(id.to_string()).or_default().push((file.to_string(), bytes.clone()));
+            }
+        }
+        let manifest = PackManifest {
+            format: FORMAT,
+            id: STARTER_ID.into(),
+            title: "Starter asset library".into(),
+            author: "R(ust)PG2D".into(),
+            version: version.to_string(),
+            licence: "MIT".into(),
+            description: "Characters, props, items, ground, sounds and music to start from: the assets that come with R(ust)PG2D.".into(),
+            tags: vec![STARTER_TAG.into()],
+            legacy,
+            ..Default::default()
+        };
+        Ok(Pack { manifest, assets, plugins: plugins.into_iter().map(|(id, files)| PackedPlugin { id, files }).collect(), previews: Vec::new(), history: Some(history).filter(|h| !h.trim().is_empty()) })
     }
 
     fn read(bytes: &[u8]) -> Result<Pack> {
@@ -569,13 +635,36 @@ mod tests {
     #[test]
     fn the_starter_library_file_is_the_starter_pack() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        // 0.35's starter library file, read as the starter pack.
         let starter = crate::starter_pack::StarterPack::from_dir(&root.join("starter_library"), &root.join("starter_history.ron"), "0.36.0").unwrap();
         let bytes = starter.to_bytes().unwrap();
         assert_eq!(kind_of(&bytes).unwrap(), FileKind::OldStarter);
-        let pack = Pack::from_bytes(&bytes).unwrap();
-        assert_eq!((pack.manifest.id.as_str(), pack.manifest.version.as_str()), (STARTER_ID, "0.36.0"));
-        assert!(pack.assets.db.character("hero").is_some() && pack.assets.db.props.len() > 100 && pack.history.is_some());
-        assert!(pack.plugins.iter().all(|p| p.files.iter().any(|(f, _)| f == crate::plugins::PLUGIN_FILE)));
+        let old = Pack::from_bytes(&bytes).unwrap();
+        assert_eq!((old.manifest.id.as_str(), old.manifest.version.as_str(), old.manifest.legacy), (STARTER_ID, "0.36.0", true));
+        assert!(old.assets.db.character("hero").is_some() && old.assets.db.props.len() > 100 && old.history.is_some());
+        assert!(old.plugins.iter().all(|p| p.files.iter().any(|(f, _)| f == crate::plugins::PLUGIN_FILE)));
+        // The starter library of now is written as a pack, and holds the same.
+        let pack = starter_from_dir(&root.join("starter_library"), &root.join("starter_history.ron"), "0.36.0").unwrap();
+        let written = pack.to_bytes().unwrap();
+        assert_eq!(kind_of(&written).unwrap(), FileKind::Pack);
+        let m = Pack::manifest_of(&written).unwrap();
+        assert_eq!((m.id.as_str(), m.version.as_str(), m.legacy, m.tags.as_slice()), (STARTER_ID, "0.36.0", false, &[STARTER_TAG.to_string()][..]));
+        let back = Pack::from_bytes(&written).unwrap();
+        assert!(back.assets.db == old.assets.db && back.assets.files == old.assets.files && back.assets.scripts == old.assets.scripts);
+        assert_eq!((back.plugins, back.history), (old.plugins, old.history));
+        assert_eq!(starter_file_name("0.36.0"), "rustpg2d-starter-library-0.36.0.r2dpack");
+    }
+
+    #[test]
+    fn a_plugin_is_shared_as_a_pack_of_its_own() {
+        let def = crate::plugins::PluginDef { name: "Night sky".into(), version: "1.2".into(), author: "Anna".into(), ..Default::default() };
+        let pack = Pack::of_plugin("night_sky", &def, sample().plugins[0].files.clone());
+        assert_eq!((pack.manifest.id.as_str(), pack.manifest.title.as_str(), pack.manifest.version.as_str(), pack.manifest.tags.as_slice()), ("plugin.night_sky", "Night sky", "1.2", &[PLUGIN_TAG.to_string()][..]));
+        let bytes = pack.to_bytes().unwrap();
+        assert_eq!(kind_of(&bytes).unwrap(), FileKind::Pack);
+        let back = Pack::from_bytes(&bytes).unwrap();
+        assert_eq!(back.plugins, pack.plugins);
+        assert!(back.code().iter().any(|c| c.starts_with("plugin night_sky")));
     }
 
     #[test]

@@ -136,8 +136,8 @@ tabs by the engine itself, so what you see is what players see.
     *+ Line* adds the next. A question shows its answers under it, and under each answer what it
     leads to: more lines, any actions, another question.
   - **Try it:** an event of a placed character, prop, zone or map has a *Try it* button: the game
-    starts beside the thing with the event raised, so you see at once what it does (as in the
-    game, every event of the thing that waits for the same thing plays).
+    starts beside the thing with that event alone played (its conditions checked, an event that
+    plays once kept as played), so you see at once what it does; its other events wait.
   - **Scripts in tabs** (*Story › Scripts*): a script file with its colours, line numbers and its
     functions as an outline. While you type it suggests script functions with what they do, your
     own functions, and inside a text the ids it can name (items with their names, maps, spawn
@@ -314,6 +314,9 @@ tabs by the engine itself, so what you see is what players see.
     progress and a *Cancel* button.
 
 - **Play-testing and test setup**
+  - **A play-test starts at once:** the Play tab takes the pictures and 3D models the editor has
+    already loaded (unless their files or definitions changed since) and decodes the sounds side by
+    side: the example starts in about 0.16 s instead of 2 s.
   - **Play inside the editor:** right-click a map, *Play from here*, and the game runs in the Play
     tab with the hero on that tile (F5: from the title screen, F6: on the map in front, else the start map). The tab shows
     the whole game even when small: the shop, the character window and dialogs are scaled down to
@@ -376,6 +379,17 @@ tabs by the engine itself, so what you see is what players see.
   `pack_source_remove`, `pack_to_project`).
 
 ### Gameplay
+- **E reaches who is beside you:** with nothing to use right in front, E (and the pad's interact
+  button) talks to the nearest character, or uses the nearest prop, that has something to say on a
+  tile next to the hero: in front first, then beside, never behind or through a wall. The hero
+  turns to them. A Trigger zone with an Interact event or a fishing spot still comes before
+  someone beside.
+- **A placed character's own behaviour:** the Inspector's *Their own, instead of the
+  definition's* takes a *Behavior* (stand still, wander, chase); with none, a line says what its
+  definition does. A villager who wanders elsewhere stays at their stall here.
+- **Props to use are placed as things:** a prop definition's *Interactive when placed* makes the
+  Place tool put it down as an object with a name and events instead of scenery. The library's
+  and the example's sign, notice board and stairs have it.
 - **A carried prop is drawn as its 3D model** (*Carry prop*): upright in front of the chest, at
   the size it stands on the map (no side longer than about a third of the figure), turned with
   the figure and shaded and outlined with it. A prop drawn from a picture is carried but not
@@ -400,6 +414,14 @@ tabs by the engine itself, so what you see is what players see.
   each with a backup. Asset libraries and asset packages of tiles or 16-pixel art are refused the
   same way.
 - **Save games** of 0.35 load; older ones are not promised.
+- **Races' max HP, speed in percent and defense** of before the SRD rules: a hero's speed is the
+  race's walking speed in feet, toughness comes from ability increases, HP per level and traits.
+  Races of 0.35 load: an old speed becomes the walking speed (to the nearest 5 ft); the extra HP
+  and defense are dropped. The goblins, orcs and trolls of the starter library got SRD fields
+  instead (goblins 35 ft and Small, trolls 25 ft with *Thick Hide*).
+- **The script functions `mana()`, `add_mana()`, `apply_effect()` and `skill()`** (deprecated
+  since 0.28 / 0.30): use `slots_left(level)`, `restore_slots()`, `apply_condition(...)` and
+  `is_proficient(skill)`. The script check and the game's error line name the replacement.
 - **Settings, the asset library and the recent list under the old name `rust2d`** are no longer
   copied over. The old folders stay where they are.
 - **Old ways of drawing that only earlier versions needed are gone** (everything not needed any
@@ -460,7 +482,9 @@ tabs by the engine itself, so what you see is what players see.
   `Game::thing_under_pointer` (its clock by hand, what a click would open), `map::MapSettings`
   (what a map is besides its ground and what stands on it, for forms), `Assets::load_sheet` (one
   picture read again), `ScriptHost::compile_check` (a script checked before it is saved) and
-  `Game::raise` (an event raised for a thing as if it had just happened: *Try it*). Two new
+  `Game::raise` (an event raised for a thing as if it had just happened), `Game::raise_one` with
+  `EventAt` (one event of a thing alone: *Try it*) and `render::shared` (what the editor has
+  loaded, shared with the game it plays: off in the game's own binary). Two new
   optional fields: a light's place and a prop's picture offset (unset, everything is drawn as
   before).
 - The Play tab's *Own window* refuses a game runner built from another engine version than the

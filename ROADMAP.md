@@ -1897,8 +1897,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     what typing adds, how a script is painted, what is wrong in a text): tested without a
     window, and there for agents.
 
-  - **Try it raises the event, it doesn't run one trigger's actions**: every trigger of the
-    thing that waits for that event runs if its conditions hold, as in play. It starts from
+  - **Try it plays the one event** (`Game::raise_one`, since the second walkthrough's mends; it
+    first raised the event as the game does, and the script's `mapact try NAME` still does). It starts from
     the test setup (a game in progress), so a map's intro doesn't play first.
 
   **Engine.** `ScriptHost::compile_check` is no longer for tests only (a script is checked
@@ -3172,12 +3172,21 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `pick_height` are public for the tests' isometric clicks). Stale comments of the macroquad era;
   `desktop.rs` recognises wgpu's and `gfx`'s "no graphics driver" (`graphics_failure`) in a panic
   and in `fatal`. The web game builds again (part 11's removals had left `#[cfg]` lines in front of
-  `decor` and `model`) and links without `--allow-undefined` (checked: no `env` imports). **Kept:**
-  `RaceDef.max_hp` / `speed` / `defense`: alive (the hero's max HP, `player_defense` outside fights,
-  `speed_factor`) and set in the example's and library's goblin (-2 HP, +10 % speed), orc (+2 HP)
-  and troll (+6 HP, -15 % speed, +1 defense), which aren't playable: the maintainer decides whether
-  the SRD's numbers (`hp_per_level`, `walk_ft`) replace them. The deprecated `apply_effect` and
-  `skill()` with what they need (no script of the example or the library calls them).
+  `decor` and `model`) and links without `--allow-undefined` (checked: no `env` imports). **Gone on the maintainer's word (2026-11-29):** `RaceDef.max_hp` / `speed` / `defense` (the
+  hero's speed is the race's `walk_ft`; toughness from ability increases, `hp_per_level` and
+  traits; the `race=` status is `id(walkFEET,hp+-N/level,sizeN)`). 0.35's races load: the old
+  fields are skipped, and an old speed in percent becomes `walk_ft` when the race has none
+  (`races::adopt_old_speeds`, nearest 5 ft, logged `[defs]`); the extra HP and the defense are
+  dropped. The example's and library's goblin (35 ft, Small, +2 DEX -2 CON, darkvision 60), orc
+  (+2 STR +2 CON, darkvision 60) and troll (25 ft, +4 STR +4 CON, *Thick Hide* = AC 12 + DEX,
+  darkvision 60; kept Medium: a Large hero squeezes in 2x2) carry it in SRD fields; the world's
+  goblins, orcs and trolls fight with their stat blocks as before. The script functions `mana()`,
+  `add_mana()`, `apply_effect()` and `skill()` (`script_api::REMOVED`: the script check reports a
+  call as an error with its replacement, the game's error line too; nothing in the example, the
+  library or plugins called them), `conditions::from_effect`, and `WorldState.mana` (the 0.35 save
+  loads; its `mana` is dropped). Verify: autoplay with the hero as goblin / orc / troll / human
+  (speed 35 / 30 / 25 / 30, the troll's AC 14), the creator with hill-dwarf / high-elf / human, a
+  script calling `mana()` (the error with its hint), `check_script` on `skill()`.
   **A carried prop is drawn** (`hands::carried_model`, `render/model.rs` `carried_prop`): its own
   model upright in front of the chest, turned with the figure, at most `ARMFUL` (0.36) of the
   figure's height; a painted prop is carried, not shown. There is no carry animation: the arms
@@ -3447,11 +3456,20 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `a_field_left_out_shows_what_the_game_reads`); the event list is by owner and by what a prop is
   (`events::TriggerPlace`); enabled plugins count on the Flags and variables page; *Add a window*
   picks between the two walls the view shows; a tour's steps about the project's state untick when
-  their check fails again. Left open: *Try it* raises the event as the game does, so every event of
-  the thing waiting for it plays (one alone needs an engine function such as `Game::raise_one`:
-  the maintainer's word); a play-test's start takes about 2 s on the example, nearly all of it
-  `Assets::load` in `Game::new` (sharing the editor's loaded assets would need an engine API; the
-  Play tab says it is starting); the *Kind* choice inside an existing event still lists every
+  their check fails again. Mended after the maintainer's word (2026-11-29): *Try it* plays the one event
+  (`Game::raise_one`, `EventAt::Own` / `Definition`; `mapact try NAME` still raises all), and a
+  play-test takes the editor's loaded models and sheet pictures (`render::shared`: weak references
+  by definition and file stamps, on only in the editor) and decodes sounds on threads: 2.0 s ->
+  0.16 s on the example; RSS settles at about 1.4 GB over 33 restarts (the Play tab's egui texture
+  is freed now). Also approved and built: `EntityInstance.behavior` (a placement's own behaviour,
+  in `Meta`), E reaching the nearest talker beside the hero (`Game::talker_near`: by tiles through
+  `grid::line_tiles` and `blocks_shot`, no squeezing between two corners, never behind; a Trigger
+  zone's Interact event and fishing before those beside; companions never; status `talk=` /
+  `moves=`), and `PropDef.interactive` (honoured by `prop_acts`; set on sign, notice_board,
+  stairs_up, stairs_down; graves and hanging shop signs stay scenery). Left open: building models
+  and item meshes are built per game and sounds aren't shared; a definition's events have no *Try
+  it* button (`mapact try def K`); a sign's text per placement needs a way for a definition's
+  trigger to read its placement; a thin wall inside one tile doesn't stop E's reach; the *Kind* choice inside an existing event still lists every
   event; the game's slug of a name with brackets (`r-ust-pg2d-example`) stays, since players'
   settings folders are named by it.
 

@@ -14,6 +14,17 @@ tabs by the engine itself, so what you see is what players see.
     pages first, then the world, objects, characters, items, rules, story, art and sound), a
     status bar and the Overview. Where the panels are and how large is kept for the next start;
     *View › Reset layout* puts it back.
+  - **Windows of their own:** a tab dragged out of the window, or *Move to a new window* in its
+    menu, becomes a window: a map on one screen, the game on the other. Closed, it comes back;
+    the windows are kept with the layout.
+  - **Layouts:** each project keeps its own arrangement; the *Window* menu has *Standard*, *Maps*,
+    *Writing* and *Wide*, and yours saved under a name. Breadcrumbs under the menu bar say where
+    the document in front is, each part a link. A tab can be pinned (*Pin*; *Close others* leaves
+    it). The menu bar puts the menus it has no room for into *More*.
+  - **The Overview** lists the documents last worked on and your notes; the home screen shows a
+    picture of each project's start map.
+  - **Dragging into fields:** an asset dragged from the Project browser onto a form's field of its
+    kind names it; another kind is refused.
   - **A start screen and projects in one window:** without a project the editor starts with *A new
     game*, *Open a project* and the projects you worked on lately, also when an `example_project`
     folder lies beside it (as in the Windows download). *The example game* opens your own copy of

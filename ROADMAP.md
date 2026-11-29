@@ -711,9 +711,9 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     `run_line("map.open house")`; the first thirteen commands (save, undo, redo, rename, open
     and close a map, search, usages, the project check, reload, the agent server).
   Still open: more commands as the parts bring their features; pictures without a graphics
-  adapter (`--headless`: map screenshots are answered in the window since part 6); the editor script running command
-  lines; imports (Tiled, Aseprite: part 11 decides); the cleanup of unused files; structures'
-  capture and the clipboard.
+  adapter (`--headless`: map screenshots are answered in the window since part 6); imports
+  (Tiled, Aseprite: part 11 decides). (The editor script's command lines, the clean-up of
+  unused files, structures' capture and the clipboard came with later parts.)
 
   **2026-11-28:** the file watcher no longer takes the editor's own save for another
   program's change when a change follows the save before it looks again (`file.save_all;
@@ -891,7 +891,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   visual script, the events graph, the World view, a cut-scene in the light theme; panels moved,
   the editor restarted, the same. Not seen in light: the animation stage, the Play tab with a game
   running. Still open of this part: pictures of the projects on the home screen, layout presets,
-  tabs torn off into windows; a definition's tab stays open after the definition is deleted.
+  tabs torn off into windows. (A definition's tab no longer stays open after the definition
+  is deleted: `Workspace::gone`, used in `studio/src/shell.rs`.)
 
   **Verify.** `egui_kittest`: open the example, open three documents, split, tear one off, restart
   and find the layout again; Ctrl+P and the palette reach a map, an item and a command.
@@ -1246,11 +1247,10 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     the asset library's that the project lacks (or has older: *Update to…*), or a plugin
     file. The raw list of the settings is under *Show all fields*.
   Still open: what a plain form doesn't give. The factions as a table of standings, the title
-  screen's live preview, the translation table, the hooks with their script functions and the
-  plugins' parameters by their kinds, the game's icon picked from a picture (it is a path on
-  the Publishing page), the spawn point picked among the start map's, and *Find a setting*
-  across forms and pages. Of Publishing: a folder picker (the folder is typed), the export
-  on a thread with its progress (the window waits while the game is written).
+  screen's live preview, the hooks with their script functions, and the spawn point picked
+  among the start map's. (Built since, see the notes below: the title preview, the translation
+  table, the plugins' parameters, the game's icon, *Find a setting*, the folder picker and the
+  export on a thread.)
 
   **Engine.** None: `ProjectConfig` keeps its shape; the pages group its fields.
 
@@ -1795,10 +1795,11 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     tab has Ctrl+F (find as typed, Enter / F3, *Same case*, Escape) and *In all scripts* (file,
     line, text; a click goes there). Found on the way, open: the quest form's *Giver* field
     shows a placed character's name (`tilda`) in red as missing: it is treated as a character
-    definition's id.
+    definition's id (mended 2026-11-28, see the notes of this part).
   Still open: rows dragged from one list into another and several rows selected at once
   (copy and paste does it one by one); *Try it* for a definition's events (they have no
-  place to be tried from: a placed one of them is); of conversations: the game's own dialog
+  place to be tried from: a placed one of them is; a placed event plays alone since the
+  second walkthrough); of conversations: the game's own dialog
   box drawing the line being written (fonts, skin, message codes), answers side by side; of
   flags and variables: `{name}` placeholders in texts aren't counted as reading one; of scripts: a
   function run in the Play tab; of visual scripts: a box drawn around
@@ -2226,7 +2227,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     written at once with the model's file, not steps of the history.
   Still open: a figure sitting or lying at the use spot instead of the ring, a
   building's ridge, overhang and openings dragged on the picture (they are set by numbers), how large a prop's model
-  is shown as a handle; starting from measurements and Meshy, an item's model from a file, pictures
+  is shown as a handle; starting from measurements and Meshy, pictures
   other than PNG; of a model's workshop the joints of a fitted skeleton dragged on a picture
   of it, an attack's hit point, colour
   features marked on the model; a sound's volume and loop points set by ear; of structures: a house of the Build
@@ -2234,7 +2235,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   day, talk, shop and loot as parts of one document (they are sections of the form below),
   *Start from…* a character of the asset library; presets that are more than
   one asset (a *Merchant* with a shop and a schedule to fill in), pictures in the rows of the
-  library's list in *New…* and on the Library tab (the one picked has one); of the pixel editor a frame added to a sheet, the wheel zooming at the pointer, a material's texture
+  library's list in *New…* and on the Library tab (the one picked has one); of the pixel editor the wheel zooming at the pointer, a material's texture
   seen on a patch of ground while it is painted; of Generate art: *from Meshy* as a way to
   start in *New…*, a figure sheet picked to model from, a job's 3D result turned in a
   preview before it is added.
@@ -2689,9 +2690,9 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     gets its basics from it; it fails without the fix).
   Still open: the library no longer taking the starter's assets by itself, a large pack read
   beside the editor (looking at the starter holds the window for some seconds), the old writers (`.r2dlib`, `.r2dplugin`)
-  folded away, packs as cards with their preview pictures; and
-  of the tab: pictures of the library's assets, tags and filters, dragging onto a map, the
-  starter library's installing and updating from the window.
+  folded away; and of the tab: pictures of the library's assets, tags and filters, dragging
+  onto a map. (Packs as cards with their previews, and the starter library's installing and
+  updating from the window, are done: see the notes below.)
   **2026-11-28:** `editor-core/src/starter.rs`'s comments say where the starter library is
   taken now (the Library tab's packs: *Take the one this editor has*, *Download it*, a file)
   instead of 0.35's *Assets › Starter asset library…* window; its `install` / `Download` are
@@ -2910,8 +2911,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   Still open: of the problems: fixes for other kinds of entries (a map nothing leads to, a
   quest nobody gives: they lead to their place; one obvious step each, not built: *the start
   map has no spawn point '…'* = one of its spawns, a plugin needing a newer script API =
-  *Switch it off*); of the Help tab: the manual's pictures
-  (they show the 0.35 editor: with the manual's rewrite, part 12).
+  *Switch it off*). (The manual's pictures were retaken in the new editor on 2026-11-28,
+  commit bdee32b, and are built into it.)
   - **The Help tab opens where it was left** (2026-11-28, STUDIO_PLAN.md task 11): the
     chapter's file and the heading last gone to are kept in the editor's settings
     (`EditorSettings::help_at`), written when they change (*What's new* isn't a place to
@@ -2973,6 +2974,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   window on a fresh project. Open, for the maintainer's word: the library's talkable characters
   wander (48 of them); E reaches only a character straight ahead, so a wanderer that stepped aside
   can't be talked to; a sign's definition has nothing that tells it from a rock when placed.
+  The maintainer answered these on 2026-11-29: see *The second walkthrough* in part 12.
 
   **Verify.** Each tour followed on a fresh project by `egui_kittest`, ending with a play-test
   that starts. F1 from five places opens the right chapter. A broken reference fixed from the
@@ -3249,7 +3251,9 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   Packages job with its smoke tests, the macOS job and the signed macOS app passed. The Windows
   test job failed on one test (a plugin's kept-aside place was said with backslashes there):
   mended; cargo stops at the first failing test binary, so what would have run after it on
-  Windows is not known until the next run. **Agent tools for packs and sources** (2026-11-28; `editor-core/src/mcp/
+  Windows was not known until the next run. The two later manual runs (the last, 46201646545 on
+  2026-11-29) passed every job: Windows build and tests, macOS both architectures, web,
+  Packages and the macOS app. **Agent tools for packs and sources** (2026-11-28; `editor-core/src/mcp/
   exec_packs.rs` over `packs.rs`, the reach of the `packs.*` commands): `pack_list` (installed
   packs, the sources with what each offers; `read_sources: false` fetches nothing), `pack_look`
   (a file or a source's pack: manifest, needs, what it holds and runs, new / same / differing
@@ -3267,9 +3271,9 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   server without a window; `smoke.sh` the editor in a window opening `village` and writing the
   project file. The Packages apt line moved to Vulkan (lavapipe) with `RUSTPG2D_ALLOW_SOFTWARE=1`.
   Dependabot: egui's crates are one group; wgpu, winit and glow stay at egui-wgpu's versions. Run
-  locally: smoke.sh, xtask dist, the AppImage and the Flatpak. **Not run yet:** the Windows and
-  macOS builds of the studio and the workflows themselves (first release pull request or a manual
-  CI run). Found on the way, **mended 2026-11-28**: started without an argument outside the
+  locally: smoke.sh, xtask dist, the AppImage and the Flatpak. The Windows and macOS builds of
+  the studio ran in manual CI runs (see the first run below; the last, 46201646545 on
+  2026-11-29, passed every job); the Release workflow itself has not run. Found on the way, **mended 2026-11-28**: started without an argument outside the
   repository the editor opened `example_project` of the current folder (the Windows zip's
   example would have been converted in place): now only repository mode opens the checkout's
   example (`repo_mode::project_to_open`), else the home screen; the Windows build gets
@@ -3418,10 +3422,9 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `the_packages_name_the_editor`).
 
   **Still open in this part after the switch-over:** the merge itself (the draft pull request
-  #356 made ready, at the maintainer's word); the Windows and macOS builds of the editor and the
-  release workflows have not run in CI yet (the first release pull request or a manual CI run);
-  and of the Design: the UI tests have no snapshot pictures of the main screens; the manual's
-  editor screenshots are still 0.35's. (The agent server's tools for packs and sources came on
+  #356 made ready, at the maintainer's word); the Release workflow has not run in CI yet (the
+  first release pull request); the Windows and macOS builds have, in three manual runs; and of
+  the Design: the UI tests have no snapshot pictures of the main screens. (The agent server's tools for packs and sources came on
   2026-11-28.)
 
   **Verify.** The parity table has no open row. The example built from an empty project by an

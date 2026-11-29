@@ -54,11 +54,46 @@ pub struct NodesView {
     clip: Option<(Vec<Node>, Vec<Link>)>,
     /// How many times nodes were dragged: each drag is a step of the history of its own.
     moves: u32,
+    /// A box being drawn over the canvas (Shift+drag on its background) from this corner; and
+    /// whether it adds to what is selected (Ctrl as well).
+    boxing: Option<(Pos2, bool)>,
+    /// How large each node was drawn (canvas units): what a box touches, what *Fit all* holds.
+    sizes: HashMap<u32, egui::Vec2>,
+    /// *Fit all* was asked for: every node in view with the next frame.
+    fit: bool,
 }
 
 impl Default for NodesView {
     fn default() -> NodesView {
-        NodesView { scene_rect: Rect::ZERO, screen_rect: Rect::ZERO, selected: BTreeSet::new(), drag: None, pointer: None, palette: None, pins: HashMap::new(), text_fns: Vec::new(), text_fns_at: -10.0, clip: None, moves: 0 }
+        NodesView { scene_rect: Rect::ZERO, screen_rect: Rect::ZERO, selected: BTreeSet::new(), drag: None, pointer: None, palette: None, pins: HashMap::new(), text_fns: Vec::new(), text_fns_at: -10.0, clip: None, moves: 0, boxing: None, sizes: HashMap::new(), fit: false }
+    }
+}
+
+impl NodesView {
+    /// How large node `n` is drawn (as last drawn; else a usual size).
+    fn size_of(&self, n: &Node) -> [f32; 2] {
+        self.sizes.get(&n.id).map_or([NODE_W, 120.0], |s| [s.x, s.y])
+    }
+
+    /// The part of the canvas that shows every node of `vs` in a view of `screen` (a point a
+    /// unit at most: a small script is not blown up), centred.
+    fn fitted(&self, vs: &VisualScript, screen: egui::Vec2) -> Option<Rect> {
+        let [l, t, r, b] = visualedit::bounds(vs, &|n| self.size_of(n), 40.0)?;
+        let need = vec2(r - l, b - t);
+        let screen = screen.max(vec2(100.0, 100.0));
+        let zoom = (screen.x / need.x).min(screen.y / need.y).clamp(0.2, 1.0);
+        Some(Rect::from_center_size(pos2((l + r) / 2.0, (t + b) / 2.0), screen / zoom))
+    }
+
+    /// Selects the nodes a box from `a` to `b` touches (canvas coordinates); `add`: to what is
+    /// selected already.
+    fn select_box(&mut self, vs: &VisualScript, a: Pos2, b: Pos2, add: bool) {
+        let hit = visualedit::boxed(vs, [a.x, a.y], [b.x, b.y], &|n| self.size_of(n));
+        if add {
+            self.selected.extend(hit);
+        } else {
+            self.selected = hit;
+        }
     }
 }
 
@@ -252,12 +287,13 @@ impl NodesView {
         let Some(vs) = ws.project.db.visual_scripts.iter().find(|v| v.id == id) else { return "-".into() };
         let cat = Catalog { visual: &ws.project.db.visual_scripts, text_fns: ws.project.text_script_functions() };
         let (_, p) = visual::function_code(vs, &cat);
-        format!("{}:{}/{}:{}{} sel={:?}", vs.id, vs.nodes.len(), vs.links.len(), p.len(), if self.palette.is_some() { ":palette" } else { "" }, self.selected)
+        let r = self.scene_rect;
+        format!("{}:{}/{}:{}{} sel={:?} view={:.0},{:.0}+{:.0}x{:.0}", vs.id, vs.nodes.len(), vs.links.len(), p.len(), if self.palette.is_some() { ":palette" } else { "" }, self.selected, r.min.x, r.min.y, r.width(), r.height())
     }
 
     /// The script's words for the visual script `id`: `add KIND X Y`, `link FROM OUT TO IN`,
-    /// `value NODE INPUT VALUE…`, `select N…`, `delete`, `group`, `copy`, `paste [X Y]`,
-    /// `code`. Returns what to print.
+    /// `value NODE INPUT VALUE…`, `select N…`, `box X1 Y1 X2 Y2 [add]`, `fit`, `delete`, `group`,
+    /// `copy`, `paste [X Y]`, `code`. Returns what to print.
     pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) -> String {
         let arg = |k: usize| args.get(k).map(String::as_str).unwrap_or("");
         let num = |k: usize| arg(k).parse::<f32>().unwrap_or(0.0);
@@ -299,6 +335,10 @@ impl NodesView {
                     NodesView::put(ws, vs);
                 }
             }
+            // `box X1 Y1 X2 Y2 [add]`: what a Shift+drag from one corner to the other selects (canvas units).
+            "box" => self.select_box(&vs, pos2(num(1), num(2)), pos2(num(3), num(4)), arg(5) == "add"),
+            // `fit`: *Fit all*, with the next frame.
+            "fit" => self.fit = true,
             "code" => return visualedit::code_text(&vs, &cat),
             _ => {}
         }
@@ -431,6 +471,13 @@ impl NodesView {
                 }
             }
         }
+        // A line above the canvas: *Fit all* (Home does the same), and how to draw a box.
+        ui.horizontal(|ui| {
+            if ui.small_button("Fit all").on_hover_text("Every node in view (Home)").clicked() {
+                self.fit = true;
+            }
+            ui.weak("Shift+drag on the canvas: a box selects the nodes it touches (with Ctrl: adds them)");
+        });
         if self.scene_rect == Rect::ZERO {
             // The first look: every node when they stay readable, else from the first ones on.
             let mut r = Rect::NOTHING;
@@ -445,8 +492,18 @@ impl NodesView {
             let y = if shown.y >= r.height() { r.center().y - shown.y / 2.0 } else { r.top() };
             self.scene_rect = Rect::from_min_size(pos2(x, y), shown);
         }
+        if std::mem::take(&mut self.fit) {
+            if let Some(r) = self.fitted(vs, ui.available_size()) {
+                self.scene_rect = r;
+            }
+        }
         let mut scene_rect = self.scene_rect;
         let mut new_pins: HashMap<(u32, String, bool), Pos2> = HashMap::new();
+        let mut new_sizes: HashMap<u32, egui::Vec2> = HashMap::new();
+        // (Shift+drag on the background draws a box instead of moving the view.)
+        let boxing_now = self.boxing.is_some() || ui.input(|i| i.modifiers.shift);
+        let pan = if boxing_now { egui::DragPanButtons::SECONDARY | egui::DragPanButtons::MIDDLE } else { egui::DragPanButtons::all() };
+        let mut to_scene_now = None;
         let mut add_link: Option<Link> = None;
         let mut open_palette: Option<(Pos2, Option<LinkDrag>)> = None;
         let mut moved: Vec<(u32, egui::Vec2)> = Vec::new();
@@ -454,12 +511,19 @@ impl NodesView {
         let mut pointer_at = None;
         self.screen_rect = ui.available_rect_before_wrap();
         let st = &mut *self;
-        let resp = egui::Scene::new().zoom_range(0.2..=2.0).max_inner_size(vec2(20000.0, 20000.0)).show(ui, &mut scene_rect, |ui| {
+        let resp = egui::Scene::new().zoom_range(0.2..=2.0).max_inner_size(vec2(20000.0, 20000.0)).drag_pan_buttons(pan).show(ui, &mut scene_rect, |ui| {
             let to_scene = ui.ctx().layer_transform_from_global(ui.layer_id());
+            to_scene_now = to_scene;
             let pointer = ui.input(|i| i.pointer.latest_pos()).map(|p| to_scene.map_or(p, |t| t * p));
             pointer_at = pointer;
             if pointer.is_some() {
                 st.pointer = pointer;
+            }
+            // The box being drawn.
+            if let (Some((a, _)), Some(b)) = (st.boxing, pointer) {
+                let r = Rect::from_two_pos(a, b);
+                let c = ui.visuals().selection.stroke.color;
+                ui.painter().rect(r, 2.0, c.gamma_multiply(0.12), Stroke::new(1.5, c), egui::StrokeKind::Inside);
             }
             // Links (the pins as they were a frame ago), under the nodes.
             for l in &vs.links {
@@ -526,6 +590,7 @@ impl NodesView {
                     })
                 });
                 let frame = inner.inner.response.rect;
+                new_sizes.insert(n.id, frame.size());
                 let head = inner.inner.inner;
                 // Pins on the node's edges.
                 for (y, i, o) in &rows {
@@ -593,6 +658,23 @@ impl NodesView {
         if bg.clicked() {
             self.selected.clear();
         }
+        self.sizes = new_sizes;
+        // A box: started by Shift+drag on the background (from where the button went down),
+        // taking the nodes it touches when the button is let go (Ctrl too: added to them).
+        if bg.drag_started_by(egui::PointerButton::Primary) && boxing_now && self.boxing.is_none() {
+            let origin = ui.input(|i| i.pointer.press_origin()).map(|p| to_scene_now.map_or(p, |t| t * p));
+            if let Some(a) = origin.or(pointer_at) {
+                self.boxing = Some((a, ui.input(|i| i.modifiers.command)));
+            }
+        }
+        if let Some((a, add)) = self.boxing {
+            if !ui.input(|i| i.pointer.primary_down()) {
+                self.boxing = None;
+                if let Some(b) = pointer_at.or(self.pointer) {
+                    self.select_box(vs, a, b, add);
+                }
+            }
+        }
         if bg.secondary_clicked() {
             if let Some(p) = pointer_at {
                 open_palette = Some((p, None));
@@ -633,6 +715,9 @@ impl NodesView {
                     cmd && i.key_pressed(egui::Key::G),
                 )
             });
+            if ui.input(|i| i.key_pressed(egui::Key::Home)) {
+                self.fit = true;
+            }
             if del {
                 self.delete_selected(vs);
             }
@@ -843,6 +928,67 @@ mod ui_tests {
         h.state_mut().ws.undo().unwrap();
         let vs = script(h.state());
         assert_eq!((vs.nodes.len(), vs.links.len()), (2, 1));
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_box_drawn_with_shift_selects_and_fit_all_shows_every_node() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-nodes-box-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let mut vs = VisualScript::fresh("greet");
+        vs.nodes[0].pos = [0.0, 0.0];
+        // Two values beside Start, one far away below.
+        for (id, x, y) in [(2, 300.0, 0.0), (3, 300.0, 200.0), (4, 2400.0, 1800.0)] {
+            vs.nodes.push(Node { id, kind: NodeKind::Value { kind: PinType::Num }, pos: [x, y], values: Default::default() });
+        }
+        ws.project.db.visual_scripts.push(vs);
+        ws.history_frame(None);
+        let mut h = Harness::builder().with_size(vec2(1300.0, 800.0)).build_ui_state(
+            |ui, s: &mut State| {
+                s.ws.history_frame(None);
+                s.view.show(ui, &mut s.ws, "greet");
+            },
+            State { ws, view: NodesView::default(), dir },
+        );
+        h.run();
+        let screen = |h: &Harness<State>, p: Pos2| h.state().view.on_screen(p);
+        // Shift held: a drag on the background from below the second value to above the first draws
+        // a box (the view stays where it is) and takes the three nodes it touches.
+        let view = h.state().view.scene_rect;
+        let (a, b) = (screen(&h, pos2(-30.0, 240.0)), screen(&h, pos2(330.0, -25.0)));
+        h.event(egui::Event::ModifiersChanged(egui::Modifiers::SHIFT));
+        h.hover_at(a);
+        h.run();
+        h.event(egui::Event::PointerButton { pos: a, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::SHIFT });
+        h.run();
+        for k in 1..=4 {
+            h.hover_at(a + (b - a) * (k as f32 / 4.0));
+            h.run();
+        }
+        assert!(h.state().view.boxing.is_some(), "a box is being drawn");
+        h.event(egui::Event::PointerButton { pos: b, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::SHIFT });
+        h.event(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
+        h.run();
+        assert_eq!(h.state().view.selected, BTreeSet::from([1, 2, 3]));
+        assert_eq!(h.state().view.scene_rect, view, "drawing a box doesn't move the view");
+        // The far node isn't in view; *Fit all* brings every node in.
+        let far = pos2(2400.0, 1800.0);
+        assert!(!h.state().view.scene_rect.contains(far));
+        h.get_by_label("Fit all").click();
+        h.run();
+        h.run();
+        let r = h.state().view.scene_rect;
+        assert!(r.contains(pos2(0.0, 0.0)) && r.contains(far + vec2(NODE_W, 60.0)), "{r:?}");
+        // The script's words do the same.
+        let s = h.state_mut();
+        s.view.word(&mut s.ws, "greet", &["box".into(), "2390".into(), "1790".into(), "2410".into(), "1810".into()]);
+        assert_eq!(s.view.selected, BTreeSet::from([4]));
+        let said = s.view.word(&mut s.ws, "greet", &["box".into(), "290".into(), "-10".into(), "310".into(), "10".into(), "add".into()]);
+        assert!(said.contains("sel={2, 4}") && said.contains(" view="), "{said}");
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

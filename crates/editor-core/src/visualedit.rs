@@ -301,6 +301,32 @@ pub fn paste_nodes(vs: &mut VisualScript, (nodes, links): &(Vec<Node>, Vec<Link>
     map.values().copied().collect()
 }
 
+/// The nodes a box drawn from corner `a` to corner `b` touches (canvas coordinates), each node
+/// as large as `size` says (the canvas knows how tall each is drawn).
+pub fn boxed(vs: &VisualScript, a: [f32; 2], b: [f32; 2], size: &dyn Fn(&Node) -> [f32; 2]) -> BTreeSet<u32> {
+    let (x0, x1, y0, y1) = (a[0].min(b[0]), a[0].max(b[0]), a[1].min(b[1]), a[1].max(b[1]));
+    vs.nodes
+        .iter()
+        .filter(|n| {
+            let s = size(n);
+            n.pos[0] <= x1 && n.pos[0] + s[0] >= x0 && n.pos[1] <= y1 && n.pos[1] + s[1] >= y0
+        })
+        .map(|n| n.id)
+        .collect()
+}
+
+/// The part of the canvas every node of `vs` is on (left, top, right, bottom), with `margin`
+/// around them: what *Fit all* shows. `None`: no nodes.
+pub fn bounds(vs: &VisualScript, size: &dyn Fn(&Node) -> [f32; 2], margin: f32) -> Option<[f32; 4]> {
+    let mut it = vs.nodes.iter().map(|n| {
+        let s = size(n);
+        [n.pos[0], n.pos[1], n.pos[0] + s[0], n.pos[1] + s[1]]
+    });
+    let first = it.next()?;
+    let r = it.fold(first, |r, n| [r[0].min(n[0]), r[1].min(n[1]), r[2].max(n[2]), r[3].max(n[3])]);
+    Some([r[0] - margin, r[1] - margin, r[2] + margin, r[3] + margin])
+}
+
 /// A visual script's Rhai, and its problems as lines starting with `!` (scripts, agents).
 pub fn code_text(vs: &VisualScript, cat: &Catalog) -> String {
     let (mut s, problems) = visual::function_code(vs, cat);
@@ -424,5 +450,22 @@ mod tests {
         let fits = palette_shown(&entries, "", Some(&num), &vs, &cat);
         assert!(fits.iter().any(|e| e.label == "Math") && !fits.iter().any(|e| e.label == "Comment"));
         assert!(kind_named("no_such_kind").is_none());
+    }
+
+    #[test]
+    fn a_box_takes_the_nodes_it_touches_and_fit_all_holds_every_node() {
+        let mut vs = VisualScript::fresh("t");
+        vs.nodes[0].pos = [0.0, 0.0];
+        for (id, x, y) in [(2, 300.0, 0.0), (3, 300.0, 400.0), (4, -500.0, 900.0)] {
+            vs.nodes.push(Node { id, kind: NodeKind::Value { kind: PinType::Num }, pos: [x, y], values: BTreeMap::new() });
+        }
+        let size = |_: &Node| [230.0, 100.0];
+        // Start stands at the origin: a box over it and the first node's corner, drawn either way.
+        assert_eq!(boxed(&vs, [-10.0, -10.0], [310.0, 20.0], &size), BTreeSet::from([1, 2]));
+        assert_eq!(boxed(&vs, [310.0, 20.0], [-10.0, -10.0], &size), BTreeSet::from([1, 2]));
+        assert_eq!(boxed(&vs, [600.0, 600.0], [700.0, 700.0], &size), BTreeSet::new());
+        assert_eq!(boxed(&vs, [520.0, 350.0], [540.0, 420.0], &size), BTreeSet::from([3]), "an edge touched is enough");
+        assert_eq!(bounds(&vs, &size, 20.0), Some([-520.0, -20.0, 550.0, 1020.0]));
+        assert!(bounds(&VisualScript { nodes: Vec::new(), ..VisualScript::fresh("e") }, &size, 20.0).is_none());
     }
 }

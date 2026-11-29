@@ -2918,7 +2918,11 @@ impl Shell {
             let l = look.as_mut().filter(|l| l.kind == kind && l.id == id)?;
             l.thumbs.of(&l.ws, rs?, kind, id)
         };
-        let mut pics = rs.map(|rs| crate::thumbs::Pics { thumbs: &mut self.thumbs, ws: &self.ws, rs, lib: None });
+        // (The rows of the library's list have the Library tab's pictures, as the pickers'
+        // *From library…* have: asked for only while a row is on screen.)
+        let pass = ctx.cumulative_pass_nr();
+        let lib_pictures = if state.library { rs.and_then(|rs| self.library.form_pictures(&mut self.ws, rs, pass)) } else { None };
+        let mut pics = rs.map(|rs| crate::thumbs::Pics { thumbs: &mut self.thumbs, ws: &self.ws, rs, lib: lib_pictures });
         let pictures = pics.as_mut().map(|p| p as &mut dyn crate::form::Pictures);
         let lib = &self.ws.lib;
         let library = |kind: RefKind| lib.lib.as_ref().map_or(Vec::new(), |l| editor_core::defs::list(&l.db, kind));

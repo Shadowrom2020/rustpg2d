@@ -305,6 +305,9 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                             ui.set_width(300.0);
                             ui.add(egui::TextEdit::singleline(&mut state.filter).hint_text("Search the library").desired_width(f32::INFINITY)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the library"));
                             let f = state.filter.trim().to_lowercase();
+                            // (Each row with its picture as the Library tab shows it, asked for only
+                            // while the row is on screen.)
+                            let has_pictures = crate::thumbs::has_pictures(kind) && pictures.is_some();
                             egui::ScrollArea::vertical().id_salt("library").max_height(210.0).show(ui, |ui| {
                                 ui.set_min_width(290.0);
                                 for (id, name) in offered.iter().filter(|(id, name)| f.is_empty() || id.to_lowercase().contains(&f) || name.to_lowercase().contains(&f)).take(200) {
@@ -312,9 +315,14 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                                     if all.iter().any(|(i, _)| i == id) {
                                         label += "  · in the project";
                                     }
-                                    if ui.selectable_label(state.from.as_deref() == Some(id.as_str()), label).clicked() {
-                                        state.from = Some(id.clone());
-                                    }
+                                    ui.horizontal(|ui| {
+                                        if has_pictures {
+                                            crate::thumbs::boxed(ui, 20.0, || pictures.as_mut().and_then(|p| p.library(kind, id)));
+                                        }
+                                        if ui.selectable_label(state.from.as_deref() == Some(id.as_str()), label).clicked() {
+                                            state.from = Some(id.clone());
+                                        }
+                                    });
                                 }
                             });
                         });
@@ -476,5 +484,55 @@ mod ui_tests {
         h.get_by_label("Create").click();
         h.run();
         assert_eq!(h.state().asked, [("old_mill".to_string(), 24, 18, "dirt".to_string())]);
+    }
+
+    /// Pictures that say which of the library's assets were asked for.
+    struct LibAsked(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+
+    impl Pictures for LibAsked {
+        fn sprite(&mut self, _: &rustpg2d_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb> {
+            None
+        }
+        fn of(&mut self, _: RefKind, _: &str) -> Option<crate::thumbs::Thumb> {
+            None
+        }
+        fn frames(&self, _: &str) -> Option<crate::thumbs::SheetFrames> {
+            None
+        }
+        fn library(&mut self, _: RefKind, id: &str) -> Option<crate::thumbs::Thumb> {
+            self.0.borrow_mut().push(id.to_string());
+            Some(crate::thumbs::Thumb { texture: egui::TextureId::Managed(0), uv: egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(0.01, 0.01)), size: egui::vec2(8.0, 8.0) })
+        }
+    }
+
+    #[test]
+    fn the_librarys_list_has_the_pictures_of_the_rows_on_screen() {
+        let lists = vec![(RefKind::Prop, vec![("chest".to_string(), "Chest".to_string())])];
+        let offered: Vec<(String, String)> = (0..120).map(|k| (format!("prop_{k:03}"), format!("Prop {k:03}"))).collect();
+        let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let seen = asked.clone();
+        let mut h = Harness::builder().with_size(egui::vec2(1000.0, 800.0)).build_ui_state(
+            move |ui, g: &mut G| {
+                let library = |k: RefKind| if k == RefKind::Prop { offered.clone() } else { Vec::new() };
+                let mut pics = LibAsked(seen.clone());
+                show(ui.ctx(), &mut g.state, &[("Objects", &[RefKind::Prop])], &lists, &library, Some(&mut pics), &mut |_, _| None);
+            },
+            G { state: NewAsset::of(Some(RefKind::Prop)), asked: Vec::new() },
+        );
+        h.run();
+        assert!(asked.borrow().is_empty(), "nothing of the library asked for before its list is shown");
+        h.get_by_label("as one of the asset library (120)").click();
+        h.run();
+        h.run();
+        let got = asked.borrow().clone();
+        assert!(got.contains(&"prop_000".to_string()), "the first rows have their pictures: {got:?}");
+        assert!(!got.contains(&"prop_119".to_string()), "rows scrolled out of the list aren't drawn: {got:?}");
+        // A row picked: the one asked for is that one.
+        // (The window settles to its size first.)
+        h.get_by_label("Prop 001  (prop_001)").hover();
+        h.run();
+        h.get_by_label("Prop 001  (prop_001)").click();
+        h.run();
+        assert_eq!(h.state().state.from.as_deref(), Some("prop_001"));
     }
 }

@@ -85,8 +85,9 @@ frames, a cut-scene's timeline, a visual script's canvas ([Art and sound](10-art
 **New ones**: **Ctrl+N**, *+ New* beside a kind in the Project browser, or *+ New…* in a picker,
 opens **New…**: the kinds as the browser groups them, each with a sentence on what it is; a name
 (the id is made from it); and how it starts: *blank*, *as a copy* of another (picked from a list
-with pictures), *as one of the asset library* (it comes with what it needs: pictures, sounds,
-models, script functions), *from a file* (a `.glb` model, a `.png` picture, a sound, a font), or
+with pictures), *as one of the asset library* (picked from a list with the library's pictures, as
+the Library tab shows them; it comes with what it needs: pictures, sounds, models, script
+functions), *from a file* (a `.glb` model, a `.png` picture, a sound, a font), or
 **drawn by Meshy** for an item (its inventory icon), a character or a 3D model (a figure with its
 animations), a sprite sheet (a painted picture) or a prop (made blank first, then its 3D model):
 the [Generate art](10-art-and-sound.md#generate-art-with-meshy) page opens set up for it with the

@@ -1030,6 +1030,16 @@ fn field_value_ui(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: 
     }
 }
 
+/// The fields of the kind an enum value `v` (of the shape `node`) is, without the kind's choice
+/// (the event sheet offers the kinds itself). Returns whether they changed.
+pub(crate) fn choice_fields(ui: &mut egui::Ui, cx: &mut Cx, node: Node, v: &mut Value, depth: usize) -> bool {
+    let Shape::Choice(variants) = node.shape() else { return false };
+    match schema::variant_of(&variants, v).and_then(|k| variants[k].data) {
+        Some(n) => variant_data(ui, cx, n, v, depth),
+        None => false,
+    }
+}
+
 /// What an enum value's variant holds (`n`): its fields, or its one value.
 fn variant_data(ui: &mut egui::Ui, cx: &mut Cx, n: Node, v: &mut Value, depth: usize) -> bool {
     let Some(data) = v.as_object_mut().and_then(|m| m.values_mut().next()) else { return false };

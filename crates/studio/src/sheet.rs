@@ -44,23 +44,117 @@ impl Kind {
     }
 }
 
-/// A row being dragged to another place of its list.
-#[derive(Clone, Copy)]
-struct RowDrag {
-    list: egui::Id,
-    from: usize,
+/// Where a list of the sheet is: the outermost list shown (`root`: the Inspector's events of a
+/// thing, a definition's) and the list's place under it as a JSON pointer ("" = the root list
+/// itself, `/0/actions`, `/0/actions/2/If/then`). Rows move between lists of one root.
+#[derive(Clone, Debug, PartialEq)]
+struct At {
+    root: egui::Id,
+    path: String,
 }
 
-/// What a row's menu or a drag asked for.
+/// The row whose fields are being shown (the lists in them are under it), while they are.
+fn item_id() -> egui::Id {
+    egui::Id::unique("event sheet: the row being shown")
+}
+
+/// Runs `f` with the row at `at` as the one whose fields are shown.
+fn inside<R>(ctx: &egui::Context, at: At, f: impl FnOnce() -> R) -> R {
+    let before = ctx.data(|d| d.get_temp::<Option<At>>(item_id())).flatten();
+    ctx.data_mut(|d| d.insert_temp(item_id(), Some(at)));
+    let r = f();
+    ctx.data_mut(|d| d.insert_temp(item_id(), before));
+    r
+}
+
+/// The pointer a list at `site` has under the row its form is of: `Action.If.then` is `/If/then`.
+fn tail_of(site: &str) -> String {
+    site.split('.').skip(1).map(|s| format!("/{s}")).collect()
+}
+
+/// Rows being dragged: of which root and list, which rows, what they held when the drag began.
+#[derive(Clone)]
+struct RowDrag {
+    root: egui::Id,
+    list: String,
+    kind: Kind,
+    rows: Vec<usize>,
+    values: Vec<Value>,
+}
+
+/// Rows let go in another list of the same root: moved there by the root, once everything is
+/// drawn (both lists are parts of its value).
+#[derive(Clone, Debug, Default, PartialEq)]
+struct CrossMove {
+    from: String,
+    rows: Vec<usize>,
+    values: Vec<Value>,
+    to: String,
+    /// Before which row of the list at `to` they go (its length: at the end).
+    at: usize,
+}
+
+fn cross_id(root: egui::Id) -> egui::Id {
+    root.with("rows moved across")
+}
+
+/// Rows chosen together (Ctrl+click, Shift+click): of which list, which, and where a Shift+click
+/// range starts. One list of a root at a time.
+#[derive(Clone, Debug, Default)]
+struct Chosen {
+    list: String,
+    rows: std::collections::BTreeSet<usize>,
+    anchor: usize,
+}
+
+fn chosen_id(root: egui::Id) -> egui::Id {
+    root.with("rows chosen")
+}
+
+/// The rows of the list at `at` that are chosen.
+fn chosen_of(ctx: &egui::Context, at: &At) -> std::collections::BTreeSet<usize> {
+    ctx.data(|d| d.get_temp::<Chosen>(chosen_id(at.root))).filter(|c| c.list == at.path).map(|c| c.rows).unwrap_or_default()
+}
+
+/// A click on row `k` with Ctrl (`range` false: taken or let go) or Shift (`range`: every row
+/// from the last one clicked).
+fn choose(ctx: &egui::Context, at: &At, k: usize, range: bool) {
+    let id = chosen_id(at.root);
+    let mut c = ctx.data(|d| d.get_temp::<Chosen>(id)).filter(|c| c.list == at.path).unwrap_or(Chosen { list: at.path.clone(), rows: Default::default(), anchor: k });
+    if range {
+        c.rows = (c.anchor.min(k)..=c.anchor.max(k)).collect();
+    } else {
+        if !c.rows.remove(&k) {
+            c.rows.insert(k);
+        }
+        c.anchor = k;
+    }
+    ctx.data_mut(|d| d.insert_temp(id, c));
+}
+
+fn unchoose(ctx: &egui::Context, root: egui::Id) {
+    ctx.data_mut(|d| d.remove_temp::<Chosen>(chosen_id(root)));
+}
+
+/// What the modifiers of a click ask for: `Some(false)` with Ctrl (one row more or less),
+/// `Some(true)` with Shift (a range), `None` for a plain click.
+fn choosing(ui: &egui::Ui) -> Option<bool> {
+    ui.input(|i| if i.modifiers.shift { Some(true) } else if i.modifiers.command { Some(false) } else { None })
+}
+
+/// What a row's menu or a drag asked for (rows by their place in the list).
 enum Op {
-    Remove(usize),
-    /// Takes the row out and puts it where row `to` is.
-    Move { from: usize, to: usize },
-    Duplicate(usize),
-    /// Puts a copied row in before row `k` (or at the end).
-    Paste(usize, Value),
+    Remove(Vec<usize>),
+    /// Takes the rows out and puts them back together, the first at `to` of the list without them.
+    Move { from: Vec<usize>, to: usize },
+    /// Copies of the rows, after the last of them.
+    Duplicate(Vec<usize>),
+    /// Puts copied rows in before row `k` (or at the end).
+    Paste(usize, Vec<Value>),
     /// Takes an answer of the choice in row `choice` away, with what it leads to.
     RemoveAnswer { choice: usize, answer: usize },
+    /// Actions switched off (kept, skipped by the game), or on again when all of them are off.
+    Toggle(Vec<usize>),
 }
 
 /// Whether the events shown from here on can be tried in the game at once (a placed thing's,
@@ -97,8 +191,17 @@ fn clip_id(kind: Kind) -> egui::Id {
     egui::Id::unique(("event sheet clipboard", kind))
 }
 
-fn copied(ui: &egui::Ui, kind: Kind) -> Option<Value> {
-    ui.data(|d| d.get_temp::<Value>(clip_id(kind)))
+fn copied(ui: &egui::Ui, kind: Kind) -> Option<Vec<Value>> {
+    ui.data(|d| d.get_temp::<Vec<Value>>(clip_id(kind))).filter(|c| !c.is_empty())
+}
+
+/// `n` rows of a kind in words: *an action*, *3 actions*.
+fn rows_words(kind: Kind, n: usize) -> String {
+    let (one, many) = kind.words();
+    match n {
+        1 => format!("{} {one}", if kind == Kind::Condition { "a" } else { "an" }),
+        n => format!("{n} {many}"),
+    }
 }
 
 /// A definition's name, for the lines.
@@ -110,7 +213,8 @@ fn name_of(cx: &Cx, kind: RefKind, id: &str) -> Option<String> {
 fn label_of(kind: Kind, v: &Value) -> String {
     match kind {
         Kind::Action => {
-            let name = events::variant(v).0;
+            // (A switched-off action is named by what it is.)
+            let name = events::variant(events::switched_off(v).unwrap_or(v)).0;
             events::action_templates().iter().find(|(_, variant, _)| variant == name).map_or_else(|| name.to_string(), |(label, ..)| label.clone())
         }
         Kind::Condition => {
@@ -129,15 +233,22 @@ fn when_of(v: &Value) -> String {
 
 /// What a row's operation was, in words: *an action moved*, *a condition removed (Has item)*.
 fn op_words(kind: Kind, op: &Op, list: &[Value]) -> String {
-    let (one, _) = kind.words();
-    let a = if kind == Kind::Condition { "a" } else { "an" };
-    let named = |k: usize, how: &str| list.get(k).map_or_else(|| format!("{a} {one} {how}"), |v| format!("{a} {one} {how} ({})", label_of(kind, v)));
+    // (One row is named by what it is: *an action removed (Give item)*; several are counted.)
+    let named = |rows: &[usize], how: &str| match rows {
+        [k] => list.get(*k).map_or_else(|| format!("{} {how}", rows_words(kind, 1)), |v| format!("{} {how} ({})", rows_words(kind, 1), label_of(kind, v))),
+        _ => format!("{} {how}", rows_words(kind, rows.len())),
+    };
     match op {
-        Op::Remove(k) => named(*k, "removed"),
-        Op::Move { .. } => format!("{a} {one} moved"),
-        Op::Duplicate(k) => named(*k, "duplicated"),
-        Op::Paste(_, v) => format!("{a} {one} pasted ({})", label_of(kind, v)),
+        Op::Remove(k) => named(k, "removed"),
+        Op::Move { from, .. } => format!("{} moved", rows_words(kind, from.len())),
+        Op::Duplicate(k) => named(k, "duplicated"),
+        Op::Paste(_, v) if v.len() == 1 => format!("{} pasted ({})", rows_words(kind, 1), label_of(kind, &v[0])),
+        Op::Paste(_, v) => format!("{} pasted", rows_words(kind, v.len())),
         Op::RemoveAnswer { .. } => "an answer removed".to_string(),
+        Op::Toggle(k) => {
+            let on = k.iter().all(|i| list.get(*i).is_some_and(|v| events::switched_off(v).is_some()));
+            named(k, if on { "switched on" } else { "switched off" })
+        }
     }
 }
 
@@ -162,76 +273,192 @@ fn line(cx: &Cx, kind: Kind, v: &Value) -> String {
 
 /// A list of triggers, conditions or actions as rows of the sheet. `None`: the list holds
 /// something else (the form shows it its own way).
+///
+/// The first list shown of a thing is its root: every list under it (an event's actions, an
+/// *If*'s branches) knows its place in it, so rows dragged from one into another are moved by
+/// the root, as one change.
 pub fn list(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<Value>, depth: usize) -> Option<bool> {
     let kind = Kind::of(inner)?;
-    Some(match kind {
-        Kind::Trigger => triggers(ui, cx, inner, site, list, depth),
-        _ => rows(ui, cx, inner, site, list, depth, kind, ""),
-    })
+    let parent = ui.data(|d| d.get_temp::<Option<At>>(item_id())).flatten();
+    let root = parent.is_none();
+    let at = match parent {
+        Some(p) => At { root: p.root, path: format!("{}{}", p.path, tail_of(site)) },
+        None => At { root: ui.make_persistent_id(("event sheet root", site)), path: String::new() },
+    };
+    let mut changed = match kind {
+        Kind::Trigger => triggers(ui, cx, inner, site, list, depth, &at),
+        _ => rows(ui, cx, inner, site, list, depth, kind, "", &at),
+    };
+    if root {
+        if let Some(m) = ui.data_mut(|d| d.remove_temp::<CrossMove>(cross_id(at.root))) {
+            let mut whole = Value::Array(std::mem::take(list));
+            if move_across(&mut whole, &m) {
+                let kind = if m.to.ends_with("/conditions") { Kind::Condition } else { Kind::Action };
+                cx.said.sheet(format!("{} moved to another list", rows_words(kind, m.rows.len())));
+                changed = true;
+            }
+            if let Value::Array(l) = whole {
+                *list = l;
+            }
+        }
+    }
+    Some(changed)
+}
+
+/// Moves the rows of a [`CrossMove`] within `root` (the whole list the sheet shows, as one
+/// value). Refused (false) when they aren't there as they were when the drag began, when the
+/// place is inside one of them (an *If* into its own branch), or isn't a list.
+fn move_across(root: &mut Value, m: &CrossMove) -> bool {
+    let mut rows = m.rows.clone();
+    rows.sort_unstable();
+    rows.dedup();
+    if rows.is_empty() || rows.len() != m.values.len() || rows.iter().any(|r| m.to.starts_with(&format!("{}/{r}/", m.from)) || m.to == format!("{}/{r}", m.from)) {
+        return false;
+    }
+    let Some(Value::Array(src)) = root.pointer(&m.from) else { return false };
+    if rows.iter().zip(&m.values).any(|(r, v)| src.get(*r) != Some(v)) || !matches!(root.pointer(&m.to), Some(Value::Array(_))) {
+        return false;
+    }
+    if let Some(Value::Array(src)) = root.pointer_mut(&m.from) {
+        for r in rows.iter().rev() {
+            src.remove(*r);
+        }
+    }
+    let to = shifted(&m.to, &m.from, &rows);
+    let Some(Value::Array(dst)) = root.pointer_mut(&to) else { return false };
+    let at = m.at.min(dst.len());
+    for (i, v) in m.values.iter().enumerate() {
+        dst.insert(at + i, v.clone());
+    }
+    true
+}
+
+/// A list's pointer `to` after rows `removed` were taken out of the list at `from`: a list
+/// inside a later row of it moves up with that row.
+fn shifted(to: &str, from: &str, removed: &[usize]) -> String {
+    let prefix = format!("{from}/");
+    let Some(rest) = to.strip_prefix(&prefix) else { return to.to_string() };
+    let (idx, tail) = rest.split_once('/').unwrap_or((rest, ""));
+    let Ok(i) = idx.parse::<usize>() else { return to.to_string() };
+    let i = i - removed.iter().filter(|r| **r < i).count();
+    if tail.is_empty() {
+        format!("{prefix}{i}")
+    } else {
+        format!("{prefix}{i}/{tail}")
+    }
 }
 
 /// Applies what a row asked for; `open`: the row that is open, which stays the same row.
 fn apply(list: &mut Vec<Value>, op: Op, open: &mut Option<usize>) {
+    // Which row each place held before (None: a new row), so the open one is followed.
+    let mut was: Vec<Option<usize>> = (0..list.len()).map(Some).collect();
+    let valid = |rows: &[usize], n: usize| -> Vec<usize> {
+        let mut r: Vec<usize> = rows.iter().copied().filter(|k| *k < n).collect();
+        r.sort_unstable();
+        r.dedup();
+        r
+    };
     match op {
-        Op::Remove(k) if k < list.len() => {
-            list.remove(k);
-            *open = match *open {
-                Some(o) if o == k => None,
-                Some(o) if o > k => Some(o - 1),
-                o => o,
-            };
+        Op::Remove(rows) => {
+            for k in valid(&rows, list.len()).into_iter().rev() {
+                list.remove(k);
+                was.remove(k);
+            }
         }
-        Op::Move { from, to } if from < list.len() && to < list.len() && from != to => {
-            let item = list.remove(from);
-            list.insert(to, item);
-            *open = open.map(|o| if o == from { to } else if from < o && o <= to { o - 1 } else if to <= o && o < from { o + 1 } else { o });
+        Op::Move { from, to } => {
+            let rows = valid(&from, list.len());
+            if rows.is_empty() {
+                return;
+            }
+            let (mut taken, mut taken_was) = (Vec::new(), Vec::new());
+            for k in rows.into_iter().rev() {
+                taken.insert(0, list.remove(k));
+                taken_was.insert(0, was.remove(k));
+            }
+            let to = to.min(list.len());
+            for (i, (v, w)) in taken.into_iter().zip(taken_was).enumerate() {
+                list.insert(to + i, v);
+                was.insert(to + i, w);
+            }
         }
-        Op::Duplicate(k) if k < list.len() => {
-            list.insert(k + 1, list[k].clone());
-            *open = open.map(|o| if o > k { o + 1 } else { o });
+        Op::Duplicate(rows) => {
+            let rows = valid(&rows, list.len());
+            let Some(&last) = rows.last() else { return };
+            let copies: Vec<Value> = rows.iter().map(|k| list[*k].clone()).collect();
+            for (i, v) in copies.into_iter().enumerate() {
+                list.insert(last + 1 + i, v);
+                was.insert(last + 1 + i, None);
+            }
         }
-        Op::Paste(k, v) => {
+        Op::Paste(k, values) => {
             let k = k.min(list.len());
-            list.insert(k, v);
-            *open = open.map(|o| if o >= k { o + 1 } else { o });
+            for (i, v) in values.into_iter().enumerate() {
+                list.insert(k + i, v);
+                was.insert(k + i, None);
+            }
         }
         Op::RemoveAnswer { choice, answer } => {
             events::remove_answer(list, choice, answer);
             *open = None;
+            return;
         }
-        _ => {}
+        Op::Toggle(rows) => {
+            let rows = valid(&rows, list.len());
+            // (All off: on again; else the ones still on go off.)
+            let on = rows.iter().all(|k| events::switched_off(&list[*k]).is_some());
+            for k in rows {
+                if on || events::switched_off(&list[k]).is_none() {
+                    list[k] = events::toggle_off(&list[k]);
+                }
+            }
+        }
     }
+    *open = open.and_then(|o| was.iter().position(|w| *w == Some(o)));
 }
 
-/// A row's menu. Returns what was picked.
-fn row_menu(ui: &mut egui::Ui, kind: Kind, k: usize, n: usize, item: &Value) -> Option<Op> {
+/// A row's menu, for the rows `rows` (the one clicked, or every chosen one with it) of `list`.
+/// Returns what was picked.
+fn row_menu(ui: &mut egui::Ui, kind: Kind, rows: &[usize], list: &[Value]) -> Option<Op> {
     let mut op = None;
-    if ui.add_enabled(k > 0, egui::Button::new("Move up")).clicked() {
-        op = Some(Op::Move { from: k, to: k - 1 });
+    let n = list.len();
+    let (first, last) = (rows.iter().copied().min().unwrap_or(0), rows.iter().copied().max().unwrap_or(0));
+    // (One row: the words alone; several: how many.)
+    let what = |verb: &str| if rows.len() == 1 { verb.to_string() } else { format!("{verb} {}", rows_words(kind, rows.len())) };
+    if ui.add_enabled(first > 0, egui::Button::new(what("Move up"))).clicked() {
+        op = Some(Op::Move { from: rows.to_vec(), to: first - 1 });
     }
-    if ui.add_enabled(k + 1 < n, egui::Button::new("Move down")).clicked() {
-        op = Some(Op::Move { from: k, to: k + 1 });
+    if ui.add_enabled(last + 1 < n, egui::Button::new(what("Move down"))).clicked() {
+        op = Some(Op::Move { from: rows.to_vec(), to: first + 1 });
     }
     ui.separator();
-    if ui.button("Duplicate").clicked() {
-        op = Some(Op::Duplicate(k));
+    if ui.button(what("Duplicate")).clicked() {
+        op = Some(Op::Duplicate(rows.to_vec()));
     }
-    if ui.button("Copy").on_hover_text(format!("Pasted into any list of {}: another event, another character, another map", kind.words().1)).clicked() {
-        ui.data_mut(|d| d.insert_temp(clip_id(kind), item.clone()));
+    let values = || rows.iter().filter_map(|k| list.get(*k).cloned()).collect::<Vec<Value>>();
+    if ui.button(what("Copy")).on_hover_text(format!("Pasted into any list of {}: another event, another character, another map", kind.words().1)).clicked() {
+        ui.data_mut(|d| d.insert_temp(clip_id(kind), values()));
         ui.close();
     }
-    if ui.button("Cut").clicked() {
-        ui.data_mut(|d| d.insert_temp(clip_id(kind), item.clone()));
-        op = Some(Op::Remove(k));
+    if ui.button(what("Cut")).clicked() {
+        ui.data_mut(|d| d.insert_temp(clip_id(kind), values()));
+        op = Some(Op::Remove(rows.to_vec()));
     }
     if let Some(v) = copied(ui, kind) {
         if ui.button("Paste above").clicked() {
-            op = Some(Op::Paste(k, v));
+            op = Some(Op::Paste(first, v));
+        }
+    }
+    if kind == Kind::Action {
+        ui.separator();
+        let all_off = rows.iter().all(|k| list.get(*k).is_some_and(|v| events::switched_off(v).is_some()));
+        let tip = if all_off { "The game does it again" } else { "Kept where it stands, but the game skips it: to try what happens without it" };
+        if ui.button(what(if all_off { "Switch on" } else { "Switch off" })).on_hover_text(tip).clicked() {
+            op = Some(Op::Toggle(rows.to_vec()));
         }
     }
     ui.separator();
-    if ui.button("Delete").clicked() {
-        op = Some(Op::Remove(k));
+    if ui.button(what("Delete")).clicked() {
+        op = Some(Op::Remove(rows.to_vec()));
     }
     if op.is_some() {
         ui.close();
@@ -240,13 +467,14 @@ fn row_menu(ui: &mut egui::Ui, kind: Kind, k: usize, n: usize, item: &Value) -> 
 }
 
 /// Conditions or actions: a line each, the open one with its fields under it. `within`: the
-/// event they are of (*When talked to*; "" = none), for the step's name.
+/// event they are of (*When talked to*; "" = none), for the step's name; `at`: where the list is.
 #[allow(clippy::too_many_arguments)]
-fn rows(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<Value>, depth: usize, kind: Kind, within: &str) -> bool {
+fn rows(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<Value>, depth: usize, kind: Kind, within: &str, at: &At) -> bool {
     let list_id = ui.make_persistent_id(("event sheet", site, kind));
     let mut open: Option<usize> = ui.data(|d| d.get_temp::<Option<usize>>(list_id)).flatten().filter(|k| *k < list.len());
     let lines: Vec<String> = list.iter().map(|v| line(cx, kind, v)).collect();
     let n = list.len();
+    let chosen = chosen_of(ui.ctx(), at);
     let (mut changed, mut op) = (false, None);
     // What a choice's answers lead to stands under them, not as rows of its own.
     let claimed = if kind == Kind::Action { events::branches(list) } else { Vec::new() };
@@ -257,49 +485,72 @@ fn rows(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<
         ui.push_id(k, |ui| {
             // A line of a conversation is written where it stands.
             if kind == Kind::Action && matches!(events::variant(&list[k]).0, "Dialog" | "Choice") {
-                if talk_row(ui, cx, inner, list, k, depth, list_id, &mut op, within) {
+                if talk_row(ui, cx, inner, list, k, depth, at, &chosen, &mut op, within) {
                     cx.said.sheet(format!("{} changed", label_of(kind, &list[k])));
                     changed = true;
                 }
                 return;
             }
-            let item = &mut list[k];
             let is_open = open == Some(k);
+            let off = kind == Kind::Action && events::switched_off(&list[k]).is_some();
+            let text = if off { egui::RichText::new(lines[k].as_str()).weak().strikethrough() } else { egui::RichText::new(lines[k].as_str()) };
             let r = ui
                 .horizontal(|ui| {
                     ui.weak(format!("{}.", k + 1));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.small_button("x").on_hover_text(format!("Remove this {}", kind.words().0)).clicked() {
-                            op = Some(Op::Remove(k));
+                            op = Some(Op::Remove(vec![k]));
                         }
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| ui.add(egui::Button::selectable(is_open, lines[k].as_str()).truncate().sense(egui::Sense::click_and_drag()))).inner
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| ui.add(egui::Button::selectable(is_open || chosen.contains(&k), text).truncate().sense(egui::Sense::click_and_drag()))).inner
                     })
                     .inner
                 })
                 .inner;
+            let r = if off { r.on_hover_text("Switched off: the game skips it (right-click: Switch on)") } else { r };
             if r.clicked() {
-                open = (!is_open).then_some(k);
+                match choosing(ui) {
+                    // Ctrl / Shift: rows chosen together, for the menu or a drag.
+                    Some(range) => choose(ui.ctx(), at, k, range),
+                    None => {
+                        unchoose(ui.ctx(), at.root);
+                        open = (!is_open).then_some(k);
+                    }
+                }
             }
-            handle(ui, &r, kind, list_id, k, n, item, &mut op);
-            if is_open && ui.indent("open row", |ui| form::body(ui, cx, inner, site, item, depth + 1)).inner {
-                cx.said.sheet(format!("{} changed", label_of(kind, item)));
-                changed = true;
+            handle(ui, &r, kind, at, k, list, &chosen, &mut op);
+            let item = &mut list[k];
+            if is_open {
+                let row = At { root: at.root, path: format!("{}/{k}", at.path) };
+                let ctx = ui.ctx().clone();
+                if inside(&ctx, row, || ui.indent("open row", |ui| form::body(ui, cx, inner, site, item, depth + 1)).inner) {
+                    cx.said.sheet(format!("{} changed", label_of(kind, item)));
+                    changed = true;
+                }
             }
         });
     }
     if let Some(op) = op {
         cx.said.sheet(op_words(kind, &op, list));
         apply(list, op, &mut open);
+        unchoose(ui.ctx(), at.root);
         changed = true;
     }
     let speaker = (kind == Kind::Action).then(|| events::next_speaker(list));
-    if let Some(new) = add_menu(ui, inner, site, kind, speaker) {
-        // (A line is written where it stands; anything else opens to be filled in.)
-        let talk = matches!(events::variant(&new).0, "Dialog" | "Choice");
-        let (one, _) = kind.words();
-        let a = if kind == Kind::Condition { "a" } else { "an" };
-        cx.said.sheet(if within.is_empty() { format!("{a} {one} added ({})", label_of(kind, &new)) } else { format!("{a} {one} added to {within} ({})", label_of(kind, &new)) });
-        list.push(new);
+    let (new, dropped) = add_menu(ui, inner, site, kind, speaker, at, list);
+    if let Some(m) = dropped {
+        // Rows let go on the end of their own list: moved to its end.
+        cx.said.sheet(op_words(kind, &m, list));
+        apply(list, m, &mut open);
+        changed = true;
+    }
+    if let Some(new) = new {
+        // (A line is written where it stands; anything else opens to be filled in. Pasted rows
+        // come as they were.)
+        let talk = new.len() > 1 || matches!(events::variant(&new[0]).0, "Dialog" | "Choice");
+        let words = if new.len() == 1 { format!("{} added", rows_words(kind, 1)) } else { format!("{} pasted", rows_words(kind, new.len())) };
+        let name = if new.len() == 1 { format!(" ({})", label_of(kind, &new[0])) } else { String::new() };
+        cx.said.sheet(if within.is_empty() { format!("{words}{name}") } else { format!("{words} to {within}{name}") });
+        list.extend(new);
         open = (!talk).then_some(list.len() - 1);
         changed = true;
     }
@@ -307,23 +558,44 @@ fn rows(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<
     changed
 }
 
-/// What a row's handle does besides being clicked: dragged onto another row of its list it
-/// takes that row's place; the right button opens the row's menu.
+/// What a row's handle does besides being clicked: dragged (with the rows chosen with it) onto
+/// another row of a list of the same kind under the same root, it goes there; the right button
+/// opens the row's menu.
 #[allow(clippy::too_many_arguments)]
-fn handle(ui: &egui::Ui, r: &egui::Response, kind: Kind, list_id: egui::Id, k: usize, n: usize, item: &Value, op: &mut Option<Op>) {
-    r.dnd_set_drag_payload(RowDrag { list: list_id, from: k });
-    if let Some(d) = r.dnd_hover_payload::<RowDrag>().filter(|d| d.list == list_id && d.from != k) {
-        let y = if d.from < k { r.rect.bottom() } else { r.rect.top() };
+fn handle(ui: &egui::Ui, r: &egui::Response, kind: Kind, at: &At, k: usize, list: &[Value], chosen: &std::collections::BTreeSet<usize>, op: &mut Option<Op>) {
+    let mine: Vec<usize> = if chosen.contains(&k) { chosen.iter().copied().filter(|i| *i < list.len()).collect() } else { vec![k] };
+    if r.drag_started() {
+        r.dnd_set_drag_payload(RowDrag { root: at.root, list: at.path.clone(), kind, rows: mine.clone(), values: mine.iter().map(|i| list[*i].clone()).collect() });
+    }
+    let fits = |d: &RowDrag| d.root == at.root && d.kind == kind && !(d.list == at.path && d.rows.contains(&k));
+    if let Some(d) = r.dnd_hover_payload::<RowDrag>().filter(|d| fits(d)) {
+        let below = d.list == at.path && d.rows.first().is_some_and(|f| *f < k);
+        let y = if below { r.rect.bottom() } else { r.rect.top() };
         ui.painter().hline(r.rect.x_range(), y, egui::Stroke::new(2.0, ui.visuals().selection.stroke.color));
     }
-    if let Some(d) = r.dnd_release_payload::<RowDrag>().filter(|d| d.list == list_id && d.from != k) {
-        *op = Some(Op::Move { from: d.from, to: k });
+    if let Some(d) = r.dnd_release_payload::<RowDrag>().filter(|d| fits(d)) {
+        *op = drop_rows(ui.ctx(), &d, at, k);
     }
     r.context_menu(|ui| {
-        if let Some(picked) = row_menu(ui, kind, k, n, item) {
+        if let Some(picked) = row_menu(ui, kind, &mine, list) {
             *op = Some(picked);
         }
     });
+}
+
+/// Rows let go before row `k` of the list at `at` (its length: at its end). In their own list
+/// they are moved at once (after `k` when they come from above it); from another list the root
+/// moves them, once everything is drawn.
+fn drop_rows(ctx: &egui::Context, d: &RowDrag, at: &At, k: usize) -> Option<Op> {
+    unchoose(ctx, at.root);
+    if d.list == at.path {
+        let below = d.rows.first().is_some_and(|f| *f < k);
+        let before = d.rows.iter().filter(|r| **r < k).count();
+        // (Where row k is once they are out; past its end: at the end.)
+        return Some(Op::Move { from: d.rows.clone(), to: k - before + usize::from(below) });
+    }
+    ctx.data_mut(|m| m.insert_temp(cross_id(at.root), CrossMove { from: d.list.clone(), rows: d.rows.clone(), values: d.values.clone(), to: at.path.clone(), at: k }));
+    None
 }
 
 /// A text of a row's fields, changed in place.
@@ -332,10 +604,10 @@ fn text_of(fields: &serde_json::Map<String, Value>, key: &str) -> String {
 }
 
 /// A line of a conversation: who speaks and what is said, written where it stands; a question
-/// with its answers and, under each, what it leads to.
+/// with its answers side by side (one under the other where there is no room) and, under each,
+/// what it leads to. The line being written is shown in the game's own dialog box beside it.
 #[allow(clippy::too_many_arguments)]
-fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: usize, depth: usize, list_id: egui::Id, op: &mut Option<Op>, within: &str) -> bool {
-    let n = list.len();
+fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: usize, depth: usize, at: &At, chosen: &std::collections::BTreeSet<usize>, op: &mut Option<Op>, within: &str) -> bool {
     let question = events::variant(&list[k]).0 == "Choice";
     // Who has spoken in this list so far, to pick from.
     let mut speakers: Vec<String> = vec!["{self}".into(), "{player}".into()];
@@ -346,7 +618,7 @@ fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: 
             }
         }
     }
-    let item_now = list[k].clone();
+    let picked = chosen.contains(&k);
     let Some(fields) = list[k].as_object_mut().and_then(|m| m.values_mut().next()).and_then(Value::as_object_mut) else { return false };
     let mut changed = false;
     let (mut speaker, mut text) = (text_of(fields, "speaker"), text_of(fields, "text"));
@@ -355,92 +627,134 @@ fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: 
     let mut below = false;
     let hint = if question { "the question" } else { "what is said" };
     let name = if question { "The question" } else { "What is said" };
-    ui.horizontal(|ui| {
-        let r = ui.add(egui::Label::new(egui::RichText::new(format!("{}.", k + 1)).weak()).sense(egui::Sense::click_and_drag())).on_hover_text("Drag to move the line; right-click for more");
-        handle(ui, &r, Kind::Action, list_id, k, n, &item_now, op);
-        // The speaker's face, when a character of that name is known.
-        let face = cx.lists.iter().find(|(kind, _)| *kind == RefKind::Character).and_then(|(_, l)| l.iter().find(|(_, name)| !name.is_empty() && name.eq_ignore_ascii_case(&speaker))).map(|(id, _)| id.clone());
-        if let (Some(id), Some(p)) = (face, cx.pictures.as_mut()) {
-            crate::thumbs::boxed(ui, 22.0, || p.of(RefKind::Character, &id));
-        }
-        let who = ui.add(egui::TextEdit::singleline(&mut speaker).hint_text("who").desired_width(96.0));
-        who.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Who speaks"));
-        changed |= who.changed();
-        ui.menu_button("…", |ui| {
-            for sp in &speakers {
-                let label = match sp.as_str() {
-                    "{self}" => "{self}  (whose event it is)".to_string(),
-                    "{player}" => "{player}  (the hero)".to_string(),
-                    other => other.to_string(),
-                };
-                if ui.button(label).clicked() {
-                    speaker = sp.clone();
-                    changed = true;
-                    ui.close();
+    let mut writing = false;
+    let number = ui
+        .horizontal(|ui| {
+            let mark = egui::RichText::new(format!("{}.", k + 1));
+            let mark = if picked { mark.strong().color(ui.visuals().selection.stroke.color) } else { mark.weak() };
+            let r = ui.add(egui::Label::new(mark).sense(egui::Sense::click_and_drag())).on_hover_text("Drag to move the line (Ctrl+click: chosen with others); right-click for more");
+            // The speaker's face, when a character of that name is known.
+            let face = cx.lists.iter().find(|(kind, _)| *kind == RefKind::Character).and_then(|(_, l)| l.iter().find(|(_, name)| !name.is_empty() && name.eq_ignore_ascii_case(&speaker))).map(|(id, _)| id.clone());
+            if let (Some(id), Some(p)) = (face, cx.pictures.as_mut()) {
+                crate::thumbs::boxed(ui, 22.0, || p.of(RefKind::Character, &id));
+            }
+            let who = ui.add(egui::TextEdit::singleline(&mut speaker).hint_text("who").desired_width(96.0));
+            who.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Who speaks"));
+            changed |= who.changed();
+            writing |= who.has_focus();
+            ui.menu_button("…", |ui| {
+                for sp in &speakers {
+                    let label = match sp.as_str() {
+                        "{self}" => "{self}  (whose event it is)".to_string(),
+                        "{player}" => "{player}  (the hero)".to_string(),
+                        other => other.to_string(),
+                    };
+                    if ui.button(label).clicked() {
+                        speaker = sp.clone();
+                        changed = true;
+                        ui.close();
+                    }
                 }
+            })
+            .response
+            .on_hover_text("Who has spoken here, and the names that fill themselves in");
+            if question {
+                ui.weak("asks").on_hover_text("A question: the player picks one of the answers under it");
             }
+            below = ui.available_width() < 240.0;
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                if ui.small_button("x").on_hover_text("Remove this line").clicked() {
+                    *op = Some(Op::Remove(vec![k]));
+                }
+                if !below {
+                    let said = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(1).desired_width(f32::INFINITY).hint_text(hint));
+                    said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
+                    changed |= said.changed();
+                    writing |= said.has_focus();
+                }
+            });
+            r
         })
-        .response
-        .on_hover_text("Who has spoken here, and the names that fill themselves in");
-        if question {
-            ui.weak("asks").on_hover_text("A question: the player picks one of the answers under it");
-        }
-        below = ui.available_width() < 240.0;
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-            if ui.small_button("x").on_hover_text("Remove this line").clicked() {
-                *op = Some(Op::Remove(k));
-            }
-            if !below {
-                let said = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(1).desired_width(f32::INFINITY).hint_text(hint));
-                said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
-                changed |= said.changed();
-            }
-        });
-    });
+        .inner;
     if below {
         let said = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(1).desired_width(f32::INFINITY).hint_text(hint));
         said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
         changed |= said.changed();
+        writing |= said.has_focus();
     }
     if changed {
-        fields.insert("speaker".into(), speaker.into());
-        fields.insert("text".into(), text.into());
+        fields.insert("speaker".into(), speaker.clone().into());
+        fields.insert("text".into(), text.clone().into());
     }
+    let mut options: Vec<String> = fields.get("options").and_then(Value::as_array).map(|o| o.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default();
+    let mut var = text_of(fields, "var");
+    // The line in the game's own dialog box, while it is being written (or its row chosen).
+    if writing || picked {
+        crate::dialogpreview::ask(ui, &speaker, &text, question.then_some(options.as_slice()));
+    }
+    // The number: a click chooses the line (Ctrl: with others, Shift: a range), a drag moves it.
+    if number.clicked() {
+        match choosing(ui) {
+            Some(range) => choose(ui.ctx(), at, k, range),
+            None if picked && chosen.len() == 1 => unchoose(ui.ctx(), at.root),
+            None => {
+                unchoose(ui.ctx(), at.root);
+                choose(ui.ctx(), at, k, false);
+            }
+        }
+    }
+    handle(ui, &number, Kind::Action, at, k, list, chosen, op);
     if !question {
         return changed;
     }
-    // The answers, each with what it leads to.
-    let mut var = text_of(fields, "var");
-    let mut options: Vec<String> = fields.get("options").and_then(Value::as_array).map(|o| o.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default();
+    // The answers, each with what it leads to: side by side when there is room for them.
     let (mut options_changed, mut add_branch) = (false, None);
-    ui.indent("answers", |ui| {
-        for (o, option) in options.iter_mut().enumerate() {
-            ui.push_id(o, |ui| {
-                ui.horizontal(|ui| {
-                    ui.weak(format!("answer {}", o + 1));
-                    // (As wide as there is room for, beside its two buttons.)
-                    let r = ui.add(egui::TextEdit::singleline(option).hint_text("an answer").desired_width((ui.available_width() - 90.0).clamp(80.0, 280.0)));
-                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, format!("Answer {}", o + 1)));
-                    options_changed |= r.changed();
-                    if ui.small_button("x").on_hover_text("Remove this answer and what it leads to").clicked() {
-                        *op = Some(Op::RemoveAnswer { choice: k, answer: o });
-                    }
-                    if events::branch_of(list, k, o).is_none() && ui.small_button("+ then…").on_hover_text("What happens after this answer").clicked() {
-                        add_branch = Some(o);
-                    }
-                });
-                // What it leads to: the actions of the If behind the question that asks for it.
-                if let Some(j) = events::branch_of(list, k, o) {
-                    let mut then = list[j].pointer_mut("/If/then").map(Value::take).unwrap_or_default();
-                    if let Value::Array(then_list) = &mut then {
-                        ui.indent("then", |ui| changed |= rows(ui, cx, inner, "Action.If.then", then_list, depth + 1, Kind::Action, within));
-                    }
-                    if let Some(slot) = list[j].pointer_mut("/If/then") {
-                        *slot = then;
-                    }
+    let n_answers = options.len();
+    let mut answer = |ui: &mut egui::Ui, o: usize, wide: bool| {
+        ui.push_id(o, |ui| {
+            ui.horizontal(|ui| {
+                ui.weak(format!("answer {}", o + 1));
+                // (As wide as there is room for, beside its two buttons.)
+                let width = if wide { ui.available_width() - 70.0 } else { (ui.available_width() - 90.0).clamp(80.0, 280.0) };
+                let r = ui.add(egui::TextEdit::singleline(&mut options[o]).hint_text("an answer").desired_width(width.max(60.0)));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, format!("Answer {}", o + 1)));
+                options_changed |= r.changed();
+                if ui.small_button("x").on_hover_text("Remove this answer and what it leads to").clicked() {
+                    *op = Some(Op::RemoveAnswer { choice: k, answer: o });
                 }
             });
+            if events::branch_of(list, k, o).is_none() && ui.small_button("+ then…").on_hover_text("What happens after this answer").clicked() {
+                add_branch = Some(o);
+            }
+            // What it leads to: the actions of the If behind the question that asks for it.
+            if let Some(j) = events::branch_of(list, k, o) {
+                let mut then = list[j].pointer_mut("/If/then").map(Value::take).unwrap_or_default();
+                if let Value::Array(then_list) = &mut then {
+                    let branch = At { root: at.root, path: format!("{}/{j}/If/then", at.path) };
+                    ui.indent("then", |ui| changed |= rows(ui, cx, inner, "Action.If.then", then_list, depth + 1, Kind::Action, within, &branch));
+                }
+                if let Some(slot) = list[j].pointer_mut("/If/then") {
+                    *slot = then;
+                }
+            }
+        });
+    };
+    ui.indent("answers", |ui| {
+        // (Each answer a column of at least 220 points; else one under the other.)
+        let side_by_side = n_answers >= 2 && ui.available_width() / n_answers as f32 >= 220.0;
+        if side_by_side {
+            ui.columns(n_answers, |cols| {
+                for (o, col) in cols.iter_mut().enumerate() {
+                    answer(col, o, true);
+                }
+            });
+        } else {
+            for o in 0..n_answers {
+                answer(ui, o, false);
+            }
         }
+    });
+    ui.indent("answers' variable", |ui| {
         ui.horizontal(|ui| {
             if ui.small_button("+ Answer").clicked() {
                 options.push(String::new());
@@ -457,7 +771,7 @@ fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: 
             var = format!("answer_{}", k + 1);
             options_changed = true;
         }
-        *op = Some(Op::Paste(events::branch_place(list, k, o), events::new_branch(var.trim(), o)));
+        *op = Some(Op::Paste(events::branch_place(list, k, o), vec![events::new_branch(var.trim(), o)]));
     }
     if options_changed {
         if let Some(fields) = list[k].as_object_mut().and_then(|m| m.values_mut().next()).and_then(Value::as_object_mut) {
@@ -482,12 +796,15 @@ fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: 
     changed
 }
 
-/// *+ Add…*: what a new row starts as, picked from a searched list (actions: by their groups).
-/// `speaker`: for a list of actions, who a new line of talk is spoken by.
-fn add_menu(ui: &mut egui::Ui, inner: Node, site: &str, kind: Kind, speaker: Option<String>) -> Option<Value> {
+/// *+ Add…*: what a new row starts as, picked from a searched list (actions: by their groups),
+/// or the rows copied last (*Paste*). `speaker`: for a list of actions, who a new line of talk
+/// is spoken by. Rows dragged onto it go to the end of the list at `at` (`list`): what that
+/// asks for in their own list comes back second.
+fn add_menu(ui: &mut egui::Ui, inner: Node, site: &str, kind: Kind, speaker: Option<String>, at: &At, list: &[Value]) -> (Option<Vec<Value>>, Option<Op>) {
     let (one, _) = kind.words();
     let mut pick = None;
-    ui.horizontal(|ui| {
+    let mut dropped = None;
+    let row = ui.horizontal(|ui| {
         if let Some(speaker) = &speaker {
             let r = ui.button("+ Line").on_hover_text("A line of talk, written here: who speaks and what is said");
             crate::tourpanel::mark_here(ui, "line", r.rect);
@@ -559,25 +876,85 @@ fn add_menu(ui: &mut egui::Ui, inner: Node, site: &str, kind: Kind, speaker: Opt
         });
         // (A tour points here: `thing:add:event` in the Inspector of a thing on a map.)
         crate::tourpanel::mark_here(ui, &format!("add:{one}"), add.response.rect);
+        let mut pasted = None;
         if let Some(v) = copied(ui, kind) {
-            if ui.small_button("Paste").on_hover_text(format!("The {one} copied last, at the end")).clicked() {
-                pick = Some(v);
+            let what = if v.len() == 1 { format!("The {one} copied last, at the end") } else { format!("The {} copied last, at the end", rows_words(kind, v.len())) };
+            if ui.small_button("Paste").on_hover_text(what).clicked() {
+                pasted = Some(v);
             }
         }
+        pasted
     });
-    pick
+    // The end of the list: where rows dragged here go.
+    let r = row.response;
+    let fits = |d: &RowDrag| d.root == at.root && d.kind == kind;
+    if let Some(_d) = r.dnd_hover_payload::<RowDrag>().filter(|d| fits(d)) {
+        ui.painter().hline(r.rect.x_range(), r.rect.top(), egui::Stroke::new(2.0, ui.visuals().selection.stroke.color));
+    }
+    if let Some(d) = r.dnd_release_payload::<RowDrag>().filter(|d| fits(d) && !(d.list == at.path && d.rows.iter().all(|k| *k + 1 >= list.len()) && d.rows.len() == 1)) {
+        dropped = drop_rows(ui.ctx(), &d, at, list.len());
+    }
+    (row.inner.or_else(|| pick.map(|p| vec![p])), dropped)
+}
+
+/// *When* inside an event: the event it waits for, picked among those that reach its owner
+/// there (as *+ Add an event…* offers them, for the list at `site`), then what that event
+/// names. A kind already set that doesn't reach it there is kept, and said so.
+fn when_row(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value, depth: usize) -> bool {
+    let none = |_: RefKind, _: &str| None;
+    let offered: Vec<Value> = new_events(ui.ctx(), site).into_iter().filter_map(|t| t.get("on").cloned()).collect();
+    let now = events::variant(v).0.to_string();
+    let reaches = offered.iter().any(|on| events::variant(on).0 == now);
+    let help = |on: &Value| match node.shape() {
+        Shape::Choice(variants) => variants.iter().find(|x| x.name == events::variant(on).0).map(|x| x.help()).unwrap_or_default(),
+        _ => String::new(),
+    };
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        let by = ui.allocate_ui_with_layout(egui::vec2(34.0, ui.spacing().interact_size.y), egui::Layout::left_to_right(egui::Align::Center), |ui| ui.label(egui::RichText::new("When").strong()).on_hover_text("The event this waits for: the ones that can come to it here")).inner.id;
+        let shown = events::trigger_summary(v, &none);
+        let width = (ui.available_width() - 8.0).clamp(120.0, 320.0);
+        let r = egui::ComboBox::from_id_salt("when").selected_text(egui::RichText::new(&shown)).truncate().width(width).height(360.0).show_ui(ui, |ui| {
+            for on in &offered {
+                let same = events::variant(on).0 == now;
+                let tip = help(on);
+                let r = ui.selectable_label(same, events::trigger_summary(on, &none));
+                let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
+                // (The same kind keeps what was chosen for it: its flag, its hour…)
+                if r.clicked() && !same {
+                    *v = on.clone();
+                    changed = true;
+                }
+            }
+            if !reaches {
+                ui.separator();
+                let _ = ui.selectable_label(true, format!("{shown} (kept: it doesn't come here)"));
+            }
+        });
+        let r = r.response.labelled_by(by);
+        if !reaches {
+            r.on_hover_text("This event can't come to what these events belong to (kept as it was set: pick one of the others to change it)");
+        } else if let Some(tip) = Some(help(v)).filter(|t| !t.is_empty()) {
+            r.on_hover_text(tip);
+        }
+    });
+    if !reaches {
+        ui.colored_label(ui.visuals().warn_fg_color, "Not among the events that come to it here: pick one above to change it.");
+    }
+    changed |= form::choice_fields(ui, cx, node, v, depth);
+    changed
 }
 
 /// Triggers: each *When … · n actions*, opened as When / If / Do.
-fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<Value>, depth: usize) -> bool {
+fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut Vec<Value>, depth: usize, at: &At) -> bool {
     let Shape::Struct(fields) = inner.shape() else { return false };
     let list_id = ui.make_persistent_id(("event sheet", site, Kind::Trigger));
     let lines: Vec<String> = list.iter().map(|v| line(cx, Kind::Trigger, v)).collect();
     let n = list.len();
     let (mut changed, mut op) = (false, None);
-    for (k, item) in list.iter_mut().enumerate() {
-        let once = item.get("once").and_then(Value::as_bool).unwrap_or(false);
-        let within = when_of(item);
+    for k in 0..n {
+        let once = list[k].get("once").and_then(Value::as_bool).unwrap_or(false);
+        let within = when_of(&list[k]);
         let id = list_id.with(k);
         let state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, n == 1);
         let tryable = ui.data(|d| d.get_temp::<bool>(egui::Id::unique("events can be tried"))).unwrap_or(false);
@@ -595,20 +972,21 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
                 ui.weak("once");
             }
             r.context_menu(|ui| {
-                if let Some(picked) = row_menu(ui, Kind::Trigger, k, n, item) {
+                if let Some(picked) = row_menu(ui, Kind::Trigger, &[k], list) {
                     op = Some(picked);
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.small_button("x").on_hover_text("Remove this event with all it does").clicked() {
-                    op = Some(Op::Remove(k));
+                    op = Some(Op::Remove(vec![k]));
                 }
                 if tryable && ui.small_button("Try it").on_hover_text("Plays the game beside it with this event alone raised: what it does, with the test setup's flags and things").clicked() {
-                    let on = item.get("on").cloned().unwrap_or(Value::Null);
+                    let on = list[k].get("on").cloned().unwrap_or(Value::Null);
                     ui.data_mut(|d| d.insert_temp(egui::Id::unique("event tried"), (on, k)));
                 }
             });
         });
+        let item = &mut list[k];
         let (toggle, _, shown) = header.body(|ui| {
             ui.push_id(k, |ui| {
                 let Value::Object(map) = item else { return };
@@ -620,7 +998,7 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
                     match field.key {
                         "on" => {
                             let v = map.entry("on").or_insert(Value::Null);
-                            if form::node_ui(ui, cx, field.node, Row { site: &fsite, label: "When", help: "The event this waits for", reset: false }, v, depth + 1) {
+                            if when_row(ui, cx, field.node, site, v, depth + 1) {
                                 let none = |_: RefKind, _: &str| None;
                                 cx.said.sheet(format!("{within} became When {}", events::trigger_summary(v, &none)));
                                 changed = true;
@@ -641,7 +1019,8 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
                                     if conditions && items.is_empty() {
                                         ui.weak("always");
                                     }
-                                    changed |= rows(ui, cx, of, &fsite, items, depth + 1, if conditions { Kind::Condition } else { Kind::Action }, &within);
+                                    let place = At { root: at.root, path: format!("{}/{k}/{}", at.path, field.key) };
+                                    changed |= rows(ui, cx, of, &fsite, items, depth + 1, if conditions { Kind::Condition } else { Kind::Action }, &within, &place);
                                 });
                             });
                         }
@@ -664,19 +1043,20 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
         }
     }
     if let Some(op) = op {
+        let when = |rows: &[usize]| rows.first().and_then(|k| list.get(*k)).map(when_of).unwrap_or_default();
         cx.said.sheet(match &op {
-            Op::Remove(k) => format!("an event removed ({})", list.get(*k).map(when_of).unwrap_or_default()),
+            Op::Remove(k) => format!("an event removed ({})", when(k)),
             Op::Move { .. } => "an event moved".to_string(),
-            Op::Duplicate(k) => format!("an event duplicated ({})", list.get(*k).map(when_of).unwrap_or_default()),
-            Op::Paste(_, v) => format!("an event pasted ({})", when_of(v)),
-            Op::RemoveAnswer { .. } => "an answer removed".to_string(),
+            Op::Duplicate(k) => format!("an event duplicated ({})", when(k)),
+            Op::Paste(_, v) => format!("an event pasted ({})", v.first().map(when_of).unwrap_or_default()),
+            Op::RemoveAnswer { .. } | Op::Toggle(_) => "an event changed".to_string(),
         });
         apply(list, op, &mut None);
         changed = true;
     }
-    if let Some(new) = add_menu(ui, inner, site, Kind::Trigger, None) {
-        cx.said.sheet(format!("an event added ({})", when_of(&new)));
-        list.push(new);
+    if let (Some(new), _) = add_menu(ui, inner, site, Kind::Trigger, None, at, list) {
+        cx.said.sheet(if new.len() == 1 { format!("an event added ({})", when_of(&new[0])) } else { format!("{} events pasted", new.len()) });
+        list.extend(new);
         // (A new event is open: its actions are what comes next.)
         let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), list_id.with(list.len() - 1), true);
         state.set_open(true);
@@ -950,20 +1330,196 @@ mod ui_tests {
     }
 
     #[test]
+    fn the_kind_of_an_event_offers_what_reaches_it_and_keeps_what_is_set() {
+        let none = |_: RefKind, _: &str| None;
+        // The words of an event of a zone that never comes to a character: the player stepping in.
+        let zone_only = events::trigger_templates(Some(rustpg2d_engine::events::TriggerOwner::Zone)).into_iter().map(|t| t["on"].clone()).find(|on| !events::trigger_templates(Some(rustpg2d_engine::events::TriggerOwner::Character)).iter().any(|t| t["on"] == *on)).unwrap();
+        let zone_words = events::trigger_summary(&zone_only, &none);
+        let mut h = sheet();
+        h.state_mut().elder = vec![serde_json::json!({"on": "Interact", "conditions": [], "actions": [], "once": false})];
+        h.run();
+        // The character's one event is open: its When offers what reaches a character.
+        h.get_by_label("When").click();
+        h.run();
+        assert!(h.query_all_by_label("it is defeated").next().is_some());
+        assert!(h.query_all_by_label(&zone_words).next().is_none(), "a character never gets {zone_words}");
+        h.get_by_label("it is defeated").click();
+        h.run();
+        assert_eq!(h.state().elder[0]["on"], "Defeat");
+        assert!(h.state().said.last().unwrap().contains("became When it is defeated"), "{:?}", h.state().said);
+        // A kind that never comes here (old data, or copied from a zone) is kept and said so.
+        h.state_mut().elder[0]["on"] = zone_only.clone();
+        h.run();
+        assert!(h.query_all_by_label_contains("Not among the events that come to it here").next().is_some());
+        h.get_by_label("When").click();
+        h.run();
+        assert!(h.query_all_by_label(&format!("{zone_words} (kept: it doesn't come here)")).next().is_some());
+        assert_eq!(h.state().elder[0]["on"], zone_only, "looking doesn't change it");
+    }
+
+    #[test]
     fn rows_keep_their_place_when_one_is_moved_or_removed() {
         let mut list: Vec<Value> = (0..5).map(Value::from).collect();
         let mut open = Some(3);
-        apply(&mut list, Op::Move { from: 0, to: 4 }, &mut open);
+        apply(&mut list, Op::Move { from: vec![0], to: 4 }, &mut open);
         assert_eq!((list.clone(), open), (vec![1.into(), 2.into(), 3.into(), 4.into(), 0.into()], Some(2)));
-        apply(&mut list, Op::Remove(0), &mut open);
+        apply(&mut list, Op::Remove(vec![0]), &mut open);
         assert_eq!(open, Some(1));
-        apply(&mut list, Op::Paste(0, 9.into()), &mut open);
+        apply(&mut list, Op::Paste(0, vec![9.into()]), &mut open);
         assert_eq!((list[0].clone(), open), (9.into(), Some(2)));
-        apply(&mut list, Op::Duplicate(2), &mut open);
+        apply(&mut list, Op::Duplicate(vec![2]), &mut open);
         assert_eq!((list.len(), list[2].clone(), list[3].clone(), open), (6, 3.into(), 3.into(), Some(2)));
-        apply(&mut list, Op::Remove(2), &mut open);
+        apply(&mut list, Op::Remove(vec![2]), &mut open);
         assert_eq!(open, None);
-        apply(&mut list, Op::Move { from: 9, to: 0 }, &mut open);
+        apply(&mut list, Op::Move { from: vec![9], to: 0 }, &mut open);
         assert_eq!(list.len(), 5);
+        // Several rows as one: moved together (the open one followed), duplicated after the last,
+        // pasted in order, removed.
+        let mut list: Vec<Value> = (0..6).map(Value::from).collect();
+        let mut open = Some(4);
+        apply(&mut list, Op::Move { from: vec![1, 4], to: 3 }, &mut open);
+        assert_eq!((list.clone(), open), ([0, 2, 3, 1, 4, 5].map(Value::from).to_vec(), Some(4)));
+        apply(&mut list, Op::Duplicate(vec![0, 2]), &mut open);
+        assert_eq!(list, [0, 2, 3, 0, 3, 1, 4, 5].map(Value::from).to_vec());
+        assert_eq!(open, Some(6));
+        apply(&mut list, Op::Paste(1, vec![7.into(), 8.into()]), &mut open);
+        assert_eq!(&list[..4], &[0, 7, 8, 2].map(Value::from));
+        apply(&mut list, Op::Remove(vec![1, 2, 99]), &mut open);
+        assert_eq!((list.len(), open), (8, Some(6)));
+        // Switched off and on: the rows hold what they held, wrapped.
+        let mut acts = vec![serde_json::json!({"Wait": {"seconds": 1.0}}), serde_json::json!({"Emit": {"name": "x"}})];
+        let was = acts.clone();
+        apply(&mut acts, Op::Toggle(vec![0, 1]), &mut None);
+        assert_eq!(acts[0], serde_json::json!({"Off": {"action": {"Wait": {"seconds": 1.0}}}}));
+        assert!(events::switched_off(&acts[1]).is_some());
+        apply(&mut acts, Op::Toggle(vec![0, 1]), &mut None);
+        assert_eq!(acts, was);
+    }
+
+    #[test]
+    fn rows_move_between_lists_of_one_root_and_never_into_themselves() {
+        // Two events: the first's second action is an If with a branch.
+        let mut root = serde_json::json!([
+            {"on": "Interact", "conditions": [], "actions": [{"Emit": {"name": "a"}}, {"If": {"conditions": [], "then": [{"Emit": {"name": "b"}}], "otherwise": []}}, {"Emit": {"name": "c"}}], "once": false},
+            {"on": "Defeat", "conditions": [], "actions": [], "once": false}
+        ]);
+        let a = root.pointer("/0/actions/0").unwrap().clone();
+        let c = root.pointer("/0/actions/2").unwrap().clone();
+        // `a` and `c` into the second event's actions.
+        let m = CrossMove { from: "/0/actions".into(), rows: vec![0, 2], values: vec![a.clone(), c.clone()], to: "/1/actions".into(), at: 0 };
+        assert!(move_across(&mut root, &m));
+        assert_eq!(root[1]["actions"], serde_json::json!([a.clone(), c.clone()]));
+        assert_eq!(root[0]["actions"].as_array().unwrap().len(), 1);
+        // Into the If's branch, which moved up by the one taken out before it.
+        let m = CrossMove { from: "/1/actions".into(), rows: vec![1], values: vec![c.clone()], to: "/0/actions/0/If/then".into(), at: 1 };
+        assert!(move_across(&mut root, &m));
+        assert_eq!(root[0]["actions"][0]["If"]["then"][1], c);
+        // Out of a branch into its own list, after a row taken out before the branch's If.
+        let m = CrossMove { from: "/0/actions".into(), rows: vec![0], values: vec![root[0]["actions"][0].clone()], to: "/0/actions/0/If/then".into(), at: 0 };
+        assert!(!move_across(&mut root.clone(), &m), "an If never goes into its own branch");
+        assert_eq!(shifted("/0/actions/3/If/then", "/0/actions", &[0, 1]), "/0/actions/1/If/then");
+        assert_eq!(shifted("/1/actions", "/0/actions", &[0]), "/1/actions");
+        // Not as they were when the drag began (changed meanwhile): nothing moves.
+        let stale = CrossMove { from: "/1/actions".into(), rows: vec![0], values: vec![serde_json::json!({"Emit": {"name": "zzz"}})], to: "/0/actions".into(), at: 0 };
+        let before = root.clone();
+        assert!(!move_across(&mut root, &stale));
+        assert_eq!(root, before);
+    }
+
+    #[test]
+    fn rows_are_chosen_together_copied_switched_off_and_dragged_into_another_event() {
+        let mut h = sheet();
+        let acts = serde_json::json!([{"Emit": {"name": "one"}}, {"Emit": {"name": "two"}}, {"Wait": {"seconds": 1.0}}]);
+        h.state_mut().elder = vec![
+            serde_json::json!({"on": "Interact", "conditions": [], "actions": acts, "once": false}),
+            serde_json::json!({"on": "Defeat", "conditions": [], "actions": [], "once": false}),
+        ];
+        h.run();
+        // Both events open (two of them: closed at first).
+        for k in [1, 2] {
+            h.query_all_by_label_contains(&format!("Open event {k}:")).next().unwrap().click();
+            h.run();
+        }
+        let line = |h: &Harness<'static, State>, k: usize| events::action_summary(&h.state().elder[0]["actions"][k], &none);
+        // Ctrl+click on two rows chooses them (no row opens); the menu acts on both.
+        let (one, two) = (line(&h, 0), line(&h, 1));
+        h.get_by_role_and_label(egui::accesskit::Role::Button, one.as_str()).click_modifiers(egui::Modifiers::COMMAND);
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, two.as_str()).click_modifiers(egui::Modifiers::COMMAND);
+        h.run();
+        assert!(h.query_all_by_label("Kind").next().is_none(), "choosing opens no row");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, two.as_str()).click_secondary();
+        h.run();
+        h.get_by_label("Copy 2 actions").click();
+        h.run();
+        // Pasted at the end of the other event's list: both, in order, one step's words.
+        h.query_all_by_label("Paste").last().unwrap().click();
+        h.run();
+        assert_eq!(h.state().elder[1]["actions"], serde_json::json!([{"Emit": {"name": "one"}}, {"Emit": {"name": "two"}}]));
+        assert_eq!(h.state().said.last().unwrap(), "2 actions pasted to When it is defeated");
+        // Switched off: kept, marked, skipped by the game; on again.
+        let wait = line(&h, 2);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, wait.as_str()).click_secondary();
+        h.run();
+        h.get_by_label("Switch off").click();
+        h.run();
+        assert!(events::switched_off(&h.state().elder[0]["actions"][2]).is_some());
+        assert_eq!(h.state().said.last().unwrap(), &format!("an action switched off ({})", label_of("Wait")));
+        let off = line(&h, 2);
+        assert!(off.starts_with("(off) "), "{off}");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, off.as_str()).click_secondary();
+        h.run();
+        h.get_by_label("Switch on").click();
+        h.run();
+        assert_eq!(h.state().elder[0]["actions"][2], serde_json::json!({"Wait": {"seconds": 1.0}}));
+        // Shift+click chooses a range; dragged by one of them onto the other event's first
+        // row, both go there (taken out of the first event) as one change.
+        h.query_all_by_role_and_label(egui::accesskit::Role::Button, one.as_str()).next().unwrap().click_modifiers(egui::Modifiers::COMMAND);
+        h.run();
+        let wait = line(&h, 2);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, wait.as_str()).click_modifiers(egui::Modifiers::SHIFT);
+        h.run();
+        let changes = h.state().said.len();
+        let from = h.get_by_role_and_label(egui::accesskit::Role::Button, wait.as_str()).rect().center();
+        let to = h.query_all_by_role_and_label(egui::accesskit::Role::Button, one.as_str()).nth(1).unwrap().rect().center();
+        h.hover_at(from);
+        h.run();
+        h.drag_at(from);
+        h.run();
+        for k in 1..=5 {
+            h.hover_at(from + (to - from) * (k as f32 / 5.0));
+            h.run();
+        }
+        h.drop_at(to);
+        h.run();
+        assert_eq!(h.state().elder[0]["actions"], serde_json::json!([]));
+        assert_eq!(h.state().elder[1]["actions"].as_array().unwrap().len(), 5);
+        assert_eq!(h.state().elder[1]["actions"][0], serde_json::json!({"Emit": {"name": "one"}}));
+        assert_eq!(h.state().elder[1]["actions"][2], serde_json::json!({"Wait": {"seconds": 1.0}}));
+        assert_eq!(&h.state().said[changes..], ["3 actions moved to another list"]);
+    }
+
+    #[test]
+    fn a_questions_answers_stand_side_by_side_and_the_line_is_shown_in_the_games_box() {
+        let mut h = sheet();
+        h.state_mut().elder = vec![serde_json::json!({"on": "Interact", "conditions": [], "actions": [
+            {"Choice": {"speaker": "Elder", "text": "Will you help?", "options": ["Yes", "No"], "var": "help"}}
+        ], "once": false})];
+        h.run();
+        let (a1, a2) = (h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Answer 1").rect(), h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Answer 2").rect());
+        assert!((a1.center().y - a2.center().y).abs() < 2.0 && a2.left() > a1.right(), "side by side: {a1:?} {a2:?}");
+        // Narrow (an Inspector beside a map): one under the other.
+        h.set_size(egui::vec2(380.0, 1400.0));
+        h.run();
+        let (a1, a2) = (h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Answer 1").rect(), h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Answer 2").rect());
+        assert!(a2.top() > a1.bottom(), "one under the other: {a1:?} {a2:?}");
+        // Writing the question asks for it in the game's dialog box, with its answers.
+        assert!(crate::dialogpreview::take(&h.ctx).is_none());
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "The question").focus();
+        h.run();
+        h.run();
+        assert!(h.query_all_by_label("The line in the game's dialog box").next().is_some());
+        let asked = crate::dialogpreview::take(&h.ctx).expect("the line is asked for");
+        assert_eq!((asked.speaker.as_str(), asked.text.as_str(), asked.options.clone()), ("Elder", "Will you help?", Some(vec!["Yes".to_string(), "No".to_string()])));
     }
 }

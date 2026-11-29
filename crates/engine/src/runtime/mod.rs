@@ -4621,6 +4621,8 @@ impl ActionHost for Game {
                 self.cure_disease(disease);
                 Step::Continue
             }
+            // (The runner skips it; here for anything that executes actions on its own.)
+            Action::Off { .. } => Step::Continue,
             Action::DamageProp { target, amount, damage_type } => {
                 match self.entity_index(target, ctx.owner).filter(|&i| self.object_of(i).is_some()) {
                     Some(i) => {

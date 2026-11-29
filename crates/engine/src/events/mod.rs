@@ -1057,6 +1057,9 @@ pub enum Action {
         #[serde(default = "yes")]
         keep_hp: bool,
     },
+    /// An action switched off: kept where it stands, but the game skips it (while testing what
+    /// happens without it). Switched on again, it is `action` as it was.
+    Off { action: Box<Action> },
 }
 
 fn player_target() -> TargetName {
@@ -1156,6 +1159,10 @@ impl Action {
                 a.walk(f);
             }
         }
+        // (A switched-off action still names what it names: renames follow it.)
+        if let Action::Off { action } = self {
+            action.walk(f);
+        }
     }
 
     /// [`Action::walk`] with mutable access.
@@ -1170,6 +1177,9 @@ impl Action {
             for a in actions {
                 a.walk_mut(f);
             }
+        }
+        if let Action::Off { action } = self {
+            action.walk_mut(f);
         }
     }
 
@@ -1288,6 +1298,7 @@ impl Action {
             Action::CureDisease { .. } => "Cure disease",
             Action::Parallel { .. } => "Run alongside",
             Action::ChangeShape { .. } => "Change shape",
+            Action::Off { .. } => "Switched off",
         }
     }
 

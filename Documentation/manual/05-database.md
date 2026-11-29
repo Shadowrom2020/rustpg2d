@@ -4,9 +4,16 @@ Every kind of thing in your game is a **definition**: an item, a prop, a charact
 quest… A map places copies of them; the definition says what they are. They are listed in the
 **Project browser** by what they are (*Objects*, *Characters*, *Items*, *Rules*, *Story*, *Art &
 sound*, and under *World* the materials, scatter sets and structures), and each opens in a tab of
-its own. Within a kind your folders come first; a kind with more than fit on a screen is grouped
-by what they are too (items by category, characters by creature type). The one in front is marked
-there, and one just made is shown: its group opened, scrolled to.
+its own. Within a kind your folders come first, as a **tree** (`Village/People` inside `Village`);
+a kind with more than fit on a screen is grouped by what they are too (items by category,
+characters by creature type). The one in front is marked there, and one just made is shown: its
+group opened, scrolled to.
+
+**Folders by dragging**: drag a definition from the list onto a folder to put it in, or onto its
+kind's head (*Items (224)*) to take it out of its folder; drag a folder by its head onto another
+folder to move it there with everything in it and the folders inside it (onto the kind's head: to
+the top). A folder is yours across kinds: moving `Village/People` moves the characters, items and
+props in it alike. Each drop is one step of the history; folders are kept in `editor/meta.ron`.
 
 ![A definition's tab: the villager's character form](../images/editor-character.webp)
 
@@ -38,10 +45,37 @@ frames, a cut-scene's timeline, a visual script's canvas ([Art and sound](10-art
   the default* in a label's menu (right-click) sets it back.
 - A field that names another definition is a **picker**: what it names (in red when it doesn't
   exist), a searchable list with pictures, *none*, **+ New…** (makes one and comes back) and
-  **Open**. A field that names a file has **Browse…**; a flag, a variable, a script function, a
-  faction or a prop's state is typed, with the ones **in use** listed beside it.
+  **Open**. **From library…** at the top of its list shows what the asset library has of that kind
+  that the project hasn't (what is typed into its search finds them too, after the project's own):
+  the one picked comes into the project with what it needs (its pictures, sounds, models, script
+  functions) in the same step as the field's change, so one undo takes both back.
+- A field that names a file has **Browse…**; a flag, a variable, a script function or a faction is
+  typed, with the ones **in use** listed beside it. A field that names a **state of the prop in
+  question** (a container's state when opened, what gathering leaves, a lock's state when
+  unlocked; a recipe's station's state) is a choice among that prop's own states. Where a field
+  takes **a kind of tool** some item is (a recipe's tools, gathering) or **a piece style** some 3D
+  model piece has (an item's *Shown as*), it is a choice among the ones the project has; the item's
+  own *Tool* and the piece's own *Style* are typed, as they make the names up. A look's pieces
+  offer the styles beside the pieces.
+- **Numbers show their unit** in the field (`32 px`, `30 ft`, `0.35 s`, `1.20 tiles`, `8 slots`,
+  `12 DC`, `50 %`) and keep to their range (an hour 0 to 24, an ability score 1 to 30, a chance 0 to
+  100 %); the manual's [Field reference](21-field-reference.md) lists every field with its unit.
+- After a **project check**, a field something is wrong with is marked: its label in red (an error)
+  or yellow (a warning) and the problem's sentence under it, with the Problems list's fixes where it
+  has them (*Create it*, *Take it from the library* for a definition that doesn't exist). A problem
+  inside a group that is folded is said under the group.
 - Lists have *+ Add*, *Remove* and a menu to move or copy an entry; a list of events is an
   [event sheet](07-events.md).
+- Two parts have an editor of their own: a **stat block** (a character's SRD numbers: the **SRD
+  template** it starts from, picked from the SRD's NPCs with what each fills in on hover, the
+  template's numbers then changed freely; the six **abilities** in a row with their modifiers;
+  armor class, hit points, speed, darkvision, attacks per action, experience, hit dice, challenge
+  and senses together; **attacks**, **actions with a saving throw** and **traits** as cards with a
+  line on each, *Edit* opening its fields, *+ Add* and *x*; the rest under *More of the stat
+  block*) and a class's **levels** (a table of levels 1 to 20: the **features** gained at each,
+  ticked from the class's features; a column per number the class has at its levels: its own
+  (rages, sneak attack dice, ki points), then *Cantrips*, *Spells known* and the spell slots
+  *Slots 1* to *Slots 9*; *Add levels up to 20*, *+ Add a number* for a new column).
 - Every change is a step of the one history (Ctrl+Z), and is written with *Save all* (Ctrl+S).
   What is typed but isn't valid yet stays in the form with the reason, until it is.
 
@@ -49,7 +83,17 @@ frames, a cut-scene's timeline, a visual script's canvas ([Art and sound](10-art
 opens **New…**: the kinds as the browser groups them, each with a sentence on what it is; a name
 (the id is made from it); and how it starts: *blank*, *as a copy* of another (picked from a list
 with pictures), *as one of the asset library* (it comes with what it needs: pictures, sounds,
-models, script functions), or *from a file* (a `.glb` model, a `.png` picture, a sound, a font).
+models, script functions), *from a file* (a `.glb` model, a `.png` picture, a sound, a font), or
+**drawn by Meshy** for an item (its inventory icon), a character or a 3D model (a figure with its
+animations), a sprite sheet (a painted picture) or a prop (made blank first, then its 3D model):
+the [Generate art](10-art-and-sound.md#generate-art-with-meshy) page opens set up for it with the
+name as its description. Nothing is drawn or spent until you start the job there.
+
+**Find a setting** (the search at the top of every page of the game's settings, and the command
+`settings.find`) also finds the **fields of every definition's form** by their label, their help
+or their section (*stack size*, *weapon damage type*, *prop hitbox*): picked, it opens the
+definition of that kind in front (or one open, else the kind's first), opens the groups on the way
+and marks the field for a moment.
 
 ### A kind's tab
 
@@ -57,8 +101,13 @@ models, script functions), or *from a file* (a `.glb` model, a `.png` picture, a
 with pictures, a **list**, or a **table**. A filter (name, id, tag, folder), its **categories**
 (items by the SRD's categories: weapons, armor, ammunition, gear, tools, magic items, *Other*; props
 by what they do; characters by creature type; spells by level…), *Favourites*, tags to filter by,
-**with problems** (after a project check) and **unused** (what nothing names). **Ctrl+click**
-chooses several cards (a box per row in the list): the chosen are tagged, moved to a folder, made
+**with problems** (after a project check), **unused** (sprite sheets, models, sounds, materials and
+fonts nothing names; items, props and characters that no map places and nothing names: no
+definition, setting, map event or script mentions them; money and the player's character are used
+by the game itself) and **From pack** (only what came from one pack of the
+[asset library](11-asset-library.md), as `editor/meta.ron` remembers it). **Ctrl+click** chooses
+several cards (a box per row in the list), **Shift+click** all of them from the one clicked before
+(in the order shown; in the table as it is sorted): the chosen are tagged, moved to a folder, made
 favourites or deleted together.
 
 ### The table view
@@ -210,8 +259,9 @@ The starter library's **Locked Chest** is a chest with a DC 12 lock and no key.
 
 ## Characters
 
-Characters have the most settings: look and equipment, behaviour, combat values, an SRD stat block, loot, a shop, a
-portrait and moods. They have their own chapter: [Characters](06-characters.md).
+Characters have the most settings: look and equipment, behaviour, combat values, an SRD stat block (an editor of its
+own: the SRD template it starts from, the abilities in a row, attacks and actions as cards; see *Working with
+definitions* above), loot, a shop, a portrait and moods. They have their own chapter: [Characters](06-characters.md).
 
 ## Races
 
@@ -231,7 +281,10 @@ feature. The creator offers them on its *Background* step. See
 The SRD's twelve classes: hit die, saving throws, proficiencies, skills to choose, starting
 equipment, **starting gold** (`5d4x10`: what a new hero gets instead of the equipment when the
 project has a starter store), the **ability order** (where the creator places the standard array:
-`int, con, dex…`), subclasses and their features by level. The creator offers them on its *Class*
+`int, con, dex…`), subclasses and their features by level. Its **Levels** are a table, one row a
+level from 1 to 20: the features gained there (a menu ticks them among the class's features) and a
+column per number (*Slots 1* to *Slots 9*, *Cantrips*, *Spells known*, the class's own numbers such
+as *Rage count* or *Ki points*), each cell changed in place. The creator offers them on its *Class*
 step;
 characters have one as party members. See [Characters › Classes](06-characters.md#classes).
 
@@ -621,7 +674,8 @@ finds a setting on any page by its name, by what its help says or by the group i
 the fields inside a setting (the title screen's logo, the SRD's *Camp item*). Each hit says its page
 and group; a click (or **Enter** for the first) opens the page, unfolds the groups on the way,
 scrolls to the field and frames it for a moment. A setting for advanced use switches *Show all
-fields* on. What the pages hold:
+fields* on. It finds the fields of the definitions' forms too (*Items › Basics*, *Props ›
+Shape*), after the settings that fit as well (see *Working with definitions*). What the pages hold:
 
 | Setting | |
 |---|---|

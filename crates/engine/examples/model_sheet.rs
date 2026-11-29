@@ -20,9 +20,22 @@ fn clip_names(path: &str) -> Vec<String> {
 
 /// Renders off screen: no window is opened.
 fn main() {
-    if let Err(e) = gfx::window::run_headless(1600, 900, run()) {
-        eprintln!("model_sheet: {e}");
-        std::process::exit(1);
+    match gfx::window::run_headless(1600, 900, run()) {
+        Ok(()) => {}
+        // (The engine's own words are for players, who can't do anything about it.)
+        Err(gfx::Error::Gpu(why)) => {
+            eprintln!("model_sheet: no graphics device to render with: {why}");
+            if gfx::gpu::software_allowed() {
+                eprintln!("model_sheet: not even a software renderer was found: install a Vulkan driver, or Mesa's lavapipe / llvmpipe.");
+            } else {
+                eprintln!("model_sheet: without a graphics driver (a container, Xvfb, CI), RUSTPG2D_ALLOW_SOFTWARE=1 lets it render on a software renderer (llvmpipe, lavapipe).");
+            }
+            std::process::exit(1);
+        }
+        Err(e) => {
+            eprintln!("model_sheet: {e}");
+            std::process::exit(1);
+        }
     }
 }
 

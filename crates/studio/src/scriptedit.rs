@@ -462,7 +462,7 @@ impl ScriptTab {
     fn run_window(&mut self, ctx: &egui::Context) -> Option<RunAsk> {
         let a = self.run_ask.as_mut()?;
         let (mut go, mut open, mut cancel) = (false, true, false);
-        egui::Window::new(format!("Run {}() in the game", a.function)).id(egui::Id::unique(("run in the game", &self.path))).collapsible(false).resizable(false).open(&mut open).show(ctx, |ui| {
+        egui::Window::new(format!("Run {}() in the game", a.function)).id(egui::Id::unique(("run in the game", &self.path))).collapsible(false).resizable(false).min_width(380.0).pivot(egui::Align2::CENTER_CENTER).default_pos(ctx.content_rect().center()).open(&mut open).show(ctx, |ui| {
             ui.weak("Each value as a script writes it: 3, \"Ann\", true");
             egui::Grid::new("run params").num_columns(2).show(ui, |ui| {
                 for (p, v) in a.params.iter().zip(a.values.iter_mut()) {
@@ -995,6 +995,10 @@ mod ui_tests {
         h.get_by_label("Run in the game…").click();
         h.run();
         assert!(h.state().tab.run_ask.is_some());
+        // (In the middle of the window, not over its menu bar.)
+        h.run();
+        let middle = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "who").rect().center();
+        assert!((middle.x - 500.0).abs() < 200.0 && (middle.y - 350.0).abs() < 120.0, "the window is centred: {middle:?}");
         let who = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "who");
         who.focus();
         who.type_text("\"Ann\"");

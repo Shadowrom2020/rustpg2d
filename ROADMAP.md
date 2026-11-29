@@ -515,7 +515,7 @@ Read the current documentation of eframe / egui, wgpu, winit and the audio libra
 starts and pin the versions then (looked up on 2026-11-26, APIs not read: egui / eframe 0.37,
 wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses.
 
-- [~] Part 1: The engine on wgpu — `feature/studio`
+- [x] Part 1: The engine on wgpu — `feature/studio`
 
   **Goal.** The engine draws, plays sound and reads input through a layer of its own instead of
   macroquad: the game looks and plays as in 0.35, and can be drawn into any number of views inside
@@ -556,9 +556,22 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   WGSL, cameras, shapes, text, input, the window loop on winit, sound on kira); the engine and
   the game on it (imports and the seven shaders; nothing else of the 101 files changed); the
   comparison set (`scripts/studio/shots.sh`, `compare.py`, `RUSTPG2D_FIXED_STEP`); the web game
-  (wasm-bindgen, WebGL 2, `cargo xtask-web`, the browser's services in `gfx::web`). Still open:
-  a real Windows machine, somebody listening to the sound. (`builds.yml` and `xtask dist` know the
-  web pair; they are run again when there is an editor to package.)
+  (wasm-bindgen, WebGL 2, `cargo xtask-web`, the browser's services in `gfx::web`). Done on the
+  maintainer's word (2026-11-29), with two things never checked: a real Windows machine (DirectX
+  12; Wine only) and somebody listening to the sound (on the desktop or in a browser). (`builds.yml`
+  and `xtask dist` build the web pair; the manual CI runs of part 12 passed with it.)
+
+  **2026-11-29: Rhai has its default features on every target again** (`crates/engine/Cargo.toml`:
+  one plain dependency; the web adds Rhai's `wasm-bindgen` feature, which turns on getrandom's
+  `wasm_js`, so hash seeds come from the browser and the clock from `performance.now()`); `std` +
+  `no_time` are gone, so `timestamp()` / `.elapsed` work in the web game. The lock changes only for
+  wasm32; wasm-bindgen stays at 0.2.130 (the xtask test passes). Verified: a probe script (floats,
+  integers, maps, strings, sort, dice, `timestamp`) and the example's `ansel_blessing`,
+  `drink_from_well` and `count_coins`, called through autoplay with `seed 1`, give the same texts,
+  variables, flags, bag, rolls, HP and money on the desktop and in headless Brave (the web game
+  exported with `export_web`); before and after on the web differ only in the clock. The runner is
+  17,095,992 bytes after wasm-bindgen (52 KB less than before), 5.5 MB with gzip. Not checked:
+  sound in a browser, a real graphics card in a browser (SwiftShader only).
 
   **Decided while building.**
   - **Draw calls wait for the frame's end.** macroquad sent them to the GPU at every camera
@@ -654,7 +667,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     `tests/golden/house.png` (ground, figures, text, the UI's skin). Skipped without a graphics
     adapter unless `RUSTPG2D_GPU_TESTS=1`; CI runs it on Vulkan's software renderer.*
 
-- [~] Part 2: The editor core — `feature/studio`
+- [x] Part 2: The editor core — `feature/studio`
 
   **Goal.** Everything the editor knows and does, without any UI: one place that the windows, the
   editor script and the agent server all work through.
@@ -698,7 +711,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   - **the agent server** (`mcp/`, all 71 tools): it runs without a window, `rustpg2d-studio
     --headless PROJECT --mcp PORT`. The smoke client passes against it (reads, painting with
     undo, saving, pictures of sheets, writing art, definitions, placing, capturing a structure,
-    sending to the library, a play-test); only `screenshot_map` answers that it needs a window.
+    sending to the library, a play-test); only `screenshot_map` answered then that it needs a
+    window (since 2026-11-29 it is drawn on a graphics device without one, see below).
     `scripts/ci/smoke.sh` and CI run it.
   Tests on a scratch copy of the example, without a window: a change undone and saved leaves
   every file byte for byte, two maps stay open with their changes, a rename reaches maps and
@@ -710,10 +724,37 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   - **the command registry** (`commands.rs`): `Workspace::run("edit.rename", …)` /
     `run_line("map.open house")`; the first thirteen commands (save, undo, redo, rename, open
     and close a map, search, usages, the project check, reload, the agent server).
-  Still open: more commands as the parts bring their features; pictures without a graphics
-  adapter (`--headless`: map screenshots are answered in the window since part 6); imports
-  (Tiled, Aseprite: part 11 decides). (The editor script's command lines, the clean-up of
-  unused files, structures' capture and the clipboard came with later parts.)
+  (The editor script's command lines, the clean-up of unused files, structures' capture and the
+  clipboard came with later parts; the Tiled and Aseprite imports were removed in part 11.)
+  **2026-11-29: the part's open items.**
+  - **The map view's operations are commands** (`editor-core/src/mapcmds.rs`, entries at the end
+    of `commands.rs`; the registry went from 44 to 87): `map.place`, `scenery`, `row`, `scatter`,
+    `paint`, `paint_line`, `paint_rect`, `fill`, `collision`, `zone`, `delete`, `duplicate`, `move`,
+    `turn`, `align`, `replace`, `interactive`, `make_scenery`, `copy`, `cut`, `paste`, `waypoint`,
+    `waypoint_remove`, `stop`, `stop_remove`, `spot`, `set` (an Inspector field by JSON pointer),
+    `settings`, `link`, `save_structure`, `walls`, `room`, `house`, `roof`, `opening`,
+    `take_opening`, `take_wall`, `hide`, `show`, `lock`, `unlock`, `open_structure`,
+    `resize_structure`. Things are named by words (`e12`, `z3`, a name, `X,Y` = what stands on a
+    tile, `PROP@X,Y` = scenery, `X,Y+WxH` = a region); without words a command works on the
+    selection. They are in the palette and the editor script; the Map menu holds them in submenus
+    (part 6).
+  - **The agent tools are checked against the registry** (`mcp/coverage.rs`): `TOOLS` gives each
+    agent tool (79 with part 4's `fields`) the commands it does or `Own(what it runs)`, `NOT_FOR_AGENTS` the reason for
+    each command no tool does; the test `the_tools_are_checked_against_the_commands` fails on a
+    tool without a line, a command in neither list and a name that is neither.
+  - **Pictures without a window:** `--headless` asks for a graphics device (`gfx::init_headless`;
+    a software renderer only with `RUSTPG2D_ALLOW_SOFTWARE=1`); with one it runs as `Gpu::Yes`
+    and answers `screenshot_map` with `MapView::shot` between `begin_frame` / `end_frame`, and
+    `model_sheet` / `model_check` work; without one it says why at the start and refuses as
+    before. `editor_state` says `Pictures: drawn` or `Pictures: none`.
+  - **Every command applied, undone and saved leaves the files byte for byte**
+    (`crates/editor-core/tests/every_command.rs`, on a copy of the example). It found two faults,
+    both mended: undo put removed scenery back at the end of the map's list (`remove_one` used
+    `swap_remove`; `Edit::Decor` now remembers where removed pieces stood), and undoing a tag left
+    an empty `editor/meta.ron` (`Meta::save` removes the file, and `editor/` when empty).
+  The problems are still not checked again by themselves as assets change (the design's wish):
+  part 3 decided against it (a check takes 90 to 150 ms on the example) and dims the list with
+  *Check again* instead.
 
   **2026-11-28:** the file watcher no longer takes the editor's own save for another
   program's change when a change follows the save before it looks again (`file.save_all;
@@ -737,6 +778,15 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     window fills in (`looking_at`, `asking`, the open script's text).
   - **Screenshots are answered by whoever draws** (`mcp_answer_shots` with a callback); the old
     way (frame the canvas, grab the window two frames later) is gone.
+  - **A map command's step keeps the name its function gives it** (*Place Elder*, not *Place*:
+    `Workspace::unname` in `timeline.rs`); its words name things by number, name, tile or region,
+    and without words it takes what is selected (2026-11-29).
+  - **No default shortcuts for the map commands:** the map view handles Delete, Ctrl+D and R
+    itself, and a global binding would take those keys from text fields.
+  - **Undone means byte for byte:** removed scenery goes back where it stood, and an empty
+    `editor/meta.ron` is removed, so the byte-for-byte test can hold for every command.
+  - **A new command needs its lines in two tests:** `mcp/coverage.rs` (a tool does it, or why
+    agents go without it) and `tests/every_command.rs` (`UNDONE`, `UNCHANGED` or `NOT_RUN`).
 
   **Engine.** None beyond part 1. The crate takes over the logic of the old `app.rs`, `doc.rs`,
   `db_undo.rs`, `maps.rs`, `multisel.rs`, `clipboard.rs`, `structures.rs`, `search.rs`,
@@ -745,6 +795,18 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   **Verify.** Tests without a window: every command applied to a copy of the example and undone
   leaves the files byte for byte as they were; `mcp_smoke` against the headless server; the test
   that `13-ai-agents.md` names every agent tool passes with the 0.35 catalogue.
+  - *Done 2026-11-29:* `tests/every_command.rs` walks the registry: 48 commands that change the
+    project applied, saved (the files change), undone, saved (byte for byte), the setup undone
+    too; 29 that change nothing run with the files unchanged; 10 not run, each with its reason.
+    `map_commands_name_things_by_words_and_work_on_what_is_selected` covers the words, the
+    selection and refusals; `the_tools_are_checked_against_the_commands`. `mcp_smoke 7795
+    headless` passes every check and checks a map picture when a device is found (71,082 colours
+    in the integration run; the CI smoke under its own settings drew pictures too); with
+    `WGPU_BACKEND=dx12` (no device) `Pictures: none` and a plain refusal. In the window: a script
+    ran `map.place`, `map.paint_rect`, `map.zone`, `map.walls stone_wall`, `map.set 30,40 /name
+    visitor`, `map.move` / `map.turn visitor` and seven undos (History 7/0, then 0/7).
+    Not checked: headless on a machine with only a software renderer and without
+    `RUSTPG2D_ALLOW_SOFTWARE`, Windows and macOS.
 
 - [~] Part 3: The shell — `feature/studio`
 
@@ -1058,8 +1120,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     `studio/src/bulkbar.rs`): one field of all chosen rows set, added to, changed by a
     percentage or by a formula of x, as one step named for what it did; tests
     `bulk::tests::bulk_changes_set_add_percent_and_formula_each_one_step`,
-    `bulkbar::ui_tests::the_item_table_sorts_and_sets_three_prices_in_one_undo_step`. Left out:
-    0.35's Shift+click range of rows.
+    `bulkbar::ui_tests::the_item_table_sorts_and_sets_three_prices_in_one_undo_step`. (0.35's
+    Shift+click range of rows came on 2026-11-29.)
   - **Names in use** (`schema::names`, table `NAMES`): where a flag, a variable, a script
     function, a faction, a prop's state, a target, a crafting station or an emotion is typed,
     a button beside the field lists the ones the project uses (`Workspace::refs`); a new one
@@ -1087,16 +1149,55 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     them, so the next close asks nothing. A scripted `quit` never offers it; `cleanup` prints
     `TICKED/ALL:leaving` while it is the offer. Looking through the example takes about two
     seconds, in which the window stands still (only when leaving).
-  Still open: the hand-made editors (triggers as an event sheet in part 7; stat blocks,
-  buildings, class levels), a state picked among the states of the prop in question, tool
-  kinds and piece styles, units and ranges on numbers, problems at the field, live previews (an
-  item in a hand; a prop with its states and a moving character are part 8's workshops, as
-  are the pictures of structures),
-  problems at the very field, *unused* for items, props and characters (nothing
-  places or names them), folders as a tree with drag and drop,
-  where an asset came from (a pack: part 9), *New…* from a file or Meshy (part 8; from the
-  library is there), *From library…* in pickers (part 9), the schema as
-  the agents' field descriptions and the manual's reference tables.
+  **2026-11-29: what was still open.**
+  - **Stat blocks** have an editor of their own (`studio/src/statblock.rs`, plugged in from
+    `form::body` for the type `StatBlock`): the SRD template picked from a list (pointing at one
+    says what it fills in), the six abilities in a row with their modifiers, AC, HP, speed,
+    darkvision, attacks per action, XP, hit dice, challenge and senses together, attacks,
+    saving-throw actions and traits as cards (*Edit*, *x*, *+ Add*), the rest under *More of the
+    stat block*. **Class levels** are a table (`studio/src/classlevels.rs`, through
+    `form::hand_made` for `ClassDef.levels`): a row per level 1 to 20, a menu of the class's
+    features to tick, a column per number (the class's own, then Cantrips, Spells known, Slots 1
+    to 9), *Add levels up to 20*, *+ Add a number*. (Buildings by hand are part 8's.)
+  - **A prop's states:** a field that names a state of the prop in question (a prop's own state
+    fields, a recipe's station state) is a choice among that prop's states
+    (`schema::names_own_state`, `form::prop_states_of`, `Refs.prop_states`).
+  - **Tool kinds and piece styles:** a recipe's tools, `Gather.tool` and `ItemDef.wear` are
+    choices among what the project has (`schema::CHOSEN_NAMES`, `Names::Tool` / `Names::Style`);
+    a look's `Appearance.parts` offers the styles too (`STYLES_TOO`).
+  - **Units and ranges** (`schema::UNITS`: px, tiles, ft, s, h, min, rounds, cp, lb, %, DC, deg,
+    MB, slots…, with ranges): a number shows its unit and is held to its range.
+  - **Problems at the field:** `Workspace::problem_field` finds the JSON pointer a problem is
+    about; the form colours the label red or yellow and says the sentence under the field with
+    *Create it* / *Take it from the library* (through `form::take_extra` and
+    `Shell::form_extra`); inside a folded group it is said under the group.
+  - ***unused* items, props and characters** (`Workspace::unused_placeables`: definitions,
+    settings, map entities, zones, triggers, decorations and scripts looked through; coins and the
+    player's character count as used).
+  - **Folders as a tree** in the Project browser with drag and drop (a definition onto a folder,
+    or onto the kind's head to take it out; a folder onto a folder; one step each:
+    `Workspace::meta_move_folder`).
+  - ***New…* drawn by Meshy** for items (an icon), characters and models (a figure), sheets (a
+    picture) and props (made blank, then its model): it opens *Generate art* set up for it and
+    starts nothing (`gallery::Outcome::Meshy`).
+  - ***From library…* at the top of every picker**; a typed search also finds library assets
+    after the project's own; the asset comes in with what it needs in the same step as the field
+    change (one undo takes both back).
+  - **The schema for agents and the manual:** `schema::describe` / `holds`; `def_template` lists
+    every field from the schema; a new agent tool `fields {of, pointer, depth}` (definitions,
+    entity, zone, settings, map_settings, trigger); the manual's chapter
+    `21-field-reference.md` is made from the schema (`schema::reference_markdown`; test
+    `reference_chapter_is_the_schema`, `RUSTPG2D_BLESS=1` writes it again).
+  - ***Find a setting*** also finds the fields of every definition's form
+    (`settingsfind::def_fields`, pointers like `item:/max_stack`): a hit opens the definition of
+    that kind in front (or an open one, else the kind's first) and marks the field. ***From
+    pack*** filters a kind's tab by the pack each asset came from. **Shift+click ranges** in the
+    table (as sorted), the list and the cards (`bulkbar::choose_range`).
+  - **The round trip of every kind:** a plain field of each kind changed, saved, read again,
+    every definition compared (`tests/workspace.rs`).
+  Left of the design: a picker's *last used*, and a live preview of a spell's area beside its
+  form (a prop with its states, an item in a hand and a moving character are part 8's
+  workshops). A picker's *+ New…* opens the new definition's tab, not a side panel.
 
   **2026-11-28:** a change made in a form, or by the script's `field` / `setting`, is named in
   the History by what the form knows: *Small red-roofed cottage: Ridge*, *…: States, an
@@ -1155,6 +1256,21 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     kept until the file is next written, so undoing the deletion finds it again.
   - *Help is the doc comment for now.* It was written for developers; where it reads badly for
     creators it gets a line in the tables (or a better comment).
+  - *A hand-made editor is plugged into the form, not beside it* (2026-11-29): by its type
+    (`form::body`: `StatBlock`) or by its field (`form::hand_made`: `ClassDef.levels`), so it
+    stands where the field stands in every form that has one.
+  - *What makes a name stays typed, what uses one is a choice:* a prop's *First state*,
+    `ItemDef.tool` and `ModelPart.style` are typed (with the names in use offered); the fields
+    that name a state, a tool kind or a style the project already has are choices.
+  - *A folder belongs to every kind:* the creator's folders are shared across kinds, so moving
+    one moves it for all of them, as one step.
+  - *An asset from the library comes in with the field's change,* as one step, so one undo takes
+    both back.
+  - *A drop zone checks the payload's type first* (`has_payload_of_type`): egui's
+    `dnd_release_payload` takes a payload of any type and eats a drop of the wrong one.
+  - *The field reference is generated, not written:* `21-field-reference.md` is the schema as
+    Markdown and a test fails when they differ; the agents' `fields` tool and `def_template` read
+    the same schema.
 
   **Engine.** The schema tables (in `editor-core`, beside the definitions' use) and
   `editor/meta.ron` (folders, tags, notes, origin per asset). Definition formats unchanged.
@@ -1208,8 +1324,36 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     window closed: the editor ended without asking; another copy with a sound, the window
     closed, *Delete the ticked*: the file in `game-backup-cleanup/sounds/`, gone from the
     project, the editor ended.
+  - The open items (2026-11-29): tests `units_are_on_number_fields`,
+    `reference_chapter_is_the_schema` (also the agents' descriptions),
+    `a_problem_is_found_at_its_field`,
+    `items_props_and_characters_nothing_places_or_names_are_unused`,
+    `a_folder_moves_into_another_with_what_is_in_it_as_one_step`, `a_range_is_chosen_from_the_row_before`,
+    `modifiers_and_what_a_template_fills`, `columns_come_in_the_order_of_a_class_table`,
+    `every_kind_keeps_a_changed_field_through_saving_and_nothing_else_changes`; UI tests
+    `numbers_show_their_unit_and_names_are_chosen_from_what_the_project_has`,
+    `a_problem_is_said_at_its_field_with_its_fix`, `a_picker_brings_an_asset_from_the_library`,
+    `a_stat_block_is_filled_from_a_template_and_changed_in_its_rows_and_cards`,
+    `a_class_has_its_levels_as_a_table_of_features_numbers_and_slots`,
+    `a_new_one_drawn_by_meshy_opens_generate_art_without_starting_anything`; the bulk bar's range
+    by Shift+click, *Find a setting* finding *Stack size* from the Game page with the field marked
+    in the item in front. In the window on a scratch copy: the guard's stat block (template,
+    ability row, cards), the wizard's level table, the chest's *Open state* offering closed and
+    open, units (0.35 s, 1.20 tiles, 65.00 deg, 8 slots, 0 DC, 20.00 px), the Iron Sword teaching
+    a missing spell (red label, the sentence and *Create it* under the field), a picker's *From
+    library…* bringing *Heal* with `fx_heal` (one step, one undo), folder drags (onto a folder, a
+    row onto a folder, a row onto the kind's head) with `editor/meta.ron` checked after each,
+    *unused (4)*, *From pack*, four rows by Shift+click, *New…* drawn by Meshy opening Generate art
+    with nothing started, *Find a setting* "stat block" opening a character with *Stat block*
+    marked, and the stat block inside the character's tab after the merge. The headless agent
+    server's `fields` for items, a zone's `/kind/Spawner` and the settings' `/title/logo`. Not
+    checked: a folder dragged onto the kind's head (unit test only), *Take it from the library*
+    at a field in the window, the Meshy flow for props, characters and sheets (items only; no job
+    started), *From library…* in the map Inspector's pickers, the class table's features menu and
+    typing into its cells in the window. Being mended: *From library…* lists without pictures
+    (part 12).
 
-- [~] Part 5: Game settings and rules — `feature/studio`
+- [x] Part 5: Game settings and rules — `feature/studio`
 
   **Goal.** The settings of the game and its rules have a home of their own instead of one long
   form among the Database's tabs.
@@ -1263,8 +1407,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     taken out by a click, *Update from the game*. A table that was typed into is saved with
     everything (Ctrl+S). *Play in it* starts the game from its title in that language, and
     play-tests keep starting in it (*Play-tests start in*). *Take off the list* leaves the
-    file. Japanese, Chinese and Korean show as boxes in the table (the editor's font; the
-    table says so): open.
+    file. Japanese, Chinese and Korean are drawn with a font found for them (the project's,
+    else the computer's: 2026-11-29).
   - **Plugins** (`editor-core/src/plugins.rs`, `studio/src/pluginspage.rs`; at the top of the
     *Scripts & plugins* page, `plugins`): the project's plugins as cards (name, version,
     author, what it does; on / off; up / down in the order; *Remove*, its folder kept under
@@ -1273,13 +1417,24 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     *Default* when it was set; a parameter set to its default isn't kept. *Add a plugin*:
     the asset library's that the project lacks (or has older: *Update to…*), or a plugin
     file. The raw list of the settings is under *Show all fields*.
-  Still open: what a plain form doesn't give. The factions as a table of standings, the title
-  screen's live preview, the hooks with their script functions, and the spawn point picked
-  among the start map's. (Built since, see the notes below: the title preview, the translation
-  table, the plugins' parameters, the game's icon, *Find a setting*, the folder picker and the
-  export on a thread.)
+  Still open: nothing of the design. (Built since, see the notes below: the title preview, the
+  translation table, the plugins' parameters, the game's icon, *Find a setting*, the folder
+  picker and the export on a thread; on 2026-11-29 the factions' table, the hooks with their
+  functions, the start's spawn picked among the start map's, CJK in the translation table, the
+  pre-flight's translations and unused files, exports written beside their place and moved in.)
 
-  **Engine.** None: `ProjectConfig` keeps its shape; the pages group its fields.
+  **Engine.** `ProjectConfig` keeps its shape; the pages group its fields. One field came with
+  the hooks' page (2026-11-29): `HookDef.enabled` (serde default true, left out of the file while
+  true; `HookTable` skips an entry switched off).
+
+  **Decided while building (2026-11-29).**
+  - **A faction's id is a name like a flag's** (`names::NameKind::Faction`): *Change the id*
+    follows it through definitions, maps and scripts with the walk the Flags and variables page's
+    rename uses; that page leaves factions out (`survey_names`).
+  - **A font for Japanese, Chinese and Korean is found, not shipped:** the project's fonts first,
+    then the computer's; no new dependency, and the UI tests never load one.
+  - **An export is written beside its place and moved in whole**, so quitting, a crash or
+    *Cancel* never leaves a half-written game where the last one was.
 
   **2026-11-28 (what the design still owed):** *Title & menus* shows the title screen as the
   game draws it (`studio/src/titlepreview.rs`: a second game at 1280 x 720 made from the unsaved
@@ -1300,9 +1455,39 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `the_games_icon_is_picked_from_a_picture_and_put_aside_again`,
   `the_export_runs_on_its_thread_and_says_its_steps`,
   `a_cancelled_export_stops_between_steps_and_leaves_nothing_half_written`,
-  `saving_waits_while_the_game_is_exported`. Not tested: Cancel in the window, exports for
-  Windows / macOS / the web through the job, quitting during an export (a half-written folder can
-  be left), whether a changed start hour shows in the preview.
+  `saving_waits_while_the_game_is_exported`. Not tested then: Cancel in the window, exports for
+  Windows / macOS / the web through the job, quitting during an export (a half-written folder
+  could be left), whether a changed start hour shows in the preview (all but Windows and macOS
+  done on 2026-11-29, below).
+
+  **2026-11-29 (what was still open):** *World* shows the factions as a table of how they stand to
+  each other (a combo a cell, set both ways; the player's faction marked, with the standing the
+  player starts at with each; *+ Add a faction*, its id made from the name; a faction's menu:
+  *Rename*, *Change the id* followed everywhere (definitions, maps, scripts, the settings' list
+  and table) as one step through `names::NameKind::Faction`, *Remove* saying what still names
+  it). *Scripts & plugins* lists every hook with what it does and what its map holds, its
+  functions picked from the project's, priority, on / off (`HookDef.enabled`, an engine field
+  with a serde default), earlier / later, *Take out*, *+ Run a function* and *+ New function* (a
+  stub with the map's fields as comments written into `scripts/hooks.rhai` and registered);
+  entries for hooks the engine doesn't know are warned about. *Game* starts with *Where the game
+  starts*: the start map, its spawn picked from that map's spawns, the place on the map's picture
+  (a pixel a tile: the start gold, other spawns framed), *Show the map*, *Add a spawn point* when
+  the start's isn't there. The raw `start_map`, `start_spawn`, `factions` and `hooks` fields went
+  under *Show all fields* (`~` in `schema::PAGES`; *Find a setting* marks them *(advanced)*).
+  (`editor-core/src/gamesettings.rs`, `studio/src/gamepages.rs`; script words `factions`, `hooks`,
+  `start`.) A language's table finds a font for letters the editor's font lacks, on a thread: the
+  project's fonts (those the game's roles name first), else the computer's font folders
+  (fontconfig's on Linux, `%WINDIR%\Fonts` and the user's on Windows, the three of macOS; names
+  that mean CJK first), added to egui after its own (`FontPriority::Lowest`): the table says
+  which font draws them, or that none was found (`langs::system_font_with`,
+  `project_font_with`; the `lang` status's `font=`). The pre-flight names each offered
+  language's texts without a translation (*Translate them*) and the files nothing uses with their
+  size (*Clean up unused files*): `Preflight.leads`. Every export step is written into
+  `.<slug>-export-<pid>` beside the target and moved in when whole (`exportjob::Staging`, which
+  removes the folder however the export ends; leftovers of a process that is gone, checked
+  through `/proc` on Linux, or an hour old elsewhere, are cleared by the next export); a folder of
+  the target's name that isn't an earlier export is refused before anything is written
+  (`release::is_earlier_export`).
 
   **Verify.** `egui_kittest`: a change on each page saved and reloaded. Screenshots of Rules,
   Title & menus and Publishing. An export from the page runs.
@@ -1321,8 +1506,35 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     *Emberbrook* (707 files, 99 MB: the program, `data.pack`, the licenses, a zip), and the
     exported game started on the village. Not run here: Windows, macOS, web, AppImage and
     Flatpak from the new page (the engine's and the packaging crate's code is 0.35's).
+  - *Done 2026-11-29:* tests `gamesettings::tests::*` (factions added, set against each other,
+    renamed everywhere, removed; hooks registered, ordered, switched off, a new function whose
+    stub compiles; the start a spawn of the start map and one added where there is none, one
+    step, undone), `gamepages::ui_tests::*` (a faction typed and a cell picked, a hook's new
+    function and off, the start picked among the start map's spawns),
+    `the_preflight_names_missing_translations_and_unused_files_with_where_to_mend_them`,
+    `a_step_is_written_beside_the_target_and_moved_in_whole` (also a leftover of a process that is
+    gone, and a folder that isn't an earlier export refused),
+    `a_font_for_what_the_editors_font_lacks_is_found_in_the_project_or_on_this_computer`,
+    `hooks::tests` (a hook switched off isn't called). In the window on a scratch copy: the Game
+    page's start block with its picture, the World page's table (9 factions, 2 added,
+    `forest_folk/bandits:hostile`), `hooks new damage` writing `on_damage`; `lang add ja` and two
+    translations drawn with `NotoSansCJK-Regular.ttc`; the pre-flight's notes and both links
+    (`clickon Translate them #1` opened the Languages page; *Clean up unused files* listed
+    `sheet:held 1 KB`); the title preview with the title's own hour unset darker at start hour 22
+    than at 12. Exports from the page with the release editor and real runners: *Cancel* by a
+    real click (Linux written whole, 710 files, 99.5 MB; *Web, AppImage, Flatpak not written*; no
+    hidden folder left), then Linux (710 files, 99.5 MB, a zip), web (92.1 MB, a zip), AppImage
+    (86.3 MB) and Flatpak (82.6 MB), each run (the folder and the AppImage on the village at 60
+    fps, the Flatpak installed into a scratch `FLATPAK_USER_DIR`, the web game in headless Brave
+    to the character creator); the editor killed 6.4 s into a Linux export: the earlier
+    export's `data.pack` unchanged, the leftover cleared by the next export; a normal `quit`
+    during an export waits for it. Not checked: Windows and macOS exports (only the pre-flight's
+    refusal of runners of another engine), the font search on Windows and macOS, a project's own
+    CJK font found first (only the "none" case is unit-tested), the faction menu's *Rename* and
+    *Change the id* and the hook rows' order, priority and function by real clicks (core tests and
+    script words), a CJK font staying added after the table is closed.
 
-- [~] Part 6: The map workspace — `feature/studio`
+- [x] Part 6: The map workspace — `feature/studio`
 
   **Goal.** Building the world is direct: fewer tools that do more, everything on a map listed
   and reachable, and the game playing in the editor.
@@ -1493,9 +1705,33 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     step; the top left stays, ground and scenery beyond the new edges go). Commands
     `map.new NAME [W H] [GROUND]`, `map.resize W H`. (Missing until part 10's empty places
     asked for them; an agent's `create_map` also closed the map in front, no longer.)
-  Still open, of playing: the
-  console and script errors as panels (part 7), a click in the game leading to the thing's
-  place on its map (it opens its definition).
+  **2026-11-29: the last open points.** **The console and script errors as panels** of the Play
+  tab (`play.rs`; the engine's `Game::console_lines`, `Game::script_errors`, the errors of a
+  failed reload kept): *Console* (the developer console's lines, a line to type and *Run*) and
+  *Script errors (N)* (red, opened by itself when a new one comes; a click opens the script at
+  its line: `Workspace::script_error_place` / `scripts::error_place`, the file that didn't
+  compile or the innermost function called). **An Inspect click** opens a small menu: *Its place
+  on MAP* (its map's tab with it selected) or *Its definition* (a thing spawned in play has only
+  that); the menu opens on the click's release (on the press, the release closed it again: mended
+  in the integration). **Lights in the Outliner** (a *Lights* group: placed lamps, characters
+  carrying light, glowing scenery by kind, each with eye and lock) and *Layers* *Light and
+  darkness* (with the hour) and *Fog and weather*, the same switches as the bar's; **a hidden lamp
+  gives no light** in the view (`Scene::lights` takes the view's `Hide`: what the Outliner hides
+  or a layer switches off). **The canvas's picture kept:** the test
+  `the_canvas_draws_the_house_as_the_kept_picture` draws the example's house with `MapView::shot`
+  (grid, blocked tiles, zones) and compares it with `crates/studio/tests/golden/map_house.png` (3 %
+  tolerance; `RUSTPG2D_BLESS=1` rewrites it; skipped without a graphics adapter unless
+  `RUSTPG2D_GPU_TESTS=1`; egui_kittest's wgpu snapshots are not among the dependencies).
+  **One clipboard for maps** (integration): the view's Ctrl+C / X / V and the commands
+  `map.copy` / `map.cut` / `map.paste` share `Workspace.clip` (the shell's own clipboard is gone).
+  **A command's selection reaches the view:** `Workspace.picked` holds what a command selected on
+  a map (a paste, a duplicate, a move: all of it), which that map's view takes as its selection
+  (it used to overwrite `ws.sel` every frame). **The Map menu** keeps the map's own commands (open,
+  new, resize, events graph, close, settings, link) and puts the other 41 in submenus *Place*,
+  *Ground*, *Selection*, *Routes*, *Build*, *Structure*, *Outliner* (`shell::MAP_SUBMENUS`; test
+  `the_map_menu_keeps_its_commands_in_submenus`: eight entries or fewer at the top).
+  Open for the maintainer's word: whether the Build tool should refuse a house standing over
+  water (it builds one over a river now).
 
   **2026-11-28:** *Test setup…*: two rows with a picker (two items, an item and a quest) no
   longer share an egui id (the red *First use of widget ID* warnings); `testsetup` and its
@@ -1594,12 +1830,21 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     overlapping footprints went by their feet. `iso::Footprint` has a `base` now (how high
     its underside is: a building without walls rests at its *height*), and what is raised
     comes after what stands under it. With the hero inside, the roof is cut away as before.
+  - **One clipboard for a map's things** (2026-11-29): the view's keys and the commands share
+    `Workspace.clip`, so what was copied by one is pasted by the other.
+  - **What a command selected is handed to the view** (`Workspace.picked`), which owns the
+    selection of its map; the view no longer overwrites what a command just selected.
+  - **The Map menu stays short:** the map's own commands at the top, what works on things on it
+    in submenus (a test holds the top to eight entries).
+  - **What the view hides gives no light either**, so hiding a lamp shows the room without it.
 
   **Engine.** `Game` embeddable (part 1). The canvas draws through the engine's renderer into a
   texture, as the old `canvas.rs` drew on the screen. Added for the Play tab: `Game::step`
   (devices and one update, what `frame` does before drawing) and `Game::thing_under_pointer`.
   For the Build tool: `Assets::load_sheet` (one picture read again, a built house's, instead
   of every asset); `iso::Footprint::raised` and `PropDef::raised_by` (the draw order of roofs).
+  For the Play tab's panels (2026-11-29): `Game::console_lines` and `Game::script_errors` (the
+  errors of a failed reload kept).
 
   **Found by the walkthrough (2026-11-28 / 29):** a prop with one state besides its first (a
   lamp, a lever) is placed as a thing (the test counted the states wrongly); placing says what
@@ -1714,8 +1959,25 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     garden, a pond and a small cottage followed the pointer half see-through, the pond placed
     where its ghost was; tomas's *Add stops on the map* clicked, two tiles and the west bench
     clicked: stops 21:00, 22:00 and *23:00 at bench_west*, the right button took the last away,
-    the History read *tomas: a stop at 21:00* … *tomas: the stop at 23:00 taken away*. Not seen:
-    a hidden lamp's light (the light preview still lights it).
+    the History read *tomas: a stop at 21:00* … *tomas: the stop at 23:00 taken away*. Not seen
+    then: a hidden lamp's light (the light preview still lit it: mended 2026-11-29).
+  - The last points (2026-11-29): `mapview::ui_tests::lights_are_listed_and_a_hidden_lamp_gives_no_light`
+    (a brazier's eye, the group's eye, the scenery layer), the canvas's golden picture (looked
+    at), the mapview test that a view's copy, a command's paste and the command's selection all
+    reach the view, `the_map_menu_keeps_its_commands_in_submenus`. In the game on a scratch copy:
+    a two-storey house built with the Build tool's core stands in the village with door, windows
+    and roof and stops the hero; a dialog line under an *If* on a flag changes once the flag is
+    set while playing (the console's `flag`, as the State panel writes it). In the window
+    (integration run): the *Script errors* panel after a sign's event ran with *Try it*, a click
+    on the error opening `signs.rhai`; *Console* running `give potion 2`; the Inspect menu's *Its
+    place on village* and *Its definition*; the *Lights* group with 20 lights, a brazier hidden
+    and its glow gone, the Layers menu; `shrine_lit` set through the State panel's field; a house
+    built on a new map and played; Ctrl+C / Ctrl+V in the view, then `map.paste` from the same
+    clipboard with the command's selection shown and undone. Not seen: a character's line
+    changing with a flag set in the State panel (villagers walking past took the E), a library
+    asset dragged onto a map in a torn-off window (the script's pointer reaches only the main
+    window). Being mended (part 12): Inspect's *Its place* not scrolling the view to the thing, a
+    clicked error's line not marked in the script, a drop of the wrong type eaten by the map view.
 - [~] Part 7: Events, conversations and scripts — `feature/studio`
 
   **Goal.** What happens in the game is as easy to write and to read as it is to place a prop.
@@ -1823,14 +2085,35 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     line, text; a click goes there). Found on the way, open: the quest form's *Giver* field
     shows a placed character's name (`tilda`) in red as missing: it is treated as a character
     definition's id (mended 2026-11-28, see the notes of this part).
-  Still open: rows dragged from one list into another and several rows selected at once
-  (copy and paste does it one by one); *Try it* for a definition's events (they have no
-  place to be tried from: a placed one of them is; a placed event plays alone since the
-  second walkthrough); of conversations: the game's own dialog
-  box drawing the line being written (fonts, skin, message codes), answers side by side; of
-  flags and variables: `{name}` placeholders in texts aren't counted as reading one; of scripts: a
-  function run in the Play tab; of visual scripts: a box drawn around
-  nodes to select them, *Fit all*.
+  **2026-11-29: what was still open.** **Rows into another list** of the same thing (another
+  event; into or out of an *If*'s branch; never an *If* into its own branch; stale drags
+  refused): every list knows its JSON pointer under the outermost list shown, and rows dropped
+  into another are moved there as one change (`CrossMove`, `move_across`); a drop on a row
+  inserts before it, on a list's *+ Add* line at its end. **Several rows at once:** Ctrl+click and
+  Shift+click choose rows of one list (a line of talk by its number); the menu acts on all of
+  them (*Copy 2 actions*, *Cut*, *Delete*, *Move up / down*, *Duplicate*, *Switch off*) and a drag
+  takes them all, one step each; the clipboard holds several rows. **An *off* mark:** *Switch
+  off* wraps an action in `Action::Off { action }` (appended; the runner skips it, `walk` /
+  `walk_mut` enter it so renames follow, labelled *Switched off*, not in the palette); the row is
+  struck through and starts *(off)*; *Switch on* takes it out again. **The *When* inside an
+  event** (`sheet::when_row`, `form::choice_fields`) offers what *+ Add an event…* offers for
+  that owner; a kind already set that can't reach it is kept and marked *(kept: it doesn't come
+  here)*. **Conversations:** a question's answers stand in columns when each gets 220 points,
+  else one under the other; while a *Dialog* or *Choice* line is written (or chosen), the game's
+  own dialog box draws it under the row (skin, fonts, message codes, the speaker's portrait, the
+  answers: `studio/src/dialogpreview.rs` over the engine's new `Game::draw_dialog_preview`, a
+  silent game of its own; it waits while a game runs in the Play tab, as the title preview does).
+  **`{name}` placeholders** in the texts of definitions and maps and in scripts' string arguments
+  count as reading the text variable of that name (when one exists, else the variable) and follow
+  *Rename everywhere*. **A function run in the game:** a script outline's right-click *Run in the
+  game…* (a function with parameters asks for their values: `3`, `"Ann"`) saves the script and
+  calls it in the console of the Play tab's game 0.8 s later (a game on the start map is started
+  when none runs); what comes back shows in *Console*. **Visual scripts:** Shift+drag on the
+  background draws a box that selects the nodes it touches (Ctrl adds), the view holding still;
+  *Fit all* above the canvas, and Home (`visualedit::boxed` / `bounds`).
+  Still open: *Try it* from a definition's own tab (a definition's events are tried from a placed
+  one's Inspector, where they show under its own; `sheet::set_tryable` is only switched on by the
+  map view).
   - **An animation is seen and played in its tab** (2026-11-28, STUDIO_PLAN.md task 6;
     `studio/src/animshop.rs`, 0.35's `anim_editor.rs` preview): a stage of 260 x 220 with a
     straw dummy and the animation at the playhead drawn as the game draws it at twice its size
@@ -1928,11 +2211,22 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   - **Try it plays the one event** (`Game::raise_one`, since the second walkthrough's mends; it
     first raised the event as the game does, and the script's `mapact try NAME` still does). It starts from
     the test setup (a game in progress), so a map's intro doesn't play first.
+  - **A switched-off action is a variant, not a field** (2026-11-29): `Action::Off { action }` is
+    appended to `Action` as the compatibility rules ask (maps keep their triggers in the RON
+    `Meta`, by the variant's name); only versions older than this branch can't read a file that
+    holds one.
+  - **The line being written is drawn by the game**, not imitated: a silent game of the dialog
+    preview's own draws it with the project's skin, fonts and portraits, in the main window and in
+    each torn-off one.
+  - **Several rows are chosen within one list**; a drag between lists moves within one root (the
+    outermost list shown), so an event's rows never land in another owner's.
 
   **Engine.** `ScriptHost::compile_check` is no longer for tests only (a script is checked
   before it is saved). `Game::raise(event, owner)` (with `EventOwner`): raises the event a
-  trigger waits for as if it had just happened to a thing, a zone or the map, for *Try it*. Maybe an *off* mark on an action (a row switched off while testing),
-  asked for when it is built.
+  trigger waits for as if it had just happened to a thing, a zone or the map, for *Try it*.
+  2026-11-29: `Action::Off { action: Box<Action> }` (appended; a row switched off while testing),
+  `Game::draw_dialog_preview` (`runtime/portraits.rs`, `ui.rs`: the dialog box drawn for a line
+  and its answers), `Ui::reveal_dialog` / `take_dialog` / `put_back_dialog`.
 
   **Verify.** `egui_kittest`: build a trigger with a condition and three actions, reorder, copy to
   another character, undo; write a conversation with a choice and play it; rename a flag from its
@@ -2043,6 +2337,32 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     her selected, a broken giver shown as two errors; `add_var` found in main.rhai and in all
     scripts, a click opened visual_scripts.rhai at line 27. Not run in the window: Ctrl+F by
     real keys (the script's `press` sends no modifiers).
+  - The open points (2026-11-29): `sheet::ui_tests`
+    `rows_are_chosen_together_copied_switched_off_and_dragged_into_another_event` (real Ctrl and
+    Shift clicks, *Copy 2 actions*, *Paste*, off and on, a real drag of three rows into another
+    event as one step), `rows_move_between_lists_of_one_root_and_never_into_themselves`,
+    `a_questions_answers_stand_side_by_side_and_the_line_is_shown_in_the_games_box`,
+    `the_kind_of_an_event_offers_what_reaches_it_and_keeps_what_is_set`, the rows-keep-their-place
+    test with several rows and *Switch off*;
+    `nodesview::ui_tests::a_box_drawn_with_shift_selects_and_fit_all_shows_every_node`;
+    `scriptedit::ui_tests::a_function_is_run_in_the_game_with_its_arguments_asked_for`;
+    `names::tests` (placeholders in texts, a placeholder counting as reading in the survey);
+    `scripts::tests::a_script_error_of_the_game_leads_to_its_file_and_line` (real Rhai errors);
+    `visualedit::tests` (a box takes the nodes it touches);
+    `runner::tests::a_switched_off_action_is_skipped_and_read_back_from_its_file`;
+    `dialogpreview::tests::the_line_is_drawn_by_the_games_own_dialog_box` (a GPU test; its picture
+    looked at: the Elder's portrait, the name box, *Will you help? > Yes / No* in the skin;
+    `RUSTPG2D_DIALOG_SHOT=FILE` writes it). In the game: a common event with `Off(SetFlag …)`
+    then `SetFlag …` ran the second only. In the window (integration run): a row struck through
+    as *(off)*, *Copy 2 actions* from Ctrl and Shift clicks, the dialog box under a chosen line
+    and while one is typed, the *pest_control* quest's answers side by side, *Fit all* and
+    `nodes box`, *Run in the game…* without parameters (`count_coins`) and with them
+    (`restock_from_activity`), the call in the Console. Not seen in the window: rows dragged into
+    another event (UI test only), *Switch off* then *Try it* on the same event, a real Shift+drag
+    on the node canvas (the script's `drag` holds no keys), the *When* list inside an event, the
+    dialog preview inside a torn-off window scrolled to (`[dialog] shown`, but the window opens at
+    its top). Being mended (part 12): the *Run … in the game* window's place (top left, over the
+    menu bar), an open script tab not taking a script the editor wrote (`hooks.rhai`).
 
 - [~] Part 8: Workshops — `feature/studio`
 
@@ -2072,7 +2392,10 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
 
   **Engine.** None planned; the presets are library content (*Content route*). Added for the
   editor: `audio::load_one(path)` (one sound file decoded with its length, to be listened to
-  without loading every sound of the project).
+  without loading every sound of the project). 2026-11-29: `SoundDef.loop_from` / `loop_to`
+  (seconds, serde default, not written at 0; `SoundDef::loop_region`), `gfx::audio::set_loop_region`,
+  `Assets::draw_on_furniture` (someone using furniture, shared by the runtime and the prop
+  workshop), `building::ridge_along_x` made public.
 
   **Progress.**
   - **The prop workshop** (`studio/src/propshop.rs`; at the top of a prop's tab, above its
@@ -2102,8 +2425,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     chimney*) with **Add a door** and **Add a window** (`Workspace::building_opening`: like
     the last of its kind, else 0.35's sizes, on the south wall in the middle of its widest
     free stretch; one step). 0.35's plan to click openings into, *Copy the look of…* and the
-    footprint as two numbers beside the walls are not built: the numbers are the form's, the
-    footprint the hitbox's corners.
+    footprint as two numbers beside the walls were not built then (they came on 2026-11-29, see
+    below).
   - **The character workshop, the look** (`studio/src/charshop.rs` over
     `editor-core/src/looks.rs`; at the top of a character's tab): the figure large as the
     game draws it, with what it wears and holds, turning or seen from one side, walking,
@@ -2223,8 +2546,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     (`Workspace::model_joint`, `model_joints_reset`, `rig_joints`). A change is one step (a
     drag of a number too); the model is fitted again from what is kept (`Models::set_def`),
     so the preview shows it as it moves, without reading files. The numbers are set, not
-    added to (0.35's `modeljoint` added). 0.35's two views of the skeleton with joints
-    dragged on them and its *Mirror left and right* are not built: the numbers do it.
+    added to (0.35's `modeljoint` added). 0.35's views of the skeleton with joints dragged on
+    them and its *Mirror left and right* came on 2026-11-29 (see below).
   - **A structure is worked on as a map** (`editor-core/src/structdoc.rs`; a structure's
     tab): its tab is the structure itself as a small map of its size, with every tool of a
     map: paint its ground, place and move things, build walls and roofs on it, set blocked
@@ -2252,20 +2575,51 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     far along it the hand is; *Render its icon* draws the model as the inventory icon. What
     these do is 0.35's (`models.rs`: `use_item_model`, `item_hold`, `render_item_icon`),
     written at once with the model's file, not steps of the history.
-  Still open: a figure sitting or lying at the use spot instead of the ring, a
-  building's ridge, overhang and openings dragged on the picture (they are set by numbers), how large a prop's model
-  is shown as a handle; starting from measurements and Meshy, pictures
-  other than PNG; of a model's workshop the joints of a fitted skeleton dragged on a picture
-  of it, an attack's hit point, colour
-  features marked on the model; a sound's volume and loop points set by ear; of structures: a house of the Build
-  tool saved as one from the tool itself; of the character workshop: rules,
-  day, talk, shop and loot as parts of one document (they are sections of the form below),
-  *Start from…* a character of the asset library; presets that are more than
-  one asset (a *Merchant* with a shop and a schedule to fill in), pictures in the rows of the
-  library's list in *New…* and on the Library tab (the one picked has one); of the pixel editor the wheel zooming at the pointer, a material's texture
-  seen on a patch of ground while it is painted; of Generate art: *from Meshy* as a way to
-  start in *New…*, a figure sheet picked to model from, a job's 3D result turned in a
-  preview before it is added.
+  **2026-11-29: the workshops' open items.**
+  - **Someone at the use spot** (`propshop.rs`): the mannequin sits, lies or stands at a
+    furniture's spot as the game draws someone using it (the drawing moved from the runtime into
+    `Assets::draw_on_furniture`, which the runtime calls now); *Someone using it* hides it.
+  - **Buildings by hand:** the ridge dragged up or down for the pitch (a click turns it), the
+    eaves' corner for the overhang, each door or window along its wall; *Click a wall for a door /
+    window* puts one where the wall is clicked (`Workspace::building_opening_at`); *Copy the look
+    of…* lists the other buildings with their pictures (`building_look`); the footprint as width
+    and depth.
+  - **Start from** in the prop workshop: *Measurements…* makes a building or a box of the width,
+    depth and height typed (`Workspace::prop_from_measures`); *Drawn by Meshy…* opens Generate art
+    for it (`Ask::Art`).
+  - **JPEG and WebP** are taken and copied in as PNG (`fromfile::import_picture`; the `image`
+    crate's `jpeg` and `webp` features in editor-core); *Browse…* offers them.
+  - **A house saved as a structure from the Build tool** (its *House* panel:
+    `Workspace::houses_here`, `save_house_as_structure`, joined wings included).
+  - **The model workshop** (`modelshop.rs`, `modelcheck.rs`): the skeleton seen as points from
+    the front, the side or the top, a rig template's joints dragged there (one step a drag);
+    *Mirror* gives the right joints the left ones' moves (`model_joints_mirror`); *Where the blow
+    lands*: a strip per attack or block animation, dragged, the preview at that moment
+    (`model_hit`); *Colours on the model*: a colour clicked marks the height it sits at and can be
+    made part of a feature (`model_feature_color`).
+  - **The whole character as one document** (`editor-core/src/chardoc.rs`,
+    `Workspace::character_doc`): rules, day, talk, shop and loot, and every placed one on every
+    map (a click opens its map at it). ***Start from…* the asset library** with pictures
+    (`Workspace::look_from_library` over `library_merge`, which keeps id renames; the models,
+    pieces and items it needs come along; `charshop::LibPictures` keeps 32 pictures, one more
+    looked at a frame, never dropping one still on screen).
+  - **A preset of several assets, as content:** the starter library's structure *Market trader
+    with stall* (category *Presets*: `merchant_f` with her shop behind `stall_produce`, a crate and
+    a barrel); `starter_history.ron` written again.
+  - **A sound's volume and loop points:** the engine's `SoundDef.loop_from` / `loop_to` (seconds,
+    serde default, left out at 0; `SoundDef::loop_region`, `gfx::audio::set_loop_region`), applied
+    to every sound and the gapless music loops; the sound's tab shows the waveform with both ends
+    to drag, a volume slider and *Whole sound*.
+  - **The pixel editor:** the wheel over the picture zooms a step keeping the pixel under the
+    pointer (Shift+wheel scrolls); a ground material shows *On the ground*, a tiled patch in the
+    game's view beside the canvas.
+  - **Generate art:** *Model it from* a figure sheet with its three views shown
+    (`art_figure_sheets`, `art_figure_views`); a finished 3D job's model as a turnable point cloud
+    (*Turn left* / *Turn right*, dragged) before *Add to project*. (*From Meshy* in *New…* came with
+    part 4.)
+  Still open: how large a prop's 3D model is shown, as a handle on the picture (it is the model's
+  own size), and pictures in the rows of *New…*'s list of the library's assets (the Library tab
+  and the character's *Start from…* have them; *New…* shows the one picked).
 
   **2026-11-28:** a chimney is added in the prop workshop like a door or a window: *Add a
   chimney* (`Workspace::building_chimney`, script `prop add chimney`) puts one like the last
@@ -2369,6 +2723,14 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     the lamp's head.
   - **A corner drags the width on both sides**: the hitbox stays centred on where the prop
     stands, as the engine has it; the southern corners change the width only.
+  - **Someone at the use spot is drawn by the code the game uses** (2026-11-29:
+    `Assets::draw_on_furniture`), so the workshop shows exactly what the game does, also where the
+    game's rule looks wrong (a bed facing up draws its user standing: being mended, part 12).
+  - **A multi-asset preset is a structure of the starter library** (*Market trader with stall*),
+    not code: placed, it brings the trader, her shop, the stall and its goods.
+  - **A picture other than PNG is copied in as PNG**: the engine reads one picture format.
+  - **A loop region is the sound's, not the music player's:** set on the definition, every
+    place that plays the sound (music, ambience, effects) honours it.
 
   **Verify.** Editor script and `egui_kittest`: a prop from a `.glb` to a placed, opened chest
   without typing a number; a house saved as a structure and placed on another map; a merchant
@@ -2562,8 +2924,39 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     "guard" typed (Town Guard and its female version, with pictures), Town Guard clicked:
     `model=guard`, its own clothes still worn; `edit.undo` "Undid: Change the look of
     Villager": `model=villager` again.
+  - The open items (2026-11-29): unit tests
+    `an_opening_is_put_where_clicked_and_a_buildings_look_is_copied` (also measurements),
+    `a_house_and_its_wing_are_saved_as_a_structure_from_the_build_tool`, JPEG and WebP cases in
+    `fromfile`, `left_joints_are_mirrored_the_blow_placed_and_a_colour_made_a_feature`,
+    `a_character_is_told_with_its_rules_talk_shop_loot_and_places`,
+    `a_character_takes_the_look_of_a_library_character_with_what_it_needs`; UI tests
+    `a_buildings_ridge_eaves_and_openings_are_dragged_and_a_door_put_where_clicked`,
+    `a_seat_shows_someone_using_it_and_a_prop_starts_from_measurements`,
+    `a_joint_is_dragged_on_the_skeleton_mirrored_and_a_colour_made_a_feature`,
+    `where_the_blow_lands_is_dragged_and_put_back`,
+    `a_character_starts_from_a_character_of_the_asset_library`,
+    `the_whole_character_is_one_document_with_links_to_where_it_stands`,
+    `a_sounds_loop_is_dragged_on_its_waveform_and_its_volume_set`,
+    `the_wheel_zooms_at_the_pointer_and_a_ground_texture_shows_on_ground`,
+    `a_figure_sheet_is_picked_to_model_from_and_a_3d_result_turned`. In the window on scratch
+    copies: the chair with the mannequin sitting; the cottage's ridge dragged (pitch 0.8 to 1.3),
+    its eaves (overhang 6 to 16), a door put by clicking the front wall, the stone house's look
+    copied; a JPEG became `sprites/Oak_tree.png` with its prop; a house built on a new map and
+    saved as `test_farm`; the dog's *Head* dragged on the side view; the merchant's `char doc`,
+    *Start from…* with the library's wolves as cards with pictures, `char library owlbear`; the
+    preset *Market trader with stall* placed on a new map and played: E at the stall opened the
+    merchant's shop (the Verify's merchant from a preset); `music_village`'s waveform with a loop
+    of 4.5 to 30 s and the volume at 70 %; the grass with *On the ground*, the wheel from zoom 5
+    to 6 keeping the pointer's pixel; Generate art with `RUSTPG2D_MESHY_FAKE` only: a prop job
+    drawn and its model turned. Not checked: a loop region heard (every run muted), a real Meshy
+    job or figure-sheet job, how dragging joints on the front and top views feels with a real
+    mouse (on the front a dog's joints overlap: the topmost gets the drag), the loop region on the
+    web or Windows, library pictures on a slow disk; the wheel keeps the pointer's pixel only once
+    the picture is larger than its room. Being mended (part 12): the character tab's row of cards
+    too wide, a bed facing up drawing its user standing, `defs.make … file:` with a path with
+    spaces, `map.resize` on a structure's map.
 
-- [~] Part 9: Library and sharing — `feature/studio`
+- [x] Part 9: Library and sharing — `feature/studio`
 
   **Goal.** What a creator makes can be given to others, and what others made can be found,
   installed and kept up to date, from inside the editor.
@@ -2685,8 +3078,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     judged asset by asset with the starter's own history (what was changed here stays
     unless ticked), and from then on it is listed, with its plugins, and updated like the
     others. Nothing is copied or replaced when the library has everything as it is.
-    (The release still ships the `.r2dlib` file, read as this pack; the library still takes
-    the starter's new ids by itself when it is opened: both end with part 11 / 12.)
+    (Until 2026-11-29 the release shipped the `.r2dlib` file, read as this pack, and the library
+    took the starter's new ids by itself when it was opened; both ended then, see below.)
   - **A project's assets follow their pack** (`Workspace::project_updates`,
     `update_project_from`): *Packs and sources* starts with *In this project* when the
     library has another version of a pack than the project's assets came as: which are
@@ -2715,18 +3108,60 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     belongs_to_an_asset`, `an_empty_library_takes_the_whole_starter_as_a_pack` (the real
     starter library into an empty one: every file its assets name is there, and a new game
     gets its basics from it; it fails without the fix).
-  Still open: the library no longer taking the starter's assets by itself, a large pack read
-  beside the editor (looking at the starter holds the window for some seconds), the old writers (`.r2dlib`, `.r2dplugin`)
-  folded away; and of the tab: pictures of the library's assets, tags and filters, dragging
-  onto a map. (Packs as cards with their previews, and the starter library's installing and
-  updating from the window, are done: see the notes below.)
+  **2026-11-29: the part's open items.**
+  - **The library takes nothing by itself:** the engine's `library::open_library` only opens a
+    library or makes an empty one (`STARTER_RULES`, the stamp and `add_missing` on opening are gone;
+    `OLD_STARTER_STAMP` is kept to recognise old libraries; `starter_update`'s pending file is
+    gone). editor-core's `starter::open_library` fills a new library once by installing the
+    starter pack (listed as *came with the editor*; no backup when only new assets come in) and
+    records a library filled before 0.36 (`starter.stamp`, no record) as having it
+    (`packs::record_starter`; its assets untouched; the editor's version when it matches, else
+    "an earlier version"). The starter's own folder, opened as the library in repository mode, is
+    left alone. A newer starter in the editor is said once per version, as a status line and a
+    toast (`packs::starter_news`, `packs.ron`'s `told`; `LibState::check_news`) and comes only as
+    the pack's update, which can now also be taken when only the version number differs.
+  - **Packs are read and installed beside the window** (`editor-core/src/packjob.rs`, modelled on
+    `exportjob.rs`): looking at a pack (bytes, a file, the starter, or a download first), comparing
+    it with the library, installing or updating, each on a copy of the library handed back
+    (`Workspace::library_changed`); a job says its step and a download's progress and can be
+    stopped until it starts writing. `packs.rs` became free functions (`preview_of`,
+    `install_into`, `update_in`, `record_installed`) under the Workspace's (the agent tools are
+    unchanged). *Take the one this editor has* passes the starter's `Pack` as it is (no 60 MB zip
+    made and read again).
+  - **One pack format:** the starter library is written as a pack, `packs::starter_from_dir`
+    making `rustpg2d-starter-library-X.Y.Z.r2dpack` (tagged `starter`, MIT; `xtask starter-pack`
+    / `dist` write it with its `index.ron`); the installed one is
+    `starter/starter-library.r2dpack` (0.35's `.r2dlib` still read). A plugin shared alone is a
+    pack (`Pack::of_plugin`, `plugins::pack`: id `plugin.<id>`, tagged `plugin`);
+    `plugins::from_file` reads packs and `.r2dplugin`, `add_plugin_file` takes every plugin in a
+    pack and *From a file…* on the plugins page takes `.r2dpack`. `starter_pack.rs` only reads
+    0.35's file (its writer is for tests); `sync_from_files` is gone. The workflows, `SHA256SUMS`,
+    `gh release create` and the Packages action use `.r2dpack` (part 12). `starter_pack::FORMAT`
+    is unchanged: a 0.35 editor never fetches another version's starter, and given the new file
+    by hand it says "not a starter library file (no starter.ron)".
+  - **The Library tab shows the assets** (`librarypage.rs`; editor-core `library.rs`: `LibAsset`,
+    `library_assets`, `library_detail`, `library_tag`, `bring_from_library`, `library_pictures`,
+    `picture_ready`): pictures only for what is on screen (sheets and materials from a library
+    workspace when first shown; figures and structures from `library_look`, one new a frame, the
+    unused let go); filters by pack (*Your own* too), licence and tag (the packs' manifests' tags
+    and the creator's own, kept in the library's `editor/meta.ron`); a click on a picture opens the
+    asset's detail (a large picture, characters, models and races turning; a sound player
+    (`SoundStage::listen`: play, loop, stop only); pack, version, author, licence, credit line,
+    description, tags to add or take off, what comes with it, *Add* or *Open*). A picture dragged
+    onto a map brings the asset in and places it as one step (`mapview.rs`); onto the Project
+    browser it brings it in (`Shell::library_drop`).
+  - **0.35's files**: fixtures in `crates/engine/tests/fixtures/packs/` (an asset package, a
+    plugin file and a starter library file of 0.35, made from the tag's files in 0.35's formats by
+    `make_packs.py`, which uses none of this version's code); test
+    `compat.rs` `shared_files_of_0_35_0_are_read_as_packs`.
   **2026-11-28:** `editor-core/src/starter.rs`'s comments say where the starter library is
   taken now (the Library tab's packs: *Take the one this editor has*, *Download it*, a file)
   instead of 0.35's *Assets › Starter asset library…* window; its `install` / `Download` are
   that window's and unused now.
 
   **2026-11-28:** **the official source.** `xtask dist` (and `xtask starter-pack`) writes
-  `index.ron` beside `rustpg2d-starter-library-X.Y.Z.r2dlib` (`dist::starter_index`: one
+  `index.ron` beside `rustpg2d-starter-library-X.Y.Z.r2dlib` (`.r2dpack` since 2026-11-29;
+  `dist::starter_index`: one
   `IndexEntry` of the file as the editors read it as a pack, its size, SHA-256 and what it holds);
   the Packages action checks it names the file, CI keeps it with the downloads, the Release
   workflow puts it in `SHA256SUMS` and uploads it. The editor's sources start with
@@ -2743,6 +3178,18 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   **Decided.** Packs keep the extension `.r2dpack` (the maintainer, 2026-11-28): one name for
   the new format and 0.35's asset packages; the file itself says which it is
   (`packs::kind_of`).
+  - **A library is filled once, then only updated when asked** (2026-11-29): what the editor
+    carries never changes a library behind the creator's back; a newer starter is said once and
+    taken as an update like any pack's.
+  - **A pack job works on a copy of the library** and hands the changed one back, so the window
+    keeps drawing and a stopped job changes nothing; once it writes, it finishes.
+  - **The release's starter library is an ordinary pack;** the file of 0.35 is still read, and
+    `starter_pack::FORMAT` stays, so a 0.35 editor refuses the new file plainly instead of
+    half-reading it.
+  - **The library's own tags are the creator's,** kept in the library's `editor/meta.ron` beside
+    the tags the packs' manifests bring.
+  - **The Library tab's sound player only listens** (`SoundStage::listen`): dragging volume and
+    loop points changes a project's definition, which a library asset isn't.
 
   **Verify.** A source served from the scratchpad (`python3 -m http.server`): browse, install,
   a version 2 offered and applied, a changed asset kept, a wrong SHA-256 refused. A shared pack
@@ -2830,8 +3277,33 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     reads *Starter asset library version 0.35.0-alpha.1 by R(ust)PG2D* with what it holds. Not
     run: the Release workflow uploading `index.ron`, and reading it from GitHub (no release has
     one yet).
+  - The open items (2026-11-29): tests `a_plugin_is_shared_as_a_pack_of_its_own`, the starter
+    file's test extended, `shared_files_of_0_35_0_are_read_as_packs`,
+    `the_starter_fills_a_new_library_once_and_comes_later_only_as_its_update`,
+    `packjob::tests::a_pack_is_looked_at_and_installed_beside_the_window`,
+    `a_job_stopped_before_it_writes_changes_nothing`,
+    `a_library_asset_dropped_on_a_map_comes_in_and_stands_there_as_one_step`,
+    `the_library_is_filtered_by_pack_licence_and_tag_and_an_asset_looked_at_closely`, the packs
+    page's UI tests moved to the jobs, `cargo test -p xtask --features dist`. In the window on a
+    scratch copy with a scratch library: a new library filled with 2,681 assets, listed as *came
+    with the editor*, no backup; a stamped old library recorded with `props.ron` byte for byte
+    unchanged; with the record set to 0.30.0 the news said once (toast and status line) and not on
+    the next start; an older library missing a prop offered *New in it (1): prop barrel*, the job
+    showed its step and wrote it; a job stopped: *Stopped: nothing was changed.*; the release's
+    layout (`xtask starter-pack` and `SHA256SUMS`) served over HTTP with `RUSTPG2D_STARTER_URL`:
+    the official source's `index.ron` read, the `.r2dpack` installed from it, *Download it*
+    checked against `SHA256SUMS`; the three 0.35 fixtures looked at, the asset package and the
+    plugin installed, and the real 0.35.0-alpha.1 `.r2dlib` from the GitHub release (61 MB,
+    SHA-256 checked) looked at; the Library tab's pictures of characters, items and materials,
+    the detail, the sound player; a real drag of the snowman onto the village (placed, both steps
+    undone), a drag onto the Project browser (brought in). The integration run installed the
+    starter pack into a scratch library and placed a library prop by a drag in the main window.
+    Not run: the Release workflow, the Packages action and CI's upload of `.r2dpack` and
+    `index.ron` (the workflow changes were read, not run), reading `index.ron` from GitHub,
+    Windows, macOS, the packaged AppImage, a real user's existing library, a drag into a torn-off
+    window. The asset detail turns characters, models and races, not other kinds' models.
 
-- [~] Part 10: Help and guidance — `feature/studio`
+- [x] Part 10: Help and guidance — `feature/studio`
 
   **Goal.** A new creator gets from an empty project to a playable game without leaving the
   editor to find out how.
@@ -2935,11 +3407,18 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     (searched); the one picked becomes the game's setting as one step
     (`Problem::choice`, which knows the two texts of the export's pre-flight;
     `Workspace::choose_setting`), and the check runs again.
-  Still open: of the problems: fixes for other kinds of entries (a map nothing leads to, a
-  quest nobody gives: they lead to their place; one obvious step each, not built: *the start
-  map has no spawn point '…'* = one of its spawns, a plugin needing a newer script API =
-  *Switch it off*). (The manual's pictures were retaken in the new editor on 2026-11-28,
-  commit bdee32b, and are built into it.)
+  - **Fixes of one step** (2026-11-29; `problems::QuickFix`, `Problem::quick_fixes`,
+    `Workspace::quick_fix`): *The start map has no spawn point '…'* offers *Add a spawn point* (a
+    1 x 1 Spawn zone of that name on the start map's free tile nearest its middle, avoiding solid
+    ground and scenery, placed things and zones other than Trigger or Ambience; map and setting
+    one step; the check looks at the open, unsaved map, so the entry goes at once); a plugin
+    that needs a newer script API offers *Switch it off* (its files and values stay) and, when the
+    asset library has that plugin with an API this engine runs, *Take the library's version*. A
+    map nothing leads to and a quest nobody gives lead to their place: there is no one step that
+    mends them. **Fields with a problem are marked** at the field since part 4's 2026-11-29 items.
+    The manual has a chapter more, *Field reference* (`21-field-reference.md`, made from the
+    field schema: part 4), built in like the others (22 files with the index). (The manual's pictures were retaken in the
+    new editor on 2026-11-28, commit bdee32b, and are built into it.)
   - **The Help tab opens where it was left** (2026-11-28, STUDIO_PLAN.md task 11): the
     chapter's file and the heading last gone to are kept in the editor's settings
     (`EditorSettings::help_at`), written when they change (*What's new* isn't a place to
@@ -3061,6 +3540,12 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     that isn't the window's writes nothing). In the window with a scratch config: `help open
     07-events.md the-events-graph`, quit; the next start's Help tab shows *The Events graph*
     (`chapter=07-events.md at=the-events-graph`), the file's `help_at` naming it.
+  - Fixes of one step (2026-11-29): `problems::tests::a_missing_spawn_point_and_a_plugin_too_new_are_fixed_in_one_step`.
+    In the window on a scratch copy: *Add a spawn point* by a real `clickon` ("village has the
+    spawn point harbour at tile 40, 30"), undone and redone; *Switch it off* for a plugin with
+    api 99.0 ("future is switched off"). (The first try said "village has no free tile": every
+    zone counted as taken; mended and run again.) Not run: *Take the library's version*'s
+    install (the button's logic is tested).
   - Done so far: `manual` tests (Markdown cut into blocks and spans; all 21 chapters with
     their sections, every internal link leading somewhere; a search finds *Painted ground*
     by its title and lockpicking in the gameplay chapter; a topic's section, else the
@@ -3352,14 +3837,14 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   | Sounds played | the sound's tab | there |
   | 3D models: import, animations' clips, rig templates, check | model workshop; more clip files and clips taken from another model, a rig template's joints moved by numbers (2026-11-28) | there (2026-11-28) |
   | An item's 3D model: imported, its hold point and front set, shown in the hand, its icon rendered | the item workshop at the top of an item's tab (2026-11-28): the hero holding it, standing, walking, striking; *From a file…*, *Find where it is held*, *Other end*, *Turn the handle*, *Turn the front*, how it is held, its length, where along it the hand is, *Render its icon* | there |
-  | Character editor: model, pieces, colours, equipment, random colours, new from a model / a file / Meshy | character workshop, *New…*, Generate art; *Start from…* another character of the project (2026-11-28) | there (a library character's look: *New…* from the library) |
+  | Character editor: model, pieces, colours, equipment, random colours, new from a model / a file / Meshy | character workshop, *New…*, Generate art; *Start from…* another character of the project (2026-11-28) or of the asset library (2026-11-29) | there |
   | Props: pictures, states, hitbox, light, building shape | prop workshop + form; a building's measures and openings by numbers in the form, *Add a door* / *Add a window* / *Add a chimney* in the workshop (2026-11-28) | there (2026-11-28) |
   | Generate art (Meshy), its settings and budget | the Generate art page | there |
   | Import… Tiled maps, Aseprite sheets | — | removed (the maintainer, 2026-11-28); their code leaves with the old editor (part 11), their sections with the manual's rewrite |
   | **Library**: browse, add to project, send to library (with its script functions), its own window | Library tab; *Send to library*; no second process | there |
   | Asset packages, plugin files, the starter library file; update asset library; starter download | packs (one format, sources, updates asset by asset) | there |
   | **Play**: here / from start / title screen, in a language, with a test setup | Play tab, own window; the language on the Languages page; the setup made by playing or in its form (*Test setup…*, 2026-11-28) | there |
-  | Hot reload and the developer console in a play-test | the Play tab's game runs as a developer's (F4 opens its console; seen 2026-11-28); script errors as a panel of the editor: part 7's open point | there |
+  | Hot reload and the developer console in a play-test | the Play tab's game runs as a developer's (F4 opens its console; seen 2026-11-28); *Console* and *Script errors* as panels of the Play tab, an error leading to its script (2026-11-29) | there |
   | **Export**: Linux, Windows, macOS, web, zip, data pack, AppImage, Flatpak, the game's icon | Publishing page | there |
   | **Other**: quick search, find usages, problems | Go to anything, *Used by*, Problems with fixes | there |
   | AI agent server window | the *AI agents* page; `--headless` | there |
@@ -3448,11 +3933,56 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   groups with its entry (`packaging`'s `desktop_and_metainfo`, xtask's
   `the_packages_name_the_editor`).
 
+  **2026-11-29 (what the parts' open items brought to this part):**
+  - **Tests:** `crates/editor-core/tests/every_command.rs` (every command applied, undone and
+    saved, byte for byte: part 2), `mcp/coverage.rs` (the agent tools against the command
+    registry), `every_kind_keeps_a_changed_field_through_saving_and_nothing_else_changes`
+    (`tests/workspace.rs`), `reference_chapter_is_the_schema`, `compat.rs`
+    `shared_files_of_0_35_0_are_read_as_packs` with 0.35's asset package, plugin file and
+    starter library file in `crates/engine/tests/fixtures/packs/` (written by `make_packs.py` in
+    0.35's formats), and two pictures compared on a graphics device:
+    `crates/studio/tests/golden/map_house.png` (the map canvas) and the dialog box of
+    `dialogpreview::tests`. The integration's full run: 853 tests passed (studio 153, editor-core
+    203 + 3 + 2 + 19, engine 449 + 7 + 1 + 1, gfx 2, packaging 5, xtask 6, doc tests 2), clippy
+    clean, `scripts/ci/smoke.sh` 13 of 13.
+  - **Tests never reach the real per-user folders:** `rustpg2d_engine::paths::under_test()` gives
+    a cargo test binary (a program in a `deps` folder) a home of its own under the temp folder
+    (`rustpg2d-under-test-<pid>`), and the per-user folders ignore `HOME`, `XDG_*`, `APPDATA`
+    and the like there (the `RUSTPG2D_*` scratch variables a test sets still count). Scripted runs of the built binaries are not test binaries: they still need the scratch
+    variables.
+  - **The manual's field reference:** `Documentation/manual/21-field-reference.md` is made from
+    the field schema (part 4) and listed in the manual's index; chapters 1 to 8, 10 to 15, 18 and
+    20 describe the parts' new features.
+  - **CI and packages for `.r2dpack`:** `ci.yml` and `release.yml` upload
+    `dist/rustpg2d-starter-library-*.r2dpack`; the release's check, `SHA256SUMS` and `gh release
+    create` name it; the Packages action checks the file holds `pack.ron` and reads it with
+    `packs file …; packs wait`. Not run yet: the Release workflow and the Packages action with
+    these changes.
+  - **The test window keeps the keyboard:** a window a script drives reports itself focused and
+    ignores the system's `WindowFocused(false)` (`studio/src/main.rs`), so the map view's Ctrl+C /
+    Ctrl+V and a field being typed into work in scripted runs whatever window has the system's
+    focus.
+
+  **Being mended (2026-11-29, by other sessions; not done):** the character tab's row of cards
+  (Rules, Day, Talk, Shop, Loot) too wide for the tab; pickers' *From library…* listing names
+  without pictures; a clicked script error opening its file without marking the line; the *Run …
+  in the game* window opening at the top left over the menu bar; Inspect's *Its place* not
+  scrolling the view to the thing; `Workspace.notices` filled but shown nowhere; an open script
+  tab not taking a script the editor wrote (`scripts/hooks.rhai`); a drop of the wrong type eaten
+  by the map view (`dnd_release_payload` without `has_payload_of_type`); `defs.make … file:`
+  printing `[assets] …/<file>.png: No such file` and not taking a path with spaces; `map.resize`
+  doing nothing on a structure's map (`field structure ID /w N` works); a tab dropped between
+  torn-off windows; the web game's dice not repeatable under autoplay (`dice.rs` reads
+  `RUSTPG2D_AUTOPLAY`, which a browser hasn't: `seed 1` needed); the first key of an autoplay run
+  ignored; a bed whose use spot faces up drawing its user standing. Open for the maintainer's
+  word: whether the Build tool should refuse a house standing over water (part 6).
+
   **Still open in this part after the switch-over:** the merge itself (the draft pull request
   #356 made ready, at the maintainer's word); the Release workflow has not run in CI yet (the
-  first release pull request); the Windows and macOS builds have, in three manual runs; and of
-  the Design: the UI tests have no snapshot pictures of the main screens. (The agent server's tools for packs and sources came on
-  2026-11-28.)
+  first release pull request, now with the `.r2dpack`); the Windows and macOS builds have, in
+  three manual runs (before the `.r2dpack` change); and of the Design: snapshot pictures of the
+  main screens (the map canvas has one since 2026-11-29; the others have none). (The agent
+  server's tools for packs and sources came on 2026-11-28.)
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every
@@ -3504,10 +4034,28 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `a_placed_things_definition_events_are_shown_under_its_own_and_tried_alone`), and what the editor
   writes is forgotten by the shared cache (`render::shared::forget`: the stamp counts it; called at
   every editor write and the engine's library / clean-up writes; `editor_play.rs` checks a
-  same-length rewrite with the old modified time put back); a sign's text per placement needs a way for a definition's
-  trigger to read its placement; a thin wall inside one tile doesn't stop E's reach; the *Kind* choice inside an existing event still lists every
-  event; the game's slug of a name with brackets (`r-ust-pg2d-example`) stays, since players'
-  settings folders are named by it.
+  same-length rewrite with the old modified time put back); the game's slug of a name with
+  brackets (`r-ust-pg2d-example`) stays, since players' settings folders are named by it. (A
+  sign's text per placement, a thin wall inside one tile and the *Kind* choice inside an event
+  were left open here too; mended 2026-11-29, below and in part 7.)
+  **Mended 2026-11-29:** `EntityInstance.text` (serde default, left out when empty; collected for
+  translation by `lang::content_texts`) and the script function `self_text()` (since 0.36; the
+  engine's `API_VERSION` is 0.36, and `versions_and_deprecations_are_documented` keeps `since` no
+  newer than it): the library's sign and notice board run `read_placed_text`
+  (`scripts/signs.rhai` in the example, `library.rhai` in the starter library) on Interact and say
+  a placement's *What it says here*, which the Inspector shows first for such props
+  (`Workspace::says_own_text`; other props have it under *Show all fields*); the wilds' troll
+  bridge sign (uid 470, kept) uses it instead of its own Dialog event, with the same string, so
+  its German stays. When a placement has both a text and an event of its own, both run (the
+  manual says to leave the text empty then). E's reach and the right-click's stop at solid props
+  and scenery that aren't low between the hero's feet and the nearest point of the target's
+  hitbox (`Game::walled_off`, `grid::segment_crosses`); counters and fences are still talked over.
+  Verified: `script::tests::a_definitions_event_reads_what_its_placement_says`,
+  `grid::tests::a_line_crosses_a_thin_wall_but_not_beside_it`,
+  `gamesettings::tests::a_prop_whose_events_read_its_placements_text_is_known`; in the game on a
+  scratch map with a thin plaster panel between the hero and a sign, `talk=-` and two E presses
+  open nothing; an open sign beside the hero, `talk=open_sign@5,7:beside`, then its placement's
+  text in a dialog; in the window `mapselect walled_sign` shows *What it says here* first.
 
 ## 0.37.0 — Learning
 

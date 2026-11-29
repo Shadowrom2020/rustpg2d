@@ -243,9 +243,9 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                         let by = ui.label("File").id;
                         ui.add(egui::TextEdit::singleline(&mut state.file).hint_text("Browse, drop a file on the window, or type where it is").desired_width(270.0)).labelled_by(by);
                         let want = || match kind {
-                            RefKind::Prop => crate::pick::Want::File("3D models and pictures", &["glb", "png"]),
+                            RefKind::Prop => crate::pick::Want::File("3D models and pictures", &["glb", "png", "jpg", "jpeg", "webp"]),
                             RefKind::Model => crate::pick::Want::File("3D models", &["glb"]),
-                            RefKind::Sheet | RefKind::Material => crate::pick::Want::File("Pictures", &["png"]),
+                            RefKind::Sheet | RefKind::Material => crate::pick::Want::File("Pictures", editor_core::fromfile::PICTURES),
                             RefKind::Font => crate::pick::Want::File("Fonts", &["ttf", "otf"]),
                             _ => crate::pick::Want::File("Sounds", &["ogg", "wav"]),
                         };

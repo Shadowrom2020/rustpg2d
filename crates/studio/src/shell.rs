@@ -4155,7 +4155,11 @@ impl Viewer<'_> {
             ui.separator();
         }
         if kind == RefKind::Prop {
-            self.stages.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
+            let stage = self.stages.entry(id.to_string()).or_default();
+            stage.show(ui, self.ws, self.rs, self.thumbs, id);
+            if std::mem::take(&mut stage.wants_art) {
+                self.asks.push(Ask::Art(RefKind::Prop, id.to_string()));
+            }
             ui.separator();
         }
         if kind == RefKind::Item {

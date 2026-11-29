@@ -22,8 +22,9 @@ tokio = { version = "1", features = ["rt", "net", "sync", "time", "macros", "pro
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 serde_json = "1"
 schemars = "1"
-# The manual's pictures (lossless WebP, built in by build.rs) decoded for the Help tab: the image
-# crate the engine's graphics use already, with its WebP reader.
-image = { version = "0.25", default-features = false, features = ["webp"] }
+# The manual's pictures (lossless WebP, built in by build.rs) decoded for the Help tab, and JPEG /
+# WebP pictures taken into a project as PNG: the image crate the engine's graphics use already
+# (PNG, JPEG), with its WebP reader.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 # The starter library's download and Generate art (Meshy) over HTTPS (rustls: no system TLS library).
 ureq = { version = "3", default-features = false, features = ["rustls", "json"] }

@@ -430,6 +430,28 @@ mod tests {
     }
 
     #[test]
+    fn a_house_and_its_wing_are_saved_as_a_structure_from_the_build_tool() {
+        let (mut ws, dir) = scratch("house-tool");
+        let ts = ws.ts();
+        ws.load_doc(Map::new("yard", 24, 20));
+        ws.history_frame(None);
+        // A house of 5 x 4 tiles, then a wing of 3 x 3 dragged against its east side (one roof).
+        ws.build_house(gfx::prelude::Rect::new(4.0 * ts, 5.0 * ts, 5.0 * ts, 4.0 * ts), "", 1).unwrap();
+        ws.history_frame(None);
+        ws.build_house(gfx::prelude::Rect::new(9.0 * ts, 6.0 * ts, 3.0 * ts, 3.0 * ts), "", 1).unwrap();
+        ws.history_frame(None);
+        let houses = ws.houses_here();
+        assert_eq!(houses.len(), 1, "the wing is part of the house: {houses:?}");
+        let id = ws.save_house_as_structure(&houses[0].0, "Long house", true).unwrap();
+        ws.history_frame(None);
+        let def = ws.project.db.structure(&id).unwrap().clone();
+        assert_eq!((def.w, def.h, def.decor.len()), (8, 4, 2), "both wings on the tiles under them");
+        assert_eq!(ws.timeline.done.last().map(|c| c.label.as_str()), Some("Save Long house as a structure"));
+        assert!(ws.save_house_as_structure("nothing", "X", false).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn a_structure_is_resized_renamed_and_deleted_with_its_map_following() {
         let (mut ws, dir) = scratch("follow");
         let def = ws.project.db.structures.iter().find(|s| s.w >= 3 && s.h >= 3 && !s.entities.is_empty()).expect("a structure with something on it").clone();

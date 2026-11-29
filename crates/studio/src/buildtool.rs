@@ -92,11 +92,17 @@ pub struct BuildTool {
     pub window: String,
     /// *Build roof* was pressed: the map tab builds the marked tiles' roof.
     pub make: bool,
+    /// House: the house of the map saved as a structure ("" = the one built last), its name,
+    /// whether its ground comes along; `save`: the script's `mapbuild save NAME` waiting for the panel.
+    pub house: String,
+    pub house_name: String,
+    pub house_ground: bool,
+    pub save: bool,
 }
 
 impl Default for BuildTool {
     fn default() -> BuildTool {
-        BuildTool { mode: BuildMode::Walls, wall: String::new(), floor: String::new(), all_sides: false, room_roof: false, style: String::new(), storeys: 1, roof: RoofKind::Gable, roof_draw: RoofDraw::Rectangle, cells: BTreeSet::new(), put: Put::Door, door: String::new(), window: String::new(), make: false }
+        BuildTool { mode: BuildMode::Walls, wall: String::new(), floor: String::new(), all_sides: false, room_roof: false, style: String::new(), storeys: 1, roof: RoofKind::Gable, roof_draw: RoofDraw::Rectangle, cells: BTreeSet::new(), put: Put::Door, door: String::new(), window: String::new(), make: false, house: String::new(), house_name: String::new(), house_ground: true, save: false }
     }
 }
 
@@ -131,7 +137,7 @@ impl BuildTool {
         match self.mode {
             BuildMode::Walls => {}
             BuildMode::Room => s += &format!(":{}:{}{}", if self.floor.is_empty() { "-" } else { &self.floor }, if self.all_sides { "all" } else { "back" }, if self.room_roof { ":roof" } else { "" }),
-            BuildMode::House => s += &format!(":{}:storeys{}", self.style, self.storeys),
+            BuildMode::House => s += &format!(":{}:storeys{}:house={}", self.style, self.storeys, if self.house.is_empty() { "-" } else { &self.house }),
             BuildMode::Roof => s += &format!(":{}:{:?}:{:?}:{}", self.style, self.roof, self.roof_draw, self.cells.len()).to_lowercase(),
             BuildMode::Doors => s += &format!(":{:?}:{}:{}", self.put, self.door, self.window).to_lowercase(),
         }
@@ -140,12 +146,26 @@ impl BuildTool {
 
     /// The script's `mapbuild MODE …`: `walls [WALL]`, `room [WALL|-] [FLOOR|-] [all|back] [roof]`,
     /// `house [LOOK|-] [STOREYS]`, `roof [LOOK|-] [gable|hip|shed|flat] [rectangle|paint|fill]`,
-    /// `doors door|window|gap [PROP]`, `make` (the marked tiles' roof), `clear`.
+    /// `doors door|window|gap [PROP]`, `make` (the marked tiles' roof), `clear`, `save NAME…`
+    /// (the house built last saved as a structure; `save house=PROP NAME…` another one of the map).
     pub fn script(&mut self, args: &[String]) -> Result<(), String> {
         let arg = |i: usize| args.get(i).map(String::as_str).filter(|a| *a != "-").unwrap_or("");
         let has = |w: &str| args.iter().any(|a| a.eq_ignore_ascii_case(w));
         match arg(0) {
             "make" => self.make = true,
+            "save" => {
+                self.mode = BuildMode::House;
+                let mut words = &args[1..];
+                if let Some(h) = words.first().and_then(|w| w.strip_prefix("house=")) {
+                    self.house = h.to_string();
+                    words = &words[1..];
+                }
+                self.house_name = words.join(" ");
+                if self.house_name.trim().is_empty() {
+                    return Err("save NAME: the structure's name".into());
+                }
+                self.save = true;
+            }
             "clear" => self.cells.clear(),
             mode => {
                 self.mode = BuildMode::named(mode).ok_or_else(|| format!("'{mode}' is no way to build: walls, room, house, roof, doors, make, clear"))?;
@@ -201,6 +221,43 @@ impl BuildTool {
             }
         }
         Ok(())
+    }
+
+    /// *Save as structure* for a house of the map (the one built last at first): walls, roof,
+    /// doors and windows with what stands on its tiles, placed again as one piece.
+    fn save_house(&mut self, ui: &mut egui::Ui, p: &mut Parts) {
+        let houses = p.ws.houses_here();
+        if !houses.iter().any(|(id, _)| *id == self.house) {
+            self.house = houses.first().map(|(id, _)| id.clone()).unwrap_or_default();
+        }
+        ui.label(egui::RichText::new("Save a house as a structure").strong());
+        if houses.is_empty() {
+            ui.weak("Build a house on this map first: it can then be saved as a structure and placed on other maps.");
+            self.save = false;
+            return;
+        }
+        let shown = houses.iter().find(|(id, _)| *id == self.house).map(|(_, n)| n.clone()).unwrap_or_default();
+        egui::ComboBox::from_label("House").selected_text(shown).show_ui(ui, |ui| {
+            for (id, name) in &houses {
+                ui.selectable_value(&mut self.house, id.clone(), name.as_str()).on_hover_text(id.as_str());
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.add(egui::TextEdit::singleline(&mut self.house_name).hint_text("its name").desired_width(150.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "The house's structure name"));
+            ui.checkbox(&mut self.house_ground, "With the ground").on_hover_text("The ground painted under it comes along (a floor, a yard)");
+        });
+        let ready = !self.house_name.trim().is_empty();
+        let clicked = ui.add_enabled(ready, egui::Button::new("Save the house as a structure")).on_hover_text("The tiles under the house (and the wings joined to it) with its walls, roof, doors and windows and what stands on them: placed again as one piece (Place, Structures)").clicked();
+        if (clicked || std::mem::take(&mut self.save)) && ready {
+            match p.ws.save_house_as_structure(&self.house, &self.house_name, self.house_ground) {
+                Ok(id) => {
+                    p.ws.set_status(format!("Saved as the structure {id}"));
+                    self.house_name.clear();
+                    p.asks.push(Ask::OpenDef(RefKind::Structure, id));
+                }
+                Err(e) => p.ws.set_status(e),
+            }
+        }
     }
 
     /// The tool's panel beside the map.
@@ -273,6 +330,8 @@ impl BuildTool {
                         ui.selectable_value(&mut self.storeys, n, n.to_string());
                     }
                 });
+                self.save_house(ui, p);
+                ui.separator();
                 let looks = rows(p, &offered_look);
                 list(ui, p, "Built like", &looks, &mut self.style, true);
             }

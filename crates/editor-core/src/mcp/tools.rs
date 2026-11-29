@@ -492,6 +492,18 @@ pub struct DefTemplateParams {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct FieldsParams {
+    /// Whose fields: a kind of definition (items, props, characters, …), or entity, zone,
+    /// settings, map_settings, trigger.
+    pub of: String,
+    /// Only the fields inside this one: a JSON pointer such as /weapon, /stats/attacks/0 or
+    /// /behavior/Chase (a variant by its name).
+    pub pointer: Option<String>,
+    /// How many levels of groups to list (1 to 4; default 2).
+    pub depth: Option<usize>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct UpsertDefParams {
     pub kind: String,
     /// The definition as JSON (get_def / def_template shape). With `merge`, only the fields to change (plus `id`).
@@ -952,6 +964,9 @@ with_params {
     /// A complete, valid definition of a kind to fill in and pass to upsert_def, with notes on its fields.
     #[tool(annotations(read_only_hint = true))]
     def_template: DefTemplate(p: DefTemplateParams) => ed.mcp_def_template(p);
+    /// The fields of a kind of definition, a placed entity, a zone, a map's settings, a trigger or the game's settings, from the editor's field schema: each field's label, what it holds (its unit, the ids it names, its choices), what it is for and its default; `pointer` lists those inside one field.
+    #[tool(annotations(read_only_hint = true))]
+    fields: Fields(p: FieldsParams) => ed.mcp_fields(p);
     /// Creates or replaces a definition (or merges fields into it); checks the ids and files it refers to, then saves.
     #[tool(annotations(idempotent_hint = true))]
     upsert_def: UpsertDef(p: UpsertDefParams) => ed.mcp_upsert_def(p);

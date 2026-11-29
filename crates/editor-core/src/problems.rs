@@ -441,6 +441,73 @@ impl Workspace {
         Ok(said)
     }
 
+    /// The field of its definition a problem is about, as a JSON pointer into the definition
+    /// (`/teaches`, `/icon/sheet`, `/appearance/model`): where a form marks it. `None` when it
+    /// isn't a definition's or no field can be told (the form's header says it then).
+    pub fn problem_field(&self, p: &Problem) -> Option<String> {
+        let Target::Def(kind, id) = &p.target else { return None };
+        let value = self.def_value(*kind, id)?;
+        let node = crate::schema::of_kind(*kind)?;
+        // A text of the definition that is `text`, at a field that may hold it (`kinds`: one
+        // that names a definition of one of them; empty: any text).
+        let find = |text: &str, kinds: &[RefKind]| -> Option<String> {
+            let mut found = None;
+            crate::schema::texts(node, &value, &mut |site, pointer, t| {
+                let fits = kinds.is_empty() || crate::schema::reference(site).iter().any(|k| kinds.contains(k)) || kinds.contains(&RefKind::Skill) && site.ends_with(".skill");
+                if found.is_none() && t == text && fits && !pointer.ends_with("#key") {
+                    found = Some(pointer.to_string());
+                }
+            });
+            found
+        };
+        if let Some((rk, rid)) = p.missing() {
+            return find(&rid, &[rk]).or_else(|| find(&rid, &[]));
+        }
+        let t = p.text.as_str();
+        let file_field = || crate::schema::FILES.iter().find(|(site, ..)| site.split_once('.').is_some_and(|(ty, _)| ty == node.ty)).map(|(site, ..)| format!("/{}", site.split_once('.').map_or("", |x| x.1)));
+        if t == "has no file" {
+            return file_field();
+        }
+        if let Some(f) = t.strip_prefix("its file ").and_then(|r| r.strip_suffix(" is missing")) {
+            return find(f, &[]).or_else(file_field);
+        }
+        if t.starts_with("its licence file ") {
+            return Some("/license".into());
+        }
+        if t.starts_with("its 3D model ") || t.starts_with("has no 3D model") {
+            return Some("/appearance/model".into());
+        }
+        if t.starts_with("is shown as ") {
+            return Some("/wear".into());
+        }
+        if t.starts_with("is a piece without a slot") {
+            return Some("/part/slot".into());
+        }
+        if t.starts_with("fits ") {
+            return Some("/part/fits".into());
+        }
+        if let Some(rest) = t.strip_prefix("wears ").and_then(|r| r.split_once(',')) {
+            return find(rest.0, &[]);
+        }
+        if let Some(name) = t.strip_prefix("names the animation ").and_then(|r| r.split_once(',')) {
+            return find(name.0, &[]);
+        }
+        if let Some(rest) = t.strip_prefix("its animation ") {
+            let anim = rest.split(' ').next().unwrap_or("");
+            let clips = value.get("clips").and_then(serde_json::Value::as_array)?;
+            return clips.iter().position(|c| c.get("anim").and_then(serde_json::Value::as_str) == Some(anim)).map(|k| format!("/clips/{k}/clip"));
+        }
+        if t.contains("faction") {
+            return value.get("faction").map(|_| "/faction".to_string());
+        }
+        if let Some(f) = t.strip_prefix("runs the script function ").and_then(|r| r.split_once("()")) {
+            return find(f.0, &[]);
+        }
+        // Else a quoted name of it, wherever the definition holds that text.
+        let quoted: Vec<&str> = t.split('"').skip(1).step_by(2).collect();
+        quoted.into_iter().find_map(|q| find(q, &[]))
+    }
+
     fn problem_id_exists(&self, kind: RefKind, id: &str) -> bool {
         id.is_empty()
             || match kind {
@@ -471,6 +538,77 @@ impl Workspace {
             .flat_map(|m| m.entities.iter().filter(|e| e.kind == EntityKind::Character && !e.faction.is_empty()).map(|e| (m.name.clone(), e.uid, e.label(), e.faction.clone())))
             .collect();
         out.sort();
+        out
+    }
+
+    /// The items, props and characters nothing places or names: no map has one placed (as a
+    /// thing, a decoration, a spawner's or an encounter's), no definition, setting or event
+    /// names it, and no script mentions its id. (The other kinds' unused ones are what the
+    /// clean-up of unused files finds.) The open map counts as it is edited.
+    pub fn unused_placeables(&mut self) -> BTreeSet<(RefKind, String)> {
+        use crate::schema;
+        let kinds = [RefKind::Item, RefKind::Prop, RefKind::Character];
+        let mut used: BTreeSet<(RefKind, String)> = BTreeSet::new();
+        // A text at a field that names one of the kinds.
+        let mut note = |node: schema::Node, value: &serde_json::Value| {
+            schema::texts(node, value, &mut |site, _, text| {
+                for k in schema::reference(site) {
+                    if kinds.contains(k) {
+                        used.insert((*k, text.to_string()));
+                    }
+                }
+            });
+        };
+        let db = &self.project.db;
+        for k in RefKind::DEFS {
+            let Some(node) = schema::of_kind(k) else { continue };
+            for id in db.ids_of(k) {
+                if let Some(v) = self.def_value(k, &id) {
+                    note(node, &v);
+                }
+            }
+        }
+        if let Ok(v) = serde_json::to_value(&self.project.config) {
+            note(schema::project(), &v);
+        }
+        self.problem_maps();
+        let open = self.doc.as_ref().map(|d| &d.map).filter(|m| !crate::structdoc::is_scratch(&m.name));
+        let mut maps: Vec<&Map> = self.problems.maps.values().filter_map(|f| f.map.as_ref()).filter(|m| open.is_none_or(|o| o.name != m.name)).collect();
+        maps.extend(open);
+        let mut decor: Vec<String> = Vec::new();
+        for map in maps {
+            for e in &map.entities {
+                if let Ok(v) = serde_json::to_value(e) {
+                    note(schema::entity(), &v);
+                }
+            }
+            for z in &map.zones {
+                if let Ok(v) = serde_json::to_value(z) {
+                    note(schema::zone(), &v);
+                }
+            }
+            for t in &map.triggers {
+                if let Ok(v) = serde_json::to_value(t) {
+                    note(schema::trigger(), &v);
+                }
+            }
+            decor.extend(map.decor_defs.iter().cloned());
+        }
+        used.extend(decor.into_iter().map(|d| (RefKind::Prop, d)));
+        // A script that mentions the id (in quotes) uses it.
+        let scripts: String = self.project.script_files().iter().filter_map(|f| std::fs::read_to_string(f).ok()).collect::<Vec<_>>().join("\n");
+        let mut out = BTreeSet::new();
+        for k in kinds {
+            for id in self.project.db.ids_of(k) {
+                let named = used.contains(&(k, id.clone())) || scripts.contains(&format!("\"{id}\""));
+                // (The player's character and money are used by the game itself: the purse pays
+                // in coins by their worth.)
+                let by_rule = (k == RefKind::Character && self.project.config.player == id) || (k == RefKind::Item && self.project.db.item(&id).is_some_and(|i| i.coin_cp > 0));
+                if !named && !by_rule {
+                    out.insert((k, id));
+                }
+            }
+        }
         out
     }
 
@@ -1150,6 +1288,73 @@ mod tests {
         ws.refresh_problems();
         let lines: Vec<String> = ws.problems.list.iter().map(|p| p.line()).collect();
         assert_eq!(lines, [format!("warning [definitions] model {id}: fits elf, tiefling, none of which is a figure of this project (nobody can wear it)")]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_problem_is_found_at_its_field() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-field-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        // A sword that teaches a spell that isn't there, with an icon of a sheet that isn't
+        // either; a recipe whose second ingredient is missing; a sheet without its picture.
+        ws.make_def(RefKind::Item, "Sword", None).unwrap();
+        let mut sword = ws.def_value(RefKind::Item, "sword").unwrap();
+        sword["teaches"] = "no_such_spell".into();
+        sword["icon"] = serde_json::json!({"sheet": "no_sheet", "frame": 0});
+        ws.set_def_value(RefKind::Item, "sword", sword).unwrap();
+        ws.make_def(RefKind::Recipe, "Stew", None).unwrap();
+        let mut stew = ws.def_value(RefKind::Recipe, "stew").unwrap();
+        stew["result"] = "sword".into();
+        stew["ingredients"] = serde_json::json!([{ "item": "sword", "count": 1 }, { "item": "moon_apple", "count": 2 }]);
+        ws.set_def_value(RefKind::Recipe, "stew", stew).unwrap();
+        ws.make_def(RefKind::Sheet, "Lost", None).unwrap();
+        let mut lost = ws.def_value(RefKind::Sheet, "lost").unwrap();
+        lost["image"] = "sprites/lost.png".into();
+        ws.set_def_value(RefKind::Sheet, "lost", lost).unwrap();
+        ws.history_frame(None);
+        ws.refresh_refs();
+        ws.refresh_problems();
+        let field = |kind: RefKind, id: &str, has: &str| {
+            let p = ws.problems.list.iter().find(|p| p.target == Target::Def(kind, id.to_string()) && p.text.contains(has)).unwrap_or_else(|| panic!("no problem of {id} says {has}: {:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>()));
+            ws.problem_field(p)
+        };
+        assert_eq!(field(RefKind::Item, "sword", "no_such_spell").as_deref(), Some("/teaches"));
+        assert_eq!(field(RefKind::Item, "sword", "no_sheet").as_deref(), Some("/icon/sheet"));
+        assert_eq!(field(RefKind::Recipe, "stew", "moon_apple").as_deref(), Some("/ingredients/1/item"));
+        assert_eq!(field(RefKind::Sheet, "lost", "is missing").as_deref(), Some("/image"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn items_props_and_characters_nothing_places_or_names_are_unused() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-unused-things-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        for name in ["Lonely", "Cooked", "Scripted", "Placed"] {
+            ws.make_def(RefKind::Item, name, None).unwrap();
+        }
+        ws.make_def(RefKind::Prop, "Old crate", None).unwrap();
+        ws.make_def(RefKind::Character, "Hermit", None).unwrap();
+        // Named by a recipe, mentioned in a script, placed on the start map.
+        ws.make_def(RefKind::Recipe, "Stew", None).unwrap();
+        let mut stew = ws.def_value(RefKind::Recipe, "stew").unwrap();
+        stew["result"] = "cooked".into();
+        ws.set_def_value(RefKind::Recipe, "stew", stew).unwrap();
+        std::fs::create_dir_all(ws.project.scripts_dir()).unwrap();
+        std::fs::write(ws.project.scripts_dir().join("main.rhai"), "fn gift() {\n    give_item(\"scripted\", 1);\n}\n").unwrap();
+        ws.open_map("start");
+        let ts = ws.ts();
+        ws.place_entity(rustpg2d_engine::entity::EntityKind::Item, "placed", gfx::prelude::vec2(3.5 * ts, 3.5 * ts)).unwrap();
+        let unused = ws.unused_placeables();
+        let has = |k: RefKind, id: &str| unused.contains(&(k, id.to_string()));
+        assert!(has(RefKind::Item, "lonely") && has(RefKind::Prop, "old_crate") && has(RefKind::Character, "hermit"), "{unused:?}");
+        assert!(!has(RefKind::Item, "cooked") && !has(RefKind::Item, "scripted") && !has(RefKind::Item, "placed"), "{unused:?}");
+        assert!(!has(RefKind::Character, &ws.project.config.player.clone()), "the player's character is the game's");
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -37,7 +37,7 @@ impl FindSetting {
     pub fn show(&mut self, ui: &mut egui::Ui) -> Option<SettingHit> {
         let mut picked = None;
         ui.horizontal(|ui| {
-            let r = ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("Find a setting on any page").desired_width(320.0));
+            let r = ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("Find a setting on any page, or a field of any form").desired_width(320.0));
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SearchInput, true, "Find a setting"));
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if !self.query.is_empty() && ui.small_button("x").on_hover_text("Clear the search").clicked() {
@@ -54,10 +54,11 @@ impl FindSetting {
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.set_width(ui.available_width().min(760.0));
             if hits.is_empty() {
-                ui.weak("No setting has these words in its name, its help or its group.");
+                ui.weak("No setting or field has these words in its name, its help or its group.");
                 return;
             }
             ui.weak(format!("{} setting{} (Enter: the first)", hits.len(), if hits.len() == 1 { "" } else { "s" }));
+            // (A field of a definition's form opens the one of its kind in front, else its first.)
             egui::ScrollArea::vertical().id_salt("find a setting").max_height(260.0).show(ui, |ui| {
                 for (k, h) in hits.iter().enumerate().take(40) {
                     ui.horizontal_wrapped(|ui| {
@@ -95,7 +96,7 @@ impl FindSetting {
             return Ok((format!("{} {}", hit.page, hit.pointer), Some(hit)));
         }
         self.query = args.join(" ");
-        let lines: Vec<String> = self.hits().iter().enumerate().map(|(k, h)| format!("{k} {} {} {}", crate_slug(h.page), h.pointer, h.label)).collect();
+        let lines: Vec<String> = self.hits().iter().enumerate().map(|(k, h)| format!("{k} {} {} {}", h.kind.map_or_else(|| crate_slug(h.page), |k| k.name().to_string()), h.pointer, h.label)).collect();
         Ok((format!("{}{}{}", editor_core::words::count_of(lines.len(), "hit"), if lines.is_empty() { "" } else { "\n" }, lines.join("\n")), None))
     }
 }
@@ -199,7 +200,7 @@ pub fn mark(ui: &egui::Ui, site: &str, rect: egui::Rect) {
 mod ui_tests {
     use crate::shell::{Shell, Tab};
     use eframe::egui;
-    use egui_kittest::kittest::Queryable;
+    use egui_kittest::kittest::{NodeT, Queryable};
     use egui_kittest::Harness;
 
     #[test]
@@ -210,7 +211,11 @@ mod ui_tests {
         let dir = base.join("game");
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
-        let mut shell = Shell::around(editor_core::Workspace::new(dir, editor_core::Gpu::No).unwrap(), Default::default());
+        let mut ws = editor_core::Workspace::new(dir, editor_core::Gpu::No).unwrap();
+        ws.make_def(rustpg2d_engine::refactor::RefKind::Item, "Rope", None).unwrap();
+        ws.make_def(rustpg2d_engine::refactor::RefKind::Item, "Lamp", None).unwrap();
+        ws.history_frame(None);
+        let mut shell = Shell::around(ws, Default::default());
         shell.show_tab(Tab::Settings("Game"));
         let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).with_accessibility_check(false).build_ui_state(|ui, s: &mut Shell| s.ui(ui, None, 60.0), shell);
         h.run();
@@ -219,7 +224,6 @@ mod ui_tests {
         field.focus();
         field.type_text("camp item");
         h.run();
-        h.get_by_label("1 setting (Enter: the first)");
         h.get_by_label("Setting 0: Camp item").click();
         h.run_steps(4);
         // Its page is in front, the search is cleared, the field was brought into view and marked.
@@ -237,6 +241,22 @@ mod ui_tests {
         h.state_mut().go_to(&editor_core::search::Target::Setting("/title/logo".into()));
         h.run_steps(4);
         assert_eq!(super::status(), "TitleScreen.logo:marked");
+        // A field of a definition's form: the items' stack size, in the item in front (the lamp
+        // opened last), marked there.
+        h.state_mut().show_tab(Tab::Def(rustpg2d_engine::refactor::RefKind::Item, "lamp".into()));
+        h.state_mut().show_tab(Tab::Settings("Game"));
+        h.state_mut().find_setting.query.clear();
+        h.run();
+        let field = h.get_by_role_and_label(egui::accesskit::Role::SearchInput, "Find a setting");
+        field.focus();
+        field.type_text("stack size");
+        h.run();
+        h.get_all_by_label_contains("Stack size").find(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("Setting "))).unwrap().click();
+        h.run_steps(4);
+        assert_eq!(h.state_mut().dock.find_active_focused().map(|(_, t)| t.clone()), Some(Tab::Def(rustpg2d_engine::refactor::RefKind::Item, "lamp".into())));
+        assert_eq!(super::status(), "ItemDef.max_stack:marked");
+        let (said, _) = h.state_mut().find_setting.word(&["weapon".into(), "damage".into(), "type".into()]).unwrap();
+        assert!(said.contains("item item:/weapon/damage_type"), "{said}");
         // Go to anything finds settings too.
         assert!(h.state_mut().ws.search("camp item").iter().any(|e| e.target == editor_core::search::Target::Setting("/rules/camp_item".into())));
         editor_core::files::config_dir_here(None);

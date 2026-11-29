@@ -27,6 +27,193 @@ thread_local! {
     /// The name of the part of a value with a few of them being drawn ("Background red",
     /// "Hitbox 2"): the parts share their row's label, so each is named after it.
     static PART: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+    /// The JSON pointer of the value being drawn (`/weapon/damage`, `/states/2/name`): problems
+    /// are marked at their field by it.
+    static POINTER: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    /// The states of the prop whose form is drawn (a prop's own, a recipe's station's): fields
+    /// that name one of them offer them as a choice.
+    static PROP_STATES: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+    /// What the project check found wrong with the definition being drawn, by field, and which
+    /// of them were said at a field already.
+    static PROBLEMS: std::cell::RefCell<Vec<(FieldProblem, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// What the forms asked of the window besides [`Ask`] (fixes, assets of the library): taken
+    /// by the window once a frame ([`take_extra`]).
+    static EXTRA: std::cell::RefCell<Vec<Extra>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// What the asset library has, by kind (the pickers' *From the library*); `None` = not offered.
+    static LIBRARY: std::cell::RefCell<Option<Lists>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Id and name of definitions, by kind (what the asset library has).
+pub type Lists = std::rc::Rc<Vec<(RefKind, Vec<(String, String)>)>>;
+
+/// A problem of the project check at a field of the definition being drawn.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FieldProblem {
+    /// The field's JSON pointer in the definition (`/teaches`, `/icon/sheet`).
+    pub pointer: String,
+    pub error: bool,
+    pub text: String,
+    /// A definition it says doesn't exist: *Create it* (and *Take it from the library* when
+    /// `library` has it) are offered beside the sentence, as in the Problems list.
+    pub missing: Option<(RefKind, String)>,
+    pub library: bool,
+}
+
+/// What a form asks of the window besides [`Ask`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum Extra {
+    /// Make the missing definition (empty), as the Problems list's *Create it*.
+    Create(RefKind, String),
+    /// Take the missing definition from the library, as the Problems list's fix.
+    FromLibrary(RefKind, String),
+    /// A picker's *From the library*: the library's asset was picked; it comes into the project
+    /// with what it needs (in the same step as the field's change).
+    Bring(RefKind, String),
+}
+
+/// What the forms asked since the last call.
+pub fn take_extra() -> Vec<Extra> {
+    EXTRA.with(|e| std::mem::take(&mut *e.borrow_mut()))
+}
+
+fn ask_extra(x: Extra) {
+    EXTRA.with(|e| {
+        let mut e = e.borrow_mut();
+        if !e.contains(&x) {
+            e.push(x);
+        }
+    });
+}
+
+/// The problems of the definition whose form is drawn next (none: `Vec::new()`).
+pub fn set_problems(list: Vec<FieldProblem>) {
+    PROBLEMS.with(|p| *p.borrow_mut() = list.into_iter().map(|x| (x, false)).collect());
+}
+
+/// What the asset library has, by kind, for the pickers (`None`: they don't offer it).
+pub fn set_library(lib: Option<Lists>) {
+    LIBRARY.with(|l| *l.borrow_mut() = lib);
+}
+
+thread_local! {
+    /// What [`library_of`] made the lists from: the library's place and how many it has.
+    static LIBRARY_KEY: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// The pickers offer what this library has (`None`: nothing); its lists are made again only when
+/// it changed.
+pub fn library_of(lib: Option<&rustpg2d_engine::project::Project>) {
+    let Some(lib) = lib else {
+        LIBRARY_KEY.with(|k| k.set((0, 0)));
+        set_library(None);
+        return;
+    };
+    let db = &lib.db;
+    let count = db.items.len() + db.props.len() + db.characters.len() + db.models.len() + db.sheets.len() + db.sounds.len() + db.spells.len() + db.materials.len();
+    let key = (lib as *const _ as usize, count);
+    if LIBRARY_KEY.with(|k| k.get()) == key {
+        return;
+    }
+    LIBRARY_KEY.with(|k| k.set(key));
+    set_library(Some(std::rc::Rc::new(rustpg2d_engine::library::KINDS.iter().map(|k| (*k, editor_core::defs::list(&lib.db, *k))).collect())));
+}
+
+/// Draws `f` one step further into the value (`key` a field's name, an entry's number).
+fn at_key<R>(key: &str, f: impl FnOnce() -> R) -> R {
+    let len = POINTER.with(|p| {
+        let mut p = p.borrow_mut();
+        let len = p.len();
+        p.push('/');
+        p.push_str(&key.replace('~', "~0").replace('/', "~1"));
+        len
+    });
+    let r = f();
+    POINTER.with(|p| p.borrow_mut().truncate(len));
+    r
+}
+
+fn pointer_here() -> String {
+    POINTER.with(|p| p.borrow().clone())
+}
+
+/// The problems at `here` or inside it not said yet: marked as said.
+fn problems_at(here: &str, exact: bool) -> Vec<FieldProblem> {
+    PROBLEMS.with(|p| {
+        let mut out = Vec::new();
+        for (x, said) in p.borrow_mut().iter_mut() {
+            let fits = x.pointer == here || (!exact && x.pointer.starts_with(here) && x.pointer[here.len()..].starts_with('/'));
+            if !*said && fits {
+                *said = true;
+                out.push(x.clone());
+            }
+        }
+        out
+    })
+}
+
+/// Whether a problem is at exactly `here` (its row is marked).
+fn has_problem_at(here: &str) -> Option<bool> {
+    PROBLEMS.with(|p| p.borrow().iter().filter(|(x, _)| x.pointer == here).map(|(x, _)| x.error).max())
+}
+
+/// The problems' sentences under a field, with the fixes the Problems list offers.
+fn say_problems(ui: &mut egui::Ui, list: &[FieldProblem]) {
+    for p in list {
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(label_width(ui).min(40.0));
+            let color = if p.error { ui.visuals().error_fg_color } else { ui.visuals().warn_fg_color };
+            ui.colored_label(color, format!("{}: {}", if p.error { "Error" } else { "Warning" }, p.text));
+            if let Some((kind, id)) = &p.missing {
+                let what = crate::shell::lower(kind.label());
+                if p.library {
+                    let b = ui.small_button("Take it from the library").on_hover_text(format!("The library has a {what} \"{id}\": it comes with what it needs"));
+                    name(&b, format!("Take {what} {id} from the library"));
+                    if b.clicked() {
+                        ask_extra(Extra::FromLibrary(*kind, id.clone()));
+                    }
+                }
+                let b = ui.small_button("Create it").on_hover_text(format!("Makes an empty {what} \"{id}\" and opens it to fill in"));
+                name(&b, format!("Create {what} {id}"));
+                if b.clicked() {
+                    ask_extra(Extra::Create(*kind, id.clone()));
+                }
+            }
+        });
+    }
+}
+
+/// A text that takes one of `options` (a prop's states, the project's kinds of tool): a choice,
+/// *none* when `none` is allowed; a value that is none of them is shown in red. True when it
+/// changed.
+fn choose(ui: &mut egui::Ui, options: &[String], none: bool, s: &mut String, by: egui::Id) -> bool {
+    let known = s.is_empty() || options.iter().any(|o| o == s);
+    let text: egui::WidgetText = if s.is_empty() {
+        egui::RichText::new("none").weak().into()
+    } else if known {
+        s.clone().into()
+    } else {
+        egui::RichText::new(format!("{s}  (not one of them)")).color(ui.visuals().error_fg_color).into()
+    };
+    let mut pick = None;
+    egui::ComboBox::from_id_salt("choose").selected_text(text).width(choice_width(ui, 220.0)).height(340.0).show_ui(ui, |ui| {
+        if none && ui.selectable_label(s.is_empty(), egui::RichText::new("none").weak()).clicked() {
+            pick = Some(String::new());
+        }
+        for o in options {
+            if ui.selectable_label(o == s, o.as_str()).clicked() {
+                pick = Some(o.clone());
+            }
+        }
+    })
+    .response
+    .labelled_by(by);
+    match pick {
+        Some(p) if p != *s => {
+            *s = p;
+            true
+        }
+        _ => false,
+    }
 }
 
 /// A part's control named after its part (see `PART`), when one is being drawn.
@@ -151,7 +338,7 @@ impl Said {
     }
 
     /// A field labelled `label` changed (only the first, innermost one names the change).
-    fn field(&mut self, label: &str) {
+    pub(crate) fn field(&mut self, label: &str) {
         if self.words.is_none() {
             self.words = Some(match self.list.take() {
                 Some(how) => format!("{label}, an entry {how}"),
@@ -189,6 +376,8 @@ impl Cx<'_> {
             Names::Station => r.stations.clone(),
             Names::Emotion => r.emotions.clone(),
             Names::Placed => r.entity_names.iter().chain(&r.zone_names).cloned().collect(),
+            Names::Tool => r.tools.clone(),
+            Names::Style => r.styles.clone(),
         };
         let mut seen = std::collections::HashSet::new();
         list.retain(|n| !n.is_empty() && seen.insert(n.clone()));
@@ -493,21 +682,39 @@ fn color(ui: &mut egui::Ui, s: &mut String, by: egui::Id) -> bool {
 /// The picker of an id of `kinds`: what it names now (missing ones in red), a searchable list,
 /// *none*, a new one, and a link to what it names.
 pub(crate) fn picker(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], s: &mut String, by: egui::Id) -> bool {
-    pick(ui, cx, kinds, false, s, by)
+    pick(ui, cx, kinds, false, false, s, by)
 }
 
 /// [`picker`]; `placed`: the field also takes a character placed on a map by its name there
-/// (`schema::PLACED_NAMES`): those are offered first, and such a name isn't missing.
-fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, s: &mut String, by: egui::Id) -> bool {
+/// (`schema::PLACED_NAMES`): those are offered first, and such a name isn't missing. `styles`:
+/// it also takes a piece's style (`schema::STYLES_TOO`), offered first too.
+fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles: bool, s: &mut String, by: egui::Id) -> bool {
     let known = cx.find(kinds, s);
     let placed = if placed { cx.placed() } else { Vec::new() };
+    let styles: Vec<String> = if styles { cx.names(schema::Names::Style) } else { Vec::new() };
     // (A definition's id goes first: the engine finds a placed name or a definition, either.)
     let on_map = known.is_none().then(|| placed.iter().find(|(name, _)| name == s).map(|(_, def)| def.clone())).flatten();
+    let a_style = known.is_none() && styles.iter().any(|x| x == s);
+    // What the library has of these kinds that the project hasn't: picked, it comes along.
+    let library: Vec<(RefKind, Vec<(String, String)>)> = LIBRARY.with(|l| {
+        l.borrow().as_ref().map_or(Vec::new(), |lib| {
+            kinds
+                .iter()
+                .filter(|k| k.is_def() && rustpg2d_engine::library::KINDS.contains(k))
+                .filter_map(|k| {
+                    let have = cx.ids(*k);
+                    let offered: Vec<(String, String)> = lib.iter().find(|(lk, _)| lk == k)?.1.iter().filter(|(id, _)| !have.iter().any(|(h, _)| h == id)).cloned().collect();
+                    (!offered.is_empty()).then_some((*k, offered))
+                })
+                .collect()
+        })
+    });
     let text: egui::WidgetText = match (&known, s.is_empty()) {
         (_, true) => egui::RichText::new("none").weak().into(),
         (Some((_, name)), _) if name != s => format!("{name}  ({s})").into(),
         (Some(_), _) => s.clone().into(),
         (None, _) if on_map.is_some() => format!("{s}  (placed, {})", on_map.as_deref().unwrap_or_default()).into(),
+        (None, _) if a_style => format!("{s}  (style)").into(),
         (None, _) => egui::RichText::new(format!("{s}  (missing)")).color(ui.visuals().error_fg_color).into(),
     };
     let mut changed = false;
@@ -524,6 +731,21 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, s: &mut
         if ui.selectable_label(s.is_empty(), egui::RichText::new("none").weak()).clicked() {
             pick = Some(String::new());
         }
+        // *From library…*: what the asset library has of the kind that the project hasn't, at the
+        // top (picked, it comes in with what it needs).
+        for (kind, offered) in &library {
+            let what = crate::shell::lower(&crate::shell::plural(kind.label()));
+            let opened = ui.data(|d| d.get_temp::<bool>(fid.with(("lib", kind.name())))).unwrap_or(false);
+            let b = ui.add(egui::Button::selectable(opened, format!("From library… ({})", offered.len()))).on_hover_text(format!("The asset library's {what} this project hasn't: the one picked comes in with what it needs"));
+            name(&b, format!("From library: {what}"));
+            if b.clicked() {
+                ui.data_mut(|d| d.insert_temp(fid.with(("lib", kind.name())), !opened));
+            }
+            if opened {
+                library_hits(ui, *kind, offered, &f, &mut pick);
+                ui.separator();
+            }
+        }
         // Characters placed on the maps, by their name there.
         let hits: Vec<&(String, String)> = placed.iter().filter(|(name, def)| f.is_empty() || name.to_lowercase().contains(&f) || def.to_lowercase().contains(&f)).collect();
         if !hits.is_empty() {
@@ -535,6 +757,16 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, s: &mut
             }
             if hits.len() > MAX_PICKS {
                 ui.weak(format!("… {} more: type to find them", hits.len() - MAX_PICKS));
+            }
+        }
+        // Piece styles: each body wears its own piece of the style.
+        let style_hits: Vec<&String> = styles.iter().filter(|x| f.is_empty() || x.to_lowercase().contains(&f)).collect();
+        if !style_hits.is_empty() {
+            ui.weak("Piece styles");
+            for x in style_hits.into_iter().take(MAX_PICKS) {
+                if ui.selectable_label(x == s, format!("{x}  (style)")).clicked() {
+                    pick = Some(x.clone());
+                }
             }
         }
         for kind in kinds {
@@ -570,6 +802,12 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, s: &mut
                 ui.close();
             }
         }
+        // (Typed: what the library has that fits, after the project's own.)
+        for (kind, offered) in &library {
+            if !f.is_empty() && !ui.data(|d| d.get_temp::<bool>(fid.with(("lib", kind.name())))).unwrap_or(false) {
+                library_hits(ui, *kind, offered, &f, &mut pick);
+            }
+        }
         if let Some(id) = pick {
             *s = id;
             changed = true;
@@ -594,6 +832,22 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, s: &mut
         }
     }
     changed
+}
+
+/// The library's assets of `kind` that fit what is typed, to pick (one picked is brought in).
+fn library_hits(ui: &mut egui::Ui, kind: RefKind, offered: &[(String, String)], f: &str, pick: &mut Option<String>) {
+    let hits: Vec<&(String, String)> = offered.iter().filter(|(id, name)| f.is_empty() || id.to_lowercase().contains(f) || name.to_lowercase().contains(f)).collect();
+    if hits.is_empty() {
+        return;
+    }
+    ui.weak(format!("In the asset library ({})", hits.len()));
+    for (id, n) in hits.iter().take(MAX_PICKS) {
+        let label = if n == id || n.is_empty() { format!("{id}  (library)") } else { format!("{n}  ({id}, library)") };
+        if ui.selectable_label(false, label).clicked() {
+            *pick = Some(id.clone());
+            ask_extra(Extra::Bring(kind, id.clone()));
+        }
+    }
 }
 
 /// A name the project makes up (a flag, a script function): typed, or taken from the ones in
@@ -703,6 +957,18 @@ fn switched(old: &Value, variant: &Variant) -> Value {
     new
 }
 
+/// The unit and range of the number at `site` (a part of a fixed row, `PropDef.hitbox.0`, has
+/// its row's).
+fn unit_of(site: &str) -> Option<(&'static str, Option<f64>, Option<f64>)> {
+    let mut site = site;
+    while let Some((rest, last)) = site.rsplit_once('.').filter(|(_, l)| l.parse::<usize>().is_ok()) {
+        let _ = last;
+        site = rest;
+    }
+    let key = site.rsplit('.').next().unwrap_or("");
+    schema::unit(site, key)
+}
+
 /// Whether a value of this shape fits on a row beside its label.
 fn is_inline(shape: &Shape) -> bool {
     match shape {
@@ -726,9 +992,14 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
             let key = site.rsplit('.').next().unwrap_or("");
             if !kinds.is_empty() {
                 // (A tour may point at the picker: `field:QuestDef.giver`.)
-                let r = ui.scope(|ui| pick(ui, cx, kinds, schema::takes_placed_name(site), s, by));
+                let r = ui.scope(|ui| pick(ui, cx, kinds, schema::takes_placed_name(site), schema::STYLES_TOO.contains(&site), s, by));
                 crate::tourpanel::mark(ui, &format!("field:{site}"), r.response.rect);
                 r.inner
+            } else if let Some(states) = PROP_STATES.with(|p| p.borrow().clone()).filter(|_| schema::names_own_state(site)) {
+                // (A state of the prop the form is about: its own states, not every prop's.)
+                choose(ui, &states, true, s, by)
+            } else if let Some(names) = schema::names(site, key).filter(|_| schema::name_is_chosen(site)) {
+                choose(ui, &cx.names(names), true, s, by)
             } else if let Some(names) = schema::names(site, key) {
                 named(ui, &cx.names(names), s, by)
             } else if let Some((folder, files, exts)) = schema::file_field(site).filter(|_| !cx.compact) {
@@ -750,8 +1021,14 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
         }
         Shape::Int { min, max } => {
             let mut i = v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)).unwrap_or(0);
-            let range = min.unwrap_or(i64::MIN)..=max.unwrap_or(i64::MAX);
-            let r = ui.add(egui::DragValue::new(&mut i).range(range)).labelled_by(by);
+            let unit = unit_of(site);
+            let (umin, umax) = unit.map_or((None, None), |(_, a, b)| (a.map(|a| a as i64), b.map(|b| b as i64)));
+            let range = umin.max(min).unwrap_or(i64::MIN)..=umax.or(max).unwrap_or(i64::MAX);
+            let mut drag = egui::DragValue::new(&mut i).range(range);
+            if let Some((u, ..)) = unit.filter(|(u, ..)| !u.is_empty()) {
+                drag = drag.suffix(format!(" {u}"));
+            }
+            let r = ui.add(drag).labelled_by(by);
             name_part(&r, egui::Role::SpinButton);
             let changed = r.changed();
             if changed {
@@ -767,7 +1044,15 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
         }
         Shape::Float => {
             let mut f = v.as_f64().unwrap_or(0.0);
-            let r = ui.add(egui::DragValue::new(&mut f).speed(0.05).max_decimals(3)).labelled_by(by);
+            let unit = unit_of(site);
+            let mut drag = egui::DragValue::new(&mut f).speed(0.05).max_decimals(3);
+            if let Some((u, min, max)) = unit {
+                drag = drag.range(min.unwrap_or(f64::NEG_INFINITY)..=max.unwrap_or(f64::INFINITY));
+                if !u.is_empty() {
+                    drag = drag.suffix(format!(" {u}"));
+                }
+            }
+            let r = ui.add(drag).labelled_by(by);
             name_part(&r, egui::Role::SpinButton);
             let changed = r.changed();
             if changed {
@@ -1003,12 +1288,24 @@ fn field_ui(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, map: &mut serde_json:
     let row = Row { site: &site, label: &label, help: &help, reset: !at_default };
     // (*Find a setting*: the groups on the way to the setting asked for open, the field is marked.)
     let way = crate::findsetting::way(&site);
-    let drawn = ui.push_id(field.key, |ui| {
-        if at_default {
-            ui.visuals_mut().widgets.noninteractive.fg_stroke.color = ui.visuals().weak_text_color();
-        }
-        field_value_ui(ui, cx, field, row, map, depth)
+    let (drawn, said) = at_key(field.key, || {
+        let here = pointer_here();
+        let drawn = ui.push_id(field.key, |ui| {
+            // (A field the project check found wrong: its label in the problem's colour.)
+            match has_problem_at(&here) {
+                Some(error) => ui.visuals_mut().widgets.noninteractive.fg_stroke.color = if error { ui.visuals().error_fg_color } else { ui.visuals().warn_fg_color },
+                None if at_default => ui.visuals_mut().widgets.noninteractive.fg_stroke.color = ui.visuals().weak_text_color(),
+                None => {}
+            }
+            match hand_made(ui, cx, field, row, map, depth) {
+                Some(changed) => changed,
+                None => field_value_ui(ui, cx, field, row, map, depth),
+            }
+        });
+        // What the check found here (or inside, where no field of its own said it).
+        (drawn, problems_at(&here, false))
     });
+    say_problems(ui, &said);
     if way {
         crate::findsetting::way_done();
     }
@@ -1018,6 +1315,31 @@ fn field_ui(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, map: &mut serde_json:
         cx.said.field(&label);
     }
     changed
+}
+
+/// The fields with an editor of their own instead of the schema's form (a class's levels as a
+/// table): `None` for the others.
+fn hand_made(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut serde_json::Map<String, Value>, depth: usize) -> Option<bool> {
+    match row.site {
+        "ClassDef.levels" => Some(crate::classlevels::show(ui, cx, field, row, map, depth)),
+        _ => None,
+    }
+}
+
+/// The fields of an object but those `skip` names, as a form shows them (what a hand-made
+/// editor leaves to the form). True when something changed.
+pub(crate) fn fields_but(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], map: &mut serde_json::Map<String, Value>, skip: &[&str], depth: usize) -> bool {
+    let mut changed = false;
+    for field in fields.iter().filter(|f| !skip.contains(&f.key)) {
+        changed |= field_ui(ui, cx, field, map, depth);
+    }
+    changed
+}
+
+/// Draws `f` one step further into the value: a list's entry, a field drawn by a hand-made
+/// editor (problems are found at their place by it).
+pub(crate) fn inside<R>(key: &str, f: impl FnOnce() -> R) -> R {
+    at_key(key, f)
 }
 
 /// The field's value, or its default while the object leaves it out.
@@ -1037,14 +1359,16 @@ fn field_value_ui(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: 
 
 /// What an enum value's variant holds (`n`): its fields, or its one value.
 fn variant_data(ui: &mut egui::Ui, cx: &mut Cx, n: Node, v: &mut Value, depth: usize) -> bool {
-    let Some(data) = v.as_object_mut().and_then(|m| m.values_mut().next()) else { return false };
+    let Some((variant, data)) = v.as_object_mut().and_then(|m| m.iter_mut().next()) else { return false };
     // A variant with one value (not fields): its site is the variant itself.
     let site = format!("{}.{}", n.ty, n.variant);
-    if matches!(n.shape(), Shape::Struct(_)) {
-        body(ui, cx, n, &site, data, depth)
-    } else {
-        node_ui(ui, cx, n, Row { site: &site, label: "Value", help: "", reset: false }, data, depth)
-    }
+    at_key(&variant.clone(), || {
+        if matches!(n.shape(), Shape::Struct(_)) {
+            body(ui, cx, n, &site, data, depth)
+        } else {
+            node_ui(ui, cx, n, Row { site: &site, label: "Value", help: "", reset: false }, data, depth)
+        }
+    })
 }
 
 /// A sprite: its picture beside its fields, and the sheet's frames to pick one from.
@@ -1115,6 +1439,10 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
             if node.type_name() == "SpriteRef" && cx.pictures.is_some() {
                 return sprite_ui(ui, cx, &fields, v, depth);
             }
+            // A stat block: its editor of its own (abilities in a row, attacks as cards).
+            if node.type_name() == "StatBlock" {
+                return crate::statblock::body(ui, cx, &fields, v, depth);
+            }
             let Value::Object(map) = v else { return false };
             for field in &fields {
                 changed |= field_ui(ui, cx, field, map, depth);
@@ -1161,7 +1489,7 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
             let (mut remove, mut up, mut down) = (None, None, None);
             let n = list.len();
             for (k, item) in list.iter_mut().enumerate() {
-                ui.push_id(k, |ui| {
+                at_key(&k.to_string(), || ui.push_id(k, |ui| {
                     let entry = match list_name() {
                         of if of.is_empty() => format!("entry {}", k + 1),
                         of => format!("entry {} of {of}", k + 1),
@@ -1192,7 +1520,7 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
                         let about = summary(item);
                         changed |= group(ui, "entry", [&format!("{}.", k + 1), "", &about], false, buttons, |ui| body(ui, cx, inner, site, item, depth + 1)).0;
                     }
-                });
+                }));
             }
             if let Some(k) = remove {
                 list.remove(k);
@@ -1241,7 +1569,7 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
                 *v = node.blank();
             }
             for (k, (n, item)) in nodes.iter().zip(v.as_array_mut().into_iter().flatten()).enumerate() {
-                ui.push_id(k, |ui| changed |= node_ui(ui, cx, *n, Row { site: &format!("{site}.{k}"), label: &format!("{}.", k + 1), help: "", reset: false }, item, depth + 1));
+                at_key(&k.to_string(), || ui.push_id(k, |ui| changed |= node_ui(ui, cx, *n, Row { site: &format!("{site}.{k}"), label: &format!("{}.", k + 1), help: "", reset: false }, item, depth + 1)));
             }
         }
         Shape::Map(inner) => {
@@ -1262,7 +1590,7 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
                         if x.clicked() {
                             remove = Some(key.clone());
                         }
-                        ui.vertical(|ui| changed |= node_ui(ui, cx, inner, Row { site, label: key, help: "", reset: false }, item, depth + 1));
+                        ui.vertical(|ui| at_key(key, || changed |= node_ui(ui, cx, inner, Row { site, label: key, help: "", reset: false }, item, depth + 1)));
                     });
                 });
             }
@@ -1318,9 +1646,35 @@ pub fn sections_ui(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Value
     if node.type_name() != "EntityInstance" {
         crate::sheet::set_place(ui.ctx(), editor_core::events::TriggerPlace::of_value(node.type_name(), value, None));
     }
+    // The states a field of this form may name: a prop's own, a recipe's station's.
+    let states = prop_states_of(node.type_name(), value, cx.refs);
+    PROP_STATES.with(|p| *p.borrow_mut() = states);
+    POINTER.with(|p| p.borrow_mut().clear());
+    // (Each problem is said once a frame, at the innermost field drawn that holds it.)
+    PROBLEMS.with(|p| p.borrow_mut().iter_mut().for_each(|x| x.1 = false));
     let changed = sections_inner(ui, cx, node, value, sections);
+    PROP_STATES.with(|p| *p.borrow_mut() = None);
     crate::sheet::set_place(ui.ctx(), None);
     changed
+}
+
+/// The states of the prop a form of type `ty` is about: a prop's own (its first state, then the
+/// others), a recipe's station's. `None`: no prop in question.
+pub fn prop_states_of(ty: &str, value: &Value, refs: Option<&editor_core::refs::Refs>) -> Option<Vec<String>> {
+    match ty {
+        "PropDef" => {
+            let first = value.get("default_state").and_then(Value::as_str).unwrap_or("").to_string();
+            let mut states = vec![first];
+            states.extend(value.get("states").and_then(Value::as_array).into_iter().flatten().filter_map(|s| s.get("name").and_then(Value::as_str)).map(str::to_string));
+            states.retain(|s| !s.is_empty());
+            Some(states)
+        }
+        "RecipeDef" => {
+            let station = value.get("station").and_then(Value::as_str).filter(|s| !s.is_empty())?;
+            refs?.prop_states.get(station).map(|s| s.iter().filter(|x| !x.is_empty()).cloned().collect())
+        }
+        _ => None,
+    }
 }
 
 fn sections_inner(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Value, sections: &[(&str, &str)]) -> bool {
@@ -1839,6 +2193,85 @@ mod ui_tests {
         h.get_by_label("Back to the default").click();
         h.run();
         assert_eq!(h.state().value["max_stack"], 99);
+    }
+
+    /// A form of `kind` on `value` with the names in use `refs`.
+    fn form_with(kind: RefKind, value: Value, refs: editor_core::refs::Refs) -> Harness<'static, (Value, editor_core::refs::Refs)> {
+        let lists: Vec<(RefKind, Vec<(String, String)>)> = vec![(RefKind::Item, vec![("sword".into(), "Sword".into())]), (RefKind::Spell, Vec::new())];
+        Harness::builder().with_size(egui::vec2(1000.0, 4000.0)).build_ui_state(
+            move |ui, (value, refs): &mut (Value, editor_core::refs::Refs)| {
+                let mut cx = Cx { lists: &lists, maps: &[], show_all: false, compact: false, pictures: None, refs: Some(refs), asks: Vec::new(), said: Default::default() };
+                definition_ui(ui, &mut cx, schema::of_kind(kind).unwrap(), value);
+            },
+            (value, refs),
+        )
+    }
+
+    #[test]
+    fn numbers_show_their_unit_and_names_are_chosen_from_what_the_project_has() {
+        let refs = editor_core::refs::Refs { tools: vec!["fishing rod".into(), "pickaxe".into()], styles: vec!["leather_armor".into()], ..Default::default() };
+        // A prop's states: its container's state when opened is one of the prop's own.
+        let prop = serde_json::json!({"id": "chest", "name": "Chest", "default_state": "shut", "states": [{"name": "open", "sprite": {"sheet": "", "frame": 0}}], "container": {"size": 4}, "gather": {"tool": "", "hits": 1}});
+        let mut h = form_with(RefKind::Prop, prop, refs.clone());
+        h.run();
+        // (Units are in the field: a hitbox's two numbers in pixels.)
+        assert_eq!(unit_of("PropDef.hitbox.0").map(|u| u.0), Some("px"));
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Open state").click();
+        h.run();
+        assert!(h.query_all_by_label("shut").next().is_some() && h.query_all_by_label("open").next().is_some());
+        h.get_all_by_label("open").last().unwrap().click();
+        h.run();
+        assert_eq!(h.state().0["container"]["open_state"], "open");
+        // Gathering asks for a kind of tool some item is: a choice.
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Tool").click();
+        h.run();
+        h.get_by_label("pickaxe").click();
+        h.run();
+        assert_eq!(h.state().0["gather"]["tool"], "pickaxe");
+        // An item's own kind of tool is typed (it makes the name up); what it is shown as is a style.
+        let mut h = form_with(RefKind::Item, serde_json::json!({"id": "rod", "name": "Rod"}), refs);
+        h.run();
+        assert!(h.query_all_by_role_and_label(egui::accesskit::Role::TextInput, "Tool").next().is_some());
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Shown as").click();
+        h.run();
+        h.get_by_label("leather_armor").click();
+        h.run();
+        assert_eq!(h.state().0["wear"], "leather_armor");
+        assert_eq!(unit_of("ItemDef.weight").map(|u| u.0), Some("lb"));
+    }
+
+    #[test]
+    fn a_problem_is_said_at_its_field_with_its_fix() {
+        let _ = take_extra();
+        set_problems(vec![FieldProblem { pointer: "/teaches".into(), error: true, text: "refers to spell \"no_such_spell\", which doesn't exist".into(), missing: Some((RefKind::Spell, "no_such_spell".into())), library: true }]);
+        let mut h = form_with(RefKind::Item, serde_json::json!({"id": "sword", "name": "Sword", "teaches": "no_such_spell"}), Default::default());
+        h.run();
+        let found: Vec<String> = h.query_all_by_label_contains("no_such").map(|n| format!("{n:?}")).collect();
+        assert!(h.query_all_by_label("Error: refers to spell \"no_such_spell\", which doesn't exist").next().is_some(), "the sentence under the field: {found:?}");
+        h.get_by_label("Create spell no_such_spell").click();
+        h.run();
+        h.get_by_label("Take spell no_such_spell from the library").click();
+        h.run();
+        assert_eq!(take_extra(), [Extra::Create(RefKind::Spell, "no_such_spell".into()), Extra::FromLibrary(RefKind::Spell, "no_such_spell".into())]);
+        set_problems(Vec::new());
+    }
+
+    #[test]
+    fn a_picker_brings_an_asset_from_the_library() {
+        let _ = take_extra();
+        set_library(Some(std::rc::Rc::new(vec![(RefKind::Spell, vec![("fire-bolt".into(), "Fire Bolt".into())]), (RefKind::Item, vec![("sword".into(), "Sword".into())])])));
+        let mut h = form_with(RefKind::Item, serde_json::json!({"id": "scroll", "name": "Scroll"}), Default::default());
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Teaches").click();
+        h.run();
+        // (What the project has already isn't offered again: only the spell.)
+        h.get_by_label("From library: spells").click();
+        h.run();
+        h.get_by_label("Fire Bolt  (fire-bolt, library)").click_accesskit();
+        h.run();
+        assert_eq!(h.state().0["teaches"], "fire-bolt");
+        assert_eq!(take_extra(), [Extra::Bring(RefKind::Spell, "fire-bolt".into())]);
+        set_library(None);
     }
 
     #[test]

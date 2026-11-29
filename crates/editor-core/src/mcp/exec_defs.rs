@@ -714,7 +714,35 @@ impl Workspace {
         let kind = parse_def_kind(&p.kind)?;
         let id = p.id.unwrap_or_else(|| format!("new_{}", kind.name()));
         let (v, notes) = template(kind, &id, &self.project.db);
-        text(format!("{} template (upsert_def takes this shape; fields you leave out keep these defaults only where the engine has defaults, so send the whole object):\n{}\n\nFields: {notes}", kind.name(), json_str(&v)))
+        // (What each field is: the editor's field schema, as its forms show it; then how the
+        // fields work together.)
+        let fields = crate::schema::of_kind(kind).map(|n| crate::schema::describe(n, 2)).unwrap_or_default();
+        text(format!("{} template (upsert_def takes this shape; fields you leave out keep these defaults only where the engine has defaults, so send the whole object):\n{}\n\nFields (the field schema; the fields tool tells more of one):\n{fields}\nHow they work together: {notes}", kind.name(), json_str(&v)))
+    }
+
+    /// The `fields` tool: the fields of a kind of definition, a placed entity, a zone, a map's
+    /// settings, a trigger or the game's settings, from the field schema (the forms' labels,
+    /// what each holds with its unit, the ids it names, its help, its default); with `pointer`
+    /// those inside one field.
+    pub(crate) fn mcp_fields(&mut self, p: FieldsParams) -> Result<Reply, String> {
+        let (what, node) = match p.of.trim().to_lowercase().as_str() {
+            "entity" | "entities" | "placed" => ("a placed entity".to_string(), crate::schema::entity()),
+            "zone" | "zones" => ("a zone".to_string(), crate::schema::zone()),
+            "settings" | "project" | "config" => ("the game's settings".to_string(), crate::schema::project()),
+            "map" | "map_settings" => ("a map's settings".to_string(), crate::schema::map_settings()),
+            "trigger" | "triggers" => ("a trigger".to_string(), crate::schema::trigger()),
+            other => {
+                let kind = parse_def_kind(other).map_err(|e| format!("{e}; or entity, zone, settings, map_settings, trigger"))?;
+                (crate::schema::a_word(kind.name()), crate::schema::of_kind(kind).ok_or_else(|| format!("{} has no field schema", kind.name()))?)
+            }
+        };
+        let pointer = p.pointer.unwrap_or_default();
+        let at = if pointer.is_empty() { node } else { node.at(&pointer).ok_or_else(|| format!("{what} has no field {pointer}"))? };
+        let depth = p.depth.unwrap_or(2).clamp(1, 4);
+        let listed = crate::schema::describe(at, depth);
+        let listed = if listed.is_empty() { format!("- {}", crate::schema::holds(at, "", pointer.rsplit('/').next().unwrap_or(""))) } else { listed };
+        let place = if pointer.is_empty() { String::new() } else { format!(" at {pointer}") };
+        text(format!("The fields of {what}{place} (key (label): what it holds; what it is for; its default):\n{listed}"))
     }
 
     /// Ids a definition refers to that don't exist, and files it needs that are missing.
@@ -914,14 +942,10 @@ impl Workspace {
         Ok(())
     }
 
-    /// The words on a kind's fields that agents get with a fresh definition (until the field
-    /// schema of part 4 replaces them).
-    pub fn def_notes(&self, kind: RefKind) -> &'static str {
-        if RefKind::DEFS.contains(&kind) {
-            template(kind, "id", &self.project.db).1
-        } else {
-            ""
-        }
+    /// What a kind's fields are, a line each, as agents get them with a fresh definition: from
+    /// the field schema (`schema::describe`).
+    pub fn def_notes(&self, kind: RefKind) -> String {
+        crate::schema::of_kind(kind).map(|n| crate::schema::describe(n, 2)).unwrap_or_default()
     }
 
     /// Everything that still uses a definition: other definitions, maps, scripts.

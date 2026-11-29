@@ -1,0 +1,529 @@
+# 21. Field reference
+
+Every field of every kind of definition, of a placed thing, a zone, a map's settings and the game's settings, as the editor's forms show them: its label, the section of the form it is in, what it holds (with its unit) and what it is for. The other chapters tell how the fields work together; this one is the list to look a field up in.
+
+This chapter is made from the editor's field schema, the same one the forms, *Find a setting* and the AI agents' `fields` tool read: a test fails when the two differ (`RUSTPG2D_BLESS=1 cargo test -p rustpg2d-editor-core reference_chapter` writes it again).
+
+*(advanced)* fields show with *Show all fields*.
+
+## Definitions
+
+### 3D models
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **File** `file` | Basics | a file of the project | The model file (models/hero.glb). |
+| **Height** `height` | Basics | a number in px | Standing height in world pixels (a person: 40, two tiles is 64). Default: 40.0. |
+| **Stand** `stand` | Basics | a number | The standing figure's height in the model's own units when its file holds only a piece of the figure (a body whose clothes are pieces); 0 = the mesh's own height. |
+| **More animation files** `clip_files` | Animations | a list of texts | More .glb files whose clips the model plays (Meshy writes animations as separate files). |
+| **Animations from other models** `shared_clips` | Animations | a list of texts | Clip files rigged on another model (same bone names): they are fitted to this model's bones when it loads (Model::add_clips_retargeted), so one file serves many models. |
+| **Clips** `clips` | Animations | a list of ClipMap | Animation name ("walk", "idle", "attack", "hurt", "sit", "fish"...) -> clip. |
+| **Rig** `rig` | Animations | a RigFit or null | An unrigged model (an animal, a monster) animated by a rig template: another model's skeleton fitted to it, and that model's clips. |
+| **Features** `features` | Colours | a list of ColorFeature | Colour features of its texture (as a figure sheet's). |
+| **Offered in the character creator** `playable` | Character creator | true or false | Offered by the character creator; to female players. |
+| **Offered as female** `female` | Character creator | true or false |  |
+| **Part** `part` | Pieces | a ModelPart or null | A piece of other models (hair, an outfit, a helmet), drawn on a body with the body's pose. |
+| **Parts** `parts` | Pieces | a list of ids of models | A body's own pieces (model ids): what it wears unless a look or its equipment says otherwise. |
+
+### Achievements
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Description** `description` | Basics | a text |  |
+| **Icon** `icon` | Basics | a SpriteRef | A sprite: a block of w × h frames (cells) of a sheet, starting at frame (its top-left cell). Multi-cell sprites make props bigger than one frame. Default: {"sheet":"","frame":0}. |
+| **Hidden** `hidden` | Basics | true or false | Shown as "???" until unlocked (secrets). Default: false. |
+| **Conditions** `conditions` | Unlocked when | a list of Condition | Unlocked as soon as all of them hold (checked twice a second while playing). Empty = only the *Unlock achievement* action / unlock_achievement(id) unlocks it. |
+
+### Animations
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text | Name shown in the editor. |
+| **Cels** `cels` | Parts | a list of Cel |  |
+| **Emitters** `emitters` | Parts | a list of Emitter |  |
+| **Flashes** `flashes` | Parts | a list of AnimFlash |  |
+| **Sounds** `sounds` | Parts | a list of AnimSound |  |
+
+### Backgrounds
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Description** `description` | Basics | a text |  |
+| **Proficiencies** `proficiencies` | Gives | a list of texts | Proficiency ids the hero gets: skills (insight), tools (thieves-tools). |
+| **Language choices** `language_choices` | Gives | a whole number | How many languages of their choice the hero learns. |
+| **Equipment** `equipment` | Gives | a list of ItemStack | Items the hero starts with. |
+| **Feature** `feature` | Gives | a text | The background's feature: its name and what it does. |
+| **Feature text** `feature_text` | Gives | a text |  |
+
+### Characters
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Race** `race` | Basics | the id of a race | Its race (races::RaceDef; "" = none): for conditions, scripts and factions. |
+| **Faction** `faction` | Basics | a faction name | Its faction (ProjectConfig::factions; "" = its race's). |
+| **Speed** `speed` | Basics | a number in px/s | Movement speed in pixels per second. Default: 120.0. |
+| **Behavior** `behavior` | Basics | one of Static, Wander {…}, Chase {…} | Default: "Static". |
+| **Hostile** `hostile` | Basics | true or false | Hurts the player on contact. Default: false. |
+| **Description** `description` | Basics | a text | What the bestiary says about it (shown once the player has defeated one). |
+| **Hitbox** `hitbox` | Look | 2 numbers in px | Default: [24.0,16.0]. |
+| **Light** `light` | Look | a LightSpec or null | A light the character carries (placed instances can override it). |
+| **Appearance** `appearance` | Look | an Appearance | The model: body, skin, hair (dressed by equipment). |
+| **Portrait** `portrait` | Look | a SpriteRef | A drawn portrait for dialogs and the HUD (empty = the head and shoulders of its model). |
+| **Moods** `moods` | Look | named entries of a SpriteRef | Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood. |
+| **Experience** `xp` | Rules | a whole number | Experience the player gains for defeating the character (with experience and levels on). |
+| **Stat block** `stats` | Rules | a StatBlock or null | Its SRD stat block (abilities, armor class, hit points, attacks, challenge; None = none): fights use it; scripts read it. |
+| **Class** `class` | Rules | a HeroClass or null | A party member's class (with its subclass and choices): as a companion it levels with the hero and fights with its class features (None = none, its stat block alone). |
+| **Level** `level` | Rules | a whole number, 0 to 20 | The level it joins at (with a class; 0 = 1). |
+| **Shop** `shop` | Gear | a ShopSpec or null | Makes the character a merchant (placed instances can override it). |
+| **Loot** `loot` | Gear | a list of LootEntry | What the character can drop when defeated (placed instances and spawners can override it). |
+| **Equipment** `equipment` | Gear | an Equipment | What the character wears and holds (players: what a new game starts with). |
+| **Inventory** `inventory` | Gear | a list of ItemStack | What the character carries (dropped when it is defeated; players: start inventory). |
+| **Gear can't be changed** `gear_locked` | Gear | true or false | As a companion it can't be given gear (a wolf, a slime); it still carries items. |
+| **Triggers** `triggers` | Events | a list of Trigger |  |
+| **Hit points (old)** `max_hp` | Values from before the SRD rules *(advanced)* | a whole number | Hit points; 0 = can't be damaged. For the player character this is the max HP. Default: 0. |
+| **Damage** `damage` | Values from before the SRD rules *(advanced)* | a whole number | Contact damage (hostile characters) or attack damage (player character). Default: 0. |
+| **Weapon** `weapon` | Values from before the SRD rules *(advanced)* | a Weapon or null | Hostile characters with a ranged weapon shoot at the player. |
+| **Defense** `defense` | Values from before the SRD rules *(advanced)* | a whole number | Subtracted from incoming damage (player: base defense before armor). Default: 0. |
+| **Touch effect** `touch_effect` | Values from before the SRD rules *(advanced)* | a ConditionSpec or null | A status effect its touch gives the player (hostile characters, with contact damage). |
+| **Windup** `windup` | Values from before the SRD rules *(advanced)* | a number | Seconds a hostile character winds up before its weapon swing or lunge (0 = the standard 0.4 s swing / 0.3 s lunge): the time the player has to step out of the way. |
+
+### Classes
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Description** `description` | Basics | a text |  |
+| **Hit die** `hit_die` | Basics | a whole number | The hit die's sides (6, 8, 10, 12). Default: 0. |
+| **Ability order** `ability_order` | Basics | a list of texts | The abilities in the order the creator places the standard array (15, 14, 13, 12, 10, 8) for the class (0.32: str, con, dex…); missing ones follow in the usual order. |
+| **Saves** `saves` | Training | a list of texts | Saving throws it is proficient in (str, con). |
+| **Proficiencies** `proficiencies` | Training | a list of texts | Armor, weapon and tool proficiencies (light-armor, simple-weapons, thieves-tools). |
+| **Skill choices** `skill_choices` | Training | a whole number | How many skills of skill_options the character picks. Default: 0. |
+| **Skill options** `skill_options` | Training | a list of texts |  |
+| **Multiclass** `multiclass` | Training | a list of 2 numbers | Multiclassing's prerequisites (0.32): an ability and the score it needs. |
+| **Equipment** `equipment` | Starting gear | a list of ItemStack | Starting equipment (the library's items for the SRD's). |
+| **Starting gold** `starting_gold` | Starting gear | a text | The gold a new hero of the class starts with instead of its equipment when the creator has a starter store (0.32): dice and a multiplier, 5d4x10 (the average is given); "" = the equipment, no store. |
+| **Levels** `levels` | Levels | a list of ClassLevel | Levels 1 to 20 (index 0 = level 1). |
+| **Features** `features` | Levels | a list of ClassFeature | Every feature of the class and its subclasses (and their options, such as the fighting styles), by id. |
+| **Spellcasting** `spellcasting` | Levels | a Spellcasting or null | How it casts spells (None = it doesn't); its slots and the cantrips and spells it knows are the level's numbers (spellcasting.spell_slots_level_1, cantrips_known, spells_known). |
+| **Subclass level** `subclass_level` | Subclasses | a whole number | The level the subclass is chosen at, and what the class calls it ("Primal Path"). Default: 0. |
+| **Subclass title** `subclass_title` | Subclasses | a text |  |
+| **Subclasses** `subclasses` | Subclasses | a list of SubclassDef |  |
+
+### Common events
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text | Name shown in the editor. |
+| **Trigger** `trigger` | Basics | one of Call, Parallel {…}, Autorun {…} | When a common event runs by itself. Default: "Call". |
+| **Actions** `actions` | Actions | a list of Action |  |
+
+### Cut-scenes
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text | Name shown in the editor. |
+| **Map** `map` | Basics | the id of a map | The map it is made for: the editor previews it there (the game plays it wherever it is called). |
+| **Tracks** `tracks` | Timeline | a list of CutsceneTrack |  |
+
+### Diseases
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Description** `description` | Basics | a text |  |
+| **Save** `save` | Catching it | one of Str, Dex, Con, Int, Wis, Cha | The saving throw against catching it (DC 0 = none: it is caught). Default: "Con". |
+| **Difficulty (DC)** `dc` | Catching it | a whole number in DC, 0 to 40 | Default: 11. |
+| **Onset** `onset` | Catching it | a text | Dice of hours (or days) until the symptoms show ("" = at once). |
+| **Onset days** `onset_days` | Catching it | true or false |  |
+| **Exhaustion** `exhaustion` | While sick | a whole number | Levels of exhaustion when the symptoms show. |
+| **Keeps exhaustion** `keeps_exhaustion` | While sick | true or false | Rests don't take its exhaustion away (only its course or a cure). |
+| **No natural healing** `no_natural_healing` | While sick | true or false | No hit points from long rests or hit dice (only magic heals). |
+| **No rest healing** `no_rest_healing` | While sick | true or false | No hit points from long rests. |
+| **Half hit dice** `half_hit_dice` | While sick | true or false | Half the hit points from hit dice. |
+| **Max hp loss** `max_hp_loss` | While sick | a text | The hit point maximum drops by these dice every 24 hours ("" = never); at 0 the creature dies. |
+| **Sight** `sight` | While sick | true or false | Failing sight: -1 per step to attack rolls and checks by sight; blinded at -5. |
+| **Condition** `condition` | While sick | one of Blinded, Charmed, Deafened, Frightened, Grappled, Incapacitated, Invisible, Paralyzed, Petrified, Poisoned, Prone, Restrained, Stunned, Unconscious, Any, Exhaustion or null | A condition while the symptoms last (poisoned). |
+| **When hurt** `when_hurt` | While sick | a WhenHurt or null |  |
+| **Course** `course` | Course | one of None, ShrinkingDc {…}, Exhaustion, Worsens | How a disease runs its course after each long rest. Default: "None". |
+
+### Fonts
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Font | a text |  |
+| **Name** `name` | Font | a text | Name shown in the editor. |
+| **File** `file` | Font | a file of the project | TTF / OTF file, relative to the project root (fonts/…). |
+| **Pixel** `pixel` | Font | a whole number | The pixel size a pixel font is drawn for (its glyphs sit on that grid): drawn sizes snap to whole multiples of it, so it stays crisp. 0 = a smooth font, drawn at any size. |
+| **Scale** `scale` | Font | a number | Size against the built-in font: 1 = text asked for at 20 px is drawn at 20 px (before snapping); fonts that look small at the same size take more. Default: 1.0. |
+| **Line offset** `offset_y` | Font | a number | Moves the text down (+) or up (-) by this part of the drawn size, for fonts whose baseline sits differently from the built-in font's. |
+| **License** `license` | Licence | a file of the project | The font's licence text (a file under fonts/), exported with the font. |
+| **Credit** `credit` | Licence | a text | Who made it ("monogram by datagoblin, CC0"). |
+
+### Items
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Description** `description` | Basics | a text |  |
+| **Icon** `icon` | Basics | a SpriteRef | A sprite: a block of w × h frames (cells) of a sheet, starting at frame (its top-left cell). Multi-cell sprites make props bigger than one frame. |
+| **Stack size** `max_stack` | Basics | a whole number | How many fit in one inventory slot. Default: 99. |
+| **Value** `value` | Basics | a whole number | Base trade value (merchants without their own price use it; 0 = worthless). Default: 0. |
+| **Consumable** `consumable` | Using it | true or false | Removed from the inventory when used (only if an on_use trigger ran). Default: false. |
+| **When used** `on_use` | Using it | a list of Trigger | Triggers (event UseItem) run when the item is used without a target. |
+| **Teaches** `teaches` | Using it | the id of a spell | Using the item teaches this spell (scrolls, spell books); "" = none. |
+| **Used on** `use_on` | Using it | one of Player, Ally, Choose | Whom a healing item (its *on use* heals) is used on: the player, a companion, or a choice between them while companions are around. |
+| **Food** `food` | Using it | true or false | Food: its *on use* healing gets the player's *Food* skill bonus. |
+| **Animation when used** `use_anim` | Using it | the id of an animation | An animation (defs/animations.ron) played on whoever uses it ("" = none). |
+| **Uses** `uses` | Using it | a whole number | Uses of a plain item (a healer's kit's 10), counted like a magic item's charges (ItemStack::spent); 0 = none. |
+| **Weapon** `weapon` | Equipment | a Weapon or null | Using a weapon item from the inventory equips it. |
+| **Armor** `armor` | Equipment | an Armor or null | Helmet / body armor (equipped like weapons). |
+| **Light** `light` | Equipment | a LightSpec or null | Gives light while equipped (e.g. a lantern in the left hand) or lying on the ground. |
+| **Shown as** `wear` | Equipment | a style name | The piece style a 3D model character shows while it wears the item (an armour, a helmet, a cloak: ModelPart::style); "" = nothing changes on the figure. |
+| **Tool** `tool` | Equipment | a tool name | What kind of tool it is ("fishing rod", "pickaxe", …; "" = no tool): tools go into the Tool slot and are what activities ask for (a fishing spot needs a fishing rod). |
+| **Extra bag slots** `bag_slots` | Equipment | a whole number in slots | A backpack (armor in the Back slot): this many more inventory slots while the player wears it. |
+| **3D model in the hand** `model` | In the hand | an ItemModel or null | Its 3D model, shown in a character's hand (an item without one is held but not shown). |
+| **Animations** `anims` | In the hand | an ItemAnims | The animations a character plays with it in hand (weapons, shields): names that models map to clips. Empty ones are estimated from the weapon (ItemAnims::estimate). |
+| **SRD name** `srd` | Rules | a text | The SRD equipment it is (longsword, thieves-tools, chain-mail): proficiency by name, the tools rules; "" = none. |
+| **Cost (copper)** `cost_cp` | Rules | a whole number in cp | Its cost in copper pieces (the SRD's; 0 = its value in the shop's currency). |
+| **Weight** `weight` | Rules | a number in lb | Its weight in pounds (encumbrance comes with 0.32). |
+| **Coin value (copper)** `coin_cp` | Rules | a whole number in cp | Money: what one is worth in copper pieces (cp 1, sp 10, ep 50, gp 100, pp 1000); 0 = not money. |
+| **Magic** `magic` | Rules | a MagicItem or null | A magic item: rarity, attunement, its +N bonus, effects, charges, spells. |
+| **Silvered** `silvered` | Rules | true or false | A silvered weapon or ammunition: gets through resistances "from nonmagical attacks that aren't silvered" (a werewolf's). |
+| **Poison** `poison` | Rules | a PoisonDef or null | A poison (the SRD's): injury and contact ones coat the weapon in hand when used, ingested and inhaled ones are given by *Expose to poison*. |
+| **Crop** `crop` | Farming and homes | a Crop or null | A seed: what grows from it on a farm plot (PropDef::plot). |
+| **Furniture** `furniture` | Farming and homes | the id of a prop | Furniture: using the item in a home of the player's (WorldState::homes) places this prop on the free tile in front; picking the prop up gives the item back. "" = not furniture. |
+
+### Materials
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Texture** `texture` | Basics | a file of the project | Seamless picture repeated over the ground (path relative to the project; width and height up to 256 px). |
+| **Priority** `priority` | Basics | a whole number | Where two materials meet, the higher one is drawn over the lower one. Default: 50. |
+| **Edge** `edge` | Edges | one of Crisp, Soft, Straight | How a material's edge meets the materials under it. Default: "Crisp". |
+| **Edge noise** `edge_noise` | Edges | a number in px, 0 to 4 | How ragged the edge is: how far noise moves it, in pixels (0..4). Default: 3.0. |
+| **Edge pixel** `edge_pixel` | Edges | a whole number in px, 1 to 4 | The edge's step size in pixels (the art's pixel size: 1, 2, 4). Default: 2. |
+| **Rim** `rim` | Edges | a Rim or null | A fringe outside the edge. |
+| **Walk** `walk` | Walking | one of Walk, Solid, Low | What a material does to things moving over it. Default: "Walk". |
+| **Step** `step` | Walking | the id of a sound | Footstep sound (sound id; "" = the tiles' or none). |
+| **Difficult** `difficult` | Walking | true or false | Difficult terrain in fights: a step onto it costs double movement (mud, deep snow, shallow water, rubble). |
+| **Scroll** `scroll` | Movement | 2 numbers in px/s | The texture drifts this many pixels per second (flowing water). |
+| **Frames** `frames` | Movement | a whole number | Animation frames: the texture is this many frames side by side (1 = a still picture). Default: 1. |
+| **Frames per second** `fps` | Movement | a number in per s | Animation frames shown per second (0 = the first frame only). |
+
+### Props
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Picture** `sprite` | Basics | a SpriteRef | Sprite of the default state (named default_state). |
+| **3D model** `model` | Basics | the id of a model | A 3D model (a ModelDef id) shown instead of the picture: rendered from the isometric angle like the figures and turned with the placed prop. Its origin is the middle of the footprint (the hitbox) on the ground. States can name their own (PropState::model). |
+| **Solid** `solid` | Shape | true or false | Whether the default state blocks movement. Default: false. |
+| **Hitbox** `hitbox` | Shape | 2 numbers in px | Collision / interaction box (w, h) in pixels, anchored bottom-center. Default: [24.0,16.0]. |
+| **Low** `low` | Shape | true or false | A low prop (a barrel, a chair, a fence): when solid it stops walking but not shots or sight. Solid props that aren't low stop both (trees, statues, stalls). |
+| **Flat** `flat` | Shape | true or false | Lies flat on the ground (a rug, a mat, a puddle): drawn under everyone like a *Flat* decoration instead of sorted by its feet, and placed as furniture by its picture. |
+| **Snap** `snap` | Shape *(advanced)* | a whole number in px, 0 to 32 | Placed on a grid of this many pixels (16 or 32: wall pieces); 0 = anywhere. |
+| **Block** `block` | Shape | a number in px | Drawn as a block this many world pixels high (walls, counters): its hitbox raised as a box with its picture on the faces, so a row of them is one wall; blocks in front of the hero are cut down to a stub (crate::render::iso::draw_block). 0 = drawn as its picture. |
+| **Shadow** `shadow` | Shape | true or false | Whether its picture casts a shadow on the ground in the isometric view (as 3D props do); off for glows and light-only props. Default: true. |
+| **Picture moved by** `picture_offset` | Shape | 2 numbers in px | Where its picture stands: pixels to the right and down from the prop's place (the middle of its hitbox's front edge). 0, 0 puts the middle of the picture's lower edge there; a picture whose foot is elsewhere (a leaning tree, room painted under a base, a sign hanging beside its post) is moved until it stands right. Pictures only: a 3D model stands on the middle of the hitbox. |
+| **Counter** `counter` | Shape | true or false | A counter (a market stall): using it talks to whoever keeps it (stands in, behind or in front of it), from its front; its own triggers run only when nobody does ("No one is here."). Props that do nothing themselves act like this anyway. |
+| **First state** `default_state` | States and events | a state name | Name of the default state (the one placed props start in). Default: "default". |
+| **States** `states` | States and events | a list of PropState | Further states (e.g. "open", "destroyed"), each with its own sprite. |
+| **Triggers** `triggers` | States and events | a list of Trigger |  |
+| **Container** `container` | Behaviour | a ContainerSpec or null | Default container for every placed instance (instances can override it). |
+| **Lock** `lock` | Behaviour | a LockSpec or null | Default lock for every placed instance (instances can override it). |
+| **Light** `light` | Behaviour | a LightSpec or null | Light of the default state (e.g. a lit lamp). |
+| **Sitting / sleeping spot** `use_spot` | Behaviour | an UseSpot or null | Furniture: where and how a character uses it (sits, lies, stands at it). |
+| **Door** `door` | Behaviour | true or false | A door: E opens it (its "open" state) and closes it again (its first state); a lock keeps it shut until its key or a lockpick opens it, and with the key closing it locks it again. Characters walking their routes open unlocked doors (and locked ones they carry the key of) and close them behind them. |
+| **Interactive when placed** `interactive` | Behaviour | true or false | A thing to use (a sign to read, a lever, a notice board): placed on a map it is an object there straight away, with a name to give and events of its own, instead of scenery that only stands there. Props with events, states, things in them, a lock or a spot to sit on are objects anyway. |
+| **Difficult** `difficult` | Terrain | true or false | Difficult terrain where it stands (undergrowth, rubble): moving there costs double in fights (as a decoration or a placed prop's tile). |
+| **Obscures** `obscures` | Terrain | true or false | Lightly obscures where it stands (bushes, tall grass, reeds): fighters there are seen dimly and can hide. |
+| **Climb** `climb` | Terrain | true or false | A ladder: the player climbs it (characters keep off), placed as a decoration. |
+| **Climbing difficulty (DC)** `climb_dc` | Terrain | a whole number in DC, 0 to 40 | A climbable wall or rope rather than a ladder: the Athletics DC to get onto it (0 = no check). A failed check finds no hold; a hero with a climb speed needs none. |
+| **Gather** `gather` | Gathering and farming | a Gather or null | Gathering: hitting it with a tool gives items (ore veins, trees, bushes). |
+| **Regrow** `regrow` | Gathering and farming | a Regrow or null | A state that changes back after some in-game time (a depleted vein refills). |
+| **Plot** `plot` | Gathering and farming | true or false | A farm plot: seeds (items with a crop) are planted on it and grow over in-game time. |
+| **Object** `object` | Rules | an ObjectStats or null | The SRD's object statistics: armor class, hit points, a damage threshold, forcing it open, what breaking does (None = it can't be broken or forced). |
+| **Trap** `trap` | Rules | a TrapSpec or null | A trap on it (a needle in a chest's lock): it springs when the prop is used unless found and disarmed first (srd::traps). |
+| **Building** `building` | Building | a BuildingShape or null | A building built from its measurements: walls around the hitbox, a roof, doors, windows and chimneys, turned by the engine into a 3D model (crate::building) drawn like PropDef::model (that one, when set, wins). |
+
+### Quests
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Title** `title` | Basics | a text |  |
+| **Description** `description` | Basics | a text | Shown under the title in the journal. |
+| **Experience** `xp` | Basics | a whole number | Experience given when the quest is completed (with experience and levels on). |
+| **Giver** `giver` | Giver | the id of a character | The character that offers the quest and takes it back: the name of one placed on a map, or a character definition (every placed one of it). "" = started by triggers or scripts. |
+| **Shown as** `giver_name` | Giver | a text | The giver's name in its dialogs ("" = its character's name): e.g. "Tilda" for a placed merchant whose definition is called "Merchant". |
+| **Offered when** `requires` | Giver | a list of Condition | When the giver offers it (besides not being started yet): e.g. another quest completed. |
+| **Offering it** `offer` | Giver | a QuestOffer | What the giver says when offering it. |
+| **Journal lines** `stages` | Steps | a list of texts | One objective per stage, shown in order as the quest advances. {name} shows the value of variable name (e.g. "Defeat slimes ({slimes}/5)"). |
+| **Leads to** `targets` | Steps *(advanced)* | a list of QuestTarget | Where each stage leads (by index; missing or empty = no quest marker for that stage). |
+| **Steps** `steps` | Steps | a list of QuestStep | How each stage is done (by index like targets; missing = moved on by triggers / scripts). |
+| **Quest objects** `objects` | Steps | a list of QuestTarget | Placed items, props and characters (map + name) that belong to the quest: hidden until it is started, then shown once while it is active (taken items stay taken). |
+| **Rewards** `rewards` | Rewards | a QuestRewards | Given when the quest is completed (besides xp). |
+
+### Races
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Description** `description` | Basics | a text |  |
+| **Playable** `playable` | Basics | true or false | Offered in the character creator. Default: false. |
+| **Faction** `faction` | Basics | a faction name | The faction its characters (and a player of the race) belong to ("" = none). |
+| **Parent** `parent` | Basics | the id of a race | A subrace's race (hill-dwarf -> dwarf; "" = none): it adds to that race (Self::merged). |
+| **Bodies male** `bodies_male` | Look | a list of ids of models | Figure sheets of men / women of this race: the creator offers them (with their colour features), and a figure listed here gets the race's size. |
+| **Bodies female** `bodies_female` | Look | a list of ids of models |  |
+| **Size** `size` | Look | a number | Size of its characters (1 = as drawn; trolls 1.5): sprite and hitbox. Default: 1.0. |
+| **Colors** `colors` | Look | named entries of 3 numbers | The race's default colours in the creator: colour feature -> RGB (a tiefling's red skin). |
+| **Skills** `skills` | Rules | a list of RaceSkill | Skill levels a player of this race starts with. |
+| **Ability bonuses** `ability_bonuses` | Rules | named entries of a whole number | SRD ability score increases: {"con": 2}. |
+| **Walking speed (feet)** `walk_ft` | Rules | a whole number in ft | Walking speed in feet (0 = 30, the SRD's usual): the player's speed is walk_ft / 30. |
+| **Size category** `size_category` | Rules | a text | The SRD size category: "Medium", "Small" ("" = Medium). |
+| **Darkvision (feet)** `darkvision_ft` | Rules | a whole number in ft | Darkvision in feet (0 = none): the hero sees dim and dark places brighter. |
+| **Hp per level** `hp_per_level` | Rules | a whole number | Extra hit points per level (a hill dwarf's Dwarven Toughness: 1). |
+| **Languages** `languages` | Rules | a list of texts | Languages a hero of the race speaks (common, dwarvish). |
+| **Resistances** `resistances` | Rules | a list of texts | Damage types the race resists (poison, fire). |
+| **Traits** `traits` | Rules | a list of RaceTrait | Its traits (names and rules text). |
+| **Choices** `choices` | Rules | a list of RaceChoice | Choices a hero of the race makes in the creator. |
+
+### Recipes
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Result** `result` | Basics | the id of an item | Item made. |
+| **Count** `count` | Basics | a whole number | How many are made at once. Default: 1. |
+| **Ingredients** `ingredients` | Basics | a list of ItemStack | Items used up. |
+| **Station** `station` | Needs | a station name | Where it is made ("" = the recipes of open_crafting(""), e.g. a crafting kit). |
+| **Skill** `skill` | Needs | the id of a skill | The proficiency the recipe is about: a tool (smiths-tools) or an SRD skill; "" = none. Crafting rolls a check with it for the quality steps (Intelligence with a tool, the skill's ability with a skill). |
+| **Level** `level` | Needs | a whole number | More than 0: only a hero proficient in skill can make it (0.27 and older: the skill level needed). Default: 0. |
+| **Tools** `tools` | Needs | a list of tool names | Tool kinds needed (ItemDef::tool, e.g. "hammer"), not used up: in the Tool slot, held or in the inventory. |
+| **Station state** `station_state` | Needs | a state name | The state the station's prop must be in (e.g. "lit" for a cooking fire); "" = any. |
+| **Quality** `quality` | Quality | a list of QualityStep | Better results for better rolls (a *Fine Iron Sword* is its own item): crafting rolls the skill check, and the highest step whose DC the roll meets replaces result. |
+
+### Scatter sets
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Scatter set | a text |  |
+| **Name** `name` | Scatter set | a text |  |
+| **Props** `props` | Scatter set | a list of 2 numbers | Prop ids and how often each comes (weights). |
+| **Density** `density` | Scatter set | a number in per tile | Decorations per tile at full strength (0.05 = a sparse wood, 0.5 = flowers). Default: 0.15000000596046448. |
+| **Spacing** `spacing` | Scatter set | a number in px | The least distance between two of them, in pixels. Default: 24.0. |
+| **Flip** `flip` | Scatter set | true or false | Mirror half of them at random. Default: true. |
+| **Layer** `layer` | Scatter set | one of Flat, Sorted, Above | Where a decoration is drawn relative to characters. Default: "Sorted". |
+
+### Sounds
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Sound | a text |  |
+| **File** `file` | Sound | a file of the project | Path relative to the project root. |
+| **Volume** `volume` | Sound | a number | Default: 1.0. |
+| **Caption** `caption` | Sound | a text | What it sounds like, for players who can't hear it ("Door creaks", "Dog barks"): shown when it plays with *Captions* on (Options › Accessibility); for music the track's name. Translated like dialogs. Empty = no caption (footsteps, UI blips). |
+
+### Spells
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Description** `description` | Basics | a text |  |
+| **Icon** `icon` | Basics | a SpriteRef | A sprite: a block of w × h frames (cells) of a sheet, starting at frame (its top-left cell). Multi-cell sprites make props bigger than one frame. Default: {"sheet":"","frame":0}. |
+| **Level** `level` | Basics | a whole number, 0 to 9 | The SRD spell level: 0 = a cantrip, 1-9 (until 0.29 the skill tree's level, unused). Default: 0. |
+| **School** `school` | Basics | a text | The school (evocation). |
+| **Classes** `classes` | Basics | a list of ids of classes | The classes whose spell list has it (wizard, cleric). |
+| **Casting** `casting` | Casting | one of Action, Bonus, Reaction, Minutes {…} | How long casting takes. Default: "Action". |
+| **Range** `range` | Casting | one of Touch, Caster, Feet {…}, Sight | How far a spell reaches. Default: {"Feet":30}. |
+| **Area** `area` | Casting | an Area or null |  |
+| **Components** `components` | Casting | a text | "V, S, M" and the material ("a tiny ball of bat guano and sulfur"). |
+| **Material** `material` | Casting | a text |  |
+| **Ritual** `ritual` | Casting | true or false | Default: false. |
+| **Concentration** `concentration` | Casting | true or false | Default: false. |
+| **Duration rounds** `duration_rounds` | Casting | a whole number in rounds | How long its effects last in rounds of 6 seconds (0 = instantaneous), and as the SRD says it ("Up to 1 minute"). Default: 0. |
+| **Duration** `duration` | Casting | a text |  |
+| **Costly** `costly` | Casting | a Costly or null | A material component worth 10 gp or more: the caster needs these items, and casting uses them up (cheaper components are the component pouch's or the focus's). |
+| **What it does** `parts` | Effect | a list of SpellPart | What it does (empty with story_only). |
+| **Story only** `story_only` | Effect | true or false | Usable only through events and scripts (*Cast spell*, cast_spell): its effect is the story's (divinations, summons, travel). Default: false. |
+| **Visual** `visual` | Effect | a SpellVisual | How it looks: a projectile flying to the target, an effect where it lands, a sound. |
+
+### Sprite sheets
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Picture | a text |  |
+| **Image** `image` | Picture | a file of the project |  |
+| **Frame width** `frame_w` | Picture | a whole number in px, at least 1 | Frame size in image pixels. |
+| **Frame height** `frame_h` | Picture | a whole number in px, at least 1 |  |
+| **Scale** `scale` | Picture | a whole number | Image pixels per world pixel (1 = as before; 2 = high resolution: 64 x 96 frames fill a 32 x 48 place). Positions, hitboxes and tiles stay in world pixels. Default: 1. |
+| **Kind** `kind` | Use | one of Sprite, Emotions | What the sheet is for (emotion icons over heads, or anything else). |
+| **Tags** `tags` | Use *(advanced)* | a list of SheetTag | Named frame ranges (animations), e.g. from an Aseprite export: offered by the *Effect* / *Fly* actions and the tag option of effect() / fly(). |
+
+### Structures
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Category** `category` | Basics | a text | Group in the editor's palette ("Buildings", "Walls", "Rooms", "Nature", …). |
+| **Width** `w` | Basics | a whole number in tiles, at least 1 | Size in tiles. |
+| **Height** `h` | Basics | a whole number in tiles, at least 1 |  |
+| **Collision** `collision` | Contents (edited on the map) *(advanced)* | a list of whole numbers | Collision override per tile (CollisionOverride as a byte; 0 = keep the map's). |
+| **Entities** `entities` | Contents (edited on the map) *(advanced)* | a list of EntityInstance | Entities placed with it (doors, chests, signs…); positions are relative to the structure's top-left corner (uids are assigned when placing). |
+| **Materials** `materials` | Contents (edited on the map) *(advanced)* | a list of ids of materials | Material ids of the painted ground; a ground cell holds its slot here plus one. |
+| **Ground** `ground` | Contents (edited on the map) *(advanced)* | a list of whole numbers | Ground cells (ground::CELLS per tile each way, row by row): 0 = keep the map's, StructureDef::CLEAR_GROUND = no ground, else a materials slot plus one. |
+| **Decor defs** `decor_defs` | Contents (edited on the map) *(advanced)* | a list of ids of props | Prop ids of the decorations; Decor::def indexes into this list. |
+| **Decor** `decor` | Contents (edited on the map) *(advanced)* | a list of Decor | Decorations, feet positions relative to the structure's top-left corner (pixels). |
+| **Clear** `clear` | Contents (edited on the map) *(advanced)* | a list of whole numbers | Per tile: 1 = placing removes the map's decorations standing there (row by row). |
+
+### UI skins
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text | Name shown in the editor. |
+| **Frame** `frame` | Windows | a NineSlice or null | The frame of every window and menu panel. |
+| **Background** `background` | Windows | a colour (#rrggbb) or null | A panel's fill when it has no frame picture. |
+| **Border** `border` | Windows | a colour (#rrggbb) or null | A panel's border when it has no frame picture (also tab and slot outlines). |
+| **Dialog** `dialog` | Windows | a NineSlice or null | The dialog and choice box (empty = frame). |
+| **Name box** `name_box` | Windows | a NineSlice or null | A box for the speaker's name on the dialog box's top edge (empty = the name inside the box, as built in). |
+| **Hud** `hud` | Windows | a NineSlice or null | The HUD panel (empty = frame, or the built-in gold frame). |
+| **Button** `button` | Buttons | a NineSlice or null | Buttons, tabs and the close button. |
+| **Button hover** `button_hover` | Buttons | a NineSlice or null | A button under the pointer, the open tab (empty = button). |
+| **Button fill** `button_fill` | Buttons | a colour (#rrggbb) or null | A button's fill without a picture. |
+| **Button hover fill** `button_hover_fill` | Buttons | a colour (#rrggbb) or null | The fill of a button under the pointer or an open tab, without a picture. |
+| **Cursor** `cursor` | Buttons | a NineSlice or null | The selection marker of menus and lists. |
+| **Cursor fill** `cursor_fill` | Buttons | a colour (#rrggbb) or null | The selection marker's fill without a picture. |
+| **Toast** `toast` | Toasts | a NineSlice or null | Toasts (the short messages at the top). |
+| **Toast fill** `toast_fill` | Toasts | a colour (#rrggbb) or null | A toast's fill without a picture. |
+| **Toast text** `toast_text` | Toasts | a colour (#rrggbb) or null |  |
+| **Text** `text` | Text and bars | a TextColors | The colours of texts in windows and menus. Empty = built-in. |
+| **Hit points** `hp` | Text and bars | a BarStyle | The look of a HUD bar (hit points; mana: the spell slots' pips and scripts' bars; experience). Empty = built-in. |
+| **Mana** `mana` | Text and bars | a BarStyle | The spell slots' pips and scripts' bars (hud_bar); called mana since the HUD's mana bar of 0.29 and older. |
+| **Experience** `xp` | Text and bars | a BarStyle | The look of a HUD bar (hit points; mana: the spell slots' pips and scripts' bars; experience). Empty = built-in. |
+| **Colors** `colors` | Text and bars | a list of 2 numbers | Colour names for dialog texts ({c:ember}): new names, or other shades of the built-in ones. |
+
+### Visual scripts
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text | The Rhai function's name: what triggers, hooks and other scripts call. |
+| **Name** `name` | Basics | a text | What the editor lists ("" = the id). |
+| **Description** `description` | Basics | a text |  |
+| **Params** `params` | Basics | a list of Param |  |
+| **Returns** `returns` | Basics | one of Num, Bool, Text, List, Flow, Map, Any or null | What it gives back (None = nothing). |
+| **Nodes** `nodes` | Graph (edited in the node editor) *(advanced)* | a list of Node |  |
+| **Links** `links` | Graph (edited in the node editor) *(advanced)* | a list of Link |  |
+
+## Placed things
+
+A character, prop or item placed on a map (the map's Inspector); what it has of its own instead of its definition's.
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Name** `name` | Placed here | a text | Optional name, used to address the entity from actions and scripts. |
+| **Facing** `facing` | Placed here | one of Down, Left, Right, Up | Facing direction. The discriminant is the row in character sprite sheets. Default: "Down". |
+| **Active** `active` | Placed here | true or false | Inactive entities are hidden and not interactable (e.g. spawned later by an event). Default: true. |
+| **Faction** `faction` | Placed here | a faction name | Characters: the faction it belongs to instead of its definition's (or race's); "" = theirs. |
+| **Patrol** `patrol` | Daily life | a PatrolRoute or null | Characters: a route the NPC walks along (instead of its definition's behaviour). |
+| **Schedule** `schedule` | Daily life | a list of ScheduleStop | Characters: a daily routine of places to be at (instead of the patrol route; the definition's behaviour applies at each stop). |
+| **Activity** `activity` | Daily life | an Activity or null | Characters: what it does all day where it stands (fishing, reading...; only the look). |
+| **Loot** `loot` | Their own, instead of the definition's | a list of LootEntry or null | Characters: loot table used instead of the definition's (None = definition's). |
+| **Shop** `shop` | Their own, instead of the definition's | a ShopSpec or null | Overrides the character definition's merchant spec (stock, prices). |
+| **Light** `light` | Their own, instead of the definition's | a LightSpec or null | Light of this placed entity, instead of its definition's (props: of its current state). |
+| **Appearance** `appearance` | Their own, instead of the definition's | an Appearance or null | Characters: own figure / colours instead of the definition's. |
+| **Equipment** `equipment` | Their own, instead of the definition's | an Equipment or null | Characters: equipment instead of the definition's. |
+| **Inventory** `inventory` | Their own, instead of the definition's | a list of ItemStack or null | Characters: carried items instead of the definition's. |
+| **Portrait** `portrait` | Their own, instead of the definition's | a SpriteRef or null | The placed character's own portrait (None = its definition's). |
+| **Stats** `stats` | Their own, instead of the definition's | a StatBlock or null | Characters: its own SRD stat block instead of its definition's. |
+| **Behavior** `behavior` | Their own, instead of the definition's | one of Static, Wander {…}, Chase {…} or null | Characters: how this one moves instead of its definition's (stands still, wanders, chases the player); none = its definition's. A villager who wanders elsewhere stands still at a counter here. A patrol route or a daily schedule still leads it where it goes. |
+| **Triggers** `triggers` | Events | a list of Trigger | Instance triggers, run in addition to the definition's triggers. |
+
+## Zones
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Name** `name` | Zone | a text |  |
+| **Kind** `kind` | Zone | one of Spawn, Portal {…}, Trigger, Spawner {…}, Transition {…}, FishingSpot {…}, Ambience {…}, Encounter {…}, Drop {…}, Trap {…} |  |
+| **X** `x` | Place (tiles) | a whole number in tiles |  |
+| **Y** `y` | Place (tiles) | a whole number in tiles |  |
+| **Width** `w` | Place (tiles) | a whole number in tiles, at least 1 |  |
+| **Height** `h` | Place (tiles) | a whole number in tiles, at least 1 |  |
+| **Triggers** `triggers` | Events | a list of Trigger |  |
+| **Loot** `loot` | Spawned characters *(advanced)* | a list of LootEntry or null | Spawners: loot table of the spawned characters (None = the character's own). |
+
+## A map's settings
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Background** `background` | Light and weather | 3 numbers | The colour beyond the map's edge and where no ground is painted. |
+| **Lighting** `lighting` | Light and weather | a MapLighting | How dark the map is: always bright (indoors), day and night with the clock, or dark (dungeons: only lights show the way). Default: {"mode":"Bright","darkness":0.699999988079071}. |
+| **Fog** `fog` | Light and weather | true or false | Fog of war: the map screen shows only what the player has explored. Default: false. |
+| **Weather** `weather` | Light and weather | a Weather | Rain, snow or fog over the map. Default: {"kind":"None","intensity":0.6000000238418579}. |
+| **Music** `music` | Sound | the id of a sound | The music that loops on this map (none: whatever is playing goes on). |
+| **Battle music** `battle_music` | Sound | the id of a sound or null | The music of fights on this map: not set = the game's battle music, empty = none. |
+| **Parallax** `parallax` | Beyond the edges | a list of ParallaxLayer | Pictures moving at their own speed behind the map (a sky, an abyss) or over it (cloud shadows, mist). |
+| **Edges** `edges` | Beyond the edges | an EdgeLinks | The maps that begin where this one ends: walking off an edge arrives on the other. Default: {"north":null,"south":null,"east":null,"west":null}. |
+| **Triggers** `triggers` | Events | a list of Trigger | The map's own events: on entering it, at an hour, on a custom event. |
+
+## The game's settings
+
+The pages of the *Game* group of the Project browser, each a section here.
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **The game's name** `name` | Game | a text |  |
+| **Tile size** `tile_size` | Game *(advanced)* | a whole number | Always TILE_SIZE. Projects saved with another size are of versions before 0.35 and refused (made_before_035). Default: 32. |
+| **It starts on** `start_map` | Game *(advanced)* | the id of a map |  |
+| **At the spawn point** `start_spawn` | Game *(advanced)* | a text |  |
+| **Zoom** `scale` | Game | a number | Pixel scale used by the game window. Default: 1.5. |
+| **Memory for drawn figures (MB)** `model_atlas_mb` | Game *(advanced)* | a whole number in MB, 8 to 128 | GPU memory for the rendered poses of 3D characters, in MB (the pose atlas: pages of 4 MB; 8 to 128, see render::model::atlas_pages). Big casts on screen at once need more. Default: 32. |
+| **Credits** `credits` | Game | a text | The text of the Credits page (menus with a Credits entry); translated like dialogs. |
+| **The player's character** `player` | Hero & party | the id of a character | Player character definition id. |
+| **Bag slots** `inventory_size` | Hero & party | a whole number in slots, at least 1 | Number of player inventory slots. Default: 24. |
+| **Character creator** `creation` | Hero & party | a CharacterCreation | Character creator shown when a new game starts. Default: {"enabled":false,"sex":"Both","default_name":"","ability_methods":["Standard","PointBuy","Roll"]}. |
+| **Experience and levels** `progression` | Hero & party | a Progression | Experience and levels (off by default). Default: {"enabled":false,"max_level":20,"hit_points":"Average"}. |
+| **A companion at 0 hit points** `companion_down` | Hero & party | one of StaysDown, GetsUp {…}, GoesHome, Dead | What happens to a companion at 0 HP. Default: "StaysDown". |
+| **The player's portrait** `player_portrait` | Hero & party | a SpriteRef | The player's portrait in dialogs (empty = the player character's, else the head and shoulders of the player's model). |
+| **Magic** `skills` | Rules | a SkillSettings | Magic (off by default; the name is from when this held the skill tree's settings too). Default: {"magic":false}. |
+| **The SRD's options** `rules` | Rules | a RulesSettings | The SRD 5.1 rules: what a new hero starts with, check results on screen. Default: {"abilities":[15,14,13,12,10,8],"proficiencies":[],"show_checks":true,"food_water":false,"forced_march":false,"encumbrance":"Plain","camp_item":"bedroll"}. |
+| **Rules version** `rules_version` | Rules *(advanced)* | a whole number | Which conversion to the SRD rules the project has had (crate::srd::RULES_VERSION); a lower one (0 = 0.27 or older) is a project of 0.30 or older, refused (made_before_035). Default: 0. |
+| **The SRD's content in the game** `srd` | Rules | true or false | *Uses SRD 5.1 content* (races, backgrounds, stat blocks of the SRD): the Credits page shows the SRD's attribution (srd::ATTRIBUTION), srd_attribution() returns it, and Problems stops asking for it. |
+| **A day lasts (minutes)** `day_minutes` | World | a number in min | Real minutes one in-game day lasts (day / night on outdoor maps). Default: 24.0. |
+| **The game starts at (hour)** `start_hour` | World | a number in h, 0 to 24 | Time of day a new game starts at (hours, 0..24). Default: 8.0. |
+| **Factions** `factions` | World *(advanced)* | a Factions | Factions and their attitudes (who fights whom); empty = only hostile decides. |
+| **Maps' titles** `map_titles` | World | named entries of a text | Maps' names as players read them (map name -> title, e.g. "home_mira" -> "Mira's Home"): the map screen, its exits and the save list (translated like other content). A map without one shows its name with spaces. |
+| **Portraits in dialogs** `dialog_portraits` | Look & feel | true or false | Dialog boxes show the speaker's portrait (on by default). Default: true. |
+| **Emotions by themselves** `auto_emotions` | Look & feel | true or false | Characters show emotions by themselves (on by default): enemies noticing the player (surprise), losing them (confused), fleeing (fear); sleepers (sleepy); companions learning a spell (joy). Needs those emotions in an *Emotions* sprite sheet. Default: true. |
+| **Characters face eight ways** `eight_facings` | Look & feel | true or false | Characters walking diagonally are drawn turned diagonally (on by default; off: the four facings only). Default: true. |
+| **Fonts** `fonts` | Look & feel | a FontRoles | The fonts the game draws its texts with (font ids per role, fallbacks); empty = the built-in font, which has Latin-1 only. |
+| **UI skin** `skin` | Look & feel | the id of a skin | The UI skin the game uses (defs/skins.ron); empty = the built-in look. |
+| **Title screen** `title` | Title & menus | a TitleScreen | The title screen: background, logo, music, entries; empty = the built-in one. |
+| **Pause menu** `menu` | Title & menus | a PauseMenu | The pause menu's entries; empty = the built-in ones. |
+| **Action bar** `action_bar` | Title & menus | a list of BarEntry | The action bar's entries outside fights, in order; empty = the built-in ones (crate::menus::BarEntry::DEFAULT). |
+| **Music of fights** `battle_music` | Sound | the id of a sound | Music while the player fights (a sound id; "" = none): enemies hunting the player or a companion, the player striking. A map may name its own (Map::battle_music). |
+| **The game's sounds** `sfx` | Sound | a GameSfx | Sounds played by built-in game events. Default: {"pickup":"","attack":"","hit":"","hurt":"","defeat":"","dialog":"","portal":"","open_container":"","unlock":"","level_up":"","victory":""}. |
+| **Written in** `language` | Languages | a text | The language the game is written in (code, e.g. "en"): the texts in the project. Default: "en". |
+| **Translated into** `languages` | Languages | a list of texts | Translations players can choose (codes; each has lang/<code>.ron, see lang). |
+| **Script hooks** `hooks` | Scripts & plugins *(advanced)* | a list of HookDef | Script hooks: script functions that change what the engine does (hooks.rs). |
+| **Plugins** `plugins` | Scripts & plugins *(advanced)* | a list of PluginRef | The project's plugins (plugins/<id>/) in load order: on / off and parameter values. |

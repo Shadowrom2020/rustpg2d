@@ -3,8 +3,13 @@
 //! wherever it is, down to the fields inside a setting (the title screen's logo, the rules'
 //! carrying). Each hit names its page and the JSON pointer of its place, and the chain of form
 //! sites on the way there, so a form can open the groups and mark the field.
+//!
+//! The fields of every kind of definition are found the same way (a field of the items' form,
+//! *Stack size*): such a hit names its kind, and its pointer is `KIND:/pointer` (`item:/max_stack`).
 
 use std::sync::OnceLock;
+
+use rustpg2d_engine::refactor::RefKind;
 
 use crate::schema::{self, Node, Shape};
 use crate::workspace::Workspace;
@@ -31,11 +36,16 @@ pub struct SettingHit {
     pub sites: Vec<String>,
     /// Shown only with *Show all fields*.
     pub advanced: bool,
+    /// A field of this kind's form (its definitions'), not a setting.
+    pub kind: Option<RefKind>,
 }
 
 impl SettingHit {
     /// Where it is, in words: `Title & menus › Title screen › Logo`.
     pub fn place(&self) -> String {
+        if let Some(kind) = self.kind {
+            return if self.section.is_empty() { crate::words::plural(kind.label()) } else { format!("{} › {}", crate::words::plural(kind.label()), self.section) };
+        }
         if self.section.is_empty() {
             self.page.to_string()
         } else {
@@ -54,9 +64,38 @@ pub fn all() -> &'static [SettingHit] {
             for key in list.split_whitespace() {
                 let advanced = key.starts_with('~');
                 let Some(f) = fields.iter().find(|f| f.key == key.trim_start_matches('~')) else { continue };
-                let hit = SettingHit { page, pointer: format!("/{}", f.key), label: f.label(), help: f.node.help(), section: String::new(), sites: vec![f.site()], advanced };
+                let hit = SettingHit { page, pointer: format!("/{}", f.key), label: f.label(), help: f.node.help(), section: String::new(), sites: vec![f.site()], advanced, kind: None };
                 out.push(hit.clone());
                 inside(&mut out, &hit, f.node, 2);
+            }
+        }
+        out
+    })
+}
+
+/// Every field of every kind of definition's form, and the fields inside them, kind by kind in
+/// the order of their forms: what *Find a setting* also finds.
+pub fn def_fields() -> &'static [SettingHit] {
+    static ALL: OnceLock<Vec<SettingHit>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut out = Vec::new();
+        for kind in RefKind::ALL {
+            let Some(node) = schema::of_kind(kind) else { continue };
+            let Shape::Struct(fields) = node.shape() else { continue };
+            for (title, list) in schema::sections(node.ty) {
+                for key in list.split_whitespace() {
+                    let advanced = key.starts_with('~');
+                    let Some(f) = fields.iter().find(|f| f.key == key.trim_start_matches('~') && f.key != "id") else { continue };
+                    let hit = SettingHit { page: kind.label(), pointer: format!("{}:/{}", kind.name(), f.key), label: f.label(), help: f.node.help(), section: title.to_string(), sites: vec![f.site()], advanced, kind: Some(kind) };
+                    out.push(hit.clone());
+                    // (Inside: the groups on the way are the field's label, not its section's.)
+                    let parent = SettingHit { section: String::new(), ..hit };
+                    let start = out.len();
+                    inside(&mut out, &parent, f.node, 2);
+                    for h in &mut out[start..] {
+                        h.section = format!("{title} › {}", h.section);
+                    }
+                }
             }
         }
         out
@@ -78,7 +117,7 @@ fn inside(out: &mut Vec<SettingHit>, parent: &SettingHit, node: Node<'static>, d
             for f in fields {
                 let mut sites = parent.sites.clone();
                 sites.push(f.site());
-                let hit = SettingHit { page: parent.page, pointer: format!("{}/{}", parent.pointer, f.key), label: f.label(), help: f.node.help(), section: section.clone(), sites, advanced: parent.advanced };
+                let hit = SettingHit { page: parent.page, pointer: format!("{}/{}", parent.pointer, f.key), label: f.label(), help: f.node.help(), section: section.clone(), sites, advanced: parent.advanced, kind: parent.kind };
                 out.push(hit.clone());
                 inside(out, &hit, f.node, depth + 1);
             }
@@ -93,7 +132,7 @@ fn inside(out: &mut Vec<SettingHit>, parent: &SettingHit, node: Node<'static>, d
                 for f in fields {
                     let mut sites = parent.sites.clone();
                     sites.push(f.site());
-                    let hit = SettingHit { page: parent.page, pointer: format!("{}/{}", through.pointer, f.key), label: f.label(), help: f.node.help(), section: section.clone(), sites, advanced: parent.advanced };
+                    let hit = SettingHit { page: parent.page, pointer: format!("{}/{}", through.pointer, f.key), label: f.label(), help: f.node.help(), section: section.clone(), sites, advanced: parent.advanced, kind: parent.kind };
                     out.push(hit.clone());
                     inside(out, &hit, f.node, depth + 1);
                 }
@@ -103,9 +142,9 @@ fn inside(out: &mut Vec<SettingHit>, parent: &SettingHit, node: Node<'static>, d
     }
 }
 
-/// The setting at `pointer`.
+/// The setting at `pointer`, or the field of a definition's form at `KIND:/pointer`.
 pub fn at(pointer: &str) -> Option<&'static SettingHit> {
-    all().iter().find(|h| h.pointer == pointer)
+    all().iter().chain(def_fields()).find(|h| h.pointer == pointer)
 }
 
 /// The settings `text` finds, best first: each of its words in the label, the groups it is in,
@@ -117,12 +156,18 @@ pub fn find(text: &str) -> Vec<SettingHit> {
     if words.is_empty() {
         return Vec::new();
     }
-    let mut scored: Vec<(i32, usize)> = all()
+    let both: Vec<&'static SettingHit> = all().iter().chain(def_fields()).collect();
+    let mut scored: Vec<(i32, usize)> = both
         .iter()
         .enumerate()
         .filter_map(|(k, h)| {
             let about = schema::PAGES.iter().find(|(t, ..)| *t == h.page).map_or("", |(_, a, _)| a);
-            let (label, section, help, page) = (h.label.to_lowercase(), h.section.to_lowercase(), h.help.to_lowercase(), format!("{} {about}", h.page).to_lowercase());
+            // (A definition's field: its kind's name in both numbers is its page.)
+            let page = match h.kind {
+                Some(k) => format!("{} {} {}", k.label(), crate::words::plural(k.label()), k.name()),
+                None => format!("{} {about}", h.page),
+            };
+            let (label, section, help, page) = (h.label.to_lowercase(), h.section.to_lowercase(), h.help.to_lowercase(), page.to_lowercase());
             let mut score = 0;
             for w in &words {
                 score += if label.contains(w.as_str()) {
@@ -141,11 +186,12 @@ pub fn find(text: &str) -> Vec<SettingHit> {
                     return None;
                 };
             }
-            Some((score * 10 - h.sites.len() as i32 * 4, k))
+            // (The game's settings before the definitions' fields when as good.)
+            Some((score * 10 - h.sites.len() as i32 * 4 - if h.kind.is_some() { 2 } else { 0 }, k))
         })
         .collect();
     scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-    scored.into_iter().map(|(_, k)| all()[k].clone()).collect()
+    scored.into_iter().map(|(_, k)| both[k].clone()).collect()
 }
 
 impl Workspace {
@@ -196,6 +242,14 @@ mod tests {
         assert_eq!(x.sites, ["ProjectConfig.title", "TitleScreen.logo", "TitleLogo.x"]);
         // A variant's fields: the title's hour over a map.
         assert!(find("title hour").iter().any(|h| h.pointer == "/title/background/Map/hour"));
+        // A field of a definition's form: found by its label and its kind, named by its kind.
+        let stack = find("stack size");
+        let first = stack.iter().find(|h| h.kind.is_some()).expect("the items' stack size");
+        assert_eq!((first.kind, first.pointer.as_str(), first.place().as_str()), (Some(RefKind::Item), "item:/max_stack", "Items › Basics"));
+        assert_eq!(at("item:/max_stack").map(|h| h.sites.clone()), Some(vec!["ItemDef.max_stack".to_string()]));
+        assert!(find("prop hitbox").first().is_some_and(|h| h.pointer == "prop:/hitbox"), "{:?}", find("prop hitbox").iter().map(|h| &h.pointer).take(3).collect::<Vec<_>>());
+        let damage = find("weapon damage type");
+        assert!(damage.iter().any(|h| h.pointer == "item:/weapon/damage_type" && h.sites == ["ItemDef.weapon", "Weapon.damage_type"] && h.section == "Equipment › Weapon"), "{:?}", damage.iter().map(|h| (&h.pointer, &h.section)).take(4).collect::<Vec<_>>());
         // Words must all fit; nothing typed finds nothing.
         assert!(find("logo zzyzx").is_empty());
         assert!(find("  ").is_empty());

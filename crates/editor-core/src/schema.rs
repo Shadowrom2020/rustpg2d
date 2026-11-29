@@ -556,6 +556,12 @@ const LABELS: &[(&str, &str)] = &[
     ("*.cost_cp", "Cost (copper)"),
     ("*.coin_cp", "Coin value (copper)"),
     ("*.walk_ft", "Walking speed (feet)"),
+    ("*.speed_ft", "Speed (feet)"),
+    ("*.ac", "Armor class"),
+    ("*.base_ac", "Base armor class"),
+    ("*.cr", "Challenge rating"),
+    ("*.dex_max", "Most DEX bonus"),
+    ("*.str_min", "STR needed"),
     ("*.darkvision_ft", "Darkvision (feet)"),
     ("*.offset_y", "Line offset"),
     ("ItemDef.max_stack", "Stack size"),
@@ -1022,6 +1028,104 @@ pub enum Names {
     Emotion,
     /// A character, prop or zone placed on a map, by its name there (a quest marker's target).
     Placed,
+    /// A kind of tool (`ItemDef::tool`: "pickaxe", "fishing rod").
+    Tool,
+    /// A 3D model piece's style (`ModelPart::style`: "leather_armor", "ponytail").
+    Style,
+}
+
+/// Fields of [`NAMES`] that only take one of the names the project has (a recipe's tools are
+/// kinds of tool some item is, an item is shown as a style some piece has): the form offers
+/// them as a choice instead of a text to type. The fields that make the names up stay typed
+/// (an item's *Tool*, a piece's *Style*, a prop's *First state*).
+const CHOSEN_NAMES: &[&str] = &["RecipeDef.tools", "Gather.tool", "ItemDef.wear"];
+
+/// Whether the text field at `site` takes only one of the names the project has (see
+/// [`CHOSEN_NAMES`]).
+pub fn name_is_chosen(site: &str) -> bool {
+    CHOSEN_NAMES.contains(&site)
+}
+
+/// Whether the field at `site` names a state of the prop whose form it is in (a container's
+/// state when opened, what gathering leaves, a lock's state when unlocked…), not a prop
+/// elsewhere: the form offers that prop's states. Not the prop's *First state* (which names
+/// one), nor actions' and conditions' states (their target may be any prop).
+pub fn names_own_state(site: &str) -> bool {
+    let key = site.rsplit('.').next().unwrap_or("");
+    names(site, key) == Some(Names::State) && site != "PropDef.default_state" && !site.starts_with("Action.") && !site.starts_with("Cond.") && !site.starts_with("EntityInstance.")
+}
+
+/// Fields that name a model piece either by its style or by its id (`Appearance.parts`): their
+/// picker offers the project's piece styles beside the pieces, and a style isn't missing.
+pub const STYLES_TOO: &[&str] = &["Appearance.parts"];
+
+/// The unit of a number field, shown in its control ("12 px", "30 ft"), and the range a creator
+/// may give it: `(site, unit, min, max)` (`*.key` = that key anywhere; an empty unit = a range
+/// alone; NaN = no bound). A test keeps every exact site a number field.
+#[rustfmt::skip]
+const UNITS: &[(&str, &str, f64, f64)] = &[
+    // Distances of the SRD's rules, in feet.
+    ("*.speed_ft", "ft", 0.0, f64::NAN), ("*.walk_ft", "ft", 0.0, f64::NAN), ("*.darkvision_ft", "ft", 0.0, f64::NAN),
+    ("*.reach_ft", "ft", 0.0, f64::NAN), ("*.range_ft", "ft", 0.0, f64::NAN), ("*.long_ft", "ft", 0.0, f64::NAN),
+    ("*.feet", "ft", 0.0, f64::NAN), ("*.height_ft", "ft", 0.0, f64::NAN), ("*.fall_ft", "ft", 0.0, f64::NAN),
+    ("Weapon.thrown_ft", "ft", 0.0, f64::NAN),
+    ("Speeds.fly", "ft", 0.0, f64::NAN), ("Speeds.swim", "ft", 0.0, f64::NAN), ("Speeds.climb", "ft", 0.0, f64::NAN), ("Speeds.burrow", "ft", 0.0, f64::NAN),
+    // Money and weight.
+    ("*.cost_cp", "cp", 0.0, f64::NAN), ("*.coin_cp", "cp", 0.0, f64::NAN), ("*.cp", "cp", 0.0, f64::NAN),
+    ("ItemDef.weight", "lb", 0.0, f64::NAN),
+    // Time.
+    ("*.seconds", "s", 0.0, f64::NAN), ("Weapon.cooldown", "s", 0.0, f64::NAN), ("PatrolRoute.pause", "s", 0.0, f64::NAN),
+    ("Emitter.duration", "s", 0.0, f64::NAN), ("Emitter.lifetime", "s", 0.0, f64::NAN), ("Cel.at", "s", 0.0, f64::NAN), ("Cue.at", "s", 0.0, f64::NAN),
+    ("*.hours", "h", 0.0, f64::NAN), ("SpellPart.Revive.within_hours", "h", 0.0, f64::NAN),
+    ("*.hour", "h", 0.0, 24.0), ("ProjectConfig.start_hour", "h", 0.0, 24.0), ("UseSpot.sleep_until", "h", 0.0, 24.0),
+    ("Cond.TimeBetween.from", "h", 0.0, 24.0), ("Cond.TimeBetween.to", "h", 0.0, 24.0),
+    ("ProjectConfig.day_minutes", "min", 0.0, f64::NAN), ("PoisonDef.minutes", "min", 0.0, f64::NAN),
+    ("*.rounds", "rounds", 0.0, f64::NAN), ("SpellDef.duration_rounds", "rounds", 0.0, f64::NAN),
+    ("*.fps", "per s", 0.0, f64::NAN),
+    // Tiles.
+    ("LightSpec.radius", "tiles", 0.0, f64::NAN), ("Cel.light", "tiles", 0.0, f64::NAN), ("FxSprite.light", "tiles", 0.0, f64::NAN),
+    ("Ranged.range", "tiles", 0.0, f64::NAN), ("Ranged.long_range", "tiles", 0.0, f64::NAN), ("Weapon.reach", "tiles", 0.0, f64::NAN),
+    ("Behavior.Chase.alert", "tiles", 0.0, f64::NAN), ("Behavior.Chase.leash", "tiles", 0.0, f64::NAN), ("Behavior.Chase.keep_distance", "tiles", 0.0, f64::NAN),
+    ("StructureDef.w", "tiles", 1.0, f64::NAN), ("StructureDef.h", "tiles", 1.0, f64::NAN), ("EdgeLink.depth", "tiles", 0.0, f64::NAN), ("EdgeLink.offset", "tiles", f64::NAN, f64::NAN),
+    ("Zone.x", "tiles", 0.0, f64::NAN), ("Zone.y", "tiles", 0.0, f64::NAN), ("Zone.w", "tiles", 1.0, f64::NAN), ("Zone.h", "tiles", 1.0, f64::NAN),
+    ("ScheduleStop.x", "tile", 0.0, f64::NAN), ("ScheduleStop.y", "tile", 0.0, f64::NAN), ("CameraAim.Tile.x", "tile", 0.0, f64::NAN), ("CameraAim.Tile.y", "tile", 0.0, f64::NAN),
+    // World (and image) pixels.
+    ("*.frame_w", "px", 1.0, f64::NAN), ("*.frame_h", "px", 1.0, f64::NAN), ("PropDef.hitbox", "px", 0.0, f64::NAN), ("CharacterDef.hitbox", "px", 0.0, f64::NAN),
+    ("PropDef.block", "px", 0.0, f64::NAN), ("PropDef.picture_offset", "px", f64::NAN, f64::NAN), ("PropDef.snap", "px", 0.0, 32.0),
+    ("BuildingShape.height", "px", 0.0, f64::NAN), ("BuildingShape.overhang", "px", 0.0, f64::NAN), ("BuildingShape.base_height", "px", 0.0, f64::NAN),
+    ("Opening.at", "px", 0.0, f64::NAN), ("Opening.size", "px", 0.0, f64::NAN), ("Opening.sill", "px", 0.0, f64::NAN),
+    ("Chimney.at", "px", f64::NAN, f64::NAN), ("Chimney.size", "px", 0.0, f64::NAN), ("Chimney.rise", "px", 0.0, f64::NAN), ("Join.at", "px", f64::NAN, f64::NAN),
+    ("ModelDef.height", "px", 0.0, f64::NAN), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),
+    ("MaterialDef.edge_noise", "px", 0.0, 4.0), ("MaterialDef.edge_pixel", "px", 1.0, 4.0), ("Rim.width", "px", 1.0, 8.0),
+    ("EntityInstance.x", "px", f64::NAN, f64::NAN), ("EntityInstance.y", "px", f64::NAN, f64::NAN), ("Decor.x", "px", f64::NAN, f64::NAN), ("Decor.y", "px", f64::NAN, f64::NAN),
+    ("LightSpec.offset", "px", f64::NAN, f64::NAN), ("ParallaxLayer.offset", "px", f64::NAN, f64::NAN), ("Emitter.size", "px", 0.0, f64::NAN), ("Emitter.size_end", "px", 0.0, f64::NAN),
+    ("NineSlice.corner", "px", 0.0, f64::NAN),
+    // Speeds in world pixels a second.
+    ("CharacterDef.speed", "px/s", 0.0, f64::NAN), ("PatrolRoute.speed", "px/s", 0.0, f64::NAN), ("MaterialDef.scroll", "px/s", f64::NAN, f64::NAN),
+    ("Ranged.speed", "px/s", 0.0, f64::NAN), ("Action.ScrollText.speed", "px/s", 0.0, f64::NAN), ("ParallaxLayer.drift", "px/s", f64::NAN, f64::NAN),
+    // Percentages and parts of one.
+    ("LootEntry.chance", "%", 0.0, 100.0), ("ShopSpec.sell_rate", "%", 0.0, f64::NAN), ("Appearance.size", "%", 0.0, f64::NAN), ("TriggerOn.HpBelow.percent", "%", 0.0, 100.0),
+    ("*.opacity", "", 0.0, 1.0), ("*.intensity", "", 0.0, 1.0), ("*.alpha", "", 0.0, 1.0), ("MapLighting.darkness", "", 0.0, 1.0), ("TitleScreen.dim", "", 0.0, 1.0),
+    ("Weapon.crit", "", 0.0, 1.0), ("ClipMap.hit", "", 0.0, 1.0),
+    // Angles.
+    ("Weapon.arc", "deg", 0.0, 180.0), ("RigFit.turn", "deg", f64::NAN, f64::NAN),
+    // Difficulties, scores, levels.
+    ("*.dc", "DC", 0.0, 40.0), ("*.pick_dc", "DC", 0.0, 40.0), ("*.detect_dc", "DC", 0.0, 40.0), ("*.disarm_dc", "DC", 0.0, 40.0),
+    ("*.force_dc", "DC", 0.0, 40.0), ("*.escape_dc", "DC", 0.0, 40.0), ("PropDef.climb_dc", "DC", 0.0, 40.0),
+    ("Buff.AbilityScore.score", "", 1.0, 30.0), ("FeatureEffect.AbilityScore.score", "", 1.0, 30.0),
+    ("SpellDef.level", "", 0.0, 9.0), ("StatSpell.level", "", 0.0, 9.0), ("ItemSpell.slot", "", 0.0, 9.0), ("ItemSpell.upcast_to", "", 0.0, 9.0),
+    ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0),
+    // The rest.
+    ("ProjectConfig.model_atlas_mb", "MB", 8.0, 128.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
+    ("ItemDef.bag_slots", "slots", 0.0, f64::NAN), ("ContainerSpec.size", "slots", 0.0, f64::NAN),
+    ("ScatterDef.density", "per tile", 0.0, f64::NAN),
+];
+
+/// The unit of the number field at `site`, and its range (`None` where it has no bound).
+pub fn unit(site: &str, key: &str) -> Option<(&'static str, Option<f64>, Option<f64>)> {
+    let found = UNITS.iter().find(|(s, ..)| *s == site).or_else(|| UNITS.iter().find(|(s, ..)| s.strip_prefix("*.") == Some(key)))?;
+    let bound = |b: f64| (!b.is_nan()).then_some(b);
+    Some((found.1, bound(found.2), bound(found.3)))
 }
 
 /// The kind of name the text field at `site` holds (see [`Names`]); `None`: free text, or a
@@ -1075,7 +1179,211 @@ const NAMES: &[(&str, Names)] = &[
     ("*.station", Names::Station),
     ("Action.Emote.emotion", Names::Emotion),
     ("QuestTarget.name", Names::Placed),
+    ("ItemDef.tool", Names::Tool),
+    ("RecipeDef.tools", Names::Tool),
+    ("Gather.tool", Names::Tool),
+    ("ModelPart.style", Names::Style),
+    ("ItemDef.wear", Names::Style),
 ];
+
+/// What a field holds, in a few words for a reader (an agent, the manual): "a number (px, 0 to
+/// 4)", "an id of item", "one of Player, Ally, Choose", "a list of …".
+pub fn holds(node: Node, site: &str, key: &str) -> String {
+    let mut node = node;
+    let mut optional = false;
+    while let Shape::Optional(inner) = node.shape() {
+        node = inner;
+        optional = true;
+    }
+    let kinds = reference(site);
+    let unit_words = |what: &str| match unit(site, key) {
+        Some((u, min, max)) => {
+            let range = match (min, max) {
+                (Some(a), Some(b)) => format!(", {a} to {b}"),
+                (Some(a), None) if a != 0.0 => format!(", at least {a}"),
+                _ => String::new(),
+            };
+            if u.is_empty() {
+                format!("{what}{range}")
+            } else {
+                format!("{what} in {u}{range}")
+            }
+        }
+        None => what.to_string(),
+    };
+    let ids = |kinds: &[RefKind]| kinds.iter().map(|k| k.name()).collect::<Vec<_>>().join(" or ");
+    let mut s = match node.shape() {
+        Shape::Text if !kinds.is_empty() => format!("the id of {}", a_word(&ids(kinds))),
+        Shape::Text => match names(site, key) {
+            Some(n) => format!("a {} name", variant_label(&format!("{n:?}")).to_lowercase()),
+            None if file_field(site).is_some() => "a file of the project".into(),
+            None => "a text".into(),
+        },
+        Shape::Color => "a colour (#rrggbb)".into(),
+        Shape::Int { .. } => unit_words("a whole number"),
+        Shape::Float => unit_words("a number"),
+        Shape::Bool => "true or false".into(),
+        Shape::Choice(variants) => {
+            let names: Vec<String> = variants.iter().take(24).map(|v| if v.data.is_some() { format!("{} {{…}}", v.name) } else { v.name.to_string() }).collect();
+            let more = if variants.len() > 24 { format!(" and {} more", variants.len() - 24) } else { String::new() };
+            format!("one of {}{more}", names.join(", "))
+        }
+        Shape::List(inner) => {
+            let t = inner.type_name();
+            if t.is_empty() {
+                // ("a text" -> "texts", "the id of a model" -> "ids of models")
+                let one = holds(inner, site, key);
+                let many = match (one.strip_prefix("the id of a ").or_else(|| one.strip_prefix("the id of an ")), one.strip_prefix("a ")) {
+                    (Some(kinds), _) => format!("ids of {}", kinds.split(" or ").map(crate::words::plural).collect::<Vec<_>>().join(" or ")),
+                    (None, Some(rest)) => match rest.split_once(' ') {
+                        Some((first, more)) if first == "whole" || first == "colour" => format!("{first} {}", plural_words(more)),
+                        _ => plural_words(rest),
+                    },
+                    _ => one,
+                };
+                format!("a list of {many}")
+            } else {
+                format!("a list of {t}")
+            }
+        }
+        Shape::Fixed(nodes) => unit_words(&format!("{} numbers", nodes.len())),
+        Shape::Map(inner) => format!("named entries of {}", holds(inner, site, key)),
+        Shape::Struct(_) => {
+            let t = node.type_name();
+            if t.is_empty() {
+                "a group of fields".into()
+            } else {
+                a_word(t)
+            }
+        }
+        Shape::Optional(_) | Shape::Any => "any value".into(),
+    };
+    if optional {
+        s += " or null";
+    }
+    s
+}
+
+/// "a sheet", "an item".
+pub fn a_word(word: &str) -> String {
+    if word.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
+        format!("an {word}")
+    } else {
+        format!("a {word}")
+    }
+}
+
+/// "text" -> "texts", "number in px" -> "numbers in px", "flag name" -> "flag names".
+fn plural_words(phrase: &str) -> String {
+    let (head, tail) = match phrase.find(" in ").or_else(|| phrase.find(" (")).or_else(|| phrase.find(", ")) {
+        Some(k) => phrase.split_at(k),
+        None => (phrase, ""),
+    };
+    format!("{head}s{tail}")
+}
+
+/// The fields of `node` described for an agent, a line each, `depth` levels deep (the fields of
+/// a group indented under it): `key` (its label): what it holds; its help; its default.
+pub fn describe(node: Node, depth: usize) -> String {
+    let mut out = String::new();
+    describe_into(node, depth, 0, &mut out, &mut Vec::new());
+    out
+}
+
+fn describe_into(node: Node, depth: usize, indent: usize, out: &mut String, seen: &mut Vec<String>) {
+    let mut node = node;
+    while let Shape::Optional(inner) | Shape::List(inner) | Shape::Map(inner) = node.shape() {
+        node = inner;
+    }
+    let Shape::Struct(fields) = node.shape() else { return };
+    for f in fields {
+        let (site, label) = (f.site(), f.label());
+        let mut line = format!("{}- {}", "  ".repeat(indent), f.key);
+        if label.to_lowercase() != plain_label(f.key).to_lowercase() {
+            line += &format!(" ({label})");
+        }
+        line += &format!(": {}", holds(f.node, &site, f.key));
+        let help = f.node.help();
+        if !help.is_empty() {
+            line += &format!(". {}", help.trim_end_matches('.'));
+        }
+        if let Some(d) = f.node.default().filter(|d| !d.is_null() && **d != Value::Array(Vec::new()) && **d != Value::Object(Default::default()) && **d != Value::String(String::new())) {
+            line += &format!(" (default {d})");
+        }
+        out.push_str(&line);
+        out.push('\n');
+        // The fields of a group, once per type.
+        let mut inner = f.node;
+        while let Shape::Optional(i) | Shape::List(i) | Shape::Map(i) = inner.shape() {
+            inner = i;
+        }
+        let ty = inner.type_name();
+        if indent + 1 < depth && matches!(inner.shape(), Shape::Struct(_)) && !["Trigger", "SpriteRef"].contains(&ty) && !seen.iter().any(|s| s == ty) {
+            if !ty.is_empty() {
+                seen.push(ty.to_string());
+            }
+            describe_into(inner, depth, indent + 1, out, seen);
+        }
+    }
+}
+
+/// The manual's reference chapter (`Documentation/manual/21-field-reference.md`), made from the
+/// schema: every field of every kind of definition, of a placed thing, a zone, a map's settings
+/// and the game's settings, as the forms show it. A test keeps the file the same as this.
+pub fn reference_markdown() -> String {
+    let cell = |s: &str| s.replace('|', "\\|").replace('\n', " ");
+    let mut out = String::from(
+        "# 21. Field reference\n\n\
+         Every field of every kind of definition, of a placed thing, a zone, a map's settings and the game's settings, as the editor's forms show them: \
+         its label, the section of the form it is in, what it holds (with its unit) and what it is for. The other chapters tell how the fields work together; \
+         this one is the list to look a field up in.\n\n\
+         This chapter is made from the editor's field schema, the same one the forms, *Find a setting* and the AI agents' `fields` tool read: \
+         a test fails when the two differ (`RUSTPG2D_BLESS=1 cargo test -p rustpg2d-editor-core reference_chapter` writes it again).\n\n\
+         *(advanced)* fields show with *Show all fields*.\n",
+    );
+    let table = |out: &mut String, node: Node, sections: &[(&str, &str)]| {
+        let Shape::Struct(fields) = node.shape() else { return };
+        out.push_str("\n| Field | Section | Holds | What it is for |\n|---|---|---|---|\n");
+        let mut rows: Vec<(usize, String)> = Vec::new();
+        for f in &fields {
+            let found = sections.iter().enumerate().find_map(|(k, (title, list))| list.split_whitespace().find(|x| x.trim_start_matches('~') == f.key).map(|x| (k, *title, x.starts_with('~'))));
+            let (order, section, advanced) = found.unwrap_or((usize::MAX, "", false));
+            if found.is_some() && section.is_empty() {
+                // (What the Inspector shows itself, above its form.)
+                continue;
+            }
+            let section = if advanced { format!("{section} *(advanced)*") } else { section.to_string() };
+            let mut what = f.node.help();
+            if let Some(d) = f.node.default().filter(|d| !d.is_null() && **d != Value::Array(Vec::new()) && **d != Value::Object(Default::default()) && **d != Value::String(String::new())) {
+                what = format!("{} Default: {d}.", what.trim_end()).trim().to_string();
+            }
+            rows.push((order, format!("| **{}** `{}` | {} | {} | {} |\n", cell(&f.label()), f.key, cell(&section), cell(&holds(f.node, &f.site(), f.key)), cell(&what))));
+        }
+        // (In the form's order: its sections, the fields in each as listed.)
+        rows.sort_by_key(|(order, _)| *order);
+        for (_, r) in rows {
+            out.push_str(&r);
+        }
+    };
+    out.push_str("\n## Definitions\n");
+    let mut kinds: Vec<RefKind> = RefKind::ALL.iter().copied().filter(|k| of_kind(*k).is_some()).collect();
+    kinds.sort_by_key(|k| k.label());
+    for kind in kinds {
+        let node = of_kind(kind).unwrap();
+        out.push_str(&format!("\n### {}\n", crate::words::plural(kind.label())));
+        table(&mut out, node, sections(node.ty));
+    }
+    out.push_str("\n## Placed things\n\nA character, prop or item placed on a map (the map's Inspector); what it has of its own instead of its definition's.\n");
+    table(&mut out, entity(), entity_sections("Character"));
+    out.push_str("\n## Zones\n");
+    table(&mut out, zone(), ZONE_SECTIONS);
+    out.push_str("\n## A map's settings\n");
+    table(&mut out, map_settings(), MAP_SECTIONS);
+    out.push_str("\n## The game's settings\n\nThe pages of the *Game* group of the Project browser, each a section here.\n");
+    let pages: Vec<(&str, &str)> = PAGES.iter().map(|(t, _, f)| (*t, *f)).collect();
+    table(&mut out, project(), &pages);
+    out
+}
 
 /// Calls `f(site, pointer, text)` for every text in `value`, walking it with its schema: the
 /// site is the nearest field's ([`Field::site`]; `#key` after it for a map's key), the pointer
@@ -1670,5 +1978,86 @@ mod tests {
             }
         }
         assert!(problems.is_empty(), "crates/editor-core/src/schema.rs, REFERENCES should have:\n{}", problems.join("\n"));
+    }
+
+    /// Every number field of every schema, by site.
+    fn number_sites() -> BTreeSet<String> {
+        let mut seen = std::collections::BTreeMap::new();
+        fn walk(node: Node<'static>, depth: usize, seen: &mut std::collections::BTreeMap<String, String>) {
+            if depth > 7 {
+                return;
+            }
+            match node.shape() {
+                Shape::Optional(i) | Shape::List(i) | Shape::Map(i) => walk(i, depth + 1, seen),
+                Shape::Fixed(n) => n.into_iter().for_each(|x| walk(x, depth + 1, seen)),
+                Shape::Choice(vs) => vs.into_iter().filter_map(|v| v.data).for_each(|d| walk(d, depth + 1, seen)),
+                Shape::Struct(fields) => {
+                    for f in fields {
+                        let mut inner = f.node;
+                        while let Shape::Optional(i) = inner.shape() {
+                            inner = i;
+                        }
+                        let num = match inner.shape() {
+                            Shape::Int { .. } | Shape::Float => true,
+                            Shape::Fixed(n) => n.iter().all(|x| matches!(x.shape(), Shape::Int { .. } | Shape::Float)),
+                            _ => false,
+                        };
+                        if num && !seen.contains_key(&f.site()) {
+                            seen.insert(f.site(), f.node.help().chars().take(150).collect());
+                        }
+                        if let std::collections::btree_map::Entry::Vacant(e) = seen.entry(format!("#{}", f.site())) {
+                            e.insert(String::new());
+                            walk(f.node, depth + 1, seen);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        for k in RefKind::ALL {
+            if let Some(n) = of_kind(k) {
+                walk(n, 0, &mut seen);
+            }
+        }
+        for n in [project(), entity(), zone(), map_settings(), trigger()] {
+            walk(n, 0, &mut seen);
+        }
+        seen.into_keys().filter(|s| !s.starts_with('#')).collect()
+    }
+
+    #[test]
+    fn reference_chapter_is_the_schema() {
+        // The manual's field reference is made from the schema: the two can't differ.
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Documentation/manual/21-field-reference.md");
+        let made = reference_markdown();
+        if std::env::var_os("RUSTPG2D_BLESS").is_some() {
+            std::fs::write(&path, &made).unwrap();
+        }
+        let file = std::fs::read_to_string(&path).unwrap_or_default();
+        assert!(file == made, "Documentation/manual/21-field-reference.md differs from the field schema: write it again with RUSTPG2D_BLESS=1 cargo test -p rustpg2d-editor-core reference_chapter");
+        for title in ["### Items", "### Props", "## Zones", "## The game's settings", "| **Weight** `weight` | Rules | a number in lb |", "| **Parts** `parts` | Pieces | a list of ids of models |"] {
+            assert!(made.contains(title), "{title}");
+        }
+        // What agents get: every field of a kind with what it holds.
+        let item = describe(of_kind(RefKind::Item).unwrap(), 2);
+        assert!(item.contains("- max_stack (Stack size): a whole number. How many fit in one inventory slot (default 99)"), "{item}");
+        assert!(item.contains("- teaches: the id of a spell"), "{item}");
+        assert!(item.contains("  - damage_type"), "a weapon's fields under it: {item}");
+    }
+
+    #[test]
+    fn units_are_on_number_fields() {
+        let numbers = number_sites();
+        assert!(numbers.len() > 300, "{}", numbers.len());
+        for (site, unit, ..) in UNITS {
+            match site.strip_prefix("*.") {
+                Some(key) => assert!(numbers.iter().any(|s| s.rsplit('.').next() == Some(key)), "UNITS: no number field is called {key}"),
+                None => assert!(numbers.contains(*site), "UNITS: {site} is no number field"),
+            }
+            assert!(unit.is_ascii(), "{unit}: the editor's font draws it");
+        }
+        assert_eq!(unit("StatBlock.speed_ft", "speed_ft"), Some(("ft", Some(0.0), None)));
+        assert_eq!(unit("ScheduleStop.hour", "hour"), Some(("h", Some(0.0), Some(24.0))));
+        assert_eq!(unit("ItemDef.value", "value"), None, "a value in the shop's currency has no unit of its own");
     }
 }

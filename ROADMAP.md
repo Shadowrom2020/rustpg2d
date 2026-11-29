@@ -808,7 +808,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     Not checked: headless on a machine with only a software renderer and without
     `RUSTPG2D_ALLOW_SOFTWARE`, Windows and macOS.
 
-- [~] Part 3: The shell — `feature/studio`
+- [x] Part 3: The shell — `feature/studio`
 
   **Goal.** The window creators work in: one workspace where everything is a tab, with the ways to
   get anywhere and do anything.
@@ -887,10 +887,6 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     while something is unsaved. The project file is also written when the editor ends
     (`on_exit`: before, it was written on a thread a moment after a save, and a quit at once
     could leave only the working copy).
-  Still open: of the home screen pictures of the projects; layouts saved and presets, tearing tabs off into windows, back / forward,
-  favourites, the shortcut sheet with rebinding, the theme (light, UI scale, icons), toasts,
-  the editor's settings, `egui_kittest` tests; of a new game what the 0.35 wizard also
-  asked: the hero's sex, whether players make their own character, the first map's size.
 
   **2026-11-28:** the status line's message is cut short with an ellipsis where its right-hand
   part (saved, the problems' counts, fps) begins, the whole message on hover (seen at 900 x
@@ -983,6 +979,50 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   (`windows::put_at`, `dragref::carry`: part 12, part 6). Eframe still takes no screenshot of such
   a window (the script's `windowshot` uses ImageMagick). By
   hand only: a real mouse, two monitors, Wayland, macOS and Windows.
+
+  **2026-11-29 (the part closed):** the part's old list of what was open, checked against the code:
+  pictures of the projects (`pictures.rs`), layouts with presets (`layout.rs`), tabs torn off
+  (`windows.rs`), back / forward (`nav.rs`), favourites (the browser's *Favourites* group, the
+  Inspector's *Favourite*: `meta.rs`), the shortcut sheet with rebinding (`keys.rs`), the light
+  theme and the size of everything (`prefs.rs`), toasts (`toasts.rs`), the editor's settings
+  (*Edit › Preferences…*, which leads to the agent server's, the Meshy account's and the pack
+  sources' pages) and `egui_kittest` tests were built. Still unbuilt were three things of the
+  Design and the wizard's questions, now built:
+  - **Progress.** *A new game* asks what the 0.35 wizard asked: *Players make their own character*,
+    *The hero* (*Chosen by the player*, *Always male*, *Always female*) and *The first map* (width x
+    height in tiles, 8 to 1024). `editor_core::library::NewGame` carries the form's answers and
+    `Workspace::set_up_new_game` makes them so: the start map resized before the basics paint it,
+    its spawn point in the middle, `CharacterCreation.enabled` and `.sex` set, a female hero with
+    the basics gets the heroine's figure and the name *Heroine* (as the 0.35 wizard did); `Ask::NewProject`
+    and `Leaving::New` carry a `NewGame`. The script's `project new PATH` / `project empty PATH` take
+    `sex:male|female|ask`, `creator:on|off`, `map:WxH` (and `basics:on|off`) anywhere after the word.
+    The home screen's **Learn**: *The Creator's Manual*, *What's new in VERSION*, *The asset library*,
+    and the starter library this editor has (`starter::found`). The status bar names **what runs
+    beside the window** (an export with its step, a pack looked at or installed, art being
+    generated, the project file written), a click shows its page; the status line's `jobs=[…]`.
+  - **Decided while building.** The defaults are what a new game was before these were asked:
+    the basics, no creator, the player choosing the sex (male without the creator; the form says
+    so beside it), 40 x 30 tiles (the 0.35 wizard had the creator on). The wizard's default
+    name, pixel scale and inventory size stay settings pages only. **Icons** of the theme are not
+    built: the editor's controls are words (decided for the whole editor: no icon font). The
+    Design's *saving* setting has nothing to set (saves are asked for with Ctrl+S, unsaved changes
+    are asked about, the project file is packed by itself), and its *samples* on the home screen
+    are the roadmap's *Sample projects*.
+  - **Verify.** `library::tests::a_new_game_is_made_as_asked` (the defaults as before; a female
+    hero on 64 x 48 tiles with the spawn point at 32, 24 and grass to the new edge, the heroine's
+    figure; the creator on in an empty project; 4 x 40 refused; the script's words),
+    `shell::ui_tests::a_new_game_on_the_home_screen_asks_what_the_wizard_asked` (the form's
+    defaults, *Always female*, the creator ticked, the basics unticked, 24 x 16 by the spin
+    buttons, *Make it*'s `NewGame`, the project made so; *Learn*'s three links). In the window:
+    `project new … sex:female creator:off map:64x48` said *the map start 64 x 48 tiles, the hero
+    is always female*, the map's Inspector *64 x 48 tiles*, Play put *Heroine* on grass
+    (`player="Heroine|Female|heroine"`); on the home screen typed and clicked (`clickon Its name`,
+    *Players make their own character*, the width and height typed): *Own game* 30 x 20 with the
+    creator, and Play from the title screen, Enter, showed *Create your character* with *Male* /
+    *Female*; an export's line in the status bar (*Exporting: Linux 0/1*, `jobs=[Exporting:_Linux_0/1]`,
+    gone when done); without a project *The Creator's Manual* and *The asset library* opened the
+    Help and Library tabs. Not tried: a pack job's and an art
+    job's line (the same code; art needs credits).
 
   **Verify.** `egui_kittest`: open the example, open three documents, split, tear one off, restart
   and find the layout again; Ctrl+P and the palette reach a map, an item and a command.
@@ -3919,7 +3959,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
 
   | 0.35 | In the new editor | State |
   |---|---|---|
-  | **Projects**: new (wizard), open file / folder, close, recent, the example copy, project files packed | Home screen, `project …`; the wizard's choices (hero's sex, creator, map size) are settings pages | there |
+  | **Projects**: new (wizard), open file / folder, close, recent, the example copy, project files packed | Home screen, `project …`; the wizard's choices (hero's sex, creator, map size) asked by *A new game* (2026-11-29) and settings pages later | there |
   | Save all, undo / redo (maps and Database apart) | `file.save_all`, one History | there |
   | Unsaved changes asked about (save / discard / stay) when the editor or a project closes | *There are changes that aren't saved* when the window closes, the project is closed, another is opened or made (2026-11-28) | there |
   | Files changed on disk by another program: reload or keep (`watchanswer`) | read again when nothing unsaved is in the way, else a bar asks (*Take the files' version* / *Keep mine*); `watch`. (It did nothing for a map that was open: fixed, 2026-11-28) | there |

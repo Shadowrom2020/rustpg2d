@@ -34,7 +34,12 @@ tabs by the engine itself, so what you see is what players see.
     the example. The Overview's *Another project* opens a different project in the same window.
   - **A new game starts with the basics:** ground to paint, a hero, a few props and items from the
     asset library and grass on its first map, so Play works at once. Untick it on the start
-    screen for an empty project. The game keeps the name you typed.
+    screen for an empty project. The game keeps the name you typed. *A new game* also asks what
+    the 0.35 wizard asked: whether players make their own character, the hero's sex (a female
+    hero is the heroine) and the first map's size (40 x 30 tiles at first). The home screen leads
+    to the manual, what is new and the asset library, and says which starter library the editor has.
+  - **What runs beside the editor** shows in the status bar while it runs (an export, a pack read
+    or installed, art being generated, the project file written); a click shows its page.
   - **Go to anything** (Ctrl+P) and the **command palette** (Ctrl+Shift+P): every menu entry is
     also a command, shown with its shortcut as you have it. The *Map* menu keeps the map's own
     commands (open, new, resize, events graph, close, settings, link) and puts the ones that work

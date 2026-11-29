@@ -50,7 +50,9 @@ into a window of its own: a map on one screen, an item on the other. From top to
   undo](#saving-and-undo)).
 - **The status bar** says what was done last, whether everything is saved, how many errors and
   warnings the last check found (both with a project open; *not checked* before the first check,
-  a button that checks), and the frames a second. A project is checked by itself a moment after
+  a button that checks), and the frames a second. What runs beside the editor shows there in
+  its own colour while it runs (*Exporting: …*, a pack being read or installed, *Generating art*,
+  *Writing the project file*); a click shows its page. A project is checked by itself a moment after
   it opens. A message too long for the bar ends
   in "…"; rest the pointer on it to read all of it.
 
@@ -346,7 +348,9 @@ Exported games never have the console.
 
 Another project is made or opened under **Another project** at the end of the Overview (*Close
 this project* there leads back to the start): *A new game* (its name, where it is kept, with the
-basics from the asset library or empty), *Open a project* by where it is (*Browse…* for a project
+basics from the asset library or empty, whether players make their own character, the hero's
+sex, the first map's size: see [Getting started › A new
+project](01-getting-started.md#a-new-project)), *Open a project* by where it is (*Browse…* for a project
 file, *A folder…* for a project's folder) and the projects worked on lately. Fields that name a
 file (a sheet's picture, a sound, a material's texture, a font) have a *Browse…* button; a file
 from outside the project is copied into the project's `sprites/`, `materials/`, `sounds/` or

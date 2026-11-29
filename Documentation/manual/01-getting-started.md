@@ -71,6 +71,9 @@ Started without a project, the editor shows its home screen (with a project open
 - **The example game** (in a packaged R(ust)PG2D) copies the bundled example game to
   `~/rustpg2d/example_project.r2dproject` (Windows: `%USERPROFILE%\rustpg2d\example_project.r2dproject`)
   and opens it. Your copy is yours to change; choosing it again later opens it.
+- **Learn** leads to *The Creator's Manual* and *What's new* in this version (both in the Help
+  tab) and to *The asset library* (the Library tab), and says which starter library this editor
+  has. The guided tours want a project: the Overview offers them.
 
 You can also start the editor with a project file (or folder) as its argument.
 
@@ -138,11 +141,13 @@ structures in your own games.
 | **Its name** | The game's name, shown in its window title. The project file's name follows it (e.g. `knight-tales.r2dproject`). |
 | **Kept in** | The project file to make, with its whole path: `~/rustpg2d/<its name>.r2dproject` at first, following the name until you type another place. *Browse…* picks the folder and the file's name. |
 | **Start with the basics from the asset library** | Ground to paint with (grass, meadow, dirt, sand, water, cobblestone, flagstones, wooden floor), the *Forest* and *Rocks* scatter sets, a stone wall and a wooden fence, a hero who is the player's character, a few items (a coin, an apple, a potion, a sword, a key) and props (a chest, a sign, a barrel, a well, a boulder), and grass on the first map. Unticked, the project starts empty. |
+| **Players make their own character** | Ticked, a new game starts in the character creator (name, look, race, class, abilities). Off at first: the game starts with the hero as you made it. |
+| **The hero** | *Chosen by the player* (in the creator; without it the hero is male), *Always male* or *Always female*. A female hero made with the basics has the heroine's figure and is called *Heroine*. |
+| **The first map** | Its size in tiles, across and down: 40 x 30 at first, 8 to 1024 each way. The hero starts in its middle. |
 
-**Make it** makes the project and opens it, ready to play with **F5**: a hero on grass. What
-else a game is (the player character's sex, whether players create their character, the pixel
-scale, the inventory's size, the first map's size) are settings you change when you like: the
-*Game* and *Hero & party* pages, and the map's *Size* in its Inspector.
+**Make it** makes the project and opens it, ready to play with **F5**: a hero on grass. All of
+these can be changed later, with the rest of what a game is (the pixel scale, the inventory's
+size): the *Game* and *Hero & party* pages, and the map's *Size* in its Inspector.
 
 ## Your first ten minutes
 

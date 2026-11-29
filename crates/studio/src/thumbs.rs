@@ -260,6 +260,8 @@ pub struct Pics<'a> {
     pub thumbs: &'a mut Thumbs,
     pub ws: &'a Workspace,
     pub rs: &'a RenderState,
+    /// The asset library's pictures, for the pickers' *From library…* (`None`: names only).
+    pub lib: Option<&'a mut crate::librarypage::LibPictures>,
 }
 
 impl crate::form::Pictures for Pics<'_> {
@@ -273,6 +275,10 @@ impl crate::form::Pictures for Pics<'_> {
 
     fn frames(&self, sheet: &str) -> Option<SheetFrames> {
         self.thumbs.frames(self.ws, sheet)
+    }
+
+    fn library(&mut self, kind: RefKind, id: &str) -> Option<Thumb> {
+        self.lib.as_mut()?.of(self.ws, self.rs, kind, id)
     }
 }
 

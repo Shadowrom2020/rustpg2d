@@ -2905,7 +2905,7 @@ impl Shell {
             let l = look.as_mut().filter(|l| l.kind == kind && l.id == id)?;
             l.thumbs.of(&l.ws, rs?, kind, id)
         };
-        let mut pics = rs.map(|rs| crate::thumbs::Pics { thumbs: &mut self.thumbs, ws: &self.ws, rs });
+        let mut pics = rs.map(|rs| crate::thumbs::Pics { thumbs: &mut self.thumbs, ws: &self.ws, rs, lib: None });
         let pictures = pics.as_mut().map(|p| p as &mut dyn crate::form::Pictures);
         let lib = &self.ws.lib;
         let library = |kind: RefKind| lib.lib.as_ref().map_or(Vec::new(), |l| editor_core::defs::list(&l.db, kind));
@@ -4484,13 +4484,20 @@ impl Viewer<'_> {
         crate::form::library_of(self.ws.lib.lib.as_ref());
         // The form shows what was typed last, also while that isn't a valid definition yet.
         let mut value = self.forms.get(&key).map_or_else(|| saved.clone(), |(v, _)| v.clone());
-        let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs });
+        let pass = ui.ctx().cumulative_pass_nr();
+        let lib = self.rs.and_then(|rs| self.library.form_pictures(self.ws, rs, pass));
+        let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs, lib });
         let pictures = pics.as_mut().map(|p| p as &mut dyn crate::form::Pictures);
         let mut cx = crate::form::Cx { lists: self.lists, maps: &self.ws.maps, show_all: *self.show_all, compact: false, pictures, refs: Some(&self.ws.refs), asks: Vec::new(), said: Default::default() };
+        // (A tab narrower than a form's labels and fields: its rows shrink to it, as the
+        // Inspector's do, rather than run off its right edge.)
+        let was_narrow = crate::form::is_narrow(ui.ctx());
+        crate::form::set_narrow(ui.ctx(), was_narrow || ui.available_width() < crate::form::NARROW_BELOW);
         let changed = match editor_core::schema::of_kind(kind) {
             Some(node) => crate::form::definition_ui(ui, &mut cx, node, &mut value),
             None => crate::form::value_ui(ui, kind.label(), &mut value),
         };
+        crate::form::set_narrow(ui.ctx(), was_narrow);
         crate::form::set_problems(Vec::new());
         let said = std::mem::take(&mut cx.said);
         for ask in cx.asks {
@@ -4629,7 +4636,9 @@ impl Viewer<'_> {
             crate::gamepages::factions(ui, self.ws);
         }
         let mut value = self.ws.config_value();
-        let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs });
+        let pass = ui.ctx().cumulative_pass_nr();
+        let lib = self.rs.and_then(|rs| self.library.form_pictures(self.ws, rs, pass));
+        let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs, lib });
         let pictures = pics.as_mut().map(|p| p as &mut dyn crate::form::Pictures);
         let mut cx = crate::form::Cx { lists: self.lists, maps: &self.ws.maps, show_all: *self.show_all, compact: false, pictures, refs: Some(&self.ws.refs), asks: Vec::new(), said: Default::default() };
         let changed = crate::form::page_ui(ui, &mut cx, editor_core::schema::project(), &mut value, fields);
@@ -5074,7 +5083,7 @@ impl Viewer<'_> {
             ui.separator();
             let height = (ui.available_height() - 4.0).max(row_height * 6.0);
             egui::ScrollArea::vertical().id_salt("rows").max_height(height).auto_shrink([false, false]).show_rows(ui, row_height, order.len(), |ui, range| {
-                let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs });
+                let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs, lib: None });
                 let pictures_for = pics.as_mut().map(|p| p as &mut dyn crate::form::Pictures);
                 let mut cx = crate::form::Cx { lists: self.lists, maps: &self.ws.maps, show_all: true, compact: true, pictures: pictures_for, refs: Some(&self.ws.refs), asks: Vec::new(), said: Default::default() };
                 for id in &order[range] {
@@ -5285,7 +5294,7 @@ impl Viewer<'_> {
         // (Changed on a copy: the form's helpers read the project while the timeline is shown.)
         let mut def = self.ws.project.db.cutscenes[pos].clone();
         let tl = self.timelines.entry(id.to_string()).or_default();
-        let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs });
+        let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs, lib: None });
         let pictures = pics.as_mut().map(|p| p as &mut dyn crate::form::Pictures);
         let mut cx = crate::form::Cx { lists: self.lists, maps: &self.ws.maps, show_all: *self.show_all, compact: false, pictures, refs: Some(&self.ws.refs), asks: Vec::new(), said: Default::default() };
         let (changed, ask) = tl.show(ui, &mut cx, &mut def, &self.ws.refs.targets);

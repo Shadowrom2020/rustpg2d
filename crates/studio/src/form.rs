@@ -280,6 +280,10 @@ pub trait Pictures {
     fn sprite(&mut self, sprite: &rustpg2d_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb>;
     fn of(&mut self, kind: RefKind, id: &str) -> Option<crate::thumbs::Thumb>;
     fn frames(&self, sheet: &str) -> Option<crate::thumbs::SheetFrames>;
+    /// The picture of the asset library's `kind` `id` (the pickers' *From library…*).
+    fn library(&mut self, _kind: RefKind, _id: &str) -> Option<crate::thumbs::Thumb> {
+        None
+    }
 }
 
 /// What a form needs from around it.
@@ -504,8 +508,16 @@ pub fn set_narrow(ctx: &egui::Context, narrow: bool) {
 }
 
 fn narrow(ui: &egui::Ui) -> bool {
-    ui.data(|d| d.get_temp(egui::Id::unique("narrow forms"))).unwrap_or(false)
+    is_narrow(ui.ctx())
 }
+
+/// Whether forms are drawn narrow now ([`set_narrow`]).
+pub fn is_narrow(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp(egui::Id::unique("narrow forms"))).unwrap_or(false)
+}
+
+/// A definition's tab narrower than this draws its form narrow.
+pub const NARROW_BELOW: f32 = 640.0;
 
 fn label_width(ui: &egui::Ui) -> f32 {
     if narrow(ui) {
@@ -742,7 +754,7 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles:
                 ui.data_mut(|d| d.insert_temp(fid.with(("lib", kind.name())), !opened));
             }
             if opened {
-                library_hits(ui, *kind, offered, &f, &mut pick);
+                library_hits(ui, &mut cx.pictures, *kind, offered, &f, &mut pick);
                 ui.separator();
             }
         }
@@ -805,7 +817,7 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles:
         // (Typed: what the library has that fits, after the project's own.)
         for (kind, offered) in &library {
             if !f.is_empty() && !ui.data(|d| d.get_temp::<bool>(fid.with(("lib", kind.name())))).unwrap_or(false) {
-                library_hits(ui, *kind, offered, &f, &mut pick);
+                library_hits(ui, &mut cx.pictures, *kind, offered, &f, &mut pick);
             }
         }
         if let Some(id) = pick {
@@ -834,8 +846,9 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles:
     changed
 }
 
-/// The library's assets of `kind` that fit what is typed, to pick (one picked is brought in).
-fn library_hits(ui: &mut egui::Ui, kind: RefKind, offered: &[(String, String)], f: &str, pick: &mut Option<String>) {
+/// The library's assets of `kind` that fit what is typed, to pick (one picked is brought in),
+/// with their pictures as the Library tab shows them (asked for only while on screen).
+fn library_hits(ui: &mut egui::Ui, pictures: &mut Option<&mut dyn Pictures>, kind: RefKind, offered: &[(String, String)], f: &str, pick: &mut Option<String>) {
     let hits: Vec<&(String, String)> = offered.iter().filter(|(id, name)| f.is_empty() || id.to_lowercase().contains(f) || name.to_lowercase().contains(f)).collect();
     if hits.is_empty() {
         return;
@@ -843,7 +856,16 @@ fn library_hits(ui: &mut egui::Ui, kind: RefKind, offered: &[(String, String)], 
     ui.weak(format!("In the asset library ({})", hits.len()));
     for (id, n) in hits.iter().take(MAX_PICKS) {
         let label = if n == id || n.is_empty() { format!("{id}  (library)") } else { format!("{n}  ({id}, library)") };
-        if ui.selectable_label(false, label).clicked() {
+        let clicked = if crate::thumbs::has_pictures(kind) && pictures.is_some() {
+            ui.horizontal(|ui| {
+                crate::thumbs::boxed(ui, 20.0, || pictures.as_mut().and_then(|p| p.library(kind, id)));
+                ui.selectable_label(false, label).clicked()
+            })
+            .inner
+        } else {
+            ui.selectable_label(false, label).clicked()
+        };
+        if clicked {
             *pick = Some(id.clone());
             ask_extra(Extra::Bring(kind, id.clone()));
         }
@@ -2281,6 +2303,54 @@ mod ui_tests {
         h.run();
         assert_eq!(h.state().0["teaches"], "fire-bolt");
         assert_eq!(take_extra(), [Extra::Bring(RefKind::Spell, "fire-bolt".into())]);
+        set_library(None);
+    }
+
+    /// Pictures that say which library assets were asked for.
+    struct LibAsked(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+
+    impl Pictures for LibAsked {
+        fn sprite(&mut self, _: &rustpg2d_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb> {
+            None
+        }
+        fn of(&mut self, _: RefKind, _: &str) -> Option<crate::thumbs::Thumb> {
+            None
+        }
+        fn frames(&self, _: &str) -> Option<crate::thumbs::SheetFrames> {
+            None
+        }
+        fn library(&mut self, _: RefKind, id: &str) -> Option<crate::thumbs::Thumb> {
+            self.0.borrow_mut().push(id.to_string());
+            Some(crate::thumbs::Thumb { texture: egui::TextureId::Managed(0), uv: egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(0.01, 0.01)), size: egui::vec2(8.0, 8.0) })
+        }
+    }
+
+    #[test]
+    fn a_pickers_library_list_shows_the_librarys_pictures_of_what_is_on_screen() {
+        // Many spells in the library: the open list asks for the pictures of the rows it shows.
+        let spells: Vec<(String, String)> = (0..120).map(|k| (format!("spell-{k:03}"), format!("Spell {k:03}"))).collect();
+        set_library(Some(std::rc::Rc::new(vec![(RefKind::Spell, spells)])));
+        let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let lists: Vec<(RefKind, Vec<(String, String)>)> = vec![(RefKind::Spell, Vec::new())];
+        let seen = asked.clone();
+        let mut h = Harness::builder().with_size(egui::vec2(1000.0, 900.0)).build_ui_state(
+            move |ui, value: &mut Value| {
+                let mut pics = LibAsked(seen.clone());
+                let mut cx = Cx { lists: &lists, maps: &[], show_all: false, compact: false, pictures: Some(&mut pics), refs: None, asks: Vec::new(), said: Default::default() };
+                definition_ui(ui, &mut cx, schema::of_kind(RefKind::Item).unwrap(), value);
+            },
+            serde_json::json!({"id": "scroll", "name": "Scroll"}),
+        );
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Teaches").click();
+        h.run();
+        assert!(asked.borrow().is_empty(), "nothing asked for before the library's list opens");
+        h.get_by_label("From library: spells").click();
+        h.run();
+        h.run();
+        let got = asked.borrow().clone();
+        assert!(got.contains(&"spell-000".to_string()), "the first rows have their pictures: {got:?}");
+        assert!(!got.contains(&"spell-099".to_string()), "rows scrolled out of the list aren't drawn: {got:?}");
         set_library(None);
     }
 

@@ -74,6 +74,9 @@ pub struct LibPictures {
     /// Looks made this frame, and the frame.
     made: u32,
     frame: u64,
+    /// The window's pass the frame was begun in: the Library tab and the forms' pickers draw from
+    /// the same pictures, begun once a pass.
+    pass: u64,
     pub sound: crate::artshop::SoundStage,
 }
 
@@ -83,10 +86,14 @@ const KEEP_LOOK: u64 = 900;
 impl LibPictures {
     fn new(ws: &mut Workspace) -> Option<LibPictures> {
         let lib = ws.library_pictures()?;
-        Some(LibPictures { ws: Box::new(lib), thumbs: Default::default(), looks: HashMap::new(), made: 0, frame: 0, sound: Default::default() })
+        Some(LibPictures { ws: Box::new(lib), thumbs: Default::default(), looks: HashMap::new(), made: 0, frame: 0, pass: u64::MAX, sound: Default::default() })
     }
 
-    fn begin_frame(&mut self, rs: &RenderState) {
+    fn begin_frame(&mut self, rs: &RenderState, pass: u64) {
+        if self.pass == pass {
+            return;
+        }
+        self.pass = pass;
         self.frame += 1;
         self.made = 0;
         self.thumbs.begin_frame(&self.ws, rs);
@@ -113,14 +120,15 @@ impl LibPictures {
 
     /// The small workspace a figure or a structure is drawn from (made when first asked for, one
     /// a frame).
-    fn look(&mut self, main: &mut Workspace, kind: RefKind, id: &str) -> Option<&mut (Box<Workspace>, crate::thumbs::Thumbs, u64)> {
+    fn look(&mut self, main: &Workspace, kind: RefKind, id: &str) -> Option<&mut (Box<Workspace>, crate::thumbs::Thumbs, u64)> {
         let key = (kind, id.to_string());
         if !self.looks.contains_key(&key) {
             if self.made > 0 {
                 return None;
             }
             self.made += 1;
-            let look = main.library_look(kind, id)?;
+            // (The library is read: these pictures were made from it.)
+            let look = main.library_look_of(kind, id)?;
             self.looks.insert(key.clone(), (Box::new(look), Default::default(), self.frame));
         }
         let l = self.looks.get_mut(&key)?;
@@ -129,7 +137,7 @@ impl LibPictures {
     }
 
     /// The picture of an asset of the library (`None`: none, or not made yet).
-    fn of(&mut self, main: &mut Workspace, rs: &RenderState, kind: RefKind, id: &str) -> Option<crate::thumbs::Thumb> {
+    pub fn of(&mut self, main: &Workspace, rs: &RenderState, kind: RefKind, id: &str) -> Option<crate::thumbs::Thumb> {
         if !crate::thumbs::has_pictures(kind) {
             return None;
         }
@@ -143,7 +151,7 @@ impl LibPictures {
     }
 
     /// The large picture: a figure turns (a facing a second, idling), anything else as in the list.
-    fn large(&mut self, main: &mut Workspace, rs: &RenderState, kind: RefKind, id: &str, time: f32) -> Option<crate::thumbs::Thumb> {
+    fn large(&mut self, main: &Workspace, rs: &RenderState, kind: RefKind, id: &str, time: f32) -> Option<crate::thumbs::Thumb> {
         use rustpg2d_engine::entity::Facing;
         if !matches!(kind, RefKind::Character | RefKind::Model | RefKind::Race) {
             return self.of(main, rs, kind, id);
@@ -393,8 +401,9 @@ impl LibraryPage {
             });
         }
         let rows = self.rows(&list, ws);
+        let pass = ui.ctx().cumulative_pass_nr();
         if let (Some(rs), Some(p)) = (rs, self.pictures(ws)) {
-            p.begin_frame(rs);
+            p.begin_frame(rs, pass);
         }
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             if rows.is_empty() {
@@ -560,6 +569,14 @@ impl LibraryPage {
             self.pics = LibPictures::new(ws);
         }
         self.pics.as_mut()
+    }
+
+    /// The library's pictures for the forms' pickers (*From library…*): the Library tab's own,
+    /// begun once in the window's pass `pass` (`None`: no library).
+    pub fn form_pictures(&mut self, ws: &mut Workspace, rs: &RenderState, pass: u64) -> Option<&mut LibPictures> {
+        let p = self.pictures(ws)?;
+        p.begin_frame(rs, pass);
+        Some(p)
     }
 
     /// A box of `side` points with the asset's picture (asked for only while it is on screen),

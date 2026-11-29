@@ -363,20 +363,8 @@ impl CharStage {
         let mut go = None;
         egui::CollapsingHeader::new("The whole character").id_salt(("character doc", id)).default_open(true).show(ui, |ui| {
             ui.weak("What it is besides its look. Its own settings are in the form's sections below (Rules, Talk, Shop, Loot); what a placed one has of its own (its events, its day) is changed on its map.");
-            ui.horizontal_wrapped(|ui| {
-                let section = |ui: &mut egui::Ui, title: &str, lines: &[String], none: &str| {
-                    egui::Frame::group(ui.style()).show(ui, |ui| {
-                        ui.set_width(250.0);
-                        ui.label(egui::RichText::new(title).strong());
-                        if lines.is_empty() {
-                            ui.weak(none);
-                        }
-                        for l in lines {
-                            ui.label(l);
-                        }
-                    });
-                };
-                section(ui, "Rules", &d.rules, "");
+            {
+                let mut cards: Vec<(&str, Vec<String>, &str)> = vec![("Rules", d.rules.clone(), "")];
                 let day: Vec<String> = d
                     .placed
                     .iter()
@@ -395,11 +383,12 @@ impl CharStage {
                         format!("{} on {}: {}", if p.name.is_empty() { "The one" } else { p.name.as_str() }, p.map, what.join(", "))
                     })
                     .collect();
-                section(ui, "Day", &day, "Stands where it is placed: a placed one's schedule or route is given on its map (Outliner, Inspector, Add stops on the map).");
-                section(ui, "Talk", &d.talk, "No events of its own: a placed one's are on its map.");
-                section(ui, "Shop", &d.shop, "Sells nothing (Shop, in the form below).");
-                section(ui, "Loot", &d.loot, "Drops nothing of its own (Loot, in the form below).");
-            });
+                cards.push(("Day", day, "Stands where it is placed: a placed one's schedule or route is given on its map (Outliner, Inspector, Add stops on the map)."));
+                cards.push(("Talk", d.talk.clone(), "No events of its own: a placed one's are on its map."));
+                cards.push(("Shop", d.shop.clone(), "Sells nothing (Shop, in the form below)."));
+                cards.push(("Loot", d.loot.clone(), "Drops nothing of its own (Loot, in the form below)."));
+                cards_in_rows(ui, &cards);
+            }
             ui.label(egui::RichText::new(format!("Where it stands ({})", d.placed.len())).strong());
             if d.placed.is_empty() {
                 ui.weak("Not placed on any map yet: the Place tool puts it on one.");
@@ -656,6 +645,37 @@ impl CharStage {
     }
 }
 
+/// The whole character's cards (title, lines, what an empty one says) in rows as wide as the
+/// tab: as many as fit side by side, one under the other when the tab is narrow. egui's wrapping
+/// layout can't wrap a frame (its size is known only after it is drawn), so the rows are counted here.
+pub fn cards_in_rows(ui: &mut egui::Ui, cards: &[(&str, Vec<String>, &str)]) {
+    const CARD: f32 = 250.0;
+    let frame = egui::Frame::group(ui.style());
+    let edge = frame.total_margin().sum().x;
+    let gap = ui.spacing().item_spacing.x;
+    let avail = ui.available_width().max(60.0);
+    let across = (((avail + gap) / (CARD + edge + gap)).floor() as usize).max(1);
+    let width = if across == 1 { (avail - edge).min(CARD).max(40.0) } else { CARD };
+    for row in cards.chunks(across) {
+        ui.horizontal_top(|ui| {
+            for (title, lines, none) in row {
+                frame.show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(width);
+                        ui.label(egui::RichText::new(*title).strong());
+                        if lines.is_empty() && !none.is_empty() {
+                            ui.weak(*none);
+                        }
+                        for l in lines {
+                            ui.add(egui::Label::new(l.as_str()).wrap());
+                        }
+                    });
+                });
+            }
+        });
+    }
+}
+
 #[cfg(test)]
 mod ui_tests {
     use super::*;
@@ -722,6 +742,27 @@ mod ui_tests {
         assert_eq!(s.ws.timeline.done.last().map(|c| c.label.as_str()), Some("Change the look of Town Guard"));
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_whole_characters_cards_keep_to_the_tabs_width() {
+        let cards: Vec<(&str, Vec<String>, &str)> = ["Rules", "Day", "Talk", "Shop", "Loot"].iter().map(|t| (*t, vec![format!("{t}: a line long enough to need wrapping in a narrow card")], "")).collect();
+        for width in [1000.0, 620.0, 300.0] {
+            let cards = cards.clone();
+            let mut h = Harness::builder().with_size(egui::vec2(width, 900.0)).build_ui(move |ui| cards_in_rows(ui, &cards));
+            h.run();
+            let mut tops = Vec::new();
+            for t in ["Rules", "Day", "Talk", "Shop", "Loot"] {
+                let r = h.get_by_label(t).rect();
+                assert!(r.right() <= width, "{t} at {r:?} in a tab {width} wide");
+                tops.push(r.top());
+            }
+            let rows = { let mut t = tops.clone(); t.dedup_by(|a, b| (*a - *b).abs() < 1.0); t.len() };
+            assert!(rows > 1, "five cards of 250 never fit in one row of {width}");
+            if width < 400.0 {
+                assert_eq!(rows, 5, "one under the other when narrow");
+            }
+        }
     }
 
     #[test]

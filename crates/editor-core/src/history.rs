@@ -436,6 +436,7 @@ impl Workspace {
         self.db_hist.rebase(&self.project.db, &self.project.config);
         self.defs_dirty = self.defs_saved.0 != self.project.db || self.defs_saved.1 != self.project.config;
         self.sync_buildings();
+        self.sync_models();
         self.refresh_refs();
         self.set_status(msg);
     }

@@ -192,6 +192,30 @@ impl Workspace {
         self.assets.models.info(&rig.template).map(|i| i.bones).unwrap_or_default()
     }
 
+    /// Model `id` is shown `height` world pixels tall (its `height`: a figure's standing height,
+    /// a prop's model as high as that; every prop and character showing it changes with it),
+    /// 4 to 1024. The loaded model takes it at once, no files read. One step (`Ok(false)`: it
+    /// was that tall already).
+    pub fn model_height(&mut self, id: &str, height: f32) -> Result<bool, String> {
+        if !height.is_finite() || !(4.0..=1024.0).contains(&height) {
+            return Err(format!("a model is 4 to 1024 pixels tall, not {height}"));
+        }
+        let name = self.project.db.model(id).ok_or_else(|| format!("there is no model \"{id}\""))?.label().to_string();
+        self.change_model(id, &format!("{name}: its size"), |d, _| d.height = height)
+    }
+
+    /// The loaded models follow their definitions after an undo or a redo (a height, joints,
+    /// clips changed and taken back): what changed is taken without reading files.
+    pub(crate) fn sync_models(&mut self) {
+        for d in &self.project.db.models {
+            let Some(was) = self.assets.models.def(&d.id).cloned() else { continue };
+            self.assets.models.set_def(d);
+            if self.assets.models.def(&d.id) != Some(&was) {
+                self.stale = true;
+            }
+        }
+    }
+
     /// Joint `joint` of model `id`'s rig template moved by `offset` (x right, y up, z front; in
     /// parts of the model's height) from where the fit puts it; `None` or no move = where the
     /// fit puts it again. One step; the model is fitted again at once.

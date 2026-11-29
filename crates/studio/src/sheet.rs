@@ -670,7 +670,7 @@ fn handle(ui: &egui::Ui, r: &egui::Response, kind: Kind, at: &At, k: usize, list
         let y = if below { r.rect.bottom() } else { r.rect.top() };
         ui.painter().hline(r.rect.x_range(), y, egui::Stroke::new(2.0, ui.visuals().selection.stroke.color));
     }
-    if let Some(d) = r.dnd_release_payload::<RowDrag>().filter(|d| fits(d)) {
+    if let Some(d) = crate::dragref::released::<RowDrag>(r, |d| fits(d)) {
         *op = drop_rows(ui.ctx(), &d, at, k);
     }
     r.context_menu(|ui| {
@@ -988,7 +988,7 @@ fn add_menu(ui: &mut egui::Ui, inner: Node, site: &str, kind: Kind, speaker: Opt
     if let Some(_d) = r.dnd_hover_payload::<RowDrag>().filter(|d| fits(d)) {
         ui.painter().hline(r.rect.x_range(), r.rect.top(), egui::Stroke::new(2.0, ui.visuals().selection.stroke.color));
     }
-    if let Some(d) = r.dnd_release_payload::<RowDrag>().filter(|d| fits(d) && !(d.list == at.path && d.rows.iter().all(|k| *k + 1 >= list.len()) && d.rows.len() == 1)) {
+    if let Some(d) = crate::dragref::released::<RowDrag>(&r, |d| fits(d) && !(d.list == at.path && d.rows.iter().all(|k| *k + 1 >= list.len()) && d.rows.len() == 1)) {
         dropped = drop_rows(ui.ctx(), &d, at, list.len());
     }
     (row.inner.or_else(|| pick.map(|p| vec![p])), dropped)

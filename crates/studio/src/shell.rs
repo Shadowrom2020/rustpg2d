@@ -3868,7 +3868,7 @@ impl Viewer<'_> {
         if zone.dnd_hover_payload::<crate::librarypage::FromLibrary>().is_some() {
             ui.painter().rect_stroke(zone.rect.shrink(2.0), 4.0, egui::Stroke::new(2.0, crate::prefs::ok_color(ui)), egui::StrokeKind::Inside);
         }
-        let Some(d) = zone.dnd_release_payload::<crate::librarypage::FromLibrary>() else { return };
+        let Some(d) = crate::dragref::released::<crate::librarypage::FromLibrary>(&zone, |_| true) else { return };
         match self.ws.bring_from_library(d.0, &d.1, &format!("Add {} from the library", d.1)) {
             Ok(true) => {
                 let said = format!("Added the {} {} from the library, with what it needs", lower(d.0.label()), d.1);

@@ -10,6 +10,18 @@ use rustpg2d_engine::refactor::RefKind;
 /// What is dragged: an asset of the project.
 pub type Payload = (RefKind, String);
 
+/// What is let go on `r` when it is a `T` that `accept` takes; anything else is left for
+/// whatever else is under the pointer. (egui's `dnd_release_payload` takes the payload whatever
+/// its type, so a drop zone asking for another type would eat the drop.)
+pub fn released<T: std::any::Any + Send + Sync>(r: &egui::Response, accept: impl Fn(&T) -> bool) -> Option<std::sync::Arc<T>> {
+    let fits = egui::DragAndDrop::payload::<T>(&r.ctx).is_some_and(|p| accept(&p));
+    if fits {
+        r.dnd_release_payload::<T>()
+    } else {
+        None
+    }
+}
+
 /// Whether a field naming `kinds` takes an asset of `kind`.
 pub fn fits(kinds: &[RefKind], kind: RefKind) -> bool {
     kinds.contains(&kind)
@@ -46,7 +58,7 @@ pub fn onto(ui: &egui::Ui, r: &egui::Response, kinds: &[RefKind]) -> Option<Stri
             }
         }
     }
-    let dropped = r.dnd_release_payload::<Payload>()?;
+    let dropped = released::<Payload>(r, |_| true)?;
     if fits(kinds, dropped.0) {
         Some(dropped.1.clone())
     } else {
@@ -58,6 +70,53 @@ pub fn onto(ui: &egui::Ui, r: &egui::Response, kinds: &[RefKind]) -> Option<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A drop zone asking for another type leaves the drop for the one under it that takes it.
+    #[test]
+    fn a_drop_of_another_type_is_left_for_the_zone_that_takes_it() {
+        use egui_kittest::Harness;
+        #[derive(Default)]
+        struct Got {
+            folder: usize,
+            asset: Option<String>,
+            /// Let go here and still carried after both zones looked.
+            left: bool,
+        }
+        struct Folder;
+        let mut h = Harness::builder().with_size(egui::vec2(300.0, 200.0)).build_ui_state(
+            |ui, got: &mut Got| {
+                let (_, r) = ui.allocate_exact_size(egui::vec2(200.0, 100.0), egui::Sense::hover());
+                // (A zone that takes folders, drawn first, then one that takes assets.)
+                if released::<Folder>(&r, |_| true).is_some() {
+                    got.folder += 1;
+                }
+                if let Some(p) = released::<Payload>(&r, |p| p.0 == RefKind::Item) {
+                    got.asset = Some(p.1.clone());
+                }
+                if ui.input(|i| i.pointer.any_released()) {
+                    got.left = egui::DragAndDrop::has_payload_of_type::<Payload>(ui.ctx());
+                }
+            },
+            Got::default(),
+        );
+        h.run();
+        let at = egui::pos2(50.0, 40.0);
+        egui::DragAndDrop::set_payload(&h.ctx, (RefKind::Item, "bread".to_string()));
+        h.event(egui::Event::PointerMoved(at));
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+        h.run();
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+        h.run();
+        assert_eq!((h.state().folder, h.state().asset.as_deref()), (0, Some("bread")));
+        // One the zone doesn't accept stays where it was.
+        egui::DragAndDrop::set_payload(&h.ctx, (RefKind::Sound, "bell".to_string()));
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+        h.run();
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+        h.run();
+        assert!(h.state().left, "not taken");
+        assert_eq!(h.state().asset.as_deref(), Some("bread"));
+    }
 
     #[test]
     fn a_field_takes_its_kind_and_says_why_not_another() {

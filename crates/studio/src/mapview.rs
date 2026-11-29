@@ -2148,8 +2148,10 @@ impl MapView {
         let add = mods.shift || mods.command;
         // A definition dragged out of the Project browser is put down where it is let go; an
         // asset of the Library tab comes into the project first (with what it needs), the same step.
-        let from_library = resp.dnd_release_payload::<crate::librarypage::FromLibrary>().map(|d| (d.0, d.1.clone()));
-        if let Some(dropped) = resp.dnd_release_payload::<(RefKind, String)>().map(|d| (d.0, d.1.clone())).or(from_library.clone()) {
+        // (Only what a map takes: anything else let go here, a folder or an event's row, is left alone.)
+        let from_library = crate::dragref::released::<crate::librarypage::FromLibrary>(resp, |_| true).map(|d| (d.0, d.1.clone()));
+        let from_project = || crate::dragref::released::<crate::dragref::Payload>(resp, |_| true).map(|d| (d.0, d.1.clone()));
+        if let Some(dropped) = from_library.clone().or_else(from_project) {
             p.ws.open_map(name);
             if from_library.is_some() {
                 if !editor_core::library::placeable(dropped.0) {

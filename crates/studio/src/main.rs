@@ -884,11 +884,24 @@ impl eframe::App for Studio {
 
 /// `--headless PROJECT [--mcp PORT]`: the editor without a window. The project is opened and the
 /// agent server answers until the process is stopped (or for `--seconds N`): agents and scripts
-/// work on a project where there is no display. No textures are loaded and nothing is drawn, so
-/// screenshots and thumbnails aren't available; play-tests start the game as usual.
+/// work on a project where there is no display. With a graphics device (one without a window;
+/// a software renderer only with `RUSTPG2D_ALLOW_SOFTWARE=1`) textures and models are loaded
+/// and map pictures, model sheets and checks are drawn off screen as in the window; without one
+/// they say so. Play-tests start the game as usual.
 fn headless(project: PathBuf, port: u16, seconds: Option<f64>) -> std::process::ExitCode {
     use editor_core::{Gpu, Workspace};
-    let mut ws = match Workspace::open_path(project.clone(), Gpu::No) {
+    // (The size of the screen is no matter: map pictures are drawn into pictures of their own.)
+    let gpu = match gfx::init_headless(64, 64) {
+        Ok(()) => {
+            eprintln!("[studio] pictures: drawn without a window, on a graphics device of their own");
+            Gpu::Yes
+        }
+        Err(e) => {
+            eprintln!("[studio] pictures: none ({e}); map pictures, model sheets and checks need a graphics device");
+            Gpu::No
+        }
+    };
+    let mut ws = match Workspace::open_path(project.clone(), gpu) {
         Ok(ws) => ws,
         Err(e) => {
             eprintln!("[studio] {}", editor_core::project_file::creator_words(&format!("{}: {e:#}", project.display())));
@@ -905,7 +918,17 @@ fn headless(project: PathBuf, port: u16, seconds: Option<f64>) -> std::process::
     let mut last_tick = 0.0;
     while seconds.is_none_or(|s| started.elapsed().as_secs_f64() < s) {
         ws.mcp_drain();
-        ws.mcp_answer_shots(None);
+        if ws.gpu == Gpu::Yes && !ws.mcp.shots.is_empty() {
+            // Pictures of maps drawn off screen as the window's map view draws them.
+            gfx::begin_frame();
+            ws.mcp_answer_shots(Some(&mut |ws, spec| match spec.rect {
+                None => Err("this editor runs without a window (--headless), so there is no window to take a picture of".into()),
+                Some(_) => mapview::MapView::shot(ws, spec),
+            }));
+            gfx::end_frame();
+        } else {
+            ws.mcp_answer_shots(None);
+        }
         // (No tabs to follow what was renamed or deleted.)
         ws.gone.clear();
         let now = started.elapsed().as_secs_f64();

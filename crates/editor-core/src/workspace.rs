@@ -157,6 +157,8 @@ pub struct Workspace {
     /// What the status line offers beside its message (a button), with the message's time: it
     /// goes with the message ([`Workspace::status_offer`]).
     pub offer: Option<(crate::mapedit::Offer, f64)>,
+    /// What the commands `map.copy` / `map.cut` copied, for `map.paste`.
+    pub clip: Option<crate::mapedit::Clip>,
 }
 
 /// Empty assets: no textures.
@@ -181,7 +183,7 @@ impl Workspace {
         let maps = if project_open { project.list_maps() } else { Vec::new() };
         let defs_saved = Box::new((project.db.clone(), project.config.clone()));
         let meta = if project_open { crate::meta::Meta::load(&project.root) } else { Default::default() };
-        Workspace { project, project_open, project_file: None, maps, doc: None, parked: BTreeMap::new(), struct_docs: BTreeMap::new(), assets, gpu, defs_dirty: false, defs_saved, db_hist: DbHistory::default(), meta, notices: Vec::new(), defs_warnings: Vec::new(), status: (String::new(), 0.0), sel: Selection::None, cam: Cam { center: gfx::math::Vec2::ZERO, zoom: 1.0 }, view: ViewOpts::default(), db: ScriptBuffer::default(), looking_at: String::new(), asking: None, library_mode: false, refs: Default::default(), map_refs: Default::default(), problems: crate::problems::Problems::new(), search: Default::default(), usages: Default::default(), art: Default::default(), art_settings: { let s = files::load_settings(); crate::art::ArtSettings { model: s.meshy_model, budget: s.meshy_budget, ask: s.meshy_ask } }, lib: Default::default(), timeline: Default::default(), buildings: None, mcp: Default::default(), watch: Default::default(), search_stale: true, scripts_rev: 0, stale: true, gone: Vec::new(), exporting: false, seen: Default::default(), offer: None }
+        Workspace { project, project_open, project_file: None, maps, doc: None, parked: BTreeMap::new(), struct_docs: BTreeMap::new(), assets, gpu, defs_dirty: false, defs_saved, db_hist: DbHistory::default(), meta, notices: Vec::new(), defs_warnings: Vec::new(), status: (String::new(), 0.0), sel: Selection::None, cam: Cam { center: gfx::math::Vec2::ZERO, zoom: 1.0 }, view: ViewOpts::default(), db: ScriptBuffer::default(), looking_at: String::new(), asking: None, library_mode: false, refs: Default::default(), map_refs: Default::default(), problems: crate::problems::Problems::new(), search: Default::default(), usages: Default::default(), art: Default::default(), art_settings: { let s = files::load_settings(); crate::art::ArtSettings { model: s.meshy_model, budget: s.meshy_budget, ask: s.meshy_ask } }, lib: Default::default(), timeline: Default::default(), buildings: None, mcp: Default::default(), watch: Default::default(), search_stale: true, scripts_rev: 0, stale: true, gone: Vec::new(), exporting: false, seen: Default::default(), offer: None, clip: None }
     }
 
     /// A workspace on the project folder `root` (`file`: the project file it is the working copy

@@ -244,6 +244,8 @@ impl Workspace {
         }
         s += &format!("Last status: {}\n", self.status.0);
         s += &format!("Agent server: {}\n", self.mcp.status());
+        // (Whether screenshot_map, model_sheet and the model checks can draw.)
+        s += if self.gpu == crate::Gpu::No { "Pictures: none (no graphics device: map pictures and model sheets can't be drawn)\n" } else { "Pictures: drawn (a graphics device)\n" };
         text(s)
     }
 

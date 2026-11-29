@@ -69,6 +69,12 @@ impl Workspace {
         self.timeline.label = Some(label.to_string());
     }
 
+    /// The changes being made are named by what makes them after all (a map command's step:
+    /// *Place Chest*, not the command's *Place*).
+    pub(crate) fn unname(&mut self) {
+        self.timeline.label = None;
+    }
+
     /// [`Workspace::begin`], unless the changes have a name already (a command's).
     pub(crate) fn begin_unnamed(&mut self, label: &str) {
         if self.timeline.label.is_none() {

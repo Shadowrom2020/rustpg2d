@@ -12,6 +12,7 @@
 //! *AI agents* page is the studio's `agentspage.rs`; without a window `--headless … --mcp PORT`
 //! serves it.
 
+pub mod coverage;
 pub mod exec;
 pub mod exec_defs;
 pub mod exec_maps;

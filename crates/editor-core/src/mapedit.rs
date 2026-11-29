@@ -263,12 +263,13 @@ impl Workspace {
                 _ => added.push(*d),
             }
         }
-        let removed: Vec<Decor> = snap.decor.iter().filter(|d| was.get_mut(*d).is_some_and(|n| if *n > 0 { *n -= 1; true } else { false })).copied().collect();
+        // (With where they stood: undone, they go back to their places.)
+        let (at, removed): (Vec<usize>, Vec<Decor>) = snap.decor.iter().enumerate().filter(|(_, d)| was.get_mut(*d).is_some_and(|n| if *n > 0 { *n -= 1; true } else { false })).map(|(k, d)| (k, *d)).unzip();
         let objects = Objects::of(&doc.map) != snap.objects;
         if !objects && added.is_empty() && removed.is_empty() && cells.is_empty() {
             return false;
         }
-        doc.record_build(cells, value, added, removed, objects.then_some(snap.objects), &self.assets);
+        doc.record_build(cells, value, added, removed, at, objects.then_some(snap.objects), &self.assets);
         self.begin_unnamed(label);
         self.stale = true;
         true
@@ -343,11 +344,10 @@ impl Workspace {
     pub fn set_scenery(&mut self, old: Decor, new: Decor) -> bool {
         let label = format!("Change {}", self.describe_object(Selection::Scenery(old)));
         let Some(doc) = &mut self.doc else { return false };
-        if old == new || !crate::doc::remove_one(&mut doc.map.decor, &old) {
-            return false;
-        }
+        let Some(k) = doc.map.decor.iter().position(|x| *x == old).filter(|_| old != new) else { return false };
+        doc.map.decor.remove(k);
         doc.map.decor.push(new);
-        doc.record_decor(vec![new], vec![old]);
+        doc.record_decor_at(vec![new], vec![old], vec![k]);
         self.begin_unnamed(&label);
         true
     }

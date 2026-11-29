@@ -437,6 +437,26 @@ pub fn dice_at(by_level: &[(u32, String)], level: u32) -> Option<&str> {
 }
 
 impl SpellDef {
+    /// The tiles its area covers when cast from `origin` (the caster's tile) at `point` (the
+    /// aimed tile): a sphere or cylinder of a spell with the caster's range around the caster, a
+    /// cube of one in front of it, cones and lines from it toward the point; without an area the
+    /// point alone. (The fights and the editor's preview of a spell both ask this.)
+    pub fn area_tiles(&self, origin: (i32, i32), point: (i32, i32)) -> Vec<(i32, i32)> {
+        let Some(area) = self.area else { return vec![point] };
+        let n = (area.feet / 5).max(1) as i32;
+        let point = match (self.range, area.shape) {
+            (SpellRange::Caster, Shape::Sphere | Shape::Cylinder) => origin,
+            (SpellRange::Caster, Shape::Cube) => {
+                // (A cube from the caster: its near side next to it, toward the point.)
+                let (dx, dy) = ((point.0 - origin.0).signum(), (point.1 - origin.1).signum());
+                let (dx, dy) = if dx == 0 && dy == 0 { (1, 0) } else { (dx, dy) };
+                (origin.0 + dx * (n / 2 + 1), origin.1 + dy * (n / 2 + 1))
+            }
+            _ => point,
+        };
+        area.tiles(origin, point)
+    }
+
     pub fn new(id: &str, name: &str, description: &str, icon: SpriteRef) -> Self {
         SpellDef {
             id: id.into(),

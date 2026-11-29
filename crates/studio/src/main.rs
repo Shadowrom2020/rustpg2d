@@ -62,6 +62,7 @@ mod scriptedit;
 mod setupwin;
 mod sheet;
 mod shell;
+mod spellshop;
 mod statblock;
 mod thumbs;
 mod timeline;
@@ -242,6 +243,10 @@ impl Studio {
                 if !sheet.is_empty() {
                     println!("[sheet] {sheet}");
                 }
+                let spell = self.shell.spell_word(&[]);
+                if !spell.is_empty() {
+                    println!("[spell] {spell}");
+                }
                 let figure = self.shell.char_word(&[]);
                 if !figure.is_empty() {
                     println!("[char] {figure}");
@@ -325,6 +330,8 @@ impl Studio {
             "pickanswer" => pick::answer_next(PathBuf::from(cmd[1.min(cmd.len())..].join(" "))),
             // A sound's tab in front: `sound play|loop|stop`; a sprite sheet's: `sheet cut ACROSS DOWN`, `sheet frame K`.
             "sound" => println!("[sound] {}", self.shell.sound_word(&cmd[1..], ctx.input(|i| i.time))),
+            // A spell's tab in front: `spell` prints its area, `spell aim DX DY` / `spell aim -` aims it.
+            "spell" => println!("[spell] {}", self.shell.spell_word(&cmd[1..])),
             "sheet" => println!("[sheet] {}", self.shell.sheet_word(&cmd[1..])),
             // A character's workshop (its tab in front): `char model ID`, `char part SLOT ID|-|own`,
             // `char color FEATURE RRGGBB|-`, `char random`, `char face front|left|back|right|turn`, `char anim walk|idle|attack|hurt`.

@@ -36,6 +36,9 @@ enum Handle {
     Overhang,
     /// A building's door or window (its number): along its wall.
     Opening(usize),
+    /// The top of a 3D model over the middle of the hitbox: up and down = how tall the model
+    /// is shown (its definition's height).
+    Size,
 }
 
 impl Handle {
@@ -59,6 +62,7 @@ impl Handle {
             Handle::Ridge => "The roof's ridge",
             Handle::Overhang => "The roof's eaves",
             Handle::Opening(_) => "A door or window",
+            Handle::Size => "How tall the model is",
         }
     }
 }
@@ -175,6 +179,21 @@ impl PropStage {
         Look { center: at - lift, ..look }
     }
 
+    /// The 3D model the state shown is drawn as (a model of the project's) and how tall it is
+    /// shown, in world pixels.
+    fn model_size(&self, ws: &Workspace, def: &PropDef) -> Option<(String, f32)> {
+        let model = def.model_at(self.state);
+        let m = ws.project.db.model(&model).filter(|_| !model.is_empty())?;
+        Some((m.id.clone(), m.height))
+    }
+
+    /// Where the model's top is: the middle of the hitbox on the ground, and how high above it.
+    fn size_point(&self, ws: &Workspace, def: &PropDef) -> Option<(Vec2, f32)> {
+        let (_, height) = self.model_size(ws, def)?;
+        let d = def.hitbox_facing(self.facing)[1];
+        Some((feet(ws.ts()) - vec2(0.0, d / 2.0), height))
+    }
+
     /// Whether a building's handles are shown: a building with walls or a roof, seen unturned
     /// (its walls and openings are measured on the unturned footprint).
     fn building_handles(&self, def: &PropDef) -> bool {
@@ -255,6 +274,7 @@ impl PropStage {
             // (Not a point of the ground: see `handle_window`.)
             Handle::Picture => Some(at),
             Handle::Ridge | Handle::Overhang | Handle::Opening(_) => self.building_point(ws, def, h).map(|p| p.0),
+            Handle::Size => self.size_point(ws, def).map(|p| p.0),
         }
     }
 
@@ -292,12 +312,19 @@ impl PropStage {
                 let (g, lift) = self.building_point(ws, def, h)?;
                 self.lifted(g, lift)
             }
+            Handle::Size => {
+                let (g, lift) = self.size_point(ws, def)?;
+                self.lifted(g, lift)
+            }
             _ => Some(p),
         }
     }
 
-    fn handles(&self, def: &PropDef) -> Vec<Handle> {
+    fn handles(&self, ws: &Workspace, def: &PropDef) -> Vec<Handle> {
         let mut v = vec![Handle::Corner(false, true), Handle::Corner(true, true), Handle::Corner(true, false), Handle::Corner(false, false)];
+        if self.model_size(ws, def).is_some() {
+            v.push(Handle::Size);
+        }
         if def.use_spot.is_some() {
             v.push(Handle::Spot);
         }
@@ -392,8 +419,17 @@ impl PropStage {
             }
             // (A picture is moved by its own pixels: one at a time is the coarse step too.)
             Handle::Picture => def.picture_offset = [snapped(moved.x, if fine { 0.5 } else { 1.0 }).clamp(-8.0 * ts, 8.0 * ts), snapped(moved.y, if fine { 0.5 } else { 1.0 }).clamp(-8.0 * ts, 8.0 * ts)],
-            Handle::Ridge | Handle::Overhang | Handle::Opening(_) => {}
+            Handle::Ridge | Handle::Overhang | Handle::Opening(_) | Handle::Size => {}
         }
+    }
+
+    /// How tall the model is when its top is dragged to `pointer` (in the window): what the
+    /// pointer is above the middle of the hitbox, in steps of two pixels (`fine`: half pixels).
+    fn size_to(&self, ws: &Workspace, def: &PropDef, pointer: Pos2, fine: bool) -> Option<f32> {
+        let (g, _) = self.size_point(ws, def)?;
+        let base = self.window_pos(g)?;
+        let k = render::iso::HEIGHT * self.look?.zoom / self.ppp;
+        Some(snapped((base.y - pointer.y) / k, if fine { 0.5 } else { 2.0 }).clamp(4.0, 1024.0))
     }
 
     /// A point of the ground as a place in the window.
@@ -421,6 +457,9 @@ impl PropStage {
         if def.picture_offset != [0.0, 0.0] {
             out += &format!(" picture={},{}", def.picture_offset[0], def.picture_offset[1]);
         }
+        if let Some((model, height)) = self.model_size(ws, def) {
+            out += &format!(" model={model} size={height}");
+        }
         if let Some(line) = editor_core::build::building_line(def) {
             out += &format!(" building={line}");
             if let Some(b) = &def.building {
@@ -430,7 +469,7 @@ impl PropStage {
                 out += if door { " placing=door" } else { " placing=window" };
             }
         }
-        for h in self.handles(def) {
+        for h in self.handles(ws, def) {
             let name = match h {
                 Handle::Corner(e, n) => format!("{}{}", if n { "n" } else { "s" }, if e { "e" } else { "w" }),
                 Handle::Spot => "spot".into(),
@@ -440,6 +479,7 @@ impl PropStage {
                 Handle::Ridge => "ridge".into(),
                 Handle::Overhang => "overhang".into(),
                 Handle::Opening(k) => format!("open{k}"),
+                Handle::Size => "size".into(),
             };
             if let Some(p) = self.handle_window(ws, def, h) {
                 out += &format!(" {name}@{:.0},{:.0}", p.x, p.y);
@@ -449,7 +489,8 @@ impl PropStage {
     }
 
     /// The script's words: `state NAME`, `turn`, `dark on|off`, `usual light|picture` (the
-    /// light, the picture back where the engine puts it), `add door|window|chimney` (a building's).
+    /// light, the picture back where the engine puts it), `add door|window|chimney` (a building's),
+    /// `size N` (how tall its 3D model is shown, in pixels).
     pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) {
         let Some(def) = ws.project.db.prop(id) else { return };
         let arg = |k: usize| args.get(k).map(String::as_str).unwrap_or("");
@@ -489,6 +530,14 @@ impl PropStage {
                 println!("[prop] {}", said.unwrap_or_else(|e| e));
             }
             "meshy" => self.wants_art = true,
+            "size" => {
+                let said = match (self.model_size(ws, def), arg(1).parse::<f32>()) {
+                    (Some((model, _)), Ok(h)) => ws.model_height(&model, h).map(|_| format!("The model {model} is shown {h} pixels tall")),
+                    (None, _) => Err("It isn't drawn as a 3D model in this state".to_string()),
+                    (_, Err(_)) => Err("size N: how tall the model is, in pixels".to_string()),
+                };
+                println!("[prop] {}", said.unwrap_or_else(|e| e));
+            }
             "footprint" => {
                 let mut def = def.clone();
                 match (arg(1).parse::<f32>(), arg(2).parse::<f32>()) {
@@ -773,7 +822,14 @@ impl PropStage {
         // The handles.
         let fine = ui.input(|i| i.modifiers.shift);
         let mut dragging = false;
-        for h in self.handles(&def) {
+        // (The model's size dragged: its definition's, not the prop's.)
+        let mut sized: Option<f32> = None;
+        let model = self.model_size(ws, &def);
+        if let (Some(top), Some((g, _))) = (self.handle_window(ws, &def, Handle::Size), self.size_point(ws, &def)) {
+            // (A line from the middle of the hitbox up to the model's top: what the handle measures.)
+            painter.line_segment([on_window(g), top], Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 235, 110, 140)));
+        }
+        for h in self.handles(ws, &def) {
             let Some(c) = self.handle_window(ws, &def, h) else { continue };
             let sense = if h == Handle::Ridge { Sense::click_and_drag() } else { Sense::drag() };
             let r = ui.interact(egui::Rect::from_center_size(c, egui::vec2(14.0, 14.0)), egui::Id::unique(("prop workshop", id, h.label())), sense);
@@ -785,6 +841,7 @@ impl PropStage {
                 Handle::Picture => Color32::from_rgb(210, 160, 255),
                 Handle::Ridge | Handle::Overhang => Color32::from_rgb(255, 170, 90),
                 Handle::Opening(_) => Color32::from_rgb(110, 230, 230),
+                Handle::Size => Color32::from_rgb(255, 235, 110),
             };
             let color = if r.hovered() || r.dragged() { Color32::WHITE } else { color };
             match h {
@@ -812,9 +869,13 @@ impl PropStage {
             if r.dragged() {
                 dragging = true;
                 if let Some(p) = r.interact_pointer_pos() {
-                    let s = (p - rect.min) * ppp;
-                    let moved = (p - on_window(at)) * ppp / look.zoom;
-                    self.drag_to(ws, &mut def, h, (look.to_world(vec2(s.x, s.y)), p), vec2(moved.x, moved.y), fine);
+                    if h == Handle::Size {
+                        sized = self.size_to(ws, &def, p, fine);
+                    } else {
+                        let s = (p - rect.min) * ppp;
+                        let moved = (p - on_window(at)) * ppp / look.zoom;
+                        self.drag_to(ws, &mut def, h, (look.to_world(vec2(s.x, s.y)), p), vec2(moved.x, moved.y), fine);
+                    }
                 }
             }
             // (The ridge clicked, not dragged: turned.)
@@ -833,9 +894,14 @@ impl PropStage {
                 Handle::Ridge => def.building.as_ref().map_or_else(String::new, |b| format!("{}: drag it up or down for a steeper or flatter roof (pitch {:.2}); a click turns it ({})", h.label(), b.pitch, editor_core::schema::variant_label(&format!("{:?}", b.ridge)))),
                 Handle::Overhang => def.building.as_ref().map_or_else(String::new, |b| format!("{}: drag it out or in for how far the roof reaches past the walls ({} pixels)", h.label(), b.overhang)),
                 Handle::Opening(k) => def.building.as_ref().and_then(|b| b.openings.get(k)).map_or_else(String::new, |o| format!("{}: a {} on the {:?} wall, {} pixels along it; drag it along the wall", h.label(), if o.sill <= 0.0 { "door" } else { "window" }, o.side, o.at).to_lowercase().replacen("door or window", "Door or window", 1)),
+                Handle::Size => model.as_ref().map_or_else(String::new, |(m, height)| format!("{}: {height} pixels ({:.2} tiles); drag it up or down. It is the size of the model {m}: every prop and character showing it changes with it", h.label(), height / ts)),
             });
         }
-        painter.text(rect.left_bottom() + egui::vec2(8.0, -6.0), egui::Align2::LEFT_BOTTOM, format!("Hitbox {} x {} px", def.hitbox[0], def.hitbox[1]), egui::FontId::proportional(12.0), Color32::from_gray(170));
+        let sizes = match &model {
+            Some((_, height)) => format!("Hitbox {} x {} px, model {height} px tall", def.hitbox[0], def.hitbox[1]),
+            None => format!("Hitbox {} x {} px", def.hitbox[0], def.hitbox[1]),
+        };
+        painter.text(rect.left_bottom() + egui::vec2(8.0, -6.0), egui::Align2::LEFT_BOTTOM, sizes, egui::FontId::proportional(12.0), Color32::from_gray(170));
         // A door or window put where a wall is clicked.
         let mut put_at = None;
         if let (Some(door), true) = (self.placing, picture.clicked()) {
@@ -859,6 +925,16 @@ impl PropStage {
             ws.project.db.props[pos] = def;
             ws.stale = true;
             changed = true;
+        }
+        // The model's size: a step of the definitions of its own, one a drag.
+        if let (Some(height), Some((m, was))) = (sized, &model) {
+            if height != *was {
+                crate::shell::hold_step(ui.ctx(), ("prop workshop", id, self.drags));
+                if let Err(e) = ws.model_height(m, height) {
+                    ws.set_status(e);
+                }
+                changed = true;
+            }
         }
         if let Some((door, place)) = put_at {
             let said = ws.building_opening_at(id, door, Some(place)).unwrap_or_else(|e| e);
@@ -1061,6 +1137,56 @@ mod ui_tests {
             h.state_mut().ws.undo().unwrap();
         }
         assert_eq!(h.state().ws.project.db.prop("chair").unwrap(), &chair);
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_models_size_is_dragged_on_the_picture_as_one_step_and_undone() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-propshop-size-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        let chest = ws.project.db.prop("chest").expect("the example has a chest").clone();
+        assert_eq!(chest.model, "chest_3d");
+        let was = ws.project.db.model("chest_3d").unwrap().height;
+        let mut h = Harness::builder().with_size(egui::vec2(1000.0, 600.0)).build_ui_state(
+            |ui, s: &mut State| {
+                let held = ui.ctx().data_mut(|d| d.remove_temp::<u64>(crate::shell::held_step_id()));
+                s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
+                s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "chest");
+            },
+            State { ws, stage: PropStage::default(), thumbs: Default::default(), dir },
+        );
+        h.run();
+        let status = h.state().stage.status(&h.state().ws, "chest");
+        assert!(status.contains(&format!(" model=chest_3d size={was}")) && status.contains(" size@"), "{status}");
+        // The model's top dragged up: taller, in steps of two pixels, one step; the prop the same.
+        let zoom = h.state().stage.look.unwrap().zoom;
+        drag(&mut h, "How tall the model is", egui::vec2(0.0, -40.0));
+        let s = h.state();
+        let now = s.ws.project.db.model("chest_3d").unwrap().height;
+        let up = 40.0 / (zoom * render::iso::HEIGHT);
+        assert!(now > was + up * 0.5 && now < was + up * 1.5 + 2.0, "{was} -> {now} (a drag of {up:.1} pixels up)");
+        assert_eq!(now % 2.0, 0.0, "in steps of two pixels");
+        assert_eq!(s.ws.project.db.prop("chest").unwrap(), &chest);
+        assert_eq!(s.ws.timeline.done.len(), 1, "{:?}", s.ws.timeline.done.iter().map(|c| &c.label).collect::<Vec<_>>());
+        assert_eq!(s.ws.timeline.done[0].label, "Chest (3D): its size");
+        // The script's word sets it; an undo takes each back.
+        let s = h.state_mut();
+        s.stage.word(&mut s.ws, "chest", &["size".into(), "30".into()]);
+        h.run();
+        assert_eq!(h.state().ws.project.db.model("chest_3d").unwrap().height, 30.0);
+        h.state_mut().ws.undo().unwrap();
+        h.state_mut().ws.undo().unwrap();
+        assert_eq!(h.state().ws.project.db.model("chest_3d").unwrap().height, was);
+        // Open, it shows the open chest's own model.
+        let s = h.state_mut();
+        s.stage.word(&mut s.ws, "chest", &["state".into(), "open".into()]);
+        h.run();
+        assert!(h.state().stage.status(&h.state().ws, "chest").contains(" model=chest_open_3d "));
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

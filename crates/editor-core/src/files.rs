@@ -176,13 +176,16 @@ pub struct EditorSettings {
     /// Each project's documents worked on last (by its file, else its folder), newest first, by
     /// the names scripts give tabs (`map:village`).
     pub recent_docs: std::collections::BTreeMap<String, Vec<String>>,
+    /// Each project's ids picked last in the forms' pickers (by its file, else its folder), by
+    /// kind, newest first: a picker's *Last used*.
+    pub recent_picks: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Vec<String>>>,
     /// The guided tours per project (its file, else its folder): the one followed, those done.
     pub tours: std::collections::BTreeMap<String, crate::tours::Kept>,
 }
 
 impl Default for EditorSettings {
     fn default() -> Self {
-        EditorSettings { mcp_autostart: false, mcp_port: crate::DEFAULT_PORT, meshy_model: "nano-banana-2-lite".into(), meshy_budget: 60, meshy_ask: true, test_setups: Default::default(), cleanup_kept: Default::default(), pack_sources: Vec::new(), official_source_removed: false, share_author: String::new(), share_licence: String::new(), share_attribution: String::new(), share_folder: String::new(), seen_version: String::new(), help_at: Default::default(), theme: "system".into(), ui_scale: 1.0, shortcuts: Default::default(), layout: String::new(), layouts: Default::default(), layout_presets: Default::default(), recent_docs: Default::default(), tours: Default::default() }
+        EditorSettings { mcp_autostart: false, mcp_port: crate::DEFAULT_PORT, meshy_model: "nano-banana-2-lite".into(), meshy_budget: 60, meshy_ask: true, test_setups: Default::default(), cleanup_kept: Default::default(), pack_sources: Vec::new(), official_source_removed: false, share_author: String::new(), share_licence: String::new(), share_attribution: String::new(), share_folder: String::new(), seen_version: String::new(), help_at: Default::default(), theme: "system".into(), ui_scale: 1.0, shortcuts: Default::default(), layout: String::new(), layouts: Default::default(), layout_presets: Default::default(), recent_docs: Default::default(), recent_picks: Default::default(), tours: Default::default() }
     }
 }
 

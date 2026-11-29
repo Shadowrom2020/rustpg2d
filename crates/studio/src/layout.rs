@@ -219,6 +219,8 @@ pub struct Keeper {
     /// The documents worked on last in the open project, newest first, by name; and as written.
     recent: Vec<String>,
     recent_saved: Vec<String>,
+    /// The pickers' *Last used* in the open project as written (`form::recent_picks` holds them).
+    picks_saved: std::collections::BTreeMap<String, Vec<String>>,
     /// When the dock was looked at last (the window's clock).
     looked: f64,
 }
@@ -237,9 +239,14 @@ impl Keeper {
     pub fn open_project(&mut self, key: Option<String>) -> Option<(String, bool)> {
         self.project = key;
         let s = if self.kept { Some(editor_core::files::load_settings()) } else { None };
+        // (Another project's last used aren't offered in this one.)
+        self.picks_saved.clear();
+        crate::form::set_recent_picks(Default::default());
         let key = self.project.as_ref()?;
         self.recent = s.as_ref().and_then(|s| s.recent_docs.get(key).cloned()).unwrap_or_default();
         self.recent_saved = self.recent.clone();
+        self.picks_saved = s.as_ref().and_then(|s| s.recent_picks.get(key).cloned()).unwrap_or_default();
+        crate::form::set_recent_picks(self.picks_saved.clone());
         let own = s.as_ref().and_then(|s| s.layouts.get(key).cloned()).filter(|t| !t.is_empty());
         self.project_saved = own.clone().unwrap_or_default();
         match own {
@@ -269,7 +276,9 @@ impl Keeper {
         let text = text();
         let layout_changed = text != self.project_saved && !text.is_empty();
         let recent_changed = self.recent != self.recent_saved;
-        if !layout_changed && !recent_changed {
+        let picks = crate::form::recent_picks();
+        let picks_changed = picks != self.picks_saved;
+        if !layout_changed && !recent_changed && !picks_changed {
             return;
         }
         let mut s = editor_core::files::load_settings();
@@ -281,8 +290,12 @@ impl Keeper {
             self.project_saved = text;
         }
         if recent_changed {
-            s.recent_docs.insert(key, self.recent.clone());
+            s.recent_docs.insert(key.clone(), self.recent.clone());
             self.recent_saved = self.recent.clone();
+        }
+        if picks_changed {
+            s.recent_picks.insert(key, picks.clone());
+            self.picks_saved = picks;
         }
         editor_core::files::save_settings(&s);
     }

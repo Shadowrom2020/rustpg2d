@@ -1955,6 +1955,39 @@ impl Shell {
         self.ws.stale = false;
     }
 
+    /// What a form asked besides its asks: a problem's fix at its field, a picker's asset of the
+    /// library (brought in now, in the same step as the field that names it).
+    pub fn form_extra(&mut self, x: crate::form::Extra) {
+        use crate::form::Extra;
+        let (r, open) = match x {
+            Extra::Create(kind, id) => (self.ws.create_missing(kind, &id), Some((kind, id))),
+            Extra::FromLibrary(kind, id) => (self.ws.add_missing_from_library(kind, &id), None),
+            Extra::Bring(kind, id) => {
+                self.ws.lib.ensure_loaded();
+                let r = if self.ws.project.db.has(kind, &id) {
+                    Ok(format!("{} \"{id}\" is in the project already", kind.label()))
+                } else {
+                    self.ws.library_to_project(&[(kind, id.clone())]).map_err(|e| format!("{e:#}"))
+                };
+                self.ws.refresh_refs();
+                (r, None)
+            }
+        };
+        match r {
+            Ok(said) => {
+                crate::toasts::say(&said);
+                self.ws.set_status(said);
+                if let Some((kind, id)) = open {
+                    self.show_tab(Tab::Def(kind, id));
+                }
+            }
+            Err(e) => {
+                crate::toasts::refuse(format!("Not done: {e}"));
+                self.ws.set_status(format!("Not done: {e}"));
+            }
+        }
+    }
+
     /// Looks for the definitions nothing uses (`engine::unused`).
     fn find_unused(&mut self) {
         match rustpg2d_engine::unused::find_in(&self.ws.project) {
@@ -2173,6 +2206,10 @@ impl Shell {
                 Ask::Delete(kind, id) => self.ask_delete(kind, &id),
                 Ask::Rename(kind, id) => self.ask_rename(kind, &id),
             }
+        }
+        // What forms asked besides (a problem's fix at its field, a picker's asset of the library).
+        for x in crate::form::take_extra() {
+            self.form_extra(x);
         }
         // (The document in front is a place to go back to.)
         self.note_place();
@@ -3411,6 +3448,11 @@ impl Viewer<'_> {
             self.pixels.entry(id.to_string()).or_default().show(ui, self.ws, id, frame);
             ui.separator();
         }
+        // What the project check found wrong, marked at its fields.
+        crate::form::set_problems(self.field_problems(kind, id));
+        // (Pickers offer what the asset library has, too: *From library…*.)
+        self.ws.lib.ensure_loaded();
+        crate::form::library_of(self.ws.lib.lib.as_ref());
         // The form shows what was typed last, also while that isn't a valid definition yet.
         let mut value = self.forms.get(&key).map_or_else(|| saved.clone(), |(v, _)| v.clone());
         let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs });
@@ -3420,6 +3462,7 @@ impl Viewer<'_> {
             Some(node) => crate::form::definition_ui(ui, &mut cx, node, &mut value),
             None => crate::form::value_ui(ui, kind.label(), &mut value),
         };
+        crate::form::set_problems(Vec::new());
         let said = std::mem::take(&mut cx.said);
         for ask in cx.asks {
             match ask {
@@ -3445,13 +3488,24 @@ impl Viewer<'_> {
                 self.forms.remove(&key);
             }
         }
-        let notes = self.ws.def_notes(kind);
-        if !notes.is_empty() {
-            ui.separator();
-            egui::CollapsingHeader::new("About these fields").show(ui, |ui| {
-                ui.label(notes);
-            });
-        }
+    }
+
+    /// The problems the project check found in a definition, each at the field it is about
+    /// (those no field can be told of stay in the header alone).
+    fn field_problems(&self, kind: RefKind, id: &str) -> Vec<crate::form::FieldProblem> {
+        let here = Target::Def(kind, id.to_string());
+        self.ws
+            .problems
+            .list
+            .iter()
+            .filter(|p| p.target == here)
+            .filter_map(|p| {
+                let pointer = self.ws.problem_field(p)?;
+                let missing = p.missing().filter(|(k, _)| k.is_def());
+                let library = missing.as_ref().is_some_and(|(k, i)| self.ws.lib.lib.as_ref().is_some_and(|l| l.db.has(*k, i)));
+                Some(crate::form::FieldProblem { pointer, error: p.severity == editor_core::problems::Severity::Error, text: p.text.clone(), missing, library })
+            })
+            .collect()
     }
 
     /// The creator's own order for an asset: favourite, folder, tags.

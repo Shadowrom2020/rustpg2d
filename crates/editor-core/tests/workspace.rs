@@ -901,3 +901,74 @@ fn the_preflight_says_what_stands_in_the_way_of_an_export() {
     assert!(ws.export_preflight("Emberbrook", &out_s, &opts).stops.iter().any(|s| s.starts_with("The Flatpak app id")));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn every_kind_keeps_a_changed_field_through_saving_and_nothing_else_changes() {
+    use rustpg2d_editor_core::schema::{self, Shape};
+    use serde_json::Value;
+    let dir = example_copy("roundtrip");
+    let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
+    ws.history_frame(None);
+    // One definition of every kind: the example's first, else a new one.
+    let mut picked = Vec::new();
+    for kind in RefKind::DEFS {
+        let Some(node) = schema::of_kind(kind) else { continue };
+        let id = match ws.project.db.ids_of(kind).first() {
+            Some(id) => id.clone(),
+            None => {
+                ws.new_def(kind, "probe").unwrap_or_else(|e| panic!("{kind:?}: {e}"));
+                "probe".to_string()
+            }
+        };
+        picked.push((kind, id, node));
+    }
+    ws.history_frame(None);
+    ws.save_all();
+    let all = |ws: &Workspace| -> std::collections::BTreeMap<(String, String), Value> {
+        RefKind::DEFS.iter().flat_map(|k| ws.project.db.ids_of(*k).into_iter().map(move |id| (*k, id))).map(|(k, id)| ((k.name().to_string(), id.clone()), ws.def_value(k, &id).unwrap())).collect()
+    };
+    let mut expected = all(&ws);
+    // In each, a field the schema says is a plain number, switch or text (numbers first, in
+    // the order of the form's sections), changed as a form changes it.
+    for (kind, id, node) in &picked {
+        let Shape::Struct(fields) = node.shape() else { panic!("{kind:?} has fields") };
+        let order: Vec<&str> = schema::sections(node.ty).iter().flat_map(|(_, list)| list.split_whitespace()).map(|k| k.trim_start_matches('~')).collect();
+        let plain = |f: &&schema::Field| f.key != "id" && f.reference().is_empty() && schema::names(&f.site(), f.key).is_none() && schema::file_field(&f.site()).is_none();
+        let mut candidates: Vec<&schema::Field> = fields.iter().filter(plain).filter(|f| matches!(f.node.shape(), Shape::Int { .. } | Shape::Float | Shape::Bool | Shape::Text)).collect();
+        candidates.sort_by_key(|f| (!matches!(f.node.shape(), Shape::Int { .. } | Shape::Float | Shape::Bool), order.iter().position(|k| *k == f.key).unwrap_or(usize::MAX)));
+        let field = candidates.first().unwrap_or_else(|| panic!("{kind:?} has no plain field"));
+        let mut value = ws.def_value(*kind, id).unwrap();
+        let now = value.get(field.key).cloned().unwrap_or_else(|| field.blank());
+        let new = match field.node.shape() {
+            Shape::Int { max, .. } => {
+                let n = now.as_i64().unwrap_or(0);
+                Value::from(if max.is_some_and(|m| n + 1 > m) { n - 1 } else { n + 1 })
+            }
+            Shape::Float => Value::from(now.as_f64().unwrap_or(0.0) + 0.5),
+            Shape::Bool => Value::Bool(!now.as_bool().unwrap_or(false)),
+            _ => Value::String(format!("{} (changed)", now.as_str().unwrap_or(""))),
+        };
+        value[field.key] = new.clone();
+        ws.set_def_value(*kind, id, value).unwrap_or_else(|e| panic!("{kind:?} {id} {}: {e}", field.key));
+        let taken = ws.def_value(*kind, id).unwrap();
+        // (A number the engine keeps as f32 comes back as near as that holds it.)
+        let same = match (taken.get(field.key).and_then(Value::as_f64), new.as_f64()) {
+            (Some(a), Some(b)) => (a - b).abs() < 1e-4,
+            _ => taken.get(field.key) == Some(&new),
+        };
+        assert!(same, "{kind:?} {id}: {} is taken as it was given ({:?} for {new})", field.key, taken.get(field.key));
+        expected.insert((kind.name().to_string(), id.clone()), taken);
+    }
+    ws.history_frame(None);
+    ws.save_all();
+    assert!(!ws.is_dirty());
+    // Read again from the files: every definition as expected, the changed field and nothing else.
+    let again = Workspace::new(dir.clone(), Gpu::No).unwrap();
+    let read = all(&again);
+    assert_eq!(read.len(), expected.len(), "as many definitions as before");
+    for (key, value) in &expected {
+        assert_eq!(read.get(key), Some(value), "{key:?} read back differs");
+    }
+    assert!(picked.len() >= 20, "{} kinds", picked.len());
+    let _ = std::fs::remove_dir_all(&dir);
+}

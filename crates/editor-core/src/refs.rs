@@ -72,6 +72,12 @@ pub struct Refs {
     pub sheet_tags: HashMap<String, Vec<rustpg2d_engine::defs::SheetTag>>,
     /// Emotion names (the tags of Emotions sprite sheets).
     pub emotions: Vec<String>,
+    /// The kinds of tool the project's items are (`ItemDef::tool`: "pickaxe", "fishing rod").
+    pub tools: Vec<String>,
+    /// The piece styles the project's 3D model pieces have (`ModelPart::style`: "leather_armor").
+    pub styles: Vec<String>,
+    /// Each prop definition's states, by its id (the first is its default).
+    pub prop_states: HashMap<String, Vec<String>>,
 }
 
 /// What the dropdowns need from one map ([`Workspace::refresh_refs`]), with the file's stamp.
@@ -300,6 +306,19 @@ impl Workspace {
             sheets: self.project.db.sheets.iter().map(|q| q.id.clone()).collect(),
             sheet_tags: self.project.db.sheets.iter().filter(|q| !q.tags.is_empty()).map(|q| (q.id.clone(), q.tags.clone())).collect(),
             emotions: self.project.db.sheets.iter().filter(|q| q.kind == rustpg2d_engine::defs::SheetKind::Emotions).flat_map(|q| q.tags.iter().map(|t| t.name.clone())).collect(),
+            tools: {
+                let mut v: Vec<String> = self.project.db.items.iter().map(|i| i.tool.clone()).filter(|t| !t.is_empty()).collect();
+                v.sort_by_key(|t| t.to_lowercase());
+                v.dedup();
+                v
+            },
+            styles: {
+                let mut v: Vec<String> = self.project.db.models.iter().filter_map(|m| m.part.as_ref()).map(|p| p.style.clone()).filter(|s| !s.is_empty()).collect();
+                v.sort_by_key(|s| s.to_lowercase());
+                v.dedup();
+                v
+            },
+            prop_states: self.project.db.props.iter().map(|p| (p.id.clone(), p.state_names())).collect(),
         };
     }
 

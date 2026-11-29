@@ -132,8 +132,9 @@ All of them need a graphics driver with OpenGL 3 (a virtual machine needs 3D acc
 
 The **starter asset library** (everything the example game is made of, plus more: materials,
 props, characters, sounds, music, structures, fonts for Chinese, Japanese and Korean) is a download
-of its own, `rustpg2d-starter-library-X.Y.Z.r2dlib` on the same release page. The editor offers to
-download it the first time it starts, or installs the file with *Load from file…*.
+of its own, the pack `rustpg2d-starter-library-X.Y.Z.r2dpack` on the same release page. The
+editor's Library tab offers to download it (*Packs and sources*, *Download it*) or installs the file
+with *From a file…*.
 
 ## Your first game in five minutes
 

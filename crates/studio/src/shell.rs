@@ -1558,7 +1558,20 @@ impl Shell {
                 if let Some(hit) = editor_core::settingsfind::at(pointer) {
                     crate::findsetting::want(hit);
                     self.show_all |= hit.advanced;
-                    self.show_tab(Tab::Settings(hit.page));
+                    match hit.kind {
+                        None => self.show_tab(Tab::Settings(hit.page)),
+                        // A field of a definition's form: in the one of that kind in front (or
+                        // open), else the kind's first.
+                        Some(kind) => {
+                            let front = self.dock.find_active_focused().and_then(|(_, t)| if let Tab::Def(k, id) = t { (*k == kind).then(|| id.clone()) } else { None });
+                            let open = || self.dock.iter_all_tabs().find_map(|(_, t)| if let Tab::Def(k, id) = t { (*k == kind).then(|| id.clone()) } else { None });
+                            let first = || self.ws.project.db.ids_of(kind).into_iter().next();
+                            match front.or_else(open).or_else(first) {
+                                Some(id) => self.show_tab(Tab::Def(kind, id)),
+                                None => self.show_tab(Tab::Kind(kind)),
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1604,7 +1617,7 @@ impl Shell {
         if let Some(words) = line.trim().strip_prefix("settings.find").filter(|w| w.is_empty() || w.starts_with(' ')) {
             let said = self.ws.run_line(line)?;
             self.find_setting.query = words.trim().to_string();
-            let page = self.ws.find_setting(words).first().map_or(editor_core::schema::PAGES[0].0, |h| h.page);
+            let page = self.ws.find_setting(words).into_iter().find(|h| h.kind.is_none()).map_or(editor_core::schema::PAGES[0].0, |h| h.page);
             self.show_tab(Tab::Settings(page));
             return Ok(said);
         }

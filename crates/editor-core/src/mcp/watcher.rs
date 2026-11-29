@@ -236,6 +236,8 @@ impl Workspace {
                         }
                     }
                     map_list = true; // refresh_refs below picks up the functions
+                    // (The window's script tabs compare themselves with their files.)
+                    self.scripts_rev += 1;
                 }
                 Changed::Lang => reloaded.push("translations"),
             }

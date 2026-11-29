@@ -362,14 +362,7 @@ impl Studio {
             "cleanup" => println!("[cleanup] {}", self.shell.cleanup_word(&cmd[1..])),
             // What another program changed in the project's files: `watch` prints `clean` or
             // `changed:FILES` (waiting for an answer), `watch reload|keep` answers.
-            "watch" => {
-                match arg(1) {
-                    "reload" => self.shell.ws.watch_answer(true),
-                    "keep" => self.shell.ws.watch_answer(false),
-                    _ => {}
-                }
-                println!("[watch] {}", self.shell.ws.watch.status());
-            }
+            "watch" => println!("[watch] {}", self.shell.watch_word(&cmd[1..])),
             // The Help tab: `help topic` (as F1: the manual for the tab in front), `help open FILE [ANCHOR]`,
             // `help search TEXT…`, `help hit K`, `help back`.
             "help" => println!("[help] {}", self.shell.help_word(&cmd[1..])),

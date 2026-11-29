@@ -166,8 +166,18 @@ impl ScriptTab {
         self.text != self.saved
     }
 
-    /// Writes the file. The project's functions and ids are read again by the caller.
+    /// Writes the file. The project's functions and ids are read again by the caller. Refused
+    /// while the file holds what something else wrote since it was read here (the editor's
+    /// *+ New function* of a hook, an agent, another program): its tab asks first.
     pub fn save(&mut self, ws: &mut Workspace) -> Result<(), String> {
+        if let Ok(disk) = std::fs::read_to_string(&self.path).map(|t| t.replace("\r\n", "\n")) {
+            if disk != self.saved && disk != self.text {
+                self.on_disk = Some(disk);
+            }
+        }
+        if self.on_disk.is_some() {
+            return Err(format!("{} changed on disk since it was read: its tab asks whether to take the file's or keep yours", self.name()));
+        }
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
@@ -309,6 +319,29 @@ impl ScriptTab {
         } else {
             Some(Ask::Found(hit.path.clone(), hit.at, query))
         }
+    }
+
+    /// The file looked at now, whether the tab is in view or not (the editor wrote it): taken
+    /// when nothing was changed here, else its tab asks.
+    pub fn reconcile(&mut self, now: f64) {
+        self.looked = f64::NEG_INFINITY;
+        self.look_at_file(now);
+    }
+
+    /// The file changed on disk under changes typed here: the tab asks (`Some`: the file's text).
+    pub fn changed_on_disk(&self) -> bool {
+        self.on_disk.is_some()
+    }
+
+    /// The tab's question answered: `take` = the file's text (what was typed is lost), else
+    /// what is typed stays and a save writes it over the file.
+    pub fn answer_disk(&mut self, take: bool, now: f64) {
+        let Some(disk) = self.on_disk.take() else { return };
+        if take {
+            self.text = disk.clone();
+            self.changed_at = Some(now);
+        }
+        self.saved = disk;
     }
 
     /// The file changed under the tab: taken when nothing was changed here, else asked about.
@@ -521,17 +554,13 @@ impl ScriptTab {
                 (0, 0) => ui.weak("no problems"),
                 (e, w) => ui.colored_label(if e > 0 { ui.visuals().error_fg_color } else { ui.visuals().warn_fg_color }, format!("{e} wrong, {w} to look at")),
             };
-            if let Some(disk) = self.on_disk.clone() {
+            if self.on_disk.is_some() {
                 ui.separator();
                 ui.colored_label(ui.visuals().warn_fg_color, "The file changed outside this tab.");
                 if ui.button("Take the file's").on_hover_text("What was typed here since it was saved is lost").clicked() {
-                    self.text = disk.clone();
-                    self.saved = disk;
-                    self.on_disk = None;
-                    self.changed_at = Some(now);
+                    self.answer_disk(true, now);
                 } else if ui.button("Keep mine").on_hover_text("Saving writes this text over the file's").clicked() {
-                    self.saved = disk;
-                    self.on_disk = None;
+                    self.answer_disk(false, now);
                 }
             }
         });

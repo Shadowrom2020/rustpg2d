@@ -417,6 +417,8 @@ pub struct Shell {
     pub link: Option<(String, String)>,
     /// The scripts open in tabs, by file name.
     pub scripts: std::collections::HashMap<String, crate::scriptedit::ScriptTab>,
+    /// `Workspace::scripts_rev` when the open scripts were last compared with their files.
+    scripts_seen: u64,
     /// The Flags and variables page.
     pub names: crate::namespage::NamesPage,
     /// The Publishing page.
@@ -583,7 +585,7 @@ impl Shell {
             dock.set_focused_node_and_surface(at.node_path());
         }
         let toasts = crate::toasts::Toasts::around(&ws);
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default(), windows: Default::default(), pinned: Vec::new(), menu_fold: Vec::new() }
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, scripts: Default::default(), scripts_seen: 0, names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default(), windows: Default::default(), pinned: Vec::new(), menu_fold: Vec::new() }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -1322,6 +1324,34 @@ impl Shell {
         }
     }
 
+    /// The script's `watch` word: `watch` = `clean|changed:FILES` (files another program, or
+    /// the editor elsewhere, changed under unsaved changes: the definitions, maps, and scripts
+    /// open in tabs); `watch reload|keep` answers every bar that asks.
+    pub fn watch_word(&mut self, args: &[String]) -> String {
+        let answer = match args.first().map(String::as_str) {
+            Some("reload") => Some(true),
+            Some("keep") => Some(false),
+            _ => None,
+        };
+        if let Some(take) = answer {
+            if !self.ws.watch.changed.is_empty() {
+                self.ws.watch_answer(take);
+            }
+            for tab in self.scripts.values_mut() {
+                tab.answer_disk(take, 0.0);
+            }
+        }
+        let mut changed = self.ws.watch.changed.clone();
+        let mut scripts: Vec<String> = self.scripts.values().filter(|t| t.changed_on_disk()).map(|t| format!("scripts/{}", t.name())).collect();
+        scripts.sort();
+        changed.extend(scripts);
+        if changed.is_empty() {
+            "clean".into()
+        } else {
+            format!("changed:{}", changed.join(","))
+        }
+    }
+
     /// Writes the scripts changed in their tabs and the pictures painted in their sheets' (with
     /// everything else that is saved; the game reads the files). Returns how many files.
     pub fn save_scripts(&mut self) -> usize {
@@ -1333,7 +1363,10 @@ impl Shell {
         for tab in self.scripts.values_mut().filter(|t| t.dirty()) {
             match tab.save(&mut self.ws) {
                 Ok(()) => saved += 1,
-                Err(e) => self.ws.set_status(e),
+                Err(e) => {
+                    crate::toasts::refuse(format!("Not saved: {e}"));
+                    self.ws.set_status(e);
+                }
             }
         }
         if saved > 0 {
@@ -2423,6 +2456,15 @@ impl Shell {
         // (Both look once a second or less: what another program changed in the project's
         // files, and whether the project's file is to be written again.)
         self.ws.watch_project();
+        // The editor wrote a script (a hook's new function, a rename, a plugin): its open tab,
+        // in view or not, takes the new text, or asks when it has changes of its own.
+        if self.ws.scripts_rev != self.scripts_seen {
+            self.scripts_seen = self.ws.scripts_rev;
+            let now = ctx.input(|i| i.time);
+            for tab in self.scripts.values_mut() {
+                tab.reconcile(now);
+            }
+        }
         self.ws.project_file_tick();
         // (A drag that asked for it last frame counts as typing on in one field: one step.)
         let held = ctx.data_mut(|d| d.remove_temp::<u64>(held_step_id()));
@@ -5592,6 +5634,44 @@ mod ui_tests {
         h.run_steps(6);
         assert!(h.state().ws.problems.built && h.query_by_label("not checked").is_none());
         assert_eq!(said(&h), (1, true));
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn a_script_the_editor_writes_is_taken_by_its_tab_or_asked_about() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-script-reconcile-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let dir = base.join("game");
+        editor_core::files::create_project(&dir).unwrap();
+        let hooks = dir.join("scripts/hooks.rhai");
+        std::fs::write(&hooks, "fn helper() {\n}\n").unwrap();
+        let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
+        ws.refresh_refs();
+        let mut shell = Shell::around(ws, Default::default());
+        shell.show_tab(Tab::Script("hooks.rhai".into()));
+        let mut h = window(shell);
+        h.run();
+        assert!(h.state().scripts.contains_key("hooks.rhai"));
+        // Its tab behind another: a hook's new function is written; the tab takes it unseen.
+        h.state_mut().show_tab(Tab::Overview);
+        h.run();
+        h.state_mut().ws.hook_new_function("heal").unwrap();
+        h.run();
+        assert!(h.state().scripts["hooks.rhai"].text.contains("fn on_heal(m)"));
+        assert!(!h.state().scripts["hooks.rhai"].dirty());
+        // With changes of its own: asked about, and a save doesn't write over the file meanwhile.
+        h.state_mut().scripts.get_mut("hooks.rhai").unwrap().text.push_str("// mine\n");
+        h.state_mut().ws.hook_new_function("damage").unwrap();
+        h.run();
+        assert_eq!(h.state_mut().watch_word(&[]), "changed:scripts/hooks.rhai");
+        assert_eq!(h.state_mut().save_scripts(), 0);
+        assert!(std::fs::read_to_string(&hooks).unwrap().contains("fn on_damage(m)"), "the editor's write stays");
+        // Kept: what was typed is what a save writes.
+        assert_eq!(h.state_mut().watch_word(&["keep".into()]), "clean");
+        assert_eq!(h.state_mut().save_scripts(), 1);
+        assert!(std::fs::read_to_string(&hooks).unwrap().ends_with("// mine\n"));
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

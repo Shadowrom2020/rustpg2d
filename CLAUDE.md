@@ -28,7 +28,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   what is on screen is fetched); `Tab::Kind` (script `tab kind:item`) is everything of a kind
   as cards or a list. A map is a tab (`mapview.rs`: `MapView` per map with camera, tool,
   selection; `scene.rs` draws it with the engine's renderer into a `gfx::Screen`, the Outliner
-  and the Inspector's form beside it); what changes a map is in `editor-core/src/mapedit.rs` (also `create_map` / `resize_map`: commands `map.new NAME [W H] [GROUND]`, `map.resize W H`; `new map` opens *New…* on a map).
+  and the Inspector's form beside it); a placed thing's Inspector shows its definition's events read only under its own (`sheet::set_inherited`), each with *Try it* (`clickon Try it #K`: the placed ones first, then the definition's); what changes a map is in `editor-core/src/mapedit.rs` (also `create_map` / `resize_map`: commands `map.new NAME [W H] [GROUND]`, `map.resize W H`; `new map` opens *New…* on a map).
   `RUSTPG2D_STUDIO_SCRIPT="wait 2; status; tab def:item:potion; goto elder; pick 0; palette
   rename; map.open house; edit.undo; tab play; shot /path/a.png; quit" target/debug/rustpg2d-editor
   <project> [--map M --spawn S]` drives it: `shot` = the whole window, a line that is no script
@@ -781,6 +781,8 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   mood names). Picking the wrong one puts zone names into translation templates or hides dialogs
   from them.
 
+- The editor shares loaded models and sheet pictures with its Play tab (`render::shared`, keyed by file stamps): code that
+  writes or deletes a project file the game loads calls `rustpg2d_engine::render::shared::forget(&path)` after the write.
 - egui refuses textures wider or taller than 2048 px (the pixel editor refuses larger pictures:
   `pixels::MAX_SIDE`; the Generate art page shrinks its previews): keep generated sheets under that, e.g. `items.png` is full at 61
   icons; new icons go on their own sheet (`food.png`).

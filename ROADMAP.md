@@ -3471,8 +3471,13 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   zone's Interact event and fishing before those beside; companions never; status `talk=` /
   `moves=`), and `PropDef.interactive` (honoured by `prop_acts`; set on sign, notice_board,
   stairs_up, stairs_down; graves and hanging shop signs stay scenery). Left open: building models
-  and item meshes are built per game and sounds aren't shared; a definition's events have no *Try
-  it* button (`mapact try def K`); a sign's text per placement needs a way for a definition's
+  and item meshes are built per game and sounds aren't shared; a definition's events are shown
+  under a placed thing's own in the Inspector, read only, each with *Try it* (`sheet::Inherited`,
+  `EventAt::Definition`; ui test
+  `a_placed_things_definition_events_are_shown_under_its_own_and_tried_alone`), and what the editor
+  writes is forgotten by the shared cache (`render::shared::forget`: the stamp counts it; called at
+  every editor write and the engine's library / clean-up writes; `editor_play.rs` checks a
+  same-length rewrite with the old modified time put back); a sign's text per placement needs a way for a definition's
   trigger to read its placement; a thin wall inside one tile doesn't stop E's reach; the *Kind* choice inside an existing event still lists every
   event; the game's slug of a name with brackets (`r-ust-pg2d-example`) stays, since players'
   settings folders are named by it.

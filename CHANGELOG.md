@@ -138,6 +138,9 @@ tabs by the engine itself, so what you see is what players see.
   - **Try it:** an event of a placed character, prop, zone or map has a *Try it* button: the game
     starts beside the thing with that event alone played (its conditions checked, an event that
     plays once kept as played), so you see at once what it does; its other events wait.
+  - **A definition's events in a placed thing's Inspector:** under its own events, *From its
+    definition (…)* shows what its definition does for every one of them, folded and read only
+    (*Change them in …* opens the definition), each with its own *Try it*.
   - **Scripts in tabs** (*Story › Scripts*): a script file with its colours, line numbers and its
     functions as an outline. While you type it suggests script functions with what they do, your
     own functions, and inside a text the ids it can name (items with their names, maps, spawn

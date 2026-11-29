@@ -498,7 +498,7 @@ pub const COMMANDS: &[Command] = &[
         title: "Resize the map",
         keys: "",
         params: &["width", "height"],
-        help: "Makes the map being worked on that many tiles wide and high: its top left stays, what lies beyond the new edges goes.",
+        help: "Makes the map being worked on that many tiles wide and high: its top left stays, what lies beyond the new edges goes. On a structure's map (its tab) the structure gets the size (1..64 tiles).",
         changes: true,
         run: |ws, a| {
             let size = |k: usize, what: &str| arg(a, k, what)?.parse::<u32>().map_err(|_| format!("{} isn't a number of tiles", a[k]));

@@ -217,10 +217,22 @@ impl Workspace {
         if width == 0 || height == 0 || width > MAX_MAP_SIZE || height > MAX_MAP_SIZE {
             return Err(format!("the size must be 1..{MAX_MAP_SIZE} tiles each way"));
         }
+        // A structure's own map: the structure gets the size (its map is made again from it).
+        if let Some(id) = self.doc.as_ref().and_then(|d| crate::structdoc::structure_of(&d.map.name)).map(str::to_string) {
+            let old = self.project.db.structure(&id).map(|s| (s.w, s.h)).ok_or_else(|| format!("there is no structure \"{id}\""))?;
+            if (width, height) != (width.clamp(1, 64), height.clamp(1, 64)) {
+                return Err("a structure is 1..64 tiles each way".into());
+            }
+            if old == (width, height) {
+                return Ok(format!("The structure {id} is {width} x {height} tiles already"));
+            }
+            self.resize_structure(&id, width, height)?;
+            return Ok(format!("The structure {id}: {} x {} tiles became {width} x {height} (its top left kept)", old.0, old.1));
+        }
         let assets = &self.assets;
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         if crate::structdoc::is_scratch(&doc.map.name) {
-            return Err("a structure's size is changed in its own tab".into());
+            return Err("this map is the editor's own and keeps its size".into());
         }
         let (name, old) = (doc.map.name.clone(), (doc.map.width, doc.map.height));
         if old == (width, height) {

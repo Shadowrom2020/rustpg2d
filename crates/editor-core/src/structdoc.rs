@@ -452,6 +452,27 @@ mod tests {
     }
 
     #[test]
+    fn map_resize_on_a_structures_map_resizes_the_structure() {
+        let (mut ws, dir) = scratch("map-resize");
+        let def = ws.project.db.structures.iter().find(|s| s.w >= 3 && s.h >= 3).expect("a structure").clone();
+        let name = ws.open_structure(&def.id).unwrap();
+        ws.open_map(&name);
+        ws.history_frame(None);
+        let said = ws.run("map.resize", &[(def.w + 1).to_string(), def.h.to_string()]).unwrap();
+        assert!(said.contains(&format!("became {} x {}", def.w + 1, def.h)), "{said}");
+        let now = ws.project.db.structure(&def.id).unwrap();
+        assert_eq!((now.w, now.h), (def.w + 1, def.h));
+        assert_eq!(own_tiles(&doc(&ws, &name).map), (MARGIN, MARGIN, def.w + 1, def.h));
+        assert!(ws.timeline.done.last().unwrap().label.starts_with("Resize the structure"));
+        assert!(ws.run("map.resize", &["99".into(), "2".into()]).is_err(), "a structure is at most 64 tiles");
+        // Undone: the size it had.
+        ws.undo().unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.project.db.structure(&def.id).map(|s| (s.w, s.h)), Some((def.w, def.h)));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn a_structure_is_resized_renamed_and_deleted_with_its_map_following() {
         let (mut ws, dir) = scratch("follow");
         let def = ws.project.db.structures.iter().find(|s| s.w >= 3 && s.h >= 3 && !s.entities.is_empty()).expect("a structure with something on it").clone();

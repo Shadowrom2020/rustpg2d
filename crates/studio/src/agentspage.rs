@@ -148,18 +148,36 @@ impl AgentsPage {
             ui.weak(if ws.mcp.running.is_some() { "Nothing yet. Once an agent is connected, every tool it uses is listed here with how it went." } else { "Nothing yet: start the server, connect an agent and ask it something." });
         } else {
             let now = editor_core::now();
-            egui::ScrollArea::vertical().id_salt("agent calls").max_height(260.0).stick_to_bottom(true).show(ui, |ui| {
-                for e in &ws.mcp.log {
+            // (The newest first, where the list begins.)
+            egui::ScrollArea::vertical().id_salt("agent calls").max_height(260.0).show(ui, |ui| {
+                for e in ws.mcp.log.iter().rev() {
                     ui.horizontal(|ui| {
                         ui.monospace(format!("{:>5.0} s ago", (now - e.at).max(0.0)));
-                        ui.colored_label(if e.ok { crate::prefs::ok_color(ui) } else { ui.visuals().error_fg_color }, if e.ok { "ok" } else { "failed" });
-                        ui.monospace(format!("{:<20} {:>5} ms", e.tool, e.ms));
+                        let ok = e.ok();
+                        ui.colored_label(if ok { crate::prefs::ok_color(ui) } else { ui.visuals().error_fg_color }, if ok { "ok" } else { "failed" });
+                        match e.ms() {
+                            Some(ms) => ui.monospace(format!("{:<20} {}", e.tool, took(ms))),
+                            None => ui.monospace(format!("{:<20} {:>8}", e.tool, "running")),
+                        };
                         ui.weak(&e.summary);
                     });
                 }
             });
+            // (A call still going on: its time is shown once it is over.)
+            if ws.mcp.log.iter().any(|e| e.ms().is_none()) {
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+            }
         }
         want
+    }
+}
+
+/// A call's time: milliseconds up to a few seconds, then seconds.
+fn took(ms: u32) -> String {
+    if ms < 10_000 {
+        format!("{ms:>5} ms")
+    } else {
+        format!("{:>6.1} s", ms as f32 / 1000.0)
     }
 }
 

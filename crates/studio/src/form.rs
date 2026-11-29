@@ -24,6 +24,26 @@ thread_local! {
     /// The labels of the lists being drawn, the innermost last: their entries' and buttons'
     /// names say which list they belong to ("Open entry 1 of Items", "Add to Items").
     static LISTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The name of the part of a value with a few of them being drawn ("Background red",
+    /// "Hitbox 2"): the parts share their row's label, so each is named after it.
+    static PART: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// A part's control named after its part (see `PART`), when one is being drawn.
+fn name_part(r: &egui::Response, role: egui::Role) {
+    if let Some(name) = PART.with(|p| p.borrow().clone()) {
+        r.widget_info(|| egui::WidgetInfo::labeled(role, r.enabled(), name.as_str()));
+    }
+}
+
+/// The names of the parts of a value with `n` of them: a colour's red, green, blue (and
+/// alpha), else their numbers.
+fn part_names(nodes: &[Node]) -> Vec<String> {
+    let byte = nodes.iter().all(|n| matches!(n.shape(), Shape::Int { max: Some(255), .. }));
+    match nodes.len() {
+        3 | 4 if byte => ["red", "green", "blue", "alpha"].iter().take(nodes.len()).map(|s| s.to_string()).collect(),
+        n => (1..=n).map(|k| k.to_string()).collect(),
+    }
 }
 
 /// The list being drawn (its label), "" outside one.
@@ -711,7 +731,9 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
             } else if !cx.compact && (s.contains('\n') || s.len() > 60) {
                 ui.add(egui::TextEdit::multiline(s).desired_rows(2).desired_width(fill_width(ui, 460.0))).labelled_by(by).changed()
             } else {
-                ui.add(egui::TextEdit::singleline(s).desired_width(fill_width(ui, 280.0))).labelled_by(by).changed()
+                let r = ui.add(egui::TextEdit::singleline(s).desired_width(fill_width(ui, 280.0))).labelled_by(by);
+                name_part(&r, egui::Role::TextInput);
+                r.changed()
             }
         }
         Shape::Color => {
@@ -724,7 +746,9 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
         Shape::Int { min, max } => {
             let mut i = v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)).unwrap_or(0);
             let range = min.unwrap_or(i64::MIN)..=max.unwrap_or(i64::MAX);
-            let changed = ui.add(egui::DragValue::new(&mut i).range(range)).labelled_by(by).changed();
+            let r = ui.add(egui::DragValue::new(&mut i).range(range)).labelled_by(by);
+            name_part(&r, egui::Role::SpinButton);
+            let changed = r.changed();
             if changed {
                 *v = Value::from(i);
             }
@@ -738,7 +762,9 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
         }
         Shape::Float => {
             let mut f = v.as_f64().unwrap_or(0.0);
-            let changed = ui.add(egui::DragValue::new(&mut f).speed(0.05).max_decimals(3)).labelled_by(by).changed();
+            let r = ui.add(egui::DragValue::new(&mut f).speed(0.05).max_decimals(3)).labelled_by(by);
+            name_part(&r, egui::Role::SpinButton);
+            let changed = r.changed();
             if changed {
                 // (As the engine's f32 writes it: 0.4, not 0.4000000059604645.)
                 *v = serde_json::Number::from_f64(f).map_or(Value::Null, Value::Number);
@@ -747,7 +773,9 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
         }
         Shape::Bool => {
             let mut b = v.as_bool().unwrap_or(false);
-            let changed = ui.checkbox(&mut b, "").labelled_by(by).changed();
+            let r = ui.checkbox(&mut b, "").labelled_by(by);
+            name_part(&r, egui::Role::CheckBox);
+            let changed = r.changed();
             if changed {
                 *v = Value::Bool(b);
             }
@@ -765,9 +793,15 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
                 *v = node.blank();
             }
             let mut changed = false;
+            // (Each part named after the row: "Background red", "Hitbox 2".)
+            let key = site.rsplit('.').next().unwrap_or("");
+            let label = schema::label(site, key);
+            let parts = part_names(&nodes);
             for (k, (n, item)) in nodes.iter().zip(v.as_array_mut().into_iter().flatten()).enumerate() {
+                PART.with(|p| *p.borrow_mut() = Some(format!("{label} {}", parts[k])));
                 ui.push_id(k, |ui| changed |= inline(ui, cx, *n, &format!("{site}.{k}"), item, by));
             }
+            PART.with(|p| *p.borrow_mut() = None);
             changed
         }
         Shape::Optional(inner) => {
@@ -1684,6 +1718,19 @@ mod ui_tests {
         h.state_mut().show_all = true;
         h.run();
         assert!(h.query_all_by_label("Hit points (old)").next().is_some());
+    }
+
+    #[test]
+    fn the_parts_of_a_value_are_named_after_their_row() {
+        // (The script's `clickon` and screen readers tell them apart: a hitbox's two numbers, a
+        // light's red, green and blue.)
+        let mut h = form(RefKind::Prop, "street_lamp");
+        h.run();
+        for part in ["Hitbox 1", "Hitbox 2"] {
+            assert!(h.query_all_by_role_and_label(egui::accesskit::Role::SpinButton, part).next().is_some(), "no \"{part}\"");
+        }
+        let count = |part: &str| h.query_all_by_label_contains(part).count();
+        assert!(count(" red") >= 1 && count(" red") == count(" green") && count(" green") == count(" blue"), "a light's colour in three named parts");
     }
 
     #[test]

@@ -124,12 +124,19 @@ impl AnimStage {
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("Animation").strong());
+                    // (Named apart from the window's Play menu.)
                     if self.playing {
-                        if ui.button("Pause").clicked() {
+                        let r = ui.button("Pause");
+                        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Pause the animation"));
+                        if r.clicked() {
                             self.playing = false;
                         }
-                    } else if ui.button("Play").on_hover_text("Plays it on the stage (its sounds aren't played here)").clicked() {
-                        self.play(ws, d);
+                    } else {
+                        let r = ui.button("Play").on_hover_text("Plays it on the stage (its sounds aren't played here)");
+                        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Play the animation"));
+                        if r.clicked() {
+                            self.play(ws, d);
+                        }
                     }
                     if ui.button("From the start").clicked() {
                         self.time = 0.0;
@@ -318,11 +325,11 @@ mod ui_tests {
         h.run();
         assert!(h.state().stage.status(&h.state().ws, "sparks").contains("at=0.20 paused"));
         // Play and Pause.
-        h.get_by_label("Play").click();
+        h.get_by_label("Play the animation").click();
         // (Playing asks for every next frame.)
         h.run_steps(3);
         assert!(h.state().stage.playing);
-        h.get_by_label("Pause").click();
+        h.get_by_label("Pause the animation").click();
         h.run();
         assert!(!h.state().stage.playing);
         // A click at the strip's right end: its last moment.

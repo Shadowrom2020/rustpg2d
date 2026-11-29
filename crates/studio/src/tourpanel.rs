@@ -12,18 +12,40 @@ fn marks_id() -> egui::Id {
     egui::Id::unique("tour marks")
 }
 
+fn wanted_id() -> egui::Id {
+    egui::Id::unique("tour wanted")
+}
+
 /// A control a tour may point at says where it is this frame (`tool:Terrain`, `menu:Play`…).
-/// One that is scrolled out of view says nothing: there is nothing to point at.
+/// Only what is really in view counts, and only the part in view: one scrolled out of view, or
+/// all but a sliver of it, says nothing (there is nothing to point at), but the control the
+/// step at hand wants is scrolled into view once.
 pub fn mark(ui: &egui::Ui, name: &str, rect: egui::Rect) {
-    if !ui.is_rect_visible(rect) {
+    let Some(seen) = visible_part(rect, ui.clip_rect()) else {
+        // (Once a step: the creator may scroll it away again.)
+        let ask = ui.ctx().data_mut(|d| {
+            let (step, names, scrolled): &mut (String, Vec<&'static str>, BTreeSet<String>) = d.get_temp_mut_or_default(wanted_id());
+            names.contains(&name) && scrolled.insert(format!("{step}|{name}"))
+        });
+        if ask {
+            ui.scroll_to_rect(rect, Some(egui::Align::Center));
+        }
         return;
-    }
+    };
+    let rect = seen;
     let ctx = ui.ctx();
     let frame = ctx.cumulative_frame_nr();
     ctx.data_mut(|d| {
         let marks: &mut HashMap<String, (egui::Rect, u64)> = d.get_temp_mut_or_default(marks_id());
         marks.insert(name.to_string(), (rect, frame));
     });
+}
+
+/// The part of `rect` inside `clip`, when enough of it is to point at (at least 12 points
+/// each way, or all of it where it is smaller).
+fn visible_part(rect: egui::Rect, clip: egui::Rect) -> Option<egui::Rect> {
+    let seen = rect.intersect(clip);
+    (seen.is_positive() && seen.width() >= rect.width().min(12.0) - 0.5 && seen.height() >= rect.height().min(12.0) - 0.5).then_some(seen)
 }
 
 /// Whether a control said where it is in this very frame (a list that is folded away lets
@@ -199,6 +221,12 @@ impl TourPanel {
         let done = run.done(ws);
         let mut did = false;
         let current = run.current(ws);
+        // (What the step at hand points at: scrolled into view once when it is out of it.)
+        ctx.data_mut(|d| {
+            let (step, names, _): &mut (String, Vec<&'static str>, BTreeSet<String>) = d.get_temp_mut_or_default(wanted_id());
+            *step = format!("{}:{}", tour.id, current.map_or(-1, |k| k as i64));
+            *names = current.map_or_else(Vec::new, |k| tour.steps[k].anchors.to_vec());
+        });
         // The tab the step is done in, when it isn't in view.
         let away = run.tab(ws).filter(|t| marked(ctx, &format!("tab:{t}")).is_none());
         let (mut want, mut end, mut skip, mut next) = (None, false, false, None);

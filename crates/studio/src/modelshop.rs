@@ -435,7 +435,8 @@ impl ModelStage {
                     }
                 })
                 .response
-                .labelled_by(shown.id);
+                // (Not the animation's own name: its button beside it has that.)
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, format!("The clip of {}", anim_label(anim))));
                 match map {
                     Some(m) => {
                         let mut f = m.fps;
@@ -583,7 +584,7 @@ mod ui_tests {
         h.get_by_label("1 thing to see to");
         assert!(h.query_all_by_label_contains("no clip for the animation hurt").next().is_some());
         // The clip is picked from those its files hold.
-        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Hurt").click();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "The clip of Hurt").click();
         h.run();
         h.get_by_label_contains("Running  ·").click();
         h.run();

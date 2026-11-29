@@ -907,14 +907,19 @@ pub fn building_line(p: &PropDef) -> Option<String> {
 }
 
 /// Where on `side` (a wall `length` pixels long) an opening `width` wide has the most room: the
-/// middle of the widest stretch the others leave free.
-fn free_place(openings: &[Opening], side: WallSide, length: f32, width: f32) -> f32 {
-    free_spot(openings.iter().filter(|o| o.side == side).map(|o| (o.at - o.size[0] / 2.0, o.at + o.size[0] / 2.0)).collect(), length, width)
+/// middle of the widest stretch the others leave free, and how wide that stretch is.
+fn free_place(openings: &[Opening], side: WallSide, length: f32, width: f32) -> (f32, f32) {
+    widest_free(openings.iter().filter(|o| o.side == side).map(|o| (o.at - o.size[0] / 2.0, o.at + o.size[0] / 2.0)).collect(), length, width)
 }
 
 /// The middle of the longest stretch of `0..length` that `taken` leaves free, for something
 /// `width` long (the middle of it all when nothing fits).
-fn free_spot(mut taken: Vec<(f32, f32)>, length: f32, width: f32) -> f32 {
+fn free_spot(taken: Vec<(f32, f32)>, length: f32, width: f32) -> f32 {
+    widest_free(taken, length, width).0
+}
+
+/// [`free_spot`] with the room of that stretch (0 when nothing fits).
+fn widest_free(mut taken: Vec<(f32, f32)>, length: f32, width: f32) -> (f32, f32) {
     taken.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut best = (0.0f32, length / 2.0);
     let mut from = 0.0f32;
@@ -926,13 +931,27 @@ fn free_spot(mut taken: Vec<(f32, f32)>, length: f32, width: f32) -> f32 {
         from = from.max(b);
     }
     // (No room anywhere: the middle; the creator moves it.)
-    if best.0 < width { length / 2.0 } else { best.1.round() }
+    if best.0 < width { (length / 2.0, 0.0) } else { (best.1.round(), best.0) }
+}
+
+/// The wall of those the game shows (the front, south, and the east one) where an opening
+/// `width` wide has the most room, and where on it: a window goes into the widest free
+/// stretch of either (the front's on a tie), a door onto the front while it fits there.
+fn opening_place(openings: &[Opening], hitbox: [f32; 2], width: f32, door: bool) -> (WallSide, f32) {
+    let front = free_place(openings, WallSide::South, hitbox[0], width);
+    let side = free_place(openings, WallSide::East, hitbox[1], width);
+    if side.1 > front.1 && !(door && front.1 >= width) {
+        (WallSide::East, side.0)
+    } else {
+        (WallSide::South, front.0)
+    }
 }
 
 impl Workspace {
     /// A door (`door`) or a window added to the building prop `id`: like the last of its kind
     /// (its picture, size and how high it sits), else a door of 26 x 40 on the ground or a
-    /// window of 24 x 24 24 pixels up; on the front (south) wall where the most room is. One
+    /// window of 24 x 24 24 pixels up; a window where the walls the game shows have the most
+    /// room (the front, else the east wall), a door on the front while it fits there. One
     /// step; the building is built again with it.
     pub fn building_opening(&mut self, id: &str, door: bool) -> Result<String, String> {
         let p = self.project.db.prop(id).ok_or_else(|| format!("there is no prop \"{id}\""))?;
@@ -940,17 +959,20 @@ impl Workspace {
         let Some(shape) = &p.building else { return Err(format!("{name} is no building")) };
         let like = shape.openings.iter().rev().find(|o| (o.sill <= 0.0) == door).cloned();
         let (picture, size, sill) = like.map_or_else(|| (SpriteRef::default(), if door { [26.0, 40.0] } else { [24.0, 24.0] }, if door { 0.0 } else { 24.0 }), |o| (o.picture, o.size, o.sill));
-        let at = free_place(&shape.openings, WallSide::South, p.hitbox[0], size[0]);
+        let (side, at) = opening_place(&shape.openings, p.hitbox, size[0], door);
         let what = if door { "door" } else { "window" };
         let label = format!("Add a {what} to {name}");
         let mut new = p.clone();
         if let Some(b) = &mut new.building {
-            b.openings.push(Opening { side: WallSide::South, at, picture, size, sill });
+            b.openings.push(Opening { side, at, picture, size, sill });
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
         self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
         self.begin(&label);
-        Ok(format!("A {what} on the south wall, {at} pixels from its west end"))
+        Ok(match side {
+            WallSide::East => format!("A {what} on the east wall, {at} pixels from its north end"),
+            _ => format!("A {what} on the front (south) wall, {at} pixels from its west end"),
+        })
     }
 
     /// A chimney added to the building prop `id`: like the last one (its picture, size and how
@@ -1095,16 +1117,24 @@ mod tests {
         ws.history_frame(None);
         let shape = |ws: &Workspace| ws.project.db.prop("cottage").unwrap().building.clone().unwrap();
         assert_eq!(building_line(ws.project.db.prop("cottage").unwrap()).as_deref(), Some("Gable:160x128:1/0/0"));
-        // A window: none to be like, so 24 x 24, 24 up, where the south wall has most room.
+        // A window: none to be like, so 24 x 24, 24 up, where the walls the game shows have the
+        // most room: the empty east wall (128 pixels free; the front has 66 beside its door).
         ws.building_opening("cottage", false).unwrap();
         ws.history_frame(None);
         let w = shape(&ws).openings[1].clone();
-        assert_eq!((w.side, w.at, w.size, w.sill, w.picture.sheet.as_str()), (WallSide::South, 33.0, [24.0, 24.0], 24.0, ""));
-        // A door like the one it has: its picture and size, in the room left on the east.
+        assert_eq!((w.side, w.at, w.size, w.sill, w.picture.sheet.as_str()), (WallSide::East, 64.0, [24.0, 24.0], 24.0, ""));
+        // A door like the one it has: its picture and size, on the front while it fits there.
         ws.building_opening("cottage", true).unwrap();
         ws.history_frame(None);
         let d = shape(&ws).openings[2].clone();
-        assert_eq!((d.at, d.size, d.sill, d.picture.clone()), (127.0, door.size, 0.0, door.picture.clone()));
+        assert_eq!((d.side, d.at, d.size, d.sill, d.picture.clone()), (WallSide::South, 33.0, door.size, 0.0, door.picture.clone()));
+        // A front already full of windows and a door (the red cottage's): the next window goes
+        // where most room is, the east wall beside its one window, not between two on the front.
+        let at = |side, at: f32, w: f32| Opening { side, at, picture: SpriteRef::default(), size: [w, 24.0], sill: 36.0 };
+        let red = [at(WallSide::South, 112.0, 28.0), at(WallSide::South, 48.0, 24.0), at(WallSide::South, 176.0, 24.0), at(WallSide::East, 80.0, 24.0)];
+        assert_eq!(opening_place(&red, [224.0, 160.0], 24.0, false), (WallSide::East, 34.0));
+        // A tie: the front.
+        assert_eq!(opening_place(&[], [128.0, 128.0], 24.0, false), (WallSide::South, 64.0));
         assert_eq!(building_line(ws.project.db.prop("cottage").unwrap()).as_deref(), Some("Gable:160x128:2/1/0"));
         // The ridge turned by number, as the form does: a step of its own.
         let mut value = ws.def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage").unwrap();

@@ -26,6 +26,8 @@ pub struct PlayPlan {
     pub shots: Vec<PathBuf>,
     pub timeout: Duration,
     pub warnings: Vec<String>,
+    /// Told when the run is over (the agents page shows the whole call's time).
+    pub finish: Option<std::sync::Arc<super::Finish>>,
 }
 
 static RUNS: AtomicU32 = AtomicU32::new(0);
@@ -117,13 +119,13 @@ pub fn plan(ed: &mut Workspace, p: PlayParams) -> Result<PlayPlan, String> {
     cmd.env("RUSTPG2D_AUTOPLAY", script).env("RUSTPG2D_MUTE", "1");
     cmd.current_dir(&dir);
     let timeout = Duration::from_secs(p.timeout_secs.unwrap_or(60).clamp(5, 300) as u64);
-    Ok(PlayPlan { cmd, dir, shots, timeout, warnings })
+    Ok(PlayPlan { cmd, dir, shots, timeout, warnings, finish: None })
 }
 
 /// Agent thread: runs the game, waits (at most the timeout), gathers output and screenshots.
 pub async fn run(plan: PlayPlan) -> Reply {
     use tokio::io::AsyncBufReadExt;
-    let PlayPlan { cmd, dir, shots, timeout, mut warnings } = plan;
+    let PlayPlan { cmd, dir, shots, timeout, mut warnings, finish: _ } = plan;
     // The scratch folder goes however the run ends (a client that disconnects drops this future
     // half-way through).
     struct Scratch(std::path::PathBuf);

@@ -99,7 +99,9 @@ fn feature_colors(ui: &mut egui::Ui, f: &ColorFeature, a: &mut Appearance) -> bo
             }
         }
         let mut any = current.unwrap_or_else(|| f.shades.get(f.shades.len() / 2).copied().unwrap_or([128, 128, 128]));
-        if ui.color_edit_button_srgb(&mut any).on_hover_text("Any other colour (for this character only: the character creator offers the feature's colours)").changed() {
+        let r = ui.color_edit_button_srgb(&mut any).on_hover_text("Any other colour (for this character only: the character creator offers the feature's colours)");
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ColorWell, true, format!("{}: any colour", f.label())));
+        if r.changed() {
             a.colors.insert(f.name.clone(), any);
             changed = true;
         }

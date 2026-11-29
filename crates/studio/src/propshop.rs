@@ -66,11 +66,15 @@ pub struct PropStage {
     dragging: bool,
     /// How many drags there were: each is a step of the history of its own.
     drags: u32,
+    /// The light's reach and the handle's distance from the light when its drag began: the
+    /// reach changes by how far the handle moves (it may sit at the stage's edge, nearer than
+    /// the reach is).
+    reach_grab: Option<(f32, f32)>,
 }
 
 impl Default for PropStage {
     fn default() -> PropStage {
-        PropStage { screen: None, input: Input::default(), texture: None, light_pass: None, state: 0, facing: Facing::Down, dark: false, rect: egui::Rect::NOTHING, look: None, ppp: 1.0, dragging: false, drags: 0 }
+        PropStage { screen: None, input: Input::default(), texture: None, light_pass: None, state: 0, facing: Facing::Down, dark: false, rect: egui::Rect::NOTHING, look: None, ppp: 1.0, dragging: false, drags: 0, reach_grab: None }
     }
 }
 
@@ -145,11 +149,35 @@ impl PropStage {
         match h {
             Handle::Corner(east, north) => Some(vec2(at.x + if east { w / 2.0 } else { -w / 2.0 }, at.y - if north { d } else { 0.0 })),
             Handle::Spot => def.use_spot.as_ref().map(|s| at + Vec2::from(s.offset)),
-            Handle::Reach => PropStage::light_of(def, self.state).map(|l| self.light_at(ws, def) + vec2(l.radius * ws.ts(), 0.0)),
+            Handle::Reach => PropStage::light_of(def, self.state).map(|l| self.reach_at(ws, def, l.radius)),
             Handle::LightAt => PropStage::light_of(def, self.state).map(|_| self.light_at(ws, def)),
             // (Not a point of the ground: see `handle_window`.)
             Handle::Picture => Some(at),
         }
+    }
+
+    /// Where the reach's handle sits (on the ground): on the light's ring where the stage shows
+    /// it (east first, then the nearest way round), else on the stage's edge toward the ring's
+    /// east (the reach stays what it is: a drag changes it by how far the handle moves).
+    fn reach_at(&self, ws: &Workspace, def: &PropDef, radius: f32) -> Vec2 {
+        let from = self.light_at(ws, def);
+        let r = radius * ws.ts();
+        let east = from + vec2(r, 0.0);
+        let inner = self.rect.shrink(12.0);
+        let Some(look) = self.look.filter(|_| inner.is_positive()) else { return east };
+        let seen = |w: Vec2| self.window_pos(w).is_some_and(|p| inner.contains(p));
+        for k in 0..=16 {
+            for sign in [1.0, -1.0] {
+                let a = k as f32 * std::f32::consts::PI / 16.0 * sign;
+                let p = from + vec2(a.cos(), a.sin()) * r;
+                if seen(p) {
+                    return p;
+                }
+            }
+        }
+        let Some(p) = self.window_pos(east) else { return east };
+        let s = (pos2(p.x.clamp(inner.min.x, inner.max.x), p.y.clamp(inner.min.y, inner.max.y)) - self.rect.min) * self.ppp;
+        look.to_world(vec2(s.x, s.y))
     }
 
     /// Where a handle is in the window. The picture's foot is moved in the picture's own
@@ -199,8 +227,9 @@ impl PropStage {
             }
             Handle::Reach => {
                 let from = self.light_at(ws, def);
+                let (radius, grabbed) = self.reach_grab.unwrap_or((0.0, 0.0));
                 if let Some(l) = PropStage::light_mut(def, self.state) {
-                    l.radius = snapped(p.distance(from) / ts, if fine { 0.05 } else { 0.25 }).clamp(0.25, 30.0);
+                    l.radius = snapped(radius + (p.distance(from) - grabbed) / ts, if fine { 0.05 } else { 0.25 }).clamp(0.25, 30.0);
                 }
             }
             Handle::LightAt => {
@@ -368,10 +397,10 @@ impl PropStage {
                     count(b.openings.len() - doors, "window", "windows"),
                     count(b.chimneys.len(), "chimney", "chimneys")
                 ));
-                if ui.button("Add a door").on_hover_text("On the front (south) wall where it has the most room, like the last door it has: its picture and size. Where it sits is under Building, Openings, in the form below.").clicked() {
+                if ui.button("Add a door").on_hover_text("On the front (south) wall where it has the most room (the east wall when the front has none left), like the last door it has: its picture and size. Where it sits is under Building, Openings, in the form below.").clicked() {
                     add = Some("door");
                 }
-                if ui.button("Add a window").on_hover_text("On the front (south) wall where it has the most room, like the last window it has: its picture, size and how high it sits. Where it sits is under Building, Openings, in the form below.").clicked() {
+                if ui.button("Add a window").on_hover_text("Where the front (south) and east walls have the most room between their doors, windows and corners (the front on a tie), like the last window it has: its picture, size and how high it sits. Where it sits is under Building, Openings, in the form below.").clicked() {
                     add = Some("window");
                 }
                 if ui.button("Add a chimney").on_hover_text("On the roof, along the ridge where it has the most room, like the last chimney it has: its picture, size and how far it rises. Where it sits is under Building, Chimneys, in the form below.").clicked() {
@@ -479,6 +508,10 @@ impl PropStage {
             }
             if r.drag_started() {
                 self.drags += 1;
+                if h == Handle::Reach {
+                    let from = self.light_at(ws, &def);
+                    self.reach_grab = PropStage::light_of(&def, self.state).and_then(|l| Some((l.radius, self.handle_at(ws, &def, h)?.distance(from))));
+                }
             }
             if r.dragged() {
                 dragging = true;
@@ -733,6 +766,9 @@ mod ui_tests {
         // The light's middle dragged on the ground: it has a place of its own now, in steps of
         // four pixels, and the point its reach is dragged by went with it.
         let reach = h.state().stage.handle_window(&h.state().ws, h.state().ws.project.db.prop("street_lamp").unwrap(), Handle::Reach).unwrap();
+        // (The lamp's reach is wider than the stage shows by day: its handle is on the ring
+        // where the stage shows it, or at the stage's edge, never outside.)
+        assert!(h.state().stage.rect.shrink(11.0).contains(reach), "{reach:?} outside {:?}", h.state().stage.rect);
         drag(&mut h, "Where the light sits", egui::vec2(-40.0, -20.0));
         let s = h.state();
         let def = s.ws.project.db.prop("street_lamp").unwrap();
@@ -794,14 +830,15 @@ mod ui_tests {
         // What it is, said above the picture.
         h.get_by_label("Gable roof, 160 x 160 pixels, 1 door, 3 windows, no chimney");
         assert!(h.state().stage.status(&h.state().ws, id).contains(" building=Gable:160x160:1/3/0 "));
-        // A window: like the others, where the front wall has the most room; one step.
+        // A window: like the others, where the walls shown have the most room; one step.
         h.get_by_label("Add a window").click();
         h.run();
         h.run();
         let now = h.state().ws.project.db.prop(id).unwrap().building.clone().unwrap();
         let (last, like) = (now.openings.last().unwrap(), &shape.openings[2]);
-        assert_eq!((now.openings.len(), last.side, last.size, last.sill, &last.picture), (5, WallSide::South, like.size, like.sill, &like.picture));
-        assert!(shape.openings.iter().filter(|o| o.side == WallSide::South).all(|o| (o.at - last.at).abs() >= (o.size[0] + last.size[0]) / 2.0), "{} overlaps {:?}", last.at, shape.openings);
+        assert_eq!((now.openings.len(), last.size, last.sill, &last.picture), (5, like.size, like.sill, &like.picture));
+        assert!(matches!(last.side, WallSide::South | WallSide::East));
+        assert!(shape.openings.iter().filter(|o| o.side == last.side).all(|o| (o.at - last.at).abs() >= (o.size[0] + last.size[0]) / 2.0 + 8.0), "{} is close to {:?}", last.at, shape.openings);
         h.get_by_label("Gable roof, 160 x 160 pixels, 1 door, 4 windows, no chimney");
         // A chimney: on the roof, along the ridge (the cottage has none to be like).
         h.get_by_label("Add a chimney").click();

@@ -3,7 +3,8 @@
 //! like now (a map is open, something was painted, a character stands on the map and has
 //! something to say) or of what was seen in the game running in the Play tab (a dialog was
 //! shown, the quest is in the hero's journal). A step counts once the steps before it do, so a
-//! tour is followed in order; one can be skipped. A ticked step stays ticked.
+//! tour is followed in order; one can be skipped. A step of something that happened (a save, a
+//! play) stays ticked; one of what the project holds is unticked when that is gone again.
 //!
 //! A tour that is followed is kept in the editor's settings per project (which tour, what it
 //! compares with, the steps ticked and skipped), so it goes on after a restart; the tours
@@ -59,6 +60,19 @@ impl Check {
     pub fn in_play(self) -> bool {
         matches!(self, Check::Talked | Check::QuestTaken | Check::QuestDone)
     }
+
+    /// Something that happened (a save, a play, what was seen in play): once seen, its step
+    /// stays ticked. The other checks are of what the project holds: a step whose check no
+    /// longer holds (the quest undone, never saved and gone) is unticked again.
+    pub fn happened(self) -> bool {
+        matches!(self, Check::MapOpen | Check::Saved | Check::Played | Check::Talked | Check::QuestTaken | Check::QuestDone)
+    }
+
+    /// A check of the map being worked on: with no map open it can't tell, and a step ticked
+    /// stays so.
+    fn of_the_map(self) -> bool {
+        matches!(self, Check::GroundPainted | Check::ThingPlaced | Check::CharacterPlaced | Check::SomeoneTalks)
+    }
 }
 
 /// Where a step is done: the tab its controls are in.
@@ -104,7 +118,7 @@ pub const TOURS: [Tour; 3] = [
             Step { title: "Paint some ground", how: "Click Terrain in the bar above the map (or press P), pick a material at the left (Dirt, Water, Cobblestone…) and drag over the map.", anchors: &["tool:Terrain"], place: Place::Map, check: Check::GroundPainted, help: ("03-maps.md", &["ground tool", "painted ground"]) },
             Step { title: "Put something on the map", how: "Click Place (N), pick a prop at the left (a barrel, a chest, a tree), then click the map where it should stand.", anchors: &["tool:Place"], place: Place::Map, check: Check::ThingPlaced, help: ("04-objects-and-zones.md", &["placing"]) },
             Step { title: "Save", how: "Press Ctrl+S: the map and everything else is written. (The status bar at the bottom says unsaved changes until then.)", anchors: &["status:saved"], place: Place::Anywhere, check: Check::Saved, help: ("02-the-editor.md", &["saving"]) },
-            Step { title: "Play it", how: "Press F6 (Play here): the game starts in a tab, with the hero on the map you have open. Arrow keys or WASD walk; the tab's bar restarts and pauses it.", anchors: &["menu:Play"], place: Place::Anywhere, check: Check::Played, help: ("02-the-editor.md", &["play-test", "play"]) },
+            Step { title: "Play it", how: "Press F6 (Play › On this map): the game starts in a tab, with the hero on the map in front, where its view looks. Arrow keys or WASD walk; the tab's bar restarts and pauses it.", anchors: &["menu:Play"], place: Place::Anywhere, check: Check::Played, help: ("02-the-editor.md", &["play-test", "play"]) },
         ],
     },
     Tour {
@@ -116,7 +130,7 @@ pub const TOURS: [Tour; 3] = [
             Step { title: "Make a character", how: "Press Ctrl+N, pick Character, give it a name. As one of the asset library starts it from a villager, a guard or a merchant with its figure; blank starts with the mannequin.", anchors: &["new:character", "browser:character"], place: Place::Anywhere, check: Check::CharacterMade, help: ("06-characters.md", &[]) },
             Step { title: "Stand them on the map", how: "On the map's tab click Place (N), pick Characters at the left and your character, then click the map. A villager walks about: to find them where you put them, set Behavior to Static in your character's tab.", anchors: &["place:character", "tool:Place"], place: Place::Map, check: Check::CharacterPlaced, help: ("04-objects-and-zones.md", &["placing"]) },
             Step { title: "Give them something to say", how: "A character just placed is selected (else click Select (V) and the character). In the Inspector at the right, scroll down to Events: + Add an event…, When the player uses it or talks to it. Then + Line in that event, click into what is said and type their line.", anchors: &["thing:line", "thing:add:event", "inspector:thing", "tool:Select"], place: Place::Map, check: Check::SomeoneTalks, help: ("07-events.md", &["triggers"]) },
-            Step { title: "Talk to them", how: "Press F6 (Play here), walk up to the character, face them and press E: what they say is shown.", anchors: &["menu:Play"], place: Place::Anywhere, check: Check::Talked, help: ("02-the-editor.md", &["play-test", "play"]) },
+            Step { title: "Talk to them", how: "Press F6 (Play › On this map) with their map in front, walk up to the character, face them and press E: what they say is shown.", anchors: &["menu:Play"], place: Place::Anywhere, check: Check::Talked, help: ("02-the-editor.md", &["play-test", "play"]) },
         ],
     },
     Tour {
@@ -127,7 +141,7 @@ pub const TOURS: [Tour; 3] = [
             Step { title: "Make a quest", how: "Press Ctrl+N, pick Quest (under Story) and give it a title. Its tab opens with the quest told in words at the top.", anchors: &["new:quest", "browser:quest"], place: Place::Anywhere, check: Check::QuestMade, help: ("05-database.md", &["quests"]) },
             Step { title: "Say who gives it", how: "In the quest's tab, under Giver, pick the Giver: the character of the tour before, or anyone standing on a map (by their name there). Talking to them offers the quest with the lines under Offer.", anchors: &["field:QuestDef.giver"], place: Place::NewQuest, check: Check::QuestHasGiver, help: ("05-database.md", &["quests"]) },
             Step { title: "Add a step", how: "At the top of the quest's tab, under Steps, type the step's line for the journal into New step (Tell Mara you are ready) and click Add a step. It is done by talking to the giver again.", anchors: &["quest:add-step"], place: Place::NewQuest, check: Check::QuestHasStep, help: ("05-database.md", &["quests"]) },
-            Step { title: "Take it in the game", how: "Press F6 (Play here), walk up to the giver and press E: they offer the quest; answer Yes. Press J: the journal lists it with its step.", anchors: &["menu:Play"], place: Place::Anywhere, check: Check::QuestTaken, help: ("15-players-guide.md", &["journal", "quest"]) },
+            Step { title: "Take it in the game", how: "Press F6 (Play › On this map) with their map in front, walk up to the giver and press E: they offer the quest; answer Yes. Press J: the journal lists it with its step.", anchors: &["menu:Play"], place: Place::Anywhere, check: Check::QuestTaken, help: ("15-players-guide.md", &["journal", "quest"]) },
             Step { title: "Bring it to an end", how: "Talk to the giver again (E): the step is done, and with the last step the quest; its reward is given.", anchors: &[], place: Place::Anywhere, check: Check::QuestDone, help: ("15-players-guide.md", &["journal", "quest"]) },
         ],
     },
@@ -215,7 +229,8 @@ pub struct TourRun {
     pub map_seen: bool,
     #[serde(default)]
     pub skipped: BTreeSet<usize>,
-    /// The steps ticked: they stay ticked (a save undone later, a play ended).
+    /// The steps ticked: those that happened stay ticked (a save, a play ended); those of the
+    /// project's state while it holds.
     #[serde(default)]
     pub ticked: BTreeSet<usize>,
     /// The step at hand when last looked, and the dialogs seen in play by then: a step that
@@ -333,22 +348,26 @@ impl TourRun {
         let mut out = Vec::new();
         let mut so_far = true;
         for (k, step) in self.tour().steps.iter().enumerate() {
-            let done = self.ticked.contains(&k) || (so_far && ws.tour_check(self, step.check));
+            let blind = step.check.of_the_map() && ws.doc.is_none();
+            let done = if step.check.happened() || blind {
+                self.ticked.contains(&k) || (so_far && ws.tour_check(self, step.check))
+            } else {
+                (self.ticked.contains(&k) || so_far) && ws.tour_check(self, step.check)
+            };
             out.push(done);
             so_far = done || self.skipped.contains(&k);
         }
         out
     }
 
-    /// Looks again: the steps done now are ticked for good, and a step that came up notes the
+    /// Looks again: the steps done now are ticked (for good when they [happened](Check::happened);
+    /// one of the project's state no longer so is unticked), and a step that came up notes the
     /// dialogs seen so far. True when anything changed (worth keeping).
     pub fn update(&mut self, ws: &Workspace) -> bool {
         let done = self.done(ws);
         let mut changed = false;
         for (k, d) in done.iter().enumerate() {
-            if *d && self.ticked.insert(k) {
-                changed = true;
-            }
+            changed |= if *d { self.ticked.insert(k) } else { self.ticked.remove(&k) };
         }
         let now = self.current(ws);
         if now != self.at {
@@ -538,6 +557,14 @@ mod tests {
         quest.update(&ws);
         assert_eq!(quest.status(&ws), "a-quest 5/5 [x x x x x] now=through");
         no_errors(&mut ws, "a-quest");
+        // The quest gone again (never saved, the project opened anew): its steps are unticked,
+        // what was seen in play stays ticked.
+        let kept = ws.project.db.clone();
+        ws.project.db.quests.retain(|x| x.id != q);
+        ws.project.db.reindex();
+        assert!(quest.update(&ws), "a change worth keeping");
+        assert_eq!(quest.status(&ws), "a-quest 2/5 [. . . x x] now=Make a quest");
+        ws.project.db = kept;
         // Every step's help names a chapter of the manual, and every tour has an id of its own.
         for t in &TOURS {
             assert_eq!(tour_named(t.id).map(|k| TOURS[k].title), Some(t.title));

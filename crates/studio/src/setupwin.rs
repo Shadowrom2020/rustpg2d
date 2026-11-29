@@ -105,7 +105,7 @@ impl SetupWindow {
                 changed |= list(ui, "Items", "In the hero's bag", &mut s.items, (String::new(), 1), |ui, k, (item, count)| {
                     let l = ui.label(format!("Item {}", k + 1));
                     let mut c = form::picker(ui, &mut cx, &[RefKind::Item], item, l.id);
-                    c |= ui.add(egui::DragValue::new(count).range(1..=999).prefix("x ")).on_hover_text("How many").changed();
+                    c |= ui.add(egui::DragValue::new(count).range(1..=999).prefix("x ")).on_hover_text("How many").named(format!("Item {} count", k + 1)).changed();
                     c
                 });
                 ui.add_space(4.0);
@@ -117,14 +117,14 @@ impl SetupWindow {
                 changed |= list(ui, "Variables", "Variables and their values", &mut s.vars, (String::new(), 0), |ui, k, (name, value)| {
                     let l = ui.label(format!("Variable {}", k + 1));
                     let mut c = form::named(ui, &vars, name, l.id);
-                    c |= ui.add(egui::DragValue::new(value)).on_hover_text("Its value").changed();
+                    c |= ui.add(egui::DragValue::new(value)).on_hover_text("Its value").named(format!("Variable {} value", k + 1)).changed();
                     c
                 });
                 ui.add_space(4.0);
                 changed |= list(ui, "Quests", "Quests under way: their stage, or done", &mut s.quests, (String::new(), 0, false), |ui, k, (quest, stage, done)| {
                     let l = ui.label(format!("Quest {}", k + 1));
                     let mut c = form::picker(ui, &mut cx, &[RefKind::Quest], quest, l.id);
-                    c |= ui.add(egui::DragValue::new(stage).range(0..=99).prefix("stage ")).on_hover_text("Its stage (0 = the first)").changed();
+                    c |= ui.add(egui::DragValue::new(stage).range(0..=99).prefix("stage ")).on_hover_text("Its stage (0 = the first)").named(format!("Quest {} stage", k + 1)).changed();
                     c |= ui.checkbox(done, "done").changed();
                     c
                 });
@@ -205,6 +205,19 @@ pub fn word(ws: &mut Workspace, args: &[String]) -> Result<String, String> {
     Ok(summary)
 }
 
+/// A number's field named for the script's `clickon` and screen readers ("Item 1 count"):
+/// several share their row.
+trait Named {
+    fn named(self, name: String) -> Self;
+}
+
+impl Named for egui::Response {
+    fn named(self, name: String) -> Self {
+        self.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, self.enabled(), name.as_str()));
+        self
+    }
+}
+
 #[cfg(test)]
 mod ui_tests {
     use super::*;
@@ -274,3 +287,4 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(base);
     }
 }
+

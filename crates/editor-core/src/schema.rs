@@ -58,10 +58,13 @@ fn tidy_schema(mut v: Value) -> Value {
     v
 }
 
-/// Defaults the schemas leave out: a field read with a default of its own (`default = "yes"`)
-/// that is not written while it holds it (`skip_serializing_if`) gets no `default` from
-/// schemars, so a form would show it as off or 0 while the game takes it as on or 1 (a
-/// building's walls, a prop's shadow). Type, field, the value serde reads when it is left out.
+/// Defaults the schemas leave out: a field read with a default of its own (`default = "yes"`,
+/// a hand-written `Default`, an enum whose `#[default]` isn't its first variant) that is not
+/// written while it holds it (`skip_serializing_if`) gets no `default` from schemars, so a form
+/// would show it as off, 0 or the first choice while the game takes it as on, 1 or another (a
+/// building's walls, a prop's shadow, the title menu's Center). Type, field, the value serde
+/// reads when it is left out; the test `a_field_left_out_shows_what_the_game_reads` finds the
+/// ones missing here.
 const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("BuildingShape", "walls", Defaulted::Bool(true)),
     ("PropDef", "shadow", Defaulted::Bool(true)),
@@ -73,6 +76,11 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("SpriteRef", "h", Defaulted::Int(1)),
     ("FontDef", "scale", Defaulted::Float(1.0)),
     ("RaceDef", "size", Defaulted::Float(1.0)),
+    // (An enum's default that isn't its first variant: a form would show the first.)
+    ("TitleScreen", "align", Defaulted::Str("Center")),
+    ("PauseMenu", "align", Defaulted::Str("Center")),
+    ("StatBlock", "size", Defaulted::Str("Medium")),
+    ("MaterialDef", "frames", Defaulted::Int(1)),
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -80,6 +88,8 @@ enum Defaulted {
     Bool(bool),
     Int(i64),
     Float(f64),
+    /// An enum's variant by its name.
+    Str(&'static str),
 }
 
 /// [`LEFT_OUT_DEFAULTS`] written into a schema: into the root when it is that type, and into
@@ -95,6 +105,7 @@ fn with_left_out_defaults(mut v: Value) -> Value {
             Defaulted::Bool(b) => Value::from(*b),
             Defaulted::Int(i) => Value::from(*i),
             Defaulted::Float(f) => Value::from(*f),
+            Defaulted::Str(s) => Value::from(*s),
         };
         if v.get("title").and_then(Value::as_str) == Some(*ty) {
             put(Some(&mut v), key, &value);
@@ -1155,6 +1166,106 @@ mod tests {
             });
             assert!(found, "{ty}.{key} is in no schema");
         }
+    }
+
+    /// The fields a value of `T` (`root`) leaves out whose form default ([`Field::blank`]) reads
+    /// back as something else than what serde reads for them: written into the value, the
+    /// value must stay what it was. A struct the value leaves out is looked into when an empty
+    /// one is the same as leaving it out.
+    fn shown_defaults_that_differ<T: serde::Serialize + serde::de::DeserializeOwned>(node: Node, root: &Value, done: &mut BTreeSet<String>, wrong: &mut BTreeSet<String>) {
+        let norm = |v: &Value| serde_json::from_value::<T>(v.clone()).ok().and_then(|t| serde_json::to_value(t).ok());
+        let Some(base) = norm(root) else { return };
+        fn walk(node: Node, root: &Value, pointer: &str, base: &Value, norm: &dyn Fn(&Value) -> Option<Value>, done: &mut BTreeSet<String>, wrong: &mut BTreeSet<String>) {
+            let mut node = node;
+            while let Shape::Optional(inner) = node.shape() {
+                node = inner;
+            }
+            let Some(here) = root.pointer(pointer) else { return };
+            match (node.shape(), here) {
+                (Shape::Struct(fields), Value::Object(map)) => {
+                    for field in fields {
+                        let at = format!("{pointer}/{}", field.key.replace('~', "~0").replace('/', "~1"));
+                        if map.contains_key(field.key) {
+                            walk(field.node, root, &at, base, norm, done, wrong);
+                            continue;
+                        }
+                        let with = |v: Value| {
+                            let mut probe = root.clone();
+                            probe.pointer_mut(pointer).and_then(Value::as_object_mut).unwrap().insert(field.key.to_string(), v);
+                            probe
+                        };
+                        if done.insert(field.site()) && norm(&with(field.blank())).as_ref() != Some(base) {
+                            wrong.insert(format!("{} (shown {}{})", field.site(), field.blank(), if norm(&with(field.blank())).is_none() { ", which doesn't read" } else { "" }));
+                        }
+                        // (A struct left out: its fields, as an empty one leaves them.)
+                        let mut inner = field.node;
+                        while let Shape::Optional(i) = inner.shape() {
+                            inner = i;
+                        }
+                        if matches!(inner.shape(), Shape::Struct(_)) && !matches!(field.node.shape(), Shape::Optional(_)) {
+                            let probe = with(Value::Object(Default::default()));
+                            if norm(&probe).as_ref() == Some(base) {
+                                walk(field.node, &probe, &at, base, norm, done, wrong);
+                            }
+                        }
+                    }
+                }
+                (Shape::List(inner), Value::Array(list)) => {
+                    for k in 0..list.len().min(4) {
+                        walk(inner, root, &format!("{pointer}/{k}"), base, norm, done, wrong);
+                    }
+                }
+                (Shape::Map(inner), Value::Object(map)) => {
+                    for key in map.keys().take(4) {
+                        walk(inner, root, &format!("{pointer}/{}", key.replace('~', "~0").replace('/', "~1")), base, norm, done, wrong);
+                    }
+                }
+                (Shape::Choice(variants), Value::Object(map)) if map.len() == 1 => {
+                    let (name, _) = map.iter().next().unwrap();
+                    if let Some(data) = variants.iter().find(|v| v.name == name).and_then(|v| v.data) {
+                        walk(data, root, &format!("{pointer}/{name}"), base, norm, done, wrong);
+                    }
+                }
+                _ => {}
+            }
+        }
+        walk(node, root, "", &base, &norm, done, wrong);
+    }
+
+    #[test]
+    fn a_field_left_out_shows_what_the_game_reads() {
+        // A form shows a field the file leaves out with the value serde reads for it (the title
+        // screen's *Align* is Center, not the first of its choices): every field of the
+        // example's definitions, settings and maps, where the example leaves it out.
+        use rustpg2d_engine::defs::Def;
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
+        let example = rustpg2d_engine::project::Project::load(&root).unwrap();
+        let (mut done, mut wrong) = (BTreeSet::new(), BTreeSet::new());
+        for kind in RefKind::ALL {
+            let Some(node) = of_kind(kind) else { continue };
+            rustpg2d_engine::with_def_kind!(kind, |T| {
+                for d in T::list(&example.db) {
+                    shown_defaults_that_differ::<T>(node, &serde_json::to_value(d).unwrap(), &mut done, &mut wrong);
+                }
+            }, else => ());
+        }
+        for config in [example.config.clone(), ProjectConfig::new("probe")] {
+            shown_defaults_that_differ::<ProjectConfig>(project(), &serde_json::to_value(&config).unwrap(), &mut done, &mut wrong);
+        }
+        for entry in std::fs::read_dir(root.join("maps")).unwrap().flatten() {
+            let name = entry.path().file_stem().unwrap().to_string_lossy().to_string();
+            let Ok(map) = example.load_map(&name) else { continue };
+            let settings = rustpg2d_engine::map::MapSettings::of(&map);
+            shown_defaults_that_differ::<rustpg2d_engine::map::MapSettings>(map_settings(), &serde_json::to_value(&settings).unwrap(), &mut done, &mut wrong);
+            for e in &map.entities {
+                shown_defaults_that_differ::<rustpg2d_engine::entity::EntityInstance>(entity(), &serde_json::to_value(e).unwrap(), &mut done, &mut wrong);
+            }
+            for z in &map.zones {
+                shown_defaults_that_differ::<rustpg2d_engine::map::Zone>(zone(), &serde_json::to_value(z).unwrap(), &mut done, &mut wrong);
+            }
+        }
+        assert!(done.len() > 300, "only {} fields looked at", done.len());
+        assert!(wrong.is_empty(), "fields a form shows with another default than the game reads (add them to LEFT_OUT_DEFAULTS):\n{}", wrong.into_iter().collect::<Vec<_>>().join("\n"));
     }
 
     #[test]

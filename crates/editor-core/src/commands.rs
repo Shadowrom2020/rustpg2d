@@ -679,7 +679,7 @@ pub const COMMANDS: &[Command] = &[
         title: "Play on this map",
         keys: "F6",
         params: &[],
-        help: "The game on the map being worked on, where its view looks.",
+        help: "The game on the map in front, where its view looks; without a map in front, on the start map.",
         changes: false,
         run: |_, _| Err(WINDOW_ONLY.into()),
     },

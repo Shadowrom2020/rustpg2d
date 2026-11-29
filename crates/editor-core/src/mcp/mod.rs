@@ -25,6 +25,7 @@ pub mod watcher;
 
 use std::collections::VecDeque;
 use std::net::SocketAddr;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::time::Instant;
 
@@ -108,8 +109,43 @@ pub struct LogEntry {
     pub at: f64,
     pub tool: &'static str,
     pub summary: String,
-    pub ok: bool,
-    pub ms: u32,
+    ok: bool,
+    ms: u32,
+    /// A call that goes on after the editor answered it (`play_test` runs the game on the
+    /// server's thread): its time and outcome are the whole call's once it is over.
+    finish: Option<std::sync::Arc<Finish>>,
+}
+
+impl LogEntry {
+    /// How long the call took, in milliseconds (`None`: it is still going on).
+    pub fn ms(&self) -> Option<u32> {
+        match &self.finish {
+            Some(f) if f.state.load(Ordering::Acquire) == 0 => None,
+            Some(f) => Some(f.ms.load(Ordering::Acquire)),
+            None => Some(self.ms),
+        }
+    }
+
+    /// Whether it went well (so far, while it goes on).
+    pub fn ok(&self) -> bool {
+        self.ok && self.finish.as_ref().is_none_or(|f| f.state.load(Ordering::Acquire) != 2)
+    }
+}
+
+/// How a call that went on after the editor's answer ended (see [`LogEntry`]).
+#[derive(Default)]
+pub struct Finish {
+    ms: std::sync::atomic::AtomicU32,
+    /// 0 = going on, 1 = done, 2 = failed.
+    state: std::sync::atomic::AtomicU8,
+}
+
+impl Finish {
+    /// The call is over, `took` after it was made.
+    pub fn done(&self, took: std::time::Duration, ok: bool) {
+        self.ms.store(took.as_millis().min(u32::MAX as u128) as u32, Ordering::Release);
+        self.state.store(if ok { 1 } else { 2 }, Ordering::Release);
+    }
 }
 
 /// The listening server.
@@ -190,11 +226,17 @@ impl McpState {
     }
 
     fn log_call(&mut self, tool: &'static str, summary: String, ok: bool, started: Instant) {
+        self.log_call_going_on(tool, summary, ok, started, None);
+    }
+
+    /// [`Self::log_call`] for a call that goes on after the editor answered it: `finish` says
+    /// when it is over.
+    fn log_call_going_on(&mut self, tool: &'static str, summary: String, ok: bool, started: Instant, finish: Option<std::sync::Arc<Finish>>) {
         self.calls += 1;
         if self.log.len() >= LOG_MAX {
             self.log.pop_front();
         }
-        self.log.push_back(LogEntry { at: crate::now(), tool, summary, ok, ms: started.elapsed().as_millis().min(u32::MAX as u128) as u32 });
+        self.log.push_back(LogEntry { at: crate::now(), tool, summary, ok, ms: started.elapsed().as_millis().min(u32::MAX as u128) as u32, finish });
     }
 
     /// `mcp=` for the editor script's `status` line.
@@ -247,6 +289,13 @@ impl Workspace {
             match result {
                 Ok(exec::Reply::Shot(spec)) => {
                     self.mcp.shots.push(ShotRequest { spec, reply: req.reply, started: req.started, summary: req.summary });
+                }
+                // (The game runs on the server's thread: the call's time is the whole run's.)
+                Ok(exec::Reply::PlayPlan(mut plan)) => {
+                    let finish = std::sync::Arc::new(Finish::default());
+                    plan.finish = Some(finish.clone());
+                    let _ = req.reply.send(Ok(exec::Reply::PlayPlan(plan)));
+                    self.mcp.log_call_going_on(tool, req.summary, true, req.started, Some(finish));
                 }
                 result => {
                     let ok = result.is_ok();

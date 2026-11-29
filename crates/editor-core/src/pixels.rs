@@ -82,6 +82,8 @@ pub struct PixelDoc {
     sel: Option<PxRect>,
     /// Pixels pasted or being moved, on top of the frame until they are set down.
     float: Option<Floating>,
+    /// [`PixelDoc::is_dirty`] while pixels float, for the version it was worked out at.
+    dirty_at: std::cell::Cell<Option<(u64, bool)>>,
 }
 
 impl PixelDoc {
@@ -94,7 +96,7 @@ impl PixelDoc {
 
     pub fn of(rel: &str, img: Rgba, frame: (u32, u32)) -> PixelDoc {
         let frame = (frame.0.clamp(1, img.w.max(1)), frame.1.clamp(1, img.h.max(1)));
-        PixelDoc { rel: rel.to_string(), saved: img.clone(), img, frame, cur: 0, seamless: false, undo: Vec::new(), redo: Vec::new(), version: 0, clip: None, sel: None, float: None }
+        PixelDoc { rel: rel.to_string(), saved: img.clone(), img, frame, cur: 0, seamless: false, undo: Vec::new(), redo: Vec::new(), version: 0, clip: None, sel: None, float: None, dirty_at: Default::default() }
     }
 
     /// Writes the picture to its file.
@@ -103,6 +105,7 @@ impl PixelDoc {
         let bytes = self.img.encode().map_err(|e| format!("{}: {e:#}", self.rel))?;
         std::fs::write(root.join(&self.rel), bytes).map_err(|e| format!("writing {}: {e}", self.rel))?;
         self.saved = self.img.clone();
+        self.dirty_at.set(None);
         Ok(())
     }
 
@@ -131,7 +134,12 @@ impl PixelDoc {
     }
 
     fn origin(&self) -> (i32, i32) {
-        let f = self.cur.min(self.count() - 1);
+        self.origin_of(self.cur)
+    }
+
+    /// Where frame `f` begins in the picture.
+    fn origin_of(&self, f: u32) -> (i32, i32) {
+        let f = f.min(self.count() - 1);
         ((f % self.cols() * self.frame.0) as i32, (f / self.cols() * self.frame.1) as i32)
     }
 
@@ -233,9 +241,26 @@ impl PixelDoc {
         self.version += 1;
     }
 
-    /// Whether the picture differs from its file (undone back to it, it doesn't).
+    /// Whether the picture differs from its file (undone back to it, it doesn't). Pixels
+    /// floating count as set down where they are: saving sets them down.
     pub fn is_dirty(&self) -> bool {
-        self.img != self.saved
+        let Some(f) = &self.float else { return self.img != self.saved };
+        if let Some((_, dirty)) = self.dirty_at.get().filter(|(v, _)| *v == self.version) {
+            return dirty;
+        }
+        let mut img = self.img.clone();
+        let (ox, oy) = self.origin_of(f.frame);
+        for y in 0..f.px.h as i32 {
+            for x in 0..f.px.w as i32 {
+                let p = (f.at.0 + x, f.at.1 + y);
+                if self.inside(p) {
+                    img.set(ox + p.0, oy + p.1, f.px.get(x, y));
+                }
+            }
+        }
+        let dirty = img != self.saved;
+        self.dirty_at.set(Some((self.version, dirty)));
+        dirty
     }
 
     pub fn can_undo(&self) -> bool {
@@ -778,6 +803,33 @@ mod tests {
         let mut ground = PixelDoc::of("materials/m.png", Rgba::new(16, 16), (16, 16));
         ground.seamless = true;
         assert!(ground.add_frame(false).is_err());
+    }
+
+    #[test]
+    fn floating_pixels_count_as_a_change_until_saved() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-pixels-float-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sprites")).unwrap();
+        let mut d = doc();
+        d.shape(PxTool::Rect, (1, 1), (2, 2), RED);
+        d.save(&dir).unwrap();
+        assert!(!d.is_dirty());
+        // Copied and pasted where it was: floating, but the same as the file.
+        assert!(d.select((1, 1), (2, 2)));
+        d.copy();
+        assert!(d.paste() && d.floating() && !d.is_dirty(), "nothing differs yet");
+        // Moved: what the file would get differs, though the frame under it doesn't yet.
+        d.nudge((3, 0));
+        assert!(d.floating() && d.is_dirty());
+        // Saving sets it down, and then nothing differs.
+        d.save(&dir).unwrap();
+        assert!(!d.floating() && !d.is_dirty() && d.get((4, 1)) == RED);
+        // A selection lifted and moved away and back: as saved.
+        assert!(d.select((4, 1), (5, 2)));
+        d.nudge((1, 0));
+        assert!(d.is_dirty());
+        d.nudge((-1, 0));
+        assert!(d.floating() && !d.is_dirty());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

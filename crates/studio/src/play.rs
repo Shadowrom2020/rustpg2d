@@ -66,16 +66,23 @@ pub struct PlayView {
     tapped: Vec<KeyCode>,
     /// Keys the script holds down, with the seconds each is still held.
     held: Vec<(KeyCode, f32)>,
+    /// Frames drawn so far (`RUSTPG2D_PERF` times the first ones).
+    frames: u32,
 }
 
 impl PlayView {
     pub fn open(project_dir: &Path, start: StartOptions) -> Result<PlayView> {
+        let t0 = std::time::Instant::now();
         let project = Project::load(project_dir).with_context(|| format!("loading {}", project_dir.display()))?;
+        let t1 = std::time::Instant::now();
         let mut screen = gfx::Screen::new(1280, 720, 1.0);
         let mut input = Input::new();
         // The game is made with its screen current: it sizes things by it.
         let game = gfx::with_screen(&mut screen, &mut input, || Game::new(project, start))?;
-        Ok(PlayView { game, screen, input, texture: None, paused: false, speed: 1.0, step_once: false, raise: None, raised: None, inspect: false, show_state: false, state_filter: String::new(), add: Default::default(), tapped: Vec::new(), held: Vec::new() })
+        if std::env::var_os("RUSTPG2D_PERF").is_some() {
+            eprintln!("[perf] play-test: project read {:.0} ms, game made {:.0} ms", (t1 - t0).as_secs_f64() * 1000.0, t1.elapsed().as_secs_f64() * 1000.0);
+        }
+        Ok(PlayView { game, screen, input, texture: None, paused: false, speed: 1.0, step_once: false, raise: None, raised: None, inspect: false, show_state: false, state_filter: String::new(), add: Default::default(), tapped: Vec::new(), held: Vec::new(), frames: 0 })
     }
 
     /// The game's own `status` line, and `playsize=WxH` (the size in points the game lays out
@@ -383,6 +390,7 @@ impl PlayView {
             gfx::with_screen(&mut self.screen, &mut self.input, || game.step(dt));
             self.input.end_frame();
         }
+        let took = std::time::Instant::now();
         let pointed = gfx::with_screen(&mut self.screen, &mut self.input, || {
             // (At the real clock's speed the game runs its own frame, measuring itself.)
             if plain {
@@ -392,6 +400,10 @@ impl PlayView {
             }
             (inspecting && over).then(|| game.thing_under_pointer()).flatten()
         });
+        if self.frames < 6 && std::env::var_os("RUSTPG2D_PERF").is_some() {
+            eprintln!("[perf] play-test frame {}: {:.0} ms", self.frames, took.elapsed().as_secs_f64() * 1000.0);
+        }
+        self.frames += 1;
         self.input.end_frame();
         for k in self.tapped.drain(..) {
             self.input.key_up(k);

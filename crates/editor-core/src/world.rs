@@ -24,6 +24,8 @@ pub struct Link {
     pub way: Way,
     /// The zone it starts in ("" for an edge) and the middle of that place, in tiles.
     pub zone: String,
+    /// That zone's uid (0 for an edge).
+    pub zone_uid: u32,
     pub from: (f32, f32),
     pub to_map: String,
     /// The spawn or transition zone it arrives on ("" for an edge or when none is named), and
@@ -89,7 +91,7 @@ impl Workspace {
                         }
                         _ => String::new(),
                     };
-                    links.push(Link { way, zone: z.name.clone(), from: middle(z), to_map: to_map.clone(), to_zone: to_zone.clone(), to: there.map(middle), problem });
+                    links.push(Link { way, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: to_map.clone(), to_zone: to_zone.clone(), to: there.map(middle), problem });
                 }
                 for e in Edge::ALL {
                     let Some(l) = map.edges.get(e) else { continue };
@@ -111,7 +113,7 @@ impl Workspace {
                         }
                     });
                     let problem = if to.is_none() { format!("there is no map \"{}\"", l.target_map) } else { String::new() };
-                    links.push(Link { way: Way::Edge, zone: String::new(), from, to_map: l.target_map.clone(), to_zone: String::new(), to, problem });
+                    links.push(Link { way: Way::Edge, zone: String::new(), zone_uid: 0, from, to_map: l.target_map.clone(), to_zone: String::new(), to, problem });
                 }
                 let picture = Overview::with_decor(map, &self.assets, &self.project.db).image.bytes;
                 WorldMap { name: map.name.clone(), width: map.width, height: map.height, picture, links, reached: false, distance: None }

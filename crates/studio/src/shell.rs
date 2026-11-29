@@ -1822,10 +1822,13 @@ impl Shell {
         self.ws.set_status(format!("Playing {where_}"));
     }
 
-    /// On the map being worked on, where its view looks (the tile in the middle).
+    /// On the map in front (the one worked on, its tab shown), where its view looks (the tile in
+    /// the middle); without a map's tab in front, on the start map, as *On the start map* does.
     pub fn play_here(&mut self) {
         let ts = self.ws.ts();
-        let Some((view, name)) = self.map_view() else {
+        let shown = |t: &Tab| matches!(t, Tab::Map(m) if self.ws.doc.as_ref().is_some_and(|d| d.map.name == *m) && !m.starts_with('@'));
+        let in_front = self.dock.find_active_focused().is_some_and(|(_, t)| shown(t)) || self.dock.iter_leaves().any(|(_, leaf)| leaf.tabs().get(leaf.active.0).is_some_and(shown));
+        let Some((view, name)) = self.map_view().filter(|_| in_front) else {
             return self.play_from(PlayFrom::Start);
         };
         let c = view.center();
@@ -1978,6 +1981,10 @@ impl Shell {
             }
         }
         self.follow_gone();
+        // (What the creator looks at, for the agents' `editor_state`: the tab in front.)
+        if let Some(tab) = self.dock.find_active_focused().map(|(_, t)| t.clone()) {
+            self.ws.looking_at = format!("the {} tab ({})", tab.title(&self.ws), tab.name());
+        }
         // A sound stops when its tab is closed.
         let closed: Vec<String> = self.sounds.keys().filter(|id| self.dock.find_tab(&Tab::Def(RefKind::Sound, (*id).clone())).is_none()).cloned().collect();
         for id in closed {
@@ -2446,7 +2453,7 @@ impl Shell {
                 self.play_from(PlayFrom::Title);
                 ui.close();
             }
-            if menu_entry(ui, "On this map", &self.prefs.key("play.here")).on_hover_text("On the map being worked on, where its view looks (right-click the map for an exact spot)").clicked() {
+            if menu_entry(ui, "On this map", &self.prefs.key("play.here")).on_hover_text("On the map in front, where its view looks (right-click the map for an exact spot); without a map in front, on the start map").clicked() {
                 self.play_here();
                 ui.close();
             }
@@ -2667,8 +2674,8 @@ impl egui_dock::TabViewer for Viewer<'_> {
             Tab::Browser => self.browser(ui),
             Tab::Overview => self.overview(ui),
             Tab::World => {
-                if let Some(map) = self.world.show(ui, self.ws) {
-                    self.asks.push(Ask::Open(Tab::Map(map)));
+                if let Some(target) = self.world.show(ui, self.ws) {
+                    self.asks.push(Ask::GoTo(target));
                 }
             }
             Tab::Graph(m) => {
@@ -3088,6 +3095,16 @@ impl Viewer<'_> {
 
     fn play_tab(&mut self, ui: &mut egui::Ui) {
         if self.play.is_none() && self.play_error.is_none() && self.ws.project_open {
+            // (Making the game reads every picture and model of the project: the window stands
+            // still a second or two. What it does is drawn first, so the wait is explained.)
+            let said = egui::Id::unique("play tab: starting");
+            if !ui.data(|d| d.get_temp::<bool>(said).unwrap_or(false)) {
+                ui.data_mut(|d| d.insert_temp(said, true));
+                ui.centered_and_justified(|ui| ui.label(egui::RichText::new("Starting the game: reading its pictures and models…").heading()));
+                ui.ctx().request_repaint();
+                return;
+            }
+            ui.data_mut(|d| d.remove::<bool>(said));
             match PlayView::open(&self.ws.project.root, self.start.clone()) {
                 Ok(mut p) => {
                     if let Some((on, owner, what)) = self.try_next.take() {

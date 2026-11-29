@@ -1,12 +1,15 @@
 //! The World view: every map as a card with its picture, the ways between them (portals,
 //! transitions, edges) as arrows, and what is wrong with them said on the spot: a map nothing
 //! leads to, a way that leads nowhere. A click opens a map; cards can be dragged about, and
-//! lie where they were left the next time (noted with the creator's folders and tags).
+//! lie where they were left the next time (noted with the creator's folders and tags); a card
+//! let go on another is pushed to the nearest free place. A click on a way selects it and says
+//! which it is; a double click opens its map at its zone.
 
 use std::collections::HashMap;
 
 use eframe::egui;
-use editor_core::world::{Way, WorldMap};
+use editor_core::search::Target;
+use editor_core::world::{Link, Way, WorldMap};
 use editor_core::Workspace;
 
 /// Points of a card per tile: a card's longer side is about 220 points, whatever the map's
@@ -37,6 +40,34 @@ pub struct WorldView {
     /// The view's shift and zoom.
     pan: egui::Vec2,
     zoom: f32,
+    /// The way picked by a click: its map and its place among that map's ways.
+    picked: Option<(String, usize)>,
+}
+
+/// Room kept around a card when one is let go near it (its name above, its size below).
+const CLEAR: f32 = 24.0;
+
+/// A way in a creator's words: "Transition gate on village, to forest_gate on forest".
+fn way_words(map: &str, l: &Link) -> String {
+    let what = match l.way {
+        Way::Portal => format!("Portal {}", l.zone),
+        Way::Transition => format!("Transition {}", l.zone),
+        Way::Edge => "The edge".to_string(),
+    };
+    let to = match (l.to_map.is_empty(), l.to_zone.is_empty()) {
+        (true, _) => "leading nowhere yet".to_string(),
+        (false, true) => format!("to {}", l.to_map),
+        (false, false) => format!("to {} on {}", l.to_zone, l.to_map),
+    };
+    let problem = if l.problem.is_empty() { String::new() } else { format!(" ({})", l.problem) };
+    format!("{what} on {map}, {to}{problem}")
+}
+
+/// How far `p` is from the segment `a`..`b`.
+fn distance_to(p: egui::Pos2, a: egui::Pos2, b: egui::Pos2) -> f32 {
+    let ab = b - a;
+    let t = if ab.length_sq() > 0.0 { ((p - a).dot(ab) / ab.length_sq()).clamp(0.0, 1.0) } else { 0.0 };
+    (a + ab * t).distance(p)
 }
 
 fn way_color(way: Way) -> egui::Color32 {
@@ -60,7 +91,37 @@ impl WorldView {
     pub fn status(&self) -> String {
         let unreached: Vec<&str> = self.maps.iter().filter(|m| !m.reached).map(|m| m.name.as_str()).collect();
         let (links, problems) = self.maps.iter().flat_map(|m| &m.links).fold((0, 0), |(l, p), link| (l + 1, p + usize::from(!link.problem.is_empty())));
-        format!("maps={} links={links} unreached=[{}] problems={problems}", self.maps.len(), unreached.join(","))
+        let picked = self.picked.as_ref().and_then(|(m, k)| Some(format!("{m}:{}", self.maps.iter().find(|x| x.name == *m)?.links.get(*k)?.zone))).unwrap_or("-".into());
+        let cards: Vec<String> = self.maps.iter().filter_map(|m| self.pos.get(&m.name).map(|p| format!("{}@{:.0},{:.0}", m.name, p.x, p.y))).collect();
+        format!("maps={} links={links} unreached=[{}] problems={problems} picked={picked} cards=[{}]", self.maps.len(), unreached.join(","), cards.join(" "))
+    }
+
+    /// A card's place and size (the view's own points, as `pos` has them).
+    fn card_rect(&self, m: &WorldMap) -> Option<egui::Rect> {
+        Some(egui::Rect::from_min_size(*self.pos.get(&m.name)?, egui::vec2(m.width as f32, m.height as f32) * scale_of(m)))
+    }
+
+    /// Card `name` let go where it lies over another (with the room for their names): pushed to
+    /// the nearest place where it lies over none.
+    fn make_room(&mut self, name: &str) {
+        let Some(me) = self.maps.iter().find(|m| m.name == name) else { return };
+        let Some(mine) = self.card_rect(me) else { return };
+        let others: Vec<egui::Rect> = self.maps.iter().filter(|m| m.name != name).filter_map(|m| self.card_rect(m)).map(|r| r.expand(CLEAR)).collect();
+        let free = |r: egui::Rect| others.iter().all(|o| !o.intersects(r));
+        if free(mine) {
+            return;
+        }
+        for step in 1..=200 {
+            let d = step as f32 * 12.0;
+            for k in 0..16 {
+                let a = k as f32 * std::f32::consts::TAU / 16.0;
+                let r = mine.translate(egui::vec2(a.cos(), a.sin()) * d);
+                if free(r) {
+                    self.pos.insert(name.to_string(), r.min);
+                    return;
+                }
+            }
+        }
     }
 
     /// Looks at the project again when it changed since the last look.
@@ -104,8 +165,9 @@ impl WorldView {
         }
     }
 
-    /// The tab. Returns the map a click asked to open.
-    pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) -> Option<String> {
+    /// The tab. Returns where a click asked to go: a map (a card), a map at a way's zone (a
+    /// double click on the way).
+    pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) -> Option<Target> {
         if self.zoom == 0.0 {
             self.zoom = 1.0;
         }
@@ -133,7 +195,7 @@ impl WorldView {
                 self.pos.clear();
                 self.key.clear();
             }
-            ui.weak("Click a map to open it. Drag a card to move it, the background to move the view; the wheel zooms.");
+            ui.weak("Click a map to open it, a way to see which it is (a double click opens it on its map). Drag a card to move it, the background to move the view; the wheel zooms.");
         });
         // A world of one map: how it becomes more.
         if self.maps.len() <= 1 {
@@ -143,7 +205,7 @@ impl WorldView {
         }
         ui.separator();
         let rect = ui.available_rect_before_wrap();
-        let back = ui.interact(rect, egui::Id::unique("world view"), egui::Sense::drag());
+        let back = ui.interact(rect, egui::Id::unique("world view"), egui::Sense::click_and_drag());
         if back.dragged() {
             self.pan += back.drag_delta();
         }
@@ -169,9 +231,9 @@ impl WorldView {
             let size = egui::vec2(m.width as f32, m.height as f32) * scale_of(m) * zoom;
             let card = egui::Rect::from_min_size(at(pos), size);
             let r = ui.interact(card.expand(3.0), egui::Id::unique(("world card", &m.name)), egui::Sense::click_and_drag());
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Map {}", m.name)));
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, m.name.clone()));
             if r.clicked() {
-                open = Some(m.name.clone());
+                open = Some(Target::Map(m.name.clone()));
             }
             if r.dragged() {
                 moved = Some((m.name.clone(), r.drag_delta() / zoom));
@@ -229,15 +291,19 @@ impl WorldView {
                 *p += d;
             }
         }
-        // A card let go lies there from now on.
-        if let Some((name, p)) = dropped.and_then(|n| self.pos.get(&n).map(|p| (n, *p))) {
-            ws.set_card_place(&name, Some([p.x.round(), p.y.round()]));
+        // A card let go lies there from now on (pushed off any it was let go on).
+        if let Some(name) = dropped {
+            self.make_room(&name);
+            if let Some(p) = self.pos.get(&name).copied() {
+                ws.set_card_place(&name, Some([p.x.round(), p.y.round()]));
+            }
         }
 
         // The ways: from where each starts on its map to where it arrives on the other.
-        for m in &self.maps {
+        let mut ways: Vec<(usize, usize, egui::Pos2, egui::Pos2)> = Vec::new();
+        for (i, m) in self.maps.iter().enumerate() {
             let Some(from_card) = self.pos.get(&m.name).copied() else { continue };
-            for l in &m.links {
+            for (k, l) in m.links.iter().enumerate() {
                 let a = at(from_card + egui::vec2(l.from.0, l.from.1) * scale_of(m));
                 let color = if l.problem.is_empty() { way_color(l.way) } else { ui.visuals().error_fg_color };
                 let b = match (self.pos.get(&l.to_map), self.maps.iter().find(|x| x.name == l.to_map)) {
@@ -253,8 +319,13 @@ impl WorldView {
                         b
                     }
                 };
-                painter.line_segment([a, b], egui::Stroke::new(1.5, color.gamma_multiply(0.85)));
+                let picked = self.picked.as_ref().is_some_and(|(pm, pk)| *pm == m.name && *pk == k);
+                if picked {
+                    painter.line_segment([a, b], egui::Stroke::new(6.0, ui.visuals().selection.bg_fill));
+                }
+                painter.line_segment([a, b], egui::Stroke::new(if picked { 3.0 } else { 1.5 }, color.gamma_multiply(0.85)));
                 painter.circle_filled(a, 3.0, color);
+                ways.push((i, k, a, b));
                 // The head, a little before the end.
                 let dir = (b - a).normalized();
                 if dir.is_finite() && (b - a).length() > 24.0 {
@@ -263,6 +334,57 @@ impl WorldView {
                 }
             }
         }
+        // A click on a way picks it and says which it is; a double click opens its map at its
+        // zone (a click beside every way lets go of it).
+        if back.clicked() || back.double_clicked() {
+            let near = back.interact_pointer_pos().and_then(|p| ways.iter().map(|(i, k, a, b)| (distance_to(p, *a, *b), *i, *k)).filter(|(d, _, _)| *d <= 6.0).min_by(|x, y| x.0.total_cmp(&y.0)));
+            match near {
+                Some((_, i, k)) => {
+                    let m = &self.maps[i];
+                    let l = &m.links[k];
+                    ws.set_status(way_words(&m.name, l));
+                    if back.double_clicked() {
+                        open = Some(if l.zone_uid == 0 { Target::Map(m.name.clone()) } else { Target::Zone(m.name.clone(), l.zone_uid) });
+                    }
+                    self.picked = Some((m.name.clone(), k));
+                }
+                None => self.picked = None,
+            }
+        }
         open
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn map(name: &str) -> WorldMap {
+        WorldMap { name: name.into(), width: 20, height: 20, picture: Vec::new(), links: Vec::new(), reached: true, distance: Some(0) }
+    }
+
+    #[test]
+    fn a_card_let_go_on_another_is_pushed_to_the_nearest_free_place() {
+        let mut view = WorldView { maps: vec![map("a"), map("b"), map("c")], ..Default::default() };
+        view.pos.insert("a".into(), egui::pos2(0.0, 0.0));
+        view.pos.insert("c".into(), egui::pos2(600.0, 0.0));
+        // b let go half over a: it moves off a (and its names' room), not far.
+        view.pos.insert("b".into(), egui::pos2(60.0, 40.0));
+        view.make_room("b");
+        let (a, b, c) = (view.card_rect(&view.maps[0]).unwrap(), view.card_rect(&view.maps[1]).unwrap(), view.card_rect(&view.maps[2]).unwrap());
+        assert!(!a.expand(CLEAR).intersects(b) && !c.expand(CLEAR).intersects(b), "{b:?}");
+        assert!(b.min.distance(egui::pos2(60.0, 40.0)) < 260.0, "pushed only as far as needed: {b:?}");
+        // A card let go where it is free stays.
+        view.pos.insert("c".into(), egui::pos2(900.0, 500.0));
+        view.make_room("c");
+        assert_eq!(view.pos["c"], egui::pos2(900.0, 500.0));
+    }
+
+    #[test]
+    fn a_way_is_found_near_its_line_and_said_in_words() {
+        assert_eq!(distance_to(egui::pos2(5.0, 3.0), egui::pos2(0.0, 0.0), egui::pos2(10.0, 0.0)), 3.0);
+        assert_eq!(distance_to(egui::pos2(-4.0, 3.0), egui::pos2(0.0, 0.0), egui::pos2(10.0, 0.0)), 5.0, "past its end: from the end");
+        let l = Link { way: Way::Transition, zone: "east_road".into(), zone_uid: 7, from: (1.0, 1.0), to_map: "forest".into(), to_zone: "west_road".into(), to: Some((2.0, 2.0)), problem: String::new() };
+        assert_eq!(way_words("village", &l), "Transition east_road on village, to west_road on forest");
     }
 }

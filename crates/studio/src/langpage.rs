@@ -295,7 +295,7 @@ impl LangPage {
             }
             let half = ((ui.available_width() - 24.0) / 2.0).max(160.0);
             egui::Grid::new("translations").num_columns(2).spacing([12.0, 6.0]).striped(true).show(ui, |ui| {
-                for (k, text) in shown.iter().take(ROWS).enumerate() {
+                for text in shown.iter().take(ROWS) {
                     ui.vertical(|ui| {
                         ui.set_max_width(half);
                         ui.add(egui::Label::new(drawable(text)).wrap());
@@ -303,7 +303,7 @@ impl LangPage {
                     let mut translation = table.translation(text).to_string();
                     let long = text.contains('\n') || text.chars().count() > 70;
                     let edit = if long { egui::TextEdit::multiline(&mut translation).desired_rows(2) } else { egui::TextEdit::singleline(&mut translation) };
-                    let label = format!("Translation {}", k + 1);
+                    let label = translation_label(text);
                     let r = ui.add(edit.desired_width(half).hint_text("as it was written")).widget_info_named_as(egui::Role::TextInput, label);
                     if r.changed() {
                         table.set(text, &translation);
@@ -328,6 +328,15 @@ impl LangPage {
             self.table = None;
         }
     }
+}
+
+/// A translation's field named after its text: "Translation of Golden key", a long text cut
+/// after a few words ("Translation of Welcome to the village of…").
+fn translation_label(text: &str) -> String {
+    let line = drawable(text.lines().next().unwrap_or(""));
+    let short: String = line.chars().take(40).collect();
+    let cut = if short.chars().count() < line.chars().count() || text.lines().nth(1).is_some() { "…" } else { "" };
+    format!("Translation of {}{cut}", short.trim_end())
 }
 
 /// A control named for screen readers and tests when several share their text.
@@ -389,9 +398,9 @@ mod ui_tests {
         assert!(dir.join("lang/de.ron").is_file());
         // Its table is open with the game's texts; one is translated and saved.
         assert!(h.query_all_by_label_contains("Deutsch (de)").next().is_some());
-        let golden = h.state().page.table.as_ref().unwrap().shown("", false).iter().position(|t| *t == "Golden key").expect("the item's name is a text of the game");
-        let label = format!("Translation {}", golden + 1);
-        let field = h.get_by_role_and_label(egui::accesskit::Role::TextInput, label.as_str());
+        assert!(h.state().page.table.as_ref().unwrap().shown("", false).contains(&"Golden key"), "the item's name is a text of the game");
+        // (Its field is named after its text.)
+        let field = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Translation of Golden key");
         field.focus();
         field.type_text("Goldener Schluessel");
         h.run_steps(3);

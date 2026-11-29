@@ -39,8 +39,9 @@ impl Handler {
     /// Sends a call to the editor's main thread and waits for its answer.
     pub(crate) async fn run(&self, call: Call, summary: String) -> Result<CallToolResult, ErrorData> {
         let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
+        let started = Instant::now();
         self.tx
-            .send(AgentRequest { call, summary, reply: reply_tx, started: Instant::now() })
+            .send(AgentRequest { call, summary, reply: reply_tx, started })
             .map_err(|_| ErrorData::internal_error("the editor stopped the agent server", None))?;
         let timeout = reply_timeout();
         match tokio::time::timeout(timeout, reply_rx).await {
@@ -50,7 +51,14 @@ impl Handler {
             ))])),
             Ok(Err(_)) => Err(ErrorData::internal_error("the editor dropped the request (server stopped or project closed)", None)),
             Ok(Ok(Err(msg))) => Ok(CallToolResult::error(vec![ContentBlock::text(msg)])),
-            Ok(Ok(Ok(Reply::PlayPlan(plan)))) => Ok(to_result(super::play::run(*plan).await)),
+            Ok(Ok(Ok(Reply::PlayPlan(plan)))) => {
+                let finish = plan.finish.clone();
+                let result = to_result(super::play::run(*plan).await);
+                if let Some(f) = finish {
+                    f.done(started.elapsed(), result.is_error != Some(true));
+                }
+                Ok(result)
+            }
             Ok(Ok(Ok(reply))) => Ok(to_result(reply)),
         }
     }

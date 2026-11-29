@@ -321,11 +321,15 @@ pub struct MapView {
     /// under the pointer: what it was made from (the id, a fingerprint of the definition), and
     /// the ground's renderer for it.
     ghost: Option<(String, u64, Map, GroundRenderer)>,
+    /// A picture for an agent (`screenshot_map`): its grid is drawn plainly enough to count
+    /// tiles by (the window's is faint, not to cover the map).
+    plain_grid: bool,
 }
 
 impl Default for MapView {
     fn default() -> MapView {
         MapView {
+            plain_grid: false,
             screen: None,
             size: (16, 16),
             input: Input::new(),
@@ -2839,7 +2843,7 @@ impl MapView {
         let Some(name) = ws.doc.as_ref().map(|d| d.map.name.clone()) else { return Err("no map is open".into()) };
         let ts = ws.ts();
         let opts = ViewOpts { grid: spec.grid.unwrap_or(false), collision: spec.collision.unwrap_or(false), zones: spec.zones.unwrap_or(false), ..ViewOpts::default() };
-        let mut view = MapView { opts, ..Default::default() };
+        let mut view = MapView { opts, plain_grid: true, ..Default::default() };
         // The picture's size for the tiles at the zoom asked for (room above for what stands
         // on the northern tiles), at most 2048 pixels a side.
         let (rw, rh) = (w as f32 * ts, h as f32 * ts);
@@ -2854,7 +2858,18 @@ impl MapView {
         view.cam = Some((center, zoom));
         let lift = view.look().pan(vec2(0.0, 1.5 * ts * zoom));
         view.cam = Some((center - lift, zoom));
-        view.draw(ws, &name);
+        // (3D props and buildings are rendered a few poses a frame: drawn again, with the
+        // frame's budget anew, until every pose in the picture is there. Else what wasn't
+        // rendered yet is missing from it, a magenta square in its place.)
+        let poses = |ws: &Workspace| ws.assets.models.status().split('/').next().and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
+        for _ in 0..16 {
+            let before = poses(ws);
+            ws.assets.models.begin_frame();
+            view.draw(ws, &name);
+            if poses(ws) == before {
+                break;
+            }
+        }
         let screen = view.screen.as_ref().ok_or("the map could not be drawn")?;
         let img = screen.texture().get_texture_data();
         Ok(rustpg2d_engine::imageio::Rgba { w: img.width as u32, h: img.height as u32, px: img.bytes })
@@ -2964,12 +2979,12 @@ impl MapView {
             }
         }
         if self.opts.grid && tile_px >= 8.0 {
-            let c = Color::new(1.0, 1.0, 1.0, 0.1);
+            let (c, width) = if self.plain_grid { (Color::new(1.0, 1.0, 1.0, 0.45), 1.5 * px) } else { (Color::new(1.0, 1.0, 1.0, 0.1), px) };
             for x in x0..=x1 {
-                draw_line(x as f32 * ts, y0 as f32 * ts, x as f32 * ts, y1 as f32 * ts, px, c);
+                draw_line(x as f32 * ts, y0 as f32 * ts, x as f32 * ts, y1 as f32 * ts, width, c);
             }
             for y in y0..=y1 {
-                draw_line(x0 as f32 * ts, y as f32 * ts, x1 as f32 * ts, y as f32 * ts, px, c);
+                draw_line(x0 as f32 * ts, y as f32 * ts, x1 as f32 * ts, y as f32 * ts, width, c);
             }
         }
         if let Some(o) = own {

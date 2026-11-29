@@ -734,8 +734,14 @@ impl eframe::App for Studio {
         let ctx = ui.ctx().clone();
         gfx::begin_frame();
         let dt = gfx::time::get_frame_time();
-        self.frames += 1;
-        self.fps_time += dt as f64;
+        // (A frame that stood still for long, a game being made for the Play tab, is a hitch
+        // of its own: it isn't averaged into the frames a second shown after it.)
+        if dt > 0.5 {
+            (self.frames, self.fps_time) = (0, 0.0);
+        } else {
+            self.frames += 1;
+            self.fps_time += dt as f64;
+        }
         if self.fps_time >= 0.5 {
             self.fps = self.frames as f32 / self.fps_time as f32;
             self.frames = 0;

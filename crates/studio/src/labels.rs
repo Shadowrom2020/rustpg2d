@@ -6,8 +6,9 @@
 //! A scripted run switches egui's accessibility tree on (the names screen readers and the UI
 //! tests find controls by). [`Tap`], an egui plugin, keeps the named nodes of each frame's tree;
 //! where they are on screen comes from egui's own record of the widgets: clipped to what shows
-//! (a control scrolled out of view isn't there), and on a canvas (`egui::Scene`: the events
-//! graph, a visual script) turned from the canvas's places into the window's.
+//! (a control scrolled out of view isn't there, nor one under a window or a modal window: what
+//! a click there would reach is on top), and on a canvas (`egui::Scene`: the events graph, a
+//! visual script) turned from the canvas's places into the window's.
 
 use eframe::egui;
 use egui::accesskit;
@@ -90,7 +91,7 @@ fn plain(s: &str) -> String {
 }
 
 /// The nodes with a name: their own label, a label's text, else the name of the label they
-/// are labelled by (a form's field by its row's label).
+/// are labelled by (a form's field by its row's label; a colour well always so).
 fn named(update: &accesskit::TreeUpdate) -> Vec<Named> {
     use accesskit::{Action, Role};
     let index: std::collections::HashMap<accesskit::NodeId, &accesskit::Node> = update.nodes.iter().map(|(id, n)| (*id, n)).collect();
@@ -103,7 +104,9 @@ fn named(update: &accesskit::TreeUpdate) -> Vec<Named> {
         if id.0 == 0 || n.is_hidden() {
             continue;
         }
-        let Some(name) = own(n).or_else(|| n.labelled_by().iter().find_map(|l| index.get(l).and_then(|m| own(m)))) else { continue };
+        // (A colour well is called by its row's label: egui calls every one "Color".)
+        let by = || n.labelled_by().iter().find_map(|l| index.get(l).and_then(|m| own(m)));
+        let Some(name) = (if n.role() == Role::ColorWell { by().or_else(|| own(n)) } else { own(n).or_else(by) }) else { continue };
         let value = if n.role() == Role::Label { String::new() } else { n.value().map(plain).unwrap_or_default() };
         let checked = match n.toggled() {
             Some(accesskit::Toggled::True) => Some(true),
@@ -133,6 +136,11 @@ pub fn on_screen(ctx: &egui::Context) -> Vec<Control> {
         }
         let rect = rect.intersect(screen);
         if !rect.is_positive() {
+            continue;
+        }
+        // (A control under a window or a modal one, where a click lands on what covers it,
+        // isn't there for the script: egui says which layer is on top at its middle.)
+        if ctx.layer_id_at(rect.center()).is_some_and(|top| top != r.layer_id) {
             continue;
         }
         out.push(Control { name: n.name, role: format!("{:?}", n.role), rect, value: n.value, acts: n.acts, disabled: n.disabled, checked: n.checked });

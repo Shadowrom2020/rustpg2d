@@ -696,8 +696,49 @@ impl Workspace {
         self.defs_dirty = true;
         self.save_defs();
         self.assets.models.clear_poses();
-        let m = self.project.db.item(id).and_then(|d| d.model.clone());
-        m.map_or_else(String::new, |m| format!("{id}: {} grip {:?} axis {:?} front {:?} size {}", m.hold.label(), m.grip, m.axis, m.front, m.size))
+        let Some(d) = self.project.db.item(id) else { return String::new() };
+        let Some(m) = &d.model else { return String::new() };
+        let name = if d.name.is_empty() { id } else { d.name.as_str() };
+        let pts = self.assets.models.item_points(&m.file).map(|p| p.0).unwrap_or_default();
+        format!("{name}: {}", hold_words(m, &pts))
+    }
+}
+
+/// How an item model is held, in a creator's words: "held in the fist, 37 % along from the
+/// handle's end, the handle along its length, its wider side to the front; 22 pixels long".
+pub fn hold_words(m: &rustpg2d_engine::defs::ItemModel, pts: &[Vec3]) -> String {
+    use rustpg2d_engine::defs::HoldStyle;
+    let how = match m.hold {
+        HoldStyle::Grip => "held in the fist",
+        HoldStyle::Upright => "held upright",
+        HoldStyle::Hang => "hanging from the hand",
+        HoldStyle::Strap => "strapped to the forearm",
+        HoldStyle::Back => "worn on the back",
+    };
+    let mut out = how.to_string();
+    if !pts.is_empty() {
+        let (at, _, _) = hold_fraction(m, pts);
+        out += &format!(", {:.0} % along from the handle's end", at * 100.0);
+        let length = rustpg2d_engine::model::main_axes(pts)[0];
+        let axis = Vec3::from(m.axis).normalize_or(Vec3::Y);
+        out += if axis.dot(length).abs() > 0.9 { ", the handle along its length" } else { ", the handle across its length" };
+    }
+    out += if m.front == [0.0; 3] { ", its wider side to the front" } else { ", its front turned by hand" };
+    format!("{out}; {} pixels long", m.size)
+}
+
+#[cfg(test)]
+mod hold_word_tests {
+    use super::*;
+
+    #[test]
+    fn a_hold_is_said_in_words_not_numbers() {
+        // A stick 10 long along y, held a quarter of the way up, as a grip.
+        let pts: Vec<Vec3> = (0..=10).flat_map(|k| [Vec3::new(0.0, k as f32, 0.0), Vec3::new(0.5, k as f32, 0.0)]).collect();
+        let m = rustpg2d_engine::defs::ItemModel { file: "stick.glb".into(), grip: [0.25, 2.5, 0.0], axis: [0.0, 1.0, 0.0], size: 22.0, front: [0.0; 3], hold: Default::default() };
+        let said = hold_words(&m, &pts);
+        assert_eq!(said, "held in the fist, 25 % along from the handle's end, the handle along its length, its wider side to the front; 22 pixels long");
+        assert!(!said.contains('['), "no raw numbers: {said}");
     }
 }
 

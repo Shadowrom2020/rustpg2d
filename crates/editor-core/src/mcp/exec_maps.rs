@@ -406,7 +406,7 @@ impl Workspace {
             let img = match grab.as_mut() {
                 Some(g) => g(self, &s.spec),
                 None if s.spec.rect.is_none() => Err("this editor runs without a window (--headless), so there is no window to take a picture of".to_string()),
-                None => Err("screenshots need the editor's window: this editor runs without one (read the map with get_map instead)".to_string()),
+                None => Err("this editor runs without a window and found no graphics device to draw maps with (read the map with get_map instead)".to_string()),
             };
             self.mcp_answer_shot(s, img);
         }

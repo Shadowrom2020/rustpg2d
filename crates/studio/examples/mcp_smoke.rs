@@ -3,8 +3,9 @@
 //! the library, shares two as a pack (into `shared-pack` beside `$RUSTPG2D_LIBRARY`) and installs
 //! it, and takes screenshots. Start the editor on a copy of `example_project` (and a scratch
 //! library: `library_send` and `pack_install` write to it) with its server on, then run this. Without a
-//! window (as `scripts/ci/smoke.sh` does; map and window pictures are then refused, and checked
-//! to be):
+//! window (as `scripts/ci/smoke.sh` does; a picture of the window is then refused, and a map's
+//! picture is checked when the editor found a graphics device, else refused too; `editor_state`
+//! says which):
 //!
 //! ```sh
 //! cargo build -p rustpg2d-game -p rustpg2d-editor && cargo build -p rustpg2d-editor --example mcp_smoke
@@ -74,12 +75,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     check("save", text(&r).starts_with("Saved: map"), text(&r));
     let r = call("view_image", json!({"kind": "sheet", "id": "terrain_tiles"})).await?;
     check("view_image", images(&r) == 1, text(&r));
+    // (An editor without a window draws pictures when it found a graphics device: editor_state
+    // says which. Without one, screenshot_map says so.)
+    let state = text(&call("editor_state", json!({})).await?);
+    let pictures = state.contains("Pictures: drawn");
+    check("editor_state says whether pictures are drawn", state.contains("Pictures: "), state.lines().find(|l| l.starts_with("Pictures")).unwrap_or("no Pictures line").to_string());
     let r = call("screenshot_map", json!({"map": "village", "x": 10, "y": 8, "w": 20, "h": 12})).await?;
-    if headless {
-        // (An editor without a window can't take pictures of maps yet: it says so.)
-        check("screenshot_map says it needs a window", r.is_error.unwrap_or(false) && text(&r).contains("window"), text(&r));
+    if headless && !pictures {
+        check("screenshot_map says there is no graphics device", r.is_error.unwrap_or(false) && text(&r).contains("graphics"), text(&r));
     } else {
-        check("screenshot_map", images(&r) == 1, text(&r));
+        // A picture of the village's tiles, not an empty one: more than a few colours in it.
+        let png = r.content.iter().find_map(|c| if let ContentBlock::Image(img) = c { rustpg2d_engine::hash::base64_decode(&img.data) } else { None });
+        let colours = png.as_deref().and_then(|p| rustpg2d_engine::imageio::Rgba::decode(p).ok()).map_or(0, |img| img.px.chunks(4).map(|c| [c[0], c[1], c[2]]).collect::<std::collections::BTreeSet<_>>().len());
+        check(if headless { "screenshot_map without a window" } else { "screenshot_map" }, images(&r) == 1 && colours > 50, format!("{} ({colours} colours)", text(&r)));
+        // (`RUSTPG2D_SMOKE_MAP=PATH`: the map's picture kept, to look at.)
+        if let (Some(path), Some(png)) = (std::env::var_os("RUSTPG2D_SMOKE_MAP"), png) {
+            std::fs::write(path, png)?;
+        }
     }
     let r = call("screenshot_editor", json!({})).await?;
     if headless {

@@ -68,6 +68,7 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("list_defs", Own("reads: the definitions of a kind")),
     ("get_def", Own("reads: a definition as JSON")),
     ("def_template", Own("reads: a fresh definition of a kind")),
+    ("fields", Own("reads: the field schema of a kind, a placed thing, a zone or the settings (schema.rs)")),
     ("upsert_def", Commands(&["defs.new", "defs.make", "defs.duplicate"])),
     ("find_usages", Commands(&["find.usages"])),
     ("delete_def", Commands(&["defs.delete"])),

@@ -1795,7 +1795,12 @@ impl Shell {
             Some("play") => stage.play(&self.ws, &id, false, now),
             Some("loop") => stage.play(&self.ws, &id, true, now),
             Some("stop") => stage.stop(),
-            _ => {}
+            Some(_) => {
+                if let Err(e) = stage.word(&mut self.ws, &id, args) {
+                    return format!("{id}: {e}");
+                }
+            }
+            None => {}
         }
         stage.status(&self.ws, &id)
     }
@@ -4391,7 +4396,11 @@ impl Viewer<'_> {
             ui.separator();
         }
         if kind == RefKind::Prop {
-            self.stages.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
+            let stage = self.stages.entry(id.to_string()).or_default();
+            stage.show(ui, self.ws, self.rs, self.thumbs, id);
+            if std::mem::take(&mut stage.wants_art) {
+                self.asks.push(Ask::Art(RefKind::Prop, id.to_string()));
+            }
             ui.separator();
         }
         if kind == RefKind::Item {
@@ -4409,7 +4418,11 @@ impl Viewer<'_> {
             ui.separator();
         }
         if kind == RefKind::Character {
-            self.figures.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
+            let figure = self.figures.entry(id.to_string()).or_default();
+            figure.show(ui, self.ws, self.rs, self.thumbs, id);
+            if let Some((map, uid)) = figure.go_to.take() {
+                self.asks.push(Ask::GoTo(Target::Entity(map, uid)));
+            }
             ui.separator();
         }
         if kind == RefKind::Model {

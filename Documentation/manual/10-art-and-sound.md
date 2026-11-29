@@ -64,11 +64,15 @@ ground. A ground material's tab has the same editor at its top for its texture.
   pixels included. *Undo* takes a paste or a move back in one step. Ctrl+C, Ctrl+X and Ctrl+V
   work with the pointer over the picture. A material's texture is selected within its frame:
   what is moved out over the edge doesn't come back in on the other side.
-- *-*, *+* and *Fit* set how large the picture is shown (it scrolls when it is larger).
+- *-*, *+* and *Fit* set how large the picture is shown (it scrolls when it is larger); the
+  **mouse wheel** over the picture zooms a step, keeping the pixel under the pointer where it is
+  once the picture is larger than its room (Shift and the wheel scroll instead).
 - A **material's texture** is painted **across its seams**: it is shown with part of itself on
   every side (a little darker), a stroke that leaves on one side comes in on the other, a fill
   goes on through the edges, and *Left* / *Up* / *Down* / *Right* move the seam into the middle. An
-  animated one holds its frames side by side: the frame painted is picked above the canvas. Saved,
+  animated one holds its frames side by side: the frame painted is picked above the canvas. Beside
+  it **On the ground** shows the texture on a patch of four tiles a side, as the game's view sees
+  ground, repeated as the ground repeats it, following every stroke. Saved,
   the ground of every open map shows it at once
   ([Definitions › Materials](05-database.md#materials)).
 - The picture has its **own undo** (the *Undo* / *Redo* buttons, or Ctrl+Z with the pointer over
@@ -83,7 +87,8 @@ frames too.
 *New…* (**Ctrl+N**) makes any kind of asset: a **prop**, an **item**, a **ground material**, a
 **sprite sheet**, a **structure**, a **3D model**, a **sound**, a **font**… *blank*, *as a copy* of
 another, *as one of the asset library*, or **from a file**: a `.glb` (a prop's model, or a 3D model
-for characters), a `.png` (a prop's picture, a sprite sheet, a ground material's texture), a sound
+for characters), a picture (a prop's picture, a sprite sheet, a ground material's texture: `.png`,
+and since 0.36 `.jpg` and `.webp`, which are taken as PNG copies of the same name), a sound
 file, a `.ttf` / `.otf` font. A file dropped on the window opens *New…* with it. The file is copied
 into the project; the new definition opens in its tab. Characters: [Characters › New
 characters](06-characters.md#new-characters).
@@ -118,6 +123,9 @@ The 3D kinds (characters are 3D models; see [Characters › How characters look]
   Meshy's library and play idle with the tool in hand. About 50 credits; each step takes one to three minutes. *Add to project* writes `models/<id>.glb`
   and `models/<id>_clips.glb`, adds the 3D model with its clips mapped to the animations and a
   character using it. Mark its colour features in the 3D model's form afterwards.
+- **Model it from** (3D characters and creatures, since 0.36): a figure sheet of the project
+  instead of a picture Meshy draws: its frames standing to the front, the left and the back are
+  shown and are the views Meshy models from (the picture step and its credits are left out).
 - **3D creature**: an animal or monster: a picture and an unrigged model of it (33 credits). Meshy rigs only people, so it is added as a 3D
   model without a character; a rig template animates it, its joints moved by hand where they sit
   wrong ([Characters › How characters look](06-characters.md#how-characters-look)).
@@ -146,7 +154,9 @@ The 3D kinds (characters are 3D models; see [Characters › How characters look]
 jobs are listed with their steps and results; **Again: …** draws a picture again if Meshy got
 something wrong (a missing staff, a wrong
 colour; in 3D jobs it makes that step again with the steps after it, e.g. a new rig needs new
-clips), and **Add to project** writes the image and its sprite sheet, plus an item (icons) or a prop
+clips). A finished 3D job shows its model beside its picture as a cloud of coloured points, to
+look at from every side before it is added: drag it round, or *Turn left* / *Turn right*. **Add to
+project** writes the image and its sprite sheet, plus an item (icons) or a prop
 (props) with that id when there is none yet; 3D jobs write their model files (made smaller: textures
 as the game uses them, clip files without the mesh); the new sheet's tab paints it (touch it up
 with *Paint*). Each job says what it cost. Agents can do all of this from a chat ([AI agents](13-ai-agents.md#drawing-art)).
@@ -155,8 +165,9 @@ The rig templates are made by `scripts/art/rigs/templates.py` (Blender).
 
 ## Sounds and music
 
-A sound's tab plays it at the top (*Play*, *Loop*, *Stop*, with its length); its form has the file
-(*Browse…* copies one into `sounds/`), a volume and a caption. *New…* › Sound › *from a file* makes
+A sound's tab plays it at the top (*Play*, *Loop*, *Stop*, with its length), with its waveform, the
+part a loop repeats dragged by its ends and its volume ([Definitions › Sounds](05-database.md#sounds));
+its form has the file (*Browse…* copies one into `sounds/`), a volume, the loop's ends and a caption. *New…* › Sound › *from a file* makes
 one.
 
 - **Formats**: WAV and **Ogg Vorbis** (`.ogg`; keeps music small). Opus, FLAC and MP3 aren't

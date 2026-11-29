@@ -253,6 +253,13 @@ impl Workspace {
 impl Workspace {
     /// Adds library assets (with their dependencies) to the project.
     pub fn library_to_project(&mut self, assets: &[AssetRef]) -> Result<String> {
+        let report = self.library_merge(assets)?;
+        Ok(format!("Added to the project: {}. Save the definitions to keep them.", report.summary()))
+    }
+
+    /// [`Workspace::library_to_project`] with what was merged: what came, what was there, what
+    /// came under another id.
+    pub fn library_merge(&mut self, assets: &[AssetRef]) -> Result<library::MergeReport> {
         self.lib.ensure_loaded();
         let lib = self.lib.lib.as_ref().context("library not available")?;
         let b = Bundle::collect_with_needed_scripts(&lib.db, &lib.root, rustpg2d_engine::project::TILE_SIZE, "library", assets)?;
@@ -277,7 +284,56 @@ impl Workspace {
         self.defs_dirty = true;
         self.after_scripts_merged();
         self.reload_assets();
-        Ok(format!("Added to the project: {}. Save the definitions to keep them.", report.summary()))
+        Ok(report)
+    }
+
+    /// Character `id` takes the look of the library's character `lib_id`: its model, pieces and
+    /// colours, and what it wears and holds; the models, pieces and items they need come into
+    /// the project (under other ids when the project has different ones of theirs). One step.
+    pub fn look_from_library(&mut self, id: &str, lib_id: &str) -> Result<String, String> {
+        use rustpg2d_engine::refactor::RefKind;
+        let pos = self.project.db.characters.iter().position(|c| c.id == id).ok_or_else(|| format!("there is no character \"{id}\""))?;
+        self.lib.ensure_loaded();
+        let Some(theirs) = self.lib.lib.as_ref().and_then(|l| l.db.character(lib_id)).cloned() else {
+            return Err(match &self.lib.error {
+                Some(e) => format!("the asset library can't be read: {e}"),
+                None => format!("the asset library has no character \"{lib_id}\""),
+            });
+        };
+        let mut a = theirs.appearance.clone();
+        let mut eq = theirs.equipment.clone();
+        let mut need: Vec<AssetRef> = Vec::new();
+        if !a.model.is_empty() {
+            need.push((RefKind::Model, a.model.clone()));
+        }
+        need.extend(a.parts.values().filter(|p| *p != rustpg2d_engine::defs::NO_PART && !p.is_empty()).map(|p| (RefKind::Model, p.clone())));
+        need.extend(rustpg2d_engine::defs::EquipSlot::ALL.iter().filter_map(|s| eq.item(*s)).map(|i| (RefKind::Item, i.to_string())));
+        let lib_db = &self.lib.lib.as_ref().expect("read above").db;
+        need.retain(|n| library::exists(lib_db, n));
+        let report = self.library_merge(&need).map_err(|e| format!("{e:#}"))?;
+        let renamed = |kind: RefKind, old: &str| report.renamed.iter().find(|(k, o, _)| *k == kind && o == old).map(|r| r.2.clone());
+        if let Some(m) = renamed(RefKind::Model, &a.model) {
+            a.model = m;
+        }
+        for p in a.parts.values_mut() {
+            if let Some(m) = renamed(RefKind::Model, p) {
+                *p = m;
+            }
+        }
+        for slot in rustpg2d_engine::defs::EquipSlot::ALL {
+            if let Some(new) = eq.item(slot).and_then(|i| renamed(RefKind::Item, i)) {
+                crate::looks::wear(&mut eq, slot, Some(&new));
+            }
+        }
+        let c = &self.project.db.characters[pos];
+        let name = if c.name.is_empty() { c.id.clone() } else { c.name.clone() };
+        let other = if theirs.name.is_empty() { lib_id.to_string() } else { theirs.name.clone() };
+        let c = &mut self.project.db.characters[pos];
+        (c.appearance, c.equipment) = (a, eq);
+        self.begin(&format!("Change the look of {name}"));
+        self.refresh_refs();
+        self.stale = true;
+        Ok(format!("{name} looks like the library's {other} now ({} came into the project)", crate::words::count_of(report.added.len(), "thing")))
     }
 
     /// Gives a project that was just made what a game starts with, from the asset library
@@ -386,6 +442,12 @@ impl Workspace {
     /// asset.
     pub fn library_look(&mut self, kind: rustpg2d_engine::refactor::RefKind, id: &str) -> Option<Workspace> {
         self.lib.ensure_loaded();
+        self.library_look_of(kind, id)
+    }
+
+    /// [`Workspace::library_look`] of a library already read (None while it isn't: a list's
+    /// pictures wait for it).
+    pub fn library_look_of(&self, kind: rustpg2d_engine::refactor::RefKind, id: &str) -> Option<Workspace> {
         let lib = self.lib.lib.as_ref().filter(|l| l.db.has(kind, id))?;
         let bundle = Bundle::collect(&lib.db, &lib.root, rustpg2d_engine::project::TILE_SIZE, "", &[(kind, id.to_string())]).ok()?;
         // (Its files are read where they are: the library's folder.)
@@ -509,6 +571,45 @@ mod tests {
         assert!(ws.library_assets().iter().any(|a| a.id == "lantern" && a.tags == ["light"]));
         let d = ws.library_detail(RefKind::Prop, "lantern").unwrap();
         assert!(d.pack.is_none() && d.own_tags == ["light"] && d.in_project);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn copy(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap().flatten() {
+            let (src, dst) = (e.path(), to.join(e.file_name()));
+            if src.is_dir() {
+                if e.file_name() != "saves" {
+                    copy(&src, &dst);
+                }
+            } else {
+                std::fs::copy(&src, &dst).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn a_character_takes_the_look_of_a_library_character_with_what_it_needs() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-look-from-library-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.lib.lib = Some(Project::load(&root.join("assets/starter_library")).unwrap());
+        let theirs = ws.lib.lib.as_ref().unwrap().db.character("owlbear").expect("the library has an owlbear").appearance.clone();
+        assert!(!ws.project.db.has(RefKind::Model, &theirs.model), "the example hasn't its model");
+        let before = ws.project.db.character("guard").unwrap().clone();
+        let said = ws.look_from_library("guard", "owlbear").unwrap();
+        ws.history_frame(None);
+        assert!(said.starts_with("Town Guard looks like the library's Owlbear now"), "{said}");
+        let now = ws.project.db.character("guard").unwrap().clone();
+        assert_eq!(now.appearance.model, theirs.model);
+        assert!(ws.project.db.has(RefKind::Model, &theirs.model));
+        assert_eq!(ws.timeline.done.last().map(|c| c.label.as_str()), Some("Change the look of Town Guard"));
+        assert!(ws.look_from_library("guard", "nobody_at_all").is_err());
+        ws.undo().unwrap();
+        assert_eq!(ws.project.db.character("guard").unwrap(), &before);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

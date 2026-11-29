@@ -341,7 +341,8 @@ fn roof_ends(shape: &BuildingShape, hitbox: [f32; 2], others: &Neighbours) -> [E
     ends
 }
 
-fn ridge_along_x(shape: &BuildingShape, w: f32, d: f32) -> bool {
+/// Whether the ridge runs east to west (along x) on a footprint `w` x `d`.
+pub fn ridge_along_x(shape: &BuildingShape, w: f32, d: f32) -> bool {
     match shape.ridge {
         Ridge::Auto => w >= d,
         Ridge::EastWest => true,

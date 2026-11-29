@@ -13,7 +13,7 @@ use crate::Workspace;
 pub enum FileKind {
     /// A 3D model (`.glb`).
     Model,
-    /// A picture (`.png`).
+    /// A picture (`.png`; `.jpg`, `.jpeg` and `.webp` are taken as PNG copies).
     Picture,
     /// A sound (`.ogg`, `.wav`).
     Sound,
@@ -25,7 +25,7 @@ impl FileKind {
     pub fn of(file: &Path) -> Option<FileKind> {
         match file.extension()?.to_str()?.to_lowercase().as_str() {
             "glb" => Some(FileKind::Model),
-            "png" => Some(FileKind::Picture),
+            "png" | "jpg" | "jpeg" | "webp" => Some(FileKind::Picture),
             "ogg" | "wav" => Some(FileKind::Sound),
             "ttf" | "otf" => Some(FileKind::Font),
             _ => None,
@@ -65,6 +65,44 @@ pub fn what_it_makes(kind: RefKind, file: &Path) -> Option<&'static str> {
         (RefKind::Font, FileKind::Font) => Some("A font of this file for the game's texts (which texts use it: the Look & feel page). A pixel font: set the size it is drawn for in its form."),
         _ => None,
     }
+}
+
+/// The picture endings a file can have (the game reads PNG: the others are taken as PNG copies).
+pub const PICTURES: &[&str] = &["png", "jpg", "jpeg", "webp"];
+
+/// A picture's file as the project keeps it: a PNG as it is (when it is in the project already, where
+/// it is), a JPEG or WebP picture decoded and written as a PNG of the same name into `subdir`
+/// (another name when one of that name is there and differs). The path relative to the project.
+pub fn import_picture(root: &Path, file: &Path, subdir: &str) -> Result<String, String> {
+    let png = file.extension().is_some_and(|e| e.eq_ignore_ascii_case("png"));
+    if png {
+        return crate::files::import_asset(root, file, subdir).map_err(|e| format!("{e:#}"));
+    }
+    let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
+    let picture = image::load_from_memory(&bytes).map_err(|e| format!("{}: not a picture the editor can read ({e})", file.display()))?.into_rgba8();
+    let mut out = Vec::new();
+    picture.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).map_err(|e| format!("{}: {e}", file.display()))?;
+    let dir = root.join(subdir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "picture".into());
+    let mut name = format!("{stem}.png");
+    let mut n = 2;
+    while dir.join(&name).exists() && std::fs::read(dir.join(&name)).ok().as_deref() != Some(&out[..]) {
+        name = format!("{stem}_{n}.png");
+        n += 1;
+    }
+    std::fs::write(dir.join(&name), &out).map_err(|e| format!("writing {name}: {e}"))?;
+    Ok(format!("{subdir}/{name}"))
+}
+
+/// A picture's pixels, whatever of [`PICTURES`] it is.
+fn read_picture(file: &Path) -> Result<rustpg2d_engine::imageio::Rgba, String> {
+    let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
+    if let Ok(p) = rustpg2d_engine::imageio::Rgba::decode(&bytes) {
+        return Ok(p);
+    }
+    let p = image::load_from_memory(&bytes).map_err(|e| format!("{}: not a picture the editor can read ({e})", file.display()))?.into_rgba8();
+    Ok(rustpg2d_engine::imageio::Rgba { w: p.width(), h: p.height(), px: p.into_raw() })
 }
 
 /// "old_oak-tree 2.png" -> "Old oak tree 2": a file's name as a name to start with.
@@ -109,7 +147,7 @@ impl Workspace {
         if name.is_empty() {
             return Err("it needs a name".into());
         }
-        let what = FileKind::of(file).ok_or_else(|| format!("{} is no 3D model (.glb), picture (.png), sound (.ogg, .wav) or font (.ttf, .otf)", file.display()))?;
+        let what = FileKind::of(file).ok_or_else(|| format!("{} is no 3D model (.glb), picture (.png, .jpg, .webp), sound (.ogg, .wav) or font (.ttf, .otf)", file.display()))?;
         if what_it_makes(kind, file).is_none() {
             return Err(format!("{} can't become a {}: it can become {}", what.label(), kind.label().to_lowercase(), what.makes().iter().map(|k| format!("a {}", k.label().to_lowercase())).collect::<Vec<_>>().join(" or ")));
         }
@@ -139,20 +177,18 @@ impl Workspace {
                 id
             }
             (RefKind::Material, _) => {
-                let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
-                let picture = rustpg2d_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
+                let picture = read_picture(file)?;
                 if picture.w > 256 || picture.h > 256 {
                     return Err(format!("the picture is {} x {} px: ground takes up to 256 x 256", picture.w, picture.h));
                 }
-                let rel = crate::files::import_asset(&root, file, "materials").map_err(|e| format!("{e:#}"))?;
+                let rel = import_picture(&root, file, "materials")?;
                 let id = self.make_def(kind, name, None)?;
                 set(self, kind, &id, &|v| v["texture"] = rel.clone().into())?;
                 id
             }
             (_, FileKind::Picture) => {
-                let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
-                let picture = rustpg2d_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
-                let rel = crate::files::import_asset(&root, file, "sprites").map_err(|e| format!("{e:#}"))?;
+                let picture = read_picture(file)?;
+                let rel = import_picture(&root, file, "sprites")?;
                 let scale = scale_for(picture.w);
                 // The sheet: the whole picture as one frame.
                 let sheet = if kind == RefKind::Sheet {
@@ -308,6 +344,33 @@ mod tests {
         // Each was a step: undone, the moss is gone (its file stays, as files do).
         ws.undo().unwrap();
         assert!(ws.project.db.material("moss").is_none() && ws.project.db.font("old_hand").is_some());
+        // A JPEG and a WebP picture: taken as PNG copies of the same pixels (a JPEG's roughly).
+        let mut img = image::RgbaImage::new(48, 40);
+        for (x, _, p) in img.enumerate_pixels_mut() {
+            *p = if x < 24 { image::Rgba([200, 40, 40, 255]) } else { image::Rgba([40, 40, 200, 255]) };
+        }
+        let jpeg = dir.join("Red door.jpg");
+        image::DynamicImage::ImageRgba8(img.clone()).into_rgb8().save_with_format(&jpeg, image::ImageFormat::Jpeg).unwrap();
+        assert_eq!(FileKind::of(&jpeg), Some(FileKind::Picture));
+        let id = ws.make_from_file(RefKind::Prop, &jpeg, &name_from_file(&jpeg)).unwrap();
+        ws.history_frame(None);
+        let sheet = ws.project.db.prop(&id).unwrap().sprite.sheet.clone();
+        let sheet = ws.project.db.sheets.iter().find(|s| s.id == sheet).unwrap();
+        assert_eq!((sheet.image.as_str(), sheet.frame_w, sheet.frame_h), ("sprites/Red door.png", 48, 40));
+        let png = rustpg2d_engine::imageio::Rgba::decode(&std::fs::read(project.join("sprites/Red door.png")).unwrap()).expect("a PNG");
+        let [r, _, b, a] = png.get(4, 4);
+        assert!(r > 150 && b < 90 && a == 255, "{:?}", png.get(4, 4));
+        assert!(!project.join("sprites/Red door.jpg").exists());
+        let webp = dir.join("tiles.webp");
+        img.save_with_format(&webp, image::ImageFormat::WebP).unwrap();
+        let id = ws.make_from_file(RefKind::Material, &webp, "Tiles").unwrap();
+        assert_eq!(ws.project.db.material(&id).map(|m| m.texture.as_str()), Some("materials/tiles.png"));
+        let png = rustpg2d_engine::imageio::Rgba::decode(&std::fs::read(project.join("materials/tiles.png")).unwrap()).unwrap();
+        assert_eq!((png.w, png.h, png.get(30, 3)), (48, 40, [40, 40, 200, 255]), "lossless WebP: the same pixels");
+        // What only says it is a picture is refused in words.
+        let fake = dir.join("fake.jpg");
+        std::fs::write(&fake, b"no picture").unwrap();
+        assert!(ws.make_from_file(RefKind::Sheet, &fake, "Fake").unwrap_err().contains("not a picture"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

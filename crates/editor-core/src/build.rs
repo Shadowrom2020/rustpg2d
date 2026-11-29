@@ -954,12 +954,30 @@ impl Workspace {
     /// room (the front, else the east wall), a door on the front while it fits there. One
     /// step; the building is built again with it.
     pub fn building_opening(&mut self, id: &str, door: bool) -> Result<String, String> {
+        self.building_opening_at(id, door, None)
+    }
+
+    /// [`Workspace::building_opening`] at a place of its own: `place` = the wall and how far
+    /// along it (from its west end, or its north end for the east and west walls) its middle
+    /// is, kept inside the wall (a click on the workshop's picture); `None` = where the most
+    /// room is.
+    pub fn building_opening_at(&mut self, id: &str, door: bool, place: Option<(WallSide, f32)>) -> Result<String, String> {
         let p = self.project.db.prop(id).ok_or_else(|| format!("there is no prop \"{id}\""))?;
         let name = if p.name.is_empty() { id } else { p.name.as_str() };
         let Some(shape) = &p.building else { return Err(format!("{name} is no building")) };
+        if !shape.walls {
+            return Err(format!("{name} is a roof without walls"));
+        }
         let like = shape.openings.iter().rev().find(|o| (o.sill <= 0.0) == door).cloned();
         let (picture, size, sill) = like.map_or_else(|| (SpriteRef::default(), if door { [26.0, 40.0] } else { [24.0, 24.0] }, if door { 0.0 } else { 24.0 }), |o| (o.picture, o.size, o.sill));
-        let (side, at) = opening_place(&shape.openings, p.hitbox, size[0], door);
+        let (side, at) = match place {
+            Some((side, at)) => {
+                let length = if matches!(side, WallSide::South | WallSide::North) { p.hitbox[0] } else { p.hitbox[1] };
+                let half = (size[0] / 2.0).min(length / 2.0);
+                (side, at.clamp(half, length - half).round())
+            }
+            None => opening_place(&shape.openings, p.hitbox, size[0], door),
+        };
         let what = if door { "door" } else { "window" };
         let label = format!("Add a {what} to {name}");
         let mut new = p.clone();
@@ -971,8 +989,141 @@ impl Workspace {
         self.begin(&label);
         Ok(match side {
             WallSide::East => format!("A {what} on the east wall, {at} pixels from its north end"),
-            _ => format!("A {what} on the front (south) wall, {at} pixels from its west end"),
+            WallSide::West => format!("A {what} on the west wall, {at} pixels from its north end"),
+            WallSide::North => format!("A {what} on the back (north) wall, {at} pixels from its west end"),
+            WallSide::South => format!("A {what} on the front (south) wall, {at} pixels from its west end"),
         })
+    }
+
+    /// The houses standing on the open map (building props with walls, a wing joined to another
+    /// as part of that one), the one built last first: id and name.
+    pub fn houses_here(&self) -> Vec<(String, String)> {
+        let Some(doc) = self.doc.as_ref() else { return Vec::new() };
+        let mut out: Vec<(String, String)> = Vec::new();
+        let mut wings: BTreeSet<String> = BTreeSet::new();
+        for d in doc.map.decor.iter().rev() {
+            let Some(p) = doc.map.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)) else { continue };
+            if !is_house(p) || out.iter().any(|(id, _)| *id == p.id) || wings.contains(&p.id) {
+                continue;
+            }
+            wings.extend(self.house_wings(&p.id));
+            wings.remove(&p.id);
+            out.push((p.id.clone(), if p.name.is_empty() { p.id.clone() } else { p.name.clone() }));
+        }
+        out
+    }
+
+    /// A building and the buildings joined to it, and to them (an L of two, a T of three).
+    fn house_wings(&self, id: &str) -> Vec<String> {
+        let mut all = vec![id.to_string()];
+        let mut k = 0;
+        while k < all.len() {
+            if let Some(b) = self.project.db.prop(&all[k]).and_then(|p| p.building.as_ref()) {
+                for j in &b.joins {
+                    if !all.contains(&j.prop) {
+                        all.push(j.prop.clone());
+                    }
+                }
+            }
+            k += 1;
+        }
+        all
+    }
+
+    /// The house `prop` of the open map (the first standing there, with the wings joined to it)
+    /// saved as a structure called `name`: the tiles under it all with its walls, roof, doors
+    /// and windows (they are the building prop's), and what else stands on those tiles; with the
+    /// ground when `ground`. One step; returns the structure's id.
+    pub fn save_house_as_structure(&mut self, prop: &str, name: &str, ground: bool) -> Result<String, String> {
+        let ts = self.ts();
+        let wings = self.house_wings(prop);
+        let Some(doc) = self.doc.as_ref() else { return Err("no map is open".into()) };
+        let mut area: Option<Rect> = None;
+        for id in &wings {
+            let Some(d) = doc.map.decor.iter().find(|d| doc.map.decor_defs.get(d.def as usize) == Some(id)) else { continue };
+            let Some((_, r)) = self.build_footprint(d) else { continue };
+            area = Some(area.map_or(r, |a| a.combine_with(r)));
+        }
+        let Some(r) = area else { return Err(format!("there is no house \"{prop}\" on this map")) };
+        // (The tiles the footprint covers; a footprint ends on a tile's edge.)
+        let (x0, y0) = ((r.x / ts + 0.01).floor().max(0.0), (r.y / ts + 0.01).floor().max(0.0));
+        let (x1, y1) = (((r.x + r.w) / ts - 0.01).ceil(), ((r.y + r.h) / ts - 0.01).ceil());
+        self.save_as_structure((x0 as u32, y0 as u32, (x1 - x0).max(1.0) as u32, (y1 - y0).max(1.0) as u32), name, ground)
+    }
+
+    /// The prop `id` starts again from measurements (pixels): a building (`building`: walls
+    /// `h` high under a roof, in the look of the project's first building with walls and a
+    /// door like its last one in the front's middle; plain walls and roof without one) or a
+    /// box (drawn as a block `h` high with its picture on the faces, in the way). Its footprint is
+    /// `w` x `d`; a 3D model it showed is let go (the file stays). One step.
+    pub fn prop_from_measures(&mut self, id: &str, building: bool, [w, d, h]: [f32; 3]) -> Result<String, String> {
+        let p = self.project.db.prop(id).ok_or_else(|| format!("there is no prop \"{id}\""))?;
+        let name = if p.name.is_empty() { id.to_string() } else { p.name.clone() };
+        if !(8.0..=1024.0).contains(&w) || !(8.0..=1024.0).contains(&d) || !(4.0..=512.0).contains(&h) {
+            return Err("its width and depth are 8 to 1024 pixels, its height 4 to 512".into());
+        }
+        let mut new = p.clone();
+        new.hitbox = [w.round(), d.round()];
+        new.model.clear();
+        for s in &mut new.states {
+            s.model.clear();
+        }
+        if building {
+            let style = self.project.db.props.iter().find(|q| q.id != id && q.building.as_ref().is_some_and(|b| b.walls && !b.wall.is_empty())).and_then(|q| q.building.clone());
+            let door = style.as_ref().and_then(|b| b.openings.iter().rev().find(|o| o.sill <= 0.0).cloned());
+            let mut shape = BuildingShape { height: h.round(), ridge: Ridge::Auto, openings: Vec::new(), chimneys: Vec::new(), joins: Vec::new(), walls: true, ..style.unwrap_or_default() };
+            if let Some(o) = door.filter(|o| o.size[0] + 8.0 <= w) {
+                shape.openings.push(Opening { side: WallSide::South, at: (w / 2.0).round(), ..o });
+            }
+            new.building = Some(shape);
+            new.block = 0.0;
+        } else {
+            new.building = None;
+            new.block = h.round();
+            new.solid = true;
+        }
+        let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
+        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.begin(&format!("{name} from measurements"));
+        Ok(format!("{name} is a {} of {} x {} pixels, {} high", if building { "building" } else { "box" }, new.hitbox[0], new.hitbox[1], h.round()))
+    }
+
+    /// The building prop `id` takes the look of the building `from`: its walls' height, its
+    /// roof (kind, pitch, overhang), every picture (walls, roof, gables, base, boards) and the
+    /// pictures of its doors, windows and chimneys (each like the other's last of its kind);
+    /// its footprint, its ridge's way and where its openings are stay its own. One step.
+    pub fn building_look(&mut self, id: &str, from: &str) -> Result<String, String> {
+        let p = self.project.db.prop(id).ok_or_else(|| format!("there is no prop \"{id}\""))?;
+        let name = if p.name.is_empty() { id.to_string() } else { p.name.clone() };
+        let Some(shape) = p.building.clone() else { return Err(format!("{name} is no building")) };
+        if id == from {
+            return Err(format!("{name} already looks like itself"));
+        }
+        let q = self.project.db.prop(from).ok_or_else(|| format!("there is no prop \"{from}\""))?;
+        let other = if q.name.is_empty() { from.to_string() } else { q.name.clone() };
+        let Some(look) = q.building.clone() else { return Err(format!("{other} is no building")) };
+        let door = look.openings.iter().rev().find(|o| o.sill <= 0.0).cloned();
+        let window = look.openings.iter().rev().find(|o| o.sill > 0.0).cloned();
+        let mut b = BuildingShape { height: look.height, roof: look.roof, pitch: look.pitch, overhang: look.overhang, wall: look.wall.clone(), roof_picture: look.roof_picture.clone(), gable: look.gable.clone(), base: look.base.clone(), base_height: look.base_height, trim: look.trim.clone(), walls: look.walls, ..shape };
+        for o in &mut b.openings {
+            if let Some(like) = if o.sill <= 0.0 { &door } else { &window } {
+                o.picture = like.picture.clone();
+            }
+        }
+        if let Some(c) = look.chimneys.last() {
+            for own in &mut b.chimneys {
+                own.picture = c.picture.clone();
+            }
+        }
+        let mut new = p.clone();
+        new.building = Some(b);
+        if &new == p {
+            return Err(format!("{name} already looks like {other}"));
+        }
+        let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
+        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.begin(&format!("Give {name} the look of {other}"));
+        Ok(format!("{name} looks like {other} now (its footprint, ridge and openings' places are its own)"))
     }
 
     /// A chimney added to the building prop `id`: like the last one (its picture, size and how
@@ -1156,6 +1307,63 @@ mod tests {
         assert_eq!(ws.building_opening("barrel", true).unwrap_err(), "Barrel is no building");
         assert_eq!(ws.building_chimney("barrel").unwrap_err(), "Barrel is no building");
         assert!(ws.building_opening("nothing", true).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_opening_is_put_where_clicked_and_a_buildings_look_is_copied() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-build-look-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        // (As the files have them: one cell.)
+        let pic = |sheet: &str, frame: u32| SpriteRef { sheet: sheet.into(), frame, w: 1, h: 1 };
+        let door = Opening { side: WallSide::South, at: 40.0, picture: pic("doors", 1), size: [26.0, 40.0], sill: 0.0 };
+        let window = Opening { side: WallSide::South, at: 100.0, picture: pic("windows", 2), size: [20.0, 20.0], sill: 30.0 };
+        let stone = BuildingShape { height: 80.0, roof: RoofKind::Hip, pitch: 1.0, overhang: 10.0, wall: pic("walls", 7), roof_picture: pic("roofs", 3), openings: vec![door.clone(), window], chimneys: vec![Chimney { at: [10.0, 10.0], picture: pic("walls", 9), size: [12.0, 12.0], rise: 14.0 }], ..BuildingShape::default() };
+        let plain = BuildingShape { ridge: Ridge::NorthSouth, openings: vec![Opening { picture: SpriteRef::default(), sill: 24.0, ..door.clone() }], ..BuildingShape::default() };
+        ws.project.db.props.push(PropDef { name: "Hut".into(), hitbox: [96.0, 128.0], building: Some(plain), ..PropDef::fresh("hut") });
+        ws.project.db.props.push(PropDef { name: "Stone house".into(), hitbox: [160.0, 128.0], building: Some(stone), ..PropDef::fresh("stone") });
+        ws.project.db.props.push(PropDef { name: "Barrel".into(), ..PropDef::fresh("barrel") });
+        ws.project.db.reindex();
+        ws.history_frame(None);
+        let shape = |ws: &Workspace| ws.project.db.prop("hut").unwrap().building.clone().unwrap();
+        // A door clicked into the east wall near its north end: kept inside the wall.
+        assert_eq!(ws.building_opening_at("hut", true, Some((WallSide::East, 4.0))).unwrap(), "A door on the east wall, 13 pixels from its north end");
+        ws.history_frame(None);
+        let d = shape(&ws).openings[1].clone();
+        assert_eq!((d.side, d.at, d.size, d.sill), (WallSide::East, 13.0, [26.0, 40.0], 0.0));
+        // The look of the stone house: its height, roof and pictures; the hut's ridge, footprint
+        // and the places of its openings stay; its window takes the other's window picture.
+        assert_eq!(ws.building_look("hut", "stone").unwrap(), "Hut looks like Stone house now (its footprint, ridge and openings' places are its own)");
+        ws.history_frame(None);
+        let b = shape(&ws);
+        assert_eq!((b.height, b.roof, b.pitch, b.overhang, b.ridge, b.wall.frame, b.roof_picture.sheet.as_str()), (80.0, RoofKind::Hip, 1.0, 10.0, Ridge::NorthSouth, 7, "roofs"));
+        assert_eq!((b.openings[0].picture.sheet.as_str(), b.openings[0].at, b.openings[1].picture.sheet.as_str(), b.openings[1].side), ("windows", 40.0, "doors", WallSide::East));
+        assert_eq!(ws.project.db.prop("hut").unwrap().hitbox, [96.0, 128.0]);
+        assert_eq!(ws.timeline.done.last().map(|c| c.label.as_str()), Some("Give Hut the look of Stone house"));
+        assert_eq!(ws.building_look("hut", "stone").unwrap_err(), "Hut already looks like Stone house");
+        assert_eq!(ws.building_look("hut", "barrel").unwrap_err(), "Barrel is no building");
+        ws.undo();
+        assert_eq!(shape(&ws).roof, RoofKind::Gable);
+        ws.undo();
+        assert_eq!(shape(&ws).openings.len(), 1);
+        // A barrel started again from measurements: a building in the look of the first one with
+        // pictured walls (the stone house), its door in the middle of the front; then a box.
+        assert_eq!(ws.prop_from_measures("barrel", true, [128.0, 96.0, 70.0]).unwrap(), "Barrel is a building of 128 x 96 pixels, 70 high");
+        ws.history_frame(None);
+        let p = ws.project.db.prop("barrel").unwrap().clone();
+        let b = p.building.clone().unwrap();
+        assert_eq!((p.hitbox, b.height, b.roof, b.wall.frame, b.openings.len(), b.openings[0].at, b.openings[0].side, b.chimneys.len()), ([128.0, 96.0], 70.0, RoofKind::Hip, 7, 1, 64.0, WallSide::South, 0));
+        assert_eq!(ws.timeline.done.last().map(|c| c.label.as_str()), Some("Barrel from measurements"));
+        ws.prop_from_measures("barrel", false, [32.0, 32.0, 40.0]).unwrap();
+        ws.history_frame(None);
+        let p = ws.project.db.prop("barrel").unwrap();
+        assert!(p.building.is_none() && p.block == 40.0 && p.solid && p.hitbox == [32.0, 32.0]);
+        assert!(ws.prop_from_measures("barrel", false, [2.0, 32.0, 40.0]).is_err());
+        ws.undo();
+        ws.undo();
+        assert!(ws.project.db.prop("barrel").unwrap().building.is_none() && ws.project.db.prop("barrel").unwrap().block == 0.0);
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -17,7 +17,7 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
-use gfx::audio::{load_sound_from_bytes, play_sound, set_sound_volume, stop_sound, PlaySoundParams, Sound};
+use gfx::audio::{load_sound_from_bytes, play_sound, set_loop_region, set_sound_volume, stop_sound, PlaySoundParams, Sound};
 
 use crate::project::Project;
 
@@ -105,6 +105,8 @@ pub struct Audio {
     music_next: Option<String>,
     /// The sound last started by [`Audio::play_preview`] (the editor's Play button).
     preview: Option<String>,
+    /// The part each sound's loops repeat ([`crate::defs::SoundDef::loop_region`]), by id.
+    regions: HashMap<String, (f64, Option<f64>)>,
     pub errors: Vec<String>,
     pub enabled: bool,
     /// Player options (0..1): effects and music volume, master already applied.
@@ -173,6 +175,7 @@ impl Audio {
             prepared: Prepared::default(),
             music: None,
             preview: None,
+            regions: HashMap::new(),
             errors: Vec::new(),
             enabled: false,
             effects: 1.0,
@@ -240,6 +243,9 @@ impl Audio {
             let res = res.unwrap_or_else(|| decode(def));
             match res {
                 Ok(s) => {
+                    // (The part its loops repeat: the stretched gapless loop takes it too.)
+                    let (from, to) = def.loop_region();
+                    set_loop_region(&s, from, to);
                     sounds.insert(def.id.clone(), (s, def.volume.clamp(0.0, 1.0)));
                 }
                 Err(e) => errors.push(format!("{}: {e}", path.display())),
@@ -273,6 +279,7 @@ impl Audio {
             prepared,
             music: None,
             preview: None,
+            regions: project.db.sounds.iter().map(|d| (d.id.clone(), d.loop_region())).collect(),
             errors,
             enabled,
             effects: 1.0,
@@ -308,7 +315,13 @@ impl Audio {
             };
             let made = match wav {
                 Ok(w) if w.is_empty() => Loop::Whole,
-                Ok(w) => poll_now(load_sound_from_bytes(&w)).and_then(|r| r.ok()).map_or(Loop::Plain, Loop::Stretched),
+                Ok(w) => poll_now(load_sound_from_bytes(&w)).and_then(|r| r.ok()).map_or(Loop::Plain, |stretched| {
+                    // (Stretched by less than a third of a percent: the same seconds.)
+                    if let Some((from, to)) = self.regions.get(id) {
+                        set_loop_region(&stretched, *from, *to);
+                    }
+                    Loop::Stretched(stretched)
+                }),
                 Err(e) => {
                     eprintln!("[audio] {id}: no gapless loop ({e}); it loops as it is");
                     Loop::Plain

@@ -24,6 +24,69 @@ pub struct ModelStage {
     pub share: Option<Share>,
     /// What adding or taking clips said last.
     pub said: String,
+    /// The skeleton seen from the front, the side or above.
+    pub view: View,
+    /// A joint being dragged: its name, its move when the drag began, where the pointer was.
+    grab: Option<(String, [f32; 3], egui::Pos2)>,
+    /// Where the skeleton picture is and its scale (window points per model unit), for the
+    /// script: the joints' places.
+    joints_at: Vec<(String, egui::Pos2)>,
+    /// A colour of the texture picked: where it sits is marked on the skeleton picture.
+    pub colour: Option<[u8; 3]>,
+    /// The name typed for a new colour feature.
+    pub feature_name: String,
+    /// An animation shown at a moment of its clip (0..1) instead of playing: the blow's place dragged.
+    pub moment: Option<(String, f32)>,
+}
+
+/// Which way the skeleton picture looks at the model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum View {
+    #[default]
+    Front,
+    Side,
+    Top,
+}
+
+impl View {
+    const ALL: [View; 3] = [View::Front, View::Side, View::Top];
+
+    fn label(self) -> &'static str {
+        match self {
+            View::Front => "Front",
+            View::Side => "Side",
+            View::Top => "Top",
+        }
+    }
+
+    /// A point of the model (x right, y up, z front) as across and down in the picture.
+    fn flat(self, p: gfx::prelude::glam::Vec3) -> egui::Vec2 {
+        match self {
+            View::Front => egui::vec2(p.x, -p.y),
+            View::Side => egui::vec2(p.z, -p.y),
+            View::Top => egui::vec2(p.x, p.z),
+        }
+    }
+
+    /// A move in the picture (window points / scale) as a move of the model.
+    fn depth(self, d: egui::Vec2) -> [f32; 3] {
+        match self {
+            View::Front => [d.x, -d.y, 0.0],
+            View::Side => [0.0, -d.y, d.x],
+            View::Top => [d.x, 0.0, d.y],
+        }
+    }
+}
+
+/// "#a1b2c3".
+fn hex(c: [u8; 3]) -> String {
+    format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+}
+
+fn parse_hex(s: &str) -> Option<[u8; 3]> {
+    let s = s.trim_start_matches('#');
+    let v = u32::from_str_radix(s, 16).ok().filter(|_| s.len() == 6)?;
+    Some([(v >> 16) as u8, (v >> 8) as u8, v as u8])
 }
 
 /// Clips taken from another model with the same skeleton: which model, which of its
@@ -37,7 +100,7 @@ pub struct Share {
 
 impl Default for ModelStage {
     fn default() -> ModelStage {
-        ModelStage { facing: Facing::Down, turning: true, anim: "idle".into(), share: None, said: String::new() }
+        ModelStage { facing: Facing::Down, turning: true, anim: "idle".into(), share: None, said: String::new(), view: View::Front, grab: None, joints_at: Vec::new(), colour: None, feature_name: String::new(), moment: None }
     }
 }
 
@@ -113,7 +176,20 @@ impl ModelStage {
         let anims: Vec<String> = def.clips.iter().map(|m| format!("{}={}@{}", m.anim, m.clip, m.fps)).collect();
         let joints = def.rig.as_ref().map_or(0, |r| r.joints.len());
         let joints = if joints > 0 { format!(" joints={joints}") } else { String::new() };
-        format!("{id} {} clips={} rig={rig}{joints} anims=[{}] missing=[{}] shown={}", if c.problems() == 0 { "ok".to_string() } else { format!("problems{}", c.problems()) }, c.clips.len(), anims.join(" "), c.missing.join(" "), self.anim)
+        let hits: Vec<String> = def.clips.iter().filter(|m| rustpg2d_engine::model::has_hit(&m.anim)).map(|m| format!("{}@{:.2}", m.anim, m.hit_point())).collect();
+        let features: Vec<String> = def.features.iter().map(|f| format!("{}:{}", f.name, f.shades.len())).collect();
+        let colour = self.colour.map_or(String::new(), |c| format!(" colour={}", hex(c)));
+        format!(
+            "{id} {} clips={} rig={rig}{joints} anims=[{}] missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour}",
+            if c.problems() == 0 { "ok".to_string() } else { format!("problems{}", c.problems()) },
+            c.clips.len(),
+            anims.join(" "),
+            c.missing.join(" "),
+            self.anim,
+            self.view.label().to_lowercase(),
+            hits.join(" "),
+            features.join(" ")
+        )
     }
 
     /// The script's words: `play ANIM CLIP|-`, `fps ANIM N`, `guess`, `rig TEMPLATE|- [TURN]`,
@@ -157,7 +233,20 @@ impl ModelStage {
                 self.said = ws.share_clips(id, arg(1), &anims, replace)?;
                 println!("[model] {}", self.said);
             }
-            other => return Err(format!("model {other}: play, fps, guess, rig, joint, face, anim, check, clips, share")),
+            "mirror" => println!("[model] mirrored {} joint(s)", ws.model_joints_mirror(id)?),
+            "view" => self.view = View::ALL.into_iter().find(|v| v.label().eq_ignore_ascii_case(arg(1))).ok_or("view front|side|top")?,
+            "jointat" => match self.joints_at.iter().find(|(n, _)| n == arg(1)) {
+                Some((n, p)) => println!("[model] {n}@{:.0},{:.0}", p.x, p.y),
+                None => return Err(format!("no joint {} is shown (the skeleton's picture shows a rig template's joints)", arg(1))),
+            },
+            "hit" => ws.model_hit(id, arg(1), if arg(2) == "-" { None } else { Some(arg(2).parse::<f32>().map_err(|_| "hit ANIM 0..1|-")?) })?,
+            "colour" | "color" => self.colour = Some(parse_hex(arg(1)).ok_or("colour RRGGBB")?),
+            "feature" => {
+                let c = parse_hex(arg(1)).ok_or("feature RRGGBB NAME|-")?;
+                let name = args[2..].join(" ");
+                println!("[model] {}", ws.model_feature_color(id, c, Some(name.as_str()).filter(|n| !n.is_empty() && *n != "-"))?);
+            }
+            other => return Err(format!("model {other}: play, fps, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share")),
         }
         Ok(())
     }
@@ -166,7 +255,14 @@ impl ModelStage {
         let Some(def) = ws.project.db.model(id).cloned() else { return };
         let checked = ws.model_checked(id);
         ui.horizontal_top(|ui| {
-            self.preview(ui, ws, rs, thumbs, id, &def);
+            // (Under the preview: the skeleton seen flat, its joints dragged.)
+            ui.vertical(|ui| {
+                self.preview(ui, ws, rs, thumbs, id, &def);
+                if checked.error.is_none() {
+                    ui.add_space(6.0);
+                    self.skeleton(ui, ws, id, &def);
+                }
+            });
             ui.separator();
             ui.vertical(|ui| {
                 if let Some(e) = &checked.error {
@@ -183,14 +279,216 @@ impl ModelStage {
                 if !checked.piece {
                     ui.add_space(6.0);
                     self.animations(ui, ws, id, &def, &checked);
+                    self.hits(ui, ws, id, &def);
                     // (A model on a rig template plays the template's clips.)
                     if checked.rigged && def.rig.is_none() {
                         ui.add_space(6.0);
                         self.more_clips(ui, ws, id);
                     }
                 }
+                ui.add_space(6.0);
+                self.colours(ui, ws, id, &def);
             });
         });
+    }
+
+    /// The model at rest as a cloud of its points with its skeleton, from the front, the side or
+    /// above: a rig template's joints are dragged here (the fit follows at once), *Mirror* gives
+    /// the right side the left one's moves; a colour picked below is marked where it sits.
+    fn skeleton(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg2d_engine::defs::ModelDef) {
+        self.joints_at.clear();
+        let Some(v) = ws.assets.models.rig_view(id) else { return };
+        let template = def.rig.is_some();
+        let height = (v.hi.y - v.lo.y).max(1e-4);
+        ui.horizontal(|ui| {
+            for w in View::ALL {
+                if ui.selectable_label(self.view == w, w.label()).on_hover_text("The skeleton seen from this way").clicked() {
+                    self.view = w;
+                }
+            }
+            if template && ui.button("Mirror").on_hover_text("The left joints' moves given to the right ones, across turned the other way (a left knee raised: the right one too)").clicked() {
+                match ws.model_joints_mirror(id) {
+                    Ok(n) => ws.set_status(format!("Mirrored {n} joint(s) to the right")),
+                    Err(e) => ws.set_status(e),
+                }
+            }
+        });
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(260.0, 260.0), Sense::hover());
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, 4.0, Color32::from_rgb(28, 30, 36));
+        let corners: Vec<egui::Vec2> = (0..8).map(|k| gfx::prelude::glam::vec3(if k & 1 == 0 { v.lo.x } else { v.hi.x }, if k & 2 == 0 { v.lo.y } else { v.hi.y }, if k & 4 == 0 { v.lo.z } else { v.hi.z })).map(|p| self.view.flat(p)).collect();
+        let (lo, hi) = corners.iter().fold((egui::vec2(f32::MAX, f32::MAX), egui::vec2(f32::MIN, f32::MIN)), |(lo, hi), c| (lo.min(*c), hi.max(*c)));
+        let size = (hi - lo).max(egui::vec2(1e-4, 1e-4));
+        let scale = ((rect.width() - 28.0) / size.x).min((rect.height() - 28.0) / size.y);
+        let mid = (lo + hi) / 2.0;
+        let view = self.view;
+        let to = |p: gfx::prelude::glam::Vec3| rect.center() + (view.flat(p) - mid) * scale;
+        for p in &v.points {
+            painter.circle_filled(to(*p), 1.0, Color32::from_gray(120));
+        }
+        // A colour picked: the height it sits at, across the picture.
+        if let (Some(c), true) = (self.colour, view != View::Top) {
+            if let Some((h, _)) = ws.assets.models.texture_heights(id).get(&c) {
+                let y = to(gfx::prelude::glam::vec3(0.0, v.lo.y + h * height, 0.0)).y;
+                let col = Color32::from_rgb(c[0], c[1], c[2]);
+                painter.line_segment([egui::pos2(rect.left() + 4.0, y), egui::pos2(rect.right() - 4.0, y)], egui::Stroke::new(3.0_f32, col));
+                painter.text(egui::pos2(rect.right() - 6.0, y - 3.0), egui::Align2::RIGHT_BOTTOM, format!("{} at {h:.2}", hex(c)), egui::FontId::proportional(11.0), Color32::WHITE);
+            }
+        }
+        for (_, p, parent) in &v.joints {
+            if let Some(q) = parent.and_then(|k| v.joints.get(k)) {
+                painter.line_segment([to(*p), to(q.1)], egui::Stroke::new(1.5_f32, Color32::from_rgb(230, 190, 90)));
+            }
+        }
+        let moved: Vec<String> = def.rig.as_ref().map(|r| r.joints.iter().map(|j| j.joint.clone()).collect()).unwrap_or_default();
+        let fine = ui.input(|i| i.modifiers.shift);
+        let mut set: Option<(String, [f32; 3])> = None;
+        for (name, p, _) in &v.joints {
+            let c = to(*p);
+            self.joints_at.push((name.clone(), c));
+            if !template {
+                painter.circle_filled(c, 2.5, Color32::from_rgb(230, 190, 90));
+                continue;
+            }
+            let r = ui.interact(egui::Rect::from_center_size(c, egui::vec2(10.0, 10.0)), egui::Id::unique(("model joint", id, name.as_str())), Sense::drag());
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Joint {name}")));
+            let color = if r.hovered() || r.dragged() { Color32::WHITE } else if moved.contains(name) { Color32::from_rgb(255, 140, 80) } else { Color32::from_rgb(230, 190, 90) };
+            painter.circle_filled(c, 4.0, color);
+            if r.drag_started() {
+                let was = def.rig.as_ref().and_then(|rg| rg.joints.iter().find(|j| j.joint == *name)).map_or([0.0; 3], |j| j.offset);
+                self.grab = Some((name.clone(), was, r.interact_pointer_pos().unwrap_or(c)));
+            }
+            if r.dragged() {
+                if let (Some((g, was, from)), Some(at)) = (&self.grab, r.interact_pointer_pos()) {
+                    if g == name {
+                        let d = view.depth((at - *from) / scale);
+                        let step = if fine { 0.001 } else { 0.005 };
+                        let o = [0, 1, 2].map(|k| ((was[k] + d[k] / height) / step).round() * step);
+                        crate::shell::hold_step(ui.ctx(), ("model joint drag", id, name.as_str()));
+                        set = Some((name.clone(), o));
+                    }
+                }
+            }
+            if r.drag_stopped() {
+                self.grab = None;
+            }
+            r.on_hover_cursor(egui::CursorIcon::Grab).on_hover_text(format!("{name}: drag it where the joint belongs (Shift: finer)"));
+        }
+        if let Some((name, o)) = set {
+            if let Err(e) = ws.model_joint(id, &name, Some(o)) {
+                ws.set_status(e);
+            }
+        }
+        ui.weak(if template { "Drag a joint where it belongs on the model: the skeleton is fitted again at once." } else { "Its own skeleton: its joints are the file's." });
+    }
+
+    /// The colours of its texture, top of the model first: a click picks one (marked on the
+    /// skeleton's picture) to make it part of a colour feature, what characters recolour.
+    fn colours(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg2d_engine::defs::ModelDef) {
+        let Some(t) = ws.assets.models.texture_image(id) else { return };
+        let mut count: std::collections::HashMap<[u8; 3], u32> = std::collections::HashMap::new();
+        for px in t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0) {
+            *count.entry([px[0], px[1], px[2]]).or_default() += 1;
+        }
+        let heights = ws.assets.models.texture_heights(id);
+        let mut list: Vec<([u8; 3], u32, Option<f32>)> = count.into_iter().map(|(c, n)| (c, n, heights.get(&c).map(|h| h.0))).collect();
+        list.sort_by(|a, b| b.2.unwrap_or(-1.0).total_cmp(&a.2.unwrap_or(-1.0)).then(b.1.cmp(&a.1)));
+        list.truncate(96);
+        let mut change: Option<([u8; 3], Option<String>)> = None;
+        egui::CollapsingHeader::new(format!("Colours on the model ({})", list.len())).id_salt(("model colours", id)).show(ui, |ui| {
+            ui.weak("Its texture's colours, the top of the model first. A click picks one: where it sits is marked on the skeleton's picture, and it can be made part of a colour feature (what a character's look recolours).");
+            ui.horizontal_wrapped(|ui| {
+                for (c, n, h) in &list {
+                    let feature = def.features.iter().find(|f| f.shades.contains(c)).map(|f| f.name.clone());
+                    let (r, painter) = ui.allocate_painter(egui::vec2(20.0, 20.0), Sense::click());
+                    painter.rect_filled(r.rect.shrink(1.0), 2.0, Color32::from_rgb(c[0], c[1], c[2]));
+                    if self.colour == Some(*c) {
+                        painter.rect_stroke(r.rect, 2.0, egui::Stroke::new(2.0_f32, Color32::WHITE), egui::StrokeKind::Inside);
+                    } else if feature.is_some() {
+                        painter.rect_stroke(r.rect, 2.0, egui::Stroke::new(1.0_f32, Color32::from_gray(200)), egui::StrokeKind::Inside);
+                    }
+                    let name = format!("Colour {}", hex(*c));
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+                    let place = h.map_or("not on its faces".to_string(), |h| format!("at {h:.2} of its height"));
+                    let r = r.on_hover_text(format!("{} {place}, {n} pixels{}", hex(*c), feature.map_or(String::new(), |f| format!(", part of {f}"))));
+                    if r.clicked() {
+                        self.colour = if self.colour == Some(*c) { None } else { Some(*c) };
+                    }
+                }
+            });
+            let Some(c) = self.colour else { return };
+            ui.horizontal_wrapped(|ui| {
+                let own = def.features.iter().find(|f| f.shades.contains(&c)).map(|f| f.name.clone());
+                ui.label(format!("{} is {}", hex(c), own.as_ref().map_or("no feature's".to_string(), |f| format!("part of {f}"))));
+                for f in &def.features {
+                    if own.as_deref() != Some(f.name.as_str()) && ui.button(format!("Part of {}", f.name)).on_hover_text(format!("{} shades: recoloured with them", f.shades.len())).clicked() {
+                        change = Some((c, Some(f.name.clone())));
+                    }
+                }
+                ui.add(egui::TextEdit::singleline(&mut self.feature_name).hint_text("a new feature: hair, skin…").desired_width(140.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "The new colour feature's name"));
+                if ui.add_enabled(!self.feature_name.trim().is_empty(), egui::Button::new("Make it a feature")).clicked() {
+                    change = Some((c, Some(self.feature_name.trim().to_string())));
+                    self.feature_name.clear();
+                }
+                if own.is_some() && ui.button("No feature").on_hover_text("Taken out of its feature: drawn as it is").clicked() {
+                    change = Some((c, None));
+                }
+            });
+        });
+        if let Some((c, f)) = change {
+            match ws.model_feature_color(id, c, f.as_deref()) {
+                Ok(said) => ws.set_status(said),
+                Err(e) => ws.set_status(e),
+            }
+        }
+    }
+
+    /// Where the blow of each attack (and block) lands in its clip: a strip with the moment
+    /// marked, dragged; the preview shows the pose at that moment meanwhile.
+    fn hits(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg2d_engine::defs::ModelDef) {
+        let anims: Vec<(String, f32, bool)> = def.clips.iter().filter(|m| rustpg2d_engine::model::has_hit(&m.anim)).map(|m| (m.anim.clone(), m.hit_point(), m.hit.is_some())).collect();
+        if anims.is_empty() {
+            return;
+        }
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new("Where the blow lands").strong()).on_hover_text("The attack plays up to this moment while it winds up and on from it in the swing: the moment the weapon hits, the arrow leaves, the shield is up");
+        let mut set: Option<(String, Option<f32>)> = None;
+        let mut shown = None;
+        egui::Grid::new(("model hits", id)).num_columns(3).show(ui, |ui| {
+            for (anim, hit, own) in &anims {
+                ui.label(anim_label(anim));
+                let (rect, r) = ui.allocate_exact_size(egui::vec2(220.0, 18.0), Sense::click_and_drag());
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("Where the blow of {} lands", anim_label(anim))));
+                let p = ui.painter_at(rect);
+                p.rect_filled(rect, 3.0, Color32::from_rgb(44, 46, 54));
+                let at = self.moment.as_ref().filter(|m| m.0 == *anim).map_or(*hit, |m| m.1);
+                p.rect_filled(egui::Rect::from_min_max(rect.min, egui::pos2(rect.left() + rect.width() * at, rect.bottom())), 3.0, Color32::from_rgb(70, 90, 120));
+                let x = rect.left() + rect.width() * at;
+                p.line_segment([egui::pos2(x, rect.top()), egui::pos2(x, rect.bottom())], egui::Stroke::new(3.0_f32, Color32::from_rgb(255, 150, 80)));
+                if r.dragged() || r.clicked() {
+                    if let Some(q) = r.interact_pointer_pos() {
+                        let f = ((q.x - rect.left()) / rect.width()).clamp(0.05, 0.95);
+                        shown = Some((anim.clone(), f));
+                        crate::shell::hold_step(ui.ctx(), ("model hit", id, anim.as_str()));
+                        set = Some((anim.clone(), Some(f)));
+                    }
+                }
+                let r = r.on_hover_text(format!("{:.0} % into the clip{}: drag to where the blow lands; the preview shows that moment", at * 100.0, if *own { "" } else { " (the usual)" }));
+                if r.hovered() && shown.is_none() {
+                    shown = Some((anim.clone(), at));
+                }
+                if ui.add_enabled(*own, egui::Button::new("Usual").small()).on_hover_text("Where most clips land their blow").clicked() {
+                    set = Some((anim.clone(), None));
+                }
+                ui.end_row();
+            }
+        });
+        self.moment = shown;
+        if let Some((anim, hit)) = set {
+            if let Err(e) = ws.model_hit(id, &anim, hit) {
+                ws.set_status(e);
+            }
+        }
     }
 
     fn preview(&mut self, ui: &mut egui::Ui, ws: &Workspace, rs: Option<&RenderState>, thumbs: &mut crate::thumbs::Thumbs, id: &str, def: &rustpg2d_engine::defs::ModelDef) {
@@ -203,7 +501,11 @@ impl ModelStage {
                 let look = Self::look(ws, id);
                 // (An animation it has no clip for is shown standing.)
                 let anim = if def.part.is_some() || def.clip_of(&self.anim).is_some() { self.anim.as_str() } else { "idle" };
-                crate::charshop::draw_figure(ui, rect, ws, rs, thumbs, &look, &Gear::default(), (anim, t as f32, false), facing);
+                // (The blow's moment dragged: the pose at that moment, still.)
+                match &self.moment {
+                    Some((a, at)) => crate::charshop::draw_figure(ui, rect, ws, rs, thumbs, &look, &Gear::default(), (a.as_str(), *at, true), facing),
+                    None => crate::charshop::draw_figure(ui, rect, ws, rs, thumbs, &look, &Gear::default(), (anim, t as f32, false), facing),
+                }
             }
             ui.horizontal(|ui| {
                 for (f, label) in SIDES {
@@ -559,7 +861,7 @@ mod ui_tests {
         let project = &ws.project;
         ws.assets.models = rustpg2d_engine::render::model::Models::load(&few, &|rel| std::fs::read(project.path(rel)));
         let state = State { ws, stage: ModelStage::default(), thumbs: Default::default(), id: id.to_string() };
-        let h = Harness::builder().with_size(egui::vec2(1100.0, 800.0)).build_ui_state(
+        let h = Harness::builder().with_size(egui::vec2(1100.0, 1200.0)).build_ui_state(
             |ui, s: &mut State| {
                 let held = ui.ctx().data_mut(|d| d.remove_temp::<u64>(crate::shell::held_step_id()));
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
@@ -675,6 +977,94 @@ mod ui_tests {
         assert!(h.state().ws.project.db.model("dog").unwrap().rig.as_ref().unwrap().joints.is_empty());
         h.get_by_label("Joints of the skeleton");
         assert!(!h.state().stage.status(&h.state().ws, "dog").contains("joints="));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn drag(h: &mut Harness<'static, State>, label: &str, by: egui::Vec2) {
+        let from = h.get_by_label(label).rect().center();
+        h.hover_at(from);
+        h.run();
+        h.drag_at(from);
+        h.run();
+        for k in 1..=4 {
+            h.hover_at(from + by * (k as f32 / 4.0));
+            h.run();
+        }
+        h.drop_at(from + by);
+        h.run();
+        h.run();
+    }
+
+    #[test]
+    fn a_joint_is_dragged_on_the_skeleton_mirrored_and_a_colour_made_a_feature() {
+        let (mut h, dir) = harness("drag-joints", "dog", &["dog", "rig_quadruped"]);
+        h.run();
+        let offset = |h: &Harness<'static, State>, joint: &str| h.state().ws.project.db.model("dog").unwrap().rig.as_ref().unwrap().joints.iter().find(|j| j.joint == joint).map_or([0.0; 3], |j| j.offset);
+        // Seen from the side (from the front a dog's joints lie one behind the other), the head
+        // dragged up: it moves up by what the drag is on the model; one step.
+        h.get_by_label("Side").click();
+        h.run();
+        let was = offset(&h, "Head");
+        drag(&mut h, "Joint Head", egui::vec2(0.0, -20.0));
+        let now = offset(&h, "Head");
+        assert!(now[1] > was[1] + 0.03 && (now[2] - was[2]).abs() < 0.011 && now[0] == was[0], "{was:?} -> {now:?}");
+        let steps = h.state().ws.timeline.done.len();
+        assert_eq!(steps, 1, "one drag, one step: {:?}", h.state().ws.timeline.done.iter().map(|c| &c.label).collect::<Vec<_>>());
+        assert!(h.state().stage.status(&h.state().ws, "dog").contains(" view=side "));
+        // A drag to the right moves it to the front.
+        drag(&mut h, "Joint Head", egui::vec2(20.0, 0.0));
+        assert!(offset(&h, "Head")[2] > now[2] + 0.03);
+        // A left leg moved, then mirrored to the right.
+        let left = h.state().ws.rig_joints("dog").into_iter().find(|j| j.ends_with("_L")).unwrap();
+        let right = editor_core::modelcheck::right_of(&left).unwrap();
+        h.state_mut().ws.model_joint("dog", &left, Some([0.05, 0.02, 0.0])).unwrap();
+        h.run();
+        h.get_by_label("Mirror").click();
+        h.run();
+        h.run();
+        assert_eq!(offset(&h, &right), [-0.05, 0.02, 0.0]);
+        // The dog's first colour picked: made a feature of its own.
+        h.get_by_label_contains("Colours on the model").click();
+        h.run();
+        let first = { use egui_kittest::kittest::NodeT; h.query_all_by_label_contains("Colour #").next().expect("its texture's colours").accesskit_node().label().unwrap().to_string() };
+        h.get_by_label(first.as_str()).click();
+        h.run();
+        let colour = h.state().stage.colour.expect("picked");
+        assert!(h.state().stage.status(&h.state().ws, "dog").contains(&format!(" colour={}", hex(colour))));
+        let name = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "The new colour feature's name");
+        name.focus();
+        name.type_text("Collar");
+        h.run();
+        h.get_by_label("Make it a feature").click();
+        h.run();
+        h.run();
+        let f = h.state().ws.project.db.model("dog").unwrap().features.iter().find(|f| f.name == "collar").cloned().expect("a feature");
+        assert_eq!(f.shades, vec![colour]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn where_the_blow_lands_is_dragged_and_put_back() {
+        let (mut h, dir) = harness("hits", "hero", &["hero"]);
+        h.run();
+        let hit = |h: &Harness<'static, State>| h.state().ws.project.db.model("hero").unwrap().clip_of("attack").unwrap().hit;
+        assert_eq!(hit(&h), None);
+        let strip = h.get_by_label("Where the blow of Attack lands").rect();
+        let at = egui::pos2(strip.left() + strip.width() * 0.7, strip.center().y);
+        h.hover_at(at);
+        h.run();
+        h.drag_at(at);
+        h.run();
+        h.drop_at(at);
+        h.run();
+        h.run();
+        let now = hit(&h).expect("set");
+        assert!((now - 0.7).abs() < 0.02, "{now}");
+        assert!(h.state().stage.status(&h.state().ws, "hero").contains(&format!("attack@{now:.2}")));
+        h.query_all_by_label("Usual").next().unwrap().click();
+        h.run();
+        h.run();
+        assert_eq!(hit(&h), None);
         let _ = std::fs::remove_dir_all(dir);
     }
 

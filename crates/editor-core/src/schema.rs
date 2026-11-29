@@ -727,7 +727,7 @@ const SECTIONS: &[(&str, Sections)] = &[
             ("Values from before the SRD rules", "~max_hp ~damage ~weapon ~defense ~touch_effect ~windup"),
         ],
     ),
-    ("SoundDef", &[("Sound", "id file volume caption")]),
+    ("SoundDef", &[("Sound", "id file volume caption loop_from loop_to")]),
     (
         "QuestDef",
         &[

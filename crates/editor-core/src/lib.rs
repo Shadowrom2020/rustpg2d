@@ -18,6 +18,7 @@ pub mod langs;
 pub mod library;
 pub mod looks;
 pub mod build;
+pub mod chardoc;
 pub mod bulk;
 pub mod events;
 pub mod export;

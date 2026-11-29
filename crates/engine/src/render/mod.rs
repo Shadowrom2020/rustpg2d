@@ -311,6 +311,75 @@ impl Assets {
         true
     }
 
+    /// Draws a character using furniture as the game does: `pose` with the feet at `pos` facing
+    /// `facing` (a model with a *sit* / *sleep* clip plays it; else the standing pose cut off at
+    /// the knees, or laid down with the head towards `facing`), then what the furniture draws
+    /// over its user (`cover` at the prop's feet). `now` = the clock (seconds) for clips.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_on_furniture(&self, db: &crate::defs::Database, a: &crate::defs::Appearance, (pose, pos, facing): (crate::defs::Pose, Vec2, crate::entity::Facing), (cover, prop_feet): (&SpriteRef, Vec2), now: f32, tint: Color) -> bool {
+        use crate::defs::Pose;
+        use crate::entity::Facing;
+        use character::Anim;
+        let a = self.models.look_of(a);
+        let (fw, fh) = self.models.frame_size(&a.model).unwrap_or((32.0, 48.0));
+        let size = db.body_size(&a.model) * a.scale();
+        let k = self.tile_size / 32.0;
+        let gear = model::Gear::default();
+        let cell = |f: Facing, anim: Anim| {
+            let (name, time, once) = self.models.clip_req(db, &a, &gear, anim, now);
+            self.models.pose(db, &model::PoseReq { look: &a, gear: &gear, anim: &name, time, once, facing: f, turn: 0, bust: false })
+        };
+        let mut drawn = false;
+        match pose {
+            // Models with a sitting or sleeping clip play it where they are; others crop or lay
+            // down their standing pose.
+            Pose::Sit if self.models.has_anim(&a.model, "sit") => {
+                if let Some(c) = cell(facing, Anim::Extra("sit", 0)) {
+                    self.models.draw(&c, pos, size, tint);
+                    drawn = true;
+                }
+            }
+            Pose::Lie if self.models.has_anim(&a.model, "sleep") => {
+                if let Some(c) = cell(facing, Anim::Extra("sleep", 0)) {
+                    self.models.draw(&c, pos, size, tint);
+                    drawn = true;
+                }
+            }
+            Pose::Sit => {
+                let part = Rect::new(0.0, 0.0, 1.0, 0.8);
+                let drop = 6.0 * k;
+                let dest = Rect::new(pos.x - fw / 2.0, pos.y - fh + drop, fw, fh * part.h);
+                if let Some(c) = cell(facing, Anim::Idle(0)) {
+                    self.models.draw_part(&c, part, dest, tint);
+                    drawn = true;
+                }
+            }
+            Pose::Lie => {
+                // `pos` is where the feet are; the head lies towards `facing`.
+                let (angle, head) = match facing {
+                    Facing::Up => (0.0, vec2(0.0, -1.0)),
+                    Facing::Left => (-std::f32::consts::FRAC_PI_2, vec2(-1.0, 0.0)),
+                    Facing::Right => (std::f32::consts::FRAC_PI_2, vec2(1.0, 0.0)),
+                    Facing::Down => (std::f32::consts::PI, vec2(0.0, 1.0)),
+                };
+                if let Some(c) = cell(Facing::Down, Anim::Idle(0)) {
+                    self.models.draw_rotated(&c, pos + head * fh / 2.0, angle, size, WHITE);
+                    drawn = true;
+                }
+            }
+            Pose::Stand => {
+                if let Some(c) = cell(facing, Anim::Walk(0)) {
+                    self.models.draw(&c, pos, size, tint);
+                    drawn = true;
+                }
+            }
+        }
+        if !cover.sheet.is_empty() {
+            self.draw_sprite(cover, 0, prop_feet, WHITE);
+        }
+        drawn
+    }
+
     /// [`Assets::draw_sprite`] mirrored left to right when `flip` (decorations).
     pub fn draw_sprite_flipped(&self, sprite: &SpriteRef, feet: Vec2, tint: Color, flip: bool) -> bool {
         let Some(s) = self.sheets.get(&sprite.sheet) else { return false };

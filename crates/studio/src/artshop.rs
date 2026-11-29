@@ -1,5 +1,6 @@
 //! Art looked at and listened to where it is defined: at the top of a sound's tab it is
-//! played, looped and stopped, with its length; at the top of a sprite sheet's tab its
+//! played, looped and stopped, with its length, its waveform with the part a loop repeats
+//! dragged and its volume; at the top of a sprite sheet's tab its
 //! picture is shown with the grid its frames are cut by, cut again by saying how many frames
 //! go across and down, and its animations play.
 
@@ -20,6 +21,43 @@ pub struct SoundStage {
     loaded: Option<(String, Decoded)>,
     /// Playing since this time of the UI's clock; true: looped.
     playing: Option<(f64, bool)>,
+    /// The file's waveform: the loudest sample of each of [`WAVE`] columns (0..1).
+    wave: Option<(String, Vec<f32>)>,
+    /// A loop handle is dragged (true: its end): the loop starts again when it is let go.
+    dragging: Option<bool>,
+    drags: u32,
+}
+
+/// Columns of a sound's waveform.
+const WAVE: usize = 480;
+
+/// The loudest sample of each of `columns` stretches of a sound (0..1), all channels.
+pub fn peaks(pcm: &rustpg2d_engine::audio::Pcm, columns: usize) -> Vec<f32> {
+    let frames = pcm.samples.len() / pcm.channels.max(1) as usize;
+    let mut out = vec![0.0f32; columns];
+    if frames == 0 {
+        return out;
+    }
+    for (i, v) in pcm.samples.iter().enumerate() {
+        let frame = i / pcm.channels.max(1) as usize;
+        let c = (frame * columns / frames).min(columns - 1);
+        out[c] = out[c].max(v.abs().min(1.0));
+    }
+    out
+}
+
+/// A sound's definition changed in its tab: a step of the history.
+fn change_sound(ws: &mut Workspace, id: &str, label: &str, change: impl FnOnce(&mut serde_json::Value)) {
+    let Some(mut value) = ws.def_value(rustpg2d_engine::refactor::RefKind::Sound, id) else { return };
+    let before = value.clone();
+    change(&mut value);
+    if value == before {
+        return;
+    }
+    match ws.set_def_value(rustpg2d_engine::refactor::RefKind::Sound, id, value) {
+        Ok(()) => ws.begin(label),
+        Err(e) => ws.set_status(e),
+    }
 }
 
 /// Whether sound is switched off for this run (`RUSTPG2D_MUTE`, as for the game).
@@ -42,6 +80,8 @@ impl SoundStage {
         self.stop();
         if let Some((_, Ok((sound, _)))) = &self.loaded {
             if !muted() {
+                let (from, to) = def.loop_region();
+                gfx::audio::set_loop_region(sound, from, to);
                 gfx::audio::play_sound(sound, gfx::audio::PlaySoundParams { looped, volume: def.volume.clamp(0.0, 1.0) });
             }
             self.playing = Some((now, looped));
@@ -59,18 +99,148 @@ impl SoundStage {
         let Some(def) = ws.project.db.sounds.iter().find(|s| s.id == id) else { return "-".into() };
         self.load(ws, &def.file);
         match &self.loaded {
-            Some((file, Ok((_, secs)))) => format!("{id} file={file} length={secs:.2} {}{}", match self.playing {
-                Some((_, true)) => "looping",
-                Some((_, false)) => "playing",
-                None => "stopped",
-            }, if muted() { " muted" } else { "" }),
+            Some((file, Ok((_, secs)))) => format!(
+                "{id} file={file} length={secs:.2} {}{} volume={:.2} loop={:.2}-{}",
+                match self.playing {
+                    Some((_, true)) => "looping",
+                    Some((_, false)) => "playing",
+                    None => "stopped",
+                },
+                if muted() { " muted" } else { "" },
+                def.volume,
+                def.loop_from,
+                if def.loop_to > 0.0 { format!("{:.2}", def.loop_to) } else { "end".into() }
+            ),
             Some((file, Err(e))) => format!("{id} file={file} failed: {e}"),
             None => "-".into(),
         }
     }
 
+    /// The script's words besides play, loop and stop: `volume PERCENT`, `loopfrom SECS`,
+    /// `loopto SECS|end`.
+    pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) -> Result<(), String> {
+        let n = |k: usize| args.get(k).and_then(|a| a.parse::<f32>().ok());
+        match args.first().map(String::as_str).unwrap_or("") {
+            "volume" => {
+                let v = n(1).ok_or("volume PERCENT")?;
+                change_sound(ws, id, &format!("{id}: volume"), |d| d["volume"] = ((v / 100.0).clamp(0.0, 1.0) as f64).into());
+            }
+            "loopfrom" => {
+                let v = n(1).ok_or("loopfrom SECONDS")?;
+                change_sound(ws, id, &format!("{id}: where its loop starts"), |d| d["loop_from"] = (v.max(0.0) as f64).into());
+            }
+            "loopto" => {
+                let v = if args.get(1).is_some_and(|a| a == "end") { 0.0 } else { n(1).ok_or("loopto SECONDS|end")? };
+                change_sound(ws, id, &format!("{id}: where its loop ends"), |d| d["loop_to"] = (v.max(0.0) as f64).into());
+            }
+            other => return Err(format!("sound {other}: play, loop, stop, volume, loopfrom, loopto")),
+        }
+        Ok(())
+    }
+
+    /// The waveform of the file, read when it is first shown.
+    fn wave(&mut self, ws: &Workspace, file: &str) -> Option<&[f32]> {
+        if !self.wave.as_ref().is_some_and(|(f, _)| f == file) {
+            let peaks = std::fs::read(ws.project.path(file)).ok().and_then(|b| rustpg2d_engine::audio::decode(&b).ok()).map_or_else(Vec::new, |pcm| peaks(&pcm, WAVE));
+            self.wave = Some((file.to_string(), peaks));
+        }
+        self.wave.as_ref().map(|w| w.1.as_slice()).filter(|w| !w.is_empty())
+    }
+
+    /// The waveform with the part a loop repeats: its two ends dragged (seconds, a hundredth
+    /// at a time; Shift: a thousandth); the volume beside it.
+    fn loop_points(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, secs: f32, now: f64) {
+        let Some(def) = ws.project.db.sounds.iter().find(|s| s.id == id).cloned() else { return };
+        ui.horizontal_wrapped(|ui| {
+            ui.strong("Volume");
+            let mut v = def.volume * 100.0;
+            let r = ui.add(egui::Slider::new(&mut v, 0.0..=100.0).suffix(" %").fixed_decimals(0)).on_hover_text("How loud it plays: 100 % = as recorded (the players' own volume settings come on top)");
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, "Volume"));
+            if r.changed() {
+                crate::shell::hold_step(ui.ctx(), ("sound volume", id));
+                change_sound(ws, id, &format!("{}: volume", id), |d| d["volume"] = ((v / 100.0).clamp(0.0, 1.0) as f64).into());
+                if let (Some((_, Ok((sound, _)))), Some(_)) = (&self.loaded, self.playing) {
+                    gfx::audio::set_sound_volume(sound, v / 100.0);
+                }
+            }
+            ui.weak(format!("Loop: {:.2} s to {}", def.loop_from, if def.loop_to > 0.0 { format!("{:.2} s", def.loop_to) } else { "the end".to_string() }));
+            if (def.loop_from > 0.0 || def.loop_to > 0.0) && ui.small_button("Whole sound").on_hover_text("The loop repeats all of it again").clicked() {
+                change_sound(ws, id, &format!("{id}: loops whole"), |d| {
+                    d["loop_from"] = 0.0.into();
+                    d["loop_to"] = 0.0.into();
+                });
+            }
+        });
+        let file = def.file.clone();
+        let Some(wave) = self.wave(ws, &file).map(<[f32]>::to_vec) else { return };
+        if secs <= 0.0 {
+            return;
+        }
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(WAVE as f32, 72.0), Sense::hover());
+        let p = ui.painter_at(rect);
+        p.rect_filled(rect, 3.0, Color32::from_rgb(30, 32, 38));
+        let x_of = |t: f32| rect.left() + rect.width() * (t / secs).clamp(0.0, 1.0);
+        let (from, to) = (def.loop_from.clamp(0.0, secs), if def.loop_to > 0.0 { def.loop_to.min(secs) } else { secs });
+        p.rect_filled(egui::Rect::from_x_y_ranges(x_of(from)..=x_of(to), rect.y_range()), 0.0, Color32::from_rgba_unmultiplied(80, 140, 220, 50));
+        for (k, h) in wave.iter().enumerate() {
+            let x = rect.left() + k as f32 + 0.5;
+            let half = h * rect.height() * 0.45;
+            let inside = { let t = k as f32 / WAVE as f32 * secs; t >= from && t <= to };
+            p.line_segment([pos2(x, rect.center().y - half), pos2(x, rect.center().y + half)], Stroke::new(1.0_f32, if inside { Color32::from_rgb(150, 200, 255) } else { Color32::from_gray(110) }));
+        }
+        // Where it plays now.
+        if let Some((since, looped)) = self.playing {
+            let mut t = (now - since) as f32;
+            if looped && t > to {
+                t = from + (t - to) % (to - from).max(0.01);
+            }
+            let x = x_of(t);
+            p.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(1.0_f32, Color32::WHITE));
+        }
+        let fine = ui.input(|i| i.modifiers.shift);
+        let mut set: Option<(bool, f32)> = None;
+        for (end, at, name) in [(false, from, "Where the loop starts"), (true, to, "Where the loop ends")] {
+            let x = x_of(at);
+            let r = ui.interact(egui::Rect::from_center_size(pos2(x, rect.center().y), egui::vec2(12.0, rect.height())), egui::Id::unique(("sound loop", id, end)), Sense::drag());
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, name));
+            let color = if r.hovered() || r.dragged() { Color32::WHITE } else { Color32::from_rgb(255, 170, 90) };
+            p.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(2.0_f32, color));
+            p.rect_filled(egui::Rect::from_center_size(pos2(x, rect.top() + 6.0), egui::vec2(10.0, 10.0)), 2.0, color);
+            if r.drag_started() {
+                self.drags += 1;
+                self.dragging = Some(end);
+            }
+            if r.dragged() {
+                if let Some(q) = r.interact_pointer_pos() {
+                    let step = if fine { 0.001 } else { 0.01 };
+                    let t = (((q.x - rect.left()) / rect.width() * secs) / step).round() * step;
+                    set = Some((end, t));
+                }
+            }
+            if r.drag_stopped() {
+                self.dragging = None;
+                // (Heard again from where the loop starts.)
+                if self.playing.is_some_and(|p| p.1) {
+                    self.play(ws, id, true, now);
+                }
+            }
+            r.on_hover_cursor(egui::CursorIcon::ResizeHorizontal).on_hover_text(format!("{name}: {at:.2} s. Drag it; Shift: finer. What comes before the start plays once, as an intro."));
+        }
+        if let Some((end, t)) = set {
+            crate::shell::hold_step(ui.ctx(), ("sound loop", id, self.drags));
+            if end {
+                // (At the end again: no end of its own.)
+                let t = if t >= secs - 0.005 { 0.0 } else { t.max(from + 0.05) };
+                change_sound(ws, id, &format!("{id}: where its loop ends"), |d| d["loop_to"] = (t as f64).into());
+            } else {
+                let t = t.clamp(0.0, to - 0.05);
+                change_sound(ws, id, &format!("{id}: where its loop starts"), |d| d["loop_from"] = (t as f64).into());
+            }
+        }
+    }
+
     /// The row at the top of a sound's tab.
-    pub fn show(&mut self, ui: &mut egui::Ui, ws: &Workspace, id: &str) {
+    pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str) {
         let Some(def) = ws.project.db.sounds.iter().find(|s| s.id == id) else { return };
         let (file, volume) = (def.file.clone(), def.volume);
         self.load(ws, &file);
@@ -116,6 +286,9 @@ impl SoundStage {
                 _ => {}
             }
         });
+        if let Some(secs) = length {
+            self.loop_points(ui, ws, id, secs, now);
+        }
     }
 }
 
@@ -303,6 +476,82 @@ mod ui_tests {
         stage: SheetStage,
         thumbs: crate::thumbs::Thumbs,
         dir: std::path::PathBuf,
+    }
+
+    struct Heard {
+        ws: Workspace,
+        stage: SoundStage,
+    }
+
+    #[test]
+    fn a_sounds_loop_is_dragged_on_its_waveform_and_its_volume_set() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-artshop-sound-{}", std::process::id())).join("game");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        editor_core::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        let id = ws.make_from_file(rustpg2d_engine::refactor::RefKind::Sound, &root.join("example_project/sounds/amb_birds.ogg"), "Birds").unwrap();
+        ws.history_frame(None);
+        let shown = id.clone();
+        let mut h = Harness::builder().with_size(egui::vec2(900.0, 400.0)).build_ui_state(
+            move |ui, s: &mut Heard| {
+                let held = ui.ctx().data_mut(|d| d.remove_temp::<u64>(crate::shell::held_step_id()));
+                s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
+                s.stage.show(ui, &mut s.ws, &shown);
+            },
+            Heard { ws, stage: SoundStage::default() },
+        );
+        h.run();
+        let steps = h.state().ws.timeline.done.len();
+        let def = |h: &Harness<Heard>| h.state().ws.project.db.sounds.iter().find(|s| s.id == id).unwrap().clone();
+        // The loop's start dragged a quarter of the waveform to the right: later, one step.
+        let from = h.get_by_label("Where the loop starts").rect().center();
+        h.hover_at(from);
+        h.run();
+        h.drag_at(from);
+        h.run();
+        for k in 1..=4 {
+            h.hover_at(from + egui::vec2(30.0 * k as f32, 0.0));
+            h.run();
+        }
+        h.drop_at(from + egui::vec2(120.0, 0.0));
+        h.run();
+        h.run();
+        let d = def(&h);
+        let secs = rustpg2d_engine::audio::load_one(&dir.join(&d.file)).unwrap().1;
+        assert!((d.loop_from - secs * 120.0 / WAVE as f32).abs() < secs * 0.02 + 0.02, "{} of {secs}", d.loop_from);
+        assert_eq!(d.loop_to, 0.0, "the end stays the file's");
+        assert_eq!(h.state().ws.timeline.done.len(), steps + 1);
+        // Its end dragged in from the end.
+        let end = h.get_by_label("Where the loop ends").rect().center();
+        h.hover_at(end - egui::vec2(3.0, 0.0));
+        h.run();
+        h.drag_at(end - egui::vec2(3.0, 0.0));
+        h.run();
+        for k in 1..=4 {
+            h.hover_at(end - egui::vec2(3.0 + 25.0 * k as f32, 0.0));
+            h.run();
+        }
+        h.drop_at(end - egui::vec2(103.0, 0.0));
+        h.run();
+        h.run();
+        let d = def(&h);
+        assert!(d.loop_to > d.loop_from && d.loop_to < secs * 0.85, "{} - {} of {secs}", d.loop_from, d.loop_to);
+        assert_eq!(d.loop_region(), (d.loop_from as f64, Some(d.loop_to as f64)));
+        // The volume by the script's word; the status says all of it.
+        let s = h.state_mut();
+        s.stage.word(&mut s.ws, &id, &["volume".into(), "40".into()]).unwrap();
+        h.run();
+        let st = { let s = h.state_mut(); s.stage.status(&s.ws, &id) };
+        assert!(st.contains(" volume=0.40 loop="), "{st}");
+        // Whole again.
+        h.get_by_label("Whole sound").click();
+        h.run();
+        h.run();
+        assert_eq!((def(&h).loop_from, def(&h).loop_to), (0.0, 0.0));
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
     }
 
     #[test]

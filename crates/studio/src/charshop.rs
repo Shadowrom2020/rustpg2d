@@ -42,11 +42,76 @@ pub struct CharStage {
     /// *Start from…*: the project's other characters are shown, to take the look of one.
     pub starting: bool,
     from_search: String,
+    /// The character as one document (its rules, day, talk, shop, loot, where it stands), read
+    /// again when the history moves or every few seconds (the maps' files are read for it).
+    doc: Option<(usize, f64, editor_core::chardoc::CharacterDoc)>,
+    /// A placed one clicked: the map tab goes to it (the shell takes it).
+    pub go_to: Option<(String, u32)>,
+    /// A character of the asset library picked under *Start from…*: its look is taken.
+    from_library: Option<String>,
+    /// The library's characters' pictures.
+    lib_pictures: LibPictures,
+}
+
+/// Pictures of a list of the asset library's assets: each one looked at as a small project of
+/// its own (`Workspace::library_look_of`: it and what it needs), a few kept, one more looked at
+/// a frame, so a long list fills in as it is scrolled.
+#[derive(Default)]
+pub struct LibPictures {
+    looks: Vec<(String, Box<Workspace>, crate::thumbs::Thumbs, u64)>,
+    frame: u64,
+    looked: bool,
+}
+
+/// How many library assets are kept looked at.
+const LIB_LOOKS: usize = 32;
+
+impl LibPictures {
+    pub fn begin_frame(&mut self, rs: Option<&RenderState>) {
+        self.frame += 1;
+        self.looked = false;
+        if let Some(rs) = rs {
+            for (_, ws, t, _) in &mut self.looks {
+                t.begin_frame(ws, rs);
+            }
+        }
+    }
+
+    /// The picture of library asset `id` (None while it isn't looked at yet).
+    pub fn of(&mut self, ws: &Workspace, rs: &RenderState, kind: RefKind, id: &str) -> Option<crate::thumbs::Thumb> {
+        if let Some(k) = self.looks.iter().position(|l| l.0 == id) {
+            let l = &mut self.looks[k];
+            l.3 = self.frame;
+            return l.2.of(&l.1, rs, kind, id);
+        }
+        if self.looked {
+            return None;
+        }
+        if self.looks.len() >= LIB_LOOKS {
+            // (Only one that wasn't shown in the last frames goes: with as many on screen as
+            // are kept, the others wait for a scroll, instead of taking turns every frame.)
+            let k = self.looks.iter().enumerate().filter(|(_, l)| l.3 + 2 < self.frame).min_by_key(|(_, l)| l.3).map(|(k, _)| k)?;
+            let mut gone = self.looks.remove(k);
+            gone.2.free(rs);
+        }
+        self.looked = true;
+        let look = ws.library_look_of(kind, id)?;
+        let mut thumbs = crate::thumbs::Thumbs::default();
+        thumbs.begin_frame(&look, rs);
+        self.looks.push((id.to_string(), Box::new(look), thumbs, self.frame));
+        let l = self.looks.last_mut().expect("pushed");
+        l.2.of(&l.1, rs, kind, id)
+    }
+
+    /// How many are looked at (the script's status).
+    pub fn len(&self) -> usize {
+        self.looks.len()
+    }
 }
 
 impl Default for CharStage {
     fn default() -> CharStage {
-        CharStage { facing: Facing::Down, turning: true, anim: 1, choosing: false, search: String::new(), slot: None, item_search: String::new(), more: false, starting: false, from_search: String::new() }
+        CharStage { facing: Facing::Down, turning: true, anim: 1, choosing: false, search: String::new(), slot: None, item_search: String::new(), more: false, starting: false, from_search: String::new(), doc: None, go_to: None, from_library: None, lib_pictures: LibPictures::default() }
     }
 }
 
@@ -150,7 +215,7 @@ impl CharStage {
         let colors: Vec<String> = a.colors.iter().map(|(f, c)| format!("{f}:{:02x}{:02x}{:02x}", c[0], c[1], c[2])).collect();
         let side = if self.turning { "turning".to_string() } else { format!("{:?}", self.facing) };
         let wears: Vec<String> = EquipSlot::ALL.iter().filter_map(|slot| c.equipment.item(*slot).map(|i| format!("{}:{i}", slot.label().to_lowercase().replace(' ', "_")))).collect();
-        format!("{id} model={} facing={side} anim={} parts=[{}] colors=[{}] wears=[{}] slots={} features={}", if a.model.is_empty() { "-" } else { &a.model }, ANIMS[self.anim.min(3) as usize].0.to_lowercase(), parts.join(" "), colors.join(" "), wears.join(" "), looks::piece_slots(&ws.project.db, &a.model).len(), looks::look_features(&ws.project.db, a).len())
+        format!("{id} model={} facing={side} anim={} parts=[{}] colors=[{}] wears=[{}] slots={} features={} libpictures={}", if a.model.is_empty() { "-" } else { &a.model }, ANIMS[self.anim.min(3) as usize].0.to_lowercase(), parts.join(" "), colors.join(" "), wears.join(" "), looks::piece_slots(&ws.project.db, &a.model).len(), looks::look_features(&ws.project.db, a).len(), self.lib_pictures.len())
     }
 
     /// The script's words: `model ID`, `part SLOT ID|-|own`, `color FEATURE RRGGBB|-`, `random`,
@@ -208,11 +273,32 @@ impl CharStage {
                 }
             }
             "random" => looks::random_colors(&mut a, &ws.project.db, (editor_core::now() * 1000.0) as u64),
+            "library" => {
+                println!("[char] {}", ws.look_from_library(id, arg(1))?);
+                return Ok(());
+            }
             "from" => match ws.project.db.character(arg(1)).filter(|_| arg(1) != id) {
                 Some(c) => a = c.appearance.clone(),
                 None => return Err(format!("there is no other character {}", arg(1))),
             },
-            other => return Err(format!("char {other}: model, part, color, random, from, wear, face, anim")),
+            "doc" => {
+                if let Some(d) = ws.character_doc(id) {
+                    println!("[char] {}", d.line());
+                    for (title, lines) in [("rules", &d.rules), ("talk", &d.talk), ("shop", &d.shop), ("loot", &d.loot)] {
+                        for l in lines {
+                            println!("[char]   {title}: {l}");
+                        }
+                    }
+                }
+                return Ok(());
+            }
+            "goto" => {
+                let d = ws.character_doc(id).unwrap_or_default();
+                let p = d.placed.get(arg(1).parse::<usize>().unwrap_or(0)).ok_or("goto K: the K-th placed one (0 first)")?;
+                self.go_to = Some((p.map.clone(), p.uid));
+                return Ok(());
+            }
+            other => return Err(format!("char {other}: model, part, color, random, from, library, wear, face, anim, doc, goto")),
         }
         CharStage::put(ws, pos, a, eq);
         Ok(())
@@ -235,6 +321,10 @@ impl CharStage {
     /// The workshop. True when it changed the character.
     pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, thumbs: &mut crate::thumbs::Thumbs, id: &str) -> bool {
         let Some(pos) = ws.project.db.characters.iter().position(|c| c.id == id) else { return false };
+        if self.starting {
+            ws.lib.ensure_loaded();
+        }
+        self.lib_pictures.begin_frame(rs);
         let mut a = ws.project.db.characters[pos].appearance.clone();
         let mut eq = ws.project.db.characters[pos].equipment.clone();
         ui.horizontal_top(|ui| {
@@ -245,7 +335,99 @@ impl CharStage {
                 self.gear(ui, ws, rs, thumbs, &mut eq);
             });
         });
-        CharStage::put(ws, pos, a, eq)
+        let mut changed = CharStage::put(ws, pos, a, eq);
+        if let Some(lib_id) = self.from_library.take() {
+            let said = ws.look_from_library(id, &lib_id).unwrap_or_else(|e| e);
+            ws.set_status(said);
+            changed = true;
+        }
+        ui.add_space(6.0);
+        self.whole(ui, ws, id);
+        changed
+    }
+
+    /// The character as one document, from what it is (`Workspace::character_doc`).
+    pub fn doc_of(&mut self, ws: &Workspace, id: &str, now: f64) -> Option<&editor_core::chardoc::CharacterDoc> {
+        let steps = ws.timeline.done.len() + ws.timeline.undone.len() * 1000;
+        if !self.doc.as_ref().is_some_and(|(s, t, _)| *s == steps && now - *t < 3.0) {
+            self.doc = ws.character_doc(id).map(|d| (steps, now, d));
+        }
+        self.doc.as_ref().map(|d| &d.2)
+    }
+
+    /// Its rules, day, talk, shop and loot, and where it stands, as sections: each says what is
+    /// set and where it is changed (the form's sections below, or the map a placed one is on).
+    fn whole(&mut self, ui: &mut egui::Ui, ws: &Workspace, id: &str) {
+        let now = ui.input(|i| i.time);
+        let Some(d) = self.doc_of(ws, id, now).cloned() else { return };
+        let mut go = None;
+        egui::CollapsingHeader::new("The whole character").id_salt(("character doc", id)).default_open(true).show(ui, |ui| {
+            ui.weak("What it is besides its look. Its own settings are in the form's sections below (Rules, Talk, Shop, Loot); what a placed one has of its own (its events, its day) is changed on its map.");
+            ui.horizontal_wrapped(|ui| {
+                let section = |ui: &mut egui::Ui, title: &str, lines: &[String], none: &str| {
+                    egui::Frame::group(ui.style()).show(ui, |ui| {
+                        ui.set_width(250.0);
+                        ui.label(egui::RichText::new(title).strong());
+                        if lines.is_empty() {
+                            ui.weak(none);
+                        }
+                        for l in lines {
+                            ui.label(l);
+                        }
+                    });
+                };
+                section(ui, "Rules", &d.rules, "");
+                let day: Vec<String> = d
+                    .placed
+                    .iter()
+                    .filter(|p| p.schedule > 0 || p.patrol > 0 || !p.activity.is_empty())
+                    .map(|p| {
+                        let mut what = Vec::new();
+                        if p.schedule > 0 {
+                            what.push(editor_core::words::count_of(p.schedule, "stop") + " in its day");
+                        }
+                        if p.patrol > 0 {
+                            what.push(format!("a route of {}", editor_core::words::count_of(p.patrol, "point")));
+                        }
+                        if !p.activity.is_empty() {
+                            what.push(format!("seen at work ({})", p.activity));
+                        }
+                        format!("{} on {}: {}", if p.name.is_empty() { "The one" } else { p.name.as_str() }, p.map, what.join(", "))
+                    })
+                    .collect();
+                section(ui, "Day", &day, "Stands where it is placed: a placed one's schedule or route is given on its map (Outliner, Inspector, Add stops on the map).");
+                section(ui, "Talk", &d.talk, "No events of its own: a placed one's are on its map.");
+                section(ui, "Shop", &d.shop, "Sells nothing (Shop, in the form below).");
+                section(ui, "Loot", &d.loot, "Drops nothing of its own (Loot, in the form below).");
+            });
+            ui.label(egui::RichText::new(format!("Where it stands ({})", d.placed.len())).strong());
+            if d.placed.is_empty() {
+                ui.weak("Not placed on any map yet: the Place tool puts it on one.");
+            }
+            egui::Grid::new(("placed", id)).num_columns(3).striped(true).show(ui, |ui| {
+                for p in &d.placed {
+                    let who = if p.name.is_empty() { format!("{} #{}", p.map, p.uid) } else { format!("{} on {}", p.name, p.map) };
+                    if ui.link(&who).on_hover_text("Opens the map there, with it selected").clicked() {
+                        go = Some((p.map.clone(), p.uid));
+                    }
+                    ui.weak(format!("tile {}, {}", p.tile.0, p.tile.1));
+                    let mut own = Vec::new();
+                    if !p.events.is_empty() {
+                        own.push(p.events.join("; "));
+                    }
+                    for (has, what) in [(p.own_shop, "its own shop"), (p.own_loot, "its own loot"), (p.own_stats, "its own stat block")] {
+                        if has {
+                            own.push(what.to_string());
+                        }
+                    }
+                    ui.label(if own.is_empty() { "as defined".to_string() } else { own.join(", ") });
+                    ui.end_row();
+                }
+            });
+        });
+        if go.is_some() {
+            self.go_to = go;
+        }
     }
 
     /// The figure, and how it is looked at.
@@ -391,6 +573,30 @@ impl CharStage {
                     }
                 });
             });
+            // The asset library's characters: their look comes with the models, pieces and
+            // items it needs.
+            match ws.lib.lib.as_ref() {
+                Some(lib) => {
+                    let list: Vec<(String, String)> = editor_core::defs::list(&lib.db, RefKind::Character).into_iter().filter(|(cid, name)| f.is_empty() || cid.to_lowercase().contains(&f) || name.to_lowercase().contains(&f)).collect();
+                    ui.label(egui::RichText::new(format!("From the asset library ({})", list.len())).strong()).on_hover_text("Their look and what they wear and hold: the models, pieces and items it needs come into the project");
+                    egui::ScrollArea::vertical().id_salt("start from library").max_height(250.0).show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            for (lid, lname) in &list {
+                                let name = if lname.is_empty() { lid.as_str() } else { lname.as_str() };
+                                let pics = &mut self.lib_pictures;
+                                let r = crate::thumbs::card(ui, name, lid, false, None, || rs.and_then(|rs| pics.of(ws, rs, RefKind::Character, lid)));
+                                if r.on_hover_text(format!("Looks like the library's {name}, wearing what it wears")).clicked() {
+                                    self.from_library = Some(lid.clone());
+                                    self.starting = false;
+                                }
+                            }
+                        });
+                    });
+                }
+                None => {
+                    ui.weak(ws.lib.error.clone().unwrap_or_else(|| "The asset library is read...".to_string()));
+                }
+            }
         }
         if figures.is_empty() {
             ui.colored_label(ui.visuals().warn_fg_color, "This project has no 3D models yet: add figures from the asset library. Until then characters are drawn as the mannequin.");
@@ -482,12 +688,84 @@ mod ui_tests {
     }
 
     #[test]
+    fn a_character_starts_from_a_character_of_the_asset_library() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-charshop-library-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        // (The starter library as it is in the repository: never the machine's own.)
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        let owlbear = ws.lib.lib.as_ref().unwrap().db.character("owlbear").unwrap().appearance.model.clone();
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1400.0)).build_ui_state(
+            |ui, s: &mut State| {
+                s.ws.history_frame(ui.ctx().memory(|m| m.focused()).map(|id| id.value()));
+                s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "guard");
+            },
+            State { ws, stage: CharStage::default(), thumbs: Default::default(), dir },
+        );
+        h.run();
+        h.get_by_label("Start from…").click();
+        h.run();
+        let search = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search the characters");
+        search.focus();
+        search.type_text("owlbear");
+        h.run();
+        h.get_by_label_contains("From the asset library (");
+        h.get_by_label("Owlbear").click();
+        h.run();
+        h.run();
+        let s = h.state();
+        assert_eq!(s.ws.project.db.character("guard").unwrap().appearance.model, owlbear);
+        assert!(s.ws.project.db.model(&owlbear).is_some(), "its model came along");
+        assert_eq!(s.ws.timeline.done.last().map(|c| c.label.as_str()), Some("Change the look of Town Guard"));
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_whole_character_is_one_document_with_links_to_where_it_stands() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-charshop-doc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        // (Never the asset library of the machine the tests run on.)
+        ws.lib.error = Some("no library in tests".into());
+        let id = ws.project.db.characters.iter().find(|c| c.shop.is_some()).expect("a shopkeeper").id.clone();
+        let doc = ws.character_doc(&id).unwrap();
+        assert!(!doc.placed.is_empty());
+        let shown = id.clone();
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1600.0)).build_ui_state(
+            move |ui, s: &mut State| {
+                s.ws.history_frame(ui.ctx().memory(|m| m.focused()).map(|id| id.value()));
+                s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, &shown);
+            },
+            State { ws, stage: CharStage::default(), thumbs: Default::default(), dir },
+        );
+        h.run();
+        h.get_by_label("The whole character");
+        h.get_by_label(format!("Where it stands ({})", doc.placed.len()).as_str());
+        h.get_by_label(doc.shop[0].as_str());
+        // A placed one clicked: the map is asked for, with it.
+        let p = &doc.placed[0];
+        let who = if p.name.is_empty() { format!("{} #{}", p.map, p.uid) } else { format!("{} on {}", p.name, p.map) };
+        h.get_by_label(who.as_str()).click();
+        h.run();
+        assert_eq!(h.state().stage.go_to, Some((p.map.clone(), p.uid)));
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn a_characters_pieces_colours_and_model_are_picked() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let dir = std::env::temp_dir().join(format!("rustpg2d-charshop-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.lib.error = Some("no library in tests".into());
         ws.history_frame(None);
         let before = ws.project.db.character("guard").expect("the example has a guard").appearance.clone();
         let clothing = looks::look_features(&ws.project.db, &before).into_iter().find(|f| f.name == "clothing").expect("his clothing can be coloured");

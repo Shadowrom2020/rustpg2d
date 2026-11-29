@@ -443,6 +443,7 @@ impl Workspace {
             other => return Err(format!("unknown op \"{other}\": copy_row, clear_row, duplicate, nudge or replace_color")),
         };
         std::fs::write(&path, img.encode().map_err(|e| format!("{e:#}"))?).map_err(|e| e.to_string())?;
+        rustpg2d_engine::render::shared::forget(&path);
         self.reload_assets();
         text(format!("{msg} in {} ({}); the art was reloaded.", d.id, d.image))
     }
@@ -585,6 +586,7 @@ impl Workspace {
             let mut files = 0;
             for f in std::fs::read_dir(out.join("models")).map_err(|e| e.to_string())?.flatten() {
                 std::fs::copy(f.path(), dir.join(f.file_name())).map_err(|e| format!("copying {}: {e}", f.path().display()))?;
+                rustpg2d_engine::render::shared::forget(&dir.join(f.file_name()));
                 files += 1;
             }
             Ok((files, defs, holds))
@@ -1412,6 +1414,7 @@ impl Workspace {
             std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
         }
         std::fs::write(&path, &bytes).map_err(|e| format!("writing {}: {e}", path.display()))?;
+        rustpg2d_engine::render::shared::forget(&path);
         let db = &self.project.db;
         let users: Vec<String> = db
             .materials

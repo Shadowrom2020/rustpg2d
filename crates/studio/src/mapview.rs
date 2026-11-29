@@ -1568,7 +1568,18 @@ impl MapView {
                     let prop = (*rk == RefKind::Prop).then(|| p.ws.project.db.prop(id).and_then(|d| serde_json::to_value(d).ok())).flatten();
                     crate::sheet::set_place(ui.ctx(), editor_core::events::TriggerPlace::of_value("EntityInstance", &value, prop.as_ref()));
                 }
+                // Under its own events: its definition's, which play for it too (read here, tried here).
+                let inherited = match one {
+                    Selection::Entity(uid) => doc_of(p.ws, name).and_then(|d| d.map.entity(uid)).and_then(|e| {
+                        let triggers: Vec<serde_json::Value> = p.ws.project.db.def_triggers(e.kind, &e.def).iter().filter_map(|t| serde_json::to_value(t).ok()).collect();
+                        (!triggers.is_empty()).then(|| crate::sheet::Inherited { kind: kind_ref(e.kind), id: e.def.clone(), name: p.ws.def_label(e.kind, &e.def), triggers })
+                    }),
+                    _ => None,
+                };
+                crate::sheet::set_inherited(ui.ctx(), inherited);
                 let changed = crate::form::sections_ui(ui, &mut cx, node, &mut value, sections) || state_changed;
+                crate::sheet::set_inherited(ui.ctx(), None);
+                let tried_inherited = crate::sheet::take_tried_inherited(ui.ctx());
                 crate::form::set_field_button(ui.ctx(), None);
                 crate::form::set_field_note(ui.ctx(), None);
                 let stops_clicked = crate::form::field_button_clicked(ui.ctx());
@@ -1585,6 +1596,9 @@ impl MapView {
                 }
                 if let Some((on, k)) = tried.and_then(|(v, k)| serde_json::from_value(v).ok().map(|on| (on, k))) {
                     self.try_event(p, one, on, Some(rustpg2d_engine::runtime::EventAt::Own(k)));
+                }
+                if let Some((on, k)) = tried_inherited.and_then(|(v, k)| serde_json::from_value(v).ok().map(|on| (on, k))) {
+                    self.try_event(p, one, on, Some(rustpg2d_engine::runtime::EventAt::Definition(k)));
                 }
                 if changed {
                     p.ws.open_map(name);
@@ -3778,6 +3792,52 @@ mod ui_tests {
         // (The event the button is on alone: the guard's first own event.)
         let near = [(0, 1), (-1, 0), (1, 0), (0, -1), (0, 2)].iter().any(|d| *ask == format!("try {},{} Interact Some(Own(0))", at.0 + d.0, at.1 + d.1));
         assert!(near, "{ask} (the guard stands on {at:?})");
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_placed_things_definition_events_are_shown_under_its_own_and_tried_alone() {
+        let mut h = village("definition-events");
+        h.run();
+        let guard = h.state().ws.doc.as_ref().unwrap().map.entities.iter().find(|e| e.name == "guard").unwrap().clone();
+        // Its definition gets an event of its own (what every guard does when talked to).
+        let event: rustpg2d_engine::events::Trigger = serde_json::from_value(serde_json::json!({"on": "Interact", "actions": [{"SetFlag": {"name": "def_try", "value": true}}]})).unwrap();
+        let (def_name, k) = {
+            let db = &mut h.state_mut().ws.project.db;
+            let def = db.characters.iter_mut().find(|c| c.id == guard.def).unwrap();
+            def.triggers.push(event);
+            (def.name.clone(), def.triggers.len() - 1)
+        };
+        let own = guard.triggers.len();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "guard").click();
+        h.run();
+        // Under its own events: the definition's, named, read only, with a way to change them.
+        let heading = format!("From its definition ({def_name})");
+        h.get_by_label(&heading).scroll_to_me();
+        h.run();
+        h.get_by_label(&format!("Change them in {def_name}")).click();
+        h.run();
+        assert_eq!(h.state().asks, [format!("open character {}", guard.def)]);
+        h.state_mut().asks.clear();
+        // *Try it* in reading order: the placed ones, then the definition's.
+        let tries = h.query_all_by_label("Try it").count();
+        assert_eq!(tries, own + k + 1, "{own} own, {} of its definition", k + 1);
+        h.query_all_by_label("Try it").last().unwrap().scroll_to_me();
+        h.run();
+        h.query_all_by_label("Try it").last().unwrap().click();
+        h.run();
+        let [ask] = h.state().asks.as_slice() else { panic!("{:?}", h.state().asks) };
+        assert!(ask.ends_with(&format!("Interact Some(Definition({k}))")), "{ask}");
+        // Folded, it opens to its sentences (the definition's own words, not fields).
+        assert_eq!(h.query_all_by_label_contains("def_try").count(), 0, "folded at first");
+        h.get_by_label_contains(&format!("Open its definition's event {}: When", k + 1)).click();
+        h.run();
+        assert!(h.query_all_by_label_contains("def_try").count() > 0);
+        // A definition without events shows nothing of it.
+        h.state_mut().ws.project.db.characters.iter_mut().find(|c| c.id == guard.def).unwrap().triggers.clear();
+        h.run();
+        assert!(h.query_by_label(&heading).is_none());
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -196,6 +196,7 @@ impl Workspace {
                     n += 1;
                 }
                 std::fs::write(root.join(&rel), &bytes).map_err(|e| format!("writing {rel}: {e}"))?;
+                rustpg2d_engine::render::shared::forget(&root.join(&rel));
                 // (Smaller where it can be: its texture as the game uses it.)
                 let bytes = self.compact_file(&rel, true).map_err(|e| format!("{e:#}"))?;
                 // Its animations take the clips whose names say what they are for.
@@ -219,6 +220,7 @@ impl Workspace {
                     n += 1;
                 }
                 std::fs::write(root.join(&rel), glb).map_err(|e| format!("writing {rel}: {e}"))?;
+                rustpg2d_engine::render::shared::forget(&root.join(&rel));
                 // One tile wide, as deep as the model is (`show_prop_model` sees to the depth).
                 set(self, RefKind::Prop, &id, &|v| v["hitbox"] = serde_json::json!([32.0, 16.0]))?;
                 self.show_prop_model(&id, &rel, size).map_err(|e| format!("{e:#}"))?;

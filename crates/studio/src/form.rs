@@ -1337,6 +1337,7 @@ fn sections_inner(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Value,
                 changed |= field_ui(ui, cx, field, map, 1);
                 field_button(ui, field.key);
                 field_note(ui, field.key, map.get(field.key));
+                crate::sheet::inherited(ui, cx, field.key);
             }
         });
         // (Its own name: a section is often called as a field in it is, *Giver*.)

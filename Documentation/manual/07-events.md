@@ -48,7 +48,9 @@ change its fields; it closes again with another click.
 - **Try it** (in a placed thing's Inspector) plays the game on its map at once with that event
   raised for it: the quickest way to see what a trigger does. Only the event the button is on
   plays, when its conditions hold (an event that plays once is then kept as played, as in the
-  game); the thing's other events, its definition's too, wait. The Play tab's bar says what was
+  game); the thing's other events, its definition's too, wait. The definition's events, shown
+  read only under the thing's own (*From its definition (…)*), have a *Try it* each too: it
+  plays that one event of the definition for this thing alone. The Play tab's bar says what was
   tried, and when nothing ran, that its conditions don't hold in that game.
 
 ### The events

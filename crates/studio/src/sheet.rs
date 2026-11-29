@@ -93,6 +93,103 @@ pub fn take_tried(ctx: &egui::Context) -> Option<(Value, usize)> {
     ctx.data_mut(|d| d.remove_temp::<(Value, usize)>(egui::Id::unique("event tried")))
 }
 
+fn tryable(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("events can be tried"))).unwrap_or(false)
+}
+
+/// A definition's events, shown read-only under a placed thing's own: they play for it too.
+#[derive(Clone)]
+pub struct Inherited {
+    pub kind: RefKind,
+    pub id: String,
+    /// The definition's name, for the heading.
+    pub name: String,
+    /// Its triggers, as the files hold them.
+    pub triggers: Vec<Value>,
+}
+
+fn inherited_id() -> egui::Id {
+    egui::Id::unique("a definition's events under the placed ones")
+}
+
+/// Asks the forms drawn next to show these events of a definition under the *Events* field
+/// (`None`: no more).
+pub fn set_inherited(ctx: &egui::Context, events: Option<Inherited>) {
+    ctx.data_mut(|d| d.insert_temp(inherited_id(), events));
+}
+
+fn inherited_tried_id() -> egui::Id {
+    egui::Id::unique("a definition's event tried")
+}
+
+/// The definition's event *Try it* was pressed on since the last look (its `on` and its place
+/// in the definition's list), if any.
+pub fn take_tried_inherited(ctx: &egui::Context) -> Option<(Value, usize)> {
+    ctx.data_mut(|d| d.remove_temp::<(Value, usize)>(inherited_tried_id()))
+}
+
+/// Under the field `key` of a form: the definition's events [`set_inherited`] asked for (when
+/// the field is the events and the definition has any), each a line folded with its conditions
+/// and actions as sentences under it, and *Try it*. Changed in the definition's own tab.
+pub fn inherited(ui: &mut egui::Ui, cx: &mut Cx, key: &str) {
+    if key != "triggers" {
+        return;
+    }
+    let Some(inh) = ui.ctx().data(|d| d.get_temp::<Option<Inherited>>(inherited_id())).flatten() else { return };
+    if inh.triggers.is_empty() {
+        return;
+    }
+    let tryable = tryable(ui.ctx());
+    ui.add_space(6.0);
+    ui.label(egui::RichText::new(format!("From its definition ({})", inh.name)).strong())
+        .on_hover_text("These events of its definition play for this one too, before its own; they are the same for every one placed");
+    if ui.link(format!("Change them in {}", inh.name)).on_hover_text("Opens the definition in its tab").clicked() {
+        cx.asks.push(form::Ask::Open(inh.kind, inh.id.clone()));
+    }
+    let list_id = ui.make_persistent_id(("definition's events", &inh.kind, &inh.id));
+    for (k, item) in inh.triggers.iter().enumerate() {
+        let id = list_id.with(k);
+        let state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
+        let text = line(cx, Kind::Trigger, item);
+        let once = item.get("once").and_then(Value::as_bool).unwrap_or(false);
+        let header = state.show_header(ui, |ui| {
+            let buttons = if tryable { 56.0 } else { 0.0 } + if once { 40.0 } else { 0.0 };
+            ui.scope(|ui| {
+                ui.set_max_width((ui.available_width() - buttons).max(40.0));
+                ui.add(egui::Label::new(egui::RichText::new(text.as_str())).truncate());
+            });
+            if once {
+                ui.weak("once");
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if tryable && ui.small_button("Try it").on_hover_text("Plays the game beside it with this event of its definition alone raised: what it does, with the test setup's flags and things").clicked() {
+                    let on = item.get("on").cloned().unwrap_or(Value::Null);
+                    ui.data_mut(|d| d.insert_temp(inherited_tried_id(), (on, k)));
+                }
+            });
+        });
+        let (toggle, _, shown) = header.body(|ui| {
+            let sentences = |ui: &mut egui::Ui, word: &str, kind: Kind, list: &[Value], empty: &str| {
+                ui.horizontal_top(|ui| {
+                    ui.allocate_ui_with_layout(egui::vec2(34.0, ui.spacing().interact_size.y), egui::Layout::left_to_right(egui::Align::Center), |ui| ui.label(egui::RichText::new(word).strong()));
+                    ui.vertical(|ui| {
+                        if list.is_empty() {
+                            ui.weak(empty);
+                        }
+                        for (j, v) in list.iter().enumerate() {
+                            ui.add(egui::Label::new(format!("{}. {}", j + 1, line(cx, kind, v))).wrap());
+                        }
+                    });
+                });
+            };
+            let of = |key: &str| item.get(key).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+            sentences(ui, "If", Kind::Condition, of("conditions"), "always");
+            sentences(ui, "Do", Kind::Action, of("actions"), "nothing");
+        });
+        form::name_toggle(&toggle, shown.is_some(), &format!("its definition's event {}: {text}", k + 1));
+    }
+}
+
 fn clip_id(kind: Kind) -> egui::Id {
     egui::Id::unique(("event sheet clipboard", kind))
 }
@@ -580,7 +677,7 @@ fn triggers(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, site: &str, list: &mut 
         let within = when_of(item);
         let id = list_id.with(k);
         let state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, n == 1);
-        let tryable = ui.data(|d| d.get_temp::<bool>(egui::Id::unique("events can be tried"))).unwrap_or(false);
+        let tryable = tryable(ui.ctx());
         let header = state.show_header(ui, |ui| {
             // (The line is cut short to leave room for the buttons at the end of the row: a
             // narrow Inspector would scroll sideways for them otherwise.)

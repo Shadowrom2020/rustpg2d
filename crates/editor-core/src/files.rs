@@ -31,10 +31,13 @@ pub fn import_asset(root: &Path, file: &Path, subdir: &str) -> Result<String> {
         dest = dir.join(format!("{stem}_{n}{ext}"));
         n += 1;
     }
+    let rel = to_slash(dest.strip_prefix(&root_c)?);
     if !dest.exists() {
         std::fs::write(&dest, &data)?;
+        // (By the path the project reads it at.)
+        rustpg2d_engine::render::shared::forget(&root.join(&rel));
     }
-    Ok(to_slash(dest.strip_prefix(&root_c)?))
+    Ok(rel)
 }
 
 /// Creates an empty project (config, empty definitions, one map with a spawn point, a script file).

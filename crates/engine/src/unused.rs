@@ -381,6 +381,7 @@ pub fn delete(project: &mut Project, unused: &Unused, defs: &BTreeSet<(RefKind, 
         let p = project.root.join(rel);
         cleaned.bytes += std::fs::metadata(&p).map_or(0, |m| m.len());
         std::fs::remove_file(&p).with_context(|| format!("deleting {rel}"))?;
+        crate::render::shared::forget(&p);
     }
     Ok(cleaned)
 }

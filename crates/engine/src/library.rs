@@ -614,6 +614,7 @@ impl Bundle {
             let Ok(old_bytes) = std::fs::read(&path) else { continue };
             if extends(&old_bytes, new_bytes) {
                 std::fs::write(&path, new_bytes).with_context(|| format!("writing {old_rel}"))?;
+                crate::render::shared::forget(&path);
                 upgraded.push(a);
             }
         }
@@ -637,6 +638,7 @@ impl Bundle {
                 std::fs::create_dir_all(dir)?;
             }
             std::fs::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
+            crate::render::shared::forget(&p);
             restored.push(rel);
         }
         let new = |k: RefKind, id: &str| !exists(db, &(k, id.to_string()));
@@ -679,6 +681,7 @@ impl Bundle {
                     std::fs::create_dir_all(dir)?;
                 }
                 std::fs::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
+                crate::render::shared::forget(&p);
                 report.files.push(rel.clone());
             }
         }
@@ -749,6 +752,7 @@ impl Bundle {
                         std::fs::create_dir_all(dir)?;
                     }
                     std::fs::write(&p, bytes).with_context(|| format!("writing {target}"))?;
+                    crate::render::shared::forget(&p);
                     report.files.push(target.clone());
                     break;
                 }
@@ -880,6 +884,7 @@ pub fn remove_assets(project: &mut Project, assets: &[AssetRef]) -> Result<()> {
     for f in files_before.difference(&files_after) {
         if safe_rel(f) {
             let _ = std::fs::remove_file(project.root.join(f));
+            crate::render::shared::forget(&project.root.join(f));
         }
     }
     prune_library_script(project)?;

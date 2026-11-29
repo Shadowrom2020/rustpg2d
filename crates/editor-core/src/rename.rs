@@ -207,6 +207,7 @@ impl Workspace {
             if let Err(e) = res {
                 eprintln!("[editor] putting back {}: {e}", path.display());
             }
+            rustpg2d_engine::render::shared::forget(path);
             *bytes = now;
         }
         for (name, map, dirty) in &mut was.docs {

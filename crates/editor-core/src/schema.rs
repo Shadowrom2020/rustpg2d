@@ -1075,6 +1075,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("ItemDef.weight", "lb", 0.0, f64::NAN),
     // Time.
     ("*.seconds", "s", 0.0, f64::NAN), ("Weapon.cooldown", "s", 0.0, f64::NAN), ("PatrolRoute.pause", "s", 0.0, f64::NAN),
+    ("SoundDef.loop_from", "s", 0.0, f64::NAN), ("SoundDef.loop_to", "s", 0.0, f64::NAN),
     ("Emitter.duration", "s", 0.0, f64::NAN), ("Emitter.lifetime", "s", 0.0, f64::NAN), ("Cel.at", "s", 0.0, f64::NAN), ("Cue.at", "s", 0.0, f64::NAN),
     ("*.hours", "h", 0.0, f64::NAN), ("SpellPart.Revive.within_hours", "h", 0.0, f64::NAN),
     ("*.hour", "h", 0.0, 24.0), ("ProjectConfig.start_hour", "h", 0.0, 24.0), ("UseSpot.sleep_until", "h", 0.0, 24.0),

@@ -341,6 +341,8 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **File** `file` | Sound | a file of the project | Path relative to the project root. |
 | **Volume** `volume` | Sound | a number | Default: 1.0. |
 | **Caption** `caption` | Sound | a text | What it sounds like, for players who can't hear it ("Door creaks", "Dog barks"): shown when it plays with *Captions* on (Options › Accessibility); for music the track's name. Translated like dialogs. Empty = no caption (footsteps, UI blips). |
+| **Loop from** `loop_from` | Sound | a number in s | Where its loop starts, seconds into the file, when it loops (music, ambience): what comes before plays once, as an intro. 0 = the start. |
+| **Loop to** `loop_to` | Sound | a number in s | Where its loop ends and goes back to *Loop from*, seconds into the file. 0 = the end. |
 
 ### Spells
 

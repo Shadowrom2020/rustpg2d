@@ -190,6 +190,27 @@ fn menu_entry(ui: &mut egui::Ui, title: &str, keys: &str) -> egui::Response {
     r
 }
 
+/// The Map menu's commands by what they work on, each group a submenu (the menu itself keeps
+/// the map's own: open, new, resize, settings…); the palette has them all.
+const MAP_SUBMENUS: &[(&str, &[&str])] = &[
+    ("Place", &["map.place", "map.scenery", "map.row", "map.scatter", "map.zone"]),
+    ("Ground", &["map.paint", "map.paint_line", "map.paint_rect", "map.fill", "map.collision"]),
+    ("Selection", &["map.set", "map.move", "map.turn", "map.align", "map.duplicate", "map.replace", "map.interactive", "map.make_scenery", "map.copy", "map.cut", "map.paste", "map.delete"]),
+    ("Routes", &["map.waypoint", "map.waypoint_remove", "map.stop", "map.stop_remove", "map.spot"]),
+    ("Build", &["map.walls", "map.room", "map.house", "map.roof", "map.opening", "map.take_opening", "map.take_wall"]),
+    ("Structure", &["map.save_structure", "map.open_structure", "map.resize_structure"]),
+    ("Outliner", &["map.hide", "map.show", "map.lock", "map.unlock"]),
+];
+
+/// A menu's submenus (title, the commands in it): only the Map menu has them.
+fn submenus(group: &str) -> &'static [(&'static str, &'static [&'static str])] {
+    if group == "map" {
+        MAP_SUBMENUS
+    } else {
+        &[]
+    }
+}
+
 /// A button that opens a small list to take a name from, or type a new one into (a tag, a
 /// folder). `none`: an entry that takes the name away (gives ""). Returns what was chosen.
 fn name_menu(ui: &mut egui::Ui, button: &str, hint: &str, known: &[String], none: Option<&str>) -> Option<String> {
@@ -394,8 +415,6 @@ pub struct Shell {
     pub graphs: std::collections::HashMap<String, crate::graphview::GraphView>,
     /// A transition zone waiting for its other side to be drawn on another map: (map, zone).
     pub link: Option<(String, String)>,
-    /// What was copied on a map, pasted on any.
-    pub clip: Option<editor_core::mapedit::Clip>,
     /// The scripts open in tabs, by file name.
     pub scripts: std::collections::HashMap<String, crate::scriptedit::ScriptTab>,
     /// The Flags and variables page.
@@ -564,7 +583,7 @@ impl Shell {
             dock.set_focused_node_and_surface(at.node_path());
         }
         let toasts = crate::toasts::Toasts::around(&ws);
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default(), windows: Default::default(), pinned: Vec::new(), menu_fold: Vec::new() }
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default(), windows: Default::default(), pinned: Vec::new(), menu_fold: Vec::new() }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -2253,7 +2272,7 @@ impl Shell {
     pub fn map_act(&mut self, what: &str) {
         let Some(name) = self.ws.doc.as_ref().map(|d| d.map.name.clone()) else { return };
         let view = self.maps.entry(name.clone()).or_default();
-        let mut parts = crate::mapview::Parts { ws: &mut self.ws, rs: None, lists: &self.lists, thumbs: &mut self.thumbs, show_all: self.show_all, link: &mut self.link, clip: &mut self.clip, scrub: None, asks: Vec::new() };
+        let mut parts = crate::mapview::Parts { ws: &mut self.ws, rs: None, lists: &self.lists, thumbs: &mut self.thumbs, show_all: self.show_all, link: &mut self.link, scrub: None, asks: Vec::new() };
         view.act(&mut parts, &name, what);
         // (What the script's word asks of the window: an event to try.)
         for ask in parts.asks {
@@ -2749,7 +2768,7 @@ impl Shell {
     /// What draws the tabs, over the window's parts (the dock and the windows are taken out
     /// meanwhile). `window`: the window torn off it draws in (`None`: the main window).
     fn viewer<'a>(&'a mut self, rs: Option<&'a eframe::egui_wgpu::RenderState>, asks: &'a mut Vec<Ask>, window: Option<u64>) -> Viewer<'a> {
-        Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, clip: &mut self.clip, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, find_setting: &mut self.find_setting, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks, pinned: &self.pinned, window, recent: self.layout.recent() }
+        Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, find_setting: &mut self.find_setting, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks, pinned: &self.pinned, window, recent: self.layout.recent() }
     }
 
     /// `toasts`: the toasts that show, a line each (`TEXT (undo)`, `TEXT (refused)`); `toasts
@@ -3036,12 +3055,27 @@ impl Shell {
     fn menu_body(&mut self, ui: &mut egui::Ui, menu: Menu, run: &mut Option<&'static str>) {
         match menu {
             Menu::Group(g) => {
-                for c in COMMANDS.iter().filter(|c| c.id.starts_with(g) && c.id[g.len()..].starts_with('.')) {
+                let subs = submenus(g);
+                let mut entry = |ui: &mut egui::Ui, c: &'static editor_core::commands::Command| {
                     let title = if c.params.is_empty() { c.title.to_string() } else { format!("{}…", c.title) };
                     if menu_entry(ui, &title, &self.prefs.key(c.id)).on_hover_text(c.help).clicked() {
                         *run = Some(c.id);
                         ui.close();
                     }
+                };
+                let of_group = || COMMANDS.iter().filter(|c| c.id.starts_with(g) && c.id[g.len()..].starts_with('.'));
+                for c in of_group().filter(|c| !subs.iter().any(|(_, ids)| ids.contains(&c.id))) {
+                    entry(ui, c);
+                }
+                if !subs.is_empty() {
+                    ui.separator();
+                }
+                for (title, ids) in subs {
+                    ui.menu_button(*title, |ui| {
+                        for c in of_group().filter(|c| ids.contains(&c.id)) {
+                            entry(ui, c);
+                        }
+                    });
                 }
             }
             Menu::Play => {
@@ -3436,7 +3470,6 @@ struct Viewer<'a> {
     world: &'a mut crate::worldview::WorldView,
     graphs: &'a mut std::collections::HashMap<String, crate::graphview::GraphView>,
     link: &'a mut Option<(String, String)>,
-    clip: &'a mut Option<editor_core::mapedit::Clip>,
     scripts: &'a mut std::collections::HashMap<String, crate::scriptedit::ScriptTab>,
     names: &'a mut crate::namespage::NamesPage,
     publish: &'a mut crate::publish::PublishPage,
@@ -5363,7 +5396,7 @@ impl Viewer<'_> {
         // (A cut-scene's moment, while its timeline was in view this frame or the last.)
         let frame = ui.ctx().cumulative_frame_nr();
         let scrub = self.scrub.as_ref().filter(|(map, _, seen)| map == name && frame.saturating_sub(*seen) <= 2).map(|(_, p, _)| p);
-        let mut parts = crate::mapview::Parts { ws: &mut *self.ws, rs: self.rs, lists: self.lists, thumbs: &mut *self.thumbs, show_all: *self.show_all, link: &mut *self.link, clip: &mut *self.clip, scrub, asks: Vec::new() };
+        let mut parts = crate::mapview::Parts { ws: &mut *self.ws, rs: self.rs, lists: self.lists, thumbs: &mut *self.thumbs, show_all: *self.show_all, link: &mut *self.link, scrub, asks: Vec::new() };
         view.show(ui, &mut parts, name);
         for ask in parts.asks {
             match ask {
@@ -5432,6 +5465,19 @@ mod ui_tests {
             },
             shell,
         )
+    }
+
+    /// The Map menu stays short: the commands that work on what is on a map are in its
+    /// submenus, each of them a command.
+    #[test]
+    fn the_map_menu_keeps_its_commands_in_submenus() {
+        let map: Vec<&str> = COMMANDS.iter().map(|c| c.id).filter(|id| id.starts_with("map.")).collect();
+        let in_subs: Vec<&str> = MAP_SUBMENUS.iter().flat_map(|(_, ids)| ids.iter().copied()).collect();
+        for id in &in_subs {
+            assert!(map.contains(id), "MAP_SUBMENUS names {id}, which is no command");
+        }
+        let top: Vec<&&str> = map.iter().filter(|id| !in_subs.contains(id)).collect();
+        assert!(top.len() <= 8, "the Map menu has {} entries of its own ({top:?}): put the new ones into a submenu of MAP_SUBMENUS", top.len());
     }
 
     #[test]

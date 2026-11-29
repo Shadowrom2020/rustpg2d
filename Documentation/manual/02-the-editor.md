@@ -14,7 +14,10 @@ into a window of its own: a map on one screen, an item on the other. From top to
   project), *Edit* (undo, redo, rename, preferences), *View* (back, forward, the command palette,
   larger, smaller, reset layout), *Defs* (a new definition, duplicate, delete), *Packs* (share and
   install packs), *Meta* (tags, folders, favourites, notes), *Map* (open, new, resize, the events
-  graph, close), *Find* (go to anything, find usages), *Settings* (find a setting of the game),
+  graph, close, the map's settings, a link to another map, and in submenus what changes what is on
+  it: *Place*, *Ground*, *Selection* (copy, cut and paste share one clipboard with Ctrl+C / Ctrl+V
+  in the map view, and what a command makes is selected there), *Routes*, *Build*, *Structure*,
+  *Outliner*), *Find* (go to anything, find usages), *Settings* (find a setting of the game),
   *Check* (check the project), *Assets*
   (reload art and scripts, clean up unused files), *Agent* (the AI agent server), *Help* (the
   manual for what is in front), **Play** (from the title screen, on this map, again) and

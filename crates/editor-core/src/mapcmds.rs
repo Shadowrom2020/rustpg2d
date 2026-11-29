@@ -153,8 +153,10 @@ fn rect(ws: &Workspace, a: &[String], k: usize) -> Result<Rect, String> {
 
 /// Selects what a command made (the map view shows it selected; the next command without
 /// words works on it).
-fn select(ws: &mut Workspace, s: Option<Selection>) {
-    ws.sel = s.unwrap_or_default();
+fn select(ws: &mut Workspace, s: impl IntoIterator<Item = Selection>) {
+    let all: Vec<Selection> = s.into_iter().filter(|s| *s != Selection::None).collect();
+    ws.sel = all.first().copied().unwrap_or_default();
+    ws.picked = ws.doc.as_ref().map(|d| (d.map.name.clone(), all));
 }
 
 /// What a zone kind's word gives: the kind with the values a new one starts with.
@@ -208,7 +210,7 @@ pub(crate) fn place(ws: &mut Workspace, a: &[String]) -> Out {
     match kind {
         RefKind::Structure => {
             let made = ws.place_structure(&id, t)?;
-            select(ws, made.first().map(|u| Selection::Entity(*u)));
+            select(ws, made.iter().map(|u| Selection::Entity(*u)));
             Ok(ws.status.0.clone())
         }
         RefKind::Prop if !ws.prop_acts(&id) => {
@@ -357,7 +359,7 @@ pub(crate) fn duplicate(ws: &mut Workspace, a: &[String]) -> Out {
     let what = things(ws, a, 0)?;
     ws.unname();
     let made = ws.duplicate_objects(&what);
-    select(ws, made.first().copied());
+    select(ws, made.iter().copied());
     Ok(format!("Made {}", crate::words::count_of(made.len(), "copy")))
 }
 
@@ -366,7 +368,7 @@ pub(crate) fn move_by(ws: &mut Workspace, a: &[String]) -> Out {
     let what = things(ws, a, 2)?;
     ws.unname();
     let now = ws.move_objects(&what, dx, dy);
-    select(ws, now.first().copied());
+    select(ws, now.iter().copied());
     Ok(format!("Moved {} by {dx}, {dy}", crate::words::count_of(now.len(), "thing")))
 }
 
@@ -400,7 +402,7 @@ pub(crate) fn align(ws: &mut Workspace, a: &[String]) -> Out {
     }
     ws.unname();
     let now = ws.align_objects(&what, row);
-    select(ws, now.first().copied());
+    select(ws, now.iter().copied());
     Ok(format!("Put {} in a {}", crate::words::count_of(now.len(), "thing"), if row { "row" } else { "column" }))
 }
 
@@ -410,7 +412,7 @@ pub(crate) fn replace(ws: &mut Workspace, a: &[String]) -> Out {
     let what = things(ws, a, 2)?;
     ws.unname();
     let now = ws.replace_objects(&what, kind, &id)?;
-    select(ws, now.first().copied());
+    select(ws, now.iter().copied());
     Ok(format!("Replaced with {id}"))
 }
 
@@ -457,7 +459,7 @@ pub(crate) fn paste(ws: &mut Workspace, a: &[String]) -> Out {
     if made.is_empty() {
         return Err("nothing of it lands on the map there".into());
     }
-    select(ws, made.first().copied());
+    select(ws, made.iter().copied());
     Ok(format!("Pasted {} at {}, {}", crate::words::count_of(made.len(), "thing"), t.0, t.1))
 }
 

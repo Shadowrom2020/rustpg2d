@@ -10,7 +10,7 @@ use eframe::egui;
 use eframe::egui_wgpu::RenderState;
 use editor_core::build;
 use editor_core::doc::MapDoc;
-use editor_core::mapedit::{entity_kind, kind_ref, Brush, Clip, MapSnap, Spot};
+use editor_core::mapedit::{entity_kind, kind_ref, Brush, MapSnap, Spot};
 use editor_core::schema::{self, Shape};
 use editor_core::workspace::{Selection, ViewOpts};
 use editor_core::Workspace;
@@ -234,8 +234,6 @@ pub struct Parts<'a> {
     pub show_all: bool,
     /// A transition zone waiting for its other side to be drawn on another map: (map, zone).
     pub link: &'a mut Option<(String, String)>,
-    /// What was copied on a map (any of them), to be pasted.
-    pub clip: &'a mut Option<Clip>,
     /// A cut-scene's moment on this map (its timeline is in view): where its actors are, what
     /// the camera frames.
     pub scrub: Option<&'a editor_core::cutscene::Preview>,
@@ -652,6 +650,11 @@ impl MapView {
                 p.ws.open_map(name);
             }
             return;
+        }
+        // What a command selected on this map (what it placed, pasted, moved…) is the view's
+        // selection now: the view writes its own into the workspace every frame.
+        if p.ws.picked.as_ref().is_some_and(|(m, _)| m == name) {
+            self.sel = p.ws.picked.take().map(|(_, s)| s).unwrap_or_default();
         }
         // Things that went away (undone, deleted elsewhere) leave the selection.
         if let Some(doc) = doc_of(p.ws, name) {
@@ -1891,7 +1894,7 @@ impl MapView {
             "copy" | "cut" => match p.ws.copy_objects(&self.sel) {
                 Some(clip) => {
                     let (n, clip_size) = (clip.len(), clip.region_size());
-                    *p.clip = Some(clip);
+                    p.ws.clip = Some(clip);
                     if what == "cut" {
                         p.ws.delete_objects(&self.sel);
                         self.sel.clear();
@@ -1905,7 +1908,7 @@ impl MapView {
                 None => p.ws.set_status("Select something to copy first"),
             },
             // (Under the pointer; from a menu: where the menu was opened.)
-            "paste" | "paste here" => match p.clip.clone() {
+            "paste" | "paste here" => match p.ws.clip.clone() {
                 Some(clip) => {
                     let ts = p.ws.ts();
                     let at = self.hover.filter(|_| what == "paste").map_or(if what == "paste" { let c = self.center(); ((c.x / ts).floor() as i32, (c.y / ts).floor() as i32) } else { self.menu_tile }, |w| ((w.x / ts).floor() as i32, (w.y / ts).floor() as i32));
@@ -2877,7 +2880,7 @@ impl MapView {
                 p.asks.push(Ask::TestSetup);
                 ui.close();
             }
-            if p.clip.is_some() && ui.button("Paste here").on_hover_text("What was copied, on this tile (Ctrl+V: under the pointer)").clicked() {
+            if p.ws.clip.is_some() && ui.button("Paste here").on_hover_text("What was copied, on this tile (Ctrl+V: under the pointer)").clicked() {
                 act = Some("paste here");
                 ui.close();
             }
@@ -3482,7 +3485,6 @@ mod ui_tests {
         lists: Vec<(RefKind, Vec<(String, String)>)>,
         asks: Vec<String>,
         link: Option<(String, String)>,
-        clip: Option<Clip>,
         dir: std::path::PathBuf,
     }
 
@@ -3511,11 +3513,11 @@ mod ui_tests {
         ws.history_frame(None);
         ws.open_map("village");
         let lists: Vec<(RefKind, Vec<(String, String)>)> = RefKind::ALL.iter().map(|k| (*k, editor_core::defs::list(&ws.project.db, *k))).collect();
-        let state = State { ws, view: MapView::default(), thumbs: Thumbs::default(), lists, asks: Vec::new(), link: None, clip: None, dir };
+        let state = State { ws, view: MapView::default(), thumbs: Thumbs::default(), lists, asks: Vec::new(), link: None, dir };
         Harness::builder().with_size(egui::vec2(1300.0, 1400.0)).build_ui_state(
             |ui, s: &mut State| {
                 s.ws.history_frame(None);
-                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, clip: &mut s.clip, scrub: None, asks: Vec::new() };
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, asks: Vec::new() };
                 s.view.show(ui, &mut parts, "village");
                 for ask in parts.asks {
                     s.asks.push(match ask {
@@ -3546,12 +3548,12 @@ mod ui_tests {
         let name = ws.open_structure("garden").unwrap();
         ws.open_map(&name);
         let lists: Vec<(RefKind, Vec<(String, String)>)> = RefKind::ALL.iter().map(|k| (*k, editor_core::defs::list(&ws.project.db, *k))).collect();
-        let state = State { ws, view: MapView::default(), thumbs: Thumbs::default(), lists, asks: Vec::new(), link: None, clip: None, dir };
+        let state = State { ws, view: MapView::default(), thumbs: Thumbs::default(), lists, asks: Vec::new(), link: None, dir };
         let mut h = Harness::builder().with_size(egui::vec2(1300.0, 1000.0)).build_ui_state(
             move |ui, s: &mut State| {
                 let held = ui.ctx().data_mut(|d| d.remove_temp::<u64>(crate::shell::held_step_id()));
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
-                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, clip: &mut s.clip, scrub: None, asks: Vec::new() };
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, asks: Vec::new() };
                 s.view.show(ui, &mut parts, &name);
             },
             state,
@@ -3758,7 +3760,7 @@ mod ui_tests {
         let entities = h.state().ws.doc.as_ref().unwrap().map.entities.len();
         {
             let s = h.state_mut();
-            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, clip: &mut s.clip, scrub: None, asks: Vec::new() };
+            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, asks: Vec::new() };
             s.view.act(&mut parts, "village", "copy");
             s.view.act(&mut parts, "village", "paste");
         }
@@ -3767,6 +3769,18 @@ mod ui_tests {
         assert_eq!(s.ws.doc.as_ref().unwrap().map.entities.len(), entities + 2);
         assert_eq!(s.view.sel.len(), 2);
         assert!(!s.view.sel.contains(&Selection::Entity(elder)));
+        // One clipboard: what the view copied the command pastes too, and what the command made
+        // is the view's selection then.
+        let before = s.view.sel.clone();
+        h.state_mut().ws.run_line("map.paste 20 20").unwrap();
+        h.run();
+        let s = h.state();
+        assert_eq!(s.ws.doc.as_ref().unwrap().map.entities.len(), entities + 4);
+        assert_eq!(s.view.sel.len(), 2);
+        assert!(s.view.sel.iter().all(|x| !before.contains(x)), "{:?}", s.view.sel);
+        h.state_mut().ws.undo();
+        h.state_mut().view.sel = before;
+        h.run();
         // One of them replaced by a guard, picked from the searched list.
         h.state_mut().view.sel.truncate(1);
         h.run();
@@ -4061,7 +4075,7 @@ mod ui_tests {
         h.state_mut().view.sel = vec![elder];
         {
             let s = h.state_mut();
-            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, clip: &mut s.clip, scrub: None, asks: Vec::new() };
+            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, asks: Vec::new() };
             s.view.act(&mut parts, "village", "show");
         }
         assert_eq!(h.state().ws.view_marks("village", false).entities.len(), characters - 1);

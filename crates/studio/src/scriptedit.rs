@@ -13,6 +13,8 @@ use editor_core::Workspace;
 
 /// How long after the last key the text is checked (seconds).
 const CHECK_AFTER: f64 = 0.4;
+/// How long a line gone to (a script error, a problem, a function) stays marked, in seconds.
+const MARK_FOR: f64 = 4.0;
 
 fn color(p: Paint) -> Color32 {
     // (On a light background: the same hues, darker.)
@@ -146,12 +148,14 @@ pub struct ScriptTab {
     find: Option<Find>,
     /// *Run in the game* asking for the values of a function's parameters.
     pub run_ask: Option<RunAsk>,
+    /// The line gone to last (from 0), marked until the time given (`None`: none).
+    marked: Option<(usize, Option<f64>)>,
 }
 
 impl ScriptTab {
     pub fn open(path: PathBuf) -> ScriptTab {
         let text = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
-        ScriptTab { path, saved: text.clone(), text, comp: None, set_cursor: None, select: None, cursor: 0, scroll_to: None, keep_cursor: false, offset: None, issues_shown: false, issues: Vec::new(), checked: None, changed_at: Some(0.0), signatures: Vec::new(), functions: Vec::new(), looked: 0.0, on_disk: None, find: None, run_ask: None }
+        ScriptTab { path, saved: text.clone(), text, comp: None, set_cursor: None, select: None, cursor: 0, scroll_to: None, keep_cursor: false, offset: None, issues_shown: false, issues: Vec::new(), checked: None, changed_at: Some(0.0), signatures: Vec::new(), functions: Vec::new(), looked: 0.0, on_disk: None, find: None, run_ask: None, marked: None }
     }
 
     pub fn name(&self) -> String {
@@ -179,10 +183,21 @@ impl ScriptTab {
         Ok(())
     }
 
-    /// Shows char `at` of the text (a problem's place, a function's definition).
+    /// Shows char `at` of the text (a problem's place, a function's definition, a script error's
+    /// line): the caret there (past the line's indent when `at` starts a line), scrolled into
+    /// view, the line marked for a few seconds.
     pub fn reveal(&mut self, at: usize) {
+        let start = self.text.chars().take(at).collect::<String>();
+        let line = start.matches('\n').count();
+        let at = if start.is_empty() || start.ends_with('\n') { at + self.text.chars().skip(at).take_while(|c| *c == ' ' || *c == '\t').count() } else { at };
         self.set_cursor = Some(at);
         self.scroll_to = Some(at);
+        self.marked = Some((line, None));
+    }
+
+    /// The line gone to last (from 1), while it is marked.
+    pub fn marked_line(&self) -> Option<usize> {
+        self.marked.map(|(l, _)| l + 1)
     }
 
     /// Where function `name` is defined in this text (a char index).
@@ -195,6 +210,9 @@ impl ScriptTab {
         let mut s = format!("{}:{}:problems{}:functions{}", self.name(), if self.dirty() { "changed" } else { "saved" }, self.issues.len(), rustpg2d_engine::script_refs::functions(&self.text).len());
         if let Some(c) = &self.comp {
             s += &format!(":suggestions {}", c.cands.iter().take(5).map(|c| c.insert.as_str()).collect::<Vec<_>>().join(","));
+        }
+        if let Some(line) = self.marked_line() {
+            s += &format!(":line={line}");
         }
         if let Some(f) = &self.find {
             let n = self.hits().len();
@@ -614,8 +632,7 @@ impl ScriptTab {
                 for (name, at) in &outline {
                     let r = ui.add(egui::Button::selectable(false, format!("{name}()")).truncate()).on_hover_text("Click: go there. Right-click: run it in the game");
                     if r.clicked() {
-                        self.set_cursor = Some(*at);
-                        self.scroll_to = Some(*at);
+                        self.reveal(*at);
                     }
                     r.context_menu(|ui| {
                         if ui.button("Run in the game…").on_hover_text("Saves the script and calls the function in the Play tab's game (started when none runs); what comes back shows in its Console").clicked() {
@@ -642,16 +659,18 @@ impl ScriptTab {
         // What is wrong, under the text: a click goes to the line.
         if !self.issues.is_empty() {
             egui::Panel::bottom(egui::Id::unique(("script issues", &self.path))).default_size(86.0).resizable(true).show(ui, |ui| {
+                let mut go = None;
                 egui::ScrollArea::vertical().id_salt("issues").auto_shrink([false, false]).show(ui, |ui| {
                     for i in &self.issues {
                         let color = if i.warning { ui.visuals().warn_fg_color } else { ui.visuals().error_fg_color };
                         if ui.add(egui::Label::new(egui::RichText::new(format!("Line {}: {}", i.line, i.message)).color(color)).truncate().sense(egui::Sense::click())).on_hover_text(i.message.as_str()).clicked() {
-                            let at = self.text[..i.span.0.min(self.text.len())].chars().count();
-                            self.set_cursor = Some(at);
-                            self.scroll_to = Some(at);
+                            go = Some(self.text[..i.span.0.min(self.text.len())].chars().count());
                         }
                     }
                 });
+                if let Some(at) = go {
+                    self.reveal(at);
+                }
             });
         }
 
@@ -678,6 +697,16 @@ impl ScriptTab {
         // A place gone to (a hit, a problem, a function): a third down from the top; the cursor
         // kept in view: as little as needed.
         let scroll_to = self.scroll_to.take().map(|ci| (ci, true)).or_else(|| std::mem::take(&mut self.keep_cursor).then_some((self.cursor, false)));
+        // (Marked from the frame it is first shown, for a few seconds; typing ends it.)
+        if let Some((_, until)) = &mut self.marked {
+            let until = *until.get_or_insert(now + MARK_FOR);
+            if now > until {
+                self.marked = None;
+            } else {
+                ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64((until - now).max(0.05)));
+            }
+        }
+        let marked = self.marked.map(|(l, _)| l);
         let text = &mut self.text;
         let mut area = egui::ScrollArea::both().id_salt("script text").auto_shrink([false, false]);
         if let Some(o) = self.offset.take() {
@@ -692,6 +721,15 @@ impl ScriptTab {
                 let out = egui::TextEdit::multiline(text).id(id).code_editor().desired_width(f32::INFINITY).desired_rows(30).lock_focus(true).layouter(&mut layouter).show(ui);
                 out.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MultilineTextInput, true, "The script"));
                 let place = scroll_to.map(|(ci, jump)| (out.galley.pos_from_cursor(egui::text::CCursor::new(ci)).translate(out.galley_pos.to_vec2() - origin), jump));
+                // The line gone to, marked across the text and in the margin of numbers.
+                if let Some(line) = marked {
+                    let start: usize = text.split_inclusive('\n').take(line).map(|l| l.chars().count()).sum();
+                    let row = out.galley.pos_from_cursor(egui::text::CCursor::new(start)).translate(out.galley_pos.to_vec2());
+                    let band = egui::Rect::from_x_y_ranges(out.response.rect.x_range(), row.y_range()).expand2(egui::vec2(0.0, 1.0));
+                    let color = ui.visuals().warn_fg_color;
+                    ui.painter().rect_filled(band, 2.0, color.gamma_multiply(0.18));
+                    ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(band.left() - 6.0, band.top()), egui::vec2(3.0, band.height())), 1.0, color);
+                }
                 (out, place)
             })
             .inner
@@ -704,6 +742,9 @@ impl ScriptTab {
             }
         }
         changed |= out.response.changed();
+        if out.response.changed() {
+            self.marked = None;
+        }
         let cursor = out.cursor_range.map(|r| usize::from(r.primary.index));
         if let Some(ci) = cursor.filter(|_| out.response.has_focus()) {
             self.cursor = ci;
@@ -903,6 +944,35 @@ mod ui_tests {
         h.state_mut().tab.changed_at = Some(-1.0);
         h.run();
         assert!(h.state().tab.issues.iter().any(|i| i.line == 2 && !i.warning), "{:?}", h.state().tab.issues);
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_line_gone_to_has_the_caret_and_is_marked() {
+        let text: String = (1..=80).map(|k| if k == 60 { "    let oops = no_such_thing + 1;\n".to_string() } else { format!("// line {k}\n") }).collect();
+        let mut h = script("reveal", &text);
+        h.run();
+        // A script error's place: the start of line 60, as the window gives it.
+        let at: usize = text.split_inclusive('\n').take(59).map(|l| l.chars().count()).sum();
+        h.state_mut().tab.reveal(at);
+        h.run_steps(4);
+        let s = h.state();
+        assert_eq!(s.tab.marked_line(), Some(60));
+        assert!(s.tab.status().ends_with(":line=60"), "{}", s.tab.status());
+        // The caret on that line, past its indent, with the keyboard.
+        let id = egui::Id::unique(("script text", &s.tab.path));
+        let caret = egui::text_edit::TextEditState::load(&h.ctx, id).and_then(|st| st.cursor.char_range()).map(|r| usize::from(r.primary.index));
+        assert_eq!(caret, Some(at + 4));
+        assert!(h.ctx.memory(|m| m.has_focus(id)));
+        // Scrolled to it: the text field's place is moved up so line 60 is in view.
+        let field = h.get_by_role_and_label(egui::accesskit::Role::MultilineTextInput, "The script").rect();
+        assert!(field.top() < -300.0, "scrolled down to line 60: {field:?}");
+        // Typing ends the mark.
+        h.get_by_role_and_label(egui::accesskit::Role::MultilineTextInput, "The script").type_text("y");
+        h.run_steps(3);
+        assert_eq!(h.state().tab.marked_line(), None);
+        assert!(h.state().tab.text.contains("    yl"), "typed at the caret");
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

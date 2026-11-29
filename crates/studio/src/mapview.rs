@@ -529,6 +529,27 @@ fn outliner_row(ui: &mut egui::Ui, label: &str, selected: bool, (hidden, locked)
     .inner
 }
 
+/// Whether a placed thing gives light in the state it is placed in (as `Scene::lights` finds it).
+pub fn gives_light(db: &rustpg2d_engine::defs::Database, e: &rustpg2d_engine::entity::EntityInstance) -> bool {
+    e.light.is_some()
+        || match e.kind {
+            EntityKind::Prop => db.prop(&e.def).is_some_and(|d| d.state_light(d.state_index(&e.state).unwrap_or(0)).is_some()),
+            EntityKind::Character => db.character(&e.def).is_some_and(|d| d.light.is_some()),
+            EntityKind::Item => db.item(&e.def).is_some_and(|d| d.light.is_some()),
+        }
+}
+
+/// The scenery of a map that gives light, by what it is: one piece of each and how many.
+pub fn scenery_lights(db: &rustpg2d_engine::defs::Database, map: &rustpg2d_engine::map::Map) -> Vec<(Decor, usize)> {
+    let mut by: std::collections::BTreeMap<u16, (Decor, usize)> = std::collections::BTreeMap::new();
+    for d in &map.decor {
+        if map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).is_some_and(|p| p.state_light(d.state_index()).is_some()) {
+            by.entry(d.def).or_insert((*d, 0)).1 += 1;
+        }
+    }
+    by.into_values().collect()
+}
+
 /// A group of the Outliner (Characters, Scenery, Zones…) with an eye and a lock for all its
 /// rows (`all`: one of each); `force_open` while the list is searched.
 #[allow(clippy::too_many_arguments)]
@@ -730,6 +751,13 @@ impl MapView {
             ui.checkbox(&mut self.layers[0], "The painted ground");
             ui.checkbox(&mut self.layers[1], "Scenery");
             ui.checkbox(&mut self.layers[2], "Characters, objects and items");
+            ui.separator();
+            // (The same switches as the bar's Light and Weather: one place to find every layer.)
+            ui.checkbox(&mut self.opts.lighting, "Light and darkness").on_hover_text("The map's darkness at the hour and the light of its lamps, fires and torches (a lamp hidden in the Outliner gives none)");
+            if self.opts.lighting {
+                ui.add(egui::Slider::new(&mut self.opts.hour, 0.0..=24.0).fixed_decimals(0).suffix(" h")).on_hover_text("The hour of the day shown");
+            }
+            ui.checkbox(&mut self.opts.weather, "Fog and weather").on_hover_text("The map's fog, rain or snow, as the game shows it");
         })
         .response
         .on_hover_text("What of the map is drawn; what is hidden can't be picked either");
@@ -1141,6 +1169,40 @@ impl MapView {
                             let s = Selection::Scenery(*one);
                             if outliner_row(ui, &format!("{label} x {n}"), chosen, marks(&s), s, mark).on_hover_text("Selects every one of them on this map").clicked() {
                                 pick_scenery = Some(*slot);
+                            }
+                        }
+                    });
+                }
+                // What gives light (lamps, fires, a character with a torch): the same things as
+                // above, found again here; hidden, they give no light in the view.
+                let db = &ws.project.db;
+                let lit: Vec<(Selection, String, String)> = doc
+                    .map
+                    .entities
+                    .iter()
+                    .filter(|e| gives_light(db, e))
+                    .map(|e| (Selection::Entity(e.uid), if e.name.is_empty() { ws.def_label(e.kind, &e.def) } else { e.name.clone() }, e.def.clone()))
+                    .chain(
+                        scenery_lights(db, &doc.map)
+                            .into_iter()
+                            .map(|(one, n)| (Selection::Scenery(one), format!("{} x {n}", doc.map.decor_defs.get(one.def as usize).map_or_else(String::new, |id| ws.def_label(EntityKind::Prop, id))), doc.map.decor_defs.get(one.def as usize).cloned().unwrap_or_default())),
+                    )
+                    .filter(|(_, label, def)| f.is_empty() || label.to_lowercase().contains(&f) || def.to_lowercase().contains(&f))
+                    .collect();
+                if !lit.is_empty() {
+                    let all: Vec<Selection> = lit.iter().map(|l| l.0).collect();
+                    outliner_group(ui, "Lights", &format!("Lights ({})", lit.len()), false, !f.is_empty(), &all, &marks, &mut mark, |ui, mark| {
+                        for (s, label, def) in &lit {
+                            let chosen = match s {
+                                Selection::Scenery(one) => self.sel.iter().any(|x| matches!(x, Selection::Scenery(d) if d.def == one.def)),
+                                _ => self.sel.contains(s),
+                            };
+                            let r = outliner_row(ui, label, chosen, marks(s), *s, mark).on_hover_text(format!("{def}: gives light (hidden, it gives none in this view)"));
+                            if r.clicked() {
+                                match s {
+                                    Selection::Scenery(one) => pick_scenery = Some(one.def),
+                                    _ => click = Some((*s, ui.input(|i| i.modifiers.command || i.modifiers.shift))),
+                                }
                             }
                         }
                     });
@@ -2939,7 +3001,9 @@ impl MapView {
         let weather = if self.opts.weather { doc.map.weather } else { rustpg2d_engine::map::Weather::default() };
         let base = if self.opts.lighting { render::lighting::ambient(doc.map.lighting, self.opts.hour) } else { None };
         // Lights only where it is dark (weather alone just tints the daylight), as in the game.
-        let lighting = render::weather::tint_ambient(base, weather).map(|a| (a, if base.is_some() { scene.lights(&doc.map) } else { Vec::new() }));
+        let hidden = ws.view_marks(&doc.map.name, false);
+        let hide = crate::scene::Hide { things: !self.layers[2], scenery: !self.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(&doc.map) };
+        let lighting = render::weather::tint_ambient(base, weather).map(|a| (a, if base.is_some() { scene.lights(&doc.map, &hide) } else { Vec::new() }));
         let brightness = lighting.as_ref().map_or(1.0, |(c, _)| (c.r + c.g + c.b) / 3.0);
         let (mw, mh) = (doc.map.width as f32 * ts, doc.map.height as f32 * ts);
         let bg = doc.map.background;
@@ -2967,8 +3031,6 @@ impl MapView {
                 render::fish::draw_shadows(z.pixel_rect(ts), z.uid, time as f32, ts);
             }
         }
-        let hidden = ws.view_marks(&map.name, false);
-        let hide = crate::scene::Hide { things: !self.layers[2], scenery: !self.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(map) };
         scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), &hide);
         if self.opts.parallax {
             render::parallax::draw(scene.assets, &map.parallax, true, view, time as f32);
@@ -3895,6 +3957,53 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// Share of pixels (percent) of which a channel differs by more than `tolerance`.
+    fn differing(a: &[u8], b: &[u8], tolerance: u8) -> f32 {
+        let off = a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0).filter(|(p, q)| p.iter().zip(q.iter()).any(|(x, y)| x.abs_diff(*y) > tolerance)).count();
+        off as f32 * 100.0 / (a.len() / 4).max(1) as f32
+    }
+
+    /// The canvas as a picture compared with a kept one: the example's house drawn by the map
+    /// view's own drawing (`scene.rs` through `MapView::draw`, as agents get it), with its grid,
+    /// zones and blocked tiles. Needs a graphics adapter: skipped without one, unless
+    /// `RUSTPG2D_GPU_TESTS=1` asks for it (CI runs it on Vulkan's software renderer).
+    /// `RUSTPG2D_BLESS=1` writes the kept picture anew (look at it before committing it).
+    #[test]
+    fn the_canvas_draws_the_house_as_the_kept_picture() {
+        let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
+        if let Err(e) = gfx::init_headless(1280, 720) {
+            assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg2d-mapview-{}-canvas", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
+        ws.open_map("house");
+        let (w, h) = ws.doc.as_ref().map(|d| (d.map.width, d.map.height)).unwrap();
+        let spec = editor_core::mcp::exec::ShotSpec { rect: Some((0, 0, w, h)), zoom: Some(1.0), grid: Some(true), collision: Some(true), zones: Some(true), text: String::new() };
+        let shot = MapView::shot(&mut ws, &spec).expect("the house is drawn");
+        assert!(shot.w > 200 && shot.h > 100, "{}x{}", shot.w, shot.h);
+        let golden = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/map_house.png");
+        if std::env::var("RUSTPG2D_BLESS").is_ok_and(|v| v == "1") {
+            std::fs::create_dir_all(golden.parent().unwrap()).unwrap();
+            std::fs::write(&golden, shot.encode().unwrap()).expect("writing the kept picture");
+            eprintln!("wrote {}", golden.display());
+        }
+        let kept = rustpg2d_engine::imageio::Rgba::decode(&std::fs::read(&golden).expect("tests/golden/map_house.png (RUSTPG2D_BLESS=1 writes it)")).expect("a PNG");
+        assert_eq!((kept.w, kept.h), (shot.w, shot.h));
+        // (Graphics cards round edges differently, and the software renderer filters a little
+        // differently: a few percent of pixels may be off; a broken drawing is not.)
+        let off = differing(&kept.px, &shot.px, 24);
+        if off > 3.0 {
+            let actual = std::env::temp_dir().join("rustpg2d-canvas-house.png");
+            let _ = std::fs::write(&actual, shot.encode().unwrap());
+            panic!("{off:.2} % of the pixels differ from tests/golden/map_house.png (this run's picture: {})", actual.display());
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn things_are_hidden_and_locked_in_the_outliner_and_clicks_go_through_them() {
         let mut h = village("marks");
@@ -3945,6 +4054,56 @@ mod ui_tests {
         }
         assert_eq!(h.state().ws.view_marks("village", false).entities.len(), characters - 1);
         assert_eq!(h.state().ws.timeline.done.len(), steps);
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn lights_are_listed_and_a_hidden_lamp_gives_no_light() {
+        let mut h = village("lights");
+        h.run();
+        // The lights of the view as the picture gets them: what is hidden gives none.
+        let lights = |h: &Harness<'static, State>| {
+            let s = h.state();
+            let map = &s.ws.doc.as_ref().unwrap().map;
+            let hidden = s.ws.view_marks("village", false);
+            let hide = crate::scene::Hide { things: !s.view.layers[2], scenery: !s.view.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(map) };
+            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look() }.lights(map, &hide).len()
+        };
+        let (lamps, pieces) = {
+            let s = h.state();
+            let map = &s.ws.doc.as_ref().unwrap().map;
+            (map.entities.iter().filter(|e| e.active && gives_light(&s.ws.project.db, e)).count(), scenery_lights(&s.ws.project.db, map).iter().map(|l| l.1).sum::<usize>())
+        };
+        let all = lights(&h);
+        assert!(lamps > 0 && all == lamps + pieces, "the village has lamps: {lamps} placed, {pieces} of scenery, {all} lights");
+        // The group lists them; one lamp's eye takes its light away, and gives it back. (The
+        // characters folded away: the Outliner's rows below them are in view.)
+        h.get_by_label("Close Characters").click();
+        h.run();
+        h.get_by_label("Open Lights").click();
+        h.run();
+        let label = {
+            let s = h.state();
+            let e = s.ws.doc.as_ref().unwrap().map.entities.iter().find(|e| e.active && gives_light(&s.ws.project.db, e)).unwrap();
+            if e.name.is_empty() { s.ws.def_label(e.kind, &e.def) } else { e.name.clone() }
+        };
+        let rows = h.query_all_by_label(&format!("Hide {label}")).count();
+        assert!(rows >= 1, "{label} is among the lights");
+        h.query_all_by_label(&format!("Hide {label}")).last().unwrap().click();
+        h.run();
+        assert_eq!(h.state().ws.view_marks("village", false).entities.len(), 1);
+        assert_eq!(lights(&h), all - 1);
+        // Every light hidden at once: the view is dark but for nothing; shown again, all back.
+        h.get_by_label("Hide all Lights").click();
+        h.run();
+        assert_eq!(lights(&h), 0);
+        h.get_by_label("Show all Lights").click();
+        h.run();
+        assert_eq!(lights(&h), all);
+        // The layers too: scenery switched off gives no light of its scenery.
+        h.state_mut().view.layers[1] = false;
+        assert_eq!(lights(&h), lamps);
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

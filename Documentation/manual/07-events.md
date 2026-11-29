@@ -38,13 +38,31 @@ change its fields; it closes again with another click.
   The events are those of the table above, and for a prop those of what it is: *Unlocked* and
   *Locked* only with a lock (its definition's or its own), *Woke up* only for a bed, *Trap sprung*
   and *Trap disarmed* only for a trapped prop or a trap zone, *Defeated* only for a prop that can
-  break.
-- A row is **dragged** to another place in its list. A **right-click** on it opens its menu:
-  *Move up*, *Move down*, *Duplicate*, *Copy*, *Cut*, *Paste above* (once something was copied)
-  and *Delete*; *Paste* at the end of a list puts what was copied there, also from another
-  character, another map. **x** removes a row.
+  break. An event's **When** offers the same: what can come to it there. A kind set before that
+  can't (copied from a zone, say) is kept, marked *(kept: it doesn't come here)*, until another
+  is picked.
+- A row is **dragged** to another place in its list, or into another list of the same thing:
+  an action from one event to another, into an *If*'s branch or out of it (a condition likewise);
+  let go on a row it goes before it, on a list's *+ Add…* line at its end. A **right-click** on it
+  opens its menu: *Move up*, *Move down*, *Duplicate*, *Copy*, *Cut*, *Paste above* (once something
+  was copied), *Switch off* (actions) and *Delete*; *Paste* at the end of a list puts what was
+  copied there, also from another character, another map. **x** removes a row.
+- **Several rows at once:** Ctrl+click rows to choose them (again: let go of one), Shift+click
+  for every row from the last one clicked (one list at a time; a line of talk is chosen by its
+  number). The menu then acts on all of them (*Copy 3 actions*, *Cut*, *Delete*, *Move up*,
+  *Duplicate*, *Switch off*), and dragging one of them takes them all: each is one step of the
+  history. A plain click lets go of them.
+- **Switch off** keeps an action where it stands but the game skips it, to try what happens
+  without it: its line is struck through and starts *(off)*. *Switch on* gives it back as it was.
+  (In the files it is the action wrapped in *Switched off*, `{"Off": {"action": …}}`; older
+  versions of the engine don't know it.)
 - **Conversations** read as talk: a *Dialog* is a line with who speaks (*+ Line*), a *Choice* its
-  answers (*+ Answer*), each answer with what it leads to (*+ then…*).
+  answers (*+ Answer*) side by side where there is room for them (one under the other in a narrow
+  Inspector), each answer with what it leads to (*+ then…*) under it. While a line is written (or
+  its number is clicked), the **game's own dialog box** shows it beside the row: drawn by the game
+  with the project's skin, fonts, message codes and the speaker's portrait, the text typed out,
+  a question with its answers. It waits while a game runs in the Play tab (both would share the
+  game's look).
 - **Try it** (in a placed thing's Inspector) plays the game on its map at once with that event
   raised for it: the quickest way to see what a trigger does. Only the event the button is on
   plays, when its conditions hold (an event that plays once is then kept as played, as in the
@@ -52,6 +70,16 @@ change its fields; it closes again with another click.
   read only under the thing's own (*From its definition (…)*), have a *Try it* each too: it
   plays that one event of the definition for this thing alone. The Play tab's bar says what was
   tried, and when nothing ran, that its conditions don't hold in that game.
+
+### The Flags and variables page
+
+*Story › Flags and variables* lists every flag, variable and text variable of the game with how
+often it is **set** (an action, a script's `set_flag`) and **read** (a condition, `flag(…)`, and
+a `{name}` placeholder in a line players read: *"You owe me {debt} coins"* reads the variable
+`debt`; a placeholder reads the text variable of that name when there is one, else the number).
+One only ever set or only ever read is marked: mostly a name typed two ways. Open one for every
+place it stands, each a link; **Rename everywhere** follows it through definitions, maps, scripts
+and the placeholders in their texts, as one step.
 
 ### The events
 

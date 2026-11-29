@@ -17,8 +17,12 @@ pub enum PlayAsk {
     FromStart,
     /// The same start in the game's own window (the real runner).
     OwnWindow,
-    /// Open what was clicked in the game.
+    /// Open the definition of what was clicked in the game.
     Open(Pointed),
+    /// Show what was clicked in the game where it stands on its map (its map's tab, selected).
+    Place(Pointed),
+    /// Go to where a script error of the game is (the error as the game has it).
+    ScriptError(String),
     /// Keep the running game's state as the project's test setup; forget the setup.
     KeepSetup(Box<editor_core::testsetup::TestSetup>),
     ForgetSetup,
@@ -80,6 +84,27 @@ pub struct PlayView {
     held: Vec<(KeyCode, f32)>,
     /// Frames drawn so far (`RUSTPG2D_PERF` times the first ones).
     frames: u32,
+    /// The developer console's lines and the scripts' errors, as panels under the game; the
+    /// line being typed into the console; how many errors were there when last looked.
+    pub show_console: bool,
+    pub show_errors: bool,
+    console_input: String,
+    errors_seen: usize,
+    /// A line for the console once the game has run for a moment (*Run in the game* of a
+    /// script's function).
+    call: Option<(f32, String)>,
+    /// What an *Inspect* click hit, and where: a small menu offers its place and its definition.
+    inspected: Option<(Pointed, egui::Pos2, u64)>,
+}
+
+fn call_id() -> egui::Id {
+    egui::Id::unique("a line for the game's console")
+}
+
+/// Asks the Play tab's game (the one running now or the next one started) to run `line` in its
+/// developer console a moment after it starts: a script's function with its arguments.
+pub fn call_soon(ctx: &egui::Context, line: String) {
+    ctx.data_mut(|d| d.insert_temp(call_id(), Some(line)));
 }
 
 impl PlayView {
@@ -94,14 +119,40 @@ impl PlayView {
         if std::env::var_os("RUSTPG2D_PERF").is_some() {
             eprintln!("[perf] play-test: project read {:.0} ms, game made {:.0} ms", (t1 - t0).as_secs_f64() * 1000.0, t1.elapsed().as_secs_f64() * 1000.0);
         }
-        Ok(PlayView { game, screen, input, texture: None, renderer: None, paused: false, speed: 1.0, step_once: false, raise: None, raised: None, inspect: false, show_state: false, state_filter: String::new(), add: Default::default(), tapped: Vec::new(), held: Vec::new(), frames: 0 })
+        Ok(PlayView { game, screen, input, texture: None, renderer: None, paused: false, speed: 1.0, step_once: false, raise: None, raised: None, inspect: false, show_state: false, state_filter: String::new(), add: Default::default(), tapped: Vec::new(), held: Vec::new(), frames: 0, show_console: false, show_errors: false, console_input: String::new(), errors_seen: 0, call: None, inspected: None })
     }
 
     /// The game's own `status` line, and `playsize=WxH` (the size in points the game lays out
     /// in: the Play tab's, or larger when the tab is smaller than [`MIN_SCREEN`]).
     pub fn status(&self) -> String {
         let (w, h) = self.screen.logical_size();
-        format!("{} playsize={w:.0}x{h:.0}", self.game.status())
+        let inspected = self.inspected.as_ref().map_or("-".to_string(), |(p, ..)| format!("{}#{}", p.def, p.uid));
+        format!("{} consolelines={} scripterrors={} inspected={inspected} playsize={w:.0}x{h:.0}", self.game.status(), self.game.console_lines().len(), self.game.script_errors().len())
+    }
+
+    /// Runs a line in the game's developer console now (as typed into the Console panel):
+    /// `greet()`, `give potion 2`. The panel shows what came back.
+    pub fn run_line(&mut self, line: &str) {
+        self.game.console_command(line);
+        self.show_console = true;
+    }
+
+    /// The console's last `n` lines (the script's `playconsole`).
+    pub fn console_tail(&self, n: usize) -> Vec<String> {
+        let lines = self.game.console_lines();
+        lines[lines.len().saturating_sub(n)..].to_vec()
+    }
+
+    /// The scripts' errors in the running game.
+    pub fn script_errors(&self) -> Vec<String> {
+        self.game.script_errors()
+    }
+
+    /// What an *Inspect* click asked: `place` (its place on its map) or its definition, as the
+    /// little menu's buttons do (the script's `playinspect place|definition`).
+    pub fn answer_inspected(&mut self, place: bool) -> Option<PlayAsk> {
+        let (p, ..) = self.inspected.take()?;
+        Some(if place && p.uid != 0 { PlayAsk::Place(p) } else { PlayAsk::Open(p) })
     }
 
     /// A key press for the game from outside (the script).
@@ -163,8 +214,105 @@ impl PlayView {
         if self.show_state {
             egui::Panel::right("play state").default_size(300.0).resizable(true).show(ui, |ui| self.state_panel(ui, setup, &mut asks));
         }
-        self.game_view(ui, rs, &mut asks);
+        // New script errors show their panel.
+        let errors = self.game.script_errors();
+        if errors.len() > self.errors_seen {
+            self.show_errors = true;
+        }
+        self.errors_seen = errors.len();
+        if self.show_console || self.show_errors {
+            egui::Panel::bottom("play console").default_size(170.0).resizable(true).show(ui, |ui| self.console_panels(ui, &errors, &mut asks));
+        }
+        // A script's function to run (*Run in the game*): once the game has settled.
+        if let Some(line) = ui.ctx().data_mut(|d| d.remove_temp::<Option<String>>(call_id())).flatten() {
+            // (Long enough for the game to have read a script saved just before.)
+            self.call = Some((0.8, line));
+        }
+        self.game_view(ui, rs);
+        self.inspected_menu(ui.ctx(), &mut asks);
         asks
+    }
+
+    /// Under the game: the developer console (its lines and a line to type) and the scripts'
+    /// errors, each a link to its place in the script.
+    fn console_panels(&mut self, ui: &mut egui::Ui, errors: &[String], asks: &mut Vec<PlayAsk>) {
+        let both = self.show_console && self.show_errors;
+        let console = |ui: &mut egui::Ui, this: &mut PlayView| {
+            ui.horizontal(|ui| {
+                ui.strong("Console");
+                ui.weak("help lists what it takes; anything else runs as Rhai with the project's functions");
+            });
+            let lines = this.game.console_lines();
+            egui::ScrollArea::vertical().id_salt("console lines").stick_to_bottom(true).auto_shrink([false, false]).max_height((ui.available_height() - 30.0).max(40.0)).show(ui, |ui| {
+                for l in lines {
+                    let text = egui::RichText::new(l.as_str()).monospace();
+                    let text = if l.starts_with("error") || l.starts_with("script error") { text.color(ui.visuals().error_fg_color) } else if l.starts_with("> ") { text.weak() } else { text };
+                    ui.label(text);
+                }
+            });
+            ui.horizontal(|ui| {
+                let r = ui.add(egui::TextEdit::singleline(&mut this.console_input).hint_text("a line for the console, e.g. give potion 2").desired_width((ui.available_width() - 50.0).max(80.0)).font(egui::TextStyle::Monospace));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A line for the console"));
+                let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if (ui.button("Run").clicked() || enter) && !this.console_input.trim().is_empty() {
+                    let line = std::mem::take(&mut this.console_input);
+                    this.game.console_command(&line);
+                    r.request_focus();
+                }
+            });
+        };
+        let errors_ui = |ui: &mut egui::Ui, asks: &mut Vec<PlayAsk>| {
+            ui.strong(format!("Script errors ({})", errors.len()));
+            if errors.is_empty() {
+                ui.weak("None. What goes wrong while the game runs its scripts is listed here, each a link to its line.");
+            }
+            egui::ScrollArea::vertical().id_salt("script errors").auto_shrink([false, false]).show(ui, |ui| {
+                for e in errors {
+                    let first = e.lines().next().unwrap_or("");
+                    let r = ui.add(egui::Label::new(egui::RichText::new(first).color(ui.visuals().error_fg_color)).truncate().sense(egui::Sense::click())).on_hover_text(format!("{e}\n\nClick: the script at its line"));
+                    if r.clicked() {
+                        asks.push(PlayAsk::ScriptError(e.clone()));
+                    }
+                }
+            });
+        };
+        if both {
+            ui.columns(2, |cols| {
+                console(&mut cols[0], self);
+                errors_ui(&mut cols[1], asks);
+            });
+        } else if self.show_console {
+            console(ui, self);
+        } else {
+            errors_ui(ui, asks);
+        }
+    }
+
+    /// The little menu an *Inspect* click opens at the pointer: the thing's place on its map, or
+    /// its definition.
+    fn inspected_menu(&mut self, ctx: &egui::Context, asks: &mut Vec<PlayAsk>) {
+        let Some((p, at, opened)) = self.inspected.clone() else { return };
+        let what = if p.name.is_empty() { p.def.clone() } else { format!("{} ({})", p.name, p.def) };
+        let mut done = None;
+        let r = egui::Area::new(egui::Id::unique("inspected in the game")).order(egui::Order::Foreground).fixed_pos(at).show(ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.strong(what.as_str());
+                let place = ui.add_enabled(p.uid != 0, egui::Button::new(format!("Its place on {}", p.map))).on_hover_text("Its map's tab, with it selected").on_disabled_hover_text("It came in play (a spawned one): it has no place on the map");
+                if place.clicked() {
+                    done = Some(true);
+                }
+                if ui.button("Its definition").on_hover_text("The definition it is made from, in its tab").clicked() {
+                    done = Some(false);
+                }
+            });
+        });
+        if let Some(place) = done {
+            if let Some(a) = self.answer_inspected(place) {
+                asks.push(a);
+            }
+        } else if r.response.clicked_elsewhere() && ctx.cumulative_pass_nr() > opened {
+            self.inspected = None;
+        }
     }
 
     fn bar(&mut self, ui: &mut egui::Ui, asks: &mut Vec<PlayAsk>) {
@@ -197,8 +345,13 @@ impl PlayView {
                 }
             }
             ui.separator();
-            ui.toggle_value(&mut self.inspect, "Inspect").on_hover_text("A click on a character, a prop or an item opens what it is instead of playing (Alt+click does it at any time)");
+            ui.toggle_value(&mut self.inspect, "Inspect").on_hover_text("A click on a character, a prop or an item shows its place on its map or its definition, instead of playing (Alt+click does it at any time)");
             ui.toggle_value(&mut self.show_state, "State").on_hover_text("Flags, variables, quests, the party and the bag of the running game: seen and changed");
+            ui.toggle_value(&mut self.show_console, "Console").on_hover_text("The game's developer console under it: what scripts print, and lines to run (give potion 2, greet())");
+            let errors = self.errors_seen;
+            let label = if errors == 0 { "Script errors".to_string() } else { format!("Script errors ({errors})") };
+            let label = if errors == 0 { egui::RichText::new(label) } else { egui::RichText::new(label).color(ui.visuals().error_fg_color) };
+            ui.toggle_value(&mut self.show_errors, label).on_hover_text("What went wrong in the scripts while the game ran: a click on one goes to its line");
             ui.separator();
             if ui.button("Test setup…").on_hover_text("What a test-play starts with: the hero's level, class and bag, flags, variables, quests, the hour, the party").clicked() {
                 asks.push(PlayAsk::EditSetup);
@@ -325,7 +478,7 @@ impl PlayView {
     }
 
     /// Runs a frame of the game at the panel's size and shows it.
-    fn game_view(&mut self, ui: &mut egui::Ui, rs: &eframe::egui_wgpu::RenderState, asks: &mut Vec<PlayAsk>) {
+    fn game_view(&mut self, ui: &mut egui::Ui, rs: &eframe::egui_wgpu::RenderState) {
         let rect = ui.available_rect_before_wrap();
         let response = ui.allocate_rect(rect, egui::Sense::click());
         let ppp = ui.ctx().pixels_per_point();
@@ -401,6 +554,17 @@ impl PlayView {
                 println!("[try] {}", self.raised.as_deref().unwrap_or_default());
             }
         }
+        // A script's function to run (*Run in the game*), the same way: in the console.
+        if let Some((left, line)) = self.call.take() {
+            let left = left - if self.paused { 0.0 } else { real.min(0.1) };
+            if left > 0.0 {
+                self.call = Some((left, line));
+            } else {
+                self.run_line(&line);
+                self.raised = Some(format!("Ran in the game: {line} (what came back is in the Console)"));
+                println!("[call] {line}");
+            }
+        }
         let game = &mut self.game;
         let plain = !self.paused && self.speed == 1.0;
         for _ in 0..if plain { 0 } else { steps } {
@@ -457,12 +621,16 @@ impl PlayView {
         if self.paused {
             ui.painter().text(rect.left_top() + egui::vec2(10.0, 8.0), egui::Align2::LEFT_TOP, "Paused", egui::FontId::proportional(14.0), egui::Color32::from_rgb(255, 220, 120));
         }
-        // What a click would open, said at the pointer.
+        // What a click would show, said at the pointer; clicked, a little menu offers its place
+        // on its map and its definition.
         if let Some(p) = pointed {
             let what = if p.name.is_empty() { p.def.clone() } else { format!("{} ({})", p.name, p.def) };
-            response.clone().on_hover_text_at_pointer(format!("{what}: click to open what it is"));
+            if self.inspected.is_none() {
+                response.clone().on_hover_text_at_pointer(format!("{what}: click for its place on the map or its definition"));
+            }
             if clicked {
-                asks.push(PlayAsk::Open(p));
+                let at = ui.input(|i| i.pointer.interact_pos()).unwrap_or(rect.center()) + egui::vec2(8.0, 8.0);
+                self.inspected = Some((p, at, ui.ctx().cumulative_pass_nr()));
             }
         }
     }

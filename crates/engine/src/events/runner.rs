@@ -119,6 +119,8 @@ impl ActionRunner {
                     self.waiting = Waiting::Timer(*seconds);
                     return;
                 }
+                // Switched off: skipped, as if it weren't there.
+                Action::Off { .. } => {}
                 Action::If { conditions, then, otherwise } => {
                     let met = conditions_met(host, conditions, &ctx);
                     let branch = if met { then } else { otherwise };
@@ -285,6 +287,22 @@ mod tests {
         r.update(&mut host, 0.016);
         assert!(!r.busy());
         assert_eq!(host.world.item_count("key"), 1);
+    }
+
+    #[test]
+    fn a_switched_off_action_is_skipped_and_read_back_from_its_file() {
+        let mut host = Host::default();
+        let mut r = ActionRunner::default();
+        let off = Action::Off { action: Box::new(Action::SetFlag { name: "skipped".into(), value: true }) };
+        r.push(&[Action::SetFlag { name: "before".into(), value: true }, off.clone(), Action::SetFlag { name: "after".into(), value: true }], &ActionCtx::default());
+        r.update(&mut host, 0.0);
+        assert!(host.world.flag("before") && host.world.flag("after") && !host.world.flag("skipped"));
+        // As a map's RON and a definition's: the action inside it kept as it was; renames reach it.
+        let ron = ron::to_string(&off).unwrap();
+        assert_eq!(ron::from_str::<Action>(&ron).unwrap(), off);
+        let mut named = Vec::new();
+        off.walk(&mut |a| named.push(a.label()));
+        assert_eq!(named, ["Switched off", "Set flag"]);
     }
 
     #[test]

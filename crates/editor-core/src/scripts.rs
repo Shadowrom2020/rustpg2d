@@ -482,6 +482,37 @@ impl Workspace {
         out.sort_by_key(|i| i.span.0);
         out
     }
+
+    /// Where a script error of the running game is (`Game::script_errors`): the script file and
+    /// the char its line starts at, as *Go there* opens it. `None`: it names no place.
+    pub fn script_error_place(&self, error: &str) -> Option<(PathBuf, usize)> {
+        let files: Vec<(PathBuf, String)> = self.project.script_files().into_iter().filter_map(|f| std::fs::read_to_string(&f).ok().map(|src| (f, src))).collect();
+        let (file, line) = error_place(error, &files)?;
+        let src = &files.iter().find(|(f, _)| *f == file)?.1;
+        let start: usize = src.split_inclusive('\n').take(line.saturating_sub(1)).map(|l| l.chars().count()).sum();
+        Some((file, start))
+    }
+}
+
+/// Where an error of the game's scripts is, among `files` (path and text): the file and the
+/// line (1-based). A file that didn't compile is named first (`main.rhai: Syntax error … (line
+/// 4, position 2)`); an error while running names the function (`calling greet(): …`, or
+/// deeper `… in call to function 'helper'`), whose file is the one that defines it, and the
+/// first line Rhai gives is in that function's file.
+pub fn error_place(error: &str, files: &[(PathBuf, String)]) -> Option<(PathBuf, usize)> {
+    // (The first line Rhai names is where it went wrong; later ones are where it was called from.)
+    let line = error.find("(line ").and_then(|i| error[i + 6..].chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok()).unwrap_or(1);
+    let named = |name: &str| files.iter().find(|(f, _)| f.file_name().is_some_and(|n| n == name)).map(|(f, _)| f.clone());
+    if let Some(file) = error.split_once(".rhai: ").and_then(|(head, _)| named(&format!("{}.rhai", head.trim()))) {
+        return Some((file, line));
+    }
+    let function = error
+        .split_once("in call to function '")
+        .and_then(|(_, rest)| rest.split_once('\''))
+        .map(|(f, _)| f.to_string())
+        .or_else(|| error.strip_prefix("calling ").and_then(|rest| rest.split_once("()")).map(|(f, _)| f.trim().to_string()))?;
+    let file = files.iter().find(|(_, src)| defined_functions(src).contains(&function)).map(|(f, _)| f.clone())?;
+    Some((file, line))
 }
 
 /// The byte char `ci` of `text` starts at.
@@ -516,6 +547,32 @@ fn accept(text: &mut String, comp: &Completion, cand: &Cand, place_is_str: bool)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_script_error_of_the_game_leads_to_its_file_and_line() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-script-errors-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("main.rhai"), "fn greet() {\n    let a = 1;\n    helper();\n}\n\nfn plain() {\n    no_such_thing();\n}\n").unwrap();
+        std::fs::write(dir.join("util.rhai"), "fn helper() {\n\n    let b = nope;\n}\n").unwrap();
+        std::fs::write(dir.join("broken.rhai"), "fn ok() {}\n\nfn x( {\n").unwrap();
+        // The errors as the game has them: a file that doesn't compile, a call that fails deeper
+        // down, one that fails in the function called.
+        let mut host = rustpg2d_engine::script::ScriptHost::new();
+        host.load_dir(&dir);
+        let mut world = rustpg2d_engine::state::WorldState::default();
+        host.call(&mut world, "greet", None);
+        host.call(&mut world, "plain", None);
+        assert_eq!(host.errors.len(), 3, "{:?}", host.errors);
+        let files: Vec<(PathBuf, String)> = ["main.rhai", "util.rhai", "broken.rhai"].iter().map(|f| (dir.join(f), std::fs::read_to_string(dir.join(f)).unwrap())).collect();
+        let place = |e: &str| error_place(e, &files).map(|(f, line)| (f.file_name().unwrap().to_string_lossy().to_string(), line));
+        let at = |part: &str| host.errors.iter().find(|e| e.contains(part)).unwrap_or_else(|| panic!("{part}: {:?}", host.errors)).clone();
+        assert_eq!(place(&at("broken.rhai")), Some(("broken.rhai".into(), 3)));
+        assert_eq!(place(&at("greet")), Some(("util.rhai".into(), 3)), "{}", at("greet"));
+        assert_eq!(place(&at("plain")), Some(("main.rhai".into(), 7)), "{}", at("plain"));
+        assert_eq!(place("something else entirely"), None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn context_at_cursor() {

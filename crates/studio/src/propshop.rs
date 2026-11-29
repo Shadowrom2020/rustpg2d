@@ -585,7 +585,7 @@ impl PropStage {
             scene.draw_objects(&map, look.visible(), false, WHITE, false, &crate::scene::Hide::default());
             if dark {
                 if let Some(ambient) = render::lighting::ambient(MapLighting { mode: LightMode::Dark, darkness: 0.85 }, 0.0) {
-                    light_pass.get_or_insert_with(LightPass::new).draw(&cam, ambient, &scene.lights(&map), ts, get_time());
+                    light_pass.get_or_insert_with(LightPass::new).draw(&cam, ambient, &scene.lights(&map, &Default::default()), ts, get_time());
                     set_camera(&cam);
                 }
             }

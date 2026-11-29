@@ -18,7 +18,7 @@ three parts side by side:
   **description**, its **parameters** (values the caller passes in) and its **result** (*Returns*:
   what it gives back, if anything).
 - **In the middle:** the canvas with the nodes. Drag the background to move around and use
-  Ctrl+wheel to zoom.
+  Ctrl+wheel to zoom; **Fit all** above it (or Home) shows every node.
 - **On the right:** what the selected node does (with *Group into a function*, *Copy* and
   *Delete* for what is selected), the script's **problems**, and the **Rhai** it turns into
   (*Copy the code* puts it on the clipboard).
@@ -54,7 +54,9 @@ text. Inputs that name something (an item, a sound, a map, a quest, a characterâ
 project's ids as you type, like the script editor does.
 
 **Moving and deleting.** Drag a node by its title. Ctrl+click selects more nodes, and dragging one
-of them moves them all. Delete removes the selected nodes and their links (*Start* stays).
+of them moves them all. **Shift+drag** on the background draws a box: the nodes it touches are
+selected (with Ctrl as well: added to those selected). Delete removes the selected nodes and their
+links (*Start* stays).
 
 **Copy and paste.** Ctrl+C copies the selected nodes with the links between them, Ctrl+V pastes
 them at the mouse (also into another visual script), Ctrl+D duplicates them.

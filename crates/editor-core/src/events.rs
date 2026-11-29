@@ -32,6 +32,19 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ("Magic", "LearnSpell TeachSpell CastSpell"),
 ];
 
+/// The action inside a switched-off one (`{"Off": {"action": …}}`), if `a` is switched off.
+pub fn switched_off(a: &Value) -> Option<&Value> {
+    a.pointer("/Off/action")
+}
+
+/// An action switched off (kept, skipped by the game) or on again (the action as it was).
+pub fn toggle_off(a: &Value) -> Value {
+    match switched_off(a) {
+        Some(inner) => inner.clone(),
+        None => serde_json::json!({"Off": {"action": a}}),
+    }
+}
+
 /// The group action `variant` is offered in ("" = in none: a new one the table doesn't know).
 pub fn action_group(variant: &str) -> &'static str {
     ACTION_GROUPS.iter().find(|(_, names)| names.split(' ').any(|n| n == variant)).map_or("", |(g, _)| g)
@@ -380,6 +393,10 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
 
 /// An action in one line: "elder: "Welcome, traveller."", "Give 2 x Healing Potion".
 pub fn action_summary(a: &Value, names: Names) -> String {
+    // A switched-off action: what it would do, marked.
+    if let Some(inner) = switched_off(a) {
+        return format!("(off) {}", action_summary(inner, names));
+    }
     // (A line that starts with whom it is about starts with a capital like the others.)
     let line = action_line(a, names);
     match line.strip_prefix("it ").map(|rest| format!("It {rest}")) {

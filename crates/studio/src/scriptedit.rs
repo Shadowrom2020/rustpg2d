@@ -91,6 +91,24 @@ pub enum Ask {
     /// Show this script at this char, with the find bar looking for this text (a hit of
     /// *In all scripts* in another file).
     Found(PathBuf, usize, String),
+    /// *Run in the game*: this line (`greet("Ann", 3)`) in the Play tab's game's console.
+    Run(String),
+}
+
+/// *Run in the game* of a function with parameters: the window asking for their values.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RunAsk {
+    pub function: String,
+    pub params: Vec<String>,
+    /// What is typed for each, as Rhai (`3`, `"Ann"`, `true`).
+    pub values: Vec<String>,
+}
+
+impl RunAsk {
+    /// The line the console runs.
+    pub fn line(&self) -> String {
+        format!("{}({})", self.function, self.values.iter().map(|v| if v.trim().is_empty() { "()" } else { v.trim() }).collect::<Vec<_>>().join(", "))
+    }
 }
 
 pub struct ScriptTab {
@@ -126,12 +144,14 @@ pub struct ScriptTab {
     on_disk: Option<String>,
     /// The find bar, while it is open.
     find: Option<Find>,
+    /// *Run in the game* asking for the values of a function's parameters.
+    pub run_ask: Option<RunAsk>,
 }
 
 impl ScriptTab {
     pub fn open(path: PathBuf) -> ScriptTab {
         let text = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
-        ScriptTab { path, saved: text.clone(), text, comp: None, set_cursor: None, select: None, cursor: 0, scroll_to: None, keep_cursor: false, offset: None, issues_shown: false, issues: Vec::new(), checked: None, changed_at: Some(0.0), signatures: Vec::new(), functions: Vec::new(), looked: 0.0, on_disk: None, find: None }
+        ScriptTab { path, saved: text.clone(), text, comp: None, set_cursor: None, select: None, cursor: 0, scroll_to: None, keep_cursor: false, offset: None, issues_shown: false, issues: Vec::new(), checked: None, changed_at: Some(0.0), signatures: Vec::new(), functions: Vec::new(), looked: 0.0, on_disk: None, find: None, run_ask: None }
     }
 
     pub fn name(&self) -> String {
@@ -407,6 +427,50 @@ impl ScriptTab {
     }
 
     /// The tab. Returns what it asks of the window.
+    /// *Run in the game* of `asked`: the script saved first (the running game reads it again),
+    /// then the call asked of the window.
+    fn run_now(&mut self, ws: &mut Workspace, asked: &RunAsk) -> Option<Ask> {
+        if self.dirty() {
+            if let Err(e) = self.save(ws) {
+                ws.set_status(format!("Not run: the script couldn't be saved ({e})"));
+                return None;
+            }
+        }
+        ws.set_status(format!("Running {} in the game", asked.line()));
+        Some(Ask::Run(asked.line()))
+    }
+
+    /// The window asking for a function's parameters. Returns them once *Run* is clicked.
+    fn run_window(&mut self, ctx: &egui::Context) -> Option<RunAsk> {
+        let a = self.run_ask.as_mut()?;
+        let (mut go, mut open, mut cancel) = (false, true, false);
+        egui::Window::new(format!("Run {}() in the game", a.function)).id(egui::Id::unique(("run in the game", &self.path))).collapsible(false).resizable(false).open(&mut open).show(ctx, |ui| {
+            ui.weak("Each value as a script writes it: 3, \"Ann\", true");
+            egui::Grid::new("run params").num_columns(2).show(ui, |ui| {
+                for (p, v) in a.params.iter().zip(a.values.iter_mut()) {
+                    let l = ui.label(p.as_str());
+                    let r = ui.add(egui::TextEdit::singleline(v).desired_width(180.0).font(egui::TextStyle::Monospace)).labelled_by(l.id);
+                    go |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    ui.end_row();
+                }
+            });
+            ui.monospace(a.line());
+            ui.horizontal(|ui| {
+                go |= ui.button("Run").clicked();
+                if ui.button("Cancel").clicked() {
+                    cancel = true;
+                }
+            });
+        });
+        if !open || cancel {
+            self.run_ask = None;
+        }
+        if go {
+            return self.run_ask.take();
+        }
+        None
+    }
+
     pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) -> Option<Ask> {
         let now = ui.input(|i| i.time);
         self.look_at_file(now);
@@ -543,17 +607,38 @@ impl ScriptTab {
 
         // The outline: the file's functions.
         let outline: Vec<(String, usize)> = rustpg2d_engine::script_refs::functions(&self.text).into_iter().filter_map(|f| self.text.find(&format!("fn {}", f.name)).map(|b| (f.name, self.text[..b].chars().count()))).collect();
+        let mut run: Option<String> = None;
         egui::Panel::left(egui::Id::unique(("script outline", &self.path))).default_size(170.0).resizable(true).show(ui, |ui| {
             ui.weak(editor_core::words::count_of(outline.len(), "function"));
             egui::ScrollArea::vertical().id_salt("outline").auto_shrink([false, false]).show(ui, |ui| {
                 for (name, at) in &outline {
-                    if ui.add(egui::Button::selectable(false, format!("{name}()")).truncate()).clicked() {
+                    let r = ui.add(egui::Button::selectable(false, format!("{name}()")).truncate()).on_hover_text("Click: go there. Right-click: run it in the game");
+                    if r.clicked() {
                         self.set_cursor = Some(*at);
                         self.scroll_to = Some(*at);
                     }
+                    r.context_menu(|ui| {
+                        if ui.button("Run in the game…").on_hover_text("Saves the script and calls the function in the Play tab's game (started when none runs); what comes back shows in its Console").clicked() {
+                            run = Some(name.clone());
+                            ui.close();
+                        }
+                    });
                 }
             });
         });
+        // *Run in the game*: at once without parameters, else their values are asked for.
+        if let Some(name) = run {
+            let params = editor_core::scripts::defined_signatures(&self.text).into_iter().find(|(f, _)| *f == name).map(|(_, p)| p).unwrap_or_default();
+            let asked = RunAsk { function: name, values: vec![String::new(); params.len()], params };
+            if asked.params.is_empty() {
+                ask = self.run_now(ws, &asked);
+            } else {
+                self.run_ask = Some(asked);
+            }
+        }
+        if let Some(a) = self.run_window(ui.ctx()) {
+            ask = self.run_now(ws, &a);
+        }
         // What is wrong, under the text: a click goes to the line.
         if !self.issues.is_empty() {
             egui::Panel::bottom(egui::Id::unique(("script issues", &self.path))).default_size(86.0).resizable(true).show(ui, |ui| {
@@ -776,6 +861,7 @@ mod ui_tests {
         Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_ui_state(
             |ui, s: &mut State| match s.tab.show(ui, &mut s.ws) {
                 Some(Ask::Function(f)) => s.asked.push(f),
+                Some(Ask::Run(line)) => s.asked.push(format!("run {line}")),
                 Some(Ask::Found(path, at, query)) => s.asked.push(format!("{}:{at}:{query}", path.file_name().unwrap().to_string_lossy())),
                 None => {}
             },
@@ -817,6 +903,40 @@ mod ui_tests {
         h.state_mut().tab.changed_at = Some(-1.0);
         h.run();
         assert!(h.state().tab.issues.iter().any(|i| i.line == 2 && !i.warning), "{:?}", h.state().tab.issues);
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_function_is_run_in_the_game_with_its_arguments_asked_for() {
+        let mut h = script("run", "fn hello() {\n    say(\"Hi\");\n}\n\nfn pay(who, amount) {\n    say(who + \" pays \" + amount);\n}\n");
+        h.run();
+        // Without parameters: at once.
+        h.get_by_label("hello()").click_secondary();
+        h.run();
+        h.get_by_label("Run in the game…").click();
+        h.run();
+        assert_eq!(h.state().asked, ["run hello()"]);
+        // With parameters: a window asks for their values (as a script writes them), the script
+        // changed meanwhile is saved first.
+        h.state_mut().tab.text.push_str("\n// changed\n");
+        h.get_by_label("pay()").click_secondary();
+        h.run();
+        h.get_by_label("Run in the game…").click();
+        h.run();
+        assert!(h.state().tab.run_ask.is_some());
+        let who = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "who");
+        who.focus();
+        who.type_text("\"Ann\"");
+        let amount = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "amount");
+        amount.focus();
+        amount.type_text("3");
+        h.run();
+        h.get_by_label("Run").click();
+        h.run();
+        assert_eq!(h.state().asked.last().unwrap(), "run pay(\"Ann\", 3)");
+        assert!(!h.state().tab.dirty(), "saved before running");
+        assert!(std::fs::read_to_string(&h.state().tab.path).unwrap().ends_with("// changed\n"));
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

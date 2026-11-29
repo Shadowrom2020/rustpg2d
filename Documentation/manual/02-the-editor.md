@@ -282,9 +282,14 @@ The game runs in the **Play** tab, drawn by the engine as players see it: **F5**
 title screen, **F6** on the map in front where its view looks; the map's right-click menu starts
 it on that tile. Everything is saved first (the game reads the project's files). Its bar:
 *Restart* (as it was started, from the title screen, on the start map), *Pause* and *Step*, the
-*Speed* (a quarter to four times), *Inspect* (a click on a character, prop or item opens it
-instead of playing; Alt+click does it any time), *State* (the running game's flags, variables,
-quests, party and bag, seen and changed), *Test setup…* and *Own window* (the same start in the
+*Speed* (a quarter to four times), *Inspect* (a click on a character, prop or item instead of
+playing opens a little menu: **Its place on** its map, the map's tab with it selected, or **Its
+definition**; something that came in play, a spawned monster, has only its definition; Alt+click
+does it any time), *State* (the running game's flags, variables, quests, party and bag, seen and
+changed), **Console** (the developer console under the game: its lines, and a line to type and
+**Run**), **Script errors** (what went wrong in the scripts while the game ran, red with their
+count, and shown by themselves when a new one comes; a click on one opens the script at its line),
+*Test setup…* and *Own window* (the same start in the
 game's own window, as players run it: for the last check). *Own window* refuses a game runner
 built from another engine version than the editor (a build from source whose game wasn't
 rebuilt): the message line says so, and `cargo build -p rustpg2d-game` mends it.
@@ -321,8 +326,13 @@ Play-tests run in developer mode:
 - **Scripts reload live**: saving a script in the editor reloads it in the running game within
   half a second. A script with an error keeps the previous version running and shows the error.
 - **F4 opens the developer console** (with the Play tab in front): give items, set flags and
-  variables, jump in time, teleport, call script functions and run any line of script. See
+  variables, jump in time, teleport, call script functions and run any line of script. The bar's
+  *Console* shows the same console as a panel under the game, with a line to type. See
   [Scripting › The developer console](08-scripting.md#trying-scripts-while-the-game-runs).
+- **Run in the game**: right-click a function in a script's outline. A function with parameters
+  asks for their values first (as a script writes them: `3`, `"Ann"`, `true`). The script is
+  saved, the call runs in the Play tab's game (started on the start map when none runs) and what
+  comes back shows in its *Console*.
 - **F3** shows the debug overlay (collision, zones, map edges, hitboxes).
 - *Play-tests start in* (the *Languages* page) starts them in another language.
 

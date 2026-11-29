@@ -41,6 +41,14 @@ restart), never in the map or the game, and no step of the history. The Outliner
 changed in the Inspector; AI agents work on everything, hidden or not. Editor scripts: `mapact
 hide|show|lock|unlock` for the selection.
 
+The Outliner's **Lights** group lists what gives light on the map: placed lamps, braziers and
+fires, characters carrying a light, and scenery that glows (by what it is, *Street Lamp x 12*).
+A light hidden by its eye (here or in its own group) gives no light in the view either, so the
+map at night shows what it looks like without it. The map's bar has **Layers**: the painted
+ground, scenery, and characters, objects and items, switched off and on (what is switched off is
+neither drawn nor clicked), and **Light and darkness** (the map at an hour, with its lights) and
+**Fog and weather**, the same switches as *Light* and *Weather* on the bar.
+
 ### Selecting and moving
 
 With the **Select** tool (V), click an object to select it and drag it to move it. Clicking again on

@@ -42,6 +42,7 @@ fn path_hash(path: &Path) -> u64 {
     std::hash::Hasher::finish(&h)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn forgotten(hash: u64) -> u64 {
     let map = FORGOTTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     map.as_ref().and_then(|m| m.get(&hash).copied()).unwrap_or(0)

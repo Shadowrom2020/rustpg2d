@@ -32,7 +32,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | Command | Does |
 |---|---|
 | `wait SECS` | Waits (dialog text types out over ~2.5 s; wait before reading it). |
-| `press KEY[+KEY]` | Presses keys for one frame: letters, `enter`, `escape`, `space`, `tab`, `up` `down` `left` `right`, `f1`…`f12`, `shift+g` (Shift held). `e` interacts / confirms (first press completes a dialog page's text, the second closes it), `escape` opens the pause menu, `c`/`i` the character window, `k` skills, `l` spells, `m` the map, `h` hides the HUD, `x` attacks, `f5` quick-saves, `f9` quick-loads, `q` swaps weapons. |
+| `press KEY[+KEY]` | Presses keys for one frame: letters, `enter`, `escape`, `space`, `tab`, `up` `down` `left` `right`, `f1`…`f12`, `shift+g` (Shift held). `e` interacts / confirms (first press completes a dialog page's text, the second closes it), `escape` opens the pause menu, `c`/`i` the character window, `k` skills, `l` spells, `m` the map, `h` hides the HUD, `x` attacks, `f5` quick-saves, `f9` quick-loads, `q` swaps weapons. While the screen fades (the start, a map change) a press waits until it is over (at most a second), like `pad`, `click`, `rclick`, `clickenemy` and `talkto`: the frozen world would ignore it. |
 | `hold KEY SECS` | Holds keys (movement: `hold right 0.5` walks about one tile per 0.2 s). |
 | `keydown KEY[+KEY]` / `keyup [KEY]` | Holds keys while the next commands run (`keydown f; wait 0.3; shot …; keyup`); `keyup` without a key lets go of all. |
 | `pad BUTTON[+BUTTON]` / `padhold BUTTON SECS` | Gamepad: `a b x y lb rb lt rt select start ls rs up down left right`. |
@@ -54,7 +54,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `drag X1 Y1 X2 Y2` / `wheel DY` | Mouse drag / wheel in screen pixels (the map screen). |
 | `console LINE` | A developer console line (the game runs with `--dev` in play-tests): `call FN`, `give ITEM N`, `take ITEM N`, `money CP`, `pay CP` (*Give money* / *Take money* in copper pieces), `charges ITEM N` (a magic item's charges left), `flag NAME on\|off`, `var NAME V`, `settime H`, `teleport MAP SPAWN`, `hp N`, `xp N`, `reload`, or any Rhai expression. |
 | `settime H` / `settime +H` | Sets the clock / lets H hours pass (days pass, props regrow). |
-| `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG2D_SEED=N`; automated runs start with seed 1), learn / cast a spell, call a script function. |
+| `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG2D_SEED=N`; automated runs start with seed 1, the web game's `?autoplay=` too), learn / cast a spell, call a script function. |
 | `crit always\|never\|chance` | The hits of the player's side in fights: always critical, never, or by the dice again. |
 | `attune ITEM` / `unattune ITEM` | The hero attunes to a magic item they carry (an hour passes; outside fights, at most three) / ends it; prints `[autoplay] attune ITEM: ok` or why not. *(0.31)* |
 | `use ITEM` / `equip ITEM` | Uses an item from the bag as a double-click does (a potion's effect, a wand's spell: its Cast window in a fight; gear is put on) / puts a worn or held item on (a ring into a free ring slot); prints `ok` or why not. *(0.31)* |

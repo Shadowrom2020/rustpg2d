@@ -355,15 +355,14 @@ impl Assets {
                 }
             }
             Pose::Lie => {
-                // `pos` is where the feet are; the head lies towards `facing`.
-                let (angle, head) = match facing {
-                    Facing::Up => (0.0, vec2(0.0, -1.0)),
-                    Facing::Left => (-std::f32::consts::FRAC_PI_2, vec2(-1.0, 0.0)),
-                    Facing::Right => (std::f32::consts::FRAC_PI_2, vec2(1.0, 0.0)),
-                    Facing::Down => (std::f32::consts::PI, vec2(0.0, 1.0)),
-                };
+                // `pos` is where the feet are; the head lies towards `facing`, a direction in the
+                // world: drawn (with the unturned upright camera) the way the screen shows it, along
+                // the bed. (Up taken as the screen's up drew the user upright: standing.)
+                let (head, angle) = lie_direction(facing);
                 if let Some(c) = cell(Facing::Down, Anim::Idle(0)) {
-                    self.models.draw_rotated(&c, pos + head * fh / 2.0, angle, size, WHITE);
+                    // (On the mattress, not on the floor under it: a little above the feet's spot.)
+                    let lift = vec2(0.0, MATTRESS * k);
+                    self.models.draw_rotated(&c, pos + head * fh / 2.0 - lift, angle, size, WHITE);
                     drawn = true;
                 }
             }
@@ -762,9 +761,35 @@ pub fn wrap_text(text: &str, font_size: u16, max_w: f32) -> Vec<String> {
     crate::runtime::text::wrap(text, font_size as f32, max_w)
 }
 
+/// How high (world pixels at 32 px tiles) someone lying in a bed is drawn above the floor.
+const MATTRESS: f32 = 10.0;
+
+/// Someone lying with the head towards `facing` (the world's direction), as the unturned upright
+/// camera draws them: the head's direction on the screen (normalized) and the turn of a standing
+/// pose that puts its head there (radians, clockwise).
+pub fn lie_direction(facing: crate::entity::Facing) -> (Vec2, f32) {
+    let (dx, dy) = facing.dir();
+    let head = iso::world_dir_to_screen(vec2(dx, dy));
+    // (Turning by a, the pose's up (0, −1) goes to (sin a, −cos a).)
+    (head, head.x.atan2(-head.y))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lying_follows_the_bed_in_every_facing() {
+        use crate::entity::Facing;
+        for f in [Facing::Up, Facing::Down, Facing::Left, Facing::Right] {
+            let (head, angle) = lie_direction(f);
+            // Never upright (a bed facing up drew its user standing): at least 45° from it.
+            assert!(angle.abs() > std::f32::consts::FRAC_PI_4 && angle.abs() < 3.0 * std::f32::consts::FRAC_PI_4, "{f:?}: {angle}");
+            let (dx, dy) = f.dir();
+            assert!((head - iso::project(vec2(dx, dy)).normalize()).length() < 1e-5, "{f:?}");
+            assert!((vec2(angle.sin(), -angle.cos()) - head).length() < 1e-5, "{f:?}");
+        }
+    }
 
     #[test]
     fn inset_keeps_samples_inside_the_frame() {

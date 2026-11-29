@@ -2646,6 +2646,12 @@ impl Game {
         !matches!(self.fade, Fade::None)
     }
 
+    /// The screen fades in or out (the start, a map change): the world is frozen and the keys
+    /// that walk or use something do nothing. Autoplay's key presses wait for it.
+    pub fn fading(&self) -> bool {
+        self.fade_active()
+    }
+
     fn interact(&mut self) {
         let front = self.facing_entity();
         // A found trap the hero stands in or beside: E disarms it.

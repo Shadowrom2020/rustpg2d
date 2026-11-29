@@ -344,6 +344,31 @@ struct Autoplay {
     levelups: Vec<String>,
     /// `minigame bite`: waiting for that moment (probe name, seconds left), then E.
     until: Option<(&'static str, f32)>,
+    /// The game's seconds a key press or click has waited for a fade ([`fade_holds`]).
+    fade_wait: f32,
+}
+
+/// The longest a press waits for a fade (game seconds): a fade takes a quarter of a second, one a
+/// menu holds up never ends.
+const FADE_PATIENCE: f32 = 1.0;
+
+/// Commands that press a key or click once: lost while the screen fades (the frozen world ignores
+/// them), so they wait for the fade.
+fn taps(cmd: &[String]) -> bool {
+    matches!(cmd.first().map(String::as_str), Some("press" | "pad" | "click" | "rclick" | "clickenemy" | "talkto"))
+}
+
+/// Whether a tap waits another frame: while the game `fading`, up to [`FADE_PATIENCE`] of its time
+/// (`dt` counted as the game counts it: at most a twentieth of a second a frame). The run starts
+/// with a fade-in whose first frames take long (loading), so `press e` or `wait 0.3; press e` at
+/// the start came while the world was still frozen and was lost.
+fn fade_holds(waited: &mut f32, fading: bool, dt: f32) -> bool {
+    if fading && *waited < FADE_PATIENCE {
+        *waited += dt.min(0.05);
+        return true;
+    }
+    *waited = 0.0;
+    false
 }
 
 impl Autoplay {
@@ -353,7 +378,7 @@ impl Autoplay {
             .map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>())
             .filter(|c| !c.is_empty())
             .collect();
-        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), held_pad: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None }
+        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), held_pad: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
     }
 
     /// Advances the script; returns false to quit.
@@ -408,6 +433,9 @@ impl Autoplay {
         }
         inject(&self.sticky, &[]);
         inject_pad(&[], &[]);
+        if self.cmds.front().is_some_and(|c| taps(c)) && fade_holds(&mut self.fade_wait, game.fading(), get_frame_time()) {
+            return true;
+        }
         while let Some(cmd) = self.cmds.pop_front() {
             let arg = |i: usize| cmd.get(i).map(String::as_str).unwrap_or("");
             let secs = |i: usize| arg(i).parse::<f32>().unwrap_or(0.5);
@@ -682,5 +710,27 @@ fn save_shot(path: &str) {
             Ok(png) => say!("[shot] {path} data:image/png;base64,{}", rustpg2d_engine::sys::base64(&png)),
             Err(e) => say!("[shot] {path} failed: {e}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_press_waits_for_the_fade() {
+        let mut waited = 0.0;
+        // The start's fade-in: the press waits while it lasts (a slow first frame counts as the
+        // game counts it, a twentieth of a second)…
+        assert!(fade_holds(&mut waited, true, 2.0));
+        assert!(fade_holds(&mut waited, true, 0.016));
+        // …and goes as soon as it is over.
+        assert!(!fade_holds(&mut waited, false, 0.016));
+        assert_eq!(waited, 0.0);
+        // A fade that never ends (a menu holds it up) keeps it waiting a second at most.
+        let frames = std::iter::repeat_with(|| fade_holds(&mut waited, true, 0.05)).take_while(|&w| w).count();
+        assert!((20..=21).contains(&frames), "{frames}");
+        assert!(taps(&["press".into(), "e".into()]) && taps(&["talkto".into(), "Mira".into()]));
+        assert!(!taps(&["wait".into(), "1".into()]) && !taps(&["hold".into(), "right".into()]));
     }
 }

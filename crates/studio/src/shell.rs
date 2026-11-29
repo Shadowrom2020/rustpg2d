@@ -1532,6 +1532,21 @@ impl Shell {
     }
 
     /// Where a search hit or a usage leads.
+    /// What the Play tab's game asked to be shown (an *Inspect* click's place or definition, a
+    /// script error's line), done at once: the script's words for them.
+    pub fn play_asked(&mut self, ask: crate::play::PlayAsk) {
+        use crate::play::PlayAsk;
+        match ask {
+            PlayAsk::Place(p) => self.go_to(&Target::Entity(p.map, p.uid)),
+            PlayAsk::Open(p) => self.show_tab(Tab::Def(editor_core::mapedit::kind_ref(p.kind), p.def)),
+            PlayAsk::ScriptError(e) => match self.ws.script_error_place(&e) {
+                Some((path, at)) => self.go_to(&Target::Script(path, at)),
+                None => self.ws.set_status(format!("That error names no place in the scripts: {}", e.lines().next().unwrap_or(""))),
+            },
+            _ => {}
+        }
+    }
+
     pub fn go_to(&mut self, target: &Target) {
         match target {
             Target::Map(m) | Target::MapTriggers(m) | Target::Entity(m, _) | Target::Zone(m, _) => {
@@ -2124,6 +2139,8 @@ impl Shell {
             let mut style = egui_dock::Style::from_egui(ui.style());
             style.buttons.close_all_tabs_disabled_color = egui::Color32::TRANSPARENT;
             DockArea::new(&mut self.dock).style(style).show_inside(ui, &mut viewer);
+            // (A line of talk being written, in the game's own dialog box where the sheet asked.)
+            crate::dialogpreview::paint(ui.ctx(), rs, &self.ws, self.play.is_some());
         }
         for ask in asks {
             match ask {
@@ -3134,6 +3151,14 @@ impl Viewer<'_> {
                         // What was clicked in the game: its place on its map when it is placed
                         // there, else (spawned in play) what it is.
                         PlayAsk::Open(p) => Ask::Open(Tab::Def(editor_core::mapedit::kind_ref(p.kind), p.def)),
+                        PlayAsk::Place(p) => Ask::GoTo(Target::Entity(p.map, p.uid)),
+                        PlayAsk::ScriptError(e) => match self.ws.script_error_place(&e) {
+                            Some((path, at)) => Ask::GoTo(Target::Script(path, at)),
+                            None => {
+                                self.ws.set_status(format!("That error names no place in the scripts: {}", e.lines().next().unwrap_or("")));
+                                continue;
+                            }
+                        },
                         PlayAsk::KeepSetup(setup) => {
                             self.ws.set_status(format!("The test setup: {}", setup.summary()));
                             self.ws.set_test_setup(*setup);
@@ -4216,6 +4241,12 @@ impl Viewer<'_> {
         };
         let tab = self.scripts.entry(file.to_string()).or_insert_with(|| crate::scriptedit::ScriptTab::open(path));
         let asked = tab.show(ui, self.ws);
+        // *Run in the game*: in the Play tab's game, started from the start map when none runs
+        // (the script saved first, as playing does).
+        if let Some(crate::scriptedit::Ask::Run(line)) = &asked {
+            crate::play::call_soon(ui.ctx(), line.clone());
+            self.asks.push(if self.play.is_some() { Ask::Open(Tab::Play) } else { Ask::Play(PlayFrom::Start) });
+        }
         // A hit of *In all scripts* in another file: its tab, at the hit, looking for the same.
         if let Some(crate::scriptedit::Ask::Found(path, at, query)) = &asked {
             let n = path.file_name().unwrap_or_default().to_string_lossy().to_string();

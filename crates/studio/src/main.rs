@@ -36,6 +36,7 @@ mod bulkbar;
 mod charshop;
 mod cleanupwin;
 mod defwin;
+mod dialogpreview;
 mod mapview;
 mod modelshop;
 mod namespage;
@@ -172,6 +173,7 @@ impl Studio {
                     println!("[mapview] {map}");
                 }
                 println!("[names] {}", self.shell.names.status());
+                println!("[dialog] {}", dialogpreview::status());
                 println!("[publish] {}", self.shell.publish.status());
                 let script = self.shell.script_status();
                 if !script.is_empty() {
@@ -614,8 +616,31 @@ impl Studio {
                     "playflag" => p.set_flag(arg(1), arg(2) != "off"),
                     "playvar" => p.set_var(arg(1), arg(2).parse().unwrap_or(0)),
                     "playstate" => p.show_state = arg(1) != "off",
+                    // (`playinspect place|definition`: the menu an Inspect click opened, answered.)
+                    _ if matches!(arg(1), "place" | "definition") => match p.answer_inspected(arg(1) == "place") {
+                        Some(a) => self.shell.play_asked(a),
+                        None => println!("[script] nothing was clicked with Inspect"),
+                    },
                     _ => p.inspect = arg(1) != "off",
                 },
+                None => println!("[script] no game is running"),
+            },
+            // The Play tab's Console: `playconsole` prints its last lines, `playconsole LINE…`
+            // runs a line in it (`playconsole give potion 2`), `playconsole on|off` shows it.
+            // `playerrors` prints the scripts' errors, `playerrors K` goes to the K-th (from 1).
+            "playconsole" | "playerrors" => match self.shell.play.as_mut() {
+                Some(p) if arg(0) == "playconsole" => match arg(1) {
+                    "" => p.console_tail(12).iter().for_each(|l| println!("[console] {l}")),
+                    "on" | "off" if cmd.len() == 2 => p.show_console = arg(1) == "on",
+                    _ => p.run_line(&cmd[1..].join(" ")),
+                },
+                Some(p) => {
+                    let errors = p.script_errors();
+                    match arg(1).parse::<usize>() {
+                        Ok(k) if k >= 1 && k <= errors.len() => self.shell.play_asked(crate::play::PlayAsk::ScriptError(errors[k - 1].clone())),
+                        _ => errors.iter().enumerate().for_each(|(k, e)| println!("[scripterror] {}: {}", k + 1, e.replace('\n', " | "))),
+                    }
+                }
                 None => println!("[script] no game is running"),
             },
             // The window's own input, as a mouse and a keyboard would make it.

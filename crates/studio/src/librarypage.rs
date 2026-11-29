@@ -606,12 +606,12 @@ impl LibraryPage {
             }
         });
         ui.weak(format!("{} {}", kind.label(), d.asset.id));
-        // Large: a figure turns, a sound plays.
+        // Large: a figure turns, a sound plays (what has no picture shows none).
         let side = ui.available_width().clamp(120.0, 260.0);
-        let (rect, r) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::click_and_drag());
+        let (rect, r) = ui.allocate_exact_size(if crate::thumbs::has_pictures(kind) { egui::vec2(side, side) } else { egui::vec2(side, 0.0) }, egui::Sense::click_and_drag());
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("Large picture of {}", d.asset.name)));
         r.dnd_set_drag_payload(FromLibrary(kind, id.clone()));
-        if let Some(rs) = rs {
+        if let (Some(rs), true) = (rs, crate::thumbs::has_pictures(kind)) {
             ui.painter().rect_filled(rect, 4.0, ui.visuals().extreme_bg_color);
             let time = ui.input(|i| i.time) as f32;
             if let Some(t) = self.pictures(ws).and_then(|p| p.large(ws, rs, kind, &id, time)) {

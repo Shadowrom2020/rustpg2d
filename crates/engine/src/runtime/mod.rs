@@ -1144,6 +1144,10 @@ impl Game {
                 rt.loot = loot.clone();
             }
             rt.patrol = e.patrol.clone().map(patrol::Patrol::new);
+            // How it moves: the placed character's own (a wanderer kept still at its counter).
+            if let Some(b) = &e.behavior {
+                rt.behavior = b.clone();
+            }
             // Look and items: the placed NPC's own, then what changed in this game.
             if let Some(a) = &e.appearance {
                 // (Its own looks; the size stays the definition's.)
@@ -2641,11 +2645,27 @@ impl Game {
     }
 
     fn interact(&mut self) {
+        let front = self.facing_entity();
         // A found trap the hero stands in or beside: E disarms it.
-        if self.facing_entity().is_none() && self.try_disarm(None) {
+        if front.is_none() && self.try_disarm(None) {
             return;
         }
-        if let Some(i) = self.facing_entity() {
+        // Something to use right in front (a crate that does nothing gives way to who is near).
+        if let Some(i) = front.filter(|&i| !self.idle_prop(i)) {
+            self.interact_entity(i);
+            return;
+        }
+        // Else who has something to say within reach: in front first, then beside (what the hero
+        // stands in or fishes in comes before those beside).
+        let (talker, ahead) = self.talker_near().map_or((None, false), |(i, ahead)| (Some(i), ahead));
+        let here = self.zones_inside.iter().any(|&uid| self.loaded.map.zones.iter().any(|z| z.uid == uid && z.triggers.iter().any(|t| t.on.matches(&GameEvent::Interact))));
+        if let Some(i) = talker.filter(|_| ahead || (!here && self.fishing_target().is_none())) {
+            let d = self.loaded.entities[i].body.pos - self.player.pos;
+            self.player.facing = Facing::from_vec(d.x, d.y).unwrap_or(self.player.facing);
+            self.interact_entity(i);
+            return;
+        }
+        if let Some(i) = front {
             self.interact_entity(i);
             return;
         }
@@ -2653,6 +2673,64 @@ impl Game {
             self.fire(GameEvent::Interact, Source::Zone(uid));
         }
         self.try_fish();
+    }
+
+    /// A placed prop without a name that does nothing when used (a crate, a barrel).
+    fn idle_prop(&self, i: usize) -> bool {
+        let e = &self.loaded.entities[i];
+        e.kind == EntityKind::Prop && e.name.is_empty() && self.inert_prop(i)
+    }
+
+    /// Whether entity `i` has something to say when used: a character with an *Interact* event,
+    /// a shop or a part in a quest, a prop with an *Interact* event (a sign). Not companions
+    /// (always at the hero's side) nor who can't answer now.
+    fn talker(&self, i: usize) -> bool {
+        let e = &self.loaded.entities[i];
+        if !e.active || e.hidden || e.away || e.gone || e.companion.is_some() || e.knocked_out {
+            return false;
+        }
+        let interact = self.listens(i, |t| matches!(t, crate::events::TriggerOn::Interact));
+        match e.kind {
+            EntityKind::Character => {
+                let is_me = |who: &str| !who.is_empty() && (who == e.name || who == e.def);
+                let quests = || self.project.db.quests.iter().any(|q| is_me(&q.giver) || (0..q.steps.len() as u32).any(|s| q.talk_to(s).is_some_and(is_me)));
+                interact || (!e.hostile && (self.shop_spec(e.uid).is_some() || quests()))
+            }
+            EntityKind::Prop => interact && !self.counter_prop(i),
+            EntityKind::Item => false,
+        }
+    }
+
+    /// The nearest one with something to say ([`Self::talker`]) on a tile next to the hero's
+    /// (diagonals too) with nothing between them that stops a look (a wall, a corner of two):
+    /// those in front first, then those beside; never behind the hero. True = in front.
+    fn talker_near(&self) -> Option<(usize, bool)> {
+        let ts = self.ts();
+        let at = self.player_tile();
+        let (fx, fy) = self.player.facing.dir();
+        let (fx, fy) = (fx.round() as i32, fy.round() as i32);
+        let centre = |t: (i32, i32)| vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts);
+        // (A look from tile to tile: nothing tall on the way, and no diagonal squeezed between two.)
+        let clear = |to: (i32, i32)| {
+            let mut prev = at;
+            crate::grid::line_tiles(centre(at), centre(to), ts).all(|t| {
+                let squeezed = t.0 != prev.0 && t.1 != prev.1 && self.blocks_shot(t.0, prev.1) && self.blocks_shot(prev.0, t.1);
+                let ok = !squeezed && (t == to || !self.blocks_shot(t.0, t.1));
+                prev = t;
+                ok
+            })
+        };
+        (0..self.loaded.entities.len())
+            .filter(|&i| self.talker(i))
+            .filter_map(|i| {
+                // Its tile nearest to the hero's (a notice board is wide).
+                let t = self.entity_tiles(i).into_iter().min_by_key(|t| (t.0 - at.0).abs().max((t.1 - at.1).abs()) * 4 + (t.0 - at.0).abs() + (t.1 - at.1).abs())?;
+                let (dx, dy) = (t.0 - at.0, t.1 - at.1);
+                let along = dx * fx + dy * fy;
+                (dx.abs().max(dy.abs()) <= 1 && along >= 0 && clear(t)).then(|| (i, along > 0, self.loaded.entities[i].body.pos.distance_squared(self.player.pos)))
+            })
+            .min_by(|a, b| b.1.cmp(&a.1).then(a.2.total_cmp(&b.2)))
+            .map(|(i, ahead, _)| (i, ahead))
     }
 
     fn interact_entity(&mut self, i: usize) {
@@ -3045,7 +3123,7 @@ impl Game {
     pub fn status(&self) -> String {
         let p = self.player.pos / self.ts();
         format!(
-            "{} {} weather={} menu={} autosave={} cutscene={} ui_hidden={} photo={} window={} npcs={:?} fx={:?} worldmap={{{}}} skills={{{}}} {} {} ai={:?} bestiary={:?} dialog_log={} pad={:?} shake={} time={} light={:?} lights={} patrol={:?} schedule={:?} companions={:?} dropped={:?} player={:?} race={} factions={} hooks={} plugins={:?} creator={:?} quests={:?} achievements={:?} minigame={} image={} pose={} climbing={} gather={:?} props={:?} crops={:?} doors={:?} homes={:?} furniture={:?} activities={:?} day={} parallax={} ground={} lang={} fonts={:?} missing_glyphs={} skin={} menu_rows={:?} title_bg={} hud={:?} script_window={} pictures={:?} screen={} timers={:?} input={} texts={:?} routes={:?} common={:?} camera={} view={} {} scroll={} aim={} orders={} compwin={} shop={:?} crafting={:?} map={} tile=({},{}) hp={:?} vars={:?} equip={:?} enemies={} busy={} dialog={} dialog_text={:?} inv={:?} bag={}/{} flags={:?} music={:?} music_loop={} sounds={:?} foes={:?} device={:?} pad_style={} combat={} death_saves={:?} sneak={} battle={} music_fade={} music_effect={} captions={:?} emotes={:?} barks={:?} ambience={:?} friends={:?} markers={:?} offers={:?} {} anims={:?} held={:?} parts={:?} models={} rolls={} abilities={} prof={} profs={} sheet={} statblocks={:?} encounters={:?} class={} levelup={} rest={} resources={} class_fx={} money={} weapon={} armor={} attuned={} charges={} ammo={} knocked_out={} sight={} fall={} survival={:?} load={} senses={} bar={} search={} objects={:?} traps={:?} coating={} diseases={} monster_fx={} react={} {} areas={} detect={}",
+            "{} {} weather={} menu={} autosave={} cutscene={} ui_hidden={} photo={} window={} npcs={:?} fx={:?} worldmap={{{}}} skills={{{}}} {} {} ai={:?} bestiary={:?} dialog_log={} pad={:?} shake={} time={} light={:?} lights={} patrol={:?} schedule={:?} companions={:?} dropped={:?} player={:?} race={} factions={} hooks={} plugins={:?} creator={:?} quests={:?} achievements={:?} minigame={} image={} pose={} climbing={} gather={:?} props={:?} crops={:?} doors={:?} homes={:?} furniture={:?} activities={:?} day={} parallax={} ground={} lang={} fonts={:?} missing_glyphs={} skin={} menu_rows={:?} title_bg={} hud={:?} script_window={} pictures={:?} screen={} timers={:?} input={} texts={:?} routes={:?} common={:?} camera={} view={} {} scroll={} aim={} orders={} compwin={} shop={:?} crafting={:?} map={} tile=({},{}) hp={:?} vars={:?} equip={:?} enemies={} busy={} dialog={} dialog_text={:?} inv={:?} bag={}/{} flags={:?} music={:?} music_loop={} sounds={:?} foes={:?} device={:?} pad_style={} combat={} death_saves={:?} sneak={} battle={} music_fade={} music_effect={} captions={:?} emotes={:?} barks={:?} ambience={:?} friends={:?} markers={:?} offers={:?} {} anims={:?} held={:?} parts={:?} models={} rolls={} abilities={} prof={} profs={} sheet={} statblocks={:?} encounters={:?} class={} levelup={} rest={} resources={} class_fx={} money={} weapon={} armor={} attuned={} charges={} ammo={} knocked_out={} sight={} fall={} survival={:?} load={} senses={} bar={} search={} objects={:?} traps={:?} coating={} diseases={} monster_fx={} react={} {} areas={} detect={} talk={} moves={:?}",
             self.dev_status(),
             self.perf.borrow_mut().report(),
             self.weather_status(),
@@ -3198,8 +3276,42 @@ impl Game {
             self.react_status(),
             self.shapes_status(),
             self.areas_status(),
-            self.detect_status()
+            self.detect_status(),
+            self.talk_status(),
+            self.moves_status()
         )
+    }
+
+    /// `talk=`: what E reaches now when nothing is right in front, `NAME@x,y:front|beside` (the
+    /// definition id for one without a name; `-` = nobody).
+    fn talk_status(&self) -> String {
+        let ts = self.ts();
+        self.talker_near().map_or("-".into(), |(i, ahead)| {
+            let e = &self.loaded.entities[i];
+            let who = if e.name.is_empty() { &e.def } else { &e.name };
+            format!("{who}@{},{}:{}", (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor(), if ahead { "front" } else { "beside" })
+        })
+    }
+
+    /// `moves=`: the placed characters here that move their own way instead of their
+    /// definition's, `NAME:static|wander|chase@x,y` (tiles).
+    fn moves_status(&self) -> Vec<String> {
+        let ts = self.ts();
+        let own: Vec<u32> = self.loaded.map.entities.iter().filter(|e| e.behavior.is_some()).map(|e| e.uid).collect();
+        self.loaded
+            .entities
+            .iter()
+            .filter(|e| e.active && own.contains(&e.uid))
+            .map(|e| {
+                let how = match e.behavior {
+                    Behavior::Static => "static",
+                    Behavior::Wander { .. } => "wander",
+                    Behavior::Chase { .. } => "chase",
+                };
+                let who = if e.name.is_empty() { &e.def } else { &e.name };
+                format!("{who}:{how}@{},{}", (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor())
+            })
+            .collect()
     }
 
     /// `foes=`: the hostile characters on the map, `name:hp/max@x,y` (tiles; the definition id

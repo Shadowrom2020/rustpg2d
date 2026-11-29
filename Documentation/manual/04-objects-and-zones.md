@@ -16,7 +16,8 @@ What stands on a map and does something is an **object**: a placed copy of a def
    *Characters*, *Props*, *Items*, *Structures*, *Scatter sets*. The panel says what the picked
    prop will be: an object (it does something: events, a state besides its first such as a lamp
    that is lit or out or a lever, a container, a lock, a use, something to gather, a trap, an
-   object that breaks) or scenery. A game without any of a kind offers
+   object that breaks, or ticked **Interactive when placed** in its definition: a sign, a notice
+   board) or scenery. A game without any of a kind offers
    *New…*; the asset library has ready-made ones (*Asset library* under *Game* in the Project
    browser, or *New…* › *as one of the asset library*).
 3. Click the map. Objects snap to the tile; hold **Shift** for free placement. Big props snap by
@@ -67,7 +68,7 @@ entered (a gate that starts *open*). Then its form:
 |---|---|
 | **Placed here** | Its **Name** (like `guard` or `cellar_door`: actions and scripts address objects by this name, so give one to everything an event should talk to), **Facing**, **Active** (hidden ones can be shown later with the *Set active* action, e.g. a reward that appears), a character's **Faction**, a stack's count. |
 | **Daily life** (characters) | A patrol route (*Add waypoints*: clicks on the map), a daily schedule, an activity ([Characters](06-characters.md)). |
-| **Its own, instead of the definition's** | What this one has differently: a prop's container, lock, loot and light; a character's look, equipment, carried items, portrait, shop, loot, stat block and light. Left empty, the definition's counts. |
+| **Its own, instead of the definition's** | What this one has differently: a prop's container, lock, loot and light; a character's **Behavior** (it stands still, wanders or chases: the villager who wanders elsewhere stays at the well here; while it has none, the line under it says what its definition does), look, equipment, carried items, portrait, shop, loot, stat block and light. Left empty, the definition's counts. |
 | **Events** | Its own events, *in addition to* its definition's, as an event sheet. See [Events](07-events.md). |
 
 What happens to an object during the game (a prop's state, a door unlocked, a character defeated,

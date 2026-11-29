@@ -136,6 +136,11 @@ pub struct EntityInstance {
     /// Characters: its own SRD stat block instead of its definition's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stats: Option<crate::srd::StatBlock>,
+    /// Characters: how this one moves instead of its definition's (stands still, wanders, chases
+    /// the player); none = its definition's. A villager who wanders elsewhere stands still at a
+    /// counter here. A patrol route or a daily schedule still leads it where it goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behavior: Option<crate::defs::Behavior>,
 }
 
 fn yes() -> bool {
@@ -346,6 +351,7 @@ impl EntityInstance {
             loot: None,
             faction: String::new(),
             stats: None,
+            behavior: None,
         }
     }
 
@@ -385,5 +391,15 @@ mod tests {
         let back: EntityInstance = ron::from_str(&ron::to_string(&with).unwrap()).unwrap();
         assert_eq!(back, with);
         assert!(!ron::to_string(&e).unwrap().contains("schedule"), "no schedule, nothing written");
+    }
+
+    #[test]
+    fn a_placed_character_may_move_its_own_way() {
+        let e: EntityInstance = ron::from_str("(uid: 3, kind: Character, def: \"villager\", x: 1.0, y: 2.0)").unwrap();
+        assert_eq!(e.behavior, None, "the definition's");
+        assert!(!ron::to_string(&e).unwrap().contains("behavior"), "none, nothing written");
+        let still = EntityInstance { behavior: Some(crate::defs::Behavior::Static), ..e };
+        let back: EntityInstance = ron::from_str(&ron::to_string(&still).unwrap()).unwrap();
+        assert_eq!(back.behavior, Some(crate::defs::Behavior::Static));
     }
 }

@@ -278,11 +278,13 @@ impl Workspace {
 
     /// Whether a prop does something by itself (events, states to switch between (a lamp lit
     /// and out), things in it, a lock, a use, something to gather, a trap, an object that
-    /// breaks): placed, it is an object of the map. A prop that only stands there is scenery.
+    /// breaks) or says it is a thing to use (`interactive`: a sign): placed, it is an object of
+    /// the map. A prop that only stands there is scenery.
     /// (`states` are the states besides the first, `default_state`.)
     pub fn prop_acts(&self, prop: &str) -> bool {
         self.project.db.prop(prop).is_some_and(|p| {
-            !p.triggers.is_empty() || !p.states.is_empty() || p.container.is_some() || p.lock.is_some() || p.use_spot.is_some() || p.gather.is_some() || p.regrow.is_some() || p.plot || p.door || p.climb || p.object.is_some() || p.trap.is_some()
+            p.interactive
+                || !p.triggers.is_empty() || !p.states.is_empty() || p.container.is_some() || p.lock.is_some() || p.use_spot.is_some() || p.gather.is_some() || p.regrow.is_some() || p.plot || p.door || p.climb || p.object.is_some() || p.trap.is_some()
         })
     }
 
@@ -1381,6 +1383,10 @@ mod map_tests {
         ws.project.db.reindex();
         ws.history_frame(None);
         assert!(!ws.prop_acts("sign") && ws.prop_acts("lever"), "one state besides the first is enough to switch");
+        // A prop that says it is a thing to use is one, with nothing else of its own.
+        ws.project.db.props.push(PropDef { name: "Notice".into(), interactive: true, ..PropDef::fresh("notice") });
+        ws.project.db.reindex();
+        assert!(ws.prop_acts("notice"), "interactive: placed as a thing");
         let ts = ws.ts();
         // Scenery: said where, with *Make interactive* offered beside the message.
         let d = ws.place_scenery("sign", gfx::math::vec2(6.5 * ts, 7.0 * ts), None, false, 0).unwrap();

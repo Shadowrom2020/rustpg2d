@@ -384,7 +384,7 @@ pub struct PlaceEntityParams {
     pub state: Option<String>,
     /// Stack size of an item pickup.
     pub count: Option<u32>,
-    /// Further fields as a merge patch on the entity JSON (triggers, container, shop, schedule, …).
+    /// Further fields as a merge patch on the entity JSON (triggers, container, shop, schedule, behavior, …).
     pub patch: Option<Value>,
 }
 
@@ -907,7 +907,7 @@ with_params {
     /// Places a prop, character or item pickup on a tile; returns its uid and JSON.
     #[tool]
     place_entity: PlaceEntity(p: PlaceEntityParams) => ed.mcp_place_entity(p);
-    /// Changes a placed entity with a merge patch (name, tile_x / tile_y, facing, state, triggers, container, lock, shop, schedule, patrol, equipment, …).
+    /// Changes a placed entity with a merge patch (name, tile_x / tile_y, facing, state, triggers, container, lock, shop, schedule, patrol, behavior (a character's own: Static, {Wander: {radius}}, {Chase: {..}}; null = its definition's), equipment, …).
     #[tool(annotations(idempotent_hint = true))]
     update_entity: UpdateEntity(p: UpdateParams) => ed.mcp_update_entity(p);
     /// Removes a placed entity.

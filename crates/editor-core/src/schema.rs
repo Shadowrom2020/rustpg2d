@@ -570,6 +570,7 @@ const LABELS: &[(&str, &str)] = &[
     ("PropDef.climb_dc", "Climbing difficulty (DC)"),
     ("PropDef.model", "3D model"),
     ("PropDef.picture_offset", "Picture moved by"),
+    ("PropDef.interactive", "Interactive when placed"),
     ("LightSpec.offset", "Its place (east, south)"),
     ("CharacterDef.max_hp", "Hit points (old)"),
     ("CharacterDef.stats", "Stat block"),
@@ -654,16 +655,16 @@ pub fn entity_sections(kind: &str) -> Sections {
             ("Its own, instead of the definition's", "container lock loot light"),
             ("Events", "triggers"),
             // (Its state: picked among the definition's states above the form.)
-            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats"),
+            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior"),
         ],
         "Character" => &[
             ("Placed here", "name facing active faction"),
             ("Daily life", "patrol schedule activity"),
-            ("Their own, instead of the definition's", "appearance equipment inventory portrait shop loot stats light"),
+            ("Their own, instead of the definition's", "behavior appearance equipment inventory portrait shop loot stats light"),
             ("Events", "triggers"),
             ("", "uid kind def x y count state frame container lock"),
         ],
-        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing state frame container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats")],
+        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing state frame container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior")],
     }
 }
 
@@ -692,7 +693,7 @@ const SECTIONS: &[(&str, Sections)] = &[
             ("Basics", "id name sprite model"),
             ("Shape", "hitbox solid low flat block counter shadow picture_offset ~snap"),
             ("States and events", "default_state states triggers"),
-            ("Behaviour", "container lock door light use_spot"),
+            ("Behaviour", "interactive container lock door light use_spot"),
             ("Terrain", "difficult obscures climb climb_dc"),
             ("Gathering and farming", "gather regrow plot"),
             ("Rules", "object trap"),

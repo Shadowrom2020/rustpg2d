@@ -1522,6 +1522,12 @@ pub struct PropDef {
     /// here."). Props that do nothing themselves act like this anyway.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub counter: bool,
+    /// A thing to use (a sign to read, a lever, a notice board): placed on a map it is an
+    /// object there straight away, with a name to give and events of its own, instead of
+    /// scenery that only stands there. Props with events, states, things in them, a lock or a
+    /// spot to sit on are objects anyway.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub interactive: bool,
 }
 
 /// A building's shape ([`PropDef::building`]): its footprint is the prop's hitbox (width east to
@@ -1726,6 +1732,7 @@ impl Default for PropDef {
             building: None,
             shadow: true,
             counter: false,
+            interactive: false,
             picture_offset: [0.0, 0.0],
         }
     }
@@ -3068,6 +3075,10 @@ mod tests {
         // and only a moved one is written.
         assert_eq!(p.picture_feet([100.0, 50.0], true), [100.0, 50.0]);
         assert!(!ron::to_string(&p).unwrap().contains("picture_offset"));
+        // Scenery unless it says it is a thing to use; only a thing to use says so.
+        assert!(!p.interactive && !ron::to_string(&p).unwrap().contains("interactive"));
+        let sign: PropDef = ron::from_str(r#"(id: "sign", name: "Sign", sprite: (sheet: "s", frame: 0), interactive: true)"#).unwrap();
+        assert!(sign.interactive);
         let moved = PropDef { picture_offset: [3.0, -2.0], ..p.clone() };
         assert_eq!((moved.picture_feet([100.0, 50.0], false), moved.picture_feet([100.0, 50.0], true)), ([103.0, 48.0], [97.0, 48.0]));
         assert_eq!(ron::from_str::<PropDef>(&ron::to_string(&moved).unwrap()).unwrap(), moved);

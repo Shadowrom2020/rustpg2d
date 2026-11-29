@@ -1336,6 +1336,7 @@ fn sections_inner(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Value,
             for field in shown {
                 changed |= field_ui(ui, cx, field, map, 1);
                 field_button(ui, field.key);
+                field_note(ui, field.key, map.get(field.key));
             }
         });
         // (Its own name: a section is often called as a field in it is, *Giver*.)
@@ -1388,6 +1389,39 @@ pub fn set_field_button(ctx: &egui::Context, button: Option<FieldButton>) {
 /// Whether the field's button was clicked since this was last asked.
 pub fn field_button_clicked(ctx: &egui::Context) -> bool {
     ctx.data_mut(|d| d.remove_temp::<bool>(field_button_click_id())).unwrap_or(false)
+}
+
+/// Words the form's owner puts under a field while it holds nothing (a placed character's
+/// *Behavior*: what its definition does then).
+#[derive(Clone, Default)]
+pub struct FieldNote {
+    /// The field's key.
+    pub key: &'static str,
+    pub text: String,
+}
+
+fn field_note_id() -> egui::Id {
+    egui::Id::unique("form's field note")
+}
+
+/// Asks the forms drawn next for words under an empty field (`None`: no more).
+pub fn set_field_note(ctx: &egui::Context, note: Option<FieldNote>) {
+    ctx.data_mut(|d| match note {
+        Some(n) => {
+            d.insert_temp(field_note_id(), n);
+        }
+        None => {
+            d.remove_temp::<FieldNote>(field_note_id());
+        }
+    });
+}
+
+fn field_note(ui: &mut egui::Ui, key: &str, value: Option<&Value>) {
+    if value.is_some_and(|v| !v.is_null()) {
+        return;
+    }
+    let Some(n) = ui.ctx().data(|d| d.get_temp::<FieldNote>(field_note_id())).filter(|n| n.key == key) else { return };
+    ui.weak(n.text);
 }
 
 fn field_button(ui: &mut egui::Ui, key: &str) {

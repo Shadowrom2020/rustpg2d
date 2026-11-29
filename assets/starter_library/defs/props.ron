@@ -58,6 +58,7 @@
         lock: None,
         low: true,
         model: "sign_3d",
+        interactive: true,
     ),
     (
         id: "gate",
@@ -2755,6 +2756,7 @@
         container: None,
         lock: None,
         model: "notice_board_3d",
+        interactive: true,
     ),
     (
         id: "fish_rack",
@@ -5161,6 +5163,7 @@
         container: None,
         lock: None,
         flat: true,
+        interactive: true,
     ),
     (
         id: "stairs_down",
@@ -5177,6 +5180,7 @@
         container: None,
         lock: None,
         flat: true,
+        interactive: true,
     ),
     (
         id: "room_door",

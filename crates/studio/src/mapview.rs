@@ -399,6 +399,16 @@ fn doc_of<'a>(ws: &'a Workspace, name: &str) -> Option<&'a MapDoc> {
 }
 
 /// What a scenery layer is called.
+/// How a character's behaviour reads after "it" (the Inspector's note under a placed one's own).
+fn behaviour_words(b: &rustpg2d_engine::defs::Behavior) -> String {
+    use rustpg2d_engine::defs::Behavior;
+    match b {
+        Behavior::Static => "stands still".into(),
+        Behavior::Wander { radius } => format!("wanders up to {radius} tiles from its place"),
+        Behavior::Chase { sight, .. } => format!("chases the player it sees within {sight} tiles"),
+    }
+}
+
 fn layer_label(l: DecorLayer) -> &'static str {
     match l {
         DecorLayer::Flat => "On the ground",
@@ -974,7 +984,7 @@ impl MapView {
                     }
                 }
                 RefKind::Prop => {
-                    ui.weak("An object: it does something (events, states, things in it), so it is placed with a name to give and events of its own.");
+                    ui.weak("An object: it does something (events, states, things in it) or is a thing to use (Interactive when placed), so it is placed with a name to give and events of its own.");
                 }
                 RefKind::Scatter => {
                     let ts = p.ws.ts();
@@ -1546,6 +1556,9 @@ impl MapView {
                 crate::tourpanel::set_scope(ui.ctx(), if matches!(one, Selection::Entity(_)) { "thing:" } else { "" });
                 // A character's schedule: its stops added by clicking the map.
                 let character = matches!(&def, Some((RefKind::Character, _)));
+                // (Its own behaviour, or what its definition does while it has none.)
+                let moves = def.as_ref().filter(|_| character).and_then(|(_, id)| p.ws.project.db.character(id)).map(|d| behaviour_words(&d.behavior));
+                crate::form::set_field_note(ui.ctx(), moves.map(|w| crate::form::FieldNote { key: "behavior", text: format!("None: as its definition, it {w}") }));
                 if let (true, Selection::Entity(uid)) = (character, one) {
                     let help = "Click the map: each click adds a stop to its day, an hour after the last one (08:00 for the first); a click on a bed, a chair or a bench makes it go there. The right button takes the last one away. Esc or this button again ends.";
                     crate::form::set_field_button(ui.ctx(), Some(crate::form::FieldButton { key: "schedule", text: "Add stops on the map", on: self.stops_edit == Some(uid), help }));
@@ -1557,6 +1570,7 @@ impl MapView {
                 }
                 let changed = crate::form::sections_ui(ui, &mut cx, node, &mut value, sections) || state_changed;
                 crate::form::set_field_button(ui.ctx(), None);
+                crate::form::set_field_note(ui.ctx(), None);
                 let stops_clicked = crate::form::field_button_clicked(ui.ctx());
                 crate::tourpanel::set_scope(ui.ctx(), "");
                 crate::sheet::set_tryable(ui.ctx(), false);
@@ -3520,6 +3534,25 @@ mod ui_tests {
         assert!(h.state().ws.doc.as_ref().unwrap().map.entity(uid).is_none() && h.state().view.sel.is_empty());
         while h.state_mut().ws.undo().is_some() {}
         assert_eq!(h.state().ws.doc.as_ref().unwrap().map.entity(uid).unwrap().name, "elder");
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_placed_character_moves_its_own_way_or_its_definitions() {
+        let mut h = village("behaviour");
+        h.run();
+        let uid = h.state().ws.doc.as_ref().unwrap().map.entities.iter().find(|e| e.name == "rufus").unwrap().uid;
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "rufus").click();
+        h.run();
+        // None of its own: the line under it says what its definition does.
+        let note = "None: as its definition, it wanders up to 4 tiles from its place";
+        assert!(h.query_all_by_label(note).next().is_some(), "no note under Behavior");
+        h.get_by_label("Add Behavior").click();
+        h.run();
+        let e = h.state().ws.doc.as_ref().unwrap().map.entity(uid).unwrap().clone();
+        assert_eq!(e.behavior, Some(rustpg2d_engine::defs::Behavior::Static), "its own: it stands still");
+        assert!(h.query_all_by_label(note).next().is_none(), "the note is for none");
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

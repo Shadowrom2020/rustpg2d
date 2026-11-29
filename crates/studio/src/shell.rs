@@ -2304,8 +2304,9 @@ impl Shell {
         let tabs: Vec<String> = self.dock.iter_all_tabs().map(|(_, t)| t.name()).collect();
         let focus = self.in_front().map(|t| t.name()).unwrap_or_else(|| "-".into());
         let windows = if self.windows.list.is_empty() && self.pinned.is_empty() { String::new() } else { format!(" windows={} pinned=[{}]", self.windows.status(), self.pinned.iter().map(Tab::name).collect::<Vec<_>>().join(",")) };
+        let notices = if self.ws.notices.is_empty() { String::new() } else { format!(" notices={}", self.ws.notices.len()) };
         format!(
-            "project={} tabs=[{}] focus={focus} map={} history={} problems={} dirty={} palette={} nav={}{windows}",
+            "project={} tabs=[{}] focus={focus} map={} history={} problems={} dirty={} palette={} nav={}{windows}{notices}",
             if self.ws.project_open { self.ws.project.config.name.replace(' ', "_") } else { "-".into() },
             tabs.join(","),
             self.ws.doc.as_ref().map_or("-".into(), |d| d.map.name.clone()),
@@ -2467,6 +2468,24 @@ impl Shell {
             });
             if let Some(reload) = answer {
                 self.ws.watch_answer(reload);
+            }
+        }
+        // What a load left out (entries of a definitions file, objects of a map that can't be
+        // read): saving that file again drops them, so it stays said until it is dismissed.
+        if !self.ws.notices.is_empty() {
+            let mut gone = None;
+            egui::Panel::top("load notices").show(ui, |ui| {
+                for (k, n) in self.ws.notices.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        if ui.button("Dismiss").on_hover_text("Hides this note (the file and its backup stay as they are)").clicked() {
+                            gone = Some(k);
+                        }
+                        ui.add(egui::Label::new(egui::RichText::new(format!("Not all of it could be read: {n}")).color(ui.visuals().warn_fg_color)).wrap());
+                    });
+                }
+            });
+            if let Some(k) = gone {
+                self.ws.notices.remove(k);
             }
         }
         let mut check_now = false;
@@ -5573,6 +5592,30 @@ mod ui_tests {
         h.run_steps(6);
         assert!(h.state().ws.problems.built && h.query_by_label("not checked").is_none());
         assert_eq!(said(&h), (1, true));
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn what_a_load_left_out_is_said_until_dismissed() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-notices-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let dir = base.join("game");
+        editor_core::files::create_project(&dir).unwrap();
+        // An item that can't be read: the load leaves it out, the file is backed up.
+        std::fs::write(dir.join("defs/items.ron"), "[\n    (id: \"broken_one\", name: 5),\n]\n").unwrap();
+        let mut h = window(Shell::around(Workspace::new(dir.clone(), Gpu::No).unwrap(), Default::default()));
+        h.run();
+        assert_eq!(h.state().ws.notices.len(), 1);
+        assert!(h.state_mut().status().ends_with(" notices=1"), "{}", h.state_mut().status());
+        let said = h.query_all_by_label_contains("Not all of it could be read: defs/items.ron").count();
+        assert_eq!(said, 1, "the bar says it");
+        h.get_by_label("Dismiss").click();
+        h.run();
+        assert!(h.state().ws.notices.is_empty());
+        assert!(h.query_all_by_label_contains("Not all of it could be read").next().is_none());
+        assert!(dir.join("defs/items.ron.bak").exists() || std::fs::read_dir(dir.join("defs")).unwrap().flatten().any(|e| e.file_name().to_string_lossy().contains(".bak")), "backed up first");
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

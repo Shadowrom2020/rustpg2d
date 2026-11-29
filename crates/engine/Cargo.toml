@@ -21,6 +21,8 @@ png = "0.18"
 libm = "0.2"
 # Decodes music (Ogg Vorbis) to make its loops gapless (audio.rs).
 lewton = "0.9"
+# The script language, with its default features on every target (its clock: `timestamp()`).
+rhai.workspace = true
 # 3D character models (model.rs): glTF binary files from Meshy, Blender and other tools.
 gltf = { version = "1", default-features = false, features = ["utils", "names"] }
 # Which characters a project font has glyphs for (fonts.rs).
@@ -30,15 +32,14 @@ schemars = { version = "1", optional = true, features = ["preserve_order"] }
 serde_json = { version = "1", optional = true, features = ["preserve_order"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-rhai.workspace = true
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Gamepads (the platform layer reads keyboard, mouse and touch); needs libudev on Linux.
 gilrs = "0.11"
 
-# The web game (wasm32-unknown-unknown, through wasm-bindgen: `cargo xtask-web`): Rhai without its
-# random hash seeds (getrandom) and its clock (web-time), which the web game does without.
+# The web game (wasm32-unknown-unknown, through wasm-bindgen: `cargo xtask-web`): Rhai's random hash
+# seeds come from the browser (getrandom's `wasm_js`), its clock from `performance.now()` (web-time).
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-rhai = { version = "1.27", default-features = false, features = ["std", "no_time"] }
+rhai = { workspace = true, features = ["wasm-bindgen"] }
 
 [[example]]
 name = "schema"

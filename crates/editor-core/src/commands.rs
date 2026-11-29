@@ -227,7 +227,7 @@ pub const COMMANDS: &[Command] = &[
         title: "New from a name",
         keys: "",
         params: &["kind", "name"],
-        help: "Makes a new definition from its name (the id is made from it). A first word from:ID after the kind starts it as a copy of that definition, library:ID as that asset of the library (with what it needs; without a name the asset is added as it is), file:PATH from a file (a .glb or .png as a prop, a .png as a sheet, an .ogg or .wav as a sound; the path without spaces).",
+        help: "Makes a new definition from its name (the id is made from it). A first word from:ID after the kind starts it as a copy of that definition, library:ID as that asset of the library (with what it needs; without a name the asset is added as it is), file:PATH from a file (a .glb or .png as a prop, a .png as a sheet, an .ogg or .wav as a sound; a path with spaces in double quotes: file:\"/my games/oak tree.png\").",
         changes: true,
         run: |ws, a| {
             need_project(ws)?;
@@ -1087,6 +1087,36 @@ pub fn find(id: &str) -> Option<&'static Command> {
     COMMANDS.iter().find(|c| c.id == id)
 }
 
+/// A command's line as words: split at spaces, except inside double quotes, which are left out
+/// (`file:"/my games/oak tree.png" Oak` = `file:/my games/oak tree.png`, `Oak`; `""` = an empty
+/// word). A quote that isn't closed runs to the end of the line.
+pub fn words(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let (mut word, mut quoted, mut any) = (String::new(), false, false);
+    for c in line.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                any = true;
+            }
+            c if c.is_whitespace() && !quoted => {
+                if any {
+                    out.push(std::mem::take(&mut word));
+                    any = false;
+                }
+            }
+            c => {
+                word.push(c);
+                any = true;
+            }
+        }
+    }
+    if any {
+        out.push(word);
+    }
+    out
+}
+
 impl Workspace {
     /// Runs a command by its id. Its answer (or what kept it from running) is also the status
     /// line; what it changed is one history entry under its title.
@@ -1105,9 +1135,10 @@ impl Workspace {
         result
     }
 
-    /// Runs a line as scripts and the palette write it: the command's id, then its words.
+    /// Runs a line as scripts and the palette write it: the command's id, then its words
+    /// ([`words`]: a word with spaces in double quotes).
     pub fn run_line(&mut self, line: &str) -> Result<String, String> {
-        let mut words = line.split_whitespace().map(str::to_string);
+        let mut words = words(line).into_iter();
         let Some(id) = words.next() else { return Err("an empty line".into()) };
         let args: Vec<String> = words.collect();
         self.run(&id, &args)
@@ -1117,6 +1148,14 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_word_with_spaces_is_written_in_double_quotes() {
+        assert_eq!(words("defs.make prop file:\"/my games/oak tree.png\" Old oak"), ["defs.make", "prop", "file:/my games/oak tree.png", "Old", "oak"]);
+        assert_eq!(words("  map.open   village "), ["map.open", "village"]);
+        assert_eq!(words("say \"\" x"), ["say", "", "x"]);
+        assert_eq!(words("a \"b c"), ["a", "b c"], "an open quote runs to the end");
+    }
 
     #[test]
     fn ids_are_unique_and_well_formed() {

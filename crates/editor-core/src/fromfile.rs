@@ -190,20 +190,12 @@ impl Workspace {
                 let picture = read_picture(file)?;
                 let rel = import_picture(&root, file, "sprites")?;
                 let scale = scale_for(picture.w);
-                // The sheet: the whole picture as one frame.
-                let sheet = if kind == RefKind::Sheet {
-                    self.make_def(RefKind::Sheet, name, None)?
-                } else {
-                    let id = rustpg2d_engine::refactor::unique_id(&format!("{}_picture", crate::defs::id_from_name(name)), |c| self.project.db.has(RefKind::Sheet, c));
-                    self.new_def(RefKind::Sheet, &id)?;
-                    id
-                };
-                set(self, RefKind::Sheet, &sheet, &|v| {
-                    v["image"] = rel.clone().into();
-                    v["frame_w"] = picture.w.into();
-                    v["frame_h"] = picture.h.into();
-                    v["scale"] = scale.into();
-                })?;
+                // The sheet: the whole picture as one frame. (Made with its picture at once: a
+                // new sheet's placeholder picture would be looked for when the art is read.)
+                let base = if kind == RefKind::Sheet { crate::defs::id_from_name(name) } else { format!("{}_picture", crate::defs::id_from_name(name)) };
+                let sheet = rustpg2d_engine::refactor::unique_id(&base, |c| self.project.db.has(RefKind::Sheet, c));
+                let def = rustpg2d_engine::defs::SheetDef { scale, ..rustpg2d_engine::defs::SheetDef::new(&sheet, &rel, picture.w, picture.h) };
+                self.set_def_value(RefKind::Sheet, &sheet, serde_json::to_value(&def).map_err(|e| e.to_string())?)?;
                 if kind == RefKind::Sheet {
                     sheet
                 } else {

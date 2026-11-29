@@ -215,7 +215,15 @@ impl Meta {
         let packs = self.packs.iter().filter(|(id, _)| assets.values().any(|m| m.origin.as_ref().is_some_and(|o| o.pack == **id))).map(|(k, v)| (k.clone(), v.clone())).collect();
         let kept = Meta { assets, packs };
         let path = root.join(FILE);
-        if kept.assets.is_empty() && !path.exists() {
+        if kept.assets.is_empty() {
+            // Nothing to say: no file (a note undone leaves the project as it was, byte for
+            // byte), and no folder when nothing else of the editor's is in it.
+            if path.exists() {
+                std::fs::remove_file(&path)?;
+                if let Some(dir) = path.parent() {
+                    let _ = std::fs::remove_dir(dir);
+                }
+            }
             return Ok(());
         }
         if let Some(dir) = path.parent() {

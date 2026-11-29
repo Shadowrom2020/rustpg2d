@@ -13,8 +13,10 @@ pub enum Edit {
     Collision { changes: Vec<(u32, u32, u8, u8)> },
     /// Painted ground cells (x, y, old, new).
     Ground { changes: Vec<(i32, i32, u8, u8)> },
-    /// Decorations added and removed.
-    Decor { added: Vec<rustpg2d_engine::decor::Decor>, removed: Vec<rustpg2d_engine::decor::Decor> },
+    /// Decorations added and removed; `at`: where the removed ones stood in the list before
+    /// (ascending, one each; empty = not known), so that undoing puts them back in their
+    /// places and the map's file is byte for byte as it was.
+    Decor { added: Vec<rustpg2d_engine::decor::Decor>, removed: Vec<rustpg2d_engine::decor::Decor>, at: Vec<usize> },
     Objects { before: Box<Objects>, after: Box<Objects>, tag: &'static str, time: Instant },
     /// Whole-map replacement (resize, layer add/remove).
     Map { before: Box<Map>, after: Box<Map> },
@@ -211,7 +213,7 @@ impl MapDoc {
         }
         if !p.decor_added.is_empty() || !p.decor_removed.is_empty() {
             self.overview.decor_stale = true;
-            group.push(Edit::Decor { added: p.decor_added, removed: p.decor_removed });
+            group.push(Edit::Decor { added: p.decor_added, removed: p.decor_removed, at: Vec::new() });
         }
         if !p.collision.is_empty() {
             group.push(Edit::Collision { changes: p.collision });
@@ -243,12 +245,27 @@ impl MapDoc {
                 }
                 self.ground_overview(assets, changes.iter().map(|c| (c.0, c.1)));
             }
-            Edit::Decor { added, removed } => {
-                let (gone, back) = if forward { (removed, added) } else { (added, removed) };
-                for d in gone {
-                    remove_one(&mut self.map.decor, d);
+            Edit::Decor { added, removed, at } => {
+                if forward {
+                    for d in removed {
+                        remove_one(&mut self.map.decor, d);
+                    }
+                    self.map.decor.extend(added.iter().copied());
+                } else {
+                    // (What was added went to the end of the list: the last one of each.)
+                    for d in added {
+                        if let Some(k) = self.map.decor.iter().rposition(|x| x == d) {
+                            self.map.decor.remove(k);
+                        }
+                    }
+                    if at.len() == removed.len() {
+                        for (&k, d) in at.iter().zip(removed) {
+                            self.map.decor.insert(k.min(self.map.decor.len()), *d);
+                        }
+                    } else {
+                        self.map.decor.extend(removed.iter().copied());
+                    }
                 }
-                self.map.decor.extend(back.iter().copied());
                 self.overview.decor_stale = true;
             }
             Edit::Objects { before, after, .. } => (if forward { after } else { before }).apply(&mut self.map),
@@ -280,7 +297,9 @@ impl MapDoc {
     /// Records what a Build tool step changed as one undo step: painted ground cells (`(x, y,
     /// old)`, now `new`), decorations added and removed, and the objects since `before` (a door
     /// put into a wall).
-    pub fn record_build(&mut self, cells: Vec<(i32, i32, u8)>, new: u8, added: Vec<rustpg2d_engine::decor::Decor>, removed: Vec<rustpg2d_engine::decor::Decor>, before: Option<Objects>, assets: &Assets) {
+    /// `at`: where the removed decorations stood before (see [`Edit::Decor`]; empty: not known).
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_build(&mut self, cells: Vec<(i32, i32, u8)>, new: u8, added: Vec<rustpg2d_engine::decor::Decor>, removed: Vec<rustpg2d_engine::decor::Decor>, at: Vec<usize>, before: Option<Objects>, assets: &Assets) {
         self.end_stroke();
         let mut group = Vec::new();
         if !cells.is_empty() {
@@ -289,7 +308,7 @@ impl MapDoc {
         }
         if !added.is_empty() || !removed.is_empty() {
             self.overview.decor_stale = true;
-            group.push(Edit::Decor { added, removed });
+            group.push(Edit::Decor { added, removed, at });
         }
         if let Some(before) = before {
             let after = Objects::of(&self.map);
@@ -304,12 +323,17 @@ impl MapDoc {
 
     /// Records decorations already added to / removed from the map as one undo step.
     pub fn record_decor(&mut self, added: Vec<rustpg2d_engine::decor::Decor>, removed: Vec<rustpg2d_engine::decor::Decor>) {
+        self.record_decor_at(added, removed, Vec::new());
+    }
+
+    /// [`Self::record_decor`] knowing where the removed ones stood (see [`Edit::Decor`]).
+    pub fn record_decor_at(&mut self, added: Vec<rustpg2d_engine::decor::Decor>, removed: Vec<rustpg2d_engine::decor::Decor>, at: Vec<usize>) {
         if added.is_empty() && removed.is_empty() {
             return;
         }
         self.end_stroke();
         self.overview.decor_stale = true;
-        self.push(Edit::Decor { added, removed });
+        self.push(Edit::Decor { added, removed, at });
     }
 
     /// The overview pixels of the tiles holding these cells.
@@ -340,11 +364,12 @@ impl MapDoc {
     }
 }
 
-/// Removes the first decoration equal to `d` (decorations have no ids; order doesn't matter).
+/// Removes the first decoration equal to `d` (decorations have no ids). The others keep their
+/// order: undone, it goes back to its place and the map's file is as it was.
 pub fn remove_one(list: &mut Vec<rustpg2d_engine::decor::Decor>, d: &rustpg2d_engine::decor::Decor) -> bool {
     match list.iter().position(|x| x == d) {
         Some(i) => {
-            list.swap_remove(i);
+            list.remove(i);
             true
         }
         None => false,

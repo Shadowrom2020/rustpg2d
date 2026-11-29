@@ -41,6 +41,45 @@ thread_local! {
     static EXTRA: std::cell::RefCell<Vec<Extra>> = const { std::cell::RefCell::new(Vec::new()) };
     /// What the asset library has, by kind (the pickers' *From the library*); `None` = not offered.
     static LIBRARY: std::cell::RefCell<Option<Lists>> = const { std::cell::RefCell::new(None) };
+    /// The ids picked last in the pickers, by kind (`RefKind::name`), newest first: offered at
+    /// the top of a picker under *Last used*. The window keeps them per project in the editor's
+    /// settings (`layout::Keeper`).
+    static RECENT: std::cell::RefCell<std::collections::BTreeMap<String, Vec<String>>> = const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
+}
+
+/// A picker remembers this many ids per kind as used last.
+pub const RECENT_PICKS: usize = 5;
+
+/// The ids picked last, by kind (to keep them).
+pub fn recent_picks() -> std::collections::BTreeMap<String, Vec<String>> {
+    RECENT.with(|r| r.borrow().clone())
+}
+
+/// The ids picked last, by kind, as kept for the project opened.
+pub fn set_recent_picks(picks: std::collections::BTreeMap<String, Vec<String>>) {
+    RECENT.with(|r| *r.borrow_mut() = picks);
+}
+
+/// `id` of `kind` was picked: the first of the last used.
+pub fn note_pick(kind: RefKind, id: &str) {
+    if id.is_empty() {
+        return;
+    }
+    RECENT.with(|r| {
+        let mut r = r.borrow_mut();
+        let list = r.entry(kind.name().to_string()).or_default();
+        if list.first().map(String::as_str) == Some(id) {
+            return;
+        }
+        list.retain(|x| x != id);
+        list.insert(0, id.to_string());
+        list.truncate(RECENT_PICKS);
+    });
+}
+
+/// The last used of `kind`, newest first.
+fn recent_of(kind: RefKind) -> Vec<String> {
+    RECENT.with(|r| r.borrow().get(kind.name()).cloned().unwrap_or_default())
 }
 
 /// Id and name of definitions, by kind (what the asset library has).
@@ -743,6 +782,45 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles:
         if ui.selectable_label(s.is_empty(), egui::RichText::new("none").weak()).clicked() {
             pick = Some(String::new());
         }
+        // *Last used*: what was picked last of these kinds (and is still there), first, so the
+        // usual few needn't be searched for. (Not while searching: the search finds them.)
+        let recent: Vec<(RefKind, String, String)> = if f.is_empty() {
+            kinds
+                .iter()
+                .flat_map(|k| {
+                    let all = cx.ids(*k);
+                    recent_of(*k).into_iter().filter_map(move |id| all.iter().find(|(i, _)| *i == id).map(|(i, n)| (*k, i.clone(), n.clone())))
+                })
+                .take(RECENT_PICKS)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if !recent.is_empty() {
+            ui.weak("Last used");
+            for (kind, id, n) in &recent {
+                let label = if n == id { id.clone() } else { format!("{n}  ({id})") };
+                let row = |ui: &mut egui::Ui| {
+                    let r = ui.selectable_label(id == s, &label);
+                    // (Its own name: the same row comes again in the list below.)
+                    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, id == s, format!("Last used: {label}")));
+                    r.clicked()
+                };
+                let clicked = if crate::thumbs::has_pictures(*kind) && cx.pictures.is_some() {
+                    ui.horizontal(|ui| {
+                        crate::thumbs::boxed(ui, 20.0, || cx.pictures.as_mut().and_then(|p| p.of(*kind, id)));
+                        row(ui)
+                    })
+                    .inner
+                } else {
+                    row(ui)
+                };
+                if clicked {
+                    pick = Some(id.clone());
+                }
+            }
+            ui.separator();
+        }
         // *From library…*: what the asset library has of the kind that the project hasn't, at the
         // top (picked, it comes in with what it needs).
         for (kind, offered) in &library {
@@ -833,6 +911,13 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles:
     if let Some(id) = crate::dragref::onto(ui, &combo, kinds) {
         *s = id;
         changed = true;
+    }
+    // (What was picked is the first of the last used: a definition, or one the library brings.)
+    if changed && !s.is_empty() {
+        let kind = cx.find(kinds, s).map(|(k, _)| k).or_else(|| library.iter().find(|(_, offered)| offered.iter().any(|(id, _)| id == s)).map(|(k, _)| *k));
+        if let Some(kind) = kind.filter(|k| k.is_def()) {
+            note_pick(kind, s);
+        }
     }
     if let Some((kind, _)) = known.filter(|(k, _)| *k != RefKind::Skill) {
         if ui.small_button("Open").on_hover_text(format!("Open this {} in a tab", crate::shell::lower(kind.label()))).clicked() {
@@ -2369,5 +2454,45 @@ mod ui_tests {
         h.get_all_by_label("Open").next().unwrap().click();
         h.run();
         assert_eq!(h.state().asks, ["open sheet food"]);
+    }
+
+    #[test]
+    fn a_picker_offers_the_last_used_first() {
+        use egui_kittest::kittest::NodeT;
+        set_recent_picks(Default::default());
+        let mut h = form(RefKind::Item, "iron_sword");
+        h.run();
+        let open = |h: &mut Harness<'static, State>| {
+            h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Sheet").next().unwrap().click();
+            h.run();
+        };
+        let pick = |h: &mut Harness<'static, State>, typed: &str| {
+            h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text(typed);
+            h.run();
+            h.get_by_label(typed).click();
+            h.run();
+        };
+        // Nothing picked yet: no *Last used*.
+        open(&mut h);
+        assert!(h.query_by_label("Last used").is_none());
+        pick(&mut h, "food");
+        open(&mut h);
+        pick(&mut h, "portraits");
+        assert_eq!(h.state().value["icon"]["sheet"], "portraits");
+        assert_eq!(recent_picks().get("sheet"), Some(&vec!["portraits".to_string(), "food".to_string()]));
+        // Opened again: the two at the top, newest first, a click picks one.
+        open(&mut h);
+        assert!(h.query_by_label("Last used").is_some());
+        let rows: Vec<String> = h.query_all_by_label_contains("Last used: ").filter_map(|n| n.accesskit_node().label()).collect();
+        assert_eq!(rows, ["Last used: portraits", "Last used: food"]);
+        h.get_by_label("Last used: food").click();
+        h.run();
+        assert_eq!(h.state().value["icon"]["sheet"], "food");
+        assert_eq!(recent_picks().get("sheet"), Some(&vec!["food".to_string(), "portraits".to_string()]));
+        // While searching the search finds them: no second row of the same.
+        open(&mut h);
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("port");
+        h.run();
+        assert!(h.query_by_label("Last used").is_none());
     }
 }

@@ -48,7 +48,10 @@ frames, a cut-scene's timeline, a visual script's canvas ([Art and sound](10-art
   **Open**. **From library…** at the top of its list shows what the asset library has of that kind
   that the project hasn't (what is typed into its search finds them too, after the project's own):
   the one picked comes into the project with what it needs (its pictures, sounds, models, script
-  functions) in the same step as the field's change, so one undo takes both back.
+  functions) in the same step as the field's change, so one undo takes both back. **Last used**
+  (since 0.36) at the top of the list, while nothing is typed into its search, has the few of that
+  kind picked last in this project (newest first; the editor remembers them per project with its
+  own settings), so the usual ones needn't be searched for.
 - A field that names a file has **Browse…**; a flag, a variable, a script function or a faction is
   typed, with the ones **in use** listed beside it. A field that names a **state of the prop in
   question** (a container's state when opened, what gathering leaves, a lock's state when

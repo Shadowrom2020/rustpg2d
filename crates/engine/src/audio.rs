@@ -212,6 +212,7 @@ impl Audio {
             })
         };
         // (The web game's are decoded already.)
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
         let mut decoded: Vec<Option<Result<Sound, String>>> = project.db.sounds.iter().map(|def| PRELOADED.with(|p| p.borrow_mut().remove(&def.id))).collect();
         // The editor's play-test decodes them side by side, as many at once as there are cores
         // (the game's own binary one after the other, as it always did).

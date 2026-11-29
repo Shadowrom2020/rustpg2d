@@ -31,10 +31,13 @@ pub fn import_asset(root: &Path, file: &Path, subdir: &str) -> Result<String> {
         dest = dir.join(format!("{stem}_{n}{ext}"));
         n += 1;
     }
+    let rel = to_slash(dest.strip_prefix(&root_c)?);
     if !dest.exists() {
         std::fs::write(&dest, &data)?;
+        // (By the path the project reads it at.)
+        rustpg2d_engine::render::shared::forget(&root.join(&rel));
     }
-    Ok(to_slash(dest.strip_prefix(&root_c)?))
+    Ok(rel)
 }
 
 /// Creates an empty project (config, empty definitions, one map with a spawn point, a script file).
@@ -117,6 +120,12 @@ pub(crate) fn config_dir() -> Option<PathBuf> {
     Some(base.join("rustpg2d"))
 }
 
+/// Where the home screen's pictures of the projects are kept: `<config dir>/pictures` (`None`:
+/// nowhere, as in this crate's tests).
+pub fn pictures_dir() -> Option<PathBuf> {
+    config_dir().map(|d| d.join("pictures"))
+}
+
 /// The editor's own settings (`<config dir>/editor.ron`): the AI agent server's choices and the
 /// Meshy art settings (the API key is kept apart, in `meshy.key`).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -160,13 +169,20 @@ pub struct EditorSettings {
     /// Where the window's panels are (the dock's arrangement as text, without its documents;
     /// "" = as at first).
     pub layout: String,
+    /// Each project's own layout (by its file, else its folder), as `layout`.
+    pub layouts: std::collections::BTreeMap<String, String>,
+    /// The creator's own layouts, by the name they were saved under (*Window › Save this layout…*).
+    pub layout_presets: std::collections::BTreeMap<String, String>,
+    /// Each project's documents worked on last (by its file, else its folder), newest first, by
+    /// the names scripts give tabs (`map:village`).
+    pub recent_docs: std::collections::BTreeMap<String, Vec<String>>,
     /// The guided tours per project (its file, else its folder): the one followed, those done.
     pub tours: std::collections::BTreeMap<String, crate::tours::Kept>,
 }
 
 impl Default for EditorSettings {
     fn default() -> Self {
-        EditorSettings { mcp_autostart: false, mcp_port: crate::DEFAULT_PORT, meshy_model: "nano-banana-2-lite".into(), meshy_budget: 60, meshy_ask: true, test_setups: Default::default(), cleanup_kept: Default::default(), pack_sources: Vec::new(), official_source_removed: false, share_author: String::new(), share_licence: String::new(), share_attribution: String::new(), share_folder: String::new(), seen_version: String::new(), help_at: Default::default(), theme: "system".into(), ui_scale: 1.0, shortcuts: Default::default(), layout: String::new(), tours: Default::default() }
+        EditorSettings { mcp_autostart: false, mcp_port: crate::DEFAULT_PORT, meshy_model: "nano-banana-2-lite".into(), meshy_budget: 60, meshy_ask: true, test_setups: Default::default(), cleanup_kept: Default::default(), pack_sources: Vec::new(), official_source_removed: false, share_author: String::new(), share_licence: String::new(), share_attribution: String::new(), share_folder: String::new(), seen_version: String::new(), help_at: Default::default(), theme: "system".into(), ui_scale: 1.0, shortcuts: Default::default(), layout: String::new(), layouts: Default::default(), layout_presets: Default::default(), recent_docs: Default::default(), tours: Default::default() }
     }
 }
 

@@ -4,7 +4,8 @@
 //! turns it on ([`enable`]): then [`super::Assets::load`] takes a model or a sprite sheet that is
 //! already loaded somewhere in this process (the editor's own assets) instead of reading and
 //! decoding its files again, as long as its definition is the same and none of its files changed
-//! on disk (their modified time and length, [`stamp`]). The cache holds only weak references: what
+//! on disk (their modified time and length, [`stamp`]; a file the editor writes itself is
+//! [`forget`]-ten, so it is read again however alike its stamp looks). The cache holds only weak references: what
 //! no one uses any more is gone, so it never keeps memory of its own; a shared model or sheet is
 //! copied when one of its users changes it (the editor's model workshop).
 
@@ -25,10 +26,37 @@ pub fn enabled() -> bool {
     ON.load(Ordering::Relaxed)
 }
 
-/// A file as it is now: its modified time (nanoseconds), length and where it is (a hash of its
-/// path: another project's file of the same name is another file). None when sharing is off or
-/// the file can't be looked at (missing: it is read and its error said as before).
-pub type Stamp = (u128, u64, u64);
+/// A file as it is now: its modified time (nanoseconds), length, where it is (a hash of its
+/// path: another project's file of the same name is another file) and how often it was
+/// [`forget`]-ten. None when sharing is off or the file can't be looked at (missing: it is read
+/// and its error said as before).
+pub type Stamp = (u128, u64, u64, u64);
+
+/// How often each file (by the hash of its path) was [`forget`]-ten.
+static FORGOTTEN: Mutex<Option<HashMap<u64, u64>>> = Mutex::new(None);
+
+fn path_hash(path: &Path) -> u64 {
+    // (A path hashes by its parts: `a//b` and `a/./b` are `a/b`.)
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(path, &mut h);
+    std::hash::Hasher::finish(&h)
+}
+
+fn forgotten(hash: u64) -> u64 {
+    let map = FORGOTTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    map.as_ref().and_then(|m| m.get(&hash).copied()).unwrap_or(0)
+}
+
+/// The file at `path` was written (or deleted) by this process: what was loaded from it before
+/// is not taken again, whatever its modified time and length say (a file rewritten with the same
+/// length within the file system's time step looks unchanged). The next load reads it.
+pub fn forget(path: &Path) {
+    if !enabled() {
+        return;
+    }
+    let mut map = FORGOTTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    *map.get_or_insert_with(HashMap::new).entry(path_hash(path)).or_insert(0) += 1;
+}
 
 pub fn stamp(path: &Path) -> Option<Stamp> {
     if !enabled() {
@@ -38,9 +66,8 @@ pub fn stamp(path: &Path) -> Option<Stamp> {
     {
         let m = std::fs::metadata(path).ok()?;
         let t = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        std::hash::Hash::hash(path, &mut h);
-        Some((t, m.len(), std::hash::Hasher::finish(&h)))
+        let h = path_hash(path);
+        Some((t, m.len(), h, forgotten(h)))
     }
     #[cfg(target_arch = "wasm32")]
     {

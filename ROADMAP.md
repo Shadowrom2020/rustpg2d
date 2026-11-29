@@ -890,9 +890,36 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   In the window: nav 4/4, 2/4, 3/4; a deletion's toast undone; the village, an item, a script, a
   visual script, the events graph, the World view, a cut-scene in the light theme; panels moved,
   the editor restarted, the same. Not seen in light: the animation stage, the Play tab with a game
-  running. Still open of this part: pictures of the projects on the home screen, layout presets,
-  tabs torn off into windows. (A definition's tab no longer stays open after the definition
-  is deleted: `Workspace::gone`, used in `studio/src/shell.rs`.)
+  running. (A definition's tab no longer stays open after the definition is deleted:
+  `Workspace::gone`, used in `studio/src/shell.rs`.)
+
+  **2026-11-29 (the rest of the shell, on the maintainer's word that every open item is built):**
+  tabs torn off into windows of the system (`windows.rs`: egui viewports drawn at once on the same
+  wgpu device, so maps and the Play tab draw there too; egui_dock 0.22 has only windows inside the
+  dock area, so the shell turns those into viewports and notes a tab let go outside its window). A
+  tab becomes a window when dragged out of its window, dropped where no group takes it, or with
+  *Move to a new window* in its menu; it goes back with *Back into the main window* or when its
+  window is closed; let go over another window it moves there. The windows are kept with the
+  layout. Layouts per project, presets *Standard / Maps / Writing / Wide* and the creator's own
+  under a name (*Window* menu; `layout.rs`). Breadcrumbs under the menu bar (group > kind > name,
+  links). Pinned tabs (left of their group, no cross, not closed by *Close others*, back with the
+  project). The Overview's *Last worked on* and *Notes*. Assets dragged from the browser into a
+  form's reference field (`dragref.rs`: the right kind taken as one step, a wrong kind refused
+  visibly). The menu bar folds what has no room into *More*. Pictures of the projects on the home
+  screen (`pictures.rs`: the start map, drawn when a project is left or first saved, kept in
+  `<config>/pictures`). The animation stage's strip in the theme's colours. Scripts send key
+  chords (`press ctrl+shift+p`; Ctrl+C / X / V as copy, cut and paste events). Verify:
+  `shell::ui_tests` (a tab torn off and back and kept, a pinned tab, the breadcrumbs, the
+  Overview's lists, the menu bar's *More*, layouts by name and per project, an asset dropped on a
+  field), `layout::tests`, `windows::tests`, `dragref::tests`, `pictures::tests`; in the window a
+  map and the Play tab with a running game torn off (`tearoff`, a script `drag` past the window's
+  edge) and back after a restart, Ctrl+C / Ctrl+V on a map's selection, Ctrl+F, Ctrl+P,
+  Ctrl+Shift+P from the script, *More* at 900 px / 150 %, the light theme of the animation stage
+  and the Play tab. Limits that stay: a tab can't be dropped onto a group inside another window
+  (egui_dock's drag and drop works within one `DockState`: it joins that window's first group), an
+  asset can't be dragged into another window's field (egui's pointer belongs to one window), and
+  eframe takes no screenshot of such a window (the script's `windowshot` uses ImageMagick). By
+  hand only: a real mouse, two monitors, Wayland, macOS and Windows.
 
   **Verify.** `egui_kittest`: open the example, open three documents, split, tear one off, restart
   and find the layout again; Ctrl+P and the palette reach a map, an item and a command.
@@ -3471,8 +3498,13 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   zone's Interact event and fishing before those beside; companions never; status `talk=` /
   `moves=`), and `PropDef.interactive` (honoured by `prop_acts`; set on sign, notice_board,
   stairs_up, stairs_down; graves and hanging shop signs stay scenery). Left open: building models
-  and item meshes are built per game and sounds aren't shared; a definition's events have no *Try
-  it* button (`mapact try def K`); a sign's text per placement needs a way for a definition's
+  and item meshes are built per game and sounds aren't shared; a definition's events are shown
+  under a placed thing's own in the Inspector, read only, each with *Try it* (`sheet::Inherited`,
+  `EventAt::Definition`; ui test
+  `a_placed_things_definition_events_are_shown_under_its_own_and_tried_alone`), and what the editor
+  writes is forgotten by the shared cache (`render::shared::forget`: the stamp counts it; called at
+  every editor write and the engine's library / clean-up writes; `editor_play.rs` checks a
+  same-length rewrite with the old modified time put back); a sign's text per placement needs a way for a definition's
   trigger to read its placement; a thin wall inside one tile doesn't stop E's reach; the *Kind* choice inside an existing event still lists every
   event; the game's slug of a name with brackets (`r-ust-pg2d-example`) stays, since players'
   settings folders are named by it.

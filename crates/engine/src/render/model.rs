@@ -554,7 +554,7 @@ impl Models {
                     _ => MANNEQUIN_CLIPS.to_vec(),
                 })
             };
-            match load_one(&def, db, &builtin, &|_| Some((0, 0, 0))) {
+            match load_one(&def, db, &builtin, &|_| Some((0, 0, 0, 0))) {
                 Ok(l) => {
                     m.loaded.insert(MANNEQUIN.into(), l);
                 }

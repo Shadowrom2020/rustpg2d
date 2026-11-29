@@ -50,6 +50,7 @@ impl Workspace {
         match rustpg2d_engine::model::compact(&bytes, keep_mesh) {
             Ok(small) if small.len() < bytes.len() => {
                 std::fs::write(&path, &small)?;
+                rustpg2d_engine::render::shared::forget(&path);
                 Ok(small)
             }
             Ok(_) => Ok(bytes),
@@ -407,6 +408,7 @@ impl Workspace {
         if let Err(e) = std::fs::create_dir_all(path.parent().unwrap()).and_then(|_| std::fs::write(&path, png)) {
             return format!("Writing {rel} failed: {e}");
         }
+        rustpg2d_engine::render::shared::forget(&path);
         let db = &mut self.project.db;
         if db.sheet("icons_3d").is_none() {
             db.sheets.push(SheetDef::new("icons_3d", rel, CELL, CELL));
@@ -529,6 +531,7 @@ impl Workspace {
             let rel = format!("sprites/prop_pictures/{}.png", p.id);
             let path = self.project.root.join(&rel);
             let written = sheet.encode().map_err(|e| format!("{e:#}")).and_then(|png| std::fs::create_dir_all(path.parent().unwrap()).and_then(|_| std::fs::write(&path, png)).map_err(|e| e.to_string()));
+            rustpg2d_engine::render::shared::forget(&path);
             if let Err(e) = written {
                 self.set_status(format!("Writing {rel} failed: {e}"));
                 break;

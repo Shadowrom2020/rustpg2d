@@ -131,6 +131,7 @@ impl Workspace {
         }
         std::fs::create_dir_all(self.project.root.join("sprites"))?;
         std::fs::write(self.project.root.join(&rel), &png)?;
+        rustpg2d_engine::render::shared::forget(&self.project.root.join(&rel));
         let (fw, fh) = j.frame;
         let sheet = match j.req.kind {
             ArtKind::Portrait => SheetDef { scale: 2, ..SheetDef::new(id, &rel, fw, fh) },
@@ -181,6 +182,7 @@ impl Workspace {
                 n += 1;
             }
             std::fs::write(ed.project.root.join(&rel), bytes)?;
+            rustpg2d_engine::render::shared::forget(&ed.project.root.join(&rel));
             Ok(rel)
         };
         let mut added = Vec::new();

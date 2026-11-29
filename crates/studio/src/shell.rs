@@ -53,7 +53,7 @@ pub enum Tab {
 }
 
 impl Tab {
-    fn title(&self, ws: &Workspace) -> String {
+    pub fn title(&self, ws: &Workspace) -> String {
         match self {
             Tab::Browser => "Project".into(),
             Tab::Overview => "Overview".into(),
@@ -296,6 +296,14 @@ enum Ask {
     /// *Delete* / *Rename…* of a definition: asked in a window of its own.
     Delete(RefKind, String),
     Rename(RefKind, String),
+    /// A command's shortcut pressed in a window torn off (done as in the main window).
+    Invoke(&'static str),
+    /// A tab's menu: pinned (true) or unpinned; *Close others*; *Back into the main window*.
+    Pin(Tab, bool),
+    CloseOthers(Tab),
+    Back(Tab),
+    /// A breadcrumb's group: the Project browser with that definition shown in its group.
+    Reveal(RefKind, String),
 }
 
 /// Where a game in the Play tab starts.
@@ -343,6 +351,8 @@ pub struct Home {
     /// The new project doesn't get the basics from the asset library.
     new_empty: bool,
     open_path: String,
+    /// The projects' pictures, as shown.
+    pictures: crate::pictures::Shown,
 }
 
 pub struct Shell {
@@ -458,6 +468,13 @@ pub struct Shell {
     pub prefs: crate::prefs::Prefs,
     /// Where the panels are, kept in the editor's settings.
     pub layout: crate::layout::Keeper,
+    /// The windows tabs were torn off into.
+    pub windows: crate::windows::Windows,
+    /// The pinned tabs, in the order they were pinned: at the left of their group, not closed by
+    /// *Close others*, back with the project.
+    pub pinned: Vec<Tab>,
+    /// The menu bar's menus as drawn last, and whether each is folded under *More*.
+    menu_fold: Vec<(String, bool)>,
 }
 
 /// What leaves the open project: the editor quits, the project is closed, another one is opened
@@ -543,7 +560,7 @@ impl Shell {
             dock.set_focused_node_and_surface(at.node_path());
         }
         let toasts = crate::toasts::Toasts::around(&ws);
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default() }
+        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, clip: None, scripts: Default::default(), names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default(), windows: Default::default(), pinned: Vec::new(), menu_fold: Vec::new() }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -579,6 +596,8 @@ impl Shell {
     /// Opens another project, whatever wasn't saved in this one (it is dropped).
     fn open_now(&mut self, path: &std::path::Path) -> Result<(), String> {
         let ws = Workspace::open_path(path.to_path_buf(), Gpu::Yes).map_err(|e| editor_core::project_file::creator_words(&format!("{}: {e:#}", path.display())))?;
+        // (The project left gets its picture for the home screen.)
+        self.take_picture();
         self.ws.finish_project_file();
         self.around_another(ws);
         self.ws.set_status(format!("Opened {}", path.display()));
@@ -637,6 +656,7 @@ impl Shell {
     /// Back to no project, whatever wasn't saved (it is dropped: nothing is written but the
     /// project file of what was saved before).
     fn close_now(&mut self) {
+        self.take_picture();
         self.ws.close_project();
         self.around_another(Workspace::empty());
     }
@@ -686,6 +706,8 @@ impl Shell {
         }
         let failed = match what {
             Leaving::Quit => {
+                // (The project's picture for the home screen, as it is left.)
+                self.take_picture();
                 self.quit_now = true;
                 Ok(())
             }
@@ -698,6 +720,21 @@ impl Shell {
         };
         if let Err(e) = failed {
             self.ws.set_status(e);
+        }
+    }
+
+    /// Draws the open project's picture for the home screen (its start map where the hero
+    /// starts); said on the console when it can't be (no start map; no graphics device in tests).
+    pub fn take_picture(&mut self) -> Option<PathBuf> {
+        if !self.ws.project_open || self.ws.gpu == Gpu::No {
+            return None;
+        }
+        match crate::pictures::take(&mut self.ws) {
+            Ok(file) => Some(file),
+            Err(e) => {
+                eprintln!("[editor] no picture of the project for the home screen: {e}");
+                None
+            }
         }
     }
 
@@ -780,7 +817,7 @@ impl Shell {
 
     /// The tab in front of the documents.
     fn front_tab(&mut self) -> Option<Tab> {
-        self.dock.find_active_focused().map(|(_, t)| t.clone())
+        self.in_front()
     }
 
     /// *Delete*: at once when nothing uses it (the toast's Undo brings it back), else asked in
@@ -844,6 +881,18 @@ impl Shell {
                 self.ws.open_map(&name);
             }
         }
+        // (In a window of its own: shown there, and that window brought forward.)
+        if let Some(k) = self.windows.find(&tab) {
+            let w = &mut self.windows.list[k];
+            if let Some(path) = w.dock.find_tab(&tab) {
+                let _ = w.dock.set_active_tab(path);
+                w.dock.set_focused_node_and_surface(path.node_path());
+            }
+            let id = w.id;
+            (self.windows.front, self.windows.raise) = (Some(id), Some(id));
+            return;
+        }
+        self.windows.front = None;
         if let Some(path) = self.dock.find_tab(&tab) {
             let _ = self.dock.set_active_tab(path);
             // (The tab shown is the one in front: back and forward go from it.)
@@ -866,17 +915,292 @@ impl Shell {
         }
     }
 
-    /// The panels where the creator left them (with a project: without one there are fewer).
+    /// The panels where the creator left them in this project (its own layout, else the
+    /// editor's: the start for a project that has none), its pinned tabs and its windows torn
+    /// off (with a project: without one there are fewer panels).
     pub fn restore_layout(&mut self) {
-        if !self.ws.project_open {
-            return;
+        let key = self.ws.project_open.then(|| self.ws.project_location().display().to_string());
+        let Some((text, own)) = self.layout.open_project(key) else { return };
+        // (Another project's documents don't come into this one: only the panels of the editor's.)
+        let ws = &self.ws;
+        let resolve = |name: &str| if own { tab_named(ws, name) } else { None };
+        if let Some(a) = crate::layout::from_text(&text, &resolve) {
+            self.arrange(a);
         }
-        if let Some(dock) = self.layout.layout() {
-            self.dock = dock;
-            if let Some(at) = self.dock.find_tab(&Tab::Overview) {
+    }
+
+    /// The window arranged as `a` says: its dock, its pinned tabs, its windows (those torn off
+    /// now are closed first: their documents go back into the main window).
+    fn arrange(&mut self, a: crate::layout::Arrangement) {
+        let open: Vec<Tab> = self.windows.tabs().cloned().collect();
+        for tab in open {
+            crate::windows::put_back(&mut self.dock, tab);
+        }
+        self.windows.list.clear();
+        let docs = self.dock.filter_tabs(|t| a.dock.find_tab(t).is_none() && !a.windows.iter().any(|(d, _)| d.find_tab(t).is_some()));
+        self.dock = crate::layout::with_documents(a.dock, &docs);
+        for (dock, rect) in a.windows {
+            self.windows.open(dock, rect.map(|r| r.min), rect.map_or(egui::vec2(900.0, 650.0), |r| r.size()));
+        }
+        self.pinned = a.pinned;
+        for tab in self.pinned.clone() {
+            if !self.has_tab(&tab) {
+                self.show_tab(tab);
+            }
+        }
+        if let Some(at) = self.dock.find_tab(&Tab::Overview).or_else(|| self.dock.iter_all_tabs().next().map(|(p, _)| p)) {
+            self.dock.set_focused_node_and_surface(at.node_path());
+        }
+        self.windows.front = None;
+    }
+
+    /// The layout as the settings keep it: the main window, the windows torn off, the pins.
+    pub fn layout_text(&self) -> String {
+        let windows: Vec<crate::layout::Window> = self.windows.list.iter().map(|w| crate::layout::Window { dock: &w.dock, rect: w.at }).collect();
+        crate::layout::to_text(&self.dock, &windows, &self.pinned)
+    }
+
+    /// A preset of the editor's (the main window arranged, the windows torn off left as they
+    /// are) or one of the creator's layouts (with its windows), by name, with the documents open
+    /// now in its documents' place. Err when there is none of that name.
+    pub fn use_layout(&mut self, name: &str) -> Result<String, String> {
+        // (A preset arranges the main window: the windows torn off stay as they are; a panel
+        // in one of them isn't put into the main window a second time.)
+        if let Some(fresh) = crate::layout::preset(name, self.ws.project_open) {
+            let torn: Vec<Tab> = self.windows.tabs().cloned().collect();
+            let mut fresh = fresh;
+            for tab in &torn {
+                crate::windows::take(&mut fresh, tab);
+            }
+            self.windows.front = None;
+            self.dock = crate::layout::with_documents(fresh, &self.dock);
+            return Ok(format!("The layout {name}"));
+        }
+        let own = self.layout.own_preset(name).ok_or_else(|| format!("there is no layout called {name}: {}", self.layout_names().join(", ")))?;
+        let ws = &self.ws;
+        let a = crate::layout::from_text(&own, &|n| tab_named(ws, n)).ok_or_else(|| format!("the layout {name} can't be read"))?;
+        self.arrange(a);
+        Ok(format!("Your layout {name}"))
+    }
+
+    /// The layouts to choose from: the editor's presets, then the creator's own.
+    pub fn layout_names(&self) -> Vec<String> {
+        crate::layout::PRESETS.iter().map(|(n, _)| n.to_string()).chain(self.layout.own_presets()).collect()
+    }
+
+    /// `layout`: the layouts (`list`, alone), `layout use NAME`, `layout save NAME`, `layout
+    /// delete NAME`; prints the layouts and the one asked about.
+    pub fn layout_word(&mut self, args: &[String]) -> String {
+        let name = args.get(1..).unwrap_or_default().join(" ");
+        let r = match args.first().map(String::as_str) {
+            None | Some("list") => Ok(String::new()),
+            Some("use") => self.use_layout(&name),
+            Some("save") if !name.trim().is_empty() => self.save_layout(&name),
+            Some("delete") => {
+                if self.layout.delete_preset(&name) {
+                    Ok(format!("Forgot the layout {name}"))
+                } else {
+                    Err(format!("there is no layout of yours called {name}"))
+                }
+            }
+            Some(_) => Err("layout [list|use NAME|save NAME|delete NAME]".into()),
+        };
+        let said = match r {
+            Ok(s) if s.is_empty() => String::new(),
+            Ok(s) => format!(" said={s}"),
+            Err(e) => format!(" failed: {e}"),
+        };
+        format!("[{}] own=[{}]{said}", crate::layout::PRESETS.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(","), self.layout.own_presets().join(","))
+    }
+
+    /// Keeps the layout as it is now as the creator's, under `name` (the editor's presets'
+    /// names are taken).
+    pub fn save_layout(&mut self, name: &str) -> Result<String, String> {
+        let name = name.trim();
+        if crate::layout::PRESETS.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
+            return Err(format!("{name} is one of the editor's layouts: give yours another name"));
+        }
+        self.layout.save_preset(name, self.layout_text());
+        Ok(format!("Kept this layout as {name}"))
+    }
+
+    /// Whether `tab` is open, in the main window or one torn off.
+    pub fn has_tab(&self, tab: &Tab) -> bool {
+        self.dock.find_tab(tab).is_some() || self.windows.find(tab).is_some()
+    }
+
+    /// The tab in front: of the window worked in last (the main window, or one torn off).
+    pub fn in_front(&mut self) -> Option<Tab> {
+        if let Some(w) = self.windows.front.and_then(|id| self.windows.by_id(id)) {
+            if let Some(t) = w.front() {
+                return Some(t);
+            }
+        }
+        self.dock.find_active_focused().map(|(_, t)| t.clone())
+    }
+
+    /// Tears `tab` off into a window of its own (as *Move to a new window* does); `rect`: where
+    /// on the screen (`None`: beside the main window, as large as its group).
+    pub fn tear_off(&mut self, tab: &Tab, rect: Option<egui::Rect>) -> Result<u64, String> {
+        let size = self.dock.find_tab(tab).and_then(|at| self.dock.leaf(at.node_path()).ok().map(|l| l.rect.size())).filter(|s| s.x.is_finite() && s.x > 50.0);
+        let (from, k) = match (self.dock.find_tab(tab), self.windows.find(tab)) {
+            (Some(_), _) => (None, 0),
+            (None, Some(k)) => (Some(k), k),
+            (None, None) => return Err(format!("{} isn't open", tab.name())),
+        };
+        let taken = match from {
+            None => crate::windows::take(&mut self.dock, tab),
+            Some(k) => {
+                if self.windows.list[k].dock.iter_all_tabs().count() < 2 {
+                    return Err(format!("{} has a window of its own already", tab.name()));
+                }
+                crate::windows::take(&mut self.windows.list[k].dock, tab)
+            }
+        };
+        let _ = k;
+        let tab = taken.ok_or_else(|| format!("{} isn't open", tab.name()))?;
+        // (A main window without a tab can't stand: the Overview takes the documents' place.)
+        if self.dock.iter_all_tabs().next().is_none() {
+            self.dock = DockState::new(vec![Tab::Overview]);
+        }
+        let id = self.windows.open(DockState::new(vec![tab]), rect.map(|r| r.min), rect.map_or_else(|| size.unwrap_or(egui::vec2(900.0, 650.0)), |r| r.size()));
+        self.windows.front = Some(id);
+        Ok(id)
+    }
+
+    /// Back into the main window: `tab` (from the window it is in), or every tab of window `id`.
+    pub fn bring_back(&mut self, tab: Option<&Tab>, id: Option<u64>) {
+        let mut back = Vec::new();
+        match (tab, id) {
+            (Some(tab), _) => {
+                if let Some(k) = self.windows.find(tab) {
+                    back.extend(crate::windows::take(&mut self.windows.list[k].dock, tab));
+                }
+            }
+            (None, Some(id)) => {
+                if let Some(w) = self.windows.by_id(id) {
+                    w.closing = true;
+                }
+            }
+            (None, None) => self.windows.list.iter_mut().for_each(|w| w.closing = true),
+        }
+        back.extend(self.windows.closed().into_iter().flatten());
+        for t in back.iter().cloned() {
+            crate::windows::put_back(&mut self.dock, t);
+        }
+        if let Some(t) = back.first() {
+            self.windows.front = None;
+            if let Some(at) = self.dock.find_tab(t) {
+                let _ = self.dock.set_active_tab(at);
                 self.dock.set_focused_node_and_surface(at.node_path());
             }
         }
+    }
+
+    /// A tab dragged out of its window and let go at `at` on the screen: into the main window
+    /// when it is there (from a window torn off), into another window torn off when it is let go
+    /// over one, else into a new window there. (`main`: the main window's inside on the screen.)
+    fn dropped_tab(&mut self, tab: &Tab, from: Option<u64>, at: egui::Pos2, main: Option<egui::Rect>) {
+        let over = self.windows.list.iter().find(|w| Some(w.id) != from && w.at.is_some_and(|r| r.contains(at))).map(|w| w.id);
+        let source_tabs = match from {
+            Some(id) => self.windows.by_id(id).map_or(0, |w| w.dock.iter_all_tabs().count()),
+            None => self.dock.iter_all_tabs().count(),
+        };
+        match over {
+            Some(id) => {
+                let taken = match from {
+                    Some(f) => self.windows.by_id(f).and_then(|w| crate::windows::take(&mut w.dock, tab)),
+                    None => crate::windows::take(&mut self.dock, tab),
+                };
+                if let (Some(t), Some(w)) = (taken, self.windows.by_id(id)) {
+                    crate::windows::put_back(&mut w.dock, t);
+                    self.windows.front = Some(id);
+                }
+                if self.dock.iter_all_tabs().next().is_none() {
+                    self.dock = DockState::new(vec![Tab::Overview]);
+                }
+            }
+            None if from.is_some() && main.is_some_and(|m| m.contains(at)) => self.bring_back(Some(tab), None),
+            // (The only tab of its window: the window itself is moved by its title bar.)
+            None if source_tabs < 2 => {}
+            None => {
+                let size = self.windows.list.iter().find(|w| Some(w.id) == from).and_then(|w| w.at.map(|r| r.size()));
+                let rect = egui::Rect::from_min_size(at - egui::vec2(40.0, 12.0), size.unwrap_or(egui::vec2(900.0, 650.0)));
+                if let Err(e) = self.tear_off(tab, Some(rect)) {
+                    self.ws.set_status(e);
+                }
+            }
+        }
+    }
+
+    /// Pins `tab` (true) or unpins it.
+    pub fn pin(&mut self, tab: &Tab, on: bool) {
+        self.pinned.retain(|t| t != tab);
+        if on {
+            self.pinned.push(tab.clone());
+        }
+    }
+
+    /// *Close others*: the other tabs of `tab`'s group close, but the pinned ones, the Project
+    /// browser and those that can't be closed.
+    pub fn close_others(&mut self, tab: &Tab) -> usize {
+        let pinned = self.pinned.clone();
+        let keep = |t: &Tab| t == tab || pinned.contains(t) || matches!(t, Tab::Browser);
+        let dock = match self.windows.find(tab) {
+            Some(k) => &mut self.windows.list[k].dock,
+            None => &mut self.dock,
+        };
+        let Some(at) = dock.find_tab(tab) else { return 0 };
+        let others: Vec<Tab> = dock.leaf(at.node_path()).map(|l| l.tabs().iter().filter(|t| !keep(t)).cloned().collect()).unwrap_or_default();
+        for t in &others {
+            if let Some(p) = dock.find_tab(t) {
+                dock.remove_tab(p);
+            }
+        }
+        others.len()
+    }
+
+    /// The script's words for the windows: `tearoff TAB [X Y W H]`, `tearback TAB|WINDOW|all`,
+    /// `pin TAB`, `unpin TAB`, `closeothers TAB`; each prints the windows and the pins after.
+    pub fn windows_word(&mut self, word: &str, args: &[String]) -> String {
+        let name = args.first().map(String::as_str).unwrap_or("");
+        let tab = self.tab_named(name);
+        let r: Result<String, String> = match (word, &tab) {
+            ("tearoff", Some(t)) => {
+                let n = |i: usize| args.get(i).and_then(|a| a.parse::<f32>().ok());
+                let rect = match (n(1), n(2), n(3), n(4)) {
+                    (Some(x), Some(y), Some(w), Some(h)) => Some(egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(w, h))),
+                    _ => None,
+                };
+                self.tear_off(t, rect).map(|id| format!("{} is window {id}", t.name()))
+            }
+            ("tearback", _) if name == "all" => {
+                self.bring_back(None, None);
+                Ok("every window's tabs are back".into())
+            }
+            ("tearback", _) if name.parse::<u64>().is_ok() => {
+                self.bring_back(None, name.parse().ok());
+                Ok(format!("window {name}'s tabs are back"))
+            }
+            ("tearback", Some(t)) if self.windows.find(t).is_some() => {
+                self.bring_back(Some(t), None);
+                Ok(format!("{} is back", t.name()))
+            }
+            ("pin" | "unpin", Some(t)) => {
+                self.pin(t, word == "pin");
+                Ok(format!("{} {}", t.name(), if word == "pin" { "pinned" } else { "unpinned" }))
+            }
+            ("closeothers", Some(t)) => Ok(format!("closed {}", self.close_others(t))),
+            (_, None) if word != "windows" => Err(format!("no tab '{name}'")),
+            ("windows", _) => Ok(String::new()),
+            _ => Err(format!("{} isn't in a window of its own", name)),
+        };
+        let said = match r {
+            Ok(s) if s.is_empty() => String::new(),
+            Ok(s) => format!(" said={s}"),
+            Err(e) => format!(" failed: {e}"),
+        };
+        format!("windows={} pinned=[{}] front={}{said}", self.windows.status(), self.pinned.iter().map(Tab::name).collect::<Vec<_>>().join(","), self.windows.front.map_or("main".to_string(), |f| f.to_string()))
     }
 
     /// The selection on the map the creator is at (kept with that place when it is left).
@@ -904,10 +1228,14 @@ impl Shell {
 
     /// Notes the document in front as a place (each frame, after the tabs are drawn).
     fn note_place(&mut self) {
-        let Some(front) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return };
+        let Some(front) = self.in_front() else { return };
         if crate::nav::Nav::counts(&front) {
             let left = self.here_sel();
             self.nav.visit(&front, left);
+            // (The Overview lists the documents worked on last; it is no document of the game's.)
+            if !matches!(front, Tab::Overview | Tab::Play | Tab::Prefs | Tab::Help) {
+                self.layout.note_document(front.name());
+            }
         }
     }
 
@@ -1005,7 +1333,7 @@ impl Shell {
     /// its `status` line ("" when no cut-scene's tab is in front).
     /// `graph …` with an events graph's tab in front (`GraphView::word`); prints its lines.
     pub fn graph_word(&mut self, args: &[String]) -> Vec<String> {
-        let Some(Tab::Graph(map)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return vec!["failed: no events graph is in front (map.graph)".into()] };
+        let Some(Tab::Graph(map)) = self.in_front() else { return vec!["failed: no events graph is in front (map.graph)".into()] };
         // (`graph focus entity 12`: selected on the map, then shown alone.)
         let arg = |k: usize| args.get(k).map(String::as_str).unwrap_or("");
         if arg(0) == "focus" {
@@ -1027,7 +1355,7 @@ impl Shell {
     }
 
     pub fn timeline_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Def(RefKind::Cutscene, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Def(RefKind::Cutscene, id)) = self.in_front() else { return String::new() };
         let Some(pos) = self.ws.project.db.cutscenes.iter().position(|d| d.id == id) else { return String::new() };
         let tl = self.timelines.entry(id.clone()).or_default();
         let arg = |k: usize| args.get(k).map(String::as_str).unwrap_or("");
@@ -1072,7 +1400,7 @@ impl Shell {
     /// The canvas of the visual script's tab in front: the words of `NodesView::word`; alone,
     /// its `status` line ("" when no visual script's tab is in front).
     pub fn nodes_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Def(RefKind::VisualScript, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Def(RefKind::VisualScript, id)) = self.in_front() else { return String::new() };
         let view = self.nodes.entry(id.clone()).or_default();
         if args.is_empty() {
             view.status(&self.ws, &id)
@@ -1084,7 +1412,7 @@ impl Shell {
     /// The workshop of the prop's tab in front: `state NAME`, `turn`, `dark on|off`; returns
     /// its `status` line ("" when no prop's tab is in front).
     pub fn prop_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Def(RefKind::Prop, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Def(RefKind::Prop, id)) = self.in_front() else { return String::new() };
         let stage = self.stages.entry(id.clone()).or_default();
         stage.word(&mut self.ws, &id, args);
         stage.status(&self.ws, &id)
@@ -1093,7 +1421,7 @@ impl Shell {
     /// The workshop of the item's tab in front: the words of `ItemStage::word`; returns its
     /// `status` line ("" when no item's tab is in front).
     pub fn item_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Def(RefKind::Item, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Def(RefKind::Item, id)) = self.in_front() else { return String::new() };
         let stage = self.item_stages.entry(id.clone()).or_default();
         match stage.word(&mut self.ws, &id, args) {
             Ok(()) => stage.status(&self.ws, &id),
@@ -1103,7 +1431,7 @@ impl Shell {
 
     /// The designer of the quest's tab in front: `questshop::word`; "" when no quest's tab is in front.
     pub fn quest_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Def(RefKind::Quest, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Def(RefKind::Quest, id)) = self.in_front() else { return String::new() };
         crate::questshop::word(&mut self.ws, &id, args)
     }
 
@@ -1129,7 +1457,7 @@ impl Shell {
     /// The animation's tab in front: the words of `AnimStage::word`; returns its `status` line
     /// ("" when no animation's tab is in front).
     pub fn anim_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Def(RefKind::Animation, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Def(RefKind::Animation, id)) = self.in_front() else { return String::new() };
         let stage = self.anim_stages.entry(id.clone()).or_default();
         match stage.word(&self.ws, &id, args) {
             Ok(()) => stage.status(&self.ws, &id),
@@ -1140,7 +1468,7 @@ impl Shell {
     /// The workshop of the character's tab in front: the words of `CharStage::word`; returns
     /// its `status` line ("" when no character's tab is in front).
     pub fn char_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Def(RefKind::Character, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Def(RefKind::Character, id)) = self.in_front() else { return String::new() };
         let stage = self.figures.entry(id.clone()).or_default();
         match stage.word(&mut self.ws, &id, args) {
             Ok(()) => stage.status(&self.ws, &id),
@@ -1175,7 +1503,7 @@ impl Shell {
                 _ => ("05-database.md", vec![label, kind.label().to_lowercase()]),
             }
         };
-        match self.dock.find_active_focused().map(|(_, t)| t.clone()) {
+        match self.in_front() {
             Some(Tab::Map(m)) => match self.maps.get(&m).map(|v| v.tool) {
                 Some(crate::mapview::Tool::Terrain) => ("03-maps.md", words(&["ground tool", "painted ground"])),
                 Some(crate::mapview::Tool::Build) => ("03-maps.md", words(&["building walls", "walls"])),
@@ -1419,7 +1747,7 @@ impl Shell {
     /// The pixel editor of the sprite sheet's or ground material's tab in front: the words of
     /// `PixelEdit::word`; returns its `status` line ("" when neither's tab is in front).
     pub fn pixels_word(&mut self, args: &[String]) -> String {
-        let (id, material) = match self.dock.find_active_focused().map(|(_, t)| t.clone()) {
+        let (id, material) = match self.in_front() {
             Some(Tab::Def(RefKind::Sheet, id)) => (id, false),
             Some(Tab::Def(RefKind::Material, id)) => (id, true),
             _ => return String::new(),
@@ -1438,7 +1766,7 @@ impl Shell {
     /// The workshop of the 3D model's tab in front: the words of `ModelStage::word`; returns
     /// its `status` line ("" when no model's tab is in front).
     pub fn model_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Def(RefKind::Model, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Def(RefKind::Model, id)) = self.in_front() else { return String::new() };
         let stage = self.model_stages.entry(id.clone()).or_default();
         match stage.word(&mut self.ws, &id, args) {
             Ok(()) => stage.status(&self.ws, &id),
@@ -1449,7 +1777,7 @@ impl Shell {
     /// The sound's tab in front: `play`, `loop`, `stop`; returns its `status` line ("" when no
     /// sound's tab is in front).
     pub fn sound_word(&mut self, args: &[String], now: f64) -> String {
-        let Some(Tab::Def(RefKind::Sound, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Def(RefKind::Sound, id)) = self.in_front() else { return String::new() };
         let stage = self.sounds.entry(id.clone()).or_default();
         match args.first().map(String::as_str) {
             Some("play") => stage.play(&self.ws, &id, false, now),
@@ -1463,7 +1791,7 @@ impl Shell {
     /// The sprite sheet's tab in front: `cut ACROSS DOWN`, `frame K`; returns its `status`
     /// line ("" when no sheet's tab is in front).
     pub fn sheet_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Def(RefKind::Sheet, id)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Def(RefKind::Sheet, id)) = self.in_front() else { return String::new() };
         let stage = self.sheets.entry(id.clone()).or_default();
         let num = |k: usize| args.get(k).and_then(|a| a.parse::<u32>().ok());
         match args.first().map(String::as_str) {
@@ -1479,7 +1807,7 @@ impl Shell {
     /// The find bar of the script tab in front: `ScriptTab::find_word`; returns the tab's line
     /// ("" when no script's tab is in front).
     pub fn find_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Script(f)) = self.dock.find_active_focused().map(|(_, t)| t.clone()) else { return String::new() };
+        let Some(Tab::Script(f)) = self.in_front() else { return String::new() };
         let Some(tab) = self.scripts.get_mut(&f) else { return String::new() };
         match tab.find_word(&self.ws, args) {
             Ok(Some(crate::scriptedit::Ask::Found(path, at, query))) => {
@@ -1495,7 +1823,7 @@ impl Shell {
 
     /// `script=…` of the script tab in front ("" when none is).
     pub fn script_status(&mut self) -> String {
-        match self.dock.find_active_focused().map(|(_, t)| t.clone()) {
+        match self.in_front() {
             Some(Tab::Script(f)) => self.scripts.get(&f).map_or_else(String::new, |t| t.status()),
             _ => String::new(),
         }
@@ -1503,32 +1831,7 @@ impl Shell {
 
     /// The tab by its script name (`overview`, `play`, `def:item:potion`, `map:village`).
     pub fn tab_named(&self, name: &str) -> Option<Tab> {
-        let mut parts = name.splitn(3, ':');
-        Some(match (parts.next()?, parts.next(), parts.next()) {
-            ("project", None, _) => Tab::Browser,
-            ("overview", None, _) => Tab::Overview,
-            ("world", None, _) => Tab::World,
-            ("names", None, _) => Tab::Names,
-            ("publish", None, _) => Tab::Publish,
-            ("library", None, _) => Tab::Library,
-            ("art", None, _) => Tab::Art,
-            ("help", None, _) => Tab::Help,
-            ("agents", None, _) => Tab::Agents,
-            ("prefs", None, _) => Tab::Prefs,
-            ("play", None, _) => Tab::Play,
-            ("problems", None, _) => Tab::Problems,
-            ("history", None, _) => Tab::History,
-            ("map", Some(m), None) if self.ws.maps.iter().any(|x| x == m) => Tab::Map(m.to_string()),
-            ("graph", Some(m), None) if self.ws.maps.iter().any(|x| x == m) => Tab::Graph(m.to_string()),
-            ("script", Some(f), None) if self.ws.script_names().iter().any(|(n, _)| n == f) => Tab::Script(f.to_string()),
-            ("settings", Some(page), None) => Tab::Settings(editor_core::schema::PAGES.iter().find(|(t, ..)| editor_core::schema::page_slug(t) == page)?.0),
-            ("kind", Some(kind), None) => Tab::Kind(RefKind::ALL.iter().copied().find(|k| k.name() == kind && k.is_def())?),
-            ("def", Some(kind), Some(id)) => {
-                let k = RefKind::ALL.iter().copied().find(|k| k.name() == kind)?;
-                self.ws.project.db.has(k, id).then(|| Tab::Def(k, id.to_string()))?
-            }
-            _ => return None,
-        })
+        tab_named(&self.ws, name)
     }
 
     /// Where a search hit or a usage leads.
@@ -1583,7 +1886,7 @@ impl Shell {
             let tabs: Vec<Tab> = if kind == RefKind::Map { vec![Tab::Map(old.clone()), Tab::Graph(old.clone())] } else { vec![Tab::Def(kind, old.clone())] };
             match new {
                 Some(new) => {
-                    for (_, tab) in self.dock.iter_all_tabs_mut() {
+                    for tab in self.pinned.iter_mut().chain(self.windows.list.iter_mut().flat_map(|w| w.dock.iter_all_tabs_mut().map(|(_, t)| t))).chain(self.dock.iter_all_tabs_mut().map(|(_, t)| t)) {
                         match tab {
                             Tab::Def(k, id) if *k == kind && *id == old => *id = new.clone(),
                             Tab::Map(m) | Tab::Graph(m) if kind == RefKind::Map && *m == old => *m = new.clone(),
@@ -1602,6 +1905,12 @@ impl Shell {
                         while let Some(at) = self.dock.find_tab(&tab) {
                             self.dock.remove_tab(at);
                         }
+                        for w in self.windows.list.iter_mut() {
+                            while let Some(at) = w.dock.find_tab(&tab) {
+                                w.dock.remove_tab(at);
+                            }
+                        }
+                        self.pinned.retain(|t| *t != tab);
                     }
                 }
             }
@@ -1700,6 +2009,10 @@ impl Shell {
         let scripts = if line.trim() == "file.save_all" { self.save_scripts() } else { 0 };
         let made = self.ws.timeline.made;
         let r = self.ws.run_line(line);
+        // (Saved: the project gets its picture for the home screen, when it has none yet.)
+        if line.trim() == "file.save_all" && r.is_ok() && crate::pictures::file_for(&self.ws.project_location()).is_some_and(|f| !f.exists()) {
+            self.take_picture();
+        }
         // (Scripts and painted pictures are saved with everything; said when they were all there was to save.)
         let r = match r {
             Ok(m) if scripts > 0 && m.starts_with("Nothing") => Ok(format!("Saved {scripts} file{} (scripts, pictures)", if scripts == 1 { "" } else { "s" })),
@@ -1841,8 +2154,9 @@ impl Shell {
     /// the middle); without a map's tab in front, on the start map, as *On the start map* does.
     pub fn play_here(&mut self) {
         let ts = self.ws.ts();
+        let front = self.in_front();
         let shown = |t: &Tab| matches!(t, Tab::Map(m) if self.ws.doc.as_ref().is_some_and(|d| d.map.name == *m) && !m.starts_with('@'));
-        let in_front = self.dock.find_active_focused().is_some_and(|(_, t)| shown(t)) || self.dock.iter_leaves().any(|(_, leaf)| leaf.tabs().get(leaf.active.0).is_some_and(shown));
+        let in_front = front.as_ref().is_some_and(shown) || self.dock.iter_leaves().chain(self.windows.list.iter().flat_map(|w| w.dock.iter_leaves())).any(|(_, leaf)| leaf.tabs().get(leaf.active.0).is_some_and(shown));
         let Some((view, name)) = self.map_view().filter(|_| in_front) else {
             return self.play_from(PlayFrom::Start);
         };
@@ -1939,9 +2253,10 @@ impl Shell {
 
     pub fn status(&mut self) -> String {
         let tabs: Vec<String> = self.dock.iter_all_tabs().map(|(_, t)| t.name()).collect();
-        let focus = self.dock.find_active_focused().map(|(_, t)| t.name()).unwrap_or_else(|| "-".into());
+        let focus = self.in_front().map(|t| t.name()).unwrap_or_else(|| "-".into());
+        let windows = if self.windows.list.is_empty() && self.pinned.is_empty() { String::new() } else { format!(" windows={} pinned=[{}]", self.windows.status(), self.pinned.iter().map(Tab::name).collect::<Vec<_>>().join(",")) };
         format!(
-            "project={} tabs=[{}] focus={focus} map={} history={} problems={} dirty={} palette={} nav={}",
+            "project={} tabs=[{}] focus={focus} map={} history={} problems={} dirty={} palette={} nav={}{windows}",
             if self.ws.project_open { self.ws.project.config.name.replace(' ', "_") } else { "-".into() },
             tabs.join(","),
             self.ws.doc.as_ref().map_or("-".into(), |d| d.map.name.clone()),
@@ -1997,18 +2312,18 @@ impl Shell {
         }
         self.follow_gone();
         // (What the creator looks at, for the agents' `editor_state`: the tab in front.)
-        if let Some(tab) = self.dock.find_active_focused().map(|(_, t)| t.clone()) {
+        if let Some(tab) = self.in_front() {
             self.ws.looking_at = format!("the {} tab ({})", tab.title(&self.ws), tab.name());
         }
         // A sound stops when its tab is closed.
-        let closed: Vec<String> = self.sounds.keys().filter(|id| self.dock.find_tab(&Tab::Def(RefKind::Sound, (*id).clone())).is_none()).cloned().collect();
+        let closed: Vec<String> = self.sounds.keys().filter(|id| !self.has_tab(&Tab::Def(RefKind::Sound, (*id).clone()))).cloned().collect();
         for id in closed {
             if let Some(mut s) = self.sounds.remove(&id) {
                 s.stop();
             }
         }
         // A structure is open as a map for as long as its tab is.
-        let gone: Vec<String> = self.ws.struct_docs.keys().filter(|id| self.dock.find_tab(&Tab::Def(RefKind::Structure, (*id).clone())).is_none()).cloned().collect();
+        let gone: Vec<String> = self.ws.struct_docs.keys().filter(|id| !self.has_tab(&Tab::Def(RefKind::Structure, (*id).clone()))).cloned().collect();
         for id in gone {
             self.ws.close_structure(&id);
             self.maps.remove(&editor_core::structdoc::doc_name(&id));
@@ -2130,17 +2445,114 @@ impl Shell {
             }
         }
         let mut asks = Vec::new();
+        // (The browser marks the definition in front.)
+        let front = self.in_front().and_then(|t| if let Tab::Def(k, id) = t { Some((k, id)) } else { None });
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("browser front"), front));
+        // (A group of tabs one of which can't be closed, the Project browser's, shows no cross that does nothing.)
+        let mut style = egui_dock::Style::from_egui(ui.style());
+        style.buttons.close_all_tabs_disabled_color = egui::Color32::TRANSPARENT;
+        // (Each group's size before the frame: a tab torn off is as large as its group was.)
+        let sizes: Vec<(Tab, egui::Vec2)> = self.dock.iter_leaves().flat_map(|(_, l)| l.tabs().iter().map(|t| (t.clone(), l.rect.size())).collect::<Vec<_>>()).collect();
+        // (The tab dragged in the frame before, and the window it was in.)
+        let dragged: Option<(Tab, Option<u64>)> = ctx.data_mut(|d| d.remove_temp(dragged_tab_id())).flatten();
+        let main_inner = ctx.input(|i| i.viewport().inner_rect);
+        let mut dropped: Option<(Tab, Option<u64>, egui::Pos2)> = None;
+        let mut dock = std::mem::replace(&mut self.dock, DockState::new(Vec::new()));
+        let mut windows = std::mem::take(&mut self.windows);
+        crate::windows::pinned_left(&mut dock, &self.pinned);
+        set_menu_words(&mut dock);
         {
-            // (The browser marks the definition in front.)
-            let front = self.dock.find_active_focused().and_then(|(_, t)| if let Tab::Def(k, id) = t { Some((*k, id.clone())) } else { None });
-            ctx.data_mut(|d| d.insert_temp(egui::Id::unique("browser front"), front));
-            let mut viewer = Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, clip: &mut self.clip, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, find_setting: &mut self.find_setting, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks: &mut asks };
-            // (A group of tabs one of which can't be closed, the Project browser's, shows no cross that does nothing.)
-            let mut style = egui_dock::Style::from_egui(ui.style());
-            style.buttons.close_all_tabs_disabled_color = egui::Color32::TRANSPARENT;
-            DockArea::new(&mut self.dock).style(style).show_inside(ui, &mut viewer);
+            // Where the document in front is: group, kind, name, each a link.
+            egui::Panel::top("breadcrumbs").show(ui, |ui| {
+                if let Some(t) = dock.find_active_focused().map(|(_, t)| t.clone()) {
+                    crumbs(ui, &self.ws, &t, &mut asks);
+                }
+            });
+            let mut viewer = self.viewer(rs, &mut asks, None);
+            DockArea::new(&mut dock).style(style.clone()).show_inside(ui, &mut viewer);
             // (A line of talk being written, in the game's own dialog box where the sheet asked.)
-            crate::dialogpreview::paint(ui.ctx(), rs, &self.ws, self.play.is_some());
+            crate::dialogpreview::paint(&ctx, rs, &self.ws, self.play.is_some());
+        }
+        // A tab let go outside the main window: where it was let go (another window, or a new one).
+        if let (Some((tab, None)), Some(at)) = (&dragged, released_outside(&ctx)) {
+            dropped = Some((tab.clone(), None, at));
+        }
+        // A tab dropped where no group takes it, or *Move to a new window*: a window of its own,
+        // where it was let go.
+        let screen = |ctx: &egui::Context, p: egui::Pos2| ctx.input(|i| i.viewport().inner_rect.map(|r| r.min + p.to_vec2()));
+        let pointer = ctx.input(|i| i.pointer.latest_pos()).and_then(|p| screen(&ctx, p));
+        let made = windows.take_floating(&mut dock, pointer, |t| sizes.iter().find(|(s, _)| s == t).map(|(_, s)| *s).filter(|s| s.x.is_finite() && s.x > 50.0));
+        if let Some(id) = made.last() {
+            windows.front = Some(*id);
+        }
+        if ctx.input(|i| i.pointer.any_pressed()) {
+            windows.front = None;
+        }
+        // The windows torn off: each a window of the system with its own dock.
+        let raise = windows.raise.take();
+        let mut more = Vec::new();
+        let mut front_here = None;
+        for w in windows.list.iter_mut() {
+            crate::windows::pinned_left(&mut w.dock, &self.pinned);
+            set_menu_words(&mut w.dock);
+            let title = w.front().map_or_else(|| "Window".to_string(), |t| t.title(&self.ws));
+            let (vid, builder) = (w.viewport(), w.builder(&title));
+            if raise == Some(w.id) {
+                ctx.send_viewport_cmd_to(vid, egui::ViewportCommand::Focus);
+            }
+            ctx.show_viewport_immediate(vid, builder, |ui, _class| {
+                let wctx = ui.ctx().clone();
+                w.note(&wctx);
+                // (Worked in: its tab in front is the one commands and script words take.)
+                if wctx.input(|i| i.pointer.any_pressed()) {
+                    front_here = Some(w.id);
+                }
+                // (The window's shortcuts are the main window's.)
+                if let Some(id) = self.pressed(&wctx) {
+                    front_here = Some(w.id);
+                    asks.push(Ask::Invoke(id));
+                }
+                egui::Panel::top("breadcrumbs").show(ui, |ui| {
+                    if let Some(t) = w.front() {
+                        crumbs(ui, &self.ws, &t, &mut asks);
+                    }
+                });
+                let fill = ui.visuals().panel_fill;
+                egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(fill)).show(ui, |ui| {
+                    let mut viewer = self.viewer(rs, &mut asks, Some(w.id));
+                    DockArea::new(&mut w.dock).id(egui::Id::unique(("torn off dock", w.id))).style(style.clone()).show_inside(ui, &mut viewer);
+                });
+                crate::dialogpreview::paint(&wctx, rs, &self.ws, self.play.is_some());
+                if let (Some((tab, Some(from))), Some(at)) = (&dragged, released_outside(&wctx)) {
+                    if *from == w.id {
+                        dropped = Some((tab.clone(), Some(w.id), at));
+                    }
+                }
+            });
+            // (A tab dragged out of this window: another window.)
+            let pointer = ctx.input(|i| i.pointer.latest_pos()).and_then(|p| w.inner.map(|o| o + p.to_vec2()));
+            more.push((std::mem::replace(&mut w.dock, DockState::new(Vec::new())), pointer, w.id));
+        }
+        for (mut d, pointer, id) in more {
+            let made = windows.take_floating(&mut d, pointer, |_| None);
+            if let Some(w) = windows.by_id(id) {
+                w.dock = d;
+            }
+            if let Some(m) = made.last() {
+                windows.front = Some(*m);
+            }
+        }
+        if let Some(id) = front_here {
+            windows.front = Some(id);
+        }
+        // A window closed: its tabs go back into the main window.
+        for tab in windows.closed().into_iter().flatten() {
+            crate::windows::put_back(&mut dock, tab);
+        }
+        self.dock = dock;
+        self.windows = windows;
+        if let Some((tab, from, at)) = dropped {
+            self.dropped_tab(&tab, from, at, main_inner);
         }
         for ask in asks {
             match ask {
@@ -2189,13 +2601,26 @@ impl Shell {
                 }
                 Ask::Delete(kind, id) => self.ask_delete(kind, &id),
                 Ask::Rename(kind, id) => self.ask_rename(kind, &id),
+                Ask::Invoke(id) => self.invoke(Some(&ctx), id),
+                Ask::Pin(tab, on) => self.pin(&tab, on),
+                Ask::CloseOthers(tab) => {
+                    self.close_others(&tab);
+                }
+                Ask::Back(tab) => self.bring_back(Some(&tab), None),
+                Ask::Reveal(kind, id) => {
+                    self.show_tab(Tab::Browser);
+                    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("browser reveal"), Some((kind, id))));
+                }
             }
         }
         // (The document in front is a place to go back to.)
         self.note_place();
         // (Where the panels are, kept when they were moved or resized.)
         let (now, dragging) = ctx.input(|i| (i.time, i.pointer.any_down()));
-        self.layout.tick(now, dragging, &self.dock, self.ws.project_open);
+        let key = self.ws.project_open.then(|| self.ws.project_location().display().to_string());
+        let mut layout = std::mem::take(&mut self.layout);
+        layout.tick(now, dragging, key, || self.layout_text());
+        self.layout = layout;
         self.gallery_ui(&ctx, rs);
         // A tour that is followed: its steps, and a frame around the control to use.
         match self.tour.show(&ctx, &self.ws) {
@@ -2243,6 +2668,12 @@ impl Shell {
         }
     }
 
+    /// What draws the tabs, over the window's parts (the dock and the windows are taken out
+    /// meanwhile). `window`: the window torn off it draws in (`None`: the main window).
+    fn viewer<'a>(&'a mut self, rs: Option<&'a eframe::egui_wgpu::RenderState>, asks: &'a mut Vec<Ask>, window: Option<u64>) -> Viewer<'a> {
+        Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, clip: &mut self.clip, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, find_setting: &mut self.find_setting, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks, pinned: &self.pinned, window, recent: self.layout.recent() }
+    }
+
     /// `toasts`: the toasts that show, a line each (`TEXT (undo)`, `TEXT (refused)`); `toasts
     /// undo` presses the newest's *Undo*.
     pub fn toasts_word(&mut self, args: &[String]) -> Vec<String> {
@@ -2281,17 +2712,24 @@ impl Shell {
         if back || forward {
             self.go_back(forward);
         }
-        // While typing only shortcuts with Ctrl and the function keys count (Alt+Left moves the
-        // cursor there); Ctrl+Z and Ctrl+Y are the text field's own, and the picture's being
-        // painted while the pointer is on it.
-        let (typing, painting) = (ctx.text_edit_focused(), crate::pixeledit::has_pointer(ctx));
-        let pressed = self.prefs.sheet.keys.pressed(ctx, |id, sc| match id {
-            "edit.undo" | "edit.redo" => !typing && !painting,
-            _ => !typing || sc.modifiers.command || crate::keys::is_function_key(sc.logical_key),
-        });
-        if let Some(id) = pressed {
+        if let Some(id) = self.pressed(ctx) {
             self.invoke(Some(ctx), id);
         }
+    }
+
+    /// The command whose shortcut was pressed in the window `ctx` is drawing now. While typing
+    /// only shortcuts with Ctrl and the function keys count (Alt+Left moves the cursor there);
+    /// Ctrl+Z and Ctrl+Y are the text field's own, and the picture's being painted while the
+    /// pointer is on it.
+    fn pressed(&self, ctx: &egui::Context) -> Option<&'static str> {
+        if self.prefs.sheet.capturing() {
+            return None;
+        }
+        let (typing, painting) = (ctx.text_edit_focused(), crate::pixeledit::has_pointer(ctx));
+        self.prefs.sheet.keys.pressed(ctx, |id, sc| match id {
+            "edit.undo" | "edit.redo" => !typing && !painting,
+            _ => !typing || sc.modifiers.command || crate::keys::is_function_key(sc.logical_key),
+        })
     }
 
     /// Does a command as its menu entry or shortcut does: what opens something opens it, a
@@ -2427,7 +2865,9 @@ impl Shell {
         self.palette = Palette { open: Some(kind), text: text.to_string(), sel: 0, focus: true, answer: None };
     }
 
-    /// The menu bar: a menu per group of the command list.
+    /// The menu bar: back and forward, a menu per group of the command list, Play and Window.
+    /// Menus that don't fit the window's width (a narrow window, a large size of everything) go
+    /// into *More* at the end, as submenus: nothing is lost at any size.
     fn menus(&mut self, ui: &mut egui::Ui) {
         // Back and forward first, as a browser has them.
         let to = |p: Option<&crate::nav::Place>, ws: &Workspace| p.map_or_else(String::new, |p| format!(": {}", p.tab.title(ws)));
@@ -2440,55 +2880,170 @@ impl Shell {
             self.go_back(true);
         }
         ui.separator();
-        let mut groups: Vec<&str> = Vec::new();
+        let mut menus: Vec<Menu> = Vec::new();
         for c in COMMANDS {
             let g = c.id.split('.').next().unwrap_or_default();
-            if !groups.contains(&g) {
-                groups.push(g);
+            // (The Play menu is the window's own, below: its commands are in it.)
+            if g != "play" && !menus.iter().any(|m| matches!(m, Menu::Group(x) if *x == g)) {
+                menus.push(Menu::Group(g));
             }
         }
+        menus.push(Menu::Play);
+        menus.push(Menu::Window);
+        // What fits: a button's width is its title's, its padding and the space after it.
+        let width = |ui: &egui::Ui, title: &str| egui::WidgetText::from(title).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button).size().x + 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x + 2.0;
+        let widths: Vec<f32> = menus.iter().map(|m| width(ui, &m.title())).collect();
+        // (The separator before Play takes a little room too.)
+        let shown = fold(&widths, ui.available_width() - 2.0 * ui.spacing().item_spacing.x - 4.0, width(ui, "More"));
+        self.menu_fold = menus.iter().enumerate().map(|(k, m)| (m.title(), k >= shown)).collect();
         let mut run = None;
-        // (The Play menu is the window's own, below: its commands are in it.)
-        for g in groups.into_iter().filter(|g| *g != "play") {
-            let title = format!("{}{}", g[..1].to_uppercase(), &g[1..]);
-            ui.menu_button(title, |ui| {
-                for c in COMMANDS.iter().filter(|c| c.id.starts_with(g) && c.id[g.len()..].starts_with('.')) {
-                    let title = if c.params.is_empty() { c.title.to_string() } else { format!("{}…", c.title) };
-                    if menu_entry(ui, &title, &self.prefs.key(c.id)).on_hover_text(c.help).clicked() {
-                        run = Some(c.id);
-                        ui.close();
-                    }
+        for (k, m) in menus.iter().enumerate().take(shown) {
+            if *m == Menu::Play {
+                ui.separator();
+            }
+            let r = ui.menu_button(m.title(), |ui| self.menu_body(ui, *m, &mut run));
+            if *m == Menu::Play {
+                crate::tourpanel::mark(ui, "menu:Play", r.response.rect);
+            }
+            let _ = k;
+        }
+        if shown < menus.len() {
+            let r = ui.menu_button("More", |ui| {
+                for m in &menus[shown..] {
+                    ui.menu_button(m.title(), |ui| self.menu_body(ui, *m, &mut run));
                 }
             });
+            r.response.on_hover_text(format!("The menus there is no room for at this width: {}", menus[shown..].iter().map(|m| m.title()).collect::<Vec<_>>().join(", ")));
         }
         if let Some(id) = run {
             self.invoke(None, id);
         }
-        ui.separator();
-        let play_menu = ui.menu_button("Play", |ui| {
-            if menu_entry(ui, "From the title screen", &self.prefs.key("play.title")).on_hover_text("The game as players get it, here in a tab").clicked() {
-                self.play_from(PlayFrom::Title);
-                ui.close();
+    }
+
+    /// One menu's entries (`run`: the command one of them asks for).
+    fn menu_body(&mut self, ui: &mut egui::Ui, menu: Menu, run: &mut Option<&'static str>) {
+        match menu {
+            Menu::Group(g) => {
+                for c in COMMANDS.iter().filter(|c| c.id.starts_with(g) && c.id[g.len()..].starts_with('.')) {
+                    let title = if c.params.is_empty() { c.title.to_string() } else { format!("{}…", c.title) };
+                    if menu_entry(ui, &title, &self.prefs.key(c.id)).on_hover_text(c.help).clicked() {
+                        *run = Some(c.id);
+                        ui.close();
+                    }
+                }
             }
-            if menu_entry(ui, "On this map", &self.prefs.key("play.here")).on_hover_text("On the map in front, where its view looks (right-click the map for an exact spot); without a map in front, on the start map").clicked() {
-                self.play_here();
-                ui.close();
+            Menu::Play => {
+                if menu_entry(ui, "From the title screen", &self.prefs.key("play.title")).on_hover_text("The game as players get it, here in a tab").clicked() {
+                    self.play_from(PlayFrom::Title);
+                    ui.close();
+                }
+                if menu_entry(ui, "On this map", &self.prefs.key("play.here")).on_hover_text("On the map in front, where its view looks (right-click the map for an exact spot); without a map in front, on the start map").clicked() {
+                    self.play_here();
+                    ui.close();
+                }
+                if ui.button("On the start map").clicked() {
+                    self.play_from(PlayFrom::Start);
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button("In its own window").on_hover_text("The real game beside the editor, started as the Play tab's was").clicked() {
+                    self.play_window();
+                    ui.close();
+                }
+                if ui.button("Show the Play tab").clicked() {
+                    self.show_tab(Tab::Play);
+                    ui.close();
+                }
             }
-            if ui.button("On the start map").clicked() {
-                self.play_from(PlayFrom::Start);
-                ui.close();
+            Menu::Window => self.window_menu(ui),
+        }
+    }
+
+    /// *Window*: the layouts (the editor's and the creator's own), keeping this one under a
+    /// name, the windows torn off.
+    fn window_menu(&mut self, ui: &mut egui::Ui) {
+        ui.weak("Layouts");
+        let mut picked = None;
+        for (name, about) in crate::layout::PRESETS {
+            if ui.button(*name).on_hover_text(*about).clicked() {
+                picked = Some(name.to_string());
             }
+        }
+        let own = self.layout.own_presets();
+        if !own.is_empty() {
             ui.separator();
-            if ui.button("In its own window").on_hover_text("The real game beside the editor, started as the Play tab's was").clicked() {
-                self.play_window();
+            ui.weak("Yours");
+            for name in &own {
+                ui.horizontal(|ui| {
+                    if ui.button(name).on_hover_text("Your layout, with its windows and pinned tabs").clicked() {
+                        picked = Some(name.clone());
+                    }
+                    let forget = ui.small_button("Forget");
+                    forget.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Forget the layout {name}")));
+                    if forget.clicked() {
+                        self.layout.delete_preset(name);
+                    }
+                });
+            }
+        }
+        ui.separator();
+        // (A name typed, Enter keeps it; one of yours picked is kept anew under its name.)
+        if let Some(name) = name_menu(ui, "Save this layout…", "a name, then Enter", &own, None) {
+            match self.save_layout(&name) {
+                Ok(said) => crate::toasts::say(&said),
+                Err(e) => crate::toasts::refuse(&e),
+            }
+            ui.close();
+        }
+        if let Some(name) = picked {
+            match self.use_layout(&name) {
+                Ok(said) => self.ws.set_status(said),
+                Err(e) => self.ws.set_status(e),
+            }
+            ui.close();
+        }
+        ui.separator();
+        if let Some(front) = self.in_front().filter(|_| self.windows.front.is_none()) {
+            if ui.button("Move the tab in front to a new window").on_hover_text(format!("{} in a window of its own (drag a tab out of the window, or Move to a new window in its menu, does the same)", front.title(&self.ws))).clicked() {
+                if let Err(e) = self.tear_off(&front, None) {
+                    self.ws.set_status(e);
+                }
                 ui.close();
             }
-            if ui.button("Show the Play tab").clicked() {
-                self.show_tab(Tab::Play);
+        }
+        if !self.windows.list.is_empty() {
+            ui.weak("Windows");
+            let mut raise = None;
+            for w in self.windows.list.iter_mut() {
+                let title = w.front().map_or_else(String::new, |t| t.title(&self.ws));
+                if ui.button(format!("Window {}: {title}", w.id)).on_hover_text("Brings it forward").clicked() {
+                    raise = Some(w.id);
+                }
+            }
+            if let Some(id) = raise {
+                self.windows.raise = Some(id);
                 ui.close();
             }
-        });
-        crate::tourpanel::mark(ui, "menu:Play", play_menu.response.rect);
+            if ui.button("Bring all windows back").on_hover_text("Their tabs go back into this window").clicked() {
+                self.bring_back(None, None);
+                ui.close();
+            }
+        }
+    }
+
+    /// `menubar`: the menus shown, and those folded under *More* after `|`.
+    pub fn menubar_status(&self) -> String {
+        let shown: Vec<&str> = self.menu_fold.iter().filter(|(_, f)| !f).map(|(t, _)| t.as_str()).collect();
+        let folded: Vec<&str> = self.menu_fold.iter().filter(|(_, f)| *f).map(|(t, _)| t.as_str()).collect();
+        format!("{} | more=[{}]", shown.join(","), folded.join(","))
+    }
+
+    /// `crumbs`: the breadcrumbs of the tab in front, as `Items > Items > Potion`.
+    pub fn crumbs_status(&mut self) -> String {
+        match self.in_front() {
+            Some(t) => crumb_parts(&self.ws, &t).into_iter().map(|(text, _)| text).collect::<Vec<_>>().join(" > "),
+            None => "-".into(),
+        }
     }
 
     /// The entries the palette shows for its text: (label, detail, what Enter does).
@@ -2600,6 +3155,151 @@ impl Shell {
     }
 }
 
+/// The tab by its script name (`overview`, `play`, `def:item:potion`, `map:village`): `None` when
+/// there is no such tab, or what it shows isn't in the project (any more).
+pub fn tab_named(ws: &Workspace, name: &str) -> Option<Tab> {
+    let mut parts = name.splitn(3, ':');
+    Some(match (parts.next()?, parts.next(), parts.next()) {
+        ("project", None, _) => Tab::Browser,
+        ("overview", None, _) => Tab::Overview,
+        ("world", None, _) => Tab::World,
+        ("names", None, _) => Tab::Names,
+        ("publish", None, _) => Tab::Publish,
+        ("library", None, _) => Tab::Library,
+        ("art", None, _) => Tab::Art,
+        ("help", None, _) => Tab::Help,
+        ("agents", None, _) => Tab::Agents,
+        ("prefs", None, _) => Tab::Prefs,
+        ("play", None, _) => Tab::Play,
+        ("problems", None, _) => Tab::Problems,
+        ("history", None, _) => Tab::History,
+        ("map", Some(m), None) if ws.maps.iter().any(|x| x == m) => Tab::Map(m.to_string()),
+        ("graph", Some(m), None) if ws.maps.iter().any(|x| x == m) => Tab::Graph(m.to_string()),
+        ("script", Some(f), None) if ws.script_names().iter().any(|(n, _)| n == f) => Tab::Script(f.to_string()),
+        ("settings", Some(page), None) => Tab::Settings(editor_core::schema::PAGES.iter().find(|(t, ..)| editor_core::schema::page_slug(t) == page)?.0),
+        ("kind", Some(kind), None) => Tab::Kind(RefKind::ALL.iter().copied().find(|k| k.name() == kind && k.is_def())?),
+        ("def", Some(kind), Some(id)) => {
+            let k = RefKind::ALL.iter().copied().find(|k| k.name() == kind)?;
+            ws.project.db.has(k, id).then(|| Tab::Def(k, id.to_string()))?
+        }
+        _ => return None,
+    })
+}
+
+/// A menu of the menu bar.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Menu {
+    /// A group of the command list (`file`, `edit`…).
+    Group(&'static str),
+    Play,
+    Window,
+}
+
+impl Menu {
+    fn title(&self) -> String {
+        match self {
+            Menu::Group(g) => format!("{}{}", g[..1].to_uppercase(), &g[1..]),
+            Menu::Play => "Play".into(),
+            Menu::Window => "Window".into(),
+        }
+    }
+}
+
+/// How many menus of `widths` stand in the menu bar when `room` is there: all when they fit,
+/// else as many as fit beside *More* (`more` wide), which holds the rest.
+fn fold(widths: &[f32], room: f32, more: f32) -> usize {
+    if widths.iter().sum::<f32>() <= room {
+        return widths.len();
+    }
+    let mut used = more;
+    widths.iter().take_while(|w| {
+        used += **w;
+        used <= room
+    }).count()
+}
+
+/// Where on the screen the pointer was let go this frame, when that is outside the window
+/// `ctx` draws now (`None`: not let go, or inside it).
+fn released_outside(ctx: &egui::Context) -> Option<egui::Pos2> {
+    ctx.input(|i| {
+        let at = i.pointer.latest_pos()?;
+        (i.pointer.primary_released() && !i.viewport_rect().contains(at)).then(|| i.viewport().inner_rect.map_or(at, |r| r.min + at.to_vec2()))
+    })
+}
+
+/// Where the tab being dragged is noted (with the window it is in) from one frame to the next.
+fn dragged_tab_id() -> egui::Id {
+    egui::Id::unique("tab being dragged")
+}
+
+/// What marks a pinned tab's title.
+const PIN_MARK: &str = "| ";
+
+/// The words of egui_dock's own menu of a tab, as the editor says them.
+fn set_menu_words(dock: &mut DockState<Tab>) {
+    let menu = &mut dock.translations.tab_context_menu;
+    if menu.eject_button != "Move to a new window" {
+        menu.eject_button = "Move to a new window".into();
+        menu.close_button = "Close".into();
+    }
+}
+
+/// Where `tab` is, as links: the Project browser's group, the kind, the thing itself
+/// (`Characters > Characters > Elder`); a page of the settings under *Settings*, a script under
+/// *Scripts*. A tab that is a place of its own (the Overview, the World view) is its title alone.
+fn crumbs(ui: &mut egui::Ui, ws: &Workspace, tab: &Tab, asks: &mut Vec<Ask>) {
+    let parts = crumb_parts(ws, tab);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let last = parts.len().saturating_sub(1);
+        for (k, (text, ask)) in parts.into_iter().enumerate() {
+            if k > 0 {
+                ui.weak(">");
+            }
+            match ask {
+                Some(ask) if k < last || matches!(ask, Ask::Reveal(..)) => {
+                    let r = ui.link(&text);
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, format!("Breadcrumb: {text}")));
+                    if r.clicked() {
+                        asks.push(ask);
+                    }
+                }
+                _ => {
+                    ui.label(egui::RichText::new(text).strong());
+                }
+            }
+        }
+    });
+}
+
+/// The breadcrumbs of a tab: each part's words and where its link leads.
+fn crumb_parts(ws: &Workspace, tab: &Tab) -> Vec<(String, Option<Ask>)> {
+    let group_of = |kind: RefKind| GROUPS.iter().find(|(_, kinds)| kinds.contains(&kind)).map(|(g, _)| g.to_string());
+    match tab {
+        Tab::Def(kind, id) => {
+            let name = editor_core::defs::list(&ws.project.db, *kind).into_iter().find(|(i, _)| i == id).map_or_else(|| id.clone(), |(_, n)| n);
+            let mut out = Vec::new();
+            // (A group named as its one kind, Items or Characters, isn't said twice.)
+            if let Some(g) = group_of(*kind).filter(|g| *g != plural(kind.label())) {
+                out.push((g, Some(Ask::Reveal(*kind, id.clone()))));
+            }
+            out.push((plural(kind.label()), Some(Ask::Open(Tab::Kind(*kind)))));
+            out.push((name, Some(Ask::Reveal(*kind, id.clone()))));
+            out
+        }
+        Tab::Kind(kind) => {
+            let mut out: Vec<(String, Option<Ask>)> = group_of(*kind).filter(|g| *g != plural(kind.label())).map(|g| (g, Some(Ask::Open(Tab::Browser)))).into_iter().collect();
+            out.push((plural(kind.label()), None));
+            out
+        }
+        Tab::Map(m) => vec![("World".into(), Some(Ask::Open(Tab::World))), ("Maps".into(), Some(Ask::Open(Tab::World))), (m.clone(), Some(Ask::Reveal(RefKind::Map, m.clone())))],
+        Tab::Graph(m) => vec![("World".into(), Some(Ask::Open(Tab::World))), (m.clone(), Some(Ask::Open(Tab::Map(m.clone())))), ("Events".into(), None)],
+        Tab::Script(f) => vec![("Scripts".into(), Some(Ask::Open(Tab::Settings("Scripts & plugins")))), (f.clone(), None)],
+        Tab::Settings(page) => vec![("Settings".into(), Some(Ask::Open(Tab::Settings(editor_core::schema::PAGES[0].0)))), (page.to_string(), None)],
+        other => vec![(other.title(ws), None)],
+    }
+}
+
 /// What Enter does on a palette entry.
 pub enum PaletteHit {
     /// A command, and whether it takes words.
@@ -2655,6 +3355,12 @@ struct Viewer<'a> {
     try_next: &'a mut Option<crate::play::Tried>,
     rs: Option<&'a eframe::egui_wgpu::RenderState>,
     asks: &'a mut Vec<Ask>,
+    /// The pinned tabs.
+    pinned: &'a [Tab],
+    /// The window torn off the tabs are drawn in (`None`: the main window).
+    window: Option<u64>,
+    /// The documents worked on last, by name (the Overview lists them).
+    recent: &'a [String],
 }
 
 impl egui_dock::TabViewer for Viewer<'_> {
@@ -2665,14 +3371,48 @@ impl egui_dock::TabViewer for Viewer<'_> {
     }
 
     fn title(&mut self, tab: &mut Tab) -> egui::WidgetText {
-        match tab {
-            Tab::Script(f) if self.scripts.get(f).is_some_and(|t| t.dirty()) => format!("{f} *").into(),
-            _ => tab.title(self.ws).into(),
+        let title = match tab {
+            Tab::Script(f) if self.scripts.get(f).is_some_and(|t| t.dirty()) => format!("{f} *"),
+            _ => tab.title(self.ws),
+        };
+        // (A pinned tab is marked, and has no cross: unpinned first, in its menu.)
+        if self.pinned.contains(tab) {
+            egui::RichText::new(format!("{PIN_MARK}{title}")).strong().into()
+        } else {
+            title.into()
         }
     }
 
     fn is_closeable(&self, tab: &Tab) -> bool {
-        !matches!(tab, Tab::Browser)
+        !matches!(tab, Tab::Browser) && !self.pinned.contains(tab)
+    }
+
+    fn on_tab_button(&mut self, tab: &mut Tab, response: &egui::Response) {
+        // (A tab being dragged: let go outside its window, it goes where it was let go.)
+        // (Once it is dragged for sure egui_dock draws it apart, with a response of its own: its
+        // id is the dragged one's `with("dragged")`.)
+        let dragged = response.dragged() || response.ctx.dragged_id().is_some_and(|d| d.with("dragged") == response.id);
+        if dragged {
+            response.ctx.data_mut(|d| d.insert_temp(dragged_tab_id(), Some((tab.clone(), self.window))));
+        }
+    }
+
+    fn context_menu(&mut self, ui: &mut egui::Ui, tab: &mut Tab, _path: egui_dock::NodePath) {
+        let pinned = self.pinned.contains(tab);
+        if !matches!(tab, Tab::Browser | Tab::Problems | Tab::History)
+            && ui.button(if pinned { "Unpin" } else { "Pin" }).on_hover_text(if pinned { "It can be closed again, and goes where other tabs go" } else { "It stays at the left of its group, isn't closed by Close others and opens again with the project" }).clicked()
+        {
+            self.asks.push(Ask::Pin(tab.clone(), !pinned));
+            ui.close();
+        }
+        if ui.button("Close others").on_hover_text("Closes the other tabs of this group, but the pinned ones").clicked() {
+            self.asks.push(Ask::CloseOthers(tab.clone()));
+            ui.close();
+        }
+        if self.window.is_some() && ui.button("Back into the main window").on_hover_text("Closing this window puts all of its tabs back").clicked() {
+            self.asks.push(Ask::Back(tab.clone()));
+            ui.close();
+        }
     }
 
     fn scroll_bars(&self, tab: &Tab) -> [bool; 2] {
@@ -2958,13 +3698,14 @@ impl Viewer<'_> {
                     r.scroll_to_me(Some(egui::Align::Center));
                     ui.ctx().data_mut(|d| d.remove::<Option<(RefKind, String)>>(egui::Id::unique("browser reveal")));
                 }
-                // What can stand on a map is dragged out of the list onto one.
+                // Dragged out of the list: onto a form's field that names one of its kind, and
+                // what can stand on a map onto one.
+                let r = r.interact(egui::Sense::click_and_drag());
+                r.dnd_set_drag_payload::<crate::dragref::Payload>((kind, id.to_string()));
                 let r = if matches!(kind, RefKind::Character | RefKind::Prop | RefKind::Item | RefKind::Structure) {
-                    let r = r.interact(egui::Sense::click_and_drag());
-                    r.dnd_set_drag_payload((kind, id.to_string()));
-                    r.on_hover_text("Click to open it; drag it onto a map to put it down there")
+                    r.on_hover_text("Click to open it; drag it onto a map to put it down there, or onto a field that names one")
                 } else {
-                    r
+                    r.on_hover_text(format!("Click to open it; drag it onto a field that names {}", lower(kind.label())))
                 };
                 let clicked = r.clicked();
                 if kind != RefKind::Map {
@@ -3072,6 +3813,50 @@ impl Viewer<'_> {
                 self.asks.push(Ask::Open(Tab::Problems));
             }
         });
+        // What was worked on last (kept with the project), and the notes on its assets.
+        let recent: Vec<Tab> = self.recent.iter().filter_map(|n| tab_named(self.ws, n)).collect();
+        if !recent.is_empty() {
+            ui.add_space(8.0);
+            ui.strong("Last worked on");
+            ui.horizontal_wrapped(|ui| {
+                for tab in recent {
+                    let title = tab.title(self.ws);
+                    let r = ui.link(&title);
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, format!("Worked on last: {title}")));
+                    if r.clicked() {
+                        self.asks.push(Ask::Open(tab));
+                    }
+                }
+            });
+        }
+        let notes: Vec<(RefKind, String, String)> = self
+            .ws
+            .meta
+            .assets
+            .iter()
+            .filter(|(_, m)| !m.notes.trim().is_empty())
+            .filter_map(|(key, m)| {
+                let (kind, id) = key.split_once(':')?;
+                let kind = RefKind::parse(kind)?;
+                (kind == RefKind::Map && self.ws.maps.iter().any(|x| x == id) || self.ws.project.db.has(kind, id)).then(|| (kind, id.to_string(), m.notes.trim().to_string()))
+            })
+            .collect();
+        if !notes.is_empty() {
+            ui.add_space(8.0);
+            ui.strong("Notes");
+            for (kind, id, text) in notes {
+                ui.horizontal(|ui| {
+                    let r = ui.link(format!("{}: {id}", kind.label()));
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, format!("Notes of {} {id}", lower(kind.label()))));
+                    if r.clicked() {
+                        self.asks.push(Ask::Open(if kind == RefKind::Map { Tab::Map(id.clone()) } else { Tab::Def(kind, id.clone()) }));
+                    }
+                    let first = text.lines().next().unwrap_or_default().to_string();
+                    let more = text.lines().count() > 1;
+                    ui.add(egui::Label::new(if more { format!("{first} …") } else { first }).truncate()).on_hover_text(&text);
+                });
+            }
+        }
         ui.add_space(8.0);
         ui.strong("In this project");
         ui.label(count_of(self.ws.maps.len(), RefKind::Map.label()));
@@ -4114,10 +4899,32 @@ impl Viewer<'_> {
             for p in recent {
                 let name = p.file_stem().map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().to_string());
                 ui.horizontal(|ui| {
-                    if ui.link(name).clicked() {
+                    // (Its start map, as it was when it was left last; a blank card before.)
+                    let size = egui::vec2(120.0, 68.0);
+                    let (rect, card) = ui.allocate_exact_size(size, egui::Sense::click());
+                    ui.painter().rect_filled(rect, 4.0, ui.visuals().faint_bg_color);
+                    let card = match h.pictures.of(ui.ctx(), &p) {
+                        Some(t) => {
+                            let s = t.size_vec2();
+                            let fit = (size.x / s.x).min(size.y / s.y);
+                            egui::Image::new(&t).paint_at(ui, egui::Rect::from_center_size(rect.center(), s * fit));
+                            card.on_hover_text(format!("Open {name}"))
+                        }
+                        None => {
+                            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "no picture yet", egui::FontId::proportional(11.0), ui.visuals().weak_text_color());
+                            card.on_hover_text("A picture of its start map is made when the project is left or saved")
+                        }
+                    };
+                    card.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Picture of {name}")));
+                    if card.clicked() {
                         self.asks.push(Ask::OpenProject(p.clone()));
                     }
-                    ui.weak(p.display().to_string());
+                    ui.vertical(|ui| {
+                        if ui.link(&name).clicked() {
+                            self.asks.push(Ask::OpenProject(p.clone()));
+                        }
+                        ui.weak(p.display().to_string());
+                    });
                 });
             }
         }
@@ -4774,6 +5581,293 @@ mod ui_tests {
         editor_core::files::save_settings(&editor_core::files::EditorSettings { layout: "{\"surfaces\": 3}".into(), ..editor_core::files::load_settings() });
         let third = started(&dir);
         assert!((browser_share(&third) - 0.2).abs() < 0.001 && third.dock.find_tab(&Tab::Problems).is_some());
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// A window as the editor makes it (its layout kept in the test's settings) around the
+    /// project at `dir`.
+    fn kept(dir: &std::path::Path) -> Shell {
+        let mut shell = Shell::around(Workspace::new(dir.to_path_buf(), Gpu::No).unwrap(), Default::default());
+        shell.layout = crate::layout::Keeper::restored();
+        shell.restore_layout();
+        shell
+    }
+
+    /// Frames enough for the layout to be looked at and kept (once a second).
+    fn keep_layout(h: &mut Harness<Shell>) {
+        for _ in 0..80 {
+            h.step();
+        }
+    }
+
+    /// The tab node of that title (the tab bar's, not the browser's row of the same name).
+    fn tab_node<'a>(h: &'a Harness<Shell>, title: &'a str) -> egui_kittest::Node<'a> {
+        h.get_by_role_and_label(egui::accesskit::Role::Tab, title)
+    }
+
+    #[test]
+    fn a_tab_torn_off_is_a_window_of_its_own_comes_back_and_is_kept_with_the_layout() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-torn-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let dir = base.join("game");
+        let mut shell = changed(&dir);
+        shell.ws.defs_dirty = false;
+        shell.layout = crate::layout::Keeper::restored();
+        shell.show_tab(Tab::World);
+        shell.show_tab(Tab::Names);
+        let mut h = window(shell);
+        h.run();
+        // *Move to a new window* in the tab's menu (egui_dock's): a window of its own. (Here, in a
+        // test, egui shows the window inside the main one: kittest has no windows of the system.)
+        tab_node(&h, "World").click_secondary();
+        h.run();
+        h.get_by_label("Move to a new window").click();
+        h.run_steps(2);
+        assert_eq!(h.state().windows.status(), "[1:world]");
+        assert!(h.state().dock.find_tab(&Tab::World).is_none() && h.state().has_tab(&Tab::World));
+        h.get_by_label("World - R(ust)PG2D Studio");
+        // The tab in front is the window's; showing it again brings that window forward.
+        assert_eq!(h.state_mut().in_front(), Some(Tab::World));
+        h.state_mut().show_tab(Tab::Names);
+        assert_eq!(h.state_mut().in_front(), Some(Tab::Names));
+        h.state_mut().show_tab(Tab::World);
+        assert_eq!((h.state().windows.front, h.state().windows.raise), (Some(1), Some(1)));
+        // The script's words do the same: another tab torn off, where it was asked.
+        assert!(h.state_mut().windows_word("tearoff", &["names".into(), "1600".into(), "80".into(), "700".into(), "500".into()]).starts_with("windows=[1:world 2:names]"));
+        h.run();
+        keep_layout(&mut h);
+        // Kept: started again, both windows are back with what they showed.
+        let again = kept(&dir);
+        assert_eq!(again.windows.status(), "[1:world 2:names]");
+        assert_eq!(again.windows.list[1].at.map(|r| (r.min, r.size())), Some((egui::pos2(1600.0, 80.0), egui::vec2(700.0, 500.0))));
+        // *Back into the main window* in a tab's menu of the window.
+        let mut h = window(again);
+        h.run_steps(2);
+        tab_node(&h, "World").click_secondary();
+        h.run();
+        h.get_by_label("Back into the main window").click();
+        h.run_steps(2);
+        assert_eq!(h.state().windows.status(), "[2:names]");
+        assert!(h.state().dock.find_tab(&Tab::World).is_some());
+        // A window closed: its tabs come back too.
+        h.state_mut().windows.list[0].closing = true;
+        h.run_steps(2);
+        assert_eq!(h.state().windows.status(), "[]");
+        assert!(h.state().dock.find_tab(&Tab::Names).is_some());
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn a_pinned_tab_stays_left_isnt_closed_by_close_others_and_opens_again_with_the_project() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-pinned-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let dir = base.join("game");
+        let mut shell = changed(&dir);
+        shell.ws.defs_dirty = false;
+        shell.layout = crate::layout::Keeper::restored();
+        for t in [Tab::World, Tab::Names, Tab::Kind(RefKind::Item)] {
+            shell.show_tab(t);
+        }
+        let mut h = window(shell);
+        h.run();
+        tab_node(&h, "Flags and variables").click_secondary();
+        h.run();
+        h.get_by_label("Pin").click();
+        h.run_steps(2);
+        assert_eq!(h.state().pinned, vec![Tab::Names]);
+        // At the left of its group, marked, without a cross.
+        let at = h.state().dock.find_tab(&Tab::Names).unwrap();
+        assert_eq!(at.tab.0, 0, "the pinned tab stands first");
+        let pinned = format!("{PIN_MARK}Flags and variables");
+        tab_node(&h, &pinned);
+        // *Close others* from another tab: the pinned one stays.
+        tab_node(&h, "Items").click_secondary();
+        h.run();
+        h.get_by_label("Close others").click();
+        h.run_steps(2);
+        let docs: Vec<Tab> = h.state().dock.iter_all_tabs().map(|(_, t)| t.clone()).filter(|t| !matches!(t, Tab::Browser | Tab::Problems | Tab::History)).collect();
+        assert_eq!(docs, vec![Tab::Names, Tab::Kind(RefKind::Item)]);
+        keep_layout(&mut h);
+        // Opened again: the pinned tab is open and pinned, the others aren't.
+        let again = kept(&dir);
+        assert_eq!(again.pinned, vec![Tab::Names]);
+        assert!(again.dock.find_tab(&Tab::Names).is_some() && again.dock.find_tab(&Tab::Kind(RefKind::Item)).is_none());
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn the_breadcrumbs_say_where_the_document_is_and_lead_there() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-crumbs-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        shell.run("defs.new item lantern").unwrap();
+        shell.run("defs.new structure hut").unwrap();
+        shell.show_tab(Tab::Def(RefKind::Item, "lantern".into()));
+        let mut h = window(shell);
+        h.run();
+        let name = editor_core::defs::list(&h.state().ws.project.db, RefKind::Item).into_iter().find(|(i, _)| i == "lantern").unwrap().1;
+        assert_eq!(h.state_mut().crumbs_status(), format!("Items > {name}"), "the group Items is the kind's own: not said twice");
+        // The kind leads to all of them.
+        h.get_by_label("Breadcrumb: Items").click();
+        h.run_steps(2);
+        assert_eq!(front(&mut h), Some(Tab::Kind(RefKind::Item)));
+        // A structure: its group, its kind, its name.
+        h.state_mut().show_tab(Tab::Def(RefKind::Structure, "hut".into()));
+        h.run_steps(2);
+        assert!(h.state_mut().crumbs_status().starts_with("World > Structures > "), "{}", h.state_mut().crumbs_status());
+        h.get_by_label("Breadcrumb: World").click();
+        h.run_steps(2);
+        assert_eq!(front(&mut h), Some(Tab::Browser), "the group: the Project browser, the structure shown in it");
+        h.state_mut().show_tab(Tab::Map("start".into()));
+        h.run_steps(3);
+        assert_eq!(h.state_mut().crumbs_status(), "World > Maps > start");
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn the_overview_lists_the_documents_worked_on_last_and_the_notes() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-overview-recent-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let dir = base.join("game");
+        let mut shell = changed(&dir);
+        shell.layout = crate::layout::Keeper::restored();
+        shell.run("defs.new item lantern").unwrap();
+        shell.ws.meta_edit(RefKind::Item, "lantern", |m| m.notes = "Brighter at night\nfor the mine".into());
+        shell.save_scripts();
+        shell.ws.save_all();
+        let mut h = window(shell);
+        h.run();
+        for t in [Tab::World, Tab::Map("start".into())] {
+            h.state_mut().show_tab(t);
+            h.run_steps(3);
+        }
+        h.state_mut().show_tab(Tab::Overview);
+        h.run_steps(2);
+        // Newest first; the item made opened its tab, so it was worked on too.
+        assert_eq!(h.state().layout.recent()[..3], ["map:start".to_string(), "world".into(), "def:item:lantern".into()]);
+        h.get_by_label("Worked on last: World");
+        h.get_by_label("Notes of item lantern").click();
+        h.run_steps(2);
+        assert_eq!(front(&mut h), Some(Tab::Def(RefKind::Item, "lantern".into())));
+        // Kept with the project: listed again when it is opened again.
+        keep_layout(&mut h);
+        let again = kept(&dir);
+        assert!(again.layout.recent().contains(&"map:start".to_string()), "{:?}", again.layout.recent());
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn the_menu_bar_folds_the_menus_without_room_into_more() {
+        assert_eq!(fold(&[50.0, 50.0, 50.0], 200.0, 40.0), 3, "all fit");
+        assert_eq!(fold(&[50.0, 50.0, 50.0, 50.0], 160.0, 40.0), 2, "two beside More");
+        let base = std::env::temp_dir().join(format!("rustpg2d-menubar-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        shell.prefs.set_scale(1.5);
+        // (900 px at 150 %: what the walkthrough found losing Help and Play.)
+        let mut h = Harness::builder().with_size(egui::vec2(900.0, 600.0)).with_accessibility_check(false).build_ui_state(|ui, s: &mut Shell| s.ui(ui, None, 60.0), shell);
+        h.run_steps(3);
+        let status = h.state().menubar_status();
+        assert!(status.contains("more=[") && status.contains("Help") && status.contains("Window") && !status.ends_with("more=[]"), "{status}");
+        h.get_by_label("More").click();
+        h.run();
+        h.get_by_label("Help").hover();
+        h.run();
+        h.get_by_label("Help for what is in front");
+        // Wide enough: nothing is folded.
+        h.state_mut().prefs.set_scale(1.0);
+        h.set_size(egui::vec2(1600.0, 600.0));
+        h.run_steps(3);
+        assert!(h.state().menubar_status().ends_with("more=[]"), "{}", h.state().menubar_status());
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn layouts_are_chosen_from_the_window_menu_and_kept_under_a_name_per_project() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-layouts-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let (one, two) = (base.join("one"), base.join("two"));
+        let mut shell = changed(&one);
+        shell.ws.defs_dirty = false;
+        shell.layout = crate::layout::Keeper::restored();
+        shell.show_tab(Tab::World);
+        let mut h = window(shell);
+        h.run();
+        h.get_by_label("Window").click();
+        h.run();
+        h.get_by_label("Writing").click();
+        h.run_steps(2);
+        // The manual at the right of the documents, the World view still open.
+        assert!(h.state().dock.find_tab(&Tab::Help).is_some() && h.state().dock.find_tab(&Tab::World).is_some());
+        // Kept under a name.
+        h.get_by_label("Window").click();
+        h.run();
+        h.get_by_label("Save this layout…").click();
+        h.run();
+        // (Its field has the keys at once: typed, then Enter.)
+        h.event(egui::Event::Text("Mine".into()));
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run_steps(2);
+        assert!(h.state_mut().layout_word(&[]).contains("own=[Mine]"), "{}", h.state_mut().layout_word(&[]));
+        assert!(h.state_mut().layout_word(&["save".into(), "Wide".into()]).contains("failed"), "the editor's names are taken");
+        h.state_mut().use_layout("Standard").unwrap();
+        h.run();
+        h.state_mut().use_layout("Wide").unwrap();
+        keep_layout(&mut h);
+        // Each project its own: another project starts from the editor's last, and keeps its own.
+        let mut other = changed(&two);
+        other.ws.defs_dirty = false;
+        other.layout = crate::layout::Keeper::restored();
+        other.restore_layout();
+        let wide = |s: &Shell| s.dock.iter_leaves().any(|(_, l)| l.tabs().contains(&Tab::Browser) && l.tabs().contains(&Tab::Problems));
+        assert!(wide(&other), "the editor's last layout is the start of a project without one");
+        other.use_layout("Maps").unwrap();
+        let mut h = window(other);
+        keep_layout(&mut h);
+        assert!(wide(&kept(&one)), "the first project kept its own");
+        assert!(!wide(&kept(&two)));
+        // Yours: the windows and pins come with it.
+        let mut again = kept(&one);
+        assert_eq!(again.use_layout("Mine").unwrap(), "Your layout Mine");
+        assert!(again.dock.find_tab(&Tab::Help).is_some());
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn an_asset_dropped_on_a_field_of_its_kind_names_it_and_another_kind_is_refused() {
+        let base = std::env::temp_dir().join(format!("rustpg2d-dropref-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        for line in ["defs.new character elder", "defs.new item lantern", "defs.new quest errand"] {
+            shell.run(line).unwrap();
+        }
+        let mut h = window(shell);
+        h.run_steps(2);
+        let steps = h.state().ws.timeline.status();
+        let drop = |h: &mut Harness<Shell>, kind: RefKind, id: &str| {
+            let at = h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Giver").rect().center();
+            egui::DragAndDrop::set_payload(&h.ctx, (kind, id.to_string()));
+            h.event(egui::Event::PointerMoved(at));
+            h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() });
+            h.run_steps(2);
+        };
+        let giver = |h: &Harness<Shell>| h.state().ws.def_value(RefKind::Quest, "errand").unwrap()["giver"].as_str().unwrap_or_default().to_string();
+        drop(&mut h, RefKind::Item, "lantern");
+        assert_eq!(giver(&h), "", "an item is no giver");
+        assert!(h.state_mut().toasts_word(&[]).iter().any(|t| t == "This field names a character, not an item (refused)"), "{:?}", h.state_mut().toasts_word(&[]));
+        drop(&mut h, RefKind::Character, "elder");
+        assert_eq!(giver(&h), "elder");
+        assert_ne!(h.state().ws.timeline.status(), steps, "a step of the history");
+        h.state_mut().run("edit.undo").unwrap();
+        assert_eq!(giver(&h), "", "one step: one undo");
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

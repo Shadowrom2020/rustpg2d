@@ -37,6 +37,7 @@ mod charshop;
 mod cleanupwin;
 mod defwin;
 mod dialogpreview;
+mod dragref;
 mod mapview;
 mod modelshop;
 mod namespage;
@@ -44,6 +45,7 @@ mod nav;
 mod nodesview;
 mod packspage;
 mod pick;
+mod pictures;
 mod pixeledit;
 mod pluginspage;
 mod questshop;
@@ -62,6 +64,7 @@ mod thumbs;
 mod timeline;
 mod toasts;
 mod tourpanel;
+mod windows;
 mod worldview;
 
 use std::collections::VecDeque;
@@ -77,6 +80,9 @@ struct Script {
     pointer: egui::Pos2,
     /// Frames since the last of that input was taken in.
     settled: u32,
+    /// What the editor put on the clipboard last (a script's Ctrl+V pastes it, as the system's
+    /// clipboard would; empty: nothing is pasted, as egui-winit sends no paste then).
+    clipboard: String,
 }
 
 impl Script {
@@ -97,7 +103,47 @@ impl Script {
 
     fn from_env() -> Script {
         let text = std::env::var("RUSTPG2D_STUDIO_SCRIPT").unwrap_or_default();
-        Script { cmds: text.split(';').map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>()).filter(|c| !c.is_empty()).collect(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0 }
+        Script { cmds: text.split(';').map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>()).filter(|c| !c.is_empty()).collect(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new() }
+    }
+
+    /// A key, or a chord (`ctrl+f`, `ctrl+shift+p`, `Enter`), as the window gets it from a
+    /// keyboard: the modifiers held, the key pressed and let go, the modifiers let go. Ctrl+C,
+    /// Ctrl+X and Ctrl+V come as egui-winit makes them, as a copy, a cut and a paste (of what the
+    /// editor copied last). False: no such key.
+    fn chord(&mut self, text: &str) -> bool {
+        let Some(sc) = keys::parse(text) else { return false };
+        let mut modifiers = sc.modifiers;
+        if modifiers.command {
+            // (On Linux and Windows Ctrl is the command key: both are held.)
+            modifiers.ctrl = !cfg!(target_os = "macos");
+            modifiers.mac_cmd = cfg!(target_os = "macos");
+        }
+        let held = modifiers != egui::Modifiers::NONE;
+        if held {
+            self.input.push_back(vec![egui::Event::ModifiersChanged(modifiers)]);
+        }
+        let clip = if modifiers.command_only() {
+            match sc.logical_key {
+                egui::Key::C => Some(Some(egui::Event::Copy)),
+                egui::Key::X => Some(Some(egui::Event::Cut)),
+                egui::Key::V => Some((!self.clipboard.is_empty()).then(|| egui::Event::Paste(self.clipboard.clone()))),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        match clip {
+            Some(event) => self.input.push_back(event.into_iter().collect()),
+            None => {
+                let event = |pressed| egui::Event::Key { key: sc.logical_key, physical_key: None, pressed, repeat: false, modifiers };
+                self.input.push_back(vec![event(true)]);
+                self.input.push_back(vec![event(false)]);
+            }
+        }
+        if held {
+            self.input.push_back(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+        }
+        true
     }
 }
 
@@ -703,14 +749,13 @@ impl Studio {
                 self.script.input.push_back(vec![egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers: egui::Modifiers::NONE }]);
             }
             "type" => self.script.input.push_back(vec![egui::Event::Text(cmd[1..].join(" "))]),
-            "press" => match egui::Key::from_name(arg(1)) {
-                Some(key) => {
-                    let event = |pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE };
-                    self.script.input.push_back(vec![event(true)]);
-                    self.script.input.push_back(vec![event(false)]);
+            // `press KEY` or a chord, `press ctrl+f`, `press ctrl+shift+p` (Ctrl+C / X / V as the
+            // window's copy, cut and paste).
+            "press" => {
+                if !self.script.chord(arg(1)) {
+                    println!("[script] no key '{}'", arg(1));
                 }
-                None => println!("[script] no key '{}'", arg(1)),
-            },
+            }
             "size" => ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(arg(1).parse().unwrap_or(1500.0), arg(2).parse().unwrap_or(800.0)))),
             "allfields" => self.shell.show_all = arg(1) != "off",
             // The *New…* gallery (Ctrl+N), with a kind picked: `new [KIND]`.
@@ -740,6 +785,19 @@ impl Studio {
             "defask" => println!("[defask] {}", self.shell.defask_word(&cmd[1..])),
             // The toasts that show (`toasts`), the newest's Undo pressed (`toasts undo`).
             "toasts" => self.shell.toasts_word(&cmd[1..]).iter().for_each(|l| println!("[toasts] {l}")),
+            // Windows torn off: `tearoff TAB [X Y W H]` (as *Move to a new window*), `tearback
+            // TAB|WINDOW|all`, `windows` = the windows and the pinned tabs; `pin TAB`, `unpin TAB`,
+            // `closeothers TAB` (a tab's menu).
+            "tearoff" | "tearback" | "windows" | "pin" | "unpin" | "closeothers" => println!("[windows] {}", self.shell.windows_word(arg(0), &cmd[1..])),
+            // A picture of window K torn off: `windowshot K PATH` (through the system's X server:
+            // ImageMagick's `import`, as eframe takes no pictures of windows drawn at once).
+            "windowshot" => println!("[windowshot] {}", self.window_shot(arg(1), arg(2))),
+            // The layouts: `layout` = the presets and yours, `layout use NAME`, `layout save NAME`, `layout delete NAME`.
+            "layout" => println!("[layout] {}", self.shell.layout_word(&cmd[1..])),
+            // Where the document in front is: `crumbs` prints its breadcrumbs.
+            "crumbs" => println!("[crumbs] {}", self.shell.crumbs_status()),
+            // The menu bar: `menubar` prints the menus shown and those folded under More.
+            "menubar" => println!("[menubar] {}", self.shell.menubar_status()),
             // Back and forward among the documents looked at (as Alt+Left / Alt+Right).
             "back" | "forward" => println!("[nav] {}", self.shell.nav_word(&cmd[..1])),
             // Anything else is a command of the editor (`map.open village`, `edit.undo`…).
@@ -750,6 +808,20 @@ impl Studio {
                     Err(e) => println!("[cmd] {line}: failed: {e}"),
                 }
             }
+        }
+    }
+}
+
+impl Studio {
+    /// `windowshot K PATH`: a picture of window K torn off, taken through the X server by its
+    /// title (ImageMagick's `import`): eframe takes no pictures of windows drawn at once.
+    fn window_shot(&mut self, k: &str, path: &str) -> String {
+        let Some(w) = k.parse::<u64>().ok().and_then(|k| self.shell.windows.by_id(k)) else { return format!("failed: there is no window {k}: {}", self.shell.windows.status()) };
+        let title = format!("{} - R(ust)PG2D Studio", w.front().map_or_else(|| "Window".to_string(), |t| t.title(&self.shell.ws)));
+        match std::process::Command::new("import").args(["-window", &title, path]).output() {
+            Ok(out) if out.status.success() => path.to_string(),
+            Ok(out) => format!("failed: import: {}", String::from_utf8_lossy(&out.stderr).trim()),
+            Err(e) => format!("failed: import (ImageMagick) can't be run: {e}"),
         }
     }
 }
@@ -776,6 +848,10 @@ impl eframe::App for Studio {
         // Agents work between frames, like script commands.
         self.shell.ws.mcp_drain();
         self.shell.ui(ui, frame.wgpu_render_state(), self.fps);
+        // (What the editor copies is what a script's Ctrl+V pastes.)
+        if let Some(text) = ctx.output(|o| o.commands.iter().rev().find_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None })) {
+            self.script.clipboard = text;
+        }
         // A picture of the whole window comes with the next frame: its answer waits for it.
         for ask in self.shell.ws.mcp_window_shots() {
             let back = self.window_shots.0.clone();
@@ -950,7 +1026,7 @@ mod tests {
         editor_core::files::create_project(&dir).unwrap();
         let ws = editor_core::Workspace::new(dir, editor_core::Gpu::No).unwrap();
         let shell = shell::Shell::around(ws, Default::default());
-        let script = Script { cmds: VecDeque::new(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0 };
+        let script = Script { cmds: VecDeque::new(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new() };
         let mut studio = Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, closing: false, window_shots: std::sync::mpsc::channel() };
         let ctx = egui::Context::default();
         let words = script_words();

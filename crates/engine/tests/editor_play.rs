@@ -138,5 +138,23 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     drop((editor, fresh, a, b));
     let again = Assets::load(&p2);
     assert_eq!(again.sheets["pic"].image.width, 12);
+
+    // A picture rewritten with the same length and modified time looks unchanged (what the file
+    // system's time step can do to the editor's own saves): forgotten, it is read again.
+    let file = root.join("sprites/pic.png");
+    let before = std::fs::metadata(&file).unwrap();
+    let blue = picture(12, [40, 40, 200, 255]);
+    assert_eq!(blue.len() as u64, before.len(), "the same length as the green one");
+    std::fs::write(&file, &blue).unwrap();
+    std::fs::File::options().write(true).open(&file).unwrap().set_modified(before.modified().unwrap()).unwrap();
+    let alike = Assets::load(&p2);
+    assert!(alike.sheets["pic"].texture == again.sheets["pic"].texture, "the same stamp: the old picture is taken");
+    shared::forget(&file);
+    let read = Assets::load(&p2);
+    assert!(read.sheets["pic"].texture != again.sheets["pic"].texture);
+    assert_eq!(read.sheets["pic"].image.bytes[..4], [40, 40, 200, 255], "the new pixels");
+    // (Shared again from then on, until the next write.)
+    assert!(Assets::load(&p2).sheets["pic"].texture == read.sheets["pic"].texture);
+    drop((again, alike, read));
     let _ = std::fs::remove_dir_all(&tmp);
 }

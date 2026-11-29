@@ -578,7 +578,12 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, s: &mut
         }
         ui.data_mut(|d| d.insert_temp(fid, filter));
     });
-    combo.response.labelled_by(by);
+    let combo = combo.response.labelled_by(by);
+    // (An asset dragged from the Project browser onto the field names it, if it is of its kind.)
+    if let Some(id) = crate::dragref::onto(ui, &combo, kinds) {
+        *s = id;
+        changed = true;
+    }
     if let Some((kind, _)) = known.filter(|(k, _)| *k != RefKind::Skill) {
         if ui.small_button("Open").on_hover_text(format!("Open this {} in a tab", crate::shell::lower(kind.label()))).clicked() {
             cx.asks.push(Ask::Open(kind, s.clone()));
@@ -1347,6 +1352,7 @@ fn sections_inner(ui: &mut egui::Ui, cx: &mut Cx, node: Node, value: &mut Value,
                 changed |= field_ui(ui, cx, field, map, 1);
                 field_button(ui, field.key);
                 field_note(ui, field.key, map.get(field.key));
+                crate::sheet::inherited(ui, cx, field.key);
             }
         });
         // (Its own name: a section is often called as a field in it is, *Giver*.)

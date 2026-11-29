@@ -309,8 +309,8 @@ enum Ask {
     Above(Tab, Tab),
     /// Open this project in the window; make a new one there and open it; back to none.
     OpenProject(PathBuf),
-    /// A new project there: what the game is called, and whether it starts with the basics.
-    NewProject(PathBuf, String, bool),
+    /// A new project there, made as *A new game* asked.
+    NewProject(PathBuf, editor_core::library::NewGame),
     CloseProject,
     /// Where a search hit, a usage or a card of the events graph leads.
     GoTo(Target),
@@ -369,12 +369,11 @@ fn material_key(id: &str) -> String {
 /// What is typed on the home screen.
 #[derive(Default)]
 pub struct Home {
-    new_name: String,
+    /// *A new game*: its name and what is asked about it.
+    new: editor_core::library::NewGame,
     /// Where the new project goes (filled in from its name until it is typed).
     new_at: String,
     new_at_typed: bool,
-    /// The new project doesn't get the basics from the asset library.
-    new_empty: bool,
     open_path: String,
     /// The projects' pictures, as shown.
     pictures: crate::pictures::Shown,
@@ -507,13 +506,13 @@ pub struct Shell {
 }
 
 /// What leaves the open project: the editor quits, the project is closed, another one is opened
-/// or made (where, its name, with the basics).
+/// or made (where, and as *A new game* asked).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Leaving {
     Quit,
     Close,
     Open(PathBuf),
-    New(PathBuf, String, bool),
+    New(PathBuf, editor_core::library::NewGame),
 }
 
 impl Leaving {
@@ -634,18 +633,18 @@ impl Shell {
     }
 
     /// Makes a new project at `path` (a project file; a folder where folders are allowed) and
-    /// opens it. `name`: what the game is called ("": like its file). `basics`: it starts with
-    /// what a game needs first from the asset library (ground, a hero, a few props and items);
-    /// else empty.
-    pub fn new_project(&mut self, path: &std::path::Path, name: &str, basics: bool) -> Result<(), String> {
+    /// opens it, as `game` asks: what the game is called ("": like its file), whether it starts
+    /// with what a game needs first from the asset library (ground, a hero, a few props and
+    /// items) or empty, the first map's size, the character creator, the hero's sex.
+    pub fn new_project(&mut self, path: &std::path::Path, game: &editor_core::library::NewGame) -> Result<(), String> {
         if self.unsaved() {
             return Err("there are unsaved changes: save first (Ctrl+S)".into());
         }
-        self.new_now(path, name, basics)
+        self.new_now(path, game)
     }
 
     /// `new_project`, whatever wasn't saved in the project open now (it is dropped).
-    fn new_now(&mut self, path: &std::path::Path, name: &str, basics: bool) -> Result<(), String> {
+    fn new_now(&mut self, path: &std::path::Path, game: &editor_core::library::NewGame) -> Result<(), String> {
         let made = if editor_core::project_file::folders_allowed() {
             editor_core::files::create_project(path).map(|()| path.to_path_buf())
         } else {
@@ -654,15 +653,9 @@ impl Shell {
         let made = made.map_err(|e| format!("{e:#}"))?;
         // (Filled before it is opened: what comes from the library is no step to undo.)
         let mut said = String::new();
-        if basics || !name.trim().is_empty() {
+        if *game != (editor_core::library::NewGame { basics: false, ..Default::default() }) {
             let mut new = Workspace::open_path(made.clone(), Gpu::No).map_err(|e| format!("{}: {e:#}", made.display()))?;
-            if basics {
-                said = new.start_with_basics(name)?;
-            } else {
-                new.project.config.name = name.trim().to_string();
-                new.defs_dirty = true;
-                new.save_all();
-            }
+            said = new.set_up_new_game(game)?;
             new.close_project();
         }
         self.open_now(&made)?;
@@ -745,7 +738,7 @@ impl Shell {
                 Ok(())
             }
             Leaving::Open(path) => self.open_now(&path).map_err(|e| format!("Not opened: {e}")),
-            Leaving::New(path, name, basics) => self.new_now(&path, &name, basics).map_err(|e| format!("No new project: {e}")),
+            Leaving::New(path, game) => self.new_now(&path, &game).map_err(|e| format!("No new project: {e}")),
         };
         if let Err(e) = failed {
             self.ws.set_status(e);
@@ -2392,8 +2385,10 @@ impl Shell {
         let focus = self.in_front().map(|t| t.name()).unwrap_or_else(|| "-".into());
         let windows = if self.windows.list.is_empty() && self.pinned.is_empty() { String::new() } else { format!(" windows={} pinned=[{}]", self.windows.status(), self.pinned.iter().map(Tab::name).collect::<Vec<_>>().join(",")) };
         let notices = if self.ws.notices.is_empty() { String::new() } else { format!(" notices={}", self.ws.notices.len()) };
+        let jobs = self.jobs();
+        let jobs = if jobs.is_empty() { String::new() } else { format!(" jobs=[{}]", jobs.iter().map(|(j, _)| j.replace(' ', "_")).collect::<Vec<_>>().join(",")) };
         format!(
-            "project={} tabs=[{}] focus={focus} map={} history={} problems={} dirty={} palette={} nav={}{windows}{notices}",
+            "project={} tabs=[{}] focus={focus} map={} history={} problems={} dirty={} palette={} nav={}{windows}{notices}{jobs}",
             if self.ws.project_open { self.ws.project.config.name.replace(' ', "_") } else { "-".into() },
             tabs.join(","),
             self.ws.doc.as_ref().map_or("-".into(), |d| d.map.name.clone()),
@@ -2407,6 +2402,26 @@ impl Shell {
             },
             self.nav.status()
         )
+    }
+
+    /// What runs beside the window, as the status bar says it, with the tab it is seen in: an
+    /// export, a pack looked at or installed, art being generated, the project file written.
+    pub fn jobs(&self) -> Vec<(String, Option<Tab>)> {
+        let mut jobs = Vec::new();
+        if let Some(line) = self.publish.job_line() {
+            jobs.push((line, Some(Tab::Publish)));
+        }
+        if let Some(line) = self.library.packs.job_line() {
+            jobs.push((line, Some(Tab::Library)));
+        }
+        let art = self.ws.art.jobs.iter().filter(|j| j.lock().is_ok_and(|j| matches!(j.stage, editor_core::art::Stage::Drawing | editor_core::art::Stage::Converting))).count();
+        if art > 0 {
+            jobs.push((format!("Generating art: {}", editor_core::words::count_of(art, "job")), Some(Tab::Art)));
+        }
+        if self.ws.project_file.as_ref().is_some_and(|pf| pf.busy()) {
+            jobs.push(("Writing the project file".to_string(), None));
+        }
+        jobs
     }
 
     fn lists(&mut self) {
@@ -2590,6 +2605,17 @@ impl Shell {
             // where it would run into it (the whole message on hover).
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(format!("{fps:.0} fps"));
+                // What runs beside the window: a click shows it.
+                for (line, tab) in self.jobs() {
+                    ui.separator();
+                    let r = ui.add(egui::Label::new(egui::RichText::new(line).color(ui.visuals().warn_fg_color)).sense(egui::Sense::click()));
+                    if let Some(tab) = tab {
+                        if r.on_hover_text("Runs beside the editor: click to see it").clicked() {
+                            self.show_tab(tab);
+                        }
+                    }
+                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+                }
                 // (Without a project there is nothing to count or to save.)
                 if self.ws.project_open {
                     ui.separator();
@@ -2803,8 +2829,8 @@ impl Shell {
                     self.leave(Leaving::Open(path));
                     break;
                 }
-                Ask::NewProject(path, name, basics) => {
-                    self.leave(Leaving::New(path, name, basics));
+                Ask::NewProject(path, game) => {
+                    self.leave(Leaving::New(path, game));
                     break;
                 }
                 Ask::CloseProject => {
@@ -4106,6 +4132,7 @@ impl Viewer<'_> {
             ui.add_space(8.0);
             self.news_banner(ui);
             self.home(ui);
+            self.learn(ui);
             return;
         }
         self.news_banner(ui);
@@ -4238,6 +4265,33 @@ impl Viewer<'_> {
             }
             ui.add_space(6.0);
             self.home(ui);
+        });
+    }
+
+    /// The home screen's last part: the manual, what is new in this version, the asset library
+    /// with the starter library this editor has. (The tours want a project: the Overview
+    /// offers them.)
+    fn learn(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(10.0);
+        ui.strong("Learn");
+        ui.horizontal_wrapped(|ui| {
+            if ui.link("The Creator's Manual").on_hover_text("Every part of the editor and of the game, in the Help tab (F1 opens the part for the tab in front)").clicked() {
+                self.asks.push(Ask::Open(Tab::Help));
+            }
+            ui.add_space(12.0);
+            let news = format!("What's new in {}", editor_core::manual::VERSION);
+            if ui.link(&news).on_hover_text("What changed in this version of the editor, in the Help tab").clicked() {
+                self.asks.push(Ask::News);
+            }
+            ui.add_space(12.0);
+            if ui.link("The asset library").on_hover_text("Ready-made assets to take into a game, the packs installed and where more come from").clicked() {
+                self.asks.push(Ask::Open(Tab::Library));
+            }
+        });
+        // (Where its starter library comes from: it fills a new asset library and is updated as a pack.)
+        ui.weak(match editor_core::starter::found() {
+            Some((_, version)) => format!("This editor has the starter library {version}: the Library tab installs and updates it."),
+            None => "This editor has no starter library: the Library tab downloads it.".to_string(),
         });
     }
 
@@ -5333,12 +5387,12 @@ impl Viewer<'_> {
         ui.strong("A new game");
         ui.horizontal(|ui| {
             let l = ui.label("Its name");
-            ui.add(egui::TextEdit::singleline(&mut h.new_name).hint_text("My game").desired_width(220.0)).labelled_by(l.id);
+            ui.add(egui::TextEdit::singleline(&mut h.new.name).hint_text("My game").desired_width(220.0)).labelled_by(l.id);
         });
         // Where it goes: beside the others, named after it, until another place is typed.
         if !h.new_at_typed {
             let base = rustpg2d_engine::paths::home().map(|d| d.join("rustpg2d")).unwrap_or_default();
-            let slug = rustpg2d_engine::release::slug(if h.new_name.trim().is_empty() { "my-game" } else { h.new_name.trim() });
+            let slug = rustpg2d_engine::release::slug(if h.new.name.trim().is_empty() { "my-game" } else { h.new.name.trim() });
             let file = if editor_core::project_file::folders_allowed() { slug } else { format!("{slug}.{}", editor_core::project_file::EXT) };
             h.new_at = base.join(file).display().to_string();
         }
@@ -5364,15 +5418,39 @@ impl Viewer<'_> {
                 h.new_at_typed = true;
             }
         });
+        // What the 0.35 wizard also asked; each is a setting later (Hero & party, a map's size).
+        ui.checkbox(&mut h.new.basics, "Start with the basics from the asset library").on_hover_text("Ground to paint with (grass, dirt, water, cobblestone…), forest and rock scatter sets, a wall and a fence, a hero who is the player's character, a few items and props, grass on the first map: Play works at once. Off: an empty project, everything of your own.");
+        ui.checkbox(&mut h.new.creator, "Players make their own character").on_hover_text("A new game starts in the character creator: name, look, race, class, abilities. Off: the game starts with the hero as made here. (Hero & party, later)");
         ui.horizontal(|ui| {
-            let ok = !h.new_name.trim().is_empty() && !h.new_at.trim().is_empty();
-            if ui.add_enabled(ok, egui::Button::new(egui::RichText::new("Make it").strong())).on_hover_text("A project with one map to start on and a script file. Everything else comes from the asset library or is made here.").on_disabled_hover_text("Give it a name first").clicked() {
-                self.asks.push(Ask::NewProject(PathBuf::from(h.new_at.trim()), h.new_name.trim().to_string(), !h.new_empty));
+            use rustpg2d_engine::project::SexChoice;
+            ui.label("The hero").on_hover_text("Whether the hero is a man or a woman (Hero & party, later)");
+            for (sex, label, hover) in [
+                (SexChoice::Both, "Chosen by the player", "In the character creator; without it the hero is male"),
+                (SexChoice::Male, "Always male", "Every player's hero is a man"),
+                (SexChoice::Female, "Always female", "Every player's hero is a woman: with the basics, the hero has the heroine's figure"),
+            ] {
+                if ui.radio(h.new.sex == sex, label).on_hover_text(hover).clicked() {
+                    h.new.sex = sex;
+                }
             }
-            let mut basics = !h.new_empty;
-            ui.checkbox(&mut basics, "Start with the basics from the asset library").on_hover_text("Ground to paint with (grass, dirt, water, cobblestone…), forest and rock scatter sets, a wall and a fence, a hero who is the player's character, a few items and props, grass on the first map: Play works at once. Off: an empty project, everything of your own.");
-            h.new_empty = !basics;
+            if h.new.sex == SexChoice::Both && !h.new.creator {
+                ui.weak("(male, without the creator)");
+            }
         });
+        ui.horizontal(|ui| {
+            let max = rustpg2d_engine::map::MAX_MAP_SIZE;
+            let min = editor_core::library::NewGame::MAP_MIN;
+            ui.label("The first map").on_hover_text("Its size in tiles, across and down (a map's Inspector changes it later)");
+            ui.add(egui::DragValue::new(&mut h.new.map.0).range(min..=max)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "The first map's width"));
+            ui.label("x");
+            ui.add(egui::DragValue::new(&mut h.new.map.1).range(min..=max)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "The first map's height"));
+            ui.label("tiles");
+        });
+        let ok = !h.new.name.trim().is_empty() && !h.new_at.trim().is_empty();
+        if ui.add_enabled(ok, egui::Button::new(egui::RichText::new("Make it").strong())).on_hover_text("A project with one map to start on and a script file. Everything else comes from the asset library or is made here.").on_disabled_hover_text("Give it a name first").clicked() {
+            let game = editor_core::library::NewGame { name: h.new.name.trim().to_string(), ..h.new.clone() };
+            self.asks.push(Ask::NewProject(PathBuf::from(h.new_at.trim()), game));
+        }
         ui.add_space(10.0);
         ui.strong("Open a project");
         ui.horizontal(|ui| {
@@ -6496,6 +6574,83 @@ mod ui_tests {
         assert_eq!(shell.cleanup_word(&["delete".into()]), "closed");
         assert!(shell.quit_now && !dir.join("sounds/old_horn_0.ogg").exists());
         assert_eq!(rustpg2d_engine::project::Project::load(&dir).unwrap().config.name, "Changed", "the dropped name wasn't written");
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// *A new game* asks what the 0.35 wizard asked, with the defaults that make what a new game
+    /// was before: the basics, no character creator, the player choosing the sex, 40 x 30
+    /// tiles. What is chosen goes with *Make it* and the project is made so (here without the
+    /// basics: no asset library in a test). The home screen also leads to the manual, what is
+    /// new and the asset library.
+    #[test]
+    fn a_new_game_on_the_home_screen_asks_what_the_wizard_asked() {
+        use editor_core::library::NewGame;
+        use egui::accesskit::Role;
+        use rustpg2d_engine::project::SexChoice;
+        let base = std::env::temp_dir().join(format!("rustpg2d-home-new-game-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = Shell::around(Workspace::empty(), Default::default());
+        // (Kept in the test's folder, not beside the person's games.)
+        let at = base.join("her-game");
+        shell.home.new_at = at.display().to_string();
+        shell.home.new_at_typed = true;
+        // (The home screen is drawn by the dock's viewer; what it asks is kept here.)
+        struct S {
+            shell: Shell,
+            asks: Vec<Ask>,
+        }
+        let draw = |ui: &mut egui::Ui, s: &mut S| {
+            let mut v = s.shell.viewer(None, &mut s.asks, None);
+            v.home(ui);
+            v.learn(ui);
+        };
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 700.0)).build_ui_state(draw, S { shell, asks: Vec::new() });
+        h.run();
+        assert_eq!(h.state().shell.home.new, NewGame::default());
+        assert_eq!((NewGame::default().basics, NewGame::default().creator, NewGame::default().sex, NewGame::default().map), (true, false, SexChoice::Both, (40, 30)));
+        h.get_by_label("(male, without the creator)");
+        let name = h.get_by_role_and_label(Role::TextInput, "Its name");
+        name.focus();
+        name.type_text("Her game");
+        h.run();
+        h.get_by_label("Always female").click();
+        h.get_by_label("Players make their own character").click();
+        h.get_by_label("Start with the basics from the asset library").click();
+        h.run();
+        h.get_by_role_and_label(Role::SpinButton, "The first map's width").set_value_accesskit(24.0);
+        h.run();
+        h.get_by_role_and_label(Role::SpinButton, "The first map's height").set_value_accesskit(16.0);
+        h.run();
+        assert!(h.query_by_label("(male, without the creator)").is_none());
+        h.get_by_label("Make it").click();
+        h.run();
+        let want = NewGame { name: "Her game".into(), basics: false, sex: SexChoice::Female, creator: true, map: (24, 16) };
+        let asked: Vec<(PathBuf, NewGame)> = h.state_mut().asks.drain(..).filter_map(|a| if let Ask::NewProject(p, g) = a { Some((p, g)) } else { None }).collect();
+        assert_eq!(asked, [(at.clone(), want.clone())]);
+        // Made as asked, and opened.
+        h.state_mut().shell.new_project(&at, &want).unwrap();
+        let ws = &h.state().shell.ws;
+        assert!(ws.project_open && ws.project.config.name == "Her game");
+        assert!(ws.project.config.creation.enabled && ws.project.config.creation.sex == SexChoice::Female);
+        let map = rustpg2d_engine::map::io::load(&ws.project.map_path(&ws.project.config.start_map)).unwrap();
+        assert_eq!((map.width, map.height), (24, 16));
+        // The way on from the home screen.
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 700.0)).build_ui_state(draw, S { shell: Shell::around(Workspace::empty(), Default::default()), asks: Vec::new() });
+        h.run();
+        h.get_by_label("The Creator's Manual").click();
+        h.run();
+        h.get_by_label(&format!("What's new in {}", editor_core::manual::VERSION)).click();
+        h.run();
+        h.get_by_label("The asset library").click();
+        h.run();
+        let asks: Vec<String> = h.state_mut().asks.drain(..).map(|a| match a {
+            Ask::Open(t) => t.name(),
+            Ask::News => "news".into(),
+            _ => "other".into(),
+        }).collect();
+        assert_eq!(asks, ["help", "news", "library"]);
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

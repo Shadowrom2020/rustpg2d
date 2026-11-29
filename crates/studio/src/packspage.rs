@@ -522,6 +522,13 @@ impl PacksPage {
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
     }
 
+    /// The pack being looked at or installed beside the window, for the status bar.
+    pub fn job_line(&self) -> Option<String> {
+        let job = self.job.as_ref()?;
+        let p = job.progress();
+        Some(if p.step.is_empty() { job.what().to_string() } else { format!("{}: {}", job.what(), p.step) })
+    }
+
     /// The project's assets that came from a pack as an older version than the library has now.
     fn project_ui(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) {
         if !ws.project_open {

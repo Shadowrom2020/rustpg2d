@@ -125,6 +125,12 @@ impl PublishPage {
         self.running.as_ref().inspect(|r| r.cancel()).is_some()
     }
 
+    /// The export running beside the window, for the status bar: "Exporting: STEP K/N".
+    pub fn job_line(&self) -> Option<String> {
+        let p = self.running.as_ref()?.progress();
+        Some(format!("Exporting: {} {}/{}", p.step.unwrap_or(if p.done == 0 { "starting" } else { "finishing" }), p.done, p.total))
+    }
+
     /// `running:STEP K/N`, `done`, `cancelled`, `failed` or `-`.
     fn run_status(&self) -> String {
         if let Some(r) = &self.running {

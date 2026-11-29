@@ -53,6 +53,72 @@ impl LibState {
     }
 }
 
+/// What the home screen's *A new game* asks (what the 0.35 wizard asked): made into a project by
+/// [`Workspace::set_up_new_game`]. The defaults make what a new game was before these were asked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NewGame {
+    /// What the game is called ("" = like its file).
+    pub name: String,
+    /// It starts with the basics from the asset library ([`BASICS`]); else empty.
+    pub basics: bool,
+    /// The hero's sex: chosen by the player in the creator (male without it), or always one.
+    pub sex: rustpg2d_engine::project::SexChoice,
+    /// Players make their own character when they start a new game (the character creator).
+    pub creator: bool,
+    /// The first map's size in tiles.
+    pub map: (u32, u32),
+}
+
+impl Default for NewGame {
+    fn default() -> Self {
+        NewGame { name: String::new(), basics: true, sex: rustpg2d_engine::project::SexChoice::Both, creator: false, map: NewGame::MAP }
+    }
+}
+
+impl NewGame {
+    /// The first map's size unless another is asked for (as `create_project` makes it).
+    pub const MAP: (u32, u32) = (40, 30);
+    /// The smallest first map.
+    pub const MAP_MIN: u32 = 8;
+
+    /// Takes the script's words for it: `sex:male|female|ask`, `creator:on|off`, `map:WxH`,
+    /// `basics:on|off`. Returns the words that are none of these (the path, say), in order.
+    pub fn take_words<'a>(&mut self, words: &[&'a str]) -> Result<Vec<&'a str>, String> {
+        use rustpg2d_engine::project::SexChoice;
+        let mut rest = Vec::new();
+        for w in words {
+            match w.split_once(':') {
+                Some(("sex", v)) => {
+                    self.sex = match v {
+                        "male" => SexChoice::Male,
+                        "female" => SexChoice::Female,
+                        "ask" | "both" => SexChoice::Both,
+                        _ => return Err(format!("sex:{v}: male, female or ask")),
+                    }
+                }
+                Some(("creator", v)) | Some(("basics", v)) => {
+                    let on = match v {
+                        "on" | "yes" => true,
+                        "off" | "no" => false,
+                        _ => return Err(format!("{w}: on or off")),
+                    };
+                    if w.starts_with("creator") {
+                        self.creator = on;
+                    } else {
+                        self.basics = on;
+                    }
+                }
+                Some(("map", v)) => {
+                    let size = v.split_once(['x', 'X']).and_then(|(a, b)| Some((a.parse::<u32>().ok()?, b.parse::<u32>().ok()?)));
+                    self.map = size.ok_or_else(|| format!("map:{v}: the size as WxH, e.g. map:60x40"))?;
+                }
+                _ => rest.push(*w),
+            }
+        }
+        Ok(rest)
+    }
+}
+
 /// What a new game starts with, from the asset library (those it has): ground materials,
 /// scatter sets, walls, the hero and the heroine's figure, a few items and props.
 pub const BASICS: [(rustpg2d_engine::refactor::RefKind, &str); 25] = {
@@ -392,6 +458,70 @@ impl Workspace {
         Ok(said.join(", "))
     }
 
+    /// Gives a project that was just made ([`crate::files::create_project`]) what the home
+    /// screen's *A new game* asked for: its name, the basics ([`Workspace::start_with_basics`]),
+    /// its first map's size, whether players make their own character and the hero's sex (a
+    /// female hero is the heroine's figure, as the 0.35 wizard made her). Everything is saved.
+    /// Returns what was done, in words.
+    pub fn set_up_new_game(&mut self, game: &NewGame) -> Result<String, String> {
+        use rustpg2d_engine::project::SexChoice;
+        let (w, h) = game.map;
+        if !(NewGame::MAP_MIN..=rustpg2d_engine::map::MAX_MAP_SIZE).contains(&w) || !(NewGame::MAP_MIN..=rustpg2d_engine::map::MAX_MAP_SIZE).contains(&h) {
+            return Err(format!("the first map is {}..{} tiles each way", NewGame::MAP_MIN, rustpg2d_engine::map::MAX_MAP_SIZE));
+        }
+        let mut said = Vec::new();
+        // The first map's size before the basics paint it: the spawn point stays in its middle.
+        let start = self.project.config.start_map.clone();
+        if self.maps.contains(&start) {
+            self.open_map(&start);
+            let spawn = self.project.config.start_spawn.clone();
+            if let Some(doc) = self.doc.as_mut().filter(|d| d.map.name == start && (d.map.width, d.map.height) != (w, h)) {
+                doc.map.resize(w, h);
+                for z in doc.map.zones.iter_mut().filter(|z| z.kind == rustpg2d_engine::map::ZoneKind::Spawn && (z.name == spawn || spawn.is_empty())) {
+                    (z.x, z.y) = (w / 2, h / 2);
+                }
+                doc.mark_changed();
+                said.push(format!("the map {start} {w} x {h} tiles"));
+            }
+        }
+        if game.basics {
+            let basics = self.start_with_basics(&game.name)?;
+            said.insert(0, basics);
+        } else if !game.name.trim().is_empty() {
+            self.project.config.name = game.name.trim().to_string();
+        }
+        let c = &mut self.project.config;
+        c.creation.enabled = game.creator;
+        c.creation.sex = game.sex;
+        if game.creator {
+            said.push("players make their own character".into());
+        }
+        match game.sex {
+            SexChoice::Both if game.creator => said.push("they choose the hero's sex".into()),
+            SexChoice::Both => {}
+            SexChoice::Male => said.push("the hero is always male".into()),
+            SexChoice::Female => {
+                said.push("the hero is always female".into());
+                // (The player's character looks it: the heroine's figure, when the project has it.)
+                let player = c.player.clone();
+                let heroine = c.creation.body_female.clone();
+                if !heroine.is_empty() && self.project.db.model(&heroine).is_some() {
+                    if let Some(hero) = self.project.db.characters.iter_mut().find(|d| d.id == player) {
+                        hero.appearance.model = heroine;
+                        hero.appearance.colors.clear();
+                        hero.appearance.parts.clear();
+                        if hero.name == "Hero" {
+                            hero.name = "Heroine".into();
+                        }
+                    }
+                }
+            }
+        }
+        self.defs_dirty = true;
+        self.save_all();
+        Ok(said.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "))
+    }
+
     /// A new definition that starts as an asset of the library: the asset comes into the project
     /// with what it needs (pictures, sounds, models, the script functions its events call) and
     /// the new one is it under the name given: its id is made from the name. With no name the
@@ -611,5 +741,66 @@ mod tests {
         ws.undo().unwrap();
         assert_eq!(ws.project.db.character("guard").unwrap(), &before);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// *A new game* as the home screen asks it: the defaults make what a new game was before
+    /// (40 x 30 tiles, no creator, the player choosing the sex); a female hero without the
+    /// creator is the heroine's figure on a map of the size asked, its spawn point in the
+    /// middle, all read again from its files. The script's words for it.
+    #[test]
+    fn a_new_game_is_made_as_asked() {
+        use rustpg2d_engine::project::SexChoice;
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let starter = Project::load(&root.join("assets/starter_library")).unwrap();
+        let base = std::env::temp_dir().join(format!("rustpg2d-new-game-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let make = |name: &str, game: &NewGame| {
+            let dir = base.join(name);
+            crate::files::create_project(&dir).unwrap();
+            let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+            ws.lib.lib = Some(Project { root: starter.root.clone(), config: starter.config.clone(), db: starter.db.clone() });
+            let said = ws.set_up_new_game(game).unwrap();
+            assert!(!ws.is_dirty(), "everything is saved");
+            let made = Project::load(&dir).unwrap();
+            let map = rustpg2d_engine::map::io::load(&made.map_path(&made.config.start_map)).unwrap();
+            (said, made, map)
+        };
+        // As before: the defaults.
+        let (said, made, map) = make("plain", &NewGame { name: "Plain".into(), ..Default::default() });
+        assert_eq!((made.config.name.as_str(), map.width, map.height), ("Plain", 40, 30));
+        assert!(!made.config.creation.enabled && made.config.creation.sex == SexChoice::Both, "{said}");
+        assert_eq!(made.db.character("hero").unwrap().appearance.model, "hero");
+        assert!(!said.contains("tiles"), "the map kept its size: {said}");
+        // Asked otherwise.
+        let game = NewGame { name: "Hers".into(), sex: SexChoice::Female, creator: false, map: (64, 48), ..Default::default() };
+        let (said, made, map) = make("hers", &game);
+        assert!(said.contains("the map start 64 x 48 tiles") && said.contains("always female"), "{said}");
+        assert_eq!((map.width, map.height), (64, 48));
+        let spawn = map.zones.iter().find(|z| z.name == made.config.start_spawn).expect("the spawn point");
+        assert_eq!((spawn.x, spawn.y), (32, 24));
+        let grass = map.materials.iter().position(|m| m == "grass").expect("grass") as u8 + 1;
+        assert_eq!(map.ground.get(63 * 4, 47 * 4), grass, "grass to the new edge");
+        assert_eq!((made.config.creation.enabled, made.config.creation.sex), (false, SexChoice::Female));
+        let hero = made.db.character(&made.config.player).unwrap();
+        assert_eq!((hero.appearance.model.as_str(), hero.name.as_str()), ("heroine", "Heroine"));
+        // The creator on, an empty project: no basics, only the choices.
+        let game = NewGame { name: "Own".into(), basics: false, creator: true, map: (20, 20), ..Default::default() };
+        let (said, made, map) = make("own", &game);
+        assert!(said.contains("players make their own character") && said.contains("choose the hero's sex"), "{said}");
+        assert!(made.config.creation.enabled && made.db.characters.is_empty());
+        assert_eq!((made.config.name.as_str(), map.width, map.height), ("Own", 20, 20));
+        // Too small a map is refused before anything is done.
+        let dir = base.join("tiny");
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir, crate::Gpu::No).unwrap();
+        assert!(ws.set_up_new_game(&NewGame { map: (4, 40), basics: false, ..Default::default() }).is_err());
+        // The script's words.
+        let mut g = NewGame::default();
+        assert_eq!(g.take_words(&["/tmp/my", "game", "sex:female", "creator:on", "map:60x40"]).unwrap(), ["/tmp/my", "game"]);
+        assert_eq!((g.sex, g.creator, g.map, g.basics), (SexChoice::Female, true, (60, 40), true));
+        assert_eq!(g.take_words(&["C:/games/x", "basics:off", "sex:ask"]).unwrap(), ["C:/games/x"]);
+        assert_eq!((g.sex, g.basics), (SexChoice::Both, false));
+        assert!(g.take_words(&["map:big"]).is_err() && g.take_words(&["sex:other"]).is_err() && g.take_words(&["creator:maybe"]).is_err());
+        let _ = std::fs::remove_dir_all(base);
     }
 }

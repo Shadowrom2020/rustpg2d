@@ -263,19 +263,24 @@ impl Studio {
                 println!("[said] {}", self.shell.ws.status.0);
                 println!("[world] {} link={}", self.shell.world_status(), self.shell.link.as_ref().map_or("-".to_string(), |(m, z)| format!("{m}:{z}")));
             }
-            // Projects: `project new PATH`, `project open PATH`, `project example`, `project close`.
+            // Projects: `project new PATH [sex:…] [creator:…] [map:WxH]`, `project open PATH`, `project example`, `project close`.
             "project" => {
                 let path = PathBuf::from(cmd[2.min(cmd.len())..].join(" "));
+                // (`project new PATH [sex:male|female|ask] [creator:on|off] [map:WxH]`: with the
+                // basics from the library, as the home screen makes one; `project empty PATH …`:
+                // nothing in it but what the words ask.)
+                let new = |basics: bool| {
+                    let mut game = editor_core::library::NewGame { basics, ..Default::default() };
+                    let words: Vec<&str> = cmd[2.min(cmd.len())..].iter().map(String::as_str).collect();
+                    game.take_words(&words).map(|rest| (PathBuf::from(rest.join(" ")), game))
+                };
                 let r = match arg(1) {
-                    // (`project new PATH`: with the basics from the library, as the home screen
-                    // makes one; `project empty PATH`: nothing in it.)
-                    "new" => self.shell.new_project(&path, "", true),
-                    "empty" => self.shell.new_project(&path, "", false),
+                    "new" | "empty" => new(arg(1) == "new").and_then(|(path, game)| self.shell.new_project(&path, &game)),
                     "open" => self.shell.switch_project(&path),
                     "close" => self.shell.close_project(),
                     // (`project example`: the home screen's *The example game*, the user's own copy of it.)
                     "example" => editor_core::files::example_copy().map_err(|e| format!("{e:#}")).and_then(|copy| self.shell.switch_project(&copy)),
-                    other => Err(format!("project {other}: new PATH, empty PATH, open PATH, example, close")),
+                    other => Err(format!("project {other}: new PATH [sex:male|female|ask] [creator:on|off] [map:WxH], empty PATH [...], open PATH, example, close")),
                 };
                 println!("[project] {}", r.map_or_else(|e| format!("failed: {e}"), |()| if self.shell.ws.project_open { format!("{} at {}", self.shell.ws.project.config.name, self.shell.ws.project_location().display()) } else { "none".to_string() }));
             }

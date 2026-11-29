@@ -233,6 +233,8 @@ impl PacksPage {
                 self.said = Some(Ok(said));
                 toast(&self.said);
             }
+            // (Stopped when asked: said, not as a failure.)
+            (_, Err(e)) if e == editor_core::packjob::CANCELLED => self.said = Some(Ok(e)),
             (Running::Install { writes, .. }, Err(e)) => {
                 // (It stopped while writing: the library is read again as its files are now.)
                 if writes {

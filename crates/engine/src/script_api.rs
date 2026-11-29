@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.35";
+pub const API_VERSION: &str = "0.36";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -450,6 +450,7 @@ pub const API: &[ApiFn] = api! {
     "clear_emote"(target: Target) "Takes a character's emotion away (queued)";
     "used_item"() -> Text "The item the player used on the trigger's owner (its 'Use item' trigger; \"\" for other events), e.g. for gifts";
     "self_name"() -> Text "The name of the placed character or prop whose trigger runs the script (\"\" if it has none)";
+    [since "0.36"] "self_text"() -> Text "What the placed prop or character whose trigger runs the script says where it stands: its Text in the map's Inspector (a sign's words; \"\" if it has none). A definition's event reads it, so one sign definition says something else at every place: if self_text() != \"\" { say(self_text()); }";
     "is_consumable"(item: Item) -> Bool "Whether an item is used up when used (the game already took one when a 'Use item' trigger reacted to it)";
     [since "0.31"] "attuned"(item: Item) -> Bool "Whether the hero is attuned to the magic item";
     [since "0.31"] "attune"(item: Item) => Bool "Attunes the hero to a magic item they carry at once (a story's attunement: no hour passes, anyone may); false when they don't have it, already are, or have three";

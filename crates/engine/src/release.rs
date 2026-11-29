@@ -489,9 +489,7 @@ pub fn export(project: &Project, name: &str, platform: Platform, game_binary: &P
     }
     if folder.exists() {
         // Only an earlier export is replaced (any app name: the game may have been renamed).
-        let game_in = |p: &Path| p.join(DATA_DIR).join("project.ron").exists() || p.join(crate::pack::PACK_FILE).is_file();
-        let earlier = game_in(&folder) || std::fs::read_dir(&folder).into_iter().flatten().flatten().any(|e| e.path().extension().is_some_and(|x| x == "app") && game_in(&e.path().join("Contents/Resources")));
-        if !earlier {
+        if !is_earlier_export(&folder) {
             bail!("{} already exists and is not an earlier export; choose another folder or name", folder.display());
         }
         std::fs::remove_dir_all(&folder).with_context(|| format!("removing the earlier export {}", folder.display()))?;
@@ -568,6 +566,14 @@ pub fn export(project: &Project, name: &str, platform: Platform, game_binary: &P
     std::fs::write(folder.join(crate::srd::ATTRIBUTION_FILE), crate::srd::ATTRIBUTION)?;
     let archive = if zip { Some(write_zip(&folder, &slug, &exe_rel, &out_dir.join(platform.archive(&slug)))?) } else { None };
     Ok(Exported { folder, archive, files: files.len() + extra, bytes, warnings: check.warnings })
+}
+
+/// Whether `folder` holds an earlier export of a game (of any platform and app name, the web's
+/// too): what a new export of that name may replace. Any other folder is left alone.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn is_earlier_export(folder: &std::path::Path) -> bool {
+    let game_in = |p: &std::path::Path| p.join(DATA_DIR).join("project.ron").exists() || p.join(crate::pack::PACK_FILE).is_file();
+    game_in(folder) || std::fs::read_dir(folder).into_iter().flatten().flatten().any(|e| e.path().extension().is_some_and(|x| x == "app") && game_in(&e.path().join("Contents/Resources")))
 }
 
 /// The web game's page (`crates/engine/web/`).

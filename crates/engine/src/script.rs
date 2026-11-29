@@ -60,6 +60,8 @@ struct Ctx {
     /// The trigger's event: the used item and the owner's name (`used_item()`, `self_name()`).
     used_item: String,
     self_name: String,
+    /// The owner's text on the map (`self_text()`).
+    self_text: String,
 }
 
 /// What scripts can read about the player besides the world state (the game updates it every
@@ -183,6 +185,12 @@ impl ScriptHost {
         let mut c = self.ctx.borrow_mut();
         c.used_item = item.to_string();
         c.self_name = owner_name.to_string();
+        c.self_text.clear();
+    }
+
+    /// The owner's own text where it is placed (`self_text()`), after [`Self::set_event`].
+    pub fn set_self_text(&mut self, text: &str) {
+        self.ctx.borrow_mut().self_text = text.to_string();
     }
 
     pub fn set_factions(&mut self, factions: crate::factions::Factions) {
@@ -701,6 +709,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("emote", with!(ctx, |c, t: &str, e: &str| c.actions.push(Action::Emote { target: t.into(), emotion: e.into(), seconds: 0.0, wait: false })));
     engine.register_fn("used_item", with!(ctx, |c| c.used_item.clone()));
     engine.register_fn("self_name", with!(ctx, |c| c.self_name.clone()));
+    engine.register_fn("self_text", with!(ctx, |c| c.self_text.clone()));
     engine.register_fn("is_consumable", with!(ctx, |c, item: &str| c.consumables.contains(item)));
     // Magic items (immediate).
     engine.register_fn("attuned", with!(ctx, |c, item: &str| c.world.attuned.iter().any(|a| a == item)));
@@ -1682,6 +1691,19 @@ mod tests {
         host.set_event("old_boot", "tomas");
         host.call(&mut w, "gift", Some(7));
         assert_eq!(w.var("kept"), 1);
+    }
+
+    #[test]
+    fn a_definitions_event_reads_what_its_placement_says() {
+        let mut host = ScriptHost::new();
+        host.load_source(r#"fn read_sign() { let t = self_text(); if t != "" { say(t); } }"#).unwrap();
+        let mut w = WorldState::default();
+        host.set_event("", "gate_sign");
+        host.set_self_text("North: the mill");
+        assert_eq!(host.call(&mut w, "read_sign", Some(3)).len(), 1);
+        // The next event's owner without a text of its own says nothing.
+        host.set_event("", "");
+        assert!(host.call(&mut w, "read_sign", Some(4)).is_empty());
     }
 
     #[test]

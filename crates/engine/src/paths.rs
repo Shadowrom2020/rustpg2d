@@ -13,11 +13,31 @@
 use std::path::PathBuf;
 
 fn var(name: &str) -> Option<PathBuf> {
+    // (A test binary's folders all lie under its own home: see `under_test`.)
+    if under_test().is_some() {
+        return None;
+    }
     std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+/// A folder of this run's own when the program is a test binary of cargo (it lies in a `deps`
+/// folder): tests of any crate then never read or write the settings, library or saves of whoever
+/// runs them, also when a test forgets to name scratch folders. `None` in every other program.
+pub fn under_test() -> Option<PathBuf> {
+    static DIR: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let exe = std::env::current_exe().ok()?;
+        let in_deps = exe.parent().and_then(|d| d.file_name()).is_some_and(|n| n == "deps");
+        in_deps.then(|| std::env::temp_dir().join(format!("rustpg2d-under-test-{}", std::process::id())))
+    })
+    .clone()
 }
 
 /// The user's home folder.
 pub fn home() -> Option<PathBuf> {
+    if let Some(t) = under_test() {
+        return Some(t.join("home"));
+    }
     if cfg!(windows) {
         var("USERPROFILE").or_else(|| var("HOME"))
     } else {

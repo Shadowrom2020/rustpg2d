@@ -141,6 +141,10 @@ pub struct EntityInstance {
     /// counter here. A patrol route or a daily schedule still leads it where it goes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub behavior: Option<crate::defs::Behavior>,
+    /// What this one says here, for a definition whose event reads it (`self_text()`): a sign's
+    /// words, a notice board's notice. Players read it (translated like dialog lines).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
 }
 
 fn yes() -> bool {
@@ -352,6 +356,7 @@ impl EntityInstance {
             faction: String::new(),
             stats: None,
             behavior: None,
+            text: String::new(),
         }
     }
 

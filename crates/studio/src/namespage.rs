@@ -67,6 +67,8 @@ impl NamesPage {
                     NameKind::Flag => format!("Flags ({n})"),
                     NameKind::Variable => format!("Variables ({n})"),
                     NameKind::Text => format!("Text variables ({n})"),
+                    // (Not on this page: the World page's table.)
+                    NameKind::Faction => format!("Factions ({n})"),
                 };
                 if ui.toggle_value(&mut shown, label).changed() {
                     self.hidden[k] = !shown;

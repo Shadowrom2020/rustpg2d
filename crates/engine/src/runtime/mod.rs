@@ -2631,6 +2631,8 @@ impl Game {
             .iter()
             .enumerate()
             .filter(|(_, e)| e.active && e.body.rect().overlaps(&probe))
+            // (Not someone on the other side of a thin wall.)
+            .filter(|(i, e)| e.kind != EntityKind::Character || !self.walled_off(*i))
             .min_by(|(_, a), (_, b)| {
                 let da = a.body.pos.distance_squared(center);
                 let db = b.body.pos.distance_squared(center);
@@ -2727,10 +2729,35 @@ impl Game {
                 let t = self.entity_tiles(i).into_iter().min_by_key(|t| (t.0 - at.0).abs().max((t.1 - at.1).abs()) * 4 + (t.0 - at.0).abs() + (t.1 - at.1).abs())?;
                 let (dx, dy) = (t.0 - at.0, t.1 - at.1);
                 let along = dx * fx + dy * fy;
-                (dx.abs().max(dy.abs()) <= 1 && along >= 0 && clear(t)).then(|| (i, along > 0, self.loaded.entities[i].body.pos.distance_squared(self.player.pos)))
+                (dx.abs().max(dy.abs()) <= 1 && along >= 0 && clear(t) && !self.walled_off(i)).then(|| (i, along > 0, self.loaded.entities[i].body.pos.distance_squared(self.player.pos)))
             })
             .min_by(|a, b| b.1.cmp(&a.1).then(a.2.total_cmp(&b.2)))
             .map(|(i, ahead, _)| (i, ahead))
+    }
+
+    /// Whether something solid and tall stands between the hero's feet and entity `i`: a thin
+    /// wall or a fence of the Build tool along a tile's edge, a closed door, a rack. Its hitbox
+    /// crosses the line from the hero's feet to the nearest point of `i`'s. (A walk over tiles
+    /// misses a wall inside the hero's or the other's tile; low things such as counters don't
+    /// count: a shopkeeper is talked to across them.)
+    pub(super) fn walled_off(&self, i: usize) -> bool {
+        let from = self.player.pos;
+        let target = self.loaded.entities[i].body.rect();
+        let to = vec2(from.x.clamp(target.x, target.x + target.w), from.y.clamp(target.y, target.y + target.h));
+        let crosses = |r: Rect| crate::grid::segment_crosses(from, to, r);
+        let props = self.loaded.entities.iter().enumerate().any(|(j, e)| j != i && e.active && e.solid && e.kind == EntityKind::Prop && !e.low && crosses(e.body.rect()));
+        if props {
+            return true;
+        }
+        let (x, y) = (from.x.min(to.x), from.y.min(to.y));
+        let m = &self.loaded.map;
+        self.loaded.decor_index.near(x, y, (from.x - to.x).abs(), (from.y - to.y).abs(), crate::project::TILE_SIZE as f32 * 2.0).any(|k| {
+            let d = &m.decor[k as usize];
+            self.loaded.decor_looks.get(d.def as usize).is_some_and(|l| {
+                let (x, y, w, h) = l.rect_at(d);
+                l.solid && !l.low && crosses(Rect::new(x, y, w, h))
+            })
+        })
     }
 
     fn interact_entity(&mut self, i: usize) {

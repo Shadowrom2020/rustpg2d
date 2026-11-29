@@ -302,6 +302,27 @@ pub struct Preflight {
     pub notes: Vec<String>,
     /// What will be written where, for what was ticked.
     pub writes: Vec<String>,
+    /// Notes that lead somewhere to be mended: (the note's index in `notes`, where).
+    pub leads: Vec<(usize, Lead)>,
+}
+
+/// Where a note of the pre-flight leads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lead {
+    /// The Languages page: translations missing.
+    Languages,
+    /// *Clean up unused files*.
+    Cleanup,
+}
+
+impl Lead {
+    /// The link's words.
+    pub fn label(self) -> &'static str {
+        match self {
+            Lead::Languages => "Translate them",
+            Lead::Cleanup => "Clean up unused files",
+        }
+    }
 }
 
 impl Workspace {
@@ -436,6 +457,22 @@ impl Workspace {
                 }
             }
         }
+        // Languages the game is offered in with texts not translated (players read the original).
+        for l in self.languages().into_iter().filter(|l| l.done < l.total) {
+            let missing = l.total - l.done;
+            let name = if l.name.chars().all(|c| (c as u32) < 0x250) && !l.name.is_empty() { format!("{} ({})", l.name, l.code) } else { l.code.clone() };
+            p.leads.push((p.notes.len(), Lead::Languages));
+            p.notes.push(format!("{name}: {} of {} without a translation (players see them as written).", crate::words::count_of(missing, "text"), l.total));
+        }
+        // Files nothing uses: the export leaves them out; they can be cleaned up.
+        if let Ok(unused) = rustpg2d_engine::unused::find_in(&self.project) {
+            let files: usize = unused.defs.iter().filter(|d| !d.tool).map(|d| d.files.len()).sum::<usize>() + unused.files.len();
+            let bytes: u64 = unused.defs.iter().filter(|d| !d.tool).map(|d| d.bytes).sum::<u64>() + unused.files.iter().map(|f| f.1).sum::<u64>();
+            if files > 0 {
+                p.leads.push((p.notes.len(), Lead::Cleanup));
+                p.notes.push(format!("{}, {}, that nothing in the game uses: the export leaves them out, and they can be cleaned up.", crate::words::count_of(files, "file"), crate::cleanup::size(bytes)));
+            }
+        }
         // What the project check found, when it was run.
         let (errors, warnings) = self.problems.counts();
         if errors > 0 {
@@ -503,6 +540,29 @@ mod tests {
         assert_ne!(ws.game_icon().0, IconFrom::File);
         assert!(ws.set_game_icon(None).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_preflight_names_missing_translations_and_unused_files_with_where_to_mend_them() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-preflight-leads-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let mut q = rustpg2d_engine::quest::QuestDef { id: "errand".into(), title: "An errand".into(), ..Default::default() };
+        q.description = "Bring the elder her basket.".into();
+        ws.project.db.quests.push(q);
+        ws.save_defs();
+        ws.add_language("de").unwrap();
+        std::fs::create_dir_all(dir.join("sprites")).unwrap();
+        std::fs::write(dir.join("sprites").join("stray.png"), vec![0u8; 2048]).unwrap();
+        let p = ws.export_preflight("Game", "/tmp/out", &ExportOpts { linux: true, ..Default::default() });
+        let lead = |l: Lead| p.leads.iter().find(|(_, x)| *x == l).map(|(k, _)| p.notes[*k].clone());
+        let de = lead(Lead::Languages).expect("a language without its translations");
+        assert!(de.contains("(de)") && de.contains("without a translation"), "{de}");
+        let files = lead(Lead::Cleanup).expect("the stray file");
+        assert!(files.starts_with("1 file, ") && files.contains("leaves them out"), "{files}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -118,6 +118,38 @@ impl Choice {
     }
 }
 
+/// A fix of one step for a problem of the project (*Add a spawn point*, *Switch it off*).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum QuickFix {
+    /// *The start map has no spawn point '…'*: one added on its free tile nearest the middle.
+    SpawnPoint,
+    /// *The plugin '…' needs script API …*: the plugin switched off (the game leaves it out
+    /// anyway; its files and values stay).
+    PluginOff(String),
+    /// The same: the asset library's version of the plugin, which this engine runs.
+    PluginFromLibrary(String),
+}
+
+impl QuickFix {
+    /// The button's words.
+    pub fn label(&self) -> String {
+        match self {
+            QuickFix::SpawnPoint => "Add a spawn point".into(),
+            QuickFix::PluginOff(_) => "Switch it off".into(),
+            QuickFix::PluginFromLibrary(_) => "Take the library's version".into(),
+        }
+    }
+
+    /// What it does, on hover.
+    pub fn help(&self) -> String {
+        match self {
+            QuickFix::SpawnPoint => "Puts the spawn point the game starts at on the start map's free tile nearest its middle (one step: move it later with the Zones tool)".into(),
+            QuickFix::PluginOff(id) => format!("The game leaves {id} out anyway; switched off it says nothing more. Its files and values stay: switch it on again once this editor runs it"),
+            QuickFix::PluginFromLibrary(id) => format!("The asset library has a version of {id} this engine runs: it replaces the project's (the old folder is kept under editor/backup)"),
+        }
+    }
+}
+
 impl Problem {
     /// The setting this problem asks to be chosen (the texts of the export's pre-flight,
     /// `release::check`), if it is one of those.
@@ -129,6 +161,23 @@ impl Problem {
         } else {
             None
         }
+    }
+
+    /// The fixes of one step this problem offers (the texts of the export's pre-flight,
+    /// `release::check`); `library` = the asset library's plugins with their script API.
+    pub fn quick_fixes(&self, library: &[(String, String)]) -> Vec<QuickFix> {
+        if self.text.starts_with("The start map has no spawn point") {
+            return vec![QuickFix::SpawnPoint];
+        }
+        if let Some(rest) = self.text.strip_prefix("The plugin '").filter(|_| self.text.contains("' needs script API")) {
+            let id = rest.split('\'').next().unwrap_or_default().to_string();
+            let mut out = vec![QuickFix::PluginOff(id.clone())];
+            if library.iter().any(|(l, api)| *l == id && rustpg2d_engine::plugins::api_fits(api)) {
+                out.push(QuickFix::PluginFromLibrary(id));
+            }
+            return out;
+        }
+        Vec::new()
     }
 
     /// What kind of problem it is, whatever it is about: the sentence without what it names
@@ -340,6 +389,25 @@ impl Workspace {
         self.refresh_problems();
         let label = choice.label();
         Ok(format!("{}{} is {id} now", label[..1].to_uppercase(), &label[1..]))
+    }
+
+    /// Does a fix of one step ([`Problem::quick_fixes`]) and checks the list again.
+    pub fn quick_fix(&mut self, fix: &QuickFix) -> Result<String, String> {
+        let said = match fix {
+            QuickFix::SpawnPoint => self.add_start_spawn()?,
+            QuickFix::PluginOff(id) => {
+                self.set_plugin_enabled(id, false)?;
+                format!("{id} is switched off")
+            }
+            QuickFix::PluginFromLibrary(id) => self.add_plugin_from_library(id)?,
+        };
+        self.refresh_problems();
+        Ok(said)
+    }
+
+    /// The asset library's plugins with the script API each needs (for [`Problem::quick_fixes`]).
+    pub fn library_plugin_apis(&mut self) -> Vec<(String, String)> {
+        self.library_plugins().into_iter().map(|p| (p.id, p.def.api)).collect()
     }
 
     /// Does `id` of `kind` exist (maps included; an empty id counts as "none chosen")?
@@ -969,8 +1037,17 @@ impl Workspace {
         for e in check.errors.iter().filter(|m| !skip(m)) {
             out.push(Problem { severity: Severity::Error, area: Area::Project, place: "project".into(), text: e.clone(), target: Target::Project });
         }
-        for w in check.warnings.iter().filter(|m| !skip(m)) {
+        // (The start map's spawn point: looked for on the map as it is open, changes not saved yet
+        // included, so a fix made here shows at once.)
+        let spawn = |m: &String| m.starts_with("The start map has no spawn point");
+        for w in check.warnings.iter().filter(|m| !skip(m) && !spawn(m)) {
             out.push(Problem { severity: Severity::Warning, area: Area::Project, place: "project".into(), text: w.clone(), target: Target::Project });
+        }
+        if let Some(w) = check.warnings.iter().find(|m| spawn(m)) {
+            let c = &self.project.config;
+            if self.map_now(&c.start_map).is_none_or(|m| !m.zones.iter().any(|z| z.name == c.start_spawn)) {
+                out.push(Problem { severity: Severity::Warning, area: Area::Project, place: "project".into(), text: w.clone(), target: Target::Project });
+            }
         }
         // The enabled plugins' hooks and menu entries run functions that must exist.
         for (id, d) in rustpg2d_engine::plugins::enabled(&self.project).0 {
@@ -1164,6 +1241,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+
+    #[test]
+    fn a_missing_spawn_point_and_a_plugin_too_new_are_fixed_in_one_step() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-quick-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.project.config.start_spawn = "harbour".into();
+        rustpg2d_engine::plugins::write_def(&dir, "future", &rustpg2d_engine::plugins::PluginDef { name: "Future".into(), version: "2.0".into(), api: "99.0".into(), ..Default::default() }).unwrap();
+        ws.project.config.plugins.push(rustpg2d_engine::plugins::PluginRef { id: "future".into(), enabled: true, parameters: Default::default() });
+        ws.refresh_problems();
+        let fixes = |ws: &Workspace, lib: &[(String, String)]| ws.problems.list.iter().flat_map(|p| p.quick_fixes(lib)).collect::<Vec<_>>();
+        assert_eq!(fixes(&ws, &[]), vec![QuickFix::PluginOff("future".into()), QuickFix::SpawnPoint], "errors first");
+        assert_eq!(fixes(&ws, &[("future".into(), "0.27".into())]).len(), 3, "the library's version runs here: offered too");
+        assert!(fixes(&ws, &[("future".into(), "99.1".into())]).len() == 2, "not one that is as new");
+        let said = ws.quick_fix(&QuickFix::SpawnPoint).unwrap();
+        assert!(said.contains("harbour"), "{said}");
+        let said = ws.quick_fix(&QuickFix::PluginOff("future".into())).unwrap();
+        assert!(said.contains("switched off"), "{said}");
+        assert!(fixes(&ws, &[]).is_empty(), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn the_player_character_and_the_start_map_are_chosen_from_the_list() {

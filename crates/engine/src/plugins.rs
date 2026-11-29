@@ -602,7 +602,7 @@ mod tests {
             version: "1.0".into(),
             api: "0.27".into(),
             parameters: vec![ParamDef { name: "times".into(), label: String::new(), kind: ParamKind::Number, default: Some(ParamValue::Number(2.0)), min: 0.0, max: 0.0, help: String::new() }],
-            hooks: vec![HookDef { hook: "damage".into(), function: "test_times".into(), priority: 0 }],
+            hooks: vec![HookDef { hook: "damage".into(), function: "test_times".into(), priority: 0, enabled: true }],
             ..Default::default()
         };
         write_def(&src, "test", &def).unwrap();

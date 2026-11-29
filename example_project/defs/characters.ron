@@ -15,7 +15,6 @@
         shop: None,
         appearance: (
             model: "hero",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -74,7 +73,6 @@
         shop: None,
         appearance: (
             model: "elder",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -187,7 +185,6 @@
         shop: None,
         appearance: (
             model: "villager",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -262,7 +259,6 @@
         shop: None,
         appearance: (
             model: "guard",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -280,8 +276,6 @@
             )),
             offhand: None,
         ),
-        max_mana: 20,
-        mana_regen: 0.5,
         stats: Some((
             template: "guard",
             name: "Guard",
@@ -377,7 +371,6 @@
         ],
         appearance: (
             model: "goblin",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -503,7 +496,6 @@
         ],
         appearance: (
             model: "goblin_scout",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -625,7 +617,6 @@
         ],
         appearance: (
             model: "bandit_chief",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -727,7 +718,6 @@
         ],
         appearance: (
             model: "outlaw",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -827,7 +817,6 @@
         )),
         appearance: (
             model: "merchant_f",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -954,7 +943,6 @@
         )),
         appearance: (
             model: "baker",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -1093,7 +1081,6 @@
         )),
         appearance: (
             model: "innkeeper",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -1268,7 +1255,6 @@
         )),
         appearance: (
             model: "herbalist",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -1364,7 +1350,6 @@
         shop: None,
         appearance: (
             model: "priest",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -1553,7 +1538,6 @@
         )),
         appearance: (
             model: "miller",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -1684,7 +1668,6 @@
         )),
         appearance: (
             model: "fisher",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -1780,7 +1763,6 @@
         shop: None,
         appearance: (
             model: "town_crier",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -1927,7 +1909,6 @@
         )),
         appearance: (
             model: "blacksmith",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -2028,7 +2009,6 @@
         shop: None,
         appearance: (
             model: "farmer",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -2180,7 +2160,6 @@
         )),
         appearance: (
             model: "farmer_f",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -2274,7 +2253,6 @@
         shop: None,
         appearance: (
             model: "villager_f",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -2373,7 +2351,6 @@
         shop: None,
         appearance: (
             model: "guard_f",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -2448,7 +2425,6 @@
         shop: None,
         appearance: (
             model: "child_boy",
-            body: "",
         ),
         stats: Some((
             template: "commoner",
@@ -2502,7 +2478,6 @@
         shop: None,
         appearance: (
             model: "child_girl",
-            body: "",
         ),
         stats: Some((
             template: "commoner",
@@ -2573,7 +2548,6 @@
         shop: None,
         appearance: (
             model: "chicken",
-            body: "",
         ),
     ),
     (
@@ -2611,7 +2585,6 @@
         shop: None,
         appearance: (
             model: "dog",
-            body: "",
         ),
     ),
     (
@@ -2649,7 +2622,6 @@
         shop: None,
         appearance: (
             model: "cat",
-            body: "",
         ),
         stats: Some((
             template: "cat",
@@ -2732,7 +2704,6 @@
         shop: None,
         appearance: (
             model: "cat",
-            body: "",
         ),
     ),
     (
@@ -2770,7 +2741,6 @@
         shop: None,
         appearance: (
             model: "sheep",
-            body: "",
         ),
     ),
     (
@@ -2808,7 +2778,6 @@
         shop: None,
         appearance: (
             model: "cow",
-            body: "",
         ),
     ),
     (
@@ -2850,7 +2819,6 @@
         ],
         appearance: (
             model: "wolf",
-            body: "",
         ),
         stats: Some((
             template: "wolf",
@@ -2932,7 +2900,6 @@
         shop: None,
         appearance: (
             model: "bat",
-            body: "",
         ),
         stats: Some((
             template: "bat",
@@ -3001,7 +2968,6 @@
         shop: None,
         appearance: (
             model: "elf",
-            body: "",
         ),
         stats: Some((
             template: "commoner",
@@ -3056,7 +3022,6 @@
         shop: None,
         appearance: (
             model: "elf_f",
-            body: "",
         ),
         stats: Some((
             template: "commoner",
@@ -3109,7 +3074,6 @@
         shop: None,
         appearance: (
             model: "dwarf",
-            body: "",
         ),
         stats: Some((
             template: "commoner",
@@ -3162,7 +3126,6 @@
         shop: None,
         appearance: (
             model: "dwarf_f",
-            body: "",
         ),
         stats: Some((
             template: "commoner",
@@ -3237,7 +3200,6 @@
         ],
         appearance: (
             model: "orc",
-            body: "",
         ),
         equipment: (
             head: None,
@@ -3342,7 +3304,6 @@
         ],
         appearance: (
             model: "orc_f",
-            body: "",
         ),
         equipment: (
             head: None,
@@ -3454,7 +3415,6 @@
         ],
         appearance: (
             model: "orc_chief",
-            body: "",
         ),
         equipment: (
             head: None,
@@ -3561,7 +3521,6 @@
         ],
         appearance: (
             model: "troll",
-            body: "",
         ),
         stats: Some((
             template: "troll",
@@ -3696,7 +3655,6 @@
         )),
         appearance: (
             model: "dwarf_merchant",
-            body: "",
         ),
         stats: Some((
             template: "commoner",
@@ -3768,7 +3726,6 @@
         )),
         appearance: (
             model: "elf_herbalist",
-            body: "",
         ),
         stats: Some((
             template: "commoner",
@@ -3846,7 +3803,6 @@
         shop: None,
         appearance: (
             model: "elf",
-            body: "",
         ),
         equipment: (
             head: None,
@@ -3969,7 +3925,6 @@
         ],
         appearance: (
             model: "troll",
-            body: "",
         ),
         stats: Some((
             template: "",
@@ -4022,7 +3977,6 @@
         ],
         appearance: (
             model: "outlaw",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -4122,7 +4076,6 @@
         shop: None,
         appearance: (
             model: "giant_rat",
-            body: "",
             size: 75,
         ),
         stats: Some((
@@ -4190,7 +4143,6 @@
         shop: None,
         appearance: (
             model: "villager",
-            body: "",
         ),
         stats: Some((
             template: "cult-fanatic",
@@ -4350,7 +4302,6 @@
         ],
         appearance: (
             model: "goblin",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -4463,7 +4414,6 @@
         shop: None,
         appearance: (
             model: "giant_rat",
-            body: "",
             size: 75,
         ),
         stats: Some((
@@ -5064,7 +5014,6 @@
         )),
         appearance: (
             model: "merchant_f",
-            body: "",
         ),
         equipment: (
             clothing: Some((
@@ -5134,7 +5083,6 @@
         shop: None,
         appearance: (
             model: "owl",
-            body: "",
             size: 50,
         ),
         stats: Some((
@@ -5212,7 +5160,6 @@
         shop: None,
         appearance: (
             model: "wolf_spider",
-            body: "",
         ),
         stats: Some((
             template: "giant-wolf-spider",
@@ -5306,7 +5253,6 @@
         shop: None,
         appearance: (
             model: "troll",
-            body: "",
             size: 150,
         ),
         stats: Some((

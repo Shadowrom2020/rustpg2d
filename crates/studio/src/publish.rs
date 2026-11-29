@@ -24,6 +24,8 @@ pub struct PublishPage {
     flatpak_ok: bool,
     /// The pre-flight as it was looked at last, and what it was looked at for.
     preflight: Preflight,
+    /// Where a note's link asked to go (the window takes it after the page is drawn).
+    pub lead: Option<editor_core::export::Lead>,
     key: String,
     /// The game's icon as it was looked at last.
     icon: Option<Icon>,
@@ -332,8 +334,20 @@ impl PublishPage {
         for s in &pre.stops {
             ui.colored_label(ui.visuals().error_fg_color, s.as_str());
         }
-        for n in &pre.notes {
-            ui.colored_label(ui.visuals().warn_fg_color, n.as_str());
+        for (k, n) in pre.notes.iter().enumerate() {
+            match pre.leads.iter().find(|(i, _)| *i == k) {
+                Some((_, lead)) => {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.colored_label(ui.visuals().warn_fg_color, n.as_str());
+                        if ui.link(lead.label()).clicked() {
+                            self.lead = Some(*lead);
+                        }
+                    });
+                }
+                None => {
+                    ui.colored_label(ui.visuals().warn_fg_color, n.as_str());
+                }
+            }
         }
         if pre.stops.is_empty() && pre.notes.is_empty() {
             ui.weak("Nothing stands in the way.");

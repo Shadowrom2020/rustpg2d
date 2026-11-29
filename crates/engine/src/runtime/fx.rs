@@ -150,11 +150,14 @@ impl Game {
         self.scripts.set_casters(casters);
     }
 
-    /// What a script call may ask about its trigger: the used item (`used_item()`) and the
-    /// owner's name (`self_name()`).
+    /// What a script call may ask about its trigger: the used item (`used_item()`), the
+    /// owner's name (`self_name()`) and its text where it is placed (`self_text()`).
     pub(super) fn script_event(&mut self, ctx: &crate::events::runner::ActionCtx) {
         let name = ctx.owner.and_then(|u| self.loaded.entities.iter().find(|e| e.uid == u)).map_or(String::new(), |e| e.name.clone());
         self.scripts.set_event(&ctx.item, &name);
+        // (What it says here: the placement's own text on the map.)
+        let text = ctx.owner.and_then(|u| self.loaded.map.entities.iter().find(|e| e.uid == u)).map_or(String::new(), |e| e.text.clone());
+        self.scripts.set_self_text(&text);
     }
 
     /// Runs a script function and queues its actions (automated play-throughs).

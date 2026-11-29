@@ -148,6 +148,114 @@ impl Workspace {
     }
 }
 
+/// A font found for text the editor's own font can't draw (Japanese, Chinese, Korean…).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FoundFont {
+    /// Where it comes from: the project's font's name, or the file's.
+    pub name: String,
+    pub path: PathBuf,
+    pub bytes: Vec<u8>,
+}
+
+/// The folders this computer keeps its fonts in.
+fn system_font_dirs() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    if cfg!(target_os = "windows") {
+        let windir = std::env::var_os("WINDIR").map_or_else(|| PathBuf::from("C:\\Windows"), PathBuf::from);
+        out.push(windir.join("Fonts"));
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            out.push(PathBuf::from(local).join("Microsoft").join("Windows").join("Fonts"));
+        }
+    } else if cfg!(target_os = "macos") {
+        out.extend(["/System/Library/Fonts", "/System/Library/Fonts/Supplemental", "/Library/Fonts"].map(PathBuf::from));
+        if let Some(h) = &home {
+            out.push(h.join("Library/Fonts"));
+        }
+    } else {
+        // (fontconfig's usual folders.)
+        if let Some(d) = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| home.as_ref().map(|h| h.join(".local/share"))) {
+            out.push(d.join("fonts"));
+        }
+        if let Some(h) = &home {
+            out.push(h.join(".fonts"));
+        }
+        out.extend(["/usr/share/fonts", "/usr/local/share/fonts", "/run/host/fonts"].map(PathBuf::from));
+    }
+    out
+}
+
+/// Font files under `dir` (a few folders deep).
+fn font_files(dir: &std::path::Path, depth: usize, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            if depth > 0 {
+                font_files(&p, depth - 1, out);
+            }
+        } else if p.extension().and_then(|x| x.to_str()).is_some_and(|x| matches!(x.to_ascii_lowercase().as_str(), "ttf" | "otf" | "ttc" | "otc")) {
+            out.push(p);
+        }
+    }
+}
+
+/// Words in the names of fonts that usually have Japanese, Chinese or Korean: looked at first.
+const WIDE_FONT_HINTS: &[&str] = &["cjk", "droidsansfallback", "wqy", "wenquanyi", "msyh", "yahei", "msgothic", "yugoth", "meiryo", "malgun", "simsun", "simhei", "mingliu", "pingfang", "hiragino", "applesdgothic", "notosansjp", "notosanssc", "notosanstc", "notosanskr", "han", "gothic", "mincho", "song", "hei", "kai", "batang", "gulim", "unifont"];
+
+/// The first of `files` that has every one of `chars` (hinted names first). Big collections are
+/// read whole, so only the files that may have them are opened.
+fn first_with(files: Vec<PathBuf>, chars: &[char]) -> Option<(PathBuf, Vec<u8>)> {
+    let wide = chars.iter().any(|c| (*c as u32) >= 0x2E80);
+    let hinted = |p: &PathBuf| {
+        let n = p.file_name().map(|n| n.to_string_lossy().to_lowercase().replace([' ', '-', '_'], "")).unwrap_or_default();
+        WIDE_FONT_HINTS.iter().any(|h| n.contains(h))
+    };
+    let (mut first, rest): (Vec<PathBuf>, Vec<PathBuf>) = files.into_iter().partition(|p| !wide || hinted(p));
+    // (Regular before bold or light, Sans before Serif: the editor's text is plain.)
+    first.sort_by_key(|p| {
+        let n = p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+        (!n.contains("regular") as u8 + n.contains("bold") as u8 + n.contains("light") as u8 + n.contains("black") as u8 + n.contains("thin") as u8, n.contains("serif") as u8, n)
+    });
+    // (The others only up to a point: a computer may have thousands.)
+    for p in first.into_iter().chain(rest.into_iter().take(400)) {
+        let Ok(bytes) = std::fs::read(&p) else { continue };
+        if rustpg2d_engine::fonts::Coverage::of(&bytes).is_some_and(|c| chars.iter().all(|ch| c.has(*ch))) {
+            return Some((p, bytes));
+        }
+    }
+    None
+}
+
+/// A font of this computer with every one of `chars`, `None` when there is none.
+pub fn system_font_with(chars: &[char]) -> Option<FoundFont> {
+    let mut files = Vec::new();
+    for d in system_font_dirs() {
+        font_files(&d, 4, &mut files);
+    }
+    let (path, bytes) = first_with(files, chars)?;
+    Some(FoundFont { name: path.file_name().map_or_else(String::new, |n| n.to_string_lossy().to_string()), path, bytes })
+}
+
+impl Workspace {
+    /// One of the project's fonts (*Fonts*) that has every one of `chars`: the font the game
+    /// shows that language in. `None` when none does.
+    pub fn project_font_with(&self, chars: &[char]) -> Option<FoundFont> {
+        // (The ones the game's roles name first.)
+        let mut fonts: Vec<&rustpg2d_engine::fonts::FontDef> = self.project.db.fonts.iter().collect();
+        let roles = serde_json::to_string(&self.project.config.fonts).unwrap_or_default();
+        fonts.sort_by_key(|f| !roles.contains(&format!("\"{}\"", f.id)));
+        for f in fonts {
+            let path = self.project.root.join(&f.file);
+            let Ok(bytes) = std::fs::read(&path) else { continue };
+            if rustpg2d_engine::fonts::Coverage::of(&bytes).is_some_and(|c| chars.iter().all(|ch| c.has(*ch))) {
+                return Some(FoundFont { name: if f.name.is_empty() { f.id.clone() } else { f.name.clone() }, path, bytes });
+            }
+        }
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,6 +306,24 @@ mod tests {
         ws.remove_language("de").unwrap();
         assert!(ws.languages().is_empty() && dir.join("lang/de.ron").is_file());
         assert!(ws.remove_language("de").is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_font_for_what_the_editors_font_lacks_is_found_in_the_project_or_on_this_computer() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-langs-fonts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        // A project without fonts of its own has none for them.
+        assert!(ws.project_font_with(&['\u{65E5}', '\u{672C}']).is_none());
+        // This computer: when it has a font with Japanese, it is found (and has them all).
+        if let Some(f) = system_font_with(&['\u{65E5}', '\u{672C}', '\u{8A9E}']) {
+            let c = rustpg2d_engine::fonts::Coverage::of(&f.bytes).unwrap();
+            assert!(c.has('\u{65E5}') && c.has('\u{8A9E}'), "{}", f.path.display());
+        }
+        // Nothing has a character of the private use area beyond the planes.
+        assert!(first_with(Vec::new(), &['\u{10FFFD}']).is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

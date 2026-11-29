@@ -67,6 +67,7 @@ fn tidy_schema(mut v: Value) -> Value {
 /// ones missing here.
 const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("BuildingShape", "walls", Defaulted::Bool(true)),
+    ("HookDef", "enabled", Defaulted::Bool(true)),
     ("PropDef", "shadow", Defaulted::Bool(true)),
     ("TitleScreen", "panel", Defaulted::Bool(true)),
     ("ProjectConfig", "eight_facings", Defaulted::Bool(true)),
@@ -541,6 +542,7 @@ pub fn label(site: &str, key: &str) -> String {
 /// Labels that say more than the field's name (`*.key` = that key anywhere).
 const LABELS: &[(&str, &str)] = &[
     ("*.id", "Id"),
+    ("EntityInstance.text", "What it says here"),
     ("*.hp", "Hit points"),
     ("*.max_hp", "Hit points"),
     ("*.xp", "Experience"),
@@ -650,8 +652,16 @@ pub type Sections = &'static [(&'static str, &'static str)];
 /// shows itself or what means nothing for that kind.
 pub fn entity_sections(kind: &str) -> Sections {
     match kind {
+        // A prop whose definition's event reads what it says where it stands (`self_text()`: a
+        // sign, a notice board): its text first.
+        "Prop that says something" => &[
+            ("Placed here", "text name facing active ~frame"),
+            ("Its own, instead of the definition's", "container lock loot light"),
+            ("Events", "triggers"),
+            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior"),
+        ],
         "Prop" => &[
-            ("Placed here", "name facing active ~frame"),
+            ("Placed here", "name facing active ~frame ~text"),
             ("Its own, instead of the definition's", "container lock loot light"),
             ("Events", "triggers"),
             // (Its state: picked among the definition's states above the form.)
@@ -662,9 +672,9 @@ pub fn entity_sections(kind: &str) -> Sections {
             ("Daily life", "patrol schedule activity"),
             ("Their own, instead of the definition's", "behavior appearance equipment inventory portrait shop loot stats light"),
             ("Events", "triggers"),
-            ("", "uid kind def x y count state frame container lock"),
+            ("", "uid kind def x y count state frame container lock text"),
         ],
-        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing state frame container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior")],
+        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing state frame container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior text")],
     }
 }
 
@@ -796,15 +806,15 @@ const SECTIONS: &[(&str, Sections)] = &[
 /// is on it, fields)`, the fields of the project's settings (`ProjectConfig`) separated by
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
-    ("Game", "What the game is called and where it starts.", "name start_map start_spawn scale credits ~tile_size ~model_atlas_mb"),
+    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn scale credits ~tile_size ~model_atlas_mb"),
     ("Hero & party", "The player's character, the character creator, the bag, companions, levels.", "player player_portrait creation inventory_size companion_down progression"),
     ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd ~rules_version"),
-    ("World", "The day, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour factions map_titles"),
+    ("World", "The day, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour ~factions map_titles"),
     ("Look & feel", "The UI's skin and fonts, portraits and emotions in dialogs, how characters face.", "skin fonts dialog_portraits auto_emotions eight_facings"),
     ("Title & menus", "The title screen, the pause menu, the action bar.", "title menu action_bar"),
     ("Sound", "The sounds the game itself plays, and the music of fights.", "sfx battle_music"),
     ("Languages", "The language the game is written in and the ones it is translated into.", "language languages"),
-    ("Scripts & plugins", "Script functions the game calls at its own moments, and plugins.", "hooks ~plugins"),
+    ("Scripts & plugins", "Script functions the game calls at its own moments, and plugins.", "~hooks ~plugins"),
 ];
 
 /// A page's name in scripts and tab names: `Hero & party` -> `hero-party`.
@@ -1405,7 +1415,7 @@ mod tests {
             }
         }
         // The Inspector's tables: every field of a placed thing and of a zone, once.
-        let mut tables: Vec<(String, Node, Sections)> = ["Prop", "Character", "Item"].iter().map(|k| (format!("entity_sections({k})"), entity(), entity_sections(k))).collect();
+        let mut tables: Vec<(String, Node, Sections)> = ["Prop", "Prop that says something", "Character", "Item"].iter().map(|k| (format!("entity_sections({k})"), entity(), entity_sections(k))).collect();
         tables.push(("ZONE_SECTIONS".into(), zone(), ZONE_SECTIONS));
         for (name, node, table) in tables {
             let Shape::Struct(fields) = node.shape() else { panic!("{name} has fields") };

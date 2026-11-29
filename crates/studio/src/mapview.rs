@@ -1545,7 +1545,12 @@ impl MapView {
                     }
                 }
                 let (node, sections) = match one {
-                    Selection::Entity(_) => (schema::entity(), schema::entity_sections(saved.get("kind").and_then(|k| k.as_str()).unwrap_or(""))),
+                    Selection::Entity(_) => {
+                        // (A prop whose definition reads what each one says: a sign. Its text first.)
+                        let kind = saved.get("kind").and_then(|k| k.as_str()).unwrap_or("");
+                        let says = kind == "Prop" && saved.get("def").and_then(|d| d.as_str()).is_some_and(|d| p.ws.says_own_text(d));
+                        (schema::entity(), schema::entity_sections(if says { "Prop that says something" } else { kind }))
+                    }
                     _ => (schema::zone(), schema::ZONE_SECTIONS),
                 };
                 let mut pics = p.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *p.thumbs, ws: &*p.ws, rs });

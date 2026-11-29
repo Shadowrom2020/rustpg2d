@@ -18,6 +18,17 @@ pub struct HookDef {
     /// Lower runs first; equal ones in the order listed.
     #[serde(default)]
     pub priority: i32,
+    /// Off: the engine doesn't call it (the entry and its function stay).
+    #[serde(default = "on", skip_serializing_if = "is_on")]
+    pub enabled: bool,
+}
+
+fn on() -> bool {
+    true
+}
+
+fn is_on(b: &bool) -> bool {
+    *b
 }
 
 /// Every hook: name, the map it gets, what it does. The order is the editor's.
@@ -52,7 +63,7 @@ pub struct HookTable {
 
 impl HookTable {
     pub fn new<'a>(defs: impl IntoIterator<Item = &'a HookDef>) -> Self {
-        let mut list: Vec<&HookDef> = defs.into_iter().filter(|d| !d.function.is_empty()).collect();
+        let mut list: Vec<&HookDef> = defs.into_iter().filter(|d| d.enabled && !d.function.is_empty()).collect();
         // (Stable: equal priorities keep their order.)
         list.sort_by_key(|d| d.priority);
         let mut by_hook: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -103,9 +114,10 @@ mod tests {
 
     #[test]
     fn hooks_run_in_priority_order() {
-        let d = |hook: &str, function: &str, priority| HookDef { hook: hook.into(), function: function.into(), priority };
-        let t = HookTable::new(&[d("damage", "b", 5), d("damage", "a", 0), d("damage", "c", 5), d("heal", "h", 0), d("xp", "", 0)]);
+        let d = |hook: &str, function: &str, priority| HookDef { hook: hook.into(), function: function.into(), priority, enabled: true };
+        let t = HookTable::new(&[d("damage", "b", 5), d("damage", "a", 0), d("damage", "c", 5), d("heal", "h", 0), d("xp", "", 0), HookDef { enabled: false, ..d("heal", "off", -1) }]);
         assert_eq!(t.get("damage"), ["a", "b", "c"]);
+        assert_eq!(t.get("heal"), ["h"], "one switched off isn't called");
         assert_eq!(t.get("heal"), ["h"]);
         assert!(!t.has("xp") && !t.has("buy"));
         assert!(HOOKS.iter().all(|h| known(h.0)) && !known("nope"));

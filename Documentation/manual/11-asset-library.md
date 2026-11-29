@@ -196,4 +196,7 @@ In the library the functions live in `scripts/library.rhai`. Adding such an asse
 appends its functions to the project's `scripts/library.rhai`; functions the project already has are
 kept as they are. Keep a feature's functions self-contained (helpers they call, no flags of one
 particular story) so they work in every game. Story logic, such as quest steps and dialogs, belongs on
-placed characters, zones and map triggers, so the definitions themselves stay reusable.
+placed characters, zones and map triggers, so the definitions themselves stay reusable. The
+library's **sign** and **notice board** show how: their definition's *Interact* event runs
+`read_placed_text`, which says the placed one's own text (*What it says here* in the map's
+Inspector, `self_text()`), so every sign says something else without an event of its own.

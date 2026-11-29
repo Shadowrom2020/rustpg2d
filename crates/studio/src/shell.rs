@@ -3460,6 +3460,12 @@ impl egui_dock::TabViewer for Viewer<'_> {
                     ui.colored_label(ui.visuals().warn_fg_color, "Scripts have changes that aren't saved yet: Ctrl+S, or they aren't in the export.");
                 }
                 self.publish.show(ui, self.ws);
+                // A note's link: the Languages page, the clean-up.
+                match self.publish.lead.take() {
+                    Some(editor_core::export::Lead::Languages) => self.asks.push(Ask::Open(Tab::Settings("Languages"))),
+                    Some(editor_core::export::Lead::Cleanup) => self.asks.push(Ask::Run("assets.cleanup".into())),
+                    None => {}
+                }
             }
             Tab::Names => {
                 // (Scripts saved from their tabs change what the page shows.)
@@ -3981,6 +3987,9 @@ impl Viewer<'_> {
         if self.ws.problems.list.iter().any(|p| p.missing().is_some()) {
             self.ws.lib.ensure_loaded();
         }
+        // (A plugin too new for this engine: the library may have one it runs.)
+        let library_apis = if self.ws.problems.list.iter().any(|p| p.text.contains("needs script API")) { self.ws.library_plugin_apis() } else { Vec::new() };
+        let mut quick: Option<editor_core::problems::QuickFix> = None;
         let (mut go, mut fix, mut choose, mut unfold) = (None, None, None, None);
         let groups = self.ws.problems.groups();
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -4021,6 +4030,12 @@ impl Viewer<'_> {
                                     }
                                 }
                             }
+                            // A fix of one step (a spawn point added, a plugin switched off).
+                            for q in p.quick_fixes(&library_apis) {
+                                if ui.small_button(q.label()).on_hover_text(q.help()).clicked() {
+                                    quick = Some(q);
+                                }
+                            }
                             // A setting to choose (the player character, the start map): from the
                             // project's own.
                             if let Some(c) = p.choice() {
@@ -4049,6 +4064,15 @@ impl Viewer<'_> {
         }
         if let Some(target) = go {
             self.go(&target);
+        }
+        if let Some(q) = quick {
+            match self.ws.quick_fix(&q) {
+                Ok(said) => {
+                    crate::toasts::say(&said);
+                    self.ws.set_status(said);
+                }
+                Err(e) => crate::toasts::refuse(format!("Not fixed: {e}")),
+            }
         }
         if let Some((c, to)) = choose {
             match self.ws.choose_setting(c, &to) {
@@ -4311,9 +4335,23 @@ impl Viewer<'_> {
                 *self.play = None;
             }
         }
-        // Scripts & plugins: the plugins before the hooks.
+        // Scripts & plugins: the plugins, then the hooks with their functions.
         if page == "Scripts & plugins" {
             self.plugins.show(ui, self.ws, self.lists);
+            crate::gamepages::hooks(ui, self.ws);
+        }
+        // Game: where it starts, picked among the start map's spawn points.
+        if page == "Game" {
+            let mut show = None;
+            crate::gamepages::start(ui, self.ws, &mut show);
+            if let Some(map) = show {
+                self.asks.push(Ask::Open(Tab::Map(map)));
+            }
+            ui.separator();
+        }
+        // World: the factions as a table of how they stand to each other.
+        if page == "World" {
+            crate::gamepages::factions(ui, self.ws);
         }
         let mut value = self.ws.config_value();
         let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs });

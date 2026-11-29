@@ -172,8 +172,6 @@
     ],
     skills: (
         magic: true,
-        max_mana: 20,
-        mana_regen: 0.5,
     ),
     rules: (
         abilities: (15, 14, 13, 10, 12, 8),
@@ -194,7 +192,6 @@
         enabled: true,
         max_level: 20,
         hit_points: Average,
-        mana_per_level: 2,
     ),
     dialog_portraits: true,
     auto_emotions: true,

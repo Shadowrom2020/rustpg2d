@@ -252,7 +252,13 @@ giant rat's Rat-Bite Fever. See [Gameplay › Diseases](09-gameplay.md#diseases)
 ## Factions
 
 Who fights whom: the factions (an id and a name) and the **attitudes** between them, on the
-**World** page of the game's settings. A race, a character definition or a placed character joins
+**World** page of the game's settings as a **table**: a row and a column a faction, each cell how
+the two stand to each other (*hostile*, *neutral*, *friendly*; one cell sets both ways), the
+player's faction marked, and the standing the player starts at with each (their own: 100; hostile
+-50, neutral 0, friendly 50 from how a faction stands to theirs). **+ Add a faction** by its name
+(its id is made of it); a faction's name in the table opens its menu: **Rename** (what players
+read), **Change the id** (every character, race, placed character, event and script that names it
+follows, one step) and **Remove** (says what still names it). A race, a character definition or a placed character joins
 one by its *Faction* field (a placed one's in the map's Inspector), which offers the factions in
 use. See
 [Characters › Factions](06-characters.md#factions).
@@ -608,13 +614,24 @@ story: they aren't sent to the asset library.
 ## The game's settings
 
 The game's own settings are pages under *Game* in the Project browser, each a tab: **Game** (its
-name, start map and spawn, pixel scale, credits), **Hero & party** (the player's character and
+name, where it starts, pixel scale, credits), **Hero & party** (the player's character and
 portrait, the character creator, the bag, companions, levels), **Rules** (the SRD's options,
 magic), **World** (the day's length, the hour new games start at, factions, the maps' titles),
 **Look & feel** (the UI skin, fonts, dialog portraits, emotions, facings), **Title & menus** (the
 title screen, the pause menu, the action bar), **Sound** (the game's own sounds, battle music),
 **Languages** ([Languages](12-languages.md)), **Scripts & plugins** (hooks and plugins) and
 **Publishing** ([Publishing](14-publishing.md)).
+
+**Where the game starts** (at the top of *Game*): the start map picked from the maps and the spawn
+point from that map's spawn points, the place shown on a picture of the map (the start gold, the
+map's other spawn points framed); *Show the map* opens it. A start map without that spawn point
+offers *Add a spawn point*. **Hooks** (on *Scripts & plugins*, under the plugins): every moment the
+engine calls script functions at, each with what it is and what its map holds; the functions it
+runs, each picked from the project's script functions, with its priority, on or off, earlier or
+later among equal priorities, and *Take out*; **+ Run a function** adds one, **+ New function**
+writes a function for that hook into `scripts/hooks.rhai` (what its map holds as comments) and runs
+it there ([Scripting › Script hooks](08-scripting.md#script-hooks)). The raw lists are under *Show
+all fields*.
 
 **Find a setting**: the search field at the top of every page (and *Settings › Find a setting*)
 finds a setting on any page by its name, by what its help says or by the group it is in, down to

@@ -153,7 +153,7 @@ impl Game {
         let r = self.player.rect();
         let reach = Rect::new(r.x - ts * 0.45, r.y - ts * 0.45, r.w + ts * 0.9, r.h + ts * 0.9);
         let e = &self.loaded.entities[i];
-        reach.overlaps(&e.body.rect()) || self.player.pos.distance(e.body.pos) <= ts * 1.5 || self.across_counter(i)
+        ((reach.overlaps(&e.body.rect()) || self.player.pos.distance(e.body.pos) <= ts * 1.5) && !self.walled_off(i)) || self.across_counter(i)
     }
 
     /// Whether a path for talking to character `i` ends in front of the stall they keep, across

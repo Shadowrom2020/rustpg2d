@@ -89,8 +89,14 @@ from the `name` of its `lang/<code>.ron` or a built-in list. Players can type na
 script the fonts have (the character creator), but not through an input method (IME): letters
 typed directly arrive, composed Japanese or Chinese input does not.
 
-The editor draws with its own font, which has no Chinese, Japanese or Korean characters: such texts
-show as boxes in its forms and in a language's table (the game draws them with the project's
-fonts).
+The editor draws with its own font, which has no Chinese, Japanese or Korean characters. When a
+language's **table** has letters that font lacks, the editor looks for a font that has them: one of
+the project's fonts first (those the game's roles name before the others), else one of this
+computer's (the usual font folders: on Linux `~/.local/share/fonts` and `/usr/share/fonts`, which
+holds the Noto CJK fonts on most systems; `C:\Windows\Fonts` on Windows; `/System/Library/Fonts` and
+`/Library/Fonts` on macOS). Above the table it says which font draws them; only letters the
+editor's own font lacks are drawn with it. When no font has them they show as boxes, and the table
+says so. Elsewhere in the editor (forms, lists) such texts show as boxes until a table has found a
+font. The game always draws them with the project's fonts.
 
 The example project offers German for all of its texts.

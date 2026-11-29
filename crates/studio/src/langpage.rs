@@ -13,6 +13,10 @@ use rustpg2d_engine::lang;
 /// Rows of the table drawn at once (searching finds the rest).
 const ROWS: usize = 120;
 
+/// A font being looked for on a thread: `None` until it is done, then the font found (`None`:
+/// none has the letters).
+type FontSearch = std::sync::Arc<std::sync::Mutex<Option<Option<String>>>>;
+
 #[derive(Default)]
 pub struct LangPage {
     /// The language whose table is open.
@@ -24,6 +28,11 @@ pub struct LangPage {
     new_code: String,
     filter: String,
     missing_only: bool,
+    /// A font for the table's letters the editor's own font lacks: being looked for, or what was
+    /// found (`Some(None)`: none on this computer).
+    wide: Option<FontSearch>,
+    /// The letters it was looked for (looked for again only for others).
+    wide_for: std::collections::BTreeSet<char>,
     pub said: Option<Result<String, String>>,
 }
 
@@ -94,7 +103,7 @@ impl LangPage {
             Some(Err(e)) => format!("failed: {e}"),
             None => "-".into(),
         };
-        format!("own={} langs=[{}] table={} said={said}", ws.project.config.language, langs.join(" "), self.table.as_ref().map_or("-".to_string(), LangTable::status))
+        format!("own={} langs=[{}] table={} said={said} font={}", ws.project.config.language, langs.join(" "), self.table.as_ref().map_or("-".to_string(), LangTable::status), self.font_status())
     }
 
     /// The script's words: `add CODE`, `open CODE`, `set K TRANSLATION…` (the K-th text shown
@@ -249,7 +258,65 @@ impl LangPage {
     }
 
     /// The table of the language that is open.
+    /// `-` (the editor's font has every letter), `looking`, `none` (no font has them) or the
+    /// font found.
+    fn font_status(&self) -> String {
+        match self.wide.as_ref().map(|w| w.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()) {
+            None => "-".into(),
+            Some(None) => "looking".into(),
+            Some(Some(Some(name))) => name.replace(' ', "_"),
+            Some(Some(None)) => "none".into(),
+        }
+    }
+
+    /// The letters of the open table the editor's fonts can't draw: a font that has them is
+    /// looked for (the project's, else this computer's) on a thread of its own, and added to the
+    /// editor's fonts after the ones it has, so only those letters are drawn with it.
+    fn find_wide_font(&mut self, ui: &egui::Ui, ws: &Workspace) {
+        let Some(table) = self.table.as_ref() else { return };
+        let font = egui::FontId::proportional(14.0);
+        let mut lacking: std::collections::BTreeSet<char> = Default::default();
+        ui.ctx().fonts_mut(|f| {
+            let all = table.texts.iter().map(String::as_str).chain(table.file.texts.values().map(String::as_str)).chain(std::iter::once(table.file.name.as_str()));
+            for text in all {
+                for c in text.chars().filter(|c| !c.is_whitespace() && !c.is_control() && !self.wide_for.contains(c)) {
+                    if !lacking.contains(&c) && !f.has_glyph(&font, c) {
+                        lacking.insert(c);
+                    }
+                }
+            }
+        });
+        if lacking.is_empty() {
+            return;
+        }
+        self.wide_for.extend(lacking.iter().copied());
+        let chars: Vec<char> = lacking.into_iter().take(64).collect();
+        // (The project's own fonts are looked at here: they are few.)
+        let project = ws.project_font_with(&chars);
+        let found = std::sync::Arc::new(std::sync::Mutex::new(None));
+        self.wide = Some(found.clone());
+        let ctx = ui.ctx().clone();
+        let spawned = std::thread::Builder::new().name("font search".into()).spawn(move || {
+            let f = project.map(|f| (format!("{} (the project's)", f.name), f.bytes)).or_else(|| editor_core::langs::system_font_with(&chars).map(|f| (f.name, f.bytes)));
+            let said = match f {
+                Some((name, bytes)) => {
+                    let families = [egui::FontFamily::Proportional, egui::FontFamily::Monospace].into_iter().map(|family| egui::epaint::text::InsertFontFamily { family, priority: egui::epaint::text::FontPriority::Lowest }).collect();
+                    ctx.add_font(egui::epaint::text::FontInsert::new(&format!("wide letters {name}"), egui::FontData::from_owned(bytes), families));
+                    Some(name)
+                }
+                None => None,
+            };
+            *found.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(said);
+            ctx.request_repaint();
+        });
+        if spawned.is_err() {
+            self.wide = None;
+        }
+    }
+
     fn table_ui(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) {
+        self.find_wide_font(ui, ws);
+        let wide = self.font_status();
         let Some(table) = self.table.as_mut() else { return };
         ui.add_space(6.0);
         let (mut save, mut update, mut close) = (false, false, false);
@@ -276,8 +343,17 @@ impl LangPage {
                 if ui.add(egui::TextEdit::singleline(&mut table.file.name).desired_width(200.0)).labelled_by(by).changed() {
                     table.dirty = true;
                 }
-                if ["ja", "zh", "ko"].iter().any(|c| table.code.starts_with(c)) {
-                    ui.weak("The editor's font has no letters of this writing: they show as boxes here. In the game they are drawn with the font the game has for them (Look & feel).");
+                match wide.as_str() {
+                    "-" => {}
+                    "looking" => {
+                        ui.weak("Looking for a font with the letters of this writing…");
+                    }
+                    "none" => {
+                        ui.weak("The editor's font has no letters of this writing, and no font of the project or of this computer has them: they show as boxes here. In the game they are drawn with the font the game has for them (Look & feel).");
+                    }
+                    name => {
+                        ui.weak(format!("Letters the editor's font lacks are drawn with {}.", name.replace('_', " ")));
+                    }
                 }
             });
             if !table.unused.is_empty() {

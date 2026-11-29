@@ -25,6 +25,9 @@ pub enum NameKind {
     Variable,
     /// A text variable (a name the player typed, shown by `{name}` in texts).
     Text,
+    /// A faction's id (the World page's table of factions renames one through here; it isn't
+    /// on the Flags and variables page: [`Workspace::survey_names`] leaves factions out).
+    Faction,
 }
 
 impl NameKind {
@@ -35,6 +38,7 @@ impl NameKind {
             NameKind::Flag => "flag",
             NameKind::Variable => "variable",
             NameKind::Text => "text variable",
+            NameKind::Faction => "faction",
         }
     }
 
@@ -44,6 +48,7 @@ impl NameKind {
             NameKind::Flag => "flag",
             NameKind::Variable => "variable",
             NameKind::Text => "text",
+            NameKind::Faction => "faction",
         }
     }
 
@@ -103,6 +108,7 @@ fn of_site(site: &str) -> Option<(NameKind, How)> {
         schema::Names::Flag => NameKind::Flag,
         schema::Names::Variable if matches!(site, "Action.InputText.var" | "Cond.TextVar.name") => NameKind::Text,
         schema::Names::Variable => NameKind::Variable,
+        schema::Names::Faction => NameKind::Faction,
         _ => return None,
     };
     let how = if site.starts_with("Action.") {
@@ -149,9 +155,10 @@ fn of_call(func: &str, arg: usize) -> Option<(NameKind, How)> {
     let kind = arg_kinds(func, arg).find_map(|a| match a {
         Arg::Flag => Some(NameKind::Flag),
         Arg::Var => Some(NameKind::Variable),
+        Arg::Faction => Some(NameKind::Faction),
         _ => None,
     })?;
-    let how = if matches!(func, "flag" | "get_var") { How::Read } else { How::Set };
+    let how = if matches!(func, "flag" | "get_var" | "standing" | "faction_of") { How::Read } else { How::Set };
     Some((kind, how))
 }
 
@@ -259,6 +266,17 @@ impl Workspace {
     /// Every flag, variable and text variable of the project with the places it stands:
     /// flags first, each kind by name.
     pub fn survey_names(&self) -> Vec<Named> {
+        self.survey_all().into_iter().filter(|n| n.kind != NameKind::Faction).collect()
+    }
+
+    /// Every place a faction's id stands (definitions, maps, scripts, plugins; not the
+    /// settings' own list of factions).
+    pub fn faction_uses(&self, id: &str) -> Vec<NameUse> {
+        self.survey_all().into_iter().find(|n| n.kind == NameKind::Faction && n.name == id).map_or(Vec::new(), |n| n.uses)
+    }
+
+    /// [`Self::survey_names`] with the factions.
+    fn survey_all(&self) -> Vec<Named> {
         let mut all: std::collections::BTreeMap<(NameKind, String), Vec<NameUse>> = std::collections::BTreeMap::new();
         let mut add = |kind: NameKind, name: String, how: How, place: String, target: Target| all.entry((kind, name)).or_default().push(NameUse { how, place, target });
         for (kind, id, value) in self.defs_with_names() {
@@ -362,14 +380,20 @@ impl Workspace {
         if !valid_name(new) {
             return Err("names may only contain letters, digits, '_', '-' and '.'".into());
         }
-        let all = self.survey_names();
-        if !all.iter().any(|n| n.kind == kind && n.name == old) {
+        let all = self.survey_all();
+        let listed = |id: &str| kind == NameKind::Faction && self.project.config.factions.get(id).is_some();
+        if !all.iter().any(|n| n.kind == kind && n.name == old) && !listed(old) {
             return Err(format!("there is no {} \"{old}\"", kind.label()));
         }
-        if all.iter().any(|n| n.kind == kind && n.name == new) {
+        if all.iter().any(|n| n.kind == kind && n.name == new) || listed(new) {
             return Err(format!("there is a {} \"{new}\" already: the two would become one", kind.label()));
         }
         let (mut places, mut errors) = (0, Vec::new());
+        // A faction: the settings' list and table of attitudes.
+        if kind == NameKind::Faction && listed(old) {
+            self.project.config.factions.rename(old, new);
+            self.defs_dirty = true;
+        }
         // The definitions.
         for (k, id, mut value) in self.defs_with_names() {
             let Some(node) = schema::of_kind(k) else { continue };

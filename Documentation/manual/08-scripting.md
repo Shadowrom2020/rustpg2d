@@ -114,7 +114,8 @@ A condition should only look at the game, not change it. Actions it queues (`say
 
 A **script hook** lets a script change what the engine itself does: how much damage a hit deals,
 what a merchant charges, whether an item may be used. Register the function in the *Scripts &
-plugins* page: pick the hook, the function and a priority. The engine calls the
+plugins* page: under the hook, pick the function (or *+ New function* writes one for it into
+`scripts/hooks.rhai`), its priority, and switch it off without taking it out. The engine calls the
 function with a **map** that describes what is about to happen; the function returns the map
 changed, or nothing (`()`) to leave it as it is.
 
@@ -466,6 +467,7 @@ fn shrine_blessing() {
 | `clear_emote(target)` | Takes the character's emotion away. *(queued)* |
 | `used_item()` | The item the player used on the trigger's owner, in a script its *Use item* trigger runs (`""` for other events): one trigger for any item can tell them apart, e.g. gifts. |
 | `self_name()` | The name of the placed character or prop whose trigger runs the script (`"tomas"`; `""` if it has none): one script on a definition's trigger can tell its characters apart. |
+| `self_text()` | What the placed prop or character whose trigger runs the script says where it stands: its *Text* in the map's Inspector (`""` if it has none). A definition's event reads it, so one sign definition says something else at every place: `let t = self_text(); if t != "" { say(t); }` (the library's signs and notice boards do this). *since 0.36* |
 | `is_consumable(item)` | Whether an item is used up when used. When a *Use item* trigger reacts to a consumable item, the game has already taken one, so a script that takes the item itself checks this first. |
 | `bark(target, text)` | A short line in a speech bubble over a character's head (`"player"` too) that doesn't stop play, e.g. `bark(SELF, "Fresh bread!");`. It stays for 2 to 7 s by its length; placeholders work and the line is translated like dialogs. *(queued)* |
 | `bark(target, text, seconds)` | Like `bark()`, for `seconds`. *(queued)* |

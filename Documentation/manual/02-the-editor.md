@@ -265,8 +265,11 @@ kind are folded behind *and N more of this kind*. A quest's own worries (what it
 step that waits for a giver it hasn't, nothing that starts it) are in the list too. Some entries have their fix beside them: something that doesn't exist
 can be **Created**, **taken from the library** when the asset library has it, or replaced
 everywhere by **another** one that exists (*Use another…*); *No player character is set* and a
-start map that doesn't exist offer the ones to **choose** from (*Choose one…*). After a fix the
-project is checked again. The status bar shows the counts of the last check.
+start map that doesn't exist offer the ones to **choose** from (*Choose one…*). *The start map has
+no spawn point* offers **Add a spawn point** (one on the start map's free tile nearest its middle,
+named as the setting says: one step), and a plugin that needs a newer script API **Switch it off**
+(the game leaves it out anyway; its files and values stay), or **Take the library's version** when
+the asset library has one this editor runs. After a fix the project is checked again. The status bar shows the counts of the last check.
 
 Checking everything takes a moment, so it is done once when the project opens and then when you ask. Once something changed after the
 check (a field, a map, an undo, a script saved, files another program changed), the tab says

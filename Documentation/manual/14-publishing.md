@@ -9,7 +9,9 @@ exports for all four, also without the other systems.
 **Before it goes out** says, as you change the page, what would stop the export (a start map that
 doesn't exist, missing files, a game runner of a ticked platform that isn't there or was built from
 another engine version, the web runner too) and what is worth a look (an unset player character, credit lines
-of packs that aren't in the credits yet), and what will be written where; *Check the project* runs
+of packs that aren't in the credits yet, each offered language with texts that have no translation
+yet: *Translate them* opens the Languages page, and the files nothing in the game uses, how many and
+how big, which the export leaves out: *Clean up unused files*), and what will be written where; *Check the project* runs
 the whole project check. **Export** saves everything, then writes the game while you go on
 working: the page says what is being written (*Writing Linux (1 of 3)*) with a bar, and the status
 bar says when it is done or what went wrong. Under the button each line of the result says what was
@@ -17,7 +19,10 @@ written (green), what is worth knowing and what failed (red); when a later part 
 written before it is listed as written. **Cancel** stops it once the part being written is
 finished: what was written is whole, the rest isn't started. While the game is written, saving
 waits (the export reads the project's files); save once it is done. An earlier export in the same
-place is replaced; other folders are never touched.
+place is replaced; other folders are never touched. Each part is written into a hidden folder
+beside its place (`.<game-name>-export-…`) and moved there once it is whole, so an editor closed
+(or a computer that went off) in the middle of an export leaves the earlier export as it was; the
+next export into that folder clears what was left (on Windows and macOS once it is an hour old).
 
 **Packs in this game** lists the packs of the asset library the game's assets came from, with
 their licences, how many of their assets are in use and their credit lines; *Add its credit line to

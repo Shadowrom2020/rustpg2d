@@ -510,7 +510,9 @@ impl PlayView {
                         }
                     }
                     egui::Event::Text(t) if over => t.chars().for_each(|c| self.input.char(c)),
-                    egui::Event::PointerButton { button, pressed, .. } if inspecting && over => clicked |= *pressed && *button == egui::PointerButton::Primary,
+                    // (On the release: the menu it opens closes at a click elsewhere, which
+                    // the release of the press that opened it would be.)
+                    egui::Event::PointerButton { button, pressed, .. } if inspecting && over => clicked |= !*pressed && *button == egui::PointerButton::Primary,
                     egui::Event::PointerButton { button, pressed, .. } if over || !*pressed => {
                         let b = match button {
                             egui::PointerButton::Primary => MouseButton::Left,

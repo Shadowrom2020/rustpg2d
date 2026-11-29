@@ -299,8 +299,8 @@ pub struct MapView {
     scrub: Option<editor_core::cutscene::Preview>,
     /// The Inspector's form holding something that can't be taken yet, and why.
     pending: Option<(Selection, serde_json::Value, String)>,
-    /// A thing to bring into view with the next frame.
-    reveal: Option<Selection>,
+    /// A thing to bring into view with the next frame (true: centred on it).
+    reveal: Option<(Selection, bool)>,
     /// *Save as structure*: the name typed, and whether the ground comes along.
     structure_name: String,
     structure_ground: bool,
@@ -585,7 +585,8 @@ fn outliner_group(ui: &mut egui::Ui, id: &str, title: &str, default_open: bool, 
 }
 
 impl MapView {
-    /// `map=… tool=… sel=… zoom=…` for the script's `status`.
+    /// `map=… tool=… sel=… zoom=… at=X,Y` for the script's `status` (`at`: the tile in the
+    /// middle of the view).
     pub fn status(&self, ws: &Workspace, name: &str) -> String {
         let sel: Vec<String> = self.sel.iter().map(|s| match s {
             Selection::Entity(u) => format!("e{u}"),
@@ -596,19 +597,28 @@ impl MapView {
         }).collect();
         let (e, z, d) = doc_of(ws, name).map_or((0, 0, 0), |d| (d.map.entities.len(), d.map.zones.len(), d.map.decor.len()));
         let place = self.place.as_ref().map_or("-".to_string(), |(_, id)| id.clone());
+        let ts = ws.ts();
         let ground = format!("{}:{}:{}{}{}", match self.material.as_deref() {
             None => "-",
             Some("") => "erase",
             Some(m) => m,
         }, self.ground_mode.label().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" });
         let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
-        format!("map={name} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} place={place} zonekind={} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.zone_kind, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
+        format!("map={name} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
     }
 
     /// Selects a thing and brings it into view (a search hit, a problem's place).
     pub fn select(&mut self, sel: Selection) {
         self.sel = vec![sel];
-        self.reveal = Some(sel);
+        self.reveal = Some((sel, false));
+    }
+
+    /// Selects `sel` and looks at it: the view centred on it (zoomed in to at least 80 % when
+    /// it was further out), whether it was in view or not. A thing gone to from elsewhere (the
+    /// Play tab's *Inspect*, Go to anything, a problem, a usage).
+    pub fn go_to(&mut self, sel: Selection) {
+        self.sel = vec![sel];
+        self.reveal = Some((sel, true));
     }
 
     /// The world point in the middle of the view.
@@ -2008,7 +2018,7 @@ impl MapView {
             self.fit(p.ws, name);
             self.cam = self.cam.map(|(c, z)| (c, z.clamp(0.6, 2.0)));
         }
-        if let Some(what) = self.reveal.take() {
+        if let Some((what, centre)) = self.reveal.take() {
             let at = doc_of(p.ws, name).and_then(|d| match what {
                 Selection::Entity(uid) => d.map.entity(uid).map(|e| vec2(e.x, e.y)),
                 Selection::Zone(uid) => d.map.zones.iter().find(|z| z.uid == uid).map(|z| z.pixel_rect(ts).center()),
@@ -2017,7 +2027,7 @@ impl MapView {
             if let (Some(at), Some((c, z))) = (at, self.cam) {
                 let s = self.look().to_screen(at);
                 let inside = s.x > 40.0 && s.y > 40.0 && s.x < size.0 as f32 - 40.0 && s.y < size.1 as f32 - 40.0;
-                self.cam = Some((if inside { c } else { at }, z));
+                self.cam = Some(if centre { (at, z.max(0.8)) } else { (if inside { c } else { at }, z) });
             }
         }
         self.input_frame(ui, p, name, &resp);

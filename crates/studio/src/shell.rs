@@ -1890,10 +1890,10 @@ impl Shell {
         match target {
             Target::Map(m) | Target::MapTriggers(m) | Target::Entity(m, _) | Target::Zone(m, _) => {
                 if let Target::Entity(_, uid) = target {
-                    self.maps.entry(m.clone()).or_default().select(editor_core::workspace::Selection::Entity(*uid));
+                    self.maps.entry(m.clone()).or_default().go_to(editor_core::workspace::Selection::Entity(*uid));
                 }
                 if let Target::Zone(_, uid) = target {
-                    self.maps.entry(m.clone()).or_default().select(editor_core::workspace::Selection::Zone(*uid));
+                    self.maps.entry(m.clone()).or_default().go_to(editor_core::workspace::Selection::Zone(*uid));
                 }
                 self.show_tab(Tab::Map(m.clone()));
             }
@@ -5271,11 +5271,11 @@ impl Viewer<'_> {
             Target::Def(k, id) => self.asks.push(Ask::Open(Tab::Def(*k, id.clone()))),
             Target::Map(m) | Target::MapTriggers(m) => self.asks.push(Ask::Open(Tab::Map(m.clone()))),
             Target::Entity(m, uid) => {
-                self.maps.entry(m.clone()).or_default().select(editor_core::workspace::Selection::Entity(*uid));
+                self.maps.entry(m.clone()).or_default().go_to(editor_core::workspace::Selection::Entity(*uid));
                 self.asks.push(Ask::Open(Tab::Map(m.clone())));
             }
             Target::Zone(m, uid) => {
-                self.maps.entry(m.clone()).or_default().select(editor_core::workspace::Selection::Zone(*uid));
+                self.maps.entry(m.clone()).or_default().go_to(editor_core::workspace::Selection::Zone(*uid));
                 self.asks.push(Ask::Open(Tab::Map(m.clone())));
             }
             Target::Script(path, at) => {

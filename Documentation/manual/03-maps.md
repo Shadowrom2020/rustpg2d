@@ -237,6 +237,17 @@ its own tab, with its outline), and a click places it with its middle there. Eac
 step.
 Placed structures are ordinary ground, scenery and objects.
 
+**A house of the Build tool** (since 0.36): the *House* mode's panel has **Save a house as a
+structure**: the house (the one built last first, a house of several wings as one), a name and *With
+the ground*; it saves the tiles under the house and its wings with its walls, roof, doors and windows
+and what stands on them, and the structure's tab opens. Editor script: `mapbuild save NAME…`
+(`mapbuild save house=PROP NAME…` for another house of the map).
+
+The starter library's **Presets** (category; since 0.36) are structures that bring several things
+at once: *Market trader with stall* is a merchant with her shop behind a produce stall, a crate and a
+barrel. *New…* › Structure › *as one of the asset library* brings the structure with the character,
+her shop's items and the props; placed on a map, she trades from behind the stall in play.
+
 **Capturing your own**: select what should be in it (a box with the Select tool, or **Alt+drag** a
 region of tiles), then **Save as structure** in the Inspector: a name, and *With the ground* (untick
 it for things that should stand on any ground, a market stall, a camp). Its ground, the scenery and

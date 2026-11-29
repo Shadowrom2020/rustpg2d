@@ -39,8 +39,13 @@ modelled with Meshy from hand-drawn pictures of earlier versions.
   and walking stays in place.
 - Its form sets the **height** (standing, in world pixels: a person is about 40) and *Playable* /
   *Female* for the character creator.
+- **Where the blow lands** (since 0.36): for each attack and block animation a strip of its clip
+  with the moment marked; dragged, the preview shows that moment, and *Usual* puts it back.
 - **Colour features** are parts of a model that can take other colours, such as its skin, hair or
-  clothing. A feature is made of the shades of its texture (reduced to 32 colours when it loads)
+  clothing. In the model workshop **Colours on the model** (since 0.36) lists its texture's colours,
+  the top of the model first: a click marks the height it sits at on the skeleton's picture, then
+  *Part of …* adds it to a feature, *Make it a feature* starts a new one by the name typed, *No
+  feature* takes it out. A feature is made of the shades of its texture (reduced to 32 colours when it loads)
   that belong to that part; a character that chooses a colour for it gets those shades replaced by
   the chosen colour, each as much darker or lighter as it was, so light and shadow stay. Each
   feature lists the colours it offers: the character creator's swatches. A **default colour**
@@ -56,7 +61,10 @@ modelled with Meshy from hand-drawn pictures of earlier versions.
   (ghosts, wisps). *Turn it* makes the model face the front first (the front view shows its face).
   The model keeps its own file; the fit is worked out when it loads. When a joint sits wrong (a
   knee too high, a head too far back, a leg that bends in its middle), open **Joints of the
-  skeleton** under *Skeleton*: every joint of the template is listed by name with three numbers,
+  skeleton** under *Skeleton* (or drag it on the **skeleton's picture** under the preview, since 0.36:
+  the model at rest as a cloud of its points with its bones, seen from the *Front*, the *Side* or the
+  *Top*; a joint dragged there moves at once, one step a drag, Shift finer; **Mirror** gives the
+  right joints the left ones' moves): every joint of the template is listed by name with three numbers,
   how far it is moved across, up and to the front, in parts of the model's height (0.1 is a
   tenth of it). Drag a number or type one; the preview shows the model fitted again at once.
   Moved joints are marked *(moved)*; *Reset* puts one back where the fit puts it, *Reset all
@@ -198,7 +206,10 @@ draws it, with what it wears and holds: seen from the *Front*, *Left*, *Back* or
 - **Random colours**: an offered colour for each feature;
 - **Start from…**: the project's other characters with their pictures (searched); the one clicked
   lends its look, its model, pieces and colours, as one step (what this character wears, its name
-  and everything else stay its own);
+  and everything else stay its own). Below them **From the asset library** (since 0.36): the
+  library's characters, the SRD's monsters among them, with their pictures (they fill in as the
+  list is scrolled); the one clicked lends its look and what it wears and holds, and the models,
+  pieces and items that takes come into the project with it;
 - **Pieces** (when the model can wear some): per slot the model's own piece, *None*, or another
   that fits it ([Pieces](#pieces-hair-outfits-and-shown-equipment));
 - **Colours**: for each colour feature of the model and its pieces, *As drawn*, the feature's
@@ -209,6 +220,14 @@ draws it, with what it wears and holds: seen from the *Front*, *Left*, *Back* or
   style changes the figure.
 
 Each change is a step of the history. What it carries (not shown) is in the form's *Gear*.
+
+**The whole character** (since 0.36), under the look: the character as one document. **Rules**
+(its stat block or class, hit points, armour class, challenge; hostile or not, its faction),
+**Day** (which placed ones have a daily schedule, a route or work they are seen at), **Talk** (its
+own events, in words), **Shop** and **Loot**, then **Where it stands**: every placed one on every map
+with its tile and what it has of its own there (its events, a shop, loot or stat block of its own);
+a click opens that map with it selected. Its own settings are changed in the form's sections
+below; what a placed one has of its own on its map. Editor scripts: `char doc`, `char goto K`.
 
 **Placed characters with their own look**: select one on the map; the Inspector's section *Their
 own, instead of the definition's* holds its own look, equipment and carried items. Left empty, the

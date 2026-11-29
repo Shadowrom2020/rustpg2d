@@ -1790,18 +1790,7 @@ impl MapView {
         };
         let (tile, what) = match whose {
             Selection::Entity(uid) => {
-                let Some(e) = map.entity(uid) else { return };
-                let at = ((e.x / ts).floor() as i32, ((e.y - 0.5) / ts).floor() as i32);
-                // Beside it: south of it first (it is seen from there), where one can stand.
-                let mut solid = vec![false; (map.width * map.height) as usize];
-                rustpg2d_engine::decor::mark_solid_tiles(map, &p.ws.project.db, &mut solid);
-                let free = |t: (i32, i32)| {
-                    map.in_bounds(t.0, t.1)
-                        && map.collision_at(t.0 as u32, t.1 as u32) != CollisionOverride::Solid
-                        && !solid[(t.1 as u32 * map.width + t.0 as u32) as usize]
-                        && !map.entities.iter().any(|o| ((o.x / ts).floor() as i32, ((o.y - 0.5) / ts).floor() as i32) == t)
-                };
-                let tile = [(0, 1), (-1, 0), (1, 0), (0, -1), (0, 2)].into_iter().map(|d| (at.0 + d.0, at.1 + d.1)).find(|t| free(*t)).unwrap_or(at);
+                let Some(tile) = editor_core::mapedit::beside(map, &p.ws.project.db, uid, ts) else { return };
                 (tile, format!("when {when} ({})", p.ws.describe_object(whose)))
             }
             Selection::Zone(uid) => {

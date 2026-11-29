@@ -635,6 +635,33 @@ impl Workspace {
     }
 
     /// The placed thing or zone called `name` on the map being worked on.
+    /// A placed one of the definition `def` of `kind`, to try the definition's events on (*Try
+    /// it* in its own tab): on the start map first, then on the maps in their order (the open
+    /// ones as they are being worked on). Its map, uid, and the tile beside it the hero stands
+    /// on ([`beside`]).
+    pub fn placed_one(&self, kind: EntityKind, def: &str) -> Option<(String, u32, (i32, i32))> {
+        let start = &self.project.config.start_map;
+        let order = std::iter::once(start).chain(self.maps.iter().filter(|m| *m != start));
+        let open = self.open_maps();
+        for name in order {
+            let loaded;
+            let map = match open.iter().find(|d| d.map.name == *name) {
+                Some(d) => &d.map,
+                None => match self.project.load_map(name) {
+                    Ok(m) => {
+                        loaded = m;
+                        &loaded
+                    }
+                    Err(_) => continue,
+                },
+            };
+            if let Some(e) = map.entities.iter().find(|e| e.kind == kind && e.def == def) {
+                return Some((name.clone(), e.uid, beside(map, &self.project.db, e.uid, self.ts())?));
+            }
+        }
+        None
+    }
+
     pub fn find_object(&self, name: &str) -> Option<Selection> {
         let map = &self.doc.as_ref()?.map;
         map.entities.iter().find(|e| e.name == name).map(|e| Selection::Entity(e.uid)).or_else(|| map.zones.iter().find(|z| z.name == name).map(|z| Selection::Zone(z.uid)))
@@ -1332,9 +1359,50 @@ impl Workspace {
     }
 }
 
+
+/// The tile beside thing `uid` of `map` the hero stands on to try its events: south of it first
+/// (it is seen from there), then west, east, north, two south; one that can be stood on (no
+/// blocked tile, nothing solid, nobody there), else its own.
+pub fn beside(map: &rustpg2d_engine::map::Map, db: &rustpg2d_engine::defs::Database, uid: u32, ts: f32) -> Option<(i32, i32)> {
+    use rustpg2d_engine::map::CollisionOverride;
+    let e = map.entity(uid)?;
+    let at = ((e.x / ts).floor() as i32, ((e.y - 0.5) / ts).floor() as i32);
+    let mut solid = vec![false; (map.width * map.height) as usize];
+    rustpg2d_engine::decor::mark_solid_tiles(map, db, &mut solid);
+    let free = |t: (i32, i32)| {
+        map.in_bounds(t.0, t.1)
+            && map.collision_at(t.0 as u32, t.1 as u32) != CollisionOverride::Solid
+            && !solid[(t.1 as u32 * map.width + t.0 as u32) as usize]
+            && !map.entities.iter().any(|o| ((o.x / ts).floor() as i32, ((o.y - 0.5) / ts).floor() as i32) == t)
+    };
+    Some([(0, 1), (-1, 0), (1, 0), (0, -1), (0, 2)].into_iter().map(|d| (at.0 + d.0, at.1 + d.1)).find(|t| free(*t)).unwrap_or(at))
+}
+
 #[cfg(test)]
 mod map_tests {
     use crate::Workspace;
+
+    /// *Try it* in a definition's tab finds a placed one of it, with a tile beside it.
+    #[test]
+    fn a_definitions_events_are_tried_for_a_placed_one_of_it() {
+        use rustpg2d_engine::entity::EntityKind;
+        let dir = std::env::temp_dir().join(format!("rustpg2d-placed-one-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let id = ws.make_def(rustpg2d_engine::refactor::RefKind::Character, "Hen", None).unwrap();
+        ws.history_frame(None);
+        assert!(ws.placed_one(EntityKind::Character, &id).is_none(), "not placed yet");
+        ws.create_map("yard", 12, 10, None).unwrap();
+        let ts = ws.ts();
+        let uid = ws.place_entity(EntityKind::Character, &id, gfx::math::vec2(5.5 * ts, 4.0 * ts)).unwrap();
+        ws.save_all();
+        let (map, at, tile) = ws.placed_one(EntityKind::Character, &id).expect("placed on yard");
+        assert_eq!((map.as_str(), at), ("yard", uid));
+        assert_eq!(tile, (5, 4), "south of it, where nothing stands: {tile:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn a_map_is_made_with_its_ground_and_resized_as_a_step() {

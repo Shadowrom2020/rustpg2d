@@ -4554,10 +4554,15 @@ impl Viewer<'_> {
         // Inspector's do, rather than run off its right edge.)
         let was_narrow = crate::form::is_narrow(ui.ctx());
         crate::form::set_narrow(ui.ctx(), was_narrow || ui.available_width() < crate::form::NARROW_BELOW);
+        // (A prop's or a character's events are tried for a placed one of it: *Try it*.)
+        let tryable = matches!(kind, RefKind::Prop | RefKind::Character);
+        crate::sheet::set_tryable(ui.ctx(), tryable);
         let changed = match editor_core::schema::of_kind(kind) {
             Some(node) => crate::form::definition_ui(ui, &mut cx, node, &mut value),
             None => crate::form::value_ui(ui, kind.label(), &mut value),
         };
+        crate::sheet::set_tryable(ui.ctx(), false);
+        let tried = crate::sheet::take_tried(ui.ctx()).filter(|_| tryable);
         crate::form::set_narrow(ui.ctx(), was_narrow);
         crate::form::set_problems(Vec::new());
         let said = std::mem::take(&mut cx.said);
@@ -4585,6 +4590,34 @@ impl Viewer<'_> {
                 self.forms.remove(&key);
             }
         }
+        if let Some((on, k)) = tried {
+            self.try_definition(kind, id, on, k);
+        }
+    }
+
+    /// *Try it* on event `k` of definition `id` (a prop or a character), in its own tab: played
+    /// for a placed one of it (on the start map first), the hero beside it, that event alone
+    /// raised. Without a placed one it says so.
+    fn try_definition(&mut self, kind: RefKind, id: &str, on: serde_json::Value, k: usize) {
+        let Some(ek) = editor_core::mapedit::entity_kind(kind) else { return };
+        let Ok(trigger) = serde_json::from_value::<rustpg2d_engine::events::TriggerOn>(on.clone()) else { return };
+        let name = self.ws.def_label(ek, id);
+        // (The form shows what was typed last: the event tried is the definition's as saved.)
+        if self.ws.project.db.def_triggers(ek, id).get(k).is_none_or(|t| t.on != trigger) {
+            crate::toasts::refuse("Try it plays the definition as it is: let the change be taken first");
+            return;
+        }
+        let Some((map, uid, tile)) = self.ws.placed_one(ek, id) else {
+            let said = format!("{name} isn't placed on any map: Try it plays its events for a placed one (put it on a map with the Place tool)");
+            crate::toasts::refuse(said.clone());
+            self.ws.set_status(said);
+            return;
+        };
+        let none = |_: RefKind, _: &str| None;
+        let when = editor_core::events::trigger_summary(&on, &none);
+        let what = format!("when {when} ({name}); its definition's event {}, for the one on {map}", k + 1);
+        let tried = crate::play::Tried { on: trigger, owner: rustpg2d_engine::runtime::EventOwner::Entity(uid), at: Some(rustpg2d_engine::runtime::EventAt::Definition(k)), what };
+        self.asks.push(Ask::Try(map, tile, Box::new(tried)));
     }
 
     /// The problems the project check found in a definition, each at the field it is about

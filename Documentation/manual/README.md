@@ -30,6 +30,7 @@ interest you.
 18. [Plugins](18-plugins.md): add-ons with their own scripts, hooks, menu entries, HUD and settings; using, making and sharing them
 19. [The SRD 5.1 rules](19-srd-rules.md): how the rules work in the engine, what is simplified, and what the SRD's licence asks of your game
 20. [Visual scripts](20-visual-scripts.md): script functions built from nodes on a canvas, without typing code
+21. [Field reference](21-field-reference.md): every field of every kind of definition, of placed things, zones, maps and the game's settings, with what it holds and what it is for (made from the editor's field schema)
 
 ## For developers
 

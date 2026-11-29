@@ -1215,7 +1215,17 @@ pub fn holds(node: Node, site: &str, key: &str) -> String {
         Shape::List(inner) => {
             let t = inner.type_name();
             if t.is_empty() {
-                format!("a list of {}", holds(inner, site, key))
+                // ("a text" -> "texts", "the id of a model" -> "ids of models")
+                let one = holds(inner, site, key);
+                let many = match (one.strip_prefix("the id of a "), one.strip_prefix("a ")) {
+                    (Some(kinds), _) => format!("ids of {}", kinds.split(" or ").map(crate::words::plural).collect::<Vec<_>>().join(" or ")),
+                    (None, Some(rest)) => match rest.split_once(' ') {
+                        Some((first, more)) if first == "whole" || first == "colour" => format!("{first} {}", plural_words(more)),
+                        _ => plural_words(rest),
+                    },
+                    _ => one,
+                };
+                format!("a list of {many}")
             } else {
                 format!("a list of {t}")
             }
@@ -1236,6 +1246,15 @@ pub fn holds(node: Node, site: &str, key: &str) -> String {
         s += " or null";
     }
     s
+}
+
+/// "text" -> "texts", "number in px" -> "numbers in px", "flag name" -> "flag names".
+fn plural_words(phrase: &str) -> String {
+    let (head, tail) = match phrase.find(" in ").or_else(|| phrase.find(" (")).or_else(|| phrase.find(", ")) {
+        Some(k) => phrase.split_at(k),
+        None => (phrase, ""),
+    };
+    format!("{head}s{tail}")
 }
 
 /// The fields of `node` described for an agent, a line each, `depth` levels deep (the fields of
@@ -1979,6 +1998,26 @@ mod tests {
             walk(n, 0, &mut seen);
         }
         seen.into_keys().filter(|s| !s.starts_with('#')).collect()
+    }
+
+    #[test]
+    fn reference_chapter_is_the_schema() {
+        // The manual's field reference is made from the schema: the two can't differ.
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Documentation/manual/21-field-reference.md");
+        let made = reference_markdown();
+        if std::env::var_os("RUSTPG2D_BLESS").is_some() {
+            std::fs::write(&path, &made).unwrap();
+        }
+        let file = std::fs::read_to_string(&path).unwrap_or_default();
+        assert!(file == made, "Documentation/manual/21-field-reference.md differs from the field schema: write it again with RUSTPG2D_BLESS=1 cargo test -p rustpg2d-editor-core reference_chapter");
+        for title in ["### Items", "### Props", "## Zones", "## The game's settings", "| **Weight** `weight` | Rules | a number in lb |", "| **Parts** `parts` | Pieces | a list of ids of models |"] {
+            assert!(made.contains(title), "{title}");
+        }
+        // What agents get: every field of a kind with what it holds.
+        let item = describe(of_kind(RefKind::Item).unwrap(), 2);
+        assert!(item.contains("- max_stack (Stack size): a whole number. How many fit in one inventory slot (default 99)"), "{item}");
+        assert!(item.contains("- teaches: the id of a spell"), "{item}");
+        assert!(item.contains("  - damage_type"), "a weapon's fields under it: {item}");
     }
 
     #[test]

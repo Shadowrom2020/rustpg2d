@@ -9,6 +9,54 @@ use editor_core::bulk::{bulk_fields, BulkOp};
 use editor_core::Workspace;
 use rustpg2d_engine::refactor::RefKind;
 
+/// The row chosen or left last in a kind's lists (where a Shift+click's range starts).
+fn anchor_id(kind: RefKind) -> egui::Id {
+    egui::Id::unique(("choose anchor", kind.name()))
+}
+
+/// A row's box (or card) was clicked to choose it (`on`) or leave it: with Shift held, every row
+/// from the one clicked before to this one, in the order shown, is chosen or left alike.
+pub fn choose(ui: &egui::Ui, kind: RefKind, order: &[String], id: &str, on: bool, chosen: &mut BTreeSet<String>) {
+    let shift = ui.input(|i| i.modifiers.shift);
+    let anchor: Option<String> = ui.data(|d| d.get_temp(anchor_id(kind)));
+    if !(shift && choose_range(order, anchor.as_deref(), id, on, chosen)) {
+        if on {
+            chosen.insert(id.to_string());
+        } else {
+            chosen.remove(id);
+        }
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(anchor_id(kind), id.to_string()));
+}
+
+/// The rows from `anchor` to `id` (both included, in `order`) chosen or left. False when the
+/// anchor isn't among them (nothing done).
+pub fn choose_range(order: &[String], anchor: Option<&str>, id: &str, on: bool, chosen: &mut BTreeSet<String>) -> bool {
+    let (Some(a), Some(b)) = (anchor.and_then(|a| order.iter().position(|x| x == a)), order.iter().position(|x| x == id)) else { return false };
+    for row in &order[a.min(b)..=a.max(b)] {
+        if on {
+            chosen.insert(row.clone());
+        } else {
+            chosen.remove(row);
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_range_is_chosen_from_the_row_before() {
+        let order: Vec<String> = ["a", "b", "c", "d", "e"].iter().map(|s| s.to_string()).collect();
+        let mut chosen = std::collections::BTreeSet::from(["a".to_string()]);
+        assert!(super::choose_range(&order, Some("d"), "b", true, &mut chosen));
+        assert_eq!(chosen.iter().map(String::as_str).collect::<Vec<_>>(), ["a", "b", "c", "d"]);
+        assert!(super::choose_range(&order, Some("a"), "c", false, &mut chosen));
+        assert_eq!(chosen.iter().map(String::as_str).collect::<Vec<_>>(), ["d"]);
+        assert!(!super::choose_range(&order, Some("gone"), "c", true, &mut chosen), "no row before: nothing");
+    }
+}
+
 /// What the bar was set to, kept by kind: (field, how, value, what the last change said).
 type Bar = (String, BulkOp, String, String);
 
@@ -111,11 +159,14 @@ mod ui_tests {
         let rows: Vec<String> = h.query_all_by_label_contains("Choose ").filter_map(|n| n.accesskit_node().label()).collect();
         let order: Vec<&str> = rows.iter().filter_map(|l| l.strip_prefix("Choose ")).filter(|id| ["dagger", "rope", "lantern", "torch"].contains(id)).collect();
         assert_eq!(order, ["torch", "rope", "dagger", "lantern"], "sorted by cost");
-        // The three cheapest chosen; the bar offers the column sorted by.
-        for id in ["torch", "rope", "dagger"] {
-            h.get_by_label(&format!("Choose {id}")).click();
-            h.run();
-        }
+        // The three cheapest chosen (the first, then Shift+click the third: the one between
+        // too, as the table is sorted); the bar offers the column sorted by.
+        h.get_by_label("Choose torch").click();
+        h.run();
+        h.get_by_label("Choose dagger").click_modifiers(egui::Modifiers::SHIFT);
+        h.run();
+        let chosen: Vec<String> = h.query_all_by_label_contains("Choose ").filter(|n| n.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True) || n.accesskit_node().is_selected() == Some(true)).filter_map(|n| n.accesskit_node().label()).collect();
+        assert_eq!(chosen, ["Choose torch", "Choose rope", "Choose dagger"], "a range by Shift+click");
         let before = h.state().ws.timeline.done.len();
         h.get_by_label("The value").click();
         h.run();

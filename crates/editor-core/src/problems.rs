@@ -473,6 +473,75 @@ impl Workspace {
         out
     }
 
+    /// The items, props and characters nothing places or names: no map has one placed (as a
+    /// thing, a decoration, a spawner's or an encounter's), no definition, setting or event
+    /// names it, and no script mentions its id. (The other kinds' unused ones are what the
+    /// clean-up of unused files finds.) The open map counts as it is edited.
+    pub fn unused_placeables(&mut self) -> BTreeSet<(RefKind, String)> {
+        use crate::schema;
+        let kinds = [RefKind::Item, RefKind::Prop, RefKind::Character];
+        let mut used: BTreeSet<(RefKind, String)> = BTreeSet::new();
+        // A text at a field that names one of the kinds.
+        let mut note = |node: schema::Node, value: &serde_json::Value| {
+            schema::texts(node, value, &mut |site, _, text| {
+                for k in schema::reference(site) {
+                    if kinds.contains(k) {
+                        used.insert((*k, text.to_string()));
+                    }
+                }
+            });
+        };
+        let db = &self.project.db;
+        for k in RefKind::DEFS {
+            let Some(node) = schema::of_kind(k) else { continue };
+            for id in db.ids_of(k) {
+                if let Some(v) = self.def_value(k, &id) {
+                    note(node, &v);
+                }
+            }
+        }
+        if let Ok(v) = serde_json::to_value(&self.project.config) {
+            note(schema::project(), &v);
+        }
+        self.problem_maps();
+        let open = self.doc.as_ref().map(|d| &d.map).filter(|m| !crate::structdoc::is_scratch(&m.name));
+        let mut maps: Vec<&Map> = self.problems.maps.values().filter_map(|f| f.map.as_ref()).filter(|m| open.is_none_or(|o| o.name != m.name)).collect();
+        maps.extend(open);
+        let mut decor: Vec<String> = Vec::new();
+        for map in maps {
+            for e in &map.entities {
+                if let Ok(v) = serde_json::to_value(e) {
+                    note(schema::entity(), &v);
+                }
+            }
+            for z in &map.zones {
+                if let Ok(v) = serde_json::to_value(z) {
+                    note(schema::zone(), &v);
+                }
+            }
+            for t in &map.triggers {
+                if let Ok(v) = serde_json::to_value(t) {
+                    note(schema::trigger(), &v);
+                }
+            }
+            decor.extend(map.decor_defs.iter().cloned());
+        }
+        used.extend(decor.into_iter().map(|d| (RefKind::Prop, d)));
+        // A script that mentions the id (in quotes) uses it.
+        let scripts: String = self.project.script_files().iter().filter_map(|f| std::fs::read_to_string(f).ok()).collect::<Vec<_>>().join("\n");
+        let mut out = BTreeSet::new();
+        for k in kinds {
+            for id in self.project.db.ids_of(k) {
+                let named = used.contains(&(k, id.clone())) || scripts.contains(&format!("\"{id}\""));
+                // (The player's character is used by the game itself.)
+                if !named && !(k == RefKind::Character && self.project.config.player == id) {
+                    out.insert((k, id));
+                }
+            }
+        }
+        out
+    }
+
     /// Reads the maps whose files changed since the last check.
     fn problem_maps(&mut self) {
         let names: BTreeSet<String> = self.maps.iter().cloned().collect();
@@ -1177,6 +1246,36 @@ mod tests {
         assert_eq!(field(RefKind::Item, "sword", "no_sheet").as_deref(), Some("/icon/sheet"));
         assert_eq!(field(RefKind::Recipe, "stew", "moon_apple").as_deref(), Some("/ingredients/1/item"));
         assert_eq!(field(RefKind::Sheet, "lost", "is missing").as_deref(), Some("/image"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn items_props_and_characters_nothing_places_or_names_are_unused() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-unused-things-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        for name in ["Lonely", "Cooked", "Scripted", "Placed"] {
+            ws.make_def(RefKind::Item, name, None).unwrap();
+        }
+        ws.make_def(RefKind::Prop, "Old crate", None).unwrap();
+        ws.make_def(RefKind::Character, "Hermit", None).unwrap();
+        // Named by a recipe, mentioned in a script, placed on the start map.
+        ws.make_def(RefKind::Recipe, "Stew", None).unwrap();
+        let mut stew = ws.def_value(RefKind::Recipe, "stew").unwrap();
+        stew["result"] = "cooked".into();
+        ws.set_def_value(RefKind::Recipe, "stew", stew).unwrap();
+        std::fs::create_dir_all(ws.project.scripts_dir()).unwrap();
+        std::fs::write(ws.project.scripts_dir().join("main.rhai"), "fn gift() {\n    give_item(\"scripted\", 1);\n}\n").unwrap();
+        ws.open_map("start");
+        let ts = ws.ts();
+        ws.place_entity(rustpg2d_engine::entity::EntityKind::Item, "placed", gfx::prelude::vec2(3.5 * ts, 3.5 * ts)).unwrap();
+        let unused = ws.unused_placeables();
+        let has = |k: RefKind, id: &str| unused.contains(&(k, id.to_string()));
+        assert!(has(RefKind::Item, "lonely") && has(RefKind::Prop, "old_crate") && has(RefKind::Character, "hermit"), "{unused:?}");
+        assert!(!has(RefKind::Item, "cooked") && !has(RefKind::Item, "scripted") && !has(RefKind::Item, "placed"), "{unused:?}");
+        assert!(!has(RefKind::Character, &ws.project.config.player.clone()), "the player's character is the game's");
         let _ = std::fs::remove_dir_all(dir);
     }
 

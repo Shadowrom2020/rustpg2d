@@ -155,6 +155,10 @@ impl Marks {
     }
 }
 
+/// A creator's folder dragged in the Project browser (its path: `Village/People`).
+#[derive(Clone, Debug)]
+struct FolderDrag(String);
+
 /// Rows of a kind in the Project browser that are seen at a glance: more are grouped by what
 /// they are (items by category, characters by creature type).
 const SCREENFUL: usize = 24;
@@ -1991,7 +1995,12 @@ impl Shell {
     /// Looks for the definitions nothing uses (`engine::unused`).
     fn find_unused(&mut self) {
         match rustpg2d_engine::unused::find_in(&self.ws.project) {
-            Ok(u) => self.marks.unused = Some(u.deletable().defs.into_iter().map(|d| (d.kind, d.id)).collect()),
+            Ok(u) => {
+                let mut unused: std::collections::HashSet<(RefKind, String)> = u.deletable().defs.into_iter().map(|d| (d.kind, d.id)).collect();
+                // (Items, props and characters: what no map places and nothing names.)
+                unused.extend(self.ws.unused_placeables());
+                self.marks.unused = Some(unused);
+            }
             Err(e) => {
                 self.marks.unused = None;
                 self.ws.set_status(format!("Looking for unused assets failed: {e:#}"));
@@ -2414,6 +2423,40 @@ impl Shell {
             }
             return;
         }
+        // Drawn by Meshy: the Generate art page set up for it (a prop is made first: its 3D model
+        // is what is drawn). Nothing is started.
+        if let Some(crate::gallery::Outcome::Meshy { kind, name }) = &outcome {
+            let id = editor_core::defs::id_from_name(name);
+            let art = match kind {
+                RefKind::Item => Some(editor_core::art::ArtKind::Icon),
+                RefKind::Sheet => Some(editor_core::art::ArtKind::Image),
+                RefKind::Character | RefKind::Model => Some(editor_core::art::ArtKind::Model3d),
+                _ => None,
+            };
+            let made = match art {
+                Some(a) => {
+                    (self.art.kind, self.art.id, self.art.description) = (a, id, name.clone());
+                    Ok(())
+                }
+                None => self.ws.make_def(*kind, name, None).map(|id| self.art.set_for(*kind, &id, &self.ws)),
+            };
+            match made {
+                Ok(()) => {
+                    self.new_asset = None;
+                    if self.art.description.trim().is_empty() {
+                        self.art.description = name.clone();
+                    }
+                    self.ws.set_status(format!("Generate art is set up for {name}: describe it and start the job there (it spends Meshy credits)"));
+                    self.show_tab(Tab::Art);
+                }
+                Err(e) => {
+                    if let Some(state) = self.new_asset.as_mut() {
+                        state.error = Some(e);
+                    }
+                }
+            }
+            return;
+        }
         let made = match outcome {
             Some(crate::gallery::Outcome::FromLibrary { kind, name, from }) => Some((kind, self.ws.make_from_library(kind, &from, &name))),
             Some(crate::gallery::Outcome::FromFile { kind, name, file }) => Some((kind, self.ws.make_from_file(kind, &file, &name))),
@@ -2422,7 +2465,7 @@ impl Shell {
                 self.new_asset = None;
                 None
             }
-            Some(crate::gallery::Outcome::Map { .. }) | None => None,
+            Some(crate::gallery::Outcome::Map { .. }) | Some(crate::gallery::Outcome::Meshy { .. }) | None => None,
         };
         if let Some((kind, made)) = made {
             match made {
@@ -2880,13 +2923,11 @@ impl Viewer<'_> {
                         let mut folders: Vec<&str> = if filtering { Vec::new() } else { rows.iter().filter_map(|(id, _)| folder_of(id)).collect() };
                         folders.sort_by_key(|f| f.to_lowercase());
                         folders.dedup();
-                        for folder in &folders {
-                            let inside: Vec<&(String, String)> = rows.iter().filter(|(id, _)| folder_of(id) == Some(*folder)).collect();
-                            egui::CollapsingHeader::new(format!("{folder} ({})", inside.len())).id_salt(("folder", kind.name(), *folder)).default_open(true).show(ui, |ui| {
-                                for (id, name) in inside {
-                                    self.browser_row(ui, *kind, id, name);
-                                }
-                            });
+                        // As a tree (`Village/People` inside `Village`); definitions and folders are
+                        // dragged onto a folder, or onto the kind's head for none.
+                        if !folders.is_empty() {
+                            let filed: Vec<(String, String, String)> = rows.iter().filter_map(|(id, name)| Some((id.clone(), name.clone(), folder_of(id)?.to_string()))).collect();
+                            self.folder_tree(ui, *kind, "", &filed);
                         }
                         let rest: Vec<(String, String)>;
                         let rows = if folders.is_empty() {
@@ -2914,6 +2955,10 @@ impl Viewer<'_> {
                         }
                     });
                     crate::tourpanel::mark(ui, &format!("browser:{}", kind.name()), header.header_response.rect);
+                    // (Dropped on the kind's head: in no folder.)
+                    if *kind != RefKind::Map {
+                        self.folder_drop(ui, &header.header_response, *kind, "");
+                    }
                 }
             });
             // (A group that is folded away stands in for its kinds: a tour points at it.)
@@ -2922,6 +2967,58 @@ impl Viewer<'_> {
                 if !crate::tourpanel::marked_now(ui.ctx(), &name) {
                     crate::tourpanel::mark(ui, &name, group_header.header_response.rect);
                 }
+            }
+        }
+    }
+
+    /// The creator's folders below `parent` ("" = the top) as a tree, each with the folders and
+    /// then the definitions in it (`filed`: id, name, folder). A folder is dragged by its head
+    /// onto another; a definition onto a folder.
+    fn folder_tree(&mut self, ui: &mut egui::Ui, kind: RefKind, parent: &str, filed: &[(String, String, String)]) {
+        let inside = |folder: &str| -> Option<String> {
+            let rest = if parent.is_empty() { Some(folder) } else { folder.strip_prefix(&format!("{parent}/")) }?;
+            Some(rest.split('/').next().unwrap_or(rest).to_string())
+        };
+        let mut here: Vec<String> = filed.iter().filter_map(|(_, _, f)| inside(f)).collect();
+        here.sort_by_key(|f| f.to_lowercase());
+        here.dedup();
+        for name in here {
+            let path = if parent.is_empty() { name.clone() } else { format!("{parent}/{name}") };
+            let count = filed.iter().filter(|(_, _, f)| *f == path || f.starts_with(&format!("{path}/"))).count();
+            let header = egui::CollapsingHeader::new(format!("{name} ({count})")).id_salt(("folder", kind.name(), path.as_str())).default_open(true).show(ui, |ui| {
+                self.folder_tree(ui, kind, &path, filed);
+                for (id, n, _) in filed.iter().filter(|(_, _, f)| *f == path) {
+                    self.browser_row(ui, kind, id, n);
+                }
+            });
+            let head = header.header_response.interact(egui::Sense::click_and_drag());
+            head.dnd_set_drag_payload(FolderDrag(path.clone()));
+            let head = head.on_hover_text(format!("The folder {path}: drag a definition onto it to put it in, or the folder onto another to move it there"));
+            self.folder_drop(ui, &head, kind, &path);
+        }
+    }
+
+    /// A definition or a folder dragged onto `r` (a folder's head, or the kind's for none) is
+    /// put into `folder` there: a step of the history.
+    fn folder_drop(&mut self, ui: &egui::Ui, r: &egui::Response, kind: RefKind, folder: &str) {
+        let def_here = r.dnd_hover_payload::<(RefKind, String)>().is_some_and(|p| p.0 == kind);
+        let folder_here = r.dnd_hover_payload::<FolderDrag>().is_some_and(|f| editor_core::meta::folder_moved(&f.0, folder).is_some());
+        if def_here || folder_here {
+            ui.painter().rect_stroke(r.rect.expand(1.0), 3.0, ui.visuals().selection.stroke, egui::StrokeKind::Outside);
+        }
+        if let Some(p) = r.dnd_release_payload::<(RefKind, String)>().filter(|p| p.0 == kind) {
+            let what = if folder.is_empty() { "out of its folder".to_string() } else { format!("to {folder}") };
+            self.ws.begin(&format!("Move {} {what}", p.1));
+            let to = folder.to_string();
+            self.ws.meta_edit(kind, &p.1, |m| m.folder = to);
+        }
+        if let Some(f) = r.dnd_release_payload::<FolderDrag>() {
+            match self.ws.meta_move_folder(&f.0, folder) {
+                Ok(said) => {
+                    crate::toasts::say(&said);
+                    self.ws.set_status(said);
+                }
+                Err(e) => self.ws.set_status(format!("Not moved: {e}")),
             }
         }
     }
@@ -2978,11 +3075,16 @@ impl Viewer<'_> {
                     r.scroll_to_me(Some(egui::Align::Center));
                     ui.ctx().data_mut(|d| d.remove::<Option<(RefKind, String)>>(egui::Id::unique("browser reveal")));
                 }
-                // What can stand on a map is dragged out of the list onto one.
+                // What can stand on a map is dragged out of the list onto one; every definition
+                // onto a folder of the creator's.
                 let r = if matches!(kind, RefKind::Character | RefKind::Prop | RefKind::Item | RefKind::Structure) {
                     let r = r.interact(egui::Sense::click_and_drag());
                     r.dnd_set_drag_payload((kind, id.to_string()));
-                    r.on_hover_text("Click to open it; drag it onto a map to put it down there")
+                    r.on_hover_text("Click to open it; drag it onto a map to put it down there, or onto a folder")
+                } else if kind != RefKind::Map {
+                    let r = r.interact(egui::Sense::click_and_drag());
+                    r.dnd_set_drag_payload((kind, id.to_string()));
+                    r
                 } else {
                     r
                 };
@@ -3690,8 +3792,9 @@ impl Viewer<'_> {
             if ui.selectable_value(&mut which, 1, label).on_hover_text("What the project check found wrong").clicked() && !checked {
                 self.asks.push(Ask::Run("check.problems".into()));
             }
-            // (The kinds with files of their own: what the clean-up of unused files looks at.)
-            if matches!(kind, RefKind::Sheet | RefKind::Model | RefKind::Sound | RefKind::Material | RefKind::Font) {
+            // (The kinds with files of their own, what the clean-up of unused files looks at, and
+            // what is placed on maps.)
+            if matches!(kind, RefKind::Sheet | RefKind::Model | RefKind::Sound | RefKind::Material | RefKind::Font | RefKind::Item | RefKind::Prop | RefKind::Character) {
                 let label = match &self.marks.unused {
                     Some(_) => format!("unused ({})", all.iter().filter(|(id, _)| self.marks.is_unused(kind, id)).count()),
                     None => "unused…".to_string(),
@@ -3750,10 +3853,42 @@ impl Viewer<'_> {
                 }
             });
         }
+        // The packs they came from (`editor/meta.ron`): one at a time, or all.
+        let pack_of = |id: &str| meta.of(kind, id).and_then(|m| m.origin.as_ref()).map(|o| o.pack.clone());
+        let mut packs: Vec<(String, String, usize)> = Vec::new();
+        for (id, _) in all {
+            if let Some(p) = pack_of(id) {
+                match packs.iter_mut().find(|(x, ..)| *x == p) {
+                    Some(e) => e.2 += 1,
+                    None => {
+                        let title = meta.packs.get(&p).map(|c| c.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| p.clone());
+                        packs.push((p, title, 1));
+                    }
+                }
+            }
+        }
+        packs.sort_by_key(|(_, t, _)| t.to_lowercase());
+        let pid = ui.scope_id().with("pack");
+        let mut pack: String = ui.data_mut(|d| d.get_temp(pid).unwrap_or_default());
+        if !packs.iter().any(|(p, ..)| *p == pack) {
+            pack.clear();
+        }
+        if !packs.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.weak("From pack");
+                for (p, title, n) in &packs {
+                    let r = ui.selectable_label(pack == *p, format!("{title} ({n})")).on_hover_text("Only what came from this pack (the Library tab installs packs)");
+                    if r.clicked() {
+                        pack = if pack == *p { String::new() } else { p.clone() };
+                    }
+                }
+            });
+        }
         let f = filter.trim().to_lowercase();
         let in_category = |id: &str| category.is_empty() || cats.and_then(|c| c.get(id)).is_some_and(|(_, l)| *l == category);
         let tagged = |id: &str| tag.is_empty() || meta.has_tag(kind, id, &tag);
-        let rows: Vec<&(String, String)> = all.iter().filter(|(id, name)| shown(id) && in_category(id) && tagged(id) && (f.is_empty() || id.to_lowercase().contains(&f) || name.to_lowercase().contains(&f))).collect();
+        let from_pack = |id: &str| pack.is_empty() || pack_of(id).as_deref() == Some(pack.as_str());
+        let rows: Vec<&(String, String)> = all.iter().filter(|(id, name)| shown(id) && in_category(id) && tagged(id) && from_pack(id) && (f.is_empty() || id.to_lowercase().contains(&f) || name.to_lowercase().contains(&f))).collect();
         // Several chosen at once (Ctrl+click a card, a row's box): tagged, moved, deleted together.
         let sid = ui.scope_id().with("chosen");
         let mut chosen: std::collections::BTreeSet<String> = ui.data_mut(|d| d.get_temp(sid).unwrap_or_default());
@@ -3762,7 +3897,7 @@ impl Viewer<'_> {
             // (The row is always there: choosing the first doesn't push everything down.)
             ui.horizontal(|ui| {
                 ui.set_min_height(ui.spacing().interact_size.y);
-                ui.weak("Choose several (Ctrl+click a card, a row's box) to tag, move, change or delete them together.");
+                ui.weak("Choose several (Ctrl+click a card, a row's box; Shift+click for all from the one before) to tag, move, change or delete them together.");
             });
         } else {
             ui.horizontal_wrapped(|ui| {
@@ -3835,15 +3970,14 @@ impl Viewer<'_> {
             let ids: Vec<String> = rows.iter().map(|(id, _)| id.clone()).collect();
             open = self.kind_table(ui, kind, &ids, &mut chosen);
         } else if view == 1 {
+            let order: Vec<String> = rows.iter().map(|(id, _)| id.clone()).collect();
             for (id, name) in &rows {
                 ui.horizontal(|ui| {
                     let mut on = chosen.contains(id);
-                    if ui.checkbox(&mut on, "").on_hover_text("Choose it, to tag, move or delete several at once").changed() {
-                        if on {
-                            chosen.insert(id.clone());
-                        } else {
-                            chosen.remove(id);
-                        }
+                    let r = ui.checkbox(&mut on, "").on_hover_text("Choose it, to tag, move or delete several at once (Shift+click: all from the one before)");
+                    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("Choose {id}")));
+                    if r.changed() {
+                        crate::bulkbar::choose(ui, kind, &order, id, on, &mut chosen);
                     }
                     if let (true, Some(rs)) = (pictures, self.rs) {
                         crate::thumbs::boxed(ui, 22.0, || self.thumbs.of(self.ws, rs, kind, id));
@@ -3870,16 +4004,16 @@ impl Viewer<'_> {
                 });
             }
         } else if let Some(rs) = self.rs {
+            let order: Vec<String> = rows.iter().map(|(id, _)| id.clone()).collect();
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
                 for (id, name) in &rows {
                     let mark = marks.color(ui, kind, id);
                     let r = crate::thumbs::card(ui, name, id, chosen.contains(id), mark, || self.thumbs.of(self.ws, rs, kind, id));
-                    // Ctrl+click chooses (several at once); a plain click opens.
-                    if r.clicked() && ui.input(|i| i.modifiers.command) {
-                        if !chosen.remove(id) {
-                            chosen.insert(id.clone());
-                        }
+                    // Ctrl+click chooses (several at once), Shift+click all from the one before; a plain click opens.
+                    if r.clicked() && ui.input(|i| i.modifiers.command || i.modifiers.shift) {
+                        let on = !chosen.contains(id);
+                        crate::bulkbar::choose(ui, kind, &order, id, on, &mut chosen);
                     } else if r.clicked() {
                         open = Some(id.clone());
                     }
@@ -3894,6 +4028,7 @@ impl Viewer<'_> {
             d.insert_temp(cid, category);
             d.insert_temp(wid, which);
             d.insert_temp(tid, tag);
+            d.insert_temp(pid, pack);
             d.insert_temp(sid, chosen);
             d.insert_persisted(lid, view);
         });
@@ -4009,11 +4144,8 @@ impl Viewer<'_> {
                             let r = ui.checkbox(&mut on, "");
                             r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("Choose {id}")));
                             if r.changed() {
-                                if on {
-                                    chosen.insert(id.clone());
-                                } else {
-                                    chosen.remove(id);
-                                }
+                                // (Shift+click: every row from the one before, as the table is sorted.)
+                                crate::bulkbar::choose(ui, kind, &order, id, on, chosen);
                             }
                             ui.allocate_ui_with_layout(egui::vec2(name_width, row_height), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                 ui.set_min_width(name_width);

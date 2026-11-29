@@ -272,6 +272,27 @@ impl Meta {
     }
 }
 
+/// Where a folder goes when `from` is moved into `into` ("" = the top): `Village/People` into
+/// `Old` is `Old/People`. `None` when it can't go there (into itself or a folder inside it).
+pub fn folder_moved(from: &str, into: &str) -> Option<String> {
+    let (from, into) = (tidy_folder(from), tidy_folder(into));
+    if from.is_empty() || into == from || into.starts_with(&format!("{from}/")) {
+        return None;
+    }
+    let last = from.rsplit('/').next().unwrap_or(&from);
+    Some(if into.is_empty() { last.to_string() } else { format!("{into}/{last}") })
+}
+
+/// `folder` with `from` (it or a folder above it) put at `to`: `Village/People/Kids` with
+/// `Village/People` at `Old/People` is `Old/People/Kids`. `None`: not in `from`.
+pub fn folder_renamed(folder: &str, from: &str, to: &str) -> Option<String> {
+    if folder == from {
+        Some(to.to_string())
+    } else {
+        folder.strip_prefix(&format!("{from}/")).map(|rest| format!("{to}/{rest}"))
+    }
+}
+
 impl Workspace {
     fn meta_exists(&self, key: &str) -> bool {
         let Some((kind, id)) = key.split_once(':') else { return false };
@@ -400,6 +421,33 @@ impl Workspace {
         true
     }
 
+    /// Moves the creator's folder `from`, with what is in it and the folders inside it, into
+    /// `into` ("" = the top), for every kind: one step of the history.
+    pub fn meta_move_folder(&mut self, from: &str, into: &str) -> Result<String, String> {
+        let from = tidy_folder(from);
+        let to = folder_moved(&from, into).ok_or_else(|| format!("the folder {from} can't go into {} (itself, or a folder inside it)", if into.is_empty() { "the top" } else { into }))?;
+        if to == from {
+            return Err(format!("{from} is there already"));
+        }
+        let before = self.meta.clone();
+        let mut n = 0;
+        for m in self.meta.assets.values_mut() {
+            if let Some(f) = folder_renamed(&m.folder, &from, &to) {
+                m.folder = f;
+                n += 1;
+            }
+        }
+        if n == 0 {
+            return Err(format!("nothing is in the folder {from}"));
+        }
+        let said = format!("Move the folder {from} to {to}");
+        self.db_hist.record(Extra::Meta(Box::new(before)));
+        self.begin(&said);
+        self.save_meta();
+        self.stale = true;
+        Ok(format!("{said} ({})", crate::words::count_of(n, "thing")))
+    }
+
     /// An asset was renamed: what is noted about it follows (the rename's step undoes both).
     pub(crate) fn meta_renamed(&mut self, kind: RefKind, old: &str, new: &str) {
         if let Some(m) = self.meta.assets.remove(&Meta::key(kind, old)) {
@@ -473,6 +521,39 @@ mod tests {
         assert!(meta.has_tag(RefKind::Map, "village", "ACT 1") && !meta.has_tag(RefKind::Map, "village", "healing"));
         assert_eq!(meta.folders(), ["Shop"]);
         assert_eq!(meta.of_kind(RefKind::Item).map(|(id, _)| id).collect::<Vec<_>>(), ["potion"]);
+    }
+
+    #[test]
+    fn a_folder_moves_into_another_with_what_is_in_it_as_one_step() {
+        assert_eq!(folder_moved("Village/People", "Old").as_deref(), Some("Old/People"));
+        assert_eq!(folder_moved("Village/People", "").as_deref(), Some("People"));
+        assert_eq!(folder_moved("Village", "Village/People"), None, "not into a folder inside it");
+        assert_eq!(folder_renamed("Village/People/Kids", "Village/People", "Old/People").as_deref(), Some("Old/People/Kids"));
+        assert_eq!(folder_renamed("Village/Peoples", "Village/People", "Old/People"), None);
+        let dir = std::env::temp_dir().join(format!("rustpg2d-folders-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        for (name, folder) in [("Bread", "Village/Food"), ("Cake", "Village/Food/Sweet"), ("Rock", "Wild")] {
+            ws.make_def(RefKind::Item, name, None).unwrap();
+            let id = crate::defs::id_from_name(name);
+            ws.meta_edit(RefKind::Item, &id, |m| m.folder = folder.into());
+        }
+        ws.history_frame(None);
+        let steps = ws.timeline.done.len();
+        let said = ws.meta_move_folder("Village/Food", "Wild").unwrap();
+        ws.history_frame(None);
+        assert!(said.starts_with("Move the folder Village/Food to Wild/Food (2 things)"), "{said}");
+        let folder = |ws: &Workspace, id: &str| ws.meta.of(RefKind::Item, id).map(|m| m.folder.clone()).unwrap_or_default();
+        assert_eq!((folder(&ws, "bread"), folder(&ws, "cake"), folder(&ws, "rock")), ("Wild/Food".into(), "Wild/Food/Sweet".into(), "Wild".into()));
+        assert_eq!(ws.timeline.done.len(), steps + 1, "one step");
+        assert!(std::fs::read_to_string(dir.join("editor/meta.ron")).unwrap().contains("Wild/Food/Sweet"), "written at once");
+        assert!(ws.meta_move_folder("Wild", "Wild/Food").is_err());
+        ws.undo().unwrap();
+        ws.history_frame(None);
+        assert_eq!(folder(&ws, "cake"), "Village/Food/Sweet");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

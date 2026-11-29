@@ -1,7 +1,8 @@
 //! *New…* (Ctrl+N): what to make, its name, and what it starts as: blank, a copy of something
 //! there is, an asset of the library (which comes with what it needs: the library's assets
 //! are the templates), or a file: a 3D model, a picture, a sound, typed or dropped on the
-//! window. (From Meshy: part 8 adds it here.)
+//! window, or drawn by Meshy (the Generate art page opens set up for it; nothing is spent until
+//! its job is started there).
 
 use eframe::egui;
 use rustpg2d_engine::refactor::RefKind;
@@ -23,6 +24,8 @@ pub struct NewAsset {
     in_library: Option<(RefKind, Vec<(String, String)>)>,
     /// It starts from a file: where that is, as typed or dropped.
     pub from_file: bool,
+    /// It is drawn by Meshy (Generate art).
+    pub meshy: bool,
     pub file: String,
     /// Why the last *Create* didn't work.
     pub error: Option<String>,
@@ -58,6 +61,9 @@ pub enum Outcome {
     FromFile { kind: RefKind, name: String, file: std::path::PathBuf },
     /// A new map: its name, its size in tiles, the material its ground is filled with ("" = bare).
     Map { name: String, width: u32, height: u32, ground: String },
+    /// Drawn by Meshy: the Generate art page set up for a new one of `kind` called `name` (a
+    /// prop is made first, its 3D model is what is drawn).
+    Meshy { kind: RefKind, name: String },
     Cancel,
 }
 
@@ -133,6 +139,18 @@ fn new_map(ui: &mut egui::Ui, state: &mut NewAsset, lists: &[(RefKind, Vec<(Stri
         }
     });
     outcome
+}
+
+/// What Meshy draws for a new one of `kind`, in words (`None`: Meshy draws none of it).
+pub fn meshy_draws(kind: RefKind) -> Option<&'static str> {
+    match kind {
+        RefKind::Item => Some("its inventory icon"),
+        RefKind::Character => Some("a 3D figure with its animations"),
+        RefKind::Model => Some("a 3D figure with its animations"),
+        RefKind::Sheet => Some("a painted picture"),
+        RefKind::Prop => Some("its 3D model (made blank first)"),
+        _ => None,
+    }
 }
 
 /// The gallery's window. `groups`: the kinds as the Project browser groups them; `lists`: id
@@ -216,7 +234,11 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                 if !takes_files {
                     state.from_file = false;
                 }
-                let mut start = if state.from_file { 3 } else if state.library { 2 } else if state.copy { 1 } else { 0 };
+                let drawn = meshy_draws(kind);
+                if drawn.is_none() {
+                    state.meshy = false;
+                }
+                let mut start = if state.meshy { 4 } else if state.from_file { 3 } else if state.library { 2 } else if state.copy { 1 } else { 0 };
                 let was = start;
                 ui.radio_value(&mut start, 0, "blank");
                 let all: &[(String, String)] = lists.iter().find(|(k, _)| *k == kind).map_or(&[], |(_, l)| l.as_slice());
@@ -233,8 +255,11 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                     })
                     .on_hover_text("The file is copied into the project. Drop a file on the editor's window to start here with it.");
                 }
+                if let Some(what) = drawn {
+                    ui.radio_value(&mut start, 4, format!("drawn by Meshy: {what}")).on_hover_text("The Generate art page opens set up for it, with its name as the description to start from. Nothing is spent until you start the job there (it needs your Meshy key).");
+                }
                 if start != was {
-                    (state.copy, state.library, state.from_file, state.from) = (start == 1, start == 2, start == 3, None);
+                    (state.copy, state.library, state.from_file, state.meshy, state.from) = (start == 1, start == 2, start == 3, start == 4, None);
                     state.filter.clear();
                 }
                 let mut file_fits = false;
@@ -332,11 +357,12 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                     ui.colored_label(ui.visuals().error_fg_color, e);
                 }
                 let named = !state.name.trim().is_empty();
-                let ready = if state.from_file { named && file_fits } else if state.library { state.from.is_some() } else { named && (!state.copy || state.from.is_some()) };
+                let ready = if state.from_file { named && file_fits } else if state.library { state.from.is_some() } else if state.meshy { named } else { named && (!state.copy || state.from.is_some()) };
                 ui.horizontal(|ui| {
                     let create = ui.add_enabled(ready, egui::Button::new("Create")).clicked();
                     if (create || entered) && ready {
                         outcome = Some(match (&state.from, state.library) {
+                            _ if state.meshy => Outcome::Meshy { kind, name: state.name.trim().to_string() },
                             _ if state.from_file => Outcome::FromFile { kind, name: state.name.trim().to_string(), file: std::path::PathBuf::from(state.file.trim()) },
                             (Some(from), true) => Outcome::FromLibrary { kind, name: state.name.trim().to_string(), from: from.clone() },
                             _ => Outcome::Create { kind, name: state.name.trim().to_string(), from: state.from.clone().filter(|_| state.copy) },
@@ -371,6 +397,38 @@ mod ui_tests {
     struct G {
         state: NewAsset,
         asked: Vec<(String, u32, u32, String)>,
+    }
+
+    #[test]
+    fn a_new_one_drawn_by_meshy_opens_generate_art_without_starting_anything() {
+        let lists = vec![(RefKind::Item, vec![("sword".to_string(), "Sword".to_string())])];
+        struct M {
+            state: NewAsset,
+            asked: Vec<(RefKind, String)>,
+        }
+        let mut h = Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_ui_state(
+            move |ui, m: &mut M| {
+                let library = |_: RefKind| Vec::new();
+                if let Some(Outcome::Meshy { kind, name }) = show(ui.ctx(), &mut m.state, &[("Items", &[RefKind::Item, RefKind::Recipe])], &lists, &library, None, &mut |_, _| None) {
+                    m.asked.push((kind, name));
+                }
+            },
+            M { state: NewAsset::of(Some(RefKind::Recipe)), asked: Vec::new() },
+        );
+        h.run();
+        // A recipe is nothing Meshy draws: not offered.
+        assert!(h.query_all_by_label_contains("drawn by Meshy").next().is_none());
+        h.get_by_label("Item").click();
+        h.run();
+        h.get_by_label("drawn by Meshy: its inventory icon").click();
+        h.run();
+        let name = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Name");
+        name.focus();
+        name.type_text("Moon Lantern");
+        h.run();
+        h.get_by_label("Create").click();
+        h.run();
+        assert_eq!(h.state().asked, [(RefKind::Item, "Moon Lantern".to_string())]);
     }
 
     #[test]

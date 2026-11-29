@@ -22,6 +22,7 @@ pub mod events;
 pub mod export;
 pub mod exportjob;
 pub mod manual;
+pub mod mapcmds;
 pub mod mapedit;
 pub mod mapops;
 pub mod mcp;

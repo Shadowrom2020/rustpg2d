@@ -222,6 +222,89 @@ impl Workspace {
         Ok(())
     }
 
+    /// *Mirror*: every left joint's move (a name with `_L`, `.L`, `Left`, `_l`…) given to the right
+    /// joint of the same name, across turned the other way; a right joint whose left one isn't
+    /// moved is put back. One step; how many joints it changed.
+    pub fn model_joints_mirror(&mut self, id: &str) -> Result<usize, String> {
+        let def = self.project.db.model(id).ok_or_else(|| format!("there is no model \"{id}\""))?;
+        let Some(rig) = def.rig.clone() else { return Err(format!("{id} has no rig template: its joints are its own")) };
+        let mut names = self.rig_joints(id);
+        for j in &rig.joints {
+            if !names.contains(&j.joint) {
+                names.push(j.joint.clone());
+            }
+        }
+        let pairs: Vec<(String, String)> = names.iter().filter_map(|l| right_of(l).filter(|r| names.contains(r)).map(|r| (l.clone(), r))).collect();
+        if pairs.is_empty() {
+            return Err(format!("the rig template {} has no joints named left and right", rig.template));
+        }
+        let name = def.label().to_string();
+        let mut joints = rig.joints.clone();
+        let mut n = 0;
+        for (l, r) in &pairs {
+            let want = joints.iter().find(|j| j.joint == *l).map(|j| [-j.offset[0], j.offset[1], j.offset[2]]);
+            let have = joints.iter().find(|j| j.joint == *r).map(|j| j.offset);
+            if want == have {
+                continue;
+            }
+            n += 1;
+            joints.retain(|j| j.joint != *r);
+            if let Some(o) = want {
+                joints.push(rustpg2d_engine::defs::JointNudge { joint: r.clone(), offset: o });
+            }
+        }
+        self.change_model(id, &format!("{name}: the left joints mirrored to the right"), |d, _| {
+            if let Some(rig) = &mut d.rig {
+                rig.joints = joints;
+            }
+        })?;
+        Ok(n)
+    }
+
+    /// Where in the clip of animation `anim` of model `id` the blow lands (0..1; `None` = the
+    /// usual [`rustpg2d_engine::defs::DEFAULT_HIT`]). One step.
+    pub fn model_hit(&mut self, id: &str, anim: &str, hit: Option<f32>) -> Result<(), String> {
+        let def = self.project.db.model(id).ok_or_else(|| format!("there is no model \"{id}\""))?;
+        if def.clip_of(anim).is_none() {
+            return Err(format!("{id} plays no clip for {anim}"));
+        }
+        let hit = hit.map(|h| (h * 100.0).round().clamp(5.0, 95.0) / 100.0);
+        let label = format!("{}: where the blow of {anim} lands", def.label());
+        self.change_model(id, &label, |d, _| {
+            if let Some(c) = d.clips.iter_mut().find(|c| c.anim == anim) {
+                c.hit = hit;
+            }
+        })?;
+        Ok(())
+    }
+
+    /// The texture colour `color` of model `id` made part of colour feature `feature` (a new one
+    /// when it has none of that name), taken out of any other; `None` = out of every feature (a
+    /// feature left without colours goes). One step.
+    pub fn model_feature_color(&mut self, id: &str, color: [u8; 3], feature: Option<&str>) -> Result<String, String> {
+        let def = self.project.db.model(id).ok_or_else(|| format!("there is no model \"{id}\""))?;
+        let feature = feature.map(|f| f.trim().to_lowercase().replace(' ', "_")).filter(|f| !f.is_empty());
+        let hex = format!("#{:02x}{:02x}{:02x}", color[0], color[1], color[2]);
+        let label = match &feature {
+            Some(f) => format!("{}: {hex} is part of {f}", def.label()),
+            None => format!("{}: {hex} is no colour feature's", def.label()),
+        };
+        let said = label.clone();
+        self.change_model(id, &label, |d, _| {
+            for f in &mut d.features {
+                f.shades.retain(|s| *s != color);
+            }
+            if let Some(name) = &feature {
+                match d.features.iter_mut().find(|f| f.name == *name) {
+                    Some(f) => f.shades.push(color),
+                    None => d.features.push(rustpg2d_engine::defs::ColorFeature { name: name.clone(), shades: vec![color], colors: Vec::new(), default: None }),
+                }
+            }
+            d.features.retain(|f| !f.shades.is_empty());
+        })?;
+        Ok(said)
+    }
+
     /// Every joint of model `id`'s rig template where the fit puts it. One step.
     pub fn model_joints_reset(&mut self, id: &str) -> Result<(), String> {
         let name = self.project.db.model(id).map_or(id.to_string(), |m| m.label().to_string());
@@ -232,6 +315,25 @@ impl Workspace {
         })?;
         Ok(())
     }
+}
+
+/// The right joint's name of a left joint (`Arm_L` -> `Arm_R`, `LeftLeg` -> `RightLeg`,
+/// `hand.l` -> `hand.r`); `None` for one that isn't on the left.
+pub fn right_of(joint: &str) -> Option<String> {
+    for (l, r) in [("_L", "_R"), (".L", ".R"), ("_l", "_r"), (".l", ".r")] {
+        if let Some(stem) = joint.strip_suffix(l) {
+            return Some(format!("{stem}{r}"));
+        }
+    }
+    for (l, r) in [("Left", "Right"), ("left", "right"), ("L_", "R_")] {
+        if let Some(rest) = joint.strip_prefix(l) {
+            return Some(format!("{r}{rest}"));
+        }
+        if joint.contains(l) {
+            return Some(joint.replacen(l, r, 1));
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -388,6 +490,40 @@ mod tests {
         ws.history_frame(None);
         assert!(rig(&ws).joints.is_empty());
         assert_eq!(ws.timeline.done.len(), steps + 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn left_joints_are_mirrored_the_blow_placed_and_a_colour_made_a_feature() {
+        assert_eq!((right_of("FrontPaw_L").as_deref(), right_of("LeftArm").as_deref(), right_of("hand.l").as_deref(), right_of("Head")), (Some("FrontPaw_R"), Some("RightArm"), Some("hand.r"), None));
+        let (mut ws, dir) = scratch("mirror", &["dog", "rig_quadruped", "hero"]);
+        ws.history_frame(None);
+        let offset = |ws: &Workspace, joint: &str| ws.project.db.model("dog").unwrap().rig.as_ref().unwrap().joints.iter().find(|j| j.joint == joint).map(|j| j.offset);
+        let left = ws.rig_joints("dog").into_iter().find(|j| j.ends_with("_L")).expect("a left joint");
+        let right = right_of(&left).unwrap();
+        ws.model_joint("dog", &left, Some([0.1, 0.05, -0.02])).unwrap();
+        ws.history_frame(None);
+        let n = ws.model_joints_mirror("dog").unwrap();
+        ws.history_frame(None);
+        assert!(n >= 1);
+        assert_eq!(offset(&ws, &right), Some([-0.1, 0.05, -0.02]));
+        assert_eq!(ws.timeline.done.last().unwrap().label, "Dog: the left joints mirrored to the right");
+        ws.undo();
+        assert_ne!(offset(&ws, &right), Some([-0.1, 0.05, -0.02]));
+        // The hero's blow lands later; put back to the usual.
+        ws.model_hit("hero", "attack", Some(0.613)).unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.project.db.model("hero").unwrap().clip_of("attack").unwrap().hit, Some(0.61));
+        ws.model_hit("hero", "attack", None).unwrap();
+        assert_eq!(ws.project.db.model("hero").unwrap().clip_of("attack").unwrap().hit, None);
+        assert!(ws.model_hit("hero", "juggle", Some(0.5)).is_err());
+        // A colour of the hero made a feature of its own, then taken out of it again: the feature goes.
+        let c = [12, 34, 56];
+        assert_eq!(ws.model_feature_color("hero", c, Some("Belt buckle")).unwrap(), "Human: #0c2238 is part of belt_buckle");
+        let f = |ws: &Workspace| ws.project.db.model("hero").unwrap().features.iter().find(|f| f.name == "belt_buckle").map(|f| f.shades.clone());
+        assert_eq!(f(&ws), Some(vec![c]));
+        ws.model_feature_color("hero", c, None).unwrap();
+        assert_eq!(f(&ws), None);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

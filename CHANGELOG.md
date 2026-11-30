@@ -5,6 +5,24 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
+### Game
+- **Two weapons: a light weapon in the left hand.** A light melee weapon (a dagger, a shortsword, a
+  handaxe…) goes into the *Left hand* slot: dragged there in the character window, or with Shift
+  and Enter / U / a double-click / a right-click (*Hold in the left hand*; gamepad LT + A). A
+  longsword or a hand crossbow is refused with the reason, a two-handed weapon and the left hand's
+  weapon put each other away, a shield and a second weapon take each other's place. The same for
+  companions in their window and for characters by their definition's equipment (the character
+  workshop offers light weapons for the left hand), so an enemy can fight with two daggers.
+- The fight's **off-hand attack** as the SRD has it: a bonus action after the Attack action with
+  two light weapons, no ability modifier on its damage unless negative (the fighting style
+  *Two-Weapon Fighting* adds it), the left hand's weapon's own +N, a thrown light weapon thrown
+  instead (picked up again into the left hand). Characters the AI plays use it. The left hand's
+  weapon gives no armor class; *Dueling* now needs the other hand free of weapons for party
+  members too.
+- The figure holds a weapon in each hand; out of fights the second one hangs at the right hip.
+  Autoplay: `turn offhand NAME [strike|throw]`, `turn specs` lists the bonus attacks (`:offhand`),
+  `held=` shows `@hipL` for the sheathed second weapon.
+
 ### Art
 - **Windows put on walls:** the starter library's *Window*, *Leaded window*, *Stained-glass window*
   and *Shuttered window* (each also *on a west wall*) are 3D props that lie on a wall piece's face,

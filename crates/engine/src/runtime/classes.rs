@@ -349,7 +349,9 @@ impl Game {
         if ranged && t.styles.contains(&FightingStyle::Archery) {
             bonus += 2;
         }
-        let dmg = ability + magic + t.bonus(crate::classes::BonusTo::Damage) + if !ranged && !unarmed && t.styles.contains(&FightingStyle::Dueling) { 2 } else { 0 };
+        // (Dueling: no weapon in the other hand.)
+        let dueling = !ranged && !unarmed && t.styles.contains(&FightingStyle::Dueling) && crate::hands::offhand_weapon(&self.project.db, &e.equipment).is_none();
+        let dmg = ability + magic + t.bonus(crate::classes::BonusTo::Damage) + if dueling { 2 } else { 0 };
         let dice = if dmg == 0 { dice } else { format!("{dice}{dmg:+}") };
         let (range_ft, long_ft) = w.as_ref().and_then(|w| w.ranged.as_ref()).map_or((0, 0), |r| ((r.range.round() as u32) * 5, (if r.long_range > 0.0 { r.long_range } else { r.range * 2.0 }).round() as u32 * 5));
         let reach_ft = if ranged { 0 } else { w.as_ref().map_or(5, |w| w.reach_tiles().max(1) as u32 * 5) };

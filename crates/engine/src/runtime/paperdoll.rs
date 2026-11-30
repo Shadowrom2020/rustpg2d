@@ -199,8 +199,19 @@ impl Game {
             let held = crate::hands::in_hands(&self.project.db, &gear.equipment(), &gear.carrying, None);
             // (Out of combat a one-handed weapon hangs at the hip: `@hip`.)
             let action = matches!(pose.1, Anim::Strike(_) | Anim::Windup(_) | Anim::Swing(_) | Anim::Block(_) | Anim::Attack(_));
-            let hip = if action { None } else { crate::render::model::sheathed(&self.project.db, gear, "idle") };
-            let mut out: Vec<String> = held.into_iter().map(|h| if Some(h.id.as_str()) == hip { format!("{who}:{}@hip", h.id) } else { format!("{who}:{}@{}", h.id, &format!("{:?}", h.hand)[..1]) }).collect();
+            // (A second weapon, the left hand's, at the other hip: `@hipL`.)
+            let db = &self.project.db;
+            let hips = if action { [None, None] } else { [crate::render::model::sheathed(db, gear, "idle"), crate::render::model::sheathed_offhand(db, gear, "idle")] };
+            let mut out: Vec<String> = held
+                .into_iter()
+                .map(|h| {
+                    let left = h.hand == crate::hands::Hand::Left;
+                    match hips[usize::from(left)] {
+                        Some(id) if id == h.id => format!("{who}:{}@hip{}", h.id, if left { "L" } else { "" }),
+                        _ => format!("{who}:{}@{}", h.id, &format!("{:?}", h.hand)[..1]),
+                    }
+                })
+                .collect();
             out.extend(gear.back.as_ref().map(|b| format!("{who}:{b}@back")));
             out
         };

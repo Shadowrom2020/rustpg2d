@@ -90,8 +90,12 @@ round ([Time of day](#time-of-day)).
   stowing a weapon (or putting on a ring, a cloak…) in a fight is free once a turn, a second change
   takes the action; a shield takes the action, and body armor, clothing and helmets can't be changed
   in a fight. The **bonus action**
-  is the off-hand attack: a weapon in the left hand attacks after the Attack action, without the
-  ability modifier on its damage; both weapons must be *light* (two-weapon fighting).
+  is the off-hand attack (two-weapon fighting): with a light weapon in each hand, the left hand's
+  attacks after the Attack action, without the ability modifier on its damage (a negative one
+  counts; the fighting style *Two-Weapon Fighting* adds it). Both weapons must be *light* (the
+  action bar says so when they aren't); a thrown one (a dagger, a handaxe) may be thrown instead of
+  striking, and lands like any thrown weapon (picked up again, it goes back into the left hand).
+  Characters the AI plays use it too when they hold two light weapons.
 - **Attacks** roll d20 + the ability modifier (STR for melee, DEX for ranged; a *finesse* weapon
   the better of both) + the proficiency bonus (only with a weapon the attacker is proficient with,
   see [Equipment and money](#equipment-and-money)) against the target's **armor class**. A natural 20 always hits and is a **critical hit**
@@ -777,7 +781,7 @@ Items](05-database.md#items)).
   |---|---|
   | Finesse | The better of STR and DEX for the attack and damage; Sneak Attack works with it (and with ranged weapons). |
   | Versatile | With the left hand free it rolls its two-handed dice (a longsword 1d10 instead of 1d8). |
-  | Light | Two light weapons, one in each hand, make the off-hand attack. |
+  | Light | Two light weapons, one in each hand, make the off-hand attack; only a light melee weapon goes into the left hand. |
   | Heavy | Small heroes (halflings, gnomes) attack with disadvantage. |
   | Two-handed | Nothing can be held in the left hand (a lance too: there are no mounts). |
   | Reach | Reaches 10 ft (two tiles). |
@@ -920,6 +924,19 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   armor, right hand and tool on the left, as the figure faces you; backpack, clothing and left hand
   on the right; a two-handed weapon shows faded in the left hand too), and live stats below. A
   selected or hovered slot's item is described in the line at the bottom.
+- **Two weapons**: a light melee weapon (a dagger, a shortsword, a handaxe, a scimitar…) also goes
+  into the *Left hand* slot: drag it there, or select it and hold Shift with Enter / E, U, a
+  double-click or a right-click (*Hold in the left hand*; gamepad: LT with A). Any other weapon
+  is refused with the reason (*The left hand takes only a light melee weapon*, *The Greataxe needs
+  both hands*); a two-handed weapon puts away what the left hand holds and the other way round, and
+  a shield and a second weapon take each other's place (they share the slot). The left hand's
+  weapon gives no armor class (unarmored defense still works with it), a magic one's +N counts for
+  its own attacks, and *Dueling* needs the other hand free of weapons. The figure holds one in each
+  hand; out of fights both hang at the hips, the second at the right one. Companions take a second
+  weapon the same way in their window (drag it onto *Left hand*, or Shift with Enter), characters
+  by their definition's *Equipment* (*Left hand*: the character workshop offers light weapons
+  there), so an enemy can fight with two daggers. In the example the Outfitter, the character
+  creator's starter store, sells daggers and shortswords.
 - **Backpacks** go into the *Backpack* slot and show on the character's back; while worn the
   inventory has the backpack's extra slots (*Extra inventory slots* on the item). Taking one off, or
   changing it for a smaller one, moves what lies in the slots that go away into free slots; when

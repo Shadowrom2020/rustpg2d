@@ -219,6 +219,8 @@
         "Character": "Персонаж",
         "Container": "Хранилище",
         "Double-click / {key:confirm}: use · Drag to slots · {key:drop}: drop ({key:run}+{key:drop}: one) · {key:take_all}: attune · {key:next_tab}: next tab · {key:cancel}: close": "Двойной щелчок / {key:confirm}: использовать или надеть · Перетащите в ячейки · {key:drop} / перетащить наружу: выбросить ({key:run}+{key:drop}: один) · {key:take_all}: настроиться · {key:next_tab}: следующая вкладка · {key:cancel}: закрыть",
+        "Double-click / {key:confirm}: right hand · {key:run}+{key:confirm}: hold in the left hand · Drag to slots · {key:drop}: drop · {key:cancel}: close": "Двойной щелчок / {key:confirm}: правая рука · {key:run}+{key:confirm}: взять в левую руку · Перетащите в ячейки · {key:drop}: выбросить · {key:cancel}: закрыть",
+        "The left hand takes only a light melee weapon": "В левую руку берётся только лёгкое оружие ближнего боя",
         "Click: take/store stack · Right-click: one · Drag: move · {key:take_all}: take all · {key:cancel}: close": "Щелчок: взять/положить стопку · Правая кнопка: один · Перетащить: переместить · {key:take_all}: забрать всё · {key:cancel}: закрыть",
         "It's locked.": "Заперто.",
         "{} is already equipped": "{} уже надето",

@@ -1,6 +1,8 @@
 # Monthly dependency updates as pull requests into master (allowed by the branch policy as
-# dependabot/*). Minor and patch updates come grouped in one pull request per ecosystem; egui's
-# crates come in a pull request of their own.
+# dependabot/*). Minor and patch updates come grouped in one pull request per ecosystem (the
+# routine ones: a lock file change that should just pass); egui's crates, the crates gfx is built
+# on (when they break) and wasm-bindgen's come in pull requests of their own; any other major
+# version comes alone, as Dependabot does without a group.
 version: 2
 updates:
   - package-ecosystem: cargo
@@ -15,6 +17,18 @@ updates:
       # that matches it.)
       egui:
         patterns: ["egui", "egui*", "eframe", "epaint*", "emath", "ecolor"]
+      # The crates crates/gfx is built on (glam, fontdue and quad-rand it took over from
+      # macroquad, the pictures and the mixer): their types and functions are gfx's own API, so a
+      # new major or 0.x minor version means porting gfx (glam 0.34 removed the projection
+      # constructors gfx used). Those come as one pull request of their own, expected to need
+      # work, and never hold up the routine group below; their patches stay routine.
+      gfx-platform:
+        patterns: ["glam", "fontdue", "quad-rand", "image", "kira"]
+        update-types: [major, minor]
+      # wasm-bindgen's crates must stay the version xtask's wasm-bindgen-cli-support is pinned to
+      # (a test): they move together.
+      wasm-bindgen:
+        patterns: ["wasm-bindgen*", "js-sys", "web-sys"]
       cargo-minor:
         update-types: [minor, patch]
     ignore:

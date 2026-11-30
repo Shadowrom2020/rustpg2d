@@ -5941,6 +5941,7 @@
   },
   "models/open_book.glb": {
    "colors": 4,
+   "gear": true,
    "sha256": "fef6df51cda59edf806e55db4caf842cf4ef2d2919d6e20ebf152ca4d8071f36",
    "triangles": 136,
    "vertices": 240
@@ -6233,5 +6234,5 @@
   "smooth.py",
   "rig/human.glb"
  ],
- "sources": "70f4225ac12a678a674427dd8ee287963cc0cb3f1f5a6ca30d6890940f93ae46"
+ "sources": "12dcd81c221ff936bbcddf3dd5f7fbf82f8e4ccfb7ece2828d51d8a428e65fae"
 }

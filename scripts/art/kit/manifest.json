@@ -18,6 +18,7 @@
   },
   "models/axe.glb": {
    "colors": 5,
+   "gear": true,
    "sha256": "d265db652e60daeaadf791d38065cc422ee62648a4b440305c75689fb8ec26ec",
    "triangles": 148,
    "vertices": 276
@@ -32,18 +33,21 @@
   },
   "models/backpack_big.glb": {
    "colors": 4,
+   "gear": true,
    "sha256": "e5391f9eab1627a63665046214109a1acff7dd7138e75641b8107111260d2757",
    "triangles": 218,
    "vertices": 422
   },
   "models/backpack_magic.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "36d73025371bd560dfd7aea916590478d41841031301ddda9b098ba227c284c5",
    "triangles": 106,
    "vertices": 198
   },
   "models/backpack_small.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "950be951de3fc54893b6cc739d7b0ebac3fb52d216ad09d733e36b26f227ab65",
    "triangles": 90,
    "vertices": 166
@@ -90,18 +94,21 @@
   },
   "models/book.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "38eb55a9d04d73d2c33987bea9fdf73d9a3b0f4831405836d454a63e9a76330e",
    "triangles": 92,
    "vertices": 164
   },
   "models/bow.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "5ca2e0c9ce0f076997871ece9848fc101d18e90b915b0682ea686f32f614f43c",
    "triangles": 284,
    "vertices": 554
   },
   "models/broom.glb": {
    "colors": 4,
+   "gear": true,
    "sha256": "10a08d3069084f0bb01374f07c92ee8cdc02ffe3fe39beb241a8c5b22e3919c4",
    "triangles": 404,
    "vertices": 648
@@ -164,12 +171,14 @@
   },
   "models/crossbow.glb": {
    "colors": 5,
+   "gear": true,
    "sha256": "e1549b432ebee30dec68f9726a26a97a5b1b95310283f3b7e320373e48691e23",
    "triangles": 240,
    "vertices": 468
   },
   "models/crude_bow.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "b2f452222297ff5cb12fb0d40f6003d1e446a6b7f0f0ac06b0bfc120b6786afb",
    "triangles": 236,
    "vertices": 458
@@ -289,6 +298,7 @@
   },
   "models/fine_iron_sword.glb": {
    "colors": 4,
+   "gear": true,
    "sha256": "26a2686079a88bec8fd1775be0299c20ca85060f1771daf9a168008bf6af7e27",
    "triangles": 82,
    "vertices": 160
@@ -303,6 +313,7 @@
   },
   "models/fishing_rod.glb": {
    "colors": 5,
+   "gear": true,
    "sha256": "3c16015b71a9c2fc104145a8aa4b2aab7625ca9976c23832ec0ace501744ef5e",
    "triangles": 58,
    "vertices": 114
@@ -392,6 +403,7 @@
   },
   "models/hammer.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "41f98795a6fabafb8005c7288202f39962207eff78cbb9628ebc9bbf4f9f2e05",
    "triangles": 60,
    "vertices": 112
@@ -412,6 +424,7 @@
   },
   "models/hoe.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "ecc576a04c9dc2f498588418d38c487ae98a0b46a9f7402b47f9715b51623ff9",
    "triangles": 58,
    "vertices": 112
@@ -433,9 +446,4483 @@
   },
   "models/iron_sword.glb": {
    "colors": 4,
+   "gear": true,
    "sha256": "9faf046ae32ae8096857fa49c26aa0cdb17d0a440c8d0265a502f7b52c70fad1",
    "triangles": 72,
    "vertices": 136
+  },
+  "models/item_abacus.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "08f584adabdd10ca38cdf89dbda6fec484cb2a73693fffa7b4788fd0a3e74ff6",
+   "triangles": 114,
+   "vertices": 218
+  },
+  "models/item_alms_box.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "d49e8f1228608fe4b7f77229b02671cf91508de81106de398e58f8732a038418",
+   "triangles": 64,
+   "vertices": 120
+  },
+  "models/item_amulet.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "41a8127afe9dac1363f2e6dd7ff53ba1a63a36130a5101e427eed7c7ec95f891",
+   "triangles": 152,
+   "vertices": 288
+  },
+  "models/item_amulet_health.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "a8c4f296e1d42207ebdf62d14ccb13144571b046e628c8b3cf3f604faa795c5c",
+   "triangles": 168,
+   "vertices": 324
+  },
+  "models/item_amulet_planes.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "8a8c008298bd8aad078f5e9b600f35825b21695184b67d09801f92e6bc9e9b9d",
+   "triangles": 172,
+   "vertices": 332
+  },
+  "models/item_amulet_proof_detection.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "871d9553c002d2c7cb3cf193832f878a0400ef635538e6e8a9a2d78dcc9c5ee1",
+   "triangles": 152,
+   "vertices": 288
+  },
+  "models/item_animal_feed.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "90e4e0b5479fa1ffc69db15aff08fa63a5e8bfda916c9a7064f977ad8917e5c4",
+   "triangles": 528,
+   "vertices": 940
+  },
+  "models/item_apparatus_crab.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "271d84e724f7784d9b6b87da4baac15f7ccb6c760debffb47350ec271dc68f2a",
+   "triangles": 534,
+   "vertices": 1022
+  },
+  "models/item_apple.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "5b80310f538ff497f38b7e8cf5e25e4a2ae55293ecee7c68dd1be14bf4e08a94",
+   "triangles": 360,
+   "vertices": 689
+  },
+  "models/item_apple_pie.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "dfb265fc24064117bec7e250206c3d249fec58baea51996eed5f98d0bacf6c8f",
+   "triangles": 242,
+   "vertices": 462
+  },
+  "models/item_armour_adamantine.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "81784ff5bf891ad2bce843036a3af6fdc96a128d10002612b23f87510da4f759",
+   "triangles": 66,
+   "vertices": 128
+  },
+  "models/item_armour_breastplate.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "34aa3d87338135fe57f367b0f956d8622580488afa9ec49f5c396313812a4521",
+   "triangles": 42,
+   "vertices": 80
+  },
+  "models/item_armour_chain_mail.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "8bd01cc7136f7c8131383c52c59b2bffe7ef635442d294789f93d8b7bed67fd0",
+   "triangles": 386,
+   "vertices": 504
+  },
+  "models/item_armour_chain_shirt.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "f471ac30bf98005981449a61c6bcf6d3325d9d8fa4c6b5d19bdf0aa321851706",
+   "triangles": 362,
+   "vertices": 456
+  },
+  "models/item_armour_demon.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "4b8d6b4356f2d095bfb1f1edb96f0b90a2ca58b0d7841445eba319def8626686",
+   "triangles": 66,
+   "vertices": 128
+  },
+  "models/item_armour_dragon_black.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "a2fc98406e83608394873aed4dd175ed9a10f997be5874d6fafedf558f47c0cd",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_dragon_blue.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "9e06228516c7daed9645d92539281fd28f2f8b47f9164321cf27522c0438caa8",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_dragon_brass.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "4221363d7aaceef315f2bdd4079661f343963f0ddc391e3a50091c2ed4c45e69",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_dragon_bronze.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "4c70800d42757f793cb4581a30c1abef3201af562475706aebdaebaed6e8b1ee",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_dragon_copper.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "4548d698e813cccee9efa438e40a2b613e413c54e129a42f0a2949cfe6325ba3",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_dragon_gold.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "3fe62ad3b66ad64170cef20796b1e489d3335f21478e0fc2466dea87ebb0d30c",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_dragon_green.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "af834ac41f212d06978a0c9899f20cee866d6a5d5743ccd540216da5825e4b96",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_dragon_red.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "f64720c0ebe439c08e9d1d50a1b09882790bfdd4517a13337b8ba9da58aaa69d",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_dragon_silver.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "0cfbd81ab7108c27f4a2af8c0d19cb70baf53b9015103ceef9c065690393c574",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_dragon_white.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "31a72921fb551478163f10782b66e70d418eb1f52c4ef4019e1db5d3bcc9a31f",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_dwarven_plate.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "b56b200407b62026633ad4d55131356d7107c8a8b650b30969a843d39bb643d2",
+   "triangles": 66,
+   "vertices": 124
+  },
+  "models/item_armour_elven_chain.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "9484e284ccf446920a293dccc83dc986f137c3c99c5903600c802fa18958bd54",
+   "triangles": 362,
+   "vertices": 456
+  },
+  "models/item_armour_etherealness.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "7b187d4fa8bb6e5964ae89574bb27d3e10d04ae52c840329ffdf38cbc70342ce",
+   "triangles": 66,
+   "vertices": 128
+  },
+  "models/item_armour_glamoured_studded.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "ea070d26c38dc3f5a27b9c4d18be5e230b8ccd098c673d69ebe832d5dc116e6d",
+   "triangles": 134,
+   "vertices": 256
+  },
+  "models/item_armour_half_plate.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "472d29f73f2f76fb58c083b7118c77e2b698b0da78e965deb4c31b41f1d03092",
+   "triangles": 66,
+   "vertices": 128
+  },
+  "models/item_armour_hide.glb": {
+   "colors": 7,
+   "gear": true,
+   "sha256": "49a71d76a2959fe25f4262249d05c8f02b4659f9f9fca8a5dd37c3f6ce2ab348",
+   "triangles": 362,
+   "vertices": 588
+  },
+  "models/item_armour_invulnerability.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "059a1d764fe934d973ae8320fe8caf6eaa651ee5cb0c007e158cbc879a921ca1",
+   "triangles": 66,
+   "vertices": 124
+  },
+  "models/item_armour_leather.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "09cf30718b978ff8626804902b1e4f12ae24d5cefd340a428872b7f1c09f21b8",
+   "triangles": 30,
+   "vertices": 56
+  },
+  "models/item_armour_mithral.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "3c1b2963a6299bd5d9d05dc3883773960548d9808635fd0b39a1207b552d7207",
+   "triangles": 362,
+   "vertices": 456
+  },
+  "models/item_armour_padded.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "429a2f3b4b06f4ad4d909792e92d60654c531ced6757b5dcb015dbac96642ec2",
+   "triangles": 102,
+   "vertices": 200
+  },
+  "models/item_armour_plate.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "6bdd44d7ccd6349660cfeb921fea3972a6d03843afff455e96d0c4a96ec66248",
+   "triangles": 66,
+   "vertices": 128
+  },
+  "models/item_armour_resistance.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "69d4f511e438a2f647cff056259b1becd52e350cd71ea05350ec4c0c00171fa7",
+   "triangles": 386,
+   "vertices": 500
+  },
+  "models/item_armour_ring_mail.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "15001ad6938dae55b8af36ca366b8f6e0350a93041508615e4f69b927e8822d6",
+   "triangles": 186,
+   "vertices": 356
+  },
+  "models/item_armour_scale.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "e56807806d6c783774bab69dd264a203ecb2b473e6ce4eee32ab585b05c8aef3",
+   "triangles": 136,
+   "vertices": 260
+  },
+  "models/item_armour_splint.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "ad4edabdf459076cd689e609021fcd95ddb1fe4806d35c99a38eaad030ba192a",
+   "triangles": 82,
+   "vertices": 160
+  },
+  "models/item_armour_studded.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "e6650e062342599f5d0dae1a976920efe62244ffc45fe535fd2e55355b68319d",
+   "triangles": 134,
+   "vertices": 256
+  },
+  "models/item_armour_vulnerability.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "fa1ac9956dc795e329e5ecdc138ca72781c1156c70f15a7a0c42b8e4ca5a1e26",
+   "triangles": 66,
+   "vertices": 128
+  },
+  "models/item_arrows.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "3c7a77c349de63f2b1b156f382c60e89280797486c9a9678fde055b75fe5df7d",
+   "triangles": 224,
+   "vertices": 440
+  },
+  "models/item_arrows_plus_1.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "3fbeec708f5bdb5393cb363718390cd517989800ad47424c636f48c4b5428845",
+   "triangles": 224,
+   "vertices": 440
+  },
+  "models/item_arrows_silvered.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "ce0038c8866d24e9826fdd39f8108ec09cace358e6a215c7fcf6756b863e89bc",
+   "triangles": 224,
+   "vertices": 440
+  },
+  "models/item_arrows_slaying.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "33acfe952eb27a640328daed1b661552d7a1d3d8707b521bb1c4133685fdb1e4",
+   "triangles": 224,
+   "vertices": 440
+  },
+  "models/item_bag_ball_bearings.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "6c74b232178fbab96c7a31a46b00e23793e213bb38d08562cf999bf76b8dcacc",
+   "triangles": 272,
+   "vertices": 480
+  },
+  "models/item_bag_of_beans.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "39c133d5556f2e1984b8b5659d86273a80b9c1970b9f7c7d3eb6bd64d22643e4",
+   "triangles": 272,
+   "vertices": 492
+  },
+  "models/item_bag_of_devouring.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "e84c96ff7a69ff1d642981668cdde3031d4d22c1a36b85f4cfe2db3ddb9ec07e",
+   "triangles": 510,
+   "vertices": 903
+  },
+  "models/item_bag_of_holding.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "ce5d52262406f0137e25d71849dd9ec26d98a4c52106705ae8bc6b1c33cef410",
+   "triangles": 590,
+   "vertices": 1062
+  },
+  "models/item_bag_of_tricks_gray.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "9da09483124200389f0a4ed968832b8feaddbb4e6f9274bb87c83c9663cd75b1",
+   "triangles": 378,
+   "vertices": 652
+  },
+  "models/item_bag_of_tricks_rust.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "5cca0d698489faca8e4475492fd8b94a8a8c15963061e6639818f8aff23ab16d",
+   "triangles": 378,
+   "vertices": 652
+  },
+  "models/item_bag_of_tricks_tan.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "5e8c4a729640fb9e22b00c383c9787c69ba9fd02801e71561a3feafd693e1ee4",
+   "triangles": 378,
+   "vertices": 652
+  },
+  "models/item_bag_sand.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "1851c244d84e3e36354d6631a5aed039cff3ac12198f40f9c69a61938c2451ab",
+   "triangles": 184,
+   "vertices": 338
+  },
+  "models/item_bagpipes.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "70503950934faab25127a6b1bfd2ac994022c0762fc2e76b7bae5fd5b7b77afe",
+   "triangles": 372,
+   "vertices": 680
+  },
+  "models/item_bandage.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "091dbfe3bec831cbbed5910206bcd5336f36335cb4b77379591eb1447e454b6a",
+   "triangles": 92,
+   "vertices": 174
+  },
+  "models/item_barding_breastplate.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "17c1ed05027e193470fb0267715c1035b790a1d2d3e6f4edd9909c9b19c613bc",
+   "triangles": 72,
+   "vertices": 140
+  },
+  "models/item_barding_chain_mail.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "666ba2b32adb20a711cee7a1a55faaa245abda13f329957ca30cb06575c962e3",
+   "triangles": 656,
+   "vertices": 852
+  },
+  "models/item_barding_chain_shirt.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "d3687eb2ed600bb9def60103ed44a37007143669fdcc91906a64fb19bfa3b004",
+   "triangles": 656,
+   "vertices": 852
+  },
+  "models/item_barding_half_plate.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "ee2c4738ba5a2889fd29fafec740dafb230787199ccb797b7a44761e8f85fee9",
+   "triangles": 72,
+   "vertices": 140
+  },
+  "models/item_barding_hide.glb": {
+   "colors": 9,
+   "gear": true,
+   "sha256": "b0f49f163ce606da63fe103502c6fdd615e3d6ea01232571ef2c1c8f8f750ad6",
+   "triangles": 656,
+   "vertices": 1080
+  },
+  "models/item_barding_leather.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "36b76b375e206cc8ffcdac6388e0fc04aab66b0058f8438bb7cb513b6e8a8a34",
+   "triangles": 62,
+   "vertices": 120
+  },
+  "models/item_barding_padded.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "58c503f44020c94379d0ff8a1a61f2e68cc73a76178dd4477f61b7a1f9bf70c4",
+   "triangles": 172,
+   "vertices": 340
+  },
+  "models/item_barding_plate.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "de451a562fe538d385a9299b181404ba5b5ca4197c30f512d59e5cb96603d07f",
+   "triangles": 72,
+   "vertices": 140
+  },
+  "models/item_barding_ring_mail.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "ee9e1e0154c6d25197de6c30e7cf41f1a7590549c397c3cf9a487696a0c137cc",
+   "triangles": 352,
+   "vertices": 688
+  },
+  "models/item_barding_scale.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "15028a9ec1703aa5a95d3281d97f46812f084158818b9484d08d3614895aa827",
+   "triangles": 188,
+   "vertices": 364
+  },
+  "models/item_barding_splint.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "e2ed8e6e211ee4fc11167144ae059b70de7905b29da4cbd9a1fdacfb192f843d",
+   "triangles": 140,
+   "vertices": 276
+  },
+  "models/item_barding_studded.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "942249322990cd5851f7cdd38516772a21341813e5095e20399bd33cd8d4646b",
+   "triangles": 192,
+   "vertices": 370
+  },
+  "models/item_barrel.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "f26d18102ff58a347a304ae81a78fda6ebbb12992c23008cd4d651f056c3fb34",
+   "triangles": 658,
+   "vertices": 1241
+  },
+  "models/item_basket.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "571f9bf4c675c43ce91911258a0dbde48d82e3fdc4a8f830e33c1cec87e0e9df",
+   "triangles": 1362,
+   "vertices": 2478
+  },
+  "models/item_bead_of_force.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "fdfede37afeb438368d62d2341185c2869a3d1fc137762f06f0205faea444c63",
+   "triangles": 238,
+   "vertices": 404
+  },
+  "models/item_bedroll.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "357e510cc7ccf4edf34f1a72665d2d06a93f718378f75e0f224eac56333563fa",
+   "triangles": 244,
+   "vertices": 472
+  },
+  "models/item_bell.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "a64e8443da5cc2ee04805c730ab39b5afb3a7a7577a904712b77257c0ef497df",
+   "triangles": 344,
+   "vertices": 656
+  },
+  "models/item_belt_dwarvenkind.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "e04c9abc8e0509ff7a9ed53b06100dc54d91ead47ed5c7c814f0d7985d124fe9",
+   "triangles": 154,
+   "vertices": 291
+  },
+  "models/item_belt_giant_cloud.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "6310d4a3eb8cea76db80cd9656e488db22fde988cb9eac0a43776f47fa816b11",
+   "triangles": 154,
+   "vertices": 291
+  },
+  "models/item_belt_giant_fire.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "5d62897f36df1c8f5a43679e73504a3eadfec2a5968b260620c0a41c8c39bc23",
+   "triangles": 154,
+   "vertices": 291
+  },
+  "models/item_belt_giant_frost.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "c8c490e230052cec03dafc3daa2750a65140b411c79ac1d951492f256bb83d20",
+   "triangles": 154,
+   "vertices": 291
+  },
+  "models/item_belt_giant_hill.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "4827ba715686734aff4c4c7ab6977b5fa13210df1a5266aa675377d0cb6aadac",
+   "triangles": 154,
+   "vertices": 291
+  },
+  "models/item_belt_giant_stone.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2c3c917dc9cb9d500cbb0da382e9d79adf93115211a4e040fb7cf210ff3a512e",
+   "triangles": 154,
+   "vertices": 291
+  },
+  "models/item_belt_giant_storm.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "ed0a182e41a577c5fdb09d01776fb2483b91d7b56250433ed87dfe23abddc196",
+   "triangles": 154,
+   "vertices": 291
+  },
+  "models/item_bitterroot.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2a213bd76f8a552f95705d9115e0d322fceddb9ffb913a13f3aad5febe6cdc6c",
+   "triangles": 226,
+   "vertices": 435
+  },
+  "models/item_blanket.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "edc554d64de248c8ec7eb60c5d3b087f7075265549e322d49c2d958ac4d95645",
+   "triangles": 108,
+   "vertices": 212
+  },
+  "models/item_block_and_tackle.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b92bbe36e95176adf16e04b08e3a3c8fb2c82c9e546ef465021c69be14febae4",
+   "triangles": 188,
+   "vertices": 330
+  },
+  "models/item_blowgun.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "56db904fb679d931e5a3d3aa0634ba68d442c036ad668a49cdfa097277618bbe",
+   "triangles": 44,
+   "vertices": 88
+  },
+  "models/item_blowgun_needles.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "6caf4c1ce91f44d6b75dfab734a5a12796d5e6c2dbaf0938cd1d5e5da1897c02",
+   "triangles": 100,
+   "vertices": 200
+  },
+  "models/item_bolts.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "5f1b12c75464d047028bf4bb246ecc04e1ef2047ca96f605166757c49e1498b8",
+   "triangles": 268,
+   "vertices": 532
+  },
+  "models/item_boots_elvenkind.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "63f38e624daa78d6d80c7593ee99a67ffc58ad61cc1d774837ab5b8ec10a1a4e",
+   "triangles": 76,
+   "vertices": 144
+  },
+  "models/item_boots_levitation.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "09bb1339dc3fccf1ac5bace08d231b4e1452d5030758163f23f35819ddecefd5",
+   "triangles": 100,
+   "vertices": 192
+  },
+  "models/item_boots_speed.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "0ee71a43d31b3fd62c90624b7598fb6628af26b731a0fda6720e6c8e98c58880",
+   "triangles": 100,
+   "vertices": 192
+  },
+  "models/item_boots_spider_climbing.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "d6694e75bd21b66e1c1221574186b32016729db4120ef6a0b4fd7080d1bbd2e9",
+   "triangles": 80,
+   "vertices": 160
+  },
+  "models/item_boots_striding.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "d66ac770ad05de70d289c49107a7bfcc0721126c175035799f4c30fdbc9f2191",
+   "triangles": 100,
+   "vertices": 192
+  },
+  "models/item_boots_winged.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "6be0d4c6833011bf1af4c11eb4b9bb92272f769f97107c7ad473e170863ee8e3",
+   "triangles": 140,
+   "vertices": 256
+  },
+  "models/item_boots_winterlands.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "760a93e50876ee380a417efb29e7ddcf9937a756339f6d8633f5ceb46a42af06",
+   "triangles": 100,
+   "vertices": 192
+  },
+  "models/item_bottle_efreeti.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "50aa322b4ae97c2ec56837bf6c316ca617fe94f0264c9568485446cdb0afb7cd",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_bottle_eversmoking.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "edf4d01c089cdcb34783ef85bfd23df6fad1e3f0d305fbd7c6d22d0f27263e86",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_bottle_glass.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "156f16686bbc15e70cd93b157e35547992642b0006559ee99d43bab19c1c201a",
+   "triangles": 48,
+   "vertices": 87
+  },
+  "models/item_bottle_ink.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "0e17481c4f810371d7fa02f88ab38a59debe23a9048cd7b3896bd4b84d4b09de",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_bottle_sovereign_glue.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "5da51f32d452a9311d1fc9e8070e8636f8a4ad124ce1b52b904e759702f965a3",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_bottle_universal_solvent.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "d2fd27a73968c43810a7c6954c112a4b763ecbd3e27152f7dc8c95186ef7178d",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_bowl_water_elementals.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "b3bb4c020978437b6f6f6986c579911aa90877aedd5449c66712f792dee22afd",
+   "triangles": 100,
+   "vertices": 196
+  },
+  "models/item_bracers_archery.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "42144b311067a9b16b75abfa80420b692cc07a8394c30a46e30e09afc661d48c",
+   "triangles": 88,
+   "vertices": 168
+  },
+  "models/item_bracers_defense.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "5e896c01903872345ebd32cababb3636383a79ae06fb680c2d27f261c8cb409a",
+   "triangles": 88,
+   "vertices": 168
+  },
+  "models/item_brazier.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "15800e32e3c26862dba05c02588305f6fac2d054d652e30ddfecdb1c81e4ffb2",
+   "triangles": 390,
+   "vertices": 672
+  },
+  "models/item_bread.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "a6ca9efd6d1fa6076e6f3b92c002c8291f16fe9104659ae58db2b761f4afa8da",
+   "triangles": 234,
+   "vertices": 419
+  },
+  "models/item_bridle.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "fdac4321e661e39b14a5d30680f08cf845c4e936ad3d83d1a3986947326a8466",
+   "triangles": 362,
+   "vertices": 670
+  },
+  "models/item_brooch_shielding.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "d3822064d0ee7e53f050f49a794b09a3f8f866f88547f2991d98b3023df343fe",
+   "triangles": 100,
+   "vertices": 196
+  },
+  "models/item_bucket.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "c3c5a5d3713ae65b3191bc4bdc325613b7cbf5bd0e541e2da4413eb2f88716bf",
+   "triangles": 606,
+   "vertices": 1181
+  },
+  "models/item_caltrops.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "0505a943e6d83588ef412be7a23cb990426fb99f090770706f4ffe611e13b22c",
+   "triangles": 412,
+   "vertices": 762
+  },
+  "models/item_candle.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "a859e05831bdaf665f6a77666480fd81211ea0748a713cc60f3783eb9d9d39d5",
+   "triangles": 76,
+   "vertices": 147
+  },
+  "models/item_candle_invocation.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f75fea4311c2ff68e74ac7c5d99a86e814c5aaa0b1e2cfb06312ecb03a3e56eb",
+   "triangles": 76,
+   "vertices": 147
+  },
+  "models/item_cards.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "1cf4d76088d10d56b30329cc56fc01c22bf01e70b0ee60b9dbaf2c9f831ea862",
+   "triangles": 154,
+   "vertices": 278
+  },
+  "models/item_carpet_3x5.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "026b098a7e71a989842b88c6eb66908124940cae2bee1eb192c3ecf830c32cb3",
+   "triangles": 316,
+   "vertices": 624
+  },
+  "models/item_carpet_4x6.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "ca5e11d357eb9ffacc3cf12fc312abadae69e828750038834c8c65aec26b9b61",
+   "triangles": 316,
+   "vertices": 624
+  },
+  "models/item_carpet_5x7.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "e9f7ad5db33439f7149c58345ca2893b480f0b9faecb7a7b2b512b5d03719f96",
+   "triangles": 316,
+   "vertices": 624
+  },
+  "models/item_carpet_6x9.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "df3d75a64349104fd122f56cc55c446a2add7cac6c3b1170435906edf3864469",
+   "triangles": 316,
+   "vertices": 624
+  },
+  "models/item_carrot.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "db57a564bc9e12e7e6810cc5456c76dfb7ad0e2c35f600e2e453dc6ef99f1533",
+   "triangles": 204,
+   "vertices": 384
+  },
+  "models/item_carrot_soup.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "e31d3ce622940b0bd98730762a2ddb0083b9559324354b5892d6b5a716642016",
+   "triangles": 358,
+   "vertices": 614
+  },
+  "models/item_case_bolts.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "5468f81b14a6017e352092cd1943e1f763bc50d74e6f8f567bd2203f1c0750a0",
+   "triangles": 260,
+   "vertices": 520
+  },
+  "models/item_case_map.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "f168de03536b9dc26a525ee24387ce31233afedc4a44d81618609a8aafef817c",
+   "triangles": 132,
+   "vertices": 256
+  },
+  "models/item_censer.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "aa6054a6901fa07ac020520304d774d7495e70b28e9c4b996d2a34076be926be",
+   "triangles": 546,
+   "vertices": 1045
+  },
+  "models/item_censer_air.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "7b7ffe8a54973cff12e9e05c72fcfe7c71eb5363e8687df66a511597a219d88a",
+   "triangles": 546,
+   "vertices": 1045
+  },
+  "models/item_chain.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "213f72c8a3c138e6828fb889d8b3c4557dee16ebe69f124c6ea3fa450a935ca9",
+   "triangles": 670,
+   "vertices": 1231
+  },
+  "models/item_chalk.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "3ebfa17ed48c6185c2178b7ab75e93693249b5dc97bf3a37af743fe942d68d5a",
+   "triangles": 12,
+   "vertices": 24
+  },
+  "models/item_cheese.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "391c05d52eaf760bbe99c8d67f99bc7552d3c41ebadd59908c626db3243790cc",
+   "triangles": 134,
+   "vertices": 251
+  },
+  "models/item_chest.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "a320c9f2e776176e33712da2ad45a2295840f213bc21732eace488c46d5ac4c8",
+   "triangles": 88,
+   "vertices": 172
+  },
+  "models/item_chime.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2d97d32e8a928d8856fa14fae68b274420e70f9bf79ffb9c7bbadcb1fdb18a73",
+   "triangles": 60,
+   "vertices": 116
+  },
+  "models/item_circlet_blasting.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "caddb5f942e47606c66f11537875ce3345f1b2400c7768b18429085d195e205b",
+   "triangles": 200,
+   "vertices": 374
+  },
+  "models/item_climbers_kit.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "d4288aac96e5c416a79a53369224bee794144df82e4b8942cddc51a404d4249c",
+   "triangles": 440,
+   "vertices": 785
+  },
+  "models/item_cloak_arachnida.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "88d4f52983861f37516c74c06ffdf1a10df42dda3af88de89ed86210709413c5",
+   "triangles": 172,
+   "vertices": 328
+  },
+  "models/item_cloak_bat.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "829ba925c1ab7346a7b0b250597b730bc325234e5c2545913c9bb34916744147",
+   "triangles": 60,
+   "vertices": 117
+  },
+  "models/item_cloak_displacement.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "26dfa0736b81009dd1ebef4357b33e36a95738553a34334ab1055bc382310a47",
+   "triangles": 172,
+   "vertices": 328
+  },
+  "models/item_cloak_elvenkind.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "ff03935af1c03fb6ee3584943a93f1af9d8e89e2f2443f24c762c3a998bc0ee5",
+   "triangles": 172,
+   "vertices": 328
+  },
+  "models/item_cloak_manta_ray.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "e54c6ffeddb79c70d768916178fe6a35cab8b97ab15116944c1b5f73eec54043",
+   "triangles": 172,
+   "vertices": 328
+  },
+  "models/item_cloak_mountebank.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "88da8fe9abed1eacd88999a32fe61f6644c3626d9268d621d552e7a03097a651",
+   "triangles": 60,
+   "vertices": 117
+  },
+  "models/item_cloak_protection.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "92e3918a01ed88473ca5b2300d88e77a665a287cfe05a2249216c67828fcf157",
+   "triangles": 172,
+   "vertices": 328
+  },
+  "models/item_cloak_spell_resistance.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "a54d901574a4f5e6e556ae62993936a20ae784d294842ded72aa1ec5481be175",
+   "triangles": 60,
+   "vertices": 117
+  },
+  "models/item_clothes_baker_whites.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "fe45842528031a2a382a07c7446010c7498b41fa58b4204e4594c7f40a2e2eb4",
+   "triangles": 124,
+   "vertices": 242
+  },
+  "models/item_clothes_bandit.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "d478dbba0843fe5801e7d461a5f7132289e893c976a19cab2e428d9deed93515",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_bandit_f.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "a42b31a86f92cc049402c578b7a4f777ce9bcf9dc9e1f7f4e9bb441613818ac5",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_blacksmith_f.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "de051094968fc2be348f1ee76062910a869cddd7fc563bb0455dba5218528155",
+   "triangles": 90,
+   "vertices": 172
+  },
+  "models/item_clothes_common.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "542f7c8dec00f46cce62806107008dc78be79178b21d942036b8946b15b9e113",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_costume.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2c9a9097015e1636e4da6dd44b88711c7a823bccb9e18fb867aa056ddaaba2b4",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_crier_coat.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b5575ab13b8e81eed1406ec27e507a82a33c9f136ab3fdbe4f2f3b1bdaa21813",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_elder_f.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "5fa2c0891856968efc7e1a655ba6ae93978f38a2a77a2edff475b89e58d1fb5c",
+   "triangles": 96,
+   "vertices": 182
+  },
+  "models/item_clothes_elder_garb.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "963cc72a2d1014fdd641fa2f2368996bd560d7a40fed6aee7c1a8a773dcfcf8c",
+   "triangles": 90,
+   "vertices": 172
+  },
+  "models/item_clothes_farm_dress.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7a3c8784d84aab9a6abd0e395eb1d2ec626e3ef88c30d6ab1bec568184fb0b84",
+   "triangles": 96,
+   "vertices": 182
+  },
+  "models/item_clothes_farmer_clothes.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "c76fef706c398ce80112a55e430985dede59150f5c2678d80559dc1519dbd22b",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_fine.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "41b54979d43fe0b95e51503161469e10ddea7340cf63c20124c10bc7a55f8003",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_fisher_coat.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "ff84bc594b095ad712e29a2e9b38d6fa78e4d901dcab7c3b8baba267f3e9dfc4",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_goblin_f.glb": {
+   "colors": 7,
+   "gear": true,
+   "sha256": "2bac9c26949ba68e64ca3e7158feb18dd2d84405db924aaafcdf55ba4951fae0",
+   "triangles": 456,
+   "vertices": 776
+  },
+  "models/item_clothes_goblin_rags.glb": {
+   "colors": 7,
+   "gear": true,
+   "sha256": "d80f9fff5709d8b06b0ba3f74d9467ce1e67e01284e077290c1a2399c128557a",
+   "triangles": 456,
+   "vertices": 776
+  },
+  "models/item_clothes_guard.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "ad961cec48974024fa131531ef763c35afac59ec01e0bae32e7672821439afa1",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_guard_uniform.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "533d5b345aa926e28d0563119120f029fb7ee73c8c09c946a937d6881689a020",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_herbalist_robe.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "7c43e606c2fba58cf25d944c2159eaf631f46131dc49419742dbe9cf7d3daf96",
+   "triangles": 90,
+   "vertices": 172
+  },
+  "models/item_clothes_hero_f.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "5759da97d62fe28dbd3a98ce59f77f0193ef33745fc07fd9ace1df46176405e7",
+   "triangles": 96,
+   "vertices": 182
+  },
+  "models/item_clothes_innkeeper_dress.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f9144ee7d8f2e29e472865585cd2b238f484c923e7cfbedf3851bc7f91ebf63c",
+   "triangles": 96,
+   "vertices": 182
+  },
+  "models/item_clothes_merchant.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "1b9ff90456eb62a14c222f041be36fcfbad166535c727a7421ca828d8e68ae4b",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_merchant_dress.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "fcb23931bb496a8e114e48f0aae9fcbb48218bcfda0e6a2574a72473ff4b096e",
+   "triangles": 96,
+   "vertices": 182
+  },
+  "models/item_clothes_merchant_f.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "3a8b9440d3a8ab934abe9c1daf4750d74b257f4bbf778b3bf6598cbaca7b37c5",
+   "triangles": 96,
+   "vertices": 182
+  },
+  "models/item_clothes_miller_smock.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "66c6b15cef2b68f015c391ca8d52d96cadf1d50648cd3b42a315963918196048",
+   "triangles": 90,
+   "vertices": 172
+  },
+  "models/item_clothes_noble.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "5183b47898fac9d4266ff12d1b27a85595f1b269fe12a2f5b75bd081a37f31aa",
+   "triangles": 96,
+   "vertices": 182
+  },
+  "models/item_clothes_noble_m.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7fcb77083bcfd5fd23da20fb4b4c81a8c10a60c49c252a562bceac603fcd28d0",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_nomad.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "859d19dff0355e4375e9870ccb60998c65fbf22f2d58c04a32caf72d26d7782d",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_nomad_f.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "9983974f7b8a090a5836c574261b87b2da962b5e314bdc8e2cb7436342a061e6",
+   "triangles": 96,
+   "vertices": 182
+  },
+  "models/item_clothes_priest_robe.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "330edcc5afcaa2c64d6430b45e93c9ba1e7a6509e7741828ccb8a535b4fefd22",
+   "triangles": 90,
+   "vertices": 172
+  },
+  "models/item_clothes_robes.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "f6423a31977535688aeab8634eb84f2b2226cd3ebb19756236cb681a3d41c18c",
+   "triangles": 90,
+   "vertices": 172
+  },
+  "models/item_clothes_smith_apron.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "d2f1b9eb75a791c371348fd04a0b5fc78cac7ad8cf377074c19ffa20e9decb98",
+   "triangles": 90,
+   "vertices": 172
+  },
+  "models/item_clothes_travelers.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "0c42064ef54fd46fb7e2ed1d78fad528665ba7a67ca1fa37710a536b89e1c50a",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_tunic_blue.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "ecf220087034f7dd2656e1dfae51d6e670d28538ce657331ee323ee1d17859aa",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_tunic_green.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b04588116f5a8bd16262acf33d4332de462223b8074000054c251b6a13af7d88",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_tunic_red.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b8d7b3fed7d4db388fed4b78db675368c8ea5af03cb8c462482f2226dfde22c8",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_vestments.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "77a8c2a4083e50bde0a8dfeb355ebd3a66879249f04f92127d09742489cb834b",
+   "triangles": 90,
+   "vertices": 172
+  },
+  "models/item_clothes_villager_clothes.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "1fc8b1fbc980563334dfa4e4fe2028ef9cf8338520cb178f64b1dc6e995a541b",
+   "triangles": 58,
+   "vertices": 108
+  },
+  "models/item_clothes_villager_dress.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f6b3c30ed178497f4ce84a99941e68c6486e420861302e61b77e941346cfad06",
+   "triangles": 96,
+   "vertices": 182
+  },
+  "models/item_clothes_wizard.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "c44eac23f5124851a484e3d67c50d8c9d7c74f796c6d8d51744b86cc9222c45e",
+   "triangles": 90,
+   "vertices": 172
+  },
+  "models/item_clothes_wizard_f.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "c9339c25bc0329f13b8afecf13cda05af23a3f13506fcbde37befa75c0db45aa",
+   "triangles": 96,
+   "vertices": 182
+  },
+  "models/item_club.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "bf188dcd54725e88c9fe137b576bb0b4501ebc5c4b56e75320f9b879d12dc4b3",
+   "triangles": 276,
+   "vertices": 515
+  },
+  "models/item_coal.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "db182078db296bf21c2e3d22becb7675c6478903b0b3b4055690738a489dd1d7",
+   "triangles": 498,
+   "vertices": 930
+  },
+  "models/item_coins_copper.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "abc881b9b03939125ef5c1f14ac62207dbaa212856ccb3735a8117705ec3fd7e",
+   "triangles": 316,
+   "vertices": 557
+  },
+  "models/item_coins_electrum.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2714eff9f11c9387e3b70ead3535615b4960875e026ce9b75916950d760b4521",
+   "triangles": 316,
+   "vertices": 557
+  },
+  "models/item_coins_gold.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "1b941d51e576d9b1382f290e7615f43d6c9686cc9ea3ac870084cc6ee43b4ae3",
+   "triangles": 316,
+   "vertices": 557
+  },
+  "models/item_coins_platinum.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "9627db0a18af80cb6ae97f7455d9b1c101206453782731ae0fcd438b735f7832",
+   "triangles": 316,
+   "vertices": 557
+  },
+  "models/item_coins_silver.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7a5a4320560ccc5b87fdab05fe63348ffc42157ac52737376fd5f05fc05c027c",
+   "triangles": 316,
+   "vertices": 557
+  },
+  "models/item_copper_ore.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "d81d12ba8b3aaed8e113b01c579a51cc367018b5ca8f5c44006a4274b4503556",
+   "triangles": 530,
+   "vertices": 991
+  },
+  "models/item_crossbow_hand.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "e425fa36c1bb95e5165aeab5d30e82d2948f05e057e23fc5ce93ee84da604b6d",
+   "triangles": 144,
+   "vertices": 276
+  },
+  "models/item_crossbow_heavy.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "fefa7eea31cacc88248dc18bb8c6783be412ef097977e9f7288586afa15bf756",
+   "triangles": 240,
+   "vertices": 468
+  },
+  "models/item_crowbar.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "2320e43c5182a8080bf2397e4c0f23afc0ac867f6b9c2883a6aa8751c2cdbbb2",
+   "triangles": 50,
+   "vertices": 96
+  },
+  "models/item_crystal.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "9e904b3a27f9afb848d8bd5ea3546af31834175d6c4912594a16fa77a167e6bc",
+   "triangles": 144,
+   "vertices": 254
+  },
+  "models/item_crystal_ball_dragonkind.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "c5e9d47ca8020cf986aa7182cf4f5f9179a53ddf958dad0173428ada629fe4be",
+   "triangles": 356,
+   "vertices": 630
+  },
+  "models/item_crystal_ball_mind_reading.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "8f2f088e4b04b3b316f54634bee4a659d5d500f4289bccb0abdcdda7cd9d12ed",
+   "triangles": 356,
+   "vertices": 630
+  },
+  "models/item_crystal_ball_orb_focus.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "6e7ed87ed8263772035762ef0a2f7521adaaa6b026f8c6ba26f2702ee1745a7b",
+   "triangles": 356,
+   "vertices": 630
+  },
+  "models/item_crystal_ball_telepathy.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "c8f5f05c5c74fa3b9743e511b9ee67db9a8e9a4463dcd626807ac0fc4332d6ff",
+   "triangles": 356,
+   "vertices": 630
+  },
+  "models/item_crystal_ball_true_seeing.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "ad3aa57e50ec4786127a394c3c253348702c412fbfa1a0496f9a14cf8b2a0a19",
+   "triangles": 356,
+   "vertices": 630
+  },
+  "models/item_cube_force.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "d25c19751dc03903fffc6f24a04f2a75814605a3ff9751d9af8646afbacb55b8",
+   "triangles": 60,
+   "vertices": 96
+  },
+  "models/item_cubic_gate.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "3146982df014cd48d05b2efba40d7404f2ae616d72b41c6190d7713677abdc0b",
+   "triangles": 294,
+   "vertices": 459
+  },
+  "models/item_dagger.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "41d5e932085a51eae14212241e0b77d662606d313ff596f0419a3eb597ad45c5",
+   "triangles": 56,
+   "vertices": 112
+  },
+  "models/item_darts.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "e419f8a3483fcc24bbba1dd5e9b526a42e78743ded787c1c193baa5c1eac9e1b",
+   "triangles": 72,
+   "vertices": 144
+  },
+  "models/item_decanter_endless_water.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "d4b5742e313e88561fae9e0d5f471097f98ead46e726898eb37faa22f141f5f7",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_deck_illusions.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "63dee332e5b1aafc3347042878723865cbd4289cc97eb575df495aa0441ae39a",
+   "triangles": 154,
+   "vertices": 278
+  },
+  "models/item_deck_many_things.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "4ec9ba330a4456f50ea5f419a9fe0155e7854f3e85a21b85b2ac4628b00d2b54",
+   "triangles": 154,
+   "vertices": 278
+  },
+  "models/item_diamond.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "c9961f86565196483c172a613ef4a232ca909dc52de771797b06f3aa608f4550",
+   "triangles": 240,
+   "vertices": 423
+  },
+  "models/item_dice.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "9ccd54f7a0e79d4c462268f6b6fd61e66a42d63b1c37c820b941e042c0415a6e",
+   "triangles": 112,
+   "vertices": 203
+  },
+  "models/item_drum.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "0331fff2dac3aafca3f309eca7ea90b0fe42d06eaf543c6ff6079ead25ea24e0",
+   "triangles": 408,
+   "vertices": 768
+  },
+  "models/item_dulcimer.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "d51a29f39138a99b31ddc1ec3f3b2ee56671ae1a521caa6fb0121052a63bfb87",
+   "triangles": 152,
+   "vertices": 296
+  },
+  "models/item_dust_disappearance.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "8ffb6641885cbe346facf348de55b23087d700bc7cefc134c0b79a470820cefd",
+   "triangles": 232,
+   "vertices": 424
+  },
+  "models/item_dust_dryness.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "5c5d4cabbfaed23e14f4b5414cd2ea48b20a4f69bf8452ae9cdece5a3329a58a",
+   "triangles": 232,
+   "vertices": 424
+  },
+  "models/item_dust_sneezing.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7cc0f1d3aa3b539f8e0d354801f3d042a5db3652b28856dcb47415df87c1f042",
+   "triangles": 232,
+   "vertices": 424
+  },
+  "models/item_egg.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "081bc5a3f858b7b06be6561e12d0e73f3f936568cde8f647c19daa593897a35a",
+   "triangles": 204,
+   "vertices": 360
+  },
+  "models/item_emblem.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "94f75a23862f0a209b96d5abb30f33f3c22f3b019ed72f6eaaa2e8a811613a32",
+   "triangles": 172,
+   "vertices": 332
+  },
+  "models/item_eyes_charming.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "855259818784577da71a2582f2cb23e61fcba89418707222130e79d75b3ac2d6",
+   "triangles": 170,
+   "vertices": 328
+  },
+  "models/item_eyes_eagle.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "bc1eb0c5e35aabe1f97213f21e7efe1ede68cd59f85df77fc7502f6cf886c622",
+   "triangles": 170,
+   "vertices": 328
+  },
+  "models/item_eyes_minute_seeing.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7ad3f2afee8822a0d2c3aff581f174f06eec8d7ac5a87d50676e9d8d941187f0",
+   "triangles": 170,
+   "vertices": 328
+  },
+  "models/item_feather_anchor.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7677bb050610e627d9cea70fdb3fc8d6587d254b6c1a570f38f60a7adf228e59",
+   "triangles": 88,
+   "vertices": 168
+  },
+  "models/item_feather_bird.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "fd11ce8517176c26a53b5b907f488d569419780228fb21dc8836c7d5be212dd9",
+   "triangles": 88,
+   "vertices": 168
+  },
+  "models/item_feather_fan.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "fabe98f854ff54ecc27fb878a6824741ff0141f8f01c313afbac27b72e89399e",
+   "triangles": 88,
+   "vertices": 168
+  },
+  "models/item_feather_swan_boat.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "6d2c1b1d6c1b64e581c5775d650d7d7cc716d78bc9484e863d5956de3b057c97",
+   "triangles": 88,
+   "vertices": 168
+  },
+  "models/item_feather_tree.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "5704a8dfde5e37d385add30ec9bfaf1872d876a8f59d70f41bbf32bd294e2481",
+   "triangles": 88,
+   "vertices": 168
+  },
+  "models/item_feather_whip.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "3465aee63fe8d55617888891982ae3e0d788169626443f3277096fa556f72ab5",
+   "triangles": 88,
+   "vertices": 168
+  },
+  "models/item_festival_loaf.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "19dd1383052d416e35f0c023337a371e321984508f0705865e5ecc13e71b0159",
+   "triangles": 306,
+   "vertices": 579
+  },
+  "models/item_feverleaf.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "cc6e52774c41b0e635e9c360842cdd69412e411e973184537e656b4ad5ac491c",
+   "triangles": 114,
+   "vertices": 222
+  },
+  "models/item_figurine_dog_onyx.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "84f5d5240ebf169e09fa96aaa68f9f47b4c884bb1c5fb9e88236bcb3c21d8db8",
+   "triangles": 230,
+   "vertices": 405
+  },
+  "models/item_figurine_elephant_marble.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "a5d2bffc86ebd3808ac6a63cd077ab9ff3a96252ba76c651a8a56c774588ce33",
+   "triangles": 242,
+   "vertices": 445
+  },
+  "models/item_figurine_fly_ebony.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "64d2f09f94a494d16f8422df5db585f1ea56b89dff8f8f30096923276d7f60cc",
+   "triangles": 130,
+   "vertices": 244
+  },
+  "models/item_figurine_goats_ivory.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "64392f0c7460490260e1aaf02c3e81310ba811cd996b6896b63da03e38acad8b",
+   "triangles": 266,
+   "vertices": 468
+  },
+  "models/item_figurine_griffon_bronze.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "415258d00d17b40994e35234b85f5d2fee7f8313268fdd764eb907ea78e01a44",
+   "triangles": 284,
+   "vertices": 497
+  },
+  "models/item_figurine_lions_golden.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7ea02dbcb150d0242237feaebde70ee6dd1ab107011e84392d747e5cc26d5d91",
+   "triangles": 222,
+   "vertices": 403
+  },
+  "models/item_figurine_owl_serpentine.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2375a2a1be82e43cf6844395edcfba057bf9e648f83929b5cc549fe6251973d8",
+   "triangles": 248,
+   "vertices": 470
+  },
+  "models/item_figurine_raven_silver.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "e03875ad4cbfa78d1afa0207ee7ab815dc3ed44121bcda4364db60293a96fa44",
+   "triangles": 202,
+   "vertices": 380
+  },
+  "models/item_figurine_steed_obsidian.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "3ef2f24074c6b68c160d490dd8ffda8708ae23915854f108629c8d0cd9a46ef9",
+   "triangles": 242,
+   "vertices": 421
+  },
+  "models/item_flail.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "7013ff306fd50d70a9d21b99f4c96d4bc9f91b95f1f921f8f7855cb11071b8e5",
+   "triangles": 376,
+   "vertices": 656
+  },
+  "models/item_flask_alchemists_fire.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "7322e128ab1e21dc351ddc4f41da3c0b71da40a6348b32e922479e006505b33b",
+   "triangles": 84,
+   "vertices": 163
+  },
+  "models/item_flask_holy_water.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "3b7f092645d6f896709dd711a623765b4caed803c25f7fc284a189e9cdd4f7d2",
+   "triangles": 84,
+   "vertices": 163
+  },
+  "models/item_flask_iron.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "c513a30dedce95c66fffc79ce5ceb7a8d32ecabd2c45901deca8e4090e53cd83",
+   "triangles": 56,
+   "vertices": 103
+  },
+  "models/item_flask_oil.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "a5f031a3566ef01811237ba2ad618ed5b1a0f069971a43bf2a0b6a24606a5b22",
+   "triangles": 84,
+   "vertices": 163
+  },
+  "models/item_flour.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "906bb8a3f4ec93d58d839ccf3c1bbb1629a1c60e9a666cf438a01e2cf799ffdc",
+   "triangles": 546,
+   "vertices": 974
+  },
+  "models/item_flower_pot.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "159b0e5dd4dbe982128e3d2bfa8f47ca5daa2b2d1e8b656996aab2dd96620b4a",
+   "triangles": 438,
+   "vertices": 831
+  },
+  "models/item_flute.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "ab1ca651a1a6c9ef51c316c9d32f3cdcbc3c898f94bd6d6d5da915ae973bb69a",
+   "triangles": 74,
+   "vertices": 146
+  },
+  "models/item_folding_boat.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "f450d6ba7682bb45f7f751cd1325633da7b8e9c387b247ed61da484cad31aa4c",
+   "triangles": 64,
+   "vertices": 120
+  },
+  "models/item_gauntlets_ogre.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "596c6758600770c41d17ca461db1214e4737a08fb8cb1ee0e78224b9fc1184a0",
+   "triangles": 128,
+   "vertices": 246
+  },
+  "models/item_gem_air.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "3a3834c5b9946a623a9e777dcad34a22628cf64c61bb9761f32ab323c60f2393",
+   "triangles": 240,
+   "vertices": 423
+  },
+  "models/item_gem_brightness.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "42fb48d6e5e61b38bde9901bb9e601fa1997bb1d7f6cde6113b6783bd4677353",
+   "triangles": 58,
+   "vertices": 100
+  },
+  "models/item_gem_earth.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "f6bc9659747d208e79fce0ce01bf0d0154d8a231ed44fdf99762fcc91002ef13",
+   "triangles": 240,
+   "vertices": 423
+  },
+  "models/item_gem_fire.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "b87c08a5e2a4c5b870cec512fcd855e1fe249ae94e2c969cedfdb980bbc6f865",
+   "triangles": 240,
+   "vertices": 423
+  },
+  "models/item_gem_seeing.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "d8cc895f85eb2776334c1de321112d1017114fa76aacf530bf4d8c97ca15e403",
+   "triangles": 196,
+   "vertices": 343
+  },
+  "models/item_gem_water.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "1b840415c29244a536006b749c7f60718efe9574c260248dc0b7e37e7613a0b3",
+   "triangles": 240,
+   "vertices": 423
+  },
+  "models/item_glaive.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "040e516c9ea1692902c0332e22d96e73e3436d5101418bc276dbbc918d719cd8",
+   "triangles": 92,
+   "vertices": 170
+  },
+  "models/item_gloves_missile_snaring.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "46b44014cd849f611ab0479926a1b13072df821ff731d7653d4a4f0405976ca5",
+   "triangles": 64,
+   "vertices": 128
+  },
+  "models/item_gloves_swimming.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "966649f65d595dcde8de65b75eab82ec11450203d612bf11a392d1c8e935c9cc",
+   "triangles": 64,
+   "vertices": 128
+  },
+  "models/item_goggles_night.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "3d0d8046c61a5755ab6f3c32163d33a28ef7334954b8344ededa2cbfaade60d3",
+   "triangles": 170,
+   "vertices": 328
+  },
+  "models/item_grappling_hook.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "c8129fc7056d157d6461c8807bd155af5d78f555e3f4926d43123b96acfbb500",
+   "triangles": 232,
+   "vertices": 436
+  },
+  "models/item_greataxe.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "a41b64e3a463d716b1effb0896bc6f44a63bf7a71c2d15793e59bc862191e51d",
+   "triangles": 228,
+   "vertices": 432
+  },
+  "models/item_greatclub.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f83e9cf0318e977ec86be1871a8bed709f5a65faba99870bcf8ea9cbb5bde353",
+   "triangles": 628,
+   "vertices": 1175
+  },
+  "models/item_greatsword.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "fc8d622f9a4af741f8edf03c1d1e9cdfe04a74a5df0608222cf8c71a3d827e3f",
+   "triangles": 70,
+   "vertices": 140
+  },
+  "models/item_halberd.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "bb57c6c3b2f3d85fd519866b827b083fc78b005a380e43d54a1f6275db657a8d",
+   "triangles": 100,
+   "vertices": 182
+  },
+  "models/item_hammer_sledge.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "1ac85a53851b0ed2b457f8e529044a29c4582a14f3bd19cc765b7c0ac09ad53d",
+   "triangles": 60,
+   "vertices": 112
+  },
+  "models/item_handaxe.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "c2db409ca57f189dc2362982aa7b192e9d0fc8e5c15cbeea52d7e10d80407240",
+   "triangles": 104,
+   "vertices": 200
+  },
+  "models/item_hat_disguise.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "ebcbf426b4665221bf337fdda893f5d3b99634c2d7eaf5b23a9f21991451a8e4",
+   "triangles": 416,
+   "vertices": 800
+  },
+  "models/item_headband_intellect.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "36e9577f0cfdff79d07ea5d5daca425e61be590a7b8af63ce83428b5b8ea9e03",
+   "triangles": 196,
+   "vertices": 368
+  },
+  "models/item_helm_brilliance.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "56c96f95494f84ceb8ec3aea3b455cdf355943ebe5bc739d87329135ff97724d",
+   "triangles": 386,
+   "vertices": 703
+  },
+  "models/item_helm_languages.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "c4e8fce5304e91c75dbba24c5218230ce8979b8f42c46d7c1fdd4b2737457471",
+   "triangles": 414,
+   "vertices": 758
+  },
+  "models/item_helm_telepathy.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "b96554fdb1bcb918025ba6155f531e1606168993000241fd0c8b5823e8be4528",
+   "triangles": 346,
+   "vertices": 620
+  },
+  "models/item_helm_teleportation.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "aee21563ace2ea732422002090a8a180a9ba178333f391475295cce024224697",
+   "triangles": 428,
+   "vertices": 785
+  },
+  "models/item_herb_healing.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "264857670b08af28a1a908b912274fffb44e1b4e88829380ab5d02bdde7dfcaf",
+   "triangles": 316,
+   "vertices": 594
+  },
+  "models/item_horn_blasting.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "03a7570ad52a297bdeb8c8ca6ff4d204d27d68b0b38a18a03253047f67220873",
+   "triangles": 290,
+   "vertices": 554
+  },
+  "models/item_horn_hunting.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "03fd315d8781e90d5ded76b38100dd16b5394c915f6b672f3942bcc2c010bbdb",
+   "triangles": 290,
+   "vertices": 554
+  },
+  "models/item_horn_valhalla_brass.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "01c57a89506b60cd7cc861e8077d6dd5b34762f06098a2b68bb719827186d5b9",
+   "triangles": 290,
+   "vertices": 554
+  },
+  "models/item_horn_valhalla_bronze.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "7edefde9184cb7bec608a75f9869e43129aa1d05573ffd20a70ee0a851557391",
+   "triangles": 290,
+   "vertices": 554
+  },
+  "models/item_horn_valhalla_iron.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "34bd87e0abad24ff26df7ddf9130f0e89bda924306c9461e035e9b99d6adbd70",
+   "triangles": 290,
+   "vertices": 554
+  },
+  "models/item_horn_valhalla_silver.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "3c814cb1743bbf129d0f7dba335846f46ff9d0ae28eb651375b984309856351d",
+   "triangles": 290,
+   "vertices": 554
+  },
+  "models/item_horseshoes_speed.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "2a5f13845b3e93c464ef68ec06579baf09da32e10cbe2de15b415ff713df31b9",
+   "triangles": 216,
+   "vertices": 404
+  },
+  "models/item_horseshoes_zephyr.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "66d94ed5ef8a384b897e4e86ac6446a9ebaf58aa2faa63e95bf923f4477deca1",
+   "triangles": 216,
+   "vertices": 404
+  },
+  "models/item_hourglass.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "34a442b202c78f830a8f32edff0166b4490c1a66265715f80bbf19a5c21b9327",
+   "triangles": 372,
+   "vertices": 694
+  },
+  "models/item_hunting_trap.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "8b05e93b673d56f2ae712d54c99eaa9f7f86d4863ee5cefb900206de4a65d781",
+   "triangles": 406,
+   "vertices": 800
+  },
+  "models/item_incense_block.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "5d9d46b20fc5973161f7c87f5c226bccb7a4e804287691e09da59474020943e8",
+   "triangles": 28,
+   "vertices": 52
+  },
+  "models/item_incense_herbs.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "086bafe0b81d2759c2df765fd0d00a64907c9617a0aa80a4c94b0b80b39987ce",
+   "triangles": 210,
+   "vertices": 388
+  },
+  "models/item_ingot_copper.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "674ef3da9e1205f8e13ddccc2ab7a7b4cd806914c87303cffd281dba2d392201",
+   "triangles": 36,
+   "vertices": 68
+  },
+  "models/item_ingot_iron.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "5aba4a614a333bec47f61b063bf45cc1ef0157db67a4134e6b2a6f0f9ba979fb",
+   "triangles": 36,
+   "vertices": 68
+  },
+  "models/item_ingot_silver.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "4f9965702a63e7cb7b15b121c39b4beebfb07a8851282421bdae7c4f50bb038e",
+   "triangles": 36,
+   "vertices": 68
+  },
+  "models/item_ink_pen.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "42cc830c928ec115f7ae1dedf37dd21b7cd96b0ba6d457ff7b9a3ccef2f68eaf",
+   "triangles": 58,
+   "vertices": 112
+  },
+  "models/item_instant_fortress.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "04ce1f692fe7ea1889767000d9cda37803b1c460618837513d6b0f2bedf97bdd",
+   "triangles": 60,
+   "vertices": 96
+  },
+  "models/item_ioun_absorption.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "ad38d11abb774345a0b6c41414dd3a4c8a7ce782c3c53b71fdf30fc71832ead8",
+   "triangles": 238,
+   "vertices": 404
+  },
+  "models/item_ioun_agility.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "a1e56560712796820aca97292b2e9daae283d9b5d2ccf4c1e830d6135a36e8d6",
+   "triangles": 174,
+   "vertices": 319
+  },
+  "models/item_ioun_awareness.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "c96a3537da3ce90284f94f7f3c389d6820327f2c935e00852078fb7ed66783d1",
+   "triangles": 240,
+   "vertices": 423
+  },
+  "models/item_ioun_fortitude.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "58ffa9ffe7a77c2bf5d5f975970b6b9fefec94cdc4ed71f288ab09ca64b8bdb8",
+   "triangles": 240,
+   "vertices": 423
+  },
+  "models/item_ioun_greater_absorption.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "a6b732454eb5f1dc029ab89db23fe4be933a2de79509c7ea8ffd255901130d85",
+   "triangles": 238,
+   "vertices": 404
+  },
+  "models/item_ioun_insight.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "b06f561c5a9397e7ac9f08a80c8fed51d6cc023f7b975f4cff30749db3eb9c4e",
+   "triangles": 174,
+   "vertices": 319
+  },
+  "models/item_ioun_intellect.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "50581cdf965b551d178d0479b59b69aacceb70d33e59f5fbce36c8055f2f1041",
+   "triangles": 174,
+   "vertices": 319
+  },
+  "models/item_ioun_leadership.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "d16dcc12d427b571e1e707edb5770f0c54df65a2c10a76ce74b0514063fa2925",
+   "triangles": 174,
+   "vertices": 319
+  },
+  "models/item_ioun_mastery.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "21738b5570b656a5e236bbbed9ab3696714fc1ac51efae48bca84d15d3c43b88",
+   "triangles": 58,
+   "vertices": 100
+  },
+  "models/item_ioun_protection.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "04fff6106e6e00add9da90359375d0fdd2ac555d10da06e0c10e502962fef3d8",
+   "triangles": 58,
+   "vertices": 100
+  },
+  "models/item_ioun_regeneration.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "046ef57e25666ca7d15ff6f3eeacfa9a765f6b00a82b1f02c002c82a4ad740e4",
+   "triangles": 196,
+   "vertices": 343
+  },
+  "models/item_ioun_reserve.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "f035d3babba35e801f908e48769abdbbbfbea1384bd55d7ea5582287ea318e04",
+   "triangles": 58,
+   "vertices": 100
+  },
+  "models/item_ioun_strength.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "4b9a85d073202f85e87097b6b7eba57045211346ddf4d3cf80cb2c396d51749c",
+   "triangles": 240,
+   "vertices": 423
+  },
+  "models/item_ioun_sustenance.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "4a95306f7d130257c83c699ca5b0488729e6e98b618f1d2523955f3012b90392",
+   "triangles": 196,
+   "vertices": 343
+  },
+  "models/item_iron_bands.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "d5132f71d52f31833848f68f820a2b8b487cd5b6ffe08ee0270cc5ddf782ec54",
+   "triangles": 260,
+   "vertices": 496
+  },
+  "models/item_iron_helmet.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "ba3d856a4af979385ec286ff6a54e1de520325634c3ce23b6f9ed7769544f517",
+   "triangles": 372,
+   "vertices": 676
+  },
+  "models/item_iron_ore.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2690902f3f612de78bf5fb9e837f042cdff61ad849c21a814404c9d421990bbf",
+   "triangles": 530,
+   "vertices": 991
+  },
+  "models/item_jar_honey.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "e4e98f40755eda17a1c314c9df35ddb9cb6cce2f94295ca7ec54721764c58c35",
+   "triangles": 160,
+   "vertices": 320
+  },
+  "models/item_jar_remedy.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "511dae293b09ec1dfa5c3b6ea967991a1b252a271b736dc1406348c2c01f3dd7",
+   "triangles": 160,
+   "vertices": 320
+  },
+  "models/item_javelin.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "026befefb3a17a8b4a2aaad24d0c79b31b4a55e9c2a9fd6822300652d4a051e1",
+   "triangles": 64,
+   "vertices": 128
+  },
+  "models/item_jug_milk.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "ce005bfa712eed05d82cd9ddb4435016e57901537d6831156071a7cd318597a9",
+   "triangles": 528,
+   "vertices": 983
+  },
+  "models/item_jug_pitcher.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "acbfa3df32e2c91cc5d66065e47322edf64450b000bb84504b09c49c840adbdc",
+   "triangles": 516,
+   "vertices": 967
+  },
+  "models/item_key_bronze.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "e51e4b6f6d20411cfd9f6efcaecd851dae04183fb56e2eab321549a144ff919f",
+   "triangles": 118,
+   "vertices": 234
+  },
+  "models/item_key_dagny.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "3655b06a7f3e8897cfb263bc95936a0089284b95427a98fd5a588002ee5841ec",
+   "triangles": 118,
+   "vertices": 234
+  },
+  "models/item_key_greta.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "4eb47692e00206ac967156aaa30afe3e79e729794b14e7bff9ae0f34f1c9a89a",
+   "triangles": 106,
+   "vertices": 204
+  },
+  "models/item_key_iron.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "89353822005472cd8ea6655b99308b8102437fd1a34e74a506f96ee659c22080",
+   "triangles": 106,
+   "vertices": 204
+  },
+  "models/item_key_room.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "71605843a571de6df6c1ca8abb8fe1d8977efbde2b291f58ab1738a68e76b077",
+   "triangles": 76,
+   "vertices": 144
+  },
+  "models/item_key_stone_house.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f9ec884a5343fb11b8ad1d55fdcd23b0d20c478b95a3b3961e39ab374d9e5461",
+   "triangles": 76,
+   "vertices": 144
+  },
+  "models/item_kit_alchemist.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "42f6357467d99dad3ec4bb0cc6c13856615fb76e3cf492df890fd6837e461e36",
+   "triangles": 118,
+   "vertices": 222
+  },
+  "models/item_kit_brewer.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "d5f5b6f6a15c22e6d61974e16997938008ed1b39ea9ff297099bb51adeb0b42e",
+   "triangles": 156,
+   "vertices": 288
+  },
+  "models/item_kit_calligrapher.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "04a1adbd4b4a38b615e3349ef08a5498945e994a5ed1f552fc32eddbc4b79a10",
+   "triangles": 118,
+   "vertices": 222
+  },
+  "models/item_kit_carpenter.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "e72c7aa48ee17b2654cc4ad9863585bbf993921868eb6917eea3b2f6bc81e7f8",
+   "triangles": 168,
+   "vertices": 312
+  },
+  "models/item_kit_cartographer.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "077d16d9086c404439a8ea805de3dd586d982537e0737a83460f6eaa75716f92",
+   "triangles": 144,
+   "vertices": 272
+  },
+  "models/item_kit_cobbler.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "9a90631c32ae902e963846d044716a504f1f2f015533eec66188a9fcd6202b0d",
+   "triangles": 118,
+   "vertices": 222
+  },
+  "models/item_kit_cook.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "0ae38494e2940c1e6db45209532a2c250c6ba27292c519692714c897efd51acf",
+   "triangles": 156,
+   "vertices": 288
+  },
+  "models/item_kit_disguise.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "26c6ea0d8175ef40dfd228aa3267706318d50cb551358a47525db31a33550ead",
+   "triangles": 156,
+   "vertices": 288
+  },
+  "models/item_kit_forgery.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "868f02269f374fe307dac03c223a37e331cb8dad8eb7e32781b4e0a58d1fca23",
+   "triangles": 118,
+   "vertices": 222
+  },
+  "models/item_kit_glassblower.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "7816adf8637134d4151ff71d8af184539372ad64a11bdceffe61da556064a812",
+   "triangles": 118,
+   "vertices": 222
+  },
+  "models/item_kit_healer.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "fb4e4f9a7183aae87c8629eb53974a740ec3b4b88d5040ebd1dab463de51aa29",
+   "triangles": 144,
+   "vertices": 272
+  },
+  "models/item_kit_herbalism.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "22062abd3af3e1db8a0de28e3fc413ae3838c51542e8d5dfc974ea24eea5cbf3",
+   "triangles": 144,
+   "vertices": 272
+  },
+  "models/item_kit_jeweler.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "be7e4df79613fd10a40c336b6011e788c1520d984c017e7624c5848d41c16a17",
+   "triangles": 168,
+   "vertices": 320
+  },
+  "models/item_kit_leatherworker.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "ede21ca5af8e2a113e02a96b90c1106b1b6ccd51acc9da532cf6adc4792f8240",
+   "triangles": 118,
+   "vertices": 222
+  },
+  "models/item_kit_mason.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "24618f1f801fc9ca233fca34a78c1537141954177be35acced86c70149bb2186",
+   "triangles": 144,
+   "vertices": 272
+  },
+  "models/item_kit_navigator.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "c4530ba948d9b54f37c69d8d2a410077c73d90e75b7d1a98e1f058a717c13a54",
+   "triangles": 168,
+   "vertices": 320
+  },
+  "models/item_kit_painter.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "b13d1ce44e4a12ba93c19d9e181eec62e4be97b9a8f258c0ed3e696b3a4f6abe",
+   "triangles": 168,
+   "vertices": 320
+  },
+  "models/item_kit_poisoner.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "84c06d4c665737a96e94500b436bd75d9c1dc544719de0902b9f19244d768d53",
+   "triangles": 118,
+   "vertices": 222
+  },
+  "models/item_kit_potter.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "4ae236028c1cb3dd181d2059701bd651c8f20753ab1ef984d705dab385249baa",
+   "triangles": 156,
+   "vertices": 288
+  },
+  "models/item_kit_smith.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "138fbccbaf32845c706faec20f37a3be591013bf67374f4267979cbc5fb2e1b6",
+   "triangles": 144,
+   "vertices": 272
+  },
+  "models/item_kit_thieves.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "eaf0b22e47f478aeac461ebcbf3b42862bde66082d2f908a911a202721ea4536",
+   "triangles": 118,
+   "vertices": 222
+  },
+  "models/item_kit_tinker.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "ad5cae82607651a58ee46bc97a2244b66edba94f8eb1e86e6b8e40ad03a2b013",
+   "triangles": 168,
+   "vertices": 320
+  },
+  "models/item_kit_weaver.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "448a962b73752de76b19f5f238841428fafe122f055b70f13851227a26c63ec1",
+   "triangles": 168,
+   "vertices": 312
+  },
+  "models/item_kit_woodcarver.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "a028c460ebc7ad769b718e29f3c09d5cce994bd70d54fd1efa218df22327c294",
+   "triangles": 168,
+   "vertices": 312
+  },
+  "models/item_knife.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "21a7874bb58fe18c092d664c16e41a6d21012f693d81fb33c053cae3c7ce7d38",
+   "triangles": 28,
+   "vertices": 54
+  },
+  "models/item_ladder.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "c306f73dceb27fba7b2e821df1d53936165adf019c1cce50817d53299b01cbc0",
+   "triangles": 272,
+   "vertices": 536
+  },
+  "models/item_lamp.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "e3a21a3cfcdd9591606803df678b013bc0587d62115a08af50db5d9f1ee08831",
+   "triangles": 360,
+   "vertices": 648
+  },
+  "models/item_lance.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "44be32077403ece78fe6886f1843e95b5c62993f26b8aecb7d22ee422c1a6424",
+   "triangles": 456,
+   "vertices": 868
+  },
+  "models/item_lantern_bullseye.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "1bc0dfc4d2bc888ff6e8c84b3b1cb6defd42de70ba221847fd49879d456b3757",
+   "triangles": 136,
+   "vertices": 240
+  },
+  "models/item_lantern_revealing.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b74277862297906f686e610b90f343e30083207b187a44f8c4727c94277a83fc",
+   "triangles": 120,
+   "vertices": 208
+  },
+  "models/item_leather_cap.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "5c2b7121ea6b82a7084a4ef61bb00b9575dc8fa4a8495965226b6d4952036c3a",
+   "triangles": 324,
+   "vertices": 580
+  },
+  "models/item_letter.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "53a9a4dc4f55e4fcaf41f46ef6c1eda1f0d77383720b2db7443d3a18b95e24cd",
+   "triangles": 66,
+   "vertices": 127
+  },
+  "models/item_light_hammer.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "14db310d2be1c6620e7cfb97f22993bfdf10d1da07dd13498b59f3236af2babf",
+   "triangles": 60,
+   "vertices": 112
+  },
+  "models/item_lock.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "33720d4735d2711f8515d64101242303ea60c45684a80472d5e311db99ed8011",
+   "triangles": 106,
+   "vertices": 194
+  },
+  "models/item_locket.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "3fc3c4121306956520990750d9805e1ee1b9ffbd07b49ed74f85b34ada0645be",
+   "triangles": 124,
+   "vertices": 236
+  },
+  "models/item_log.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "aa5c2ee02fbbef977890d7a239b153abbef5b72391787a519b9f645f4c96e18b",
+   "triangles": 672,
+   "vertices": 1152
+  },
+  "models/item_longbow.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "28099232ba7adbac790e53b89479cf4e277c7faa3d4af5afa32d5baa0954bcdc",
+   "triangles": 308,
+   "vertices": 602
+  },
+  "models/item_luckstone_cord.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "980e0e8dad9ee57e2970fc39e38df24bfbd826596c5edca769a90ce5c62cdc81",
+   "triangles": 168,
+   "vertices": 324
+  },
+  "models/item_lute.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "1100b966ad97a4b2fe8496f6f24dffbc93fd1fb97d4903bea0f4833ce8c4352d",
+   "triangles": 480,
+   "vertices": 929
+  },
+  "models/item_lyre.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "93d0009314ca78f170c23e10a994ce2b77f41c57c9a5bd7e4d15368b5e5238fe",
+   "triangles": 116,
+   "vertices": 222
+  },
+  "models/item_mace.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "0af21a0d25bd089bf4b12c7350d866754e6e928f09d3be5f2ddae5372881075e",
+   "triangles": 124,
+   "vertices": 235
+  },
+  "models/item_magnifier.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "14d2712d249af33fbf274b44b3730b395f811651fc4268248e2c821716228938",
+   "triangles": 80,
+   "vertices": 152
+  },
+  "models/item_manacles.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "c6c2b8eb8e938073f44ce1c4f99d22bcdcf5d8ea08961045574a3a8fe5a192d2",
+   "triangles": 224,
+   "vertices": 411
+  },
+  "models/item_manual_bodily_health.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "3fb147d654d05fa72ba866a90c56da9867cde178e3c85c15c608ead669b954f3",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_manual_gainful_exercise.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "f049f824b6bf621055009dfa890b10d4d533d3e2fabd64f8e48e6066a5f95ad9",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_manual_golems_clay.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "064d0b258ff3ee2b3a92d3a590f4f7814ac6c6532348316a5eb68637680d654d",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_manual_golems_flesh.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "346e81e0ab97db76554eadac6117c4e2aa2267db538877533c5a337105a3dec2",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_manual_golems_iron.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "5a9f9c3a01508401a29395aa5eb5354ad522f281d04410e5d1b94301383b147d",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_manual_golems_stone.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "f65056676ae0c763acf390bdc47421dd89958130a6fb36fdf5f7f0defe6574d0",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_manual_quickness.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "e409a873067b23d24c8c151021d4091de0367c9ab48b97fa09f7c5ce0d1196ad",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_maul.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "c04c123905fc353fe86e33b48ae7d10060d42aaf7e0a59075ee0a61ced89272b",
+   "triangles": 60,
+   "vertices": 112
+  },
+  "models/item_medallion_thoughts.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "a71ac04f9be0b0ebbd92b55ae54902f7804af811d30ee82378d318deeba67146",
+   "triangles": 200,
+   "vertices": 384
+  },
+  "models/item_mess_kit.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "8dde172c29dd8087a6ab8056cc815430d7319206efa8a76a146025477b8b54cf",
+   "triangles": 422,
+   "vertices": 778
+  },
+  "models/item_mirror.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "54ccbca0c0c1642b8075621b2bb2b1eda82d400bfd2f144ffcd9bce9320411da",
+   "triangles": 88,
+   "vertices": 172
+  },
+  "models/item_mirror_life_trapping.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "ee6e5309912cf88bce561c0050a77dbade9c5b89387771fffa02615585091c72",
+   "triangles": 40,
+   "vertices": 76
+  },
+  "models/item_mistletoe.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "519a1a7e71c5823e263ac630a2861adc05c774ad9e2226ad3732daa0c82bae14",
+   "triangles": 134,
+   "vertices": 247
+  },
+  "models/item_moonpetal.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "6f5b8cba3acb5e6244412667785ab7d161dadee205d87a615da8e7de130d1874",
+   "triangles": 96,
+   "vertices": 190
+  },
+  "models/item_morningstar.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "12b317cad6a5221af88c43f84446d9874cce0ab4cb3fdf2604e151cb631b730d",
+   "triangles": 200,
+   "vertices": 367
+  },
+  "models/item_mortar.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "edcc9c9aeb70ee7298da07797ce7a96d01be76dafc8f1f6829a9615e7f434408",
+   "triangles": 310,
+   "vertices": 570
+  },
+  "models/item_mount_camel.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f042beb392a434b19153fda78c2ace88631f2bf782d440108a000ea93b9941ad",
+   "triangles": 706,
+   "vertices": 1314
+  },
+  "models/item_mount_donkey.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "c7f00f738571f894c09924bf8b335cd87cadc4145a31a7558a0db8ee2af38631",
+   "triangles": 516,
+   "vertices": 949
+  },
+  "models/item_mount_elephant.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "8789ac3ea877c148580262995aaa5c79e2146042433e4bdcb63a1d99a74295f9",
+   "triangles": 1304,
+   "vertices": 2401
+  },
+  "models/item_mount_horse_draft.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "037c72b6d82f3eba9f50d42e865efb9a3eed5e1fc96a34ba43e7f8f5235f26dc",
+   "triangles": 762,
+   "vertices": 1437
+  },
+  "models/item_mount_horse_riding.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "88b1bfc74de5817c2ef3f77456def74f1fc8618b3d90a0a6f323794d22e10098",
+   "triangles": 664,
+   "vertices": 1235
+  },
+  "models/item_mount_mastiff.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "5f3041353088747725c393bafa8d720dd07b46e62c46feda219bf1ef17e38976",
+   "triangles": 444,
+   "vertices": 779
+  },
+  "models/item_mount_mule.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "94c3f4c29f46ca0eae70c81e179be2d78ba24ca5ab46b2f53545e9b2e1eac5cd",
+   "triangles": 548,
+   "vertices": 995
+  },
+  "models/item_mount_pony.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "bc1d55453b13ee55314000b86f02a4c0adf9841a6cbf7bf2cad3f6b92c8e8684",
+   "triangles": 442,
+   "vertices": 825
+  },
+  "models/item_mount_warhorse.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "0f1f35597e5d4f4eb839860ed8554b17c5950359a94533af68f54c33b3db1eea",
+   "triangles": 828,
+   "vertices": 1534
+  },
+  "models/item_mug_ale.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "d8670160e7deed77e9b72441877e35e6b217f14695af6e84d34537ef5b69628d",
+   "triangles": 198,
+   "vertices": 378
+  },
+  "models/item_mushroom_red_cap.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7ff0793a9d7e18541f467ef699037405ff4e688811d928e5984c4e3f26e649d1",
+   "triangles": 270,
+   "vertices": 491
+  },
+  "models/item_necklace_adaptation.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "2c57cce18f697d0e1f5c636c08ba12a7274745bfbaa1590142abc8f31413e4a1",
+   "triangles": 182,
+   "vertices": 356
+  },
+  "models/item_necklace_fireballs.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f1cef9be5fef6edc400150b94df5d1d35766c2f02279374a48104f770d7b957a",
+   "triangles": 174,
+   "vertices": 336
+  },
+  "models/item_necklace_prayer_beads.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "912cb7d2c6ea5083fd257943323c0ec9c04ed0a873e6f03065a4882190e05139",
+   "triangles": 194,
+   "vertices": 380
+  },
+  "models/item_net.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "57d416da9261821a6a3538bbdac5c4b7d4d361fbc708e344f745530e2656813e",
+   "triangles": 302,
+   "vertices": 588
+  },
+  "models/item_oil_etherealness.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "1365279a81718cdd3f12f94da49e60cd2f7e20734bfff9fb3d3c2c80b3ce5466",
+   "triangles": 84,
+   "vertices": 163
+  },
+  "models/item_oil_sharpness.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "0fa42126e5cfa84e45bd64e0a3c7c454973e717a0fe9ffe36522ea673fe196f9",
+   "triangles": 84,
+   "vertices": 163
+  },
+  "models/item_oil_slipperiness.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "0475a5acaef08d44a2c7047171c71b63acf6280950e3efd86d8598d7f180925d",
+   "triangles": 84,
+   "vertices": 163
+  },
+  "models/item_old_boot.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "1cbd9caf007a1886bf4510df64c83480ea6f723be8216854fb5ba24104b7b496",
+   "triangles": 106,
+   "vertices": 182
+  },
+  "models/item_pack_burglar.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "342225cf8ec9d7fd6b8b718c7256df63693227e7725f851747c06b4e975b4131",
+   "triangles": 90,
+   "vertices": 166
+  },
+  "models/item_pack_diplomat.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "6f6d59443566f0629d30f7663be9318bef3b148d21853a911de26a804053ef00",
+   "triangles": 106,
+   "vertices": 198
+  },
+  "models/item_pack_dungeoneer.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "b50a576c858cafb93daf7f81a7fcf820229826cdf7622effdddfb18ddd96eb35",
+   "triangles": 218,
+   "vertices": 422
+  },
+  "models/item_pack_entertainer.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7ea3b1ab12cf95aeca304967bf380567ce7226b19dd71304005240cf3863ca2e",
+   "triangles": 106,
+   "vertices": 198
+  },
+  "models/item_pack_explorer.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "37d3507c4fb8ab395be65fb5d5d2cbce93f43d24c8cce174a5aa7c349591e000",
+   "triangles": 218,
+   "vertices": 422
+  },
+  "models/item_pack_haversack.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f65a8c7b19a41f5ad2c8fbc34cc010ccbe3379cd2ad91c88f596f76097e96823",
+   "triangles": 106,
+   "vertices": 198
+  },
+  "models/item_pack_priest.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "890cd8f8e06c5bd53d2a2b651b74a0dc7f5641c7c2a375dfa248b5f3cd55f80f",
+   "triangles": 106,
+   "vertices": 198
+  },
+  "models/item_pack_scholar.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "e800289fd3fd582085322409d13617217d1224fcc2b5a37e4e8a4cbba27f9d9c",
+   "triangles": 218,
+   "vertices": 422
+  },
+  "models/item_pan_flute.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "12c8ec226af11743dd2c638ba49ff55b2d4a75e3e87e8ec86a6a715424bc8103",
+   "triangles": 166,
+   "vertices": 332
+  },
+  "models/item_paper.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "edd9e69a2d161142d09dd52af611860e7c2675c2c707567cdc6568a0452406ed",
+   "triangles": 12,
+   "vertices": 24
+  },
+  "models/item_parchment.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "18fa5087cdfb3fbe3dbb7bb59548733cf3b088102ddb0537c8ce9272c24c1e3a",
+   "triangles": 12,
+   "vertices": 24
+  },
+  "models/item_pearl.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "efb3c97dd2f01fd910dfb245feca35972603cf15b4b9d0d807041d5f33cf1ed9",
+   "triangles": 238,
+   "vertices": 404
+  },
+  "models/item_pearl_of_power.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "d0d82ec1df8de9293c8165ab9564c6913fe3490e2c5f1d803d55b7729c662382",
+   "triangles": 238,
+   "vertices": 404
+  },
+  "models/item_periapt_health.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "de7a2e8514d1ec967922ff94cc5a0e799ae8d40e2dfc91472e5d68c660bd9e80",
+   "triangles": 168,
+   "vertices": 324
+  },
+  "models/item_periapt_proof_poison.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "f9fcda40456944660349d15db887a59bec48ac17425e8e51e68cbec9b6f2dffe",
+   "triangles": 168,
+   "vertices": 324
+  },
+  "models/item_periapt_wound_closure.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "5e856379162d7410d4f59e15f5c55849b5c9dcb9f374bf0f3be43d6fa3c13875",
+   "triangles": 168,
+   "vertices": 324
+  },
+  "models/item_philter_of_love.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "1347e1d3eed5ae5bf3073a40ee881d520d20fb85aa330b20b91a38350991a871",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_pigments.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "3ba196aac6cdb77db4f9dd64f2c9df0be808fa9f773ce71652d7443225acf8c7",
+   "triangles": 158,
+   "vertices": 290
+  },
+  "models/item_pike.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "d60f35954d7d21952ab95d9e795ec3867d19c1231853b0e952286c2f9b923b3a",
+   "triangles": 58,
+   "vertices": 111
+  },
+  "models/item_pipes_haunting.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "c8fce639a5149998da9cfeb24f4a07740eb26237e3e2d343a93a8aa1cf814793",
+   "triangles": 166,
+   "vertices": 332
+  },
+  "models/item_pipes_sewers.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "68051e4f93cba3a185cd608a97f8fa6063fd203734b3edf4d3f5050cac4ad994",
+   "triangles": 166,
+   "vertices": 332
+  },
+  "models/item_piton.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "a7df8e6ae16df2eff65f6a293649b4823829d54b5c5346cf4445f26059f6738e",
+   "triangles": 58,
+   "vertices": 105
+  },
+  "models/item_plank.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "391bd011b6025f1299f1fc1a675f4c7bd443a55a36bb4258b890d372278c2229",
+   "triangles": 72,
+   "vertices": 132
+  },
+  "models/item_poison_assassins_blood.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "ae95d39918e3be31b59e68bc61f70d0262ca422eb59839c59838a9518565310a",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_basic_poison.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "4b106c3e3fa10e3bebf952bfa215db34ce05424bb1149e03c0187fe284cc31fa",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_burnt_othur_fumes.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "c05ca9efe86193c050d3f0d5d08931a735d07d1abe7964d4b0944c9b5b79f045",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_crawler_mucus.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "2149d211a12a458dced2ad1cdc98e06400f97f8679d70c0adcc31351da0a7daa",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_drow_poison.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "9c51e6894972ca6c9cf720c8e76c8de9caf30139636ed211df84f8147d13c7f7",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_essence_of_ether.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "c365cf843d51a5396224adb0fdc70424b181fb643dbdb762d69d722eb4bf26b5",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_malice.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "2a51ea52aae4eddb95a6526a2f1c74a3f569ec4cf6929a4693737b9ae5145d8b",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_midnight_tears.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "9bc10c9e4de353196f2e03a8fcae93a4defd078584b8d8a17873799b7c8a227b",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_oil_of_taggit.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "cbe98a0b7abd7f6e2564812b5eadf7b35ed2db675b74da2552705cc50c644f73",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_pale_tincture.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "0023d721b03ccf501484de55f1a1cb8ae3211e6f9ddf763a1f3019c8a3fe5f3f",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_purple_worm_poison.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "e0645d62148c29a6c99f4203dbd3ad75b7f1db0634d63a576664d26e81914ab3",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_serpent_venom.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "efd993e9e1b57384a552d1b31e7ddfb865d553d0461e8e4b5b88b7a8136817e1",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_torpor.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "4a8614ba0a87b46e441b3094b39716027b468f8510b1d9145b1baeef818e74e6",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_truth_serum.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "e4d52a9f56bde70a8724fbe93a8770fb6155cdb01f2377f1c26b94db2cefd24b",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_poison_wyvern_poison.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "123ba9d7621519a753442a8cc9aa4cd7cdc8b3a8c5bff487b04cc1023036cb0d",
+   "triangles": 288,
+   "vertices": 540
+  },
+  "models/item_pole.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "e104d34deec07eb420a14bb40a96eb5aec8dcd123777fabbe1cb8ae9f1feb695",
+   "triangles": 12,
+   "vertices": 24
+  },
+  "models/item_portable_hole.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "15e0505ca4ffd755496c0eae4767b8562dbdefacc36c4361b666bc4c289a3b94",
+   "triangles": 210,
+   "vertices": 408
+  },
+  "models/item_pot_iron.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f7df9074f075d33dfd1698a01cf780bed7f8bfa0300cdf6733b2bcbfe9f9026b",
+   "triangles": 422,
+   "vertices": 778
+  },
+  "models/item_potion_animal_friendship.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "197425194c262d8c6f7deddeec24757114cc67044a28945a47e112ee341e4b67",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_antidote.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "82d322678339124a94ad6c913c01c79610b76146f9fdde781873f5cf0cc234c8",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_clairvoyance.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "a9e793aa1c068a91cd58609436cdda61f411d7e260a721d4e5d1935b28afca24",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_climbing.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "2821cd8fdea32c939c6f3462c9e7f5948633455158c3fa9a2ab23041cb5daba3",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_diminution.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "c8bed0f7c1953c1a2b304874335c1d495e2e455751ff613dc707ee4372e5b692",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_flying.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "dc9288a993a82f203c18b23d6ad1940eb8be9fb8dcdf8b69d822c6c54e318d3a",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_gaseous_form.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "0ce4696fc355f59c040df778f48cfa448bf3abe8a7f85104b0a2e8f32e94fac2",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_giant_cloud.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "fb33de3c4f3525ff6072ace95f3c13af80e16520a0766b9f5f37407041839838",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_potion_giant_fire.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "a3d9d6d8997a331e5e658bd504bc8e899090e08e1b3883fae353038c4e4ac9a1",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_potion_giant_frost.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "70fdb86e44601f979a70891d13e73409e02005ae8cd6da467cc8d24fa7acef17",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_potion_giant_hill.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "dd0a61f230335ae5e0d21f5728a2bb008cba99cc461b9a866600560107ef4b45",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_potion_giant_stone.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "2d0927842d6a481ad1416a524b4c80a3f5a2863959fd3688444fcb5ca3f8647c",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_potion_giant_storm.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "31ab5de8d8b0c2e522ca304f45ee11d0abb1d188f67b42d48ec0c8f7b2331556",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_potion_growth.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "4d1ae93c60cfdf31b0cfdecacee30b79c6f4c51d39be2afd7ebeef23fe975b94",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_healing.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "0316f5b780f8fec9b6f3c3bb062a6e999af6617fb3519818e4fc83ffe8b0421e",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_healing_greater.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "93258a1070e93b5f6bba5d0d9f0f5066f85309435caeee7ceef0f516b4b2f15e",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_healing_superior.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "3e5b1f11957f139918da0d8b4203d1ba15ba27da639937a7e6bd13aaa430d9e3",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_healing_supreme.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "e41f3eba3e486e1d94c85f78cc07b12c911b2d484fce08b2b18b931a308c1df8",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_potion_heroism.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "4251d1be3661d7b408cf7743829d31d7e2046a2e24de6773a258c04de26e3c42",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_invisibility.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "cc2730a44c4983b342e0b33705e5b0bae8675a599c3e35ede834122c0255bbc3",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_mind_reading.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "76f12df0e24e1facc56e51a3534dadea5f5d4649d97a5e1dc04345235709854a",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_poison.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "29b321293efb81568f7ff968be8bc048698d2db02c38786eab75a811ba264ce6",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_resist_acid.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "1a63d682c917f8d7dd10d9e565da62b555fdb4705f9f53d0f805c4047885c869",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_potion_resist_cold.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "958bf511b3dd6f2230df3a40e62ecd66e15dcc97db628ea5571d169af27f94c0",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_potion_resist_fire.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "4298f6960b9ce08e0da3eb59c9b3fb03d37f530babedc936efc01e7ad531f513",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_potion_resist_force.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "f942307a68adcec43b7271d5ab63740b169b10aa22b31a2a5419163eed741dba",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_potion_resist_lightning.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "3fe7ab4c30e145789f50380adf44225a1dea2bde424095d1d7ad99bfe21b395f",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_potion_resist_necrotic.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "8c727966e7fe1129307204a916c4435f5e10133a8a5952b63531f09ab166c773",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_potion_resist_poison.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "f8be1bfe4a87e90b9685e7716aa80d08a1ccc2654f8c1c5f36f11433c2645740",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_potion_resist_psychic.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "d61b28656e8a1363598a79e27ae68304d11fa817986c1f0a1d1cbd36537c68a6",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_potion_resist_radiant.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "b84e047da255a674a167aa297de768a188f8348e82b1683186987815984e53b6",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_potion_resist_thunder.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "2236658e1a8b8e4de9ba43d7466e088264f1aab5d3e2abe0f51f370a1a336c55",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_potion_speed.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "98fc6746592876599d681ac2b64d17290adbc4d759e652bd0d4d6eacd3a32411",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_swiftness.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "5ca3479686d2781b0562a701e34ae449343a3bcc50f227e6382f2b52cc2d6c26",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_potion_water_breathing.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "4c2bea6c1f743efc2dd34565d2e107b481fdc2a70a846225f70128c740a28aa7",
+   "triangles": 344,
+   "vertices": 601
+  },
+  "models/item_pouch.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "067604c651d37d320fbce6e84786a664a375f143b0169d2d1cfc44bcafc201aa",
+   "triangles": 224,
+   "vertices": 388
+  },
+  "models/item_pouch_components.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "0796b448e5f15e94b939bc1c7b4e969caf3cf795224b8d2d3d7c3af340054dbe",
+   "triangles": 280,
+   "vertices": 511
+  },
+  "models/item_pumpkin.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2b9803560f3cf3cae68c36e8c776bba5b3163340df8b8d4d8bdd86cf941df5fe",
+   "triangles": 738,
+   "vertices": 1350
+  },
+  "models/item_pumpkin_stew.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "571774bff6bf3c41fcac4798fd102d18bf2985d810df1db0dca6fe59ba1c404a",
+   "triangles": 342,
+   "vertices": 582
+  },
+  "models/item_quiver.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "2ac92d3cf7220d568d4a8c37b0ae537a1504ddb2590719ebd923035e73608894",
+   "triangles": 260,
+   "vertices": 517
+  },
+  "models/item_quiver_efficient.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "4f9a6c74d32088f5d135b5b24cc07356f0828d08d6e157afb974a17e1bb6c57b",
+   "triangles": 260,
+   "vertices": 517
+  },
+  "models/item_ram.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7241451632bcd5959a440109785dd6698ffdd0ef46697fd4d4774cc518401c20",
+   "triangles": 536,
+   "vertices": 1064
+  },
+  "models/item_rapier.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "549dbeb86d7f025d1b6204ca667df458f1959df32032103f1e24c36607ae814e",
+   "triangles": 86,
+   "vertices": 164
+  },
+  "models/item_rations.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "6a5e3072e805ffc0e6db35da276ecc2553d6d79f3eda70cb20a356f316664697",
+   "triangles": 236,
+   "vertices": 430
+  },
+  "models/item_reliquary.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "0dbc64aa1585b9730b3ffe3582f4922f7e234f2f262af0cca2125ac553e22a5d",
+   "triangles": 128,
+   "vertices": 239
+  },
+  "models/item_ring_air_command.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "efb67084e4ae1003c7aa866bffd93c0e46bf47ee9d0e31374692b47b415b464f",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_animal_influence.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "0a5fbba05a7a323ad5f9b227da8c2585c515199b7248b1c02c3bebc1f114bb82",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_djinni_summoning.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "f340b334e52bf8786d98d9883402ce2d77d1bce0ca3ed98430ff0243ce7edac8",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_earth_command.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "7cd3abb714df462956d72a52c1389e33d4b356f89556e207f496e44fb7a88100",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_evasion.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "65e6368a5620e7d463325b82dd5abfbd7a4f70274dbf568136b7e8a8ef22d6eb",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_feather_falling.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "714bbe80973a48cf6e621ac222764f99da51cbd024dff0fd582eae193663000f",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_fire_command.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "1f5b565bad54b0dca7b7e672bdf14e4ccc110788b8589b280b1fc978c780c220",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_free_action.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "d5b2de0c38d6f9fef6f308d2b5b64cb23049e9f93992a63370a65f3d29461507",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_invisibility.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "b65159d446a1b897d80be5a4dc523db278c98897a027a1ba85b95e82814e4da8",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_jumping.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "2c196ce0bdd33b17c9a2cf22282e215a2364aabbcc3971856e71d298e1b744e8",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_mind_shielding.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "80886c4db8529bf41d8d6c79d2bf99c569f95d68c5aa6a9dd03facabc30cab48",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_platinum.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "1c9ce62d800c0a60cedd1128a689b6ba4189bcc4822a81bd7296dea74041d7a9",
+   "triangles": 92,
+   "vertices": 172
+  },
+  "models/item_ring_protection.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "b21fac9fc83aea190efd33a3a2a8b34075f6f7a34682e38f4cfd30535226a6e7",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_regeneration.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "a5bfba618c88634d743af430112e340febb4496b0a01d9233f305bbf9b785ee2",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_resist_acid.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "23194c02ecf05c1914eadce3f6f37492450d356e00d1dbb3ab76a8a456868ea6",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_resist_cold.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "b2cc624531e053796531c2a555ef14b1e68a8660d80322fb761a6682be028d5e",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_resist_fire.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "06e9b6ce3fa28383f0e8c706ca59ca4280f2d161afe7f0de282dd1220a7e0e45",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_resist_force.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "78751509b62edb5ead7ef5908691d6b25d9ef600c4caa89a1801e97c93d391fc",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_resist_lightning.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "ecc24ee30d0388bec52a25550d8ac7a4613db27bca224e96100e3d23dcf48058",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_resist_necrotic.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "bf4cd84b813991768fec519deecdca2f540d7e77e5e61bdac48ebec4454df132",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_resist_poison.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "6bdedf3927e61c440f92ea21ef5777f01bcedb20b55544f2abf6ae5338cc0130",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_resist_psychic.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "21d823bf7b7263a49aee9c5aa97b0f80bb452fabe86ef83c4ddb39f7d2439723",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_resist_radiant.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "302618c749116b727be022016b71b4f5d360141e932e2b364a7269404d0a299b",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_resist_thunder.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "878958824c8eebfe8bdd0dd4293fc0fa4e04a5e43c4176141a4e86f8054498b2",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_shooting_stars.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "06bbd946a4849dbba35ea20163e62b28b0e4121c232b8b69d62901e2d7f9096a",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_signet.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "5be46eb1071727209cb4e6b9569b0281f6ebac50c9720762fe3f394bbf0961ce",
+   "triangles": 106,
+   "vertices": 200
+  },
+  "models/item_ring_spell_storing.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "096ad816a2305e472479f716347704f8e861c807af279185890129118f29aeb3",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_spell_turning.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "9651866fdedb104dc558b9687a299450e949e6504bef855c857dbdaf5dcdf590",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_swimming.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "b4360959422063c66396fb4e90dd3e3fa5be4a3b09d57cbdf06e924103273a1f",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_telekinesis.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "d93fc740d1793ca947f05c7e95a399a813b02479df73c4b03825d407a3dc8f35",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_the_ram.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "f5d1abe9004397708618d42c1da74237bb73fa87f8f48ac7d2e282896189eaf9",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_three_wishes.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "3a58e870b107e675edf6d0a8d20a34013cd38ffcdaa5ab9112e7a3e11daac7d8",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_warmth.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "4ff5a2ef455ffcafe41edd021811720745912ecfacfc8be55b9d414785beff3e",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_water_command.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "c40631c6b58627c3b2cca3da8e9244b4a4c46be0fa7cade3dc74814a18e03f20",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_water_walking.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "d4bf750c00a492e2b1cb020f5426bec546fd5784d6caefda31c2123d9e0232ec",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_ring_x_ray_vision.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "2342aaa74d1160f6d8b86d9bd96ed2daad21e4b4e3508f2b354ae5dcad7aec2c",
+   "triangles": 112,
+   "vertices": 212
+  },
+  "models/item_robe_archmagi.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "ef7ddd8105d92c94f9a4a70a952872b0a24b2dec5386f15f3c3aca4a5eda38b2",
+   "triangles": 90,
+   "vertices": 172
+  },
+  "models/item_robe_eyes.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "6e9d971fff9d1beab7afae7cb21d0288d6aa80cac037f126c2958edaaae6e335",
+   "triangles": 212,
+   "vertices": 407
+  },
+  "models/item_robe_scintillating.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "23b2bbd0008af0da72886391cfa44e9d4d74ef042f560d3e960eac28b9c9d66a",
+   "triangles": 124,
+   "vertices": 242
+  },
+  "models/item_robe_stars.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "8f43f562ea0e056a108c9f82aa7040c30bb2db90732144054063e2d8239bcd26",
+   "triangles": 172,
+   "vertices": 326
+  },
+  "models/item_robe_useful_items.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "dae596d68c355e4365f3dacba0443ae6a1678d2fb9025dea5aabff5a7b44dbe3",
+   "triangles": 172,
+   "vertices": 326
+  },
+  "models/item_rod_absorption.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f3c93b99a3473cbed4ced21dde2139a9466573cb321c615c8b76d1c2cd9f803c",
+   "triangles": 216,
+   "vertices": 402
+  },
+  "models/item_rod_alertness.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "a814d5ea3891e7da3c344f7b2e2d7589ea5220ad0116c52637ac10af76388689",
+   "triangles": 132,
+   "vertices": 242
+  },
+  "models/item_rod_immovable.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "3944fafbe4e39682b3589d801350c71195463786466d32bbba78ac83c39ad7e4",
+   "triangles": 148,
+   "vertices": 280
+  },
+  "models/item_rod_lordly_might.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "00183df82caed70cfeb2faeb20beb8b639f2b64995b0a05b9dcbf1d4e0e3c6b0",
+   "triangles": 130,
+   "vertices": 238
+  },
+  "models/item_rod_plain.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "aaf5e1375b0ccf641221c454643e564c849808615353810654b9e83f222f8ad6",
+   "triangles": 216,
+   "vertices": 402
+  },
+  "models/item_rod_rulership.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "43a905bf04b4757a06226b3d735f583a0295830bc0f29fa53eba8cbdbf122186",
+   "triangles": 152,
+   "vertices": 288
+  },
+  "models/item_rod_security.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "3a09679a08470f612945e6177c28bce5aec6c5aa6cc62d451f16786714711c75",
+   "triangles": 216,
+   "vertices": 394
+  },
+  "models/item_rope_climbing.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "44d17ae480d14990364877d1b65521ce11e36e1a04007709c1b7f55f75662dbb",
+   "triangles": 714,
+   "vertices": 1323
+  },
+  "models/item_rope_entanglement.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "dba3dd882d27621c2c110830654e2de1298b19cda349c04552a19718ea08838d",
+   "triangles": 700,
+   "vertices": 1305
+  },
+  "models/item_rope_hemp.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "a0617964d5b27053f4d7d8aa5be8c35ce73c156c8bd70c10988d4425114add1c",
+   "triangles": 700,
+   "vertices": 1305
+  },
+  "models/item_rope_silk.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "48281d225bc9cf02dfa8c37a5e72dba5e836bfbafa0fb3bc6766f0334dcfa511",
+   "triangles": 504,
+   "vertices": 962
+  },
+  "models/item_ruby.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "392d2cc7154f8d723e8b0126578bf2f85c1782e2c259318de37bcb4bc6ca40d4",
+   "triangles": 174,
+   "vertices": 319
+  },
+  "models/item_rug_small.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "ad5224e89f4b85aa704ab4d71d2992357c5cb4c355906f58de32f30c7bae4a91",
+   "triangles": 244,
+   "vertices": 480
+  },
+  "models/item_sack.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "e8351db85f1a66a595ffbc99ef5386c1f4f5a83d595bb0b8998c645408c01505",
+   "triangles": 576,
+   "vertices": 1008
+  },
+  "models/item_saddle_exotic.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "68106cb2798e628c144344b5daab3eff16fbc998a0d81c68cbeb419383fab4ce",
+   "triangles": 162,
+   "vertices": 302
+  },
+  "models/item_saddle_military.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "6d6943626c66123add17e7d938781fdf3cf9d74c8732a196c094df9925404ca3",
+   "triangles": 162,
+   "vertices": 302
+  },
+  "models/item_saddle_pack.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "546e48d2d5af587094e3efbe92e1c8b07a137f4e8b2bc13675f077f7bce35708",
+   "triangles": 162,
+   "vertices": 302
+  },
+  "models/item_saddle_riding.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "25eab7c916ef8d1766b75cee107f4665f56ec7110eeda144b029ef29e683dad3",
+   "triangles": 162,
+   "vertices": 302
+  },
+  "models/item_saddlebags.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "597dface4d22d6d966f426c1d474efa498b321ff759ba6891ba6a67889184990",
+   "triangles": 104,
+   "vertices": 196
+  },
+  "models/item_salve_eye.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "e97e29820912d0ebef8761e166458ecaf0a414432f7f5aee8c683b9990f0e6e1",
+   "triangles": 132,
+   "vertices": 256
+  },
+  "models/item_salve_restorative.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "d19b34288a8e8a597fc5338c7fb4ebe57cfa7443f912d29c832d34709029dd39",
+   "triangles": 132,
+   "vertices": 256
+  },
+  "models/item_scales.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7658458bd452a113729c46526d7ecf7805c23b178861c34269a3ffcec8ed0edc",
+   "triangles": 144,
+   "vertices": 276
+  },
+  "models/item_scarab_protection.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "632e0167da11e23c6dcd0466dbfcd6b838132d40a10e1106db8176dd5b5fdcdd",
+   "triangles": 176,
+   "vertices": 336
+  },
+  "models/item_scimitar.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2be3c15d5513306b09ddd921b821296a4614a878a18624e70727db5f73ddf775",
+   "triangles": 102,
+   "vertices": 202
+  },
+  "models/item_scroll_cure_wounds.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "d4e81d2fbf0a943495f4183ea45b99e5560f530649500256cb369f78f73ab2bc",
+   "triangles": 44,
+   "vertices": 80
+  },
+  "models/item_scroll_light.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "a6819cbec33ca0b78e25c303d2a123e5b0cc346f50da1d9b8c382e4fcf737b32",
+   "triangles": 44,
+   "vertices": 80
+  },
+  "models/item_scroll_misty_step.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "11e940f9b7afb968b8e0a5a88666db34e360caa5cbf3302f3346e9354ccafeb0",
+   "triangles": 44,
+   "vertices": 80
+  },
+  "models/item_scroll_sleep.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "8499513e68fb5f1504f891289505ac22ebd4b80ed62c7e1aacb3188e43af66c5",
+   "triangles": 44,
+   "vertices": 80
+  },
+  "models/item_sealing_wax.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "7ba157d5231c4c5942af839d61f9fbcc83ca344ab2c8bef4c64a492322170c4b",
+   "triangles": 12,
+   "vertices": 24
+  },
+  "models/item_seeds_carrot.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "e990948aeeac27061249959167582e525b94b8674f8436781a5589ede40a087d",
+   "triangles": 102,
+   "vertices": 194
+  },
+  "models/item_seeds_pumpkin.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "b557549b25bed19809b26379b483c1971b36f18e9df522bf542d1cfae4b28c33",
+   "triangles": 102,
+   "vertices": 194
+  },
+  "models/item_seeds_wheat.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "781b1699053372419e32b7d8c5b774ca9689cf1c48a9fb9a20698682999b32bb",
+   "triangles": 102,
+   "vertices": 194
+  },
+  "models/item_shackles_dimensional.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "8ef992b085064ddf43c398a0bdb18bc91d145744175a9756db1451e137bff392",
+   "triangles": 224,
+   "vertices": 411
+  },
+  "models/item_shawm.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "76c2def5393abb6086f485f9a59d9d63003cbe4341a53499914b035e28943bfc",
+   "triangles": 222,
+   "vertices": 390
+  },
+  "models/item_ship_galley.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "e6fe80944a48d7cf77b4c96ad759cda59a6ba5d30efc7a59158d0a1e67e1fd09",
+   "triangles": 1126,
+   "vertices": 2204
+  },
+  "models/item_ship_keelboat.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "715acd33e4ce4f22c7f1f834aaecf4386c79f0dcf8497ddf3344729732d77850",
+   "triangles": 342,
+   "vertices": 644
+  },
+  "models/item_ship_longship.glb": {
+   "colors": 8,
+   "gear": true,
+   "sha256": "0d127f9aa634c694bfce4d79939f951728bd5bc6c3be850cfb51a3968d6e8c06",
+   "triangles": 600,
+   "vertices": 1145
+  },
+  "models/item_ship_rowboat.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "59a55821b5dc4e5327033f737536df60b36e6674b3748f0c9b623dd8b8877f8b",
+   "triangles": 330,
+   "vertices": 620
+  },
+  "models/item_ship_sailing.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "a5ce18763b367235d181e0e9f4ac8b49c0fc743f36e1beaf0ad3314e0056fe0a",
+   "triangles": 432,
+   "vertices": 812
+  },
+  "models/item_ship_warship.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "27bef253547f1cf9ead3de9c6d59358dcd7df0226fff5735acf964d7b78d39ee",
+   "triangles": 620,
+   "vertices": 1170
+  },
+  "models/item_shovel.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "02bce7cc0c838bffd2cde48e999839b695482371a4e8e3088d2bdfe5e57dbdff",
+   "triangles": 50,
+   "vertices": 100
+  },
+  "models/item_sickle.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "9db26c06c098f0d5b8d838b552d1720943698dc943e4c658be7805c672f970e1",
+   "triangles": 174,
+   "vertices": 316
+  },
+  "models/item_silver_ore.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "998510ac840e85cd3e355018db69a033bc1c631f97d02b9901e335620878b258",
+   "triangles": 530,
+   "vertices": 991
+  },
+  "models/item_sling.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "cf4222c63e260771cbd56bef9e90dcb36a582a04f0398ba3e6cc146f9b7eafbf",
+   "triangles": 84,
+   "vertices": 159
+  },
+  "models/item_sling_bullets.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "0b2810bace6a13d71f25f30492333b3f6bf1f84c6f48a226d670b4531189056b",
+   "triangles": 60,
+   "vertices": 120
+  },
+  "models/item_soap.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "24a1ef29b42c74bbdf0f7d4b4b4b6165996a360ce8874230ad42e9b509aca6f6",
+   "triangles": 132,
+   "vertices": 252
+  },
+  "models/item_spellbook.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "0af0d67c680b60f838f22084626566c59c2ef368d57fb2c6078c96c69f417d84",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_sphere_annihilation.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "7c65aa8c0cc259e97e810275de5e39f924b94a919dd2b371a2fcac1ae439e08d",
+   "triangles": 722,
+   "vertices": 1264
+  },
+  "models/item_spike.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "b8ebbc60bf638375f0ada2e06e6e143066b65c3fec969858a7919eecb7468cd7",
+   "triangles": 40,
+   "vertices": 73
+  },
+  "models/item_spyglass.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7593282bc6e914e6e0052854f86881649a603a08df2b6c39466f3605a79e879a",
+   "triangles": 96,
+   "vertices": 180
+  },
+  "models/item_stabling.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "50dc61f8d1472a654b6989a1b0510cf305d51d125b031e4cbb633b6b615c2b2f",
+   "triangles": 558,
+   "vertices": 986
+  },
+  "models/item_staff_arcane_focus.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "313a9b6581329cf4915b883895ab73e863c6f791aac410234f55ed70f5dafa81",
+   "triangles": 196,
+   "vertices": 368
+  },
+  "models/item_staff_charming.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b3346ece7bca3ab6dc457e0b646782e6a93b7675c5d6ac1c534f0dbdf9734481",
+   "triangles": 256,
+   "vertices": 436
+  },
+  "models/item_staff_druidic.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "25c9d3c29a6760c6e9d41659d00d45c652a24ded2c41f0d3e97292e1935ce8a1",
+   "triangles": 116,
+   "vertices": 220
+  },
+  "models/item_staff_fire.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "4126870a2ceb6ea24489d0b319ce6545a2003dd005290f60bfda5d9390ec0a93",
+   "triangles": 196,
+   "vertices": 368
+  },
+  "models/item_staff_frost.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "35092f18b3e9668fb0704d94777b689b005c26c001a7e9a0ffec6c10ea10ef52",
+   "triangles": 196,
+   "vertices": 368
+  },
+  "models/item_staff_healing.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "c75ac15144ffe4fee2f48d23e105038a8c588f7dd0bea313ea64ebc9395bf9d3",
+   "triangles": 256,
+   "vertices": 436
+  },
+  "models/item_staff_power.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "40603ead7ba6351eee9a8f8f85493fe76066e44668d78fdca15ad44c843945e5",
+   "triangles": 196,
+   "vertices": 368
+  },
+  "models/item_staff_striking.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "3c7d1a1de847d45ae5da419cddaf5a139bebad027af59c4a86b31782ce2c222e",
+   "triangles": 130,
+   "vertices": 246
+  },
+  "models/item_staff_swarming_insects.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "8f19b325937095a0c523c88002565536d72a0cdaf7eb6bf2329741b6a6aa4f49",
+   "triangles": 112,
+   "vertices": 214
+  },
+  "models/item_staff_the_magi.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "78ff48fc057f66d98ae8fd27089ba187e3ad5efde0e5b550f6a16379d83df527",
+   "triangles": 256,
+   "vertices": 436
+  },
+  "models/item_staff_the_python.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "86389aceff208796e4faa291cb9934fcf5a756f1b2d4b864386176d5409e3611",
+   "triangles": 150,
+   "vertices": 293
+  },
+  "models/item_staff_the_woodlands.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "988cc8c4856dc5bf2b7e61dc03384fe52de752cfb0fec0a716603e6a31712269",
+   "triangles": 112,
+   "vertices": 214
+  },
+  "models/item_staff_thunder_lightning.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b83c28d6294828620cd8c428ced8355944ddcf453fdd34354d186e9fb4a2bf93",
+   "triangles": 130,
+   "vertices": 246
+  },
+  "models/item_staff_totem.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b7ed6e37a859ef04ef3436076964d9d9ea2e5a7897462316239b84991cdb0d32",
+   "triangles": 112,
+   "vertices": 214
+  },
+  "models/item_staff_withering.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "0b9339ad8a1c7c8b3dfc35259362c528f999caec48b6a1c024aba94ca73b92f6",
+   "triangles": 116,
+   "vertices": 220
+  },
+  "models/item_stone_earth.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "789df5752d9322d365227d04a44e8601e56d0ae31ad3c4bde528ee8b34a12888",
+   "triangles": 530,
+   "vertices": 991
+  },
+  "models/item_string.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "7d9aba49f7092708f7f0f93cbecf8fe86f1ccef25caebe8f07775185b312bfbe",
+   "triangles": 270,
+   "vertices": 518
+  },
+  "models/item_talisman_pure_good.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "8c4518534dcb13746b6f2bf971fee11f98ed49c407c88637234ddaf969bce5eb",
+   "triangles": 172,
+   "vertices": 332
+  },
+  "models/item_talisman_sphere.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "0dbbe7c62f7ae710735e3cca8d104f6ed207275632d019756d5325442c6b9380",
+   "triangles": 200,
+   "vertices": 384
+  },
+  "models/item_talisman_ultimate_evil.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "58541956184e5fde5e0018b665db268f1d32421fd5c684c375ba1bbadf3d1f8a",
+   "triangles": 172,
+   "vertices": 332
+  },
+  "models/item_tankard.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "e85d71d27177bcfd1c06b7fdbfeeb71086d2a28447fb2d551758a66f593e064e",
+   "triangles": 222,
+   "vertices": 438
+  },
+  "models/item_tent.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "407699bb746d31da5159d6faac00ca06469dd648a0bc0a4ceebb2bb4905155c1",
+   "triangles": 480,
+   "vertices": 900
+  },
+  "models/item_tinderbox.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "9c268b355545e5749e1d799d85fc200adcae1c98e9cd469930e9b2459148f527",
+   "triangles": 36,
+   "vertices": 68
+  },
+  "models/item_tome_burning_hands.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "e82d5212927339a391059ccb2e9131a9a1c621debdc6dd37509fdd0cd98f53f5",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_tome_clear_thought.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "1629ed0518038709603fa228d95ab848afb3ce00d9bf37422d684a1e3109764b",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_tome_fireball.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "813b0794d18324661fffd23082deca8afa27a1b69d2f3b3cdd37f038570feb43",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_tome_leadership.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "798c9ee8225c2579849583080d2cec57f1960f6645db28eff503684de3678b76",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_tome_magic_missile.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "fdacac3f8dde433a031c00dcf26c27c990040f273be4c8720cc6017dbb8900bc",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_tome_understanding.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "d46461d2604621eebca27de7019d6070359b2832f0373a62852f1688e0f843e9",
+   "triangles": 102,
+   "vertices": 184
+  },
+  "models/item_tongs.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "309c25e8032dfbefa8338db1c52dedb917345d94c5b01ab5ac82886956606cde",
+   "triangles": 132,
+   "vertices": 252
+  },
+  "models/item_trident.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "c4384b150180f172bf31d7cdc60d6b89d1b6560ad2a13eff51f19274afafb8f7",
+   "triangles": 96,
+   "vertices": 180
+  },
+  "models/item_trout.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "e6cd7657c164af677b3105cca290a858f50fd7c7013054772ed298884593009b",
+   "triangles": 174,
+   "vertices": 332
+  },
+  "models/item_trout_grilled.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "a75f18e75424ddb07d9f499dedbec927c9509e95a8e1e5e5a6694556cde5cfb6",
+   "triangles": 162,
+   "vertices": 318
+  },
+  "models/item_vehicle_carriage.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "0352bdd0315000304411890b1baf066abf61886a43b587a6297d24f2cdf66d03",
+   "triangles": 612,
+   "vertices": 1180
+  },
+  "models/item_vehicle_cart.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b74b56f84d2139e3290894723bfd6bd2d45fe9c52e8b3174040cdf71480e3f05",
+   "triangles": 348,
+   "vertices": 672
+  },
+  "models/item_vehicle_chariot.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "e7511348ec7e184174798f5126085d09210c0941733c3ff98a405853ce18e0e7",
+   "triangles": 358,
+   "vertices": 684
+  },
+  "models/item_vehicle_sled.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "c88b7f1e04037276156f7266f6c5beca4359d2e5dadb6f779454d5dbbf016cc7",
+   "triangles": 124,
+   "vertices": 238
+  },
+  "models/item_vehicle_wagon.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "1dbc4ef519d555bc85d3d10364ef046dd48be92ffe18f8582c2a22b718b1eba2",
+   "triangles": 1144,
+   "vertices": 2232
+  },
+  "models/item_vial_acid.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "68332301db65b17703b42e44e608c34ac64dd8b3030732502adc8bff9f444d87",
+   "triangles": 56,
+   "vertices": 103
+  },
+  "models/item_vial_antitoxin.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "0c71028d6bd3f0afcf1b2130b8ce636a5db48871f1eaa7d5c899535a5deda5f6",
+   "triangles": 56,
+   "vertices": 103
+  },
+  "models/item_vial_diamond_dust.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "ca67ad3bc2b54d3fa0bcb957f9821de374fda690f0885e3a9abd87c66f45acb1",
+   "triangles": 48,
+   "vertices": 87
+  },
+  "models/item_vial_empty.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b8f7ac4ed5a2cb2b0909de417731cdb0cfb2e20705c0b9fcb34237ce51922767",
+   "triangles": 48,
+   "vertices": 87
+  },
+  "models/item_vial_perfume.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "dcfb243490dbeb01347870b2daeac7070e354551052842ab8f29df2dfb06d3ef",
+   "triangles": 268,
+   "vertices": 455
+  },
+  "models/item_vial_ruby_dust.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "5d30d6ebacc6bf4113840a89ddd74479acdc112dd0c1d5466e3ad25bd7038dde",
+   "triangles": 48,
+   "vertices": 87
+  },
+  "models/item_viol.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "cb6a14f443c8e7eb11546f6bffcbfa8172290cb5c73c32690f5f25309efa8d3e",
+   "triangles": 472,
+   "vertices": 918
+  },
+  "models/item_wand_binding.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f22dc06dbbf7d8f6247b82eeee8522bfe8f5dfa5717e04c168bce17683d332df",
+   "triangles": 32,
+   "vertices": 63
+  },
+  "models/item_wand_enemy_detection.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "884e57694111adc71fe8f860fcfd0017785d5ed1dca435d859dca1858fbe6c37",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_wand_fear.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "ed46d8054de73ad150eae57de7e830df6e71a101e0c607d463d9e4c208924ba8",
+   "triangles": 32,
+   "vertices": 63
+  },
+  "models/item_wand_fireballs.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "5cd93c5c4bc00a10fc47488b5e1f03fdc857feae9c3a66138444be85d0d10c09",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_wand_lightning_bolts.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "ea95e00cde3aa37789244cd1abfb074eef6d50568f5fae52951de0d82a098d57",
+   "triangles": 56,
+   "vertices": 111
+  },
+  "models/item_wand_magic_detection.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "4c795f1a3054638d0cd99d5b4694f9b12b83dfe0e32b646d163f147af427f5a3",
+   "triangles": 32,
+   "vertices": 63
+  },
+  "models/item_wand_magic_missiles.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "3ab26d2d599707a9d06bb67b67a2ab1669162c4d444b18be34cb44b19249ef19",
+   "triangles": 56,
+   "vertices": 111
+  },
+  "models/item_wand_paralysis.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "6184cd66eed2d9bd9cf399dd878ee96e895d2bd2b1571c998dc1313bdabe52ce",
+   "triangles": 32,
+   "vertices": 63
+  },
+  "models/item_wand_plain.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "9a1cee4801fb0b80de20ad6b006854ce85ff99650277b5bc7eef87e087dca8c8",
+   "triangles": 32,
+   "vertices": 63
+  },
+  "models/item_wand_polymorph.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "08b516a488924582f398c6fadf44aab1c6f832886e387856300d588f5685f5e8",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_wand_secrets.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "640c2f28a7f1024d5442857385bdcbaa2f1fe37e2bdc2fffc3e5204c34afb136",
+   "triangles": 32,
+   "vertices": 63
+  },
+  "models/item_wand_war_mage_1.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "03fb4a22c71bb1d91c2ee009b1e23f81893744c36d55ec6e3273a58f38802a50",
+   "triangles": 32,
+   "vertices": 63
+  },
+  "models/item_wand_war_mage_2.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "9c0f0279f598894a8900bc86ac2326d6f825af9c06d28fc04d5419c8b1e6ec8a",
+   "triangles": 56,
+   "vertices": 111
+  },
+  "models/item_wand_war_mage_3.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2edda2eced13cdff0b8eae8b9bcec163b8168a0780b52e88721950a17493436f",
+   "triangles": 64,
+   "vertices": 119
+  },
+  "models/item_wand_web.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "91a8e59b8d64c3ffd9ef94b6fb290368890c99598463bfb348a71fb5b68dd524",
+   "triangles": 56,
+   "vertices": 111
+  },
+  "models/item_wand_wonder.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "282763b23e4ebff60ac3f0b380bb815712ee1308940dea12284cdb13f459a1a9",
+   "triangles": 56,
+   "vertices": 111
+  },
+  "models/item_wand_yew.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "2237bf795484c3ad96ef07063ab374b864853931efa7d02d507445f9eae4f8ca",
+   "triangles": 32,
+   "vertices": 63
+  },
+  "models/item_war_pick.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "7ccce09a9bcc8f1e0c668ac6d01bd4866b8d1339570dc9699ac33bc0dca416b7",
+   "triangles": 88,
+   "vertices": 160
+  },
+  "models/item_warhammer.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "5a9a0e1ffa9ee759c1f84bff28e83cf2a4e1ebe9d962a81c4ddc4340831b5f0b",
+   "triangles": 60,
+   "vertices": 112
+  },
+  "models/item_waterskin.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "16d05ab63cfab160210c4aa7b8140e43943d699542d0e98ea36265cd73712d83",
+   "triangles": 356,
+   "vertices": 648
+  },
+  "models/item_waterskin_empty.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "a6cce3d5425e856a708ce27e41c3edc7c779a1a41efdb20f00f1b42ddf8dc450",
+   "triangles": 220,
+   "vertices": 426
+  },
+  "models/item_well_many_worlds.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "6f057dc9cee2bf307f0cb6f57c2d1ccb4a1a14971d7c7b58d59d3e68da138433",
+   "triangles": 210,
+   "vertices": 408
+  },
+  "models/item_wheat.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "d849abd8eec3cb5ab3b674b4af25bad09d86edfd56bcd769f201d6886d9e03c0",
+   "triangles": 208,
+   "vertices": 388
+  },
+  "models/item_whetstone.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "0dceb8216985eb49172c1f03767fe64d7aa97b076c7f022b3b7d6e1d9fa913fd",
+   "triangles": 20,
+   "vertices": 40
+  },
+  "models/item_whip.glb": {
+   "colors": 1,
+   "gear": true,
+   "sha256": "50e0d6a7aee878f6d4b6a7b2add0be7803ade826b4f136861327d7a93f4f6d11",
+   "triangles": 308,
+   "vertices": 570
+  },
+  "models/item_whistle.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b28400f17d7c84736f272bdd149faa494a37a502a2e837c79667ade4776224ec",
+   "triangles": 60,
+   "vertices": 116
+  },
+  "models/item_wind_fan.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "1e8aa8fd01a180e62c420a0ddf5c58eaf4024f07d6d4bf68dae55c22c4913c1e",
+   "triangles": 526,
+   "vertices": 984
+  },
+  "models/item_wings_flying.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "d1184f69d628445126b91071733747aca3d9db261ace72413ad5fa359817f1e4",
+   "triangles": 254,
+   "vertices": 505
+  },
+  "models/item_wolf_pelt.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "32bbbefc097592560ac524c12e62000e1e1759456122dc1205dc8f79049ef983",
+   "triangles": 1462,
+   "vertices": 2374
+  },
+  "models/item_woodcutter_axe.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "73c5d586d571b5867abe485c5e35b6e36a2ad6c30cfab772526de0e154d624e5",
+   "triangles": 146,
+   "vertices": 274
   },
   "models/kit_apron_dwarf_f.glb": {
    "colors": 6,
@@ -1415,6 +5902,7 @@
   },
   "models/lantern.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "3278e19cfaa9899e8aed47755f51a293790099ffac482bb4dd0cb19d5c1f8808",
    "triangles": 120,
    "vertices": 208
@@ -1489,12 +5977,14 @@
   },
   "models/pickaxe.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "082df9f278d5fc858653557bfab2fe576503988fb38d5936410fff7f854538f7",
    "triangles": 228,
    "vertices": 428
   },
   "models/quarterstaff.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "137c744cce4958a5eba286f88e286218b124e66558a8d9a80cbeba03a5a8e0a1",
    "triangles": 52,
    "vertices": 100
@@ -1587,6 +6077,7 @@
   },
   "models/spear.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "9541c0ad351595536a88dd0aa257a730c06a75ba2735cc84406050eda4059adf",
    "triangles": 92,
    "vertices": 176
@@ -1601,6 +6092,7 @@
   },
   "models/sword.glb": {
    "colors": 3,
+   "gear": true,
    "sha256": "86f3ec08bfd374c615c4920fca0686840c13b79677a6d7339e8dbbbc4ac2fedc",
    "triangles": 60,
    "vertices": 118
@@ -1629,6 +6121,7 @@
   },
   "models/torch.glb": {
    "colors": 4,
+   "gear": true,
    "sha256": "223391ffc87ce71166bdc2fa5b482f628151e363b5439036f5f95d6f87e313dd",
    "triangles": 130,
    "vertices": 235
@@ -1714,6 +6207,7 @@
   },
   "models/wooden_shield.glb": {
    "colors": 4,
+   "gear": true,
    "sha256": "923ead06008a30d09e79ad99034884a426c17dd35943a5125a3f2b91898937a2",
    "triangles": 526,
    "vertices": 1018
@@ -1732,11 +6226,12 @@
   "figure.py",
   "kit.py",
   "gear.py",
+  "items.py",
   "creatures.py",
   "clips.py",
   "build.py",
   "smooth.py",
   "rig/human.glb"
  ],
- "sources": "14ef6e9e4d90b7f70b8000712279a7c2c637d42bd972d43472ebe36a6d42ab30"
+ "sources": "70f4225ac12a678a674427dd8ee287963cc0cb3f1f5a6ca30d6890940f93ae46"
 }

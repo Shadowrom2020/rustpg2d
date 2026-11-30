@@ -24,6 +24,37 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
     filter level 3; library tick all; library add`, and the agent tools `library_list {kind,
     filters}` (which also lists the kind's filters with their values) and `library_add {kind,
     filters}` (everything they pick).
+- **Icons from models, many at once:** the command `assets.render_icons SHEET ITEM…` renders
+  items' icons from their 3D models onto a sheet of their own (16 a row, at most 1024; items with
+  the same model share a picture); the item workshop's *Render its icon* turns the model as the
+  item lies (long things up-right, flat ones face on, the rest standing).
+
+### Game
+- **Items on the ground are 3D:** an item lying in the world (dropped, a defeated foe's loot,
+  placed on a map) is drawn from its 3D model like the props around it: sorted with characters
+  and props, lit by day and night, with its shadow, a quarter larger than in the hand and at
+  least 10 pixels long so a ring or a coin can be seen and pointed at. How it lies follows from
+  how it is held: long things (a sword, a staff, a key) lie along the ground on their widest
+  side, flat ones (a shield, a book, a coin, a folded tunic) on their face, the rest stands (a
+  potion, an apple, a lantern, a pair of boots); placed on a map it turns with its *Facing*. The
+  editor's map view and the Place tool's ghost show the same. An item without a model keeps its
+  bobbing icon.
+- **A model for every item:** the starter library's items have a 3D model from the figure kit,
+  built by family: potions,
+  vials and bottles in their liquids' colours, poisons, scrolls, letters and books, food, coins,
+  gems, rings and amulets, keys, wands, rods and staffs, bags and packs, rope and chain, lights,
+  the adventuring gear (bedroll, crowbar, tent, ladder, grappling hook…), clothes and armour laid
+  down folded, helmets, boots and gloves, ammunition, instruments, tool kits, herbs, ore and
+  ingots, the SRD's weapons and the magic oddments; furniture items are their furniture's model,
+  smaller; the mounts, vehicles and ships (bought, not carried) are small models of themselves. A
+  magic version of a thing shares its model. The example's items have them too. Only what is in a
+  hand or on the back is drawn on a character: a ring or a potion is not held.
+- **An icon for every item:** no two different things share an inventory icon any more (the SRD's
+  gear shared a handful: a bedroll, a waterskin and a crowbar were one picture, every ring
+  another). The icons are rendered from the items' models, turned as they lie (a sword points
+  up-right, a coin pile shows its face, a potion stands), onto new sheets by family; a +1 dagger
+  shares the dagger's picture, and icons drawn by hand that only one thing had stay. The
+  inventory, shops, the action bar and the Library tab show them.
 
 ### Fixes
 - **The game stops with its last Play tab:** closing the Play tab (in the main window or in a

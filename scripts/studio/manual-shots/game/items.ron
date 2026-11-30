@@ -1,0 +1,16 @@
+// The hero in Emberbrook's market square at ten in the morning, the intro seen (a crafted save:
+// loading it fires no Map enter triggers).
+(
+    flags: ["intro_seen", "calendar_on"],
+    vars: {},
+    inventory: (slots: []),
+    entities: {},
+    fired: [],
+    current_map: "village",
+    player_pos: (1104.0, 816.0),
+    player_facing: Up,
+    hour: 10.0,
+    dropped: {"village": [(uid: 1610612737, item: "iron_sword", count: 1, x: 1008.0, y: 758.0), (uid: 1610612738, item: "potion", count: 1, x: 1040.0, y: 758.0), (uid: 1610612739, item: "iron_helmet", count: 1, x: 1072.0, y: 758.0), (uid: 1610612740, item: "bread", count: 1, x: 976.0, y: 790.0), (uid: 1610612741, item: "lantern", count: 1, x: 1008.0, y: 790.0), (uid: 1610612742, item: "spellbook", count: 1, x: 1040.0, y: 790.0), (uid: 1610612743, item: "coin", count: 17, x: 1072.0, y: 790.0), (uid: 1610612744, item: "apple", count: 1, x: 976.0, y: 822.0), (uid: 1610612745, item: "leather_armor", count: 1, x: 1008.0, y: 822.0), (uid: 1610612746, item: "waterskin", count: 1, x: 1040.0, y: 822.0), (uid: 1610612747, item: "bedroll", count: 1, x: 1072.0, y: 822.0), (uid: 1610612748, item: "cheese", count: 1, x: 1008.0, y: 854.0)]},
+    next_drop: 13,
+    player_name: "Alex",
+)

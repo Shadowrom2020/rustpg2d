@@ -117,6 +117,12 @@ smoothed:
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
   a wizard's hat.
 - **Cloaks.**
+- **Items** (since 0.36.1): every item of the starter library has a voxel model, built by
+  family (potions and vials, scrolls and books, food, coins, gems and
+  jewellery, keys, wands and staffs, bags, rope, lights, adventuring gear, armour and clothes
+  folded, ammunition, instruments, tool kits, herbs and materials, weapons, magic oddments, mounts and ships): about
+  660 small files in 7 MB, drawn on the ground and in the hands
+  ([Database › Items](05-database.md#items)).
 
 The 53 figures of the cast are definitions over these: a baker is the human head with an apron,
 a baker's hat, a short beard and pale clothing. Together 141 files in 14 MB that share one file of

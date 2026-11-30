@@ -102,12 +102,37 @@ fn the_figure_kit_is_built_and_applied() {
     for (file, facts) in manifest["files"].as_object().unwrap() {
         for root in [rustpg2d_editor_core::repo_mode::STARTER, rustpg2d_editor_core::repo_mode::EXAMPLE] {
             let path = repo.join(root).join(file);
-            // (The example carries only the creatures its characters use: apply.py --used-creatures.)
-            if root == rustpg2d_editor_core::repo_mode::EXAMPLE && facts["creature"].as_bool() == Some(true) && !path.exists() {
+            // (The example carries only the creatures its characters use and the item models its
+            // items use: apply.py --used-creatures --used-items.)
+            let carried_if_used = facts["creature"].as_bool() == Some(true) || facts["gear"].as_bool() == Some(true);
+            if root == rustpg2d_editor_core::repo_mode::EXAMPLE && carried_if_used && !path.exists() {
                 continue;
             }
             let got = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e} (apply the kit: scripts/art/kit/apply.py)", path.display()));
             assert_eq!(hex(&got), facts["sha256"].as_str().unwrap(), "{} isn't what the kit builds: run build.py and apply.py", path.display());
         }
+    }
+}
+
+/// No two different things share an icon (since 0.36.1): items with the same picture (a sheet's
+/// frame) are versions of one thing, drawn from the same 3D model (a +1 dagger and a dagger).
+/// Render a new item's icon from its model (`scripts/art/kit/icons.py`, the editor's
+/// `assets.render_icons`), or draw it one of its own.
+#[test]
+fn different_things_have_different_icons() {
+    for root in [rustpg2d_editor_core::repo_mode::STARTER, rustpg2d_editor_core::repo_mode::EXAMPLE] {
+        let p = Project::load(&repo().join(root)).unwrap();
+        let mut by_icon: std::collections::BTreeMap<(String, u32), Vec<&rustpg2d_engine::defs::ItemDef>> = Default::default();
+        for d in &p.db.items {
+            by_icon.entry((d.icon.sheet.clone(), d.icon.frame)).or_default().push(d);
+        }
+        let mut wrong = Vec::new();
+        for ((sheet, frame), items) in &by_icon {
+            let models: BTreeSet<Option<&str>> = items.iter().map(|d| d.model.as_ref().map(|m| m.file.as_str())).collect();
+            if items.len() > 1 && (models.len() > 1 || models.contains(&None)) {
+                wrong.push(format!("{sheet} frame {frame}: {}", items.iter().map(|d| d.id.as_str()).collect::<Vec<_>>().join(", ")));
+            }
+        }
+        assert!(wrong.is_empty(), "{root}: different things share an icon:\n{}", wrong.join("\n"));
     }
 }

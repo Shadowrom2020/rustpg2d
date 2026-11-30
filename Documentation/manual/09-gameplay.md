@@ -925,9 +925,14 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   (+6) and a **Traveller's Pack** (+12), and the bandit chief carries a **Magic Backpack** (+24);
   all three are in the starter library.
 - **Dropping**: G drops the selected stack (Shift+G one item), or drag it out of the window. Dropped
-  items stay where they are, also across map changes and in save games.
+  items stay where they are, also across map changes and in save games. What lies on the ground
+  (dropped, a defeated foe's loot, placed on the map) is drawn from the item's 3D model, lying as
+  such a thing lies (a sword flat, a potion standing; [Database › Items](05-database.md#items));
+  the frame under the pointer shows on it, a click or E picks it up.
 - **Containers** (chests, barrels: *Lootable container* props) open a window next to the inventory:
   take what you want, or store things. Their contents are saved.
+
+![Things lying on the market square: a sword, a potion, a helmet, bread, a lantern, a book, a bedroll, cheese](../images/game-items.webp)
 
 ## Villagers who produce
 

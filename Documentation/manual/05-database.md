@@ -151,7 +151,7 @@ pixel by pixel ([Art and sound › The pixel editor](10-art-and-sound.md#the-pix
 | **Magic** | **Teaches spell**: a spell scroll (consumed) or book: a wizard copies the spell, another caster whose class lists it casts it once from a scroll, nobody else can use it |
 | **Furniture** | **Places prop**: using the item in one of the player's homes puts this prop on the free tile in front; picking the prop up gives the item back ([Homes and furniture](09-gameplay.md#homes-and-furniture)) |
 | **Light** | Glows while equipped or while lying on the ground (lanterns, torches) |
-| **3D model** | Weapons, left-hand items, tools and backpacks: the model 3D model characters hold or wear (below) |
+| **3D model** | What the item looks like in the world: lying on the ground (every item, since 0.36.1) and held or worn by characters (weapons, left-hand items, tools, backpacks; below) |
 | **Animations** | Weapons and left-hand items: the animations characters play attacking, standing, walking and blocking with it (`attack_2h`, `idle_bow`, `block_shield`…); empty = estimated from its kind, shown beside the field with how many models have each ([Characters › Weapon animations](06-characters.md#weapon-animations)). *Estimate animations* empties them again |
 | **On use** | Triggers that run when the player uses the item: heal, give something, run a script ([Events](07-events.md)) |
 
@@ -188,7 +188,18 @@ Worn items count in play and show only in a model's art. **Held items are drawn 
 of characters: the weapon in the right hand, shields and lights in the left, bows in the left,
 two-handed weapons in both, a tool in the right hand while it is used. An item is shown in the hand
 as its **3D model** (below); an item without one is held but not shown (since 0.36: pictures in
-the hand are gone, so every held thing looks the same).
+the hand are gone, so every held thing looks the same). Only what is in a hand or on the back is
+shown: a ring, an amulet or a potion with a model is not held.
+
+**Lying on the ground** (dropped, placed on a map, a defeated foe's loot) an item with a 3D model is
+drawn from it like the props around it (since 0.36.1): sorted with characters and props, lit, with
+its shadow, a quarter larger than in the hand and at least 10 world pixels long (a ring or a coin
+can be seen and pointed at). How it lies follows from how it is held: a long thing (a sword, a
+staff, a key) lies along the ground on its widest side, a flat one (a shield, a book, a coin, a
+folded tunic) on its face, the rest stands (a potion, an apple, a lantern, boots); placed on a map
+it turns with its *Facing*. An item without a model shows its icon, bobbing a little, as before.
+Every item of the starter library that can lie on the ground has a model (the figure kit's, built
+by family: [Art and sound](10-art-and-sound.md)).
 
 **On the figure › Shown as** (clothing, armour, boots, gloves, cloaks and headgear, when the
 project has pieces) names the

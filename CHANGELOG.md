@@ -25,6 +25,26 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
     filters}` (which also lists the kind's filters with their values) and `library_add {kind,
     filters}` (everything they pick).
 
+### Game
+- **Items on the ground are 3D:** an item lying in the world (dropped, a defeated foe's loot,
+  placed on a map) is drawn from its 3D model like the props around it: sorted with characters
+  and props, lit by day and night, with its shadow, a quarter larger than in the hand and at
+  least 10 pixels long so a ring or a coin can be seen and pointed at. How it lies follows from
+  how it is held: long things (a sword, a staff, a key) lie along the ground on their widest
+  side, flat ones (a shield, a book, a coin, a folded tunic) on their face, the rest stands (a
+  potion, an apple, a lantern, a pair of boots); placed on a map it turns with its *Facing*. The
+  editor's map view and the Place tool's ghost show the same. An item without a model keeps its
+  bobbing icon.
+- **A model for every item:** the starter library's items that can lie on the ground (all but
+  mounts, vehicles and stabling) have a 3D model from the figure kit, built by family: potions,
+  vials and bottles in their liquids' colours, poisons, scrolls, letters and books, food, coins,
+  gems, rings and amulets, keys, wands, rods and staffs, bags and packs, rope and chain, lights,
+  the adventuring gear (bedroll, crowbar, tent, ladder, grappling hook…), clothes and armour laid
+  down folded, helmets, boots and gloves, ammunition, instruments, tool kits, herbs, ore and
+  ingots, the SRD's weapons and the magic oddments; furniture items are their furniture's model,
+  smaller. A magic version of a thing shares its model. The example's items have them too. Only
+  what is in a hand or on the back is drawn on a character: a ring or a potion is not held.
+
 ### Fixes
 - **The game stops with its last Play tab:** closing the Play tab (in the main window or in a
   window of its own) ends the play-test, its music and sounds with it; a Play tab only hidden

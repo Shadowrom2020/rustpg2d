@@ -4637,7 +4637,7 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   again; the content tests. *Not verified:* the book's icon is still the old picture
   (`srd_gear` 35; *An icon for every item* may render one from the model).
 
-- [ ] Items on the ground are 3D — `feature/items-in-the-world`
+- [x] Items on the ground are 3D — `feature/items-in-the-world`
 
   **Goal.** An item lying in the world is drawn from its 3D model like everything around it, not
   as a flat icon.
@@ -4659,6 +4659,50 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** The example's items on the ground in game screenshots (day, night, behind a wall's
   cut-away); picking up and dropping; the map view; frame times with fifty items on a map; the
   content tests.
+
+  **Done 2026-11-30.** *Engine (small, no field):* `model::lying_rotation` works out how an item
+  lies from its hold data and its shape: **long** (its length more than twice the rest, and not
+  hung or worn on the back: a sword, a staff, a key, a scroll) along the ground on its widest side;
+  **flat** (its thinnest measure under 0.55 of the middle one: a shield, a book, a coin, a ring, a
+  folded tunic) on its face, the front up; **else it stands** (a potion, an apple, a lantern, boots,
+  a backpack), the handle up (a *Hang* item's down), the front to the viewer. `render::model` makes
+  an item's still model `@lying:<item>` from its own mesh when it is first drawn (a quarter larger
+  than in the hand, `LYING_SCALE`, its longest side at least 10 px, `LYING_MIN`, along the screen
+  with a 20° tilt), drawn through the pose atlas with the still models' sheared shadow;
+  `Assets::draw_item` / `draw_item_contact` (the props' contact shadow) / `item_rect` (the box it
+  is pointed at in, at least 0.75 of a tile) serve the game (`draw_entity`, the shadows' pass,
+  `entity_click_rect`) and the editor's `scene.rs` (map view, the Place tool's ghost); without a
+  model, or before its pose is rendered (the frame's budget), the icon as before. Placed items turn
+  with their *Facing*. *Content:* the kit's `gear.py` builds every other item by family (618
+  `item_*` files, 7 MB in the library; families and parameters in the kit's README), `items.py`
+  maps each item to its file (`prop:<id>`: a furniture item is its prop's 3D model at about two
+  thirds of its size; the rug, a painted prop, a rolled rug of the kit); `apply.py` gives the
+  items their models (`--gear-only`, `--used-items`); the test `the_figure_kit_is_built_and_applied`
+  lets the example leave out gear it doesn't use (`gear: true` in the manifest). Items with a
+  model: starter library 56 of 703 before, 682 after (all but the 21 mounts, vehicles and
+  stabling: `NOT_IN_THE_WORLD`); the example 22 of 224 before, all 224 after (196 files). Shared
+  models: only magic versions of a weapon, shield or armour (+1, *of venom*, the named swords). *Held
+  items:* `in_hands` is unchanged (weapon or tool in use, the left hand's item, the back): rings,
+  coins and potions are never in a hand; the new left-hand lights (candle, lamp, bullseye lantern)
+  show in the hand, and the activity tools mortar and tongs in an NPC's. *Decided:* lying is
+  derived, no field; tiny things are drawn at least 10 px long (a ring at hand size, 3 px, can't
+  be seen); rings with a stone, boots and potions read better standing or as the rule puts them,
+  so the builders were shaped for the rule (thin ring bands, boots toes sideways, coins a flat
+  pile). *Verified:* the engine test `items_lie_flat_long_or_standing_by_their_shape`; contact
+  sheets of all 631 kit-modelled items in the game on a plain map in photo mode (13 sheets, fixed
+  coins, rings, cards, rations, rope, saddles, boots, horns, the lamp); the example in the game:
+  ten items on the square by day and at 23:00 (the lantern lit), items in the tavern on the rug
+  with the front walls cut away, a dropped potion (`slotdrag player 0 out`: `dropped=[potionx2…]`),
+  `hover` on a helmet (`marked=iron_helmet#…`, the yellow frame round it) and a right-click picking
+  it up (`dropped=[]`, in `inv`), the loot of the forest's rats and goblins after
+  `defeat_enemies()` (coins, a sword, a tunic, a potion lying where they fell); the editor's map
+  view with nine items placed and the Place tool's ghost; the character workshop with a candle in
+  the left hand and the dagger at the hip; frame times with fifty items on the square (debug build,
+  this machine's GPU): icons 60 fps, 16.7 / 20.6 ms, draw 1.2 ms; models 59 fps, 16.9 / 36.1 ms,
+  draw 1.7 ms, `models=601/17/8p` (50 small poses more in the atlas); the content tests, the
+  starter history, the gate. The manual's new picture `game-items` (`manual-shots/game/items.txt`).
+  *Not verified:* the web build in a browser (only its clippy), Windows and macOS, by the
+  release build's frame times.
 
 - [ ] An icon for every item — `feature/item-icons`
 

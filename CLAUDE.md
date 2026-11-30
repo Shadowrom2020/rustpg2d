@@ -283,7 +283,11 @@ crates/engine/src/      library: everything shared by game and editor
                         puts their 3D models (ItemDef.model) on the hand bones (an item without one isn't
                         shown), held_tip = a held item's far end; carried_model() = a carried prop's 3D
                         model (its first state's), drawn upright in front of the chest at most ARMFUL of
-                        the figure's height (render/model.rs carried_prop; a painted prop isn't drawn)
+                        the figure's height (render/model.rs carried_prop; a painted prop isn't drawn).
+                        Items on the ground: model::lying_rotation (long along the ground, flat on its face,
+                        else standing, from the hold data), render/model.rs lying_id(item) = a still model
+                        made on first draw (LYING_SCALE, LYING_MIN), Assets::draw_item / draw_item_contact /
+                        item_rect (the game, the editor's scene); without a model the icon
   (pieces)              figures from pieces: ModelDef.part (ModelPart: slot, style, fits, hides, offer) = a model worn
                         by others, ModelDef.parts = a figure's own pieces, ModelDef.stand = the figure's height when
                         its file is only its head, Appearance.parts (slot -> piece id or style, NO_PART), ItemDef.wear
@@ -506,12 +510,15 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
                         rig/human.glb, voxel blocks with merged faces, the .glb writer), figure.py (a build's body,
                         outfits, hair, beards, headwear, cloak as separate meshes on the same bones), kit.py (builds,
                         heads, pieces, the cast as definitions over the heads' files, items' shown styles), gear.py (item
-                        models: weapons, shields, tools, backpacks, each with its hold point, direction and front), creatures.py
+                        models: weapons, shields, tools, backpacks, each with its hold point, direction and front; and every
+                        other item by family: FAMILY_GEAR = `item_<what>` files from parameterised builders (flask, scroll,
+                        tome, fruit, coins, gem, ring_band, pendant, key, wand, sack, coil, folded, helm, boots, case, …) with
+                        their hold style), items.py (ITEMS: item id -> model file or `prop:<id>`; NOT_IN_THE_WORLD), creatures.py
                         (animals and monsters sculpted in voxels with the joints of their rig template; kit.py CREATURE_MODELS =
                         models over those files by size and colour, MONSTERS / MONSTER_CAST = the library characters that use them), build.py (--out DIR, --check; writes
                         manifest.json, compared by the test the_figure_kit_is_built_and_applied in crates/editor-core/tests/content.rs), apply.py PORT
-                        (through an editor's agent server: files, model defs, items' wear, race bodies, the monsters' models; `--used-creatures`
-                        for the example). After a change:
+                        (through an editor's agent server: files, model defs, items' wear, every item's model by items.py, race bodies, the
+                        monsters' models; `--used-creatures --used-items` for the example, `--gear-only` = kit_build of the gear alone). After a change:
                         build, apply to the example (repository mode) and to the starter library (opened as a project),
                         then the starter_history example.
 ```

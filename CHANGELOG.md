@@ -111,9 +111,13 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   starter library's *Kitchen Hearth* is a 3D model instead of a painted picture, which was drawn
   for another angle and stood askew in the isometric view: its fire opening faces the room, its
   light lies at the fire, and its *out* state is the same hearth with cold ash (a model of its
-  own). The *Fireplace* stands flush against its wall in the stone house, the farmhouse and Mira's
-  home (and in the library's *Tavern room* structure): they stood a tile in front of it, and the
-  picture now sits on its hitbox (*Picture moved by*).
+  own). The *Fireplace* is a 3D model the same way (lit and out), and stands flush against its wall
+  in the stone house, the farmhouse and Mira's home (and in the library's *Tavern room* structure)
+  instead of a tile in front of it. *Stairs up* is a wooden flight with a handrail that rises a
+  storey instead of a flat picture on the floor: in the tavern it climbs along the east wall to the
+  north wall beside the hearth, and stepping onto its foot still takes the hero upstairs (the
+  tavern's chest moved a few steps south to make room); *Stairs down* is a stairwell in the floor
+  with a railing, walked into as before.
 - **The elder reads a real book:** at his morning spot in the square the elder of the example
   holds an open 3D book in both hands in front of his chest, his head bowed over it, in every
   facing; walking and talking he carries the closed book in his right hand. The starter library's

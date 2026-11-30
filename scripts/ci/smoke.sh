@@ -3,11 +3,12 @@
 # (CI's "Runtime smoke" job; runs the same way on a developer machine). It checks `status` fields
 # of scripted runs: title screen, a map with the player, the clock, loading a save game of 0.35,
 # quick-saving, a map change with its autosave, a turn-based fight, the agent server of the editor
-# without a window driven by its smoke client (crates/studio/examples/mcp_smoke.rs), and the editor
-# in a window opening a map.
+# without a window driven by its smoke client (crates/studio/examples/mcp_smoke.rs), a small game
+# built from an empty project through that server and played (crates/studio/examples/mcp_build.rs),
+# and the editor in a window opening a map.
 #
-# Needs target/debug/rustpg2d-game, rustpg2d-editor and examples/mcp_smoke:
-#   cargo build -p rustpg2d-game -p rustpg2d-editor && cargo build -p rustpg2d-editor --example mcp_smoke
+# Needs target/debug/rustpg2d-game, rustpg2d-editor, examples/mcp_smoke and examples/mcp_build:
+#   cargo build -p rustpg2d-game -p rustpg2d-editor && cargo build -p rustpg2d-editor --example mcp_smoke --example mcp_build
 #   scripts/ci/smoke.sh            # BIN=<dir> for other binaries, WORK=<dir> to keep the logs
 # Without a display (CI) every run goes through xvfb-run.
 set -uo pipefail
@@ -104,6 +105,19 @@ if [ -x "$BIN/rustpg2d-editor" ] && [ -x "$BIN/examples/mcp_smoke" ]; then
   kill "$studio" 2>/dev/null; pkill -f "rustpg2d-editor --headless $WORK/agent-proj" 2>/dev/null; wait "$studio" 2>/dev/null
 else
   echo "SKIP the agent server: no $BIN/rustpg2d-editor or $BIN/examples/mcp_smoke"
+fi
+
+# An agent builds a small game from an empty project through the server (a second editor without
+# a window, which the client starts itself on a scratch project, library and home in
+# $WORK/agent-build) and plays it through: crates/studio/examples/mcp_build.rs.
+if [ -x "$BIN/rustpg2d-editor" ] && [ -x "$BIN/examples/mcp_build" ]; then
+  if BIN="$BIN" timeout 600 "${X[@]}" "$BIN/examples/mcp_build" "$WORK/agent-build" "$((PORT + 1))" > "$WORK/mcp_build.log" 2>&1; then
+    echo "PASS a game built from an empty project by the agent client, played through"
+  else
+    echo "FAIL a game built from an empty project by the agent client:"; grep -v '^PASS' "$WORK/mcp_build.log"; failed=$((failed + 1))
+  fi
+else
+  echo "SKIP the game built by an agent: no $BIN/rustpg2d-editor or $BIN/examples/mcp_build"
 fi
 
 # The new editor in a window: it opens the scratch project (a folder: converted into a project file

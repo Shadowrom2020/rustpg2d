@@ -143,19 +143,20 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2-dev libudev-dev xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
       # The repository's dev profile (optimized dependencies): what developers and the editor's
       # play-test run; opt-level 0 renders too slowly in software for timed autoplay steps.
-      # (The editor: its agent server without a window, driven by mcp_smoke, and the editor in a
+      # (The editor: its agent server without a window, driven by mcp_smoke and by mcp_build (a game
+      # built from an empty project and played), and the editor in a
       # window opening a map.)
       - if: steps.tested.outputs.skip != 'true'
         run: cargo build --locked -p rustpg2d-game -p rustpg2d-editor
       - if: steps.tested.outputs.skip != 'true'
-        run: cargo build --locked -p rustpg2d-editor --example mcp_smoke
+        run: cargo build --locked -p rustpg2d-editor --example mcp_smoke --example mcp_build
       - if: steps.tested.outputs.skip != 'true'
         run: scripts/ci/smoke.sh
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: smoke-logs
-          path: ${{ runner.temp }}/rustpg2d-smoke/*.log
+          path: ${{ runner.temp }}/rustpg2d-smoke/**/*.log
           retention-days: 7
 
   version:

@@ -613,18 +613,50 @@ tabs by the engine itself, so what you see is what players see.
     *Generate art* keeps its icons, portraits and pictures.
 - **Mana:** what was left of it since spells use slots (0.30) did nothing and is gone: a spell's
   *mana*, *cooldown* and *skill*, the project's *Mana at level 1* / *Mana regained per second*
-  and *Mana per level*, a character's *max mana* / *mana regained*, and a companion's mana in
-  save games (the hero's stays in saves, unread, so a 0.35 save is written again as it was).
+  and *Mana per level*, a character's *max mana* / *mana regained*, and the mana of the hero and
+  of companions in save games (a 0.35 save loads; its mana is skipped and not written again).
   Files that have them load; the fields are skipped and vanish on the next save. The action *Add
   mana* is no longer offered (it still does nothing where a map has one); the script functions
-  `mana()` and `add_mana()` and the `level_up` hook's `mana` stay for old scripts. The companion
-  window's mana and spells lines, which never showed, are gone.
+  `mana()` and `add_mana()` are removed (see above: a script calling them fails with the
+  replacement named); the `level_up` hook's `mana` stays, always 0. The companion window's mana
+  and spells lines, which never showed, are gone.
 - **Save games of 0.27 and older** are no longer brought up to date: a save without the SRD's
   ability scores keeps 10 in each (a save written by hand for a test too), an inventory written as
   `{item: count}` (0.11) no longer loads, and the equipped weapon of 0.11's saves is skipped.
 - **Prop frame offsets** of definitions and maps are no longer turned into named states when a
   project loads (0.35 had saved them as states): a lock that *opens to a frame* works as it did,
   as a frame offset.
+- **The Tiled and Aseprite imports are gone** (*Import…* of Tiled maps and Aseprite sheets):
+  maps are painted in the editor, sprite sheets come in as pictures (*New…* from a `.png`, then
+  cut into frames on the sheet's tab). A sheet's named frame ranges (*Tags*) stay and are still
+  read and offered.
+- **Files of 0.35's sharing formats are read but no longer written:** asset packages (0.35's
+  `.r2dpack`), plugin files (`.r2dplugin`) and the starter library file (`.r2dlib`) are all read
+  as packs; what the editor writes is the one pack format (a zip, also `.r2dpack`), which a 0.35
+  editor can't read. The release's starter library is such a pack.
+- **What the 0.35 editor had and the new one hasn't** (each in the manual's place no more): the
+  mode tabs and the ribbon (tabs side by side instead), the map editor's minimap (the World view
+  shows every map), the map dropdown, Ctrl+M and Ctrl+PgUp / PgDn between maps, the status bar's
+  tile, zoom and map size, the Problems window's filter by severity and area, the *Repository*
+  badge, play-tests from the selected spawn point (*Play here* plays where the map is looked at);
+  the decorations' *Erase* brush (scenery is selected and deleted), the Build tool's own *Save as
+  structure* (the Select tool's), a structure's *Done* / *Cancel* bar (its tab is the structure),
+  *Add from library…* in the palettes (the Library tab), the palette's *Recent* row and [ ]
+  stepping, *Place more like this*, *Go to <map>* on a portal, a Transition tool of its own
+  (transitions are drawn with Zones); a sprite chooser that drags over cells, *Edit art* and *+
+  New blank icon*, a UI skin's own preview (a skin shows in the title screen's and the dialog
+  line's previews), the material's *Preview next to* / *Swap*, *Draw a new one* and *Size*, the
+  factions' *Members* list, the item preview held by any model and its *Numbers*; joints of a
+  rig template dragged by hand (moved by numbers), *Customize this one…* for a placed character
+  (the Inspector's fields); *Save & check*, *+ Cutscene* and *Play as cutscene* for a script
+  function, the *Play cutscene* action's *Preview*; the pixel editor's *Select frame* tool and
+  frame grid; the asset library's own window (open its folder as a project) and its *Script
+  functions* dialog; a plugin's *Export…* as `.r2dplugin` and *Send to library* (packs carry
+  plugins); the editor drawing Chinese, Japanese and Korean text with the project's fonts.
+- **Graphics:** the game and the editor need DirectX 12 or Vulkan on Windows, Vulkan on Linux and
+  Metal on macOS (web games: WebGL 2) instead of OpenGL 3: a computer whose driver has only
+  OpenGL, or a virtual machine without 3D acceleration, no longer runs them (see *Gameplay*,
+  *System requirements*).
 
 ### Engine
 - **The engine draws with wgpu** (Vulkan, Metal, DirectX 12) through a platform layer of its own,

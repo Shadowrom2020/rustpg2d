@@ -4245,6 +4245,13 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     with R(ust)PG2D 0.35 first.", still reads right, and chapter 1 of the manual names the release
     0.35.0-alpha.1); the window's title stays "R(ust)PG2D Studio"; 0.36.0 is released as an alpha
     (*The merge*, above).
+  - **The CHANGELOG's *Removed (Breaking)*** checked against the code: *Mana* said `mana()` /
+    `add_mana()` stay and the hero's mana stays in saves; both are gone (`script_api::REMOVED`,
+    no `WorldState.mana`; only the `level_up` hook's `mana`, always 0, stays). Added: the Tiled and
+    Aseprite imports, 0.35's sharing files read but no longer written, what the 0.35 editor had
+    and the new one hasn't (this part's list, less what came back since: the title screen's
+    preview, *Play title screen*, schedule stops clicked on the map), and the graphics
+    requirement (DirectX 12 / Vulkan / Metal instead of OpenGL 3).
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

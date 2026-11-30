@@ -62,34 +62,22 @@ pub struct PlayView {
     /// it is registered with (let go of when the game goes: restarting doesn't pile them up).
     texture: Option<(egui::TextureId, (u32, u32))>,
     renderer: Option<std::sync::Arc<egui::mutex::RwLock<eframe::egui_wgpu::Renderer>>>,
-    pub paused: bool,
-    /// How fast the game's clock runs against the real one (0.25 to 4).
-    pub speed: f32,
-    /// One step while paused, with the next frame.
-    step_once: bool,
+    /// The bar's switches: paused, the speed, which panels are shown.
+    pub bar: Bar,
     /// An event to raise once the game has run for a moment (*Try it*): seconds left, the
     /// event. Then what came of it.
     raise: Option<(f32, Tried)>,
     pub raised: Option<String>,
-    /// Clicks tell what is under them instead of playing (Alt+click does it at any time).
-    pub inspect: bool,
-    /// The State panel is shown, and what its lists are searched for.
-    pub show_state: bool,
-    state_filter: String,
-    /// What is typed into the State panel's "add" rows: a flag, a variable, an item.
-    add: [String; 3],
+    /// The State panel's search and what is typed into it.
+    state: StatePanel,
     /// Keys the script tapped: down for this frame, up in the next.
     tapped: Vec<KeyCode>,
     /// Keys the script holds down, with the seconds each is still held.
     held: Vec<(KeyCode, f32)>,
     /// Frames drawn so far (`RUSTPG2D_PERF` times the first ones).
     frames: u32,
-    /// The developer console's lines and the scripts' errors, as panels under the game; the
-    /// line being typed into the console; how many errors were there when last looked.
-    pub show_console: bool,
-    pub show_errors: bool,
+    /// The line being typed into the developer console.
     console_input: String,
-    errors_seen: usize,
     /// A line for the console once the game has run for a moment (*Run in the game* of a
     /// script's function).
     call: Option<(f32, String)>,
@@ -119,7 +107,7 @@ impl PlayView {
         if std::env::var_os("RUSTPG2D_PERF").is_some() {
             eprintln!("[perf] play-test: project read {:.0} ms, game made {:.0} ms", (t1 - t0).as_secs_f64() * 1000.0, t1.elapsed().as_secs_f64() * 1000.0);
         }
-        Ok(PlayView { game, screen, input, texture: None, renderer: None, paused: false, speed: 1.0, step_once: false, raise: None, raised: None, inspect: false, show_state: false, state_filter: String::new(), add: Default::default(), tapped: Vec::new(), held: Vec::new(), frames: 0, show_console: false, show_errors: false, console_input: String::new(), errors_seen: 0, call: None, inspected: None })
+        Ok(PlayView { game, screen, input, texture: None, renderer: None, bar: Bar::default(), raise: None, raised: None, state: StatePanel::default(), tapped: Vec::new(), held: Vec::new(), frames: 0, console_input: String::new(), call: None, inspected: None })
     }
 
     /// The game's own `status` line, and `playsize=WxH` (the size in points the game lays out
@@ -134,7 +122,7 @@ impl PlayView {
     /// `greet()`, `give potion 2`. The panel shows what came back.
     pub fn run_line(&mut self, line: &str) {
         self.game.console_command(line);
-        self.show_console = true;
+        self.bar.show_console = true;
     }
 
     /// The console's last `n` lines (the script's `playconsole`).
@@ -174,7 +162,7 @@ impl PlayView {
 
     /// One step with the next frame, while paused.
     pub fn step(&mut self) {
-        self.step_once = true;
+        self.bar.step_once = true;
     }
 
     /// Sets or clears a flag of the running game (what the State panel's boxes do).
@@ -206,21 +194,21 @@ impl PlayView {
     pub fn show(&mut self, ui: &mut egui::Ui, rs: &eframe::egui_wgpu::RenderState, setup: &str) -> Vec<PlayAsk> {
         let mut asks = Vec::new();
         egui::Panel::top("play bar").show(ui, |ui| {
-            self.bar(ui, &mut asks);
+            self.bar.show(ui, &mut asks);
             if let Some(said) = &self.raised {
                 ui.weak(said.as_str());
             }
         });
-        if self.show_state {
-            egui::Panel::right("play state").default_size(300.0).resizable(true).show(ui, |ui| self.state_panel(ui, setup, &mut asks));
+        if self.bar.show_state {
+            egui::Panel::right("play state").default_size(300.0).resizable(true).show(ui, |ui| self.state.show(ui, &mut self.game.world, setup, &mut asks));
         }
         // New script errors show their panel.
         let errors = self.game.script_errors();
-        if errors.len() > self.errors_seen {
-            self.show_errors = true;
+        if errors.len() > self.bar.errors_seen {
+            self.bar.show_errors = true;
         }
-        self.errors_seen = errors.len();
-        if self.show_console || self.show_errors {
+        self.bar.errors_seen = errors.len();
+        if self.bar.show_console || self.bar.show_errors {
             egui::Panel::bottom("play console").default_size(170.0).resizable(true).show(ui, |ui| self.console_panels(ui, &errors, &mut asks));
         }
         // A script's function to run (*Run in the game*): once the game has settled.
@@ -236,7 +224,7 @@ impl PlayView {
     /// Under the game: the developer console (its lines and a line to type) and the scripts'
     /// errors, each a link to its place in the script.
     fn console_panels(&mut self, ui: &mut egui::Ui, errors: &[String], asks: &mut Vec<PlayAsk>) {
-        let both = self.show_console && self.show_errors;
+        let both = self.bar.show_console && self.bar.show_errors;
         let console = |ui: &mut egui::Ui, this: &mut PlayView| {
             ui.horizontal(|ui| {
                 ui.strong("Console");
@@ -281,7 +269,7 @@ impl PlayView {
                 console(&mut cols[0], self);
                 errors_ui(&mut cols[1], asks);
             });
-        } else if self.show_console {
+        } else if self.bar.show_console {
             console(ui, self);
         } else {
             errors_ui(ui, asks);
@@ -315,7 +303,203 @@ impl PlayView {
         }
     }
 
-    fn bar(&mut self, ui: &mut egui::Ui, asks: &mut Vec<PlayAsk>) {
+    /// Runs a frame of the game at the panel's size and shows it.
+    fn game_view(&mut self, ui: &mut egui::Ui, rs: &eframe::egui_wgpu::RenderState) {
+        let rect = ui.available_rect_before_wrap();
+        let response = ui.allocate_rect(rect, egui::Sense::click());
+        let ppp = ui.ctx().pixels_per_point();
+        let size = ((rect.width() * ppp).round().max(1.0) as u32, (rect.height() * ppp).round().max(1.0) as u32);
+        // A tab too small for the game's windows: the game gets a screen of at least its
+        // minimum, drawn at the tab's pixels (each of the game's points is less than one of the
+        // editor's). The pointer is told in pixels: the game turns them into its points.
+        self.screen.resize(size.0, size.1, ppp * fit_scale(rect.size()));
+
+        // The panel's input becomes the game's. While inspecting (or with Alt held) the
+        // pointer's buttons stay here: a click asks what is under it.
+        let over = response.hovered();
+        let inspecting = self.bar.inspect || ui.input(|i| i.modifiers.alt);
+        let mut clicked = false;
+        ui.input(|i| {
+            if let Some(pos) = i.pointer.latest_pos() {
+                let p = (pos - rect.min) * ppp;
+                self.input.mouse_move(p.x, p.y);
+            }
+            for e in &i.events {
+                match e {
+                    egui::Event::Key { key, pressed, repeat, .. } if over || !*pressed => {
+                        if let Some(k) = key_of(*key) {
+                            if *pressed {
+                                self.input.key_down(k, *repeat);
+                            } else {
+                                self.input.key_up(k);
+                            }
+                        }
+                    }
+                    egui::Event::Text(t) if over => t.chars().for_each(|c| self.input.char(c)),
+                    // (On the release: the menu it opens closes at a click elsewhere, which
+                    // the release of the press that opened it would be.)
+                    egui::Event::PointerButton { button, pressed, .. } if inspecting && over => clicked |= !*pressed && *button == egui::PointerButton::Primary,
+                    egui::Event::PointerButton { button, pressed, .. } if over || !*pressed => {
+                        let b = match button {
+                            egui::PointerButton::Primary => MouseButton::Left,
+                            egui::PointerButton::Secondary => MouseButton::Right,
+                            egui::PointerButton::Middle => MouseButton::Middle,
+                            _ => MouseButton::Unknown,
+                        };
+                        self.input.mouse_button(b, *pressed);
+                    }
+                    egui::Event::MouseWheel { delta, unit, .. } if over => {
+                        let notch = if *unit == egui::MouseWheelUnit::Point { 40.0 } else { 1.0 };
+                        self.input.wheel(delta.x / notch, delta.y / notch);
+                    }
+                    _ => {}
+                }
+            }
+        });
+
+        // The game's clock: stopped, a step at a time, slower or faster than the real one. (A
+        // fast clock takes several steps a frame; keys pressed count in the first.)
+        let real = gfx::time::get_frame_time();
+        let (steps, dt) = match (self.bar.paused, std::mem::take(&mut self.bar.step_once)) {
+            (true, true) => (1, 1.0 / 60.0),
+            (true, false) => (0, 0.0),
+            (false, _) if self.bar.speed > 1.0 => (self.bar.speed.round() as u32, real),
+            (false, _) => (1, real * self.bar.speed),
+        };
+        // An event to try: raised once the game has run for a moment.
+        if let Some((left, t)) = self.raise.take() {
+            let left = left - if self.bar.paused { 0.0 } else { real.min(0.1) };
+            if left > 0.0 {
+                self.raise = Some((left, t));
+            } else {
+                // (One event alone, as the button was on; by its name, all that wait for it.)
+                let ran = match t.at {
+                    Some(at) => self.game.raise_one(&t.on, t.owner, at),
+                    None => self.game.raise(&t.on, t.owner),
+                };
+                let why = if t.at.is_some() { "its conditions don't hold in this game, or it plays once and has played" } else { "the conditions of its events don't hold in this game" };
+                self.raised = Some(if ran { format!("Tried: {}", t.what) } else { format!("Tried: {}. Nothing ran: {why}", t.what) });
+                println!("[try] {}", self.raised.as_deref().unwrap_or_default());
+            }
+        }
+        // A script's function to run (*Run in the game*), the same way: in the console.
+        if let Some((left, line)) = self.call.take() {
+            let left = left - if self.bar.paused { 0.0 } else { real.min(0.1) };
+            if left > 0.0 {
+                self.call = Some((left, line));
+            } else {
+                self.run_line(&line);
+                self.raised = Some(format!("Ran in the game: {line} (what came back is in the Console)"));
+                println!("[call] {line}");
+            }
+        }
+        let game = &mut self.game;
+        let plain = !self.bar.paused && self.bar.speed == 1.0;
+        for _ in 0..if plain { 0 } else { steps } {
+            gfx::with_screen(&mut self.screen, &mut self.input, || game.step(dt));
+            self.input.end_frame();
+        }
+        let took = std::time::Instant::now();
+        let pointed = gfx::with_screen(&mut self.screen, &mut self.input, || {
+            // (At the real clock's speed the game runs its own frame, measuring itself.)
+            if plain {
+                game.frame();
+            } else {
+                game.draw();
+            }
+            (inspecting && over).then(|| game.thing_under_pointer()).flatten()
+        });
+        if self.frames < 6 && std::env::var_os("RUSTPG2D_PERF").is_some() {
+            eprintln!("[perf] play-test frame {}: {:.0} ms", self.frames, took.elapsed().as_secs_f64() * 1000.0);
+        }
+        self.frames += 1;
+        self.input.end_frame();
+        for k in self.tapped.drain(..) {
+            self.input.key_up(k);
+        }
+        let passed = ui.input(|i| i.stable_dt).min(0.1);
+        for h in &mut self.held {
+            h.1 -= passed;
+            if h.1 <= 0.0 {
+                self.input.key_up(h.0);
+            }
+        }
+        self.held.retain(|h| h.1 > 0.0);
+
+        // egui shows the screen's texture; a new size is a new texture.
+        let view = self.screen.texture().view();
+        let id = match self.texture {
+            Some((id, at)) if at == size => id,
+            Some((id, _)) => {
+                rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Nearest, id);
+                self.texture = Some((id, size));
+                id
+            }
+            None => {
+                let id = rs.renderer.write().register_native_texture(&rs.device, view, eframe::wgpu::FilterMode::Nearest);
+                self.texture = Some((id, size));
+                self.renderer = Some(rs.renderer.clone());
+                id
+            }
+        };
+        // (The picture isn't fully opaque everywhere: it is laid on the dark it was made for, not
+        // on the theme's background, which would wash it out in the light theme.)
+        ui.painter().rect_filled(rect, 0.0, egui::Color32::from_gray(27));
+        ui.painter().image(id, rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+        if self.bar.paused {
+            ui.painter().text(rect.left_top() + egui::vec2(10.0, 8.0), egui::Align2::LEFT_TOP, "Paused", egui::FontId::proportional(14.0), egui::Color32::from_rgb(255, 220, 120));
+        }
+        // What a click would show, said at the pointer; clicked, a little menu offers its place
+        // on its map and its definition.
+        if let Some(p) = pointed {
+            let what = if p.name.is_empty() { p.def.clone() } else { format!("{} ({})", p.name, p.def) };
+            if self.inspected.is_none() {
+                response.clone().on_hover_text_at_pointer(format!("{what}: click for its place on the map or its definition"));
+            }
+            if clicked {
+                let at = ui.input(|i| i.pointer.interact_pos()).unwrap_or(rect.center()) + egui::vec2(8.0, 8.0);
+                self.inspected = Some((p, at, ui.ctx().cumulative_pass_nr()));
+            }
+        }
+    }
+}
+
+impl Drop for PlayView {
+    fn drop(&mut self) {
+        if let (Some((id, _)), Some(r)) = (self.texture, &self.renderer) {
+            r.write().free_texture(&id);
+        }
+    }
+}
+
+/// The Play tab's bar: how the game runs (paused, a step, its speed), what a click does, which
+/// panels are shown beside and under it, the test setup and the game's own window.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bar {
+    pub paused: bool,
+    /// How fast the game's clock runs against the real one (0.25 to 4).
+    pub speed: f32,
+    /// One step while paused, with the next frame.
+    pub step_once: bool,
+    /// Clicks tell what is under them instead of playing (Alt+click does it at any time).
+    pub inspect: bool,
+    /// The State panel is shown.
+    pub show_state: bool,
+    /// The developer console's lines and the scripts' errors, as panels under the game.
+    pub show_console: bool,
+    pub show_errors: bool,
+    /// How many script errors there were when last looked (the button says them).
+    pub errors_seen: usize,
+}
+
+impl Default for Bar {
+    fn default() -> Self {
+        Bar { paused: false, speed: 1.0, step_once: false, inspect: false, show_state: false, show_console: false, show_errors: false, errors_seen: 0 }
+    }
+}
+
+impl Bar {
+    pub fn show(&mut self, ui: &mut egui::Ui, asks: &mut Vec<PlayAsk>) {
         ui.horizontal_wrapped(|ui| {
             ui.menu_button("Restart", |ui| {
                 if ui.button("As it was started").clicked() {
@@ -362,21 +546,33 @@ impl PlayView {
         });
     }
 
+}
+
+/// The State panel: what the running game holds (its place and clock, flags, variables,
+/// quests, the party, the bag), searched, and changed while it runs.
+#[derive(Default)]
+pub struct StatePanel {
+    /// What its lists are searched for.
+    filter: String,
+    /// What is typed into its "add" rows: a flag, a variable, an item.
+    add: [String; 3],
+}
+
+impl StatePanel {
     /// What the running game holds: seen, searched and changed while it runs.
-    fn state_panel(&mut self, ui: &mut egui::Ui, setup: &str, asks: &mut Vec<PlayAsk>) {
+    pub fn show(&mut self, ui: &mut egui::Ui, world: &mut rustpg2d_engine::state::WorldState, setup: &str, asks: &mut Vec<PlayAsk>) {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             if ui.button("Keep as the test setup").on_hover_text("What the game holds now (the hero's level, the bag, flags, variables, quests, the hour, the party) is what Play from here with the test setup starts with").clicked() {
-                asks.push(PlayAsk::KeepSetup(Box::new(self.as_setup())));
+                asks.push(PlayAsk::KeepSetup(Box::new(editor_core::testsetup::TestSetup::of(world))));
             }
             if !setup.is_empty() && ui.button("Forget it").on_hover_text(format!("The test setup now: {setup}")).clicked() {
                 asks.push(PlayAsk::ForgetSetup);
             }
         });
-        ui.add(egui::TextEdit::singleline(&mut self.state_filter).hint_text("Search").desired_width(f32::INFINITY)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the state"));
-        let f = self.state_filter.trim().to_lowercase();
+        ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Search").desired_width(f32::INFINITY)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the state"));
+        let f = self.filter.trim().to_lowercase();
         let fits = |name: &str| f.is_empty() || name.to_lowercase().contains(&f);
-        let world = &mut self.game.world;
         let add = &mut self.add;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -477,173 +673,6 @@ impl PlayView {
         });
     }
 
-    /// Runs a frame of the game at the panel's size and shows it.
-    fn game_view(&mut self, ui: &mut egui::Ui, rs: &eframe::egui_wgpu::RenderState) {
-        let rect = ui.available_rect_before_wrap();
-        let response = ui.allocate_rect(rect, egui::Sense::click());
-        let ppp = ui.ctx().pixels_per_point();
-        let size = ((rect.width() * ppp).round().max(1.0) as u32, (rect.height() * ppp).round().max(1.0) as u32);
-        // A tab too small for the game's windows: the game gets a screen of at least its
-        // minimum, drawn at the tab's pixels (each of the game's points is less than one of the
-        // editor's). The pointer is told in pixels: the game turns them into its points.
-        self.screen.resize(size.0, size.1, ppp * fit_scale(rect.size()));
-
-        // The panel's input becomes the game's. While inspecting (or with Alt held) the
-        // pointer's buttons stay here: a click asks what is under it.
-        let over = response.hovered();
-        let inspecting = self.inspect || ui.input(|i| i.modifiers.alt);
-        let mut clicked = false;
-        ui.input(|i| {
-            if let Some(pos) = i.pointer.latest_pos() {
-                let p = (pos - rect.min) * ppp;
-                self.input.mouse_move(p.x, p.y);
-            }
-            for e in &i.events {
-                match e {
-                    egui::Event::Key { key, pressed, repeat, .. } if over || !*pressed => {
-                        if let Some(k) = key_of(*key) {
-                            if *pressed {
-                                self.input.key_down(k, *repeat);
-                            } else {
-                                self.input.key_up(k);
-                            }
-                        }
-                    }
-                    egui::Event::Text(t) if over => t.chars().for_each(|c| self.input.char(c)),
-                    // (On the release: the menu it opens closes at a click elsewhere, which
-                    // the release of the press that opened it would be.)
-                    egui::Event::PointerButton { button, pressed, .. } if inspecting && over => clicked |= !*pressed && *button == egui::PointerButton::Primary,
-                    egui::Event::PointerButton { button, pressed, .. } if over || !*pressed => {
-                        let b = match button {
-                            egui::PointerButton::Primary => MouseButton::Left,
-                            egui::PointerButton::Secondary => MouseButton::Right,
-                            egui::PointerButton::Middle => MouseButton::Middle,
-                            _ => MouseButton::Unknown,
-                        };
-                        self.input.mouse_button(b, *pressed);
-                    }
-                    egui::Event::MouseWheel { delta, unit, .. } if over => {
-                        let notch = if *unit == egui::MouseWheelUnit::Point { 40.0 } else { 1.0 };
-                        self.input.wheel(delta.x / notch, delta.y / notch);
-                    }
-                    _ => {}
-                }
-            }
-        });
-
-        // The game's clock: stopped, a step at a time, slower or faster than the real one. (A
-        // fast clock takes several steps a frame; keys pressed count in the first.)
-        let real = gfx::time::get_frame_time();
-        let (steps, dt) = match (self.paused, std::mem::take(&mut self.step_once)) {
-            (true, true) => (1, 1.0 / 60.0),
-            (true, false) => (0, 0.0),
-            (false, _) if self.speed > 1.0 => (self.speed.round() as u32, real),
-            (false, _) => (1, real * self.speed),
-        };
-        // An event to try: raised once the game has run for a moment.
-        if let Some((left, t)) = self.raise.take() {
-            let left = left - if self.paused { 0.0 } else { real.min(0.1) };
-            if left > 0.0 {
-                self.raise = Some((left, t));
-            } else {
-                // (One event alone, as the button was on; by its name, all that wait for it.)
-                let ran = match t.at {
-                    Some(at) => self.game.raise_one(&t.on, t.owner, at),
-                    None => self.game.raise(&t.on, t.owner),
-                };
-                let why = if t.at.is_some() { "its conditions don't hold in this game, or it plays once and has played" } else { "the conditions of its events don't hold in this game" };
-                self.raised = Some(if ran { format!("Tried: {}", t.what) } else { format!("Tried: {}. Nothing ran: {why}", t.what) });
-                println!("[try] {}", self.raised.as_deref().unwrap_or_default());
-            }
-        }
-        // A script's function to run (*Run in the game*), the same way: in the console.
-        if let Some((left, line)) = self.call.take() {
-            let left = left - if self.paused { 0.0 } else { real.min(0.1) };
-            if left > 0.0 {
-                self.call = Some((left, line));
-            } else {
-                self.run_line(&line);
-                self.raised = Some(format!("Ran in the game: {line} (what came back is in the Console)"));
-                println!("[call] {line}");
-            }
-        }
-        let game = &mut self.game;
-        let plain = !self.paused && self.speed == 1.0;
-        for _ in 0..if plain { 0 } else { steps } {
-            gfx::with_screen(&mut self.screen, &mut self.input, || game.step(dt));
-            self.input.end_frame();
-        }
-        let took = std::time::Instant::now();
-        let pointed = gfx::with_screen(&mut self.screen, &mut self.input, || {
-            // (At the real clock's speed the game runs its own frame, measuring itself.)
-            if plain {
-                game.frame();
-            } else {
-                game.draw();
-            }
-            (inspecting && over).then(|| game.thing_under_pointer()).flatten()
-        });
-        if self.frames < 6 && std::env::var_os("RUSTPG2D_PERF").is_some() {
-            eprintln!("[perf] play-test frame {}: {:.0} ms", self.frames, took.elapsed().as_secs_f64() * 1000.0);
-        }
-        self.frames += 1;
-        self.input.end_frame();
-        for k in self.tapped.drain(..) {
-            self.input.key_up(k);
-        }
-        let passed = ui.input(|i| i.stable_dt).min(0.1);
-        for h in &mut self.held {
-            h.1 -= passed;
-            if h.1 <= 0.0 {
-                self.input.key_up(h.0);
-            }
-        }
-        self.held.retain(|h| h.1 > 0.0);
-
-        // egui shows the screen's texture; a new size is a new texture.
-        let view = self.screen.texture().view();
-        let id = match self.texture {
-            Some((id, at)) if at == size => id,
-            Some((id, _)) => {
-                rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Nearest, id);
-                self.texture = Some((id, size));
-                id
-            }
-            None => {
-                let id = rs.renderer.write().register_native_texture(&rs.device, view, eframe::wgpu::FilterMode::Nearest);
-                self.texture = Some((id, size));
-                self.renderer = Some(rs.renderer.clone());
-                id
-            }
-        };
-        // (The picture isn't fully opaque everywhere: it is laid on the dark it was made for, not
-        // on the theme's background, which would wash it out in the light theme.)
-        ui.painter().rect_filled(rect, 0.0, egui::Color32::from_gray(27));
-        ui.painter().image(id, rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
-        if self.paused {
-            ui.painter().text(rect.left_top() + egui::vec2(10.0, 8.0), egui::Align2::LEFT_TOP, "Paused", egui::FontId::proportional(14.0), egui::Color32::from_rgb(255, 220, 120));
-        }
-        // What a click would show, said at the pointer; clicked, a little menu offers its place
-        // on its map and its definition.
-        if let Some(p) = pointed {
-            let what = if p.name.is_empty() { p.def.clone() } else { format!("{} ({})", p.name, p.def) };
-            if self.inspected.is_none() {
-                response.clone().on_hover_text_at_pointer(format!("{what}: click for its place on the map or its definition"));
-            }
-            if clicked {
-                let at = ui.input(|i| i.pointer.interact_pos()).unwrap_or(rect.center()) + egui::vec2(8.0, 8.0);
-                self.inspected = Some((p, at, ui.ctx().cumulative_pass_nr()));
-            }
-        }
-    }
-}
-
-impl Drop for PlayView {
-    fn drop(&mut self) {
-        if let (Some((id, _)), Some(r)) = (self.texture, &self.renderer) {
-            r.write().free_texture(&id);
-        }
-    }
 }
 
 /// egui's key as the game's.
@@ -741,4 +770,137 @@ pub fn key_named(name: &str) -> Option<KeyCode> {
         "tab" => Some(KeyCode::Tab),
         _ => None,
     })
+}
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+    use egui_kittest::kittest::{NodeT, Queryable};
+    use egui_kittest::Harness;
+    use rustpg2d_engine::state::WorldState;
+
+    /// What the bar or the State panel asked, in words.
+    fn said(asks: &[PlayAsk]) -> Vec<String> {
+        asks.iter()
+            .map(|a| match a {
+                PlayAsk::Again => "again".to_string(),
+                PlayAsk::FromTitle => "from the title".to_string(),
+                PlayAsk::FromStart => "from the start".to_string(),
+                PlayAsk::OwnWindow => "own window".to_string(),
+                PlayAsk::EditSetup => "edit the setup".to_string(),
+                PlayAsk::ForgetSetup => "forget the setup".to_string(),
+                PlayAsk::KeepSetup(s) => format!("keep flags={} items={:?} vars={:?}", s.flags.join(","), s.items, s.vars),
+                PlayAsk::Open(_) | PlayAsk::Place(_) | PlayAsk::ScriptError(_) => "other".to_string(),
+            })
+            .collect()
+    }
+
+    fn toggled(h: &Harness<'_, (Bar, Vec<PlayAsk>)>, label: &str) -> bool {
+        h.get_by_label(label).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+    }
+
+    /// The bar's buttons by their names: pausing, a step while paused, the speed, the switches
+    /// of the panels, the errors counted on their button, and what it asks of the window.
+    #[test]
+    fn the_bar_switches_how_the_game_runs_and_asks_the_window_the_rest() {
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 200.0)).build_ui_state(|ui, s: &mut (Bar, Vec<PlayAsk>)| s.0.show(ui, &mut s.1), (Bar::default(), Vec::new()));
+        h.run();
+        for name in ["Restart", "Pause", "Step", "1/4", "1/2", "1x", "2x", "4x", "Inspect", "State", "Console", "Script errors", "Test setup…", "Own window"] {
+            assert!(h.query_by_label(name).is_some(), "the bar has {name}");
+        }
+        // Running: the clock at its own speed; Step only while paused.
+        assert!(toggled(&h, "1x") && !toggled(&h, "2x") && !toggled(&h, "Pause"));
+        assert!(h.get_by_label("Step").accesskit_node().is_disabled());
+        h.get_by_label("Pause").click();
+        h.run();
+        assert!(h.state().0.paused && toggled(&h, "Pause"));
+        assert!(!h.get_by_label("Step").accesskit_node().is_disabled());
+        h.get_by_label("Step").click();
+        h.run();
+        assert!(h.state().0.step_once, "a step with the next frame");
+        h.get_by_label("2x").click();
+        h.run();
+        assert_eq!(h.state().0.speed, 2.0);
+        assert!(toggled(&h, "2x") && !toggled(&h, "1x"));
+        // The switches of what a click does and of the panels.
+        for name in ["Inspect", "State", "Console", "Script errors"] {
+            h.get_by_label(name).click();
+            h.run();
+            assert!(toggled(&h, name), "{name} is on");
+        }
+        let b = &h.state().0;
+        assert!(b.inspect && b.show_state && b.show_console && b.show_errors);
+        // Errors the game had are counted on their button.
+        h.state_mut().0.errors_seen = 2;
+        h.run();
+        assert!(h.query_by_label("Script errors (2)").is_some() && h.query_by_label("Script errors").is_none());
+        // What the window does: a restart from its menu, the setup's form, the game's own window.
+        h.get_by_label("Restart").click();
+        h.run();
+        h.get_by_label("From the title screen").click();
+        h.run();
+        h.get_by_label("Test setup…").click();
+        h.run();
+        h.get_by_label("Own window").click();
+        h.run();
+        assert_eq!(said(&h.state().1), ["from the title", "edit the setup", "own window"]);
+    }
+
+    /// The State panel over a game's state: its place and clock, flags, variables, quests, the
+    /// party and the bag counted in their headings, searched, changed, and kept as the setup.
+    #[test]
+    fn the_state_panel_shows_and_changes_what_the_game_holds() {
+        struct S {
+            panel: StatePanel,
+            world: WorldState,
+            setup: String,
+            asks: Vec<PlayAsk>,
+        }
+        let mut world = WorldState { current_map: "village".into(), ..Default::default() };
+        world.flags.insert("met_elder".into());
+        world.vars.insert("gold_found".into(), 3);
+        world.quests.insert("lost_ring".into(), rustpg2d_engine::quest::QuestProgress { stage: 1, ..Default::default() });
+        world.inventory.add("potion", 2);
+        let state = S { panel: StatePanel::default(), world, setup: String::new(), asks: Vec::new() };
+        let mut h = Harness::builder().with_size(egui::vec2(360.0, 700.0)).build_ui_state(|ui, s: &mut S| s.panel.show(ui, &mut s.world, &s.setup, &mut s.asks), state);
+        h.run();
+        for name in ["On village", "Flags (1)", "Variables (1)", "Quests (1)", "Party (0)", "Bag (1)", "met_elder", "lost_ring", "The hero is alone.", "Keep as the test setup"] {
+            assert!(h.query_all_by_label(name).next().is_some(), "the panel shows {name}");
+        }
+        // Without a test setup there is nothing to forget.
+        assert!(h.query_by_label("Forget it").is_none());
+        // A flag set by name, an item given.
+        let typed = |h: &mut Harness<'_, S>, field: &str, text: &str| {
+            let f = h.get_by_label(field);
+            f.focus();
+            f.type_text(text);
+            h.run();
+        };
+        typed(&mut h, "A flag to set", "gate_open");
+        h.get_by_label("Set").click();
+        h.run();
+        typed(&mut h, "An item to give", "apple");
+        h.get_by_label("Give").click();
+        h.run();
+        assert!(h.state().world.flags.contains("gate_open"));
+        assert_eq!(h.state().world.inventory.count("apple"), 1);
+        assert!(h.query_by_label("Flags (2)").is_some() && h.query_by_label("Bag (2)").is_some());
+        // A flag unticked is cleared.
+        h.get_by_label("met_elder").click();
+        h.run();
+        assert!(!h.state().world.flags.contains("met_elder"));
+        // The search keeps to what has the words.
+        typed(&mut h, "Search the state", "gate");
+        assert!(h.query_by_label("gate_open").is_some() && h.query_by_label("lost_ring").is_none());
+        // Kept as the test setup: what the game holds now.
+        h.get_by_label("Keep as the test setup").click();
+        h.run();
+        assert_eq!(said(&h.state().asks), ["keep flags=gate_open items=[(\"apple\", 1), (\"potion\", 2)] vars=[(\"gold_found\", 3)]"]);
+        // With a setup, it can be forgotten.
+        h.state_mut().setup = "level 3".into();
+        h.run();
+        h.get_by_label("Forget it").click();
+        h.run();
+        assert_eq!(said(&h.state().asks).last().map(String::as_str), Some("forget the setup"));
+    }
 }

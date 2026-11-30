@@ -1,4 +1,7 @@
 /target
+# A kept picture's comparison that failed: this run's picture and the difference (crates/studio/src/golden.rs).
+/crates/studio/tests/golden/*.new.png
+/crates/studio/tests/golden/*.diff.png
 example_project/saves/
 # Opening the example without RUSTPG2D_FOLDER_PROJECTS=1 converts it into a project file beside it.
 /example_project.r2dproject

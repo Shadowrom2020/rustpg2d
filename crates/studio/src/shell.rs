@@ -181,6 +181,26 @@ fn categories_of(cats: Option<&std::collections::HashMap<String, (u32, String)>>
 // (Counted nouns live in the core, where its messages use them too.)
 pub use editor_core::words::{count_of, lower, plural};
 
+thread_local! {
+    /// Places said by a name instead of their path (`name_place`).
+    static PLACE_NAMES: std::cell::RefCell<Vec<(PathBuf, String)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// How the window says where `path` is: its path, or, inside a place a test named, that name and
+/// the rest of the path (the kept pictures of `snapshots.rs`: a scratch folder differs from run to run).
+pub fn said_path(path: &std::path::Path) -> String {
+    PLACE_NAMES.with_borrow(|names| {
+        names.iter().find_map(|(place, name)| path.strip_prefix(place).ok().map(|rest| if rest.as_os_str().is_empty() { name.clone() } else { format!("{name}/{}", rest.display()) }))
+    })
+    .unwrap_or_else(|| path.display().to_string())
+}
+
+/// From here on, this thread's window says `place` (and what is inside it) by `name`.
+#[cfg(test)]
+pub fn name_place(place: PathBuf, name: &str) {
+    PLACE_NAMES.with_borrow_mut(|names| names.push((place, name.to_string())));
+}
+
 /// An entry of a menu: its title, its shortcut (if it has one) at the right in weak letters.
 /// Its name is the title alone (screen readers and the script's `clickon` find "Save all", not
 /// "Save all Ctrl+S").
@@ -4138,7 +4158,7 @@ impl Viewer<'_> {
         self.news_banner(ui);
         let cfg = &self.ws.project.config;
         ui.heading(&cfg.name);
-        ui.weak(self.ws.project_location().display().to_string());
+        ui.weak(said_path(&self.ws.project_location()));
         ui.add_space(8.0);
         ui.strong("Learn by doing");
         ui.weak("Three short tours through the editor: each shows its steps and points at what to click.");
@@ -5394,7 +5414,7 @@ impl Viewer<'_> {
             let base = rustpg2d_engine::paths::home().map(|d| d.join("rustpg2d")).unwrap_or_default();
             let slug = rustpg2d_engine::release::slug(if h.new.name.trim().is_empty() { "my-game" } else { h.new.name.trim() });
             let file = if editor_core::project_file::folders_allowed() { slug } else { format!("{slug}.{}", editor_core::project_file::EXT) };
-            h.new_at = base.join(file).display().to_string();
+            h.new_at = said_path(&base.join(file));
         }
         ui.horizontal(|ui| {
             let l = ui.label("Kept in");

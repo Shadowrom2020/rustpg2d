@@ -70,6 +70,11 @@ mod toasts;
 mod tourpanel;
 mod windows;
 mod worldview;
+// The tests' kept pictures: compared (`golden`), the main screens (`snapshots`).
+#[cfg(test)]
+mod golden;
+#[cfg(test)]
+mod snapshots;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -655,7 +660,7 @@ impl Studio {
             }
             "pause" | "resume" => {
                 if let Some(p) = self.shell.play.as_mut() {
-                    p.paused = arg(0) == "pause";
+                    p.bar.paused = arg(0) == "pause";
                 }
             }
             // The Play tab: `play title|start|here|again|window|MAP X Y [setup]`, `playstep` (one step
@@ -684,16 +689,16 @@ impl Studio {
             "playstep" | "playspeed" | "playflag" | "playvar" | "playstate" | "playinspect" => match self.shell.play.as_mut() {
                 Some(p) => match arg(0) {
                     "playstep" => p.step(),
-                    "playspeed" => p.speed = arg(1).parse().unwrap_or(1.0),
+                    "playspeed" => p.bar.speed = arg(1).parse().unwrap_or(1.0),
                     "playflag" => p.set_flag(arg(1), arg(2) != "off"),
                     "playvar" => p.set_var(arg(1), arg(2).parse().unwrap_or(0)),
-                    "playstate" => p.show_state = arg(1) != "off",
+                    "playstate" => p.bar.show_state = arg(1) != "off",
                     // (`playinspect place|definition`: the menu an Inspect click opened, answered.)
                     _ if matches!(arg(1), "place" | "definition") => match p.answer_inspected(arg(1) == "place") {
                         Some(a) => self.shell.play_asked(a),
                         None => println!("[script] nothing was clicked with Inspect"),
                     },
-                    _ => p.inspect = arg(1) != "off",
+                    _ => p.bar.inspect = arg(1) != "off",
                 },
                 None => println!("[script] no game is running"),
             },
@@ -703,7 +708,7 @@ impl Studio {
             "playconsole" | "playerrors" => match self.shell.play.as_mut() {
                 Some(p) if arg(0) == "playconsole" => match arg(1) {
                     "" => p.console_tail(12).iter().for_each(|l| println!("[console] {l}")),
-                    "on" | "off" if cmd.len() == 2 => p.show_console = arg(1) == "on",
+                    "on" | "off" if cmd.len() == 2 => p.bar.show_console = arg(1) == "on",
                     _ => p.run_line(&cmd[1..].join(" ")),
                 },
                 Some(p) => {

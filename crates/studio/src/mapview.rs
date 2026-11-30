@@ -3984,20 +3984,14 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// Share of pixels (percent) of which a channel differs by more than `tolerance`.
-    fn differing(a: &[u8], b: &[u8], tolerance: u8) -> f32 {
-        let off = a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0).filter(|(p, q)| p.iter().zip(q.iter()).any(|(x, y)| x.abs_diff(*y) > tolerance)).count();
-        off as f32 * 100.0 / (a.len() / 4).max(1) as f32
-    }
-
     /// The canvas as a picture compared with a kept one: the example's house drawn by the map
     /// view's own drawing (`scene.rs` through `MapView::draw`, as agents get it), with its grid,
     /// zones and blocked tiles. Needs a graphics adapter: skipped without one, unless
     /// `RUSTPG2D_GPU_TESTS=1` asks for it (CI runs it on Vulkan's software renderer).
-    /// `RUSTPG2D_BLESS=1` writes the kept picture anew (look at it before committing it).
+    /// `RUSTPG2D_BLESS=1` writes the kept picture anew (`crate::golden`).
     #[test]
     fn the_canvas_draws_the_house_as_the_kept_picture() {
-        let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
+        let required = crate::golden::gpu_required();
         if let Err(e) = gfx::init_headless(1280, 720) {
             assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
             eprintln!("skipped (no graphics adapter): {e}");
@@ -4012,23 +4006,11 @@ mod ui_tests {
         let spec = editor_core::mcp::exec::ShotSpec { rect: Some((0, 0, w, h)), zoom: Some(1.0), grid: Some(true), collision: Some(true), zones: Some(true), text: String::new() };
         let shot = MapView::shot(&mut ws, &spec).expect("the house is drawn");
         assert!(shot.w > 200 && shot.h > 100, "{}x{}", shot.w, shot.h);
-        let golden = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/map_house.png");
-        if std::env::var("RUSTPG2D_BLESS").is_ok_and(|v| v == "1") {
-            std::fs::create_dir_all(golden.parent().unwrap()).unwrap();
-            std::fs::write(&golden, shot.encode().unwrap()).expect("writing the kept picture");
-            eprintln!("wrote {}", golden.display());
-        }
-        let kept = rustpg2d_engine::imageio::Rgba::decode(&std::fs::read(&golden).expect("tests/golden/map_house.png (RUSTPG2D_BLESS=1 writes it)")).expect("a PNG");
-        assert_eq!((kept.w, kept.h), (shot.w, shot.h));
         // (Graphics cards round edges differently, and the software renderer filters a little
         // differently: a few percent of pixels may be off; a broken drawing is not.)
-        let off = differing(&kept.px, &shot.px, 24);
-        if off > 3.0 {
-            let actual = std::env::temp_dir().join("rustpg2d-canvas-house.png");
-            let _ = std::fs::write(&actual, shot.encode().unwrap());
-            panic!("{off:.2} % of the pixels differ from tests/golden/map_house.png (this run's picture: {})", actual.display());
-        }
+        let kept = crate::golden::compare("map_house", &shot, crate::golden::Tolerance { channel: 24, percent: 3.0 });
         let _ = std::fs::remove_dir_all(dir);
+        kept.unwrap();
     }
 
     #[test]

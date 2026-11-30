@@ -981,6 +981,11 @@ needs instead of opening the cooking window. The hearth, oven and fireplace star
 their owners tend them. The forge and the smelter keep burning coal. In the example a cold campfire
 with three logs beside it waits by the forest path.
 
+![The tavern's kitchen hearth against its back wall in the evening, lit](../images/game-hearth.webp)
+
+The kitchen hearth is a 3D model (since 0.36.1): lit, its fire burns under the pot and its light
+falls into the room; out, the same hearth shows cold ash (a second model, its *out* state's).
+
 ## Gathering and mining
 
 A prop can be **gathered** (a prop's *Gathering*): with a tool kind (e.g. `pickaxe`, or bare

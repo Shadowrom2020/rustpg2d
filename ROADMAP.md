@@ -4720,6 +4720,24 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   manual's `game-shop` picture taken again (its minimap shows the counter). *Not verified:* the
   editor's map view of the changed maps by eye.
 
+  **The hearth turned (2026-11-30, `bugfix/tavern-hearth`).** *Why it looked sideways:* not the
+  placed hearth's facing but the definition: the `hearth` picture (`sprites/painted/hearth.png`,
+  both states) was painted with its arch on the lower-right face, which in the isometric view is
+  the east face, the narrow (16 px) side of its 60 x 16 hitbox; against the north wall the fire
+  faced along the wall. A painted prop doesn't turn (`PropDef::turns`: models, buildings and
+  blocks only) and a placed entity isn't mirrored, so the turn is in the definition: the picture
+  mirrored (both frames; the long face with the arch now faces south, as the `fireplace`'s does),
+  `picture_offset` 19, 10.5 so the mirrored picture stands on its hitbox (it spans the same width
+  of wall as before: the window beside it still shows) and the light's place 4, -16 (the fire at
+  the hearth's back; the default, two thirds of the picture's height north, lay behind the wall).
+  The hearth is used only by the tavern's entity 5 (uid and place kept); no library structure uses
+  it; the `fireplace`s (farmhouse, Mira's home, the stone house, `room_tavern`) already face their
+  rooms. Sent to the starter library, the starter history written. *Verified:* game screenshots
+  of the tavern at 12:00 and 20:00 before and after, and at 20:00 on a test copy lit *Dark*;
+  walking into the hearth from the south stops at its front, walking along its front passes in
+  front of it, E in front of it and a right-click on it open the cooking window; the editor's
+  `screenshot_map` of the tavern. No manual picture shows the tavern's hearth.
+
 - [x] A fight's rounds on the clock — `bugfix/fight-clock`
 
   **Goal.** The world's time follows the SRD in a fight: a round is six seconds.

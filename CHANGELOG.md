@@ -3,6 +3,16 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Fixes
+- **Only props that do something are marked:** the yellow frame under the pointer shows only on
+  what a click or E does something with (characters, items, and props with a use: a chest, a door,
+  a bed, a sign, something to gather, a noticed trap, a counter someone keeps, a prop given a name
+  or made *Interactive when placed*). Scenery and furniture without a use get no frame, a
+  right-click on them walks there as on open ground, and E passes them by: the frame and E ask
+  the same rule. Autoplay: `hover X Y` and the status field `marked=`.
+
 ## 0.36.0-alpha.1 — 2026-11-30
 
 ### Editor

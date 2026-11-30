@@ -125,12 +125,23 @@ impl Game {
     /// The entity whose sprite is at the screen point over world point `p` (a point the mouse
     /// gave: the ground under the cursor), the nearest one when several overlap.
     pub(super) fn entity_under(&self, p: Vec2) -> Option<usize> {
+        self.under(p, |_| true)
+    }
+
+    /// What a click at `p` uses, as [`Self::entity_under`] but only among what does something
+    /// ([`Game::reacts`]): a table in front of a chest lets the chest be clicked, scenery alone
+    /// is plain ground.
+    pub(super) fn used_under(&self, p: Vec2) -> Option<usize> {
+        self.under(p, |i| self.reacts(i))
+    }
+
+    fn under(&self, p: Vec2, take: impl Fn(usize) -> bool) -> Option<usize> {
         let s = self.view().to_screen(p);
         self.loaded
             .entities
             .iter()
             .enumerate()
-            .filter(|(_, e)| e.active && self.entity_screen_rect(e).contains(s))
+            .filter(|(i, e)| e.active && self.entity_screen_rect(e).contains(s) && take(*i))
             .max_by(|a, b| crate::render::iso::depth(a.1.body.pos).total_cmp(&crate::render::iso::depth(b.1.body.pos)))
             // Furniture in use: its user (clicking a bed talks to the sleeper).
             .map(|(i, _)| self.user_of(i).unwrap_or(i))
@@ -316,7 +327,7 @@ impl Game {
         if !self.loaded.map.in_bounds(tile.0, tile.1) {
             return;
         }
-        let goal = match self.entity_under(w) {
+        let goal = match self.used_under(w) {
             Some(i) if self.loaded.entities[i].hostile && self.loaded.entities[i].max_hp > 0 => Goal::Attack(self.loaded.entities[i].uid),
             // A counter (a market stall) with someone keeping it: talk to them, across it.
             Some(i) if right => Goal::Interact(self.loaded.entities[self.counter_keeper(i, 2).unwrap_or(i)].uid),
@@ -477,7 +488,7 @@ impl Game {
                 for uid in self.zones_inside.clone() {
                     self.fire(GameEvent::Interact, Source::Zone(uid));
                 }
-                if let Some(i) = self.facing_entity() {
+                if let Some(i) = self.front_used() {
                     self.interact_entity(i);
                 }
                 None
@@ -511,24 +522,111 @@ impl Game {
             // (A ring on the ground.)
             draw_circle_lines(p.x, p.y, r, u, Color::new(1.0, 1.0, 0.5, 1.0 - age / 0.6));
         }
-        if self.mouse.idle > 3.0 || self.modal() {
-            return;
-        }
-        let w = self.mouse_world();
-        match self.entity_under(w) {
-            Some(i) => {
+        match self.pointer_mark() {
+            Some(Mark::Thing(i)) => {
                 let e = &self.loaded.entities[i];
                 let r = self.entity_click_rect(e);
                 let c = if e.hostile && e.max_hp > 0 { Color::new(1.0, 0.3, 0.3, 0.9) } else { Color::new(1.0, 1.0, 0.4, 0.9) };
                 self.upright(e.body.pos, || draw_rectangle_lines(r.x, r.y, r.w, r.h, u, c));
             }
-            None => {
-                let (tx, ty) = ((w.x / ts).floor(), (w.y / ts).floor());
-                if self.loaded.map.in_bounds(tx as i32, ty as i32) {
-                    let c = if self.tile_solid(tx as i32, ty as i32) { Color::new(1.0, 0.3, 0.3, 0.4) } else { Color::new(1.0, 1.0, 1.0, 0.35) };
-                    draw_rectangle_lines(tx * ts, ty * ts, ts, ts, u, c);
+            Some(Mark::Tile(tx, ty)) => {
+                let c = if self.tile_solid(tx, ty) { Color::new(1.0, 0.3, 0.3, 0.4) } else { Color::new(1.0, 1.0, 1.0, 0.35) };
+                draw_rectangle_lines(tx as f32 * ts, ty as f32 * ts, ts, ts, u, c);
+            }
+            None => {}
+        }
+    }
+
+    /// What the pointer marks now: a thing a click does something with (framed: [`Game::reacts`],
+    /// so scenery and furniture without a use are never framed), else the tile under it; nothing
+    /// while the mouse rests (three seconds) or a window is open.
+    fn pointer_mark(&self) -> Option<Mark> {
+        if self.mouse.idle > 3.0 || self.modal() {
+            return None;
+        }
+        let (w, ts) = (self.mouse_world(), self.ts());
+        if let Some(i) = self.used_under(w) {
+            return Some(Mark::Thing(i));
+        }
+        let t = ((w.x / ts).floor() as i32, (w.y / ts).floor() as i32);
+        self.loaded.map.in_bounds(t.0, t.1).then_some(Mark::Tile(t.0, t.1))
+    }
+
+    /// `marked=`: what the pointer marks, `NAME#UID@X,Y` (a thing: its name, else its
+    /// definition; its tile), `tile@X,Y`, or `-` (nothing: the mouse rests, a window is open).
+    pub(super) fn marked_status(&self) -> String {
+        let ts = self.ts();
+        match self.pointer_mark() {
+            Some(Mark::Thing(i)) => {
+                let e = &self.loaded.entities[i];
+                let who = if e.name.is_empty() { &e.def } else { &e.name };
+                format!("{who}#{}@{},{}", e.uid, (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor())
+            }
+            Some(Mark::Tile(x, y)) => format!("tile@{x},{y}"),
+            None => "-".into(),
+        }
+    }
+}
+
+/// What the pointer marks ([`Game::pointer_mark`]).
+enum Mark {
+    /// Entity K: something a click does something with.
+    Thing(usize),
+    Tile(i32, i32),
+}
+
+/// Whether a placed prop has something of its own that a click or E uses: an event (its
+/// definition's or the placement's) waiting for it to be used (*Interact*, *Use item*), things
+/// in it, a lock, a door, a seat or a bed, something to gather, a farm plot. (Events that wait
+/// for a search, a fight or the clock don't count: clicking does nothing with those.)
+pub(super) fn prop_has_use(def: Option<&crate::defs::PropDef>, placed: Option<&crate::entity::EntityInstance>) -> bool {
+    let used = |t: &crate::events::Trigger| matches!(t.on, crate::events::TriggerOn::Interact | crate::events::TriggerOn::UseItem { .. });
+    placed.is_some_and(|m| m.triggers.iter().any(used) || m.container.is_some() || m.lock.is_some())
+        || def.is_some_and(|d| d.triggers.iter().any(used) || d.container.is_some() || d.lock.is_some() || d.door || d.use_spot.is_some() || d.gather.is_some() || d.plot)
+}
+
+/// Whether a prop was made a thing to use by hand, or is one to climb: its definition is
+/// *Interactive* or climbable, or the placement has a name (events, scripts and quest steps
+/// reach it by that).
+pub(super) fn prop_made_usable(def: Option<&crate::defs::PropDef>, name: &str) -> bool {
+    !name.is_empty() || def.is_some_and(|d| d.interactive || d.climb)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::project::Project;
+
+    /// The rule over the example's props as placed on its maps (what each has of its own; the
+    /// runtime adds noticed traps and counters someone keeps): chests, doors, beds are marked,
+    /// tables, kegs and crates placed without a use are not.
+    #[test]
+    fn only_the_example_props_that_do_something_are_marked() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
+        let project = Project::load(&root).expect("the example loads");
+        let (mut marked, mut not) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
+        for name in project.list_maps() {
+            let map = project.load_map(&name).expect("its maps load");
+            for e in map.entities.iter().filter(|e| e.kind == EntityKind::Prop) {
+                let def = project.db.prop(&e.def);
+                if prop_has_use(def, Some(e)) || prop_made_usable(def, &e.name) {
+                    marked.insert(e.def.clone());
+                } else {
+                    not.insert(e.def.clone());
                 }
             }
         }
+        for used in ["chest", "bed", "front_door"] {
+            assert!(marked.contains(used), "{used} is marked; marked: {marked:?}");
+        }
+        for scenery in ["tavern_table", "small_table", "keg", "crate"] {
+            assert!(not.contains(scenery), "{scenery} (placed without a use) isn't marked; not marked: {not:?}");
+        }
+        // A definition: the same rule without a placement.
+        let table = project.db.prop("small_table");
+        assert!(!prop_has_use(table, None) && !prop_made_usable(table, ""));
+        assert!(prop_made_usable(table, "altar"), "a name given where it is placed makes it a thing to use");
+        let sign = crate::defs::PropDef { interactive: true, ..Default::default() };
+        assert!(prop_made_usable(Some(&sign), ""));
     }
 }

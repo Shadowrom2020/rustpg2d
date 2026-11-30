@@ -34,7 +34,7 @@ impl Game {
         format!("{}/{uid}", self.loaded.map.name)
     }
 
-    fn trap_state(&self, uid: u32) -> TrapState {
+    pub(super) fn trap_state(&self, uid: u32) -> TrapState {
         self.world.traps.get(&self.trap_key(uid)).cloned().unwrap_or_default()
     }
 

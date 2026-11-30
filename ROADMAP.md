@@ -4682,7 +4682,7 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   `status` before a fight, after waiting inside a turn, after two rounds and after the fight; a
   timer and a scheduled character seen standing still while a fight runs elsewhere on the map.
 
-- [ ] Only props that do something are marked — `bugfix/passive-props-unmarked`
+- [x] Only props that do something are marked — `bugfix/passive-props-unmarked`
 
   **Goal.** The yellow frame under the pointer means "this does something": a prop that reacts to
   nothing isn't marked, so players aren't sent clicking on scenery.
@@ -4703,6 +4703,27 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
   **Verify.** A unit test of the rule over the example's props; autoplay with the pointer over a
   chest and over a plain table (a status field for what is marked) and screenshots of both.
+
+  **Done 2026-11-30.** `Game::reacts(i)` (`runtime/mod.rs`) is the one rule: characters and
+  items always; a prop when it has a use of its own (`mouse::prop_has_use`: an event waiting for
+  *Interact* or *Use item*, a container, a lock, a door, a use spot, gathering, a farm plot), was
+  made usable by hand (`mouse::prop_made_usable`: *Interactive when placed*, climbable, or a name
+  given where it is placed: "a placement's mark"), holds a trap the hero noticed, or is a counter
+  someone keeps. The pointer's frame (`pointer_mark`), a right-click (`used_under`: a table in
+  front of a chest lets the chest be clicked, a lone table is plain ground) and E (`front_used`,
+  also what a right-click on a tile uses on arriving) ask it. *Decided:* events that wait for
+  something else (a search, a fight, the clock) don't make a prop marked, and `inert_prop` (what
+  counters and E pass by) now looks only at those waiting for a use; breakable objects aren't
+  marked for that alone (a click doesn't strike: the attack key does); E in front of a counter
+  nobody keeps but someone stands near talks to its keeper, as a right-click does. Autoplay `hover
+  X Y`; status `marked=NAME#UID@x,y|tile@x,y|-`. *Verified:* unit test
+  `runtime::mouse::tests::only_the_example_props_that_do_something_are_marked` (chests, beds,
+  doors marked; tavern and small tables, kegs, crates placed without a use not); autoplay in the
+  tavern: `hover 14 3` = `marked=chest#6@14,3` with the yellow frame, `hover 4 7` (a tavern table)
+  = `marked=tile@4,7` with only the tile's outline (both screenshots looked at); a right-click on the table walked beside it, E there did
+  nothing; a right-click on the chest opened it; talking to Tilda across her shop still works.
+  *Not verified:* a noticed trap's prop and a kept counter by pointer (covered by the rule's code
+  only).
 
 - [ ] Small things the last pictures showed — `bugfix/studio-small-things`
 

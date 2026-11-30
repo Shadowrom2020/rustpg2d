@@ -2617,16 +2617,40 @@ impl Game {
         e.kind == EntityKind::Prop && (self.inert_prop(i) || self.project.db.prop(&e.def).is_some_and(|d| d.counter))
     }
 
-    /// A prop E does nothing with (a market stall, a crate): someone across it is talked to.
+    /// A prop E does nothing with (a market stall, a crate): someone across it is talked to. Its
+    /// events don't count unless they wait for it to be used (*Interact*, *Use item*): one that
+    /// only waits for a search or a fight does nothing when it is clicked.
     fn inert_prop(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        if e.kind != EntityKind::Prop || Self::is_placed_furniture(e.uid) || self.is_door(i) {
+        if e.kind != EntityKind::Prop || Self::is_placed_furniture(e.uid) {
             return false;
         }
-        if self.loaded.map.entities.iter().any(|m| m.uid == e.uid && (!m.triggers.is_empty() || m.container.is_some() || m.lock.is_some())) {
-            return false;
+        !mouse::prop_has_use(self.project.db.prop(&e.def), self.loaded.map.entities.iter().find(|m| m.uid == e.uid))
+    }
+
+    /// Whether a click or E does something with entity `i`: what the pointer marks (the yellow
+    /// frame), what a right-click walks to and uses, and what E uses in front of the hero all ask
+    /// this one rule. Characters and items on the ground always do; a prop does when it has
+    /// something of its own to use (an event waiting for it, things in it, a door or a lock, a
+    /// seat or a bed, something to gather, a farm plot: everything [`Self::inert_prop`] looks
+    /// at), was made a thing to use by hand (its definition's *Interactive*, or a name given to
+    /// it where it is placed: events, scripts and quest steps reach it by that), holds a trap the
+    /// hero noticed (E disarms it), is something to climb, or is a counter someone keeps (they are
+    /// talked to across it). Scenery and furniture without a use do nothing.
+    pub(super) fn reacts(&self, i: usize) -> bool {
+        let e = &self.loaded.entities[i];
+        if e.kind != EntityKind::Prop {
+            return true;
         }
-        self.project.db.prop(&e.def).is_none_or(|d| d.triggers.is_empty() && d.container.is_none() && d.lock.is_none() && d.use_spot.is_none() && d.gather.is_none() && !d.plot)
+        let def = self.project.db.prop(&e.def);
+        if !self.inert_prop(i) || mouse::prop_made_usable(def, &e.name) {
+            return true;
+        }
+        let trap = def.and_then(|d| d.trap.as_ref()).is_some_and(|spec| {
+            let st = self.trap_state(e.uid);
+            st.found && st.armed(spec.reset, self.world.total_hours())
+        });
+        trap || self.counter_keeper(i, 2).is_some()
     }
 
     fn facing_entity(&self) -> Option<usize> {
@@ -2688,14 +2712,21 @@ impl Game {
         self.fade_active()
     }
 
+    /// What E uses right in front of the hero: only what does something ([`Self::reacts`], the
+    /// rule the pointer's mark asks too); a counter that does nothing itself stands for whoever
+    /// keeps it, as a right-click on it does.
+    pub(super) fn front_used(&self) -> Option<usize> {
+        self.facing_entity().map(|i| if self.inert_prop(i) { self.counter_keeper(i, 2).unwrap_or(i) } else { i }).filter(|&i| self.reacts(i))
+    }
+
     fn interact(&mut self) {
-        let front = self.facing_entity();
+        let front = self.front_used();
         // A found trap the hero stands in or beside: E disarms it.
         if front.is_none() && self.try_disarm(None) {
             return;
         }
         // Something to use right in front (a crate that does nothing gives way to who is near).
-        if let Some(i) = front.filter(|&i| !self.idle_prop(i)) {
+        if let Some(i) = front {
             self.interact_entity(i);
             return;
         }
@@ -2709,20 +2740,10 @@ impl Game {
             self.interact_entity(i);
             return;
         }
-        if let Some(i) = front {
-            self.interact_entity(i);
-            return;
-        }
         for uid in self.zones_inside.clone() {
             self.fire(GameEvent::Interact, Source::Zone(uid));
         }
         self.try_fish();
-    }
-
-    /// A placed prop without a name that does nothing when used (a crate, a barrel).
-    fn idle_prop(&self, i: usize) -> bool {
-        let e = &self.loaded.entities[i];
-        e.kind == EntityKind::Prop && e.name.is_empty() && self.inert_prop(i)
     }
 
     /// Whether entity `i` has something to say when used: a character with an *Interact* event,
@@ -3192,7 +3213,7 @@ impl Game {
     pub fn status(&self) -> String {
         let p = self.player.pos / self.ts();
         format!(
-            "{} {} weather={} menu={} autosave={} cutscene={} ui_hidden={} photo={} window={} npcs={:?} fx={:?} worldmap={{{}}} skills={{{}}} {} {} ai={:?} bestiary={:?} dialog_log={} pad={:?} shake={} time={} light={:?} lights={} patrol={:?} schedule={:?} companions={:?} dropped={:?} player={:?} race={} factions={} hooks={} plugins={:?} creator={:?} quests={:?} achievements={:?} minigame={} image={} pose={} climbing={} gather={:?} props={:?} crops={:?} doors={:?} homes={:?} furniture={:?} activities={:?} day={} parallax={} ground={} lang={} fonts={:?} missing_glyphs={} skin={} menu_rows={:?} title_bg={} hud={:?} script_window={} pictures={:?} screen={} timers={:?} input={} texts={:?} routes={:?} common={:?} camera={} view={} {} scroll={} aim={} orders={} compwin={} shop={:?} crafting={:?} map={} tile=({},{}) hp={:?} vars={:?} equip={:?} enemies={} busy={} dialog={} dialog_text={:?} inv={:?} bag={}/{} flags={:?} music={:?} music_loop={} sounds={:?} foes={:?} device={:?} pad_style={} combat={} death_saves={:?} sneak={} battle={} music_fade={} music_effect={} captions={:?} emotes={:?} barks={:?} ambience={:?} friends={:?} markers={:?} offers={:?} {} anims={:?} held={:?} parts={:?} models={} rolls={} abilities={} prof={} profs={} sheet={} statblocks={:?} encounters={:?} class={} levelup={} rest={} resources={} class_fx={} money={} weapon={} armor={} attuned={} charges={} ammo={} knocked_out={} sight={} fall={} survival={:?} load={} senses={} bar={} search={} objects={:?} traps={:?} coating={} diseases={} monster_fx={} react={} {} areas={} detect={} talk={} moves={:?}",
+            "{} {} weather={} menu={} autosave={} cutscene={} ui_hidden={} photo={} window={} npcs={:?} fx={:?} worldmap={{{}}} skills={{{}}} {} {} ai={:?} bestiary={:?} dialog_log={} pad={:?} shake={} time={} light={:?} lights={} patrol={:?} schedule={:?} companions={:?} dropped={:?} player={:?} race={} factions={} hooks={} plugins={:?} creator={:?} quests={:?} achievements={:?} minigame={} image={} pose={} climbing={} gather={:?} props={:?} crops={:?} doors={:?} homes={:?} furniture={:?} activities={:?} day={} parallax={} ground={} lang={} fonts={:?} missing_glyphs={} skin={} menu_rows={:?} title_bg={} hud={:?} script_window={} pictures={:?} screen={} timers={:?} input={} texts={:?} routes={:?} common={:?} camera={} view={} {} scroll={} aim={} orders={} compwin={} shop={:?} crafting={:?} map={} tile=({},{}) hp={:?} vars={:?} equip={:?} enemies={} busy={} dialog={} dialog_text={:?} inv={:?} bag={}/{} flags={:?} music={:?} music_loop={} sounds={:?} foes={:?} device={:?} pad_style={} combat={} death_saves={:?} sneak={} battle={} music_fade={} music_effect={} captions={:?} emotes={:?} barks={:?} ambience={:?} friends={:?} markers={:?} offers={:?} {} anims={:?} held={:?} parts={:?} models={} rolls={} abilities={} prof={} profs={} sheet={} statblocks={:?} encounters={:?} class={} levelup={} rest={} resources={} class_fx={} money={} weapon={} armor={} attuned={} charges={} ammo={} knocked_out={} sight={} fall={} survival={:?} load={} senses={} bar={} search={} objects={:?} traps={:?} coating={} diseases={} monster_fx={} react={} {} areas={} detect={} talk={} moves={:?} marked={}",
             self.dev_status(),
             self.perf.borrow_mut().report(),
             self.weather_status(),
@@ -3347,7 +3368,8 @@ impl Game {
             self.areas_status(),
             self.detect_status(),
             self.talk_status(),
-            self.moves_status()
+            self.moves_status(),
+            self.marked_status()
         )
     }
 

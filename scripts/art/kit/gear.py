@@ -1,4 +1,4 @@
-"""The kit's gear: weapons, shields, tools, lights and backpacks as voxel models, one voxel per
+"""The kit's gear: weapons, shields, tools, lights, backpacks and a book as voxel models, one voxel per
 pixel of the drawn item (an item `size` world pixels long is 2 x size voxels long).
 
 Every item stands along +Y with its handle at the bottom, is thin along Z, and its front (a
@@ -231,6 +231,21 @@ def backpack(height, width, depth, color=LEATHER, flap=LEATHER_DARK, roll=None, 
     return v, (0, rnd(h * .68), 0), (0, 1, 0), (0, 0, 1)
 
 
+def book(height, width=10, cover="#6e2a22", pages="#eadfc4"):
+    """A closed book carried at the side, hanging from the hand by its top edge (the item's
+    hold style *Hang*): the spine along +Y at x = 0, the pages toward +X, the front cover with
+    its emblem at +Z, turned away from the body."""
+    v = grid()
+    v.box((0, width), (0, height), (-2, -1), cover)                # the back cover
+    v.box((0, width), (0, height), (1, 2), cover)                  # the front cover
+    v.box((0, 1), (0, height), (-1, 1), cover)                     # the spine
+    v.box((1, width - 1), (1, height - 1), (-1, 1), pages)         # the pages, inside the covers
+    for y in (2, height - 3):                                      # gilt bands on the spine
+        v.box((0, 1), (y, y + 1), (-2, 2), TRIM)
+    v.box((width // 2 - 2, width // 2 + 1), (height // 2 - 2, height // 2 + 2), (2, 3), TRIM)   # the front's emblem
+    return v, (width // 2, height, 0), (0, -1, 0), (0, 0, 1)
+
+
 # file (under models/, without .glb): its builder. Lengths are 2 x the item's size in world pixels.
 GEAR = {
     "sword": lambda: sword(48, 4),
@@ -253,6 +268,7 @@ GEAR = {
     "backpack_small": lambda: backpack(22, 14, 7),
     "backpack_big": lambda: backpack(30, 18, 9, roll=CLOTH),
     "backpack_magic": lambda: backpack(24, 14, 7, MAGIC, "#4a3258", trim=TRIM),
+    "book": lambda: book(16),
 }
 
 

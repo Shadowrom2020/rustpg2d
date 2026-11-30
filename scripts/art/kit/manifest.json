@@ -88,6 +88,12 @@
    "triangles": 5000,
    "vertices": 2897
   },
+  "models/book.glb": {
+   "colors": 3,
+   "sha256": "38eb55a9d04d73d2c33987bea9fdf73d9a3b0f4831405836d454a63e9a76330e",
+   "triangles": 92,
+   "vertices": 164
+  },
   "models/bow.glb": {
    "colors": 3,
    "sha256": "5ca2e0c9ce0f076997871ece9848fc101d18e90b915b0682ea686f32f614f43c",
@@ -1725,5 +1731,5 @@
   "smooth.py",
   "rig/human.glb"
  ],
- "sources": "b8079526acf5c29c354a47c8b44022e7c6cfa5ad0b8283bdbc159ec41823503b"
+ "sources": "7855f304820350372d8aad0badbe2e4789b4dba14bd1fb021af61e7e54bbec88"
 }

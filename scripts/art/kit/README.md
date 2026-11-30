@@ -54,7 +54,7 @@ body and its pieces in one pose and recolours them together.
 
 ## Gear
 
-`gear.py` builds the item models: weapons, shields, tools, lights and backpacks. An item `size`
+`gear.py` builds the item models: weapons, shields, tools, lights, backpacks and a book. An item `size`
 world pixels long is 2 x `size` voxels long, so its voxels are the figures' size. Every item stands
 along +Y with its handle at the bottom and is thin along Z; its builder returns the voxels and
 how it is held: the hold point, the direction from it to the far end, and the front (a blade's

@@ -57,6 +57,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   no longer fade to black. Tilda's shop has a counter of these instead of a row of small tables
   (talking and trading across it work as before), and the tavern's hearth stands against the back
   wall, beside the window, with its light and its cooking where it is.
+- **The elder's book:** the elder of the example carries a real book: the starter library's
+  *Book* has a 3D model from the figure kit (a closed leather book with gilt bands, hanging from
+  the hand by its top edge), and the elder holds one in his left hand, standing in the square,
+  walking and talking. The flat open book that floated in front of his chest while he "read" at
+  his morning spot is gone (that stop no longer has the *Reading* activity).
 
 ### Under the hood
 - The editor and the game are built on current versions of the libraries they use (the

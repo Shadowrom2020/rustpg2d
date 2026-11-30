@@ -29,11 +29,11 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.99), 
 
 - **Platform layer** (`crates/gfx`): **wgpu 30** (feature `webgl`: WebGL 2 in browsers; the
   version egui-wgpu 0.37 uses, so the editor can hand its device to the engine), **winit 0.30**,
-  **fontdue 0.9** (the rasteriser macroquad used, so glyphs keep their pixels), **glam 0.30**
+  **fontdue 0.9** (the rasteriser macroquad used, so glyphs keep their pixels), **glam 0.34**
   (`scalar-math`: the vertex layout needs unaligned `Vec4`), **bytemuck**, **image 0.25** (PNG and
   JPEG decoding), **quad-rand 0.2** (re-exported as `gfx::rand`: the same numbers for the same seed
   as macroquad's `rand`), **kira 0.12** without its default features (cpal, ogg, vorbis, wav, pcm:
-  the realtime thread priority would want D-Bus), **pollster** natively; on the web
+  the realtime thread priority would want D-Bus), **pollster 1** natively; on the web
   **wasm-bindgen 0.2** (0.2.130 in `Cargo.lock`), wasm-bindgen-futures, js-sys, web-sys and
   **glow 0.17** (reading textures back through WebGL). Shapes, text with its glyph atlas, cameras,
   colours and rectangles are macroquad's own code (MIT OR Apache-2.0,
@@ -42,7 +42,7 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.99), 
 - **Engine:** **rhai 1.27** (the scripting language, `script.rs`); **serde + ron 0.12** for every
   text format (project, definitions, map objects, saves, settings, translations); **postcard +
   lz4_flex** for the binary part of map files; **png 0.18** (`imageio.rs`) for pictures the engine
-  and editor decode and write themselves (textures are decoded by gfx's `image`); **lewton 0.9**
+  and editor decode and write themselves (textures are decoded by gfx's `image`); **lewton 0.10**
   decodes Ogg Vorbis music so loops can be gapless; **gltf 1** (3D models), **ttf-parser 0.25**
   (which characters a project font has), **libm** (the math functions newer glibc re-versioned,
   `glibc_compat.rs`, so release binaries built on a rolling distribution still need only glibc

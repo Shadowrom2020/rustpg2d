@@ -3,6 +3,24 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Under the hood
+- The editor and the game are built on current versions of the libraries they use (the
+  graphics' maths, music decoding, the map and pack files): pictures, music, maps and saves stay
+  as they were.
+
+### Maintenance
+- **Library updates:** glam 0.30 to 0.34 (the platform layer's cameras and the screen's
+  projection use glam's new `camera` module, which replaced the removed `Mat4` constructors; a
+  test pins the matrices they make to glam 0.30's), pollster 0.4 to 1.0, lewton 0.9 to 0.10
+  (music decodes to the same samples), postcard 1.2, lz4_flex 0.14.2, zip 9.9, anyhow and the
+  rest of `Cargo.lock` within their versions. Maps, definitions and saves of earlier versions
+  load as before.
+- Dependabot: the crates the platform layer is built on (glam, fontdue, quad-rand, image, kira)
+  come in a pull request of their own when a version breaks them, wasm-bindgen's crates together;
+  the routine updates stay in one.
+
 ## 0.36.0-alpha.1 — 2026-11-30
 
 ### Editor

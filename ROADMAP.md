@@ -4744,6 +4744,62 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** Times before and after on the same commit; one release-shaped run through every
   platform job; a red test still turns the check red.
 
+- [x] Library updates — `feature/dependency-updates`
+
+  **Goal.** The crates the engine and the editor are built on are current, each update looked at
+  and tested, not taken blindly.
+
+  **Design.**
+  - **Dependabot's open pull requests:** #357 (postcard, lz4_flex, anyhow, zip) and #359
+    (pollster 1.0) passed; #358 (glam 0.30 to 0.34) fails to build.
+  - **glam 0.30 to 0.34:** glam's changelog read for what replaced the removed constructors, `gfx`
+    moved over; `scalar-math` stays (the vertex layout needs unaligned `Vec4`).
+  - **postcard and lz4_flex** write the maps: the compat tests and the golden pictures decide.
+  - **The rest of the tree:** `cargo update` for what Dependabot's groups leave, majors nobody
+    proposed read once; wgpu, winit and glow stay at egui-wgpu's versions.
+  - **Dependabot's rules:** glam (and the other crates `gfx` took over from macroquad) grouped or
+    limited so a major comes as one pull request that is expected to need work.
+
+  **Engine.** `crates/gfx` (glam's new names); otherwise versions only.
+
+  **Verify.** The whole gate with the golden and snapshot pictures, the web build, one
+  all-platform CI run; frame times as before.
+
+  **Progress.** 2026-11-30, on the branch (not pushed yet):
+  - **glam 0.30 to 0.34:** 0.31 made matrix methods take `&self` and dropped `Vec2::angle_between`,
+    0.33.2 moved the view and projection constructors into the `camera` module (deprecated on
+    `Mat4`), 0.34 removed the old ones; the code used only `Mat4::orthographic_rh_gl`,
+    `perspective_rh_gl` and `look_at_rh` of those (`gfx/src/batch.rs`, `camera.rs`), now
+    `glam::camera::rh::proj::opengl::{orthographic, perspective}` and
+    `glam::camera::rh::view::look_at_mat4`. kira already used glam 0.34, so the tree has one glam
+    again. `scalar-math` kept.
+  - **The proof:** `camera::tests::matrices_stay_the_same` pins the screen's projection (three
+    sizes), the models' orthographic cameras and two 2D cameras with the values glam 0.30 gave
+    (committed first, passing on 0.30): all bit for bit the same on 0.34 except the perspective
+    camera, which nothing draws with, one unit in the last place off at 60 degrees (glam now takes
+    the cotangent as cos / sin, 0.30 as 1 / tan). `house.png` and the editor's
+    `crates/studio/tests/golden/*.png` pass unchanged with `RUSTPG2D_GPU_TESTS=1`.
+  - **The others:** pollster 0.4 to 1.0 (`block_on` as before); lewton 0.9 to 0.10 (a major nobody
+    proposed: the example's 15 Ogg files decode to the same samples, hashed before and after; it
+    drops smallvec 0.6 and maybe-uninit from the tree); `cargo update`: postcard 1.2.0, lz4_flex
+    0.14.2, zip 9.9.0 (on macOS it brings nix 0.32 beside gilrs' 0.31: harmless), anyhow 1.0.105
+    and the lock file's other patch releases. The compat tests load 0.35's maps, definitions and save.
+  - **Left:** glow 0.18 (stays with wgpu's), matchit and walrus-macro (pinned by axum and
+    wasm-bindgen-cli-support); wgpu, winit, egui's crates and wasm-bindgen 0.2.130 unchanged.
+    No other direct dependency has a newer major.
+  - **Dependabot:** a group `gfx-platform` (glam, fontdue, quad-rand, image, kira) takes their
+    major and minor versions (a 0.x minor breaks too) into one pull request expected to need
+    porting, before the routine `cargo-minor` group, which keeps their patches; wasm-bindgen's
+    crates move together.
+
+  **Verify (done).** clippy (workspace, wasm32 game, windows-gnu game), `cargo test --workspace`
+  with `RUSTPG2D_GPU_TESTS=1` (all pass), the release build (strong glibc needs at most 2.34), the
+  web build and the exported example in headless Brave (title over the village, the character
+  creator's 3D figures), the smoke script (all checks), the editor's map and character tabs and a
+  game shot in the village looked at. Frame times in the village, release game, vsync off, six
+  runs each interleaved: idle 0.8-0.9 ms before and after, walking 0.7 ms both, draw 0.3-0.4 ms
+  both. **Not yet:** the all-platform CI run (needs the branch pushed).
+
 - [ ] The library, easier to find and to take from — `feature/library-take-many`
 
   **Goal.** A creator finds the library at once and takes many things in one go: "all spells of

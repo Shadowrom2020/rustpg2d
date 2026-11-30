@@ -91,6 +91,34 @@ pub fn unix_now() -> u64 {
     imp::unix_now()
 }
 
+/// Seconds on a steady clock since the process first asked (natively; `std::time::Instant`), or
+/// since the page was opened (the web, where `Instant` doesn't exist): for measuring, not dates.
+pub fn now_secs() -> f64 {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        gfx::web::now()
+    }
+}
+
+/// The process's resident memory in MB and its peak (Linux: `/proc/self/status`); None elsewhere.
+pub fn resident_mb() -> Option<(f64, f64)> {
+    #[cfg(target_os = "linux")]
+    {
+        let s = std::fs::read_to_string("/proc/self/status").ok()?;
+        let kb = |key: &str| s.lines().find(|l| l.starts_with(key)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse::<f64>().ok());
+        Some((kb("VmRSS:")? / 1024.0, kb("VmHWM:").unwrap_or(0.0) / 1024.0))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 mod imp {
     use std::io;

@@ -562,6 +562,7 @@ impl Models {
     /// files are the same (`stamp`: a file's [`super::shared::stamp`]; None for one never shares).
     pub fn load_shared(db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> Models {
         let mut m = Models::default();
+        let mut watch = crate::perf::Watch::start();
         // Characters without a model are drawn as the mannequin: the project's, else the engine's.
         if db.model(MANNEQUIN).is_none() {
             let def = ModelDef { clips: crate::model::guess_clips(&crate::model::clip_names(MANNEQUIN_CLIPS).unwrap_or_default()), clip_files: vec![BUILTIN_CLIPS.into()], ..ModelDef::new(MANNEQUIN, BUILTIN) };
@@ -578,8 +579,15 @@ impl Models {
                 Err(e) => eprintln!("[models] the built-in mannequin: {e:#}"),
             }
         }
+        // (`RUSTPG2D_PERF`: each model's time, the slowest said.)
+        let mut times: Vec<(f64, &str)> = Vec::new();
         for def in &db.models {
-            match load_one(def, db, read, stamp) {
+            let t0 = crate::perf::on().then(crate::sys::now_secs);
+            let one = load_one(def, db, read, stamp);
+            if let Some(t0) = t0 {
+                times.push(((crate::sys::now_secs() - t0) * 1000.0, def.id.as_str()));
+            }
+            match one {
                 Ok(l) => {
                     if let Some(w) = oversize(&def.id, &l.model) {
                         eprintln!("[models] {w}");
@@ -593,7 +601,15 @@ impl Models {
                 }
             }
         }
+        if crate::perf::on() {
+            watch.step("load", "models", &format!("n={} loaded={}", db.models.len(), m.loaded.len()));
+            times.sort_by(|a, b| b.0.total_cmp(&a.0));
+            for (ms, id) in times.iter().take(10) {
+                crate::perf::say(&format!("load model id={id} ms={ms:.1}"));
+            }
+        }
         m.add_buildings(db, &crate::building::picture_reader(db, read));
+        watch.step("load", "buildings", &format!("n={}", m.loaded.keys().filter(|id| crate::building::prop_of(id).is_some()).count()));
         for it in &db.items {
             let Some(im) = it.model.as_ref().filter(|im| !m.items.contains_key(&im.file)) else { continue };
             match read(&im.file).map_err(anyhow::Error::from).and_then(|b| Model::load(&b)) {
@@ -612,6 +628,7 @@ impl Models {
                 }
             }
         }
+        watch.step("load", "item_models", &format!("n={} items={}", m.items.len(), db.items.len()));
         m
     }
 
@@ -854,6 +871,19 @@ impl Models {
         format!("{}/{}/{}p/{}r/{}/{}e", c.poses.len(), c.pages.len(), page_cap(&c), c.renders, c.renders_total, c.evictions)
     }
 
+    /// Poses rendered this frame so far, and in all (`RUSTPG2D_PERF`: when they stop climbing).
+    pub fn renders(&self) -> (u32, u64) {
+        let c = self.cache.borrow();
+        (c.renders, c.renders_total)
+    }
+
+    /// The pose atlas for `RUSTPG2D_PERF`: `pages=N of=MAX solo=N page_px=N poses=N`.
+    pub fn atlas_report(&self) -> String {
+        let c = self.cache.borrow();
+        let solo = c.pages.iter().filter(|p| p.solo).count();
+        format!("pages={} of={} solo={solo} page_px={PAGE} poses={} evictions={}", c.pages.len() - solo, page_cap(&c), c.poses.len(), c.evictions)
+    }
+
     /// Call once per frame (resets the per-frame render budget).
     pub fn begin_frame(&self) {
         let mut c = self.cache.borrow_mut();
@@ -1033,6 +1063,7 @@ impl Models {
         }
         c.renders += 1;
         c.renders_total += 1;
+        let _t = crate::perf::span("pose_render");
         let cell = render(&mut c, l, &parts, carried, &self.items, db, req, clip_name.as_deref(), time);
         c.poses.insert(key, cell.clone());
         Some(cell)

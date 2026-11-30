@@ -565,6 +565,9 @@ impl Game {
         let names: Vec<String> = first.iter().map(|(w, init)| format!("{} {init}", self.who_name(*w))).collect();
         c.log(names.join(", "));
         self.fight = Some(Box::new(c));
+        if crate::perf::on() {
+            self.perf.borrow_mut().round_began = crate::perf::since_start_ms();
+        }
         self.ui.toast(crate::lang::tr_ui("Fight!").into_owned());
         // Surprise (the SRD's): the hero's side struck first while sneaking, or monsters
         // started it out of the hero's sight.
@@ -1003,8 +1006,9 @@ impl Game {
             c.current = 0;
             c.round += 1;
             c.begun = false;
-            let r = c.round;
+            let (r, fighters) = (c.round, c.order.len());
             c.log(format!("{} {r}", crate::lang::tr_ui("Round")));
+            self.perf_round(r - 1, fighters);
             // Six seconds of the world's time: the clock goes on (it stands still meanwhile).
             self.round_passed();
             // Hostile characters near that noticed the party since join now (those without a

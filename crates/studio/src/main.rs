@@ -188,7 +188,11 @@ impl Studio {
         // The engine draws with eframe's device: what it draws is a texture egui can show.
         let rs = cc.wgpu_render_state.as_ref().expect("eframe was started with the wgpu renderer");
         gfx::init(rs.device.clone(), rs.queue.clone(), 16, 16, &gfx::conf::Conf::default());
+        rustpg2d_engine::perf::say(&format!("editor window_ready ms={:.1}", rustpg2d_engine::perf::since_start_ms()));
+        let mut watch = rustpg2d_engine::perf::Watch::start();
         let mut shell = shell::Shell::open(project_dir, start);
+        watch.step("editor", "project_open", &format!("maps={} models={} items={}", shell.ws.maps.len(), shell.ws.project.db.models.len(), shell.ws.project.db.items.len()));
+        rustpg2d_engine::perf::memory("project_open");
         shell.ws.looking_at = "the overview".into();
         shell.started();
         let script = Script::from_env();
@@ -997,7 +1001,10 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
             ws
         }
         Some(project) => match Workspace::open_path(project.clone(), gpu) {
-            Ok(ws) => ws,
+            Ok(ws) => {
+                rustpg2d_engine::perf::step("editor", "project_open", rustpg2d_engine::perf::since_start_ms(), "headless");
+                ws
+            }
             Err(e) => {
                 eprintln!("[studio] {}", editor_core::project_file::creator_words(&format!("{}: {e:#}", project.display())));
                 return std::process::ExitCode::FAILURE;
@@ -1041,6 +1048,8 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
 }
 
 fn main() -> std::process::ExitCode {
+    // (`RUSTPG2D_PERF`: the report counts from here.)
+    rustpg2d_engine::perf::start();
     // (Windows: output to the console it was started from, a message box when it panics.)
     rustpg2d_engine::desktop::startup("The R(ust)PG2D editor");
     // Started in a checkout of R(ust)PG2D: the asset library is the starter library's folder.

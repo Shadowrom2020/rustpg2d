@@ -3003,6 +3003,10 @@ impl MapView {
             ws.parked.insert(name.to_string(), doc);
         }
         self.draw_ms = started.elapsed().as_secs_f32() * 1000.0;
+        if rustpg2d_engine::perf::first("editor first_map_tab") {
+            rustpg2d_engine::perf::say(&format!("editor first_map_tab ms={:.1} took_ms={:.1} map={name}", rustpg2d_engine::perf::since_start_ms(), self.draw_ms));
+            rustpg2d_engine::perf::memory("first_map_tab");
+        }
     }
 
     /// A picture of tiles of the map being worked on, as the game shows them: what an agent's

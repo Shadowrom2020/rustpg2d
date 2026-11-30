@@ -96,6 +96,8 @@ fn preloaded(root: &std::path::Path) -> Option<Project> {
 }
 
 fn window_conf() -> gfx::conf::Conf {
+    // (`RUSTPG2D_PERF`: the loading report counts from here.)
+    rustpg2d_engine::perf::start();
     // The engine build stays readable in the binary: the editor's exports check it.
     std::hint::black_box(rustpg2d_engine::ENGINE_BUILD_TAG);
     rustpg2d_engine::desktop::startup("The game");
@@ -114,8 +116,13 @@ fn window_conf() -> gfx::conf::Conf {
     // The window icon: the player character, else R(ust)PG2D's emblem. The project read here
     // is handed to `main` (it used to be loaded twice).
     // (A project of a version before 0.35 is refused in `game_main`, not read here.)
+    let mut watch = rustpg2d_engine::perf::Watch::start();
     let project = if rustpg2d_engine::project::made_before_035(&root) { None } else { Project::load(&root).ok() };
+    if let Some(p) = &project {
+        watch.step("load", "project_read", &format!("maps={} models={} items={} props={} characters={} sheets={}", p.list_maps().len(), p.db.models.len(), p.db.items.len(), p.db.props.len(), p.db.characters.len(), p.db.sheets.len()));
+    }
     let icon = project.as_ref().and_then(rustpg2d_engine::icon::hero_icon).unwrap_or_else(rustpg2d_engine::icon::emblem);
+    watch.step("load", "window_icon", "");
     if let Some(p) = project {
         *PRELOADED.lock().unwrap_or_else(|e| e.into_inner()) = Some((root.clone(), p));
     }
@@ -182,6 +189,8 @@ fn main() {
 }
 
 async fn game_main() {
+    // (The window and the graphics device were made since `window_conf`.)
+    rustpg2d_engine::perf::say(&format!("load window_ready ms={:.1}", rustpg2d_engine::perf::since_start_ms()));
     // `RUSTPG2D_FIXED_STEP=0.0166…`: every frame takes that long whatever the real clock says, so a
     // scripted run draws the same frames every time (picture comparisons).
     if let Some(step) = std::env::var("RUSTPG2D_FIXED_STEP").ok().and_then(|s| s.parse::<f32>().ok()).filter(|s| *s > 0.0) {
@@ -192,27 +201,36 @@ async fn game_main() {
         std::panic::set_hook(Box::new(|info| {
             gfx::logging::error!("{info}");
         }));
+        let mut watch = rustpg2d_engine::perf::Watch::start();
         if let Err(e) = web_mount().await {
             return web_failed(e).await;
         }
+        watch.step("load", "web_pack", "");
     }
     let project = parse_args().and_then(|(root, start)| {
         rustpg2d_engine::project::refuse_before_035(&root)?;
         let p = match preloaded(&root) {
             Some(p) => p,
-            None => Project::load(&root).with_context(|| format!("loading project {}", root.display()))?,
+            None => {
+                let mut watch = rustpg2d_engine::perf::Watch::start();
+                let p = Project::load(&root).with_context(|| format!("loading project {}", root.display()))?;
+                watch.step("load", "project_read", &format!("maps={} models={} items={}", p.list_maps().len(), p.db.models.len(), p.db.items.len()));
+                p
+            }
         };
         Ok((p, start))
     });
     // The web game: sounds decode asynchronously in the browser; load them before the game.
     #[cfg(target_arch = "wasm32")]
     if let Ok((p, _)) = &project {
+        let mut watch = rustpg2d_engine::perf::Watch::start();
         let mut shown = 0.0;
         rustpg2d_engine::audio::preload(p, |done, total| {
             shown = done as f32 / total.max(1) as f32;
             loading_screen("Loading sounds...", Some(shown));
         })
         .await;
+        watch.step("load", "web_sounds", "");
     }
     let result = (|| -> Result<Game> {
         let (project, mut start) = project?;
@@ -243,7 +261,11 @@ async fn game_main() {
     //   RUSTPG2D_AUTOPLAY="hold right 2; press e; wait 1; shot a.png; status; quit"
     //   the web game: index.html?autoplay=wait 2; status (output in the browser console)
     #[cfg(target_arch = "wasm32")]
-    let web_script = rustpg2d_engine::sys::web::query().strip_prefix("autoplay=").map(str::to_string).ok_or(std::env::VarError::NotPresent);
+    // (`?perf=1&autoplay=…`: the loading report too, `rustpg2d_engine::perf`.)
+    let web_script = {
+        let q = rustpg2d_engine::sys::web::query();
+        q.strip_prefix("perf=1&").unwrap_or(&q).strip_prefix("autoplay=").map(str::to_string).ok_or(std::env::VarError::NotPresent)
+    };
     #[cfg(not(target_arch = "wasm32"))]
     let web_script: Result<String, std::env::VarError> = Err(std::env::VarError::NotPresent);
     let mut auto = match (std::env::var("RUSTPG2D_AUTOPLAY").or(web_script), std::env::var("RUSTPG2D_SHOT")) {
@@ -253,6 +275,9 @@ async fn game_main() {
     };
     // The window's close button asks whether to save first (see Game::request_close).
     prevent_quit();
+    // (`RUSTPG2D_PERF`: the first frames, each its own work and the wait for the next one.)
+    let mut frames = 0u32;
+    rustpg2d_engine::perf::say(&format!("load loop_start ms={:.1}", rustpg2d_engine::perf::since_start_ms()));
     loop {
         if let Some(a) = &mut auto {
             if !a.step(&game) {
@@ -303,7 +328,9 @@ async fn game_main() {
         if is_quit_requested() {
             game.request_close();
         }
+        let mut watch = rustpg2d_engine::perf::Watch::start();
         game.frame();
+        let work = watch.lap();
         if game.wants_quit() {
             break;
         }
@@ -311,6 +338,10 @@ async fn game_main() {
             save_shot(&path);
         }
         next_frame().await;
+        if frames < 5 && rustpg2d_engine::perf::on() {
+            rustpg2d_engine::perf::say(&format!("load frame={frames} work_ms={work:.1} present_ms={:.1}", watch.lap()));
+        }
+        frames += 1;
     }
 }
 

@@ -405,39 +405,72 @@ enum Fade {
     In { t: f32 },
 }
 
-/// Frame timing since the last `status` (automated runs; `RUSTPG2D_PERF=1` logs it every second).
+/// Frame timing since the last `status` (automated runs), and since the last `[perf]` line
+/// (`RUSTPG2D_PERF=1` logs it every second; it doesn't start `status`'s window anew).
 #[derive(Default)]
 struct Perf {
+    status: FrameWindow,
+    second: FrameWindow,
+    log: bool,
+    /// The loading report (`RUSTPG2D_PERF`, kept across [`Perf::report`]): when the game was
+    /// made, frames drawn since, and the pose renders settling.
+    load: LoadWatch,
+    /// When the fight's current round began (ms since the start; `RUSTPG2D_PERF`).
+    round_began: f64,
+}
+
+/// What the loading report watches after the game is made: the first frame, then the first
+/// moment no pose has been rendered for [`SETTLED_AFTER`] seconds (every pose in view drawn),
+/// and the first second on each map entered.
+#[derive(Default)]
+struct LoadWatch {
+    /// Milliseconds since the start when the game was made; 0: not yet (or the report is off).
+    made_at: f64,
     frames: u32,
-    /// Real seconds (not the capped `dt`).
+    /// When the last frame ended (ms since the start): a frame's time on the report's own clock
+    /// (the frame clock's first `dt` after loading holds the loading).
+    last_at: f64,
+    /// The last frame that rendered a pose (ms since the start) and the frames until then.
+    last_render: Option<(f64, u32)>,
+    settled: bool,
+    /// The first second on a map: its name, when it was entered (ms since the start), frames,
+    /// the worst frame (ms), pose renders.
+    entered: Option<(String, f64, u32, f32, u32)>,
+}
+
+/// Seconds without a pose render after which the poses in view count as drawn.
+const SETTLED_AFTER: f64 = 1.0;
+/// Seconds after which the report stops waiting for the poses to settle.
+const SETTLE_GIVE_UP: f64 = 30.0;
+
+/// Frames since a moment: how many, their real seconds (not the capped `dt`), the worst, and the
+/// seconds of updating and drawing.
+#[derive(Default)]
+struct FrameWindow {
+    frames: u32,
     secs: f32,
     worst: f32,
     update: f32,
     draw: f32,
-    /// Seconds since the last `[perf]` line.
-    log_secs: f32,
-    log: bool,
 }
 
-impl Perf {
-    fn sample(&mut self, real: f32, update: f32, draw: f32) {
+impl FrameWindow {
+    fn add(&mut self, real: f32, update: f32, draw: f32) {
         self.frames += 1;
         self.secs += real;
         self.worst = self.worst.max(real);
         self.update += update;
         self.draw += draw;
-        self.log_secs += real;
     }
 
-    /// `fps=N frame_ms=avg/worst update_ms=N draw_ms=N gpu=calls/passes:ms astar=searches/nodes`
-    /// since the last report, which starts the next window (`gpu=`: the last frame's draw calls
-    /// and render passes, and the milliseconds sending them took).
-    fn report(&mut self) -> String {
+    /// `fps=N frame_ms=avg/worst update_ms=N draw_ms=N gpu=calls/passes:ms` (`gpu=`: the last
+    /// frame's draw calls and render passes, and the milliseconds sending them took); then
+    /// starts afresh.
+    fn take(&mut self) -> String {
         let n = self.frames.max(1) as f32;
-        let (calls, nodes) = crate::path::take_stats();
         let gpu = gfx::window::frame_stats();
         let s = format!(
-            "fps={:.0} frame_ms={:.1}/{:.1} update_ms={:.1} draw_ms={:.1} gpu={}/{}:{:.1} astar={calls}/{nodes}",
+            "fps={:.0} frame_ms={:.1}/{:.1} update_ms={:.1} draw_ms={:.1} gpu={}/{}:{:.1}",
             n / self.secs.max(1e-6),
             self.secs * 1000.0 / n,
             self.worst * 1000.0,
@@ -447,8 +480,63 @@ impl Perf {
             gpu.passes,
             gpu.flush_ms
         );
-        *self = Perf { log: self.log, ..Perf::default() };
+        *self = FrameWindow::default();
         s
+    }
+}
+
+impl Perf {
+    fn sample(&mut self, real: f32, update: f32, draw: f32) {
+        self.status.add(real, update, draw);
+        self.second.add(real, update, draw);
+    }
+
+    /// `fps=N frame_ms=avg/worst update_ms=N draw_ms=N gpu=calls/passes:ms astar=searches/nodes`
+    /// since the last report, which starts the next window.
+    fn report(&mut self) -> String {
+        let (calls, nodes) = crate::path::take_stats();
+        format!("{} astar={calls}/{nodes}", self.status.take())
+    }
+
+    /// The loading report's lines after a frame that rendered `renders` poses.
+    fn watch_load(&mut self, renders: u32, models: &render::model::Models) {
+        let w = &mut self.load;
+        if w.made_at <= 0.0 {
+            return;
+        }
+        let now = crate::perf::since_start_ms();
+        let took = now - if w.last_at > 0.0 { w.last_at } else { w.made_at };
+        w.last_at = now;
+        w.frames += 1;
+        if w.frames == 1 {
+            crate::perf::say(&format!("load first_frame ms={now:.1} took_ms={took:.1} renders={renders}"));
+        }
+        if renders > 0 {
+            w.last_render = Some((now, w.frames));
+        }
+        if !w.settled {
+            let (at, frames) = w.last_render.unwrap_or((w.made_at, 0));
+            if now - at >= SETTLED_AFTER * 1000.0 {
+                w.settled = true;
+                crate::perf::say(&format!("load poses_settled ms={at:.1} frames={frames} renders={}", models.renders().1));
+                crate::perf::memory("poses_settled");
+                crate::perf::say(&format!("atlas {}", models.atlas_report()));
+            } else if now - w.made_at >= SETTLE_GIVE_UP * 1000.0 {
+                w.settled = true;
+                crate::perf::say(&format!("load poses_settled ms=never within_s={SETTLE_GIVE_UP} renders={}", models.renders().1));
+                crate::perf::memory("poses_settled");
+                crate::perf::say(&format!("atlas {}", models.atlas_report()));
+            }
+        }
+        if let Some((map, at, frames, worst, poses)) = &mut w.entered {
+            *frames += 1;
+            *worst = worst.max(took as f32);
+            *poses += renders;
+            if now - *at >= 1000.0 {
+                crate::perf::say(&format!("map first_second map={map} frames={frames} worst_ms={worst:.1} renders={poses}"));
+                w.entered = None;
+            }
+        }
     }
 }
 
@@ -723,22 +811,30 @@ impl Game {
                 crate::project::TILE_SIZE
             );
         }
+        // (`RUSTPG2D_PERF`: each step of making the game said.)
+        let mut watch = crate::perf::Watch::start();
         // The enabled plugins join the project for this game (hooks, menus, definitions).
         let plugins = crate::plugins::apply(&mut project);
+        watch.step("load", "plugins", &format!("n={}", plugins.ids.len()));
         let assets = Assets::load(&project);
+        // (The sum of its steps: sheets, materials, models, buildings, item models.)
+        watch.step("load", "assets", "");
         text::install_project(&project);
+        watch.step("load", "fonts", &format!("n={}", project.db.fonts.len()));
         let skin = (!project.config.skin.is_empty()).then(|| project.db.skin(&project.config.skin)).flatten();
         if skin.is_none() && !project.config.skin.is_empty() {
             eprintln!("[skin] the project's skin {:?} is not defined: using the built-in look", project.config.skin);
         }
         skin::install(skin, &|n| assets.sheets.get(&n.sheet).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture.clone(), s.src_rect(n.frame))));
         let audio = if start.silent { Audio::silent() } else { Audio::load(&project) };
+        watch.step("load", "sounds", &format!("n={}", project.db.sounds.len()));
         let combat = PlayerCombat::new(project.db.character(&project.config.player));
         let mut scripts = ScriptHost::new();
         scripts.set_extra_dirs(plugins.script_dirs.clone());
         scripts.load_dir(&project.scripts_dir());
         scripts.set_plugin_params(plugins.params.clone());
         scripts.set_srd_attribution(if project.config.srd { crate::srd::ATTRIBUTION } else { "" });
+        watch.step("load", "scripts", "");
         let ts = assets.tile_size;
         let (hitbox, speed) = match project.db.character(&project.config.player) {
             Some(c) => (vec2(c.hitbox[0], c.hitbox[1]), c.speed),
@@ -753,6 +849,7 @@ impl Game {
         };
         let map_name = save.as_ref().map(|w| w.current_map.clone()).or(start.map.clone()).or(title_map.clone()).unwrap_or_else(|| project.config.start_map.clone());
         let map = project.load_map(&map_name)?;
+        watch.step("load", "map_read", &format!("map={map_name} size={}x{} entities={} decor={}", map.width, map.height, map.entities.len(), map.decor.len()));
         let player = Body {
             pos: Vec2::ZERO,
             facing: Facing::Down,
@@ -939,9 +1036,16 @@ impl Game {
             }
             game.runner.push(&[Action::Cutscene { function: f.clone() }], &ActionCtx::default());
         }
+        watch.step("load", "setup", "");
         game.enter_map(map, arrival);
         if start.title {
             game.title_scene();
+        }
+        watch.step("load", "enter_map", &format!("entities={}", game.loaded.entities.len()));
+        crate::perf::step("load", "game_made", watch.total(), &format!("at_ms={:.1}", crate::perf::since_start_ms()));
+        crate::perf::memory("game_made");
+        if crate::perf::on() {
+            game.perf.borrow_mut().load.made_at = crate::perf::since_start_ms();
         }
         Ok(game)
     }
@@ -1209,7 +1313,17 @@ impl Game {
         rt
     }
 
-    fn enter_map(&mut self, mut map: Map, arrival: Arrival) {
+    fn enter_map(&mut self, map: Map, arrival: Arrival) {
+        let watch = crate::perf::Watch::start();
+        self.enter_map_now(map, arrival);
+        if crate::perf::on() {
+            let name = self.loaded.map.name.clone();
+            crate::perf::step("map", "enter", watch.total(), &format!("map={name} entities={}", self.loaded.entities.len()));
+            self.perf.borrow_mut().load.entered = Some((name, crate::perf::since_start_ms(), 0, 0.0, 0));
+        }
+    }
+
+    fn enter_map_now(&mut self, mut map: Map, arrival: Arrival) {
         // (Leaving the map ends a fight: those who fought stay behind, the party gets up and is
         // let go as when a fight ends; its events belong to the map left.)
         self.wind_down();
@@ -1406,8 +1520,12 @@ impl Game {
         if !self.resuming && !self.on_title() {
             self.autosave_pending = true;
         }
+        let mut watch = crate::perf::Watch::start();
         match self.take_map(&map_name) {
-            Ok(map) => self.enter_map(map, arrival),
+            Ok(map) => {
+                watch.step("map", "read", &format!("map={map_name}"));
+                self.enter_map(map, arrival);
+            }
             Err(e) => {
                 eprintln!("[game] cannot load map '{map_name}': {e:#}");
                 self.ui.toast(format!("Missing map: {map_name}"));
@@ -2142,12 +2260,34 @@ impl Game {
         self.update(real.min(0.05));
     }
 
+    /// `RUSTPG2D_PERF`: fight round `round` of `fighters` is over: `[perf] fight round=N
+    /// fighters=N ms=N` (the real time since the fight or the round before began).
+    fn perf_round(&self, round: u32, fighters: usize) {
+        if crate::perf::on() {
+            let now = crate::perf::since_start_ms();
+            let mut p = self.perf.borrow_mut();
+            if p.round_began > 0.0 {
+                crate::perf::say(&format!("fight round={round} fighters={fighters} ms={:.0}", now - p.round_began));
+            }
+            p.round_began = now;
+        }
+    }
+
     fn perf_sample(&self, real: f32, update: f32, draw: f32) {
         let mut p = self.perf.borrow_mut();
         p.sample(real, update, draw);
-        if p.log && p.log_secs >= 1.0 {
-            let line = p.report();
-            eprintln!("[perf] {line} entities={}", self.loaded.entities.iter().filter(|e| e.active).count());
+        if p.log {
+            p.watch_load(self.assets.models.renders().0, &self.assets.models);
+        }
+        if p.log && p.second.secs >= 1.0 {
+            let frames = p.second.frames;
+            let line = p.second.take();
+            let (fighters, round) = self.fight.as_ref().map_or((0, 0), |f| (f.order.len(), f.round));
+            crate::perf::say(&format!("{line} entities={} fight={fighters} round={round} map={}", self.loaded.entities.iter().filter(|e| e.active).count(), self.loaded.map.name));
+            let systems = crate::perf::systems_report(frames);
+            if !systems.is_empty() {
+                crate::perf::say(&format!("systems {systems}"));
+            }
         }
     }
 
@@ -2156,15 +2296,19 @@ impl Game {
         // an entity's index.
         self.loaded.entities.retain(|e| !e.gone);
         self.light_here.set(None);
+        let t = crate::perf::span("occupancy");
         self.rebuild_occupancy();
+        drop(t);
         // Coins that reached the bag (picked up, from a chest, a script's) go into the purse.
         self.world.bank_coins();
         self.player.track_heading();
         for e in &mut self.loaded.entities {
             e.body.track_heading();
         }
+        let t = crate::perf::span("sound");
         self.footsteps();
         self.update_soundscape(dt);
+        drop(t);
         self.update_juice(dt);
         self.update_pictures(dt);
         self.update_routes(dt);
@@ -2365,6 +2509,7 @@ impl Game {
             self.mouse_hold_repeat(dt);
         }
 
+        let t = crate::perf::span("events");
         let mut runner = std::mem::take(&mut self.runner);
         runner.update(self, dt);
         // Actions queued while it ran (triggers fired by an action, e.g. the 'Defeated' triggers
@@ -2373,9 +2518,11 @@ impl Game {
         self.runner.append(queued);
         self.update_side_runs(dt);
         self.update_common_events(dt);
+        drop(t);
         self.take_window_request();
         self.furniture_answered();
         if !self.on_title() {
+            let _t = crate::perf::span("quests");
             self.check_quest_steps(dt);
             self.refresh_quest_offers(dt);
         }
@@ -2399,28 +2546,41 @@ impl Game {
             }
         }
         if self.fight.is_some() && !frozen {
+            let _t = crate::perf::span("fight");
             self.update_turns(dt, consumed);
         }
+        let t = crate::perf::span("player");
         self.update_player(dt, frozen, consumed);
         self.reveal_fog();
+        drop(t);
+        let t = crate::perf::span("entities");
         self.update_entities(dt, wdt, frozen);
+        drop(t);
         if !frozen {
+            let _t = crate::perf::span("npc_doors");
             self.update_npc_doors(wdt);
         }
+        let t = crate::perf::span("combat");
         self.update_combat(dt, frozen, consumed);
+        drop(t);
+        let t = crate::perf::span("barks");
         self.update_emotes(dt);
         self.update_barks(dt);
+        drop(t);
         if !frozen {
+            let _t = crate::perf::span("spawners");
             self.update_projectiles(dt);
             self.update_spawners(wdt + caught_up);
         }
         // Effects and timed lights also play on during cut-scenes (they are part of the show).
         if !frozen || self.cutscene_active() {
+            let _t = crate::perf::span("fx");
             self.update_fx(dt);
             self.update_animations(dt);
             self.update_weather(dt);
         }
         if !frozen {
+            let _t = crate::perf::span("gather");
             self.update_gather(dt);
         }
         if let Some(m) = &mut self.click_marker {
@@ -3217,6 +3377,7 @@ impl Game {
             if e.away && !frozen {
                 // Indoors: only the clock brings it out.
                 if dt > 0.0 {
+                    let _t = crate::perf::span("schedule");
                     self.schedule_step(i, dt);
                 }
                 continue;
@@ -3263,14 +3424,19 @@ impl Game {
                 continue;
             }
             let dt = dt * f;
+            let t = crate::perf::span("chase");
             if self.companion_step(i, dt) || self.chase(i, dt, &look) {
                 continue;
             }
+            drop(t);
+            let t = crate::perf::span("schedule");
             let sched = self.schedule_step(i, dt);
+            drop(t);
             // At work (fishing, hammering...): stays where it is.
             if sched != Some(true) && self.activity_step(i, dt) {
                 continue;
             }
+            let t = crate::perf::span("patrol");
             match sched {
                 Some(true) => continue,
                 // At its stop: wander around it (or stand), patrol routes wait.
@@ -3278,6 +3444,8 @@ impl Game {
                 None if self.patrol_step(i, dt) => continue,
                 None => {}
             }
+            drop(t);
+            let _t = crate::perf::span("wander");
             let e = &self.loaded.entities[i];
             let radius = match e.behavior {
                 Behavior::Wander { radius } => radius,
@@ -3570,7 +3738,11 @@ impl Game {
         }
         self.world.saved_at = menu::now_secs();
         let dir = self.project.saves_dir();
-        crate::sys::write(&dir.join(format!("{slot}.ron")), self.world.to_ron()?.as_bytes())?;
+        let mut watch = crate::perf::Watch::start();
+        let ron = self.world.to_ron()?;
+        watch.step("save", "serialise", &format!("slot={slot} bytes={}", ron.len()));
+        crate::sys::write(&dir.join(format!("{slot}.ron")), ron.as_bytes())?;
+        watch.step("save", "write", &format!("slot={slot}"));
         self.request_thumbnail(slot);
         Ok(())
     }
@@ -3722,11 +3894,13 @@ impl Game {
         set_camera(&cam);
         let view = render::camera_view(&cam);
 
+        let t = crate::perf::span("draw_ground");
         // Parallax layers behind the map (seen where nothing is painted and past its edge).
         render::parallax::draw(&self.assets, &m.parallax, false, view, get_time() as f32);
         // The painted ground.
         self.ground_draw.draw(m, &self.project.db, &self.assets, view, WHITE);
         self.draw_decor_layer(crate::decor::DecorLayer::Flat, view);
+        drop(t);
         // The map's border fades into the background (the isometric diamond's edge).
         render::iso::border_fade(m.width as f32 * ts, m.height as f32 * ts, ts, Color::from_rgba(bg[0], bg[1], bg[2], 255));
         // Fish shadows mark the fishing spots' water.
@@ -3753,6 +3927,7 @@ impl Game {
         self.blocks_drawn.set((0, 0));
         // (Tall things reach far up the screen: look a few tiles beyond the ground in view.)
         let near = Rect::new(view.x - 6.0 * ts, view.y - 6.0 * ts, view.w + 8.0 * ts, view.h + 8.0 * ts);
+        let t = crate::perf::span("draw_collect");
         let mut flats: Vec<(f32, usize)> = Vec::new();
         // (What, where its upright camera stands, its footprint.)
         let mut items: Vec<(Drawn, Vec2, render::iso::Footprint)> = Vec::new();
@@ -3807,10 +3982,14 @@ impl Game {
             let print = print.raised(prop.map_or(0.0, |p| p.raised_by()));
             items.push((Drawn::Decor(i as usize), feet, print));
         }
+        drop(t);
+        let t = crate::perf::span("draw_flat");
         flats.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, i) in flats {
             self.draw_entity(i, get_time() as f32);
         }
+        drop(t);
+        let t = crate::perf::span("draw_shadows");
         // Soft shadows under the figures, on the ground under everything standing.
         set_camera(&self.camera());
         for (drawn, _, _) in &items {
@@ -3855,8 +4034,12 @@ impl Game {
             set_camera(&iv.upright(*feet));
             self.assets.draw_prop_shadow(p, state, *feet, flip, 1.0);
         }
+        drop(t);
+        let t = crate::perf::span("draw_sort");
         let prints: Vec<render::iso::Footprint> = items.iter().map(|it| it.2).collect();
         let order = render::iso::order(&prints, 0.5);
+        drop(t);
+        let t = crate::perf::span("draw_cover");
         let covered = self.update_cover(&items, &order, &iv);
         // What stands on something follows it: on the stub of a block cut down in front of the
         // hero (drawn that much lower), as see-through as a prop fading over them.
@@ -3877,6 +4060,8 @@ impl Game {
             })
             .collect();
         *self.on_top.borrow_mut() = on_top;
+        drop(t);
+        let standing = crate::perf::span("draw_standing");
         let t = get_time() as f32;
         for k in order {
             let (drawn, anchor, _) = items[k];
@@ -3953,6 +4138,8 @@ impl Game {
             }
         }
 
+        drop(standing);
+        let t = crate::perf::span("draw_overlays");
         self.cover_alpha.set(1.0);
         set_camera(&cam);
         self.draw_combat_world();
@@ -3974,6 +4161,8 @@ impl Game {
         // Parallax layers over the map (cloud shadows, mist), lit like the rest of the scene.
         render::parallax::draw(&self.assets, &m.parallax, true, view, get_time() as f32);
 
+        drop(t);
+        let t = crate::perf::span("draw_lights");
         // Darkness (map, time of day, cut-scene dimming), then the weather's tint on top.
         let mut dark = self.scene_ambient(render::lighting::ambient(self.loaded.map.lighting, self.world.hour));
         // A hero with darkvision sees dark places as dim ones (not during a cut-scene's dimming).
@@ -3987,8 +4176,11 @@ impl Game {
             self.light_pass.get_or_insert_with(render::lighting::LightPass::new).draw(&cam, ambient, &lights, ts, get_time());
             set_camera(&cam);
         }
+        drop(t);
+        let t = crate::perf::span("draw_weather");
         // Rain, snow, fog over the lit scene (and in save thumbnails).
         self.draw_weather(view, scene_light);
+        drop(t);
         // A save's thumbnail: the world as it is now, before overlays, HUD and menus.
         self.capture_thumbnail();
         if self.photo_on() {
@@ -4004,6 +4196,7 @@ impl Game {
         }
 
         set_default_camera();
+        let _hud = crate::perf::span("draw_hud");
         if !self.on_title() {
             self.draw_barks(&cam);
             self.draw_quest_markers(&cam);

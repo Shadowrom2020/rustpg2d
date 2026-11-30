@@ -1,7 +1,8 @@
 """Which model every item of the starter library is drawn with: lying on the ground, in the
 hand, in its icon. `apply.py` gives each item here its model (a file the kit builds, `gear.py`),
 with the size the model has and how it is held; the items of the held gear (swords, shields,
-tools, backpacks, the book) keep theirs.
+tools, backpacks, the books: `book` closed and `open_book` held up to read, both *Hang*) are not
+here and keep theirs (`kit_build` sets only their hold point, direction and front).
 
 - A magic or special version of a thing shares its model (a +1 longsword is a longsword), unless
   it looks different (a wand of fireballs is no wand of fear).

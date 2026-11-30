@@ -23444,8 +23444,8 @@
         name: "Open book",
         description: "An old book held open to read, its pages full of small, close lines.",
         icon: (
-            sheet: "srd_gear",
-            frame: 35,
+            sheet: "icons_gear",
+            frame: 108,
         ),
         consumable: false,
         on_use: [],

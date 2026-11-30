@@ -5,6 +5,8 @@
 //! definitions, scripts: `Workspace::find_usages`), *Delete anyway* (one step: what pointed at it
 //! shows up in the check) or *Cancel*. **Rename**: the new name, and under *More* the new id with
 //! how many places follow it. The commands `defs.delete` and `edit.rename` stay for scripts.
+//! A map is asked about the same way (the Project browser's menu of a map): *Delete…* lists
+//! what leads to it or names it (`Workspace::map_usages`) and runs `map.delete_map`.
 
 use eframe::egui;
 use editor_core::search::{Entry, Target};
@@ -20,6 +22,16 @@ fn shown_name(ws: &Workspace, kind: RefKind, id: &str) -> String {
 fn name_field(ws: &Workspace, kind: RefKind, id: &str) -> Option<(&'static str, String)> {
     let value = ws.def_value(kind, id)?;
     ["name", "title"].into_iter().find_map(|f| value.get(f).and_then(|v| v.as_str()).map(|s| (f, s.to_string())))
+}
+
+/// The command that deletes a definition, or a whole map (`map.delete_map`).
+pub fn delete_line(kind: RefKind, id: &str, force: bool) -> String {
+    let force = if force { " force" } else { "" };
+    if kind == RefKind::Map {
+        format!("map.delete_map {id}{force}")
+    } else {
+        format!("defs.delete {} {id}{force}", kind.name())
+    }
 }
 
 /// A question about a definition, while its window is open.
@@ -67,7 +79,8 @@ pub enum Outcome {
 impl DefAsk {
     /// *Delete*: `None` when nothing uses it (then it is deleted at once).
     pub fn delete(ws: &Workspace, kind: RefKind, id: &str) -> Option<DefAsk> {
-        let uses = ws.find_usages(kind, id);
+        // (A map's own zones and triggers that name it don't count: they go with it.)
+        let uses = if kind == RefKind::Map { ws.map_usages(id) } else { ws.find_usages(kind, id) };
         (!uses.is_empty()).then(|| DefAsk::Delete(DeleteAsk { kind, id: id.to_string(), name: shown_name(ws, kind, id), uses }))
     }
 
@@ -113,11 +126,15 @@ impl DeleteAsk {
                     });
                 }
             });
-            ui.weak("Deleted anyway, what uses it is left pointing at nothing: the project check lists each place. Undo brings it back.");
+            if self.kind == RefKind::Map {
+                ui.weak("Deleted anyway, what leads to it leads nowhere: the project check lists each place. Undo brings it back; a copy of its file is kept in the project's editor/backup.");
+            } else {
+                ui.weak("Deleted anyway, what uses it is left pointing at nothing: the project check lists each place. Undo brings it back.");
+            }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 if ui.button("Delete anyway").on_hover_text("One step of the history").clicked() {
-                    out = Outcome::Run(Some(format!("defs.delete {} {} force", self.kind.name(), self.id)));
+                    out = Outcome::Run(Some(delete_line(self.kind, &self.id, true)));
                 }
                 if ui.button("Cancel").clicked() {
                     out = Outcome::Run(None);
@@ -300,6 +317,38 @@ mod ui_tests {
         h.get_by_label("lost_ring").click();
         h.run();
         assert!(h.state().out.last().unwrap().starts_with("go "), "{:?}", h.state().out);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// *Delete…* of a map (the Project browser's menu): what leads to it is listed (not its own
+    /// zones), *Delete anyway* deletes it as one step; one nothing leads to isn't asked about.
+    #[test]
+    fn deleting_a_map_says_what_leads_to_it() {
+        let (dir, mut ws) = project("map");
+        ws.create_map("cave", 8, 6, None).unwrap();
+        ws.add_zone(rustpg2d_engine::map::ZoneKind::Transition { target_map: "cave".into(), target_zone: "x".into() }, (1, 1, 1, 1)).unwrap();
+        ws.open_map("start");
+        let door = ws.add_zone(rustpg2d_engine::map::ZoneKind::Transition { target_map: "cave".into(), target_zone: "in".into() }, (2, 2, 1, 2)).unwrap();
+        ws.create_map("loft", 6, 6, None).unwrap();
+        ws.save_all();
+        ws.history_frame(None);
+        assert!(DefAsk::delete(&ws, RefKind::Map, "loft").is_none(), "nothing leads to the loft: deleted at once");
+        assert_eq!(delete_line(RefKind::Map, "loft", false), "map.delete_map loft");
+        let zone = ws.project.load_map("start").unwrap().zones.iter().find(|z| z.uid == door).unwrap().name.clone();
+        let ask = DefAsk::delete(&ws, RefKind::Map, "cave").expect("the start map leads to the cave");
+        assert_eq!(ask.status(), "delete:map:cave:1");
+        let mut h = harness(State { ws, ask: Some(ask), out: Vec::new() });
+        h.run();
+        h.get_by_label("Delete the map cave?");
+        h.get_by_label("cave is used in 1 place:");
+        h.get_by_label(&zone);
+        h.get_by_label("Delete anyway").click();
+        h.run();
+        assert!(!h.state().ws.maps.iter().any(|m| m == "cave"), "{:?}", h.state().out);
+        assert!(h.state().out[0].contains("Deleted the map cave"), "{:?}", h.state().out);
+        h.state_mut().ws.history_frame(None);
+        h.state_mut().ws.undo().unwrap();
+        assert!(h.state().ws.maps.iter().any(|m| m == "cave"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

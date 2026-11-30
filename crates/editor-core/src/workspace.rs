@@ -435,7 +435,7 @@ impl Workspace {
         self.doc.iter().chain(self.parked.values()).collect()
     }
 
-    fn save_doc(project: &Project, doc: &mut MapDoc) -> Result<String> {
+    pub(crate) fn save_doc(project: &Project, doc: &mut MapDoc) -> Result<String> {
         doc.end_stroke();
         project.save_map(&doc.map)?;
         doc.mark_saved();

@@ -65,6 +65,7 @@ const UNDONE: &[(&str, &str)] = &[
     ("map.take_opening", "map.room {fx} {fy} 4 3 {wall_thick} - all; map.opening {seen_last} door {door}; map.take_opening {seen_door} {wall_thick}"),
     ("map.take_wall", "map.walls {wall_thin} {fx} {fy} {fx+3} {fy}; map.take_wall {seen_last}"),
     ("map.resize_structure", "map.resize_structure {structure} 9 9"),
+    ("map.delete_map", "map.delete_map forest force"),
 ];
 
 /// The commands that change nothing of the project: run, the files stay as they were.
@@ -104,7 +105,7 @@ const UNCHANGED: &[(&str, &str)] = &[
 /// The commands not run here, and why.
 const NOT_RUN: &[(&str, &str)] = &[
     ("file.close_project", "closes the project: what is left to undo goes with it"),
-    ("map.new", "writes the new map's file at once, as the New map window does (a map is deleted in the Project browser)"),
+    ("map.new", "writes the new map's file at once, as the New map window does (map.delete_map deletes one)"),
     ("map.hide", "the editor's view: kept in editor/meta.ron at once, no step of the history"),
     ("map.show", "the editor's view: kept in editor/meta.ron at once, no step of the history"),
     ("map.lock", "the editor's view: kept in editor/meta.ron at once, no step of the history"),
@@ -137,11 +138,15 @@ fn example_copy(name: &str) -> PathBuf {
     to
 }
 
-/// Every file below `dir` with its bytes.
+/// Every file below `dir` with its bytes (but the copies `editor/backup/` keeps of what was
+/// deleted or replaced: they outlast an undo by design).
 fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     fn walk(dir: &Path, root: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
         for e in std::fs::read_dir(dir).unwrap().flatten() {
             let p = e.path();
+            if p == root.join("editor").join("backup") {
+                continue;
+            }
             if p.is_dir() {
                 walk(&p, root, out);
             } else {

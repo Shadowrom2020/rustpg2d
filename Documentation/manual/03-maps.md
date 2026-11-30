@@ -21,7 +21,18 @@ collision overrides, route planning, zones and positions in events and scripts.
   the light and weather, the map's **Music** (a looping sound; empty keeps whatever is playing),
   its **Battle music** (*Project's*: the one on the *Sound* page; *None*: the map's music plays on
   in fights; or a track of its own), what lies beyond its edges and its events. **Rename** a map
-  with *Edit › Rename* (every reference in the project follows).
+  with *Edit › Rename*, or *Rename…* in its menu in the Project browser (a right click on it under
+  *World › Maps*): every reference in the project follows.
+- **Deleting a map**: *Delete…* in the same menu. A map nothing leads to goes at once; one that
+  other maps' transitions, portals or edges lead to, or that events, definitions (a cut-scene's
+  map, a teleport), scripts or the title screen name, asks first in a window that lists each place
+  (a click goes there) with *Delete anyway* and *Cancel*: deleted anyway, they lead nowhere and the
+  project check lists them. The start map is never deleted (make another the start map on the
+  *Game* page first). Deleting is one step of the history: *Undo* writes the map's file back. A
+  copy of the file is also kept in the project's `editor/backup/<time>/maps/`, so a map deleted
+  in an earlier session can be put back by hand into `maps/`. Editor scripts and agents: the
+  command `map.delete_map NAME [force]`, the agent tool `delete_map`, the script word `defask
+  delete map NAME`.
 
 ![The World view: every map of the example and the ways between them](../images/editor-world.webp)
 

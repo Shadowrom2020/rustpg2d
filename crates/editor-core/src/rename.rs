@@ -228,6 +228,21 @@ impl Workspace {
             self.scripts_rev += 1;
             self.watch_resnapshot();
         }
+        // A map's file written back (a deleted map undone) or taken away again (redone): the list
+        // of maps follows, and a map gone again leaves the open ones.
+        let maps_dir = self.project.maps_dir();
+        if was.files.iter().any(|(p, _)| p.parent() == Some(maps_dir.as_path()) && p.extension().is_some_and(|e| e == "map")) {
+            self.maps = self.project.list_maps();
+            for (p, _) in &was.files {
+                let name = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
+                if p.parent() == Some(maps_dir.as_path()) && !p.exists() {
+                    self.close_map(&name);
+                    self.gone.push((RefKind::Map, name, None));
+                }
+            }
+            self.refresh_refs();
+            self.search_stale = true;
+        }
         self.stale = true;
         self.problems.stale = true;
     }

@@ -476,8 +476,36 @@ impl Workspace {
         if kind == RefKind::Map && self.project.config.start_map == id {
             out.push(Entry::new(What::Project, "Project", "the start map", Target::Project));
         }
+        if kind == RefKind::Map {
+            out.extend(self.defs_naming_map(id));
+        }
         if kind == RefKind::Sound && self.project.config.battle_music == id {
             out.push(Entry::new(What::Project, "Project", "the battle music", Target::Project));
+        }
+        out
+    }
+
+    /// The definitions that name map `id` (a cut-scene's map, teleports in their events, a
+    /// quest's places) and the title screen's background: what a rename of the map changes in
+    /// them, found by renaming a copy.
+    fn defs_naming_map(&self, id: &str) -> Vec<Entry> {
+        let (db, config) = (&self.project.db, &self.project.config);
+        let (mut db2, mut config2) = (db.clone(), config.clone());
+        if rustpg2d_engine::refactor::rename_in_db(&mut db2, &mut config2, RefKind::Map, id, "\u{1}") == 0 {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for k in RefKind::DEFS {
+            let ids: Vec<String> = rustpg2d_engine::with_def_kind!(k, |T| {
+                use rustpg2d_engine::defs::Def as _;
+                T::list(db).iter().zip(T::list(&db2)).filter(|(a, b)| a != b).map(|(a, _)| a.id().to_string()).collect()
+            }, else => Vec::new());
+            for did in ids {
+                out.push(Entry::new(What::Def(k), did.clone(), format!("{} names it", k.label()), Target::Def(k, did)));
+            }
+        }
+        if matches!(&config.title.background, rustpg2d_engine::menus::TitleBackground::Map { map, .. } if map == id) {
+            out.push(Entry::new(What::Project, "Project", "the title screen's background", Target::Setting("/title/background".into())));
         }
         out
     }

@@ -514,6 +514,16 @@ impl Workspace {
         self.mcp_after_write(format!("Resized \"{name}\" from {}x{} to {}x{} (top-left kept).", old.0, old.1, p.width, p.height))
     }
 
+    pub(crate) fn mcp_delete_map(&mut self, p: DeleteMapParams) -> Result<Reply, String> {
+        self.mcp_writable()?;
+        if !self.maps.contains(&p.map) {
+            return Err(format!("no map \"{}\".{}", p.map, suggestions(&p.map, self.maps.iter().map(String::as_str))));
+        }
+        self.save_all();
+        let said = self.delete_map(&p.map, p.force.unwrap_or(false))?;
+        self.mcp_after_write(format!("{said}."))
+    }
+
     /// Checks the ids a trigger list refers to and the functions it calls.
     pub(crate) fn mcp_check_triggers(&self, owner: TriggerOwner, ts: &[Trigger]) -> Result<Vec<String>, String> {
         for t in ts {
@@ -1116,6 +1126,41 @@ mod tests {
         ws.parked.remove("cave");
         ws.mcp_link_maps(LinkMapsParams { map: None, rect: [9, 6, 1, 2], to_map: "cave".into(), to_rect: [0, 1, 1, 2], name: None }).unwrap();
         assert_eq!(transitions(&ws.project.load_map("cave").unwrap()), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn said(r: Result<Reply, String>) -> String {
+        match r {
+            Ok(Reply::Text(t)) => t,
+            Ok(_) => "(not text)".into(),
+            Err(e) => format!("Error: {e}"),
+        }
+    }
+
+    /// `delete_map`: an unknown map is named with suggestions, the start map stays, one led to
+    /// is refused with the places unless `force`; deleted, the editor's Undo brings it back.
+    #[test]
+    fn an_agent_deletes_a_map() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-mcp-delmap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.create_map("glen", 10, 8, None).unwrap();
+        ws.create_map("grove", 10, 8, None).unwrap();
+        ws.mcp_link_maps(LinkMapsParams { map: Some("glen".into()), rect: [9, 2, 1, 3], to_map: "grove".into(), to_rect: [0, 2, 1, 3], name: None }).unwrap();
+        ws.history_frame(None);
+        assert!(said(ws.mcp_delete_map(DeleteMapParams { map: "grov".into(), force: None })).contains("grove"));
+        assert!(said(ws.mcp_delete_map(DeleteMapParams { map: "start".into(), force: Some(true) })).contains("start map"));
+        let refused = said(ws.mcp_delete_map(DeleteMapParams { map: "grove".into(), force: None }));
+        assert!(refused.starts_with("Error:") && refused.contains("on glen") && refused.contains("force"), "{refused}");
+        let done = said(ws.mcp_delete_map(DeleteMapParams { map: "grove".into(), force: Some(true) }));
+        ws.history_frame(None);
+        assert!(done.starts_with("Deleted the map grove") && !ws.maps.iter().any(|m| m == "grove"), "{done}");
+        assert!(ws.mcp_project_info().is_ok());
+        // (The editor's Undo: the agents' `undo` takes back steps on the open map only.)
+        ws.undo().unwrap();
+        assert!(ws.maps.iter().any(|m| m == "grove") && ws.project.map_path("grove").is_file());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

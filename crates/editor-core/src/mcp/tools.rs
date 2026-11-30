@@ -342,6 +342,14 @@ pub struct CreateMapParams {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct DeleteMapParams {
+    /// The map's name (list_maps).
+    pub map: String,
+    /// Delete even when other maps' transitions, definitions, scripts or the settings still name it (default false). The start map is never deleted.
+    pub force: Option<bool>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct SetCollisionParams {
     pub map: Option<String>,
     pub cells: Option<Vec<[i32; 2]>>,
@@ -916,6 +924,9 @@ with_params {
     /// Resizes a map (the top-left area is kept).
     #[tool]
     resize_map: ResizeMap(p: ResizeParams) => ed.mcp_resize_map(p);
+    /// Deletes a whole map: its file goes (a copy is kept in the project's editor/backup; the editor's Undo, Ctrl+Z, brings it back: the `undo` tool takes back map steps only). Refused for the start map, and while other maps' transitions, definitions, scripts or the settings name it (it lists where; `force` deletes anyway, and what named it then leads nowhere).
+    #[tool(annotations(destructive_hint = true))]
+    delete_map: DeleteMap(p: DeleteMapParams) => ed.mcp_delete_map(p);
     /// Places a prop, character or item pickup on a tile; returns its uid and JSON.
     #[tool]
     place_entity: PlaceEntity(p: PlaceEntityParams) => ed.mcp_place_entity(p);

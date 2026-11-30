@@ -58,10 +58,11 @@ bats and a chest".
   200 rows (`offset`), text cut at 48 k characters, images at most 1280 px and 6 per play-test.
 - Writes are refused while the editor waits for the person to answer its *Unsaved changes*
   question, and nothing works without an open project (the welcome screen).
-- No tool makes a project or deletes a map. An empty project (*A new game* with the basics
-  unticked) has one map, `start`, with a spawn zone `start`: make it the first map with `rename`
-  (kind `map`), `resize_map` and `fill_ground`. `crates/studio/examples/mcp_build.rs` in the
-  source builds a whole small game that way, with the tools alone, and plays it through.
+- No tool makes a project. An empty project (*A new game* with the basics unticked) has one
+  map, `start`, with a spawn zone `start`: make it the first map with `rename` (kind `map`),
+  `resize_map` and `fill_ground`, or make others and `delete_map` it once another is the start
+  map. `crates/studio/examples/mcp_build.rs` in the source builds a whole small game that way,
+  with the tools alone, and plays it through.
 
 ## Tools
 
@@ -105,6 +106,7 @@ bats and a chest".
 | `set_collision {map, cells, rect, value}` | `solid`, `walkable` or back to `auto`. |
 | `clear_region {map, x, y, w, h}` | Removes the ground, the decorations and entities and the overrides in a rectangle. |
 | `resize_map {map, width, height}` | Keeps the top-left area. |
+| `delete_map {map, force}` | Deletes a whole map: its file goes, a copy is kept in the project's `editor/backup/`, and the editor's *Undo* (Ctrl+Z) brings it back (the `undo` tool takes back steps on the open map only). Never the start map; one that other maps' transitions, definitions, scripts or the settings name is refused with the list of those places unless `force` (they then lead nowhere: the project check lists them). |
 | `place_entity {map, kind, def, x, y, name, facing, state, count, patch}` | A prop, character or item pickup; returns its uid and JSON. Like the editor, a prop an even number of tiles wide stands on the tile edge between `x` and `x + 1` (covering both); its `tile_x` then reads `x + 1`. |
 | `update_entity {map, uid, patch}` | Merge patch (`tile_x` / `tile_y` move it; `uid` is fixed). |
 | `remove_entity {map, uid}` | |

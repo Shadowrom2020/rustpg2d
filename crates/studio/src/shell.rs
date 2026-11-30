@@ -870,10 +870,12 @@ impl Shell {
     /// *Delete*: at once when nothing uses it (the toast's Undo brings it back), else asked in
     /// a window that says where it is used.
     pub fn ask_delete(&mut self, kind: RefKind, id: &str) {
-        match crate::defwin::DefAsk::delete(&self.ws, kind, id) {
+        // (The start map isn't asked about: the command says why it stays.)
+        let start = kind == RefKind::Map && self.ws.project.config.start_map == id;
+        match crate::defwin::DefAsk::delete(&self.ws, kind, id).filter(|_| !start) {
             Some(ask) => self.def_ask = Some(ask),
             None => {
-                let _ = self.run(&format!("defs.delete {} {id}", kind.name()));
+                let _ = self.run(&crate::defwin::delete_line(kind, id, false));
             }
         }
     }
@@ -4163,18 +4165,18 @@ impl Viewer<'_> {
                     r.on_hover_text(format!("Click to open it; drag it onto a field that names {}", lower(kind.label())))
                 };
                 let clicked = r.clicked();
-                if kind != RefKind::Map {
-                    r.context_menu(|ui| {
-                        if ui.button("Rename…").clicked() {
-                            self.asks.push(Ask::Rename(kind, id.to_string()));
-                            ui.close();
-                        }
-                        if ui.button("Delete…").clicked() {
-                            self.asks.push(Ask::Delete(kind, id.to_string()));
-                            ui.close();
-                        }
-                    });
-                }
+                r.context_menu(|ui| {
+                    if ui.button("Rename…").clicked() {
+                        self.asks.push(Ask::Rename(kind, id.to_string()));
+                        ui.close();
+                    }
+                    let delete = ui.button("Delete…");
+                    let delete = if kind == RefKind::Map { delete.on_hover_text("Asks first when another map leads to it or something names it, and says where; never the start map") } else { delete };
+                    if delete.clicked() {
+                        self.asks.push(Ask::Delete(kind, id.to_string()));
+                        ui.close();
+                    }
+                });
                 if let Some((error, text)) = self.marks.problems_of(kind, id).first() {
                     let color = if *error { ui.visuals().error_fg_color } else { ui.visuals().warn_fg_color };
                     ui.colored_label(color, "!").on_hover_text(text);

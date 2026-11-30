@@ -506,6 +506,19 @@ pub const COMMANDS: &[Command] = &[
         },
     },
     Command {
+        id: "map.delete_map",
+        title: "Delete map",
+        keys: "",
+        params: &["map", "force"],
+        help: "Deletes a whole map (a copy is kept in editor/backup; Undo brings it back). Not the start map; one that other maps, definitions, scripts or the settings name only with the word force.",
+        changes: true,
+        run: |ws, a| {
+            need_project(ws)?;
+            let name = arg(a, 0, "map")?;
+            ws.delete_map(name, a.get(1).is_some_and(|f| f == "force"))
+        },
+    },
+    Command {
         id: "map.graph",
         title: "Events graph",
         keys: "",

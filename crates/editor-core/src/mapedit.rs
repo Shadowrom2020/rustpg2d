@@ -209,6 +209,62 @@ impl Workspace {
         Ok(format!("Made the map {name} ({width} x {height} tiles{})", fill.map_or(String::new(), |f| format!(", its ground {f}"))))
     }
 
+    /// Every place that uses map `name` but the map itself: other maps' transitions, portals,
+    /// edges and triggers, definitions, scripts, the settings (the start map, the title screen).
+    pub fn map_usages(&self, name: &str) -> Vec<crate::search::Entry> {
+        use crate::search::Target;
+        let own = |t: &Target| matches!(t, Target::Map(m) | Target::MapTriggers(m) | Target::Entity(m, _) | Target::Zone(m, _) if m == name);
+        self.find_usages(RefKind::Map, name).into_iter().filter(|e| !own(&e.target)).collect()
+    }
+
+    /// Deletes map `name`: its file goes, as one step of the history (Undo writes it back), and
+    /// a copy is kept under `editor/backup/<time>/maps/` (it outlasts the history). Refused for
+    /// the start map, and while something else leads to it or names it unless `force` (what did
+    /// then leads nowhere: the check lists each place). Says what was done.
+    pub fn delete_map(&mut self, name: &str, force: bool) -> Result<String, String> {
+        if !self.project_open {
+            return Err("no project is open".into());
+        }
+        if !self.maps.iter().any(|m| m == name) {
+            return Err(format!("\"{name}\" is not a map"));
+        }
+        if self.project.config.start_map == name {
+            return Err(format!("{name} is the start map: the game begins there. Make another map the start map first (the Game page, It starts on)"));
+        }
+        let uses = self.map_usages(name);
+        if !uses.is_empty() && !force {
+            let places: Vec<String> = uses.iter().take(6).map(|e| format!("{} ({})", e.label, e.detail)).collect();
+            let more = if uses.len() > 6 { format!(" and {} more", uses.len() - 6) } else { String::new() };
+            return Err(format!("{name} is used in {}: {}{more}. Its Delete… in the Project browser lists where and deletes it anyway (for scripts and agents: the word force)", crate::words::counted(uses.len(), "place", "places"), places.join(", ")));
+        }
+        // (An open map's unsaved changes are written first: Undo brings back the latest of it.)
+        let path = self.project.map_path(name);
+        let project = &self.project;
+        if let Some(doc) = self.doc.iter_mut().chain(self.parked.values_mut()).find(|d| d.map.name == name && d.is_dirty()) {
+            Workspace::save_doc(project, doc).map_err(|e| format!("{name} can't be written before it goes: {e:#}"))?;
+        }
+        let bytes = std::fs::read(&path).map_err(|e| format!("{} can't be read: {e}", path.display()))?;
+        let (y, mo, d, h, mi, s) = rustpg2d_engine::starter_update::utc_now();
+        let stamp = format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}");
+        let kept = self.project.root.join("editor").join("backup").join(&stamp).join("maps").join(format!("{name}.map"));
+        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| std::fs::write(&kept, &bytes)).map_err(|e| format!("a copy of {name} can't be kept in {}: {e}", kept.display()))?;
+        std::fs::remove_file(&path).map_err(|e| format!("{} can't be deleted: {e}", path.display()))?;
+        rustpg2d_engine::render::shared::forget(&path);
+        self.close_map(name);
+        self.maps.retain(|m| m != name);
+        // (Its tabs close in the window.)
+        self.gone.push((RefKind::Map, name.to_string(), None));
+        self.begin(&format!("Delete the map {name}"));
+        self.db_hist.record(crate::history::Extra::Written(Box::new(crate::history::Written { files: vec![(path, Some(bytes))], docs: Vec::new() })));
+        self.watch_resnapshot();
+        self.refresh_refs();
+        self.search_stale = true;
+        self.stale = true;
+        self.problems.stale = true;
+        let led = if uses.is_empty() { String::new() } else { format!("; what named it ({}) leads nowhere now: the project check lists each place", crate::words::counted(uses.len(), "place", "places")) };
+        Ok(format!("Deleted the map {name} (Undo brings it back; a copy is in editor/backup/{stamp}/maps){led}"))
+    }
+
     /// The map being worked on made `width` x `height` tiles, as one step: what is at its top
     /// left stays, ground and scenery beyond the new edges go (characters, objects and zones
     /// out there are kept: the check names them).
@@ -1405,6 +1461,62 @@ mod map_tests {
         let (map, at, tile) = ws.placed_one(EntityKind::Character, &id).expect("placed on yard");
         assert_eq!((map.as_str(), at), ("yard", uid));
         assert_eq!(tile, (5, 4), "south of it, where nothing stands: {tile:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A map deleted: never the start map; one that is led to only with `force`, saying where;
+    /// its file gone as one step (Undo writes it back, Redo takes it again) with a copy kept.
+    #[test]
+    fn a_map_is_deleted_as_a_step_unless_it_starts_the_game_or_is_led_to() {
+        use rustpg2d_engine::map::ZoneKind;
+        let dir = std::env::temp_dir().join(format!("rustpg2d-delmap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.create_map("cave", 10, 8, None).unwrap();
+        ws.create_map("loft", 6, 6, None).unwrap();
+        // The start map leads to the cave; a zone of the cave leading to itself doesn't count.
+        ws.open_map("start");
+        ws.add_zone(ZoneKind::Transition { target_map: "cave".into(), target_zone: "in".into() }, (1, 1, 1, 2)).unwrap();
+        ws.open_map("cave");
+        ws.add_zone(ZoneKind::Transition { target_map: "cave".into(), target_zone: "back".into() }, (2, 2, 1, 1)).unwrap();
+        ws.save_all();
+        ws.history_frame(None);
+        assert!(ws.run_line("map.delete_map start force").unwrap_err().contains("start map"));
+        assert!(ws.delete_map("nowhere", false).unwrap_err().contains("not a map"));
+        let uses = ws.map_usages("cave");
+        assert_eq!(uses.len(), 1, "{:?}", uses.iter().map(|e| e.target.describe()).collect::<Vec<_>>());
+        let refused = ws.delete_map("cave", false).unwrap_err();
+        assert!(refused.contains("used in 1 place") && refused.contains("on start") && refused.contains("force"), "{refused}");
+        // The title screen's background names the loft: a use too.
+        ws.project.config.title.background = rustpg2d_engine::menus::TitleBackground::Map { map: "loft".into(), at: None, hour: None, drift: true };
+        assert!(ws.map_usages("loft").iter().any(|e| e.detail.contains("title screen")));
+        ws.project.config.title.background = Default::default();
+        ws.history_frame(None);
+        // Deleted anyway: one step; its file gone, kept aside, no longer open or listed.
+        let steps = ws.timeline.done.len();
+        let path = ws.project.map_path("cave");
+        let bytes = std::fs::read(&path).unwrap();
+        let said = ws.run_line("map.delete_map cave force").unwrap();
+        ws.history_frame(None);
+        assert!(said.contains("Deleted the map cave") && said.contains("leads nowhere"), "{said}");
+        assert_eq!(ws.timeline.done.len(), steps + 1);
+        assert!(!path.exists() && !ws.maps.iter().any(|m| m == "cave"));
+        assert!(ws.open_maps().iter().all(|d| d.map.name != "cave"));
+        let kept: Vec<_> = std::fs::read_dir(dir.join("editor/backup")).unwrap().flatten().map(|e| e.path().join("maps/cave.map")).collect();
+        assert!(kept.iter().any(|k| std::fs::read(k).ok().as_ref() == Some(&bytes)), "a copy is kept: {kept:?}");
+        // Undone: the file as it was, listed again; redone: gone again.
+        ws.undo().unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        assert!(ws.maps.iter().any(|m| m == "cave"));
+        ws.open_map("cave");
+        assert_eq!(ws.doc.as_ref().map(|d| d.map.name.as_str()), Some("cave"));
+        ws.redo().unwrap();
+        assert!(!path.exists() && !ws.maps.iter().any(|m| m == "cave") && ws.open_maps().iter().all(|d| d.map.name != "cave"));
+        // Nothing leads to the loft: deleted without the word.
+        assert!(ws.delete_map("loft", false).is_ok());
         let _ = std::fs::remove_dir_all(dir);
     }
 

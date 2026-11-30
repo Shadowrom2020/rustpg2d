@@ -2,7 +2,7 @@
 //! render of their model (in their colours). Nothing to set up per character: the speaker is
 //! found from the dialog's speaker text (`ProjectConfig::dialog_portraits` turns it off).
 
-use macroquad::prelude::*;
+use gfx::prelude::*;
 
 use super::Game;
 use crate::defs::{Appearance, SpriteRef};
@@ -32,6 +32,38 @@ fn names_match(a: &str, b: &str) -> bool {
 }
 
 impl Game {
+    /// Draws a line of talk alone, as the *Dialog* (`options`: `None`) or *Choice* action shows
+    /// it: the dialog box with its skin, fonts and message codes, the speaker's portrait, the
+    /// text all typed out, over a plain background. The editor's preview of a line being
+    /// written; whatever dialog the game had open is kept.
+    pub fn draw_dialog_preview(&mut self, speaker: &str, text: &str, options: Option<&[String]>) {
+        clear_background(Color::from_rgba(40, 44, 52, 255));
+        set_default_camera();
+        let (kept, kept_portrait) = (self.ui.take_dialog(), self.portrait.take());
+        let raw = speaker;
+        let speaker = self.entity_names_in(raw, None);
+        let (at, text) = crate::dialog_codes::split_box_at(text);
+        let (speaker, text) = (self.world.expand_text(&speaker), format!("{at}{}", self.world.expand_text(text)));
+        match options {
+            Some(o) => {
+                let o: Vec<String> = o.iter().map(|x| self.world.expand_text(x)).collect();
+                self.ui.show_choice(&speaker, &text, &o, "");
+            }
+            None => self.ui.show_dialog(&speaker, &text),
+        }
+        self.set_dialog_portrait(raw, &speaker, None);
+        self.ui.reveal_dialog();
+        self.ui.draw_dialog();
+        self.draw_dialog_portrait();
+        for (id, r) in &self.ui.icon_spots {
+            if let Some(d) = self.project.db.item(id) {
+                self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, *r, WHITE);
+            }
+        }
+        self.ui.put_back_dialog(kept);
+        self.portrait = kept_portrait;
+    }
+
     /// Finds who speaks: `raw` is the dialog's speaker as written ("{self}", "{player}", a
     /// name), `shown` the expanded text, `owner` the trigger's owner. In order: none for
     /// narration; the entity a placeholder names; the player; the trigger's owner if the name

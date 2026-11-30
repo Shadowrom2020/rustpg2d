@@ -53,11 +53,23 @@
         default_state: "default",
         states: [],
         hitbox: (24.0, 12.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "read_placed_text",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         low: true,
         model: "sign_3d",
+        interactive: true,
     ),
     (
         id: "gate",
@@ -339,7 +351,7 @@
         lock: None,
         use_spot: Some((
             pose: Lie,
-            offset: (0.0, -17.0),
+            offset: (0.0, -6.0),
             facing: Up,
             sleep_until: 7.0,
             cover: (
@@ -2751,10 +2763,22 @@
         default_state: "default",
         states: [],
         hitbox: (52.0, 8.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "read_placed_text",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         model: "notice_board_3d",
+        interactive: true,
     ),
     (
         id: "fish_rack",
@@ -3070,7 +3094,7 @@
         lock: None,
         use_spot: Some((
             pose: Lie,
-            offset: (0.0, -17.0),
+            offset: (0.0, -6.0),
             facing: Up,
             sleep_until: 7.0,
             cover: (
@@ -4848,6 +4872,7 @@
         container: None,
         lock: None,
         flat: true,
+        interactive: true,
     ),
     (
         id: "stairs_down",
@@ -4864,6 +4889,7 @@
         container: None,
         lock: None,
         flat: true,
+        interactive: true,
     ),
     (
         id: "room_door",

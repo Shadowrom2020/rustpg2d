@@ -1,0 +1,7 @@
+size 1600 900
+# (the panels as at first: a run before may have moved them, and the editor keeps that)
+view.reset_layout
+wait 2
+# the bottom panel (Problems, History) closed: its "Close all tabs", the second (the main area's is the first)
+clickon Close all tabs #2
+wait 0.5

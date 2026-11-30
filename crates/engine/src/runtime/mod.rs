@@ -73,6 +73,7 @@ mod soundscape;
 mod stealth;
 mod emotions;
 mod mouse;
+pub use mouse::Pointed;
 mod movement;
 mod survival;
 mod actionbar;
@@ -94,7 +95,7 @@ mod worldmap;
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use anyhow::{anyhow, Context, Result};
-use macroquad::prelude::*;
+use gfx::prelude::*;
 
 use crate::audio::Audio;
 use crate::defs::{Behavior, Weapon};
@@ -180,6 +181,9 @@ pub struct StartOptions {
     /// Start from this save file (`--load FILE`): the editor's *Play from here* with a test
     /// setup writes one. Loaded like a saved game (no *Map enter* triggers).
     pub load: Option<std::path::PathBuf>,
+    /// No sound at all, the project's sounds not even loaded (the editor's preview of the title
+    /// screen: a game drawn beside the one being played, rebuilt as its settings change).
+    pub silent: bool,
 }
 
 /// A moving thing: the player or a runtime entity.
@@ -425,22 +429,45 @@ impl Perf {
         self.log_secs += real;
     }
 
-    /// `fps=N frame_ms=avg/worst update_ms=N draw_ms=N astar=searches/nodes` since the last
-    /// report, which starts the next window.
+    /// `fps=N frame_ms=avg/worst update_ms=N draw_ms=N gpu=calls/passes:ms astar=searches/nodes`
+    /// since the last report, which starts the next window (`gpu=`: the last frame's draw calls
+    /// and render passes, and the milliseconds sending them took).
     fn report(&mut self) -> String {
         let n = self.frames.max(1) as f32;
         let (calls, nodes) = crate::path::take_stats();
+        let gpu = gfx::window::frame_stats();
         let s = format!(
-            "fps={:.0} frame_ms={:.1}/{:.1} update_ms={:.1} draw_ms={:.1} astar={calls}/{nodes}",
+            "fps={:.0} frame_ms={:.1}/{:.1} update_ms={:.1} draw_ms={:.1} gpu={}/{}:{:.1} astar={calls}/{nodes}",
             n / self.secs.max(1e-6),
             self.secs * 1000.0 / n,
             self.worst * 1000.0,
             self.update * 1000.0 / n,
-            self.draw * 1000.0 / n
+            self.draw * 1000.0 / n,
+            gpu.draw_calls,
+            gpu.passes,
+            gpu.flush_ms
         );
         *self = Perf { log: self.log, ..Perf::default() };
         s
     }
+}
+
+/// Whose event an editor raises ([`Game::raise`]): the map being played, or a thing or a zone
+/// on it by its number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EventOwner {
+    Map,
+    Entity(u32),
+    Zone(u32),
+}
+
+/// One event of an owner by its place in its list, from 0 ([`Game::raise_one`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EventAt {
+    /// The owner's own events: those of a placed character, prop or item, of a zone, of the map.
+    Own(usize),
+    /// The events of a placed thing's definition.
+    Definition(usize),
 }
 
 /// Which owner's triggers an event is delivered to.
@@ -700,7 +727,7 @@ impl Game {
             eprintln!("[skin] the project's skin {:?} is not defined: using the built-in look", project.config.skin);
         }
         skin::install(skin, &|n| assets.sheets.get(&n.sheet).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture.clone(), s.src_rect(n.frame))));
-        let audio = Audio::load(&project);
+        let audio = if start.silent { Audio::silent() } else { Audio::load(&project) };
         let combat = PlayerCombat::new(project.db.character(&project.config.player));
         let mut scripts = ScriptHost::new();
         scripts.set_extra_dirs(plugins.script_dirs.clone());
@@ -1117,6 +1144,10 @@ impl Game {
                 rt.loot = loot.clone();
             }
             rt.patrol = e.patrol.clone().map(patrol::Patrol::new);
+            // How it moves: the placed character's own (a wanderer kept still at its counter).
+            if let Some(b) = &e.behavior {
+                rt.behavior = b.clone();
+            }
             // Look and items: the placed NPC's own, then what changed in this game.
             if let Some(a) = &e.appearance {
                 // (Its own looks; the size stays the definition's.)
@@ -1232,7 +1263,7 @@ impl Game {
             if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]) {
                 if let Some(l) = p.state_light(d.state_index()) {
                     let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
-                    tile_lights.push(render::lighting::Light::new(vec2(d.x as f32, d.y as f32 - lift), l));
+                    tile_lights.push(render::lighting::Light::of(vec2(d.x as f32, d.y as f32), lift, l));
                 }
             }
         }
@@ -1456,7 +1487,7 @@ impl Game {
         let d = &m.decor[i];
         let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)) else { return };
         let tint = Color { a: self.cover_alpha.get(), ..WHITE };
-        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), 0, vec2(d.x as f32, d.y as f32), d.flip, tint, get_time(), true);
+        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), 0, vec2(d.x as f32, d.y as f32), d.flip, tint);
     }
 
     /// For `status()`: the material under the player's feet ("-" = none) and how many the map
@@ -1709,11 +1740,19 @@ impl Game {
 
     /// Collects actions of all triggers reacting to `ev` from `source`.
     fn collect(&mut self, ev: &GameEvent, source: &Source) -> Vec<(Action, ActionCtx)> {
+        self.collect_only(ev, source, None)
+    }
+
+    /// [`Game::collect`]; with `only`, of that one trigger of the source alone.
+    fn collect_only(&mut self, ev: &GameEvent, source: &Source, only: Option<EventAt>) -> Vec<(Action, ActionCtx)> {
         let map = &self.loaded.map;
         let mut candidates: Vec<(String, Trigger, Option<u32>)> = Vec::new();
         let mut add = |key: String, triggers: &[Trigger], owner: Option<u32>| {
+            // (A definition's triggers are those whose once-key names it: `…/def:…`.)
+            let def = key.contains("/def:");
             for (i, t) in triggers.iter().enumerate() {
-                if t.on.matches(ev) {
+                let at = if def { EventAt::Definition(i) } else { EventAt::Own(i) };
+                if t.on.matches(ev) && only.is_none_or(|o| o == at) {
                     candidates.push((format!("{key}/{i}"), t.clone(), owner));
                 }
             }
@@ -1820,14 +1859,109 @@ impl Game {
         self.project.db.def_triggers(e.kind, &e.def).iter().chain(placed).any(|t| on(&t.on))
     }
 
+    /// Raises the event a trigger waits for as if it had just happened to `owner` (an editor's
+    /// *Try it*): every trigger of the owner that waits for it runs, when its conditions hold.
+    /// False when none ran.
+    pub fn raise(&mut self, on: &crate::events::TriggerOn, owner: EventOwner) -> bool {
+        let source = match (owner, on) {
+            // (A raised event reaches the map, its zones and everything on it.)
+            (_, crate::events::TriggerOn::Custom { .. }) => Source::Broadcast,
+            _ => Self::source_of(owner),
+        };
+        self.fire(Self::event_of(on), source)
+    }
+
+    /// Plays one event of `owner` as if what it waits for (`on`) had just happened (an editor's
+    /// *Try it* on one event): its conditions are checked, an event that plays once is kept as
+    /// played, its actions queue as a raised event's do; the owner's other events wait. False
+    /// when it didn't run (its conditions don't hold, it played once already, it is no event of
+    /// the owner waiting for `on`).
+    pub fn raise_one(&mut self, on: &crate::events::TriggerOn, owner: EventOwner, at: EventAt) -> bool {
+        self.fire_only(Self::event_of(on), Self::source_of(owner), Some(at))
+    }
+
+    /// Puts a stand-in of definition `def` (a character, a prop or an item) on a free tile beside
+    /// the hero, in the running game alone (no map file or save game knows it): an editor's *Try
+    /// it* for a definition placed nowhere, whose events are then raised for it with
+    /// [`Game::raise_one`] and [`EventOwner::Entity`] of the uid returned. In front of the hero
+    /// when that tile is free, else the nearest free one within 3 tiles; it faces the hero. None
+    /// when there is no such definition or no free tile.
+    pub fn add_stand_in(&mut self, kind: EntityKind, def: &str) -> Option<u32> {
+        let db = &self.project.db;
+        let known = match kind {
+            EntityKind::Character => db.character(def).is_some(),
+            EntityKind::Prop => db.prop(def).is_some(),
+            EntityKind::Item => db.item(def).is_some(),
+        };
+        if !known {
+            eprintln!("[game] stand-in: no {} '{def}'", kind.label());
+            return None;
+        }
+        let ts = self.ts();
+        let hero = crate::grid::feet_tile(self.player.pos, ts);
+        let free = |p: (i32, i32)| {
+            p != hero && !self.tile_blocks_npc(p.0, p.1) && !self.prop_blocks(p.0, p.1) && !self.loaded.entities.iter().any(|e| e.active && !e.gone && crate::grid::feet_tile(e.body.pos, ts) == p)
+        };
+        let (fx, fy) = self.player.facing.dir();
+        let front = (hero.0 + fx as i32, hero.1 + fy as i32);
+        let ring = |r: i32| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy))).filter(move |(dx, dy)| dx.abs().max(dy.abs()) == r);
+        let tile = std::iter::once(front).chain((1..=3).flat_map(ring).map(|(dx, dy)| (hero.0 + dx, hero.1 + dy))).find(|p| free(*p))?;
+        let facing = Facing::from_vec((hero.0 - tile.0) as f32, (hero.1 - tile.1) as f32).unwrap_or(Facing::Down);
+        let uid = self.next_spawn_uid;
+        self.next_spawn_uid += 1;
+        let e = self.new_rt_entity(kind, def, uid, "", crate::grid::feet_spot(tile, ts), facing, true, 0);
+        self.loaded.entities.push(e);
+        // (Pushed in by more than a tile: the occupancy grid learns of it now.)
+        self.occupy(self.loaded.entities.len() - 1);
+        Some(uid)
+    }
+
+    fn source_of(owner: EventOwner) -> Source {
+        match owner {
+            EventOwner::Map => Source::Map,
+            EventOwner::Entity(uid) => Source::Entity(uid),
+            EventOwner::Zone(uid) => Source::Zone(uid),
+        }
+    }
+
+    /// The event a trigger waiting for `on` reacts to.
+    fn event_of(on: &crate::events::TriggerOn) -> GameEvent {
+        use crate::events::TriggerOn as T;
+        match on {
+            T::Interact => GameEvent::Interact,
+            T::Enter => GameEvent::Enter,
+            T::Leave => GameEvent::Leave,
+            T::UseItem { item } => GameEvent::UseItem { item: item.clone() },
+            T::MapEnter => GameEvent::MapEnter,
+            T::Custom { name } => GameEvent::Custom { name: name.clone() },
+            T::Defeat => GameEvent::Defeat,
+            T::Unlock => GameEvent::Unlock,
+            T::Lock => GameEvent::Lock,
+            // (Just across the line the trigger watches.)
+            T::HpBelow { percent } => GameEvent::HpBelow { from: 1.0, to: (*percent as f32 / 100.0 - 0.01).max(0.0) },
+            T::Sleep => GameEvent::Sleep,
+            T::Hour { hour } => GameEvent::Hour { from: hour.rem_euclid(24.0) - 0.01, to: hour.rem_euclid(24.0) },
+            T::CombatStart => GameEvent::CombatStart,
+            T::CombatEnd => GameEvent::CombatEnd,
+            T::Search => GameEvent::Search,
+            T::TrapSprung => GameEvent::TrapSprung,
+            T::TrapDisarmed => GameEvent::TrapDisarmed,
+        }
+    }
+
     fn fire(&mut self, ev: GameEvent, source: Source) -> bool {
+        self.fire_only(ev, source, None)
+    }
+
+    /// [`Game::fire`]; with `only`, that one trigger of the source alone.
+    fn fire_only(&mut self, ev: GameEvent, source: Source, only: Option<EventAt>) -> bool {
         // Entering a zone may be where a quest step leads.
         if let (GameEvent::Enter, Source::Zone(uid)) = (&ev, &source) {
             if let Some(name) = self.loaded.map.zones.iter().find(|z| z.uid == *uid).map(|z| z.name.clone()) {
                 self.quest_reach(&name);
             }
         }
-        let actions = self.collect(&ev, &source);
+        let actions = self.collect_only(&ev, &source, only);
         let any = !actions.is_empty();
         for (a, ctx) in actions {
             self.runner.push(&[a], &ctx);
@@ -1925,16 +2059,23 @@ impl Game {
 
     /// Runs one frame: update and draw.
     pub fn frame(&mut self) {
-        input::poll_pad();
-        input::update_device();
         let real = get_frame_time();
-        let dt = real.min(0.05);
         let t0 = get_time();
-        self.update(dt);
+        self.step(real);
         let t1 = get_time();
         self.draw();
         let t2 = get_time();
         self.perf_sample(real, (t1 - t0) as f32, (t2 - t1) as f32);
+    }
+
+    /// Looks at the devices and moves the game on by `real` seconds (at most a twentieth of a
+    /// second at once): what [`Game::frame`] does before it draws. Whoever shows the game
+    /// itself (an editor's Play panel) calls it by hand: more than once a frame to fast-forward,
+    /// with a part of the time for slow motion, once for a single step.
+    pub fn step(&mut self, real: f32) {
+        input::poll_pad();
+        input::update_device();
+        self.update(real.min(0.05));
     }
 
     fn perf_sample(&self, real: f32, update: f32, draw: f32) {
@@ -2526,6 +2667,8 @@ impl Game {
             .iter()
             .enumerate()
             .filter(|(_, e)| e.active && e.body.rect().overlaps(&probe))
+            // (Not someone on the other side of a thin wall.)
+            .filter(|(i, e)| e.kind != EntityKind::Character || !self.walled_off(*i))
             .min_by(|(_, a), (_, b)| {
                 let da = a.body.pos.distance_squared(center);
                 let db = b.body.pos.distance_squared(center);
@@ -2539,12 +2682,34 @@ impl Game {
         !matches!(self.fade, Fade::None)
     }
 
+    /// The screen fades in or out (the start, a map change): the world is frozen and the keys
+    /// that walk or use something do nothing. Autoplay's key presses wait for it.
+    pub fn fading(&self) -> bool {
+        self.fade_active()
+    }
+
     fn interact(&mut self) {
+        let front = self.facing_entity();
         // A found trap the hero stands in or beside: E disarms it.
-        if self.facing_entity().is_none() && self.try_disarm(None) {
+        if front.is_none() && self.try_disarm(None) {
             return;
         }
-        if let Some(i) = self.facing_entity() {
+        // Something to use right in front (a crate that does nothing gives way to who is near).
+        if let Some(i) = front.filter(|&i| !self.idle_prop(i)) {
+            self.interact_entity(i);
+            return;
+        }
+        // Else who has something to say within reach: in front first, then beside (what the hero
+        // stands in or fishes in comes before those beside).
+        let (talker, ahead) = self.talker_near().map_or((None, false), |(i, ahead)| (Some(i), ahead));
+        let here = self.zones_inside.iter().any(|&uid| self.loaded.map.zones.iter().any(|z| z.uid == uid && z.triggers.iter().any(|t| t.on.matches(&GameEvent::Interact))));
+        if let Some(i) = talker.filter(|_| ahead || (!here && self.fishing_target().is_none())) {
+            let d = self.loaded.entities[i].body.pos - self.player.pos;
+            self.player.facing = Facing::from_vec(d.x, d.y).unwrap_or(self.player.facing);
+            self.interact_entity(i);
+            return;
+        }
+        if let Some(i) = front {
             self.interact_entity(i);
             return;
         }
@@ -2552,6 +2717,89 @@ impl Game {
             self.fire(GameEvent::Interact, Source::Zone(uid));
         }
         self.try_fish();
+    }
+
+    /// A placed prop without a name that does nothing when used (a crate, a barrel).
+    fn idle_prop(&self, i: usize) -> bool {
+        let e = &self.loaded.entities[i];
+        e.kind == EntityKind::Prop && e.name.is_empty() && self.inert_prop(i)
+    }
+
+    /// Whether entity `i` has something to say when used: a character with an *Interact* event,
+    /// a shop or a part in a quest, a prop with an *Interact* event (a sign). Not companions
+    /// (always at the hero's side) nor who can't answer now.
+    fn talker(&self, i: usize) -> bool {
+        let e = &self.loaded.entities[i];
+        if !e.active || e.hidden || e.away || e.gone || e.companion.is_some() || e.knocked_out {
+            return false;
+        }
+        let interact = self.listens(i, |t| matches!(t, crate::events::TriggerOn::Interact));
+        match e.kind {
+            EntityKind::Character => {
+                let is_me = |who: &str| !who.is_empty() && (who == e.name || who == e.def);
+                let quests = || self.project.db.quests.iter().any(|q| is_me(&q.giver) || (0..q.steps.len() as u32).any(|s| q.talk_to(s).is_some_and(is_me)));
+                interact || (!e.hostile && (self.shop_spec(e.uid).is_some() || quests()))
+            }
+            EntityKind::Prop => interact && !self.counter_prop(i),
+            EntityKind::Item => false,
+        }
+    }
+
+    /// The nearest one with something to say ([`Self::talker`]) on a tile next to the hero's
+    /// (diagonals too) with nothing between them that stops a look (a wall, a corner of two):
+    /// those in front first, then those beside; never behind the hero. True = in front.
+    fn talker_near(&self) -> Option<(usize, bool)> {
+        let ts = self.ts();
+        let at = self.player_tile();
+        let (fx, fy) = self.player.facing.dir();
+        let (fx, fy) = (fx.round() as i32, fy.round() as i32);
+        let centre = |t: (i32, i32)| vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts);
+        // (A look from tile to tile: nothing tall on the way, and no diagonal squeezed between two.)
+        let clear = |to: (i32, i32)| {
+            let mut prev = at;
+            crate::grid::line_tiles(centre(at), centre(to), ts).all(|t| {
+                let squeezed = t.0 != prev.0 && t.1 != prev.1 && self.blocks_shot(t.0, prev.1) && self.blocks_shot(prev.0, t.1);
+                let ok = !squeezed && (t == to || !self.blocks_shot(t.0, t.1));
+                prev = t;
+                ok
+            })
+        };
+        (0..self.loaded.entities.len())
+            .filter(|&i| self.talker(i))
+            .filter_map(|i| {
+                // Its tile nearest to the hero's (a notice board is wide).
+                let t = self.entity_tiles(i).into_iter().min_by_key(|t| (t.0 - at.0).abs().max((t.1 - at.1).abs()) * 4 + (t.0 - at.0).abs() + (t.1 - at.1).abs())?;
+                let (dx, dy) = (t.0 - at.0, t.1 - at.1);
+                let along = dx * fx + dy * fy;
+                (dx.abs().max(dy.abs()) <= 1 && along >= 0 && clear(t) && !self.walled_off(i)).then(|| (i, along > 0, self.loaded.entities[i].body.pos.distance_squared(self.player.pos)))
+            })
+            .min_by(|a, b| b.1.cmp(&a.1).then(a.2.total_cmp(&b.2)))
+            .map(|(i, ahead, _)| (i, ahead))
+    }
+
+    /// Whether something solid and tall stands between the hero's feet and entity `i`: a thin
+    /// wall or a fence of the Build tool along a tile's edge, a closed door, a rack. Its hitbox
+    /// crosses the line from the hero's feet to the nearest point of `i`'s. (A walk over tiles
+    /// misses a wall inside the hero's or the other's tile; low things such as counters don't
+    /// count: a shopkeeper is talked to across them.)
+    pub(super) fn walled_off(&self, i: usize) -> bool {
+        let from = self.player.pos;
+        let target = self.loaded.entities[i].body.rect();
+        let to = vec2(from.x.clamp(target.x, target.x + target.w), from.y.clamp(target.y, target.y + target.h));
+        let crosses = |r: Rect| crate::grid::segment_crosses(from, to, r);
+        let props = self.loaded.entities.iter().enumerate().any(|(j, e)| j != i && e.active && e.solid && e.kind == EntityKind::Prop && !e.low && crosses(e.body.rect()));
+        if props {
+            return true;
+        }
+        let (x, y) = (from.x.min(to.x), from.y.min(to.y));
+        let m = &self.loaded.map;
+        self.loaded.decor_index.near(x, y, (from.x - to.x).abs(), (from.y - to.y).abs(), crate::project::TILE_SIZE as f32 * 2.0).any(|k| {
+            let d = &m.decor[k as usize];
+            self.loaded.decor_looks.get(d.def as usize).is_some_and(|l| {
+                let (x, y, w, h) = l.rect_at(d);
+                l.solid && !l.low && crosses(Rect::new(x, y, w, h))
+            })
+        })
     }
 
     fn interact_entity(&mut self, i: usize) {
@@ -2663,7 +2911,6 @@ impl Game {
 
     /// Applies project rules (inventory size, stack limits) to the world state, e.g. after loading.
     fn prepare_world(&mut self) {
-        self.migrate_equipment();
         self.world.coins = self.coin_kinds();
         // (Coins in an older save's bag go into the purse.)
         self.world.bank_coins();
@@ -2945,7 +3192,7 @@ impl Game {
     pub fn status(&self) -> String {
         let p = self.player.pos / self.ts();
         format!(
-            "{} {} weather={} menu={} autosave={} cutscene={} ui_hidden={} photo={} window={} npcs={:?} fx={:?} worldmap={{{}}} skills={{{}}} {} {} ai={:?} bestiary={:?} dialog_log={} pad={:?} shake={} time={} light={:?} lights={} patrol={:?} schedule={:?} companions={:?} dropped={:?} player={:?} race={} factions={} hooks={} plugins={:?} creator={:?} quests={:?} achievements={:?} minigame={} image={} pose={} climbing={} gather={:?} props={:?} crops={:?} doors={:?} homes={:?} furniture={:?} activities={:?} day={} parallax={} ground={} lang={} fonts={:?} missing_glyphs={} skin={} menu_rows={:?} title_bg={} hud={:?} script_window={} pictures={:?} screen={} timers={:?} input={} texts={:?} routes={:?} common={:?} camera={} view={} {} scroll={} aim={} orders={} compwin={} shop={:?} crafting={:?} map={} tile=({},{}) hp={:?} vars={:?} equip={:?} enemies={} busy={} dialog={} dialog_text={:?} inv={:?} bag={}/{} flags={:?} music={:?} music_loop={} sounds={:?} foes={:?} device={:?} pad_style={} combat={} death_saves={:?} sneak={} battle={} music_fade={} music_effect={} captions={:?} emotes={:?} barks={:?} ambience={:?} friends={:?} markers={:?} offers={:?} {} anims={:?} held={:?} parts={:?} models={} rolls={} abilities={} prof={} profs={} sheet={} statblocks={:?} encounters={:?} class={} levelup={} rest={} resources={} class_fx={} money={} weapon={} armor={} attuned={} charges={} ammo={} knocked_out={} sight={} fall={} survival={:?} load={} senses={} bar={} search={} objects={:?} traps={:?} coating={} diseases={} monster_fx={} react={} {} areas={} detect={}",
+            "{} {} weather={} menu={} autosave={} cutscene={} ui_hidden={} photo={} window={} npcs={:?} fx={:?} worldmap={{{}}} skills={{{}}} {} {} ai={:?} bestiary={:?} dialog_log={} pad={:?} shake={} time={} light={:?} lights={} patrol={:?} schedule={:?} companions={:?} dropped={:?} player={:?} race={} factions={} hooks={} plugins={:?} creator={:?} quests={:?} achievements={:?} minigame={} image={} pose={} climbing={} gather={:?} props={:?} crops={:?} doors={:?} homes={:?} furniture={:?} activities={:?} day={} parallax={} ground={} lang={} fonts={:?} missing_glyphs={} skin={} menu_rows={:?} title_bg={} hud={:?} script_window={} pictures={:?} screen={} timers={:?} input={} texts={:?} routes={:?} common={:?} camera={} view={} {} scroll={} aim={} orders={} compwin={} shop={:?} crafting={:?} map={} tile=({},{}) hp={:?} vars={:?} equip={:?} enemies={} busy={} dialog={} dialog_text={:?} inv={:?} bag={}/{} flags={:?} music={:?} music_loop={} sounds={:?} foes={:?} device={:?} pad_style={} combat={} death_saves={:?} sneak={} battle={} music_fade={} music_effect={} captions={:?} emotes={:?} barks={:?} ambience={:?} friends={:?} markers={:?} offers={:?} {} anims={:?} held={:?} parts={:?} models={} rolls={} abilities={} prof={} profs={} sheet={} statblocks={:?} encounters={:?} class={} levelup={} rest={} resources={} class_fx={} money={} weapon={} armor={} attuned={} charges={} ammo={} knocked_out={} sight={} fall={} survival={:?} load={} senses={} bar={} search={} objects={:?} traps={:?} coating={} diseases={} monster_fx={} react={} {} areas={} detect={} talk={} moves={:?}",
             self.dev_status(),
             self.perf.borrow_mut().report(),
             self.weather_status(),
@@ -2977,7 +3224,7 @@ impl Game {
                 let here = self.loaded.entities.iter().filter(|e| e.active && e.uid >= crate::state::DROPPED_UID_BASE);
                 here.map(|e| format!("{}x{}@{},{}", e.def, e.count, (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor())).collect::<Vec<_>>()
             },
-            format!("{}|{:?}|{}", self.world.player_name, self.world.player_sex, self.player_appearance().map_or("-".to_string(), |a| a.body)),
+            format!("{}|{:?}|{}", self.world.player_name, self.world.player_sex, self.player_appearance().map_or("-".to_string(), |a| a.model)),
             self.race_status(),
             self.factions_status(),
             self.hooks_status(),
@@ -3098,8 +3345,42 @@ impl Game {
             self.react_status(),
             self.shapes_status(),
             self.areas_status(),
-            self.detect_status()
+            self.detect_status(),
+            self.talk_status(),
+            self.moves_status()
         )
+    }
+
+    /// `talk=`: what E reaches now when nothing is right in front, `NAME@x,y:front|beside` (the
+    /// definition id for one without a name; `-` = nobody).
+    fn talk_status(&self) -> String {
+        let ts = self.ts();
+        self.talker_near().map_or("-".into(), |(i, ahead)| {
+            let e = &self.loaded.entities[i];
+            let who = if e.name.is_empty() { &e.def } else { &e.name };
+            format!("{who}@{},{}:{}", (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor(), if ahead { "front" } else { "beside" })
+        })
+    }
+
+    /// `moves=`: the placed characters here that move their own way instead of their
+    /// definition's, `NAME:static|wander|chase@x,y` (tiles).
+    fn moves_status(&self) -> Vec<String> {
+        let ts = self.ts();
+        let own: Vec<u32> = self.loaded.map.entities.iter().filter(|e| e.behavior.is_some()).map(|e| e.uid).collect();
+        self.loaded
+            .entities
+            .iter()
+            .filter(|e| e.active && own.contains(&e.uid))
+            .map(|e| {
+                let how = match e.behavior {
+                    Behavior::Static => "static",
+                    Behavior::Wander { .. } => "wander",
+                    Behavior::Chase { .. } => "chase",
+                };
+                let who = if e.name.is_empty() { &e.def } else { &e.name };
+                format!("{who}:{how}@{},{}", (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor())
+            })
+            .collect()
     }
 
     /// `foes=`: the hostile characters on the map, `name:hp/max@x,y` (tiles; the definition id
@@ -3181,21 +3462,11 @@ impl Game {
         }
     }
 
-    /// Takes a loaded save's world over (a save, or `--load` at the start): older saves are
-    /// brought up to date, the hero's derived state follows.
+    /// Takes a loaded save's world over (a save, or `--load` at the start): the hero's derived
+    /// state follows.
     fn adopt_world(&mut self, world: WorldState) {
         self.player.facing = world.player_facing;
         self.world = world;
-        // A save from before the SRD rules (0.27 and older): the hero gets the project's starting
-        // ability scores and proficiencies, and their race's.
-        if self.world.version < 2 {
-            let race = self.project.db.race_full(&self.world.player_race);
-            let hero = crate::races::build_hero(race.as_ref(), &self.project.config.rules, None, &Default::default(), None);
-            *self.world.base_abilities_mut() = hero.abilities;
-            self.world.proficiencies = hero.proficiencies;
-            self.world.languages = hero.languages;
-            self.world.resistances = hero.resistances;
-        }
         self.prepare_world();
         // (What the class adds to checks isn't saved: it follows from the class.)
         self.refresh_training();
@@ -3362,6 +3633,7 @@ impl Game {
                 (Some(d), Some(hb)) if d.block > 0.0 => block_print(feet, hb),
                 _ => footprint(feet, hitbox),
             };
+            let print = print.raised(prop.map_or(0.0, |d| d.raised_by()));
             items.push((Drawn::Entity(i), p, print));
         }
         if !self.photo.hide_player || !self.photo_on() {
@@ -3391,6 +3663,8 @@ impl Game {
                 (Some(p), Some(hb)) if p.block > 0.0 => block_print(feet, hb),
                 _ => footprint(feet, hitbox),
             };
+            // (A roof alone covers what stands under it.)
+            let print = print.raised(prop.map_or(0.0, |p| p.raised_by()));
             items.push((Drawn::Decor(i as usize), feet, print));
         }
         flats.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -3430,9 +3704,9 @@ impl Game {
             }
         }
         for (drawn, feet, _) in &items {
-            let Some((p, state, facing, flip)) = prop_of(drawn) else { continue };
+            let Some((p, state, _, flip)) = prop_of(drawn) else { continue };
             set_camera(&iv.upright(*feet));
-            self.assets.draw_prop_shadow(p, state, facing, *feet, flip, get_time(), 1.0);
+            self.assets.draw_prop_shadow(p, state, *feet, flip, 1.0);
         }
         let prints: Vec<render::iso::Footprint> = items.iter().map(|it| it.2).collect();
         let order = render::iso::order(&prints, 0.5);
@@ -3713,7 +3987,7 @@ impl Game {
             };
             // (Walls are cut down instead; flat things lie under everyone.)
             let Some(p) = prop.filter(|p| p.block <= 0.0 && !p.flat) else { continue };
-            let r = on_screen(feet, self.assets.prop_rect(p, state, facing, feet, ts, true));
+            let r = on_screen(feet, self.assets.prop_rect(p, state, facing, feet, ts));
             let covers = watched.iter().any(|(w, b)| rank[k] > rank[*w] && {
                 let o = r.intersect(*b).map_or(0.0, |o| o.w * o.h);
                 o > b.w * b.h * 0.15
@@ -3753,7 +4027,7 @@ impl Game {
         let lying = !e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).lying;
         let drawn = match e.kind {
             EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
-                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.frame, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE }, get_time(), true);
+                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.frame, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
                 if e.planted.is_some() {
                     self.draw_crop(i);
                 }
@@ -4416,6 +4690,8 @@ impl ActionHost for Game {
                 self.cure_disease(disease);
                 Step::Continue
             }
+            // (The runner skips it; here for anything that executes actions on its own.)
+            Action::Off { .. } => Step::Continue,
             Action::DamageProp { target, amount, damage_type } => {
                 match self.entity_index(target, ctx.owner).filter(|&i| self.object_of(i).is_some()) {
                     Some(i) => {

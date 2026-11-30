@@ -10,8 +10,10 @@
 //! definitions join the project's (definitions the project has keep the project's), their
 //! scripts are loaded after the project's and read parameters with `plugin_param(plugin, name)`.
 //! The editor never merges them into the project's files: they stay in their folder, and
-//! replacing the folder updates a plugin. Shared as a `.r2dplugin` file: the `data.pack` format
-//! with the folder's files under `<id>/`.
+//! replacing the folder updates a plugin. Shared as a pack (`crate::packs`, [`pack`]: a
+//! `.r2dpack` whose manifest is the plugin's, tagged `plugin`), or inside any pack; 0.35's
+//! `.r2dplugin` files (the `data.pack` format with the folder's files under `<id>/`) are still
+//! read ([`from_file`]).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -28,11 +30,12 @@ use crate::script_ui::HudElement;
 pub const PLUGINS_DIR: &str = "plugins";
 /// A plugin's description, in its folder.
 pub const PLUGIN_FILE: &str = "plugin.ron";
-/// The extension of shared plugin files.
+/// The extension of 0.35's plugin files (read, no longer written: plugins are shared as packs).
 pub const EXTENSION: &str = "r2dplugin";
 
 /// What a parameter holds; the editor shows the matching field.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum ParamKind {
     #[default]
     Number,
@@ -84,6 +87,7 @@ impl ParamKind {
 
 /// A parameter's value: a number, on / off or a text (ids, colours).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum ParamValue {
     Flag(bool),
@@ -114,6 +118,7 @@ impl ParamValue {
 
 /// A parameter a plugin offers (filled in the editor's *Plugins* window).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ParamDef {
     /// What `plugin_param(plugin, name)` asks for.
     pub name: String,
@@ -158,6 +163,7 @@ impl ParamDef {
 
 /// `plugin.ron`: what a plugin is and brings.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PluginDef {
     pub name: String,
     /// `1.2.0`: a newer version replaces an older one when added again.
@@ -189,6 +195,7 @@ pub struct PluginDef {
 
 /// A plugin of a project: its folder's id, whether it is on, the parameters' values.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PluginRef {
     pub id: String,
     #[serde(default = "yes")]
@@ -406,14 +413,33 @@ pub fn folder_files(root: &Path, id: &str) -> Result<Vec<String>> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-/// A `.r2dplugin` of `plugins/<id>`: the folder's files under `<id>/`.
+/// The plugin `plugins/<id>` of `root` as the bytes of a pack of its own (`.r2dpack`,
+/// `crate::packs::Pack::of_plugin`): what a plugin is shared as.
 pub fn pack(root: &Path, id: &str) -> Result<Vec<u8>> {
     let dir = plugin_dir(root, id);
     if !dir.join(PLUGIN_FILE).is_file() {
         bail!("{} has no {PLUGIN_FILE}", dir.display());
     }
-    let files: Vec<(String, Vec<u8>)> = crate::pack::read_dir_files(&dir)?.into_iter().map(|(rel, b)| (format!("{id}/{rel}"), b)).collect();
-    crate::pack::write(&files)
+    let def = read_def(root, id)?;
+    crate::packs::Pack::of_plugin(id, &def, crate::pack::read_dir_files(&dir)?).to_bytes()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// The plugins of a file someone shared: a pack (each plugin it holds), or a plugin file of 0.35.
+/// Each with its id, its definition and its files (relative to its folder).
+pub fn from_file(bytes: &[u8]) -> Result<Vec<(String, PluginDef, Files)>> {
+    let pack = crate::packs::Pack::from_bytes(bytes)?;
+    if pack.plugins.is_empty() {
+        bail!("{} holds no plugin", pack.manifest.title);
+    }
+    pack.plugins
+        .into_iter()
+        .map(|p| {
+            let text = p.files.iter().find(|(f, _)| f == PLUGIN_FILE).map(|(_, b)| String::from_utf8_lossy(b).into_owned()).unwrap_or_default();
+            let def: PluginDef = ron::from_str(&text).with_context(|| format!("reading the {PLUGIN_FILE} of {}", p.id))?;
+            Ok((p.id, def, p.files))
+        })
+        .collect()
 }
 
 /// Files with their paths relative to a folder.
@@ -488,43 +514,6 @@ pub fn remove(project: &mut Project, id: &str) -> Result<()> {
     Ok(())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-/// Copies the starter set's plugins into a library folder: those it lacks and newer versions of
-/// those it has (an edited plugin of the same version stays).
-pub fn sync_from_files(files: &crate::library::LibraryFiles, root: &Path) -> Result<Vec<String>> {
-    let mut by_id: BTreeMap<&str, Vec<(&str, &[u8])>> = BTreeMap::new();
-    for (path, bytes) in files {
-        if let Some(rest) = path.strip_prefix(&format!("{PLUGINS_DIR}/")) {
-            if let Some((id, rel)) = rest.split_once('/') {
-                by_id.entry(id).or_default().push((rel, bytes));
-            }
-        }
-    }
-    let mut changed = Vec::new();
-    for (id, list) in by_id {
-        let Some(def) = list.iter().find(|(r, _)| *r == PLUGIN_FILE).and_then(|(_, b)| ron::from_str::<PluginDef>(&String::from_utf8_lossy(b)).ok()) else { continue };
-        let have = read_def(root, id).ok();
-        if have.as_ref().is_some_and(|h| compare_versions(&def.version, &h.version) != std::cmp::Ordering::Greater) {
-            continue;
-        }
-        let dir = plugin_dir(root, id);
-        if dir.exists() {
-            std::fs::remove_dir_all(&dir)?;
-        }
-        for (rel, b) in list {
-            if !crate::project::safe_rel(rel) {
-                continue;
-            }
-            let p = dir.join(rel);
-            if let Some(parent) = p.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            std::fs::write(&p, b)?;
-        }
-        changed.push(id.to_string());
-    }
-    Ok(changed)
-}
 
 #[cfg(test)]
 mod tests {
@@ -568,26 +557,6 @@ mod tests {
     }
 
     #[test]
-    fn starter_plugins_reach_libraries_by_version() {
-        let root = std::env::temp_dir().join(format!("rustpg2d_plugin_sync_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let v = |n: &str| format!("(name: \"Calendar\", version: \"{n}\")").into_bytes();
-        let (one, two) = (v("1.0"), v("1.1"));
-        let files: Vec<(&str, &[u8])> = vec![("plugins/calendar/plugin.ron", &one), ("plugins/calendar/scripts/c.rhai", b"fn c() {}"), ("defs/items.ron", b"[]")];
-        assert_eq!(sync_from_files(&files, &root).unwrap(), ["calendar"]);
-        assert!(plugin_dir(&root, "calendar").join("scripts/c.rhai").is_file());
-        // The same version again: the library's (maybe edited) copy stays.
-        std::fs::write(plugin_dir(&root, "calendar").join("scripts/c.rhai"), "fn c() { 1 }").unwrap();
-        assert!(sync_from_files(&files, &root).unwrap().is_empty());
-        assert_eq!(std::fs::read_to_string(plugin_dir(&root, "calendar").join("scripts/c.rhai")).unwrap(), "fn c() { 1 }");
-        // A newer one replaces it.
-        let files: Vec<(&str, &[u8])> = vec![("plugins/calendar/plugin.ron", &two), ("plugins/calendar/scripts/c.rhai", b"fn c() {}")];
-        assert_eq!(sync_from_files(&files, &root).unwrap(), ["calendar"]);
-        assert_eq!(read_def(&root, "calendar").unwrap().version, "1.1");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
     fn a_plugin_packs_installs_and_applies() {
         let root = std::env::temp_dir().join(format!("rustpg2d_plugin_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -597,7 +566,7 @@ mod tests {
             version: "1.0".into(),
             api: "0.27".into(),
             parameters: vec![ParamDef { name: "times".into(), label: String::new(), kind: ParamKind::Number, default: Some(ParamValue::Number(2.0)), min: 0.0, max: 0.0, help: String::new() }],
-            hooks: vec![HookDef { hook: "damage".into(), function: "test_times".into(), priority: 0 }],
+            hooks: vec![HookDef { hook: "damage".into(), function: "test_times".into(), priority: 0, enabled: true }],
             ..Default::default()
         };
         write_def(&src, "test", &def).unwrap();
@@ -605,8 +574,14 @@ mod tests {
         std::fs::write(plugin_dir(&src, "test").join("scripts/test.rhai"), "fn test_times(m) { m }").unwrap();
         std::fs::create_dir_all(plugin_dir(&src, "test").join("defs")).unwrap();
         std::fs::write(plugin_dir(&src, "test").join("defs/sounds.ron"), r#"[(id: "ding", file: "sounds/ding.wav")]"#).unwrap();
+        // Shared as a pack, it comes back as it was.
         let bytes = pack(&src, "test").unwrap();
-        let (id, back, files) = unpack(&bytes).unwrap();
+        assert_eq!(crate::packs::kind_of(&bytes).unwrap(), crate::packs::FileKind::Pack);
+        let [(id, back, files)]: [(String, PluginDef, Files); 1] = from_file(&bytes).unwrap().try_into().unwrap();
+        // (A plugin file of 0.35 is read the same way.)
+        let old: Vec<(String, Vec<u8>)> = files.iter().map(|(f, b)| (format!("test/{f}"), b.clone())).collect();
+        let (old_id, old_def, _) = from_file(&crate::pack::write(&old).unwrap()).unwrap().remove(0);
+        assert_eq!((old_id.as_str(), &old_def), ("test", &def));
         assert_eq!((id.as_str(), &back), ("test", &def));
         assert!(files.iter().any(|(p, _)| p == "scripts/test.rhai"));
         let proj_root = root.join("proj");

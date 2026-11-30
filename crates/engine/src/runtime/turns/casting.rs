@@ -4,12 +4,12 @@
 //! takes a spell attack or a saving throw and the parts after it (damage, healing, conditions,
 //! buffs, light, unlocking, a script). Concentration: one spell at a time, a CON save on damage.
 
-use macroquad::prelude::*;
+use gfx::prelude::*;
 
 use super::{AttackSpec, Who};
 use crate::grid::{feet_spot, feet_tile, TilePos};
 use crate::runtime::Game;
-use crate::skills::{Area, Shape, SpellDef, SpellPart, SpellRange};
+use crate::skills::{Shape, SpellDef, SpellPart, SpellRange};
 use crate::srd::conditions::{self, Condition, ConditionSpec};
 use crate::srd::combat::Cover;
 use crate::srd::{Ability, Mode};
@@ -37,24 +37,9 @@ impl Game {
         }
     }
 
-    /// The tiles a spell's area covers when cast by `who` at `point`: a sphere or cylinder of a
-    /// spell with the caster's range around the caster, a cube of one in front of it, cones and
-    /// lines from it toward the point.
+    /// The tiles a spell's area covers when cast by `who` at `point` (`SpellDef::area_tiles`).
     pub(in crate::runtime) fn area_tiles(&self, who: Who, d: &SpellDef, point: TilePos) -> Vec<TilePos> {
-        let Some(area) = d.area else { return vec![point] };
-        let origin = self.who_tile(who);
-        let n = (area.feet / 5).max(1) as i32;
-        let point = match (d.range, area.shape) {
-            (SpellRange::Caster, Shape::Sphere | Shape::Cylinder) => origin,
-            (SpellRange::Caster, Shape::Cube) => {
-                // (A cube from the caster: its near side next to it, toward the point.)
-                let (dx, dy) = ((point.0 - origin.0).signum(), (point.1 - origin.1).signum());
-                let (dx, dy) = if dx == 0 && dy == 0 { (1, 0) } else { (dx, dy) };
-                (origin.0 + dx * (n / 2 + 1), origin.1 + dy * (n / 2 + 1))
-            }
-            _ => point,
-        };
-        Area::tiles(&area, origin, point)
+        d.area_tiles(self.who_tile(who), point)
     }
 
     /// Who a spell aimed at `at` affects in a fight.

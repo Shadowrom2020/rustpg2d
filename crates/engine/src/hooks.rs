@@ -11,12 +11,24 @@ use serde::{Deserialize, Serialize};
 
 /// One registered hook: the engine calls `function` at `hook`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct HookDef {
     pub hook: String,
     pub function: String,
     /// Lower runs first; equal ones in the order listed.
     #[serde(default)]
     pub priority: i32,
+    /// Off: the engine doesn't call it (the entry and its function stay).
+    #[serde(default = "on", skip_serializing_if = "is_on")]
+    pub enabled: bool,
+}
+
+fn on() -> bool {
+    true
+}
+
+fn is_on(b: &bool) -> bool {
+    *b
 }
 
 /// Every hook: name, the map it gets, what it does. The order is the editor's.
@@ -25,7 +37,7 @@ pub const HOOKS: &[(&str, &str, &str)] = &[
     ("heal", "target, amount", "The player or a character is about to be healed by `amount` (set it; 0 = no healing)."),
     ("item_use", "item, cancel", "The player uses an item from the inventory: set `cancel` to true to stop it."),
     ("xp", "amount", "The player is about to gain (or lose) `amount` experience (set it)."),
-    ("level_up", "level, hp, mana", "The player reaches `level`: what it gives (max HP is the project's; `hp` heals, `mana`), each can be set."),
+    ("level_up", "level, hp, mana", "The player reaches `level`: what it gives (max HP is the project's; `hp` heals, set it). `mana` is always 0 and does nothing (spells use slots since 0.30)."),
     ("buy", "item, price, merchant", "The price of one `item` in a merchant's stock (set `price`); asked when the trade window opens and after each trade."),
     ("sell", "item, price, merchant", "What a merchant pays for one `item` (set `price`; -1 = not interested)."),
     ("craft", "recipe, count, cancel", "The player makes a recipe: `count` is how many results one make gives (set it), `cancel` stops it."),
@@ -51,7 +63,7 @@ pub struct HookTable {
 
 impl HookTable {
     pub fn new<'a>(defs: impl IntoIterator<Item = &'a HookDef>) -> Self {
-        let mut list: Vec<&HookDef> = defs.into_iter().filter(|d| !d.function.is_empty()).collect();
+        let mut list: Vec<&HookDef> = defs.into_iter().filter(|d| d.enabled && !d.function.is_empty()).collect();
         // (Stable: equal priorities keep their order.)
         list.sort_by_key(|d| d.priority);
         let mut by_hook: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -102,9 +114,10 @@ mod tests {
 
     #[test]
     fn hooks_run_in_priority_order() {
-        let d = |hook: &str, function: &str, priority| HookDef { hook: hook.into(), function: function.into(), priority };
-        let t = HookTable::new(&[d("damage", "b", 5), d("damage", "a", 0), d("damage", "c", 5), d("heal", "h", 0), d("xp", "", 0)]);
+        let d = |hook: &str, function: &str, priority| HookDef { hook: hook.into(), function: function.into(), priority, enabled: true };
+        let t = HookTable::new(&[d("damage", "b", 5), d("damage", "a", 0), d("damage", "c", 5), d("heal", "h", 0), d("xp", "", 0), HookDef { enabled: false, ..d("heal", "off", -1) }]);
         assert_eq!(t.get("damage"), ["a", "b", "c"]);
+        assert_eq!(t.get("heal"), ["h"], "one switched off isn't called");
         assert_eq!(t.get("heal"), ["h"]);
         assert!(!t.has("xp") && !t.has("buy"));
         assert!(HOOKS.iter().all(|h| known(h.0)) && !known("nope"));

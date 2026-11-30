@@ -1,0 +1,13 @@
+# The map screen of the village with its exits labelled
+#args --no-title
+#save fighter.ron
+#set player_pos (1104.0, 816.0)
+#set hour 10.25
+wait 1
+press f9
+wait 4
+press m
+wait 2
+status
+shot $S/out/game-map.png
+quit

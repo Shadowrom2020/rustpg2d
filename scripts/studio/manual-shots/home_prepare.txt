@@ -1,0 +1,5 @@
+#head headc.txt
+# (no picture: the project opened and closed, so it is worked on lately with its picture; see home.txt)
+project close
+wait 3
+quit

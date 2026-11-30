@@ -10,8 +10,9 @@
 
 # R(ust)PG2D
 
-**Make the top-down RPG you always wanted to play.** R(ust)PG2D is a complete toolkit for classic
-2D role-playing games: a map and content editor and a fast game engine written in Rust. Paint your
+**Make the isometric RPG you always wanted to play.** R(ust)PG2D is a complete toolkit for classic
+2D role-playing games seen at an angle from above: a map and content editor and a fast game engine
+written in Rust. Paint your
 world, fill it with villagers, monsters and quests, and export a finished game for Windows, macOS,
 Linux and the browser with one click. Free and open source under the MIT license; the games you
 make are yours.
@@ -23,7 +24,7 @@ for how to use it all.
 <table>
   <tr>
     <td><img src="Documentation/images/game-dialog.webp" alt="Elder Rowan greets the hero in Emberbrook's market square, with his drawn portrait in the dialog box"></td>
-    <td><img src="Documentation/images/editor-map.webp" alt="The map editor with the market square, the tile palette, layers and map settings"></td>
+    <td><img src="Documentation/images/editor-map.webp" alt="The village map in its tab: the tools above it, the Outliner and the Inspector beside it, the Project browser on the left"></td>
   </tr>
   <tr>
     <td align="center"><em>A living village: about twenty villagers follow their own daily routines</em></td>
@@ -31,7 +32,7 @@ for how to use it all.
   </tr>
   <tr>
     <td><img src="Documentation/images/game-character.webp" alt="The character window with the hero's gear, stats and inventory"></td>
-    <td><img src="Documentation/images/editor-builder.webp" alt="The character editor: the cards of the 3D models to choose from and a walking preview"></td>
+    <td><img src="Documentation/images/editor-builder.webp" alt="The character workshop: the town guard walking with his spear, his pieces, colours and what he wears"></td>
   </tr>
   <tr>
     <td align="center"><em>Equipment, stats and inventory</em></td>
@@ -39,7 +40,7 @@ for how to use it all.
   </tr>
   <tr>
     <td><img src="Documentation/images/game-fishing.webp" alt="The fisher on the jetty with his rod and line, the hero with sword and shield on the shore"></td>
-    <td><img src="Documentation/images/editor-item.webp" alt="The item form: the battle axe's 3D model, held in the fist, with a big preview of the hero walking with it"></td>
+    <td><img src="Documentation/images/editor-item.webp" alt="The item workshop: the battle axe in the hero's hand as he walks, how it is held, and the item's form"></td>
   </tr>
   <tr>
     <td align="center"><em>Villagers at work, with the tools in their hands</em></td>
@@ -47,7 +48,7 @@ for how to use it all.
   </tr>
   <tr>
     <td><img src="Documentation/images/game-night.webp" alt="Emberbrook's market at night: the hero with a lantern, the street lamps"></td>
-    <td><img src="Documentation/images/editor-events.webp" alt="The Events view: a forest map's triggers, scripts and map links as a graph"></td>
+    <td><img src="Documentation/images/editor-events.webp" alt="The events graph: a forest map's events, script functions and the maps it leads to"></td>
   </tr>
   <tr>
     <td align="center"><em>Day and night, dynamic lights, weather</em></td>
@@ -68,7 +69,7 @@ for how to use it all.
 - Cut-scenes, dialogs with drawn portraits and moods, choices, quests with stages, a journal and achievements.
 - Show pictures from events and scripts: a full-body painting when you meet someone, a letter, a map; scaled to fit, scrolling when tall.
 - Translations built in: export a template, translate it, players pick their language.
-- Your own look: UI skins give every window, menu, dialog box and the HUD your frames and colours, with a live preview in the editor; design the title screen (a map at dusk or a picture, your logo and music) and the menus' entries, with entries of your own; scripts add HUD pieces (a coin counter, a boss's health bar) and small windows with buttons.
+- Your own look: UI skins give every window, menu, dialog box and the HUD your frames and colours, seen in the editor's previews of the title screen and of each dialog line as the game draws them; design the title screen (a map at dusk or a picture, your logo and music) and the menus' entries, with entries of your own; scripts add HUD pieces (a coin counter, a boss's health bar) and small windows with buttons.
 - Plugins: add-ons with their own scripts, settings, menu entries and HUD that you switch on, configure and update without touching your content; script hooks let them (and your scripts) change damage, prices, healing and more. The starter library brings a calendar, a minimap, a hard mode and damage-number styles.
 - A Problems list of everything broken in the project (unknown ids, missing files, broken portals, script errors, untranslated texts), each a click away.
 
@@ -128,12 +129,14 @@ runners for every platform and the example project, for:
 | **macOS** 11 or newer, Apple Silicon and Intel | `rustpg2d-X.Y.Z-macos.zip` | Unzip, drag *R(ust)PG2D* into *Applications*. Not notarized: the first start needs *System Settings › Privacy & Security › Open Anyway*. |
 | **Linux** x86_64, glibc 2.34+ (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) | `rustpg2d-X.Y.Z-x86_64.AppImage` or `rustpg2d-X.Y.Z.flatpak` | `chmod +x` the AppImage and start it, or `flatpak install --user rustpg2d-X.Y.Z.flatpak`. |
 
-All of them need a graphics driver with OpenGL 3 (a virtual machine needs 3D acceleration).
+All of them need a graphics driver with DirectX 12 or Vulkan on Windows, Vulkan on Linux, Metal on macOS (a virtual machine
+needs 3D acceleration); exported web games need a browser with WebGL 2.
 
 The **starter asset library** (everything the example game is made of, plus more: materials,
 props, characters, sounds, music, structures, fonts for Chinese, Japanese and Korean) is a download
-of its own, `rustpg2d-starter-library-X.Y.Z.r2dlib` on the same release page. The editor offers to
-download it the first time it starts, or installs the file with *Load from file…*.
+of its own, the pack `rustpg2d-starter-library-X.Y.Z.r2dpack` on the same release page. The
+editor's Library tab offers to download it (*Packs and sources*, *Download it*) or installs the file
+with *From a file…*.
 
 ## Your first game in five minutes
 

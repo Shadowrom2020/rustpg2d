@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::events::Trigger;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum EntityKind {
     Prop,
     Character,
@@ -24,6 +25,7 @@ impl EntityKind {
 
 /// Facing direction. The discriminant is the row in character sprite sheets.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Facing {
     #[default]
     Down = 0,
@@ -62,6 +64,7 @@ impl Facing {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct EntityInstance {
     pub uid: u32,
     pub kind: EntityKind,
@@ -78,7 +81,7 @@ pub struct EntityInstance {
     /// Inactive entities are hidden and not interactable (e.g. spawned later by an event).
     #[serde(default = "yes")]
     pub active: bool,
-    /// Legacy prop frame offset (converted to `state` when the map is loaded).
+    /// A prop's frame offset from before named states (0 = none; `state` names what it shows).
     #[serde(default)]
     pub frame: u32,
     /// State a prop starts in ("" = its definition's default state).
@@ -133,6 +136,15 @@ pub struct EntityInstance {
     /// Characters: its own SRD stat block instead of its definition's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stats: Option<crate::srd::StatBlock>,
+    /// Characters: how this one moves instead of its definition's (stands still, wanders, chases
+    /// the player); none = its definition's. A villager who wanders elsewhere stands still at a
+    /// counter here. A patrol route or a daily schedule still leads it where it goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behavior: Option<crate::defs::Behavior>,
+    /// What this one says here, for a definition whose event reads it (`self_text()`): a sign's
+    /// words, a notice board's notice. Players read it (translated like dialog lines).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
 }
 
 fn yes() -> bool {
@@ -144,6 +156,7 @@ fn one() -> u32 {
 
 /// How a patrol continues after its last waypoint.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum PatrolMode {
     /// Back to the first waypoint and around again.
     #[default]
@@ -164,6 +177,7 @@ impl PatrolMode {
 /// A patrol route: tile waypoints a character walks between (finding its way around
 /// obstacles), pausing at each one.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PatrolRoute {
     /// Waypoints in tile coordinates.
     pub points: Vec<(i32, i32)>,
@@ -208,6 +222,7 @@ impl PatrolRoute {
 /// and stays there until the next stop's hour (the last stop lasts over midnight until the
 /// first one).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ScheduleStop {
     /// In-game hour the stop starts (0..24; 7.5 = 07:30).
     pub hour: f32,
@@ -236,6 +251,7 @@ pub struct ScheduleStop {
 /// `EntityInstance::activity`): it stays there, facing its way, with the tool in hand, and
 /// works in place. Nothing is produced or saved.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Activity {
     pub kind: ActivityKind,
     /// The tool it works with (the fishing line comes from it); "" = none.
@@ -245,6 +261,7 @@ pub struct Activity {
 
 /// What a character is seen doing (`Activity`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum ActivityKind {
     Fish,
     Farm,
@@ -338,6 +355,8 @@ impl EntityInstance {
             loot: None,
             faction: String::new(),
             stats: None,
+            behavior: None,
+            text: String::new(),
         }
     }
 
@@ -377,5 +396,15 @@ mod tests {
         let back: EntityInstance = ron::from_str(&ron::to_string(&with).unwrap()).unwrap();
         assert_eq!(back, with);
         assert!(!ron::to_string(&e).unwrap().contains("schedule"), "no schedule, nothing written");
+    }
+
+    #[test]
+    fn a_placed_character_may_move_its_own_way() {
+        let e: EntityInstance = ron::from_str("(uid: 3, kind: Character, def: \"villager\", x: 1.0, y: 2.0)").unwrap();
+        assert_eq!(e.behavior, None, "the definition's");
+        assert!(!ron::to_string(&e).unwrap().contains("behavior"), "none, nothing written");
+        let still = EntityInstance { behavior: Some(crate::defs::Behavior::Static), ..e };
+        let back: EntityInstance = ron::from_str(&ron::to_string(&still).unwrap()).unwrap();
+        assert_eq!(back.behavior, Some(crate::defs::Behavior::Static));
     }
 }

@@ -19,7 +19,7 @@
 //! works), joining a fight at once. They go with the spell's time or concentration, at 0 hit
 //! points, and when the map is left (they aren't saved).
 
-use macroquad::prelude::*;
+use gfx::prelude::*;
 
 use super::turns::{Fighter, Side, Who};
 use super::{Game, RtEntity};
@@ -589,7 +589,7 @@ mod tests {
 
     #[test]
     fn the_library_has_wild_shape_and_the_shape_and_summon_spells() {
-        let lib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../editor/assets/starter_library/defs");
+        let lib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library/defs");
         let spells = std::fs::read_to_string(lib.join("spells.ron")).unwrap();
         let spells: Vec<crate::skills::SpellDef> = ron::from_str(&spells).unwrap();
         let parts = |id: &str| spells.iter().find(|s| s.id == id).map(|s| s.parts.clone()).unwrap_or_default();

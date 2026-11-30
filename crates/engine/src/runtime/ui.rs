@@ -1,6 +1,6 @@
 //! In-game UI: dialog box, choices and toast messages (inventories live in `inventory_ui`).
 
-use macroquad::prelude::*;
+use gfx::prelude::*;
 
 use super::input;
 use crate::state::WorldState;
@@ -11,7 +11,7 @@ use crate::dialog_codes::{self, BoxAt, Code, Piece};
 /// places survive wrapping, and each counts as one character of the typing).
 const MARK: u32 = 0xF0000;
 
-struct Dialog {
+pub(super) struct Dialog {
     /// Room for the speaker's portrait at the left (the game draws it into `portrait_rect`).
     portrait: bool,
     speaker: String,
@@ -201,6 +201,23 @@ impl Ui {
 
     pub fn dialog_open(&self) -> bool {
         self.dialog.is_some()
+    }
+
+    /// The open dialog's text all typed out at once (a preview of the line).
+    pub(super) fn reveal_dialog(&mut self) {
+        if let Some(d) = &mut self.dialog {
+            d.revealed = d.text.len();
+            d.pause = 0.0;
+        }
+    }
+
+    /// Takes the open dialog away (and gives back what was open before a preview: `put_back`).
+    pub(super) fn take_dialog(&mut self) -> Option<Dialog> {
+        self.dialog.take()
+    }
+
+    pub(super) fn put_back_dialog(&mut self, d: Option<Dialog>) {
+        self.dialog = d;
     }
 
     /// The open dialog's text without its codes (`status`).

@@ -136,12 +136,12 @@ and the tiefling at their bodies and removes what the kit retired, and gives the
 Model files nothing uses any
 more are deleted by hand afterwards. Run it twice:
 once for the example (the editor started in the repository root; add `--used-creatures`) and once for the starter library
-(the editor opened on `crates/editor/assets/starter_library` with `RUSTPG2D_FOLDER_PROJECTS=1`).
+(the editor opened on `assets/starter_library` with `RUSTPG2D_FOLDER_PROJECTS=1`).
 
 Building everything also writes `manifest.json`: the hash of the sources and of every output. A
-test of the editor (`the_figure_kit_is_built_and_applied`) compares it with the files in the
+test (`the_figure_kit_is_built_and_applied` in `crates/editor-core/tests/content.rs`) compares it with the files in the
 starter library and the example, so a change to the kit that was not rebuilt and applied fails CI.
-After applying, run `cargo run -p rustpg2d-editor --example starter_history`.
+After applying, run `cargo run -p rustpg2d-editor-core --example starter_history`.
 
 An agent connected to the editor can do the same without a shell: `kit_build` builds and imports,
 `model_sheet` shows a figure as the game draws it, `model_check` lists what is wrong with a model.

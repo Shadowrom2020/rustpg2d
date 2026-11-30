@@ -1,14 +1,14 @@
-//! Sound effects and looping music: WAV or Ogg Vorbis files, decoded by macroquad (quad-snd)
-//! and mixed at 44.1 kHz stereo - other rates are resampled roughly, so 44.1 kHz plays best.
-//! A file is checked before it reaches the decoder, and a file in another format is reported
-//! by name (Opus, FLAC, MP3) so the creator knows what to convert.
+//! Sound effects and looping music: WAV or Ogg Vorbis files, decoded and mixed by kira (through
+//! `gfx::audio`). A file is checked before it reaches the decoder, and a file in another format is
+//! reported by name (Opus, FLAC, MP3) so the creator knows what to convert.
 //!
-//! **Gapless music.** quad-snd (0.2.8) leaves a short silence where a looped sound wraps unless
-//! its length is a whole number of mixer buffers (see `rain_samples`). Music is therefore decoded
-//! here (`loop_ready`): resampled to 44.1 kHz and stretched to whole buffers (tracks under 30 s
-//! are repeated first, so the stretch stays below 0.32 %, about 5 cents), then handed to
-//! macroquad as a WAV. Long sound files are prepared in a background thread when the project
-//! loads; any other sound is prepared the first time it is played as music.
+//! **Gapless music.** Music is decoded here (`loop_ready`): resampled to 44.1 kHz and stretched to
+//! a whole number of 4096-frame buffers (tracks under 30 s are repeated first, so the stretch stays
+//! below 0.32 %, about 5 cents), then handed to the mixer as a WAV. That shape was needed by
+//! macroquad's mixer (quad-snd), which left a short silence where a loop of another length
+//! wrapped (see `rain_samples`); kira loops any length, and the prepared loops play the same.
+//! Long sound files are prepared in a background thread when the project loads; any other sound
+//! is prepared the first time it is played as music.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -17,17 +17,32 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
-use macroquad::audio::{load_sound_from_bytes, play_sound, set_sound_volume, stop_sound, PlaySoundParams, Sound};
+use gfx::audio::{load_sound_from_bytes, play_sound, set_loop_region, set_sound_volume, stop_sound, PlaySoundParams, Sound};
 
 use crate::project::Project;
 
-/// Polls a future once. macroquad's native sound loading completes immediately.
+/// Polls a future once. Loading a sound (`gfx::audio`) completes immediately.
 fn poll_now<F: Future>(f: F) -> Option<F::Output> {
     let mut cx = Context::from_waker(Waker::noop());
     match pin!(f).poll(&mut cx) {
         Poll::Ready(v) => Some(v),
         Poll::Pending => None,
     }
+}
+
+/// One sound file decoded to be listened to (an editor's preview of a sound, without loading
+/// every sound of the project): the sound and its length in seconds (0 when the file doesn't
+/// say). The error says what is wrong with the file.
+pub fn load_one(path: &std::path::Path) -> Result<(Sound, f32), String> {
+    let bytes = crate::sys::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    check_format(&bytes)?;
+    // (The decoder panics on some malformed files.)
+    let sound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| poll_now(load_sound_from_bytes(&bytes))))
+        .map_err(|_| "could not be decoded".to_string())?
+        .ok_or("loading did not complete".to_string())?
+        .map_err(|e| e.to_string())?;
+    let seconds = header_frames(&bytes).map_or(0.0, |(rate, _, frames)| if rate == 0 { 0.0 } else { frames as f32 / rate as f32 });
+    Ok((sound, seconds))
 }
 
 /// Checks that the bytes are a format the mixer decodes (WAV or Ogg Vorbis); the error names
@@ -90,6 +105,8 @@ pub struct Audio {
     music_next: Option<String>,
     /// The sound last started by [`Audio::play_preview`] (the editor's Play button).
     preview: Option<String>,
+    /// The part each sound's loops repeat ([`crate::defs::SoundDef::loop_region`]), by id.
+    regions: HashMap<String, (f64, Option<f64>)>,
     pub errors: Vec<String>,
     pub enabled: bool,
     /// Player options (0..1): effects and music volume, master already applied.
@@ -158,6 +175,7 @@ impl Audio {
             prepared: Prepared::default(),
             music: None,
             preview: None,
+            regions: HashMap::new(),
             errors: Vec::new(),
             enabled: false,
             effects: 1.0,
@@ -179,31 +197,56 @@ impl Audio {
         }
     }
 
-    /// Loads all sounds of the project. Needs a macroquad window.
+    /// Loads all sounds of the project (without a sound device they load and stay silent).
     pub fn load(project: &Project) -> Audio {
         let mut sounds = HashMap::new();
         let mut errors = Vec::new();
-        for def in &project.db.sounds {
-            let path = project.path(&def.file);
-            if let Some(pre) = PRELOADED.with(|p| p.borrow_mut().remove(&def.id)) {
-                match pre {
-                    Ok(s) => {
-                        sounds.insert(def.id.clone(), (s, def.volume.clamp(0.0, 1.0)));
-                    }
-                    Err(e) => errors.push(format!("{}: {e}", path.display())),
-                }
-                continue;
-            }
-            let res = crate::sys::read(&path).map_err(|e| e.to_string()).and_then(|bytes| {
+        let decode = |def: &crate::defs::SoundDef| -> Result<Sound, String> {
+            crate::sys::read(&project.path(&def.file)).map_err(|e| e.to_string()).and_then(|bytes| {
                 check_format(&bytes)?;
                 // The decoder panics on some malformed files; don't take the game down.
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| poll_now(load_sound_from_bytes(&bytes))))
                     .map_err(|_| "could not decode".to_string())?
                     .ok_or("loading did not complete".to_string())?
                     .map_err(|e| e.to_string())
+            })
+        };
+        // (The web game's are decoded already.)
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
+        let mut decoded: Vec<Option<Result<Sound, String>>> = project.db.sounds.iter().map(|def| PRELOADED.with(|p| p.borrow_mut().remove(&def.id))).collect();
+        // The editor's play-test decodes them side by side, as many at once as there are cores
+        // (the game's own binary one after the other, as it always did).
+        #[cfg(not(target_arch = "wasm32"))]
+        if crate::render::shared::enabled() {
+            let todo: Vec<usize> = (0..decoded.len()).filter(|&i| decoded[i].is_none()).collect();
+            let next = std::sync::atomic::AtomicUsize::new(0);
+            let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8).min(todo.len());
+            let done: Vec<(usize, Result<Sound, String>)> = std::thread::scope(|s| {
+                let workers: Vec<_> = (0..threads)
+                    .map(|_| {
+                        s.spawn(|| {
+                            let mut out = Vec::new();
+                            while let Some(&i) = todo.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                                out.push((i, decode(&project.db.sounds[i])));
+                            }
+                            out
+                        })
+                    })
+                    .collect();
+                workers.into_iter().flat_map(|w| w.join().unwrap_or_default()).collect()
             });
+            for (i, r) in done {
+                decoded[i] = Some(r);
+            }
+        }
+        for (def, res) in project.db.sounds.iter().zip(decoded) {
+            let path = project.path(&def.file);
+            let res = res.unwrap_or_else(|| decode(def));
             match res {
                 Ok(s) => {
+                    // (The part its loops repeat: the stretched gapless loop takes it too.)
+                    let (from, to) = def.loop_region();
+                    set_loop_region(&s, from, to);
                     sounds.insert(def.id.clone(), (s, def.volume.clamp(0.0, 1.0)));
                 }
                 Err(e) => errors.push(format!("{}: {e}", path.display())),
@@ -237,6 +280,7 @@ impl Audio {
             prepared,
             music: None,
             preview: None,
+            regions: project.db.sounds.iter().map(|d| (d.id.clone(), d.loop_region())).collect(),
             errors,
             enabled,
             effects: 1.0,
@@ -272,7 +316,13 @@ impl Audio {
             };
             let made = match wav {
                 Ok(w) if w.is_empty() => Loop::Whole,
-                Ok(w) => poll_now(load_sound_from_bytes(&w)).and_then(|r| r.ok()).map_or(Loop::Plain, Loop::Stretched),
+                Ok(w) => poll_now(load_sound_from_bytes(&w)).and_then(|r| r.ok()).map_or(Loop::Plain, |stretched| {
+                    // (Stretched by less than a third of a percent: the same seconds.)
+                    if let Some((from, to)) = self.regions.get(id) {
+                        set_loop_region(&stretched, *from, *to);
+                    }
+                    Loop::Stretched(stretched)
+                }),
                 Err(e) => {
                     eprintln!("[audio] {id}: no gapless loop ({e}); it loops as it is");
                     Loop::Plain
@@ -754,9 +804,9 @@ impl Audio {
     }
 }
 
-/// Sample rate of macroquad's mixer (sounds at other rates are resampled when loaded).
+/// The sample rate music loops are prepared at (that of macroquad's mixer until 0.35).
 pub const MIX_RATE: u32 = 44_100;
-/// Frames macroquad's mixer (quad-snd) fills per pass on Linux.
+/// Frames macroquad's mixer (quad-snd, until 0.35) filled per pass on Linux: loops are whole buffers.
 pub const MIX_BUFFER_FRAMES: usize = 4096;
 
 /// About six seconds of rain that loop seamlessly: filtered noise (the hiss) with soft drop

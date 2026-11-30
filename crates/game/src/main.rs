@@ -10,7 +10,7 @@
 use std::path::PathBuf;
 
 use anyhow::{bail, Context, Result};
-use macroquad::prelude::*;
+use gfx::prelude::*;
 use rustpg2d_engine::project::{Project, ProjectConfig};
 use rustpg2d_engine::release;
 use rustpg2d_engine::runtime::{Game, StartOptions};
@@ -21,7 +21,7 @@ macro_rules! say {
         #[cfg(not(target_arch = "wasm32"))]
         println!($($t)*);
         #[cfg(target_arch = "wasm32")]
-        macroquad::logging::info!($($t)*);
+        gfx::logging::info!($($t)*);
     }};
 }
 
@@ -95,7 +95,7 @@ fn preloaded(root: &std::path::Path) -> Option<Project> {
     PRELOADED.lock().unwrap_or_else(|e| e.into_inner()).take().filter(|(r, _)| r == root).map(|(_, p)| p)
 }
 
-fn window_conf() -> macroquad::conf::Conf {
+fn window_conf() -> gfx::conf::Conf {
     // The engine build stays readable in the binary: the editor's exports check it.
     std::hint::black_box(rustpg2d_engine::ENGINE_BUILD_TAG);
     rustpg2d_engine::desktop::startup("The game");
@@ -113,26 +113,21 @@ fn window_conf() -> macroquad::conf::Conf {
         .unwrap_or_else(|| "R(ust)PG2D".to_owned());
     // The window icon: the player character, else R(ust)PG2D's emblem. The project read here
     // is handed to `main` (it used to be loaded twice).
-    let project = Project::load(&root).ok();
+    // (A project of a version before 0.35 is refused in `game_main`, not read here.)
+    let project = if rustpg2d_engine::project::made_before_035(&root) { None } else { Project::load(&root).ok() };
     let icon = project.as_ref().and_then(rustpg2d_engine::icon::hero_icon).unwrap_or_else(rustpg2d_engine::icon::emblem);
     if let Some(p) = project {
         *PRELOADED.lock().unwrap_or_else(|e| e.into_inner()) = Some((root.clone(), p));
     }
-    let window = Conf {
+    gfx::conf::Conf {
         window_title: title,
         icon: Some(rustpg2d_engine::icon::window_icon(&icon)),
         window_width: 1280,
         window_height: 720,
-        high_dpi: true,
-        ..Default::default()
-    };
-    macroquad::conf::Conf {
-        miniquad_conf: window,
-        update_on: None,
         default_filter_mode: FilterMode::Linear,
-        // 3D character models are drawn as one mesh each (render/model.rs).
-        draw_call_vertex_capacity: rustpg2d_engine::render::model::DRAW_VERTICES,
-        draw_call_index_capacity: rustpg2d_engine::render::model::DRAW_INDICES,
+        // `RUSTPG2D_VSYNC=0`: frames as fast as they come (measuring).
+        vsync: std::env::var("RUSTPG2D_VSYNC").map_or(true, |v| v != "0"),
+        ..Default::default()
     }
 }
 
@@ -165,7 +160,7 @@ fn loading_screen(text: &str, progress: Option<f32>) {
 #[cfg(target_arch = "wasm32")]
 async fn web_failed(e: anyhow::Error) {
     // (macroquad's log macros print a lone literal as it is: no inline `{e}`.)
-    macroquad::logging::error!("{:#}", e);
+    gfx::logging::error!("{:#}", e);
     let causes: Vec<String> = e.chain().map(|c| c.to_string()).collect();
     loop {
         // The error and each cause on its own line, so a long chain stays on the canvas.
@@ -178,18 +173,31 @@ async fn web_failed(e: anyhow::Error) {
     }
 }
 
-#[macroquad::main(window_conf)]
-async fn main() {
+fn main() {
+    let conf = window_conf();
+    // No graphics adapter (or only a software renderer): a message instead of a window.
+    if let Err(e) = gfx::window::run(conf, game_main()) {
+        rustpg2d_engine::desktop::fatal("The game", &format!("{e}"));
+    }
+}
+
+async fn game_main() {
+    // `RUSTPG2D_FIXED_STEP=0.0166…`: every frame takes that long whatever the real clock says, so a
+    // scripted run draws the same frames every time (picture comparisons).
+    if let Some(step) = std::env::var("RUSTPG2D_FIXED_STEP").ok().and_then(|s| s.parse::<f32>().ok()).filter(|s| *s > 0.0) {
+        gfx::time::set_fixed_step(Some(step));
+    }
     #[cfg(target_arch = "wasm32")]
     {
         std::panic::set_hook(Box::new(|info| {
-            macroquad::logging::error!("{info}");
+            gfx::logging::error!("{info}");
         }));
         if let Err(e) = web_mount().await {
             return web_failed(e).await;
         }
     }
     let project = parse_args().and_then(|(root, start)| {
+        rustpg2d_engine::project::refuse_before_035(&root)?;
         let p = match preloaded(&root) {
             Some(p) => p,
             None => Project::load(&root).with_context(|| format!("loading project {}", root.display()))?,
@@ -336,6 +344,31 @@ struct Autoplay {
     levelups: Vec<String>,
     /// `minigame bite`: waiting for that moment (probe name, seconds left), then E.
     until: Option<(&'static str, f32)>,
+    /// The game's seconds a key press or click has waited for a fade ([`fade_holds`]).
+    fade_wait: f32,
+}
+
+/// The longest a press waits for a fade (game seconds): a fade takes a quarter of a second, one a
+/// menu holds up never ends.
+const FADE_PATIENCE: f32 = 1.0;
+
+/// Commands that press a key or click once: lost while the screen fades (the frozen world ignores
+/// them), so they wait for the fade.
+fn taps(cmd: &[String]) -> bool {
+    matches!(cmd.first().map(String::as_str), Some("press" | "pad" | "click" | "rclick" | "clickenemy" | "talkto"))
+}
+
+/// Whether a tap waits another frame: while the game `fading`, up to [`FADE_PATIENCE`] of its time
+/// (`dt` counted as the game counts it: at most a twentieth of a second a frame). The run starts
+/// with a fade-in whose first frames take long (loading), so `press e` or `wait 0.3; press e` at
+/// the start came while the world was still frozen and was lost.
+fn fade_holds(waited: &mut f32, fading: bool, dt: f32) -> bool {
+    if fading && *waited < FADE_PATIENCE {
+        *waited += dt.min(0.05);
+        return true;
+    }
+    *waited = 0.0;
+    false
 }
 
 impl Autoplay {
@@ -345,7 +378,7 @@ impl Autoplay {
             .map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>())
             .filter(|c| !c.is_empty())
             .collect();
-        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), held_pad: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None }
+        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), held_pad: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
     }
 
     /// Advances the script; returns false to quit.
@@ -400,6 +433,9 @@ impl Autoplay {
         }
         inject(&self.sticky, &[]);
         inject_pad(&[], &[]);
+        if self.cmds.front().is_some_and(|c| taps(c)) && fade_holds(&mut self.fade_wait, game.fading(), get_frame_time()) {
+            return true;
+        }
         while let Some(cmd) = self.cmds.pop_front() {
             let arg = |i: usize| cmd.get(i).map(String::as_str).unwrap_or("");
             let secs = |i: usize| arg(i).parse::<f32>().unwrap_or(0.5);
@@ -460,8 +496,10 @@ impl Autoplay {
                         let Some((x, y)) = game.nearest_enemy_tile() else { continue };
                         game.tile_to_screen(x, y)
                     } else if arg(0) == "talkto" {
-                        let Some((x, y)) = game.named_entity_tile(arg(1)) else {
-                            say!("[autoplay] talkto: nobody named '{}' here", arg(1));
+                        // (The rest of the line: names have spaces, "Warden Elm".)
+                        let name = cmd[1.min(cmd.len())..].join(" ");
+                        let Some((x, y)) = game.named_entity_tile(&name) else {
+                            say!("[autoplay] talkto: nobody named '{name}' here");
                             continue;
                         };
                         game.tile_to_screen(x, y)
@@ -674,5 +712,27 @@ fn save_shot(path: &str) {
             Ok(png) => say!("[shot] {path} data:image/png;base64,{}", rustpg2d_engine::sys::base64(&png)),
             Err(e) => say!("[shot] {path} failed: {e}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_press_waits_for_the_fade() {
+        let mut waited = 0.0;
+        // The start's fade-in: the press waits while it lasts (a slow first frame counts as the
+        // game counts it, a twentieth of a second)…
+        assert!(fade_holds(&mut waited, true, 2.0));
+        assert!(fade_holds(&mut waited, true, 0.016));
+        // …and goes as soon as it is over.
+        assert!(!fade_holds(&mut waited, false, 0.016));
+        assert_eq!(waited, 0.0);
+        // A fade that never ends (a menu holds it up) keeps it waiting a second at most.
+        let frames = std::iter::repeat_with(|| fade_holds(&mut waited, true, 0.05)).take_while(|&w| w).count();
+        assert!((20..=21).contains(&frames), "{frames}");
+        assert!(taps(&["press".into(), "e".into()]) && taps(&["talkto".into(), "Mira".into()]));
+        assert!(!taps(&["wait".into(), "1".into()]) && !taps(&["hold".into(), "right".into()]));
     }
 }

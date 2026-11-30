@@ -1,16 +1,37 @@
 # 14. Publishing
 
-**File › Export game (standalone)…** saves the project and writes a game that runs without the
-editor, for **Linux**, **Windows**, **macOS** and the **Web**. Tick the platforms in the dialog; every
-editor exports for all four, also without the other systems.
+The **Publishing** page (under *Game* in the Project browser) writes a game that runs without the
+editor, for **Linux**, **Windows**, **macOS** and the **Web**. Tick the platforms; every editor
+exports for all four, also without the other systems.
 
-Before writing anything, the export checks the project: the start map must exist, and missing files
-or an unset player character are reported. An earlier export in the same place is replaced; other
-folders are never touched.
+![The Publishing page with its pre-flight](../images/editor-publish.webp)
+
+**Before it goes out** says, as you change the page, what would stop the export (a start map that
+doesn't exist, missing files, a game runner of a ticked platform that isn't there or was built from
+another engine version, the web runner too) and what is worth a look (an unset player character, credit lines
+of packs that aren't in the credits yet, each offered language with texts that have no translation
+yet: *Translate them* opens the Languages page, and the files nothing in the game uses, how many and
+how big, which the export leaves out: *Clean up unused files*), and what will be written where; *Check the project* runs
+the whole project check. **Export** saves everything, then writes the game while you go on
+working: the page says what is being written (*Writing Linux (1 of 3)*) with a bar, and the status
+bar says when it is done or what went wrong. Under the button each line of the result says what was
+written (green), what is worth knowing and what failed (red); when a later part fails, what was
+written before it is listed as written. **Cancel** stops it once the part being written is
+finished: what was written is whole, the rest isn't started. While the game is written, saving
+waits (the export reads the project's files); save once it is done. An earlier export in the same
+place is replaced; other folders are never touched. Each part is written into a hidden folder
+beside its place (`.<game-name>-export-…`) and moved there once it is whole, so an editor closed
+(or a computer that went off) in the middle of an export leaves the earlier export as it was; the
+next export into that folder clears what was left (on Windows and macOS once it is an hour old).
+
+**Packs in this game** lists the packs of the asset library the game's assets came from, with
+their licences, how many of their assets are in use and their credit lines; *Add its credit line to
+the credits* (or *Add N credit lines…*) puts the missing lines at the end of the game's credits
+([The asset library › Packs](11-asset-library.md#packs)).
 
 ## What you get
 
-The export dialog suggests a `releases` folder beside the project file.
+The page suggests a `releases` folder beside the project file (*Browse…* picks another).
 
 ```
 releases/<game-name>/                   Linux: the game, data.pack, README.txt, rustpg2d-LICENSE.txt, SRD-5.1-ATTRIBUTION.txt
@@ -22,8 +43,8 @@ releases/<game-name>-x86_64.AppImage    (optional, Linux package)
 releases/<game-name>.flatpak            (optional, Linux package)
 ```
 
-Each bundle holds only the images, sounds and fonts the game uses (the fonts of *Database › Project
-› Fonts* with their licence texts) and the folders of the [plugins](18-plugins.md) that are on,
+Each bundle holds only the images, sounds and fonts the game uses (the fonts of the *Look & feel* page
+with their licence texts) and the folders of the [plugins](18-plugins.md) that are on,
 never the project's save games. 3D models, sprite sheets, sounds, materials and fonts the project
 defines but nothing uses stay out with their definitions and files (the same list as [*Assets › Clean up
 unused files*](02-the-editor.md#cleaning-up-unused-files)), and so do rig templates no model uses. A plugin that needs a newer R(ust)PG2D stops the export until it is
@@ -40,7 +61,7 @@ game starts as fast as from a folder. The pack is scrambled: a text or image edi
 instead of your dialogs and art. That keeps casual eyes out, but it is not protection: anyone
 who knows R(ust)PG2D's format can unpack it.
 
-To ship the files loose, untick **Pack the game's files into one file** in the export dialog: the game
+To ship the files loose, untick **The game's files in one file (data.pack)**: the game
 then gets a `data` folder (in a macOS app `Contents/Resources/data`), as exports before 0.20 did.
 Players can look into it and change files, e.g. to translate the game themselves. The web export is
 always packed. A game finds either one; if both are there, the `data` folder wins.
@@ -48,8 +69,8 @@ always packed. A game finds either one; if both are there, the `data` folder win
 ## Linux
 
 Players unpack the folder (or the zip) and start the game. It runs on x86_64 with **glibc 2.34 or
-newer** (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) and needs OpenGL, X11 or Wayland and
-ALSA. Save games go to `~/.local/share/<game-name>/saves`.
+newer** (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) and needs a graphics driver with
+Vulkan, X11 or Wayland and ALSA. Save games go to `~/.local/share/<game-name>/saves`.
 
 Two optional packages, built from the bundle:
 
@@ -59,23 +80,29 @@ Two optional packages, built from the bundle:
 - **Flatpak bundle**: a sandboxed single file. Players install it with
   `flatpak install --user <game>.flatpak` and start it from the app menu. Building it needs the
   `flatpak` command on your machine. Set the **app id** (default `org.rustpg2d.<game>`) and the
-  **runtime** in the dialog; keep the app id the same for updates, or players' saves stay with the
+  **runtime** on the page; keep the app id the same for updates, or players' saves stay with the
   old app. The game gets a window, sound, devices (the GPU and gamepads) and the player's Pictures
 folder (photo mode's pictures), nothing else.
 
-Both get a desktop entry and an **icon**: a PNG you pick under *Icon*, else the player's portrait
+Both get a desktop entry and an **icon**: the project's `icon.png`, else the player's portrait
 drawn large, else the head and shoulders of the player character's 3D model, else R(ust)PG2D's
 emblem. Every export (Linux, Windows, macOS) also puts that icon into the game's data as `icon.png`,
-so the game's own window shows it in the title bar and taskbar. An `icon.png` you put next to
-`project.ron` yourself is the game's icon too (it comes before the portrait).
+so the game's own window shows it in the title bar and taskbar.
+
+The page's **Icon** row shows the icon the export will use and where it comes from. **Pick a
+picture…** takes a PNG and copies it into the project as `icon.png` (next to `project.ron`; one you
+put there yourself counts the same); **Use the hero's portrait** puts that file aside again (into
+`editor/backup/`). The game's window shows the icon at 16, 32 and 64 px, a macOS app at 128, 256 and
+512 px, the AppImage and the Flatpak take the picture as it is: a square picture of 256 px or more
+suits all (one that isn't square is centred on a square with see-through sides).
 
 ## Windows
 
 Players unzip the folder and double-click `<game-name>.exe` (Windows 10 / 11, 64-bit). Save games go
 to `%APPDATA%\<game-name>\saves`. The game isn't code-signed, so Windows SmartScreen shows "Windows
 protected your PC" the first time: *More info*, *Run anyway* (the README in the bundle says so).
-Gamepads work through Windows' own support. Without OpenGL (a virtual machine without 3D acceleration)
-the game says so in a message box.
+Gamepads work through Windows' own support. Without DirectX 12 or Vulkan (a virtual machine without 3D
+acceleration) the game says so in a message box.
 
 ## macOS
 
@@ -92,7 +119,8 @@ Anyway* (on macOS 14 and older: right-click the app, *Open*), or runs
 ## Web and itch.io
 
 The web export writes `releases/<game-name>-web/` (`index.html`, the game runner as WebAssembly,
-macroquad's loader, R(ust)PG2D's browser storage, and `data.pack` with all of the game's files) and,
+`rustpg2d-game.wasm`, with the JavaScript that starts it, `rustpg2d-game.js`, and `data.pack` with all
+of the game's files; it draws with WebGL 2) and,
 with *.zip*, `<game-name>-web.zip` with those files at its root.
 
 **On itch.io**: create a project with *Kind of project: HTML*, upload the zip, and tick *This file
@@ -120,8 +148,13 @@ In the browser:
 The release downloads ship every game runner. In a source build, build the runners first
 (`cargo build --release --workspace`, plus the web and Windows runners described in the
 [README](../../README.md#building-from-source)). The export picks `target/release/rustpg2d-game` and
-warns when only a debug build exists. It refuses a runner built from another engine version than the
-editor and names the command that rebuilds it, because such a game could fail to read the project.
+warns when only a debug build exists; the web runner is what `cargo xtask-web` writes into `target/web`
+(after `cargo build --release --target wasm32-unknown-unknown -p rustpg2d-game`), the Windows runner a
+cross build in `target/x86_64-pc-windows-gnu/release`. A runner can also be put beside the editor's
+program (`rustpg2d-game.exe`, `rustpg2d-game-macos`, `rustpg2d-game.wasm` with its `.js`), where the
+release downloads keep them; the pre-flight names the folder. It refuses a runner built from another
+engine version than the editor before anything is written, and names the command that rebuilds it,
+because such a game could fail to read the project.
 
 ## Your game, your license
 

@@ -10,6 +10,7 @@ use crate::inventory::{Inventory, ItemStack};
 
 /// Items worn / held by a character (the player's are not part of the inventory grid).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Equipment {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -122,6 +123,7 @@ impl Equipment {
 
 /// Runtime changes to a placed entity, persisted across map changes and saves.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct EntityState {
     pub active: bool,
     pub frame: u32,
@@ -159,6 +161,7 @@ pub struct EntityState {
 
 /// A seed planted on a farm plot (`EntityState::planted`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Planted {
     /// The seed item (its `crop`).
     pub seed: String,
@@ -171,6 +174,7 @@ pub struct Planted {
 
 /// Progress of a patrolling character (saved, so a loaded game continues the route).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PatrolState {
     /// Waypoint it is heading for.
     pub index: u32,
@@ -185,9 +189,10 @@ pub struct PatrolState {
     pub route: Option<crate::entity::PatrolRoute>,
 }
 
-/// The save game layout this version writes (`WorldState::version`). Saves of older versions
-/// carry none (0); every field they lack has a default. 2 (0.28): the SRD rules; older saves get
-/// the project's starting ability scores and proficiencies when they load.
+/// The save game layout this version writes (`WorldState::version`): 2 since 0.28 (the SRD
+/// rules). Older layouts aren't brought up to date any more: a save of 0.27 or older loads with
+/// what its fields say (no ability scores of its own: 10 each); every field a save lacks has a
+/// default.
 pub const SAVE_VERSION: u32 = 2;
 
 fn save_version<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> {
@@ -198,6 +203,7 @@ fn save_version<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> 
 /// AC, speeds, attacks, size, senses; STR, DEX and CON, all six scores with Polymorph) stands in
 /// for the hero's until it ends.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct HeroShape {
     /// The beast's character definition.
@@ -214,8 +220,10 @@ pub struct HeroShape {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct WorldState {
-    /// [`SAVE_VERSION`] of the program that wrote the save (0: before 0.12).
+    /// [`SAVE_VERSION`] of the program that wrote the save (0: before 0.12, or a save written by
+    /// hand without it); written as the current one.
     #[serde(default, serialize_with = "save_version")]
     pub version: u32,
     pub flags: BTreeSet<String>,
@@ -231,9 +239,6 @@ pub struct WorldState {
     /// `None` until the game starts (then set to the player's max HP).
     #[serde(default)]
     pub player_hp: Option<i32>,
-    /// Old saves only: item id of the equipped weapon (migrated into `equipment`).
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub equipped: String,
     #[serde(default)]
     pub equipment: Equipment,
     /// Seconds since the Unix epoch when this was saved.
@@ -332,9 +337,6 @@ pub struct WorldState {
     /// Learned spells.
     #[serde(default)]
     pub spells: BTreeSet<String>,
-    /// Current mana.
-    #[serde(default)]
-    pub mana: f32,
     /// Fog of war: explored tiles per map (only maps with fog of war).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub explored: BTreeMap<String, crate::fog::Explored>,
@@ -427,8 +429,7 @@ pub struct WorldState {
     /// are added to it ([`WorldState::bank_coins`]); until 0.32 the coins were bag items.
     #[serde(default, skip_serializing_if = "is_zero_u32_ref")]
     pub money: u32,
-    /// The hero's conditions (poisoned, prone, exhaustion…) and ongoing damage or healing; until
-    /// 0.27 status effects, which read as their nearest condition.
+    /// The hero's conditions (poisoned, prone, exhaustion…) and ongoing damage or healing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<crate::srd::ActiveCondition>,
     /// Bestiary: character definition id -> how many the player has defeated.
@@ -472,6 +473,7 @@ pub struct WorldState {
 /// A placed character that follows the player from map to map. Its look, items and triggers
 /// come from where it is placed (`map`, `uid`); dismissed, it goes back there.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Companion {
     pub map: String,
     pub uid: u32,
@@ -490,9 +492,6 @@ pub struct Companion {
     /// Told to stay: where it waits on the current map (world pixels); None = follows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub post: Option<[f32; 2]>,
-    /// Its mana (None = full).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mana: Option<f32>,
     /// In fights the AI plays its turns (else the player does).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ai: bool,
@@ -542,6 +541,7 @@ fn is_zero_u32_ref(n: &u32) -> bool {
 
 /// A level-up whose choices wait for the level-up window.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct PendingLevel {
     /// "player", or a companion's uid (its `Companion::uid`).
@@ -551,6 +551,7 @@ pub struct PendingLevel {
 
 /// How a companion fights (`Companion::order`); staying put is separate (`Companion::post`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Order {
     /// Fights hostile characters near the player.
     #[default]
@@ -595,6 +596,7 @@ pub const DIALOG_LOG_MAX: usize = 1000;
 
 /// One line of the dialog log: who said what, or what the player answered.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct LogLine {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub speaker: String,
@@ -606,6 +608,7 @@ pub struct LogLine {
 
 /// Worn and carried items of an NPC (saved once they differ from the map / definition).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct NpcItems {
     pub equipment: Equipment,
@@ -623,6 +626,7 @@ const _: () = assert!(FURNITURE_UID_BASE < DROPPED_UID_BASE);
 
 /// A piece of furniture the player placed in a home: the prop and the item it was made from.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PlacedFurniture {
     pub uid: u32,
     pub prop: String,
@@ -635,6 +639,7 @@ pub struct PlacedFurniture {
 
 /// An item stack the player dropped on a map.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct DroppedItem {
     pub uid: u32,
     pub item: String,
@@ -649,6 +654,7 @@ pub struct DroppedItem {
 
 /// The player character's sex (for dialogs, conditions and scripts).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Sex {
     #[default]
     Male,
@@ -674,6 +680,7 @@ impl Sex {
 
 /// A character a fight knocked out instead of killing it (the player's choice).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct KnockedOut {
     pub map: String,
@@ -1243,12 +1250,9 @@ mod tests {
         assert_eq!(w.check("wis", 1, Mode::Normal, true).unwrap().success, Some(true));
         conditions::apply(&mut w.effects, &ConditionSpec::new(Condition::Blinded, 30.0));
         assert_eq!(w.check("perception", 1, Mode::Normal, false).unwrap().success, Some(false), "blinded: sight fails");
-        // Saved and loaded again (and 0.27's effects read as conditions).
+        // Saved and loaded again.
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.effects, w.effects);
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: {}, entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, effects: [(kind: Poison, strength: 0.5, remaining: 4.0, accum: 0.2), (kind: Haste, strength: 30.0, remaining: 9.0)])"#).unwrap();
-        assert!(conditions::has(&old.effects, Condition::Poisoned));
-        assert_eq!(old.effects[0].remaining, Some(4.0));
     }
 
     /// Checks outside fights: light for sight, a helper, passive values, group checks, contests.
@@ -1348,9 +1352,9 @@ mod tests {
         assert_eq!(w.item_count("sword"), 2);
         assert_eq!(w.take_item("sword", 2), 2);
         assert!(w.equipment.weapon.is_none() && w.inventory.is_empty());
-        // Old saves without `equipment` still load; `equipped` is kept for migration.
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: {"bow": 1}, entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, equipped: "bow")"#).unwrap();
-        assert_eq!((old.equipped.as_str(), old.equipment.weapon.is_none()), ("bow", true));
+        // A save without `equipment` (and with the `equipped` weapon of 0.11, skipped) loads.
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: [Some((item: "bow", count: 1))]), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, equipped: "bow")"#).unwrap();
+        assert!(old.equipment.weapon.is_none() && old.inventory.count("bow") == 1);
         // Saves from before experience and levels start at level 1 without XP.
         assert_eq!((old.xp, old.player_level()), (0, 1));
         assert!(old.effects.is_empty() && old.bestiary.is_empty() && old.dialog_log.is_empty());
@@ -1363,14 +1367,14 @@ mod tests {
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!((back.defeated("slime"), back.defeated("goblin")), (4, 0));
         // A save of 0.31 and older with its quick bar still loads (the quick bar is gone).
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: {}, entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, quickbar: ["potion", "", "spell:cure-wounds"])"#).unwrap();
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, quickbar: ["potion", "", "spell:cure-wounds"])"#).unwrap();
         assert_eq!(old.current_map, "m");
     }
 
     #[test]
     fn weather_overrides_are_saved() {
         use crate::map::{Weather, WeatherKind};
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: {}, entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
         assert!(old.weather.is_empty(), "saves from before weather load");
         let mut w = WorldState::default();
         w.weather.insert("forest".into(), Weather::new(WeatherKind::Rain, 0.8));
@@ -1460,7 +1464,7 @@ mod tests {
         assert!(!old.contains("companions"));
         assert!(WorldState::from_ron(&old).unwrap().companions.is_empty());
         let mut w = WorldState::default();
-        w.companions.push(Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), mana: None, ..Default::default() });
+        w.companions.push(Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.companions, w.companions);
         assert!(back.is_companion("village", 22) && !back.is_companion("forest", 22));

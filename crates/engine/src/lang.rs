@@ -543,7 +543,11 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
                     add(&trap.text);
                 }
             }
-            crate::events::TriggerSite::Entity { entity, .. } => lock_texts(entity.lock.as_ref(), entity.container.as_ref(), &mut add),
+            crate::events::TriggerSite::Entity { entity, .. } => {
+                lock_texts(entity.lock.as_ref(), entity.container.as_ref(), &mut add);
+                // (What a sign says where it stands: `self_text()`.)
+                add(&entity.text);
+            }
             _ => {}
         }
         triggers(ts, &mut add);

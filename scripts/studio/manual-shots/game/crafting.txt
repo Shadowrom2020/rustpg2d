@@ -1,0 +1,24 @@
+# The crafting window at an alchemy table
+#args --no-title --dev
+# (--dev: the ingredients come from the developer console, which stays closed)
+#save fighter.ron
+#set current_map "apothecary"
+#set player_pos (208.0, 304.0)
+#set hour 10.25
+wait 1
+press f9
+wait 3
+console give herb 6
+console give mushroom 3
+console give mortar
+console give moonpetal
+console give feverleaf
+wait 1
+rclick 5 3
+wait 4
+# (the pointer away from the rows: the click left it over one)
+drag 4 716 4 716
+wait 1
+status
+shot $S/out/game-crafting.png
+quit

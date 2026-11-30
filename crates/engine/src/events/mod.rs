@@ -51,6 +51,7 @@ pub enum GameEvent {
 
 /// Which events a trigger reacts to.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum TriggerOn {
     Interact,
     Enter,
@@ -243,6 +244,7 @@ impl TriggerOn {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Trigger {
     pub on: TriggerOn,
     #[serde(default)]
@@ -261,6 +263,7 @@ impl Trigger {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum CmpOp {
     Eq,
     Ne,
@@ -295,6 +298,7 @@ impl CmpOp {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Cond {
     Flag { name: String },
     Var { name: String, op: CmpOp, value: i64 },
@@ -452,6 +456,7 @@ impl Cond {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Condition {
     pub cond: Cond,
     #[serde(default)]
@@ -518,6 +523,7 @@ pub fn all_met(
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum VarOp {
     Set,
     #[default]
@@ -528,6 +534,7 @@ pub enum VarOp {
 pub type TargetName = String;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Action {
     /// Show a text box and wait for the player to confirm.
     Dialog { speaker: String, text: String },
@@ -597,7 +604,7 @@ pub enum Action {
     SetSkill { skill: String, level: u32 },
     /// Teaches a spell.
     LearnSpell { spell: String },
-    /// Mana (negative = drain).
+    /// Until 0.29: mana (negative = drain). Does nothing since spells use slots (no template).
     AddMana { amount: i32 },
     /// Damages every character within `radius` tiles of the player (spell effects).
     DamageAround {
@@ -617,8 +624,7 @@ pub enum Action {
     },
     /// Starts magic targeting: the player's next click (an enemy or a spot) calls the Rhai
     /// function `function(x, y)` with the target in tile coordinates (X: straight ahead,
-    /// right-click / Esc cancel). Started by a spell's script, the spell's mana and cooldown are
-    /// only spent once a target is chosen.
+    /// right-click / Esc cancel).
     Aim { function: String },
     /// An animated sprite flies from the player to tile point (`x`, `y`) at `speed` tiles per
     /// second, then calls `function(x, y)` (if set).
@@ -705,7 +711,7 @@ pub enum Action {
     /// difficulty; the editor converts old levels to DCs.)
     Lockpick { difficulty: u32, var: String },
     /// The player sleeps `hours` (camping, an inn's "Rest"): the screen fades, the clock jumps,
-    /// HP and mana are restored; blocks until the player is awake again.
+    /// HP and spell slots are restored (a long rest); blocks until the player is awake again.
     Sleep { hours: f32 },
     /// Heals a character (negative = hurts it): `"player"`, `"self"` or a character's name. On
     /// an item's *on use* the player's choice of target replaces a plain *Heal player*.
@@ -752,8 +758,8 @@ pub enum Action {
         price: u32,
     },
     /// Teaches a character a spell (`target`: a companion, or any character on the map, which
-    /// casts it once it follows the player). Companions cast *Heal* and *Bolt* spells from their
-    /// definition's mana.
+    /// casts it once it follows the player): under the SRD's rule only a character whose class
+    /// lists the spell learns it.
     TeachSpell { target: TargetName, spell: String },
     /// Shows an emotion over a character's head (`player` too): a tag of an *Emotions* sprite
     /// sheet. `seconds` 0 = 2.5 s, below 0 = until cleared; `wait`: the event goes on when it is over.
@@ -994,7 +1000,7 @@ pub enum Action {
     /// 20d6), prone for a moment; they stay where they are.
     Fall { feet: u32 },
     /// The hero eats `food` and drinks `water` days' worth (a ration = 1 day of food, a waterskin =
-    /// half a day of water): what *Food and water* counts (Database › Project › Rules).
+    /// half a day of water): what *Food and water* counts (the Rules page).
     Nourish { food: f32, water: f32 },
     /// A group check: the hero and every companion on the map roll `what` against `dc`; when at
     /// least half succeed, `then` runs, else `otherwise` (*Check passed* reads the outcome).
@@ -1051,6 +1057,9 @@ pub enum Action {
         #[serde(default = "yes")]
         keep_hp: bool,
     },
+    /// An action switched off: kept where it stands, but the game skips it (while testing what
+    /// happens without it). Switched on again, it is `action` as it was.
+    Off { action: Box<Action> },
 }
 
 fn player_target() -> TargetName {
@@ -1102,6 +1111,7 @@ pub fn spell_light_color() -> [u8; 3] {
 /// An animated sprite for the `Fly` / `Effect` actions: frames `first..=last` of a sprite sheet
 /// (both 0 = every frame of the sheet).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct FxSprite {
     pub sheet: String,
@@ -1149,6 +1159,10 @@ impl Action {
                 a.walk(f);
             }
         }
+        // (A switched-off action still names what it names: renames follow it.)
+        if let Action::Off { action } = self {
+            action.walk(f);
+        }
     }
 
     /// [`Action::walk`] with mutable access.
@@ -1163,6 +1177,9 @@ impl Action {
             for a in actions {
                 a.walk_mut(f);
             }
+        }
+        if let Action::Off { action } = self {
+            action.walk_mut(f);
         }
     }
 
@@ -1281,6 +1298,7 @@ impl Action {
             Action::CureDisease { .. } => "Cure disease",
             Action::Parallel { .. } => "Run alongside",
             Action::ChangeShape { .. } => "Change shape",
+            Action::Off { .. } => "Switched off",
         }
     }
 
@@ -1313,7 +1331,6 @@ impl Action {
             Action::SetTime { hour: 8.0 },
             Action::SetSkill { skill: String::new(), level: 1 },
             Action::LearnSpell { spell: String::new() },
-            Action::AddMana { amount: 10 },
             Action::DamageAround { damage: 2, radius: 2.0, damage_type: None },
             Action::PlayerLight { radius: 5.0, seconds: 30.0, color: spell_light_color(), flicker: false },
             Action::Aim { function: s() },
@@ -1680,9 +1697,6 @@ mod tests {
         assert!(!met(&poisoned, &w, &mut no_script) && !met(&any, &w, &mut no_script));
         crate::srd::conditions::apply(&mut w.effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Poisoned, 3.0));
         assert!(met(&poisoned, &w, &mut no_script) && met(&any, &w, &mut no_script));
-        // A condition of 0.27 (a status effect's name) reads as the nearest condition.
-        let old: Cond = ron::from_str("HasEffect(kind: Poison)").unwrap();
-        assert_eq!(old, Cond::HasEffect { kind: crate::srd::Condition::Poisoned });
         let slimes = |count| [Condition::new(Cond::Defeated { character: "slime".into(), op: CmpOp::Ge, count })];
         assert!(met(&slimes(0), &w, &mut no_script) && !met(&slimes(1), &w, &mut no_script));
         w.bestiary.insert("slime".into(), 3);

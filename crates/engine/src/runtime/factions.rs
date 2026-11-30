@@ -47,7 +47,7 @@ impl Game {
     /// to its own.
     pub(super) fn set_faction(&mut self, target: &str, faction: &str, owner: Option<u32>) {
         if !faction.is_empty() && self.project.config.factions.get(faction).is_none() {
-            eprintln!("[events] Set faction: no faction '{faction}' in Database › Factions");
+            eprintln!("[events] Set faction: no faction '{faction}' among the project's factions (the World page)");
         }
         if target == "player" {
             self.world.player_faction = faction.to_string();

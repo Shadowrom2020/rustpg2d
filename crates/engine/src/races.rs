@@ -16,6 +16,7 @@ use crate::state::Sex;
 
 /// A proficiency of a race (`skill`: a proficiency id; `level` from the skill tree of 0.27, 1 now).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct RaceSkill {
     pub skill: String,
     pub level: u32,
@@ -23,6 +24,7 @@ pub struct RaceSkill {
 
 /// A trait of a race (Darkvision, Dwarven Resilience…): shown in the creator and on the sheet.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct RaceTrait {
     pub id: String,
     pub name: String,
@@ -36,6 +38,7 @@ pub struct RaceTrait {
 
 /// What a racial choice picks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum ChoiceKind {
     /// +1 to an ability (each pick a different one).
     #[default]
@@ -66,6 +69,7 @@ impl ChoiceKind {
 /// A choice a hero of the race makes in the creator (the half-elf's two +1s, the dragonborn's
 /// ancestry, the high elf's cantrip…).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct RaceChoice {
     /// Where the pick is kept (`WorldState::choices`), e.g. `draconic-ancestry`.
     pub id: String,
@@ -122,11 +126,8 @@ fn is_zero_i(v: &i32) -> bool {
     *v == 0
 }
 
-fn is_zero_f(v: &f32) -> bool {
-    *v == 0.0
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct RaceDef {
     pub id: String,
     pub name: String,
@@ -141,13 +142,6 @@ pub struct RaceDef {
     pub bodies_male: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bodies_female: Vec<String>,
-    /// A player of this race: extra max HP (negative: less), speed in percent, defense.
-    #[serde(default, skip_serializing_if = "is_zero_i")]
-    pub max_hp: i32,
-    #[serde(default, skip_serializing_if = "is_zero_f")]
-    pub speed: f32,
-    #[serde(default, skip_serializing_if = "is_zero_i")]
-    pub defense: i32,
     /// Skill levels a player of this race starts with.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills: Vec<RaceSkill>,
@@ -205,9 +199,6 @@ impl Default for RaceDef {
             playable: false,
             bodies_male: Vec::new(),
             bodies_female: Vec::new(),
-            max_hp: 0,
-            speed: 0.0,
-            defense: 0,
             skills: Vec::new(),
             faction: String::new(),
             size: 1.0,
@@ -241,11 +232,9 @@ impl RaceDef {
         }
     }
 
-    /// Movement speed factor of a player of this race: its walking speed (30 ft = 1) and the
-    /// speed percent of 0.27 and older.
+    /// Movement speed factor of a player of this race: its walking speed (30 ft = 1).
     pub fn speed_factor(&self) -> f32 {
-        let feet = if self.walk_ft == 0 { 1.0 } else { self.walk_ft as f32 / 30.0 };
-        (feet * (1.0 + self.speed / 100.0)).max(0.1)
+        (self.walk_feet() as f32 / 30.0).max(0.1)
     }
 
     /// Walking speed in feet (30 when not set).
@@ -311,10 +300,7 @@ impl RaceDef {
         for (k, v) in &p.colors {
             r.colors.entry(k.clone()).or_insert(*v);
         }
-        r.max_hp += p.max_hp;
         r.hp_per_level += p.hp_per_level;
-        r.defense += p.defense;
-        r.speed += p.speed;
         r
     }
 
@@ -331,6 +317,34 @@ impl RaceDef {
     pub fn skill_level(&self, skill: &str) -> u32 {
         self.skills.iter().filter(|s| s.skill == skill).map(|s| s.level).max().unwrap_or(0)
     }
+}
+
+/// Races of 0.35 and older had a speed in percent (`speed: 10.0`), extra max HP and a defense,
+/// values from before the SRD rules that only a player of the race got. They are no longer read;
+/// the speed alone has an SRD field: a race without its own `walk_ft` gets the old percent of
+/// 30 ft, to the nearest 5 ft (`speed: 10.0` = 35 ft, `-15.0` = 25 ft). `text` is
+/// `defs/races.ron`; races it doesn't name, or that set `walk_ft`, stay as they are. Returns a
+/// line for each race changed.
+pub fn adopt_old_speeds(races: &mut [RaceDef], text: &str) -> Vec<String> {
+    #[derive(Deserialize)]
+    struct Old {
+        #[serde(default)]
+        id: String,
+        #[serde(default)]
+        speed: f32,
+    }
+    let mut said = Vec::new();
+    if !text.contains("speed:") {
+        return said;
+    }
+    let Ok(raws) = ron::from_str::<Vec<Box<ron::value::RawValue>>>(text) else { return said };
+    for old in raws.iter().filter_map(|r| r.into_rust::<Old>().ok()).filter(|o| o.speed != 0.0) {
+        if let Some(r) = races.iter_mut().find(|r| r.id == old.id && r.walk_ft == 0) {
+            r.walk_ft = ((30.0 * (1.0 + old.speed / 100.0) / 5.0).round() as u32 * 5).max(5);
+            said.push(format!("race {}: its old speed {:+}% is now a walking speed of {} ft", r.id, old.speed, r.walk_ft));
+        }
+    }
+    said
 }
 
 /// What the creator (or a new game without it) makes of a race, base scores, choices and a
@@ -408,10 +422,29 @@ mod tests {
         assert_eq!(r, RaceDef { id: "dwarf".into(), name: "Dwarf".into(), ..Default::default() });
         assert_eq!(r.size, 1.0);
         assert_eq!(ron::to_string(&r).unwrap(), "(id:\"dwarf\",name:\"Dwarf\",playable:false)");
-        let r: RaceDef = ron::from_str("(id: \"dwarf\", name: \"Dwarf\", speed: -10.0, skills: [(skill: \"mining\", level: 1)], size: 0.9)").unwrap();
-        assert!((r.speed_factor() - 0.9).abs() < 1e-6);
+        let r: RaceDef = ron::from_str("(id: \"dwarf\", name: \"Dwarf\", walk_ft: 25, skills: [(skill: \"mining\", level: 1)], size: 0.9)").unwrap();
+        assert!((r.speed_factor() - 25.0 / 30.0).abs() < 1e-6);
         assert_eq!(r.skill_level("mining"), 1);
         assert_eq!(r.skill_level("cooking"), 0);
+    }
+
+    #[test]
+    fn races_of_0_35_load_and_their_speed_becomes_a_walking_speed() {
+        // 0.35's goblin and troll: max HP, speed in percent and defense of before the SRD rules.
+        let text = r#"[
+            (id: "goblin", name: "Goblin", max_hp: -2, speed: 10.0, faction: "goblins"),
+            (id: "troll", name: "Troll", max_hp: 6, speed: -15.0, defense: 1, size: 1.5, traits: [(id: "t", name: "T", effects: [Speed(feet: 10, unarmored: false)])]),
+            (id: "dwarf", name: "Dwarf", speed: -10.0, walk_ft: 25),
+            (id: "orc", name: "Orc", max_hp: 2),
+        ]"#;
+        let mut races: Vec<RaceDef> = ron::from_str(text).unwrap();
+        assert_eq!(races[1].size, 1.5, "the old fields are skipped, the rest is read");
+        let said = adopt_old_speeds(&mut races, text);
+        assert_eq!(races.iter().map(|r| r.walk_ft).collect::<Vec<_>>(), [35, 25, 25, 0], "the nearest 5 ft; an own walk_ft stays");
+        assert_eq!(said.len(), 2);
+        let saved = ron::to_string(&races).unwrap();
+        assert!(!saved.contains("max_hp") && !saved.contains("defense") && !saved.contains("speed:"), "{saved}");
+        assert!(adopt_old_speeds(&mut races, &saved).is_empty(), "a saved file has nothing left to convert");
     }
 
     #[test]

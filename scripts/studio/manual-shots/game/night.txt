@@ -1,0 +1,13 @@
+# Emberbrook's market at night: the hero with a lantern, the street lamps
+#args --no-title
+#save fighter.ron
+#set player_pos (1104.0, 816.0)
+#set hour 23.25
+wait 1
+press f9
+wait 4
+equip lantern
+wait 3
+status
+shot $S/out/game-night.png
+quit

@@ -11,20 +11,28 @@ pub mod ground;
 pub mod lighting;
 pub mod model;
 pub mod recolor;
+pub mod shared;
 pub mod parallax;
 pub mod weather;
 
 use std::collections::HashMap;
 
-use macroquad::prelude::*;
+use gfx::prelude::*;
 
 use crate::defs::SpriteRef;
 use crate::map::Map;
 use crate::project::Project;
 
-pub struct SheetTex {
+/// A sheet's picture: on the graphics card and in memory. Shared by the sheets of the same file
+/// loaded in this process ([`shared`]): the editor's and its play-test's.
+pub struct SheetPicture {
     pub texture: Texture2D,
     pub image: Image,
+}
+
+/// A sheet: its picture (`texture`, `image` through it) cut into frames.
+pub struct SheetTex {
+    picture: std::sync::Arc<SheetPicture>,
     /// Frame size in image pixels (where frames are cut).
     pub frame_w: f32,
     pub frame_h: f32,
@@ -32,6 +40,13 @@ pub struct SheetTex {
     pub count: u32,
     /// Image pixels per world pixel (`SheetDef::scale`): frames are drawn at their size divided by it.
     pub scale: f32,
+}
+
+impl std::ops::Deref for SheetTex {
+    type Target = SheetPicture;
+    fn deref(&self) -> &SheetPicture {
+        &self.picture
+    }
 }
 
 impl SheetTex {
@@ -56,6 +71,32 @@ impl SheetTex {
         let r = self.src_rect(frame);
         Rect::new(r.x, r.y, self.frame_w * w.max(1) as f32, self.frame_h * h.max(1) as f32)
     }
+}
+
+/// A sheet's image read and cut into frames as its definition says.
+fn sheet_tex(project: &Project, def: &crate::defs::SheetDef, errors: &mut Vec<String>) -> SheetTex {
+    // (The same file as one loaded in this process, unchanged: its picture is taken.)
+    static PICTURES: shared::Cache<shared::Stamp, SheetPicture> = shared::Cache::new();
+    let path = project.path(&def.image);
+    let stamp = shared::stamp(&path);
+    let id = path.to_string_lossy();
+    let picture = match stamp.and_then(|st| PICTURES.get(&id, &st)) {
+        Some(p) => p,
+        None => {
+            let before = errors.len();
+            let image = load_image(project, &def.image, errors);
+            let p = std::sync::Arc::new(SheetPicture { texture: texture(&image), image });
+            // (A file that didn't load is read again: its error is said each time.)
+            if let (Some(st), true) = (stamp, errors.len() == before) {
+                PICTURES.put(&id, st, &p);
+            }
+            p
+        }
+    };
+    let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
+    let columns = (picture.image.width as u32 / fw).max(1);
+    let rows = (picture.image.height as u32 / fh).max(1);
+    SheetTex { picture, frame_w: fw as f32, frame_h: fh as f32, columns, count: columns * rows, scale: def.scale.clamp(1, 4) as f32 }
 }
 
 pub struct Assets {
@@ -154,22 +195,7 @@ impl Assets {
         let mut errors = Vec::new();
         let mut sheets = HashMap::new();
         for def in &project.db.sheets {
-            let image = load_image(project, &def.image, &mut errors);
-            let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
-            let columns = (image.width as u32 / fw).max(1);
-            let rows = (image.height as u32 / fh).max(1);
-            sheets.insert(
-                def.id.clone(),
-                SheetTex {
-                    texture: texture(&image),
-                    image,
-                    frame_w: fw as f32,
-                    frame_h: fh as f32,
-                    columns,
-                    count: columns * rows,
-                    scale: def.scale.clamp(1, 4) as f32,
-                },
-            );
+            sheets.insert(def.id.clone(), sheet_tex(project, def, &mut errors));
         }
         let mut materials = HashMap::new();
         let mut material_colors = HashMap::new();
@@ -187,12 +213,42 @@ impl Assets {
         for e in &errors {
             eprintln!("[assets] {e}");
         }
-        static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        let generation = GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let models = model::Models::load(&project.db, &|rel| crate::sys::read(&project.path(rel)));
+        let generation = next_generation();
+        let models = model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel)));
         models.set_atlas_mb(project.config.model_atlas_mb);
         errors.extend(models.errors.iter().cloned());
         Assets { tile_size: ts, sheets, materials, material_colors, material_frames, generation, errors, models }
+    }
+
+    /// Reads one sheet's image again (or for the first time: a picture the editor just wrote),
+    /// leaving everything else as it is.
+    pub fn load_sheet(&mut self, project: &Project, def: &crate::defs::SheetDef) {
+        let mut errors = Vec::new();
+        self.sheets.insert(def.id.clone(), sheet_tex(project, def, &mut errors));
+        for e in &errors {
+            eprintln!("[assets] {e}");
+        }
+        self.errors.extend(errors);
+    }
+
+    /// Reads one ground material's texture again (a picture the editor just wrote), leaving
+    /// everything else as it is; whoever draws the ground builds its atlas anew.
+    pub fn load_material(&mut self, project: &Project, def: &crate::ground::MaterialDef) {
+        let mut errors = Vec::new();
+        if def.texture.is_empty() {
+            self.materials.remove(&def.id);
+        } else {
+            let image = load_image(project, &def.texture, &mut errors);
+            let (fw, fh) = def.frame_size(image.width as u32, image.height as u32);
+            self.material_colors.insert(def.id.clone(), average_color(&image, Rect::new(0.0, 0.0, fw.max(1) as f32, fh.max(1) as f32)));
+            self.material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
+            self.materials.insert(def.id.clone(), image);
+        }
+        self.generation = next_generation();
+        for e in &errors {
+            eprintln!("[assets] {e}");
+        }
+        self.errors.extend(errors);
     }
 
     /// The picture sprite `sp` shows and its size in world pixels (buildings' textures).
@@ -255,6 +311,74 @@ impl Assets {
         true
     }
 
+    /// Draws a character using furniture as the game does: `pose` with the feet at `pos` facing
+    /// `facing` (a model with a *sit* / *sleep* clip plays it; else the standing pose cut off at
+    /// the knees, or laid down with the head towards `facing`), then what the furniture draws
+    /// over its user (`cover` at the prop's feet). `now` = the clock (seconds) for clips.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_on_furniture(&self, db: &crate::defs::Database, a: &crate::defs::Appearance, (pose, pos, facing): (crate::defs::Pose, Vec2, crate::entity::Facing), (cover, prop_feet): (&SpriteRef, Vec2), now: f32, tint: Color) -> bool {
+        use crate::defs::Pose;
+        use crate::entity::Facing;
+        use character::Anim;
+        let a = self.models.look_of(a);
+        let (fw, fh) = self.models.frame_size(&a.model).unwrap_or((32.0, 48.0));
+        let size = db.body_size(&a.model) * a.scale();
+        let k = self.tile_size / 32.0;
+        let gear = model::Gear::default();
+        let cell = |f: Facing, anim: Anim| {
+            let (name, time, once) = self.models.clip_req(db, &a, &gear, anim, now);
+            self.models.pose(db, &model::PoseReq { look: &a, gear: &gear, anim: &name, time, once, facing: f, turn: 0, bust: false })
+        };
+        let mut drawn = false;
+        match pose {
+            // Models with a sitting or sleeping clip play it where they are; others crop or lay
+            // down their standing pose.
+            Pose::Sit if self.models.has_anim(&a.model, "sit") => {
+                if let Some(c) = cell(facing, Anim::Extra("sit", 0)) {
+                    self.models.draw(&c, pos, size, tint);
+                    drawn = true;
+                }
+            }
+            Pose::Lie if self.models.has_anim(&a.model, "sleep") => {
+                if let Some(c) = cell(facing, Anim::Extra("sleep", 0)) {
+                    self.models.draw(&c, pos, size, tint);
+                    drawn = true;
+                }
+            }
+            Pose::Sit => {
+                let part = Rect::new(0.0, 0.0, 1.0, 0.8);
+                let drop = 6.0 * k;
+                let dest = Rect::new(pos.x - fw / 2.0, pos.y - fh + drop, fw, fh * part.h);
+                if let Some(c) = cell(facing, Anim::Idle(0)) {
+                    self.models.draw_part(&c, part, dest, tint);
+                    drawn = true;
+                }
+            }
+            Pose::Lie => {
+                // `pos` is where the feet are; the head lies towards `facing`, a direction in the
+                // world: drawn (with the unturned upright camera) the way the screen shows it, along
+                // the bed. (Up taken as the screen's up drew the user upright: standing.)
+                let (head, angle) = lie_direction(facing);
+                if let Some(c) = cell(Facing::Down, Anim::Idle(0)) {
+                    // (On the mattress, not on the floor under it: a little above the feet's spot.)
+                    let lift = vec2(0.0, MATTRESS * k);
+                    self.models.draw_rotated(&c, pos + head * fh / 2.0 - lift, angle, size, WHITE);
+                    drawn = true;
+                }
+            }
+            Pose::Stand => {
+                if let Some(c) = cell(facing, Anim::Walk(0)) {
+                    self.models.draw(&c, pos, size, tint);
+                    drawn = true;
+                }
+            }
+        }
+        if !cover.sheet.is_empty() {
+            self.draw_sprite(cover, 0, prop_feet, WHITE);
+        }
+        drawn
+    }
+
     /// [`Assets::draw_sprite`] mirrored left to right when `flip` (decorations).
     pub fn draw_sprite_flipped(&self, sprite: &SpriteRef, feet: Vec2, tint: Color, flip: bool) -> bool {
         let Some(s) = self.sheets.get(&sprite.sheet) else { return false };
@@ -266,30 +390,29 @@ impl Assets {
         true
     }
 
-    /// Draws prop `p` in state `state` facing `facing` (props that turn: a 3D model or pictures
-    /// from four sides) standing at `feet` (the hitbox's bottom middle), mirrored when `flip`;
-    /// `frame` frames further into its sheet (pictures). A model stands on the middle of its
-    /// hitbox: `iso` (drawn through an upright camera at `feet`) puts that ground offset where
-    /// the isometric view shows it. False when nothing could be drawn (a model not rendered yet,
-    /// a missing sheet).
+    /// Draws prop `p` in state `state` facing `facing` (props that turn: a 3D model) standing at
+    /// `feet` (the hitbox's bottom middle), mirrored when `flip`; `frame` frames further into its
+    /// sheet (pictures). A model stands on the middle of its hitbox: drawn through an upright
+    /// camera at `feet`, that ground offset goes where the isometric view shows it. False when
+    /// nothing could be drawn (a model not rendered yet, a missing sheet).
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_prop(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, frame: u32, feet: Vec2, flip: bool, tint: Color, time: f64, iso: bool) -> bool {
+    pub fn draw_prop(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
         let model = p.model_at(state);
         if !model.is_empty() && self.models.has(&model) {
             let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
             let gear = model::Gear::default();
             let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing, turn: 0, bust: false };
-            let Some(cell) = self.models.pose(db, &self.sheets, &req) else { return false };
+            let Some(cell) = self.models.pose(db, &req) else { return false };
             let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
-            let at = feet + if iso { iso::lay(off) } else { off };
-            self.models.draw_flipped(&cell, at, 1.0, tint, flip);
+            self.models.draw_flipped(&cell, feet + iso::lay(off), 1.0, tint, flip);
             return true;
         }
-        let sp = p.picture_facing(state, facing, time);
+        let sp = p.state_look(state).0;
+        let feet = Vec2::from(p.picture_feet(feet.into(), flip));
         if frame == 0 {
-            self.draw_sprite_flipped(&sp, feet, tint, flip)
+            self.draw_sprite_flipped(sp, feet, tint, flip)
         } else {
-            self.draw_sprite_flipped(&SpriteRef { frame: sp.frame + frame, ..sp.into_owned() }, feet, tint, flip)
+            self.draw_sprite_flipped(&SpriteRef { frame: sp.frame + frame, ..sp.clone() }, feet, tint, flip)
         }
     }
 
@@ -307,17 +430,16 @@ impl Assets {
         iso::contact_shadow(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h), alpha * CONTACT_SHADOW);
     }
 
-    /// Draws the ground shadow of prop `p` (state `state`, facing `facing`) standing at `feet`,
+    /// Draws the ground shadow of prop `p` (state `state`) standing at `feet`,
     /// when it is drawn as a picture (models and blocks have their own; flat ones and those
     /// without [`crate::defs::PropDef::shadow`] cast none): its picture sheared along the sun
     /// like a 3D prop's shadow, dark and half clear. In the coordinates of its upright drawing
     /// (the caller sets that camera); before the things standing there are drawn.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_prop_shadow(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, time: f64, alpha: f32) {
+    pub fn draw_prop_shadow(&self, p: &crate::defs::PropDef, state: usize, feet: Vec2, flip: bool, alpha: f32) {
         if !p.shadow || p.flat || p.block > 0.0 || p.building.is_some() || (!p.model_at(state).is_empty() && self.models.has(&p.model_at(state))) {
             return;
         }
-        let sp = p.picture_facing(state, facing, time);
+        let sp = p.state_look(state).0;
         let Some(s) = self.sheets.get(&sp.sheet) else { return };
         let (cw, ch) = sp.cells();
         let src = inset(s.region(sp.frame, cw, ch));
@@ -330,7 +452,7 @@ impl Assets {
         // of its width, so the shadow starts there, under it (else it lies in front, the thing
         // seeming to float above it).
         let (w, h) = (size.x, size.y);
-        let feet = feet - vec2(0.0, (w * 0.25).min(h * 0.35));
+        let feet = Vec2::from(p.picture_feet(feet.into(), flip)) - vec2(0.0, (w * 0.25).min(h * 0.35));
         let top = feet + vec2(model::SHADOW_SHEAR.x * h, model::SHADOW_SHEAR.y * h);
         let c = Color::new(0.0, 0.0, 0.0, alpha * PICTURE_SHADOW);
         let v = |pos: Vec2, u: f32, vv: f32| Vertex::new(pos.x, pos.y, 0.0, u, vv, c);
@@ -349,7 +471,7 @@ impl Assets {
     pub fn draw_prop_block(&self, v: &iso::View, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, height: f32, tint: Color) {
         let [w, h] = p.hitbox_facing(facing);
         let r = Rect::new(feet.x - w / 2.0, feet.y - h, w, h);
-        let sp = p.picture_facing(state, facing, 0.0);
+        let sp = p.state_look(state).0;
         let tex = self.sheets.get(&sp.sheet).map(|s| {
             let (cw, ch) = sp.cells();
             (&s.texture, inset(s.region(sp.frame, cw, ch)))
@@ -358,11 +480,11 @@ impl Assets {
     }
 
     /// Where prop `p` (state `state`, facing `facing`) standing at `feet` is drawn, in the
-    /// coordinates of its upright drawing (a picture: its frame above the feet; a model in the
-    /// isometric view: the box its footprint and height take on the screen): for clicking on it.
-    pub fn prop_rect(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, ts: f32, iso: bool) -> Rect {
+    /// coordinates of its upright drawing (a picture: its frame above the feet; a model: the box
+    /// its footprint and height take on the screen in the isometric view): for clicking on it.
+    pub fn prop_rect(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, ts: f32) -> Rect {
         let model = p.model_at(state);
-        if iso && !model.is_empty() && self.models.has(&model) {
+        if !model.is_empty() && self.models.has(&model) {
             let [w, h] = p.hitbox_facing(facing);
             let height = self.models.def(&model).map_or(ts, |d| d.height);
             let c = feet + iso::lay(vec2(0.0, -h / 2.0));
@@ -370,21 +492,9 @@ impl Assets {
             let above = height * 30f32.to_radians().cos() + below;
             return Rect::new(c.x - half, c.y - above, 2.0 * half, above + below);
         }
-        let size = self.sprite_size(&p.picture_facing(state, facing, 0.0), ts);
+        let size = self.sprite_size(p.state_look(state).0, ts);
+        let feet = Vec2::from(p.picture_feet(feet.into(), false));
         Rect::new(feet.x - size.x / 2.0, feet.y - size.y, size.x, size.y)
-    }
-
-    /// Draws something held in a hand (`l`: its sprite, its grip point put at `at`, turned by its
-    /// rotation, mirrored top to bottom first when `flip`); `scale` times its world size.
-    pub fn draw_held_sprite(&self, l: &crate::hands::HeldLayer, at: Vec2, scale: f32, tint: Color) -> bool {
-        let Some(s) = self.sheets.get(&l.sprite.sheet) else { return false };
-        let (w, h) = l.sprite.cells();
-        let src = s.region(l.sprite.frame, w, h);
-        let size = s.world_of(src) * scale;
-        let pos = at - vec2(l.grip[0] * size.x, l.grip[1] * size.y);
-        let params = DrawTextureParams { source: Some(inset(src)), dest_size: Some(size), rotation: l.rotation.to_radians(), pivot: Some(at), flip_y: l.flip, ..Default::default() };
-        draw_texture_ex(&s.texture, pos.x, pos.y, tint, params);
-        true
     }
 
     /// World size of a sprite (one frame if the sheet is unknown: `fallback`).
@@ -440,6 +550,12 @@ impl Assets {
         );
         true
     }
+}
+
+/// A number no loaded set of art had yet ([`Assets::generation`]).
+fn next_generation() -> u64 {
+    static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Draws `src` of a sheet's texture at its world size, bottom-center at `feet` (pixel-snapped).
@@ -645,9 +761,35 @@ pub fn wrap_text(text: &str, font_size: u16, max_w: f32) -> Vec<String> {
     crate::runtime::text::wrap(text, font_size as f32, max_w)
 }
 
+/// How high (world pixels at 32 px tiles) someone lying in a bed is drawn above the floor.
+const MATTRESS: f32 = 10.0;
+
+/// Someone lying with the head towards `facing` (the world's direction), as the unturned upright
+/// camera draws them: the head's direction on the screen (normalized) and the turn of a standing
+/// pose that puts its head there (radians, clockwise).
+pub fn lie_direction(facing: crate::entity::Facing) -> (Vec2, f32) {
+    let (dx, dy) = facing.dir();
+    let head = iso::world_dir_to_screen(vec2(dx, dy));
+    // (Turning by a, the pose's up (0, −1) goes to (sin a, −cos a).)
+    (head, head.x.atan2(-head.y))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lying_follows_the_bed_in_every_facing() {
+        use crate::entity::Facing;
+        for f in [Facing::Up, Facing::Down, Facing::Left, Facing::Right] {
+            let (head, angle) = lie_direction(f);
+            // Never upright (a bed facing up drew its user standing): at least 45° from it.
+            assert!(angle.abs() > std::f32::consts::FRAC_PI_4 && angle.abs() < 3.0 * std::f32::consts::FRAC_PI_4, "{f:?}: {angle}");
+            let (dx, dy) = f.dir();
+            assert!((head - iso::project(vec2(dx, dy)).normalize()).length() < 1e-5, "{f:?}");
+            assert!((vec2(angle.sin(), -angle.cos()) - head).length() < 1e-5, "{f:?}");
+        }
+    }
 
     #[test]
     fn inset_keeps_samples_inside_the_frame() {

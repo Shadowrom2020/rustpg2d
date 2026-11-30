@@ -1,6 +1,6 @@
 //! Drawing 3D character models as 2D images. A pose (model, colours, gear, animation frame,
 //! facing) is rendered once off screen: the skinned model softly lit (a warm sun from the
-//! north-west over a cool sky, like the pre-rendered props), the held items and a carried prop as pictures at its hands, from an orthographic
+//! north-west over a cool sky, like the pre-rendered props), the held items' models at its hands and a carried prop's model in front, from an orthographic
 //! camera looking down 30° (portraits 20°), at the figures' pixel density (2 image pixels per world pixel); then a
 //! dark outline is added while it is copied into an atlas page. The world draws that image like a
 //! sprite, so depth sorting, lights, tints and the UI work as for any picture. Pages fill lazily;
@@ -10,12 +10,12 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
-use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation};
-use macroquad::prelude::*;
+use gfx::material::{BlendFactor, BlendState, BlendValue, Equation};
+use gfx::prelude::*;
 
 use crate::defs::{Appearance, ClipMap, Database, HoldStyle, ModelDef, DEFAULT_HIT};
 use crate::entity::Facing;
-use crate::hands::{Grip, Hand, HeldLayer};
+use crate::hands::{Hand, InHand};
 use crate::model::{hold_rotation, Model};
 
 /// Image pixels per world pixel of rendered characters (as the 2x figures).
@@ -41,8 +41,10 @@ pub const ATLAS_MB: std::ops::RangeInclusive<u32> = 8..=128;
 pub fn atlas_pages(mb: u32) -> usize {
     (mb.clamp(*ATLAS_MB.start(), *ATLAS_MB.end()) / PAGE_MB) as usize
 }
-/// Draw-call capacity the game and editor windows ask for: a model is one draw (up to about
-/// 32k vertices and 30k triangles; generated models are kept near 5k triangles).
+/// The largest model the checks accept for one draw (up to about 32k vertices and 30k triangles;
+/// generated models are kept near 5k triangles): a bigger one is reported ([`oversize`]). (The
+/// draw-call capacity macroquad's windows were asked for until 0.35; `gfx` takes a mesh of up to
+/// 65535 vertices in one draw.)
 pub const DRAW_VERTICES: usize = 32_768;
 pub const DRAW_INDICES: usize = 98_304;
 /// New poses rendered per frame at most (the rest wait a frame, drawn from a nearby pose).
@@ -220,6 +222,9 @@ pub struct Cell {
     /// The head bone (the base of the head) in the cell, for portraits.
     pub head: Option<Vec2>,
     pub tips: Vec<(String, Vec2)>,
+    /// The part of the cell the figure covers with what it wears and holds (cell pixels): a
+    /// person stands in the middle of a roomy frame, a cow fills hers. Thumbnails show this part.
+    pub drawn: Rect,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -243,7 +248,33 @@ struct HandBone {
     thumb: Vec3,
 }
 
+/// A loaded model: what was read from its files and worked out once ([`Core`], shared with the
+/// other owners of the same model in this process, see [`super::shared`]) and this owner's
+/// textures and binds made from it.
 struct Loaded {
+    core: std::sync::Arc<Core>,
+    textures: RefCell<HashMap<u64, Texture2D>>,
+    /// A piece's joints as nodes of the bodies it was worn on (by body id; [`Model::bind_to`]).
+    binds: RefCell<HashMap<String, std::rc::Rc<Vec<Option<usize>>>>>,
+}
+
+impl std::ops::Deref for Loaded {
+    type Target = Core;
+    fn deref(&self) -> &Core {
+        &self.core
+    }
+}
+
+/// (Changed by the editor only, its model workshop: a shared core is copied first.)
+impl std::ops::DerefMut for Loaded {
+    fn deref_mut(&mut self) -> &mut Core {
+        std::sync::Arc::make_mut(&mut self.core)
+    }
+}
+
+/// What a model is once its files are read: the same for every owner.
+#[derive(Clone)]
+struct Core {
     def: ModelDef,
     model: Model,
     texture: Option<Image>,
@@ -260,12 +291,9 @@ struct Loaded {
     height: f32,
     ppu: f32,
     target_y: f32,
-    textures: RefCell<HashMap<u64, Texture2D>>,
     /// Rig templates: the unfitted model, the template and the template's clip map (refitting
     /// when the fit is edited).
     fitted: Option<Box<Fitted>>,
-    /// A piece's joints as nodes of the bodies it was worn on (by body id; [`Model::bind_to`]).
-    binds: RefCell<HashMap<String, std::rc::Rc<Vec<Option<usize>>>>>,
     /// Longer from nose to tail than it is wide ([`long_body`]): a still picture shows its side.
     long: bool,
     /// A still model standing on the ground: where it stands (model units, x east / z south
@@ -384,6 +412,7 @@ fn hip_bone(model: &Model, rest: &[Mat4]) -> Option<HipBone> {
     Some(HipBone { node, at: inv.transform_point3(point), down: dir(-Vec3::Y), fwd: dir(Vec3::Z), out: dir(Vec3::X) })
 }
 
+#[derive(Clone)]
 struct Fitted {
     base: Model,
     template: Model,
@@ -471,46 +500,50 @@ pub struct Models {
     pub warnings: Vec<String>,
 }
 
-const VERTEX: &str = r#"#version 100
-attribute vec3 position;
-attribute vec2 texcoord;
-attribute vec4 color0;
-attribute vec4 normal;
-varying lowp vec2 uv;
-varying lowp vec4 color;
-varying mediump vec3 n;
-uniform mat4 Model;
-uniform mat4 Projection;
-void main() {
-    gl_Position = Projection * Model * vec4(position, 1.0);
-    uv = texcoord;
-    color = color0 / 255.0;
-    n = normal.xyz;
+/// The vertex half of the model shaders (WGSL): the normal travels to the fragment shader.
+const VERTEX: &str = r#"
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+    @location(2) n: vec3<f32>,
+};
+
+@vertex
+fn vs_main(v: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+    out.position = u.Projection * u.Model * vec4<f32>(v.position, 1.0);
+    out.uv = v.texcoord;
+    out.color = v.color0;
+    out.n = v.normal.xyz;
+    return out;
 }
 "#;
 
-const FRAGMENT: &str = r#"#version 100
-precision mediump float;
-varying lowp vec2 uv;
-varying lowp vec4 color;
-varying mediump vec3 n;
-uniform sampler2D Texture;
-uniform vec3 LightDir;
-uniform float Shade;
-void main() {
-    vec4 c = texture2D(Texture, uv) * color;
-    if (c.a < 0.5) discard;
-    float d = dot(normalize(n), LightDir);
+const FRAGMENT: &str = r#"
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let c = textureSample(Texture, TextureSampler, in.uv) * in.color;
+    if (c.a < 0.5) {
+        discard;
+    }
+    let d = dot(normalize(in.n), u.LightDir);
     // Soft light like the pre-rendered props': a warm sun from the north-west over a cool sky.
-    float sun = smoothstep(-0.3, 0.85, d);
-    vec3 light = mix(vec3(0.58, 0.62, 0.72), vec3(1.06, 1.02, 0.93), sun);
-    gl_FragColor = vec4(c.rgb * mix(vec3(1.0), light, Shade), 1.0);
+    let sun = smoothstep(-0.3, 0.85, d);
+    let light = mix(vec3<f32>(0.58, 0.62, 0.72), vec3<f32>(1.06, 1.02, 0.93), sun);
+    return vec4<f32>(c.rgb * light, 1.0);
 }
 "#;
 
 impl Models {
     /// Loads the models of `db` (files through `read`, relative to the project).
     pub fn load(db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> Models {
+        Models::load_shared(db, read, &|_| None)
+    }
+
+    /// [`Models::load`], taking a model already loaded in this process when its definition and
+    /// files are the same (`stamp`: a file's [`super::shared::stamp`]; None for one never shares).
+    pub fn load_shared(db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> Models {
         let mut m = Models::default();
         // Characters without a model are drawn as the mannequin: the project's, else the engine's.
         if db.model(MANNEQUIN).is_none() {
@@ -521,7 +554,7 @@ impl Models {
                     _ => MANNEQUIN_CLIPS.to_vec(),
                 })
             };
-            match load_one(&def, db, &builtin) {
+            match load_one(&def, db, &builtin, &|_| Some((0, 0, 0, 0))) {
                 Ok(l) => {
                     m.loaded.insert(MANNEQUIN.into(), l);
                 }
@@ -529,7 +562,7 @@ impl Models {
             }
         }
         for def in &db.models {
-            match load_one(def, db, read) {
+            match load_one(def, db, read, stamp) {
                 Ok(l) => {
                     if let Some(w) = oversize(&def.id, &l.model) {
                         eprintln!("[models] {w}");
@@ -608,6 +641,12 @@ impl Models {
         }
     }
 
+    /// Whether model `id` is the very same loaded model here and in `other`: read once and shared
+    /// ([`super::shared`]).
+    pub fn shares(&self, other: &Models, id: &str) -> bool {
+        matches!((self.loaded.get(id), other.loaded.get(id)), (Some(a), Some(b)) if std::sync::Arc::ptr_eq(&a.core, &b.core))
+    }
+
     /// Sets the pose atlas's size in MB (`ProjectConfig::model_atlas_mb`); when it has more pages
     /// already, every pose renders again.
     pub fn set_atlas_mb(&self, mb: u32) {
@@ -671,7 +710,6 @@ impl Models {
         clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
         gl_use_material(&mat);
         mat.set_uniform("LightDir", vec3(-0.45, 0.75, 0.55).normalize());
-        mat.set_uniform("Shade", 1.0f32);
         draw_mesh(&Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) });
         gl_use_default_material();
         let mut cam2 = Camera2D::from_display_rect(Rect::new(0.0, 0.0, size as f32, size as f32));
@@ -708,24 +746,16 @@ impl Models {
         self.loaded.contains_key(id)
     }
 
-    /// What a look is drawn as: its model, else the model named like its (old) figure, else the
-    /// mannequin.
+    /// What a look is drawn as: its model, else the mannequin.
     pub fn look_of(&self, a: &Appearance) -> Appearance {
-        let model = if self.has(&a.model) {
-            a.model.clone()
-        } else if !a.body.is_empty() && self.has(&a.body) {
-            a.body.clone()
-        } else {
-            MANNEQUIN.to_string()
-        };
+        let model = if self.has(&a.model) { a.model.clone() } else { MANNEQUIN.to_string() };
         Appearance { model, ..a.clone() }
     }
 
     /// The facing a still picture of a look shows best (thumbnails, cards): the side of a model
     /// that is long from nose to tail (a wolf, a horse, a shark), else the front.
     pub fn portrait_facing(&self, a: &Appearance) -> Facing {
-        let id = if self.has(&a.model) { &a.model } else { &a.body };
-        if self.loaded.get(id).is_some_and(|l| l.long) {
+        if self.loaded.get(&a.model).is_some_and(|l| l.long) {
             Facing::Left
         } else {
             Facing::Down
@@ -765,16 +795,16 @@ impl Models {
     }
 
     /// The rendered pose (rendering it now when needed and the frame's budget allows).
-    pub fn pose(&self, db: &Database, sheets: &HashMap<String, super::SheetTex>, req: &PoseReq) -> Option<Cell> {
-        self.pose_with(db, sheets, req, true)
+    pub fn pose(&self, db: &Database, req: &PoseReq) -> Option<Cell> {
+        self.pose_with(db, req, true)
     }
 
     /// The head and shoulders of a look as an image ([`BUST`] pixels square, rendered now
     /// whatever the frame's budget; read back from the GPU, so call it once, e.g. when exporting).
-    pub fn bust_image(&self, db: &Database, sheets: &HashMap<String, super::SheetTex>, look: &Appearance) -> Option<Image> {
+    pub fn bust_image(&self, db: &Database, look: &Appearance) -> Option<Image> {
         let look = self.look_of(look);
         let req = PoseReq { look: &look, gear: &Gear::default(), anim: "idle", time: 0.0, once: true, facing: Facing::Down, turn: 0, bust: true };
-        let cell = self.pose_with(db, sheets, &req, false)?;
+        let cell = self.pose_with(db, &req, false)?;
         let c = self.cache.borrow();
         let page = c.pages.get(cell.page)?;
         let all = page.rt.texture.get_texture_data();
@@ -793,7 +823,7 @@ impl Models {
     /// it per facing, on `ground` (image pixels, [`PX`] per world pixel; cells of `cell` pixels
     /// with the feet at the same place in each: the middle, three quarters down). Rendered now, whatever the frame's budget.
     #[allow(clippy::too_many_arguments)]
-    pub fn sheet(&self, db: &Database, sheets: &HashMap<String, super::SheetTex>, look: &Appearance, gear: &Gear, anims: &[String], facings: &[Facing], moments: usize, ground: Color) -> Option<(Image, (u32, u32))> {
+    pub fn sheet(&self, db: &Database, look: &Appearance, gear: &Gear, anims: &[String], facings: &[Facing], moments: usize, ground: Color) -> Option<(Image, (u32, u32))> {
         let look = self.look_of(look);
         let (fw, fh) = self.loaded.get(&look.model)?.frame;
         // Room for swings and for what the figure holds.
@@ -808,7 +838,7 @@ impl Models {
             for (fi, facing) in facings.iter().enumerate() {
                 for m in 0..moments {
                     let req = PoseReq { look: &look, gear, anim, time: (m as f32 + 0.5) / moments as f32, once: true, facing: *facing, turn: 0, bust: false };
-                    let Some(cell) = self.pose_with(db, sheets, &req, false) else { continue };
+                    let Some(cell) = self.pose_with(db, &req, false) else { continue };
                     // (Read at once: a later pose may reuse the page.)
                     let c = self.cache.borrow();
                     let Some(page) = c.pages.get(cell.page) else { continue };
@@ -909,13 +939,14 @@ impl Models {
     }
 
     /// [`Self::pose`], within the frame's render budget or (`budget` false) rendering now.
-    fn pose_with(&self, db: &Database, sheets: &HashMap<String, super::SheetTex>, req: &PoseReq, budget: bool) -> Option<Cell> {
+    fn pose_with(&self, db: &Database, req: &PoseReq, budget: bool) -> Option<Cell> {
         let l = self.loaded.get(&req.look.model)?;
         // Busts use the rest pose: the head straight, facing the front.
         let (clip_name, frame, time) = if req.bust { (None, 0, 0.0) } else { clip_frame(l, req) };
         let anim = if req.bust { "@bust" } else { req.anim };
         let part_ids = parts_of(db, &req.look.model, req.look, req.gear);
         let parts: Vec<&Loaded> = part_ids.iter().filter_map(|id| self.loaded.get(id)).collect();
+        let carried = crate::hands::carried_model(db, &req.gear.carrying).and_then(|id| self.loaded.get(&id));
         let key = PoseKey { model: req.look.model.clone(), colors: hash(&req.look.colors), gear: hash(req.gear), parts: hash(&part_ids), anim: anim.to_string(), frame, facing: req.facing as u8, turn: if req.bust { 0 } else { req.turn } };
         let mut c = self.cache.borrow_mut();
         if let Some(cell) = c.poses.get(&key).cloned() {
@@ -932,7 +963,7 @@ impl Models {
         }
         c.renders += 1;
         c.renders_total += 1;
-        let cell = render(&mut c, l, &parts, &self.items, db, sheets, req, clip_name.as_deref(), time);
+        let cell = render(&mut c, l, &parts, carried, &self.items, db, req, clip_name.as_deref(), time);
         c.poses.insert(key, cell.clone());
         Some(cell)
     }
@@ -1213,7 +1244,30 @@ pub fn oversize(id: &str, model: &Model) -> Option<String> {
     })
 }
 
-fn load_one(def: &ModelDef, db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> anyhow::Result<Loaded> {
+/// What a shared model was made from: its definition, its rig template's, its files' stamps.
+type CoreKey = (ModelDef, Option<ModelDef>, Vec<super::shared::Stamp>);
+
+/// Models loaded in this process (the editor's and its play-test's), see [`super::shared`].
+static SHARED: super::shared::Cache<CoreKey, Core> = super::shared::Cache::new();
+
+/// Model `def` loaded, or taken from another owner in this process when it is loaded from the
+/// same definition and files (`stamp`).
+fn load_one(def: &ModelDef, db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> anyhow::Result<Loaded> {
+    let template = def.rig.as_ref().and_then(|r| db.model(&r.template)).filter(|t| t.id != def.id);
+    let files = |d: &'_ ModelDef| std::iter::once(d.file.clone()).chain(d.clip_files.iter().cloned()).chain(d.shared_clips.iter().cloned()).collect::<Vec<_>>();
+    let stamps: Option<Vec<_>> = files(def).iter().chain(template.map(files).unwrap_or_default().iter()).map(|f| stamp(f)).collect();
+    let Some(stamps) = stamps else { return read_one(def, db, read) };
+    let key = (def.clone(), template.cloned(), stamps);
+    if let Some(core) = SHARED.get(&def.id, &key) {
+        return Ok(Loaded::of(core));
+    }
+    let l = read_one(def, db, read)?;
+    SHARED.put(&def.id, key, &l.core);
+    Ok(l)
+}
+
+/// Model `def` read from its files.
+fn read_one(def: &ModelDef, db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> anyhow::Result<Loaded> {
     use anyhow::Context;
     let load = |def: &ModelDef| -> anyhow::Result<Model> {
         let bytes = read(&def.file).with_context(|| format!("reading {}", def.file))?;
@@ -1271,7 +1325,13 @@ fn loaded(def: &ModelDef, _db: &Database, model: Model, fitted: Option<Box<Fitte
         .then(|| model.bounds())
         .filter(|(lo, _)| lo.y < height * 0.1)
         .map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
-    Loaded { def: effective(def, fitted.as_deref()), model, texture, align, hands, back, hip, frame, height, ppu, target_y, textures: RefCell::new(HashMap::new()), fitted, binds: RefCell::new(HashMap::new()), long, ground }
+    Loaded::of(std::sync::Arc::new(Core { def: effective(def, fitted.as_deref()), model, texture, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground }))
+}
+
+impl Loaded {
+    fn of(core: std::sync::Arc<Core>) -> Loaded {
+        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()) }
+    }
 }
 
 /// The standing figure's height in model units: [`ModelDef::stand`] when the file is only a
@@ -1364,7 +1424,7 @@ fn neighbours<'a>(db: &'a Database, changed: Option<&'a crate::defs::PropDef>) -
 fn depth_material(c: &mut Cache) -> Material {
     if c.depth_material.is_none() {
         let pipeline = PipelineParams { depth_write: true, depth_test: Comparison::LessOrEqual, color_write: (false, false, false, false), ..Default::default() };
-        let m = load_material(ShaderSource::Glsl { vertex: VERTEX, fragment: FRAGMENT_DEPTH }, MaterialParams { pipeline_params: pipeline, uniforms: vec![], textures: vec![] }).expect("depth shader");
+        let m = load_material(ShaderSource::Wgsl { source: &format!("{VERTEX}{FRAGMENT_DEPTH}") }, MaterialParams { pipeline_params: pipeline, uniforms: vec![], textures: vec![] }).expect("depth shader");
         c.depth_material = Some(m);
     }
     c.depth_material.clone().unwrap()
@@ -1394,24 +1454,23 @@ fn draw_occluder(c: &mut Cache, model: &Model, turn: Mat4) {
 fn shadow_material(c: &mut Cache) -> Material {
     if c.shadow_material.is_none() {
         let pipeline = PipelineParams { depth_write: false, depth_test: Comparison::LessOrEqual, ..Default::default() };
-        let m = load_material(ShaderSource::Glsl { vertex: VERTEX, fragment: FRAGMENT_SHADOW }, MaterialParams { pipeline_params: pipeline, uniforms: vec![], textures: vec![] }).expect("shadow shader");
+        let m = load_material(ShaderSource::Wgsl { source: &format!("{VERTEX}{FRAGMENT_SHADOW}") }, MaterialParams { pipeline_params: pipeline, uniforms: vec![], textures: vec![] }).expect("shadow shader");
         c.shadow_material = Some(m);
     }
     c.shadow_material.clone().unwrap()
 }
 
-const FRAGMENT_SHADOW: &str = r#"#version 100
-precision mediump float;
-varying lowp vec4 color;
-void main() {
-    gl_FragColor = color;
+const FRAGMENT_SHADOW: &str = r#"
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    return in.color;
 }
 "#;
 
-const FRAGMENT_DEPTH: &str = r#"#version 100
-precision mediump float;
-void main() {
-    gl_FragColor = vec4(0.0);
+const FRAGMENT_DEPTH: &str = r#"
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(0.0);
 }
 "#;
 
@@ -1424,8 +1483,8 @@ fn material(c: &mut Cache) -> Material {
             ..Default::default()
         };
         let m = load_material(
-            ShaderSource::Glsl { vertex: VERTEX, fragment: FRAGMENT },
-            MaterialParams { pipeline_params: pipeline, uniforms: vec![UniformDesc::new("LightDir", UniformType::Float3), UniformDesc::new("Shade", UniformType::Float1)], textures: vec![] },
+            ShaderSource::Wgsl { source: &format!("{VERTEX}{FRAGMENT}") },
+            MaterialParams { pipeline_params: pipeline, uniforms: vec![UniformDesc::new("LightDir", UniformType::Float3)], textures: vec![] },
         )
         .expect("model shader");
         c.material = Some(m);
@@ -1546,9 +1605,10 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     Some(t)
 }
 
-/// Renders one pose into the atlas.
+/// Renders one pose into the atlas. `carried`: the model of the prop the figure carries
+/// ([`crate::hands::carried_model`]).
 #[allow(clippy::too_many_arguments)]
-fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, ItemMesh>, db: &Database, sheets: &HashMap<String, super::SheetTex>, req: &PoseReq, clip: Option<&str>, time: f32) -> Cell {
+fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &HashMap<String, ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Cell {
     let (w, h) = if req.bust { (BUST, BUST) } else { l.frame };
     let clip_ref = clip.and_then(|n| l.model.clip(n));
     let world = l.model.pose(clip_ref, time);
@@ -1641,19 +1701,11 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, 
         Some((turn.transform_point3(grip), turn.transform_vector3(axis), turn.transform_vector3(along)))
     };
     let hands3 = [hand(&l.hands[0]), hand(&l.hands[1])];
-    let grip2 = |h: Option<(Vec3, Vec3, Vec3)>| {
-        h.map(|(p, a, _)| {
-            let s = to_px0(p);
-            let d = to_px0(p + a * 0.1) - s;
-            Grip { x: s.x, y: s.y, angle: d.y.atan2(d.x).to_degrees(), scale: 1.0, front: true }
-        })
-    };
-    let (gr, gl) = (grip2(hands3[0]), grip2(hands3[1]));
     let eq = req.gear.equipment();
-    let layers = if req.bust { Vec::new() } else { crate::hands::held_with(db, (gr, gl), &eq, &req.gear.carrying, None, req.facing) };
-    // Held items and a carried prop, placed (not drawn yet): item models shaded on the hand,
-    // pictures facing the camera; with their far tips.
-    let mut held: Vec<(Mesh, bool, String, Vec3)> = Vec::new();
+    // (A carried prop is no item: it is put in front of the body below.)
+    let layers: Vec<InHand> = if req.bust { Vec::new() } else { crate::hands::in_hands(db, &eq, &req.gear.carrying, None).into_iter().filter(|h| !h.carried).collect() };
+    // Held items, placed (not drawn yet): their models shaded on the hand; with their far tips.
+    let mut held: Vec<(Mesh, String, Vec3)> = Vec::new();
     // Out of combat a one-handed weapon hangs at the left hip, not in the hand.
     let hip = l.hip.zip(sheathed(db, req.gear, req.anim)).and_then(|(hb, id)| db.item(id)?.model.as_ref().and_then(|m| items.get(&m.file).map(|mesh| (hb, id, m, mesh))));
     for layer in &layers {
@@ -1669,8 +1721,9 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, 
                 (a, b) => a.or(b).map(|h| h.0),
             },
         };
-        let Some(mut anchor) = anchor else { continue };
-        // An item with its own 3D model: its mesh on the hand, the handle along the grip axis.
+        let Some(anchor) = anchor else { continue };
+        // The item's own 3D model: its mesh on the hand, the handle along the grip axis (an item
+        // without a model isn't shown).
         let im = db.item(&layer.id).and_then(|d| d.model.as_ref()).and_then(|m| items.get(&m.file).map(|mesh| (m, mesh)));
         if let Some((spec, mesh)) = im {
             let one = match layer.hand {
@@ -1702,17 +1755,7 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, 
                 }
             };
             let (m, far) = placed_item(spec, mesh, anchor, to_axis, to_front, spec.size * PX / l.ppu);
-            held.push((m, true, layer.id.clone(), far));
-            continue;
-        }
-        let mut layer = layer.clone();
-        if layer.id == req.gear.carrying {
-            // A carried prop is held level in front of the chest, not between the hanging hands.
-            anchor += turn.transform_vector3(Vec3::Z) * l.height * 0.14 + Vec3::Y * l.height * 0.08;
-            (layer.rotation, layer.flip) = (0.0, false);
-        }
-        if let Some((mesh, tip)) = held_quad(&layer, anchor, sheets, l.ppu, screen_right, screen_down) {
-            held.push((mesh, false, layer.id.clone(), tip));
+            held.push((m, layer.id.clone(), far));
         }
     }
     if let Some((hb, id, spec, mesh)) = hip {
@@ -1724,7 +1767,7 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, 
         // (Along the thigh: no outward tilt, the leg is narrower below.)
         let axis = (down - fwd * 0.45 - out * 0.05).normalize_or(down);
         let (mesh, far) = placed_item(spec, mesh, anchor, axis, fwd, spec.size * PX / l.ppu);
-        held.push((mesh, true, id.to_string(), far));
+        held.push((mesh, id.to_string(), far));
     }
     // A backpack on the upper back: against the back's skin, its top along the spine, its front
     // facing away from the body.
@@ -1735,10 +1778,24 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, 
         let up = turn.transform_vector3(m.transform_vector3(bb.up)).normalize_or(Vec3::Y);
         let out = turn.transform_vector3(m.transform_vector3(bb.out)).normalize_or(-Vec3::Z);
         let (mesh, far) = placed_item(spec, mesh, anchor, up, out, spec.size * PX / l.ppu);
-        held.push((mesh, true, req.gear.back.clone().unwrap_or_default(), far));
+        held.push((mesh, req.gear.back.clone().unwrap_or_default(), far));
+    }
+    // A carried prop: its own model, at the figure's scale as it stands on the map, upright in
+    // front of the chest between the hands, turned with the figure (the clip's own turn left
+    // out: that one only puts the figure's front where `facing` says).
+    if let Some(p) = carried.filter(|_| !req.bust) {
+        let face = Mat4::from_rotation_y(facing_yaw(req.facing) + extra);
+        let (mesh, middle) = carried_prop(p, l, &vertices, &hands3, face);
+        held.push((mesh, req.gear.carrying.clone(), middle));
     }
     // The frame: the standard one, grown by whatever sticks out of it (a spear, a swung arm),
     // in steps of 8 pixels and at most one and a half figures each way.
+    // What the figure itself covers (without its shadow), in the standard frame's pixels.
+    let (mut flo, mut fhi) = (vec2(f32::MAX, f32::MAX), vec2(f32::MIN, f32::MIN));
+    for p in vertices.iter().map(|v| v.position).chain(pieces.iter().flat_map(|m| m.vertices.iter().map(|v| v.position))).chain(held.iter().flat_map(|(m, ..)| m.vertices.iter().map(|v| v.position))) {
+        let s = to_px0(p);
+        (flo, fhi) = (flo.min(s), fhi.max(s));
+    }
     let (left, right, top, bottom) = if req.bust {
         (0, 0, 0, 0)
     } else {
@@ -1777,14 +1834,12 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, 
     gl_use_material(&mat);
     let light = vec3(-0.45, 0.75, 0.55).normalize();
     mat.set_uniform("LightDir", light);
-    mat.set_uniform("Shade", 1.0f32);
     draw_mesh(&Mesh { vertices, indices: l.model.indices.clone(), texture: texture_for(l, req.look, None) });
     for m in &pieces {
         draw_mesh(m);
     }
     let mut tips = Vec::new();
-    for (mesh, shaded, id, tip) in &held {
-        mat.set_uniform("Shade", if *shaded { 1.0f32 } else { 0.0 });
+    for (mesh, id, tip) in &held {
         draw_mesh(mesh);
         tips.push((id.clone(), to_px(*tip)));
     }
@@ -1834,7 +1889,11 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], items: &HashMap<String, 
     let feet = to_px(Vec3::ZERO) + vec2(1.0, 1.0);
     let head = l.model.node("head").map(|n| to_px(turn.transform_point3(world[n].w_axis.truncate())) + vec2(1.0, 1.0));
     let base = Rect::new(left as f32, top as f32, (w0 + 2) as f32, (h0 + 2) as f32);
-    Cell { page, rect, base, feet, head, tips: tips.into_iter().map(|(id, p)| (id, p + vec2(1.0, 1.0))).collect() }
+    // (With the outline's pixel around it, inside the cell.)
+    let whole = vec2((w + 2) as f32, (h + 2) as f32);
+    let (dlo, dhi) = ((flo + vec2(left as f32, top as f32)).floor().max(Vec2::ZERO), (fhi + vec2(left as f32 + 2.0, top as f32 + 2.0)).ceil().min(whole));
+    let drawn = if dhi.x > dlo.x && dhi.y > dlo.y { Rect::new(dlo.x, dlo.y, dhi.x - dlo.x, dhi.y - dlo.y) } else { Rect::new(0.0, 0.0, whole.x, whole.y) };
+    Cell { page, rect, base, feet, head, tips: tips.into_iter().map(|(id, p)| (id, p + vec2(1.0, 1.0))).collect(), drawn }
 }
 
 /// How far a still model's shadow reaches per unit of height (across the screen, toward the
@@ -1853,6 +1912,48 @@ fn page_camera(rt: &RenderTarget) -> Camera2D {
     cam.zoom.y = -cam.zoom.y;
     cam.render_target = Some(rt.clone());
     cam
+}
+
+/// The longest side of a carried prop, in parts of the figure's height.
+const ARMFUL: f32 = 0.36;
+
+/// A carried prop's model `p` placed in figure `l`'s pose (posed vertices `body`, grip points of
+/// the hands `hands`, the figure's front turn `face`): as large as it stands on the map beside the
+/// figure (at most an [`ARMFUL`]), its middle a little above the hands (its bottom no lower than the knees),
+/// its back against the front of the chest, its front the figure's front. With its middle.
+fn carried_prop(p: &Loaded, l: &Loaded, body: &[Vertex], hands: &[Option<(Vec3, Vec3, Vec3)>; 2], face: Mat4) -> (Mesh, Vec3) {
+    let world = p.model.pose(None, 0.0);
+    let mut points = Vec::new();
+    p.model.skin(&world, &mut points);
+    let (lo, hi) = points.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (q, _)| (lo.min(*q), hi.max(*q)));
+    // Prop units into the figure's: both as large as their definitions draw them on the map, but
+    // no side longer than an armful (a crate as large as the figure would hide it).
+    let longest = (hi - lo).max_element().max(1e-3);
+    let k = (p.ppu / l.ppu).min(ARMFUL * l.height / longest);
+    let (size, mid) = ((hi - lo) * k, (lo + hi) / 2.0);
+    let front = face.transform_vector3(Vec3::Z);
+    // The hands' height (hanging at the sides while walking, a little lower or higher).
+    let hand_y = match (hands[0], hands[1]) {
+        (Some(a), Some(b)) => (a.0.y + b.0.y) / 2.0,
+        (a, b) => a.or(b).map_or(l.height * 0.45, |h| h.0.y),
+    };
+    let y = (hand_y + l.height * 0.06).max(size.y / 2.0 + l.height * 0.15);
+    // The front of the chest: the body's points between the hands and the shoulders (the arms
+    // hang below that band, so a swing doesn't push the prop about).
+    let band = (hand_y + l.height * 0.08)..(l.height * 0.8);
+    let chest = body.iter().filter(|v| band.contains(&v.position.y)).map(|v| v.position.dot(front)).fold(f32::MIN, f32::max);
+    let chest = if chest > f32::MIN { chest } else { l.height * 0.12 };
+    let centre = front * (chest + size.z / 2.0) + Vec3::Y * y;
+    let place = |q: Vec3| centre + face.transform_vector3((q - mid) * k);
+    let vertices = points
+        .iter()
+        .zip(&p.model.vertices)
+        .map(|((q, n), v)| {
+            let n = face.transform_vector3(*n);
+            Vertex { position: place(*q), uv: v.uv, color: [255; 4], normal: vec4(n.x, n.y, n.z, 0.0) }
+        })
+        .collect();
+    (Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, &Appearance::default(), None) }, centre)
 }
 
 /// An item's model as a mesh in the pose: its hold point at `anchor`, its handle along `to_axis`
@@ -1893,29 +1994,6 @@ fn item_front(spec: &crate::defs::ItemModel, mesh: &ItemMesh) -> Vec3 {
     }
 }
 
-/// A held picture as a quad facing the camera at `anchor` (the hold point), turned and mirrored
-/// as `layer` says; with the picture's far tip. `ppu`: frame pixels per model unit.
-fn held_quad(layer: &HeldLayer, anchor: Vec3, sheets: &HashMap<String, super::SheetTex>, ppu: f32, right: Vec3, down: Vec3) -> Option<(Mesh, Vec3)> {
-    let s = sheets.get(&layer.sprite.sheet)?;
-    let (cw, ch) = layer.sprite.cells();
-    let src = s.region(layer.sprite.frame, cw, ch);
-    // Frame pixels: its world size times the layer's scale, at the frame's pixel density.
-    let size = s.world_of(src) * layer.scale * PX;
-    let g = vec2(layer.grip[0] * size.x, layer.grip[1] * size.y);
-    let (sn, cs) = layer.rotation.to_radians().sin_cos();
-    let rot = |v: Vec2| vec2(v.x * cs - v.y * sn, v.x * sn + v.y * cs);
-    let to3 = |v: Vec2| anchor + right * (v.x / ppu) + down * (v.y / ppu);
-    let corners = [vec2(0.0, 0.0), vec2(size.x, 0.0), vec2(size.x, size.y), vec2(0.0, size.y)].map(|c| to3(rot(c - g)));
-    let (iw, ih) = (s.image.width as f32, s.image.height as f32);
-    let (u0, v0, u1, v1) = (src.x / iw, src.y / ih, (src.x + src.w) / iw, (src.y + src.h) / ih);
-    let (top, bottom) = if layer.flip { (v1, v0) } else { (v0, v1) };
-    let uvs = [vec2(u0, top), vec2(u1, top), vec2(u1, bottom), vec2(u0, bottom)];
-    let vertices = (0..4).map(|k| Vertex { position: corners[k], uv: uvs[k], color: [255; 4], normal: vec4(0.0, 1.0, 0.0, 0.0) }).collect();
-    // The farthest corner from the hold point stands in for the tip.
-    let far = [vec2(0.0, 0.0), vec2(size.x, 0.0), vec2(size.x, size.y), vec2(0.0, size.y)].into_iter().max_by(|a, b| (*a - g).length_squared().total_cmp(&(*b - g).length_squared())).unwrap_or(g);
-    Some((Mesh { vertices, indices: vec![0, 1, 2, 0, 2, 3], texture: Some(s.texture.clone()) }, to3(rot(far - g))))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1924,7 +2002,7 @@ mod tests {
     fn loaded() -> Loaded {
         let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
         let def = ModelDef { clips: vec![ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None }], ..ModelDef::new("m", "models/m.glb") };
-        load_one(&def, &Database::default(), &|_| Ok(glb.clone())).unwrap()
+        read_one(&def, &Database::default(), &|_| Ok(glb.clone())).unwrap()
     }
 
     #[test]

@@ -1,7 +1,8 @@
 # AGENTS.md
 
-Guidelines for anyone (people and coding agents) working on R(ust)PG2D: a Rust 2D top-down RPG
-engine (`crates/engine`), the game runner (`crates/game`) and the editor (`crates/editor`).
+Guidelines for anyone (people and coding agents) working on R(ust)PG2D: a Rust 2D isometric RPG
+engine (`crates/engine`), the game runner (`crates/game`) and the editor (`crates/studio`, the
+binary `rustpg2d-editor`, over `crates/editor-core`).
 
 ## Branching concept
 
@@ -27,10 +28,10 @@ release/0.2.0                           o-------o
 Note: this repository's main branch is called `master` (not `main`). Until 0.18.2 it used
 git-flow with a `develop` branch, hotfix branches and back-merge pull requests; those are gone.
 
-**One agreed exception (2026-11-26):** `feature/studio`, the rewrite of the editor and of the
-engine's platform layer (ROADMAP.md, *0.36.0 — The Studio*), lives until that work is complete and
-merges into `master` once. A draft pull request into `master` is open from its first push, so CI
-runs on every push. `master` takes only bugfixes meanwhile, and each is merged into the branch.
+One long-lived branch was agreed once: `feature/studio` (2026-11-26 to 2026-11-30), the rewrite of
+the editor and of the engine's platform layer (ROADMAP.md, *0.36.0 — The Studio*), with a draft pull
+request open from its first push so CI ran on every push. It merged into `master` once; branches
+are short-lived again.
 
 ### Rules
 
@@ -108,8 +109,8 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | Check | What it does | Runs for |
 |---|---|---|
 | *Branch policy* | `cargo xtask check-branch HEAD BASE` (seconds: xtask without the engine) | every PR (required) |
-| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, `cargo test` (workspace, `--locked`, unoptimized: fast to compile) | every PR (required) |
-| *Runtime smoke* | `scripts/ci/smoke.sh`: the game and the editor on a copy of the example project under Xvfb (title, a map, the clock, an old save, quick save, a map change + autosave, the editor opening a map, the MCP smoke client) | every PR (advisory) |
+| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, `cargo test` (workspace, `--locked`, unoptimized: fast to compile), and clippy of the game for the web (`--target wasm32-unknown-unknown -p rustpg2d-game`) and for Windows (`--target x86_64-pc-windows-gnu -p rustpg2d-game`, no linking) | every PR (required) |
+| *Runtime smoke* | `scripts/ci/smoke.sh`: the game and the editor on a copy of the example project under Xvfb (title, a map, the clock, an old save, quick save, a map change + autosave, a fight, the editor's agent server without a window with the MCP smoke client, the editor in a window opening a map) | every PR (advisory) |
 | *Version* | `cargo xtask check-version BRANCH` | release PRs (required) |
 | *Release builds* | `builds.yml`, all at the same time: macOS editor + game per architecture (two `macos-latest` jobs), Linux editor + game + the packaging tool (`xtask` with `dist`), the web game, Windows editor + game (MinGW-w64) | release PRs, manual runs |
 | *Packages* | assembles the release builds without compiling: universal macOS binaries (`llvm-lipo`), `xtask dist` (AppImage, Flatpak, Windows zip, unsigned macOS app), smoke test of game and editor under Xvfb, downloads as artifact (kept 30 days: the release publishes them) | release PRs (required) |
@@ -124,11 +125,10 @@ Release › Run workflow* (builds the downloads as artifacts, or with *from_comm
 pull request's head commit fetches and checks that pull request's packages; it never tags or
 publishes).
 
-Dependabot opens monthly grouped updates (cargo, GitHub Actions) against `master`; macroquad,
-egui-macroquad, egui, egui-phosphor and egui_kittest (the editor's UI tests) are pinned and
-updated by hand, and so are `image` and
-`lewton`, which share macroquad's versions (`image` only turns on the JPEG decoder of macroquad's
-copy).
+Dependabot opens monthly grouped updates (cargo, GitHub Actions) against `master`; egui and the
+crates built on it (eframe, egui_dock, egui_kittest) come in one group pull request of their own;
+wgpu, winit and glow get only patch updates (the engine draws on egui-wgpu's device) and move
+with egui by hand.
 
 `cargo xtask` (crates/xtask) runs the same tasks locally: `check-version BRANCH`,
 `check-branch HEAD BASE`, `release-notes X.Y.Z` (no engine: builds in seconds), and
@@ -142,16 +142,18 @@ CI runs them on every pull request; run them locally before pushing:
 ```sh
 cargo build --workspace                      # also rebuilds rustpg2d-game for editor play-tests
 cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo clippy --locked --target wasm32-unknown-unknown -p rustpg2d-game -- -D warnings  # the web game
+cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg2d-game -- -D warnings   # the game for Windows
 cargo test --workspace
 ```
 
-- `example_project/` and the editor's starter asset library (`crates/editor/assets/starter_library/`)
+- `example_project/` and the editor's starter asset library (`assets/starter_library/`)
   are plain files, edited with the editor (or through its AI agent server). An asset the example
   gains or changes goes to the starter library too (*Send to library*, or `library_send` with
-  `replace`); the tests check that both agree and that the German translation is complete.
+  `replace`); the tests check that both agree (`starter_library_has_every_example_asset` and `starter_library_is_consistent` in `crates/editor-core/tests/content.rs`) and that the German translation is complete.
   Never delete or commit `example_project/saves/` (it is ignored; it may hold the user's saves).
 - Build the game in release mode (`cargo build --release --workspace`) before testing
-  *File → Export game* or `cargo xtask-dist`.
+  the editor's *Publishing* page or `cargo xtask-dist`.
 
 ## Commit messages
 
@@ -170,11 +172,12 @@ cargo test --workspace
   when compatibility would cost more than the feature, but only with the maintainer's agreement
   and a conversion where possible (ROADMAP.md, *Compatibility until 1.0.0*); from 1.0.0 on every
   format change comes with a migration. `crates/engine/tests/fixtures/`
-  holds files of earlier versions that the tests load; add the last release's file there when a
-  format changes.
+  holds files that the tests load; add the last release's file there when a
+  format changes. Projects older than 0.35 are refused with a message (0.35 converts them); the
+  fixtures are 0.35's files and an old `project.ron` for that refusal.
 - Tiles are always 32 px (`project::TILE_SIZE`).
 - Features are verified end to end with scripted runs: `RUSTPG2D_AUTOPLAY` for the game and
-  `RUSTPG2D_EDITOR_SCRIPT` for the editor (see `crates/game/src/main.rs` and
-  `crates/editor/src/main.rs` for the commands), plus screenshots. Run destructive tests on a
+  `RUSTPG2D_STUDIO_SCRIPT` for the editor (see `crates/game/src/main.rs` and
+  `crates/studio/src/main.rs` for the commands), plus screenshots. Run destructive tests on a
   copy of `example_project`, and set `RUSTPG2D_EDITOR_CONFIG` / `RUSTPG2D_LIBRARY` to scratch folders
   so the user's recent-projects list and asset library are not touched.

@@ -1,0 +1,8 @@
+#head headc.txt
+tab def:quest:pest_control
+wait 2
+quest
+hover 1000 880
+wait 1
+shot $S/out/quest.png
+quit

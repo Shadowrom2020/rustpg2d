@@ -202,8 +202,6 @@ impl<'a> Sources<'a> {
     /// Reads a project's maps, scripts and plugin files. Fails when a map can't be read (then
     /// nothing can be called unused).
     pub fn of(project: &'a Project) -> Result<Sources<'a>> {
-        // An old tile project's maps name their tilesets in ways this doesn't read.
-        anyhow::ensure!(!crate::convert_tiles::needs_conversion(&project.root), "the project still has tiles: open it in the editor to convert it first");
         let mut maps = Vec::new();
         for m in project.list_maps() {
             let map = project.load_map(&m).with_context(|| format!("reading the map '{m}'"))?;
@@ -383,6 +381,7 @@ pub fn delete(project: &mut Project, unused: &Unused, defs: &BTreeSet<(RefKind, 
         let p = project.root.join(rel);
         cleaned.bytes += std::fs::metadata(&p).map_or(0, |m| m.len());
         std::fs::remove_file(&p).with_context(|| format!("deleting {rel}"))?;
+        crate::render::shared::forget(&p);
     }
     Ok(cleaned)
 }
@@ -393,7 +392,7 @@ mod tests {
     use crate::defs::{CharacterDef, ModelDef, ModelPart, SheetDef, SoundDef};
 
     fn sound(id: &str, file: &str) -> SoundDef {
-        SoundDef { id: id.into(), file: file.into(), volume: 1.0, caption: String::new() }
+        SoundDef { id: id.into(), file: file.into(), volume: 1.0, caption: String::new(), loop_from: 0.0, loop_to: 0.0 }
     }
 
     fn project(name: &str) -> Project {

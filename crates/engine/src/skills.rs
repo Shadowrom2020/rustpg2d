@@ -1,31 +1,23 @@
 //! Magic: spell definitions (`defs/spells.ron`), the SRD 5.1's spells since 0.30: a spell's level,
 //! casting time, range, area, components, duration, concentration, the classes that have it and
 //! its mechanics as [`SpellPart`]s (attack or save, damage, healing, conditions, buffs…); the
-//! runtime casts them with spell slots (`runtime/spells.rs`). Spells of 0.29 and older (mana,
-//! cooldown, one [`SpellEffect`]) are upgraded when they are read ([`SpellDef::upgrade`]). (The
-//! skill tree that lived here until 0.27 became the SRD's skills and proficiencies.)
+//! runtime casts them with spell slots (`runtime/spells.rs`). (The skill tree that lived here
+//! until 0.27 became the SRD's skills and proficiencies.)
 
 use serde::{Deserialize, Serialize};
 
 use crate::defs::SpriteRef;
 
-/// Project settings for magic (`project.ron` `skills`; its old `enabled` and `start_points` of
-/// the skill tree are ignored, and so are `max_mana` and `mana_regen` since spells use slots).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// Project settings for magic (`project.ron` `skills`; what older versions wrote there besides
+/// `magic` (the skill tree's `enabled` and `start_points`, the mana of 0.29 and older:
+/// `max_mana`, `mana_regen`) is skipped when it is read).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct SkillSettings {
-    /// Magic: spells learned from items, cast with mana.
+    /// Magic: spells learned from items and scrolls (the Spells page of the character window,
+    /// for a hero without a spellcasting class too).
     pub magic: bool,
-    /// Mana at level 1.
-    pub max_mana: u32,
-    /// Mana regained per second.
-    pub mana_regen: f32,
-}
-
-impl Default for SkillSettings {
-    fn default() -> Self {
-        SkillSettings { magic: false, max_mana: 20, mana_regen: 0.5 }
-    }
 }
 
 impl SkillSettings {
@@ -34,74 +26,8 @@ impl SkillSettings {
     }
 }
 
-/// What a spell does when cast.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub enum SpellEffect {
-    /// Restores HP.
-    Heal { amount: i32 },
-    /// Shoots a projectile in the facing direction (like a ranged weapon without ammo).
-    Bolt {
-        damage: i32,
-        projectile: SpriteRef,
-        speed: f32,
-        range: f32,
-        /// What it does (force, fire…; `None` = untyped).
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        damage_type: Option<crate::srd::DamageType>,
-    },
-    /// Damages everything within `radius` tiles around the player.
-    Blast {
-        damage: i32,
-        radius: f32,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        damage_type: Option<crate::srd::DamageType>,
-    },
-    /// A light around the player for `seconds` (radius in tiles).
-    Light { radius: f32, seconds: f32 },
-    /// Calls the Rhai function (which can use the whole script API: say, heal, give_item,
-    /// damage_around, player_light, ...).
-    Script { function: String },
-    /// The SRD spell's own fields act ([`SpellDef::parts`]); every spell since 0.30.
-    #[default]
-    Parts,
-}
-
-
-impl SpellEffect {
-    pub const LABELS: [(&'static str, &'static str); 6] = [
-        ("Heal", "Restores HP"),
-        ("Bolt", "Shoots a projectile in the facing direction"),
-        ("Blast", "Damages everything around the player"),
-        ("Light", "Lights the player's surroundings for a while"),
-        ("Script", "Runs a script function"),
-        ("SRD", "The spell's parts act"),
-    ];
-    pub fn index(&self) -> usize {
-        match self {
-            SpellEffect::Heal { .. } => 0,
-            SpellEffect::Bolt { .. } => 1,
-            SpellEffect::Blast { .. } => 2,
-            SpellEffect::Light { .. } => 3,
-            SpellEffect::Script { .. } => 4,
-            SpellEffect::Parts => 5,
-        }
-    }
-    pub fn template(i: usize) -> SpellEffect {
-        match i {
-            1 => SpellEffect::Bolt { damage: 2, projectile: SpriteRef::default(), speed: 300.0, range: 6.0, damage_type: Some(crate::srd::DamageType::Force) },
-            2 => SpellEffect::Blast { damage: 3, radius: 2.0, damage_type: Some(crate::srd::DamageType::Force) },
-            3 => SpellEffect::Light { radius: 5.0, seconds: 30.0 },
-            4 => SpellEffect::Script { function: String::new() },
-            5 => SpellEffect::Parts,
-            _ => SpellEffect::Heal { amount: 4 },
-        }
-    }
-    pub fn label(&self) -> &'static str {
-        Self::LABELS[self.index()].0
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct SpellDef {
     pub id: String,
     pub name: String,
@@ -109,22 +35,9 @@ pub struct SpellDef {
     pub description: String,
     #[serde(default)]
     pub icon: SpriteRef,
-    /// Mana spent per cast.
-    #[serde(default)]
-    pub mana: u32,
-    /// Seconds before it can be cast again.
-    #[serde(default)]
-    pub cooldown: f32,
-    /// Needs proficiency in this skill (an SRD skill such as `arcana`, or a tool) to be learned
-    /// and cast ("" = no requirement).
-    #[serde(default)]
-    pub skill: String,
     /// The SRD spell level: 0 = a cantrip, 1-9 (until 0.29 the skill tree's level, unused).
     #[serde(default)]
     pub level: u32,
-    /// Until 0.29 what the spell did; [`SpellEffect::Parts`] since (the fields below act).
-    #[serde(default)]
-    pub effect: SpellEffect,
     /// The school (`evocation`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub school: String,
@@ -152,7 +65,7 @@ pub struct SpellDef {
     /// The classes whose spell list has it (`wizard`, `cleric`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub classes: Vec<String>,
-    /// What it does (empty with `story_only`, or a spell of 0.29 before its upgrade).
+    /// What it does (empty with `story_only`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<SpellPart>,
     /// Usable only through events and scripts (*Cast spell*, `cast_spell`): its effect is the
@@ -170,6 +83,7 @@ pub struct SpellDef {
 
 /// How long casting takes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum SpellCast {
     #[default]
     Action,
@@ -193,6 +107,7 @@ impl SpellCast {
 
 /// How far a spell reaches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum SpellRange {
     /// The caster (an area starts at it: cones, lines, spheres around it).
     Caster,
@@ -231,6 +146,7 @@ impl SpellRange {
 
 /// An area's shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Shape {
     /// Around the point (radius).
     Sphere,
@@ -247,6 +163,7 @@ pub enum Shape {
 /// A spell's area: its shape and size in feet (a sphere's radius, a cube's side, a cone's or
 /// line's length).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Area {
     pub shape: Shape,
     pub feet: u32,
@@ -277,24 +194,10 @@ impl Area {
                 }
             }
             Shape::Cone | Shape::Line => {
-                let (dx, dy) = ((point.0 - origin.0) as f32, (point.1 - origin.1) as f32);
-                let len = (dx * dx + dy * dy).sqrt();
-                let (ux, uy) = if len < 0.01 { (1.0, 0.0) } else { (dx / len, dy / len) };
-                for y in -n..=n {
-                    for x in -n..=n {
-                        let (fx, fy) = (x as f32, y as f32);
-                        let along = fx * ux + fy * uy;
-                        let across = (fx * uy - fy * ux).abs();
-                        let inside = match self.shape {
-                            // (As wide as far: a 53-degree cone, the SRD's.)
-                            Shape::Cone => along > 0.0 && along <= n as f32 + 0.5 && across <= along * 0.5 + 0.5,
-                            _ => along > 0.0 && along <= n as f32 + 0.5 && across <= 0.5,
-                        };
-                        if inside {
-                            out.push((origin.0 + x, origin.1 + y));
-                        }
-                    }
-                }
+                let (dx, dy) = (point.0 - origin.0, point.1 - origin.1);
+                let (dx, dy) = if dx == 0 && dy == 0 { (1, 0) } else { (dx, dy) };
+                let tiles = if self.shape == Shape::Cone { cone_tiles(n, dx, dy) } else { line_tiles(n, dx, dy) };
+                out.extend(tiles.into_iter().map(|(x, y)| (origin.0 + x, origin.1 + y)));
             }
         }
         out
@@ -312,8 +215,96 @@ impl Area {
     }
 }
 
+/// The tiles straight ahead a cone of `n` tiles covers: those whose middle lies in it (along
+/// the aim from 0 to n + 1/2, a tile wide at the caster's middle and widening by as much as it
+/// goes: the SRD's 53 degrees). 15 ft: 3, 3 and 5 tiles; 30 ft: 30 tiles; 60 ft: 96.
+fn straight_cone_count(n: i32) -> usize {
+    (1..=n).map(|x| 2 * ((x + 1) / 2) as usize + 1).sum()
+}
+
+/// A cone of `n` tiles from the caster's tile (0, 0) toward (dx, dy): the tiles its shape covers
+/// most, as many as the same cone straight ahead covers (more only where tiles tie, which keeps
+/// it symmetrical). Its shape is a trapezoid from the caster's middle (see
+/// [`straight_cone_count`]); straight ahead these are exactly the tiles whose middle is in it,
+/// turned they stay a solid wedge without holes (a test), where whose middle is in it would
+/// leave a turned cone a few tiles short and ragged.
+fn cone_tiles(n: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
+    let len = ((dx * dx + dy * dy) as f64).sqrt();
+    let (ux, uy) = (dx as f64 / len, dy as f64 / len);
+    let l = n as f64 + 0.5;
+    let at = |along: f64, across: f64| (along * ux - across * uy, along * uy + across * ux);
+    let shape = [at(0.0, -0.5), at(l, -(l * 0.5 + 0.5)), at(l, l * 0.5 + 0.5), at(0.0, 0.5)];
+    let r = n + 2;
+    let mut covered: Vec<((i32, i32), f64)> = Vec::new();
+    for y in -r..=r {
+        for x in -r..=r {
+            if (x, y) == (0, 0) {
+                continue;
+            }
+            let a = covered_part(&shape, x as f64, y as f64);
+            if a > 1e-9 {
+                covered.push(((x, y), a));
+            }
+        }
+    }
+    covered.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let Some(&(_, least)) = covered.get(straight_cone_count(n).saturating_sub(1)).or(covered.last()) else { return Vec::new() };
+    // (Ties within a ten-thousandth are mirror images of each other: both or neither.)
+    covered.into_iter().filter(|(_, a)| *a >= least - 1e-4).map(|(t, _)| t).collect()
+}
+
+/// How much of the tile with its middle at (x, y) (one unit square) the convex polygon covers,
+/// 0 to 1 (the polygon clipped to the tile, Sutherland-Hodgman, then its area).
+fn covered_part(polygon: &[(f64, f64)], x: f64, y: f64) -> f64 {
+    let mut pts: Vec<(f64, f64)> = polygon.to_vec();
+    // (Each side of the tile as "inside when f(p) >= 0".)
+    let sides: [(f64, f64, f64); 4] = [(1.0, 0.0, -(x - 0.5)), (-1.0, 0.0, x + 0.5), (0.0, 1.0, -(y - 0.5)), (0.0, -1.0, y + 0.5)];
+    for (a, b, c) in sides {
+        let f = |p: (f64, f64)| a * p.0 + b * p.1 + c;
+        let mut next = Vec::with_capacity(pts.len() + 2);
+        for i in 0..pts.len() {
+            let (p, q) = (pts[i], pts[(i + 1) % pts.len()]);
+            let (fp, fq) = (f(p), f(q));
+            if fp >= 0.0 {
+                next.push(p);
+            }
+            if (fp >= 0.0) != (fq >= 0.0) {
+                let t = fp / (fp - fq);
+                next.push((p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t));
+            }
+        }
+        pts = next;
+        if pts.len() < 3 {
+            return 0.0;
+        }
+    }
+    let twice: f64 = (0..pts.len()).map(|i| {
+        let (p, q) = (pts[i], pts[(i + 1) % pts.len()]);
+        p.0 * q.1 - q.0 * p.1
+    }).sum();
+    twice.abs() / 2.0
+}
+
+/// A line of `n` tiles from the caster's tile (0, 0) toward (dx, dy): one tile wide and `n`
+/// tiles in every direction (the maintainer's choice, 2026-11-30: a 15 ft line is 3 tiles
+/// straight ahead and 3 along a diagonal, each touching the one before at a side or a corner).
+fn line_tiles(n: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
+    // One tile wide and as many tiles as straight ahead (a diagonal step is a tile, as the grid
+    // counts distance): a tile a step along the longer side of the aim, the other side following
+    // it (a half rounds away from the caster's row, so mirrored aims give mirrored lines).
+    let (ax, ay) = (dx.abs(), dy.abs());
+    let long = ax.max(ay) as f64;
+    (1..=n)
+        .map(|i| {
+            let along = |d: i32| (i as f64 * d as f64 / long).abs().round() as i32 * d.signum();
+            (along(dx), along(dy))
+        })
+        .collect()
+}
+
 /// What a spell does: its parts act in order on each target. New variants are appended.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum SpellPart {
     /// A spell attack roll (spellcasting modifier + proficiency) against each target; the parts
     /// after it act on a hit (a critical hit doubles the dice).
@@ -411,6 +402,7 @@ pub enum SpellPart {
 
 /// A costly material component (Revivify's diamonds): `count` of item `item`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Costly {
     pub item: String,
@@ -421,6 +413,7 @@ pub struct Costly {
 /// spell's other parts (its save, damage, condition) act again on a creature that starts its turn
 /// in the area or enters it (once a turn; with `per_tile` on every tile it moves in it).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Lasting {
     /// Heavily obscured: who is inside can't be seen (Fog Cloud, Cloudkill).
@@ -485,6 +478,7 @@ fn yes() -> bool {
 
 /// A spell's look.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct SpellVisual {
     /// Flies from the caster to the target (a sheet: all its frames animate).
@@ -516,17 +510,33 @@ pub fn dice_at(by_level: &[(u32, String)], level: u32) -> Option<&str> {
 }
 
 impl SpellDef {
-    pub fn new(id: &str, name: &str, description: &str, icon: SpriteRef, mana: u32, cooldown: f32, effect: SpellEffect) -> Self {
+    /// The tiles its area covers when cast from `origin` (the caster's tile) at `point` (the
+    /// aimed tile): a sphere or cylinder of a spell with the caster's range around the caster, a
+    /// cube of one in front of it, cones and lines from it toward the point; without an area the
+    /// point alone. (The fights and the editor's preview of a spell both ask this.)
+    pub fn area_tiles(&self, origin: (i32, i32), point: (i32, i32)) -> Vec<(i32, i32)> {
+        let Some(area) = self.area else { return vec![point] };
+        let n = (area.feet / 5).max(1) as i32;
+        let point = match (self.range, area.shape) {
+            (SpellRange::Caster, Shape::Sphere | Shape::Cylinder) => origin,
+            (SpellRange::Caster, Shape::Cube) => {
+                // (A cube from the caster: its near side next to it, toward the point.)
+                let (dx, dy) = ((point.0 - origin.0).signum(), (point.1 - origin.1).signum());
+                let (dx, dy) = if dx == 0 && dy == 0 { (1, 0) } else { (dx, dy) };
+                (origin.0 + dx * (n / 2 + 1), origin.1 + dy * (n / 2 + 1))
+            }
+            _ => point,
+        };
+        area.tiles(origin, point)
+    }
+
+    pub fn new(id: &str, name: &str, description: &str, icon: SpriteRef) -> Self {
         SpellDef {
             id: id.into(),
             name: name.into(),
             description: description.into(),
             icon,
-            mana,
-            cooldown,
-            skill: String::new(),
             level: 0,
-            effect,
             school: String::new(),
             casting: SpellCast::Action,
             range: SpellRange::default(),
@@ -547,74 +557,17 @@ impl SpellDef {
 
     /// The editor's "+ New" value: a level 1 spell of an action.
     pub fn fresh(id: &str) -> Self {
-        let mut d = SpellDef::new(id, "New spell", "", SpriteRef::default(), 0, 0.0, SpellEffect::Parts);
+        let mut d = SpellDef::new(id, "New spell", "", SpriteRef::default());
         d.level = 1;
         d.components = "V, S".into();
         d.duration = "Instantaneous".into();
         d
     }
 
-    /// The classes that cast spells (a converted spell of 0.29 is on all their lists).
-    pub const CASTERS: [&'static str; 8] = ["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"];
-
-    /// A spell of 0.29 or older (mana, cooldown, one effect) as an SRD spell: a heal becomes a
-    /// level 1 heal (d8s for its amount + the modifier), a bolt a cantrip spell attack with its
-    /// projectile, a blast a level 1 DEX save for half in a sphere around the caster, a light the
-    /// light cantrip, a script a level 1 spell calling it. Its mana, cooldown and skill are kept
-    /// as they were (ignored). Spells already upgraded stay as they are.
-    pub fn upgrade(&mut self) {
-        let old = std::mem::take(&mut self.effect);
-        if matches!(old, SpellEffect::Parts) {
-            return;
-        }
-        let dice = |n: i32| crate::defs::Weapon::melee(n, 1.0).damage_dice();
-        self.classes = Self::CASTERS.iter().map(|c| c.to_string()).collect();
-        self.components = "V, S".into();
-        self.duration = "Instantaneous".into();
-        match old {
-            SpellEffect::Heal { amount } => {
-                self.level = 1;
-                self.range = SpellRange::Touch;
-                let n = (amount / 5).clamp(1, 4);
-                self.parts = vec![SpellPart::Heal { by_level: (1..=9).map(|l| (l, format!("{}d8 + MOD", n + l as i32 - 1))).collect() }];
-            }
-            SpellEffect::Bolt { damage, projectile, range, damage_type, .. } => {
-                self.level = 0;
-                self.range = SpellRange::Feet((range.round().max(1.0) as u32) * 5);
-                let d = dice(damage);
-                self.parts = vec![SpellPart::Attack { ranged: true }, SpellPart::Damage { by_level: vec![(1, d.clone()), (5, format!("2{}", &d[1..])), (11, format!("3{}", &d[1..])), (17, format!("4{}", &d[1..]))], damage_type }];
-                self.visual.projectile = Some(projectile);
-            }
-            SpellEffect::Blast { damage, radius, damage_type } => {
-                self.level = 1;
-                self.range = SpellRange::Caster;
-                self.area = Some(Area { shape: Shape::Sphere, feet: (radius.round().max(1.0) as u32) * 5 });
-                let d = dice(damage);
-                let (n, sides) = d.split_once('d').map_or((1, "6".to_string()), |(a, b)| (a.parse().unwrap_or(1), b.to_string()));
-                self.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Dex, half: true }, SpellPart::Damage { by_level: (1..=9).map(|l| (l, format!("{}d{sides}", n * 2 + l - 1))).collect(), damage_type }];
-            }
-            SpellEffect::Light { radius, seconds } => {
-                self.level = 0;
-                self.range = SpellRange::Touch;
-                self.duration_rounds = (seconds / 6.0).round().max(1.0) as u32;
-                self.duration = format!("{seconds:.0} seconds");
-                self.parts = vec![SpellPart::Light { radius }];
-            }
-            SpellEffect::Script { function } => {
-                self.level = 1;
-                self.parts = vec![SpellPart::Script { function }];
-            }
-            SpellEffect::Parts => {}
-        }
-    }
 
     /// The parts' script functions (the library carries them with the spell).
     pub fn scripts(&self) -> Vec<&str> {
-        let mut v: Vec<&str> = self.parts.iter().filter_map(|p| if let SpellPart::Script { function } = p { Some(function.as_str()) } else { None }).collect();
-        if let SpellEffect::Script { function } = &self.effect {
-            v.push(function);
-        }
-        v
+        self.parts.iter().filter_map(|p| if let SpellPart::Script { function } = p { Some(function.as_str()) } else { None }).collect()
     }
 
     /// Whether it heals (its parts have healing and no damage).
@@ -636,22 +589,11 @@ impl SpellDef {
     pub fn offensive(&self) -> bool {
         self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. }))
     }
-    pub fn requires(mut self, skill: &str) -> Self {
-        self.skill = skill.into();
-        self
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn effect_templates_round_trip() {
-        for i in 0..SpellEffect::LABELS.len() {
-            assert_eq!(SpellEffect::template(i).index(), i);
-        }
-    }
 
     #[test]
     fn areas_cover_their_tiles() {
@@ -672,6 +614,95 @@ mod tests {
         assert!(line.iter().all(|t| t.0 == 0 && t.1 > 0));
     }
 
+    const EIGHT: [(i32, i32); 8] = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)];
+
+    /// Whether every tile is reached from the caster's tile through tiles of the area, stepping
+    /// only sideways or straight (no gaps a creature could stand in between diagonal tiles).
+    fn solid(tiles: &[(i32, i32)]) -> bool {
+        let set: std::collections::HashSet<_> = tiles.iter().copied().collect();
+        let mut seen = std::collections::HashSet::from([(0, 0)]);
+        let mut todo = vec![(0, 0)];
+        while let Some((x, y)) = todo.pop() {
+            for p in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+                if set.contains(&p) && seen.insert(p) {
+                    todo.push(p);
+                }
+            }
+        }
+        seen.len() == set.len() + 1
+    }
+
+    #[test]
+    fn cones_are_solid_and_as_large_in_every_direction() {
+        for feet in [15, 30, 60] {
+            let n = (feet / 5) as i32;
+            let cone = Area { shape: Shape::Cone, feet };
+            let straight = cone.tiles((0, 0), (1, 0));
+            // Straight ahead: the tiles whose middle lies in the cone, as before 0.36.
+            let by_middle: Vec<(i32, i32)> = (1..=n).flat_map(|x| (-n..=n).map(move |y| (x, y))).filter(|&(x, y)| y.abs() as f32 <= x as f32 * 0.5 + 0.5).collect();
+            let mut s = straight.clone();
+            s.sort();
+            assert_eq!(s, by_middle, "{feet} ft straight");
+            assert_eq!(straight.len(), [11, 30, 96][[15, 30, 60].iter().position(|f| *f == feet).unwrap()]);
+            for (dx, dy) in EIGHT {
+                // (Aimed at a tile next to the caster or far away: the same.)
+                let hit = cone.tiles((0, 0), (dx, dy));
+                let mut far = cone.tiles((0, 0), (dx * 9, dy * 9));
+                let mut near = hit.clone();
+                near.sort();
+                far.sort();
+                assert_eq!(near, far, "{feet} ft toward {dx},{dy}");
+                assert!(!hit.contains(&(0, 0)), "{feet} ft toward {dx},{dy}: not the caster's tile");
+                assert!(solid(&hit), "{feet} ft toward {dx},{dy} has gaps: {hit:?}");
+                assert!(hit.len().abs_diff(straight.len()) <= 2, "{feet} ft toward {dx},{dy}: {} tiles, straight {}", hit.len(), straight.len());
+                // Symmetrical about the aim: mirrored across it, the same tiles.
+                let mirror = |(x, y): (i32, i32)| if dx != 0 && dy != 0 { (y * dx * dy, x * dx * dy) } else if dx == 0 { (-x, y) } else { (x, -y) };
+                assert!(hit.iter().all(|t| hit.contains(&mirror(*t))), "{feet} ft toward {dx},{dy} is lopsided: {hit:?}");
+                // Widening: further along the aim never fewer tiles across (by more than the
+                // one a diagonal's rows of odd and even length differ by).
+                assert!(hit.iter().all(|t| t.0 * dx + t.1 * dy > 0), "{feet} ft toward {dx},{dy}: something beside or behind the caster");
+                let rows = |t: &(i32, i32)| (t.0 * dx + t.1 * dy) as usize;
+                let mut count = vec![0usize; 2 * n as usize + 2];
+                hit.iter().for_each(|t| count[rows(t)] += 1);
+                for k in 2..=n as usize {
+                    assert!(count[k] + 1 >= count[k - 1], "{feet} ft toward {dx},{dy} narrows at {k}: {count:?}");
+                }
+            }
+            // Aims in between: solid too.
+            for aim in [(2, 1), (3, 1), (1, 2), (-3, 2), (5, -2)] {
+                let hit = cone.tiles((0, 0), aim);
+                assert!(solid(&hit) && hit.len().abs_diff(straight.len()) <= 4, "{feet} ft toward {aim:?}: {} tiles {hit:?}", hit.len());
+            }
+        }
+        // Burning Hands along a diagonal: 11 or 12 tiles where the old shape gave 8.
+        assert!(Area { shape: Shape::Cone, feet: 15 }.tiles((4, 4), (5, 5)).len() >= 11);
+    }
+
+    #[test]
+    fn lines_have_no_gaps_in_any_direction() {
+        for feet in [15, 30, 100] {
+            let n = (feet / 5) as i32;
+            let line = Area { shape: Shape::Line, feet };
+            assert_eq!(line.tiles((0, 0), (1, 0)), (1..=n).map(|x| (x, 0)).collect::<Vec<_>>());
+            for aim in EIGHT.into_iter().chain([(2, 1), (3, 1), (-1, 3), (4, -3)]) {
+                let hit = line.tiles((0, 0), aim);
+                // One tile wide, as many tiles as straight ahead, each touching the one before
+                // (the first the caster's tile), never the caster's own.
+                assert_eq!(hit.len(), n as usize, "{feet} ft toward {aim:?}: {hit:?}");
+                let mut before = (0, 0);
+                for &(x, y) in &hit {
+                    assert!((x - before.0).abs().max((y - before.1).abs()) == 1, "{feet} ft toward {aim:?} has a gap: {hit:?}");
+                    before = (x, y);
+                }
+                // Mirrored aims give mirrored lines.
+                let mirrored: Vec<_> = line.tiles((0, 0), (-aim.0, aim.1)).into_iter().map(|(x, y)| (-x, y)).collect();
+                assert_eq!(hit, mirrored, "{feet} ft toward {aim:?}");
+            }
+        }
+        // Along a diagonal: the diagonal's tiles alone.
+        assert_eq!(Area { shape: Shape::Line, feet: 15 }.tiles((0, 0), (1, 1)), vec![(1, 1), (2, 2), (3, 3)]);
+    }
+
     #[test]
     fn dice_by_level_take_the_highest_reached() {
         let by = vec![(1, "1d10".to_string()), (5, "2d10".to_string()), (11, "3d10".to_string())];
@@ -683,14 +714,15 @@ mod tests {
         d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true }];
         d.area = Some(Area { shape: Shape::Cone, feet: 30 });
         let back: SpellDef = ron::from_str(&ron::to_string(&d).unwrap()).unwrap();
-        assert_eq!((back.parts, back.area, back.level, back.effect), (d.parts, d.area, d.level, d.effect));
+        assert_eq!((back.parts, back.area, back.level), (d.parts, d.area, d.level));
+        // 0.35 wrote `effect: Parts` (its old effects' marker): read and left out.
+        assert!(ron::from_str::<SpellDef>("(id: \"a\", name: \"A\", effect: Parts, level: 2)").unwrap().level == 2);
     }
 
     #[test]
     fn old_skill_settings_still_load() {
-        let s: SkillSettings = ron::from_str("(enabled: true, magic: true, start_points: 3, max_mana: 30)").unwrap();
-        assert!(s.magic_on());
-        assert_eq!(s.max_mana, 30);
+        let s: SkillSettings = ron::from_str("(enabled: true, magic: true, start_points: 3, max_mana: 30, mana_regen: 0.5)").unwrap();
+        assert_eq!(s, SkillSettings { magic: true });
     }
 
     #[test]

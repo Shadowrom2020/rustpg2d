@@ -259,7 +259,6 @@
         "Out of {}!": "¡Sin {}!",
         "+{} HP": "+{} PS",
         "{} HP": "{} PS",
-        "+{} mana": "+{} maná",
         "Level {}!": "¡Nivel {}!",
         "Level {}!  {}": "¡Nivel {}!  {}",
 
@@ -282,9 +281,6 @@
         "{} learned {}.": "{} aprendió {}.",
         "{} can't learn {}.": "{} no puede aprender {}.",
         "{} casts {}.": "{} lanza {}.",
-        "Mana    {} / {}": "Maná    {} / {}",
-        "Spells  {}": "Hechizos {}",
-        "Spells  none (give it a scroll)": "Hechizos ninguno (dale un pergamino)",
         "{} stays here.": "{} se queda aquí.",
         "{} is knocked out and limps home.": "{} queda fuera de combate y vuelve cojeando a casa.",
         "{} heads home.": "{} vuelve a casa.",
@@ -314,7 +310,6 @@
         // ---- healing, magic, skills
         "{} is for companions - none is here.": "{} es para compañeros - no hay ninguno aquí.",
         "Cancelled": "Cancelado",
-        "Not enough mana": "No hay suficiente maná",
         "Nothing happens.": "No pasa nada.",
         "{} +{} HP": "{} +{} PS",
         "{}: heal whom?": "{}: ¿a quién curar?",
@@ -327,11 +322,8 @@
         "{}: click a target  (right-click cancels, X: straight ahead)": "{}: haz clic en un objetivo  (clic derecho cancela, X: recto)",
         "Magic": "Magia",
         "Spell cancelled": "Hechizo cancelado",
-        "Mana {} / {}   -   spells known: {}": "Maná {} / {}   -   hechizos conocidos: {}",
         "{key:up}/{key:down}: select   {key:confirm}: cast   1-8: put on the quick bar   {key:next_tab}: next tab   {key:spells} / {key:cancel}: close": "{key:up}/{key:down}: elegir   {key:confirm}: lanzar   1-8: poner en la barra rápida   {key:next_tab}: pestaña siguiente   {key:spells} / {key:cancel}: cerrar",
         "No spells in this game.": "No hay hechizos en este juego.",
-        "{} mana  -  quick slot {}": "{} maná  -  ranura rápida {}",
-        "{} mana": "{} maná",
         "  -  {}s cooldown": "  -  recarga {}s",
         "Heals {} heart{}": "Cura {0} corazón(es)",
         "Bolt: {} damage, {} tiles": "Proyectil: {} de daño, {} casillas",
@@ -339,7 +331,6 @@
         "Light of {} tiles for {}s": "Luz de {} casillas durante {}s",
         "Not learned": "No aprendido",
         "Cast  (Enter)": "Lanzar  (Intro)",
-        "Mana {} / {}": "Maná {} / {}",
 
         // ---- journal
         "Quests": "Misiones",

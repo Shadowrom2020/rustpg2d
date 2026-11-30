@@ -1,0 +1,37 @@
+#head headc.txt
+tab kind:item
+wait 2
+# Table view; Columns: Description off, Cost (copper) and Weight on
+clickon Table
+wait 1
+clickon Columns
+wait 0.5
+# (the menu's box: after the column's header)
+clickon Description #2
+wait 0.5
+clickon Columns
+wait 0.5
+clickon Cost (copper)
+wait 0.5
+clickon Columns
+wait 0.5
+# (the menu scrolled to its last boxes)
+hoveron Teaches
+wheel -200
+wait 0.5
+clickon Weight
+wait 0.5
+# sorted by cost, the dearest first (the column's header: the first of that name)
+clickon Cost (copper) #1
+wait 0.5
+clickon Cost (copper) #1
+wait 0.5
+# three rows chosen
+clickon Choose ring-of-protection
+clickon Choose plate-armor ctrl
+clickon Choose half-plate-armor ctrl
+wait 0.5
+hover 1500 880
+wait 1
+shot $S/out/dbtable.png
+quit

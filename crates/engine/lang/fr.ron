@@ -259,7 +259,6 @@
         "Out of {}!": "Plus de {} !",
         "+{} HP": "+{} PV",
         "{} HP": "{} PV",
-        "+{} mana": "+{} mana",
         "Level {}!": "Niveau {} !",
         "Level {}!  {}": "Niveau {} !  {}",
 
@@ -282,9 +281,6 @@
         "{} learned {}.": "{} a appris {}.",
         "{} can't learn {}.": "{} ne peut pas apprendre {}.",
         "{} casts {}.": "{} lance {}.",
-        "Mana    {} / {}": "Mana    {} / {}",
-        "Spells  {}": "Sorts   {}",
-        "Spells  none (give it a scroll)": "Sorts   aucun (donnez-lui un parchemin)",
         "{} stays here.": "{} reste ici.",
         "{} is knocked out and limps home.": "{} est assommé et rentre en boitant.",
         "{} heads home.": "{} rentre chez lui.",
@@ -314,7 +310,6 @@
         // ---- healing, magic, skills
         "{} is for companions - none is here.": "{} est pour les compagnons - aucun n'est ici.",
         "Cancelled": "Annulé",
-        "Not enough mana": "Pas assez de mana",
         "Nothing happens.": "Rien ne se passe.",
         "{} +{} HP": "{} +{} PV",
         "{}: heal whom?": "{} : soigner qui ?",
@@ -327,11 +322,8 @@
         "{}: click a target  (right-click cancels, X: straight ahead)": "{} : cliquez sur une cible  (clic droit annule, X : tout droit)",
         "Magic": "Magie",
         "Spell cancelled": "Sort annulé",
-        "Mana {} / {}   -   spells known: {}": "Mana {} / {}   -   sorts connus : {}",
         "{key:up}/{key:down}: select   {key:confirm}: cast   1-8: put on the quick bar   {key:next_tab}: next tab   {key:spells} / {key:cancel}: close": "{key:up}/{key:down} : choisir   {key:confirm} : lancer   1-8 : mettre dans la barre rapide   {key:next_tab} : onglet suivant   {key:spells} / {key:cancel} : fermer",
         "No spells in this game.": "Aucun sort dans ce jeu.",
-        "{} mana  -  quick slot {}": "{} mana  -  emplacement rapide {}",
-        "{} mana": "{} mana",
         "  -  {}s cooldown": "  -  recharge {}s",
         "Heals {} heart{}": "Soigne {} coeur{}",
         "Bolt: {} damage, {} tiles": "Trait : {} dégâts, {} cases",
@@ -339,7 +331,6 @@
         "Light of {} tiles for {}s": "Lumière de {} cases pendant {}s",
         "Not learned": "Non appris",
         "Cast  (Enter)": "Lancer  (Entrée)",
-        "Mana {} / {}": "Mana {} / {}",
 
         // ---- journal
         "Quests": "Quêtes",

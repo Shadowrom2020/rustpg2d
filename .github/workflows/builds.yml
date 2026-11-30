@@ -5,6 +5,8 @@
 #   linux:   editor + game, plus the packaging tool (xtask with feature dist)
 #   web:     the game for browsers (wasm32)
 #   windows: editor + game cross-compiled with MinGW-w64
+# The editor is the package and binary rustpg2d-editor (crates/studio; the name is EDITOR in
+# crates/xtask/src/dist.rs, and actions/packages names it too).
 # Each uploads its binaries as an artifact (rustpg2d-<platform>-build). Called by ci.yml (pull
 # requests into master, manual runs) and release.yml (only when the pull request's packages
 # can't be reused).
@@ -58,6 +60,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: linux-build
+      # ALSA (kira's cpal) and udev (gilrs' gamepads) are linked; wgpu loads Vulkan / EGL and winit
+      # X11 / Wayland / xkbcommon at run time, so they need no -dev packages.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2-dev libudev-dev
       - run: cargo build --release --locked -p rustpg2d-editor -p rustpg2d-game
       # The packaging tool, so the Packages job needs no Rust toolchain. A separate build: the
@@ -85,10 +89,14 @@ jobs:
         with:
           shared-key: web-build
       - run: cargo build --release --locked --target wasm32-unknown-unknown -p rustpg2d-game
+      # wasm-bindgen's second step: the module and its loader, as web exports copy them.
+      - run: cargo run --release --locked -p xtask --features web -- web
       - uses: actions/upload-artifact@v7
         with:
           name: rustpg2d-web-build
-          path: target/wasm32-unknown-unknown/release/rustpg2d-game.wasm
+          path: |
+            target/web/rustpg2d-game.wasm
+            target/web/rustpg2d-game.js
           retention-days: 7
 
   windows:

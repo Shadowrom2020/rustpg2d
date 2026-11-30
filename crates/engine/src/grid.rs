@@ -5,7 +5,7 @@
 //! The editor writes every placed entity at `feet_spot` (or [`snap_feet`] for wide props), so
 //! these functions give exactly the tile the editor shows.
 
-use macroquad::prelude::{vec2, Rect, Vec2};
+use gfx::prelude::{vec2, Rect, Vec2};
 
 pub use crate::path::TilePos;
 
@@ -84,9 +84,49 @@ pub fn tiles_of_rect(r: Rect, ts: f32) -> impl Iterator<Item = TilePos> {
     (y0..=y1).flat_map(move |y| (x0..=x1).map(move |x| (x, y)))
 }
 
+/// Whether the straight line from `a` to `b` passes through the inside of `r` (a line that only
+/// grazes its edge doesn't): a thin wall between two places that a walk over tiles can't see.
+pub fn segment_crosses(a: Vec2, b: Vec2, r: Rect) -> bool {
+    let (x0, y0, x1, y1) = (r.x + 0.5, r.y + 0.5, r.x + r.w - 0.5, r.y + r.h - 0.5);
+    if x1 <= x0 || y1 <= y0 {
+        return false;
+    }
+    let d = b - a;
+    let (mut lo, mut hi) = (0.0f32, 1.0f32);
+    for (p, q) in [(-d.x, a.x - x0), (d.x, x1 - a.x), (-d.y, a.y - y0), (d.y, y1 - a.y)] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return false;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                lo = lo.max(t);
+            } else {
+                hi = hi.min(t);
+            }
+            if lo > hi {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_line_crosses_a_thin_wall_but_not_beside_it() {
+        // A wall 8 px thick along the edge between two tiles.
+        let wall = Rect::new(60.0, 32.0, 8.0, 32.0);
+        assert!(segment_crosses(vec2(48.0, 50.0), vec2(80.0, 50.0), wall));
+        assert!(!segment_crosses(vec2(48.0, 10.0), vec2(80.0, 10.0), wall), "above it");
+        assert!(!segment_crosses(vec2(48.0, 50.0), vec2(59.0, 50.0), wall), "stops before it");
+        assert!(!segment_crosses(vec2(60.0, 20.0), vec2(60.0, 80.0), wall), "along its edge");
+        assert!(segment_crosses(vec2(64.0, 40.0), vec2(64.0, 40.0), wall), "a point inside");
+    }
 
     #[test]
     fn feet_round_trip() {

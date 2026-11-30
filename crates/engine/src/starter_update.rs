@@ -1,7 +1,8 @@
-//! Updating the asset library from a newer starter set (*Update asset library*).
+//! Updating the asset library from a newer version of a pack, asset by asset (the starter
+//! library's and every other pack's: `editor_core::packs`).
 //!
-//! Opening the library only adds the starter's new ids ([`Bundle::add_missing`]); changed
-//! assets need this update. To replace only what the creator didn't change, the editor ships a
+//! Nothing comes into a library by itself: new and changed assets come with this update, which
+//! the creator sees first. To replace only what the creator didn't change, the editor ships a
 //! [`StarterHistory`]: for every asset the starter set ever had (every release), the
 //! fingerprints of its definitions, of the files it owns and of the script functions. A library
 //! asset whose definition and files are in that history is *untouched* and can be replaced; one
@@ -16,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::defs::Database;
 use crate::library::{all_assets, dependents, exists, kind_label, remove_assets, script_roots, AssetRef, Bundle, LibraryFiles, KINDS};
-use crate::project::{Project, TILE_SIZE};
+use crate::project::Project;
 use crate::refactor::RefKind;
 use crate::script_refs::ScriptFn;
 
@@ -32,10 +33,13 @@ pub fn def_fingerprint(db: &Database, a: &AssetRef) -> Option<u64> {
     Some(fnv(text.as_bytes()))
 }
 
-/// The files an asset owns (a sheet's image, a material's texture, a sound's file).
+/// The files an asset owns (a sheet's image, a material's texture, a sound's file, a model's
+/// files, an item's own 3D model): together, what [`crate::library::asset_files`] lists.
 pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
     let f = match a.0 {
         RefKind::Sheet => db.sheet(&a.1).map(|d| d.image.clone()),
+        // (An item's 3D model is a file of the item's own, not a model definition.)
+        RefKind::Item => db.item(&a.1).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()),
         RefKind::Sound => db.sound(&a.1).map(|d| d.file.clone()),
         RefKind::Material => db.material(&a.1).map(|d| d.texture.clone()),
         RefKind::Font => {
@@ -68,7 +72,7 @@ pub struct AssetHistory {
     pub files: BTreeMap<String, BTreeSet<u64>>,
 }
 
-/// Everything the starter set ever shipped (`crates/editor/assets/starter_history.ron`).
+/// Everything the starter set ever shipped (`assets/starter_history.ron`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct StarterHistory {
     /// By "kind:id" (e.g. `sheet:hero`).
@@ -105,6 +109,21 @@ impl StarterHistory {
         }
     }
 
+    /// Takes in everything another history knows (a pack's own, with the versions it shipped
+    /// before the one at hand).
+    pub fn merge(&mut self, other: &StarterHistory) {
+        for (k, h) in &other.assets {
+            let mine = self.assets.entry(k.clone()).or_default();
+            mine.defs.extend(h.defs.iter().copied());
+            for (f, hs) in &h.files {
+                mine.files.entry(f.clone()).or_default().extend(hs.iter().copied());
+            }
+        }
+        for (name, hs) in &other.functions {
+            self.functions.entry(name.clone()).or_default().extend(hs.iter().copied());
+        }
+    }
+
     /// What of a starter set the history lacks ("kind:id" or "fn name"); empty = it covers it.
     pub fn missing(&self, b: &Bundle) -> Vec<String> {
         let mut probe = StarterHistory::default();
@@ -137,7 +156,8 @@ impl StarterHistory {
             return false;
         }
         own_files(db, a).iter().all(|f| {
-            let Ok(bytes) = std::fs::read(root.join(f)) else { return false };
+            // (A file that isn't there wasn't changed by anyone: the update brings it.)
+            let Ok(bytes) = std::fs::read(root.join(f)) else { return true };
             h.files.get(f).is_some_and(|hs| hs.contains(&fnv(&bytes)))
         })
     }
@@ -150,9 +170,7 @@ impl StarterHistory {
 
 /// The starter set as a bundle at the library's tile size.
 pub fn starter_bundle(files: &LibraryFiles) -> Result<Bundle> {
-    let mut b = Bundle::from_files(files).context("reading the starter assets")?;
-    b.rescale(TILE_SIZE)?;
-    Ok(b)
+    Bundle::from_files(files).context("reading the starter assets")
 }
 
 /// An asset the starter set no longer has.
@@ -161,8 +179,11 @@ pub struct Retired {
     pub asset: AssetRef,
     /// As the starter set once shipped it (not changed by the creator).
     pub untouched: bool,
-    /// Library assets that still need it (it can't be deleted while they do).
+    /// Library assets that still need it (it can't be deleted while they do): assets that stay,
+    /// and retired ones that can't go themselves.
     pub used_by: Vec<String>,
+    /// Retired assets that use it and can go too: it is deleted only together with them.
+    pub with: Vec<AssetRef>,
 }
 
 /// What an update would do.
@@ -210,12 +231,40 @@ pub fn plan(lib: &Project, starter: &Bundle, history: &StarterHistory) -> Starte
         }
     }
     let retired: BTreeSet<AssetRef> = history.ids().filter(|a| KINDS.contains(&a.0) && exists(&lib.db, a) && !exists(&starter.db, a)).collect();
+    // What still uses each: assets this update replaces by a starter version that no longer uses
+    // it don't (the update runs before the deletions).
+    let users: BTreeMap<AssetRef, Vec<AssetRef>> = retired
+        .iter()
+        .map(|a| {
+            let replaced = |d: &AssetRef| out.updated.contains(d) && !starter.db.refs_of(d.0, &d.1).iter().any(|r| r == a);
+            (a.clone(), dependents(&lib.db, a).into_iter().filter(|d| !replaced(d)).collect())
+        })
+        .collect();
+    // A retired asset that something staying uses can't go; nor can one that such an asset uses
+    // in turn (a sheet of an animation that a kept item still plays).
+    let mut blocked: BTreeSet<AssetRef> = retired.iter().filter(|a| users[*a].iter().any(|d| !retired.contains(d))).cloned().collect();
+    loop {
+        let more: Vec<AssetRef> = retired.iter().filter(|a| !blocked.contains(*a) && users[*a].iter().any(|d| blocked.contains(d))).cloned().collect();
+        if more.is_empty() {
+            break;
+        }
+        blocked.extend(more);
+    }
     for a in &retired {
-        // (Other retired assets that use it can go with it, and so can assets this update replaces
-        // by a starter version that no longer uses it: the update runs before the deletions.)
-        let replaced = |d: &AssetRef| out.updated.contains(d) && !starter.db.refs_of(d.0, &d.1).iter().any(|r| r == a);
-        let used_by = dependents(&lib.db, a).into_iter().filter(|d| !retired.contains(d) && !replaced(d)).map(|(k, id)| format!("{} {id}", k.name())).collect();
-        out.retired.push(Retired { untouched: history.untouched(&lib.db, &lib.root, a), used_by, asset: a.clone() });
+        let used_by = users[a].iter().filter(|d| !retired.contains(*d) || blocked.contains(*d)).map(|(k, id)| format!("{} {id}", k.name())).collect();
+        // Retired assets that use it and can go too: it goes only together with them.
+        let mut with: Vec<AssetRef> = Vec::new();
+        if !blocked.contains(a) {
+            let mut todo: Vec<&AssetRef> = users[a].iter().filter(|d| retired.contains(*d)).collect();
+            while let Some(d) = todo.pop() {
+                if d != a && !with.contains(d) {
+                    with.push(d.clone());
+                    todo.extend(users[d].iter().filter(|e| retired.contains(*e)));
+                }
+            }
+            with.sort();
+        }
+        out.retired.push(Retired { untouched: history.untouched(&lib.db, &lib.root, a), used_by, with, asset: a.clone() });
     }
     out
 }
@@ -257,7 +306,9 @@ impl UpdateReport {
         if !self.scripts_kept.is_empty() {
             s += &format!(", kept your script functions {}", self.scripts_kept.join(", "));
         }
-        s += &format!(". Backup: {}", self.backup.display());
+        if !self.backup.as_os_str().is_empty() {
+            s += &format!(". Backup: {}", self.backup.display());
+        }
         s
     }
 }
@@ -290,6 +341,14 @@ pub fn backup_path(root: &Path) -> PathBuf {
         n += 1;
     }
     p
+}
+
+/// Copies the library folder `root` beside itself ([`backup_path`]) before something in it is
+/// replaced. Returns where.
+pub fn backup(root: &Path) -> Result<PathBuf> {
+    let to = backup_path(root);
+    copy_dir(root, &to).context("backing up the library")?;
+    Ok(to)
 }
 
 fn copy_dir(from: &Path, to: &Path) -> Result<()> {
@@ -326,8 +385,19 @@ fn subset(starter: &Bundle, wanted: &BTreeSet<AssetRef>) -> Bundle {
 /// assets, replaces the updated ones and those of `take_edited`, deletes `delete` (refusing
 /// those other assets still need), and saves the definitions.
 pub fn apply(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate, history: &StarterHistory, take_edited: &[AssetRef], delete: &[AssetRef]) -> Result<UpdateReport> {
-    let mut report = UpdateReport { backup: backup_path(&lib.root), ..Default::default() };
-    copy_dir(&lib.root, &report.backup).context("backing up the library")?;
+    let backup = backup_path(&lib.root);
+    copy_dir(&lib.root, &backup).context("backing up the library")?;
+    let mut report = apply_in_place(lib, starter, plan, history, take_edited, delete)?;
+    lib.save_defs()?;
+    report.backup = backup;
+    Ok(report)
+}
+
+/// [`apply`] without the copy of the folder and without saving the definitions (the caller
+/// keeps what is overwritten some other way and saves when it does: [`UpdateReport::backup`]
+/// stays empty). Files are written right away.
+pub fn apply_in_place(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate, history: &StarterHistory, take_edited: &[AssetRef], delete: &[AssetRef]) -> Result<UpdateReport> {
+    let mut report = UpdateReport::default();
     let take: BTreeSet<AssetRef> = take_edited.iter().filter(|a| plan.edited.contains(a)).cloned().collect();
     report.kept = plan.edited.iter().filter(|a| !take.contains(*a)).cloned().collect();
     let wanted: BTreeSet<AssetRef> = plan.added.iter().chain(&plan.updated).chain(&take).cloned().collect();
@@ -360,22 +430,7 @@ pub fn apply(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate, history:
             }
         }
     }
-    lib.save_defs()?;
     Ok(report)
-}
-
-/// The library's record that a newer starter set arrived and may bring updates (written by
-/// [`crate::library::open_library`], removed after an update or when the creator says not now).
-pub const PENDING_FILE: &str = "starter.pending";
-
-/// Does the library at `root` wait for the creator to look at a newer starter set?
-pub fn pending(root: &Path) -> bool {
-    root.join(PENDING_FILE).exists()
-}
-
-/// Forgets the waiting newer starter set (updated, or not now).
-pub fn clear_pending(root: &Path) {
-    let _ = std::fs::remove_file(root.join(PENDING_FILE));
 }
 
 /// "sheet hero" for messages.
@@ -403,7 +458,7 @@ mod tests {
 
     fn starter(colour: [u8; 4], items: Vec<ItemDef>, script: &str) -> Bundle {
         let db = Database { sheets: vec![SheetDef { id: "items".into(), image: "sprites/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }], items, ..Default::default() };
-        Bundle { name: "starter".into(), tile_size: TILE_SIZE, db, files: [("sprites/items.png".to_string(), png(colour))].into(), scripts: [("arrows_used".to_string(), format!("fn arrows_used() {{ say(\"{script}\"); }}"))].into() }
+        Bundle { name: "starter".into(), tile_size: crate::project::TILE_SIZE, db, files: [("sprites/items.png".to_string(), png(colour))].into(), scripts: [("arrows_used".to_string(), format!("fn arrows_used() {{ say(\"{script}\"); }}"))].into() }
     }
 
     fn arrows(name: &str) -> ItemDef {
@@ -470,6 +525,50 @@ mod tests {
     }
 
     #[test]
+    fn an_items_own_model_file_comes_and_goes_with_the_item() {
+        use crate::defs::ItemModel;
+        let a = |k: RefKind, id: &str| (k, id.to_string());
+        let sword = |name: &str| ItemDef { model: Some(ItemModel::new("models/sword.glb")), ..item("sword", name) };
+        let with = |name: &str, model: &[u8]| {
+            let mut b = starter([255, 0, 0, 255], vec![sword(name)], "v1");
+            b.files.insert("models/sword.glb".into(), model.to_vec());
+            b
+        };
+        let (v1, v2) = (with("Sword", b"blade"), with("Sword", b"a better blade"));
+        assert_eq!(own_files(&v1.db, &a(RefKind::Item, "sword")), ["models/sword.glb"]);
+        let mut history = StarterHistory::default();
+        history.record(&v1);
+        history.record(&v2);
+        let root = std::env::temp_dir().join(format!("rustpg2d_starter_item_model_{}", std::process::id())).join("library");
+        let _ = std::fs::remove_dir_all(root.parent().unwrap());
+        std::fs::create_dir_all(&root).unwrap();
+        let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
+        lib.save_config().unwrap();
+        // An empty library takes the starter as an update: the sword comes with its model file.
+        let p = plan(&lib, &v1, &history);
+        assert!(p.added.contains(&a(RefKind::Item, "sword")));
+        apply(&mut lib, &v1, &p, &history, &[], &[]).unwrap();
+        assert_eq!(std::fs::read(root.join("models/sword.glb")).unwrap(), b"blade");
+        assert!(plan(&lib, &v1, &history).is_empty());
+        // The model alone changed in the starter: the item is updated, its file replaced.
+        let p = plan(&lib, &v2, &history);
+        assert_eq!(p.updated, [a(RefKind::Item, "sword")]);
+        apply(&mut lib, &v2, &p, &history, &[], &[]).unwrap();
+        assert_eq!(std::fs::read(root.join("models/sword.glb")).unwrap(), b"a better blade");
+        // A model the creator replaced is theirs: asked about, not overwritten.
+        std::fs::write(root.join("models/sword.glb"), b"my own blade").unwrap();
+        let p = plan(&lib, &v1, &history);
+        assert_eq!((p.updated.len(), p.edited.as_slice()), (0, [a(RefKind::Item, "sword")].as_slice()));
+        // A model file that is missing (libraries written before this was looked after) is brought back.
+        std::fs::remove_file(root.join("models/sword.glb")).unwrap();
+        let p = plan(&lib, &v2, &history);
+        assert_eq!(p.updated, [a(RefKind::Item, "sword")]);
+        apply(&mut lib, &v2, &p, &history, &[], &[]).unwrap();
+        assert_eq!(std::fs::read(root.join("models/sword.glb")).unwrap(), b"a better blade");
+        let _ = std::fs::remove_dir_all(root.parent().unwrap());
+    }
+
+    #[test]
     fn chosen_edited_assets_take_the_starter_version() {
         let v1 = starter([255, 0, 0, 255], vec![item("gem", "Gem")], "v1");
         let v2 = starter([255, 0, 0, 255], vec![item("gem", "Shiny gem")], "v1");
@@ -513,6 +612,48 @@ mod tests {
         assert!(p.retired.iter().all(|r| r.used_by.is_empty()), "the bow that used the relic is replaced: {:?}", p.retired);
         let r = apply(&mut lib, &v2, &p, &history, &[], &[a(RefKind::Item, "relic")]).unwrap();
         assert!(r.refused.is_empty() && lib.db.item("relic").is_none());
+        let _ = std::fs::remove_dir_all(root.parent().unwrap());
+    }
+
+    /// A retired asset that only other retired ones use goes only with them; one that a retired
+    /// asset uses which itself has to stay (something kept uses it) stays too, and says why.
+    #[test]
+    fn retired_assets_go_together_or_stay_with_what_still_needs_them() {
+        let a = |k: RefKind, id: &str| (k, id.to_string());
+        let shooting = |id: &str, ammo: &str| {
+            let mut d = item(id, id);
+            d.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: ammo.into(), long_range: 0.0 }));
+            d
+        };
+        // v1: a bow that shoots relics; v2 has neither.
+        let v1 = starter([255, 0, 0, 255], vec![shooting("bow", "relic"), item("relic", "Relic")], "v1");
+        let v2 = starter([255, 0, 0, 255], vec![], "v1");
+        let mut history = StarterHistory::default();
+        history.record(&v1);
+        history.record(&v2);
+        let root = std::env::temp_dir().join(format!("rustpg2d_starter_together_{}", std::process::id())).join("lib");
+        let _ = std::fs::remove_dir_all(root.parent().unwrap());
+        std::fs::create_dir_all(&root).unwrap();
+        let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
+        v1.clone().merge_into(&mut lib.db, &root).unwrap();
+        lib.save_config().unwrap();
+        lib.save_defs().unwrap();
+        let p = plan(&lib, &v2, &history);
+        let of = |id: &str| p.retired.iter().find(|r| r.asset.1 == id).unwrap().clone();
+        // Both can go; the relic only with the bow that shoots it.
+        assert!(of("bow").used_by.is_empty() && of("bow").with.is_empty());
+        assert_eq!((of("relic").used_by.len(), of("relic").with.clone()), (0, vec![a(RefKind::Item, "bow")]));
+        // A sling of the creator's that shoots bows: the bow stays, and so does the relic it shoots.
+        lib.db.items.push(shooting("sling", "bow"));
+        let p = plan(&lib, &v2, &history);
+        let of = |id: &str| p.retired.iter().find(|r| r.asset.1 == id).unwrap().clone();
+        assert_eq!(of("bow").used_by, ["item sling"]);
+        assert_eq!((of("relic").used_by.clone(), of("relic").with.len()), (vec!["item bow".to_string()], 0));
+        // Deleted together (without the sling), nothing is refused.
+        lib.db.items.retain(|d| d.id != "sling");
+        let p = plan(&lib, &v2, &history);
+        let r = apply(&mut lib, &v2, &p, &history, &[], &[a(RefKind::Item, "relic"), a(RefKind::Item, "bow")]).unwrap();
+        assert!(r.refused.is_empty() && lib.db.item("relic").is_none() && lib.db.item("bow").is_none(), "{:?}", r.refused);
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
     }
 

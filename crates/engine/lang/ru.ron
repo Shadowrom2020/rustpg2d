@@ -260,7 +260,6 @@
         "Out of {}!": "{} закончилось!",
         "+{} HP": "+{} ОЗ",
         "{} HP": "{} ОЗ",
-        "+{} mana": "+{} маны",
         "Level {}!": "Уровень {}!",
         "Level {}!  {}": "Уровень {}!  {}",
 
@@ -283,9 +282,6 @@
         "{} learned {}.": "{} изучает: {}.",
         "{} can't learn {}.": "{} не может изучить: {}.",
         "{} casts {}.": "{} применяет: {}.",
-        "Mana    {} / {}": "Мана    {} / {}",
-        "Spells  {}": "Заклинания {}",
-        "Spells  none (give it a scroll)": "Заклинания нет (дайте свиток)",
         "{} stays here.": "{} остаётся здесь.",
         "{} is knocked out and limps home.": "{} теряет сознание и ковыляет домой.",
         "{} heads home.": "{} идёт домой.",
@@ -315,7 +311,6 @@
         // ---- healing, magic, skills
         "{} is for companions - none is here.": "{} - для спутников, а их здесь нет.",
         "Cancelled": "Отменено",
-        "Not enough mana": "Не хватает маны",
         "Nothing happens.": "Ничего не происходит.",
         "{} +{} HP": "{} +{} ОЗ",
         "{}: heal whom?": "{}: кого лечить?",
@@ -328,11 +323,8 @@
         "{}: click a target  (right-click cancels, X: straight ahead)": "{}: щёлкните по цели  (правая кнопка - отмена, X: прямо)",
         "Magic": "Магия",
         "Spell cancelled": "Заклинание отменено",
-        "Mana {} / {}   -   spells known: {}": "Мана {} / {}   -   известно заклинаний: {}",
         "{key:up}/{key:down}: select   {key:confirm}: cast   1-8: put on the quick bar   {key:next_tab}: next tab   {key:spells} / {key:cancel}: close": "{key:up}/{key:down}: выбор   {key:confirm}: применить   1-8: на панель   {key:next_tab}: следующая вкладка   {key:spells} / {key:cancel}: закрыть",
         "No spells in this game.": "В этой игре нет заклинаний.",
-        "{} mana  -  quick slot {}": "{} маны  -  быстрая ячейка {}",
-        "{} mana": "{} маны",
         "  -  {}s cooldown": "  -  перезарядка {}с",
         "Heals {} heart{}": "Лечит сердец: {0}",
         "Bolt: {} damage, {} tiles": "Снаряд: урон {}, {} клеток",
@@ -340,7 +332,6 @@
         "Light of {} tiles for {}s": "Свет на {} клеток на {}с",
         "Not learned": "Не изучено",
         "Cast  (Enter)": "Применить  (Enter)",
-        "Mana {} / {}": "Мана {} / {}",
 
         // ---- journal
         "Quests": "Задания",

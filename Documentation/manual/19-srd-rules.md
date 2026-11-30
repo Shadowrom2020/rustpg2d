@@ -54,17 +54,19 @@ built into the engine; the editor shows them as hover texts.
   but there is no carrying limit or encumbrance yet (0.32); paying takes the smallest coins first,
   and change comes in gold, silver and copper. Characters without a stat block add their armor's
   armor class above 10 (a shield its bonus) to theirs.
-- **Monsters:** their attacks act; special actions with recharge, legendary actions and traits such
-  as Pack Tactics or Regeneration are texts until 0.32. Large and bigger creatures take one tile.
+- **Monsters:** their attacks act, and since 0.32 so do special actions with recharge, legendary
+  actions and traits such as Pack Tactics or Regeneration. Large and bigger creatures take their
+  space in fights (2 x 2 tiles for Large, 3 x 3 Huge, 4 x 4 Gargantuan).
   Characters without a stat block fight with one made from their old values (AC 10 + *Defense*,
   their *Max HP*, +2 to hit with their weapon or *Damage*).
 - **Lycanthropes** have two forms in the starter library, human and animal (the hybrid forms were
   retired in 0.35): they change by themselves at dusk and dawn and when a fight starts or ends
   ([Events › Shapes](07-events.md#shapes)), not by spending an action.
 - **Encounter budgets** are the engine's own formula: the SRD 5.1 has no encounter tables.
-- **Difficult terrain** comes from materials only (not yet from decorations); weapons with the
-  *Reach* property reach 10 ft.
-- **No breath weapons** or other class and race features beyond what the traits describe.
+- **Difficult terrain** comes from the painted ground's materials and from props marked *Difficult
+  terrain* (scenery or placed); weapons with the *Reach* property reach 10 ft.
+- **Areas on the grid:** a cone covers about as many tiles in every direction, a line every tile
+  its middle passes through ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
 
 ## The licence: what your game needs
 
@@ -72,10 +74,10 @@ The SRD 5.1 is free to use under **CC BY 4.0**: a game that uses its material mu
 
 - **Exports** always contain `SRD-5.1-ATTRIBUTION.txt` beside the engine's licence, because the
   game runner's rules include SRD text.
-- **The credits:** *Database › Project › Uses SRD 5.1 content* (on in the example, in the starter
+- **The credits:** *Uses SRD 5.1 content* on the *Rules* page (on in the example, in the starter
   library and in new projects that start from it) ends the *Credits* page with the attribution.
   `srd_attribution()` returns it for credits a script rolls; the example's ending credits show it.
-- **Edit › Problems** warns when a project has SRD races, backgrounds or stat blocks but the
+- **The project check** (Problems) warns when a project has SRD races, backgrounds or stat blocks but the
   setting is off.
 - **Trademarks:** the SRD's licence doesn't cover Wizards of the Coast's trademarks. Don't call
   your game a "Dungeons & Dragons" or "D&D" game; "uses the SRD 5.1" is fine.

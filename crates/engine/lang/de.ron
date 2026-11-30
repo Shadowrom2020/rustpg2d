@@ -259,7 +259,6 @@
         "Out of {}!": "Keine {} mehr!",
         "+{} HP": "+{} LP",
         "{} HP": "{} LP",
-        "+{} mana": "+{} Mana",
         "Level {}!": "Stufe {}!",
         "Level {}!  {}": "Stufe {}!  {}",
 
@@ -282,9 +281,6 @@
         "{} learned {}.": "{} hat {} gelernt.",
         "{} can't learn {}.": "{} kann {} nicht lernen.",
         "{} casts {}.": "{} wirkt {}.",
-        "Mana    {} / {}": "Mana    {} / {}",
-        "Spells  {}": "Zauber  {}",
-        "Spells  none (give it a scroll)": "Zauber  keine (gib eine Schriftrolle)",
         "{} stays here.": "{} bleibt hier.",
         "{} is knocked out and limps home.": "{} ist bewusstlos und humpelt nach Hause.",
         "{} heads home.": "{} geht nach Hause.",
@@ -314,7 +310,6 @@
         // ---- healing, magic, skills
         "{} is for companions - none is here.": "{} ist für Gefährten - keiner ist hier.",
         "Cancelled": "Abgebrochen",
-        "Not enough mana": "Nicht genug Mana",
         "Nothing happens.": "Nichts geschieht.",
         "{} +{} HP": "{} +{} LP",
         "{}: heal whom?": "{}: wen heilen?",
@@ -327,11 +322,8 @@
         "{}: click a target  (right-click cancels, X: straight ahead)": "{}: Ziel anklicken  (Rechtsklick bricht ab, X: geradeaus)",
         "Magic": "Magie",
         "Spell cancelled": "Zauber abgebrochen",
-        "Mana {} / {}   -   spells known: {}": "Mana {} / {}   -   bekannte Zauber: {}",
         "{key:up}/{key:down}: select   {key:confirm}: cast   1-8: put on the quick bar   {key:next_tab}: next tab   {key:spells} / {key:cancel}: close": "{key:up}/{key:down}: wählen   {key:confirm}: zaubern   1-8: auf Schnellleiste   {key:next_tab}: Reiter   {key:spells}/{key:cancel}: zu",
         "No spells in this game.": "Dieses Spiel hat keine Zauber.",
-        "{} mana  -  quick slot {}": "{} Mana  -  Schnellplatz {}",
-        "{} mana": "{} Mana",
         "  -  {}s cooldown": "  -  {}s Abklingzeit",
         "Heals {} heart{}": "Heilt {} Herz(en){}",
         "Bolt: {} damage, {} tiles": "Geschoss: {} Schaden, {} Felder",
@@ -339,7 +331,6 @@
         "Light of {} tiles for {}s": "Licht von {} Feldern für {}s",
         "Not learned": "Nicht gelernt",
         "Cast  (Enter)": "Zaubern  (Enter)",
-        "Mana {} / {}": "Mana {} / {}",
 
         // ---- journal
         "Quests": "Aufträge",

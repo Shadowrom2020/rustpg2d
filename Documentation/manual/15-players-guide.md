@@ -14,7 +14,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | Key | Action |
 |---|---|
 | Arrows / WASD (Shift = run) | Move (up = up the screen) |
-| E / Enter | Interact, talk, advance a dialog |
+| E / Enter | Interact, talk, advance a dialog: what is in front, else someone (or a sign) with something to say right beside you, in front first (you turn to them); never through a wall or a closed door between you, however thin (over low things such as a counter or a fence) |
 | X | Attack: starts a fight with an enemy in sight; outside fights a swing at a tree or a vein |
 | Left Ctrl / V | Sneak on / off (see below) |
 | Q | Switch weapon (bare hands, then the weapons you own) |

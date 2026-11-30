@@ -1,4 +1,7 @@
 /target
+# A kept picture's comparison that failed: this run's picture and the difference (crates/studio/src/golden.rs).
+/crates/studio/tests/golden/*.new.png
+/crates/studio/tests/golden/*.diff.png
 example_project/saves/
 # Opening the example without RUSTPG2D_FOLDER_PROJECTS=1 converts it into a project file beside it.
 /example_project.r2dproject
@@ -7,8 +10,8 @@ example_project/saves-backup-*/
 /dist
 # Release builds made locally (e.g. the web game exported from the example).
 /releases/
-/crates/editor/assets/starter_library/starter.stamp
-/crates/editor/assets/starter_library/starter.pending
+/assets/starter_library/starter.stamp
+/assets/starter_library/starter.pending
 /scripts/art/meshy/work/
 /scripts/art/meshy/work_*/
 __pycache__/

@@ -7,9 +7,10 @@ open and watch; every change appears at once and is one undo step (Ctrl+Z).
 
 ## Starting the server and connecting
 
-*Assets › AI agent server…* in the editor: *Start* listens on `http://127.0.0.1:7743/mcp`
-(Streamable HTTP; the port is adjustable, *Start with the editor* remembers the choice in the
-editor's settings). The window shows ready-made client configurations with *Copy* buttons:
+The **AI agents** page (under *Game* in the Project browser; *Agent › Start the agent server* does the
+same): **Start** listens on `http://127.0.0.1:7743/mcp` (Streamable HTTP; the *Port* is adjustable,
+*Start it with the editor* remembers the choice in the editor's settings). The page shows ready-made
+set-ups for the agents' programs, each with *Copy the set-up*, and a first thing to ask (*Copy*):
 
 | Client | Configuration |
 |---|---|
@@ -17,9 +18,13 @@ editor's settings). The window shows ready-made client configurations with *Copy
 | Cursor, VS Code | `.cursor/mcp.json` / `.vscode/mcp.json`: `{"mcpServers": {"rustpg2d": {"url": "http://127.0.0.1:7743/mcp"}}}` |
 | Claude Desktop, other stdio-only clients | `{"mcpServers": {"rustpg2d": {"command": "npx", "args": ["-y", "mcp-remote", "http://127.0.0.1:7743/mcp"]}}}` (needs Node.js) |
 
-The window also lists every call the agents made (tool, time, ok / error, the parameters).
-Editor script commands for tests: `mcp on [PORT]`, `mcp off`, `mcpwindow`; `status` prints
-`mcp=127.0.0.1:7743 calls=N` or `mcp=off`.
+The page also lists every call the agents made (tool, time, ok / error, the parameters). The server
+keeps running when another project is opened in the window. Without a window (a server, a
+container): `rustpg2d-editor --headless PROJECT --mcp PORT`; without `PROJECT` (`rustpg2d-editor
+--headless --mcp PORT`) it starts with no project open and an agent makes one with
+`create_project`. Editor script words for tests: `agents
+start [PORT]`, `agents stop`, `agents autostart on|off`, `agents copy claude|cursor|desktop|ask`;
+`agents` prints `off` or the address and the number of calls.
 
 **Security.** The server binds to the loopback address only and has no authentication:
 anything on the same computer that can reach the port can edit the open project. Stop the
@@ -54,18 +59,26 @@ bats and a chest".
 - **Replies are bounded**: grids at most 80x50 tiles per call (ask for regions), listings paged by
   200 rows (`offset`), text cut at 48 k characters, images at most 1280 px and 6 per play-test.
 - Writes are refused while the editor waits for the person to answer its *Unsaved changes*
-  question, and nothing works without an open project (the welcome screen).
+  question, and the tools that read or change the project need one open (without one, the
+  editor's home screen, `create_project` makes one).
+- **A new project**: `create_project` makes one while no project is open (the editor's home
+  screen, or `--headless` started without one) and opens it. Without the basics (`basics: false`)
+  it has one map, `start`, with a spawn zone `start`: make it the first map with `rename` (kind
+  `map`), `resize_map` and `fill_ground`, or make others and `delete_map` it once another is the
+  start map. `crates/studio/examples/mcp_build.rs` in the source builds a whole small game that
+  way, from `create_project` on, with the tools alone, and plays it through.
 
 ## Tools
 
 ### Project and session
 | Tool | Does |
 |---|---|
+| `create_project {path, name, basics, map, creator, sex}` | Only while no project is open: a new project at `path` (absolute; a project file ending in `.r2dproject`, or a new or empty folder when the editor keeps projects as folders), set up as the home screen's *A new game*: with the basics from the asset library (ground, a hero who is the player's character, a few props and items, grass) unless `basics` is `false`, the first map `map` = `[w, h]` tiles (40 x 30), the character creator (`creator`), the hero's sex (`ask`, `male`, `female`). Opened at once (the window shows it). Refused when `path` exists and isn't empty; nothing is written outside it but the editor's own working copy of a project file. |
 | `project_info` | Name, start map / spawn, player, languages, every map with size and spawns, definition counts, scripts, the editor's state, the project check. Start here. |
 | `editor_state` | Open map, selection, unsaved changes, undo / redo, open script, last status message, server state. |
 | `save` | Saves the open map, definitions and pixel art (writes already save). |
 | `undo {steps}` / `redo {steps}` | Steps on the open map (then unsaved: call `save`). |
-| `set_project_config {patch}` | project.ron: `name`, `start_map`, `start_spawn`, `player`, `language`, `languages`, `day_minutes`, `start_hour`, `inventory_size`, `creation`, `sfx`, `battle_music`, `skills`, `progression`, `dialog_portraits`, `hooks` (script hooks: `[{hook, function, priority}]`), `plugins` (`[{id, enabled, parameters}]`, the plugins' folders are made in the editor's Plugins window), … (`tile_size` can't change). |
+| `set_project_config {patch}` | project.ron: `name`, `start_map`, `start_spawn`, `player`, `language`, `languages`, `day_minutes`, `start_hour`, `inventory_size`, `creation`, `sfx`, `battle_music`, `skills`, `progression`, `dialog_portraits`, `hooks` (script hooks: `[{hook, function, priority}]`), `plugins` (`[{id, enabled, parameters}]`, the plugins' folders are made in the editor's Plugins window), `srd` (`true`: the game uses SRD 5.1 content, such as the library's races and stat blocks, and its credits carry the attribution; the project check asks for it), … (`tile_size` can't change). |
 
 ### Reading maps
 | Tool | Does |
@@ -92,18 +105,19 @@ bats and a chest".
 | `create_map {name, width, height, fill}` | A new map, its ground filled with the material `fill` (optional), saved and opened. |
 | `paint_ground {map, material, circles, lines, polygons, rects}` | The painted ground ([Maps › Painted ground](03-maps.md#painted-ground)) with a material (`""` erases): `circles` = `[x, y, radius]`, `lines` = `{points: [[x, y], …], width}` (roads, streams), `polygons` = `[[x, y], …]` filled, `rects` = `[x, y, w, h]` (floors, carpets); all in tiles, fractions allowed. One undo step. |
 | `fill_ground {map, material, x, y}` | Fills the connected area of the same material (or of no ground) at a point. |
-| `place_objects {map, prop, points, line, layer, flip}` | Decorations ([Maps › Decorations](03-maps.md#decorations)): a prop as a picture at feet `points` (`[x, y]` in tiles), and / or a `line` `[x1, y1, x2, y2]` of it on its grid; `layer` `Flat` \| `Sorted` (default) \| `Above`. One undo step. |
+| `place_objects {map, prop, points, line, layer, flip}` | Decorations ([Maps › Decorations](03-maps.md#scenery)): a prop as a picture at feet `points` (`[x, y]` in tiles), and / or a `line` `[x1, y1, x2, y2]` of it on its grid; `layer` `Flat` \| `Sorted` (default) \| `Above`. One undo step. |
 | `scatter {map, set, circles, seed}` | A scatter set's props at random inside `circles` (`[x, y, radius]` in tiles), keeping their spacing (forests, flowers, rocks). |
 | `erase_objects {map, circles, prop}` | Removes the decorations inside `circles` (all, or one prop's). |
 | `set_collision {map, cells, rect, value}` | `solid`, `walkable` or back to `auto`. |
 | `clear_region {map, x, y, w, h}` | Removes the ground, the decorations and entities and the overrides in a rectangle. |
 | `resize_map {map, width, height}` | Keeps the top-left area. |
+| `delete_map {map, force}` | Deletes a whole map: its file goes, a copy is kept in the project's `editor/backup/`, and the editor's *Undo* (Ctrl+Z) brings it back (the `undo` tool takes back steps on the open map only). Never the start map; one that other maps' transitions, definitions, scripts or the settings name is refused with the list of those places unless `force` (they then lead nowhere: the project check lists them). |
 | `place_entity {map, kind, def, x, y, name, facing, state, count, patch}` | A prop, character or item pickup; returns its uid and JSON. Like the editor, a prop an even number of tiles wide stands on the tile edge between `x` and `x + 1` (covering both); its `tile_x` then reads `x + 1`. |
 | `update_entity {map, uid, patch}` | Merge patch (`tile_x` / `tile_y` move it; `uid` is fixed). |
 | `remove_entity {map, uid}` | |
 | `add_zone {map, name, kind, x, y, w, h, triggers, loot}` | `kind`: `"Spawn"`, `"Trigger"`, `{"Portal": {target_map, target_spawn}}`, `{"Spawner": {character, count, respawn}}`, `{"Transition": {target_map, target_zone}}`, `{"FishingSpot": {rod}}`, `{"Drop": {height_ft, target_map, target_spawn}}`. A taken name gets a suffix. |
 | `update_zone {map, uid, patch}` / `remove_zone {map, uid}` | |
-| `link_maps {map, rect, to_map, to_rect, name}` | A pair of transition zones between two maps (the other map is written to disk directly). |
+| `link_maps {map, rect, to_map, to_rect, name}` | A pair of transition zones between two maps (the other map is changed where the editor has it open, as a step of its own; one that isn't open is written to disk directly). |
 | `set_triggers {map, owner, triggers}` / `add_trigger {map, owner, trigger}` | `owner`: `{"map": true}`, `{"entity": UID}`, `{"zone": UID}` or `{"def": {"kind": "item"\|"prop"\|"character", "id": …}}`. Events must suit the owner (`events_reference`); ids in actions and conditions must exist; functions not defined yet are warnings. |
 | `set_map_settings {map, patch}` | `background`, `music`, `battle_music` (`null` = the project's, `""` = none, or a sound), `lighting {mode: Bright\|Outdoor\|Dark, darkness}`, `fog`, `weather {kind: None\|Rain\|Snow\|Fog, intensity}`, `parallax`, `edges {north\|south\|east\|west: {target_map, offset, depth} \| null}`. |
 | `place_structure {map, structure, x, y}` | Stamps a structure (ground, decorations, collision, entities). |
@@ -115,7 +129,8 @@ bats and a chest".
 |---|---|
 | `list_defs {kind, filter, offset}` | `sheets`, `items`, `props`, `characters`, `sounds`, `quests`, `structures`, `spells`, `recipes`, `backgrounds`, `classes` (hit die, subclasses, features by level), `achievements`, `races`, `models`, `materials`, `scatter`, `fonts`, `skins` (UI skins: their pictures and colours; `def_template skins` explains the fields, `set_project_config {skin}` picks the game's), `common_events` (named action lists: *Call common event*, parallel / autorun while a flag is set), `cutscenes` (timelines: tracks of timed cues, each an action that waits or runs alongside; `def_template cutscenes` explains them), `animations` (cels, particle emitters, flashes and sounds at moments; `def_template animations` explains them and where they play): id and key facts per line. |
 | `get_def {kind, id}` | JSON. |
-| `def_template {kind, id}` | A complete new definition to fill in, with notes on the fields. |
+| `def_template {kind, id}` | A complete new definition to fill in, with each field described from the editor's field schema (its label, what it holds with its unit, the ids it names, its default) and notes on how they work together. |
+| `fields {of, pointer, depth}` | The fields of a kind of definition (`items`, `props`…), of a placed `entity`, a `zone`, a map's `map_settings`, a `trigger` or the game's `settings`, from the editor's field schema, as its forms show them: a line each with the label, what it holds (unit, range, the ids it names, its choices), what it is for and its default; `pointer` (`/weapon`, `/stats/attacks/0`) lists the fields inside one. The manual's [Field reference](21-field-reference.md) is the same list. |
 | `upsert_def {kind, def, merge}` | Create or replace (or merge fields into) a definition; checks referenced ids, image / sound files and the definition's own triggers; materials, sheets and sounds reload the editor's textures. |
 | `find_usages {kind, id}` | Every place a definition (or a map: kind `map`) is used: placed entities and spawners, map / zone / entity triggers, other definitions, script lines, project settings, each with its map and uid, definition or script line. |
 | `delete_def {kind, id, force}` | Refuses while definitions, maps or scripts use it unless `force`; files are kept. |
@@ -144,7 +159,8 @@ bats and a chest".
 runs the game (`rustpg2d-game … --dev`) with an autoplay script: commands separated by `;` such as
 `wait 2`, `press e`, `hold right 1`, `click 6 3`, `type Name`, `status`, `shot NAME` — see the
 resource `rustpg2d://docs/autoplay` ([Testing your game](17-testing.md)). `quit` is appended. The reply has the game's output lines
-(`[autoplay] …` status lines with the player's position, hp, quests, inventory, flags, …) and the
+(`[autoplay] …` status lines with the player's position, hp, quests, inventory, flags, …: kept
+whole, other lines are cut at 600 characters; the newest lines when there are many) and the
 screenshots as images. The game opens a real window on the person's screen for the run.
 
 ### Asset library
@@ -155,12 +171,29 @@ screenshots as images. The game opens a real window on the person's screen for t
 | `library_add {assets: [{kind, id}]}` | Copies assets with everything they need (sheets, sounds, script functions) into the project. |
 | `library_send {assets: [{kind, id}], replace, drop_script_triggers}` | Sends project assets with everything they need to the library. An id the library has already gets a numbered copy, or with `replace` its definition, files and script functions are updated. `drop_script_triggers` leaves the triggers of items, props and characters that run the project's script functions behind (story scripts stay with the game). The library is `$RUSTPG2D_LIBRARY` or the user's own one. |
 
+### Packs and sources
+Packs are how assets travel between projects and people ([Asset library › Packs](11-asset-library.md)):
+a pack file (`.r2dpack`) holds definitions with their files and script functions, plugins and
+preview pictures under a manifest (id, title, version, author, licence and its credit line, the
+packs it needs). Packs are installed into the asset library; a project takes assets from there. A
+source is a web address of an `index.ron` or a folder with one; the official source (R(ust)PG2D's
+release, with the starter library) is listed first unless it was removed.
+
+| Tool | Does |
+|---|---|
+| `pack_list {read_sources}` | The installed packs (id, title, version, what they hold, where they came from) and the sources, each read for what it offers: the newest version of each pack this editor can use, its size, whether it is installed. `read_sources: false` lists the addresses only (nothing is fetched). |
+| `pack_look {file \| source, pack}` | A pack before anything changes: its manifest, the packs it needs and which are missing, what it holds and what in it runs, its assets new to the library, the same as the library's and differing under the same id, and for an installed pack what this version changes asset by asset. A pack of a source is downloaded and checked against its index. |
+| `pack_install {file \| source, pack, same}` | Installs a pack into the asset library (an installed one is updated asset by asset). `same`: what happens to an asset the library has with other content: `keep` (default), `replace` (a backup of the library first) or `copy` (the pack's comes in under a new id). |
+| `pack_share {folder, title, version, id, author, licence, attribution, description, assets: [{kind, id}], plugins}` | Writes project assets (with what they need) as a pack file into a folder and lists it in the folder's `index.ron`: the folder is a source. |
+| `pack_source_add {address}` / `pack_source_remove {address}` | Adds a source to the editor's list (read once to check it) or takes one off it (what was installed from it stays; the official one comes back when its address is added again). |
+| `pack_to_project {pack, assets}` | Copies an installed pack's assets (all, or the `[{kind, id}]` named) with what they need into the project, remembered as that pack's work and version. Saves. |
+
 ### Drawing art
-With a Meshy key in *Edit › Settings… › Meshy*, agents draw art in the project's style the way
-the Art window does ([Art and sound › Generate art](10-art-and-sound.md#generate-art-with-meshy)).
+With a Meshy key on the *Generate art* page, agents draw art in the project's style the way the
+page does ([Art and sound › Generate art](10-art-and-sound.md#generate-art-with-meshy)).
 Pictures cost the person's credits: `generate_art` without `confirm_credits` only names the price,
 so an assistant asks before it spends, and the session's budget holds for agents too. Every job
-also shows in the editor's Art window and status bar.
+also shows on the editor's *Generate art* page (*asked for by an agent*).
 
 | Tool | Does |
 |---|---|
@@ -193,19 +226,22 @@ Agents (and other programs) may also write the project's files directly: in the 
 the open project file, whose folder `project_info` names (the editor writes the project file again
 within two seconds of a change). The editor checks
 `project.ron`, `defs/*.ron`, `maps/*.map`, `scripts/*.rhai` and `lang/*.ron` once a second:
-when a changed file has no unsaved edits in the editor, it is reloaded with a status note
-(definitions, the open map, the open script, the map list). When it has, a yellow banner asks
-*Reload (discard my edits)* or *Keep mine* (saving later overwrites the file). The editor's own
-saves never trigger this. Editor script: `watchanswer reload|keep`; `status` prints
-`watch=clean` or `watch=changed:<files>`.
+when a changed file has no unsaved edits in the editor, it is read again with a note in the
+status line (definitions, the maps that are open, the open script, the map list). When it has, a
+bar at the top asks *Take the files' version* (your unsaved changes there are dropped) or *Keep
+mine* (saving later overwrites the file). The editor's own saves never trigger this. Editor script:
+`watch` prints `clean` or `changed:<files>`, `watch reload|keep` answers the bar.
 
 ## Troubleshooting
 
-- *Port in use*: pick another port in the window; clients then need the new URL.
+- *Port in use*: pick another port on the page; clients then need the new URL.
 - *403*: the server accepts requests addressed to `127.0.0.1` / `localhost` only (Host header).
 - *play_test: game not found*: the game runner must sit next to the editor (packaged downloads do;
   from source run `cargo build -p rustpg2d-game`). A warning about a different engine build means
-  the game was built from another checkout: rebuild it.
+  the game was built from another engine version than the editor: rebuild it (the Play tab's
+  *Own window* refuses such a game).
+- *screenshot_editor: no window*: an editor started with `--headless` has no window to take a
+  picture of; `screenshot_map` and `get_map` show maps.
 - *Flatpak*: the editor's sandbox has network access, so the port is reachable from the host;
   the game for play-tests runs inside the sandbox like F5 does.
 - *the editor did not answer within 120 s*: the editor's main thread was busy or blocked (a

@@ -1,0 +1,8 @@
+#head headc.txt
+tab def:spell:fireball
+wait 2
+spell
+hover 1000 880
+wait 1
+shot $S/out/spell.png
+quit

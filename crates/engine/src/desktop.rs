@@ -2,9 +2,11 @@
 //! (`windows_subsystem = "windows"`: no console window of their own), so
 //! - started from a terminal, their output (logs, `--help`, automated runs' `status`) goes there;
 //!   output that is already redirected (the editor reading `--engine-build`) stays where it is;
-//! - a panic shows a message box instead of vanishing silently: an OpenGL text when the GL loader
-//!   failed (Windows without a graphics driver, e.g. a VM without 3D acceleration, has only
-//!   OpenGL 1.1), else the error.
+//! - a panic, or an error the program can't start with ([`fatal`]), shows a message box instead of
+//!   vanishing silently: a graphics text when no graphics driver to draw with was found
+//!   ([`graphics_failure`]: Windows without a graphics driver, e.g. a virtual machine without 3D
+//!   acceleration, has no DirectX 12 or Vulkan device, and the software renderer isn't used for
+//!   players), else the error.
 //!
 //! Elsewhere [`startup`] does nothing.
 
@@ -30,14 +32,24 @@ pub fn startup(app: &'static str) {
     let _ = app;
 }
 
-/// Reports an error the program can't start with (a project that doesn't load) and exits: on the
-/// terminal, and on Windows in a message box too (the GUI program has no console a player sees).
+/// Reports an error the program can't start with (a project that doesn't load, no graphics
+/// driver) and exits: on the terminal, and on Windows in a message box too (the GUI program has no
+/// console a player sees).
 pub fn fatal(app: &str, msg: &str) -> ! {
     eprintln!("[{}] error: {msg}", app.to_lowercase().split_whitespace().last().unwrap_or("game"));
     #[cfg(windows)]
-    windows::message_box(&format!("{app} can't start:\n\n{msg}"));
+    windows::message_box(&if graphics_failure(msg) { windows::graphics_text(app, msg) } else { format!("{app} can't start:\n\n{msg}") });
     std::process::exit(1)
 }
+
+/// Whether an error says there is nothing to draw with: `gfx`'s adapter errors ("no graphics
+/// driver to draw with was found", "only a software renderer was found …; a graphics driver is
+/// needed"), and wgpu's / eframe's when the editor asks for its device ("No suitable graphics
+/// adapter found", "Adapter selection failed").
+pub fn graphics_failure(msg: &str) -> bool {
+    ["graphics driver", "software renderer", "No suitable graphics adapter", "Adapter selection failed"].iter().any(|s| msg.contains(s))
+}
+
 
 #[cfg(windows)]
 mod windows {
@@ -69,15 +81,15 @@ mod windows {
                 return; // caught by catch_panic: the program goes on
             }
             let msg = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_default();
-            let gl = msg.contains("WGL") || info.location().is_some_and(|l| l.file().ends_with("gl.rs"));
-            let text = if gl {
-                format!("{app} needs a graphics driver with OpenGL 3.2 or newer, and this PC (or virtual machine) has none: Windows' own OpenGL 1.1 isn't enough. Installing the graphics card's driver (or turning on 3D acceleration in the virtual machine) helps.\n\n({msg})")
-            } else {
-                format!("{app} stopped because of an error:\n\n{msg}")
-            };
+            let text = if super::graphics_failure(&msg) { graphics_text(app, &msg) } else { format!("{app} stopped because of an error:\n\n{msg}") };
             message_box(&text);
             std::process::exit(1);
         }));
+    }
+
+    /// The message box's text for [`super::graphics_failure`].
+    pub fn graphics_text(app: &str, msg: &str) -> String {
+        format!("{app} needs a graphics driver with DirectX 12 or Vulkan, and this PC (or virtual machine) has none it can use (a software renderer is too slow to play on). Installing the graphics card's driver (or turning on 3D acceleration in the virtual machine) helps.\n\n({msg})")
     }
 
     /// An error box titled R(ust)PG2D.
@@ -87,5 +99,17 @@ mod windows {
         unsafe {
             MessageBoxW(0, wide(text).as_ptr(), wide("R(ust)PG2D").as_ptr(), MB_ICONERROR);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// What `gfx` and eframe say when there is nothing to draw with is told apart from other errors.
+    #[test]
+    fn graphics_failures_are_recognised() {
+        assert!(super::graphics_failure(&gfx::Error::Gpu("no graphics driver to draw with was found (Vulkan, Metal or DirectX 12 is needed). Details: x".into()).to_string()));
+        assert!(super::graphics_failure(&gfx::Error::Gpu("only a software renderer was found (llvmpipe); a graphics driver is needed".into()).to_string()));
+        assert!(super::graphics_failure("wgpu error: No suitable graphics adapter found; vulkan: found no adapters"));
+        assert!(!super::graphics_failure("This project was made with a version before 0.35."));
     }
 }

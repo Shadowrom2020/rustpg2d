@@ -15,7 +15,7 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use macroquad::prelude::*;
+use gfx::prelude::*;
 
 use super::input;
 use super::Game;
@@ -41,6 +41,8 @@ pub(super) struct Dev {
     pub reloads: u32,
     /// The last reload failed (status / console).
     pub reload_error: bool,
+    /// What the reload that failed said (the previous scripts keep running meanwhile).
+    reload_errors: Vec<String>,
     pub open: bool,
     input: String,
     log: Vec<String>,
@@ -161,11 +163,13 @@ impl Game {
             Ok(n) => {
                 self.dev.reloads += 1;
                 self.dev.reload_error = false;
+                self.dev.reload_errors.clear();
                 self.dev.print(format!("scripts reloaded ({n} functions)"));
                 self.ui.toast("Scripts reloaded".into());
             }
             Err(errors) => {
                 self.dev.reload_error = true;
+                self.dev.reload_errors = errors.clone();
                 for e in &errors {
                     self.dev.print(format!("script error: {e}"));
                 }
@@ -288,7 +292,9 @@ impl Game {
                 match r {
                     Ok(v) if !v.is_empty() => self.dev.print(v),
                     Ok(_) => {}
-                    Err(e) => self.dev.print(format!("error: {e}")),
+                    // (A script error as those met while the game runs: printed below with them,
+                    // and listed in `script_errors`, where the editor finds its file and line.)
+                    Err(e) => self.scripts.report(format!("console {line}: {e}")),
                 }
                 queued = actions;
             }
@@ -343,6 +349,20 @@ impl Game {
                 | Action::PlayMusic { .. }
                 | Action::PlayMusicEffect { .. }
         )
+    }
+
+    /// The developer console's lines, oldest first: what was typed (`> …`), what came back,
+    /// what scripts printed, script errors (empty without `--dev`). The editor's Play tab
+    /// shows them as a panel.
+    pub fn console_lines(&self) -> &[String] {
+        &self.dev.log
+    }
+
+    /// What is wrong with the scripts now: the errors of a reload that failed (the previous
+    /// scripts keep running), then those met while they were read and run (`file.rhai: … (line
+    /// N, position M)`, `calling f(): … (line N, …)`).
+    pub fn script_errors(&self) -> Vec<String> {
+        self.dev.reload_errors.iter().chain(&self.scripts.errors).cloned().collect()
     }
 
     /// `status()` part: `dev=off` or `dev=on console=open|closed reloads=N reload_error=B`.

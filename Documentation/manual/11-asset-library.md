@@ -6,9 +6,11 @@ once, use it in every game.
 
 ## What's in it
 
-The library is filled from the **starter asset library**, a download of its own for each version
+The library is filled from the **starter asset library**, a pack of its own for each version
 ([Getting started › The starter asset library](01-getting-started.md#the-starter-asset-library)):
-when you install it, or the first time the editor opens the library with it installed. The
+the first time the editor opens a new, empty library it installs the starter library it has into
+it, as it installs any pack; with none at hand the library starts empty and the Library tab offers it
+([Updating the library](#updating-the-library)). The
 **starter set** holds all of the example
 game's art (the village's buildings and some 60 props, its villagers, children and animals in both
 sexes, goods, recipes, sounds and music, structures, its ground materials and scatter sets) plus the
@@ -30,95 +32,139 @@ pick), and
 fonts: **monogram** (the example's pixel font: Latin, Cyrillic, Greek) and **Fusion Pixel** in its
 Japanese, Korean, Simplified and Traditional Chinese forms (each covers all of Chinese, Japanese and
 Korean; the forms differ in how some characters are drawn), and three UI skins: **Wood** (the
-example's), **Stone** and **Classic** (the built-in look, to copy) ([Database › UI
+example's), **Stone** and **Classic** (the built-in look, to copy) ([Definitions › UI
 skins](05-database.md#ui-skins)).
 
-When a newer starter library (installed with a newer editor) brings more assets, the library adds
-the ones it doesn't have yet the next time it's opened. Changed assets (redrawn art, new animations, better values) wait for you:
+Nothing comes into the library by itself afterwards: a newer editor's starter library brings its
+new and changed assets (more assets, redrawn art, new animations, better values) only as an update
+you look at first.
 
 ### Updating the library
 
-*Assets › Update asset library…* (in the Asset Library window: *File › Update from the starter
-set…*) compares your library with the starter set of this R(ust)PG2D version. A banner offers it
-when a new version brings changes. The window lists:
+The starter library is a **pack** like any other ([Packs](#packs)). When the editor filled your
+library from it (a new library, or a library an editor before 0.36 filled: it is recognised as it is,
+nothing in it is touched), it is listed there as the installed *Starter asset library*, *came with the
+editor*. When the editor carries a newer one, it **says so once** (a line in the status bar and a
+toast, not a window: *This editor has the starter library X; your asset library has Y…*), and
+**Update to X (this editor has it)** shows it as an update. A library without it offers it (*Take
+the one this editor has*, or *Download it*: the file of this editor's version, checked against the
+release's checksums), and afterwards a newer version of it like any newer pack. What a newer version would do is shown before
+anything is done:
 
 - **New**: assets your library doesn't have; they are added.
 - **Updated**: newer versions of assets you never changed; they are replaced (definition,
   picture or sound, and the script functions they need).
-- **Changed by you and in the starter set**: assets you edited that the new version changed too.
-  Your version stays unless you tick it.
-- **No longer in the starter set**: assets earlier versions had and this one dropped. Ticked ones
-  are deleted (with pictures nothing else uses). Assets you changed start unticked; one that
-  other assets in your library still use can't be deleted (*used by …*).
+- **Changed by you and in the pack**: assets you edited that the new version changed too. Your
+  version stays unless you tick it.
+- **No longer in the pack**: assets earlier versions had and this one dropped. Ticked ones are
+  deleted. One that other assets in your library still use can't be ticked: it is greyed, with what
+  still needs it. One that only other dropped assets use goes together with them (its box names them,
+  and ticking it ticks them).
 
-*Update* first copies the whole library folder to `library.bak-YYYYMMDD-HHMMSS` next to it, then
-applies your choices and shows what it did. Script functions in `scripts/library.rhai` you changed
-yourself are kept. Your projects aren't touched: they keep the assets they took from the library
-until you add the new versions again (*Add from library*).
+Before anything is replaced, what the update overwrites or deletes is copied beside the library
+(`<folder>.bak-…`: the definitions, the script functions, the list of packs, the pack's own folder
+and the pictures, sounds and models it replaces or deletes, with a `README.txt`); what was done names
+the copy. To undo it, copy that folder's contents back over the library. Your projects aren't touched by it: *In this
+project* on the same side then lists the project's assets that are older than the library's and
+updates them, as one step (what you changed in the project stays unless ticked).
 
-How it tells your edits from older starter versions: the editor knows every version of every
-starter asset it ever shipped (`crates/editor/assets/starter_history.ron`); an asset that matches
-one of them was never changed by you.
+How it tells your edits from older versions: the library keeps what each version of a pack shipped
+(`packs/<id>/history.ron`; for the starter library the editor knows every version it ever shipped,
+`assets/starter_history.ron`); an asset that matches one of them was never changed by
+you.
 
 The library lives in `~/.local/share/rustpg2d/library` (Windows: `%LOCALAPPDATA%\rustpg2d\library`;
-macOS: `~/Library/Application Support/rustpg2d/library`). `RUSTPG2D_LIBRARY` moves it. The installed
-starter asset library is the file `starter/starter-library.r2dlib` beside it.
+macOS: `~/Library/Application Support/rustpg2d/library`). `RUSTPG2D_LIBRARY` moves it. An installed
+starter library file is `starter/starter-library.r2dpack` beside it (0.35's
+`starter/starter-library.r2dlib` is read too).
 
 ## Taking assets into a project
 
-**Add from library…** is everywhere you need it: in every Database asset tab, next to the map's
-materials of the Ground tool, the structures palette and the entities palette, and in *Assets › Add from
-library…* (all kinds). The dialog shows the library's assets as cards with thumbnails:
+![The Library tab: the starter library's props with their pictures, one ticked, the Bell Tower looked at closely](../images/editor-library.webp)
 
-- Click cards to pick one or more (*Pick all shown*, search; for items also their category, as in the
-  Database: [Working with definitions](05-database.md#working-with-definitions)). Assets the project already has are
-  marked *in project*, and a line lists what the picks bring along.
-- **Add N to project** (or a double-click) copies them in, **with everything they need**: their
-  sprite sheets, ammunition, keys, sounds used by their triggers, and script
-  functions.
-- Assets already in the project with identical content are reused. An id or file name taken by
-  something different gets a `_2` suffix, and all references follow.
+The **Library tab** (*Asset library* under *Game* in the Project browser) shows what the library
+holds with a **picture** of each (an item's icon, a prop's picture, a character standing, a ground
+material, a structure, a sound as a waveform's bars drawn from its name; only what is on screen is
+drawn), by kind with how many of each (*All*, *Characters*, *Items*…), searched (names, ids and tags), with the pack each came from; what the
+project has already is marked (a click opens the project's one). Three **filters** narrow it:
+**Pack** (a pack installed, or *Your own*: what you sent from a project), **Licence** (as the packs
+say) and **Tag** (the packs' tags and your own); *Any* shows everything again.
+
+A click on an asset's picture **looks at it closely** beside the list: a large picture (a character
+or a model turns, a sound can be played), the pack it is from with its version, author,
+**licence** and **credit line**, its tags, what comes along with it (pictures, sounds, models, what
+it uses, script functions) and *Add it to the project*. Tags of your own go on there (*Add the tag*;
+or on everything ticked: *Tag them*) and come off with *TAG (take off)*; they are kept in the
+library's `editor/meta.ron`.
+
+Tick what you want and **Add N to the project**: they come with **everything they need** (their
+sprite sheets, ammunition, keys, sounds, models and script functions), as one step of the history.
+Assets already in the project with identical content are reused; an id or file name taken by
+something different gets a `_2` suffix, and all references follow.
+
+**Drag a picture onto a map** to put a character, prop, item or structure there: it comes into the
+project with what it needs and stands where it was let go, as one step (an undo takes both back);
+one the project has already is placed as the project's. Dragged onto the **Project browser**, any
+asset comes into the project with what it needs.
+
+A single asset also comes in from *New…* (*as one of the asset library*), and a problem about
+something missing offers *Take it from the library* when the library has it.
 
 ## Putting assets into the library
 
-In a project, the Database's **Add to library** sends the selected definition (with everything it
-needs) to the library; **Export…** writes it into a package file instead. Library assets are always
-used as last saved.
+**Send to library** in a definition's header sends it (with everything it needs) to the library;
+**Share…** writes it as a pack file instead ([Packs](#packs)). What the library has exactly as it is
+is skipped. When it has the asset, or something it needs, in another version, a window names those
+and asks: **Replace them** (the project's versions take their place; what is overwritten is copied
+beside the library first, as for a pack), **Add as copies** (beside the library's under new ids, such
+as `axe_2`) or **Cancel**. Library assets are always used as
+last saved. To work on the library's own assets, open its folder as a project (*Open a project* ›
+*A folder…*).
 
-## The Asset Library window
+## Packs
 
-![The Asset Library window with its characters](../images/editor-library.webp)
+A **pack** (`.r2dpack`) is the one way to share assets with other creators: a file with a title, a
+version, who made it, a licence and a credit line, pictures of what it holds, and its assets,
+script functions and plugins. The Library tab's **Packs and sources** side:
 
-The **Asset Library** tab (or *Assets › Asset Library window…*) opens the library in **its own
-window**, a second editor working on the library. It has three views:
+- Reading a pack, comparing it with the library, installing and updating it happen **beside the
+  window**: the page says the step (*Reading the pack*, *Comparing it with the library*, *Writing
+  what it brings*, a download's progress) and stays usable; **Stop** ends it before it writes (from
+  then on it finishes, so nothing is left half-written).
+- **A pack file** (*From a file…*, or dropped on the window) or one from a source is **shown before
+  anything is installed**: what it holds, what in it runs (script functions, plugins), how much is
+  new to the library, there as it is, or there under the same id but different, and for those the
+  choice (replaced by the pack's, kept, or brought in as copies; what is replaced is copied beside
+  the library first). The packs it needs that aren't installed are named.
+- **Installed packs** are listed with what they brought and where from.
+- **Sources**: a web address or a folder of packs with its index (*Add source*); each pack it offers
+  can be installed or updated (downloaded, checked against its size and SHA-256, then shown as
+  above). The first one is the **official source**, *R(ust)PG2D's own packs*: the downloads of this
+  editor's release, whose `index.ron` offers the starter library of that version. It can be
+  removed like any other; adding its address again brings it back.
+- **Share…** in a definition's header (or *Packs › Share as a pack…* for several: the same window with
+  the project's assets to tick, searched and by kind, starting with the definition in front) writes
+  them as a pack, with what they need, under a title, version, author and licence, into a folder
+  (*Browse…*), and lists it in the folder's `index.ron`: the folder is a source as it is, or uploaded
+  anywhere.
 
-- **Browse**: every asset as a card (filter by kind, items also by category, search, click to select). *Edit* or a
-  double-click opens it in the Edit view; *New character…* and *New asset…* create assets in the
-  library; *Import package…* adds a `.r2dpack`; *Export package…* writes the selection to share;
-  *Remove from library…* asks first and refuses to remove things other library assets still use.
-- **Edit**: the Database forms (Items, Props, Characters, Materials, Scatter sets, Sprite sheets,
-  Sounds, Structures) on the library's own definitions, with *Edit pixels*, *Rename…* and *Delete…*. Save
-  with Ctrl+S.
-- **Pixel editor**: draw and fix library images in place.
+AI agents do the same with `pack_list`, `pack_look`, `pack_install`, `pack_share`,
+`pack_source_add`, `pack_source_remove` and `pack_to_project` ([AI agents](13-ai-agents.md#packs-and-sources)).
 
-When the main editor puts something into the library while the window is open, the window reloads by
-itself; if it has unsaved edits, a banner offers *Reload* or *Keep mine*.
+An asset taken from a pack remembers it, and the Publishing page lists the packs in the game with
+their licences and credit lines, to put into the game's credits ([Publishing](14-publishing.md)).
 
-## Packages
-
-A **`.r2dpack`** file is a zip with a manifest and the files of some assets: the way to share assets
-with other creators. *Export package…* (library) or *Export…* (Database) writes one; *Import
-package…* (library) or *Assets › Import asset package into project…* reads one. Packages made for
-16-pixel tiles are enlarged to 32 pixels on import.
+There is one file kind: a plugin shared on its own and the starter library are packs too (the
+release's `rustpg2d-starter-library-X.Y.Z.r2dpack`). The files of 0.35, asset packages
+(`.r2dpack`), plugin files (`.r2dplugin`) and starter library files (`.r2dlib`), are read as packs;
+nothing writes them any more.
 
 ## Plugins
 
 The library also keeps **plugins** (its `plugins/` folder): add-ons a project uses without copying
-them in ([Plugins](18-plugins.md)). A project's *Assets › Plugins…* window adds them (*Add from
-library*) and sends its own there (*Send to library*). The starter library brings four: a calendar,
+them in ([Plugins](18-plugins.md)). The *Scripts & plugins* page adds them to a project. The starter library brings four: a calendar,
 hard mode, a minimap and damage-number styles ([The starter plugins](18-plugins.md#the-starter-plugins)).
-A newer starter set updates the library's copies of them unless you changed one without raising
-its version.
+A newer starter library's update brings newer versions of them with it.
 
 ## The SRD 5.1 data
 
@@ -166,23 +212,22 @@ The starter library is marked *Uses SRD 5.1 content* and carries `SRD-5.1-ATTRIB
 ```sh
 git clone https://github.com/5e-bits/5e-database /tmp/5e-database
 git -C /tmp/5e-database checkout a6212beb4b278917c2cff41c2b04c4ef4f3e0d6f
-cargo run -p rustpg2d-editor --example srd_import -- /tmp/5e-database [library or project folder]
+cargo run -p rustpg2d-editor-core --example srd_import -- /tmp/5e-database [library or project folder]
 ```
 
 ## Scripted assets
 
 Spells with a *Script* effect, and items, props and characters whose triggers run scripts,
-need their script functions. *Add to library* and *Export…* then open a **Script functions** dialog:
-
-- the functions the assets need are ticked: the spell's function and everything it calls or passes on
-  (`aim("…")`, `fly(…, "…")`, `then_call("…")`), each with what needs it; hovering shows the code;
-- other functions of the project are unticked and only copied if you tick them;
-- unticking a needed function shows a warning; a call to a function no script defines is listed in
-  red;
-- sprite sheets, sounds and items the functions use by id come along.
+need their script functions. *Send to library* and *Share…* take them along: the asset's function
+and everything it calls or passes on (`aim("…")`, `fly(…, "…")`, `then_call("…")`), and the sprite
+sheets, sounds and items the functions use by id. A pack says what in it runs before it is
+installed.
 
 In the library the functions live in `scripts/library.rhai`. Adding such an asset to a project
 appends its functions to the project's `scripts/library.rhai`; functions the project already has are
 kept as they are. Keep a feature's functions self-contained (helpers they call, no flags of one
 particular story) so they work in every game. Story logic, such as quest steps and dialogs, belongs on
-placed characters, zones and map triggers, so the definitions themselves stay reusable.
+placed characters, zones and map triggers, so the definitions themselves stay reusable. The
+library's **sign** and **notice board** show how: their definition's *Interact* event runs
+`read_placed_text`, which says the placed one's own text (*What it says here* in the map's
+Inspector, `self_text()`), so every sign says something else without an event of its own.

@@ -3,6 +3,810 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Editor
+The editor is new: it is built on a new foundation (wgpu, egui), and the game is drawn into its
+tabs by the engine itself, so what you see is what players see.
+
+- **The window**
+  - **Tabs and panels:** tabs that can be arranged, a Project browser with fixed groups (the game's
+    pages first, then the world, objects, characters, items, rules, story, art and sound), a
+    status bar and the Overview. Where the panels are and how large is kept for the next start;
+    *View › Reset layout* puts it back.
+  - **Windows of their own:** a tab dragged out of the window, or *Move to a new window* in its
+    menu, becomes a window: a map on one screen, the game on the other. Closed, it comes back;
+    the windows are kept with the layout. A tab let go over another window joins the group under
+    the pointer, and an asset dragged from the Project browser or the Library tab can be dropped
+    on a field or a map in another window: carried over it, the field or the map under the
+    pointer there lights up green when it takes it, red when not, as in the main window.
+  - **Layouts:** each project keeps its own arrangement; the *Window* menu has *Standard*, *Maps*,
+    *Writing* and *Wide*, and yours saved under a name. Breadcrumbs under the menu bar say where
+    the document in front is, each part a link. A tab can be pinned (*Pin*; *Close others* leaves
+    it). The menu bar puts the menus it has no room for into *More*.
+  - **The Overview** lists the documents last worked on and your notes; the home screen shows a
+    picture of each project's start map.
+  - **Dragging into fields:** an asset dragged from the Project browser onto a form's field of its
+    kind names it; another kind is refused. A place that takes drops takes only what it accepts,
+    and leaves the rest to the place that does (a definition dragged onto a map was lost).
+  - **A start screen and projects in one window:** without a project the editor starts with *A new
+    game*, *Open a project* and the projects you worked on lately, also when an `example_project`
+    folder lies beside it (as in the Windows download). *The example game* opens your own copy of
+    the example. The Overview's *Another project* opens a different project in the same window.
+  - **A new game starts with the basics:** ground to paint, a hero, a few props and items from the
+    asset library and grass on its first map, so Play works at once. Untick it on the start
+    screen for an empty project. The game keeps the name you typed. *A new game* also asks what
+    the 0.35 wizard asked: whether players make their own character, the hero's sex (a female
+    hero is the heroine) and the first map's size (40 x 30 tiles at first). The home screen leads
+    to the manual, what is new and the asset library, and says which starter library the editor has.
+  - **What runs beside the editor** shows in the status bar while it runs (an export, a pack read
+    or installed, art being generated, the project file written); a click shows its page.
+  - **Go to anything** (Ctrl+P) and the **command palette** (Ctrl+Shift+P): every menu entry is
+    also a command, shown with its shortcut as you have it. The *Map* menu keeps the map's own
+    commands (open, new, resize, events graph, close, settings, link) and puts the ones that work
+    on what stands on it into submenus: *Place*, *Ground*, *Selection*, *Routes*, *Build*,
+    *Structure* and *Outliner*.
+  - **One undo history** over maps and definitions (the *History* panel). It names what a form
+    changed (*Small red-roofed cottage: Ridge*, *Game settings: It starts on*, *elder: Facing*,
+    *guard: an event added (When it is defeated)*); typing a name letter by letter is still one
+    step. What one action changes in two places (a built house with its prop, two linked maps)
+    is undone and redone together.
+  - **Back and forward:** the documents you looked at, with the arrows at the left of the menu
+    bar, Alt+Left / Alt+Right or the mouse's side buttons; a closed tab opens again.
+  - **Toasts** at the bottom right say what a command or a big change did, with *Undo* while it is
+    the latest step; refusals are in red.
+  - **Edit › Preferences…:** a light or dark theme (or the system's), the size of everything (75
+    to 200 %, Ctrl+Plus / Ctrl+Minus / Ctrl+0), and every shortcut, which can be changed (clashes
+    are asked about). The light theme has edges on checkboxes, text fields and buttons.
+  - **Unsaved changes are asked about:** closing the window, closing the project or opening
+    another one with changes that aren't saved asks first: *Save and go on*, *Don't save* or
+    *Stay*. Before, closing the window lost them without a word.
+  - **Files changed by another program** are noticed: definitions, settings and maps are read
+    again when nothing unsaved is in the way, else a bar asks whether to take the files' version
+    or keep yours. An undo right after *Save all* is not taken for another program's change.
+  - **File dialogs:** *Browse…* picks a file or folder in the system's dialog: a file a new thing
+    starts from, a project to open (a file, or *A folder…*), where a new game is kept, the folder
+    a game is published into, and every file a form names (a sheet's picture, a sound, a
+    material's texture, a font and its licence, a model's file; the file is copied into the
+    project).
+  - **What a load left out is said:** definition entries or map objects that couldn't be read
+    (they are lost when the file is saved again, after its backup) are listed in a bar under the
+    menus until each is dismissed.
+  - **Messages and small things:** a project folder that can't be read is no longer turned into a
+    broken project file beside it, and messages name the file and its line (*project.ron, line 2:
+    Expected string*, *inside My Game.r2dproject: maps/start.map*). A long message in the status
+    line is cut short with "…" (the whole shows when the pointer rests on it). Without a project
+    the status bar shows no problem counts. Counts read right (*1 zone*, *0 errors*, *3D models*,
+    *UI skins*). Screen readers find every control by a name of its own (*Add to Items*, *Open
+    entry 1 of Items*), checkboxes say whether they are ticked, and menu entries are named
+    without their shortcut.
+  - **On Windows** the editor opens without a console window beside it and says in a message box
+    why it stopped; its window has R(ust)PG2D's emblem as its icon.
+
+- **Maps**
+  - **A map is a tab** with its own view: the game's picture of it with the hour's light, the
+    weather, the grid, zone areas and blocked tiles to switch on. Maps are edited in the isometric
+    view the game shows. When the map's bar runs out of room, its switches go into the *Show*
+    menu and then the zoom and the events graph into *More* (*Show* is lit while a switch in it
+    is on). Agents get pictures of a map again (`screenshot_map`).
+  - **Tools:** *Select* (click, box, drag to move, R, Ctrl+D, Del), *Place*, *Terrain*, *Zones*
+    (every kind, drawn by dragging, sized by their corners), *Collision* and *Build*. Beside the
+    map the **Outliner** lists everything on it and the **Inspector** shows the selected thing as
+    a form with only the fields that mean something for it. With nothing selected the Inspector
+    is the map's own settings (light, weather, music, edges, events) and its *Size* with *Resize*
+    (the top left stays). Every change is a named step of the history. The Inspector beside a map
+    never scrolls sideways.
+  - **Place** takes characters, props, items, structures and scatter sets from one list with
+    pictures: a prop that only stands there is put down as scenery, one that does something as an
+    object. Walls and fences are dragged out as rows, scatter sets brushed on, structures put
+    down whole, under the pointer as they will land, half see-through (ground, scenery and
+    things). Placing says what and where; lamps and levers are placed as things; a sign placed as
+    scenery can be made interactive from the status bar at once. A character, prop, item or
+    structure can also be dragged from the Project browser onto a map. *Make interactive* turns a
+    piece of scenery into an object with a name and events (and back).
+  - **Terrain** paints materials with a brush, a line, a rectangle or a fill.
+  - **Build** (key B): walls painted along the tile edges or tile by tile, with round corners; a
+    room dragged as its floor, with walls, a floor material and a roof if wanted (a room of thick
+    walls stands around the floor you dragged, and a door in a wall closes the room for *Inside
+    walls*); a house dragged as its footprint, in the look of a building you pick, with one to
+    three storeys (dragged against another house it becomes its wing under one roof); a roof
+    alone as a rectangle or over tiles you paint or find inside walls with a click; doors,
+    windows and gaps clicked into walls and houses and taken out with the right button. One
+    Ctrl+Z takes a house back together with the prop made for it. The *House* panel saves a house
+    you built (with its wings) as a structure.
+  - **Every map operation is a command** (`map.place`, `map.paint`, `map.zone`, `map.delete`,
+    `map.move`, `map.set`, `map.walls`, `map.house`, `map.copy`…, 43 in all): in the command
+    palette, the editor's script and for agents. A command names things by number (`e12`, `z3`),
+    name, tile (`30,40`) or region (`30,40+5x4`), and without one works on what is selected; what
+    it selects (a paste, a duplicate) is selected in the map's view too.
+  - **Going to a thing** (the Play tab's *Its place on MAP*, Go to anything, a problem, a usage)
+    centres the map view on it.
+  - **Selecting and moving:** copy, cut and paste what is selected, on the same map or onto
+    another (Ctrl+C / X / V). Alt+drag with *Select* takes a rectangle of tiles that is copied,
+    cut and pasted with its painted ground, scenery, blocked tiles and what stands in it, as one
+    step. *Replace with…* puts another definition in a thing's place; several things are put in a
+    row or a column; several things can be saved as a structure; a placed prop's state is picked
+    among its own states. Ctrl+C / X / V in the view and the commands `map.copy`, `map.cut` and
+    `map.paste` share one clipboard. Undoing a deletion puts scenery back where it stood in the
+    map's file too, so a map undone to how it was is saved byte for byte as it was.
+  - **The Outliner hides and locks:** an eye and a lock on every row and group. Hidden things
+    aren't drawn on the map and can't be clicked there; locked ones are drawn, but clicks go
+    through them. Kept per map in the editor's notes (not in the game), with *Show all* /
+    *Unlock all* in the Outliner's menu. A *Lights* group lists the map's lamps, the characters
+    who carry a light and glowing scenery; *Layers* has *Light and darkness* (with the hour) and
+    *Fog and weather*. A hidden lamp, or one on a layer switched off, gives no light in the view.
+  - **Characters' routes and days:** a selected character's patrol route and daily schedule are
+    drawn. A route's waypoints are added by clicks on the map and, like the stops of the day,
+    dragged where they are drawn. *Add stops on the map* (*Daily life › Schedule*): each click
+    adds a stop an hour after the last one, a click on a bed, a chair or a bench makes the stop
+    go to it, the right button takes the last one away. A schedule is listed by hour and place
+    (*07:00 at 34, 22*, *13:00 in tavern*), a patrol by its waypoints.
+  - **New maps and a map's size:** *Map* is one of the things *New…* makes (name, size in tiles,
+    the material its ground starts with); *+ New map* is in the Project browser.
+  - **The World view** (*World › World view*) shows every map as a card with the ways between
+    them as arrows, and marks a way that leads nowhere and a map nothing leads to. A Transition
+    zone drawn on one map and the next one drawn on another become each other's other side. The
+    cards stay where you put them (one let go on another moves to the nearest free place), and
+    their names no longer run into each other when zoomed out. A click on a way says which it
+    is, a double click opens its map at its zone.
+  - **Structures are edited on a map of their own:** a structure's tab is the structure itself
+    with every map tool (paint its ground, place and move things, build on it); its name,
+    category and size are in the Inspector, and what you do is undone like anything else. Around
+    its own tiles there is a tile of room for what hangs over its edge (a fence, a tree's foot);
+    a structure holds no zones, so there is no Zones tool there. `map.resize` there resizes the
+    structure. Every structure shows as it
+    stands on a map, in the *Structures* list, the Place tool and its own tab.
+  - **The events graph** (*Events graph* in a map's bar) shows the map's events in a tab of its
+    own: who has events, their events in the event sheet's words (*Wait 0.4 s*), the script
+    functions they run and the maps they lead to, with lines for what runs, raises, sets and
+    leads where. A click on a card goes where it is edited; *Only what is selected* narrows it,
+    *Find* goes to the cards that have a text (Enter: the next).
+
+- **Events, scripts and cut-scenes**
+  - **The event sheet:** wherever events are edited (a placed character, a zone, a map, a
+    definition), each one reads as a sentence (*When the player uses it or talks to it, if the
+    flag met_elder is not set · 3 actions*) and opens as **When**, **If** and **Do**. Every
+    condition and action is one line that says what it does (*Elder: "Welcome, traveller."*,
+    *Give 2 x Healing Potion*), opened in place to change it, dragged to another place, copied to
+    another event, character or map from its menu. New actions come from a searched list in the
+    manual's groups, new events from a searched list of the events that can reach that owner (a
+    prop by what it is: a lock, a bed, a trap, something that breaks); an event's *When* offers the
+    same (a kind set before that can't reach it is kept and marked). Rows are dragged into another
+    event or into and out of an *If*'s branch; Ctrl+click and Shift+click choose several rows,
+    which are copied, cut, moved, duplicated, deleted or dragged together, one step each. *Switch
+    off* keeps an action but skips it (struck through, *(off)*) until *Switch on*.
+  - **Conversations:** a line of talk is written where it stands, who speaks and what is said;
+    *+ Line* adds the next. A question shows its answers under it, side by side where there is
+    room, and under each answer what it leads to: more lines, any actions, another question.
+    While a line or a question is written, the game's own dialog box shows it under the row, with
+    the game's skin, fonts, message codes and the speaker's portrait.
+  - **Try it:** an event of a placed character, prop, zone or map has a *Try it* button: the game
+    starts beside the thing with that event alone played (its conditions checked, an event that
+    plays once kept as played), so you see at once what it does; its other events wait. A prop's
+    or a character's own tab has it too: the event is played for a placed one of it; one placed
+    nowhere is played for a stand-in of it that appears beside the hero where the game starts
+    (in that game alone: no map or save gets it).
+  - **A definition's events in a placed thing's Inspector:** under its own events, *From its
+    definition (…)* shows what its definition does for every one of them, folded and read only
+    (*Change them in …* opens the definition), each with its own *Try it*.
+  - **Scripts in tabs** (*Story › Scripts*): a script file with its colours, line numbers and its
+    functions as an outline. While you type it suggests script functions with what they do, your
+    own functions, and inside a text the ids it can name (items with their names, maps, spawn
+    points, flags); it shows the call's parameters, closes brackets, indents new lines and
+    underlines what is wrong a moment after you stop (an id that isn't there, a line that doesn't
+    compile). Ctrl+click goes to a function; Ctrl+F finds in the script, and *In all scripts*
+    lists every place in the project's scripts. A script error, a problem or a function clicked
+    puts the caret on its line, scrolls there and marks the line for a few seconds. An open
+    script's tab follows what the editor (or another program) writes into its file, in view or
+    not; one with unsaved changes asks first, and saving waits for the answer. *Run in the game…* in the right-click menu of a
+    function in the outline saves the script and runs the function in the Play tab's game (a
+    function with parameters asks for their values first, in a window in the middle); what it
+    gives back shows in the *Console*.
+  - **Visual scripts on a canvas:** a visual script's tab shows its nodes: drag from pin to pin to
+    link them, right-click or Space for the searched palette of nodes, type values into a node,
+    group nodes into a function of their own. Beside the canvas: what the selected node does,
+    what is wrong, and the Rhai the game runs. Moving a node is one step to undo. Shift+drag on
+    the background selects the nodes in a box (Ctrl adds to the selection); *Fit all* (Home)
+    shows every node.
+  - **The cut-scene timeline:** a cut-scene's tab starts with its timeline: tracks, cues as boxes
+    in time, a playhead to drag. *Show its map* puts the map above it, showing where everyone is
+    at that moment and what the camera frames; *Play from here* plays it from the playhead.
+    A character has one track. Moving a cue is one step to undo.
+  - **Flags and variables** (*Story › Flags and variables*): every flag, variable and text
+    variable of the game with how often it is set and read, marking the ones that are only ever
+    set or only ever read (enabled plugins count), with a note for each, every place one stands (a click goes there), and
+    a rename everywhere (definitions, maps and scripts) as one step. A `{name}` placeholder in a
+    text counts as reading that text variable (or variable) and follows its rename.
+
+- **Definitions and their workshops**
+  - **Forms that know their fields:** every definition's form has sections, a label and help for
+    each field, a choice for every enum, a searchable picker for every id (with *+ New…* and
+    *Open*), and lists with add / remove / move. Fields a file leaves out show with their
+    defaults, dimmed, so what was set stands out (right-click a label: *Back to the default*);
+    *Show all fields* adds the rarely needed ones. New, duplicate, delete, rename and usages are
+    in the form's header. A new engine field appears in its form on its own. Fields that are on
+    or 1 unless set (a prop's *Casts a shadow*, a sheet's scale, *Eight facings*, a building's
+    *Walls*) show right when the file leaves them out. Numbers show their unit (px, tiles, ft,
+    s, cp, lb, %, DC…) and keep to their range. A field that names a prop's state offers that
+    prop's states (a recipe's *Station state* the station's); a recipe's tools, what can be
+    gathered with and an item's *Shown as* offer what the project has. After a check a field with
+    a problem has its label marked and the problem said under it with its fix (*Create it*,
+    *Take it from the library*). Every picker starts with *Last used* (the five of its kind
+    picked last in this project) and *From library…* with the library's pictures, and a search
+    finds the library's assets after the project's: one picked comes in with what it needs, in the
+    same step as the field's change. A definition's tab narrower than 640 points draws its form
+    narrow, as the Inspector does.
+  - **A spell's area is drawn** at the top of its tab: the tiles it covers on the map's grid, with
+    the caster and the aimed tile (the same tiles a fight hits), redrawn as its range and area
+    change; a click on a tile aims there.
+  - **Stat blocks and class levels:** a character's stat block has an editor of its own: the SRD
+    template picked from a list (pointing at one says what it fills in), the six abilities in a
+    row with their modifiers, attacks, saving-throw actions and traits as cards. A class's levels
+    are a table: a row per level 1 to 20 with its features ticked from the class's, a column per
+    number (the class's own, cantrips, spells known, spell slots 1 to 9).
+  - **Pictures everywhere:** the Project browser's rows, an asset's header and the pickers' lists
+    show the item's icon, the prop's picture, the character as the game draws it. A sprite's
+    fields have its picture beside them and *Pick the frame…*.
+  - **Sorted without sorting:** the browser lists items under the SRD's categories, props under
+    what they do (containers, doors, lights, furniture to use, walls and buildings…), characters
+    under their creature type, spells under their level. Where a flag, a variable, a script
+    function or a faction is typed, the form lists the ones already in use.
+  - **A kind in a tab:** *Show all* opens everything of a kind as cards with pictures, as a list
+    or as a table, with a filter (by category, by problems, by the pack it came from, or, for
+    pictures, models, sounds, materials, fonts, items, props and characters, by what nothing uses
+    or places). The table has a column per field, cells changed
+    in place and a click on a column's head sorts by it. A change in a ticked row is made in every
+    ticked row: set to a value, add a number or a percentage, or a formula of x, as one step (set
+    the price of ten items at once).
+  - **Your own order:** every definition and map can have a folder, tags, notes and a favourite
+    mark (the game doesn't read them). Favourites are first in the browser, a kind's folders come
+    before its categories, the filter finds tags, and in a kind's tab several assets are chosen
+    (Ctrl+click, Shift+click for a range in the table, the list or the cards) and tagged, moved or
+    deleted together. Folders are a tree in the Project browser: a definition or a folder is
+    dragged onto another folder, or onto the kind's head to take it out, one step each.
+  - ***Find a setting*** also finds every field of the definitions' forms (*Stack size*, *Weapon
+    damage type*): a hit opens a definition of that kind with the field marked.
+  - ***New…*** (Ctrl+N): pick what to make (each kind says what it is), give it a name, and start
+    blank or from a copy picked from a list with pictures; the id is made from the name. A new
+    prop, character, item… can start as one of the asset library under your own name, with its
+    pictures, sounds, models and the script functions its events call, or be *drawn by Meshy*
+    (items, characters, 3D models, sprite sheets and props: *Generate art* opens set up for it,
+    nothing is spent until you start the job there); the library's assets are listed with their
+    pictures. A new entry of a chest, a
+    shop or a recipe starts with one item, new quests start without steps, and a number that is
+    0 says what 0 means.
+  - **Drop a file to make something of it:** a 3D model (`.glb`) or a picture (`.png`, also
+    `.jpg` and `.webp`, copied in as PNG) dropped on
+    the editor becomes a prop that shows it (a `.glb` can be a 3D model for characters, a picture
+    a sprite sheet or ground), a sound file a sound, a font file (.ttf, .otf) a font: *New…* opens
+    with the file and a name from it, Enter makes it. `defs.make … file:` takes a path with spaces
+    in double quotes (`file:"/my games/oak tree.png"`), as every command word can be, and a
+    picture made a prop or a sheet no longer reports a missing `sprites/<file>.png`.
+  - **Rename, delete and use another:** *Rename…* takes a new name and, under *More*, a new id;
+    *Delete…* asks first when something uses the definition, listing every place (maps, quests,
+    other definitions, scripts) as a link, with *Delete anyway*. Both are in the definition's
+    tab, in a right-click in the Project browser and in the Defs menu. A definition's tab follows
+    it when it is renamed and closes when it is deleted.
+  - **A quest's tab tells the quest in words:** who gives it and where they stand, how it is
+    offered, what each step wants and where it is on the maps (items, people, monsters counted),
+    the rewards, what comes before and after, and what would keep a player from finishing it. A
+    click on a place goes there; steps are added, moved and removed with their markers. A quest's
+    *Giver* (and a talk step's character, *Was knocked out*) takes a character placed on a map by
+    its name, as the game does, and a quest marker's target offers the names on the maps. Quests
+    are shown by their title in pickers.
+  - **The prop workshop:** a prop's tab starts with the prop itself, large, as the game draws it.
+    Drag the corners of its hitbox, the spot it is used from, how far its light reaches, the
+    light's middle (a lamp's glow around its head instead of beside it) and the picture itself
+    (until it stands right on its hitbox) instead of typing numbers; pick a state from the strip,
+    turn it, and look at it in the dark by its own light. A building prop says above its picture
+    what it is (its roof, its size, its doors, windows and chimneys) and has *Add a door*, *Add a
+    window* and *Add a chimney*: the new one goes where there is room (a door or window on the
+    front wall, a chimney on the roof along the ridge) and looks like the ones the building has.
+    The measurements, the roof's ridge and each opening's place and size are numbers in the
+    form's *Building* section, and the picture follows at once. Lights have *Its place (east,
+    south)*, props *Picture moved by*. On a building's picture the ridge is dragged for the
+    roof's pitch (a click turns it), the eaves' corner for the overhang and each door or window
+    along its wall; *Click a wall for a door / window* puts one where you click; *Copy the look
+    of…* takes another building's pictures; the footprint is two numbers. Chairs, benches and
+    beds show someone sitting, lying or standing at the spot as the game draws it (*Someone using
+    it*). A new prop starts from *Measurements…* (a building or a box of the size you type) or is
+    *Drawn by Meshy…*. A prop with a 3D model has a handle at the model's top: dragged, it sets how
+    tall the model is shown (the model's own height, so every prop and character showing it
+    follows); undoing a change to a model shows it as it was at once.
+  - **The character workshop:** a character's tab starts with the figure itself, large, turning,
+    walking or striking, with what it wears and holds. Beside it you pick its model from cards,
+    the pieces it wears (hair, beard, outfit, headwear, cloak) and the colour of each feature
+    from swatches; what it wears and holds is a row of slots with the items' pictures, each
+    offering the items that go there. *Start from…* lists the project's characters, and the
+    asset library's, with their pictures; a click gives this character that one's model, pieces
+    and colours, as one step (from the library with the models, pieces and items it needs). Under
+    the figure the tab tells the whole character: its rules, its day, its talk, its shop and loot,
+    and where every placed one stands (a click opens the map there); the cards wrap to the tab's
+    width.
+  - **The item workshop:** an item's tab shows its own 3D model in the hero's hand, standing,
+    walking and striking. A model file is taken with *From a file…*; buttons find where it is
+    held, turn its handle and its front and set how it is held and how long it is; *Render its
+    icon* draws the model as the item's inventory icon.
+  - **The model workshop:** a 3D model's tab starts with the model playing its animations and with
+    what it still needs (an animation without a clip, a model without a skeleton, too many
+    colours). Each animation's clip is picked from the clips in its files, *Guess from the clips'
+    names* maps them in one go, and a model without bones takes a rig template (four legs, a bird…)
+    with its animations. *Add a file of clips…* adds animations for the model's skeleton and
+    *Take clips from another model…* takes the ones of another model with the same skeleton. A
+    model that borrows a rig template lists its joints under *Joints of the skeleton*, each with
+    three numbers (across, up, to the front, in parts of the model's height); the preview shows
+    the change as it is made and *Reset* puts one joint or all back. The skeleton is also seen
+    from the front, the side or the top with its joints to drag, and *Mirror* gives the right
+    side the left side's moves. *Where the blow lands* sets the moment of an attack or a block
+    on a strip of time, and *Colours on the model* shows where a colour of the texture sits and
+    makes it part of a colour feature.
+  - **Animations are seen and played:** an animation's tab shows it on a straw target dummy as the
+    game draws it, with *Play*, *Pause*, *Loop* and a strip of time; changes in its form show at
+    once.
+  - **Hear a sound, cut a sheet:** a sound's tab plays, loops and stops it and says how long it
+    is, and shows its waveform: drag where its loop starts and ends (*Whole sound* takes them
+    away) and set its volume; music, ambience and effects loop between those points in the game.
+    A sprite sheet's tab shows its picture with the frame grid: say how many frames go
+    across and down, pick a frame, watch its animations, add one.
+  - **The pixel editor:** *Paint* in a sprite sheet's tab paints the frame picked pixel by pixel:
+    pencil, eraser, fill, line, rectangle, colour picker, two colours on the two mouse buttons,
+    the picture's own colours as swatches; its own undo; saved with everything. *+ Frame* adds an
+    empty frame and *Duplicate* a copy of the frame being painted. The *Select* tool (S) drags a
+    rectangle: *Copy*, *Cut*, *Paste* (Ctrl+C, X, V), *Mirror*, *Clear* (Delete), the fill, the
+    colour replaced and *Left* / *Up* / *Down* / *Right* (Shift and an arrow key) keep to it. What
+    is pasted or moved floats on the frame, to be dragged where it goes; a click, Escape or
+    another tool puts it down, and undo takes the whole move back in one step. A ground
+    material's tab paints its texture the same way, across its seams: it is shown with its copies
+    around it, and what is drawn over one edge comes in at the other, and *On the ground* shows it
+    on a patch of ground as the game does. The mouse wheel zooms at the pointer (Shift+wheel
+    scrolls).
+  - **Generate art:** the page for Meshy jobs (icons, portraits, pictures, 3D characters,
+    creatures, item and prop models, more clips): what a job costs is on its button, the jobs
+    show their progress and results, *Add to project* makes the thing. *Generate art…* in a prop's,
+    item's, character's or 3D model's tab opens it with that thing filled in. A 3D character or
+    creature can be modelled from a figure sheet (*Model it from*, with its three views shown),
+    and a finished 3D model is turned in a preview before it is added.
+
+- **The Library and packs**
+  - **The asset library in a tab** (*Game › Asset library*): what the library holds by kind,
+    searched, with pictures (only of what is on screen), filtered by pack (*Your own* too),
+    licence and tag; tick what you want and *Add to the project* brings it in with what it needs.
+    A click on a picture shows the asset closely: a large picture (characters and models turn), a
+    sound to play, its pack, version, author, licence and credit line, its description and tags
+    (add your own, kept in the library), and what comes with it. A picture dragged onto a map
+    brings the asset in and places it, as one step; dragged onto the Project browser it brings it
+    in. A definition's tab has *Send to library*, which asks when the library has the asset, or
+    something it needs, in another version: replace, add as copies, or cancel.
+  - **The library takes nothing by itself any more:** a new library is filled once with the
+    starter library, installed as a pack (*came with the editor*); a library filled by an earlier
+    editor is recorded as having it, its assets untouched. When the editor has a newer starter
+    library it says so once, and its assets come only as the pack's update, which you look at
+    first. That update writes an item's own 3D model with the item (a sword's, a bow's, a
+    backpack's) and brings back the ones that are missing. The starter library has a first preset
+    of several assets: the structure *Market trader with stall* (*Presets*), a trader with her
+    shop behind a stall with a crate and a barrel.
+  - **Packs:** what you make can be given to others as one file. ***Share…*** in a prop's,
+    character's, item's… tab writes it as a pack with what it needs, under your name, a licence
+    and a version; several things chosen in a list, and plugins, are shared as one pack. On the
+    Library tab, *Packs and sources* shows a pack before it is installed (what it holds, what in
+    it runs, what your library has differently), lists the installed ones, and reads **sources**:
+    a web address or folder that offers packs, whose downloads are checked against its index. The
+    first source is the official one, the release's downloads, which offers the starter library of
+    that version (it can be removed and added again). A pack file can be dropped on the window.
+    Packs are looked at, installed and updated beside the window, which keeps working: the job
+    says its step and a download's progress, and *Stop* stops it until it starts writing. **One
+    pack format:** the release's starter library is `rustpg2d-starter-library-X.Y.Z.r2dpack`
+    (0.35's was a `.r2dlib`), and a plugin is shared as a pack of its own; *From a file…* on the
+    Scripts & plugins page takes packs. Asset packages, plugin files and the starter library file
+    of 0.35 are still read as packs. The starter library can be installed as a pack too (taken
+    from the editor or downloaded).
+  - **Updates:** a newer version of an installed pack is applied asset by asset: what you didn't
+    change is updated, what you changed stays unless you tick it, what the pack dropped stays
+    unless you tick it (one the library still needs is shown greyed with what needs it); what
+    the update overwrites or deletes is copied beside the library first. A project is told when the library has a
+    newer version of a pack its assets came from, and takes it as one undoable step. A project
+    remembers which pack each asset came from; the Publishing page lists the packs in the game
+    with their licences and puts their credit lines into the game's credits.
+  - **Plugins on their page:** *Scripts & plugins* shows the project's plugins with what each
+    does, on / off, their order, and every parameter by its name with the control that fits; a
+    plugin is added from the asset library or a plugin file and removed with its files kept aside.
+  - **Clean up unused files** (*Assets › Clean up unused files*): lists what nothing in the game
+    names, with its size; what is ticked is deleted after a copy is put beside the project, what
+    isn't is remembered as kept. It is also offered when you close the project or the editor and
+    the project has unused files you haven't kept, but not for a project made in this window or
+    with only a few unused files. What a new game starts with is never offered on leaving: it is
+    listed apart, unticked, under *Came with the new game* when the clean-up is opened.
+
+- **The game's settings and publishing**
+  - **Settings pages:** Game, Hero & party, Rules, World, Look & feel, Title & menus, Sound,
+    Languages and Scripts & plugins come first in the Project browser, each a form like a
+    definition's (the browser's filter finds a page by a setting's name). *Find a setting*: a
+    search at the top of every settings page (and *Settings › Find a setting*, and Go to
+    anything) finds any setting by its name, its help or its group, opens its page and marks it.
+  - **Title & menus** shows the title screen as the game draws it, following your changes as you
+    make them.
+  - **Game, World, Scripts & plugins:** *Game* starts with *Where the game starts*: the start map
+    and one of its spawn points, shown on a picture of the map (*Add a spawn point* when the
+    start's is missing). *World* shows the factions as a table of how each stands to the others
+    (hostile, neutral, friendly; set both ways at once), with the player's standing with each; a
+    faction is added, renamed, given another id (followed everywhere, one step) or removed (it says
+    what still names it). *Scripts & plugins* lists every hook with what it is for and what it
+    hands over, the script functions it runs with their priority, on or off and order, and *+ New
+    function* writes one for the hook into `scripts/hooks.rhai` (not while a tab of that script
+    has changes not saved: a toast beside the button says so).
+  - **Translations:** the *Languages* page lists the languages the game is offered in with how
+    far each is translated, adds one (a click for the nine languages the game's own menus exist
+    in), and opens a language's table: every text players read with its translation typed beside
+    it, searched, or only what isn't translated yet. *Play in it* starts the game in that
+    language. Japanese, Chinese and Korean show in the table, drawn with the project's font or
+    one of the computer's (the table says which).
+  - **Publishing** (*Game › Publishing*): exports the game to play without the editor, for Linux,
+    Windows, macOS and the web, with a zip, an AppImage and a Flatpak on request. Before it goes
+    out the page says what stands in the way (a missing game runner for a ticked platform, or
+    one built from another version, with where to put it) and what is worth knowing, and where
+    everything will be written. It shows the game's icon and where it comes from; *Pick a picture…* sets it from a
+    PNG, *Use the hero's portrait* goes back. The export runs while you go on working, with its
+    progress and a *Cancel* button. The check before exporting names, for each language offered,
+    the texts without a translation (*Translate them*) and the files nothing uses with their size
+    (*Clean up unused files*). An export cut short by *Cancel*, quitting or a crash leaves no
+    half-written game: each part is written beside its place and moved in whole, and the last
+    export stays as it was.
+
+- **Play-testing and test setup**
+  - **A play-test starts at once:** the Play tab takes the pictures and 3D models the editor has
+    already loaded (unless their files or definitions changed since) and decodes the sounds side by
+    side: the example starts in about 0.16 s instead of 2 s.
+  - **Play inside the editor:** right-click a map, *Play from here*, and the game runs in the Play
+    tab with the hero on that tile (F5: from the title screen, F6: on the map in front, else the start map). The tab shows
+    the whole game even when small: the shop, the character window and dialogs are scaled down to
+    fit. Pause, single steps, a slower or faster clock; an *Inspect* click on a character, prop or
+    item of the running game offers *Its place on MAP* (the map's tab with it selected) or *Its
+    definition*; the **State** panel shows and changes its flags, variables, quests, party and
+    bag. *Console* shows the developer console with a line to run, and *Script errors (N)*, red,
+    opens by itself when a script fails (also a line of the Console or of *Run in the game…* that
+    fails); a click on an error opens the script. *Own window* runs
+    the real game beside the editor, and refuses (saying so) a game runner built from another
+    version than the editor.
+  - **Test setup:** *Keep as the test setup* remembers the running game's state, and *Play from
+    here with the test setup* starts a game in progress with it (no intro). *Test setup…* in the
+    Play tab's bar sets it as a form, without playing there first: the hero's level and class,
+    items, flags, variables, quests, the hour, the day (the game's calendar day, 1 on the first
+    day) and the party.
+
+- **Problems**
+  - **Check the project:** the Problems tab groups its entries, errors first, and many of one
+    kind fold behind *and N more of this kind*. It lists what a quest's tab worries about (a step
+    that waits for a giver the quest hasn't, nothing that starts it…), so the list, the status bar
+    and the Overview agree with the quest's tab. A new game checks with nothing to say. The
+    status bar says *not checked* until the project is checked (a click checks it), and a project
+    is checked by itself a moment after it opens. After a check an asset with a problem is marked
+    in the browser and on its card, and its form says what is wrong. The tab says what the check
+    looks for before it ran and that nothing was found after; after anything changed it says *The
+    project changed since this check.* with *Check again*, the list dimmed.
+  - **Fixes offered:** an entry that says something doesn't exist offers *Create it* and, when the
+    library has it, *Take it from the library*; *Use another…* offers the ones that do exist, and
+    everything that named the missing one (definitions, maps, scripts) names the one picked;
+    *Choose one…* mends *No player character is set* and a start map that doesn't exist; *Add a
+    spawn point* puts the start's missing spawn point on a free tile of the start map; a plugin
+    that needs a newer R(ust)PG2D is switched off with *Switch it off*, or replaced with *Take
+    the library's version* when the library has one that runs. A rename
+    (a new id) and *Use another…* are written to the project at once, say so, and are undone with
+    everything they wrote.
+  - **Empty places say what to do next:** a kind with nothing in it says what belongs there with
+    *New…* and *Take some from the asset library*; a map with nothing on it offers the Place and
+    Terrain tools; the Place tool and the World view say what to do when there is nothing to
+    place or only one map.
+
+- **Help and tours**
+  - **The Creator's Manual in the editor:** the *Help* tab shows the manual with its chapters and
+    pictures (a click shows one at full size), a search over all of it and links that lead on. It
+    opens where you left it. **F1** opens it at the part about what you are working on: a map's
+    tool, a kind of thing, scripts, publishing; F1 with the pointer on a field's label, or *About
+    this field* in the label's menu, opens what the field is for. The manual describes the new
+    editor throughout (the Tiled and Aseprite import sections are gone with the imports), and its
+    new chapter *Field reference* lists every field of every definition and setting with what it
+    holds, made from the editor's own forms.
+  - **What's new:** after an update the Overview says so once, with *What's new*: this version's
+    part of the changelog in the Help tab, where it stays (last of the chapters), with the
+    versions before it to pick. It shows what creators read.
+  - **Guided tours:** *Learn by doing* on the Overview starts one of three tours (*Your first
+    map*, *A character who talks*, *A quest*). A small window (it can be moved) lists the steps,
+    says how the one at hand is done and ticks it when it really happened, also in the game in
+    the Play tab (someone talked to, the quest taken and finished); a frame shows the control
+    nearest to what is to be done and is never drawn around something scrolled out of view; when
+    a step is done in another tab than the one in front, the tour says so and shows that tab. A
+    tour goes on where it was after a restart, and says *Done* on the Overview. *A quest* makes a
+    quest that can be played through, given by a character.
+  - **Pictures:** the manual's and the README's pictures of the game show the isometric view (the
+    banner and 21 pictures taken again), and the manual has pictures of the home screen, the
+    Library tab, the Play tab, Preferences, a prop's, a 3D model's, a sound's, a spell's and a
+    quest's tab.
+
+- **AI agents:** *AI agents* in the Project browser starts and stops the agent server (its port,
+  *Start it with the editor*), has the set-up for Claude Code, for Cursor and VS Code and for
+  Claude Desktop with a *Copy the set-up* button each, a first thing to ask to copy, and the list
+  of what the agents did. The server stays on when another project is opened and can run without
+  a window; without a window it draws map pictures (`screenshot_map`) and model sheets on the
+  computer's graphics device when there is one (`editor_state` says *Pictures: drawn* or *none*).
+  Agents get a picture of the whole editor window (`screenshot_editor`), handle
+  packs (`pack_list`, `pack_look`, `pack_install`, `pack_share`, `pack_source_add`,
+  `pack_source_remove`, `pack_to_project`), and read what every field of a definition, a placed
+  thing, a zone or the settings holds (`fields`; `def_template` lists every field).
+  Found by building a whole game through the server from an empty project: `link_maps` lost its
+  transition on the other map when the editor had that map open behind the one in front (its
+  next save wrote over it); `play_test` cut every line at 600 characters, so the `status` lines
+  never showed the map, quests, inventory or flags at their end (they come whole now);
+  `set_project_config` names `srd` (the project check asks for it when library characters bring
+  SRD content); `place_objects` pointed to a tool that doesn't exist (`place_entity`).
+- **Messages name the editor's places:** the problems, the export's warnings, Generate art's
+  errors, the agent server's answers and the script functions' descriptions name the Project
+  browser's groups and the settings pages (*the World page*, *the Look & feel page*, *the
+  Generate art page*…) instead of 0.35's *Database › …* and *Edit › Settings*.
+- **Parallax layers** can be hidden in a map's *Layers* menu while you work on the map under
+  them (the script's `mapopt parallax on|off`; `[mapview]` adds `parallax=`).
+- **Render its pictures** in a prop's workshop draws the prop's icon from its 3D model again
+  after the model changed (it went stale until now; the command `assets.render_prop`, a step of
+  the history).
+- **An animation's sounds are played on its stage** as the playhead passes their marks (the
+  script's `anim` adds `heard=`).
+- The Play tab's *Script errors (N)* switched on was red on blue: it is readable in both themes.
+- **Maps can be deleted:** *Delete…* in a map's menu in the Project browser (a right click; it has
+  *Rename…* too). A map other maps lead to, or that events, definitions, scripts or the title
+  screen name, asks first and lists each place; the start map stays. *Undo* brings the map back,
+  and a copy of its file is kept in the project's `editor/backup/`. The command
+  `map.delete_map NAME [force]` and the agent tool `delete_map` do the same.
+- **Agents make projects:** the agent tool `create_project` makes a new game (with the basics
+  from the asset library, or empty) while no project is open, and opens it; the window shows it
+  as if it had been opened there. `rustpg2d-editor --headless --mcp PORT` starts without a
+  project for that.
+- The Outliner's eye and lock sit at the right end of each row: a group's label follows its fold
+  arrow without a gap. Sounds have a picture in the Library tab (a waveform's bars). A label on
+  the map near the canvas's edge is shown whole instead of cut off.
+
+### Gameplay
+- **E reaches who is beside you:** with nothing to use right in front, E (and the pad's interact
+  button) talks to the nearest character, or uses the nearest prop, that has something to say on a
+  tile next to the hero: in front first, then beside, never behind or through a wall. The hero
+  turns to them. A Trigger zone with an Interact event or a fishing spot still comes before
+  someone beside. E and a right-click no longer reach through a wall, a closed door or a thin
+  wall piece standing between (counters and fences are still talked over).
+- **Signs say what each placed one is given to say:** the library's sign and notice board read
+  their placement's *What it says here* (in the Inspector, first for such props), so one sign
+  definition serves every road; the script function `self_text()` gives a script the text of the
+  placed thing whose event runs it.
+- **A placed character's own behaviour:** the Inspector's *Their own, instead of the
+  definition's* takes a *Behavior* (stand still, wander, chase); with none, a line says what its
+  definition does. A villager who wanders elsewhere stays at their stall here.
+- **Props to use are placed as things:** a prop definition's *Interactive when placed* makes the
+  Place tool put it down as an object with a name and events instead of scenery. The library's
+  and the example's sign, notice board and stairs have it.
+- **Someone in a bed lies along it in every facing:** a bed facing up drew its sleeper standing;
+  the sleeper now lies on the mattress as the isometric view shows the bed (the library's and
+  the example's beds facing up rest the head on the pillow).
+- **A carried prop is drawn as its 3D model** (*Carry prop*): upright in front of the chest, at
+  the size it stands on the map (no side longer than about a third of the figure), turned with
+  the figure and shaded and outlined with it. A prop drawn from a picture is carried but not
+  shown.
+- **A roof alone covers what stands under it:** wall pieces in the southern and eastern rows of a
+  roofed room were drawn over the roof's eaves, and someone standing in that corner over the
+  roof. A building without walls is now drawn after everything under it (it is still cut away
+  around the hero).
+- **Cones and lines turned toward a diagonal have no gaps:** a cone covers as many tiles in every
+  direction, a solid wedge the same on both sides of the aim (a 15 ft cone: 11 tiles straight
+  ahead, 12 along a diagonal, where it had 8 in a ragged shape; 30 ft: 30 both ways; 60 ft: 96
+  and 98). Straight ahead it covers the same tiles as before. A line is one tile wide and
+  as many tiles in every direction (a 15 ft line: 3 tiles straight ahead and 3 along a diagonal,
+  each touching the one before). Fights, monsters' breath and the editor's preview of a
+  spell's area use the same tiles.
+- **System requirements:** the game draws with wgpu, so a computer needs DirectX 12 or Vulkan on
+  Windows, Vulkan on Linux and Metal on macOS (Windows 10 and 11 have DirectX 12), and a web game
+  a browser with WebGL 2. The game looks as before (compared picture by picture with 0.35). A
+  computer without a usable graphics driver gets a message saying so; on Windows it names DirectX
+  12 and Vulkan (it named OpenGL 3.2), also when the failure comes as an error at the start.
+- **The web game** builds again (removing the old converters had left the 3D models and
+  decorations out of it), and an exported web game no longer carries `mq_js_bundle.js` and
+  `rustpg2d.js`; its runner is a pair of `rustpg2d-game` files. Its scripts have Rhai's full
+  feature set, as on the desktop: `timestamp()` and `.elapsed` work there now.
+
+### Removed (Breaking)
+- **Projects made before 0.35 no longer open:** the game and the editor say "This project was made
+  with a version before 0.35. Open and save it with R(ust)PG2D 0.35 first." 0.35 still converts
+  tile projects (0.20 and older), 16-pixel projects and the skill tree and status effects of 0.27,
+  each with a backup. Asset libraries and asset packages of tiles or 16-pixel art are refused the
+  same way.
+- **Save games** of 0.35 load; older ones are not promised.
+- **Races' max HP, speed in percent and defense** of before the SRD rules: a hero's speed is the
+  race's walking speed in feet, toughness comes from ability increases, HP per level and traits.
+  Races of 0.35 load: an old speed becomes the walking speed (to the nearest 5 ft); the extra HP
+  and defense are dropped. The goblins, orcs and trolls of the starter library got SRD fields
+  instead (goblins 35 ft and Small, trolls 25 ft with *Thick Hide*).
+- **The script functions `mana()`, `add_mana()`, `apply_effect()` and `skill()`** (deprecated
+  since 0.28 / 0.30): use `slots_left(level)`, `restore_slots()`, `apply_condition(...)` and
+  `is_proficient(skill)`. The script check and the game's error line name the replacement.
+- **Settings, the asset library and the recent list under the old name `rust2d`** are no longer
+  copied over. The old folders stay where they are.
+- **Old ways of drawing that only earlier versions needed are gone** (everything not needed any
+  more leaves; held items are 3D models so the look is consistent; creators work in the isometric
+  view, so what you see is what the game shows):
+  - **Pictures in the hand:** an item is shown in a character's hand only as its own 3D model. An
+    item without one is still held (it counts in play) but isn't drawn; the item form's *Held*
+    section (*Picture in the hand*: a picture, hold point, orientation, size, hand) is gone, and
+    so are a prop's *Carried* marks. A carried prop (*Carry prop*) fills both hands; it is drawn
+    when it has a 3D model (see *Gameplay*). The example's and the starter library's items all have
+    their own models: they look as before; their old *held* entries were taken out of the files.
+  - **What was left of sprite-sheet figures and props:** a prop's *Pictures from four sides*, its
+    *Animation* (a picture cycling through frames: a 3D model, or an *Effect* with a sheet's
+    animation, does that now), the wall sets of earlier versions, and a look's old figure (a
+    character without a 3D model shows the mannequin). Files that still have these fields load;
+    the fields are skipped (props converted from animated tiles of 0.20 show their first frame).
+    Old figure sheets keep loading as plain sprites.
+  - **The top-down view of the map tab** (*From above*): maps are edited in the game's isometric
+    view only. The game's map screen and minimap are unchanged.
+  - **The old Meshy pipeline for 2D figures** (the scripts of 0.16 / 0.17). The editor's
+    *Generate art* keeps its icons, portraits and pictures.
+- **Mana:** what was left of it since spells use slots (0.30) did nothing and is gone: a spell's
+  *mana*, *cooldown* and *skill*, the project's *Mana at level 1* / *Mana regained per second*
+  and *Mana per level*, a character's *max mana* / *mana regained*, and the mana of the hero and
+  of companions in save games (a 0.35 save loads; its mana is skipped and not written again).
+  Files that have them load; the fields are skipped and vanish on the next save. The action *Add
+  mana* is no longer offered (it still does nothing where a map has one); the script functions
+  `mana()` and `add_mana()` are removed (see above: a script calling them fails with the
+  replacement named); the `level_up` hook's `mana` stays, always 0. The companion window's mana
+  and spells lines, which never showed, are gone.
+- **Save games of 0.27 and older** are no longer brought up to date: a save without the SRD's
+  ability scores keeps 10 in each (a save written by hand for a test too), an inventory written as
+  `{item: count}` (0.11) no longer loads, and the equipped weapon of 0.11's saves is skipped.
+- **Prop frame offsets** of definitions and maps are no longer turned into named states when a
+  project loads (0.35 had saved them as states): a lock that *opens to a frame* works as it did,
+  as a frame offset.
+- **The Tiled and Aseprite imports are gone** (*Import…* of Tiled maps and Aseprite sheets):
+  maps are painted in the editor, sprite sheets come in as pictures (*New…* from a `.png`, then
+  cut into frames on the sheet's tab). A sheet's named frame ranges (*Tags*) stay and are still
+  read and offered.
+- **Files of 0.35's sharing formats are read but no longer written:** asset packages (0.35's
+  `.r2dpack`), plugin files (`.r2dplugin`) and the starter library file (`.r2dlib`) are all read
+  as packs; what the editor writes is the one pack format (a zip, also `.r2dpack`), which a 0.35
+  editor can't read. The release's starter library is such a pack.
+- **What the 0.35 editor had and the new one hasn't** (each in the manual's place no more): the
+  mode tabs and the ribbon (tabs side by side instead), the map editor's minimap (the World view
+  shows every map), the map dropdown, Ctrl+M and Ctrl+PgUp / PgDn between maps, the status bar's
+  tile, zoom and map size, the Problems window's filter by severity and area, the *Repository*
+  badge, play-tests from the selected spawn point (*Play here* plays where the map is looked at);
+  the decorations' *Erase* brush (scenery is selected and deleted), the Build tool's own *Save as
+  structure* (the Select tool's), a structure's *Done* / *Cancel* bar (its tab is the structure),
+  *Add from library…* in the palettes (the Library tab), the palette's *Recent* row and [ ]
+  stepping, *Place more like this*, *Go to <map>* on a portal, a Transition tool of its own
+  (transitions are drawn with Zones); a sprite chooser that drags over cells, *Edit art* and *+
+  New blank icon*, a UI skin's own preview (a skin shows in the title screen's and the dialog
+  line's previews), the material's *Preview next to* / *Swap*, *Draw a new one* and *Size*, the
+  factions' *Members* list, the item preview held by any model and its *Numbers*; joints of a
+  rig template dragged by hand (moved by numbers), *Customize this one…* for a placed character
+  (the Inspector's fields); *Save & check*, *+ Cutscene* and *Play as cutscene* for a script
+  function, the *Play cutscene* action's *Preview*; the pixel editor's *Select frame* tool and
+  frame grid; the asset library's own window (open its folder as a project) and its *Script
+  functions* dialog; a plugin's *Export…* as `.r2dplugin` and *Send to library* (packs carry
+  plugins); the editor drawing Chinese, Japanese and Korean text with the project's fonts.
+- **Graphics:** the game and the editor need DirectX 12 or Vulkan on Windows, Vulkan on Linux and
+  Metal on macOS (web games: WebGL 2) instead of OpenGL 3: a computer whose driver has only
+  OpenGL, or a virtual machine without 3D acceleration, no longer runs them (see *Gameplay*,
+  *System requirements*).
+
+### Engine
+- **The engine draws with wgpu** (Vulkan, Metal, DirectX 12) through a platform layer of its own,
+  `crates/gfx`, instead of macroquad: the window (winit), drawing, text, input and sound (kira).
+  The drawing functions keep their names, shaders are WGSL. The game can be drawn into any number
+  of views inside another program (part 1 of the editor's rewrite, ROADMAP.md, *0.36.0 — The
+  Studio*).
+- **The editor** is egui 0.37 on the engine's own renderer; its logic lives in `crates/editor-core`
+  (no window needed; part 2) and its window in `crates/studio`. Its forms are made from the
+  engine's own types (feature `schema`; `cargo run -p rustpg2d-engine --features schema
+  --example schema -- item` prints a kind's JSON Schema).
+- **The agent server runs without a window:** `rustpg2d-editor --headless PROJECT --mcp PORT`
+  opens a project and serves every agent tool where there is no display; map pictures, model
+  sheets and model checks need a graphics device, which it asks for without a window (a software
+  renderer only with `RUSTPG2D_ALLOW_SOFTWARE=1`), and without one they say so.
+- **An agent builds a game, as a check:** `crates/studio/examples/mcp_build.rs` makes an empty
+  project, starts the editor's agent server on it without a window and builds *Lantern Glen* with
+  the tools alone (two maps joined by a transition, library assets and the starter pack, a chest
+  with states that gives an item, a character with a dialog and a choice, a quest with two steps,
+  a script called by an event, a German translation), checks it, takes a picture of each map and
+  plays it through with `play_test`: the hero talks, takes the quest, opens the chest, crosses to
+  the second map and the quest is done, read from the game's `status` lines. `scripts/ci/smoke.sh`
+  runs it. The autoplay's `talkto` takes names with spaces (`talkto Warden Elm`).
+- **Rhai has its default features on every target:** the web game adds Rhai's `wasm-bindgen`
+  feature (hash seeds from the browser, the clock from `performance.now()`), where it used `std`
+  and `no_time` before; scripts give the same results on the desktop and in the browser.
+- **Every editor command is checked:** `crates/editor-core/tests/every_command.rs` applies, saves,
+  undoes and saves each command of the registry on a copy of the example and compares the files
+  byte for byte; `mcp/coverage.rs` checks every agent tool against the commands (a new command
+  needs a line in both).
+- **The web game** is built with wasm-bindgen: the runner is the pair `rustpg2d-game.wasm` +
+  `rustpg2d-game.js` (`cargo xtask-web` writes it into `target/web`), and it no longer links with
+  `--allow-undefined` (macroquad's loader needed it).
+- **Automated runs:** the web game's `?autoplay=` starts the SRD dice at seed 1 like the desktop's
+  `RUSTPG2D_AUTOPLAY`, so a web run rolls what a desktop run rolls; autoplay's `press`, `pad`,
+  `click`, `rclick`, `clickenemy` and `talkto` wait while the screen fades in (at most a second),
+  so a key pressed at the start is no longer lost. The `model_sheet` example says what is missing
+  without a graphics device, and that `RUSTPG2D_ALLOW_SOFTWARE=1` lets it render on a software
+  renderer.
+- `RUSTPG2D_FIXED_STEP=SECONDS`: every frame of the game takes that long whatever the real clock
+  says, so a scripted run draws the same frames every time.
+- `RUSTPG2D_ALLOW_SOFTWARE=1` lets the game start on a software renderer (tests, CI); without it
+  a machine without a graphics driver gets a message.
+- New in the engine's API for an editor that shows the game itself: `Game::step` and
+  `Game::thing_under_pointer` (its clock by hand, what a click would open), `map::MapSettings`
+  (what a map is besides its ground and what stands on it, for forms), `Assets::load_sheet` (one
+  picture read again), `ScriptHost::compile_check` (a script checked before it is saved) and
+  `Game::raise` (an event raised for a thing as if it had just happened), `Game::raise_one` with
+  `EventAt` (one event of a thing alone: *Try it*), `Game::add_stand_in` (a thing of a definition
+  put beside the hero in the running game alone: *Try it* of a definition placed nowhere) and
+  `render::shared` (what the editor has
+  loaded, shared with the game it plays: off in the game's own binary). Two new
+  optional fields: a light's place and a prop's picture offset (unset, everything is drawn as
+  before).
+- More for the editor: the action `Action::Off { action }`, appended (an action switched off: the
+  runner skips it; a map or definition holding one can't be read by versions before this),
+  `Game::draw_dialog_preview` (the dialog box drawn for a line and its answers),
+  `Game::console_lines` and `Game::script_errors` (a failed reload's errors are kept),
+  `Assets::draw_on_furniture` (someone using furniture, shared with the runtime), and
+  `gfx::audio::set_loop_region`. New optional fields, left out of files while unset:
+  `SoundDef.loop_from` / `loop_to` (seconds), `HookDef.enabled` (a hook's entry switched off),
+  `EntityInstance.text` (what a placed thing says; collected for translation). The script API's
+  version is 0.36 (`self_text()` is its first function).
+- The Play tab's *Own window* refuses a game runner built from another engine version than the
+  editor (rebuild it with `cargo build -p rustpg2d-game`), as the agents' `play_test` warns.
+- The test script of the editor clicks controls by their names (`clickon LABEL`, `hoveron`,
+  `where`, `labels`), found through egui's accessibility tree in the running window, instead of
+  coordinates read off a screenshot. A script's bare `publish` (and other words with their words
+  left out) no longer stops the editor, nor do `mapclick` / `mapdrag` / `maphover` while no map's
+  tab is shown (it says so). `map.new NAME [W H] [GROUND]` and `map.resize W H` are commands of
+  the editor. `click` and `clickon` take `shift`; new words for the settings pages (`factions`,
+  `hooks`, `start`), the Play tab (`playconsole`, `playerrors`, `playinspect place|definition`),
+  the Library tab (`library look|filter|search|kind|tag`, `packs wait|stop`), the dock (`above`)
+  and the workshops; a window a script drives keeps the keyboard whatever window has the
+  system's focus. Also `spell` (a spell's area), `prop size N`, `windows places`; `watch`
+  covers script tabs; `[script]` adds `:line=N`, `[mapview]` `at=X,Y`, the status line
+  `notices=N`; command words take double quotes.
+- Tests of every crate get a home of their own: a cargo test binary uses a folder under the
+  temp folder for the per-user folders (`paths::under_test`) and never reads or writes the
+  settings, asset library or saves of whoever runs it. `cargo test` also compares the map view's
+  picture of the example's house with `crates/studio/tests/golden/map_house.png` on a graphics
+  device, and reads 0.35's asset package, plugin file and starter library file
+  (`crates/engine/tests/fixtures/packs/`).
+- The editor keeps a definition's folder, tags, notes and favourite mark in the project's
+  `editor/meta.ron`.
+- Removals in the game's own commands: autoplay's `status` prints the hero's model in `player=` and
+  the chosen figure in `creator=`, `npcs=` no longer ends with `@`, and `held=` no longer ends a
+  hand with `/back`. The top-down view's script word `mapopt above` is gone. The old Meshy
+  pipeline lived in `scripts/art/meshy/`.
+
+### Maintenance
+- The downloads (AppImage, Flatpak, Windows zip, macOS app) carry the new editor,
+  `rustpg2d-editor`; on Windows it needs DirectX 12 or Vulkan instead of OpenGL 3.
+- **The switch-over:** the new editor took the old one's name (package and binary
+  `rustpg2d-editor`; its folder stays `crates/studio`), the 0.35 editor (`crates/editor`) was
+  deleted, and the starter asset library and its history moved to `assets/` at the repository's
+  root (`assets/starter_library/`, `assets/starter_history.ron`).
+- The Flatpak's (and AppImage's) window is grouped with its desktop entry (`StartupWMClass`);
+  exported games' entries name their window too.
+- Clippy for the web game (`cargo clippy --locked --target wasm32-unknown-unknown -p
+  rustpg2d-game -- -D warnings`, part of the required CI job) is clean again.
+- The example and the starter library no longer carry the unused held-items sheet
+  (`sprites/held.png`); held items are 3D models.
+- The release's starter library is a pack, `rustpg2d-starter-library-X.Y.Z.r2dpack`, written by
+  `cargo xtask starter-pack` / `xtask dist` with its `index.ron`; CI, the Release workflow
+  (`SHA256SUMS`, the release's files) and the Packages check use it (was
+  `rustpg2d-starter-library-X.Y.Z.r2dlib`).
+- **Kept pictures of the editor's main screens:** `cargo test` draws the home screen, the
+  Overview (dark and light), an item's tab, the items' cards, the Rules page, the Library tab,
+  the Problems and History panels, a script's tab and a map's tab with the real window code and
+  compares them with `crates/studio/tests/golden/screen_*.png` (on the graphics device the engine
+  draws with; skipped without one unless `RUSTPG2D_GPU_TESTS=1`, as CI sets). One set of pictures
+  passes on a graphics card and on Vulkan's software renderer; a failing picture is written beside
+  the kept one with its difference, and `RUSTPG2D_BLESS=1` writes them anew. Also tested now: 0.35's
+  files opened as a whole project in the editor, checked, saved and read again, and the Play tab's
+  bar and State panel.
+
 ## 0.35.0-alpha.1 — 2026-11-26
 
 ### Isometric view

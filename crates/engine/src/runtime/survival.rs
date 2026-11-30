@@ -1,6 +1,6 @@
 //! The survival rules in play (`srd/survival.rs`): the hero's load (always: the plain rule or
 //! the variant encumbrance), food and water at the end of each day and the forced march (each
-//! an option of *Database › Project › Rules*), the fast pace's −5 to passive Perception.
+//! an option of the *Rules* settings page), the fast pace's −5 to passive Perception.
 
 use super::Game;
 use crate::srd::survival::{capacity, Encumbrance, Load};

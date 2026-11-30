@@ -1,0 +1,14 @@
+// The hero in Emberbrook's market square at ten in the morning, the intro seen (a crafted save:
+// loading it fires no Map enter triggers).
+(
+    flags: ["intro_seen", "calendar_on"],
+    vars: {},
+    inventory: (slots: []),
+    entities: {},
+    fired: [],
+    current_map: "village",
+    player_pos: (1104.0, 816.0),
+    player_facing: Up,
+    hour: 10.0,
+    player_name: "Alex",
+)

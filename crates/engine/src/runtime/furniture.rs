@@ -3,7 +3,7 @@
 //! passes: the clock jumps, HP and mana are restored, the world moves on). Moving, attacking or
 //! E stands the player up again. The Sleep action / `sleep(hours)` sleeps without a bed.
 
-use macroquad::prelude::*;
+use gfx::prelude::*;
 
 use super::{Game, Mover, Source};
 use crate::defs::{Pose, SpriteRef};
@@ -300,48 +300,8 @@ impl Game {
 
     /// Draws a character using furniture: `pose` with the feet at `pos` facing `facing`, then
     /// what the furniture draws over its user (`cover` at the prop's feet).
-    pub(super) fn draw_on_furniture(&self, a: &crate::defs::Appearance, (pose, pos, facing): (Pose, Vec2, Facing), (cover, prop_feet): (&SpriteRef, Vec2), tint: Color) {
-        struct S {
-            pos: Vec2,
-            facing: Facing,
-        }
-        let seat = S { pos, facing };
-        let a = a.clone();
-        let (fw, fh) = self.character_frame_size(&a);
-        let k = self.ts() / 32.0;
-        let gear = super::paperdoll::Gear::default();
-        let anim = |name: &'static str| super::paperdoll::Anim::Extra(name, 0);
-        match pose {
-            // Models with a sitting or sleeping clip play it where they are; others crop or lay
-            // down their standing pose.
-            Pose::Sit if self.has_anim(&a, "sit") => {
-                self.draw_character(&a, &gear, (seat.facing, anim("sit")), seat.pos, tint);
-            }
-            Pose::Lie if self.has_anim(&a, "sleep") => {
-                self.draw_character(&a, &gear, (seat.facing, anim("sleep")), seat.pos, tint);
-            }
-            Pose::Sit => {
-                let part = Rect::new(0.0, 0.0, 1.0, 0.8);
-                let drop = 6.0 * k;
-                let dest = Rect::new(seat.pos.x - fw / 2.0, seat.pos.y - fh + drop, fw, fh * part.h);
-                if let Some(cell) = self.model_cell(&a, &gear, (seat.facing, super::paperdoll::Anim::Idle(0))) {
-                    self.assets.models.draw_part(&cell, part, dest, tint);
-                }
-            }
-            Pose::Lie => {
-                // `pos` is where the feet are; the head lies towards `facing`.
-                let (angle, head) = lie_turn(seat.facing);
-                if let Some(cell) = self.model_cell(&a, &gear, (Facing::Down, super::paperdoll::Anim::Idle(0))) {
-                    self.assets.models.draw_rotated(&cell, seat.pos + head * fh / 2.0, angle, self.look_size(&a), WHITE);
-                }
-            }
-            Pose::Stand => {
-                self.draw_character(&a, &super::paperdoll::Gear::default(), (seat.facing, 0.into()), seat.pos, tint);
-            }
-        }
-        if !cover.sheet.is_empty() {
-            self.assets.draw_sprite(cover, 0, prop_feet, WHITE);
-        }
+    pub(super) fn draw_on_furniture(&self, a: &crate::defs::Appearance, seat: (Pose, Vec2, Facing), cover: (&SpriteRef, Vec2), tint: Color) {
+        self.assets.draw_on_furniture(&self.project.db, a, seat, cover, get_time() as f32, tint);
     }
 
     /// Whether a character (or the player) is using prop `uid`.
@@ -396,12 +356,3 @@ impl Game {
     }
 }
 
-/// A lying figure's turn (radians) and where its head lies from its feet, for a bed's facing.
-fn lie_turn(facing: Facing) -> (f32, Vec2) {
-    match facing {
-        Facing::Up => (0.0, vec2(0.0, -1.0)),
-        Facing::Left => (-std::f32::consts::FRAC_PI_2, vec2(-1.0, 0.0)),
-        Facing::Right => (std::f32::consts::FRAC_PI_2, vec2(1.0, 0.0)),
-        Facing::Down => (std::f32::consts::PI, vec2(0.0, 1.0)),
-    }
-}

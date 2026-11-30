@@ -1,8 +1,9 @@
 # 16. Troubleshooting
 
-**The editor or the game doesn't start, or shows a message about OpenGL.**
-R(ust)PG2D needs a graphics driver with OpenGL 3. Update the graphics driver; in a virtual machine,
-turn on 3D acceleration.
+**The editor or the game doesn't start, or shows a message about the graphics driver.**
+R(ust)PG2D needs DirectX 12 or Vulkan on Windows, Vulkan on Linux and Metal on macOS (a web game:
+a browser with WebGL 2); a software renderer alone isn't enough. Update the graphics driver; in a
+virtual machine, turn on 3D acceleration. See [Getting started](01-getting-started.md#installing).
 
 **Windows says "Windows protected your PC" / macOS says "Apple could not verify…".**
 R(ust)PG2D and the games it exports aren't signed with a publisher certificate. Windows: *More info ›
@@ -15,18 +16,19 @@ path instead. On macOS a file dialog is modal: the editor waits until it closes.
 
 **Problems says the project uses SRD 5.1 content.**
 The project has races, backgrounds or stat blocks of the SRD, whose licence (CC BY 4.0) asks for an
-attribution in the game. Tick *Database › Project › Uses SRD 5.1 content*: the Credits page then
+attribution in the game. Tick *Uses SRD 5.1 content* on the *Rules* page: the Credits page then
 carries it. See [The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs).
 
 **A banner says a file could only be read in part.**
 An entry of a definitions file or a map object couldn't be read (a typo from a hand edit, or written
 by a newer version). The editor left it out and backed the file up next to itself (`items.ron.bak`,
-`village.map.bak`). Fix the entry, then reload. See
+`village.map.bak`). Fix the entry in the file: the editor reads it again when it changes. See
 [The editor](02-the-editor.md#files-the-editor-can-only-read-in-part).
 
 **A banner says files changed on disk.**
 Another program (or an AI agent) changed project files while you had unsaved edits to them. Choose
-*Reload* to take the new files or *Keep mine* to keep your edits.
+*Take the files' version* to read the new files (your unsaved changes there are dropped) or *Keep
+mine* to keep your edits (saving writes them over the files).
 
 **The status bar says changes were recovered, or work was set aside.**
 *Recovered changes made after … was last written*: the editor stopped (a crash, a power cut) right
@@ -69,5 +71,8 @@ Use Ogg Vorbis or WAV at 44.1 kHz; the engine makes the loop seamless, and a tra
 multiple of 4096 samples plays exactly as it is.
 
 **My asset library didn't get the newest starter assets.**
-The library only gains assets it doesn't have yet, so your edits are never overwritten. To start over
-from the newest starter set, back up the library folder, delete it and open the editor.
+The library only gains assets it doesn't have yet, so your edits are never overwritten. Changed
+ones come as an update: the Library tab's *Packs and sources* offers the starter library's newer
+version and shows what it would change ([The asset library › Updating the
+library](11-asset-library.md#updating-the-library)). To start over from the newest starter set,
+back up the library folder, delete it and open the editor.

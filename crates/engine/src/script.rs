@@ -60,6 +60,8 @@ struct Ctx {
     /// The trigger's event: the used item and the owner's name (`used_item()`, `self_name()`).
     used_item: String,
     self_name: String,
+    /// The owner's text on the map (`self_text()`).
+    self_text: String,
 }
 
 /// What scripts can read about the player besides the world state (the game updates it every
@@ -111,8 +113,8 @@ impl ScriptHost {
         self.engine.gen_fn_signatures(false)
     }
 
-    /// Whether `code` compiles (tests of generated scripts).
-    #[cfg(test)]
+    /// Whether `code` compiles (an editor checks a script before it is saved; tests of
+    /// generated scripts).
     pub fn compile_check(&self, code: &str) -> Result<(), String> {
         self.engine.compile(code).map(|_| ()).map_err(|e| e.to_string())
     }
@@ -183,6 +185,12 @@ impl ScriptHost {
         let mut c = self.ctx.borrow_mut();
         c.used_item = item.to_string();
         c.self_name = owner_name.to_string();
+        c.self_text.clear();
+    }
+
+    /// The owner's own text where it is placed (`self_text()`), after [`Self::set_event`].
+    pub fn set_self_text(&mut self, text: &str) {
+        self.ctx.borrow_mut().self_text = text.to_string();
     }
 
     pub fn set_factions(&mut self, factions: crate::factions::Factions) {
@@ -339,7 +347,10 @@ impl ScriptHost {
         self.ast.iter_functions().any(|f| f.name == name)
     }
 
-    fn report(&mut self, msg: String) {
+    /// An error of the scripts, kept in `errors` (also one a console line met: `runtime/dev.rs`).
+    pub(crate) fn report(&mut self, msg: String) {
+        // (A call of a function the API no longer has says what replaces it.)
+        let msg = format!("{msg}{}", crate::script_api::removed_hint(&msg));
         eprintln!("[script] error: {msg}");
         self.errors.push(msg);
     }
@@ -447,7 +458,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("is_home", with!(ctx, |c, m: &str| c.world.homes.contains(m)));
     engine.register_fn("player_hp", with!(ctx, |c| c.world.player_hp.unwrap_or(0) as i64));
     // random(n): integer in 0..n
-    engine.register_fn("random", |n: i64| if n <= 0 { 0 } else { macroquad::rand::gen_range(0, n) });
+    engine.register_fn("random", |n: i64| if n <= 0 { 0 } else { gfx::rand::gen_range(0, n) });
 
     // Queued world actions.
     engine.register_fn("say", with!(ctx, |c, text: &str| c.actions.push(Action::Dialog {
@@ -699,6 +710,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("emote", with!(ctx, |c, t: &str, e: &str| c.actions.push(Action::Emote { target: t.into(), emotion: e.into(), seconds: 0.0, wait: false })));
     engine.register_fn("used_item", with!(ctx, |c| c.used_item.clone()));
     engine.register_fn("self_name", with!(ctx, |c| c.self_name.clone()));
+    engine.register_fn("self_text", with!(ctx, |c| c.self_text.clone()));
     engine.register_fn("is_consumable", with!(ctx, |c, item: &str| c.consumables.contains(item)));
     // Magic items (immediate).
     engine.register_fn("attuned", with!(ctx, |c, item: &str| c.world.attuned.iter().any(|a| a == item)));
@@ -808,11 +820,8 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("proficiency", with!(ctx, |c| crate::srd::abilities::proficiency_bonus(c.world.player_level()) as i64));
     engine.register_fn("is_proficient", with!(ctx, |c, what: &str| c.world.is_proficient(what)));
     engine.register_fn("set_proficient", with!(ctx, |c, what: &str, on: bool| c.world.set_proficient(what, on)));
-    // Until 0.27 a skill tree's level; now 1 when the hero is proficient (deprecated).
-    engine.register_fn("skill", with!(ctx, |c, id: &str| c.world.is_proficient(id) as i64));
     // Magic.
     engine.register_fn("knows_spell", with!(ctx, |c, id: &str| c.world.spells.contains(id) || c.player.prepared.iter().any(|s| s == id)));
-    engine.register_fn("mana", with!(ctx, |_c| 0.0f64));
     // Money in copper pieces (every coin item counts by its worth; change comes back).
     engine.register_fn("carried_weight", with!(ctx, |c| c.player.carried as f64));
     engine.register_fn("money", with!(ctx, |c| c.world.money_cp() as i64));
@@ -943,12 +952,6 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("combat_round", with!(ctx, |c| c.player.combat_round as i64));
     engine.register_fn("long_rest", with!(ctx, |c| c.actions.push(Action::LongRest { hours: 8.0 })));
     engine.register_fn("long_rest", with!(ctx, |c, h: Dynamic| c.actions.push(Action::LongRest { hours: num(&h).max(0.0) })));
-    engine.register_fn("apply_effect", with!(ctx, |c, t: &str, kind: &str, s: Dynamic, secs: Dynamic| {
-        match crate::srd::conditions::from_effect(kind, num(&s), num(&secs)) {
-            Some(spec) => c.actions.push(Action::ApplyEffect { target: t.into(), effect: spec }),
-            None => eprintln!("[script] unknown effect '{kind}'"),
-        }
-    }));
     engine.register_fn("cure", with!(ctx, |c, t: &str, kind: &str| {
         if let Some(k) = condition(kind) {
             c.actions.push(Action::CureEffect { target: t.into(), kind: Some(k) });
@@ -958,7 +961,6 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("has_effect", with!(ctx, |c, kind: &str| condition(kind).is_some_and(|k| crate::srd::conditions::has(&c.world.effects, k))));
     engine.register_fn("set_skill", with!(ctx, |c, id: &str, l: i64| c.actions.push(Action::SetSkill { skill: id.into(), level: l.max(0) as u32 })));
     engine.register_fn("learn_spell", with!(ctx, |c, id: &str| c.actions.push(Action::LearnSpell { spell: id.into() })));
-    engine.register_fn("add_mana", with!(ctx, |c, n: i64| c.actions.push(Action::AddMana { amount: n as i32 })));
     // (Numbers may be integers or floats in any mix.)
     engine.register_fn("damage_around", with!(ctx, |c, d: Dynamic, r: Dynamic| c.actions.push(Action::DamageAround { damage: num(&d).round() as i32, radius: num(&r), damage_type: None })));
     engine.register_fn("damage_around", with!(ctx, |c, d: Dynamic, r: Dynamic, t: &str| c.actions.push(Action::DamageAround { damage: num(&d).round() as i32, radius: num(&r), damage_type: damage_type(t) })));
@@ -1665,7 +1667,7 @@ mod tests {
         let actions = host.call(&mut WorldState::default(), "party", None);
         assert_eq!(actions, vec![Action::Companion { target: "guard".into(), join: true }, Action::Companion { target: "self".into(), join: false }]);
         let mut w = WorldState::default();
-        w.companions.push(crate::state::Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: None, down: None, order: Default::default(), post: None, mana: None, ..Default::default() });
+        w.companions.push(crate::state::Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: None, down: None, order: Default::default(), post: None, ..Default::default() });
         assert!(host.call(&mut w, "party", None).len() == 1, "already following: only stop_following");
     }
 
@@ -1690,6 +1692,19 @@ mod tests {
         host.set_event("old_boot", "tomas");
         host.call(&mut w, "gift", Some(7));
         assert_eq!(w.var("kept"), 1);
+    }
+
+    #[test]
+    fn a_definitions_event_reads_what_its_placement_says() {
+        let mut host = ScriptHost::new();
+        host.load_source(r#"fn read_sign() { let t = self_text(); if t != "" { say(t); } }"#).unwrap();
+        let mut w = WorldState::default();
+        host.set_event("", "gate_sign");
+        host.set_self_text("North: the mill");
+        assert_eq!(host.call(&mut w, "read_sign", Some(3)).len(), 1);
+        // The next event's owner without a text of its own says nothing.
+        host.set_event("", "");
+        assert!(host.call(&mut w, "read_sign", Some(4)).is_empty());
     }
 
     #[test]

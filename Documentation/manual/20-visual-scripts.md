@@ -5,21 +5,28 @@ thing: give an item, check a skill, compare two numbers. You wire them together 
 R(ust)PG2D writes the [Rhai](08-scripting.md) code for you. Everything a script can do, a visual
 script can do, and the game runs both the same way. *Since 0.35.*
 
-![The Nodes tab: a door that opens with an Athletics check, its Rhai on the right](../images/editor-nodes.webp)
+![A visual script's tab: a door that opens with an Athletics check, its Rhai on the right](../images/editor-nodes.webp)
 
-## The Nodes tab
+## A visual script's tab
 
-The **Nodes** tab (beside *Map*, *Events* and *Database*) has three parts:
+Visual scripts are definitions (*Story › Visual scripts* in the Project browser; *New…* › Visual
+script makes one with a *Start* node and a first step to build on). A visual script's tab has
+three parts side by side:
 
-- **Left:** the project's visual scripts. *New* makes one with a *Start* node, *Duplicate* copies
-  it, *Delete* removes it (Ctrl+Z brings it back). Below the list, the selected script's
-  **name** (what the editor shows), its **function name** (what triggers and scripts call: small
-  letters, digits and `_`), a **description**, its **parameters** (values the caller passes in)
-  and its **result** (what it gives back, if anything).
-- **Middle:** the canvas with the nodes. Drag the background to move around and use Ctrl+wheel to
-  zoom.
-- **Right:** help for the selected node, the script's **problems**, and the **Rhai** it turns
-  into (*Copy* puts it on the clipboard).
+- **On the left:** its header and form: *Rename…*, *Duplicate…*, *Delete…* as for every
+  definition (Ctrl+Z brings a deleted one back), then the **name** (what the editor shows), a
+  **description**, its **parameters** (values the caller passes in) and its **result** (*Returns*:
+  what it gives back, if anything).
+- **In the middle:** the canvas with the nodes. Drag the background to move around and use
+  Ctrl+wheel to zoom; **Fit all** above it (or Home) shows every node.
+- **On the right:** what the selected node does (with *Group into a function*, *Copy* and
+  *Delete* for what is selected), the script's **problems**, and the **Rhai** it turns into
+  (*Copy the code* puts it on the clipboard).
+
+**Its function name** is its id, shown beside the name in the tab's header (`hero_check`): what
+triggers and scripts call. It is made from the name given in *New…* (small letters, digits and
+`_`: "Hero check" becomes `hero_check`); **Rename…** gives it another one and changes the
+triggers, hooks and scripts that call it.
 
 ## Nodes and links
 
@@ -47,7 +54,9 @@ text. Inputs that name something (an item, a sound, a map, a quest, a character�
 project's ids as you type, like the script editor does.
 
 **Moving and deleting.** Drag a node by its title. Ctrl+click selects more nodes, and dragging one
-of them moves them all. Delete removes the selected nodes and their links (*Start* stays).
+of them moves them all. **Shift+drag** on the background draws a box: the nodes it touches are
+selected (with Ctrl as well: added to those selected). Delete removes the selected nodes and their
+links (*Start* stays).
 
 **Copy and paste.** Ctrl+C copies the selected nodes with the links between them, Ctrl+V pastes
 them at the mouse (also into another visual script), Ctrl+D duplicates them.
@@ -55,7 +64,7 @@ them at the mouse (also into another visual script), Ctrl+D duplicates them.
 ## Groups: new functions from nodes
 
 When part of a visual script does one job (works out a reward, checks a few things), turn it into
-a function of its own: select its nodes and press **Group into a function** (right side, or
+a function of its own: select its nodes and press **Group into a function** (beside the canvas, or
 Ctrl+G). The nodes move into a new visual script, and a single node calling it takes their place:
 
 - values linked into the group from outside become its **parameters**: the call node gets an input
@@ -64,8 +73,8 @@ Ctrl+G). The nodes move into a new visual script, and a single node calling it t
 - one value used outside the group becomes its **result** (a *Return* gives it back).
 
 A group has one flow in and one flow out, and at most one value going out; otherwise the editor
-says why it can't group them. Rename the new script (*Name*, *Function*) and use it like any
-other: it is in the palette under *Visual scripts*, in every script, triggers and hooks.
+says why it can't group them. Name the new script (*Name*, and *Rename…* for its function name)
+and use it like any other: it is in the palette under *Visual scripts*, in every script, triggers and hooks.
 **Open** on a call node (or a double-click on its title) shows the visual script it calls.
 
 ## Kinds of nodes
@@ -101,8 +110,8 @@ again whenever the definitions are saved.
 
 ## Problems
 
-A visual script that can't work is listed with its problems on the right and in *Edit ›
-Problems*:
+A visual script that can't work is listed with its problems beside its canvas and in the
+project check (Problems):
 
 - a function that doesn't exist;
 - a value of the wrong kind;
@@ -116,13 +125,14 @@ nothing and prints why in the game's log.
 
 Ctrl+Z and Ctrl+Y undo and redo changes to visual scripts like any definition change.
 
-**Convert to text script…** moves a visual script into a text script for good
-(`scripts/<function name>.rhai`) and removes its nodes, for when you want to go on in code. Visual
-scripts turn into code, never the other way round.
+To go on in code, **Copy the code** beside the canvas puts the visual script's Rhai on the
+clipboard: paste it into a text script of your own (*Story › Scripts*), then delete the visual
+script, or give one of the two another function name, since two functions of the same name can't
+both be called. Visual scripts turn into code, never the other way round.
 
 ## In the example
 
-Two of Emberbrook's functions are visual scripts (*Nodes* tab): **Brother Ansel's blessing**
+Two of Emberbrook's functions are visual scripts (*Story › Visual scripts*): **Brother Ansel's blessing**
 (`ansel_blessing`: once a day the priest heals a hurt hero with *Cure Wounds*) and **A giant rat
 defeated** (`rat_defeated`: counts the rats, and for Tilda's quest once it was accepted). The
 first shows *If* with *Return*, comparisons and a variable kept per day; the second a *Sequence*
@@ -130,7 +140,7 @@ running three steps, *And*, and a quest's stage.
 
 ## An example: a door that opens with a strength check
 
-1. *New*, then name it *Force the door* with the function name `force_door`.
+1. *New…* › *Visual script*, named *Force the door*: its function name is `force_door`.
 2. Add `check` (palette: *Rules (SRD 5.1)*), link *Start*'s *out* to its *in*, type `athletics`
    into *what* and 12 into *dc*.
 3. Add *If*, link `check`'s *out* to its *in* and `check`'s *result* to its *condition*.

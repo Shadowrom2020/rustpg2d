@@ -1,0 +1,114 @@
+# Makes wizard.ron (copy saves/quick.ron after the run): a human wizard of level 5 with
+# Mage Armor, Shield and Fireball in the spellbook.
+#args --dev
+wait 3
+press e
+wait 2
+press enter
+wait 1
+press right
+press right
+press right
+press right
+press right
+press right
+press right
+wait 0.5
+press enter
+wait 1
+press enter
+wait 1
+press enter
+wait 1
+press enter
+press down
+press enter
+press down
+press down
+press down
+press down
+press down
+press enter
+press down
+press down
+press down
+press enter
+press down
+press enter
+press down
+press enter
+wait 0.5
+press down
+press down
+press down
+press down
+press down
+press down
+press down
+press down
+press down
+press enter
+press down
+press enter
+press down
+press enter
+press down
+press down
+press down
+press down
+press down
+wait 0.5
+shot $S/out/p1.png
+press enter
+wait 1
+press up
+press up
+press enter
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+console xp 6500
+wait 1
+levelup
+wait 1
+levelup
+wait 1
+levelup
+wait 1
+levelup
+wait 1
+learn fireball
+wait 1
+equip quarterstaff
+console give potion 2
+console give bread 2
+console money 2000
+wait 1
+status
+press f5
+wait 1
+quit

@@ -3,7 +3,7 @@
 //! the *Long rest* action): full HP, half the level's hit dice back, one level of exhaustion
 //! less, the conditions with a duration over.
 
-use macroquad::prelude::*;
+use gfx::prelude::*;
 
 use super::input::{self, Act};
 use super::skin;
@@ -172,7 +172,7 @@ impl Game {
     }
 
     /// A long rest's effect (a night's sleep of `hours`; nothing when the last one ended less than
-    /// 16 hours before this one began): HP and mana full, half the level's hit dice back
+    /// 16 hours before this one began): HP full, half the level's hit dice back
     /// (at least one), one level of exhaustion less, the conditions with a duration over.
     pub(super) fn long_rest_effects(&mut self, hours: f32) {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.

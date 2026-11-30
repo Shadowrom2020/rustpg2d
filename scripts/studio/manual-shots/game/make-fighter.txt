@@ -1,0 +1,69 @@
+# Makes fighter.ron (copy saves/quick.ron after the run): a human fighter of level 3 in chain
+# mail with sword and shield, a lantern and the usual things in the bag. Through the creator, the
+# intro, then the developer console.
+#args --dev
+wait 3
+press e
+wait 2
+press enter
+wait 1
+press enter
+wait 1
+press enter
+wait 1
+press enter
+wait 1
+press up
+press up
+press enter
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+console xp 900
+wait 1
+levelup
+wait 1
+levelup
+wait 1
+equip chainmail
+equip iron_sword
+equip wooden_shield
+wait 1
+console give lantern
+console give potion 3
+console give apple 4
+console give bread 2
+console give torch
+console give antidote 2
+console give fishing_rod
+console give bandage 3
+console money 1250
+wait 1
+status
+press f5
+wait 1
+quit

@@ -11,7 +11,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use macroquad::prelude::*;
+use gfx::prelude::*;
 
 use crate::skin::{NineSlice, SkinColor, SkinDef};
 
@@ -358,13 +358,14 @@ pub fn toast_text(alpha: f32) -> Color {
 /// The HUD's bars.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bar {
+    /// A spell slot's pip (the skin's `mana` colours and picture).
     Mana,
     Xp,
     /// The hero's hit points (the skin's `hp` colours and picture).
     Hp,
 }
 
-/// A bar `w` × `h` at `x, y` filled to `frac` (0 to 1), as the HUD draws mana and experience:
+/// A bar `w` × `h` at `x, y` filled to `frac` (0 to 1), as the HUD draws spell slots and experience:
 /// a dark back, the fill with a lighter top edge, a thin outline (or the skin's picture around
 /// it).
 pub fn bar(kind: Bar, x: f32, y: f32, w: f32, h: f32, frac: f32) {
@@ -485,7 +486,7 @@ pub fn draw_preview(w: f32, h: f32) {
         let f = Rect::new(248.0, 12.0, 200.0, 98.0);
         hud_frame(f);
         draw_plain("Alex", f.x + 14.0, f.y + 26.0, 22.0, text(Text::Title, Color::new(1.0, 0.86, 0.45, 1.0)));
-        // (As the HUD: name, the HP bar with its numbers, then the mana and XP bars below.)
+        // (As the HUD: name, the HP bar with its numbers, then the spell slots' (`mana`) and XP bars below.)
         let (hx, hy) = (f.x + 14.0, f.y + 36.0);
         bar(Bar::Hp, hx, hy, 150.0, 16.0, 34.0 / 44.0);
         let t = "34 / 44";

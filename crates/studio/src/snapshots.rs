@@ -252,3 +252,56 @@ fn the_main_screens_look_as_kept() {
     let _ = std::fs::remove_dir_all(base);
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
+
+/// The game of the Play tab ends with its last view (`Shell::stop_play`): hidden behind another
+/// tab or torn off into a window of its own it plays on; its tab closed by its cross, in the main
+/// window or in the torn-off one, it is gone (and with it its sounds and music, which are its own).
+#[test]
+fn the_game_stops_with_its_last_play_tab() {
+    let Some(g) = Graphics::start() else { return };
+    std::env::set_var("RUSTPG2D_MUTE", "1");
+    let base = scratch("play");
+    let game = base.join("game");
+    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &game);
+    let shell = Shell::around(Workspace::new(game.clone(), Gpu::Yes).unwrap(), Default::default());
+    let mut h = window(&g, shell);
+    settle(&mut h);
+    let started = |h: &mut Harness<'static, Window>| {
+        h.state_mut().shell.play_from(crate::shell::PlayFrom::Start);
+        for _ in 0..20 {
+            h.step();
+            if h.state().shell.play.is_some() {
+                break;
+            }
+        }
+        assert!(h.state().shell.play.is_some(), "the game runs in the Play tab");
+    };
+    started(&mut h);
+    // Behind another tab of its group: it plays on.
+    h.state_mut().shell.show_tab(Tab::Overview);
+    h.run_steps(2);
+    assert!(h.state().shell.play.is_some() && h.state().shell.has_tab(&Tab::Play));
+    // Closed by its cross: the game is gone.
+    h.state_mut().shell.close_tab(&Tab::Play).unwrap();
+    h.run_steps(2);
+    assert!(h.state().shell.play.is_none(), "closing the Play tab stops its game");
+    assert_eq!(h.state().shell.ws.status.0, "The game was stopped: its Play tab was closed");
+    // Torn off into a window: it plays on there; that window's tab closed: it is gone too.
+    started(&mut h);
+    h.state_mut().shell.tear_off(&Tab::Play, None).unwrap();
+    h.run_steps(2);
+    assert!(h.state().shell.play.is_some() && h.state().shell.windows.find(&Tab::Play).is_some());
+    h.state_mut().shell.close_tab(&Tab::Play).unwrap();
+    h.run_steps(2);
+    assert!(h.state().shell.play.is_none() && h.state().shell.windows.list.is_empty());
+    // The window closed by its cross instead: its tabs come back, the game with them.
+    started(&mut h);
+    h.state_mut().shell.tear_off(&Tab::Play, None).unwrap();
+    h.run_steps(2);
+    h.state_mut().shell.windows.list[0].closing = true;
+    h.run_steps(2);
+    assert!(h.state().shell.play.is_some() && h.state().shell.dock.find_tab(&Tab::Play).is_some());
+    drop(h);
+    editor_core::files::config_dir_here(None);
+    let _ = std::fs::remove_dir_all(base);
+}

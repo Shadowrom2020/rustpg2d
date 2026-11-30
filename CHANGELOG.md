@@ -5,6 +5,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
+### Fixes
+- **The game stops with its last Play tab:** closing the Play tab (in the main window or in a
+  window of its own) ends the play-test, its music and sounds with it; a Play tab only hidden
+  behind another tab, or moved to another window, plays on.
+
 ### Under the hood
 - The editor and the game are built on current versions of the libraries they use (the
   graphics' maths, music decoding, the map and pack files): pictures, music, maps and saves stay

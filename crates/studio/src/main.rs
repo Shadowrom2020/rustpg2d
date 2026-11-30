@@ -224,7 +224,8 @@ impl Studio {
             "wait" => self.script.wait = arg(1).parse().unwrap_or(1.0),
             "status" => {
                 let game = self.shell.play.as_ref().map(|p| p.status()).unwrap_or_else(|| "play=none".into());
-                println!("[status] fps={:.0} {} | {}", self.fps, self.shell.status(), game.chars().take(300).collect::<String>());
+                // (`sounding=N`: the playings of sounds heard now, the game's and the editor's.)
+                println!("[status] fps={:.0} {} sounding={} | {}", self.fps, self.shell.status(), gfx::audio::playing(), game.chars().take(300).collect::<String>());
                 // (The running game's own line in full: its clock, flags, variables…)
                 if self.shell.play.is_some() {
                     println!("[game] {game}");
@@ -841,8 +842,8 @@ impl Studio {
             "toasts" => self.shell.toasts_word(&cmd[1..]).iter().for_each(|l| println!("[toasts] {l}")),
             // Windows torn off: `tearoff TAB [X Y W H]` (as *Move to a new window*), `tearback
             // TAB|WINDOW|all`, `windows` = the windows and the pinned tabs; `pin TAB`, `unpin TAB`,
-            // `closeothers TAB` (a tab's menu).
-            "tearoff" | "tearback" | "windows" | "pin" | "unpin" | "closeothers" | "above" => println!("[windows] {}", self.shell.windows_word(arg(0), &cmd[1..])),
+            // `closeothers TAB` (a tab's menu), `closetab TAB` (its cross).
+            "tearoff" | "tearback" | "windows" | "pin" | "unpin" | "closeothers" | "closetab" | "above" => println!("[windows] {}", self.shell.windows_word(arg(0), &cmd[1..])),
             // A picture of window K torn off: `windowshot K PATH` (through the system's X server:
             // ImageMagick's `import`, as eframe takes no pictures of windows drawn at once).
             "windowshot" => println!("[windowshot] {}", self.window_shot(arg(1), arg(2))),

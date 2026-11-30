@@ -3,6 +3,25 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Fixes
+- **A door drawn under the pointer is the door:** the pointer finds what is drawn where it is, the
+  thing in front first: a building's door on its wall marks its doorway (`marked=door@X,Y`), and a
+  right-click on it walks in (a left click walks into the doorway). Before, the pointer looked at
+  the ground under the door, inside the house: a right-click on Tilda's door walked beside the
+  sign in front of the shop and read it, or said "Can't get there". Nothing behind a building is
+  found through its walls and roof (unless it is see-through, covering the hero or a foe), and a
+  prop's 3D picture is clicked where it is drawn, not in a box guessed from its hitbox.
+- **Windows at the height of the doors:** the village's houses had their windows 36 px up, their
+  tops 16 px above the doors' and partly under the eaves; now their tops are level with the doors'
+  (20 px up), the chapel's tall windows a little lower too, in the example and the starter
+  library. A window the editor adds to a building with none to copy sits there too (24 × 24, 20 px
+  up; a door 28 × 44).
+- **No brown line over the white houses' doors:** the door picture's top row ran as a dark line
+  over the wall above the door; the picture is see-through there now.
+- Autoplay: `hoverpx X Y` and `rclickpx X Y` point at a screen pixel (what is drawn upright there).
+
 ## 0.36.1-alpha.1 — 2026-11-30
 
 ### Editor

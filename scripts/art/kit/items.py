@@ -6,7 +6,8 @@ tools, backpacks, the book) keep theirs.
 - A magic or special version of a thing shares its model (a +1 longsword is a longsword), unless
   it looks different (a wand of fireballs is no wand of fear).
 - `prop:<id>`: a furniture item looks like the prop it sets up (its 3D model, smaller).
-- `NOT_IN_THE_WORLD`: what never lies on the ground (mounts, vehicles, services)."""
+- Mounts, vehicles and services are bought rather than carried; they have models all the same, for
+  their icons."""
 
 # item id -> model file (models/<file>.glb) or prop:<prop id>
 ITEMS = {
@@ -206,6 +207,12 @@ ITEMS = {
     "furn_chest": "prop:chest", "furn_bed": "prop:bed", "furn_flower_pot": "item_flower_pot", "furn_rug": "item_rug_small",
 }
 
-# Mounts, vehicles and services: bought, never lying on the ground.
-NOT_IN_THE_WORLD = {"camel", "donkey", "mule", "elephant", "horse-draft", "horse-riding", "mastiff", "pony", "warhorse", "carriage", "cart", "chariot",
-                    "sled", "wagon", "galley", "keelboat", "longship", "rowboat", "sailing-ship", "warship", "stabling-1-day"}
+# Mounts, vehicles and services: bought rather than carried, their models give them their icons
+# (and a toy-like look should one be dropped).
+ITEMS.update({
+    "horse-riding": "item_mount_horse_riding", "horse-draft": "item_mount_horse_draft", "warhorse": "item_mount_warhorse", "pony": "item_mount_pony",
+    "donkey": "item_mount_donkey", "mule": "item_mount_mule", "camel": "item_mount_camel", "elephant": "item_mount_elephant", "mastiff": "item_mount_mastiff",
+    "cart": "item_vehicle_cart", "wagon": "item_vehicle_wagon", "carriage": "item_vehicle_carriage", "chariot": "item_vehicle_chariot", "sled": "item_vehicle_sled",
+    "rowboat": "item_ship_rowboat", "keelboat": "item_ship_keelboat", "longship": "item_ship_longship", "sailing-ship": "item_ship_sailing",
+    "galley": "item_ship_galley", "warship": "item_ship_warship", "stabling-1-day": "item_stabling",
+})

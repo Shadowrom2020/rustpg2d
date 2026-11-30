@@ -3020,6 +3020,69 @@
    "triangles": 310,
    "vertices": 570
   },
+  "models/item_mount_camel.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "f042beb392a434b19153fda78c2ace88631f2bf782d440108a000ea93b9941ad",
+   "triangles": 706,
+   "vertices": 1314
+  },
+  "models/item_mount_donkey.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "c7f00f738571f894c09924bf8b335cd87cadc4145a31a7558a0db8ee2af38631",
+   "triangles": 516,
+   "vertices": 949
+  },
+  "models/item_mount_elephant.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "8789ac3ea877c148580262995aaa5c79e2146042433e4bdcb63a1d99a74295f9",
+   "triangles": 1304,
+   "vertices": 2401
+  },
+  "models/item_mount_horse_draft.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "037c72b6d82f3eba9f50d42e865efb9a3eed5e1fc96a34ba43e7f8f5235f26dc",
+   "triangles": 762,
+   "vertices": 1437
+  },
+  "models/item_mount_horse_riding.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "88b1bfc74de5817c2ef3f77456def74f1fc8618b3d90a0a6f323794d22e10098",
+   "triangles": 664,
+   "vertices": 1235
+  },
+  "models/item_mount_mastiff.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "5f3041353088747725c393bafa8d720dd07b46e62c46feda219bf1ef17e38976",
+   "triangles": 444,
+   "vertices": 779
+  },
+  "models/item_mount_mule.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "94c3f4c29f46ca0eae70c81e179be2d78ba24ca5ab46b2f53545e9b2e1eac5cd",
+   "triangles": 548,
+   "vertices": 995
+  },
+  "models/item_mount_pony.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "bc1d55453b13ee55314000b86f02a4c0adf9841a6cbf7bf2cad3f6b92c8e8684",
+   "triangles": 442,
+   "vertices": 825
+  },
+  "models/item_mount_warhorse.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "0f1f35597e5d4f4eb839860ed8554b17c5950359a94533af68f54c33b3db1eea",
+   "triangles": 828,
+   "vertices": 1534
+  },
   "models/item_mug_ale.glb": {
    "colors": 3,
    "gear": true,
@@ -4217,6 +4280,48 @@
    "triangles": 222,
    "vertices": 390
   },
+  "models/item_ship_galley.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "e6fe80944a48d7cf77b4c96ad759cda59a6ba5d30efc7a59158d0a1e67e1fd09",
+   "triangles": 1126,
+   "vertices": 2204
+  },
+  "models/item_ship_keelboat.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "715acd33e4ce4f22c7f1f834aaecf4386c79f0dcf8497ddf3344729732d77850",
+   "triangles": 342,
+   "vertices": 644
+  },
+  "models/item_ship_longship.glb": {
+   "colors": 8,
+   "gear": true,
+   "sha256": "0d127f9aa634c694bfce4d79939f951728bd5bc6c3be850cfb51a3968d6e8c06",
+   "triangles": 600,
+   "vertices": 1145
+  },
+  "models/item_ship_rowboat.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "59a55821b5dc4e5327033f737536df60b36e6674b3748f0c9b623dd8b8877f8b",
+   "triangles": 330,
+   "vertices": 620
+  },
+  "models/item_ship_sailing.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "a5ce18763b367235d181e0e9f4ac8b49c0fc743f36e1beaf0ad3314e0056fe0a",
+   "triangles": 432,
+   "vertices": 812
+  },
+  "models/item_ship_warship.glb": {
+   "colors": 6,
+   "gear": true,
+   "sha256": "27bef253547f1cf9ead3de9c6d59358dcd7df0226fff5735acf964d7b78d39ee",
+   "triangles": 620,
+   "vertices": 1170
+  },
   "models/item_shovel.glb": {
    "colors": 2,
    "gear": true,
@@ -4286,6 +4391,13 @@
    "sha256": "7593282bc6e914e6e0052854f86881649a603a08df2b6c39466f3605a79e879a",
    "triangles": 96,
    "vertices": 180
+  },
+  "models/item_stabling.glb": {
+   "colors": 4,
+   "gear": true,
+   "sha256": "50dc61f8d1472a654b6989a1b0510cf305d51d125b031e4cbb633b6b615c2b2f",
+   "triangles": 558,
+   "vertices": 986
   },
   "models/item_staff_arcane_focus.glb": {
    "colors": 4,
@@ -4517,6 +4629,41 @@
    "sha256": "a75f18e75424ddb07d9f499dedbec927c9509e95a8e1e5e5a6694556cde5cfb6",
    "triangles": 162,
    "vertices": 318
+  },
+  "models/item_vehicle_carriage.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "0352bdd0315000304411890b1baf066abf61886a43b587a6297d24f2cdf66d03",
+   "triangles": 612,
+   "vertices": 1180
+  },
+  "models/item_vehicle_cart.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "b74b56f84d2139e3290894723bfd6bd2d45fe9c52e8b3174040cdf71480e3f05",
+   "triangles": 348,
+   "vertices": 672
+  },
+  "models/item_vehicle_chariot.glb": {
+   "colors": 3,
+   "gear": true,
+   "sha256": "e7511348ec7e184174798f5126085d09210c0941733c3ff98a405853ce18e0e7",
+   "triangles": 358,
+   "vertices": 684
+  },
+  "models/item_vehicle_sled.glb": {
+   "colors": 2,
+   "gear": true,
+   "sha256": "c88b7f1e04037276156f7266f6c5beca4359d2e5dadb6f779454d5dbbf016cc7",
+   "triangles": 124,
+   "vertices": 238
+  },
+  "models/item_vehicle_wagon.glb": {
+   "colors": 5,
+   "gear": true,
+   "sha256": "1dbc4ef519d555bc85d3d10364ef046dd48be92ffe18f8582c2a22b718b1eba2",
+   "triangles": 1144,
+   "vertices": 2232
   },
   "models/item_vial_acid.glb": {
    "colors": 4,
@@ -6079,5 +6226,5 @@
   "smooth.py",
   "rig/human.glb"
  ],
- "sources": "67aca1ba6f50ca92dc2d1568c7813eb89ed43e8e48b408802b60e1541cf6ea5a"
+ "sources": "70f4225ac12a678a674427dd8ee287963cc0cb3f1f5a6ca30d6890940f93ae46"
 }

@@ -2242,6 +2242,178 @@ def backpack_of(color, flap, roll=None, trim=None, height=24, width=14, depth=7)
     return backpack(height, width, depth, color, flap, roll=roll, trim=trim)
 
 
+# Mounts, vehicles and ships: bought, not carried; their models give their icons (and a toy-like
+# look should one be dropped). Built along X, standing (+Y up), their side to the front (+Z).
+
+def animal(coat, kind="horse", mane=None, hooves="#3a2a1a", size=1.0, blanket=None):
+    """A beast of burden or a hound standing: a horse (riding, draft, war, pony), a donkey or
+    mule (long ears), a camel (a hump, a long neck), an elephant (a trunk, big ears), a mastiff."""
+    v = grid()
+    k = size
+    dark = shade(coat, .75)
+    if kind == "elephant":
+        ball(v, (0, 13 * k, 0), 9 * k, coat, ry=7 * k, rz=6 * k)
+        for x in (-5, 5):
+            for z in (-3, 3):
+                tube(v, 2.2 * k, 0, rnd(9 * k), coat, cx=x * k, cz=z * k)
+        ball(v, (11 * k, 15 * k, 0), 4.5 * k, coat)
+        for y in range(rnd(3 * k), rnd(14 * k)):
+            v.set(rnd(14 * k + (14 * k - y) * .15), y, 0, dark)
+            v.set(rnd(14 * k + (14 * k - y) * .15), y, -1, dark)
+        ball(v, (9 * k, 16 * k, 4.5 * k), 3.5 * k, dark, rz=1)
+        ball(v, (9 * k, 16 * k, -4.5 * k), 3.5 * k, dark, rz=1)
+        v.set(rnd(13 * k), rnd(12 * k), 2, "#f0ecd8")
+        return standing(v, rnd(22 * k))
+    if kind == "mastiff":
+        ball(v, (0, 7 * k, 0), 6 * k, coat, ry=3.2 * k, rz=3 * k)
+        for x in (-4, 4):
+            for z in (-2, 1):
+                v.box((rnd(x * k), rnd(x * k) + 2), (0, rnd(6 * k)), (z, z + 2), coat)
+        ball(v, (7 * k, 10 * k, 0), 3 * k, coat, ry=2.6 * k)
+        v.box((rnd(9 * k), rnd(11 * k)), (rnd(8 * k), rnd(10 * k)), (-1, 1), dark)
+        for z in (-2, 1):
+            v.box((rnd(6 * k), rnd(7 * k)), (rnd(12 * k), rnd(13 * k)), (z, z + 1), dark)
+        for y in range(rnd(7 * k), rnd(10 * k)):
+            v.set(-rnd(6 * k) - (y - rnd(7 * k)), y, 0, coat)
+        return standing(v, rnd(13 * k))
+    long_neck = kind == "camel"
+    ball(v, (0, 12 * k, 0), 8 * k, coat, ry=4 * k, rz=3.6 * k)
+    if kind == "camel":
+        ball(v, (-1 * k, 16 * k, 0), 3.5 * k, coat, ry=3 * k, rz=2.6 * k)
+    for x in (-6, 6):
+        for z in (-2, 1):
+            v.box((rnd(x * k) - 1, rnd(x * k) + 1), (0, rnd(10 * k)), (z, z + 2), coat)
+            v.box((rnd(x * k) - 1, rnd(x * k) + 1), (0, 1), (z, z + 2), hooves)
+    nx, ny = (9 * k, 18 * k) if not long_neck else (10 * k, 21 * k)
+    for t in range(9):
+        a = t / 8
+        ball(v, (rnd(6 * k + a * (nx - 6 * k)), rnd(13 * k + a * (ny - 13 * k)), 0), 2.2 * k, coat)
+    ball(v, (nx + 2 * k, ny - 1 * k, 0), 2.6 * k, coat, ry=1.8 * k, rz=1.8 * k)
+    v.set(rnd(nx + 4 * k), rnd(ny - 1 * k), 0, dark)
+    ears = 4 if kind in ("donkey", "mule") else 2
+    for z in (-1, 1):
+        for y in range(ears):
+            v.set(rnd(nx), rnd(ny + 1 * k) + y, z, dark)
+    if mane:
+        for t in range(12):
+            a = t / 11
+            v.set(rnd(5 * k + a * (nx - 5 * k)) - 1, rnd(14 * k + a * (ny - 14 * k)) + 2, 0, mane)
+        for y in range(rnd(6 * k), rnd(12 * k)):
+            v.set(-rnd(8 * k) - (12 * k - y) // 3, y, 0, mane)
+    if blanket:
+        ball(v, (0, 13 * k, 0), 6 * k, blanket, ry=3.4 * k, rz=4.2 * k, keep=lambda x, y, z: y >= rnd(12 * k))
+    return standing(v, rnd((ny + 2 * k)))
+
+
+def wheel(v, cx, cy, z, r, wood=WOOD_DARK):
+    disc(v, r, z, z + 1, wood, cx=cx, cy=cy, inner=r - 1.2)
+    v.box((rnd(cx) - 1, rnd(cx) + 1), (rnd(cy) - 1, rnd(cy) + 1), (z, z + 1), wood)
+
+
+def vehicle(kind="cart", wood=WOOD, cloth="#e8dcc0", trim=None):
+    """A cart (two wheels, shafts), a wagon (four wheels, a cover), a carriage (a closed box with
+    windows), a chariot (small, open behind), a sled (runners)."""
+    v = grid()
+    if kind == "sled":
+        for z in (-4, 3):
+            v.box((-10, 10), (0, 1), (z, z + 1), WOOD_DARK)
+            v.set(10, 1, z, WOOD_DARK)
+            v.set(11, 2, z, WOOD_DARK)
+        for x in (-8, 7):
+            v.box((x, x + 1), (1, 3), (-4, 4), WOOD_DARK)
+        v.box((-10, 10), (3, 4), (-4, 4), wood)
+        v.box((-10, -9), (4, 8), (-4, 4), wood)
+        return standing(v, 8)
+    w, h0 = {"cart": (8, 5), "wagon": (11, 6), "carriage": (10, 6), "chariot": (5, 5)}[kind]
+    v.box((-w, w), (h0, h0 + 1), (-5, 5), shade(wood, .8))
+    if kind == "carriage":
+        v.box((-w + 1, w - 1), (h0 + 1, h0 + 10), (-5, 5), trim or "#5a2a2a")
+        for x0 in (-w + 3, 2):
+            v.box((x0, x0 + 4), (h0 + 5, h0 + 8), (5, 6), "#c8e0f0")
+        v.box((-w, w), (h0 + 10, h0 + 11), (-5, 5), "#3a2a2a")
+    elif kind == "chariot":
+        v.box((-w, -w + 1), (h0 + 1, h0 + 6), (-5, 5), trim or BRONZE)
+        v.box((-w, w), (h0 + 1, h0 + 4), (-5, -4), trim or BRONZE)
+        v.box((-w, w), (h0 + 1, h0 + 4), (4, 5), trim or BRONZE)
+    else:
+        for z in (-5, 4):
+            v.box((-w, w), (h0 + 1, h0 + 4), (z, z + 1), wood)
+        for x in (-w, w - 1):
+            v.box((x, x + 1), (h0 + 1, h0 + 4), (-5, 5), wood)
+        if kind == "wagon":
+            for x in range(-w + 1, w - 1):
+                for z in range(-6, 6):
+                    y = h0 + 4 + rnd(5 * math.sqrt(max(0, 1 - (z / 6) ** 2)))
+                    v.set(x, y, z, cloth if x % 4 else shade(cloth, .85))
+    wheels = (-w + 3, w - 3) if kind in ("wagon", "carriage") else (0,)
+    r = 4 if kind != "chariot" else 4.5
+    for x in wheels:
+        for z in (-6, 5):
+            wheel(v, x, r, z, r)
+    if kind in ("cart", "chariot"):
+        for z in (-3, 2):
+            v.box((w, w + 9), (h0, h0 + 1), (z, z + 1), WOOD_DARK)
+    return standing(v, h0 + 10)
+
+
+def ship(kind="rowboat", hull="#8a5a2c", sail="#e8dcc0", stripe=None):
+    """A boat or ship standing on its keel: a rowboat, a keelboat (a short mast), a longship (a
+    striped square sail, shields along its side), a sailing ship and a warship (two masts, the
+    warship castles), a galley (oars, one sail)."""
+    v = grid()
+    L = {"rowboat": 11, "keelboat": 14, "longship": 18, "sailing": 16, "galley": 19, "warship": 18}[kind]
+    for x in range(-L, L):
+        t = abs(x + .5) / L
+        half = rnd(5 * math.sqrt(max(0, 1 - t ** 2.5)))
+        depth = rnd(4 * (1 - t ** 3)) + 1
+        for z in range(-half, half):
+            for y in range(4 - depth, 5):
+                inside = abs(z + .5) < half - 1 and y > 4 - depth + 1 and abs(x) < L - 2
+                if not inside:
+                    v.set(x, y, z, hull if y < 4 else shade(hull, .75))
+    if kind == "longship":
+        for x in (-L, L - 1):
+            for y in range(4, 9):
+                v.set(x + (y - 4) * (1 if x > 0 else -1) // 2, y, 0, hull)
+        for x in range(-L + 4, L - 4, 3):
+            disc(v, 1.2, 5, 6, ("#c83a2a", "#e8c040", "#2a5ab0")[(x // 3) % 3], cx=x + .5, cy=5)
+    masts = {"rowboat": (), "keelboat": ((0, 10),), "longship": ((0, 14),), "sailing": ((-5, 16), (5, 18)), "galley": ((0, 13),), "warship": ((-5, 17), (5, 19))}[kind]
+    for mx, mh in masts:
+        v.box((mx, mx + 1), (4, 4 + mh), (0, 1), WOOD_DARK)
+        top, bottom = 4 + mh - 1, 4 + mh // 3
+        for y in range(bottom, top):
+            hw = 3 + (top - y) // 3 if kind != "keelboat" else 2
+            for x in range(mx - hw, mx + hw + 1):
+                v.set(x, y, 1, (stripe if stripe and (x - mx) % 3 == 0 else sail))
+    if kind == "galley":
+        for x in range(-L + 4, L - 4, 3):
+            for k in range(5):
+                v.set(x - k // 2, 3 - k // 2, 5 + k, WOOD_DARK)
+                v.set(x - k // 2, 3 - k // 2, -6 - k, WOOD_DARK)
+    if kind == "warship":
+        for x0 in (-L, L - 5):
+            v.box((x0, x0 + 5), (5, 8), (-4, 4), shade(hull, .85))
+    if kind == "rowboat":
+        for x in (-4, 4):
+            v.box((x, x + 1), (3, 4), (-4, 4), shade(hull, .8))
+        for k in range(8):
+            v.set(-2 + k, 5 + k // 3, 4 + k // 4, WOOD_DARK)
+    return standing(v, 12)
+
+
+def hay_bale(straw="#d6b25c", tie="#7a5a3a", shoe=IRON):
+    """Stabling: a bale of hay, a horseshoe hung on it."""
+    v = grid()
+    for x in range(-7, 7):
+        for y in range(0, 8):
+            for z in range(-4, 4):
+                v.set(x, y, z, tie if x in (-4, 3) else (shade(straw, .85) if (x + y * 3 + z) % 5 == 0 else straw))
+    for k in range(14):
+        a = math.pi * 1.25 * k / 13 - math.pi * .125
+        v.set(rnd(3 * math.cos(a)), rnd(4 + 3 * math.sin(a)), 4, shoe)
+    return standing(v, 8)
+
+
 # The families' models: file (under models/, without .glb) -> (builder, hold style). Items name
 # them in `items.py`. Hold styles: Grip (in the fist), Upright, Hang, Strap, Back.
 FAMILY_GEAR = {}
@@ -2649,6 +2821,21 @@ add("item_rug_small", lambda: carpet("#a8442a", "#e0c070", length=22, r=3.0))
 for name, color in (("saddle_exotic", "#6a2a4a"), ("saddle_military", "#4a3020"), ("saddle_pack", "#8a7a5a"), ("saddle_riding", "#8a5a30")):
     add(f"item_{name}", lambda c=color: saddle(c, shade(c, .7)))
 add("item_bridle", lambda: bridle())
+
+# Mounts, vehicles, ships and stabling (their icons; a toy on the ground should one be dropped).
+for name, coat, kind, mane, size, blanket in (("horse_riding", "#8a5a30", "horse", "#3a2a1a", 1.0, None), ("horse_draft", "#6a4a30", "horse", "#e8dcc0", 1.15, None),
+                                              ("warhorse", "#3a3a3e", "horse", "#1a1a1a", 1.1, "#a82a2a"), ("pony", "#c8a070", "horse", "#f0e0c0", .8, None),
+                                              ("donkey", "#8a8a88", "donkey", "#4a4a48", .85, None), ("mule", "#7a5a40", "mule", "#3a2a1a", .95, None),
+                                              ("camel", "#c8a060", "camel", None, 1.0, None), ("elephant", "#8a8a92", "elephant", None, 1.0, None),
+                                              ("mastiff", "#a07040", "mastiff", None, 1.0, None)):
+    add(f"item_mount_{name}", lambda c=coat, k=kind, m=mane, sz=size, b=blanket: animal(c, k, m, size=sz, blanket=b))
+for name, kind, wood, trim in (("cart", "cart", WOOD, None), ("wagon", "wagon", WOOD, None), ("carriage", "carriage", "#3a2a2a", "#6a2a3a"),
+                               ("chariot", "chariot", WOOD, BRONZE), ("sled", "sled", WOOD, None)):
+    add(f"item_vehicle_{name}", lambda k=kind, w=wood, t=trim: vehicle(k, w, trim=t))
+for name, hull, sail, stripe in (("rowboat", "#8a5a2c", None, None), ("keelboat", "#7a5030", "#e8dcc0", None), ("longship", "#6a4a2a", "#e8dcc0", "#a82a2a"),
+                                 ("sailing", "#8a5a2c", "#f0ece0", None), ("galley", "#7a4a2a", "#e0c890", None), ("warship", "#5a3a22", "#e8e0d0", "#2a4a8a")):
+    add(f"item_ship_{name}", lambda k=name, h=hull, s=sail or "#e8dcc0", st=stripe: ship(k, h, s, st))
+add("item_stabling", lambda: hay_bale())
 
 # Weapons of the SRD.
 add("item_dagger", lambda: dagger())

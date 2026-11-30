@@ -63,8 +63,9 @@ edge, an axe's head, a bow's back, a shield's face). The front also decides how 
 shows it: the icon looks at the plane of the direction and the front. `kit_build` gives these to
 every item that uses the model file; the items keep their size and their hold style.
 
-After changing an item model, render its icon again (the item form's *Render icon*, or the editor
-script command `itemicon ITEM`).
+After changing an item model, render its icon again (the item workshop's *Render its icon*, the
+editor script's `itemshop icon` with the item's tab in front, or the command `items.render_icons
+SHEET ITEM…` for many; see *Icons* below).
 
 ### Every item, by family
 
@@ -91,8 +92,9 @@ held gear, `gear.py` builds them **by family**, each family one parameterised bu
 `FAMILY_GEAR` in `gear.py` names every model file (`item_<what>`) with its builder, its
 parameters and how it is held; `items.py` says which item uses which. A magic version of a thing
 shares its model (a +1 dagger is a dagger) unless it looks different (a wand of fireballs is no
-wand of fear); a furniture item is its prop's 3D model, smaller (`prop:<id>`); mounts, vehicles and
-services never lie on the ground (`NOT_IN_THE_WORLD`). `apply.py` gives each item its model: the
+wand of fear); a furniture item is its prop's 3D model, smaller (`prop:<id>`); mounts, vehicles,
+ships and stabling (bought, not carried) are small models of themselves (`animal`, `vehicle`,
+`ship`, `hay_bale`), for their icons. `apply.py` gives each item its model: the
 file, its size (half its longest side in voxels: world pixels) and how it is held.
 
 **How it lies** is worked out by the engine from how it is held (`lying_rotation` in the engine's
@@ -105,6 +107,15 @@ file, its size (half its longest side in voxels: world pixels) and how it is hel
 - **anything else stands** (a potion, an apple, a pot, a pair of boots, a backpack), `+Y` up and
   its front toward the viewer; a thing hung from the hand (*Hang*) or worn on the back stands
   unless it is flat.
+
+**Icons.** An item's inventory icon is rendered from its model (since 0.36.1), turned as it
+lies: long things up-right, flat things face on, the rest standing. `icons.py plan LIBRARY` writes
+the editor script that renders the icons of every item whose picture another kind of thing shares
+(and those already rendered) onto sheets by family (`items.render_icons SHEET ITEM…`, run in the
+editor's window on the starter library: it needs the graphics device); `icons.py sync PORT
+LIBRARY` gives the example the same sheets and icons through its agent server. Then the starter
+history. The test `different_things_have_different_icons` fails when two items of different
+models share a picture.
 
 On the ground an item is drawn a quarter larger than in the hand and at least 10 world pixels
 long, so a ring or a coin can be seen and pointed at. Check a family together, as the game draws

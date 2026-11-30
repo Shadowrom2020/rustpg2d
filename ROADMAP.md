@@ -4646,6 +4646,28 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   `status` before a fight, after waiting inside a turn, after two rounds and after the fight; a
   timer and a scheduled character seen standing still while a fight runs elsewhere on the map.
 
+- [ ] Only props that do something are marked — `bugfix/passive-props-unmarked`
+
+  **Goal.** The yellow frame under the pointer means "this does something": a prop that reacts to
+  nothing isn't marked, so players aren't sent clicking on scenery.
+
+  **Design.**
+  - **Marked:** a prop a click or E does something with: an event of its own or of its
+    definition waiting for an interaction, a container, a door or lock, a seat or bed, a
+    gathering spot or farm plot, a crafting station, a trap that was noticed, something to climb,
+    an object that can be broken while that is what a click does.
+  - **Not marked:** every other prop (scenery, furniture without a use): no frame, no change of
+    the pointer, and a right-click walks to the tile as on plain ground.
+  - **One rule:** what E reaches in front of the hero and what the pointer marks ask the same
+    function, so the key and the frame agree. A prop made interactive by hand
+    (`PropDef.interactive`, a placement's mark) counts as doing something.
+
+  **Engine.** Small (`runtime/mouse.rs` and what E reaches: one function that says whether a prop
+  reacts).
+
+  **Verify.** A unit test of the rule over the example's props; autoplay with the pointer over a
+  chest and over a plain table (a status field for what is marked) and screenshots of both.
+
 - [ ] The library, easier to find and to take from — `feature/library-take-many`
 
   **Goal.** A creator finds the library at once and takes many things in one go: "all spells of

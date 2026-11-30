@@ -1,6 +1,6 @@
 //! A small game built from an empty project through the editor's AI agent server, as an agent
-//! builds one, then played through (ROADMAP.md, 0.36.0 part 12: "the example built from an empty
-//! project by an agent through the server reaches a play-test").
+//! builds one, then played through: the example built from an empty project by an agent through
+//! the server reaches a play-test (a check of `scripts/ci/smoke.sh`).
 //!
 //! *Lantern Glen*: the glen (its ground painted with library materials, a cottage and a pond
 //! from the library's structures, woods scattered) where Warden Elm asks, in a dialog with a

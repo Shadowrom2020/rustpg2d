@@ -92,9 +92,11 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   (`gfx::material`). The game is drawn into a picture (`gfx::Screen`); `gfx::with_screen` draws
   it into any view with its own input, `gfx::init_headless` / `gfx::window::run_headless` draw
   without a window (tests, `model_sheet`).
-- **How the editor came to be** is in ROADMAP.md, *0.36.0 — The Studio* (twelve parts with what
-  was decided and verified while building; merged on 2026-11-30 from the long-lived branch
-  `feature/studio`, pull request #356). Its recipes are in the *Coding guide* below.
+- **How the editor came to be:** the rewrite *0.36.0 — The Studio* (merged on 2026-11-30 from the
+  long-lived branch `feature/studio`, pull request #356). What was decided while building it, and
+  what is still open, is in `Documentation/architecture.md` (§5, *Known gaps* in §8); the part by
+  part notes are in git history (`ROADMAP.md` before its clean-up of 2026-11-30). Its recipes are
+  in the *Coding guide* below.
 - **Checks that draw:** `cargo test` runs `crates/engine/tests/headless.rs` (the example's house
   off screen against `tests/golden/house.png`; `RUSTPG2D_BLESS=1` rewrites the picture, look at
   it first), the map view's picture of the house against `crates/studio/tests/golden/map_house.png`
@@ -119,7 +121,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   (`archlinux` + `vulkan-swrast`, or `ubuntu:22.04` + `mesa-vulkan-drivers` as CI) with
   `RUSTPG2D_ALLOW_SOFTWARE=1 RUSTPG2D_GPU_TESTS=1`. Comparing with 0.35: `scripts/studio/shots.sh GAME OUT` with both runners, then
   `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG2D_FIXED_STEP` makes the frames equal;
-  the 0.35 runner needs a macroquad patched for it, see ROADMAP part 1).
+  the 0.35 runner needs a macroquad patched for it, see `Documentation/architecture.md` §7).
 - **Environment:** `RUSTPG2D_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
   containers); `RUSTPG2D_GFX_INFO=1` prints the adapter; `RUSTPG2D_PERF=1` in the editor also prints `[perf] play-test: project read N ms, game made N ms` and the first frames' times; `RUSTPG2D_VSYNC=0`;
   `RUSTPG2D_WAYLAND=1` (windows are X11 by default on Linux).

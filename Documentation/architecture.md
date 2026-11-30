@@ -6,11 +6,16 @@ formats and their compatibility rules, the verification tooling, and the caveats
 Written for people (and agents) changing the code; the [Creator's Manual](manual/README.md) is the
 user manual, [CLAUDE.md](../CLAUDE.md) the working rules and the module-by-module map.
 
-This describes R(ust)PG2D since *0.36.0 — The Studio* ([ROADMAP.md](../ROADMAP.md)): the engine
-draws, plays sound and reads input through a crate of its own (`crates/gfx`), and the editor is
-`crates/studio` (package and binary `rustpg2d-editor`) over `crates/editor-core`. The 0.35 editor (`crates/editor`, macroquad
-and egui 0.31) was deleted at the switch-over (2026-11-28); its files are in git history at tag
-`v0.35.0-alpha.1`.
+This describes R(ust)PG2D since *0.36.0 — The Studio* (the rewrite of the editor and of the
+engine's platform layer, released as `v0.36.0-alpha.1`; [CHANGELOG.md](../CHANGELOG.md) is the
+record of what each release changed): the engine draws, plays sound and reads input through a
+crate of its own (`crates/gfx`), and the editor is `crates/studio` (package and binary
+`rustpg2d-editor`) over `crates/editor-core`. The 0.35 editor (`crates/editor`, macroquad and egui
+0.31) was deleted at the switch-over (2026-11-28); its files are in git history at tag
+`v0.35.0-alpha.1`. The notes written while 0.35 and 0.36 were built (what was tried, measured and
+verified, part by part) are in git history too: `ROADMAP.md` before its clean-up of 2026-11-30.
+What is still true of them is written below, beside what it concerns; what is still open is
+under *Known gaps* (§8).
 
 ## 1. Technology
 
@@ -63,9 +68,19 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.99), 
   `gfx::web` the browser).
 
 Build profiles (`Cargo.toml`): `dev` compiles our crates at opt-level 1 and dependencies at 2, so
-debug builds play at full speed; CI's test jobs override both to 0. `release` uses thin LTO, one
-codegen unit and strips symbols; it does not abort on panic, because gfx's `audio.rs` catches a
-panic of the sound device.
+debug builds play at full speed. CI's required *Build, lint, test* job builds with that profile,
+without debug info: the tests spend their time in the workspace's own code, which at opt-level 0
+took 6.5 minutes of tests and at 1 takes about one (2 minutes more to compile); the release-only
+*Windows* and *macOS* jobs set both levels to 0. `release` uses thin LTO, one codegen unit and
+strips symbols; it does not abort on panic, because gfx's `audio.rs` catches a panic of the sound
+device.
+
+Updates of these crates: wgpu, winit and glow stay at the versions egui-wgpu uses and move with
+egui by hand; Dependabot brings egui's crates as one group, and the crates `gfx` took over from
+macroquad (glam, fontdue, quad-rand, image, kira) as the group `gfx-platform`, whose majors and 0.x
+minors (which break too) come as one pull request expected to need porting (glam 0.30 to 0.34 moved
+the projections into `glam::camera`; `camera::tests::matrices_stay_the_same` pins the matrices as
+0.30 made them, bit for bit but for a perspective camera nothing draws with).
 
 ## 2. Data model
 
@@ -96,9 +111,17 @@ props with `PropDef.block` are drawn as boxes in window pixels by `iso::draw_blo
 whole footprint and cut to `iso::STUB` when `iso::hides` says they stand in front of the hero). A
 prop that isn't solid whose 3D model is in the air (`Models::in_the_air`: wares lying on a counter's
 top) *stands on* the block or the grounded 3D prop whose footprint holds the middle of its hitbox
-(`Game::supports`, worked out per frame from where things are, no field): it is drawn that much lower
-while the block is cut down (onto the stub) and takes the see-through cover of the prop under it
-(status `on_top=`); the runtime indexes them by chunk (`DecorIndex`), draws the
+(`Game::supports`, worked out per frame from where things are, no field, so no format changed): it
+is drawn that much lower while the block is cut down (onto the stub; lowered rather than hidden,
+which left a bare stub and made the wares pop away) and takes the see-through cover of the prop
+under it (status `on_top=`). The middle of its hitbox picks the support, not its feet, which may
+lie on the edge between two counter tiles; a torch on a wall stands in front of the wall and isn't
+touched. A prop's picture can be moved off its place (`PropDef.picture_offset`: its shadow and
+clicked area move with it) and its light put where it sits on the ground (`LightSpec.offset`;
+unset, the old rule: north of the prop by two thirds of its picture's height, which in the
+isometric view lies beside a lamp); neither turns with a prop turned a quarter, and neither does
+its use spot. A prop's 3D model is as tall as its `ModelDef.height`, not a size on the prop (one
+size for one thing: a model several props share changes for all of them). The runtime indexes decorations by chunk (`DecorIndex`), draws the
 Sorted ones in the depth-sorted list with characters, and marks the solid ones once per map in the
 occupancy grid's base (`Occupancy::keep_as_base`, `OCC_DECOR` for the collision's broad phase;
 tiles painted *walkable* are taken out again). The file (`map/io.rs`) is `MAGIC` + version + lz4 of
@@ -107,7 +130,14 @@ the ground and the decorations).
 
 **Older projects.** Projects older than 0.35 (tilesets, maps of format versions 1 and 2, 16 px tiles, a rules
 version below 4) are refused with a message naming 0.35 (`project::made_before_035`, `refuse_before_035`;
-`io` refuses maps of versions 1 and 2 when it loads them); 0.35 converts them.
+`io` refuses maps of versions 1 and 2 when it loads them), and so are packages and libraries of
+tiles or 16 px art. The bridge is `v0.35.0-alpha.1` (0.35.0 stays an alpha; no final is cut): an
+older project is opened and saved there first, which keeps every converter out of this code. The
+check can't see everything: a project of 0.31 to 0.34 looks like a 0.35 one and loads like one.
+0.35 projects need no conversion: what 0.36 reshaped loads through serde defaults
+(`editor/meta.ron`, `LightSpec.offset`, `PropDef.picture_offset`) or is read and dropped (`held`,
+`carry`, `body`, `pieces`, `turns`, `anim`, a spell's `effect`, the races' `max_hp` / `speed` /
+`defense`: an old speed in percent becomes `walk_ft`, `races::adopt_old_speeds`).
 
 **Save games** (`state.rs`): `WorldState` as RON in `saves/<slot>.ron` (plus `autosave`): flags,
 variables, inventory, equipment, quests, shops, containers, per-map entity states, dropped items,
@@ -116,7 +146,9 @@ the player's look. Everything the player
 can change lives here; nothing else is persisted.
 
 **Settings** (`settings.rs`): per user and game, `~/.config/rustpg2d/<game>/settings.ron`
-(`RUSTPG2D_SETTINGS_DIR` overrides). Achievements unlocked go next to it.
+(`RUSTPG2D_SETTINGS_DIR` overrides). Achievements unlocked go next to it. `<game>` is the name's
+slug (`release::slug`: `r-ust-pg2d-example` for a name with brackets), which stays as it is because
+players' settings folders are named by it.
 
 **Asset library** (`library.rs`): a project folder without maps at
 `~/.local/share/rustpg2d/library` (`RUSTPG2D_LIBRARY` overrides). The editor's starter set is the
@@ -127,14 +159,17 @@ plugins and `history.ron`; written by `xtask dist` with the `index.ron` that off
 it (`RUSTPG2D_STARTER_PACK`, the checkout's folder, an installed file beside the library, a
 development build's source folder; the Library tab downloads it from the release, checked against
 its `SHA256SUMS`). A new library is filled once by installing it as a pack; nothing comes into a
-library by itself afterwards (`library::open_library` only opens or makes an empty one). A library
+library by itself afterwards (`library::open_library` only opens or makes an empty one), so what
+an editor carries never changes a library behind the creator's back. A library
 an editor before 0.36 filled (its `starter.stamp`) is recorded as having the starter pack installed
 (`packs::record_starter`), and the editor says once when it has a newer starter (`starter::news`).
 New and changed starter assets arrive as the pack's update (`starter_update.rs`): it compares the library with the starter set using
 `assets/starter_history.ron` (fingerprints of every definition, file and script
 function any starter set shipped, written by `cargo run -p rustpg2d-editor-core --example
 starter_history` from git; a test keeps it current), replaces untouched assets, asks about edited
-and retired ones, and backs the library folder up first.
+and retired ones, and backs the library folder up first. An item's own 3D model is one of the
+item's files (`starter_update::own_files`), and a file missing from a library counts as untouched,
+so the next update brings it back.
 
 **Packs** (`packs.rs`, 0.36) are the one file format shared work travels in: a `.r2dpack` is a zip
 of `pack.ron` (`PackManifest`: id, title, author, version, licence, what it needs), `assets/` (a
@@ -148,6 +183,21 @@ address or a folder) offers packs through a `SourceIndex` with each pack's size 
 editor's side is editor-core's `packs.rs`: installing into the library (record `packs.ron`, same
 ids kept, replaced or copied), updating a pack asset by asset over `starter_update::plan` /
 `apply` (the starter library is the pack `rustpg2d.starter`), sharing a selection, reading sources.
+One format for everything shared means one way to look at, install, update and credit it; the
+extension stays `.r2dpack` for the new format and 0.35's asset packages alike, the file itself
+says which it is (`packs::kind_of`). Sources need no accounts and no server of ours: an `index.ron`
+on any static web space (a GitHub release, pages) or in a folder. An editor's official source
+(`packs::official_source`) is the release folder of its own version, not "latest", so the starter
+it is offered is the one made for it (releases before 0.36.0-alpha.1 have no index). *Share…*
+writes `<id>.history.ron` beside the index with what earlier versions in that folder shipped, so
+an update may skip versions. Installing or updating backs up what it touches
+(`packs::backup_touched`), and a retired asset is deleted only together with the retired ones that
+use it. Where a project's asset came from is noted in its `editor/meta.ron` (`AssetMeta.origin`:
+the pack and version; `Meta.packs`: title, author, licence and credit line), so the Publishing
+page can credit a pack after the library is gone. A project's assets follow a newer pack in the
+library as one step (`Workspace::project_updates`, `update_project_from`): files it overwrites go
+into `editor/backup/<time>/` first (an undo brings definitions back, not files), nothing is ever
+deleted from a project, and when two packs brought the same id the one installed last counts.
 
 **Visual scripts** (`visual.rs`, `defs/visual_scripts.ron`): a `VisualScript` is one Rhai function
 as nodes and links between their pins (flow and typed values). The node catalogue comes from the
@@ -310,7 +360,11 @@ The engine was written against macroquad 0.4. Since 0.36 it draws, plays sound a
 through `crates/gfx`, which offers the same names and behaviour (`draw_rectangle`,
 `draw_texture_ex`, `draw_mesh`, `set_camera`, `render_target`, `Texture2D`, `Image`, `Material`,
 `is_key_pressed`, `get_time`, `screen_width`…): the runtime's files changed their imports and the
-shaders, not their logic. What differs is underneath.
+shaders, not their logic. The engine left macroquad so that the game can be drawn inside the
+editor (map views, previews, the Play tab) on the device eframe made, and so that the editor is
+no longer held at egui 0.31 by `egui-macroquad`; keeping macroquad's names and its own code for
+shapes, text and cameras (below) kept layout and glyph pixels as they were. What differs is
+underneath.
 
 **The context** (`lib.rs`). Everything the drawing, input and time functions work on is one
 `Context` in a thread-local: the device (`gpu.rs`: device, queue, a nearest and a linear sampler,
@@ -371,7 +425,9 @@ Natively a frame is drawn whenever the events are through (`about_to_wait` with
 `ControlFlow::Poll`) and presenting waits for the display (`Conf::vsync`; the runner turns it off
 for `RUSTPG2D_VSYNC=0`). On Linux the window is X11 where there is an X server, also under Wayland
 through XWayland, as macroquad's were: a Wayland compositor hands a covered window no frames, and a
-scripted run behind other windows would stand still. `RUSTPG2D_WAYLAND=1` asks for Wayland. With
+scripted run behind other windows would stand still (measured on GNOME with the NVIDIA driver: a
+Wayland window waiting for the display drew 55 to 59 frames a second with 40 ms hitches, a covered
+one none). `RUSTPG2D_WAYLAND=1` asks for Wayland. With
 `prevent_quit()` the close button only sets `is_quit_requested()` (the game then asks whether to
 save). `run_headless(w, h, main)` polls such a future without a window, as fast as frames come.
 
@@ -427,8 +483,11 @@ the clock, the console, `localStorage` (keys per page folder), the query string,
 gamepad, downloads and fetching files. The runner fetches `data.pack`, mounts its files as `data/`
 in `sys`'s in-memory table (`sys::web::mount`, which adds the files written in earlier visits from
 `localStorage`), decodes the sounds before the game starts (`audio::preload`, with a loading
-screen) and takes an autoplay script from `?autoplay=`. Rhai is built there without its default
-features (`std`, `no_time`).
+screen) and takes an autoplay script from `?autoplay=` (its dice then start at seed 1, as on the
+desktop). Rhai keeps its default features there too, with its `wasm-bindgen` feature (hash seeds
+from the browser, the clock from `performance.now()`), so `timestamp()` works in the web game and
+scripts give the same results as on the desktop. The runner is about 17 MB after wasm-bindgen,
+5.5 MB with gzip (macroquad's was smaller).
 
 ## 4. The runtime (`crates/engine/src/runtime/`)
 
@@ -546,7 +605,18 @@ between frames sees what is on the screen) gives two kinds of camera:
 Changing the camera per upright thing is cheap because gfx keeps each draw call's projection
 instead of flushing (§3). Depth: `iso::order` sorts by `x + y` of the feet; props whose footprint (`PropDef::hitbox` at the
 feet) is wider than about a tile are ordered box to box against the rest (the one wholly west or
-north of the other is farther), so a character beside a building's side is drawn right. Entities
+north of the other is farther), so a character beside a building's side is drawn right. A
+footprint has a `base` (how high its underside is: `iso::Footprint::raised`, `PropDef::raised_by`),
+so a roof alone (a building without walls) rests at its height and comes after the wall pieces and
+people under it, which went by their feet before. What stands in front of the hero, their
+companions or nearby foes turns see-through: for a 3D prop the cover asks where the model's picture
+really is (`Assets::prop_drawn_rect`, the rendered pose's `Cell::drawn`) and counts only the part
+that the model over its ground can cover (`Assets::prop_ground`, `iso::prism_cover`: the prism
+from the diamond it stands on up to the picture's top, sampled over the body): someone behind a
+stall's awning, which reaches past the stall's hitbox, fades the stall, and a building's picture
+box doesn't fade over someone beside it. Props drawn as pictures keep their rectangle. Walls and counters drawn as blocks are
+cut down to a stub in front of the hero instead (`iso::hides`); there is no see-through option
+for them. Entities
 are picked on the screen (`entity_screen_rect`: the click rect standing at the feet). Keys and the
 stick move along the screen (`iso::screen_dir_to_world`: up = the map's north-west); click to walk
 is unchanged. Figures are rendered 30° from above and turned `ISO_TURN` (−45°) against the world.
@@ -565,6 +635,23 @@ The windows share their building blocks in `runtime/ui.rs`: `ScrollList` (select
 double-click; the trade, crafting and menu lists), `slot_grid` with `DragState` (the item slots of
 the inventory and companion windows, one drag-and-drop state machine), `draw_item_detail` (the
 item footer), dialogs and toasts. A new window composes these instead of copying a loop.
+
+**What the hero can use** is one rule, `Game::reacts(i)`: characters and items always; a prop when
+it has a use of its own (`mouse::prop_has_use`: an event waiting for *Interact* or *Use item*, a
+container, a lock, a door, a use spot, gathering, a farm plot), was made usable by hand
+(`mouse::prop_made_usable`: `PropDef.interactive`, climbable, or a name given where it is placed),
+holds a trap the hero noticed, or is a counter someone keeps. The pointer's yellow frame, a
+right-click and E (`front_used`) all ask it, so the key and the frame agree and players aren't sent
+clicking on scenery. Events waiting for something else (a search, a fight, the clock) don't make a
+prop marked, and a breakable object isn't marked for that alone (the attack key strikes, not a
+click). Besides what stands in front of the hero, E reaches the nearest talker beside them
+(`Game::talker_near`: by tiles through `grid::line_tiles` and `blocks_shot`, never behind, not
+between two corners; a Trigger zone's Interact event and fishing first; companions never); solid
+props and scenery that aren't low between the hero's feet and the target's hitbox stop E and the
+right-click (`Game::walled_off`). Counters and fences are talked over: `Game::talked_across(from,
+tile)` (a solid tile, prop or decoration with a friendly character with something to say straight
+beyond it; a mute passer-by isn't turned) is asked by E and, through the free tile in front, by the
+pointer (`mouse::click_target`), so a counter's frame names its keeper.
 
 ### Maps, events, scripts
 
@@ -586,9 +673,13 @@ itself and sends the rest to `Game::execute`, which answers Continue, Block (a d
 Insert (more actions). Scripts (`script.rs`) run in a Rhai engine limited to 2 million operations
 and 64 call levels; the `WorldState` is moved into the script context and back around each call.
 Queued script functions (`say`, `walk_to`, …) become actions on the runner; immediate ones read and
-change state directly.
+change state directly. An action switched off in the editor is the variant `Action::Off { action }`
+(appended, rather than a field on every action): the runner skips it, and `walk` / `walk_mut`
+enter it so renames still follow. A line run in the developer console that fails is kept with the
+script errors (`ScriptHost::report`, as `console LINE: …`).
 Script hooks (`hooks.rs`, `ProjectConfig::hooks`) turn this around: the engine calls them.
-`Game::hook(name, map)` (`runtime/hooks.rs`) runs the functions of a hook in priority order through
+`Game::hook(name, map)` (`runtime/hooks.rs`) runs the functions of a hook in priority order (an
+entry switched off, `HookDef.enabled`, is skipped) through
 `ScriptHost::call_hook` (200 000 operations each), passing each the map the one before returned, and
 pushes the actions they queue onto the runner (kept even while the runner runs: `update` appends the
 stand-in runner's queue). Call sites check `hooked(name)` before building a map, so unregistered
@@ -630,7 +721,12 @@ definition, a rig template's, each file's modified time, length and path: `share
 references. A later load (the Play tab's `Game::new`, the editor's own `reload_assets`) takes them
 when nothing changed and reads the rest; nothing is kept that no one holds. A model changed in the
 editor (`Models::set_def`) is copied first (`Arc::make_mut`). The editor's process also decodes the
-sounds on several threads (`Audio::load`). The game's own binary never enables it: it loads as before.
+sounds on several threads (`Audio::load`); sounds, building models and items' meshes are not
+shared: each `Game` makes its own. Sharing took the time a play-test in the editor needs to make
+its game on the example from 2.0 s to 0.16 s (measured before every item had a 3D model; 0.78 s
+since). Code that writes a file the game loads calls
+`shared::forget(path)` after the write (the stamp then counts it, so a rewrite of the same length
+with the old modified time is still read again). The game's own binary never enables it: it loads as before.
 A sheet's `SheetTex` cuts frames in image pixels (`frame_w`, `src_rect`) but every draw function
 draws them at `world_size()` = image size / `SheetDef::scale`, so high-resolution (2x) sheets
 take the same place as 1x ones; code that needs a sprite's size in the world uses `world_size()`
@@ -646,7 +742,10 @@ prop in both); an item is drawn only as its 3D model (`ItemModel`; without one i
 shown). A carried prop is drawn as its own model (`hands::carried_model`: its first state's) by
 `render/model.rs`'s `carried_prop`: upright in front of the chest at the hands' height, at its map
 size but no side longer than `ARMFUL` of the figure, turned with the figure's facing (not the
-clip's own turn); a prop drawn from a picture isn't shown. For items `render/model.rs`
+clip's own turn); a prop drawn from a picture isn't shown, and there is no carry animation (the
+arms swing on beside it). An activity's tool is drawn in the hand like any held item; the *Read*
+activity draws its flat book only when its tool isn't an item with a 3D model
+(`runtime/activities.rs`, `flat_book`). For items `render/model.rs`
 builds each hand's frame (grip point, thumb-side grip axis, forearm direction) and
 `model::hold_rotation` turns the item's handle direction and front onto it by its `HoldStyle`
 (*Grip*: grip axis and forearm; *Upright*: up and the facing; *Hang*: down and the facing; *Strap*:
@@ -656,6 +755,22 @@ triangles clipped to each slice. A pose's frame is the model's standard frame gr
 sticks out of it (a spear, a swung arm; in steps of 8 px): `Cell::base` is the standard frame inside
 the cell, so map drawing (anchored at the feet) is unchanged and UI boxes (`draw_in`, `draw_part`,
 the editor's previews) show the standard frame at their size, held items reaching past it.
+**Items on the ground** (dropped, placed, loot) are drawn from their 3D model too, as a still model
+`@lying:<item>` made from the item's mesh when it is first drawn, through the pose atlas with the
+still models' sheared shadow (`Assets::draw_item`, `draw_item_contact`, `item_rect`: the box it is
+pointed at in, at least 0.75 of a tile), shared by the game and the editor's map view; without a
+model, or before its pose is rendered within the frame's budget, the icon is drawn. How an item
+lies is derived, not a field (`model::how_it_lies`, `lying_rotation`, from its hold data and its
+mesh): **long** (its length more than twice the rest, not hung or worn on the back: a sword, a key,
+a scroll) along the ground on its widest side; **flat** (its thinnest measure under 0.55 of the
+middle one: a shield, a book, a coin) on its face, the front up; **else it stands** (a potion, a
+lantern, a backpack), the handle up (a *Hang* item's down), the front to the viewer. It is drawn a
+quarter larger than in the hand (`LYING_SCALE`), its longest side at least 10 px (`LYING_MIN`: a
+ring at hand size can't be seen), turned 20° from the screen's axes; placed items turn with their
+*Facing*. Item icons are rendered from the models by the same rule (`Models::render_item_icon`;
+the command `assets.render_icons SHEET ITEM…` renders a batch onto a sheet of its own, 16 a row,
+at most 1024 icons so it stays under 2048 px a side), so icon, model and the thing on the ground agree; the content test
+`different_things_have_different_icons` lets items share a picture only when they share a model.
 3D characters (`model.rs`, `render/model.rs`): a character is drawn from the rigged glTF of its
 `ModelDef`. `Model::load` keeps the skinned mesh, the node tree, the
 skin's joints with their inverse bind matrices and the clips (`add_clips` adds those of other files,
@@ -737,6 +852,25 @@ application whose tabs, forms and map views work on editor-core's
 `Workspace`. Three ways in reach the same workspace: the window, the editor script
 (`RUSTPG2D_STUDIO_SCRIPT`) and the agent server.
 
+**What every screen is judged by** (the principles the editor was rebuilt on; a change keeps them):
+1. one workspace, no modes: maps, assets, scripts and settings are documents in tabs, side by
+   side, arranged freely and remembered;
+2. found in two clicks without searching: everything has one obvious place in the Project browser,
+   searching (Ctrl+P) is the shortcut, not the only way;
+3. every reference is a link: wherever an id is shown it has a picture, opens on a click, and its
+   picker can make what is missing in place;
+4. every operation is a command: it has a name, can be undone, can get a shortcut, and is reached
+   from the palette, the editor script and the agent server alike;
+5. work is never lost: one undo history, a working copy saved as you go, recovery after a crash,
+   *Undo* on a toast instead of "Are you sure?";
+6. help is where the creator is: every field explains itself, every empty place says what to do
+   next, every problem is shown where it is and offers its fix;
+7. seen as the game shows it: every preview is drawn by the game's own renderer, and the game plays
+   inside the editor;
+8. old concepts leave the UI: nothing is offered that the isometric, 3D-figure, SRD engine no
+   longer uses (hence no top-down view and no minimap in the map tab: maps are edited as the game
+   shows them, the World view shows every map). The controls are words: there is no icon font.
+
 **The workspace** (`workspace.rs`) is an open project with its definitions, the map being worked on
 (`doc`, a `MapDoc` with its edits) and the other open maps with their histories (`parked`), the
 structures open as maps (`struct_docs`, `structdoc.rs`: a structure worked on as a map of its own,
@@ -744,8 +878,8 @@ structures open as maps (`struct_docs`, `structdoc.rs`: a structure worked on as
 map worked on, the asset library's state, the problems, search and usages, Generate art's jobs,
 the agent server, the file watcher, and what the window tells agents (`looking_at`, `asking`).
 `Workspace::open_path(path, Gpu)` opens a project file or folder (below). `Gpu::Yes` loads the
-textures and models (`Assets`), which needs gfx set up on the thread; `Gpu::No` (the headless
-agent server, tests) loads no pictures and draws nothing. Projects older than 0.35 (16 px tiles,
+textures and models (`Assets`), which needs gfx set up on the thread; `Gpu::No` (tests, the
+headless agent server without a graphics device) loads no pictures and draws nothing. Projects older than 0.35 (16 px tiles,
 tile maps, an older rules version) are refused with a message naming 0.35.
 
 **Commands** (`commands.rs`). Every operation that can be done by name is one `Command` of the
@@ -758,7 +892,13 @@ from the list, and the editor script runs any line that isn't one of its own wor
 The window takes over a few that open something of its own (`assets.cleanup`, `file.close_project`,
 `map.graph`: `Shell::run`). Agent tools are a list of their own (`mcp/tools.rs`): they describe
 themselves to a model and take structured parameters, and change the project through the same
-workspace.
+workspace. The map view's operations are commands too (`mapcmds.rs`): they name things by words
+(`e12`, `z3`, a name, `X,Y`, `PROP@X,Y`, `X,Y+WxH`) or take the selection, and their step keeps
+the name the function gives it (*Place Elder*, not *Place*: `Workspace::unname`). They have no
+default shortcuts: the map view handles Delete, Ctrl+D and R itself, and a global binding would
+take those keys from text fields. Deleting a whole map is `map.delete_map`, not `map.delete`
+(which deletes placed things: one typo from losing a map); the start map is never deleted, not
+even with `force`, and what names a deleted map is left pointing at nothing for the check to list.
 
 **One history** (`timeline.rs`). Every undoable change is a `Change` in the order it was made: where
 (the definitions and settings, or a map by name), a label ("Rename item", "Paint ground"), and
@@ -774,7 +914,21 @@ not funnelled:** forms, tools and agents change things directly and `history_fra
 steps; `begin(label)` names what comes next (commands do it with their title, agents with
 `Agent: TOOL`). A drag over many frames is one step (`shell::hold_step`). A script's text has the
 text field's own undo, not the project's; the creator's notes (`meta.rs`, `editor/meta.ron`:
-folders, tags, notes, favourites) are written at once but are steps of the history.
+folders, tags, notes, favourites) are written at once but are steps of the history (tagging thirty
+props mustn't ask to save the project; what was noted about something deleted is kept until the
+file is next written, so undoing the deletion finds it again). A few changes are written to the
+project at once and undone by writing back, because holding closed maps and scripts as unsaved
+documents would be a larger rebuild: a rename (definitions, map files, scripts, with a `.bak` of
+each), *Use another…*, a deleted map (`Extra::Written` carries the file; a copy also goes into
+`editor/backup/<time>/maps/`, since the history ends with the session); their messages say
+"(written to the project)". A painted picture has its own undo like a script's text (Ctrl+Z is
+the picture's while the pointer is over it; unsaved pictures count as unsaved changes); what a
+Generate art job made is written at once (it cost credits) and is still a step. Undoing a change
+to pictures reads only those pictures again (reading every asset took 1.8 s on the example);
+materials and sounds still read everything. Undone means byte for byte: removed scenery goes back
+where it stood, and an empty `editor/meta.ron` is removed. Hiding and locking things in the
+Outliner and arranging the World view's cards are the creator's view, kept in `editor/meta.ron`
+but no steps of the history.
 
 **The field schema and the forms.** With the feature `schema` every serde type of the engine derives
 `schemars::JsonSchema` (`#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]`); types with
@@ -798,6 +952,38 @@ without a window (`events.rs`, `pixels.rs`, `modelcheck.rs`, `looks.rs`, `visual
 `scripts.rs`…). Scripts are read by one lexer (`script_refs::lex` in the engine): editor-core's
 `scripts.rs` (highlighting, suggestions, the problems of a text) and the reference finder work on
 its tokens.
+
+The shape is derived, not written, because a hand-written table per kind would repeat some 300
+types and go stale with every engine change, while `schemars` reads the same serde attributes the
+files are written with; without the feature the engine is as before. Where `schemars` writes no
+default (a field read as `true` when left out), `LEFT_OUT_DEFAULTS` gives it, so a form shows what
+the game reads. Fifteen fields name a definition but aren't followed by the engine's renames (a
+quest in *Quest* actions and conditions, an achievement, spells in *Learn spell* and class
+features, a subrace's race, a route's sound, the camp item, a schedule's map…: `NOT_FOLLOWED`):
+they get pickers, but renaming those ids leaves them behind. Fields that *make* a name (a prop's
+*First state*, `ItemDef.tool`, `ModelPart.style`) are typed with the names in use offered; fields
+that *use* one the project has (a state of that prop, a tool kind, a style: `CHOSEN_NAMES`) are
+choices. A hand-made editor is plugged into the form by type (`form::body`) or by field
+(`form::hand_made`), so it stands wherever the field stands. A picker's *+ New…* opens the new
+definition's own tab; an asset brought from the library by a picker comes in with the field's
+change as one step; a picker's *Last used* is the editor's, per project (`EditorSettings
+.recent_picks`), not part of the project. Categories are derived from what a thing is
+(`defs::categories`), so a project never sorted by hand is sorted already; the creator's folders
+(shared across kinds) and tags come on top.
+
+**Events** are shown by the event sheet (`sheet.rs`), which reads the values as the files hold
+them (JSON, as the forms do): one piece of code for every place a list of events can be, and a
+kind the summaries don't know still gets a line. Its palette offers what the engine's templates
+offer (*Give skill points*, *End cut-scene*, *Add mana* are kept by old data but not offered). A
+conversation is how the sheet shows talk, not a view of its own: lines and questions are the
+*Say* / *Choice* actions they were, and a branch is an *If* that asks for one answer. Rows are
+chosen within one list, and a drag between lists moves within the outermost list shown, so an
+event's rows never land in another owner's. A field is a flag or a variable because the field
+schema says so (`schema::NAMES`), in scripts because the script API's argument kinds say so: the
+Flags and variables page, its survey and its rename are one walk over the values as the files hold
+them (an action sets, a condition reads; `{name}` placeholders read a text variable). Renaming onto
+a name that exists is refused (the two could not be parted again). The events graph is for reading
+and going to: a click leads to where the thing is edited.
 
 **One device for the engine and egui.** The window is eframe with its wgpu renderer
 (`eframe::Renderer::Wgpu`); `Studio::new` hands eframe's device and queue to `gfx::init`, so every
@@ -830,7 +1016,20 @@ over the picture, so they stay sharp at any zoom. Above `OVERVIEW_THRESHOLD` vis
 is drawn as its `Overview`. What changes a map is editor-core's: `mapedit.rs` (placing, moving,
 painting, zones, a new map, a resize; a step each), `build.rs` (the Build tool: walls, rooms, houses,
 roofs, openings), `structdoc.rs`. Without a graphics adapter nothing is drawn. `MapView::shot` draws
-a rectangle of tiles off screen for an agent's `screenshot_map`.
+a rectangle of tiles off screen for an agent's `screenshot_map`. What a prop is decides how it is
+placed, not which tool was picked first (`Workspace::prop_acts`: one that does something, or has
+`PropDef.interactive`, as an object; one that only stands there as scenery; either can be turned
+into the other). Scenery has no number, so a selected piece is told by what it is
+(`Selection::Scenery` holds the decoration). The tools' and the view's switches have different
+words (*Zones* the tool, *Zone areas* the switch), since controls are found by name. What the
+Outliner hides isn't drawn, picked or lit (a hidden lamp gives no light). Maps are linked where
+the ways are, by drawing a Transition zone on each (`Workspace::link_transitions`; dragging one
+World view card onto another couldn't say where on either map the way is). The Build tool builds
+wherever it is dragged (where a building stands is the creator's choice); a room of thick walls
+stands around the floor dragged, and for a roof found *Inside walls* a door closes a room, an open
+doorway doesn't.
+Building models follow their definitions (`Workspace::sync_buildings`), and after an undo or redo
+the loaded models follow theirs (`sync_models`).
 
 **The game in a tab** (`play.rs`). A `PlayView` holds a `Game`, its own `Screen` and its own
 `gfx::input::Input`; the game is made inside `with_screen`, because it sizes things by its screen.
@@ -848,7 +1047,83 @@ a single step) and then `Game::draw`. Alt+click, or the inspect switch, asks
 `Input`. *Own window* starts the real runner beside the editor with the same start (`--dev`,
 `--map`, `--pos`, `--load` for a test setup), after `export::runner_check` (the runner's
 `--engine-build` must be the editor's: else it refuses). Cut-scenes play from the timeline's playhead
-(`StartOptions::cutscene_at`).
+(`StartOptions::cutscene_at`). A game without a Play tab in any window is stopped at the start of
+the next frame (`Shell::stop_play`: its sounds and music end with it); a tab hidden behind another
+or torn off plays on. A test setup is made by playing (play to where the test starts, keep the
+state); its form only changes one. *Try it* on a definition placed nowhere plays its event for a
+stand-in beside the hero on the start map (`Game::add_stand_in`), which only that running game
+has: no map file, save or step. The title screen's preview (`titlepreview.rs`) and the line of talk
+being written (`dialogpreview.rs`) are drawn by silent games of their own (`StartOptions.silent`);
+they wait while the Play tab runs a game, because skin, fonts and language are globals of the
+engine. A rebuild of the title preview, half a second after the last change, took 1.5 to 2.7 s on
+the example.
+
+**Workshops** are the top of an asset's tab, above its form, so a number typed below moves the
+picture above and there is one place a thing is made in. A prop's stage is a map of its own with
+the prop placed on it, drawn by the map view's scene code (what the workshop shows is what a map
+shows); its camera holds still while a handle is dragged and fits again when it is let go; a
+hitbox's corner changes the width on both sides (the hitbox stays centred, as the engine has it);
+someone at the use spot is drawn by the game's own `Assets::draw_on_furniture`. A figure preview
+is as large as the figure stands tall, feet on one spot, and fits twice the further reach of the
+figure standing (a wolf is longer than tall). A model's check is the engine's (`Models::check`,
+which agents' `model_check` reads too), its fixes are the editor's; a changed model is taken by
+the loaded one as it is (`Models::set_def`), only another skeleton reads files again. A structure
+(`structdoc.rs`) is its definition; its map is a way to change it: a finished change on the map is
+a step of the definitions' history, an undo or a form changing the definition builds the map
+again, and the map's own undo isn't the editor's (the definitions' history keeps whole
+definitions, so a map as the history would have put back structures from before changes it never
+saw). A structure's map has no file, is not listed, played from or part of the World view, and is
+a tile larger on every side (`MARGIN`), because what a structure holds may lie past its tiles. The
+pixel editor paints one frame at a time (nothing runs into the next icon of a sheet); a seamless
+texture answers for its copies (`PixelDoc::wrapped`: a pixel beside the frame is the one it comes
+back in at). A dropped file opens *New…* with a guess and the file's name filled in rather than
+making something at once. A new thing from the library is looked at as a small project of its own
+(`Workspace::library_look`, without loading the library's 300 models), keeps the library's id when
+its name is the one the library files it under, and leaves no copy of the library's asset beside
+it. Presets are the library's assets (a chest, a door with a lock, a lamp, a merchant), and a
+preset of several assets is a structure (*Market trader with stall*), not code in the editor.
+Pictures other than PNG are copied in as PNG (`fromfile::import_picture`): projects hold one
+picture format. A loop region is the sound's (`SoundDef.loop_from` / `loop_to`), honoured
+wherever it plays; the Library tab's sound player only listens, since a library asset isn't a
+project's definition. Generate art is a page, not a window, because jobs take minutes.
+
+**The Library tab** filters by what a kind is about from one table, `libfilter::FILTERS`: per kind
+the fields that filter (a JSON pointer into the definition and how it reads: a value, its first
+word, set or not, which of some fields hold something, the id's start), with labels and value
+words from the field schema, so a kind gets filters without code of its own (a test checks every
+pointer is a field of its kind; sounds are sorted by their id's start, since no field says what a
+sound is for). The values offered are those the library's assets have, with counts; one value per
+filter, numbers as a choice of the values that occur (spell levels and challenge ratings are few
+and read better as words than as a range); filters combine with "and" (`LibQuery`, shared by the
+tab, its script words and the agent tools `library_list` / `library_add`). The list draws only the
+rows in view (it drew 10 frames a second with every row; 55 to 60 now). *Add N to the project* is
+one step (`Workspace::library_add_many`), quick enough to need no job.
+
+**Problems** are not checked again by themselves as assets change: a check took 90 to 150 ms on the
+example, a stall after every pause in typing. The list dims with *The project changed since this
+check* and *Check again*; the window checks once by itself a few frames after a project opens, and
+a fix from the list checks again at once. A fix never guesses a deletion: there is no *Remove the
+reference* (what removing means differs by where the name stands), only *Create it*, *Take it from
+the library*, *Use another…*, *Choose one…* and fixes of one step (`problems::QuickFix`).
+
+**Help** (`manual.rs`, `helpview.rs`) has the manual built in (a packaged editor has it without
+files beside it, and it is exactly that editor's manual), read by a small Markdown reader of its own
+rather than a crate: it needs anchors as the manual's links write them, links that lead to another
+chapter of the tab and a search that knows a line's section (a test keeps every link leading
+somewhere). A field's longer help is the manual's, found by the field's label. A tour's step is
+ticked by what the project is like (`tours.rs`) and pointed at by the window (`tourpanel`); the only
+things the window tells a tour are that a map's tab was looked at and the game started.
+
+**Settings pages** keep `ProjectConfig`'s shape and group its fields (`schema::PAGES`). A faction's
+id is a name like a flag's (`names::NameKind::Faction`, renamed by the same walk). A font for
+Japanese, Chinese and Korean in the translation table is found, not shipped: the project's fonts
+first, then the computer's (no new dependency; UI tests never load one). An export is written beside
+its place and moved in whole (`exportjob::Staging`), so quitting, a crash or *Cancel* never leaves a
+half-written game where the last one was; a Linux export of the example takes about 7.5 s on its
+thread. The clean-up of unused files is offered on leaving from the project as it is on disk
+(nothing is saved by the offer); looking through the example takes about 2 s, in which the window
+stands still. Paths the editor shows write the home folder as `~` (`files::said_path`, `said_text`;
+`typed_path` reads it back), not on Windows.
 
 **Pictures of assets** (`thumbs.rs`). Nothing is drawn again for the UI: egui shows the engine's
 own textures with the part that is the asset's: a sheet's frame, the page of the model atlas a
@@ -856,7 +1131,7 @@ pose was rendered into (`Thumbs::figure`, `pose`), a material's texture. One exc
 blends colours already multiplied by their alpha and the engine keeps them apart, so a sheet shown
 in the UI gets a multiplied copy the first time (soft edges would get bright fringes). Textures not
 shown for 600 frames are given back to egui-wgpu. Structures are drawn as small maps of their own
-into screens; the prop workshop's stage is a map drawn by the map view's scene code; the animation
+into screens; the animation
 stage (`animshop.rs`) paints egui meshes over the sheets' textures from the engine's
 `animations.rs`, which works cels and particles out from the time alone.
 
@@ -875,7 +1150,10 @@ an editor stopped between the two steps still recognises the file. A project fil
 mtime changed behind the editor's back isn't overwritten: the work goes to
 `<name> (changed N).r2dproject`. Closing a project and quitting write it at once
 (`Workspace::finish_project_file`, also from eframe's `on_exit`). Project folders are converted on
-open (`<folder>.r2dproject` beside them); `RUSTPG2D_FOLDER_PROJECTS=1` opens them as they are,
+open (`<folder>.r2dproject` beside them), only once they load: a folder whose `project.ron` can't be
+read leaves nothing behind, and every message about a project's files names the file the creator
+can mend, never the hidden working copy (`project_file::creator_words`: "inside My
+Game.r2dproject: maps/start.map"). `RUSTPG2D_FOLDER_PROJECTS=1` opens folders as they are,
 which the smoke script's agent part relies on. **Repository mode** (`repo_mode.rs`): an editor
 whose current folder is a checkout of the repository sets `RUSTPG2D_LIBRARY` (unless set) to the
 starter library, so library writes land in `assets/starter_library/`, and opens
@@ -898,12 +1176,20 @@ the main thread, then runs the sibling `rustpg2d-game` binary with an autoplay s
 thread and returns its status lines and screenshots; it warns when the runner's `--engine-build`
 differs from the editor's (`export::runner_check`, the same check *Own window* refuses with). A file watcher (`watcher.rs`) compares the project's files once a second
 (mtime and size) and reloads what changed on disk when the editor has no unsaved edits to it,
-else asks. The 71 tools are declared once in `tools.rs` (`mcp_tools!`: description, annotations,
+else asks. The tools are declared once in `tools.rs` (`mcp_tools!`: description, annotations,
 parameters and the workspace function each one runs); the `Call` enum, the tool names and the
-dispatch are generated from that block. **Without a window**, `rustpg2d-editor --headless PROJECT
-[--mcp PORT] [--seconds N]` opens the project with `Gpu::No`, starts the server and loops: drain the
-calls, answer screenshots with an error that names `read_map` instead, check the files and the
-project file once a second. Play-tests still start the game.
+dispatch are generated from that block, and `mcp/coverage.rs` checks them against the command
+registry. **Without a window**, `rustpg2d-editor --headless [PROJECT] [--mcp PORT] [--seconds N]`
+asks for a graphics device of its own (`gfx::init_headless`; a software renderer only with
+`RUSTPG2D_ALLOW_SOFTWARE=1`): with one it opens the project as `Gpu::Yes` and draws map pictures,
+model sheets and checks off screen as the window does, without one as `Gpu::No`, and those tools
+say so (`editor_state`: `Pictures: drawn|none`). It starts the server and loops: drain the calls,
+answer screenshots, check the files and the project file once a second. Play-tests still start the
+game. The server belongs to the editor, not to a project: it stays on when another project is
+opened. `create_project` works only while no project is open (an agent never takes the person's
+open project away), with an absolute path that doesn't exist or is empty; the window rebuilds
+itself around a project an agent made (`McpState.made`). The agents' `undo` takes back map steps
+only.
 
 **The editor script** (`RUSTPG2D_STUDIO_SCRIPT`, `main.rs`) drives the real window. Its input words
 (`click X Y [ctrl|right]`, `hover`, `drag`, `wheel`, `type`, `press`) become egui events that join
@@ -921,9 +1207,11 @@ their tests. Its code is in git history (`git show v0.35.0-alpha.1:crates/editor
 
 ## 6. Formats and compatibility rules
 
-Projects, maps, definitions and saves of older versions must keep loading (AGENTS.md), with the
-exception agreed for this release: the new editor opens projects saved by 0.35 and refuses older
-ones with a message naming 0.35 (ROADMAP.md, 0.36.0). What the rules mean per format:
+Projects, maps, definitions and saves of older versions must keep loading (AGENTS.md; until 1.0.0
+a break is allowed when keeping compatibility costs more than the feature, with the maintainer's
+agreement: ROADMAP.md, *Compatibility until 1.0.0*). The one break in force: projects older than
+0.35 are refused with a message naming 0.35 (§2, *Older projects*), and save games of 0.35 load
+where their fields allow it, which is not promised. What the rules mean per format:
 
 - **RON structs** (definitions, map `Meta`, saves, settings, project): new fields get
   `#[serde(default)]` (or `default = "fn"`); never rename a field without an alias; variants of
@@ -940,16 +1228,19 @@ ones with a message naming 0.35 (ROADMAP.md, 0.36.0). What the rules mean per fo
   reader for the old one.
 - **Packs** (`.r2dpack`, `packs.rs`): `packs::FORMAT` is the version of the pack format itself; a
   reader refuses packs of a newer format instead of half-reading them. 0.35's asset packages,
-  plugin files and starter library files are still read as packs.
+  plugin files and starter library files are still read as packs (fixtures in
+  `crates/engine/tests/fixtures/packs/`, written in 0.35's formats by `make_packs.py`).
+  `starter_pack::FORMAT`, 0.35's starter file's, stays as it is, so a 0.35 editor refuses the new
+  file plainly instead of half-reading it.
 - **Saves**: `WorldState` fields all default; unknown fields are ignored, so a newer save loads in
   an older game minus what it does not know. `SAVE_VERSION` (2 since 0.28) is written into every
   save; nothing is migrated by it any more (a save below 2, of 0.27 or older, loads with what its
   fields say). Prop frame offsets of saves from before named states are still read as the state
   showing that frame (`PropDef::state_of_offset`).
-- **Libraries**: existing libraries only gain new ids from a changed starter set on their own
-  (images that are pure extensions are replaced); changed assets arrive through *Update asset
-  library*. Bump `STARTER_RULES` when the way starter sets are applied changes, and regenerate
-  `starter_history.ron` whenever the starter set changes (the test says so).
+- **Libraries**: a library takes nothing by itself; a changed starter set reaches it only as the
+  starter pack's update, asset by asset, which the creator looks at first (§2, *Asset library*).
+  Regenerate `starter_history.ron` whenever the starter set changes (the test says so); it keeps
+  the fingerprints of versions this code can no longer read.
 - **Script API**: functions are never removed or change meaning within a major version; a new one
   is registered in `script.rs` and described once in the `API` table of `script_api.rs` (parameter
   kinds: `Arg::Id` for ids, `Arg::Line` for a line players read, `Arg::Text` for other words),
@@ -965,10 +1256,37 @@ ones with a message naming 0.35 (ROADMAP.md, 0.36.0). What the rules mean per fo
 | `crates/studio/examples/mcp_smoke.rs` | a real MCP client against the agent server (`PORT`, or `PORT headless` against `--headless`): tools, resources, prompts, painting with undo, `write_asset`, `upsert_def`, `capture_structure`, `library_send`, `play_test` | the smoke script; by hand with a scratch library |
 | `crates/studio/examples/mcp_build.rs` | an agent's whole job through the agent server: an empty project (and a scratch library and home) it makes and starts `--headless` on itself, a small game built with the tools only (maps joined by a transition, library assets and packs, a prop with states, an item, a character with a dialog and choice, a two-step quest, a script on an event, a translation), the project check, map pictures, and `play_test` playing it through (read from `status`) | the smoke script; by hand (`mcp_build WORK [PORT]`) |
 | `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/compat.rs` loads files of earlier versions (`tests/fixtures/`); `crates/engine/tests/headless.rs` plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG2D_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG2D_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG2D_BLESS=1` writing them anew; `crates/editor-core/tests/workspace.rs` also opens 0.35's fixtures as a project, checks, saves and reads it again | CI on every pull request, with Vulkan's software renderer (`RUSTPG2D_GPU_TESTS=1`, `RUSTPG2D_ALLOW_SOFTWARE=1`) |
-| `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb) on every pull request; locally with a display |
-| `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG2D_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture | by hand (0.35 against the new renderer) |
+| `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
+| `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG2D_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
 | CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once, the web pair through `xtask web`), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app* on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
 | Release workflow | on a version without its tag (a merged release PR): publishes the packages of the merged PR's CI run (builds them only when they are gone), tags | pushes to master |
+
+**The kept pictures' tolerances** (`studio/src/golden.rs`) were measured, not guessed: a pixel
+differs when a channel is off by more than the tolerance, a picture fails above a share of such
+pixels: the editor's own screens 16 per channel / 0.05 %, screens with the engine's drawing in them
+24 / 1.5 %, the map canvas alone 24 / 3 %. On the NVIDIA card that wrote them the pictures come back
+byte for byte; on lavapipe (Arch's Mesa with LLVM 23 and Ubuntu 22.04's, CI's) the worst was
+0.71 % (`screen_items`: the nearest-filtered item icons' edges) and 0 % of the editor's own
+screens. They are rendered with `egui_kittest`'s `wgpu` feature on gfx's device
+(`gfx::gpu::headless_parts`), not its `snapshot` feature, which would have brought three crates and
+a second bless variable. Nothing in them may change between runs: paths through named places,
+fps said as 60, the version masked, gfx's clock on a fixed step.
+
+**CI's shape and its reasons** (measured 2026-11-30 over the pull requests' runs): a pull request
+costs about 9 to 13 runner minutes (it was about 22): *Build, lint, test* 7 to 11 minutes with a
+warm cache (its tests about one), *Runtime smoke* 2 more. `master` fills its own cache: the merge's
+push looks it up (`lookup-only`) and compiles without testing only when there is none for the
+`Cargo.lock`, so a new branch starts warm (a cold job took 16 to 21 minutes). A pull request that
+changes only documents no check reads reports its checks as passed without running them
+(`scripts/ci/needed.sh`; the manual, `CHANGELOG.md`, the workflows and the pictures are read by
+tests or built in, so they still run). Tried and dropped: unoptimized workspace binaries for the
+smoke (too slow for its timed steps), a build of its own in the smoke job (3 minutes sooner, twice
+the runner minutes), optimizing only the dependencies (the tests took 4.8 minutes, not one);
+`cargo nextest` (the tests take a minute), mold or lld (`rust-lld` links already). The platform
+jobs (*Windows*, *macOS*, *Release builds*) run only for release pull requests and can't have warm
+caches (a release branch reads only `master`'s, and filling those at every merge would cost a Mac
+and a Windows runner each time); a release-shaped run takes 20 to 28 minutes, most of it the macOS
+builds, whose time varies with the runner (the same build took 7 and 19 minutes).
 
 ## 8. Caveats and performance characteristics
 
@@ -1119,16 +1437,80 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   previous `status`; `RUSTPG2D_PERF=1` logs them every second.
 - Files are written whole or not at all (`sys::write`: temporary file + rename). A definition
   entry or a map object that can't be read is left out with a log line, and the editor backs the
-  file up before it could save without it.
+  file up before it could save without it and says what was left out in a bar until it is
+  dismissed (`Workspace.notices`).
 - A graphics adapter is needed: players on a software renderer get a message, not a slow game
   (`RUSTPG2D_ALLOW_SOFTWARE=1` lets tests through). The editor's forms and pages are tested
   without one (`egui_kittest` on `Gpu::No` workspaces: no textures, sounds or models); what draws
   (the map view, the game in a tab, the workshops' pictures) is tested through editor script runs
   in the real window and the headless golden picture. The game, the editor's agent server and the
   editor's window run in CI (`scripts/ci/smoke.sh`).
+- **Measured baselines** (the numbers later work is judged against; this machine: an NVIDIA RTX
+  4060 on Linux with Vulkan, debug builds unless said; more in §3 to §5 and §7 beside what they
+  measure):
+  - a frame of the forest map: 0.8 ms of CPU drawing and 1.5 ms sending 1,377 draw calls in 6
+    passes (with macroquad, which flushed at every camera change, 4.7 ms); without vsync the forest
+    runs at about 600 frames a second, the house at 4,000;
+  - the village in a release build without vsync: 0.8 to 0.9 ms a frame standing, 0.7 ms walking,
+    0.3 to 0.4 ms of it drawing;
+  - fifty items on the village square: as icons 60 fps (16.7 ms a frame, the worst 20.6), drawing
+    1.2 ms; as 3D models 59 fps (16.9, the worst 36.1), drawing 1.7 ms, 50 more poses in the atlas;
+  - the editor's map view of the village (80 x 60 tiles, 130 things, 475 pieces of scenery) draws in
+    0.4 to 1.9 ms of CPU a frame; the editor holds 60 fps with six maps open, one of them 1024 x 1024;
+    its resident memory settles at about 1.4 GB over 33 restarts of the Play tab;
+  - on the test Mac (M2, Metal) the game holds 60 fps in the house and the village, but handing a
+    village frame to Metal takes about 5 ms (0.3 ms with Vulkan on Linux): worth a look before big
+    maps;
+  - the starter library (2,681 assets) is read with its filters' values in 96 ms, a library of 6,991
+    in 144 ms; 42 assets with what they need are added to a project in 155 ms, 125 spells in 223 ms;
+    the Flags and variables survey of the example (55 names) takes 0.09 s.
 - A game binary older than the engine cannot read new map data. The editor's own Play tab runs the
   game inside the editor and can't differ; the agent server's `play_test` compares
   `rustpg2d-game --engine-build` with its own fingerprint (the engine sources plus the versions of
   the crates that define the file formats) and warns. Every runner also carries the fingerprint as
   `ENGINE_BUILD_TAG` in its bytes, so the exports check runners they can't run (web, other
   platforms) and refuse one built from another engine.
+
+### Known gaps
+
+What is known not to work, or was never checked, as of 0.36.1. Behaviour (each still so in the code
+on 2026-11-30):
+- Fifteen id fields aren't followed by renames (`schema::NOT_FOLLOWED`, §5): renaming such an id
+  leaves them pointing at the old one.
+- A placed prop turned a quarter doesn't turn its use spot (offset and facing are the
+  definition's, `runtime/furniture.rs`): a turned bed is lain on as if it weren't.
+- Someone lying on furniture is drawn untinted when their model has no *sleep* clip
+  (`Assets::draw_on_furniture` lays the standing pose down in white).
+- A carried prop has no carry animation (§4); sounds, building models and items' meshes are made
+  again by every game, not shared with the editor (§4).
+- The map Inspector's reference pickers list library assets by name only (no pictures); figure
+  pictures in a picker's library list were never looked at.
+- An undone *Add to project* from the library leaves the pictures it copied in the project's
+  folders (*Clean up unused files* finds them).
+- Messages that never reach the status line or a toast (the log, the Problems list) still print
+  full paths, not `~`.
+- Library assets bring no translations (the starter library has no `lang/`), so a translated game
+  keeps warnings for them.
+- The Library tab's asset detail turns characters, models and races; other kinds' models stand
+  still.
+
+Never checked (not checked since 0.36.0 unless said):
+- a real Windows machine (DirectX 12): the game and the editor ran under Wine and in CI's build
+  and test jobs only; no kept picture was compared on DirectX 12 or Metal (those CI jobs have no
+  adapter that may draw and skip them); exports for Windows and macOS from the Publishing page, an
+  exported `.app` run on a Mac, the Windows message boxes (a refused project, a missing graphics
+  driver), file dialogs, `create_project`'s paths and the CJK font search on Windows and macOS;
+- sound by ear, on the desktop or in a browser: every check ran muted or into a null device
+  (loop regions, the animation stage's sounds, the game stopping with its Play tab are known from
+  `status` counts);
+- the web game on a real graphics card (headless Brave on SwiftShader only);
+- torn-off windows with a real mouse across two monitors, under Wayland, on macOS or Windows
+  (scripts drive one pointer in the main window; only testing by hand reaches these); a drag that
+  begins in a torn-off window;
+- the Generate art page with a real Meshy job (key, balance, Meshy's progress; agents'
+  `generate_art` ran real jobs in 0.36.1) and the figure-sheet job;
+- the headless agent server on a machine with only a software renderer and without
+  `RUSTPG2D_ALLOW_SOFTWARE`; a real user's existing library updated through the starter pack;
+- since 0.36.1: the see-through cover's rule on maps other than the village, a long fight's effect
+  on crops in rain and on hunger (they follow the clock's own code), the items on the ground and
+  their frame times on Windows, macOS and in a release build.

@@ -856,8 +856,8 @@ tabs by the engine itself, so what you see is what players see.
 - **The engine draws with wgpu** (Vulkan, Metal, DirectX 12) through a platform layer of its own,
   `crates/gfx`, instead of macroquad: the window (winit), drawing, text, input and sound (kira).
   The drawing functions keep their names, shaders are WGSL. The game can be drawn into any number
-  of views inside another program (part 1 of the editor's rewrite, ROADMAP.md, *0.36.0 — The
-  Studio*).
+  of views inside another program (part 1 of the editor's rewrite; `Documentation/architecture.md`,
+  *The platform layer*).
 - **The editor** is egui 0.37 on the engine's own renderer; its logic lives in `crates/editor-core`
   (no window needed; part 2) and its window in `crates/studio`. Its forms are made from the
   engine's own types (feature `schema`; `cargo run -p rustpg2d-engine --features schema

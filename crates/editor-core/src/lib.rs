@@ -1,4 +1,4 @@
-//! The editor without its UI (ROADMAP.md, *0.36.0 — The Studio*, part 2): the workspace (a
+//! The editor without its UI (`Documentation/architecture.md`, §5): the workspace (a
 //! project, its open maps, what changed), undo, the project file. The window (`crates/studio`),
 //! the editor script and the agent server work through it.
 

@@ -1163,4 +1163,42 @@ mod tests {
         assert!(ws.maps.iter().any(|m| m == "grove") && ws.project.map_path("grove").is_file());
         let _ = std::fs::remove_dir_all(dir);
     }
+
+    /// `create_project` while no project is open: refused for a relative path, a file without
+    /// the project file's ending, a folder with things in it; made and opened (the agent server
+    /// goes on with it), then refused because a project is open.
+    #[test]
+    fn an_agent_makes_a_project_when_none_is_open() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-mcp-newproject-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("full")).unwrap();
+        std::fs::write(dir.join("full/notes.txt"), "mine").unwrap();
+        crate::files::config_dir_here(Some(dir.join("cfg")));
+        let mut ws = Workspace::empty();
+        let ask = |path: &std::path::Path| CreateProjectParams { path: path.display().to_string(), name: Some("Lantern Glen".into()), basics: Some(false), map: Some([20, 16]), creator: None, sex: None };
+        assert!(said(ws.mcp_project_info()).contains("create_project"));
+        assert!(said(ws.mcp_create_project(CreateProjectParams { path: "glen.r2dproject".into(), ..ask(&dir) })).contains("absolute"));
+        let (path, other) = if crate::project_file::folders_allowed() {
+            assert!(said(ws.mcp_create_project(ask(&dir.join("full")))).contains("isn't empty"));
+            (dir.join("glen"), dir.join("glen2"))
+        } else {
+            assert!(said(ws.mcp_create_project(ask(&dir.join("glen")))).contains(".r2dproject"));
+            std::fs::write(dir.join("full/old.r2dproject"), "mine").unwrap();
+            assert!(said(ws.mcp_create_project(ask(&dir.join("full/old.r2dproject")))).contains("isn't empty"));
+            (dir.join("glen.r2dproject"), dir.join("glen2.r2dproject"))
+        };
+        let made = said(ws.mcp_create_project(ask(&path)));
+        assert!(made.starts_with("Made the project \"Lantern Glen\"") && made.contains("Maps: start"), "{made}");
+        assert!(ws.project_open && ws.mcp.made.is_some());
+        assert_eq!(ws.doc.as_ref().map(|d| (d.map.width, d.map.height)), Some((20, 16)));
+        assert!(path.exists());
+        // Nothing beside it but the folder that was there (and the editor's own settings).
+        let mut beside: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+        beside.sort();
+        assert_eq!(beside, ["cfg", "full", path.file_name().unwrap().to_str().unwrap()]);
+        assert!(said(ws.mcp_create_project(ask(&other))).contains("a project is open"));
+        ws.close_project();
+        crate::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

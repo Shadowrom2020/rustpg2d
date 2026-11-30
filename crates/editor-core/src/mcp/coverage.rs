@@ -16,6 +16,7 @@ use Does::{Commands, Own};
 /// Every agent tool, by name.
 pub const TOOLS: &[(&str, Does)] = &[
     ("project_info", Own("reads: Workspace::mcp_project_info (the project, its maps, the check)")),
+    ("create_project", Own("files::create_project / create_project_file and Workspace::set_up_new_game (the home screen's A new game)")),
     ("editor_state", Own("reads: the workspace's open map, selection, history and status")),
     ("save", Commands(&["file.save_all"])),
     ("list_maps", Own("reads: Project::list_maps with each map's facts")),

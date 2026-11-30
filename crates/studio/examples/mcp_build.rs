@@ -12,12 +12,12 @@
 //! chest, walks into the grove, and the quest is done, all read from the game's `status` lines;
 //! a second, short run in German.
 //!
-//! It makes everything it needs under WORK (wiped first): the empty project
-//! (`files::create_project`, what `project empty` makes), a fresh asset library (filled with the
+//! It makes everything it needs under WORK (wiped first): a fresh asset library (filled with the
 //! starter library as a new one is: a build from source takes `assets/starter_library`, else
 //! `RUSTPG2D_STARTER_PACK`), the editor's settings, a home folder; it starts the editor without a
-//! window on it (`rustpg2d-editor --headless WORK/game --mcp PORT`, beside this example in
-//! `target/debug`, or `BIN`) and stops it at the end. The pictures are kept in WORK: `glen.png`,
+//! window and without a project (`rustpg2d-editor --headless --mcp PORT`, beside this example in
+//! `target/debug`, or `BIN`), makes the empty project WORK/game with the tool `create_project`
+//! (`basics: false`: what `project empty` makes) and stops the editor at the end. The pictures are kept in WORK: `glen.png`,
 //! `grove.png` (the maps as the editor draws them) and `play-end.png` (the game at the end).
 //!
 //! ```sh
@@ -129,16 +129,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work)?;
     let game = work.join("game");
-    // The empty project, as `project empty` makes it: one map "start" with a spawn, nothing else.
-    editor_core::files::create_project(&game)?;
-    let editor = start_editor(&work, &game, &port)?;
+    // The editor without a project: the agent makes it.
+    let editor = start_editor(&work, &port)?;
     let client = common::connect(&port).await?;
     let mut c = Checks::default();
     let started = std::time::Instant::now();
 
-    // ------------------------------------------------------------ what there is
+    // ------------------------------------------------------------ the empty project
     let tools = client.list_all_tools().await?;
     c.check("tools/list", tools.len() >= 70, format!("{} tools", tools.len()));
+    let r = call(&client, "project_info", json!({})).await?;
+    c.check("project_info: no project open yet", text(&r).contains("create_project"), text(&r));
+    // (As `project empty` makes it: one map "start" with a spawn, nothing else.)
+    let r = call(&client, "create_project", json!({"path": game.display().to_string(), "basics": false})).await?;
+    c.check("create_project: an empty project, opened", text(&r).starts_with("Made the project") && game.join("project.ron").is_file(), text(&r));
     let r = call(&client, "project_info", json!({})).await?;
     c.check("project_info: an empty project", text(&r).contains("Maps (1):") && text(&r).contains("0 items, 0 props, 0 characters"), text(&r).replace('\n', " | "));
     let r = call(&client, "pack_list", json!({"read_sources": false})).await?;
@@ -303,9 +307,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     c.finish()
 }
 
-/// Starts the editor without a window on `game`, its settings, library and home in `work`, and
-/// waits for its agent server.
-fn start_editor(work: &Path, game: &Path, port: &str) -> Result<Editor, Box<dyn std::error::Error>> {
+/// Starts the editor without a window and without a project (the agent makes it), its settings,
+/// library and home in `work`, and waits for its agent server.
+fn start_editor(work: &Path, port: &str) -> Result<Editor, Box<dyn std::error::Error>> {
     let bin = std::env::var_os("BIN").map(PathBuf::from).or_else(|| std::env::current_exe().ok()?.parent()?.parent().map(Path::to_path_buf)).ok_or("no BIN")?;
     let exe = bin.join(format!("rustpg2d-editor{}", std::env::consts::EXE_SUFFIX));
     if !exe.is_file() {
@@ -317,7 +321,7 @@ fn start_editor(work: &Path, game: &Path, port: &str) -> Result<Editor, Box<dyn 
     }
     let log = std::fs::File::create(work.join("editor.log"))?;
     let mut cmd = std::process::Command::new(&exe);
-    cmd.args(["--headless", &game.display().to_string(), "--mcp", port, "--seconds", "900"]);
+    cmd.args(["--headless", "--mcp", port, "--seconds", "900"]);
     // (Nothing of the person's: a scratch home, editor settings, library and game settings. An X
     // display found through the real home's .Xauthority keeps it.)
     if std::env::var_os("XAUTHORITY").is_none() {

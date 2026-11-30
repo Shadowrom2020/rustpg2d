@@ -342,6 +342,22 @@ pub struct CreateMapParams {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct CreateProjectParams {
+    /// Where the project goes, an absolute path: a new or empty folder when the editor keeps projects as folders (RUSTPG2D_FOLDER_PROJECTS=1), else the project file, ending in `.r2dproject`. Nothing is written outside it (but the editor's own working copy of a project file, in its data folder).
+    pub path: String,
+    /// What the game is called (default: after the folder or file).
+    pub name: Option<String>,
+    /// Start with the basics from the asset library, as the home screen's *A new game* does: ground to paint with, a hero who is the player's character, a few props and items, grass on the first map (default true). False: one map `start` with a spawn zone `start`, nothing else.
+    pub basics: Option<bool>,
+    /// The first map's size in tiles, `[width, height]` (default [40, 30]).
+    pub map: Option<[u32; 2]>,
+    /// Players make their own character when they start a new game (the character creator; default false).
+    pub creator: Option<bool>,
+    /// The hero's sex: "ask" (the player chooses; default), "male" or "female".
+    pub sex: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct DeleteMapParams {
     /// The map's name (list_maps).
     pub map: String,
@@ -843,6 +859,9 @@ with_params {
     /// Redoes undone edit(s) of the open map.
     #[tool]
     redo: Redo(p: UndoParams) => ed.mcp_undo(p, true), summary = String::new();
+    /// Makes a new project and opens it in the editor, as the home screen's *A new game* does (with the basics from the asset library unless `basics` is false). Only while no project is open (the editor's home screen, or `--headless` started without a project); refused when `path` exists and isn't empty.
+    #[tool]
+    create_project: CreateProject(p: CreateProjectParams) => ed.mcp_create_project(p);
     /// Changes project settings (project.ron) with a merge patch: name, start_map, start_spawn, player, language, languages, day_minutes, start_hour, inventory_size, creation, sfx, battle_music (a sound id: the music while the player fights; maps may override it in set_map_settings), skills, progression, dialog_portraits, model_atlas_mb (MB of GPU memory for rendered character poses, 8 to 128), skin (a UI skin id from defs/skins.ron; empty = the built-in look), title (the title screen: background = {"Map": {map (empty = start map), at: [x, y] tile, hour, drift}} or {"Picture": {sheet}}, logo {sheet, x, y (parts of the window: its middle), scale}, music (sound id), entries [NewGame, Continue, Load, Options, Achievements, Credits, Exit, {"Custom": {label, function, detail}}] (empty = built in), align Left|Center|Right, panel), menu (the pause menu: entries [Resume, Photo, Save, Load, Options, Achievements, Credits, SaveAndQuit, QuitToTitle, {"Custom": …}], align), credits (the Credits page's text), srd (true: the game uses SRD 5.1 content, the credits carry its attribution; the project check asks for it when the game does), …
     #[tool(annotations(idempotent_hint = true))]
     set_project_config: SetProjectConfig(p: PatchParams) => ed.mcp_set_project_config(p);

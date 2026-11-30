@@ -20,7 +20,9 @@ set-ups for the agents' programs, each with *Copy the set-up*, and a first thing
 
 The page also lists every call the agents made (tool, time, ok / error, the parameters). The server
 keeps running when another project is opened in the window. Without a window (a server, a
-container): `rustpg2d-editor --headless PROJECT --mcp PORT`. Editor script words for tests: `agents
+container): `rustpg2d-editor --headless PROJECT --mcp PORT`; without `PROJECT` (`rustpg2d-editor
+--headless --mcp PORT`) it starts with no project open and an agent makes one with
+`create_project`. Editor script words for tests: `agents
 start [PORT]`, `agents stop`, `agents autostart on|off`, `agents copy claude|cursor|desktop|ask`;
 `agents` prints `off` or the address and the number of calls.
 
@@ -58,17 +60,19 @@ bats and a chest".
   200 rows (`offset`), text cut at 48 k characters, images at most 1280 px and 6 per play-test.
 - Writes are refused while the editor waits for the person to answer its *Unsaved changes*
   question, and nothing works without an open project (the welcome screen).
-- No tool makes a project. An empty project (*A new game* with the basics unticked) has one
-  map, `start`, with a spawn zone `start`: make it the first map with `rename` (kind `map`),
-  `resize_map` and `fill_ground`, or make others and `delete_map` it once another is the start
-  map. `crates/studio/examples/mcp_build.rs` in the source builds a whole small game that way,
-  with the tools alone, and plays it through.
+- **A new project**: `create_project` makes one while no project is open (the editor's home
+  screen, or `--headless` started without one) and opens it. Without the basics (`basics: false`)
+  it has one map, `start`, with a spawn zone `start`: make it the first map with `rename` (kind
+  `map`), `resize_map` and `fill_ground`, or make others and `delete_map` it once another is the
+  start map. `crates/studio/examples/mcp_build.rs` in the source builds a whole small game that
+  way, from `create_project` on, with the tools alone, and plays it through.
 
 ## Tools
 
 ### Project and session
 | Tool | Does |
 |---|---|
+| `create_project {path, name, basics, map, creator, sex}` | Only while no project is open: a new project at `path` (absolute; a project file ending in `.r2dproject`, or a new or empty folder when the editor keeps projects as folders), set up as the home screen's *A new game*: with the basics from the asset library (ground, a hero who is the player's character, a few props and items, grass) unless `basics` is `false`, the first map `map` = `[w, h]` tiles (40 x 30), the character creator (`creator`), the hero's sex (`ask`, `male`, `female`). Opened at once (the window shows it). Refused when `path` exists and isn't empty; nothing is written outside it but the editor's own working copy of a project file. |
 | `project_info` | Name, start map / spawn, player, languages, every map with size and spawns, definition counts, scripts, the editor's state, the project check. Start here. |
 | `editor_state` | Open map, selection, unsaved changes, undo / redo, open script, last status message, server state. |
 | `save` | Saves the open map, definitions and pixel art (writes already save). |

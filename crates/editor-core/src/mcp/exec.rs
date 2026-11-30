@@ -94,7 +94,7 @@ impl Workspace {
     /// Reading needs an open project.
     pub(crate) fn mcp_need_project(&self) -> Result<(), String> {
         if !self.project_open {
-            return Err("no project is open in the editor (open one on its home screen)".into());
+            return Err("no project is open in the editor (the person opens one on its home screen; create_project makes a new one)".into());
         }
         Ok(())
     }
@@ -132,9 +132,64 @@ impl Workspace {
         text(out)
     }
 
+    /// `create_project`: a new project at the path given, set up as the home screen's *A new
+    /// game* sets it up, then opened in place of no project (the agent server goes on with it).
+    pub(crate) fn mcp_create_project(&mut self, p: CreateProjectParams) -> Result<Reply, String> {
+        use rustpg2d_engine::project::SexChoice;
+        if self.project_open {
+            return Err(format!("a project is open ({}): create_project works only while none is (the editor's home screen, or --headless started without a project). Work on this one, or ask the person to close it", self.project_location().display()));
+        }
+        let path = std::path::PathBuf::from(p.path.trim());
+        if !path.is_absolute() {
+            return Err(format!("\"{}\" isn't an absolute path: give the whole path of the new project", p.path));
+        }
+        let folders = crate::project_file::folders_allowed();
+        if !folders && path.extension().is_none_or(|e| e != crate::project_file::EXT) {
+            return Err(format!("this editor keeps a project as one file: give a path ending in .{} (or start the editor with RUSTPG2D_FOLDER_PROJECTS=1 for a folder)", crate::project_file::EXT));
+        }
+        if path.is_file() || std::fs::read_dir(&path).is_ok_and(|mut d| d.next().is_some()) {
+            return Err(format!("{} exists and isn't empty: give a new path, or an empty folder", path.display()));
+        }
+        let sex = match p.sex.as_deref().unwrap_or("ask") {
+            "ask" | "both" => SexChoice::Both,
+            "male" => SexChoice::Male,
+            "female" => SexChoice::Female,
+            other => return Err(format!("sex \"{other}\": ask, male or female")),
+        };
+        let game = crate::library::NewGame { name: p.name.unwrap_or_default(), basics: p.basics.unwrap_or(true), sex, creator: p.creator.unwrap_or(false), map: p.map.map_or(crate::library::NewGame::MAP, |[w, h]| (w, h)) };
+        let (w, h) = game.map;
+        let sizes = crate::library::NewGame::MAP_MIN..=rustpg2d_engine::map::MAX_MAP_SIZE;
+        if !sizes.contains(&w) || !sizes.contains(&h) {
+            return Err(format!("the first map is {}..{} tiles each way", sizes.start(), sizes.end()));
+        }
+        let made = if folders { crate::files::create_project(&path).map(|()| path.clone()) } else { crate::files::create_project_file(&path) };
+        let made = made.map_err(|e| format!("{e:#}"))?;
+        // (Filled before it is opened, as the home screen does: what comes from the library is no step to undo.)
+        let mut said = String::new();
+        if game != (crate::library::NewGame { basics: false, ..Default::default() }) {
+            let mut new = Workspace::open_path(made.clone(), crate::Gpu::No).map_err(|e| format!("{}: {e:#}", made.display()))?;
+            said = new.set_up_new_game(&game)?;
+            new.close_project();
+        }
+        let mut new = Workspace::open_path(made.clone(), self.gpu).map_err(|e| format!("{}: {e:#}", made.display()))?;
+        new.mcp = std::mem::take(&mut self.mcp);
+        new.looking_at = std::mem::take(&mut self.looking_at);
+        *self = new;
+        self.refresh_refs();
+        self.mcp.made = Some(made.clone());
+        let name = self.project.config.name.clone();
+        self.set_status(format!("An agent made the project {name}"));
+        let mut out = format!("Made the project \"{name}\" at {} and opened it", made.display());
+        if !said.is_empty() {
+            out.push_str(&format!(": {said}"));
+        }
+        out.push_str(&format!(". Maps: {}. Start with project_info.", self.maps.join(", ")));
+        text(out)
+    }
+
     pub(crate) fn mcp_project_info(&mut self) -> Result<Reply, String> {
         if !self.project_open {
-            return text("No project is open in the editor (its welcome screen shows). Ask the person to open one; nothing else works until then.");
+            return text("No project is open in the editor (its home screen shows). Ask the person to open one, or make a new one with create_project; nothing else works until then.");
         }
         let cfg = &self.project.config;
         let db = &self.project.db;

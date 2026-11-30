@@ -2,7 +2,7 @@
 //! workspace; eframe makes the wgpu device and hands it to `gfx::init`, so the engine draws with it. `shell.rs` is the window, `play.rs` the game in a tab.
 //!
 //! `rustpg2d-editor [PROJECT_DIR] [--map NAME --spawn NAME]`; without a project the repository's
-//! example in repository mode, else the home screen. `rustpg2d-editor --headless PROJECT [--mcp PORT] [--seconds N]` opens no window: the
+//! example in repository mode, else the home screen. `rustpg2d-editor --headless [PROJECT] [--mcp PORT] [--seconds N]` opens no window: the
 //! agent server works on the project (`editor-core`'s workspace). `RUSTPG2D_STUDIO_SCRIPT="wait 3; status; shot /path/a.png; quit"` drives it for tests
 //! (`wait SECS`, `status`, `shot PATH` = the whole window, `tab NAME`, `palette TEXT` / `goto
 //! TEXT` / `pick N`, `field KIND ID /POINTER VALUE` = a form's field, `setting /POINTER VALUE` = one
@@ -901,6 +901,10 @@ impl eframe::App for Studio {
         self.run_script(&ctx, dt);
         // Agents work between frames, like script commands.
         self.shell.ws.mcp_drain();
+        // (A project an agent made and opened: the window shows it as if opened here.)
+        if self.shell.ws.mcp.made.take().is_some() {
+            self.shell.adopt_workspace();
+        }
         self.shell.ui(ui, frame.wgpu_render_state(), self.fps);
         // (What the editor copies is what a script's Ctrl+V pastes.)
         if let Some(text) = ctx.output(|o| o.commands.iter().rev().find_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None })) {
@@ -958,13 +962,13 @@ impl eframe::App for Studio {
     }
 }
 
-/// `--headless PROJECT [--mcp PORT]`: the editor without a window. The project is opened and the
-/// agent server answers until the process is stopped (or for `--seconds N`): agents and scripts
-/// work on a project where there is no display. With a graphics device (one without a window;
+/// `--headless [PROJECT] [--mcp PORT]`: the editor without a window. The project is opened (none:
+/// an agent makes one with `create_project`) and the agent server answers until the process is
+/// stopped (or for `--seconds N`): agents and scripts work on a project where there is no display. With a graphics device (one without a window;
 /// a software renderer only with `RUSTPG2D_ALLOW_SOFTWARE=1`) textures and models are loaded
 /// and map pictures, model sheets and checks are drawn off screen as in the window; without one
 /// they say so. Play-tests start the game as usual.
-fn headless(project: PathBuf, port: u16, seconds: Option<f64>) -> std::process::ExitCode {
+fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::process::ExitCode {
     use editor_core::{Gpu, Workspace};
     // (The size of the screen is no matter: map pictures are drawn into pictures of their own.)
     let gpu = match gfx::init_headless(64, 64) {
@@ -977,12 +981,21 @@ fn headless(project: PathBuf, port: u16, seconds: Option<f64>) -> std::process::
             Gpu::No
         }
     };
-    let mut ws = match Workspace::open_path(project.clone(), gpu) {
-        Ok(ws) => ws,
-        Err(e) => {
-            eprintln!("[studio] {}", editor_core::project_file::creator_words(&format!("{}: {e:#}", project.display())));
-            return std::process::ExitCode::FAILURE;
+    // (Without a project: an agent makes one with create_project, or there is nothing to do.)
+    let mut ws = match project {
+        None => {
+            let mut ws = Workspace::empty();
+            ws.gpu = gpu;
+            eprintln!("[studio] no project open: an agent makes one with create_project");
+            ws
         }
+        Some(project) => match Workspace::open_path(project.clone(), gpu) {
+            Ok(ws) => ws,
+            Err(e) => {
+                eprintln!("[studio] {}", editor_core::project_file::creator_words(&format!("{}: {e:#}", project.display())));
+                return std::process::ExitCode::FAILURE;
+            }
+        },
     };
     ws.looking_at = "nothing (no window)".into();
     ws.refresh_refs();
@@ -1027,9 +1040,11 @@ fn main() -> std::process::ExitCode {
     editor_core::repo_mode::init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
-    if let Some(project) = opt("--headless") {
+    if args.iter().any(|a| a == "--headless") {
+        // (`--headless` alone, or followed by another option: no project open.)
+        let project = opt("--headless").filter(|p| !p.starts_with("--")).map(PathBuf::from);
         let port = opt("--mcp").and_then(|p| p.parse().ok()).unwrap_or(editor_core::DEFAULT_PORT);
-        return headless(PathBuf::from(project), port, opt("--seconds").and_then(|s| s.parse().ok()));
+        return headless(project, port, opt("--seconds").and_then(|s| s.parse().ok()));
     }
     match window(&args) {
         Ok(()) => std::process::ExitCode::SUCCESS,

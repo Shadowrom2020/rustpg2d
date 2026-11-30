@@ -176,11 +176,14 @@ pub struct McpState {
     pub calls: usize,
     pub last_error: Option<String>,
     pub shots: Vec<ShotRequest>,
+    /// A project an agent made and opened (`create_project`): the window rebuilds itself around
+    /// it (taken by the window).
+    pub made: Option<std::path::PathBuf>,
 }
 
 impl Default for McpState {
     fn default() -> Self {
-        McpState { running: None, port: DEFAULT_PORT, autostart: false, window_open: false, log: VecDeque::new(), calls: 0, last_error: None, shots: Vec::new() }
+        McpState { running: None, port: DEFAULT_PORT, autostart: false, window_open: false, log: VecDeque::new(), calls: 0, last_error: None, shots: Vec::new(), made: None }
     }
 }
 

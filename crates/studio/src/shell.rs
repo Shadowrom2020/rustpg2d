@@ -627,6 +627,18 @@ impl Shell {
         self.restore_layout();
     }
 
+    /// The workspace changed project under the window (an agent's `create_project`): the window
+    /// is made around it as around a project opened here.
+    pub fn adopt_workspace(&mut self) {
+        let mut ws = std::mem::replace(&mut self.ws, Workspace::empty());
+        // (around_another takes the agent server from the workspace it replaces.)
+        self.ws.mcp = std::mem::take(&mut ws.mcp);
+        let said = ws.status.clone();
+        self.around_another(ws);
+        self.made_here = Some(self.ws.project_location());
+        self.ws.status = said;
+    }
+
     /// The scripts open in tabs with changes not saved (shown or not).
     pub fn unsaved_scripts(&self) -> Vec<std::path::PathBuf> {
         self.scripts.values().filter(|t| t.dirty()).map(|t| t.path.clone()).collect()

@@ -301,9 +301,77 @@ fn copy_example(src: &Path, home: &Path) -> Result<PathBuf> {
     Ok(file)
 }
 
+/// The home folder as the editor writes it (`None` on Windows, where `~` means nothing to
+/// people, and without one).
+fn said_home() -> Option<PathBuf> {
+    rustpg2d_engine::paths::home().filter(|h| !cfg!(windows) && h.parent().is_some())
+}
+
+/// How the editor writes a path: the home folder as `~` (`~/rustpg2d/my-game.r2dproject`),
+/// everything else as it is.
+pub fn said_path(path: &Path) -> String {
+    match said_home().and_then(|h| path.strip_prefix(&h).ok().map(Path::to_path_buf)) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
+    }
+}
+
+/// A message with paths in it, the home folder written as `~` in each (what the status line,
+/// the toasts and the log show).
+pub fn said_text(text: &str) -> String {
+    let Some(home) = said_home() else { return text.to_string() };
+    let home = home.display().to_string();
+    let home = home.trim_end_matches('/');
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(home) {
+        let after = &rest[at + home.len()..];
+        // (Only the whole folder: `/home/al` isn't `/home/alice`'s start.)
+        let whole = after.is_empty() || after.starts_with('/') || !after.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '-' || c == '.');
+        out.push_str(&rest[..at]);
+        out.push_str(if whole { "~" } else { home });
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A path typed or shown in a field: `~` at its start is the home folder again.
+pub fn typed_path(text: &str) -> PathBuf {
+    let text = text.trim();
+    let home = || rustpg2d_engine::paths::home().unwrap_or_default();
+    match text.strip_prefix('~') {
+        Some("") => home(),
+        Some(rest) if rest.starts_with('/') || rest.starts_with('\\') => home().join(&rest[1..]),
+        _ => PathBuf::from(text),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The home folder is written as `~` wherever the editor shows a path, and read back from a
+    /// field that shows one.
+    #[test]
+    fn paths_say_the_home_folder_as_a_tilde() {
+        let home = rustpg2d_engine::paths::home().unwrap();
+        if cfg!(windows) {
+            return;
+        }
+        let game = home.join("rustpg2d").join("my-game.r2dproject");
+        assert_eq!(said_path(&game), "~/rustpg2d/my-game.r2dproject");
+        assert_eq!(said_path(&home), "~");
+        assert_eq!(said_path(Path::new("/opt/games/x")), "/opt/games/x");
+        let h = home.display().to_string();
+        assert_eq!(said_text(&format!("Opened {h}/rustpg2d/a.r2dproject; backup in {h}/b")), "Opened ~/rustpg2d/a.r2dproject; backup in ~/b");
+        assert_eq!(said_text(&format!("{h}x/other")), format!("{h}x/other"), "another folder that starts the same isn't home");
+        assert_eq!(typed_path("~/rustpg2d/my-game.r2dproject"), game);
+        assert_eq!(typed_path(" ~ "), home);
+        assert_eq!(typed_path("/opt/x"), PathBuf::from("/opt/x"));
+        assert_eq!(typed_path(&said_path(&game)), game, "what a field shows reads back as the same place");
+    }
 
     fn temp_dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("rustpg2d-test-{name}-{}", std::process::id()));

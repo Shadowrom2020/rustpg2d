@@ -5,6 +5,15 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
+### Editor
+- **Slow scripts are named:** a play-test (the Play tab, *Own window*, a game started with `--dev`)
+  times every call of a script function. The first time one call takes more than 4 ms, *Script
+  errors* lists it, once per function, as `calling NAME(): slow, one call took N ms …` with what to
+  do about it (less work in one call, or the work spread over several); a click opens its script.
+  A hook or a parallel event runs every frame, and a frame has 16.6 ms for everything: a slow one
+  made a slow game with no hint why. With `RUSTPG2D_PERF=1` the game also prints the functions
+  that took the most time about once a second (`[perf] scripts …`). Players' games time nothing.
+
 ### Game
 - **Two weapons: a light weapon in the left hand.** A light melee weapon (a dagger, a shortsword, a
   handaxe…) goes into the *Left hand* slot: dragged there in the character window, or with Shift
@@ -51,6 +60,31 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **No brown line over the white houses' doors:** the door picture's top row ran as a dark line
   over the wall above the door; the picture is see-through there now.
 - Autoplay: `hoverpx X Y` and `rclickpx X Y` point at a screen pixel (what is drawn upright there).
+- **A stack of nothing in a save** (a hand-edited save, or one a script left) no longer stops the
+  game when the hero puts it on: it is logged and nothing happens.
+
+### Maintenance
+- **"The game never panics on bad data", checked:** every `unwrap` / `expect` / `panic!` of the
+  runtime and the renderer read (43 outside tests: two reachable by a save, now logged; the rest
+  can't fail or only by a mistake in the code), and a test (`bad_data.rs`) that spoils a copy of
+  the example a different way each round (definitions removed or emptied, a model, a sheet, a
+  sound, a script, a map and a translation garbled or gone, the hero's character missing) and
+  plays it: every map entered, ten seconds of play, no panic.
+- **Save games kept:** a quick save of 0.36.0 and of 0.36.1, played by their own games (quests,
+  the bag, a fight's leftovers, a level-up), load and are written again byte for byte
+  (`saves_of_the_releases_since_0_35_load`); a save of the example played for two minutes, loaded
+  and saved again, is the same file but for when it was saved (`save_round_trip.rs`).
+- **Tools that tripped:** `starter_history` reads the current branch and the release tags only,
+  never another branch's unmerged work; the starter library's `project.ron` is in the shape the
+  editor writes (saving the starter folder writes the same bytes: a test); *What's new* allows a
+  release whose notes are only *Engine* or *Maintenance* (it leaves it out); the figure kit's
+  build smooths only the models whose voxels (or smoothing) changed, the rest taken from the last
+  build: a change to the gear rebuilds in about a minute instead of half an hour or more (`--full`
+  smooths everything; `--check` still does).
+- **Tests that read the clock:** the map history's merging of quick edits and the drops handed
+  between windows no longer depend on how fast a test runs.
+- **Documented:** what to do when egui moves to a wgpu whose shader checks the engine's shaders
+  don't pass (`Documentation/architecture.md` §1).
 
 ## 0.36.1-alpha.1 — 2026-11-30
 

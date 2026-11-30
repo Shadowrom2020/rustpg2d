@@ -735,6 +735,9 @@ impl Game {
         let audio = if start.silent { Audio::silent() } else { Audio::load(&project) };
         let combat = PlayerCombat::new(project.db.character(&project.config.player));
         let mut scripts = ScriptHost::new();
+        if start.dev {
+            scripts.time_calls();
+        }
         scripts.set_extra_dirs(plugins.script_dirs.clone());
         scripts.load_dir(&project.scripts_dir());
         scripts.set_plugin_params(plugins.params.clone());

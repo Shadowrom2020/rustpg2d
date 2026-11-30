@@ -52,6 +52,33 @@ fn starter_library_is_consistent() {
     }
 }
 
+/// Opening the starter library's folder as a project and saving it (repository mode, *Library-only
+/// assets* in CLAUDE.md) writes the same bytes again: its `project.ron` and definitions are in the
+/// shape this editor writes, so a save changes only what was changed.
+#[test]
+fn the_starter_folder_saved_again_is_the_same() {
+    let root = repo().join(rustpg2d_editor_core::repo_mode::STARTER);
+    let mut project = Project::load(&root).expect("the starter library as a project");
+    let out = std::env::temp_dir().join(format!("rustpg2d-starter-saved-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    std::fs::create_dir_all(out.join("defs")).unwrap();
+    project.root = out.clone();
+    project.save_config().unwrap();
+    project.save_defs().unwrap();
+    let mut differ = Vec::new();
+    for e in std::fs::read_dir(out.join("defs")).unwrap().flatten() {
+        let name = format!("defs/{}", e.file_name().to_string_lossy());
+        if std::fs::read(root.join(&name)).ok() != Some(std::fs::read(e.path()).unwrap()) {
+            differ.push(name);
+        }
+    }
+    if std::fs::read(root.join("project.ron")).unwrap() != std::fs::read(out.join("project.ron")).unwrap() {
+        differ.push("project.ron".into());
+    }
+    let _ = std::fs::remove_dir_all(&out);
+    assert!(differ.is_empty(), "saving the starter folder rewrites {differ:?}: bring them up to date (open assets/starter_library as a project and save)");
+}
+
 /// Everything the example project has (but its quests, achievements and story scripts) is in
 /// the starter library, identical: send changed example assets with the agent server's
 /// `library_send` (replace), the library being `assets/starter_library` (repository mode).

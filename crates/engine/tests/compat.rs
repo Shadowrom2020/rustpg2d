@@ -1,5 +1,5 @@
 //! Files written by 0.35 keep loading: the example project's definitions and its village as of
-//! the tag v0.35.0-alpha.1, and a quick save of the 0.35 game. A project of an older version is
+//! the tag v0.35.0-alpha.1, and a quick save of the 0.35 game and of each release's game since. A project of an older version is
 //! refused with the one message (see `fixtures/README.md`).
 
 use std::path::{Path, PathBuf};
@@ -95,6 +95,28 @@ fn save_of_0_35_0_loads() {
     // (0.35 wrote the hero's mana of before the SRD rules; 0.36 reads and drops it.)
     assert!(s.contains("\n    mana: 20.0,\n"));
     assert_eq!(w.to_ron().unwrap(), s.trim_end().replace("\n    mana: 20.0,\n", "\n"), "written again unchanged but for the mana");
+}
+
+/// The quick saves of the releases since 0.35 (the fixtures' README says how they were played):
+/// each loads with what it holds (quests, the bag, a level-up, a fight's leftovers), and today's
+/// writer writes it again byte for byte.
+#[test]
+fn saves_of_the_releases_since_0_35_load() {
+    for release in ["0.36.0-alpha.1", "0.36.1-alpha.1"] {
+        let s = std::fs::read_to_string(fixture(&format!("saves/save-{release}.ron"))).unwrap();
+        let w = WorldState::from_ron(&s).unwrap_or_else(|e| panic!("the save of {release}: {e:#}"));
+        assert_eq!((w.version, w.current_map.as_str()), (SAVE_VERSION, "forest"), "{release}");
+        assert!(w.flags.contains("fixture_flag") && w.vars.get("fixture_var") == Some(&7), "{release}");
+        assert_eq!((w.inventory.count("potion"), w.money), (2, 25), "{release}");
+        let stage = |q: &str| w.quests.get(q).map(|q| q.stage);
+        assert_eq!((stage("lost_cat"), stage("pest_control")), (Some(0), Some(1)), "{release}");
+        // A level-up (its hit points rolled), and the fight: the rat defeated, the rolls kept.
+        assert_eq!((w.level, w.xp, w.player_hp, w.hp_rolls.len()), (2, 325, Some(20), 1), "{release}");
+        assert_eq!(w.vars.get("rats_defeated"), Some(&1), "{release}");
+        assert!(w.rolls.iter().any(|r| r.id == "attack" && r.label.starts_with("Giant Rat")), "{release}");
+        assert!(w.entities["forest"].values().any(|e| !e.active), "{release}: the defeated rat");
+        assert_eq!(w.to_ron().unwrap(), s.trim_end(), "{release}: written again unchanged");
+    }
 }
 
 #[test]

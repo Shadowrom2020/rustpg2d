@@ -100,7 +100,9 @@ searches and the nodes they expanded), all since the previous `status`, so `wait
 measures ten seconds. `RUSTPG2D_VSYNC=0` lets frames come as fast as they can, and
 `RUSTPG2D_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
 a scripted run draws the same frames every time (for comparing pictures). With
-`RUSTPG2D_PERF=1` the game also logs the same as a `[perf] … entities=N` line every second.
+`RUSTPG2D_PERF=1` the game also logs the same as a `[perf] … entities=N` line every second, and
+the script functions that took the most time as `[perf] scripts calls=N ms=T top:
+NAME:calls/total/worst ms …` (chapter 8, *Slow calls*).
 
 ## Tips for play-tests
 

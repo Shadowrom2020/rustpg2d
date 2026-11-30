@@ -606,7 +606,7 @@
    "vertices": 2609
   },
   "models/kit_clips.glb": {
-   "sha256": "6cd459bf7881288a17062f70fb42134577a5ed6a50b57e7425323c02e6903166"
+   "sha256": "d93dd2f80b87c45d0fd43edca0309e78b070e3c5bfddf095519744197d7951ea"
   },
   "models/kit_cloak_dwarf_f.glb": {
    "colors": 1,
@@ -1451,6 +1451,12 @@
    "triangles": 5000,
    "vertices": 2819
   },
+  "models/open_book.glb": {
+   "colors": 4,
+   "sha256": "fef6df51cda59edf806e55db4caf842cf4ef2d2919d6e20ebf152ca4d8071f36",
+   "triangles": 136,
+   "vertices": 240
+  },
   "models/orc.glb": {
    "colors": 4,
    "sha256": "78dfa59f3ccae0250af8cc5654d8c92cbcf9709e6d3b047251b1859a759ee1e1",
@@ -1727,9 +1733,10 @@
   "kit.py",
   "gear.py",
   "creatures.py",
+  "clips.py",
   "build.py",
   "smooth.py",
   "rig/human.glb"
  ],
- "sources": "7855f304820350372d8aad0badbe2e4789b4dba14bd1fb021af61e7e54bbec88"
+ "sources": "14ef6e9e4d90b7f70b8000712279a7c2c637d42bd972d43472ebe36a6d42ab30"
 }

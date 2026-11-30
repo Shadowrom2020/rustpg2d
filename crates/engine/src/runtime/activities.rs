@@ -126,9 +126,9 @@ impl Game {
                     }
                 }
                 ActivityKind::Read => {
-                    // An open book held in front.
+                    // An open book held in front (a book item with a 3D model as the tool is in the hands instead).
                     let c = e.body.pos - vec2(0.0, 23.0 * k) + dir * 4.0 * k;
-                    if facing != Facing::Up {
+                    if facing != Facing::Up && flat_book(&self.project.db, &a) {
                         draw_rectangle(c.x - 8.0 * k, c.y - 5.0 * k, 16.0 * k, 9.0 * k, Color::new(0.08, 0.06, 0.1, 1.0));
                         draw_rectangle(c.x - 7.5 * k, c.y - 4.5 * k, 15.0 * k, 8.0 * k, Color::new(0.5, 0.18, 0.12, 1.0));
                         draw_rectangle(c.x - 6.5 * k, c.y - 4.0 * k, 6.0 * k, 6.5 * k, Color::new(0.97, 0.95, 0.88, 1.0));
@@ -190,6 +190,12 @@ impl Game {
     }
 }
 
+/// Whether reading activity `a` shows the drawn flat book: not when its tool is an item with a 3D
+/// model, which the reader holds instead.
+pub(super) fn flat_book(db: &crate::defs::Database, a: &Activity) -> bool {
+    a.tool.is_empty() || db.item(&a.tool).is_none_or(|d| d.model.is_none())
+}
+
 /// Where a fishing line leaves a rod held by a character standing at `feet` facing `facing`
 /// (32 x 48 character layout; `k` = tile size / 32).
 pub(super) fn rod_tip(feet: Vec2, facing: Facing, k: f32) -> Vec2 {
@@ -220,5 +226,22 @@ mod tests {
         // The rod's tip is above the feet and to the side it faces.
         let tip = rod_tip(vec2(100.0, 100.0), Facing::Right, 1.0);
         assert!(tip.x > 100.0 && tip.y < 100.0);
+    }
+
+    #[test]
+    fn a_reader_holding_a_book_model_shows_no_flat_book() {
+        use crate::defs::{Database, HoldStyle, ItemDef, ItemModel};
+        let mut db = Database::default();
+        db.items.push(ItemDef { id: "scroll".into(), ..Default::default() });
+        let model = ItemModel { file: "models/open_book.glb".into(), grip: [6.0, 4.0, -4.0], axis: [0.0, -0.42, -0.91], size: 10.0, front: [0.0, 0.91, -0.42], hold: HoldStyle::Hang };
+        db.items.push(ItemDef { id: "open_book".into(), model: Some(model), ..Default::default() });
+        db.reindex();
+        let read = |tool: &str| Activity { kind: ActivityKind::Read, tool: tool.into() };
+        // No tool, a tool without a model, a tool the project lacks: the drawn book, as before.
+        assert!(flat_book(&db, &read("")));
+        assert!(flat_book(&db, &read("scroll")));
+        assert!(flat_book(&db, &read("gone")));
+        // A book with a 3D model is held in the hands instead.
+        assert!(!flat_book(&db, &read("open_book")));
     }
 }

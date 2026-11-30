@@ -30,7 +30,7 @@ agent server serves it as `rustpg2d://docs/figure-kit`).
 
 | What | Where it comes from | Engine |
 |---|---|---|
-| The skeleton and the 14 clips | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
+| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
 | A **build**: proportions | `BUILDS` in `kit.py` (medium, dwarf, small, large; each for men and women) | bone lengths of the body and of its outfits |
 | A **head**: head, neck and what the race adds (ears, tusks, a dragon's head, horns, a tail, a skull) | `HEADS` in `kit.py`, `Figure.body` | a 3D model that is a figure, with its own pieces (`parts`); the playable ones are the races' bodies |
 | A **figure of the cast**: a head's file, what it wears, its colours | `CAST` in `kit.py` | a 3D model definition without a file of its own: it names the head's file, its pieces and default colours |
@@ -54,7 +54,7 @@ body and its pieces in one pose and recolours them together.
 
 ## Gear
 
-`gear.py` builds the item models: weapons, shields, tools, lights, backpacks and a book. An item `size`
+`gear.py` builds the item models: weapons, shields, tools, lights, backpacks and books (a closed one carried, an open one held up to read with the `Read` clip). An item `size`
 world pixels long is 2 x `size` voxels long, so its voxels are the figures' size. Every item stands
 along +Y with its handle at the bottom and is thin along Z; its builder returns the voxels and
 how it is held: the hold point, the direction from it to the far end, and the front (a blade's

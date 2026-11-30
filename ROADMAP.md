@@ -4637,6 +4637,26 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   again; the content tests. *Not verified:* the book's icon is still the old picture
   (`srd_gear` 35; *An icon for every item* may render one from the model).
 
+  **Reading again (2026-11-30, `bugfix/elder-reads`).** The maintainer asked for an open book and
+  the elder reading correctly, so the reading came back with the smallest engine change named
+  above. *Content:* the kit's gear gains an open book (`gear.py` `open_book`: two covers spread,
+  cream page blocks with lines of text, a ribbon down the gutter; 20 x 14 voxels, held *Hang* on
+  the right hand under the right half, its direction and front tipped 25 degrees so the pages face
+  the reader whatever the arm does); the kit makes its first clip of its own (`clips.py`: `Read`,
+  the rig's idle with both hands brought to points fixed to the chest by a two-bone solve and the
+  neck and head bowed; written into `kit_clips.glb`, mapped as `read` on every kit figure:
+  `kit.CLIPS`); the starter library's item `open_book` (*Open book*, not sold, the book's icon)
+  with that model (10 px, *Hang*); the elder's 7:00 stop has *Read* again with `open_book` as its
+  tool, and his closed book moved from the left hand to the right (the weapon slot), which the
+  activity's tool takes the place of while he reads: walking and talking he carries it closed, at
+  his stop he reads the open one, never both. *Engine:* `runtime/activities.rs` draws the flat
+  book only when the *Read* activity's tool isn't an item with a 3D model (`flat_book`, test
+  `a_reader_holding_a_book_model_shows_no_flat_book`); readers without such a tool look as before.
+  *Verified:* game screenshots of the elder at his stop facing down, left, right and up (the stop's
+  facing changed on a scratch copy), talked to (he turns with the closed book) and walking to the
+  bench at 13:00; the same stop without a tool still shows the flat book; `model_sheet` of the
+  elder playing `read` with the open book; the kit's manifest and `build.py --check`.
+
 - [ ] Items on the ground are 3D — `feature/items-in-the-world`
 
   **Goal.** An item lying in the world is drawn from its 3D model like everything around it, not

@@ -510,6 +510,13 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, b);
                     return true;
                 }
+                // hover X Y: the pointer moved over tile (X, Y) without a click (it rests there
+                // after; `status` then says what it marks: `marked=`)
+                "hover" => {
+                    let p = game.tile_to_screen(secs(1), secs(2));
+                    self.mouse_frames.push_back(MouseInject { pos: p, ..Default::default() });
+                    return true;
+                }
                 // rhold X Y SECS: press the right mouse button on a tile and keep it down for SECS
                 "rhold" => {
                     let p = game.tile_to_screen(secs(1), secs(2));

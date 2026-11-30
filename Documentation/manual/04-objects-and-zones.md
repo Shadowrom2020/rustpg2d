@@ -27,6 +27,14 @@ What stands on a map and does something is an **object**: a placed copy of a def
    click, to give it a name and what it says.
 4. **Right-click, Esc or *Stop* ends placing.**
 
+In the game, the pointer frames in yellow only what a click or E does something with. A prop placed
+as an object is framed when it has a use of its own (an event waiting for *Interact* or *Use item*,
+things in it, a lock, a door, a seat or a bed, something to gather, a farm plot), when its
+definition is *Interactive when placed* or climbable, when you gave it a name where it is placed,
+when it holds a trap the hero noticed, or when it is a counter someone keeps. An object with only
+other events (a search, a fight) or none, such as tables placed as objects, gets no frame, and E
+passes it by: give it a name or tick *Interactive when placed* to make players look at it.
+
 The **Outliner** above the Inspector lists everything placed on the map (characters, objects,
 items, scenery, zones; searched): click one to select it on the map.
 

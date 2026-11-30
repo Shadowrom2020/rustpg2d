@@ -9,6 +9,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The game stops with its last Play tab:** closing the Play tab (in the main window or in a
   window of its own) ends the play-test, its music and sounds with it; a Play tab only hidden
   behind another tab, or moved to another window, plays on.
+- **Only props that do something are marked:** the yellow frame under the pointer shows only on
+  what a click or E does something with (characters, items, and props with a use: a chest, a door,
+  a bed, a sign, something to gather, a noticed trap, a counter someone keeps, a prop given a name
+  or made *Interactive when placed*). Scenery and furniture without a use get no frame, a
+  right-click on them walks there as on open ground, and E passes them by: the frame and E ask
+  the same rule. Autoplay: `hover X Y` and the status field `marked=`.
 
 ### Under the hood
 - The editor and the game are built on current versions of the libraries they use (the

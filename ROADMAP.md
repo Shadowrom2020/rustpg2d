@@ -172,7 +172,7 @@ worth it is struck with the reason. No item changes a file format.
   130 KB, most of it one paragraph of the editor's script words.
 - **Tools that trip:** see *Weak spots* below (three agents hit two of them on one day).
 
-- [ ] Measured first: a profile of loading and of a frame — `feature/perf-baseline`
+- [~] Measured first: a profile of loading and of a frame — `feature/perf-baseline`
 
   **Goal.** Numbers every later item is judged by, taken the same way each time, also on weak
   hardware.

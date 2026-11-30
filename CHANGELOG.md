@@ -60,10 +60,16 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   apples; the bakery's has loaves, a basket of rolls, pies and a sack of flour; the apothecary's
   potions and vials, herbs, mushrooms and a mortar; the village's fish stall a few trout and the
   bread stall a loaf and a pie beside what their models show. The starter library has them as
-  eleven *Wares* props (scenery, built by the figure kit from the items' models): place one on a
-  counter's tile and its things lie on the counter's top, drawn in front of the keeper and behind
-  whoever stands at the counter; they can't be picked up, the mouse doesn't frame them and they
-  don't stand in the way of walking or of talking across the counter.
+  thirteen *Wares* props (scenery, built by the figure kit from the items' models; for a tavern
+  too: mugs of ale, a tankard, a jug and a bottle; bread and cheese on a board, a bowl of stew and
+  a trout): place one on a counter's tile and its things lie on the counter's top, drawn in front
+  of the keeper and behind whoever stands at the counter; they can't be picked up, the mouse
+  doesn't frame them and they don't stand in the way of walking or of talking across the counter.
+- **What lies on a counter follows it:** scenery whose 3D model is raised off the ground (wares,
+  things on a table) stands on the counter or the 3D prop under it. When the hero walks behind a
+  counter and it is cut down to a stub, the wares lie on the stub instead of floating where its
+  top was; when a stall turns see-through over the hero behind it, its wares fade with it. Nothing
+  needs setting: it follows from where they are. Autoplay's `status` has `on_top=`.
 
 ### Fixes
 - **The game stops with its last Play tab:** closing the Play tab (in the main window or in a

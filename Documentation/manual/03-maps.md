@@ -193,9 +193,11 @@ one a quarter, so the same wares look different on another tile. They do nothing
 them up, the pointer doesn't frame them, they don't block walking, and E or a click across the
 counter still reaches the keeper; leave the tile in front of the keeper free all the same. The
 *on a stall* ones (*Wares: trout on a stall*, *Wares: a loaf and a pie on a stall*) sit at a
-market stall's height: place them with **Shift** (off the grid) on the stall's front edge. A
-counter in front of the hero is cut down to a stub when the hero stands behind it; the wares on it
-stay at the counter's height then.
+market stall's height: place them with **Shift** (off the grid) on the stall's front edge. Scenery
+whose 3D model is raised off the ground (wares, things on a table) **stands on** the counter or
+the 3D prop under the middle of its hitbox and follows it: when the hero stands behind a counter
+and it is cut down to a stub, its wares lie on the stub; when a stall turns see-through over the
+hero, its wares fade with it. Nothing needs setting for this.
 
 AI agents place them with `place_objects`, `scatter` and `erase_objects` ([chapter 13](13-ai-agents.md)).
 

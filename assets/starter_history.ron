@@ -21688,6 +21688,16 @@
                 ],
             },
         ),
+        "model:wares_drinks": (
+            defs: [
+                2429348140290189285,
+            ],
+            files: {
+                "models/wares_drinks.glb": [
+                    11125781672921874587,
+                ],
+            },
+        ),
         "model:wares_fish_stall": (
             defs: [
                 17396098963663707782,
@@ -21735,6 +21745,16 @@
             files: {
                 "models/wares_scrolls.glb": [
                     7093728470980590263,
+                ],
+            },
+        ),
+        "model:wares_supper": (
+            defs: [
+                14321821580172192140,
+            ],
+            files: {
+                "models/wares_supper.glb": [
+                    10657916033219589293,
                 ],
             },
         ),
@@ -24410,6 +24430,11 @@
                 17397548881453991983,
             ],
         ),
+        "prop:wares_drinks": (
+            defs: [
+                16513255648564056733,
+            ],
+        ),
         "prop:wares_fish_stall": (
             defs: [
                 6710239708377679369,
@@ -24433,6 +24458,11 @@
         "prop:wares_scrolls": (
             defs: [
                 4061607417525549600,
+            ],
+        ),
+        "prop:wares_supper": (
+            defs: [
+                11508497202031352326,
             ],
         ),
         "prop:wares_tools": (
@@ -31425,6 +31455,16 @@
                 ],
             },
         ),
+        "sheet:wares_drinks_picture": (
+            defs: [
+                14269950761319239986,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_drinks.png": [
+                    17102165009319753925,
+                ],
+            },
+        ),
         "sheet:wares_fish_stall_picture": (
             defs: [
                 3440759736226929342,
@@ -31472,6 +31512,16 @@
             files: {
                 "sprites/prop_pictures/wares_scrolls.png": [
                     5976537665372419917,
+                ],
+            },
+        ),
+        "sheet:wares_supper_picture": (
+            defs: [
+                10610709541668062740,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_supper.png": [
+                    16332404814282196998,
                 ],
             },
         ),

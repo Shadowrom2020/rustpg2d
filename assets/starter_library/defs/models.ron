@@ -44900,4 +44900,18 @@
         file: "models/fireplace_out_3d.glb",
         height: 38.0,
     ),
+    (
+        id: "wares_drinks",
+        name: "Wares: ale, a jug and a bottle (3D)",
+        file: "models/wares_drinks.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_supper",
+        name: "Wares: bread and cheese, stew and trout (3D)",
+        file: "models/wares_supper.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
 ]

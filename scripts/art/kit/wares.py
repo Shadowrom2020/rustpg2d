@@ -117,6 +117,16 @@ def torch_for_sale():
     return v, grip, axis, front
 
 
+def board():
+    """A wooden board to serve on, two voxels thick."""
+    v = gear.grid()
+    for x in range(-10, 10):
+        for z in range(-6, 6):
+            v.set(x, 0, z, gear.WOOD_DARK)
+            v.set(x, 1, z, gear.WOOD_DARK if x in (-10, 9) or z in (-6, 5) else gear.WOOD)
+    return v, (0, 1, 0), (0, 1, 0), (0, 0, 1)
+
+
 def apples():
     """A low basket heaped with apples."""
     v, grip, axis, front = basket(height=7, r=7.0, handle=False)
@@ -194,6 +204,21 @@ WARES = {
         ("item_mushroom_red_cap", (5, 5), 0, None),
         ("item_mushroom_red_cap", (9, 7), 30, None),
         ("item_bandage", (-8, 9), 0, None),
+    ]),
+    # The tavern's: drinks, and bread and cheese on a board with a bowl of stew and a trout.
+    "wares_drinks": dict(name="Wares: ale, a jug and a bottle", top=COUNTER, snap=32, things=[
+        ("item_mug_ale", (-6, -5), 20, None),
+        ("item_mug_ale", (-1, -8), -35, None),
+        ("item_tankard", (6, -5), 10, None),
+        ("item_jug_pitcher", (5, 6), -25, None),
+        ("item_bottle_glass", (-6, 6), 0, None),
+    ]),
+    "wares_supper": dict(name="Wares: bread and cheese, stew and trout", top=COUNTER, snap=32, things=[
+        (board, (-3, -3), 15, "stands"),
+        ("item_bread", (-5, -4), 25, None, 1.25),
+        ("item_cheese", (0, -2), -10, None, 1.25),
+        ("item_pumpkin_stew", (7, 4), 0, None),
+        ("item_trout_grilled", (-4, 7), 12, "long"),
     ]),
     # On the market stalls' tops, beside what their models show already.
     "wares_fish_stall": dict(name="Wares: trout on a stall", top=STALL, snap=0, things=[

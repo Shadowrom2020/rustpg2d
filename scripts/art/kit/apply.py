@@ -156,7 +156,8 @@ def give_wares(ed):
             ed.call("upsert_def", kind="props", **{"def": dict(want, sprite={"sheet": "", "frame": 0})})
         else:
             want.pop("name")
-            if all(have.get(k) == v for k, v in want.items()):
+            # (A field left out of the reply is its default: a stall's snap 0.)
+            if all(have.get(k, 0 if k == "snap" else None) == v for k, v in want.items()):
                 continue
             ed.call("upsert_def", kind="props", merge=True, **{"def": want})
         n += 1

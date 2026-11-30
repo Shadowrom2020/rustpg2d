@@ -3,6 +3,15 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Fixes
+- **The elder's book:** the elder of the example carries a real book: the starter library's
+  *Book* has a 3D model from the figure kit (a closed leather book with gilt bands, hanging from
+  the hand by its top edge), and the elder holds one in his left hand, standing in the square,
+  walking and talking. The flat open book that floated in front of his chest while he "read" at
+  his morning spot is gone (that stop no longer has the *Reading* activity).
+
 ## 0.36.0-alpha.1 — 2026-11-30
 
 ### Editor

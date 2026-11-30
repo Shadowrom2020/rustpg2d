@@ -4581,7 +4581,7 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A UI test (the tab closed: `play` is gone); in the window with the sound on: play,
   close the tab, silence; the `[game]` status line gone; torn off and closed by its cross.
 
-- [ ] The elder's book — `bugfix/elder-book`
+- [x] The elder's book — `bugfix/elder-book`
 
   **Goal.** The book the elder of the example holds looks like a book held in a hand.
 
@@ -4597,6 +4597,30 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
   **Verify.** `model_sheet` contact sheet of the elder with the book; game screenshots of the
   elder in four facings; the item workshop's picture of the book.
+
+  **Done (2026-11-30).** *What was wrong:* the kit had no book, and the elder held no item: his
+  7:00 schedule stop in the square (village entity 118) has the activity *Read*, for which the
+  engine (`runtime/activities.rs`) draws a flat open book of rectangles over his chest, facing
+  the screen whatever way he faces, held by no hand (gone when he faces up). *What was done
+  (content only):* a book in the kit (`gear.py` `book`: 16 x 10 x 4 voxels, leather covers,
+  cream pages, gilt bands and an emblem; held *Hang*, by its top edge, the front cover away from
+  the body); the SRD item `book` got the model (8 px, *Hang*; `kit_build` set its hold point,
+  direction and front), sent to the starter library; the elder (entity 118, uid kept) carries a
+  book in his left hand (the placed character's equipment: his garb and the book) and his 7:00
+  stop lost its *Read* activity, so he stands in the square with the book. *Decided:* the reading
+  is given up rather than the engine changed: a *Read* activity with the book as its tool would
+  show the 3D book and the flat one together. The smallest engine change to have both: the
+  *Read* activity draws its flat book only when it has no tool (its tool, an item with a model,
+  is already drawn in the hand). Seated (the tavern at 18:00) and in bed nothing is held, as for
+  everyone. *Verified:* game screenshots of the elder at his stop facing down, left, right and
+  up, before and after, walking (`held=[… "elder:book@L"]`, `anims=["elder:walk@sw"]`) and
+  seated in the tavern; `model_sheet` of the elder with the book (idle, walk, four facings); the
+  item workshop (`itemshop`: `model=models/book.glb hold=Hang size=8`); the kit applied with
+  `kit_build` of the book (the rest of `apply.py` changes nothing here) and its manifest written
+  (`build.py --check` of everything on this machine reproduces every other output byte for byte;
+  the book's entry and the sources' hash are new); the manual's `game-dialog` picture taken
+  again; the content tests. *Not verified:* the book's icon is still the old picture
+  (`srd_gear` 35; *An icon for every item* may render one from the model).
 
 - [ ] Items on the ground are 3D — `feature/items-in-the-world`
 

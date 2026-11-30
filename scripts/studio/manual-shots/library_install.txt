@@ -1,0 +1,8 @@
+#head headc.txt
+# (no picture: the starter library installed as a pack into the scratch library, for library.txt)
+packs starter
+wait 3
+packs install
+wait 10
+packs
+quit

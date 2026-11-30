@@ -1,0 +1,11 @@
+# Elder Rowan greets the hero in the market square, his portrait in the dialog box
+#args --no-title
+#save market.ron
+wait 1
+press f9
+wait 2
+talkto elder
+wait 5
+status
+shot $S/out/game-dialog.png
+quit

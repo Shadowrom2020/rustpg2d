@@ -191,6 +191,8 @@ every project and kept on this computer:
   start on [AI agents](13-ai-agents.md), the Meshy account on *Generate art*, where packs come from
   on the [Library](11-asset-library.md) tab.
 
+![The Preferences tab: the theme, the size of everything, the layout, the other settings' pages and the shortcuts](../images/editor-prefs.webp)
+
 ## Saving and undo
 
 **Ctrl+S** (*File › Save all*) saves everything. A map's tab says *changed* and its title gets a
@@ -283,6 +285,8 @@ check (a field, a map, an undo, a script saved, files another program changed), 
 status bar's counts are dimmed: what you mended by hand stays listed until you check again.
 
 ## Play-testing
+
+![The Play tab: the game in the market square started with a test setup, its bar above, the State panel beside it with the flags, variables and bag](../images/editor-play.webp)
 
 The game runs in the **Play** tab, drawn by the engine as players see it: **F5** starts it from the
 title screen, **F6** on the map in front where its view looks; the map's right-click menu starts

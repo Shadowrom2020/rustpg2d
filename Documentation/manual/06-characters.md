@@ -72,6 +72,8 @@ modelled with Meshy from hand-drawn pictures of earlier versions.
 - **Generate art** makes 3D characters, creatures and items' models with Meshy ([Art and sound ›
   Generate art](10-art-and-sound.md#generate-art-with-meshy)), and adds clips to a model.
 
+![The model workshop: the wolf walking on the four-legs rig template, the clip of each animation, the skeleton's picture with its joints](../images/editor-model.webp)
+
 ### Pieces: hair, outfits and shown equipment
 
 A figure doesn't have to be one model. A **piece** is a 3D model that other models wear: hair, a

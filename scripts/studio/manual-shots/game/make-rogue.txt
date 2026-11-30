@@ -1,0 +1,64 @@
+# Makes rogue.ron (copy saves/quick.ron after the run): a human rogue of level 3.
+#args --dev
+wait 3
+press e
+wait 2
+press enter
+wait 1
+press right
+press right
+press right
+press right
+wait 0.5
+shot $S/out/p1.png
+press enter
+wait 1
+press enter
+wait 1
+press enter
+wait 1
+press up
+press up
+press enter
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+press e
+wait 2
+console xp 900
+wait 1
+levelup
+wait 1
+levelup
+wait 1
+equip rapier
+equip leather_armor
+console give potion 2
+console give bread 2
+wait 1
+status
+press f5
+wait 1
+quit

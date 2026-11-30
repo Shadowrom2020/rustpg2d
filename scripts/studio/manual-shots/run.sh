@@ -7,6 +7,11 @@
 # nodes_build.txt made (a visual script the example doesn't have). Convert the shots to lossless
 # WebP (PIL: save(path, 'WEBP', lossless=True, method=6)); some are cropped: compare with the
 # picture in Documentation/images. TAILN=N shows the last N lines of each run (5).
+# LIB=DIR is the asset library (default SCRATCH/lib): the Library tab shows its folder, so the
+# pictures that show it take LIB='~/.local/share/rustpg2d/library' (a folder "~" under SCRATCH,
+# read as where the library usually is); library_install.txt fills it with the starter library.
+# HOMEDIR=DIR is the home folder (default SCRATCH/home) and PROJECT=DIR the project opened (default
+# game, - = none). The home screen shows paths: home.txt says how it is taken.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../../.." && pwd)
 S=$1; shift
@@ -14,10 +19,12 @@ mkdir -p "$S/out" "$S/bin"
 [ -d "$S/game" ] || rsync -a --exclude saves "$ROOT/example_project/" "$S/game/"
 cp "$ROOT/target/debug/rustpg2d-editor" "$ROOT/target/debug/rustpg2d-game" "$S/bin/"
 cd "$S"
+[ -z "${PROJECT+set}" ] && PROJECT=game
+[ "$PROJECT" = "-" ] && PROJECT=
 for n in "$@"; do
   h=$(sed -n 's/^#head //p' "$HERE/$n.txt"); h=${h:-head.txt}
   script=$(cat "$HERE/$h" "$HERE/$n.txt" | grep -v '^#' | grep -v '^\s*$' | sed "s#\$S#$S#g" | paste -sd';')
   echo "=== $n"
-  RUSTPG2D_EDITOR_CONFIG=$S/cfg RUSTPG2D_LIBRARY=$S/lib RUSTPG2D_SETTINGS_DIR=$S/settings HOME=$S/home RUSTPG2D_REPO=0 \
-    RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_MUTE=1 RUSTPG2D_STUDIO_SCRIPT="$script" timeout 240 "$S/bin/rustpg2d-editor" game 2>&1 | tail -n ${TAILN:-5}
+  RUSTPG2D_EDITOR_CONFIG=$S/cfg RUSTPG2D_LIBRARY=${LIB:-$S/lib} RUSTPG2D_SETTINGS_DIR=$S/settings HOME=${HOMEDIR:-$S/home} RUSTPG2D_REPO=0 \
+    RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_MUTE=1 RUSTPG2D_STUDIO_SCRIPT="$script" timeout 240 "$S/bin/rustpg2d-editor" ${PROJECT:+"$PROJECT"} 2>&1 | tail -n ${TAILN:-5}
 done

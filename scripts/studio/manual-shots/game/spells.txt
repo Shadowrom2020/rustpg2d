@@ -1,0 +1,26 @@
+# The spellbook: a wizard's cantrips and spells, the slots, the DC and spell attack, Mage Armor's text
+#args --no-title
+#save wizard.ron
+#set player_pos (1104.0, 816.0)
+#set hour 10.25
+wait 1
+press f9
+wait 2
+press l
+wait 1
+press down
+press down
+press down
+press down
+press down
+press p
+press down
+press down
+press down
+press down
+press down
+press p
+wait 1
+status
+shot $S/out/game-spells.png
+quit

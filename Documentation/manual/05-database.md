@@ -224,6 +224,8 @@ along the line through both fists.
 
 ## Props
 
+![A prop's tab: the red-roofed house, a building, in its workshop with the handles of its ridge, eaves, doors and windows](../images/editor-prop.webp)
+
 | Section | Settings |
 |---|---|
 | **States** | Every prop has a list of named states, each with its own sprite and whether it blocks movement (an iron gate: *closed*, *open*, *destroyed*; a shrine: *dormant*, *glowing*). The first is the default. *+ Add state*, *Make default*, the arrows and ✖ organise them; renaming a state updates placed props and triggers. |
@@ -391,6 +393,8 @@ translated like dialogs; empty for sounds that need none (footsteps, menu blips)
 music, the game's built-in sounds (the *Sound* page) and scripts. See
 [Art and sound › Sounds and music](10-art-and-sound.md#sounds-and-music).
 
+![The village music's waveform: the loop from 6.4 s to the end lighter, its ends to drag](../images/editor-sound.webp)
+
 ## Fonts
 
 Fonts the game can draw its texts with (TTF or OTF, copied into `fonts/` by *Browse…*). Without
@@ -504,6 +508,8 @@ without credits text.
 The quest editor describes a whole quest in one place: who gives it and when, what the giver says,
 each step, and the rewards. The game plays it by itself: the giver needs no triggers.
 
+![Pest Control's tab: who gives it and where Tilda stands, how it starts, the rewards, and each step with where its giant rats are](../images/editor-quest.webp)
+
 **The quest in words.** At the top of a quest's tab the quest is told from what the project
 holds, with a summary line ("Given by Elder Rowan · after The Strange Lights · 3 steps · 25 x
 Coin, 300 XP"):
@@ -603,6 +609,8 @@ cube of a *Self* spell stands in front of the caster; cones and lines start at t
 aim. A click on a tile aims there (a cone or a line turns toward it, a sphere moves onto it; one too
 far for the range is said in red), **Straight ahead** aims it as at first: ahead, as far as the
 range reaches but just past the area, so a Fireball at 150 ft is drawn near enough to see.
+
+![Fireball's tab: its 20 ft sphere on the isometric grid, aimed straight ahead of the caster](../images/editor-spell.webp)
 
 Spells, recipes
 and achievements belong to the game systems they drive: [Spellcasting](09-gameplay.md#spellcasting),

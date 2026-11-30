@@ -1,0 +1,8 @@
+#head headc.txt
+# (cropped: 760 x 508 at 322, 75)
+tab prefs
+wait 2
+prefs
+hover 1000 880
+shot $S/out/prefs.png
+quit

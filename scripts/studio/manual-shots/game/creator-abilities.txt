@@ -1,0 +1,20 @@
+# The creator's ability scores: the standard array placed for a wizard (cropped: 880 x 620 at 200, 50)
+wait 3
+press e
+wait 2
+press enter
+wait 1
+press right
+press right
+press right
+press right
+press right
+press right
+press right
+wait 0.5
+shot $S/out/p1.png
+press enter
+wait 1
+hover 1270 710
+shot $S/out/game-creator-abilities.png
+quit

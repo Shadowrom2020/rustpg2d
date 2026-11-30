@@ -1,0 +1,41 @@
+# The creator's spells step: a wizard's cantrips and spellbook (cropped: 880 x 620 at 200, 50)
+wait 3
+press e
+wait 2
+press enter
+wait 1
+press right
+press right
+press right
+press right
+press right
+press right
+press right
+wait 0.5
+press enter
+wait 1
+press enter
+wait 1
+press enter
+wait 1
+press enter
+press down
+press enter
+press down
+press down
+press down
+press down
+press down
+press enter
+press down
+press down
+press down
+press enter
+press down
+press enter
+press down
+press enter
+wait 1
+hover 1270 710
+shot $S/out/game-creator-spells.png
+quit

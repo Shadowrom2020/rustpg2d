@@ -1,0 +1,5 @@
+# The title screen: the map behind it, the menu
+wait 5
+status
+shot $S/out/game-title.png
+quit

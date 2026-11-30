@@ -4153,6 +4153,33 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   - The gates of the three merged branches: build, clippy and every test passed (855 tests in
     the engine fixes' run), `scripts/ci/smoke.sh` 13 of 13.
 
+  **2026-11-30 (Documentation: the pictures):** every picture in `Documentation/images` was looked
+  at; all 40 are used (README, manual), none was removed. The 18 editor pictures of 2026-11-28
+  stayed. **Taken again in the isometric view** (they showed the top-down game of before 0.35),
+  under their names: the banner and the 21 game pictures (title, dialog, the creator's class,
+  ability scores, spells and store, character window, sheet, short rest, spellbook, level-up,
+  conditions, fishing, a fight, class actions, a spell's area, the map screen, night, the shop
+  twice, crafting). They are scripted like the editor's: `scripts/studio/manual-shots/game.sh
+  SCRATCH NAME…` runs the game binary with the autoplay script `game/NAME.txt` on a copy of the
+  example with fixed frames and seeded dice; most start from a save made in play by the
+  `game/make-*.txt` scripts (a fighter, a cleric, a wizard, a barbarian, a rogue, through the
+  creator and the console: `fighter.ron`…) with `#set` lines that move it (map, place, hour, hit
+  points). The banner is the market square without the HUD with the title panel over it (as
+  before: drawn by a script with the monogram font, 1280 x 400). **New** (the tools the manual
+  describes without a picture): `editor-home` (*The home screen*), `editor-library` (*Taking
+  assets into a project*, the starter library installed as a pack: `library_install.txt`),
+  `editor-play` (*Play-testing*: the game with a test setup and the State panel),
+  `editor-prefs` (*Preferences*), `editor-prop` (*Props*: a building in the workshop),
+  `editor-model` (06, the model workshop: the wolf on the four-legs rig), `editor-sound`
+  (*Sounds*: a loop on the waveform), `editor-spell` (*Spells*: Fireball's area) and `editor-quest`
+  (*Quests*); `run.sh` takes `LIB=`, `HOMEDIR=` and `PROJECT=` for the pictures that show
+  folders (`home.txt` says how). The events graph, visual scripts, timeline, World view,
+  Publishing, Help, item, character and pixel editor pictures were there. Found while taking
+  them: the Library tab and the home screen's *Worked on lately* show full paths (the home
+  screen's *Kept in* writes `~`), and a game window's `shot` keeps the frame's alpha (the shop and
+  crafting windows' shots are see-through where the dimmed backdrop is: flattened when
+  converted).
+
   **Still open (2026-11-29):** the test
   `findsetting::ui_tests::a_setting_is_found_from_any_page_and_its_field_marked` failed once in a
   full parallel run and passed alone and in two more full runs (probably global state shared

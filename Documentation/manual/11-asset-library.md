@@ -80,6 +80,8 @@ starter library file is `starter/starter-library.r2dpack` beside it (0.35's
 
 ## Taking assets into a project
 
+![The Library tab: the starter library's props with their pictures, one ticked, the Bell Tower looked at closely](../images/editor-library.webp)
+
 The **Library tab** (*Asset library* under *Game* in the Project browser) shows what the library
 holds with a **picture** of each (an item's icon, a prop's picture, a character standing, a ground
 material, a structure; only what is on screen is drawn), by kind with how many of each (*All*,

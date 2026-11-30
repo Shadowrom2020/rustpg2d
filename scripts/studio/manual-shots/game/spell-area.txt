@@ -1,0 +1,16 @@
+# A Fireball aimed in a fight: its 20 ft sphere on the grid, the slot, the DEX DC
+#args --no-title
+#save wizard.ron
+#set current_map "forest"
+#set player_pos (1328.0, 912.0)
+#set hour 10.25
+seed 3
+wait 1
+press f9
+wait 2
+waitturn 10
+turn aim fireball slot 3 38 32
+wait 1.5
+status
+shot $S/out/game-spell-area.png
+quit

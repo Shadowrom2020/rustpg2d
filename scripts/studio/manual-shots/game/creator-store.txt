@@ -1,0 +1,15 @@
+# The creator's starter store: a fighter's starting equipment already in the cart (cropped: 880 x 620 at 200, 50)
+wait 3
+press e
+wait 2
+press enter
+wait 1
+press enter
+wait 1
+press enter
+wait 1
+press enter
+wait 1
+hover 1270 710
+shot $S/out/game-creator-store.png
+quit

@@ -1,0 +1,11 @@
+# The fisher on the jetty with his rod and line, the hero with sword and shield on the shore
+#args --no-title
+#save fighter.ron
+#set player_pos (2064.0, 1552.0)
+#set hour 6.4
+wait 1
+press f9
+wait 5
+status
+shot $S/out/game-fishing.png
+quit

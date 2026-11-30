@@ -1,0 +1,217 @@
+(
+    version: 2,
+    flags: [
+        "calendar_on",
+    ],
+    vars: {},
+    inventory: (
+        slots: [
+            Some((
+                item: "bolts",
+                count: 20,
+            )),
+            Some((
+                item: "lantern",
+                count: 1,
+            )),
+            Some((
+                item: "crossbow",
+                count: 1,
+            )),
+            Some((
+                item: "dungeoneers-pack",
+                count: 1,
+            )),
+            Some((
+                item: "potion",
+                count: 3,
+            )),
+            Some((
+                item: "apple",
+                count: 4,
+            )),
+            Some((
+                item: "bread",
+                count: 2,
+            )),
+            Some((
+                item: "torch",
+                count: 1,
+            )),
+            Some((
+                item: "antidote",
+                count: 2,
+            )),
+            Some((
+                item: "fishing_rod",
+                count: 1,
+            )),
+            Some((
+                item: "bandage",
+                count: 3,
+            )),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ],
+    ),
+    entities: {
+        "village": {
+            121: (
+                active: true,
+                frame: 0,
+                x: 373.33313,
+                y: 991.0,
+                facing: Left,
+                count: None,
+                unlocked: false,
+                state: None,
+                patrol: Some((
+                    index: 1,
+                    back: false,
+                    stopped: false,
+                    route: None,
+                )),
+            ),
+        },
+    },
+    fired: [
+        "village/map/0",
+        "village/map/1",
+    ],
+    current_map: "village",
+    player_pos: (176.0, 991.0),
+    player_facing: Right,
+    player_hp: Some(28),
+    equipment: (
+        clothing: Some((
+            item: "tunic_blue",
+            count: 1,
+        )),
+        head: None,
+        body: Some((
+            item: "chainmail",
+            count: 1,
+        )),
+        weapon: Some((
+            item: "iron_sword",
+            count: 1,
+        )),
+        offhand: Some((
+            item: "wooden_shield",
+            count: 1,
+        )),
+    ),
+    saved_at: 1796015239,
+    play_time: 33.083397913724184,
+    hour: 8.550876,
+    day: 0,
+    spawner_kills: {},
+    containers: {},
+    shops: {},
+    quests: {},
+    player_name: "Alex",
+    player_sex: Male,
+    player_race: "human",
+    player_background: "acolyte",
+    languages: [
+        "common",
+        "dwarvish",
+        "elvish",
+        "giant",
+    ],
+    choices: {
+        "background-languages": [
+            "elvish",
+            "giant",
+        ],
+        "human-language-choice": [
+            "dwarvish",
+        ],
+    },
+    dropped: {},
+    next_drop: 0,
+    next_furniture: 0,
+    abilities: (16, 14, 15, 9, 13, 11),
+    proficiencies: [
+        "acrobatics",
+        "all-armor",
+        "animal-handling",
+        "athletics",
+        "insight",
+        "martial-weapons",
+        "perception",
+        "persuasion",
+        "religion",
+        "save:con",
+        "save:str",
+        "shields",
+        "simple-weapons",
+        "thieves-tools",
+    ],
+    spells: [],
+    player_appearance: Some((
+        model: "hero",
+    )),
+    dressed: true,
+    xp: 900,
+    level: 3,
+    hp_rolls: [
+        6,
+        6,
+    ],
+    class: Some((
+        class: "fighter",
+        subclass: "champion",
+        picks: {
+            "fighter-fighting-style": [
+                "fighter-fighting-style-archery",
+            ],
+        },
+    )),
+    last_dawn: Some(0),
+    survival: (
+        food: 0.0,
+        water: 0.0,
+        unfed: 0.0,
+        day: Some(0),
+        march: 0.0,
+        march_saves: 0,
+        fed_before: false,
+    ),
+    money: 2750,
+    dialog_log: [
+        (
+            speaker: "Guard",
+            text: "Halt, traveller! ... Alex? Thank the stars, you came!",
+        ),
+        (
+            speaker: "Alex",
+            text: "I came as fast as I could. What is going on?",
+        ),
+        (
+            speaker: "Guard",
+            text: "Something is not right in Whisperwood, east of town. Strange lights flicker between the trees at night, and the giant rats grow bolder every day.",
+        ),
+        (
+            speaker: "Guard",
+            text: "Please, talk to Elder Rowan at once - he is waiting by the well in the middle of town.",
+        ),
+        (
+            text: "Welcome to the R(ust)PG2D demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
+        ),
+    ],
+    texts: {
+        "calendar_text": "Moonday, Spring 1",
+    },
+)

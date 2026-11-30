@@ -1,0 +1,16 @@
+# The short rest's window: spending hit dice (R on the character sheet)
+#args --no-title
+#save cleric.ron
+#set player_pos (1104.0, 816.0)
+#set hour 10.25
+#set player_hp Some(31)
+wait 1
+press f9
+wait 2
+press k
+wait 1
+press r
+wait 2
+status
+shot $S/out/game-rest.png
+quit

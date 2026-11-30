@@ -1,0 +1,16 @@
+# Prone and poisoned: the hero lies on the ground, the conditions' badges under the health bar
+#args --no-title --dev
+# (--dev: the conditions come from the developer console, which stays closed)
+#save fighter.ron
+#set player_pos (1104.0, 816.0)
+#set hour 10.25
+#set player_hp Some(19)
+wait 1
+press f9
+wait 5
+console apply_condition("player", "poisoned", 60)
+console apply_condition("player", "prone", 0)
+wait 2
+status
+shot $S/out/game-conditions.png
+quit

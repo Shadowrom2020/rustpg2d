@@ -50,6 +50,21 @@ pub const DRAW_INDICES: usize = 98_304;
 /// New poses rendered per frame at most (the rest wait a frame, drawn from a nearby pose).
 pub const RENDERS_PER_FRAME: u32 = 24;
 
+/// An item lying on the ground is drawn this much larger than in the hand (seen and clicked
+/// more easily among the things around it), and its longest side at least [`LYING_MIN`] world
+/// pixels (a ring, a coin, a key are told apart).
+pub const LYING_SCALE: f32 = 1.25;
+pub const LYING_MIN: f32 = 10.0;
+/// Model ids of items lying on the ground start with this: `@lying:<item id>`, a still model made
+/// from the item's own 3D model when it is first drawn ([`lying_id`]).
+const LYING: &str = "@lying:";
+
+/// The model id an item with a 3D model is drawn as while it lies on the ground: give it to
+/// [`Models::pose`] as a look's model.
+pub fn lying_id(item: &str) -> String {
+    format!("{LYING}{item}")
+}
+
 /// What a character holds: the weapon (or the tool it uses), its left-hand item, a carried prop.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Gear {
@@ -494,6 +509,8 @@ pub struct Models {
     loaded: HashMap<String, Loaded>,
     /// Held items' models by file.
     items: HashMap<String, ItemMesh>,
+    /// Items lying on the ground as still models ([`lying_id`]), made when first drawn.
+    lying: RefCell<HashMap<String, Loaded>>,
     cache: RefCell<Cache>,
     pub errors: Vec<String>,
     /// Models that loaded but won't draw whole (more vertices than one draw takes).
@@ -660,24 +677,66 @@ impl Models {
         }
     }
 
-    /// Forgets every rendered pose (an item model's marks changed).
+    /// Forgets every rendered pose (an item model's marks changed), and the items lying on the
+    /// ground made from them.
     pub fn clear_poses(&self) {
         self.cache.borrow_mut().poses.clear();
+        self.lying.borrow_mut().clear();
     }
 
-    /// An inventory icon of an item's model (`size` pixels square): the model alone, its handle
-    /// pointing up-right like the drawn icons, cel shaded and outlined. Needs a window (GPU).
+    /// Makes the still model of an item lying on the ground (`id` = [`lying_id`]) when it isn't
+    /// made yet: the item's own model turned as [`crate::model::lying_rotation`] says, as large as
+    /// in the hand times [`LYING_SCALE`] (at least [`LYING_MIN`] long), standing on the ground with
+    /// its middle at the origin.
+    /// Nothing for other ids, items without a 3D model or one that didn't load.
+    fn ensure_lying(&self, db: &Database, id: &str) {
+        let Some(item) = id.strip_prefix(LYING) else { return };
+        if self.lying.borrow().contains_key(id) {
+            return;
+        }
+        let Some((spec, mesh)) = db.item(item).and_then(|d| d.model.as_ref()).and_then(|m| self.items.get(&m.file).map(|mesh| (m, mesh))) else { return };
+        let pts: Vec<Vec3> = mesh.points.iter().map(|p| p.0).collect();
+        // Along the screen, a little down to the right; standing, its front to the viewer
+        // (directions before the view's turn, which `render` adds).
+        let tilt = 20f32.to_radians();
+        let unturn = Quat::from_rotation_y(-ISO_TURN);
+        let along = unturn * vec3(tilt.cos(), 0.0, tilt.sin());
+        let toward = unturn * Vec3::Z;
+        let rot = crate::model::lying_rotation(Vec3::from(spec.axis), item_front(spec, mesh), spec.hold, &pts, along, toward);
+        // Model units = world pixels.
+        let k = (spec.size * LYING_SCALE).max(LYING_MIN) / mesh.len;
+        let placed: Vec<(Vec3, Vec3)> = mesh.points.iter().map(|(p, n)| (rot * (*p * k), rot * *n)).collect();
+        let (lo, hi) = placed.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
+        let shift = vec3(-(lo.x + hi.x) / 2.0, -lo.y, -(lo.z + hi.z) / 2.0);
+        let vertices = placed.iter().zip(&mesh.uvs).map(|((p, n), uv)| crate::model::SkinVertex { pos: *p + shift, normal: *n, uv: *uv, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0] }).collect();
+        // (At least 4 pixels high: a frame's smallest; the drawing grows the frame to fit.)
+        let height = (hi.y - lo.y).max(4.0);
+        let def = ModelDef { name: item.to_string(), height, stand: height, ..ModelDef::new(id, "") };
+        let l = loaded(&def, &Database::default(), Model::still(vertices, mesh.indices.clone(), mesh.image.clone()), None);
+        self.lying.borrow_mut().insert(id.to_string(), l);
+    }
+
+    /// Whether item `item` is drawn from its 3D model while it lies on the ground (it has one,
+    /// and it loaded).
+    pub fn lies_in_3d(&self, db: &Database, item: &str) -> bool {
+        db.item(item).and_then(|d| d.model.as_ref()).is_some_and(|m| self.items.contains_key(&m.file))
+    }
+
+    /// Where item `item` lying on the ground turned to `facing` covers it (world pixels from the
+    /// point it lies on: x east, y south) and how high it is; None when it isn't drawn in 3D.
+    pub fn lying_size(&self, db: &Database, item: &str, facing: Facing) -> Option<(Rect, f32)> {
+        let id = lying_id(item);
+        self.ensure_lying(db, &id);
+        let height = self.lying.borrow().get(&id)?.height;
+        Some((self.ground_rect(&id, facing)?, height))
+    }
+
+    /// An inventory icon of an item's model (`size` pixels square): the model alone, turned as
+    /// [`icon_rotation`] says (a weapon's handle pointing up-right like the drawn icons, a coin's
+    /// face, a potion standing), cel shaded and outlined. Needs a window (GPU).
     pub fn render_item_icon(&self, spec: &crate::defs::ItemModel, size: u32) -> Option<Image> {
         let mesh = self.items.get(&spec.file)?;
-        // Weapons and tools point up-right like the drawn icons, their face to the viewer;
-        // lanterns hang, shields show their face.
-        let diag = vec3(1.0, 1.0, 0.0).normalize();
-        let (to_axis, to_front) = match spec.hold {
-            HoldStyle::Grip | HoldStyle::Upright => (diag, vec3(-1.0, 1.0, 0.0).normalize()),
-            HoldStyle::Hang => (-Vec3::Y, Vec3::Z),
-            HoldStyle::Strap | HoldStyle::Back => (Vec3::Y, Vec3::Z),
-        };
-        let rot = hold_rotation(Vec3::from(spec.axis), item_front(spec, mesh), to_axis, to_front);
+        let rot = icon_rotation(spec, mesh);
         let pts: Vec<(Vec3, Vec3)> = mesh.points.iter().map(|(p, n)| (rot * (*p - Vec3::from(spec.grip)), rot * *n)).collect();
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
         let center = (lo + hi) / 2.0;
@@ -766,7 +825,8 @@ impl Models {
     /// Where still model `id` stands on the ground, turned to `facing`: world pixels from its
     /// origin (x east, y south); None for figures and models in the air (a torch on a wall).
     pub fn ground_rect(&self, id: &str, facing: Facing) -> Option<Rect> {
-        let l = self.loaded.get(id)?;
+        let lying = self.lying.borrow();
+        let l = self.loaded.get(id).or_else(|| lying.get(id))?;
         let g = l.ground?;
         let k = l.def.height / l.height.max(1e-3);
         let yaw = facing_yaw(facing);
@@ -940,7 +1000,10 @@ impl Models {
 
     /// [`Self::pose`], within the frame's render budget or (`budget` false) rendering now.
     fn pose_with(&self, db: &Database, req: &PoseReq, budget: bool) -> Option<Cell> {
-        let l = self.loaded.get(&req.look.model)?;
+        // (An item lying on the ground: its still model, made when first asked for.)
+        self.ensure_lying(db, &req.look.model);
+        let lying = self.lying.borrow();
+        let l = self.loaded.get(&req.look.model).or_else(|| lying.get(&req.look.model))?;
         // Busts use the rest pose: the head straight, facing the front.
         let (clip_name, frame, time) = if req.bust { (None, 0, 0.0) } else { clip_frame(l, req) };
         let anim = if req.bust { "@bust" } else { req.anim };
@@ -1994,6 +2057,40 @@ fn placed_item(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, to_
     (Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) }, place(far))
 }
 
+/// How an item's model is turned in its inventory icon (the camera looks along -Z, y up), by how
+/// it lies on the ground ([`crate::model::how_it_lies`]): a long thing (a sword, a staff) points
+/// up-right like the drawn icons, its wide side to the viewer (a long thing hung from the hand
+/// hangs, one strapped on or worn on the back shows its front); a flat thing (a coin, a ring, a
+/// book, a folded tunic) shows its face, tipped back a little; anything else (a potion, boots, a
+/// bag) stands, turned a little and seen from a little above, like the props on the map.
+fn icon_rotation(spec: &crate::defs::ItemModel, mesh: &ItemMesh) -> Quat {
+    use crate::model::Lies;
+    let pts: Vec<Vec3> = mesh.points.iter().map(|p| p.0).collect();
+    let (lies, a, f) = crate::model::how_it_lies(Vec3::from(spec.axis), item_front(spec, mesh), spec.hold, &pts);
+    let from_above = |q: Quat, turn: f32, tip: f32| Quat::from_rotation_x(tip.to_radians()) * Quat::from_rotation_y(turn.to_radians()) * q;
+    match lies {
+        Lies::Long(_) => {
+            let diag = vec3(1.0, 1.0, 0.0).normalize();
+            let (to_axis, to_front) = match spec.hold {
+                HoldStyle::Grip | HoldStyle::Upright => (diag, vec3(-1.0, 1.0, 0.0).normalize()),
+                HoldStyle::Hang => (-Vec3::Y, Vec3::Z),
+                HoldStyle::Strap | HoldStyle::Back => (Vec3::Y, Vec3::Z),
+            };
+            hold_rotation(a, f, to_axis, to_front)
+        }
+        Lies::Flat(up) if up == a => from_above(hold_rotation(a, f, Vec3::Z, -Vec3::Y), 20.0, -35.0),
+        // (A long flat thing, a fish or a knife, lies diagonally like a long one.)
+        Lies::Flat(up) => {
+            let handle = if spec.hold == HoldStyle::Hang { -a } else { a };
+            let side = up.cross(a);
+            let range = |d: Vec3| pts.iter().map(|p| p.dot(d)).fold(f32::MIN, f32::max) - pts.iter().map(|p| p.dot(d)).fold(f32::MAX, f32::min);
+            let to = if range(a) > 1.4 * range(side) { vec3(1.0, 1.0, 0.0).normalize() } else { Vec3::Y };
+            from_above(hold_rotation(up, handle, Vec3::Z, to), 20.0, -35.0)
+        }
+        Lies::Stands => from_above(hold_rotation(a, f, if spec.hold == HoldStyle::Hang { -Vec3::Y } else { Vec3::Y }, Vec3::Z), 30.0, 15.0),
+    }
+}
+
 /// An item model's front: its own, else the wider side across its handle.
 fn item_front(spec: &crate::defs::ItemModel, mesh: &ItemMesh) -> Vec3 {
     if spec.front != [0.0; 3] {
@@ -2012,6 +2109,34 @@ mod tests {
         let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
         let def = ModelDef { clips: vec![ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None }], ..ModelDef::new("m", "models/m.glb") };
         read_one(&def, &Database::default(), &|_| Ok(glb.clone())).unwrap()
+    }
+
+    /// Items lying on the ground, made from the example's kit models (no graphics device needed
+    /// to make them): a sword long and low, a potion standing, a coin pile at least
+    /// `LYING_MIN` across; an item without a loaded model isn't drawn in 3D.
+    #[test]
+    fn items_on_the_ground_are_still_models_lying_as_their_shape_says() {
+        use crate::defs::{ItemDef, ItemModel};
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../example_project/");
+        let item = |id: &str, file: &str, size: f32, grip: [f32; 3], axis: [f32; 3], front: [f32; 3]| ItemDef {
+            model: Some(ItemModel { file: file.into(), grip, axis, size, front, hold: HoldStyle::Grip }),
+            ..ItemDef::fresh(id)
+        };
+        let mut db = Database::default();
+        db.items.push(item("sword", "models/sword.glb", 24.0, [0.0, 6.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]));
+        db.items.push(item("potion", "models/item_potion_healing.glb", 6.5, [0.0, 6.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]));
+        db.items.push(item("coin", "models/item_coins_gold.glb", 5.0, [3.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]));
+        db.items.push(item("lost", "models/nowhere.glb", 5.0, [0.0; 3], [0.0, 1.0, 0.0], [0.0; 3]));
+        db.reindex();
+        let m = Models::load(&db, &|p| std::fs::read(format!("{root}{p}")));
+        let [sword, potion, coin] = ["sword", "potion", "coin"].map(|id| m.lying_size(&db, id, Facing::Down).expect(id));
+        // Long and low (a quarter longer than in the hand: about 30 px).
+        assert!(sword.0.w.max(sword.0.h) > 24.0 && sword.1 <= 4.0, "{sword:?}");
+        // Standing: taller than it is wide.
+        assert!(potion.1 > potion.0.w.max(potion.0.h) * 0.8 && potion.1 >= 8.0, "{potion:?}");
+        // Small things are at least LYING_MIN across, and low.
+        assert!(coin.0.w.max(coin.0.h) >= LYING_MIN * 0.7 && coin.1 <= 4.0, "{coin:?}");
+        assert!(!m.lies_in_3d(&db, "lost") && m.lying_size(&db, "lost", Facing::Down).is_none());
     }
 
     #[test]

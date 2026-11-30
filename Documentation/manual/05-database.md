@@ -151,7 +151,7 @@ pixel by pixel ([Art and sound › The pixel editor](10-art-and-sound.md#the-pix
 | **Magic** | **Teaches spell**: a spell scroll (consumed) or book: a wizard copies the spell, another caster whose class lists it casts it once from a scroll, nobody else can use it |
 | **Furniture** | **Places prop**: using the item in one of the player's homes puts this prop on the free tile in front; picking the prop up gives the item back ([Homes and furniture](09-gameplay.md#homes-and-furniture)) |
 | **Light** | Glows while equipped or while lying on the ground (lanterns, torches) |
-| **3D model** | Weapons, left-hand items, tools and backpacks: the model 3D model characters hold or wear (below) |
+| **3D model** | What the item looks like in the world: lying on the ground (every item, since 0.36.1) and held or worn by characters (weapons, left-hand items, tools, backpacks; below) |
 | **Animations** | Weapons and left-hand items: the animations characters play attacking, standing, walking and blocking with it (`attack_2h`, `idle_bow`, `block_shield`…); empty = estimated from its kind, shown beside the field with how many models have each ([Characters › Weapon animations](06-characters.md#weapon-animations)). *Estimate animations* empties them again |
 | **On use** | Triggers that run when the player uses the item: heal, give something, run a script ([Events](07-events.md)) |
 
@@ -188,7 +188,22 @@ Worn items count in play and show only in a model's art. **Held items are drawn 
 of characters: the weapon in the right hand, shields and lights in the left, bows in the left,
 two-handed weapons in both, a tool in the right hand while it is used. An item is shown in the hand
 as its **3D model** (below); an item without one is held but not shown (since 0.36: pictures in
-the hand are gone, so every held thing looks the same).
+the hand are gone, so every held thing looks the same). Only what is in a hand or on the back is
+shown: a ring, an amulet or a potion with a model is not held.
+
+**Lying on the ground** (dropped, placed on a map, a defeated foe's loot) an item with a 3D model is
+drawn from it like the props around it (since 0.36.1): sorted with characters and props, lit, with
+its shadow, a quarter larger than in the hand and at least 10 world pixels long (a ring or a coin
+can be seen and pointed at). How it lies follows from how it is held: a long thing (a sword, a
+staff, a key) lies along the ground on its widest side, a flat one (a shield, a book, a coin, a
+folded tunic) on its face, the rest stands (a potion, an apple, a lantern, boots); placed on a map
+it turns with its *Facing*. An item without a model shows its icon, bobbing a little, as before.
+Every item of the starter library has a model (the figure kit's, built by family: [Characters ›
+The figure kit](06-characters.md#how-characters-look)), and since 0.36.1 an icon of its own: the
+icons the SRD's gear used to share (a bedroll, a waterskin and a crowbar were one picture) are
+rendered from the models onto sheets by family (`icons_potions`, `icons_jewellery`, `icons_books`,
+`icons_food`, `icons_armour`, `icons_weapons`, `icons_magic`, `icons_gear`, `icons_world`); a +1
+dagger shares the dagger's. Icons drawn by hand that only one thing had stay.
 
 **On the figure › Shown as** (clothing, armour, boots, gloves, cloaks and headgear, when the
 project has pieces) names the
@@ -211,7 +226,7 @@ walking or attacking with the item's animations) and correct it:
 | **Turn the handle** | The handle runs along the model's next main direction (its length, width, thickness, both ways): press until it lies in the hand. |
 | **Turn the front** | A quarter turn about the handle: the edge, the head or the shield's face points another way. |
 | **Other end** | The other end is the handle. |
-| **Render its icon** | Draws the model into a 32 x 32 inventory icon (on the `icons_3d` sheet) and makes it the item's icon: weapons and tools point up-right with their face to the viewer, shields and lanterns show their front. |
+| **Render its icon** | Draws the model into a 32 x 32 inventory icon (on the `icons_3d` sheet) and makes it the item's icon, turned as the item lies on the ground (since 0.36.1): long things (weapons, tools, staffs) point up-right with their face to the viewer, flat ones (a coin, a ring, a book, folded clothes) show their face tipped back a little (a long flat one, a fish or a knife, diagonally), everything else stands, turned a little and seen from a little above (a potion, boots, a bag, a horse); a lantern hangs. Many items at once: the command `assets.render_icons SHEET ITEM…` renders their icons onto a sheet of their own (`sprites/SHEET.png`, 16 a row, at most 1024), items with the same model sharing a picture. |
 
 The form's *3D model* fields hold the values behind the buttons in the model's own coordinates: the
 hold point, the direction from it toward the far end, and the front (`0 0 0`: the wider side

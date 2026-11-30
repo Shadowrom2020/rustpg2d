@@ -116,6 +116,7 @@ const NOT_RUN: &[(&str, &str)] = &[
     ("packs.get", "downloads from a source and changes the asset library, not the project"),
     ("agent.start", "opens a port: the agent server"),
     ("assets.render_prop", "renders 3D models: needs a graphics device, which this test hasn't (the window's prop workshop is checked by hand)"),
+    ("assets.render_icons", "renders 3D models: needs a graphics device, which this test hasn't (the studio's GPU test items_icons_are_rendered_onto_a_sheet_of_their_own)"),
 ];
 
 /// A scratch copy of the example project (without save games).

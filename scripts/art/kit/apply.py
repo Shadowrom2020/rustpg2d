@@ -8,8 +8,13 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
   (`wear`), by the kit's table and, for items without a style, by their slot and name;
 - the library's monsters and animals get the kit's models (`MONSTERS` and `MONSTER_CAST` in kit.py);
 - the small races and the tiefling are pointed at their bodies, and what the kit retired is removed;
+- every item of `items.py` the project has gets its model (the file, its size, how it is held:
+  the families of `gear.py`; a furniture item its prop's 3D model, smaller);
 - with `--used-creatures`, the creature models no character of the project uses are removed
-  again (a game carries the creatures it shows; the asset library keeps them all);
+  again, with `--used-items` the item models no item uses (a game carries what it shows; the
+  asset library keeps them all);
+- with `--gear-only`, the editor builds only the gear (seconds; the figures and creatures stay
+  as they are);
 - with `--library`, the models are also sent to the editor's asset library."""
 import json
 import os
@@ -19,7 +24,10 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import gear  # noqa: E402
+import items  # noqa: E402
 import kit  # noqa: E402
+from kitlib import read_glb  # noqa: E402
 
 
 class Editor:
@@ -77,6 +85,59 @@ def wear_of(entry):
     return ident, {"Light": "leather_armor", "Medium": "chain_mail", "Heavy": "plate_armor"}.get(cat.group(1) if cat else "", None)
 
 
+def model_spec(name):
+    """The model an item gets from a file of the kit's gear: its hold data, its size (half its
+    longest side in voxels: world pixels) and hold style."""
+    mesh, hold = gear.build(name)
+    lo, hi = mesh.bounds()
+    size = round(float(max(hi - lo)) / 2, 2)
+    return dict(file=f"models/{name}.glb", grip=hold["grip"], axis=hold["axis"], front=hold["front"], size=size, hold=gear.HOLD.get(name, "Grip"))
+
+
+def prop_spec(root, prop):
+    """The model a furniture item gets: its prop's 3D model at about two thirds of its size,
+    standing up, held at its middle (None: the prop has no 3D model)."""
+    props = open(f"{root}/defs/props.ron").read()
+    m = re.search(r'\(\n        id: "%s",(.*?)\n    \),' % re.escape(prop), props, re.S)
+    model = m and re.search(r'(?m)^        model: "([^"]+)"', m.group(1))
+    if not model:
+        return None
+    models = open(f"{root}/defs/models.ron").read()
+    d = re.search(r'\(\n        id: "%s",(.*?)\n    \),' % re.escape(model.group(1)), models, re.S)
+    if not d:
+        return None
+    file = re.search(r'file: "([^"]+)"', d.group(1)).group(1)
+    height = float(re.search(r'height: ([\d.]+)', d.group(1)).group(1))
+    j, _ = read_glb(f"{root}/{file}")
+    prims = [p for mm in j["meshes"] for p in mm["primitives"]]
+    lo = [min(j["accessors"][p["attributes"]["POSITION"]]["min"][k] for p in prims) for k in range(3)]
+    hi = [max(j["accessors"][p["attributes"]["POSITION"]]["max"][k] for p in prims) for k in range(3)]
+    ext = [h - l for h, l in zip(hi, lo)]
+    size = round(height * max(ext) / max(ext[1], 1e-6) * 0.65, 1)
+    grip = [round((lo[0] + hi[0]) / 2, 4), round(lo[1], 4), round((lo[2] + hi[2]) / 2, 4)]
+    return dict(file=file, grip=grip, axis=[0.0, 1.0, 0.0], front=[0.0, 0.0, 1.0], size=size, hold="Grip")
+
+
+def give_items(ed, root):
+    """Every item of items.py the project has gets its model, unless it has that one already."""
+    text = open(f"{root}/defs/items.ron").read()
+    n = 0
+    for entry in re.split(r"(?m)^(?=    \(\n        id: )", text)[1:]:
+        ident = re.search(r'id: "([^"]+)"', entry).group(1)
+        want = items.ITEMS.get(ident)
+        if not want:
+            continue
+        spec = prop_spec(root, want[5:]) if want.startswith("prop:") else model_spec(want)
+        if not spec:
+            continue
+        has = re.search(r'model: Some\(\(\s*file: "([^"]*)",(.*?)\n        \)\),', entry, re.S)
+        if has and has.group(1) == spec["file"] and f"size: {spec['size']}" in has.group(2) and (spec["hold"] == "Grip" or f"hold: {spec['hold']}" in has.group(2)):
+            continue
+        ed.call("upsert_def", kind="items", merge=True, **{"def": {"id": ident, "model": spec}})
+        n += 1
+    print(f"{n} items got their model")
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
@@ -84,8 +145,8 @@ def main():
     ed = Editor(args[0])
     info = ed.call("project_info")
     root = re.search(r" at (.+?) \(engine build", info)
-    # The editor builds the kit itself and takes everything in one go.
-    print(ed.call("kit_build").splitlines()[0][:240])
+    # The editor builds the kit itself and takes everything in one go (or only the gear).
+    print((ed.call("kit_build", ids=list(gear.GEAR)) if "--gear-only" in sys.argv else ed.call("kit_build")).splitlines()[0][:240])
     defs = [dict(id=m[0]) for m in kit.everything()[0]]
     if root and os.path.exists(f"{root.group(1).strip()}/defs/items.ron"):
         text = open(f"{root.group(1).strip()}/defs/items.ron").read()
@@ -101,6 +162,8 @@ def main():
         print(f"{n} items show a style when worn")
     else:
         print("the project's folder wasn't found in project_info: items left as they are")
+    if root:
+        give_items(ed, root.group(1).strip())
     # What the kit replaced without a figure of the same id.
     # (Asked one by one: list_defs comes in pages.)
     for kind in ("characters", "models"):
@@ -109,8 +172,11 @@ def main():
                 json.loads(ed.call("get_def", kind=kind, id=ident))
             except (ValueError, SystemExit):
                 continue
-            ed.call("delete_def", kind=kind, id=ident, force=True)
-            print(f"removed {kind[:-1]} {ident}")
+            try:
+                ed.call("delete_def", kind=kind, id=ident, force=True)
+                print(f"removed {kind[:-1]} {ident}")
+            except SystemExit as e:
+                print(f"left {kind[:-1]} {ident}: {e}")
     # The library's monsters and animals get their models (those the project has).
     chars = f"{root.group(1).strip()}/defs/characters.ron" if root else ""
     if os.path.exists(chars):
@@ -129,7 +195,11 @@ def main():
         used = set(re.findall(r'model: "([^"]*)"', open(chars).read()))
         gone = [m for m in kit.CREATURE_MODELS if m not in used]
         for m in gone:
-            ed.call("delete_def", kind="models", id=m, force=True)
+            # (Gone already when applied before.)
+            try:
+                ed.call("delete_def", kind="models", id=m, force=True)
+            except SystemExit:
+                pass
         keep = {kit.CREATURE_MODELS[m]["file"] for m in kit.CREATURE_MODELS if m in used}
         files = {c["file"] for c in kit.CREATURE_MODELS.values()} - keep
         for f in files:
@@ -137,6 +207,14 @@ def main():
             if os.path.exists(path):
                 os.remove(path)
         print(f"removed {len(gone)} creature models no character uses ({len(files)} files)")
+    # A game carries the item models it shows: with --used-items, those no item uses go.
+    if "--used-items" in sys.argv and root:
+        text = open(f"{root.group(1).strip()}/defs/items.ron").read()
+        used = set(re.findall(r'file: "models/([^"]*)\.glb"', text))
+        gone = [f for f in gear.GEAR if f not in used and os.path.exists(f"{root.group(1).strip()}/models/{f}.glb")]
+        for f in gone:
+            os.remove(f"{root.group(1).strip()}/models/{f}.glb")
+        print(f"removed {len(gone)} item model files no item uses")
     races = ed.call("list_defs", kind="races")
     for race, (m, f) in kit.RACE_BODIES.items():
         if re.search(rf"(?m)^\W*{race}\b", races):

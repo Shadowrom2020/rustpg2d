@@ -182,6 +182,12 @@ fn average_color(img: &Image, r: Rect) -> Color {
 const PICTURE_SHADOW: f32 = 0.5;
 /// How dark the contact shadow under a 3D prop is.
 const CONTACT_SHADOW: f32 = 0.35;
+/// An item lying on the ground is pointed at in a box at least this many tiles wide (three
+/// quarters of that high) around its middle, however small it is.
+pub const ITEM_HIT: f32 = 0.75;
+/// How far north of its feet (the bottom middle of its place, as a hitbox's) an item on the
+/// ground lies, in tiles: the middle of its place, three quarters of a tile square.
+pub const ITEM_LIFT: f32 = 0.375;
 
 impl Assets {
     /// No images (tests).
@@ -414,6 +420,56 @@ impl Assets {
         } else {
             self.draw_sprite_flipped(&SpriteRef { frame: sp.frame + frame, ..sp.clone() }, feet, tint, flip)
         }
+    }
+
+    /// Draws item `d` lying on the ground at `feet` (the bottom middle of its place, as a prop's
+    /// hitbox: it lies [`ITEM_LIFT`] of a tile north of that, in the middle) through the upright
+    /// camera at `feet`: its 3D model lying as [`model::Models::lying_size`] turns it, else its
+    /// icon standing at the feet, raised by `bob` pixels. False when nothing could be drawn.
+    pub fn draw_item(&self, db: &crate::defs::Database, d: &crate::defs::ItemDef, facing: crate::entity::Facing, feet: Vec2, bob: f32, tint: Color) -> bool {
+        let lift = self.tile_size * ITEM_LIFT;
+        if self.models.lies_in_3d(db, &d.id) {
+            let look = crate::defs::Appearance { model: model::lying_id(&d.id), ..Default::default() };
+            let gear = model::Gear::default();
+            let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing, turn: 0, bust: false };
+            // (Not rendered yet, the frame's budget spent: its icon meanwhile.)
+            if let Some(cell) = self.models.pose(db, &req) {
+                self.models.draw(&cell, feet + iso::lay(vec2(0.0, -lift)), 1.0, tint);
+                return true;
+            }
+        }
+        self.draw_sprite(&d.icon, 0, feet - vec2(0.0, bob), tint)
+    }
+
+    /// Draws the contact shadow of item `d` lying at `feet` (as [`Assets::draw_item`]) when it is
+    /// drawn from its 3D model, through the ground camera (the caller sets it).
+    pub fn draw_item_contact(&self, db: &crate::defs::Database, d: &crate::defs::ItemDef, facing: crate::entity::Facing, feet: Vec2, alpha: f32) {
+        let Some((g, _)) = self.models.lying_size(db, &d.id, facing) else { return };
+        let origin = feet - vec2(0.0, self.tile_size * ITEM_LIFT);
+        iso::contact_shadow(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h), alpha * CONTACT_SHADOW);
+    }
+
+    /// Where item `d` lying at `feet` (as [`Assets::draw_item`]) is drawn, in the coordinates of
+    /// its upright drawing, for pointing at it: a model's box on the screen, at least
+    /// [`ITEM_HIT`] of a tile wide around its middle (a coin, a ring are still hit); an icon's
+    /// frame above the feet.
+    pub fn item_rect(&self, db: &crate::defs::Database, d: &crate::defs::ItemDef, facing: crate::entity::Facing, feet: Vec2, ts: f32) -> Rect {
+        if let Some((g, height)) = self.models.lying_size(db, &d.id, facing) {
+            let lift = ts * ITEM_LIFT;
+            // Its footprint's corners and their tops, laid as the isometric view shows them.
+            let mid = feet + iso::lay(vec2(0.0, -lift));
+            let corners = [vec2(g.x, g.y), vec2(g.x + g.w, g.y), vec2(g.x, g.y + g.h), vec2(g.x + g.w, g.y + g.h)].map(|c| mid + iso::lay(c));
+            let up = height * 30f32.to_radians().cos();
+            let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+            for c in corners {
+                (lo, hi) = (lo.min(c - vec2(0.0, up)), hi.max(c));
+            }
+            let (w, h) = ((hi.x - lo.x).max(ts * ITEM_HIT), (hi.y - lo.y).max(ts * ITEM_HIT * 0.75));
+            let c = (lo + hi) / 2.0;
+            return Rect::new(c.x - w / 2.0, c.y - h / 2.0, w, h);
+        }
+        let size = self.sprite_size(&d.icon, ts);
+        Rect::new(feet.x - size.x / 2.0, feet.y - size.y, size.x, size.y)
     }
 
     /// Draws the contact shadow of prop `p` (state `state`, facing `facing`) standing at `feet`

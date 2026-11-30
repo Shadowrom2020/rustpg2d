@@ -4659,7 +4659,7 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   bench at 13:00; the same stop without a tool still shows the flat book; `model_sheet` of the
   elder playing `read` with the open book; the kit's manifest and `build.py --check`.
 
-- [ ] Items on the ground are 3D — `feature/items-in-the-world`
+- [x] Items on the ground are 3D — `feature/items-in-the-world`
 
   **Goal.** An item lying in the world is drawn from its 3D model like everything around it, not
   as a flat icon.
@@ -4682,7 +4682,53 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   cut-away); picking up and dropping; the map view; frame times with fifty items on a map; the
   content tests.
 
-- [ ] An icon for every item — `feature/item-icons`
+  **Done 2026-11-30.** *Engine (small, no field):* `model::lying_rotation` works out how an item
+  lies from its hold data and its shape: **long** (its length more than twice the rest, and not
+  hung or worn on the back: a sword, a staff, a key, a scroll) along the ground on its widest side;
+  **flat** (its thinnest measure under 0.55 of the middle one: a shield, a book, a coin, a ring, a
+  folded tunic) on its face, the front up; **else it stands** (a potion, an apple, a lantern, boots,
+  a backpack), the handle up (a *Hang* item's down), the front to the viewer. `render::model` makes
+  an item's still model `@lying:<item>` from its own mesh when it is first drawn (a quarter larger
+  than in the hand, `LYING_SCALE`, its longest side at least 10 px, `LYING_MIN`, along the screen
+  with a 20° tilt), drawn through the pose atlas with the still models' sheared shadow;
+  `Assets::draw_item` / `draw_item_contact` (the props' contact shadow) / `item_rect` (the box it
+  is pointed at in, at least 0.75 of a tile) serve the game (`draw_entity`, the shadows' pass,
+  `entity_click_rect`) and the editor's `scene.rs` (map view, the Place tool's ghost); without a
+  model, or before its pose is rendered (the frame's budget), the icon as before. Placed items turn
+  with their *Facing*. *Content:* the kit's `gear.py` builds every other item by family (618
+  `item_*` files, 7 MB in the library; families and parameters in the kit's README), `items.py`
+  maps each item to its file (`prop:<id>`: a furniture item is its prop's 3D model at about two
+  thirds of its size; the rug, a painted prop, a rolled rug of the kit); `apply.py` gives the
+  items their models (`--gear-only`, `--used-items`); the test `the_figure_kit_is_built_and_applied`
+  lets the example leave out gear it doesn't use (`gear: true` in the manifest). Items with a
+  model: starter library 56 of 703 before, 682 after (all but the 21 mounts, vehicles and
+  stabling: `NOT_IN_THE_WORLD`); the example 22 of 224 before, all 224 after (196 files). Shared
+  models: only magic versions of a weapon, shield or armour (+1, *of venom*, the named swords). *Held
+  items:* `in_hands` is unchanged (weapon or tool in use, the left hand's item, the back): rings,
+  coins and potions are never in a hand; the new left-hand lights (candle, lamp, bullseye lantern)
+  show in the hand, and the activity tools mortar and tongs in an NPC's. *Decided:* lying is
+  derived, no field; tiny things are drawn at least 10 px long (a ring at hand size, 3 px, can't
+  be seen); rings with a stone, boots and potions read better standing or as the rule puts them,
+  so the builders were shaped for the rule (thin ring bands, boots toes sideways, coins a flat
+  pile). *Verified:* the engine test `items_lie_flat_long_or_standing_by_their_shape`; contact
+  sheets of all 631 kit-modelled items in the game on a plain map in photo mode (13 sheets, fixed
+  coins, rings, cards, rations, rope, saddles, boots, horns, the lamp); the example in the game:
+  ten items on the square by day and at 23:00 (the lantern lit), items in the tavern on the rug
+  with the front walls cut away, a dropped potion (`slotdrag player 0 out`: `dropped=[potionx2…]`),
+  `hover` on a helmet (`marked=iron_helmet#…`, the yellow frame round it) and a right-click picking
+  it up (`dropped=[]`, in `inv`), the loot of the forest's rats and goblins after
+  `defeat_enemies()` (coins, a sword, a tunic, a potion lying where they fell); the editor's map
+  view with nine items placed and the Place tool's ghost; the character workshop with a candle in
+  the left hand and the dagger at the hip; frame times with fifty items on the square (debug build,
+  this machine's GPU): icons 60 fps, 16.7 / 20.6 ms, draw 1.2 ms; models 59 fps, 16.9 / 36.1 ms,
+  draw 1.7 ms, `models=601/17/8p` (50 small poses more in the atlas); the content tests, the
+  starter history, the gate. The manual's new picture `game-items` (`manual-shots/game/items.txt`).
+  The web build (on `feature/item-icons`, the same drawing): the example with ten items placed on
+  a plain map, exported (`export_web`) and played in headless Brave on SwiftShader: the items
+  lying in 3D, `models=76/1/8p`. *Not verified:* Windows and macOS, the release build's frame
+  times.
+
+- [x] An icon for every item — `feature/item-icons`
 
   **Goal.** No two different things share an icon: a bedroll, a waterskin and a crowbar each
   look like themselves in the inventory.
@@ -4699,6 +4745,41 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
   **Verify.** A test that fails when two items of different base kinds share an icon; the
   inventory, a shop and the action bar in screenshots; the Library tab's pictures.
+
+  **Done 2026-11-30.** *The list:* before, the starter library's 703 items used 193 pictures, 55
+  of them shared by 565 items (`srd_magic` 13: 70 wondrous items; `srd_gear` 15: 43 pieces of gear,
+  the bedroll, the waterskin and the crowbar among them; every potion one picture, every ring
+  another, all body armour three); the example's 224 items 143 pictures, 24 shared. *After:* 667
+  pictures, 13 shared, each only by versions of one thing drawn from the same model (the named
+  swords and +1 longsword, the magic shields, the +1 and silvered daggers, the maces of
+  disruption, smiting and terror…); the example 223, one shared. *How:* the icons are rendered
+  from the models (`Models::render_item_icon`), turned by how the item lies
+  (`model::how_it_lies`, split from `lying_rotation`): long things up-right as before, flat things
+  face on and tipped back (a long flat one, a fish or a knife, diagonally), the rest standing,
+  turned 30° and seen 15° from above. A batch: the command `assets.render_icons SHEET ITEM…`
+  (`Workspace::render_item_icons`: a sheet of its own, 16 a row, at most 1024 so under 2048 px;
+  items turned alike share a frame). The kit's `icons.py plan` writes the editor script (items whose
+  picture another model's item shares, and those already rendered), run in the window on the
+  starter library: nine sheets by family (`icons_potions` 57 items, `icons_jewellery` 89,
+  `icons_books` 25, `icons_food` 3, `icons_armour` 97, `icons_weapons` 46, `icons_magic` 90,
+  `icons_gear` 108, `icons_world` 21; 536 items); `icons.py sync` gives the example the sheets
+  its items show (eight) and their icons through its agent server. Hand-drawn icons only one thing
+  had stay (the example's food, potion, apple, coins…). The mounts, vehicles, ships and stabling
+  got models for this (the kit's `animal`, `vehicle`, `ship`, `hay_bale`: 21 files), so every
+  item of the library has one now. `srd_magic` is no longer shown by any item: the example drops it,
+  the library keeps it (the SRD import's generic icons). *Decided:* one rule for icons and lying;
+  no per-family render settings were needed beyond it (thin things, a crowbar, a wand, a quill,
+  read as lines with their tips; tried at inventory size). *Verified:* the test
+  `different_things_have_different_icons` (`crates/editor-core/tests/content.rs`: items sharing a
+  picture share a model, in the library and the example); the GPU test
+  `items_icons_are_rendered_onto_a_sheet_of_their_own` (studio `itemshop.rs`); the engine test
+  `items_on_the_ground_are_still_models_lying_as_their_shape_says`; contact sheets of the nine
+  sheets; the inventory in the game with a bedroll, a waterskin, a crowbar, a tinderbox, rope,
+  rations, a scroll, a vial, a quill; Tilda's shop and the creator's store (every weapon its own
+  icon now); the action bar's *Use* list (it shows names, no icons); the Library tab's item list;
+  the manual's pictures `game-character`, `game-shop`, `game-shop-coins`, `game-creator-store`
+  taken again. *Not verified:* Windows and macOS; icons of items a creator adds (they render one
+  with *Render its icon*).
 
 - [x] The example's interiors — `bugfix/example-interiors`
 

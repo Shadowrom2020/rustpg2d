@@ -422,6 +422,89 @@ impl Workspace {
         format!("{id}'s icon is rendered from its model (icons_3d frame {k})")
     }
 
+    /// Renders the inventory icons of items `ids` from their 3D models into sheet `sheet`
+    /// (`sprites/<sheet>.png`, 32 x 32 frames, 16 a row, made anew; at most 1024 icons so it stays
+    /// under 2048 pixels a side) and makes them the items' icons. Items whose models are turned
+    /// alike (the same file, handle and front: a +1 dagger and a dagger) share a frame. Items
+    /// without a loaded model are left as they are and named.
+    pub fn render_item_icons(&mut self, sheet: &str, ids: &[String]) -> Result<String, String> {
+        use rustpg2d_engine::defs::{SheetDef, SpriteRef};
+        use rustpg2d_engine::imageio::Rgba;
+        const CELL: u32 = 32;
+        const COLS: u32 = 16;
+        const MAX: usize = (2048 / CELL * COLS) as usize;
+        if sheet.is_empty() || !sheet.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+            return Err(format!("\"{sheet}\" can't name a sheet: letters, digits, - and _"));
+        }
+        if self.gpu == crate::Gpu::No {
+            return Err("rendering needs a graphics device (the editor's window has one)".into());
+        }
+        if let Some(d) = self.project.db.sheet(sheet).filter(|d| d.image != format!("sprites/{sheet}.png") || (d.frame_w, d.frame_h) != (CELL, CELL)) {
+            return Err(format!("the sheet {sheet} is another picture ({}): pick another name", d.image));
+        }
+        // The icons, one per way of turning a model, in the order the items come.
+        let mut frames = Vec::new();
+        let mut keys: Vec<String> = Vec::new();
+        let (mut given, mut left) = (Vec::new(), Vec::new());
+        for id in ids {
+            let Some(spec) = self.project.db.item(id).and_then(|d| d.model.clone()) else {
+                left.push(id.clone());
+                continue;
+            };
+            let key = format!("{}|{:?}|{:?}|{:?}", spec.file, spec.axis, spec.front, spec.hold);
+            let k = match keys.iter().position(|k| *k == key) {
+                Some(k) => k,
+                None => {
+                    let Some(icon) = self.assets.models.render_item_icon(&spec, CELL) else {
+                        left.push(id.clone());
+                        continue;
+                    };
+                    frames.push(icon);
+                    keys.push(key);
+                    frames.len() - 1
+                }
+            };
+            given.push((id.clone(), k as u32));
+        }
+        if frames.len() > MAX {
+            return Err(format!("{} icons don't fit on one sheet (at most {MAX}): render them onto two", frames.len()));
+        }
+        if frames.is_empty() {
+            return Err(format!("None of them has a loaded 3D model: {}", left.join(", ")));
+        }
+        let rows = (frames.len() as u32).div_ceil(COLS);
+        let mut img = Rgba::new(CELL * COLS, CELL * rows);
+        for (k, icon) in frames.iter().enumerate() {
+            let k = k as u32;
+            for y in 0..CELL {
+                for x in 0..CELL {
+                    let i = ((y * CELL + x) * 4) as usize;
+                    img.set(((k % COLS) * CELL + x) as i32, ((k / COLS) * CELL + y) as i32, [icon.bytes[i], icon.bytes[i + 1], icon.bytes[i + 2], icon.bytes[i + 3]]);
+                }
+            }
+        }
+        let rel = format!("sprites/{sheet}.png");
+        let path = self.project.root.join(&rel);
+        let png = img.encode().map_err(|e| format!("Writing the icons failed: {e:#}"))?;
+        std::fs::create_dir_all(path.parent().unwrap()).and_then(|_| std::fs::write(&path, png)).map_err(|e| format!("Writing {rel} failed: {e}"))?;
+        rustpg2d_engine::render::shared::forget(&path);
+        let db = &mut self.project.db;
+        if db.sheet(sheet).is_none() {
+            db.sheets.push(SheetDef::new(sheet, &rel, CELL, CELL));
+        }
+        for (id, k) in &given {
+            if let Some(d) = db.items.iter_mut().find(|d| d.id == *id) {
+                d.icon = SpriteRef::new(sheet, *k);
+            }
+        }
+        db.reindex();
+        self.defs_dirty = true;
+        self.save_defs();
+        self.reload_assets();
+        let skipped = if left.is_empty() { String::new() } else { format!("; without a loaded 3D model, left as they were: {}", left.join(", ")) };
+        Ok(format!("Rendered {} from their models into {rel} ({} pictures){skipped}", crate::words::count_of(given.len(), "item icon"), frames.len()))
+    }
+
     /// The frame of the rendered icons (`sprites/icons_3d.png`, `cells` frames of 32 x 32) that
     /// item `id` already has as its icon and nothing else shows: *Render its icon* draws into it
     /// again instead of taking a new one each time.

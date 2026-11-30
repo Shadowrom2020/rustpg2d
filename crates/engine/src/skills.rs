@@ -194,24 +194,10 @@ impl Area {
                 }
             }
             Shape::Cone | Shape::Line => {
-                let (dx, dy) = ((point.0 - origin.0) as f32, (point.1 - origin.1) as f32);
-                let len = (dx * dx + dy * dy).sqrt();
-                let (ux, uy) = if len < 0.01 { (1.0, 0.0) } else { (dx / len, dy / len) };
-                for y in -n..=n {
-                    for x in -n..=n {
-                        let (fx, fy) = (x as f32, y as f32);
-                        let along = fx * ux + fy * uy;
-                        let across = (fx * uy - fy * ux).abs();
-                        let inside = match self.shape {
-                            // (As wide as far: a 53-degree cone, the SRD's.)
-                            Shape::Cone => along > 0.0 && along <= n as f32 + 0.5 && across <= along * 0.5 + 0.5,
-                            _ => along > 0.0 && along <= n as f32 + 0.5 && across <= 0.5,
-                        };
-                        if inside {
-                            out.push((origin.0 + x, origin.1 + y));
-                        }
-                    }
-                }
+                let (dx, dy) = (point.0 - origin.0, point.1 - origin.1);
+                let (dx, dy) = if dx == 0 && dy == 0 { (1, 0) } else { (dx, dy) };
+                let tiles = if self.shape == Shape::Cone { cone_tiles(n, dx, dy) } else { line_tiles(n, dx, dy) };
+                out.extend(tiles.into_iter().map(|(x, y)| (origin.0 + x, origin.1 + y)));
             }
         }
         out
@@ -227,6 +213,116 @@ impl Area {
         };
         format!("{} ft {shape}", self.feet)
     }
+}
+
+/// The tiles straight ahead a cone of `n` tiles covers: those whose middle lies in it (along
+/// the aim from 0 to n + 1/2, a tile wide at the caster's middle and widening by as much as it
+/// goes: the SRD's 53 degrees). 15 ft: 3, 3 and 5 tiles; 30 ft: 30 tiles; 60 ft: 96.
+fn straight_cone_count(n: i32) -> usize {
+    (1..=n).map(|x| 2 * ((x + 1) / 2) as usize + 1).sum()
+}
+
+/// A cone of `n` tiles from the caster's tile (0, 0) toward (dx, dy): the tiles its shape covers
+/// most, as many as the same cone straight ahead covers (more only where tiles tie, which keeps
+/// it symmetrical). Its shape is a trapezoid from the caster's middle (see
+/// [`straight_cone_count`]); straight ahead these are exactly the tiles whose middle is in it,
+/// turned they stay a solid wedge without holes (a test), where whose middle is in it would
+/// leave a turned cone a few tiles short and ragged.
+fn cone_tiles(n: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
+    let len = ((dx * dx + dy * dy) as f64).sqrt();
+    let (ux, uy) = (dx as f64 / len, dy as f64 / len);
+    let l = n as f64 + 0.5;
+    let at = |along: f64, across: f64| (along * ux - across * uy, along * uy + across * ux);
+    let shape = [at(0.0, -0.5), at(l, -(l * 0.5 + 0.5)), at(l, l * 0.5 + 0.5), at(0.0, 0.5)];
+    let r = n + 2;
+    let mut covered: Vec<((i32, i32), f64)> = Vec::new();
+    for y in -r..=r {
+        for x in -r..=r {
+            if (x, y) == (0, 0) {
+                continue;
+            }
+            let a = covered_part(&shape, x as f64, y as f64);
+            if a > 1e-9 {
+                covered.push(((x, y), a));
+            }
+        }
+    }
+    covered.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let Some(&(_, least)) = covered.get(straight_cone_count(n).saturating_sub(1)).or(covered.last()) else { return Vec::new() };
+    // (Ties within a ten-thousandth are mirror images of each other: both or neither.)
+    covered.into_iter().filter(|(_, a)| *a >= least - 1e-4).map(|(t, _)| t).collect()
+}
+
+/// How much of the tile with its middle at (x, y) (one unit square) the convex polygon covers,
+/// 0 to 1 (the polygon clipped to the tile, Sutherland-Hodgman, then its area).
+fn covered_part(polygon: &[(f64, f64)], x: f64, y: f64) -> f64 {
+    let mut pts: Vec<(f64, f64)> = polygon.to_vec();
+    // (Each side of the tile as "inside when f(p) >= 0".)
+    let sides: [(f64, f64, f64); 4] = [(1.0, 0.0, -(x - 0.5)), (-1.0, 0.0, x + 0.5), (0.0, 1.0, -(y - 0.5)), (0.0, -1.0, y + 0.5)];
+    for (a, b, c) in sides {
+        let f = |p: (f64, f64)| a * p.0 + b * p.1 + c;
+        let mut next = Vec::with_capacity(pts.len() + 2);
+        for i in 0..pts.len() {
+            let (p, q) = (pts[i], pts[(i + 1) % pts.len()]);
+            let (fp, fq) = (f(p), f(q));
+            if fp >= 0.0 {
+                next.push(p);
+            }
+            if (fp >= 0.0) != (fq >= 0.0) {
+                let t = fp / (fp - fq);
+                next.push((p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t));
+            }
+        }
+        pts = next;
+        if pts.len() < 3 {
+            return 0.0;
+        }
+    }
+    let twice: f64 = (0..pts.len()).map(|i| {
+        let (p, q) = (pts[i], pts[(i + 1) % pts.len()]);
+        p.0 * q.1 - q.0 * p.1
+    }).sum();
+    twice.abs() / 2.0
+}
+
+/// A line of `n` tiles from the caster's tile (0, 0) toward (dx, dy): the tiles its middle
+/// passes through, entered before n + 1/2 tiles from the caster's middle. Where it passes
+/// exactly through a corner (a diagonal line at every tile) both tiles beside the corner are
+/// in it, so a turned line has no gaps and stays symmetrical; it then covers more tiles than
+/// straight ahead (a 15 ft line along a diagonal: 6 instead of 3).
+fn line_tiles(n: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
+    let len = ((dx * dx + dy * dy) as f64).sqrt();
+    let (ux, uy) = (dx as f64 / len, dy as f64 / len);
+    let l = n as f64 + 0.5;
+    let (sx, sy) = (dx.signum(), dy.signum());
+    // (Where the middle line crosses the next column / row border, and how far apart they are.)
+    let step = |u: f64| if u.abs() < 1e-12 { f64::INFINITY } else { 1.0 / u.abs() };
+    let (step_x, step_y) = (step(ux), step(uy));
+    let (mut next_x, mut next_y) = (step_x / 2.0, step_y / 2.0);
+    let (mut x, mut y) = (0, 0);
+    let mut out = Vec::new();
+    loop {
+        let t = next_x.min(next_y);
+        if t >= l - 1e-9 {
+            break;
+        }
+        if (next_x - next_y).abs() < 1e-9 {
+            out.push((x + sx, y));
+            out.push((x, y + sy));
+            x += sx;
+            y += sy;
+            next_x += step_x;
+            next_y += step_y;
+        } else if next_x < next_y {
+            x += sx;
+            next_x += step_x;
+        } else {
+            y += sy;
+            next_y += step_y;
+        }
+        out.push((x, y));
+    }
+    out
 }
 
 /// What a spell does: its parts act in order on each target. New variants are appended.
@@ -539,6 +635,90 @@ mod tests {
         let line = Area { shape: Shape::Line, feet: 30 }.tiles(caster, (0, 3));
         assert_eq!(line.len(), 6);
         assert!(line.iter().all(|t| t.0 == 0 && t.1 > 0));
+    }
+
+    const EIGHT: [(i32, i32); 8] = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)];
+
+    /// Whether every tile is reached from the caster's tile through tiles of the area, stepping
+    /// only sideways or straight (no gaps a creature could stand in between diagonal tiles).
+    fn solid(tiles: &[(i32, i32)]) -> bool {
+        let set: std::collections::HashSet<_> = tiles.iter().copied().collect();
+        let mut seen = std::collections::HashSet::from([(0, 0)]);
+        let mut todo = vec![(0, 0)];
+        while let Some((x, y)) = todo.pop() {
+            for p in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+                if set.contains(&p) && seen.insert(p) {
+                    todo.push(p);
+                }
+            }
+        }
+        seen.len() == set.len() + 1
+    }
+
+    #[test]
+    fn cones_are_solid_and_as_large_in_every_direction() {
+        for feet in [15, 30, 60] {
+            let n = (feet / 5) as i32;
+            let cone = Area { shape: Shape::Cone, feet };
+            let straight = cone.tiles((0, 0), (1, 0));
+            // Straight ahead: the tiles whose middle lies in the cone, as before 0.36.
+            let by_middle: Vec<(i32, i32)> = (1..=n).flat_map(|x| (-n..=n).map(move |y| (x, y))).filter(|&(x, y)| y.abs() as f32 <= x as f32 * 0.5 + 0.5).collect();
+            let mut s = straight.clone();
+            s.sort();
+            assert_eq!(s, by_middle, "{feet} ft straight");
+            assert_eq!(straight.len(), [11, 30, 96][[15, 30, 60].iter().position(|f| *f == feet).unwrap()]);
+            for (dx, dy) in EIGHT {
+                // (Aimed at a tile next to the caster or far away: the same.)
+                let hit = cone.tiles((0, 0), (dx, dy));
+                let mut far = cone.tiles((0, 0), (dx * 9, dy * 9));
+                let mut near = hit.clone();
+                near.sort();
+                far.sort();
+                assert_eq!(near, far, "{feet} ft toward {dx},{dy}");
+                assert!(!hit.contains(&(0, 0)), "{feet} ft toward {dx},{dy}: not the caster's tile");
+                assert!(solid(&hit), "{feet} ft toward {dx},{dy} has gaps: {hit:?}");
+                assert!(hit.len().abs_diff(straight.len()) <= 2, "{feet} ft toward {dx},{dy}: {} tiles, straight {}", hit.len(), straight.len());
+                // Symmetrical about the aim: mirrored across it, the same tiles.
+                let mirror = |(x, y): (i32, i32)| if dx != 0 && dy != 0 { (y * dx * dy, x * dx * dy) } else if dx == 0 { (-x, y) } else { (x, -y) };
+                assert!(hit.iter().all(|t| hit.contains(&mirror(*t))), "{feet} ft toward {dx},{dy} is lopsided: {hit:?}");
+                // Widening: further along the aim never fewer tiles across (by more than the
+                // one a diagonal's rows of odd and even length differ by).
+                assert!(hit.iter().all(|t| t.0 * dx + t.1 * dy > 0), "{feet} ft toward {dx},{dy}: something beside or behind the caster");
+                let rows = |t: &(i32, i32)| (t.0 * dx + t.1 * dy) as usize;
+                let mut count = vec![0usize; 2 * n as usize + 2];
+                hit.iter().for_each(|t| count[rows(t)] += 1);
+                for k in 2..=n as usize {
+                    assert!(count[k] + 1 >= count[k - 1], "{feet} ft toward {dx},{dy} narrows at {k}: {count:?}");
+                }
+            }
+            // Aims in between: solid too.
+            for aim in [(2, 1), (3, 1), (1, 2), (-3, 2), (5, -2)] {
+                let hit = cone.tiles((0, 0), aim);
+                assert!(solid(&hit) && hit.len().abs_diff(straight.len()) <= 4, "{feet} ft toward {aim:?}: {} tiles {hit:?}", hit.len());
+            }
+        }
+        // Burning Hands along a diagonal: 11 or 12 tiles where the old shape gave 8.
+        assert!(Area { shape: Shape::Cone, feet: 15 }.tiles((4, 4), (5, 5)).len() >= 11);
+    }
+
+    #[test]
+    fn lines_have_no_gaps_in_any_direction() {
+        for feet in [15, 30, 100] {
+            let n = (feet / 5) as i32;
+            let line = Area { shape: Shape::Line, feet };
+            assert_eq!(line.tiles((0, 0), (1, 0)), (1..=n).map(|x| (x, 0)).collect::<Vec<_>>());
+            for aim in EIGHT.into_iter().chain([(2, 1), (3, 1), (-1, 3), (4, -3)]) {
+                let hit = line.tiles((0, 0), aim);
+                assert!(solid(&hit) && !hit.contains(&(0, 0)), "{feet} ft toward {aim:?}: {hit:?}");
+                // As long in feet: every tile begins within its length (and half a tile) of the
+                // caster's middle; its middle at most half a tile's diagonal further.
+                assert!(hit.iter().all(|&(x, y)| ((x * x + y * y) as f32).sqrt() <= n as f32 + 0.5 + 0.71), "{feet} ft toward {aim:?} too long: {hit:?}");
+            }
+        }
+        // Along a diagonal: the diagonal tiles and both beside each corner it passes.
+        let mut d = Area { shape: Shape::Line, feet: 15 }.tiles((0, 0), (1, 1));
+        d.sort();
+        assert_eq!(d, vec![(0, 1), (1, 0), (1, 1), (1, 2), (2, 1), (2, 2)]);
     }
 
     #[test]

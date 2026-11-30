@@ -639,7 +639,12 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   the creature or tile under the cursor. The line above
   the bar tells the spell, the slot, its area and its save or attack bonus. **Areas** are drawn on
   the grid: spheres and cylinders around the aimed tile (around the caster for a *Self* spell), cubes
-  on it, cones and lines from the caster toward it; everyone inside is a target, allies too.
+  on it, cones and lines from the caster toward it; everyone inside is a target, allies too. A
+  cone covers as many tiles in every direction (since 0.36: a 15 ft cone 11 straight ahead, 12
+  along a diagonal, a solid wedge the same on both sides of the aim; before, a diagonal one had
+  8); a line covers every tile its middle passes through, and along a diagonal both tiles beside
+  each corner it passes, so nobody stands in a gap (a 15 ft line: 3 tiles straight ahead, 6 along
+  a diagonal).
 - **What spells do** (their *parts*): a spell attack (the damage on a hit, a critical hit doubles the
   dice) or a saving throw against the DC (damage halved or none on a success, conditions only on a
   failure; Evasion counts), damage, healing, temporary hit points, conditions (paralyzed, prone,

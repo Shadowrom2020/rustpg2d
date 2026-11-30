@@ -206,6 +206,15 @@ mod tests {
         assert!(hit.iter().all(|t| t.0 > 0), "nothing behind the caster: {hit:?}");
         assert!(hit.contains(&(1, 0)) && hit.contains(&(3, 0)) && hit.contains(&(3, 1)) && !hit.contains(&(4, 0)), "{hit:?}");
         assert_eq!(hit, cone.area_tiles((0, 0), (1, 0)));
+        // Turned toward a diagonal tile: as many tiles (two more where tiles tie), a solid wedge
+        // the same on both sides of the aim, and still what a fight hits.
+        let diagonal = tiles(&cone, (1, 1));
+        assert_eq!(diagonal, cone.area_tiles((0, 0), (1, 1)));
+        assert!((11..=13).contains(&diagonal.len()), "{diagonal:?}");
+        assert!(diagonal.iter().all(|&(x, y)| diagonal.contains(&(y, x)) && x + y > 0), "{diagonal:?}");
+        for t in [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2), (2, 2), (3, 1), (1, 3)] {
+            assert!(diagonal.contains(&t), "{t:?} in {diagonal:?}");
+        }
         // Fireball: a 20 ft sphere 150 ft away is drawn just past its area, around the aimed tile.
         let ball = spell(SpellRange::Feet(150), Shape::Sphere, 20);
         let aim = default_aim(&ball);
@@ -222,6 +231,8 @@ mod tests {
         let bolt = spell(SpellRange::Caster, Shape::Line, 100);
         let hit = tiles(&bolt, (1, 1));
         assert!(hit.contains(&(5, 5)) && hit.contains(&(14, 14)) && !hit.contains(&(5, 0)), "{hit:?}");
+        // (No gaps between its diagonal tiles: both tiles beside each corner it passes.)
+        assert!(hit.contains(&(5, 4)) && hit.contains(&(4, 5)) && !hit.contains(&(15, 15)), "{hit:?}");
     }
 
     #[test]

@@ -4204,8 +4204,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   full parallel run and passed alone and in two more full runs (probably global state shared
   between parallel tests: `config_dir_here`). (`smoke.sh` now sets the XDG folders as well as `HOME`.) Questions for the maintainer: whether the Build tool should refuse a house
   standing over water (part 6), and whether a cone aimed diagonally should hit what a straight one
-  does (the engine's `Area::tiles` gives a diagonal 15 ft cone 8 tiles in a checkered shape, a
-  straight one 11: part 4).
+  does (the engine's `Area::tiles` gave a diagonal 15 ft cone 8 tiles in a ragged shape, a
+  straight one 11: part 4). Both answered on 2026-11-30 (below).
 
   **Still open in this part after the switch-over:** the merge itself (the draft pull request
   #356 made ready, at the maintainer's word); the Release workflow has not run in CI yet (the
@@ -4213,6 +4213,30 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   three manual runs (before the `.r2dpack` change); and of the Design: snapshot pictures of the
   main screens (the map canvas has one since 2026-11-29; the others have none). (The agent
   server's tools for packs and sources came on 2026-11-28.)
+
+  **The last round (2026-11-30).** The maintainer answered the open questions and approved the
+  engine changes named here (2026-11-30, "fix the cones"):
+  - **Cones and lines have no gaps in any direction** (engine, `skills.rs`): a cone is the tiles
+    its shape (a trapezoid from the caster's middle, a tile wide there and widening by as much as
+    it goes) covers most, as many as the same cone straight ahead covers by its tiles' middles
+    (`straight_cone_count`), more only where tiles tie, so it stays symmetrical; the coverage is
+    exact (the shape clipped to each tile, `covered_part`). Straight ahead nothing changed (a
+    test compares it with the old rule); along a diagonal a 15 ft cone covers 12 tiles (was 8),
+    30 ft 30, 60 ft 98 (96 straight). A line is the tiles its middle passes through, and both
+    tiles beside each corner it passes exactly (`line_tiles`): solid and symmetrical, but more
+    tiles along a diagonal (15 ft: 6 instead of 3; 100 ft: 42 instead of 20). **Decided:** a line
+    hits both tiles at a corner rather than one side's staircase (which would be lopsided) or
+    the diagonal tiles alone (gaps a creature stands in unhurt); its length stays the cones'
+    (tiles entered within its length and half a tile of the caster's middle). Tests
+    `skills::tests::cones_are_solid_and_as_large_in_every_direction` (15, 30, 60 ft in all eight
+    directions and five aims in between: no gaps, never the caster's tile, symmetrical, never
+    narrowing by more than a tile, within two tiles of the straight count) and
+    `lines_have_no_gaps_in_any_direction`; `spellshop::tests::the_tiles_drawn_are_the_ones_a_fight_hits`
+    checks the diagonal cone and line. In the window: Burning Hands' tab, `spell aim 1 1` (*15 ft
+    cone: 12 tiles covered*, a solid wedge), `spell aim 2 1` (11). In the game, on a scratch map of
+    grass with the hero a level 1 wizard at 5,5 and six giant rats at 1,1 / 2,0 / 0,2 / 3,2 / 2,3
+    / 3,3 from him: `turn cast burning-hands 6 6` rolled five DEX saves (the old shape reached
+    only the rat at 1,1), the rat at 3,3 kept 7/7.
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

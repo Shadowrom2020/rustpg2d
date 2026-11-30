@@ -144,9 +144,6 @@ impl Workspace {
     /// figures with estimated hand marks), and for characters a character, for icons an item, for
     /// props a prop (unless one exists). Returns what was added.
     pub fn apply_art(&mut self, job: u32, id: &str) -> anyhow::Result<String> {
-        if self.library_mode {
-            anyhow::bail!("add art to a project, not the library");
-        }
         let j = self.art.job(job).ok_or_else(|| anyhow::anyhow!("no job {job}"))?.locked().clone();
         let png = j.result.clone().filter(|_| j.stage == Stage::Done).ok_or_else(|| anyhow::anyhow!("job {job} isn't finished"))?;
         let id = id.trim();

@@ -2670,7 +2670,7 @@ impl Shell {
             let _ = self.run("check.problems");
         }
         // A project just opened is checked by itself, a few frames after its first picture.
-        if self.checks_itself && self.ws.project_open && !self.ws.library_mode && !self.ws.problems.built {
+        if self.checks_itself && self.ws.project_open && !self.ws.problems.built {
             if self.check_in > 0 {
                 self.check_in -= 1;
             } else {

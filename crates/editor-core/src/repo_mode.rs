@@ -1,8 +1,8 @@
 //! Repository mode: the editor started in a checkout of R(ust)PG2D (the working folder is the
 //! repository's root) works on the repository itself. Without a project argument it opens
 //! `example_project/` as a folder (not converted into a project file), and the asset library is
-//! the starter library `assets/starter_library/`, so *Send to library*, the Asset
-//! Library window and the agent server's `library_send` change the repository's files.
+//! the starter library `assets/starter_library/`, so *Send to library*, the Library
+//! tab and the agent server's `library_send` change the repository's files.
 //! `RUSTPG2D_LIBRARY` still picks another library, `RUSTPG2D_REPO=0` turns the mode off.
 
 use std::path::{Path, PathBuf};

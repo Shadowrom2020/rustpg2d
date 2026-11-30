@@ -4272,6 +4272,10 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     faction*, and the form help of a sheet's tags and a prop's *Flat*, *Difficult* and *Climb*
     (no Aseprite, no decorations: scenery); `21-field-reference.md` written again. No runtime
     text the game draws changed (no language file needed a line).
+  - **Dead code gone:** `Workspace.library_mode` (the 0.35 Asset Library window's workspace;
+    nothing set it: its checks in the problems, the art jobs, the agent server's watcher and
+    `mcp_need_project` and the shell's first check went with it) and `ViewOpts.minimap` (the
+    map editor's minimap, removed on 2026-11-28; nothing read it).
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

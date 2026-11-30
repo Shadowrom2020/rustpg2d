@@ -81,7 +81,7 @@ fn classify(root: &std::path::Path, p: &std::path::Path) -> Option<Changed> {
 impl Workspace {
     /// The files on disk now match the editor (after the project opened or the editor saved).
     pub fn watch_resnapshot(&mut self) {
-        if !self.project_open || self.library_mode {
+        if !self.project_open {
             return;
         }
         self.watch.stamps = stamps(&self.project.root);
@@ -119,7 +119,7 @@ impl Workspace {
 
     /// Called every frame (with a project open): checks once a second.
     pub fn watch_project(&mut self) {
-        if !self.project_open || self.library_mode {
+        if !self.project_open {
             return;
         }
         let now = crate::now();

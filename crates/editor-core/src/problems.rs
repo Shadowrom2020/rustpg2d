@@ -1205,7 +1205,7 @@ impl Workspace {
 
     /// Rebuilds the list when something was saved (called every frame).
     pub fn problems_tick(&mut self) {
-        if self.project_open && !self.library_mode && (self.problems.stale || !self.problems.built) {
+        if self.project_open && (self.problems.stale || !self.problems.built) {
             self.refresh_problems();
         }
     }

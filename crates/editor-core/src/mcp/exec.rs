@@ -91,13 +91,10 @@ pub(crate) fn page(lines: Vec<String>, offset: usize) -> String {
 
 impl Workspace {
 
-    /// Reading needs an open project (not the library window).
+    /// Reading needs an open project.
     pub(crate) fn mcp_need_project(&self) -> Result<(), String> {
         if !self.project_open {
             return Err("no project is open in the editor (open one on its home screen)".into());
-        }
-        if self.library_mode {
-            return Err("this is the Asset Library window: agents work with the main editor's project".into());
         }
         Ok(())
     }

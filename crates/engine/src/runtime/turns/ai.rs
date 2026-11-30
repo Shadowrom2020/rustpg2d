@@ -190,10 +190,13 @@ impl Game {
                 if !spec.ranged && turn.attacks_left == 1 && self.ai_wrestle(me.who, me.side, target) {
                     return;
                 }
+                // (With a light weapon in the right hand: the off-hand's bonus attack may follow.)
+                let light = (!spec.ranged || spec.thrown) && self.hand_light(me.who, false);
                 self.make_attack(me.who, target, &spec);
                 if let Some(c) = &mut self.fight {
                     c.turn.attacks_left = c.turn.attacks_left.saturating_sub(1);
                     c.turn.attacked = true;
+                    c.turn.light |= light;
                     if c.turn.attacks_left == 0 {
                         c.turn.action = true;
                     }
@@ -204,6 +207,10 @@ impl Game {
                 }
                 return;
             }
+        }
+        // Two light weapons: after the Attack action, the bonus attack with the left hand's.
+        if !retreating && self.ai_offhand_step(me.who, &foes) {
+            return;
         }
         // Walk: to a tile with a foe in reach, else as near the nearest foe as it gets.
         if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged) {
@@ -271,6 +278,22 @@ impl Game {
             }
         }
         self.next_turn();
+    }
+
+    /// The bonus attack with the weapon in the left hand (two-weapon fighting), once `who` took
+    /// the Attack action with light weapons in both hands: a foe in reach (the most hurt), else
+    /// a throw at the nearest one it can hit (a thrown light weapon). Whether it attacked.
+    pub(super) fn ai_offhand_step(&mut self, who: Who, foes: &[Who]) -> bool {
+        if self.act_ready(super::actions::TurnAct::OffHand).is_err() {
+            return false;
+        }
+        let specs = self.offhand_specs(who);
+        let up = |g: &Game, f: Who| !g.fight.as_ref().and_then(|c| c.fighter(f)).is_some_and(|x| x.down);
+        let hits = |g: &Game, f: Who, ranged: bool| specs.iter().any(|s| s.ranged == ranged && g.can_attack(who, f, s).is_ok());
+        let strike = foes.iter().copied().filter(|f| up(self, *f) && hits(self, *f, false)).min_by_key(|f| self.who_hp(*f).0);
+        let throw = || foes.iter().copied().filter(|f| up(self, *f) && hits(self, *f, true)).min_by_key(|f| self.who_dist(who, *f));
+        let Some(target) = strike.or_else(throw) else { return false };
+        self.act_on(&Aim::OffHand, target).is_ok()
     }
 
     /// Whether `who` can still walk next to one of `foes` this turn and strike it with a melee

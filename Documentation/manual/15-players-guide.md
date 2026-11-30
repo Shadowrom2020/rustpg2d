@@ -60,7 +60,9 @@ in feet, half from standing.
 - **Character window**: arrows or a click select (on the character sheet the arrows move between
   the slots around the figure, right from the right column into the inventory); Enter, a
   double-click or a right-click uses or equips; drag items onto or off the equipment slots, or out of the window to
-  drop them; G drops the selected stack (Shift+G one item). A **backpack** in the *Backpack* slot
+  drop them; Shift with Enter, U, a double-click or a right-click (gamepad: LT with A) holds a
+  **light weapon in the left hand** (a dagger, a shortsword, a handaxe; dragging it onto *Left
+  hand* does too): one in each hand gives you the off-hand attack in fights; G drops the selected stack (Shift+G one item). A **backpack** in the *Backpack* slot
   gives you more inventory slots; to take it off, first make room for what lies in its slots.
   The row of small slots under the figure takes **rings, an amulet, a cloak, a belt, boots and
   gloves or bracers**. The **Ammo** slot under the left hand holds a whole stack of ammunition:
@@ -208,8 +210,10 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   you can give a potion to a companion right next to you (a fallen one gets back up). Items on
   the ground (loot, a thrown spear): right-click them, or E with the cursor on them, to pick them up
   (free; you walk up first when they lie farther away), or walk over them.
-  One **bonus action**: *Off-hand* attacks with a weapon in your left hand after you attacked (and
-  the class actions that are bonus actions). The
+  One **bonus action**: *Off-hand* attacks with the weapon in your left hand after you attacked
+  (both weapons must be light; its damage has no ability modifier unless you know the fighting
+  style *Two-Weapon Fighting*; a dagger or a handaxe can also be thrown with it), and the class
+  actions that are bonus actions. The
   line above the bar shows the movement left and whether the action, the bonus action and your
   **reaction** (an opportunity attack) are still free.
 - **End the turn** with Space or *End turn* (gamepad: select it with RB / LB and press X). B or a

@@ -130,6 +130,8 @@ enum HudButton {
 
 /// Help line of the inventory (Character tab).
 const INVENTORY_HINT: &str = "Double-click / {key:confirm}: use · Drag to slots · {key:drop}: drop ({key:run}+{key:drop}: one) · {key:take_all}: attune · {key:next_tab}: next tab · {key:cancel}: close";
+/// The hint while a weapon the left hand takes is selected (*Hold in the left hand*).
+const LEFT_HAND_HINT: &str = "Double-click / {key:confirm}: right hand · {key:run}+{key:confirm}: hold in the left hand · Drag to slots · {key:drop}: drop · {key:cancel}: close";
 
 impl Game {
     /// The HUD buttons with their screen rects, right to left.
@@ -472,7 +474,8 @@ impl Game {
         match (from.0, to.0) {
             (Side::Player, Side::Equip) => {
                 let target = EQUIP_SLOTS[to.1];
-                let fits = self.slot_item(Side::Player, from.1).and_then(|id| self.project.db.slot_of(&id)).is_some_and(|s| slot_takes(target, s));
+                // (A weapon onto the left hand: equipping says why when it can't go there.)
+                let fits = self.slot_item(Side::Player, from.1).and_then(|id| self.project.db.slot_of(&id)).is_some_and(|s| slot_takes(target, s) || (target == EquipSlot::Offhand && s == EquipSlot::Weapon));
                 if fits {
                     self.equip_from_slot_to(from.1, Some(target));
                 } else {
@@ -503,6 +506,18 @@ impl Game {
             Side::Player => Inventory::transfer_to_slot(&mut w.inventory, from.1, chest, to.1),
             Side::Equip => false,
         };
+    }
+
+    /// *Hold in the left hand* ({key:run}+{key:use}, {key:run} with a double or right click): a
+    /// weapon of inventory slot `i` into the left hand (equipping says why when it can't go
+    /// there); anything else is used as usual.
+    fn use_slot_left(&mut self, i: usize) {
+        let weapon = self.slot_item(Side::Player, i).and_then(|id| self.project.db.slot_of(&id)) == Some(EquipSlot::Weapon);
+        if weapon {
+            self.equip_from_slot_to(i, Some(EquipSlot::Offhand));
+        } else {
+            self.use_slot(i);
+        }
     }
 
     fn use_slot(&mut self, i: usize) {
@@ -536,9 +551,18 @@ impl Game {
             }
             (false, _) => {
                 if double {
-                    self.use_slot(i);
+                    self.use_or_hold(i);
                 }
             }
+        }
+    }
+
+    /// Uses inventory slot `i`, or with {key:run} held puts its weapon into the left hand.
+    fn use_or_hold(&mut self, i: usize) {
+        if input::act_down(Act::Run) {
+            self.use_slot_left(i);
+        } else {
+            self.use_slot(i);
         }
     }
 
@@ -660,10 +684,10 @@ impl Game {
                     } else if self.inv.loot.is_some() {
                         self.activate(side, i, false);
                     } else {
-                        self.use_slot(i);
+                        self.use_or_hold(i);
                     }
                 } else if input::act_pressed(Act::Use) && side == Side::Player {
-                    self.use_slot(i);
+                    self.use_or_hold(i);
                 } else if input::act_pressed(Act::TakeAll) && self.inv.loot.is_none() && matches!(side, Side::Player | Side::Equip) {
                     // T in the hero's own window: attune to the item / end it.
                     if let Some(item) = self.slot_stack(side, i).map(|s| s.item) {
@@ -723,7 +747,7 @@ impl Game {
                     (true, _) => {
                         self.move_between(side, i, Some(1));
                     }
-                    (false, _) => self.use_slot(i),
+                    (false, _) => self.use_or_hold(i),
                 }
             }
         }
@@ -971,6 +995,9 @@ impl Game {
     fn hint(&self) -> &'static str {
         if self.inv.loot.is_some() {
             "Click: take/store stack · Right-click: one · Drag: move · {key:take_all}: take all · {key:cancel}: close"
+        } else if self.inv.sel.and_then(|(side, i)| self.slot_stack(side, i).filter(|_| side == Side::Player)).is_some_and(|s| crate::hands::slot_takes(&self.project.db, EquipSlot::Offhand, &s.item)) {
+            // (A weapon the left hand takes: how it gets there.)
+            LEFT_HAND_HINT
         } else {
             INVENTORY_HINT
         }

@@ -175,10 +175,11 @@ impl Game {
                     Err("Bonus action used")
                 } else if !t.attacked {
                     Err("Attack first")
-                } else if self.offhand_weapon(c.current().who).is_none() {
+                } else if self.offhand_specs(c.current().who).is_empty() {
                     Err("No off-hand weapon")
-                } else if !self.both_light(c.current().who) {
-                    // (Two-weapon fighting: light weapons in both hands.)
+                } else if !t.light || !self.hand_light(c.current().who, true) {
+                    // (Two-weapon fighting: light weapons in both hands; the right hand's attacked
+                    // already, also when it was thrown.)
                     Err("Both weapons must be light")
                 } else {
                     Ok(())
@@ -449,10 +450,15 @@ impl Game {
                 if !self.pay_ammo(me.who, &spec) {
                     return Err("Out of ammunition");
                 }
+                // (With a light weapon in the right hand: the off-hand's bonus attack may follow,
+                // also after this one throws it.)
+                let light = !spec.ranged || spec.thrown;
+                let light = light && self.hand_light(me.who, false);
                 self.make_attack(me.who, target, &spec);
                 let c = self.fight.as_mut().ok_or("No fight")?;
                 c.attack_mode = None;
                 c.turn.attacked = true;
+                c.turn.light |= light;
                 // (A loading weapon: one attack with it per action.)
                 // (A net: one attack with it per action too.)
                 c.turn.attacks_left = if spec.loading || spec.net { 0 } else { c.turn.attacks_left.saturating_sub(1) };
@@ -461,11 +467,19 @@ impl Game {
             }
             Aim::OffHand => {
                 self.act_ready(TurnAct::OffHand)?;
-                let w = self.offhand_weapon(me.who).ok_or("No off-hand weapon")?;
-                let spec = self.hero_spec(&w, true);
-                self.can_attack(me.who, target, &spec)?;
+                if !foe {
+                    return Err("Not a foe");
+                }
+                // A strike next to the target, else a throw (a thrown light weapon); `turn offhand
+                // NAME throw|strike` chooses.
+                let mode = self.fight.as_ref().and_then(|c| c.attack_mode);
+                let specs: Vec<_> = self.offhand_specs(me.who).into_iter().filter(|s| mode.is_none_or(|throw| s.thrown == throw)).collect();
+                let spec = specs.iter().filter(|s| self.can_attack(me.who, target, s).is_ok()).min_by_key(|s| if dist <= 1 { s.ranged as i32 } else { !s.ranged as i32 }).cloned();
+                let Some(spec) = spec else { return Err(specs.first().map_or("No off-hand weapon", |s| self.can_attack(me.who, target, s).err().unwrap_or("Out of reach"))) };
                 self.make_attack(me.who, target, &spec);
-                self.fight.as_mut().ok_or("No fight")?.turn.bonus = true;
+                let c = self.fight.as_mut().ok_or("No fight")?;
+                c.attack_mode = None;
+                c.turn.bonus = true;
                 Ok(())
             }
             Aim::Help => {
@@ -718,13 +732,20 @@ impl Game {
         self.spend_ammo(&r.ammo)
     }
 
-    /// The hero's off-hand weapon (a weapon in the off-hand slot).
+    /// The weapon in `who`'s left hand (the hero's, a character's; none in a beast's shape).
     pub(super) fn offhand_weapon(&self, who: Who) -> Option<crate::defs::Weapon> {
-        if who != Who::Player {
-            return None;
+        let id = self.offhand_item(who)?;
+        self.project.db.item(&id).and_then(|d| d.weapon.clone())
+    }
+
+    /// The item in `who`'s left hand (a shield, a light, a second weapon).
+    pub(super) fn offhand_item(&self, who: Who) -> Option<String> {
+        let slot = crate::defs::EquipSlot::Offhand;
+        match who {
+            Who::Player if self.world.shape.is_some() => None,
+            Who::Player => self.world.equipment.item(slot).map(str::to_string),
+            Who::Npc(_) => self.who_index(who).and_then(|i| self.loaded.entities[i].shape.is_none().then(|| self.loaded.entities[i].equipment.item(slot)).flatten().map(str::to_string)),
         }
-        let id = self.world.equipment.item(crate::defs::EquipSlot::Offhand)?;
-        self.project.db.item(id).and_then(|d| d.weapon.clone())
     }
 
     /// The hero used an item from the inventory during a fight: on their own turn it takes the

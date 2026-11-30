@@ -175,19 +175,39 @@ impl Game {
         self.store_bag(i);
     }
 
-    /// Puts the item of `pane` slot `k` on the companion (into the slot it belongs in); what it
-    /// wore there goes into its bag (or back to the player when the bag is full).
-    fn comp_equip(&mut self, pane: Pane, k: usize) {
+    /// Puts the item of `pane` slot `k` on the companion (into the slot it belongs in; a light
+    /// weapon into the left hand when `left`); what it wore there goes into its bag (or back to the
+    /// player when the bag is full), and so does what the other hand held when both are needed.
+    fn comp_equip(&mut self, pane: Pane, k: usize, left: bool) {
         let Some(i) = self.comp_index() else { return };
         let Some(stack) = self.pane_stack(pane, k) else { return };
-        let Some(slot) = self.project.db.item(&stack.item).and_then(|d| d.equip_slot()) else {
+        let Some(d) = self.project.db.item(&stack.item) else { return };
+        let Some(mut slot) = d.equip_slot() else {
             self.ui.toast("That can't be worn or held.".into());
             return;
         };
+        if left && slot == EquipSlot::Weapon {
+            if let Some(why) = crate::hands::left_hand_refusal(d) {
+                let toast = why.replace("{}", &d.name);
+                self.ui.toast(toast);
+                return;
+            }
+            slot = EquipSlot::Offhand;
+        }
         if !self.wears_gear(i) {
             let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
             self.ui.toast(format!("{name} can't wear gear."));
             return;
+        }
+        // A two-handed weapon and something in the left hand don't go together: the other one
+        // goes into its bag first.
+        if let Some(other) = crate::hands::hand_conflict(&self.project.db, &self.loaded.entities[i].equipment, &stack.item, slot) {
+            if let Some(k) = GEAR.iter().position(|s| *s == other) {
+                self.comp_unequip(k, Pane::Bag, None);
+            }
+            if self.loaded.entities[i].equipment.get(other).is_some() {
+                return;
+            }
         }
         let Some(w) = self.comp_win.as_mut() else { return };
         let taken = match pane {
@@ -259,9 +279,12 @@ impl Game {
         let Some(i) = self.comp_index() else { return };
         match (from.0, to.0) {
             (Pane::Bag | Pane::Player, Pane::Gear) => {
-                let fits = self.pane_stack(from.0, from.1).and_then(|s| self.project.db.item(&s.item)?.equip_slot()) == GEAR.get(to.1).copied();
-                if fits {
-                    self.comp_equip(from.0, from.1);
+                let slot = self.pane_stack(from.0, from.1).and_then(|s| self.project.db.item(&s.item)?.equip_slot());
+                let target = GEAR.get(to.1).copied();
+                // (A weapon onto the left hand: equipping says why when it can't go there.)
+                let left = target == Some(EquipSlot::Offhand) && slot == Some(EquipSlot::Weapon);
+                if slot == target || left {
+                    self.comp_equip(from.0, from.1, left);
                 } else {
                     self.ui.toast(format!("That doesn't go in the {} slot", GEAR[to.1].label().to_lowercase()));
                 }
@@ -381,7 +404,8 @@ impl Game {
             // Enter on a bag item that can be worn equips it; else it moves over.
             let wearable = pane == Pane::Bag && self.pane_stack(pane, k).and_then(|s| self.project.db.item(&s.item)?.equip_slot()).is_some();
             if wearable {
-                self.comp_equip(pane, k);
+                // ({key:run} held: a weapon into the left hand.)
+                self.comp_equip(pane, k, input::act_down(Act::Run));
             } else {
                 self.comp_activate(pane, k);
             }

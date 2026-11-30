@@ -205,9 +205,24 @@ pub fn sheathed<'a>(db: &Database, gear: &'a Gear, anim: &str) -> Option<&'a str
         return None;
     }
     let id = gear.weapon.as_deref()?;
-    let d = db.item(id)?;
-    let w = d.weapon.as_ref()?;
-    (w.ranged.is_none() && !w.two_handed && !w.long() && d.model.is_some()).then_some(id)
+    hangs(db, id).then_some(id)
+}
+
+/// The second weapon, the left hand's, that hangs at the right hip out of combat (as
+/// [`sheathed`] the right hand's at the left).
+pub fn sheathed_offhand<'a>(db: &Database, gear: &'a Gear, anim: &str) -> Option<&'a str> {
+    if gear.ready || anim.starts_with("attack") || anim.starts_with("block") {
+        return None;
+    }
+    let id = gear.offhand.as_deref()?;
+    hangs(db, id).then_some(id)
+}
+
+/// Whether item `id` hangs at the hip out of combat: a one-handed melee weapon with a 3D model
+/// that isn't long.
+fn hangs(db: &Database, id: &str) -> bool {
+    let Some(d) = db.item(id) else { return false };
+    d.weapon.as_ref().is_some_and(|w| w.ranged.is_none() && !w.has(crate::defs::WeaponProperty::TwoHanded) && !w.long() && d.model.is_some())
 }
 
 /// The animation name an item names for a base animation (`attack`, `idle`, `walk`, `block`).
@@ -298,8 +313,9 @@ struct Core {
     hands: [Option<HandBone>; 2],
     /// Where a backpack sits ([`BackBone`]); None without a spine.
     back: Option<BackBone>,
-    /// Where a sheathed weapon hangs ([`HipBone`]); None without hips.
-    hip: Option<HipBone>,
+    /// Where a sheathed weapon hangs ([`HipBone`]): the left hip (the right hand's weapon) and the
+    /// right hip (a second weapon, the left hand's); None without hips.
+    hip: [Option<HipBone>; 2],
     /// Frame size in image pixels, pixels per model unit, the camera target's height, the
     /// model's standing height (model units).
     frame: (u32, u32),
@@ -397,34 +413,38 @@ struct HipBone {
 }
 
 /// [`HipBone`] of a model at rest (facing +Z: its left is +X): the outside of the left thigh
-/// around the hip bone's height (not the widest skin there: the hands hang beside the hips).
-fn hip_bone(model: &Model, rest: &[Mat4]) -> Option<HipBone> {
+/// (`right`: of the right one, mirrored) around the hip bone's height (not the widest skin
+/// there: the hands hang beside the hips).
+fn hip_bone(model: &Model, rest: &[Mat4], right: bool) -> Option<HipBone> {
     let node = ["hips", "pelvis", "hip"].iter().find_map(|n| model.node(n))?;
     let m = rest[node];
     let at = m.w_axis.truncate();
     let (lo, hi) = model.bounds();
     let h = (hi.y - lo.y).max(1e-3);
-    // The left thigh's top (+X), else a guess beside the hip bone.
-    let thigh = ["leftupleg", "leftthigh", "thigh_l", "upperleg_l", "leftleg"]
+    // (Worked out on the left, +X; the right side is the same with x turned round.)
+    let s = if right { -1.0 } else { 1.0 };
+    let names: [&str; 5] = if right { ["rightupleg", "rightthigh", "thigh_r", "upperleg_r", "rightleg"] } else { ["leftupleg", "leftthigh", "thigh_l", "upperleg_l", "leftleg"] };
+    // The thigh's top, else a guess beside the hip bone.
+    let thigh = names
         .iter()
         .find_map(|n| model.node(n))
-        .map(|n| rest[n].w_axis.truncate())
-        .filter(|t| t.x > at.x)
-        .map_or(at.x + h * 0.05, |t| t.x);
+        .map(|n| s * rest[n].w_axis.x)
+        .filter(|x| *x > s * at.x)
+        .unwrap_or(s * at.x + h * 0.05);
     let mut skin = Vec::new();
     model.skin(rest, &mut skin);
     let side = skin
         .iter()
         .map(|p| p.0)
-        .filter(|p| (p.y - at.y).abs() < h * 0.05 && (p.z - at.z).abs() < h * 0.08 && (p.x - thigh).abs() < h * 0.07)
-        .map(|p| p.x)
+        .filter(|p| (p.y - at.y).abs() < h * 0.05 && (p.z - at.z).abs() < h * 0.08 && (s * p.x - thigh).abs() < h * 0.07)
+        .map(|p| s * p.x)
         .fold(f32::MIN, f32::max);
     let side = if side == f32::MIN { thigh + h * 0.04 } else { side };
     // On the belt at the side, a little in front and above the hip bone.
-    let point = vec3(side, at.y + h * 0.03, at.z + h * 0.03);
+    let point = vec3(s * side, at.y + h * 0.03, at.z + h * 0.03);
     let inv = m.inverse();
     let dir = |v: Vec3| inv.transform_vector3(v).normalize_or_zero();
-    Some(HipBone { node, at: inv.transform_point3(point), down: dir(-Vec3::Y), fwd: dir(Vec3::Z), out: dir(Vec3::X) })
+    Some(HipBone { node, at: inv.transform_point3(point), down: dir(-Vec3::Y), fwd: dir(Vec3::Z), out: dir(s * Vec3::X) })
 }
 
 #[derive(Clone)]
@@ -1395,7 +1415,7 @@ fn loaded(def: &ModelDef, _db: &Database, model: Model, fitted: Option<Box<Fitte
     };
     let hands = [hand("right"), hand("left")];
     let back = back_bone(&model, &rest);
-    let hip = hip_bone(&model, &rest);
+    let hip = [hip_bone(&model, &rest, false), hip_bone(&model, &rest, true)];
     let height = standing(def, &model);
     let (frame, ppu, target_y) = layout(def, height);
     let long = long_body(&model);
@@ -1785,10 +1805,13 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>
     let layers: Vec<InHand> = if req.bust { Vec::new() } else { crate::hands::in_hands(db, &eq, &req.gear.carrying, None).into_iter().filter(|h| !h.carried).collect() };
     // Held items, placed (not drawn yet): their models shaded on the hand; with their far tips.
     let mut held: Vec<(Mesh, String, Vec3)> = Vec::new();
-    // Out of combat a one-handed weapon hangs at the left hip, not in the hand.
-    let hip = l.hip.zip(sheathed(db, req.gear, req.anim)).and_then(|(hb, id)| db.item(id)?.model.as_ref().and_then(|m| items.get(&m.file).map(|mesh| (hb, id, m, mesh))));
+    // Out of combat a one-handed weapon hangs at the left hip, not in the hand; a second one, the
+    // left hand's, at the right hip.
+    let hips = [(l.hip[0], sheathed(db, req.gear, req.anim)), (l.hip[1], sheathed_offhand(db, req.gear, req.anim))]
+        .map(|(hb, id)| hb.zip(id).and_then(|(hb, id)| db.item(id)?.model.as_ref().and_then(|m| items.get(&m.file).map(|mesh| (hb, id, m, mesh)))));
     for layer in &layers {
-        if hip.is_some_and(|h| h.1 == layer.id) {
+        // (By the hand: two of the same weapon are told apart.)
+        if hips[usize::from(layer.hand == Hand::Left)].is_some_and(|h| h.1 == layer.id) {
             continue;
         }
         let anchor = match layer.hand {
@@ -1837,7 +1860,7 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>
             held.push((m, layer.id.clone(), far));
         }
     }
-    if let Some((hb, id, spec, mesh)) = hip {
+    for (hb, id, spec, mesh) in hips.into_iter().flatten() {
         // The handle at the belt, the blade down and a little back, its edge forward.
         let m = world[hb.node];
         let anchor = turn.transform_point3(m.transform_point3(hb.at));

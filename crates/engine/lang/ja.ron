@@ -219,6 +219,8 @@
         "Character": "キャラクター",
         "Container": "入れ物",
         "Double-click / {key:confirm}: use · Drag to slots · {key:drop}: drop ({key:run}+{key:drop}: one) · {key:take_all}: attune · {key:next_tab}: next tab · {key:cancel}: close": "ダブルクリック / {key:confirm}：使う・装備 · スロットへドラッグ · {key:drop} / 外へドラッグ：捨てる（{key:run}+{key:drop}：1個） · {key:take_all}：同調 · {key:next_tab}：次のタブ · {key:cancel}：閉じる",
+        "Double-click / {key:confirm}: right hand · {key:run}+{key:confirm}: hold in the left hand · Drag to slots · {key:drop}: drop · {key:cancel}: close": "ダブルクリック / {key:confirm}：右手 · {key:run}+{key:confirm}：左手に持つ · スロットへドラッグ · {key:drop}：捨てる · {key:cancel}：閉じる",
+        "The left hand takes only a light melee weapon": "左手には軽い近接武器しか持てない",
         "Click: take/store stack · Right-click: one · Drag: move · {key:take_all}: take all · {key:cancel}: close": "クリック：まとめて取る/しまう · 右クリック：1個 · ドラッグ：移動 · {key:take_all}：すべて取る · {key:cancel}：閉じる",
         "It's locked.": "鍵がかかっている。",
         "{} is already equipped": "{} はすでに装備している",

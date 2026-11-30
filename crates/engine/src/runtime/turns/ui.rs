@@ -480,8 +480,8 @@ impl Game {
             lines.push(format!("HP {hp}/{max}  AC {}", self.who_ac(t)));
             if foe && matches!(c.aim, Aim::Move | Aim::Attack | Aim::OffHand) {
                 let throw = c.aim == Aim::Attack && c.attack_mode == Some(true);
-                let specs: Vec<_> = self.attack_specs(me.who).into_iter().filter(|s| s.thrown == throw || (!throw && !s.thrown)).collect();
-                let spec = if c.aim == Aim::OffHand { self.offhand_weapon(me.who).map(|w| self.hero_spec(&w, true)) } else { specs.iter().find(|s| self.can_attack(me.who, t, s).is_ok()).or_else(|| specs.first()).cloned() };
+                let specs: Vec<_> = if c.aim == Aim::OffHand { self.offhand_specs(me.who) } else { self.attack_specs(me.who).into_iter().filter(|s| s.thrown == throw || (!throw && !s.thrown)).collect() };
+                let spec = specs.iter().find(|s| self.can_attack(me.who, t, s).is_ok()).or_else(|| specs.first()).cloned();
                 if let Some(s) = spec {
                     // (Without an aimed action a click on a foe out of melee reach walks there first.)
                     match self.can_attack(me.who, t, &s) {

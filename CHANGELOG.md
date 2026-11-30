@@ -35,6 +35,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   or made *Interactive when placed*). Scenery and furniture without a use get no frame, a
   right-click on them walks there as on open ground, and E passes them by: the frame and E ask
   the same rule. Autoplay: `hover X Y` and the status field `marked=`.
+- **The mouse reaches across a counter as E does:** the pointer on a counter's tile with someone
+  with something to say behind it (the tavern's Greta, Tilda in her shop: counters placed as
+  scenery, not as props) frames the keeper, and a right-click there walks to the tile in front
+  and talks to them across it. Before, only the tile was framed and a right-click walked beside
+  the counter and talked to no one. E across a counter and the mouse ask one rule; someone
+  across a counter with nothing to say is no longer turned to by E.
 - **A fight's rounds on the clock:** in a turn-based fight the world's clock stands still, however
   long a turn is thought about, and every round moves it on by six seconds (the SRD's round; the
   round the fight ends in counts whole); afterwards it runs as before. The hour and the light,

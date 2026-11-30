@@ -4810,6 +4810,26 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   *Not verified:* a noticed trap's prop and a kept counter by pointer (covered by the rule's code
   only).
 
+  **A counter someone keeps, by mouse (2026-11-30, `bugfix/counters-and-cover`).** Checking the
+  finished branches together showed the tavern's and Tilda's counters (decorations since *The
+  example's interiors*, no props) unmarked: `reacts` only knew a counter *prop*, so the pointer on
+  the counter tile in front of Greta gave `marked=tile@3,4` and a right-click walked beside the
+  counter and talked to no one, while E from the front reached her across it. *Done:*
+  `Game::talked_across(from, c)` is the one rule for both: tile `c` is what E reaches across (a
+  solid tile, a solid prop or decoration) and a friendly character with something to say
+  (`talker`) stands straight beyond it. E facing a counter asks it; the pointer asks it through
+  `counter_tile_keeper` (the free tile in front, the hero's own first) in `mouse::click_target`,
+  which the frame and the clicks share (a counter prop stands for its keeper there too, so the
+  frame names the keeper). A right-click on such a tile is `Goal::Across(keeper, front)`: walk to
+  that tile, talk across. *Decided:* E no longer turns a mute passer-by across a counter (they
+  have nothing to say; the mouse would otherwise frame anyone beside a fence). *Verified:* test
+  `a_counter_someone_keeps_by_mouse_and_by_key` (`crates/engine/tests/counters.rs`, GPU: hover,
+  right-click and E in the tavern and the shop; it fails on the code before); autoplay: tavern
+  `hover 3 4` = `marked=greta#23@3,3` with her frame, `hover 5 4` = `tile@5,4`, `rclick 3 4` walks
+  to 3,5 and Greta talks, through to `shop=Some("Innkeeper …")`; shop `hover 6 4` =
+  `marked=tilda#3@6,3`, `rclick 6 4` walks to 6,5 and Tilda's picture and talk start; screenshots
+  looked at.
+
 - [x] Small things the last pictures showed — `bugfix/studio-small-things`
 
   **Goal.** Three small faults seen while the documentation's pictures were retaken.

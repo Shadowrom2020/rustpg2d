@@ -28,6 +28,9 @@ pub(super) enum Goal {
     InteractTile(TilePos),
     Interact(u32),
     Attack(u32),
+    /// Walk to the tile, then talk to the character across the counter in front of it (a click
+    /// on a counter's tile: [`Game::counter_tile_keeper`]).
+    Across(u32, TilePos),
 }
 
 pub(super) struct Order {
@@ -135,6 +138,20 @@ impl Game {
         self.under(p, |i| self.reacts(i))
     }
 
+    /// What a click at `p` is for: what the pointer marks and a right-click walks to and uses. What
+    /// does something under the pointer ([`Self::used_under`]); a counter stands for whoever keeps
+    /// it, as E across it does: a counter prop for its keeper ([`Game::counter_keeper`]), a counter's
+    /// tile (a solid decoration or tile, no prop) for the character E talks to across it
+    /// ([`Game::talked_across`]), with the tile in front to talk from.
+    pub(super) fn click_target(&self, p: Vec2) -> Option<(usize, Option<TilePos>)> {
+        if let Some(i) = self.used_under(p) {
+            let keeper = self.counter_prop(i).then(|| self.counter_keeper(i, 2)).flatten();
+            return Some((keeper.unwrap_or(i), None));
+        }
+        let ts = self.ts();
+        self.counter_tile_keeper(((p.x / ts).floor() as i32, (p.y / ts).floor() as i32)).map(|(i, front)| (i, Some(front)))
+    }
+
     fn under(&self, p: Vec2, take: impl Fn(usize) -> bool) -> Option<usize> {
         let s = self.view().to_screen(p);
         self.loaded
@@ -197,7 +214,7 @@ impl Game {
     /// Plans a path for a goal (tiles occupied by solid entities are avoided).
     fn plan(&self, goal: Goal) -> Option<VecDeque<TilePos>> {
         let ignore = match goal {
-            Goal::Interact(u) | Goal::Attack(u) => Some(u),
+            Goal::Interact(u) | Goal::Attack(u) | Goal::Across(u, _) => Some(u),
             _ => None,
         };
         // Round solid props and people, except the tiles of the target itself.
@@ -211,6 +228,7 @@ impl Game {
         // No way round: over a pit or a ledge's edge with a running jump, if the hero can clear it.
         let over_gap = |t: TilePos, is_goal: &dyn Fn(TilePos) -> bool| self.plan_jump(start, t, is_goal, &blocked);
         let path = match goal {
+            Goal::Across(_, f) => find_path(start, f, |p| p == f, blocked, MAX_NODES),
             Goal::Walk(t) | Goal::InteractTile(t) => {
                 let goal_ok = |p: TilePos| if blocked(t.0, t.1) { near(p, t) } else { p == t };
                 find_path(start, t, goal_ok, blocked, MAX_NODES).or_else(|| over_gap(t, &goal_ok))
@@ -327,10 +345,12 @@ impl Game {
         if !self.loaded.map.in_bounds(tile.0, tile.1) {
             return;
         }
-        let goal = match self.used_under(w) {
-            Some(i) if self.loaded.entities[i].hostile && self.loaded.entities[i].max_hp > 0 => Goal::Attack(self.loaded.entities[i].uid),
+        let goal = match self.click_target(w) {
+            Some((i, _)) if self.loaded.entities[i].hostile && self.loaded.entities[i].max_hp > 0 => Goal::Attack(self.loaded.entities[i].uid),
+            // A counter's tile with someone keeping it: to the tile in front, then talk across it.
+            Some((i, Some(front))) if right => Goal::Across(self.loaded.entities[i].uid, front),
             // A counter (a market stall) with someone keeping it: talk to them, across it.
-            Some(i) if right => Goal::Interact(self.loaded.entities[self.counter_keeper(i, 2).unwrap_or(i)].uid),
+            Some((i, None)) if right => Goal::Interact(self.loaded.entities[i].uid),
             None if right => Goal::InteractTile(tile),
             _ => Goal::Walk(tile),
         };
@@ -343,12 +363,13 @@ impl Game {
         };
         let ready = match goal {
             Goal::Interact(u) => front.is_none() && self.uid_index(u).is_some_and(|i| self.in_reach(i)),
+            Goal::Across(u, f) => self.player_tile() == f && self.uid_index(u).is_some_and(|i| self.across_counter(i)),
             Goal::Attack(u) => self.uid_index(u).is_some_and(|i| self.starts_fight_with(i)),
             _ => false,
         };
         if right {
             self.mouse.hold = match goal {
-                Goal::Interact(u) => Some(u),
+                Goal::Interact(u) | Goal::Across(u, _) => Some(u),
                 _ => None,
             };
         }
@@ -424,6 +445,16 @@ impl Game {
                     return None;
                 }
             }
+            Goal::Across(uid, f) => {
+                let i = self.uid_index(uid)?;
+                if self.player_tile() == f && self.across_counter(i) {
+                    let p = self.loaded.entities[i].body.pos;
+                    self.face_towards(p);
+                    self.interact_entity(i);
+                    self.combat.hold_e = super::HOLD_REPEAT;
+                    return None;
+                }
+            }
             Goal::Attack(uid) => {
                 let i = self.uid_index(uid)?;
                 if self.loaded.entities[i].max_hp <= 0 {
@@ -484,6 +515,16 @@ impl Game {
         }
         match order.goal {
             Goal::Walk(_) => None,
+            // There, and the keeper went: whoever can still be reached is talked to, else nothing.
+            Goal::Across(uid, _) => {
+                let i = self.uid_index(uid)?;
+                if self.in_reach(i) {
+                    let p = self.loaded.entities[i].body.pos;
+                    self.face_towards(p);
+                    self.interact_entity(i);
+                }
+                None
+            }
             Goal::InteractTile(_) => {
                 for uid in self.zones_inside.clone() {
                     self.fire(GameEvent::Interact, Source::Zone(uid));
@@ -545,7 +586,7 @@ impl Game {
             return None;
         }
         let (w, ts) = (self.mouse_world(), self.ts());
-        if let Some(i) = self.used_under(w) {
+        if let Some((i, _)) = self.click_target(w) {
             return Some(Mark::Thing(i));
         }
         let t = ((w.x / ts).floor() as i32, (w.y / ts).floor() as i32);

@@ -2676,15 +2676,43 @@ impl Game {
             return Some(i);
         }
         // Nothing (or nothing to use) right in front: someone across a counter in the facing
-        // direction?
-        let ts = self.ts();
+        // direction? (The rule a click on the counter's tile asks too.)
         let (fx, fy) = self.player.facing.dir();
+        let at = self.player_tile();
+        self.talked_across(at, (at.0 + fx.round() as i32, at.1 + fy.round() as i32)).or(near)
+    }
+
+    /// Who is talked to across tile `c` from tile `from` straight beside it: E there, facing it,
+    /// and a click on that tile ([`Self::counter_tile_keeper`]) both ask this one rule. `c` is what
+    /// E reaches across (a solid tile, a solid prop or decoration: a counter), and on its far side
+    /// stands a friendly character with something to say ([`Self::talker`]: a shop, an event,
+    /// a part in a quest).
+    pub(super) fn talked_across(&self, from: (i32, i32), c: (i32, i32)) -> Option<usize> {
+        let d = (c.0 - from.0, c.1 - from.1);
+        if d.0.abs() + d.1.abs() != 1 || !(self.tile_solid(c.0, c.1) || self.prop_blocks(c.0, c.1)) {
+            return None;
+        }
+        let far = (c.0 + d.0, c.1 + d.1);
+        let mid = vec2((far.0 as f32 + 0.5) * self.ts(), (far.1 as f32 + 0.5) * self.ts());
         (0..self.loaded.entities.len())
-            .find(|&i| {
-                let d = self.loaded.entities[i].body.pos - self.player.pos;
-                self.across_counter(i) && (d.x * fx + d.y * fy) > ts
+            .filter(|&i| {
+                let e = &self.loaded.entities[i];
+                e.kind == EntityKind::Character && !e.hostile && self.tile_of(e.body.pos) == far && self.talker(i)
             })
-            .or(near)
+            .min_by(|&a, &b| self.loaded.entities[a].body.pos.distance_squared(mid).total_cmp(&self.loaded.entities[b].body.pos.distance_squared(mid)))
+    }
+
+    /// A click on tile `c` when it is a counter someone keeps ([`Self::talked_across`]): the keeper
+    /// and the tile in front to talk from (free to stand on; the hero's own tile first, else the
+    /// nearest to the hero).
+    pub(super) fn counter_tile_keeper(&self, c: (i32, i32)) -> Option<(usize, (i32, i32))> {
+        let at = self.player_tile();
+        [(0, 1), (0, -1), (1, 0), (-1, 0)]
+            .into_iter()
+            .map(|d| (c.0 - d.0, c.1 - d.1))
+            .filter(|&f| f == at || (self.loaded.map.in_bounds(f.0, f.1) && !self.tile_solid(f.0, f.1) && !self.prop_blocks(f.0, f.1)))
+            .filter_map(|f| self.talked_across(f, c).map(|i| (i, f)))
+            .min_by_key(|&(_, f)| (f.0 - at.0).abs() + (f.1 - at.1).abs())
     }
 
     /// The character using furniture `i` (a bed's sleeper): talking to the furniture talks to it.

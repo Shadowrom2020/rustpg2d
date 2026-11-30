@@ -124,7 +124,9 @@ The order weighs how many creators each step unlocks against its size:
 4. **Content:** one content release, right after the rules (moved before *Reach* on 2026-11-20).
 5. **Reach:** editor comfort, then the editor rewritten on a new foundation (*The Studio*, the
    user's request of 2026-11-26), then what its testing by hand turned up (*Finishing touches*,
-   0.36.1, 2026-11-30), then a way in for new creators, then the platforms
+   0.36.1, 2026-11-30), then the project looked over for what can be easier, faster and less
+   fragile (*Solid ground*, 0.36.2, the user's request of 2026-11-30), then a way in for new
+   creators, then the platforms
    (*Everywhere* moved to just before 1.0.0 on 2026-11-23, the user's decision).
 6. **1.0.0:** the formats freeze.
 
@@ -5139,6 +5141,222 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   them draws at 55 to 60 fps (before the list was drawn only in view: 10 fps); 125 spells were
   added in 223 ms. **Not verified:** the tab on Windows and macOS; copied pictures of what an undo
   took back stay in the project's folders (as for one asset before; the clean-up finds them).
+
+## 0.36.2 — Solid ground
+
+Before new creators are led in (*Learning*): the project looked over once for what can be easier,
+what can be faster and what is fragile (the user's request of 2026-11-30). The items come from a
+first reading of the code and from measurements on the example (2026-11-30, this machine, a debug
+build, NVIDIA GPU); each item starts by measuring or reading further, and what turns out not to be
+worth it is struck with the reason. No item changes a file format.
+
+**What the first look found.**
+- **A frame is cheap, loading is not.** The village (124 entities) takes about 1 ms a frame
+  without vsync (update 0.0 to 0.1 ms, draw 0.4 to 0.8 ms): there is nothing for threads to win in
+  the steady frame on a desktop. The first frame took 2.8 s, a play-test in the editor 782 ms to
+  make its game (with models shared) and its first drawn second ran at 6 fps: the time goes into
+  loading and into the first poses.
+- **Start-up grows with the project, not with the map.** `Assets::load` reads every sheet and
+  material, `Models::load_shared` parses every 3D model (291 files, 52 MB in the example) and every
+  item's model one after the other on the main thread, whether the first map shows them or not.
+  With *An icon for every item* / *Items on the ground are 3D* (0.36.1) every item has a model: 224
+  in the example, 703 in a game that takes the whole library.
+- **One thread does everything in the game.** Threads exist only in the editor (export, packs,
+  the project file, art jobs, the agent server, file dialogs) and for one sound decode. The drawing
+  context is thread-local (`gfx`), Rhai is used single-threaded, and the web game has no threads
+  at all: what is moved off the main thread must also work spread over frames.
+- **Big single files and objects.** `Game` has about 150 fields and `runtime/mod.rs` 4,900 lines;
+  `WorldState` about 80 fields; the editor's `shell.rs` 6,900 lines, `mapview.rs` 4,200. The editor
+  has about 190 script words and CLAUDE.md is 130 KB, most of it one paragraph.
+- **Tools that trip:** see *Weak spots* below (three agents hit two of them on one day).
+
+- [ ] Measured first: a profile of loading and of a frame — `feature/perf-baseline`
+
+  **Goal.** Numbers every later item is judged by, taken the same way each time, also on weak
+  hardware.
+
+  **Design.**
+  - **A loading report:** `RUSTPG2D_PERF=1` prints start-up in steps (project read, sheets,
+    materials, models with the slowest ten, item models, the map, scripts compiled, first frame,
+    first frame with every visible pose drawn), in the game and in the editor (project opened,
+    first map tab, Play). Memory: resident size after loading and the model atlas' pages.
+  - **A stress project** made by script (not shipped): a 200 x 200 map with 1,000 characters on
+    schedules, 2,000 props, 500 items on the ground, a fight of 30, the whole library's assets
+    in its definitions. The example alone never shows where things stop scaling (every-entity
+    loops each frame, the occupancy grid rebuilt each frame, sorting, A* with many walkers).
+  - **Weak hardware:** the same runs on lavapipe (the software renderer the tests use), in the
+    browser, and on the test Mac; a release build. Frame time budget: 16.6 ms on integrated
+    graphics for the stress project's village-sized part.
+  - **Kept:** the table in `Documentation/architecture.md`, and a test or smoke check that fails
+    when loading the example takes clearly longer than the kept number allows.
+
+  **Engine.** Timing lines only (`runtime`, `render`, `studio/src/play.rs`).
+
+  **Verify.** The report on the example and the stress project, debug and release, three machines.
+
+- [ ] Loading: only what is needed, and not one after the other — `feature/loading`
+
+  **Goal.** A game starts in well under a second on the example and does not start slower
+  because the project has a thousand assets its first map never shows.
+
+  **Design.**
+  - **On demand:** a model, an item's model, a sheet is loaded when something first asks for it
+    (a map's entities and their definitions' states, the party, what the HUD shows), not all at
+    start. What a map needs is known when it is entered: load that, then the rest in the
+    background or never. The editor's thumbnails already ask only for what is on screen
+    (`thumbs::boxed`); `render::shared` already keeps what is loaded between the editor and Play.
+  - **In parallel:** reading and parsing (glTF, PNG / JPEG decode, the texture reduced to 32
+    colours, `model::compact`) are pure functions of bytes: worker threads (the standard
+    library's scoped threads; no new dependency unless measuring says so) hand finished `Model`s
+    and `Image`s to the main thread, which alone creates textures. `Model` and `Image` must be
+    `Send` (`ItemMesh` holds a `RefCell` for its texture: created on the main thread after).
+  - **The web** has no threads: the same queue, worked off a few milliseconds a frame behind a
+    loading bar, and the first map's needs first.
+  - **Meanwhile:** something not loaded yet draws as the mannequin / its icon / nothing for a
+    frame or two (as an item's pose over the render budget does today), never as an error.
+  - **A cache on disk** (parsed, reduced models keyed by the file's stamp, in the per-user cache
+    folder; not in exports' data, or as a build step of the export) only if parsing in parallel
+    is not enough: decide by the numbers.
+  - **First poses:** `RENDERS_PER_FRAME` spreads pose renders over frames; the first second of a
+    map still stutters (6 fps in the editor's Play). Render the visible ones behind the fade-in
+    of a map, the most visible first, and measure whether CPU skinning or the render passes cost
+    (the backlog's *GPU skinning* is judged here).
+
+  **Engine.** `render/mod.rs` (`Assets`), `render/model.rs` (`Models`), `model.rs`, `sys.rs`
+  (reading from a data.pack on a thread: `Pack` reads by seek), `runtime` (map enter), `gfx`
+  (textures made from finished images only on the main thread: stated and asserted).
+
+  **Verify.** The loading report before and after (example, stress project, web, lavapipe); the
+  golden pictures unchanged; a game whose model file is missing or broken still starts and says
+  so; the export with a data.pack; hot reload in a dev play-test.
+
+- [ ] Work beside the frame: what threads are for, and what not — `feature/background-work`
+
+  **Goal.** Nothing a player or creator waits for blocks a frame, and the rules for threads are
+  written down so they don't spread by accident.
+
+  **Design.**
+  - **The rule:** the simulation (`Game::update`: events, scripts, fights, the dice) stays on
+    one thread and in one order, or autoplay runs, seeded dice and save games stop being
+    repeatable. Threads take work whose result is handed over whole: loading (above), saving,
+    searching, encoding.
+  - **Candidates, each measured before it is done:** writing a save (the whole `WorldState` as
+    RON plus its thumbnail's PNG: an autosave on a map change is felt if it takes more than a
+    frame: serialise on the main thread, write and encode beside it, as `project_file.rs` does
+    for the editor); screenshots and photo mode's PNG; A* for many walkers at once (a budget of
+    nodes a frame and paths kept, before any thread: `path.rs` keeps scratch memory per thread
+    already); the ground's chunks built when a map is entered; music decoding (one thread
+    exists).
+  - **The editor:** *Check the project*, Find usages, search, the unused-files scan and the
+    library's listing run on the main thread over every definition and map: measured on the
+    stress project, the slow ones become jobs like the export (`exportjob.rs` is the pattern:
+    work on a copy, a step, *Stop*). Saving packs the project file on a thread already.
+  - **Not done:** a parallel entity update, a render thread, an async runtime in the engine.
+    Say so in `Documentation/architecture.md` with the reason (order, the web, wgpu's device
+    shared with egui).
+
+  **Engine.** `runtime` (saving), `path.rs`, `ground.rs`; `editor-core` (jobs).
+
+  **Verify.** Frame times across an autosave and a map change (no frame over the budget on the
+  example); autoplay runs byte-equal in their status lines before and after (seeded); the web
+  game.
+
+- [ ] Scaling: the loops that touch everything — `feature/scaling`
+
+  **Goal.** A map ten times the village still runs at 60 fps on integrated graphics.
+
+  **Design.** From the stress project's profile, in the order it shows: the occupancy grid
+  rebuilt every frame from every entity (rebuild when something solid moved, or update by
+  entity); loops over all entities for things few have (schedules, crops, spawners, barks,
+  lights: keep lists by what an entity has); characters far from the hero (a coarser step for
+  schedules out of sight; no pose renders for what isn't drawn); drawing sorted every frame
+  (only what is in view is sorted and drawn: check that culling comes before the sort); string
+  ids looked up in `Database` by linear search on hot paths (`db.item(id)`, `db.prop(id)`: an
+  index built once); allocations per frame (status strings, `Vec`s built to be iterated once).
+  Nothing here is done without its line in the profile.
+
+  **Engine.** `runtime/mod.rs`, `occupancy.rs`, `defs.rs` (lookups), `render`.
+
+  **Verify.** The stress project before and after; the example's golden pictures and autoplay
+  status lines unchanged.
+
+- [ ] Easier: the ways in and the long ways round — `feature/easier`
+
+  **Goal.** The most common things a creator does take fewer steps and fewer words to know,
+  found by doing them, before the tutorials write the long ways down.
+
+  **Design.**
+  - **Ten tasks, timed and counted** in the window by someone who has not built the feature (an
+    agent with the manual only, then the user): a new game to a walking hero; a second map joined
+    by a door; a shopkeeper; a locked chest with a key elsewhere; a quest of two steps; an enemy
+    that drops loot; a spell on the hero; a house built and furnished; German added; the game
+    exported. For each: clicks, typed words, dead ends, what had to be looked up. The three worst
+    are mended here, the list goes to *Learning* as the tutorials' order.
+  - **Recipes instead of fields** where the count says so: *Make it a shopkeeper* / *a locked
+    door* / *a container* / *a quest giver* / *a light that can be lit* as one choice that sets
+    the fields and events (0.36.0's behaviour presets as library templates were planned in part
+    8: check what exists and what creators still build by hand).
+  - **What to do next:** the Overview's checklist, empty pages' next step, and Problems' *Fix*
+    buttons looked at again against the ten tasks; every refusal says what to do instead.
+  - **Less to choose from:** menus and pages counted (the Map menu's about 48 entries, 22
+    settings pages' fields, *Show all fields*): what a new creator never needs moves behind
+    *More* or advanced, by the tasks' evidence, not by taste.
+  - **For those who build with agents:** `mcp_build` (a whole game by tools alone) repeated with
+    a model that knows nothing of the project: where it guesses wrong, the tool's description or
+    its error says more.
+  - **For us:** CLAUDE.md split (the script words' reference into a file of its own that is
+    read when needed; the rules stay), so sessions and people find the rule in it.
+
+  **Engine.** None expected (`studio`, `editor-core`, the library's templates, the manual).
+
+  **Verify.** The ten tasks again, counted; UI tests for the recipes; the user's own pass.
+
+- [ ] Weak spots and pitfalls — `bugfix/weak-spots`
+
+  **Goal.** The things that bit during 0.36.0 and 0.36.1, and the ones a reading found, mended
+  or fenced.
+
+  **Design.**
+  - **Tools that trip (seen 2026-11-30):** the `starter_history` example reads every local
+    branch (`git log --branches`) and writes other branches' unmerged work into the history:
+    it takes the current branch and the tags only. Opening `assets/starter_library` as a
+    project and saving rewrites its `project.ron`: saving leaves a file alone whose content
+    means the same (or the starter's `project.ron` is brought up to date once). A CHANGELOG with
+    only *Maintenance* under *Unreleased* fails `the_changelog_is_cut_into_releases_and_the_news_counted`:
+    a release with nothing for creators is allowed. The figure kit's full build takes 20 to 30
+    minutes for any change: built per file by what changed (hashes per output in the manifest).
+  - **"The game never panics on bad data":** about 90 `unwrap` / `expect` / `panic!` in
+    `runtime` and `render` outside tests: each read; those that bad data, a missing file or a
+    script can reach become a logged error. A fuzz-like test: the example with random
+    definitions' fields emptied, ids broken and files missing must start, enter each map and
+    play ten seconds.
+  - **Scripts:** a script may run 2,000,000 operations per call: a slow hook each frame is a
+    slow game with no hint why. Time per function in `RUSTPG2D_PERF` and in the Play tab's
+    Console; a warning in *Script errors* when one call takes more than a few milliseconds.
+  - **Save games:** `WorldState` is one RON document with about 80 fields, each new one needing
+    its serde default by hand; a test that every field of a 0.35 save and of a save from each
+    release since loads exists for 0.35 only: a save of every release kept as a fixture, and a
+    round trip (save, load, save: equal) on the example after ten minutes of autoplay.
+  - **Memory:** every model, and the pictures of every sheet, stay loaded for the game's life;
+    the atlas has a size limit (`model_atlas_mb`), the rest has none: measured on the stress
+    project, with *Loading*'s on-demand as the cure and a way to let go of a left map's assets.
+  - **Big files:** `Game`'s 150 fields and the 4,900 lines of `runtime/mod.rs`; `shell.rs`'s
+    6,900: no rewrite, but the parts that every change touches and that conflict in merges (the
+    `Shell` / `Viewer` field lists, `run_script`'s one `match`, `Game::status`) get a shape in
+    which two branches can add a line without meeting (a table or a registration per module).
+  - **Tests that depend on the machine:** the golden pictures' tolerances, clock-timed UI tests
+    (one flaked on CI in 0.36.0), tests that install the whole starter library: listed, timed,
+    and the timed ones made independent of the clock.
+  - **Dependencies:** wgpu, winit and egui move together by hand; what happens when egui moves
+    to a wgpu the engine's shaders don't pass is written down as a procedure (a branch that
+    tries the next egui each release of it, as *Library updates* did for glam).
+  - **Platforms nobody runs daily:** Windows and macOS are checked at releases only, the web by
+    one headless run: the smoke run on a release's Windows and macOS packages in CI (they start,
+    a map draws, `status` prints) instead of by hand.
+
+  **Engine.** Small and scattered (error handling, timing, tests, tools).
+
+  **Verify.** Each bullet names its test or run; the fuzz-like test in `cargo test`.
 
 ## 0.37.0 — Learning
 

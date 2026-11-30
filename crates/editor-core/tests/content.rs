@@ -117,7 +117,7 @@ fn the_figure_kit_is_built_and_applied() {
 /// No two different things share an icon (since 0.36.1): items with the same picture (a sheet's
 /// frame) are versions of one thing, drawn from the same 3D model (a +1 dagger and a dagger).
 /// Render a new item's icon from its model (`scripts/art/kit/icons.py`, the editor's
-/// `items.render_icons`), or draw it one of its own.
+/// `assets.render_icons`), or draw it one of its own.
 #[test]
 fn different_things_have_different_icons() {
     for root in [rustpg2d_editor_core::repo_mode::STARTER, rustpg2d_editor_core::repo_mode::EXAMPLE] {

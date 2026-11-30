@@ -144,6 +144,7 @@ pub const NOT_FOR_AGENTS: &[(&str, &str)] = &[
     ("assets.reload", "the tools that write art reload it themselves"),
     ("assets.cleanup", "deleting the creator's files is theirs to decide (the window's clean-up asks)"),
     ("assets.render_prop", "the pictures are only the editor's icons of a prop (the game draws its model); a prop made from a model file renders them itself"),
+    ("assets.render_icons", "rendering needs the window's graphics device, which the agent server without a window lacks; the kit's icons.py writes the window's script"),
     ("agent.start", "the agent server itself"),
     ("agent.stop", "the agent server itself"),
 ];

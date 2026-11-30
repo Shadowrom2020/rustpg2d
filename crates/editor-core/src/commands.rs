@@ -676,7 +676,7 @@ pub const COMMANDS: &[Command] = &[
         },
     },
     Command {
-        id: "items.render_icons",
+        id: "assets.render_icons",
         title: "Render items' icons onto a sheet",
         keys: "",
         params: &["sheet", "item…"],

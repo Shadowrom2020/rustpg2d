@@ -1,7 +1,7 @@
 """icons.py: an icon for every item, rendered from its model (since 0.36.1).
 
     python3 scripts/art/kit/icons.py plan LIBRARY > script.txt
-        The editor script that renders the icons: one `items.render_icons SHEET ITEM…` line a
+        The editor script that renders the icons: one `assets.render_icons SHEET ITEM…` line a
         family sheet. Run it in the editor's window on the starter library (it renders with the
         graphics device): RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_STUDIO_SCRIPT="$(cat script.txt);
         file.save_all; quit" rustpg2d-editor assets/starter_library
@@ -90,7 +90,7 @@ def main():
     args = sys.argv[1:]
     if args[:1] == ["plan"] and len(args) == 2:
         for sheet, ids in plan(args[1]).items():
-            print(f"items.render_icons {sheet} {' '.join(ids)}")
+            print(f"assets.render_icons {sheet} {' '.join(ids)}")
         return
     if args[:1] == ["sync"] and len(args) == 3:
         from apply import Editor

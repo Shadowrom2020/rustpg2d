@@ -292,7 +292,7 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// Icons rendered from items' models onto a sheet of their own (`items.render_icons`): a
+    /// Icons rendered from items' models onto a sheet of their own (`assets.render_icons`): a
     /// frame each, versions of one thing (the same model) sharing one, the sheet 16 frames wide.
     /// Needs a graphics adapter: skipped without one, unless `RUSTPG2D_GPU_TESTS=1`.
     #[test]

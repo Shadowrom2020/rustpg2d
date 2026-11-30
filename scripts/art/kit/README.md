@@ -64,7 +64,7 @@ shows it: the icon looks at the plane of the direction and the front. `kit_build
 every item that uses the model file; the items keep their size and their hold style.
 
 After changing an item model, render its icon again (the item workshop's *Render its icon*, the
-editor script's `itemshop icon` with the item's tab in front, or the command `items.render_icons
+editor script's `itemshop icon` with the item's tab in front, or the command `assets.render_icons
 SHEET ITEM…` for many; see *Icons* below).
 
 ### Every item, by family
@@ -111,7 +111,7 @@ file, its size (half its longest side in voxels: world pixels) and how it is hel
 **Icons.** An item's inventory icon is rendered from its model (since 0.36.1), turned as it
 lies: long things up-right, flat things face on, the rest standing. `icons.py plan LIBRARY` writes
 the editor script that renders the icons of every item whose picture another kind of thing shares
-(and those already rendered) onto sheets by family (`items.render_icons SHEET ITEM…`, run in the
+(and those already rendered) onto sheets by family (`assets.render_icons SHEET ITEM…`, run in the
 editor's window on the starter library: it needs the graphics device); `icons.py sync PORT
 LIBRARY` gives the example the same sheets and icons through its agent server. Then the starter
 history. The test `different_things_have_different_icons` fails when two items of different

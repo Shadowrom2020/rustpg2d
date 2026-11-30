@@ -121,6 +121,22 @@ On the ground an item is drawn a quarter larger than in the hand and at least 10
 long, so a ring or a coin can be seen and pointed at. Check a family together, as the game draws
 it: items dropped in a row on a plain map (a crafted save's `dropped` items), in photo mode.
 
+### Wares
+
+`wares.py` lays the gear out for sale (since 0.36.1): a **ware** is one still model of three to
+six items, each lying or standing as a dropped item does and turned a little its own way, raised
+to the height of the surface they lie on (`COUNTER`: the `counter` block's 20 px; `STALL`: the
+market stalls' tops, 28 px). Its prop (`wares_*`, made by `apply.py`) is scenery that does nothing:
+not solid, not framed by the mouse, its hitbox a counter's tile (32 x 32) with the model's origin
+in its middle. Placed on a counter's tile (the counter wares snap to the tile grid as the counter
+does) it is drawn on the counter's top, after the counter and after the keeper behind it; a
+stall's wares (`snap` 0) are placed at the stall's front edge, the things on the part of its top
+its model leaves free. The models stand `STAND` voxels tall, so they keep the gear's size; one
+whose lowest point is off the ground casts no ground shadow. A ware sells what its seller sells:
+read the shop's stock before adding one, add it to `WARES` (its things: what, where in world
+pixels from the tile's middle, turned, how it lies, raised), build, apply, and give its prop a
+picture from its model (*Render its pictures*, `assets.render_prop ID`).
+
 ## Creatures
 
 `creatures.py` sculpts the animals and monsters: voxels at the figures' size, shaped from balls

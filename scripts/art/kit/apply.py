@@ -8,6 +8,8 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
   (`wear`), by the kit's table and, for items without a style, by their slot and name;
 - the library's monsters and animals get the kit's models (`MONSTERS` and `MONSTER_CAST` in kit.py);
 - the small races and the tiefling are pointed at their bodies, and what the kit retired is removed;
+- the wares (`wares.py`: what sellers lay out on counters) get their props, scenery drawn from
+  the wares' models;
 - every item of `items.py` the project has gets its model (the file, its size, how it is held:
   the families of `gear.py`; a furniture item its prop's 3D model, smaller);
 - with `--used-creatures`, the creature models no character of the project uses are removed
@@ -27,6 +29,7 @@ sys.path.insert(0, HERE)
 import gear  # noqa: E402
 import items  # noqa: E402
 import kit  # noqa: E402
+import wares  # noqa: E402
 from kitlib import read_glb  # noqa: E402
 
 
@@ -138,6 +141,28 @@ def give_items(ed, root):
     print(f"{n} items got their model")
 
 
+def give_wares(ed):
+    """The wares' props (`wares.py`): scenery drawn from the wares' models. A new one is made
+    without a picture (*Render its pictures* in its tab, or the command `assets.render_prop ID`,
+    gives it one from its model); one the project has keeps its picture and name."""
+    n = 0
+    for wid in wares.WARES:
+        want = wares.prop(wid)
+        try:
+            have = json.loads(ed.call("get_def", kind="props", id=wid))
+        except (ValueError, SystemExit):
+            have = None
+        if have is None:
+            ed.call("upsert_def", kind="props", **{"def": dict(want, sprite={"sheet": "", "frame": 0})})
+        else:
+            want.pop("name")
+            if all(have.get(k) == v for k, v in want.items()):
+                continue
+            ed.call("upsert_def", kind="props", merge=True, **{"def": want})
+        n += 1
+    print(f"{n} wares props written")
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
@@ -148,6 +173,7 @@ def main():
     # The editor builds the kit itself and takes everything in one go (or only the gear).
     print((ed.call("kit_build", ids=list(gear.GEAR)) if "--gear-only" in sys.argv else ed.call("kit_build")).splitlines()[0][:240])
     defs = [dict(id=m[0]) for m in kit.everything()[0]]
+    give_wares(ed)
     if root and os.path.exists(f"{root.group(1).strip()}/defs/items.ron"):
         text = open(f"{root.group(1).strip()}/defs/items.ron").read()
         n = 0

@@ -21608,6 +21608,116 @@
                 ],
             },
         ),
+        "model:wares_apples": (
+            defs: [
+                15554980417823616082,
+            ],
+            files: {
+                "models/wares_apples.glb": [
+                    3697504231802934933,
+                ],
+            },
+        ),
+        "model:wares_bread": (
+            defs: [
+                2608694107896036223,
+            ],
+            files: {
+                "models/wares_bread.glb": [
+                    6272402421961555109,
+                ],
+            },
+        ),
+        "model:wares_bread_stall": (
+            defs: [
+                18260346841647025375,
+            ],
+            files: {
+                "models/wares_bread_stall.glb": [
+                    12463687017443465099,
+                ],
+            },
+        ),
+        "model:wares_clothes": (
+            defs: [
+                3313715976747937690,
+            ],
+            files: {
+                "models/wares_clothes.glb": [
+                    9683991138398285934,
+                ],
+            },
+        ),
+        "model:wares_fish_stall": (
+            defs: [
+                17396098963663707782,
+            ],
+            files: {
+                "models/wares_fish_stall.glb": [
+                    1081093993784773779,
+                ],
+            },
+        ),
+        "model:wares_herbs": (
+            defs: [
+                11942445071838587891,
+            ],
+            files: {
+                "models/wares_herbs.glb": [
+                    556666655979616442,
+                ],
+            },
+        ),
+        "model:wares_pies": (
+            defs: [
+                16434188664933958242,
+            ],
+            files: {
+                "models/wares_pies.glb": [
+                    17148604046827350913,
+                ],
+            },
+        ),
+        "model:wares_potions": (
+            defs: [
+                190638067432526648,
+            ],
+            files: {
+                "models/wares_potions.glb": [
+                    16524766030755020369,
+                ],
+            },
+        ),
+        "model:wares_scrolls": (
+            defs: [
+                12208919213735883343,
+            ],
+            files: {
+                "models/wares_scrolls.glb": [
+                    7093728470980590263,
+                ],
+            },
+        ),
+        "model:wares_tools": (
+            defs: [
+                384428895167917234,
+            ],
+            files: {
+                "models/wares_tools.glb": [
+                    13810794999837870531,
+                ],
+            },
+        ),
+        "model:wares_travel": (
+            defs: [
+                6202296739118480580,
+            ],
+            files: {
+                "models/wares_travel.glb": [
+                    10452936629780770191,
+                ],
+            },
+        ),
         "model:warhorse": (
             defs: [
                 16902746770598537273,
@@ -24235,6 +24345,61 @@
                 4366426220057912742,
                 10768127259739292272,
                 16793107318680425729,
+            ],
+        ),
+        "prop:wares_apples": (
+            defs: [
+                1810371268768481126,
+            ],
+        ),
+        "prop:wares_bread": (
+            defs: [
+                5909093593871330052,
+            ],
+        ),
+        "prop:wares_bread_stall": (
+            defs: [
+                4602593662654804390,
+            ],
+        ),
+        "prop:wares_clothes": (
+            defs: [
+                17397548881453991983,
+            ],
+        ),
+        "prop:wares_fish_stall": (
+            defs: [
+                6710239708377679369,
+            ],
+        ),
+        "prop:wares_herbs": (
+            defs: [
+                5998684671069592866,
+            ],
+        ),
+        "prop:wares_pies": (
+            defs: [
+                1430578711091903416,
+            ],
+        ),
+        "prop:wares_potions": (
+            defs: [
+                10306493912664751941,
+            ],
+        ),
+        "prop:wares_scrolls": (
+            defs: [
+                4061607417525549600,
+            ],
+        ),
+        "prop:wares_tools": (
+            defs: [
+                5442381047047314016,
+            ],
+        ),
+        "prop:wares_travel": (
+            defs: [
+                17940453258425230197,
             ],
         ),
         "prop:watchtower": (
@@ -31144,6 +31309,116 @@
             files: {
                 "sprites/walls.png": [
                     7494692139386862072,
+                ],
+            },
+        ),
+        "sheet:wares_apples_picture": (
+            defs: [
+                13223480108277249957,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_apples.png": [
+                    2216159756057050789,
+                ],
+            },
+        ),
+        "sheet:wares_bread_picture": (
+            defs: [
+                14891918620257770039,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_bread.png": [
+                    5113628452184733562,
+                ],
+            },
+        ),
+        "sheet:wares_bread_stall_picture": (
+            defs: [
+                13025712746802880259,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_bread_stall.png": [
+                    8837435910768845610,
+                ],
+            },
+        ),
+        "sheet:wares_clothes_picture": (
+            defs: [
+                9440124486389830425,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_clothes.png": [
+                    8535808110955772666,
+                ],
+            },
+        ),
+        "sheet:wares_fish_stall_picture": (
+            defs: [
+                3440759736226929342,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_fish_stall.png": [
+                    3753983076551944990,
+                ],
+            },
+        ),
+        "sheet:wares_herbs_picture": (
+            defs: [
+                825319687886789315,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_herbs.png": [
+                    8873473777550266405,
+                ],
+            },
+        ),
+        "sheet:wares_pies_picture": (
+            defs: [
+                6971144381496542688,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_pies.png": [
+                    13275878931000127933,
+                ],
+            },
+        ),
+        "sheet:wares_potions_picture": (
+            defs: [
+                2804463267988578093,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_potions.png": [
+                    18334009596204053878,
+                ],
+            },
+        ),
+        "sheet:wares_scrolls_picture": (
+            defs: [
+                4050054899037643,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_scrolls.png": [
+                    5976537665372419917,
+                ],
+            },
+        ),
+        "sheet:wares_tools_picture": (
+            defs: [
+                14683392095938673992,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_tools.png": [
+                    5751813450533710811,
+                ],
+            },
+        ),
+        "sheet:wares_travel_picture": (
+            defs: [
+                8812185314024137629,
+            ],
+            files: {
+                "sprites/prop_pictures/wares_travel.png": [
+                    7847399322493783905,
                 ],
             },
         ),

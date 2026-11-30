@@ -6166,6 +6166,72 @@
    "triangles": 5000,
    "vertices": 2737
   },
+  "models/wares_apples.glb": {
+   "colors": 13,
+   "sha256": "55712ede4d2c1a9c59056a133f890dbc047886c55434ea8fa640bb08739b8380",
+   "triangles": 2490,
+   "vertices": 4620
+  },
+  "models/wares_bread.glb": {
+   "colors": 9,
+   "sha256": "550d235c152d08e7415077f3c49e767b5697bd9b323894e5404f7af7bd9e1825",
+   "triangles": 2252,
+   "vertices": 4065
+  },
+  "models/wares_bread_stall.glb": {
+   "colors": 4,
+   "sha256": "98295b2a0f25977e96c7c396edb93b7000f0b263fffd798c4175e66f0ce5b58f",
+   "triangles": 476,
+   "vertices": 881
+  },
+  "models/wares_clothes.glb": {
+   "colors": 10,
+   "sha256": "5c093b06527e73a3c6abcd5aad8e9ca42821329b51d898cb9afeba1cb58384c1",
+   "triangles": 812,
+   "vertices": 1472
+  },
+  "models/wares_fish_stall.glb": {
+   "colors": 9,
+   "sha256": "029d5a0bf6300ade823b072cc6465e34e78d8e2a1e1fb01c33ccf456ddb856cd",
+   "triangles": 510,
+   "vertices": 982
+  },
+  "models/wares_herbs.glb": {
+   "colors": 12,
+   "sha256": "d9d7e4551b98dfae40998cb9e24555dade33626f2fb2a6190e56064e5bac6756",
+   "triangles": 1574,
+   "vertices": 2914
+  },
+  "models/wares_pies.glb": {
+   "colors": 7,
+   "sha256": "938b9b8608171ed5d5844388cc05bc758b7ac8142da6fc542984bd4100c7dff2",
+   "triangles": 1264,
+   "vertices": 2317
+  },
+  "models/wares_potions.glb": {
+   "colors": 9,
+   "sha256": "e576c9e432f2dcf78dbcb18979389c368fcb6d52a3b106c15d861d0209f7a3bb",
+   "triangles": 1228,
+   "vertices": 2172
+  },
+  "models/wares_scrolls.glb": {
+   "colors": 13,
+   "sha256": "b2eebb6544d3a39a73d3e42fd9b9221bdfa6b8e6924c413c5b10b24f7c22f015",
+   "triangles": 878,
+   "vertices": 1546
+  },
+  "models/wares_tools.glb": {
+   "colors": 10,
+   "sha256": "c99341ca9541c6fc54adf4b5e51a9c43a2f16cdabfc6d2f2b88d7620ed2c6a35",
+   "triangles": 452,
+   "vertices": 864
+  },
+  "models/wares_travel.glb": {
+   "colors": 9,
+   "sha256": "ec2f16681c481b81adfbd419ea2305bbcc4f69a9c582da67042f4cbff4e3024e",
+   "triangles": 358,
+   "vertices": 652
+  },
   "models/wasp.glb": {
    "colors": 6,
    "creature": true,
@@ -6230,9 +6296,10 @@
   "items.py",
   "creatures.py",
   "clips.py",
+  "wares.py",
   "build.py",
   "smooth.py",
   "rig/human.glb"
  ],
- "sources": "12dcd81c221ff936bbcddf3dd5f7fbf82f8e4ccfb7ece2828d51d8a428e65fae"
+ "sources": "86e48cb47d0d34ae4773edc89fdc0815cc9221a492f2490b81d4924edb6acf37"
 }

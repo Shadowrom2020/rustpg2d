@@ -55,6 +55,15 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   up-right, a coin pile shows its face, a potion stands), onto new sheets by family; a +1 dagger
   shares the dagger's picture, and icons drawn by hand that only one thing had stay. The
   inventory, shops, the action bar and the Library tab show them.
+- **Wares on the counters:** the sellers lay out what they sell. Tilda's counter has a lantern, a
+  pack and torches, tools and seed packets, tunics and caps, scrolls and potions, a basket of
+  apples; the bakery's has loaves, a basket of rolls, pies and a sack of flour; the apothecary's
+  potions and vials, herbs, mushrooms and a mortar; the village's fish stall a few trout and the
+  bread stall a loaf and a pie beside what their models show. The starter library has them as
+  eleven *Wares* props (scenery, built by the figure kit from the items' models): place one on a
+  counter's tile and its things lie on the counter's top, drawn in front of the keeper and behind
+  whoever stands at the counter; they can't be picked up, the mouse doesn't frame them and they
+  don't stand in the way of walking or of talking across the counter.
 
 ### Fixes
 - **The game stops with its last Play tab:** closing the Play tab (in the main window or in a

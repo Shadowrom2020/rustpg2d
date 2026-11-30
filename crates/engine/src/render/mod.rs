@@ -497,6 +497,42 @@ impl Assets {
         Rect::new(feet.x - size.x / 2.0, feet.y - size.y, size.x, size.y)
     }
 
+    /// Where prop `p` is drawn standing at `feet`, as [`Self::draw_prop`] draws it (the
+    /// coordinates of its upright drawing): a 3D prop's picture as it was rendered, what its
+    /// model covers. A model often reaches beyond its hitbox (a stall's awning and back over the
+    /// tiles behind its counter, a house's roof), which [`Self::prop_rect`]'s guess from the
+    /// hitbox misses; what stands there is hidden by it (the see-through cover asks this).
+    /// Pictures, and models not loaded: [`Self::prop_rect`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn prop_drawn_rect(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, ts: f32) -> Rect {
+        let model = p.model_at(state);
+        if !model.is_empty() && self.models.has(&model) {
+            let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
+            let gear = model::Gear::default();
+            let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing, turn: 0, bust: false };
+            if let Some(cell) = self.models.pose(db, &req) {
+                let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+                return self.models.drawn_rect(&cell, feet + iso::lay(off), 1.0, flip);
+            }
+        }
+        self.prop_rect(p, state, facing, feet, ts)
+    }
+
+    /// The ground a 3D prop's model stands over (world pixels: everything it has, roof and awning
+    /// too, seen from above) when it stands at `feet`, mirrored as a decoration placed mirrored
+    /// is drawn; None for pictures and models not standing on the ground.
+    pub fn prop_ground(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool) -> Option<Rect> {
+        let model = p.model_at(state);
+        if model.is_empty() || !self.models.has(&model) {
+            return None;
+        }
+        let g = self.models.ground_rect(&model, if p.turns() { facing } else { crate::entity::Facing::Down })?;
+        // (A picture mirrored on the screen is the model's x and y swapped about its origin.)
+        let g = if flip { Rect::new(g.y, g.x, g.h, g.w) } else { g };
+        let origin = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
+        Some(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h))
+    }
+
     /// World size of a sprite (one frame if the sheet is unknown: `fallback`).
     pub fn sprite_size(&self, sprite: &SpriteRef, fallback: f32) -> Vec2 {
         let (w, h) = sprite.cells();

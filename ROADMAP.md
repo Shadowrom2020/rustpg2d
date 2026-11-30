@@ -4767,6 +4767,30 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   three rounds); screenshot looked at. *Not verified:* a long fight's effect on crops in rain and
   on hunger (they follow the clock's own code).
 
+  **The hero hidden behind a stall (2026-11-30, `bugfix/counters-and-cover`).** Seen when the
+  finished branches were checked together, in a fight on the village; older than 0.36.1 (master
+  does it, and outside fights too). Standing just behind the bread stall (40,25 or 39,24) the
+  hero was drawn behind the stall and wholly hidden by it, and the stall didn't fade (`cover=0`;
+  the fight's grid drawn over the stall only made it look see-through). *Cause:* the see-through
+  cover asked `Assets::prop_rect` where a 3D prop is drawn, a guess from its hitbox: the stall's
+  hitbox is its counter row (92 x 24), its model's awning and back stand over the two rows behind
+  it, so the guess missed the hero there. A fight's start (and `place`) puts the feet at the
+  tile's middle, half a tile further back than a walk there usually ends, which is why it showed in
+  fights. *Done:* the cover asks where the model's picture really is (`Assets::prop_drawn_rect`:
+  the rendered pose's `Cell::drawn`, `Models::drawn_rect`) and only counts the part of it a model
+  over its ground can cover (`Assets::prop_ground` = the model's whole extent seen from above,
+  `render::iso::prism_cover`: the prism from that diamond up to the picture's top, sampled over
+  the body), so a big building's picture box doesn't fade over someone beside its diamond.
+  Pictures keep their rectangle. For every prop and decoration that turns see-through, in and out
+  of fights. *Verified:* tests `render::iso::tests::a_prism_covers_its_silhouette_not_its_corners`
+  and `a_stall_turns_see_through_over_the_hero_behind_it` (`crates/engine/tests/cover.rs`, GPU: the
+  stall fades at 40,25 and 39,24, not with the hero in front of it at 39,29; it fails on the code
+  before); before / after pictures with the old and the new binary, out of a fight at 40,25,
+  39,24, 41,24 (the stall), 46,21 (behind a house), 30,30 (beside the chapel), 8,20, 9,20, 8,19,
+  13,23, 22,16, 23,15 (trees and bushes), 37-39,19-20 (the fish stall), and in a fight at 40,25,
+  39,24 and 45,21: the hero hidden before at the bread stall only, seen through the faded stall
+  after; everywhere else the same before and after. *Not verified:* maps other than the village.
+
 - [x] Only props that do something are marked — `bugfix/passive-props-unmarked`
 
   **Goal.** The yellow frame under the pointer means "this does something": a prop that reacts to
@@ -4809,6 +4833,26 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   nothing; a right-click on the chest opened it; talking to Tilda across her shop still works.
   *Not verified:* a noticed trap's prop and a kept counter by pointer (covered by the rule's code
   only).
+
+  **A counter someone keeps, by mouse (2026-11-30, `bugfix/counters-and-cover`).** Checking the
+  finished branches together showed the tavern's and Tilda's counters (decorations since *The
+  example's interiors*, no props) unmarked: `reacts` only knew a counter *prop*, so the pointer on
+  the counter tile in front of Greta gave `marked=tile@3,4` and a right-click walked beside the
+  counter and talked to no one, while E from the front reached her across it. *Done:*
+  `Game::talked_across(from, c)` is the one rule for both: tile `c` is what E reaches across (a
+  solid tile, a solid prop or decoration) and a friendly character with something to say
+  (`talker`) stands straight beyond it. E facing a counter asks it; the pointer asks it through
+  `counter_tile_keeper` (the free tile in front, the hero's own first) in `mouse::click_target`,
+  which the frame and the clicks share (a counter prop stands for its keeper there too, so the
+  frame names the keeper). A right-click on such a tile is `Goal::Across(keeper, front)`: walk to
+  that tile, talk across. *Decided:* E no longer turns a mute passer-by across a counter (they
+  have nothing to say; the mouse would otherwise frame anyone beside a fence). *Verified:* test
+  `a_counter_someone_keeps_by_mouse_and_by_key` (`crates/engine/tests/counters.rs`, GPU: hover,
+  right-click and E in the tavern and the shop; it fails on the code before); autoplay: tavern
+  `hover 3 4` = `marked=greta#23@3,3` with her frame, `hover 5 4` = `tile@5,4`, `rclick 3 4` walks
+  to 3,5 and Greta talks, through to `shop=Some("Innkeeper …")`; shop `hover 6 4` =
+  `marked=tilda#3@6,3`, `rclick 6 4` walks to 6,5 and Tilda's picture and talk start; screenshots
+  looked at.
 
 - [x] Small things the last pictures showed — `bugfix/studio-small-things`
 

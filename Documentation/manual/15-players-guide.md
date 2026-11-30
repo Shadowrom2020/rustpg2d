@@ -42,7 +42,9 @@ right-click there walks to that tile as on open ground. E in front of such a pro
 talks to whoever is near.
 
 Characters behind a counter (one solid tile between, in a straight line) are talked to across it,
-with E or a right-click. A right-click on a market stall talks to the merchant keeping it (inside,
+with E or a right-click. The pointer on the counter in front of someone with something to say (a
+shopkeeper, an innkeeper) frames them, and a right-click there walks to the counter's front and
+talks to them across it, as E does from there. A right-click on a market stall talks to the merchant keeping it (inside,
 behind or in front of it), always from the stall's front: the hero walks round to face them across
 the counter. When nobody keeps the stall, it says so ("No one is tending the fish stall right
 now.").

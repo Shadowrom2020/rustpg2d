@@ -21947,6 +21947,90 @@
                 ],
             },
         ),
+        "model:window_leaded_3d": (
+            defs: [
+                4347430704023903993,
+            ],
+            files: {
+                "models/window_leaded_3d.glb": [
+                    10992984255593770407,
+                ],
+            },
+        ),
+        "model:window_leaded_side_3d": (
+            defs: [
+                14687820427969899737,
+            ],
+            files: {
+                "models/window_leaded_side_3d.glb": [
+                    12881029444726431842,
+                    18403367470996832766,
+                ],
+            },
+        ),
+        "model:window_plain_3d": (
+            defs: [
+                2843522706462153274,
+            ],
+            files: {
+                "models/window_plain_3d.glb": [
+                    6465727051893148950,
+                ],
+            },
+        ),
+        "model:window_plain_side_3d": (
+            defs: [
+                2114857323366997474,
+            ],
+            files: {
+                "models/window_plain_side_3d.glb": [
+                    5629082313470259450,
+                    8386434080126782207,
+                ],
+            },
+        ),
+        "model:window_shuttered_3d": (
+            defs: [
+                14141342412763112066,
+            ],
+            files: {
+                "models/window_shuttered_3d.glb": [
+                    1201264393715454815,
+                ],
+            },
+        ),
+        "model:window_shuttered_side_3d": (
+            defs: [
+                7088520250948209110,
+            ],
+            files: {
+                "models/window_shuttered_side_3d.glb": [
+                    7320070766203063139,
+                    11728732110324605152,
+                ],
+            },
+        ),
+        "model:window_stained_glass_3d": (
+            defs: [
+                8490551076081297071,
+            ],
+            files: {
+                "models/window_stained_glass_3d.glb": [
+                    12685533074333505064,
+                ],
+            },
+        ),
+        "model:window_stained_glass_side_3d": (
+            defs: [
+                6283083442172464087,
+            ],
+            files: {
+                "models/window_stained_glass_side_3d.glb": [
+                    1839113767433217342,
+                    14891159952356821924,
+                ],
+            },
+        ),
         "model:winter_wolf": (
             defs: [
                 10987466311606608451,
@@ -23331,6 +23415,7 @@
         ),
         "prop:lit_window": (
             defs: [
+                7304835240566816364,
                 7691368121641856582,
                 12450250169603401369,
                 17339492474117967674,
@@ -23339,11 +23424,13 @@
         "prop:lit_window_thin": (
             defs: [
                 2529389043263746714,
+                5704339427690495504,
                 13111898681898102807,
             ],
         ),
         "prop:lit_window_thin_side": (
             defs: [
+                4099614122313338358,
                 4998339216171182611,
                 6292658096577454572,
             ],
@@ -23502,6 +23589,7 @@
         "prop:plaster_window": (
             defs: [
                 3291225986423577839,
+                7555298786819202758,
                 11636424443187611952,
                 17516770607615838906,
             ],
@@ -23510,11 +23598,13 @@
             defs: [
                 1112029043970728633,
                 4623010424132766326,
+                13166981776566681200,
             ],
         ),
         "prop:plaster_window_thin_side": (
             defs: [
                 870736649055961659,
+                917716811409307308,
                 3242704746660908854,
             ],
         ),
@@ -23812,6 +23902,7 @@
         ),
         "prop:stained_glass_window": (
             defs: [
+                2422734440030232653,
                 3248797961358035130,
                 5006237499053714411,
                 5647785521061706029,
@@ -23820,11 +23911,13 @@
         "prop:stained_glass_window_thin": (
             defs: [
                 3540227862279850790,
+                9473144754495046927,
                 17124577279125920008,
             ],
         ),
         "prop:stained_glass_window_thin_side": (
             defs: [
+                3213845036318383715,
                 5241323717034030734,
                 15235117720914271500,
             ],
@@ -24509,6 +24602,50 @@
             defs: [
                 7214754258517432683,
                 14592504623673778874,
+            ],
+        ),
+        "prop:window_leaded": (
+            defs: [
+                2568122167931368989,
+            ],
+        ),
+        "prop:window_leaded_side": (
+            defs: [
+                12516089537187328618,
+                12736037005696540801,
+            ],
+        ),
+        "prop:window_plain": (
+            defs: [
+                1264642493052879413,
+            ],
+        ),
+        "prop:window_plain_side": (
+            defs: [
+                8760085990749959461,
+                13957308709236083736,
+            ],
+        ),
+        "prop:window_shuttered": (
+            defs: [
+                13328350145796894653,
+            ],
+        ),
+        "prop:window_shuttered_side": (
+            defs: [
+                122708304008693440,
+                4564584012705572017,
+            ],
+        ),
+        "prop:window_stained_glass": (
+            defs: [
+                15844932959744113301,
+            ],
+        ),
+        "prop:window_stained_glass_side": (
+            defs: [
+                6440377025182611157,
+                10420999234387569760,
             ],
         ),
         "prop:wood_fence": (
@@ -31585,6 +31722,94 @@
                 ],
             },
         ),
+        "sheet:window_leaded_picture": (
+            defs: [
+                12503394213892340022,
+            ],
+            files: {
+                "sprites/prop_pictures/window_leaded.png": [
+                    16135223868206954929,
+                ],
+            },
+        ),
+        "sheet:window_leaded_side_picture": (
+            defs: [
+                3865075074134107517,
+                4610129944325441555,
+            ],
+            files: {
+                "sprites/prop_pictures/window_leaded_side.png": [
+                    9098572555480218350,
+                    18446603431276478300,
+                ],
+            },
+        ),
+        "sheet:window_plain_picture": (
+            defs: [
+                9648176329901398496,
+            ],
+            files: {
+                "sprites/prop_pictures/window_plain.png": [
+                    11368795492006615968,
+                ],
+            },
+        ),
+        "sheet:window_plain_side_picture": (
+            defs: [
+                1647207147025402114,
+                11873462239710403009,
+            ],
+            files: {
+                "sprites/prop_pictures/window_plain_side.png": [
+                    11015422208032280541,
+                    15579241691667099487,
+                ],
+            },
+        ),
+        "sheet:window_shuttered_picture": (
+            defs: [
+                3384446121383582119,
+            ],
+            files: {
+                "sprites/prop_pictures/window_shuttered.png": [
+                    2466731909739772778,
+                ],
+            },
+        ),
+        "sheet:window_shuttered_side_picture": (
+            defs: [
+                640343259272420030,
+                3153946364912162100,
+            ],
+            files: {
+                "sprites/prop_pictures/window_shuttered_side.png": [
+                    86326701187563395,
+                    694837648394470020,
+                ],
+            },
+        ),
+        "sheet:window_stained_glass_picture": (
+            defs: [
+                5639648659572018262,
+            ],
+            files: {
+                "sprites/prop_pictures/window_stained_glass.png": [
+                    11844174161379389129,
+                ],
+            },
+        ),
+        "sheet:window_stained_glass_side_picture": (
+            defs: [
+                1579245460285753632,
+                10927481652265066671,
+            ],
+            files: {
+                "sprites/prop_pictures/window_stained_glass_side.png": [
+                    3297615868259184223,
+                    5217992504746033026,
+                ],
+            },
+        ),
         "sheet:wizard": (
             defs: [
                 5910385315753640722,
@@ -36419,6 +36644,7 @@
         ),
         "structure:room_bakery": (
             defs: [
+                7355075680841967779,
                 7429539929015104462,
                 18423788432103292053,
             ],
@@ -36428,12 +36654,14 @@
                 4675965491365756885,
                 7713285280996873898,
                 8118438048852314733,
+                13033357050189411987,
                 14229714296844417394,
                 14252895111981197558,
             ],
         ),
         "structure:room_chapel": (
             defs: [
+                3621882393111878288,
                 4698741251883700661,
                 8340277721002426076,
                 17536103838007636188,
@@ -36444,6 +36672,7 @@
                 4437421286019748404,
                 4729740251533477578,
                 9175595373258598353,
+                15273591891697976256,
             ],
         ),
         "structure:room_smithy": (
@@ -36464,6 +36693,7 @@
         "structure:room_tavern": (
             defs: [
                 677176907100559077,
+                1233736278608938917,
                 2422369187507220947,
                 13355546224246954975,
                 17752088809529373688,

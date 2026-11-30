@@ -3415,12 +3415,12 @@
         decor_defs: [
             "black_void",
             "plaster_panel",
-            "plaster_window",
             "bookshelf",
             "blue_door",
             "small_table",
             "wooden_door",
             "bed",
+            "window_plain",
         ],
         decor: [
             (
@@ -3512,7 +3512,7 @@
                 layer: Sorted,
             ),
             (
-                def: 2,
+                def: 1,
                 x: 80,
                 y: 64,
                 flip: false,
@@ -3544,7 +3544,7 @@
                 layer: Sorted,
             ),
             (
-                def: 2,
+                def: 1,
                 x: 208,
                 y: 64,
                 flip: false,
@@ -3576,7 +3576,7 @@
                 layer: Sorted,
             ),
             (
-                def: 7,
+                def: 6,
                 x: 48,
                 y: 96,
                 flip: false,
@@ -3584,7 +3584,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 144,
                 y: 96,
                 flip: false,
@@ -3592,7 +3592,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 176,
                 y: 96,
                 flip: false,
@@ -3616,7 +3616,7 @@
                 layer: Sorted,
             ),
             (
-                def: 4,
+                def: 3,
                 x: 48,
                 y: 128,
                 flip: false,
@@ -3640,7 +3640,7 @@
                 layer: Sorted,
             ),
             (
-                def: 5,
+                def: 4,
                 x: 240,
                 y: 160,
                 flip: false,
@@ -3720,7 +3720,7 @@
                 layer: Sorted,
             ),
             (
-                def: 6,
+                def: 5,
                 x: 144,
                 y: 256,
                 flip: false,
@@ -3755,6 +3755,22 @@
                 def: 0,
                 x: 272,
                 y: 256,
+                flip: false,
+                state: 0,
+                layer: Sorted,
+            ),
+            (
+                def: 7,
+                x: 80,
+                y: 64,
+                flip: false,
+                state: 0,
+                layer: Sorted,
+            ),
+            (
+                def: 7,
+                x: 208,
+                y: 64,
                 flip: false,
                 state: 0,
                 layer: Sorted,
@@ -5412,8 +5428,8 @@
         decor_defs: [
             "black_void",
             "plaster_panel",
-            "plaster_window",
             "wooden_door",
+            "window_plain",
         ],
         decor: [
             (
@@ -5481,7 +5497,7 @@
                 layer: Sorted,
             ),
             (
-                def: 2,
+                def: 1,
                 x: 80,
                 y: 64,
                 flip: false,
@@ -5569,7 +5585,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 112,
                 y: 160,
                 flip: false,
@@ -5588,6 +5604,14 @@
                 def: 0,
                 x: 176,
                 y: 160,
+                flip: false,
+                state: 0,
+                layer: Sorted,
+            ),
+            (
+                def: 3,
+                x: 80,
+                y: 64,
                 flip: false,
                 state: 0,
                 layer: Sorted,
@@ -19085,9 +19109,9 @@
         decor_defs: [
             "black_void",
             "timber_frame",
-            "plaster_window",
             "counter",
             "wooden_door",
+            "window_leaded",
         ],
         decor: [
             (
@@ -19211,7 +19235,7 @@
                 layer: Sorted,
             ),
             (
-                def: 2,
+                def: 1,
                 x: 112,
                 y: 64,
                 flip: false,
@@ -19251,7 +19275,7 @@
                 layer: Sorted,
             ),
             (
-                def: 2,
+                def: 1,
                 x: 272,
                 y: 64,
                 flip: false,
@@ -19307,7 +19331,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 48,
                 y: 128,
                 flip: false,
@@ -19315,7 +19339,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 80,
                 y: 128,
                 flip: false,
@@ -19323,7 +19347,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 112,
                 y: 128,
                 flip: false,
@@ -19331,7 +19355,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 144,
                 y: 128,
                 flip: false,
@@ -19339,7 +19363,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 176,
                 y: 128,
                 flip: false,
@@ -19347,7 +19371,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 208,
                 y: 128,
                 flip: false,
@@ -19491,7 +19515,7 @@
                 layer: Sorted,
             ),
             (
-                def: 4,
+                def: 3,
                 x: 208,
                 y: 320,
                 flip: false,
@@ -19534,6 +19558,22 @@
                 def: 0,
                 x: 368,
                 y: 320,
+                flip: false,
+                state: 0,
+                layer: Sorted,
+            ),
+            (
+                def: 4,
+                x: 112,
+                y: 64,
+                flip: false,
+                state: 0,
+                layer: Sorted,
+            ),
+            (
+                def: 4,
+                x: 272,
+                y: 64,
                 flip: false,
                 state: 0,
                 layer: Sorted,
@@ -22998,9 +23038,9 @@
         decor_defs: [
             "black_void",
             "plaster_panel",
-            "plaster_window",
             "counter",
             "wooden_door",
+            "window_plain",
         ],
         decor: [
             (
@@ -23100,7 +23140,7 @@
                 layer: Sorted,
             ),
             (
-                def: 2,
+                def: 1,
                 x: 80,
                 y: 64,
                 flip: false,
@@ -23204,7 +23244,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 112,
                 y: 160,
                 flip: false,
@@ -23212,7 +23252,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 144,
                 y: 160,
                 flip: false,
@@ -23220,7 +23260,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 176,
                 y: 160,
                 flip: false,
@@ -23228,7 +23268,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 208,
                 y: 160,
                 flip: false,
@@ -23316,7 +23356,7 @@
                 layer: Sorted,
             ),
             (
-                def: 4,
+                def: 3,
                 x: 176,
                 y: 256,
                 flip: false,
@@ -23351,6 +23391,14 @@
                 def: 0,
                 x: 304,
                 y: 256,
+                flip: false,
+                state: 0,
+                layer: Sorted,
+            ),
+            (
+                def: 4,
+                x: 80,
+                y: 64,
                 flip: false,
                 state: 0,
                 layer: Sorted,
@@ -25874,8 +25922,8 @@
         decor_defs: [
             "black_void",
             "grey_stone_wall",
-            "stained_glass_window",
             "wooden_door",
+            "window_stained_glass",
         ],
         decor: [
             (
@@ -25983,7 +26031,7 @@
                 layer: Sorted,
             ),
             (
-                def: 2,
+                def: 1,
                 x: 80,
                 y: 64,
                 flip: false,
@@ -26031,7 +26079,7 @@
                 layer: Sorted,
             ),
             (
-                def: 2,
+                def: 1,
                 x: 272,
                 y: 64,
                 flip: false,
@@ -26239,7 +26287,7 @@
                 layer: Sorted,
             ),
             (
-                def: 3,
+                def: 2,
                 x: 176,
                 y: 384,
                 flip: false,
@@ -26282,6 +26330,22 @@
                 def: 0,
                 x: 336,
                 y: 384,
+                flip: false,
+                state: 0,
+                layer: Sorted,
+            ),
+            (
+                def: 3,
+                x: 80,
+                y: 64,
+                flip: false,
+                state: 0,
+                layer: Sorted,
+            ),
+            (
+                def: 3,
+                x: 272,
+                y: 64,
                 flip: false,
                 state: 0,
                 layer: Sorted,

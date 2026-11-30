@@ -365,7 +365,7 @@ worth it is struck with the reason. No item changes a file format.
 
   **Verify.** Each bullet names its test or run; the fuzz-like test in `cargo test`.
 
-- [ ] Windows as something put on a wall — `feature/wall-windows`
+- [~] Windows as something put on a wall — `feature/wall-windows`
 
   **Goal.** A window is placed on a wall, whatever the wall is made of, instead of being a wall
   piece of its own with its own texture; by day it is dark glass or lets light in, at night it
@@ -399,8 +399,59 @@ worth it is struck with the reason. No item changes a file format.
     stay in the library for projects that use them, marked as old in their names, or are removed
     if nothing but the example used them (the clean-up's rule).
 
-  **Engine.** To be proposed after the reading: none if (a) works as content on 0.36.1's "stands
-  on what is under it"; else the smallest generic addition (asked before it is built).
+  **Decided while building (2026-11-30, `feature/wall-windows`, content only).**
+  - **Why the patches:** a wall piece draws one 64 × 64 picture of `painted_walls.png` on each of
+    its faces (`iso::draw_block`), and the window pieces' pictures paint their own wall round the
+    window: `plaster_window*` (frame 14) a rougher plaster with stones showing and a beam down the
+    left and along the top, where *Plaster panel* (12) has only the top beam and the tavern's
+    walls are *Timber frame* (21); `lit_window*` (18) and `stained_glass_window*` (19) a brown stone
+    beside the blue-grey *Grey stone wall* (11). No other texture or brightness is involved.
+  - **Shape (a) works as content for the back walls:** the windows are 3D props whose model lies
+    off the ground (`Models::in_the_air`), so `Game::supports` takes the wall piece under the
+    middle of their hitbox as what they stand on and the drawing order (`iso::order`: a point at
+    the wall's foot after the wall's box) draws them right after it, behind whoever walks in front.
+    Four looks (*Window*, *Leaded window*, *Stained-glass window*, *Shuttered window*) built by
+    `scripts/art/props/windows.py`, scenery, no states. Facing south: hitbox 32 × 12 (not 8: the
+    Build tool's `is_wall` would take a 3D prop 32 × ≤ 8 on the 32 grid for a wall piece), snap 32,
+    the model's back 6 px south of the hitbox's middle = on the face; its feet a point on the
+    wall's foot line, after the wall's box (nobody's feet come within 10 px of a wall, so a point
+    is enough for those in front). Facing east: a second prop *(on a west wall)*, snap 8, put on
+    the 8 px cell just east of the wall; its hitbox 4 × 40 lies wholly east of the wall pieces and
+    is ordered as a box (a point there was drawn over a hero standing in front of the window's
+    north half: points go by depth); so it stands on nothing (its middle isn't in the piece), which
+    only matters when a west wall is cut down. **R** can't serve: scenery snaps to the grid by its
+    feet, which a quarter turn doesn't move, so one prop can't reach both faces. Placing an *object* (an entity) puts its
+    feet 1 px north of the tile's edge (`grid::snap_feet`, `FEET_INSET`): it is then ordered before
+    the wall and hidden behind it, which is one more reason windows stay scenery for now.
+  - **The example:** all 29 window pieces of 14 interiors (also the mill, smithy, stone house,
+    chapel and the cottages) and the library's room structures (`room_bedroom`, `room_small`,
+    `room_tavern`, `room_bakery`, `room_chapel`) have the room's plain piece with a window on it.
+    The nine old window pieces stay in the example and the library, named *… wall piece (old…)*:
+    the Build tool's *doors: window* still puts them in (Rust), and the editor's tests pick one.
+  - **Not by content (waiting for the maintainer):** a window on a wall that is cut down in front
+    of the hero falls with the wall's height and is drawn on the floor below the stub (seen:
+    `on_top=window_plain@7,7>plaster_panel_thin:stub`); the hour (scenery has no uid and no events,
+    and an object window can't be placed on the face, see above); the Build tool placing these
+    windows. The dusk and night models are built by the script but not used.
+
+  **Engine.** Proposed, not built (asked before it is built; none changes a file's format):
+  1. *Things on a block's face go down with it:* in `Game::draw` (the `follow` of what stands on
+     something), a thing whose model reaches below the top of the block it stands on (a window,
+     a sign on a wall) isn't drawn while the block is cut to its stub, instead of being lowered
+     by the block's height (wares on a counter's top stay lowered). Its lowest point is the
+     model's bounds (`Models`), so no field. The west-wall windows stand on nothing (see above):
+     `supports` would also take a raised thing whose footprint touches a block's east face.
+  2. *Prop states by the hour:* `PropState.hours: Option<[f32; 2]>` (serde default, skipped when
+     empty): a prop, placed or scenery, shows the state whose hours hold the clock; the
+     decorations' lights of such props are taken each frame instead of once at load
+     (`tile_lights`); the editor's `prop_acts` doesn't count such states, so the prop stays
+     scenery. The windows then get *dusk* and *night* states (the models are ready) with a soft
+     daylight by day and none at night. (Smaller but narrower: let `TriggerOwner::Prop` take
+     *Map enter* and *Time reached*, which the runtime already delivers to every entity; that
+     needs the windows to be objects, and objects to be placed on the prop's own grid.)
+  3. *The Build tool's doors: window* puts one of these windows on the clicked wall piece
+     (its *on a west wall* form for a north-to-south piece) instead of swapping the piece for a
+     window piece; the Build tool's window choice lists the window props.
 
   **Verify.** Each interior before and after, by day, evening and night, with the hero behind a
   wall that is cut down (the window goes with it); a new room built with the Build tool and

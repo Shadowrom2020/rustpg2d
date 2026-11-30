@@ -3,6 +3,20 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Art
+- **Windows put on walls:** the starter library's *Window*, *Leaded window*, *Stained-glass window*
+  and *Shuttered window* (each also *on a west wall*) are 3D props that lie on a wall piece's face,
+  so whatever the wall is made of shows all round them; placed as scenery with one click on the
+  wall piece's tile, they snap to its foot and are drawn with it, behind whoever walks in front
+  (built by `scripts/art/props/windows.py`). The example's interiors (the tavern and its upper
+  floor, the bakery, the apothecary, the shop, the houses and cottages, the farmhouse, the mill,
+  the smithy, the stone house, the chapel) and the library's room structures have them on the
+  room's plain wall instead of the wall pieces with a window painted in, whose wall showed as a
+  patch of another texture. Those older pieces stay in the library for projects that use them,
+  named as old ones (*Window wall piece (old, thin)*…).
+
 ## 0.36.1-alpha.1 — 2026-11-30
 
 ### Editor

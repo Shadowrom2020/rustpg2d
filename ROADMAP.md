@@ -365,6 +365,78 @@ worth it is struck with the reason. No item changes a file format.
 
   **Verify.** Each bullet names its test or run; the fuzz-like test in `cargo test`.
 
+- [ ] Windows as something put on a wall — `feature/wall-windows`
+
+  **Goal.** A window is placed on a wall, whatever the wall is made of, instead of being a wall
+  piece of its own with its own texture; by day it is dark glass or lets light in, at night it
+  glows or goes dark.
+
+  **Found (the user, 2026-11-30).** In the tavern, the bakery and similar interiors the wall
+  pieces with a window (`plaster_window`, `lit_window`, `stained_glass_window` and their `_thin` /
+  `_side` forms) have another texture than the wall beside them, so every window shows as a patch.
+
+  **Design.**
+  - **First read what exists:** the interior walls are block props (`PropDef.block`, drawn by
+    `draw_block`, cut down by `iso::hides`), and a window today is a block with its own picture;
+    buildings from measurements already have `Opening`s (doors and windows by `WallSide`, placed
+    with *Click a wall for a window*); `window_glow` is a prop of its own. Decide from that which
+    of two shapes costs less: (a) a window as a decoration that stands ON a wall block, the way
+    wares stand on a counter since 0.36.1 (it follows the wall when it is cut down or fades, by
+    position, no new field), drawn on the wall's face; or (b) block walls taking `Opening`s like
+    buildings do. (a) is expected to be the smaller one and works for any wall.
+  - **Placing:** in the map view a window is put on a wall with one click and snaps to the wall's
+    face and to a sensible height (see the next item); it turns with the wall's side; the Build
+    tool's *doors: window* does the same for walls it builds.
+  - **By the hour:** a window's look and light follow the clock without events: by day a little
+    daylight falls in through it indoors (a soft light at the window, only where the map's
+    lighting isn't *Bright*), in the evening an outdoor window of a lived-in house glows warm
+    (what `lit_window` / `window_glow` do by hand today), late at night it goes dark. As content
+    where possible (a prop's states switched by the Hour trigger a definition may carry, a light
+    per state); an engine addition only if states by the hour for scenery without a uid can't be
+    done so.
+  - **The example:** every window of the tavern, bakery, apothecary, shop and houses replaced
+    (the walls behind become plain wall pieces of the room's material); the old window wall props
+    stay in the library for projects that use them, marked as old in their names, or are removed
+    if nothing but the example used them (the clean-up's rule).
+
+  **Engine.** To be proposed after the reading: none if (a) works as content on 0.36.1's "stands
+  on what is under it"; else the smallest generic addition (asked before it is built).
+
+  **Verify.** Each interior before and after, by day, evening and night, with the hero behind a
+  wall that is cut down (the window goes with it); a new room built with the Build tool and
+  windows put on it; a 0.36.1 project with the old window walls still loads and looks as before.
+
+- [ ] Small things the village showed — `bugfix/village-small-things`
+
+  **Goal.** Three faults seen while playing the example (the user, 2026-11-30), each found at its
+  cause, since the same props and rules are in every creator's game.
+
+  **Design.**
+  - **Windows too high on outdoor walls:** on many buildings the windows sit a bit high. Find
+    whether it is the buildings' `Opening` height (a default of `BuildingShape`, or each
+    building's own numbers), the window picture's place in the atlas, or the houses that are
+    Meshy models. Fix the default and the example's and the library's buildings; say which
+    buildings can't be changed by numbers.
+  - **A brown line above the doors of the white houses:** a strip of another colour over the
+    door: likely the door picture's top row, the lintel drawn from a neighbouring atlas tile
+    (bleeding at the picture's edge), or the opening cut a pixel taller than the door's picture.
+    Look at it enlarged, on every wall look that has a door.
+  - **A right-click on Tilda's shop door sometimes reads the sign:** from the village side the
+    right-click now and then activates the sign in front of the house instead of entering. The
+    pointer's rule (`mouse::click_target`, `Game::reacts`, the items' and props' click boxes) picks
+    the sign when its box and the door's overlap on screen: the thing whose drawn picture is under
+    the pointer should win over one whose box merely reaches there, and a door (a transition) over
+    scenery beside it. Find the pointer places where it goes wrong first (a scripted sweep of
+    `hover` over the door's tiles printing `marked=`), then fix the rule, not the sign's place; a
+    test with that door and sign.
+
+  **Engine.** The pointer's rule (small, `runtime/mouse.rs`); the buildings' defaults or atlas if
+  the cause is there; otherwise content.
+
+  **Verify.** Pictures of the outdoor walls and doors before and after, enlarged; the sweep over
+  Tilda's door giving the door at every place the door is drawn; the other doors with something
+  in front of them (the tavern, the chapel) tried the same way.
+
 ## 0.37.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on

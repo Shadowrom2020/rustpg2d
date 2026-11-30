@@ -365,7 +365,7 @@ worth it is struck with the reason. No item changes a file format.
 
   **Verify.** Each bullet names its test or run; the fuzz-like test in `cargo test`.
 
-- [ ] Windows as something put on a wall — `feature/wall-windows`
+- [~] Windows as something put on a wall — `feature/wall-windows`
 
   **Goal.** A window is placed on a wall, whatever the wall is made of, instead of being a wall
   piece of its own with its own texture; by day it is dark glass or lets light in, at night it

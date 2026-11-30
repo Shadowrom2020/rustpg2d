@@ -3629,7 +3629,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -3639,7 +3639,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: East,
@@ -3649,7 +3649,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
             ],
         )),
@@ -3700,7 +3700,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -3710,7 +3710,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: East,
@@ -3720,7 +3720,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
             ],
         )),
@@ -3771,7 +3771,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -3781,7 +3781,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -3791,7 +3791,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -3801,7 +3801,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: East,
@@ -3811,7 +3811,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
             ],
             chimneys: [
@@ -3873,7 +3873,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -3883,7 +3883,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -3893,7 +3893,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: East,
@@ -3903,7 +3903,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
             ],
             chimneys: [
@@ -3965,7 +3965,7 @@
                         frame: 18,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -3975,7 +3975,7 @@
                         frame: 18,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -3985,7 +3985,7 @@
                         frame: 18,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: East,
@@ -3995,7 +3995,7 @@
                         frame: 18,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
             ],
             chimneys: [
@@ -4062,7 +4062,7 @@
                         frame: 19,
                     ),
                     size: (20.0, 40.0),
-                    sill: 34.0,
+                    sill: 26.0,
                 ),
                 (
                     side: South,
@@ -4072,7 +4072,7 @@
                         frame: 19,
                     ),
                     size: (20.0, 40.0),
-                    sill: 34.0,
+                    sill: 26.0,
                 ),
                 (
                     side: South,
@@ -4082,7 +4082,7 @@
                         frame: 19,
                     ),
                     size: (20.0, 40.0),
-                    sill: 34.0,
+                    sill: 26.0,
                 ),
                 (
                     side: South,
@@ -4092,7 +4092,7 @@
                         frame: 19,
                     ),
                     size: (20.0, 40.0),
-                    sill: 34.0,
+                    sill: 26.0,
                 ),
                 (
                     side: East,
@@ -4102,7 +4102,7 @@
                         frame: 19,
                     ),
                     size: (28.0, 48.0),
-                    sill: 40.0,
+                    sill: 30.0,
                 ),
                 (
                     side: East,
@@ -4122,7 +4122,7 @@
                         frame: 19,
                     ),
                     size: (28.0, 48.0),
-                    sill: 40.0,
+                    sill: 30.0,
                 ),
                 (
                     side: North,
@@ -4132,7 +4132,7 @@
                         frame: 19,
                     ),
                     size: (20.0, 40.0),
-                    sill: 34.0,
+                    sill: 26.0,
                 ),
                 (
                     side: North,
@@ -4142,7 +4142,7 @@
                         frame: 19,
                     ),
                     size: (20.0, 40.0),
-                    sill: 34.0,
+                    sill: 26.0,
                 ),
             ],
         )),
@@ -4193,7 +4193,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -4203,7 +4203,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -4213,7 +4213,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: East,
@@ -4223,7 +4223,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
             ],
         )),
@@ -4274,7 +4274,7 @@
                         frame: 18,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -4284,7 +4284,7 @@
                         frame: 18,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: East,
@@ -4294,7 +4294,7 @@
                         frame: 18,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
             ],
         )),
@@ -4345,7 +4345,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -4355,7 +4355,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: East,
@@ -4365,7 +4365,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
             ],
             chimneys: [
@@ -4427,7 +4427,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -4437,7 +4437,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: East,
@@ -4447,7 +4447,7 @@
                         frame: 1,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
             ],
         )),
@@ -4498,7 +4498,7 @@
                         frame: 18,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: South,
@@ -4508,7 +4508,7 @@
                         frame: 18,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
                 (
                     side: East,
@@ -4518,7 +4518,7 @@
                         frame: 18,
                     ),
                     size: (24.0, 24.0),
-                    sill: 36.0,
+                    sill: 20.0,
                 ),
             ],
             chimneys: [

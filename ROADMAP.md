@@ -406,7 +406,7 @@ worth it is struck with the reason. No item changes a file format.
   wall that is cut down (the window goes with it); a new room built with the Build tool and
   windows put on it; a 0.36.1 project with the old window walls still loads and looks as before.
 
-- [ ] Small things the village showed — `bugfix/village-small-things`
+- [~] Small things the village showed — `bugfix/village-small-things`
 
   **Goal.** Three faults seen while playing the example (the user, 2026-11-30), each found at its
   cause, since the same props and rules are in every creator's game.

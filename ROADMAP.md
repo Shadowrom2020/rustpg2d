@@ -2070,6 +2070,23 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     the browser dropped on a torn-off recipe's *Result*). Not checked: drags that start in a
     torn-off window and a real mouse (the script's pointer is the main window's); the target field
     doesn't light up while an asset is carried over another window.
+    **2026-11-30: it lights up now.** While an asset dragged in one window is carried over
+    another, the window it is dragged in works out where its pointer is in the other from the
+    screen places (`windows places`) and hands that to it as a hover each frame
+    (`dragref::over`, the shell's `dragged_outside` / `window_at`); there a field under that
+    point shows the green / red frame (and the refusal beside it) as in the main window
+    (`dragref::hover_payload` in `onto`), and so does a map: green for what it puts down, red
+    for anything else (a map in the main window too, which showed nothing before). Both windows
+    are drawn again while it is there. A drop let go on a map in another window lands on the
+    tile where it was let go (`dragref::elsewhere`: the map took the other window's last pointer
+    place). The script holds a drag with `draghold X1 Y1 X2 Y2` and lets go with `dragrelease`.
+    Test `dragref::tests::a_drag_of_another_window_lights_up_the_field_under_its_pointer_here`;
+    in the window the potion from the browser held over a torn-off recipe's *Result* framed it
+    green, over its *Skill* red with "This field names a skill or proficiency, not an item" (and
+    refused when let go), a barrel held over the torn-off village framed the map green and was
+    placed at the tile let go on. Still not checked: a drag begun in a torn-off window (the
+    script's pointer is the main window's) and a real mouse. **The `[mapview]` status** says the
+    map's size (`size=80x60`).
 - [x] Part 7: Events, conversations and scripts — `feature/studio`
 
   **Goal.** What happens in the game is as easy to write and to read as it is to place a prop.

@@ -18,7 +18,8 @@ tabs by the engine itself, so what you see is what players see.
     menu, becomes a window: a map on one screen, the game on the other. Closed, it comes back;
     the windows are kept with the layout. A tab let go over another window joins the group under
     the pointer, and an asset dragged from the Project browser or the Library tab can be dropped
-    on a field or a map in another window.
+    on a field or a map in another window: carried over it, the field or the map under the
+    pointer there lights up green when it takes it, red when not, as in the main window.
   - **Layouts:** each project keeps its own arrangement; the *Window* menu has *Standard*, *Maps*,
     *Writing* and *Wide*, and yours saved under a name. Breadcrumbs under the menu bar say where
     the document in front is, each part a link. A tab can be pinned (*Pin*; *Close others* leaves

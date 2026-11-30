@@ -2713,6 +2713,15 @@ impl Shell {
         }
         // An asset let go outside the window it was dragged in: for the window under the pointer.
         let mut carried = released_outside(&ctx).and_then(|at| crate::dragref::payload_now(&ctx).map(|p| (at, p)));
+        // An asset dragged here with the pointer outside this window: the window under the pointer
+        // shows what lies there as hovered (the system gives the pointer's moves to this window
+        // alone). (One dragged in a torn-off window: below, seen with the next frame.)
+        let mut over_from = dragged_outside(&ctx).map(|at| (egui::ViewportId::ROOT, at));
+        if let Some((from, at)) = over_from {
+            if let Some((viewport, local)) = window_at(&windows, main_inner, at, from) {
+                crate::dragref::over(&ctx, viewport, local);
+            }
+        }
         // A tab dropped where no group takes it, or *Move to a new window*: a window of its own,
         // where it was let go.
         let screen = |ctx: &egui::Context, p: egui::Pos2| ctx.input(|i| i.viewport().inner_rect.map(|r| r.min + p.to_vec2()));
@@ -2767,6 +2776,9 @@ impl Shell {
                 if let Some(c) = released_outside(&wctx).and_then(|at| crate::dragref::payload_now(&wctx).map(|p| (at, p))) {
                     carried = Some(c);
                 }
+                if let Some(at) = dragged_outside(&wctx) {
+                    over_from = Some((w.viewport(), at));
+                }
             });
             // (A tab dragged out of this window: another window.)
             let pointer = ctx.input(|i| i.pointer.latest_pos()).and_then(|p| w.inner.map(|o| o + p.to_vec2()));
@@ -2786,11 +2798,20 @@ impl Shell {
         }
         // The asset let go over another window: taken there with its next frame.
         if let Some((at, payload)) = carried {
-            let torn = windows.list.iter().filter(|w| w.at.is_some_and(|r| r.contains(at))).find_map(|w| w.inner.map(|o| (w.viewport(), at - o.to_vec2())));
-            let main = main_inner.filter(|m| m.contains(at)).map(|m| (egui::ViewportId::ROOT, at - m.min.to_vec2()));
-            if let Some((viewport, local)) = torn.or(main) {
+            crate::dragref::over_gone(&ctx);
+            if let Some((viewport, local)) = window_at(&windows, main_inner, at, egui::ViewportId::from_hash_of("none")) {
                 crate::dragref::carry(&ctx, viewport, local, payload);
                 ctx.request_repaint_of(viewport);
+            }
+        } else {
+            match over_from.and_then(|(from, at)| window_at(&windows, main_inner, at, from)) {
+                // (Drawn again while it is there: the pointer's moves repaint only the window they go to.)
+                Some((viewport, local)) => {
+                    crate::dragref::over(&ctx, viewport, local);
+                    ctx.request_repaint();
+                    ctx.request_repaint_of(viewport);
+                }
+                None => crate::dragref::over_gone(&ctx),
             }
         }
         // A window closed: its tabs go back into the main window.
@@ -3536,6 +3557,24 @@ fn released_outside(ctx: &egui::Context) -> Option<egui::Pos2> {
         let at = i.pointer.latest_pos()?;
         (i.pointer.primary_released() && !i.viewport_rect().contains(at)).then(|| i.viewport().inner_rect.map_or(at, |r| r.min + at.to_vec2()))
     })
+}
+
+/// Where the pointer is on the screen while an asset is dragged in this window with the pointer
+/// outside it (the button still held).
+fn dragged_outside(ctx: &egui::Context) -> Option<egui::Pos2> {
+    crate::dragref::payload_now(ctx)?;
+    ctx.input(|i| {
+        let at = i.pointer.latest_pos()?;
+        (i.pointer.primary_down() && !i.viewport_rect().contains(at)).then(|| i.viewport().inner_rect.map_or(at, |r| r.min + at.to_vec2()))
+    })
+}
+
+/// The window of the editor (other than `not`) whose inside holds screen point `at`, and the
+/// point in its own points: a torn-off window first (they stand above the main one).
+fn window_at(windows: &crate::windows::Windows, main_inner: Option<egui::Rect>, at: egui::Pos2, not: egui::ViewportId) -> Option<(egui::ViewportId, egui::Pos2)> {
+    let torn = windows.list.iter().filter(|w| w.viewport() != not && w.at.is_some_and(|r| r.contains(at))).find_map(|w| w.inner.map(|o| (w.viewport(), at - o.to_vec2())));
+    let main = main_inner.filter(|m| m.contains(at) && not != egui::ViewportId::ROOT).map(|m| (egui::ViewportId::ROOT, at - m.min.to_vec2()));
+    torn.or(main)
 }
 
 /// Where the tab being dragged is noted (with the window it is in) from one frame to the next.

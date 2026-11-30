@@ -596,6 +596,7 @@ impl MapView {
             _ => "-".into(),
         }).collect();
         let (e, z, d) = doc_of(ws, name).map_or((0, 0, 0), |d| (d.map.entities.len(), d.map.zones.len(), d.map.decor.len()));
+        let size = doc_of(ws, name).map_or("-".to_string(), |d| format!("{}x{}", d.map.width, d.map.height));
         let place = self.place.as_ref().map_or("-".to_string(), |(_, id)| id.clone());
         let ts = ws.ts();
         let ground = format!("{}:{}:{}{}{}", match self.material.as_deref() {
@@ -604,7 +605,7 @@ impl MapView {
             Some(m) => m,
         }, self.ground_mode.label().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" });
         let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
-        format!("map={name} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
+        format!("map={name} size={size} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
     }
 
     /// Selects a thing and brings it into view (a search hit, a problem's place).
@@ -2043,6 +2044,13 @@ impl MapView {
             ui.painter().image(id, rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
         }
         self.labels(ui, p, name);
+        // An asset carried over the map (from the Project browser or the Library tab, of this
+        // window or another): green when the map puts it down, red when it doesn't.
+        let carried = crate::dragref::hover_payload::<crate::librarypage::FromLibrary>(&resp).map(|d| d.0).or_else(|| crate::dragref::hover_payload::<crate::dragref::Payload>(&resp).map(|d| d.0));
+        if let Some(kind) = carried {
+            let color = if editor_core::library::placeable(kind) { crate::prefs::ok_color(ui) } else { ui.visuals().error_fg_color };
+            ui.painter().rect_stroke(resp.rect.shrink(2.0), 3.0, egui::Stroke::new(3.0, color), egui::StrokeKind::Inside);
+        }
         self.context_menu(p, name, &resp);
     }
 
@@ -2099,6 +2107,8 @@ impl MapView {
             (ptr.latest_pos(), ptr.primary_pressed(), ptr.primary_down(), ptr.primary_released(), ptr.secondary_pressed(), ptr.secondary_down(), ptr.button_pressed(egui::PointerButton::Middle), ptr.button_down(egui::PointerButton::Middle), i.modifiers, i.smooth_scroll_delta.y, i.key_down(egui::Key::Space), ptr.delta())
         });
         let (pos, pressed, down, released, rpressed, rdown, mpressed, mdown, mods, scroll, space, delta) = i;
+        // (A drag of another window over this one, or a drop let go there: where its pointer is.)
+        let pos = crate::dragref::elsewhere(ui.ctx()).or(pos);
         let at = pos.map(|q| vec2((q.x - rect.min.x) * ppp, (q.y - rect.min.y) * ppp));
         let look = self.look();
         let world = at.map(|a| look.to_world(a));

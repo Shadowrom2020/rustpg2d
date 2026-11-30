@@ -772,6 +772,25 @@ impl Studio {
                 self.script.input.push_back(vec![button(b, false)]);
                 self.script.pointer = b;
             }
+            // A drag that stays held: `draghold X1 Y1 X2 Y2` (pressed at the first place, moved to
+            // the second, the button kept down: `wait`, `windowshot`, `status` meanwhile), then
+            // `dragrelease` lets go where the pointer is. A place outside the main window (in its
+            // points: `windows places` says where the others are) is over another window.
+            "draghold" => {
+                let n = |i: usize| arg(i).parse::<f32>().unwrap_or(0.0);
+                let (a, b) = (egui::pos2(n(1), n(2)), egui::pos2(n(3), n(4)));
+                self.script.input.push_back(vec![egui::Event::PointerMoved(a)]);
+                self.script.input.push_back(vec![egui::Event::PointerButton { pos: a, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE }]);
+                for k in 1..=6 {
+                    self.script.input.push_back(vec![egui::Event::PointerMoved(a + (b - a) * (k as f32 / 6.0))]);
+                }
+                self.script.pointer = b;
+            }
+            "dragrelease" => {
+                let at = self.script.pointer;
+                self.script.input.push_back(vec![egui::Event::PointerMoved(at)]);
+                self.script.input.push_back(vec![egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE }]);
+            }
             "wheel" => {
                 let delta = egui::vec2(0.0, arg(1).parse().unwrap_or(0.0));
                 self.script.input.push_back(vec![egui::Event::PointerMoved(self.script.pointer)]);

@@ -94,8 +94,10 @@ places ahead, and a definition deleted meanwhile is passed over.
   has **Back into the main window**; closing the window puts all of its tabs back. A tab dragged
   out of such a window and let go over the main window goes back into it; let go over another
   window it moves into that one, into the group it was let go on. An asset dragged from the
-  Project browser or the Library tab can be let go on a field or a map in another window too
-  (the field doesn't light up there while it is carried over it).
+  Project browser or the Library tab can be let go on a field or a map in another window too;
+  while it is carried over the other window, the field under the pointer there lights up as in
+  the main window (green: it takes it, red: it doesn't, with why beside it), and so does a map
+  (green where it is put down: a character, a prop, an item, a structure).
 
 The **Window** menu:
 

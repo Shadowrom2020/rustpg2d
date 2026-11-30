@@ -166,7 +166,8 @@ an editor before 0.36 filled (its `starter.stamp`) is recorded as having the sta
 New and changed starter assets arrive as the pack's update (`starter_update.rs`): it compares the library with the starter set using
 `assets/starter_history.ron` (fingerprints of every definition, file and script
 function any starter set shipped, written by `cargo run -p rustpg2d-editor-core --example
-starter_history` from git; a test keeps it current), replaces untouched assets, asks about edited
+starter_history` from git: the current branch's history and the release tags, never other
+branches' unmerged work; a test keeps it current), replaces untouched assets, asks about edited
 and retired ones, and backs the library folder up first. An item's own 3D model is one of the
 item's files (`starter_update::own_files`), and a file missing from a library counts as untouched,
 so the next update brings it back.

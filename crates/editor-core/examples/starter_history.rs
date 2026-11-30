@@ -1,6 +1,8 @@
 //! Writes `assets/starter_history.ron`: the fingerprints of every version of every
 //! starter asset and script function the editor ever shipped (every commit that changed the
-//! starter set, read from git, plus the working tree). *Update asset library* uses it to tell
+//! starter set in the current branch's history or in a release tag's, read from git, plus the
+//! working tree). Other local or remote branches are left out: their work isn't shipped, and a
+//! run on one branch must not write another's unmerged versions into the file. *Update asset library* uses it to tell
 //! assets the creator never touched (replaced) from those they changed (asked), and to find
 //! the assets the starter set dropped. Run it after changing the starter library (the test
 //! `starter_history_covers_the_starter` fails until then):
@@ -100,7 +102,8 @@ fn starter_now(repo: &Path) -> Result<Bundle> {
 
 fn main() -> Result<()> {
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?;
-    let mut revs: Vec<String> = git(&repo, &["log", "--branches", "--tags", "--remotes", "--full-history", "--format=%H", "--", FOLDER, OLD_FOLDER])?.lines().map(str::to_string).collect();
+    // HEAD's ancestry (the steps toward the next release) and the release tags (what shipped).
+    let mut revs: Vec<String> = git(&repo, &["log", "HEAD", "--tags=v*", "--full-history", "--format=%H", "--", FOLDER, OLD_FOLDER])?.lines().map(str::to_string).collect();
     revs.extend(git(&repo, &["tag", "--list", "v*"])?.lines().map(str::to_string));
     revs.sort();
     revs.dedup();

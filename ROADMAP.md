@@ -314,7 +314,7 @@ worth it is struck with the reason. No item changes a file format.
 
   **Verify.** The ten tasks again, counted; UI tests for the recipes; the user's own pass.
 
-- [ ] Weak spots and pitfalls — `bugfix/weak-spots`
+- [~] Weak spots and pitfalls — `bugfix/weak-spots`
 
   **Goal.** The things that bit during 0.36.0 and 0.36.1, and the ones a reading found, mended
   or fenced.

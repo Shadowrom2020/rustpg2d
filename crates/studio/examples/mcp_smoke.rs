@@ -24,26 +24,18 @@
 //!
 //! Prints one PASS / FAIL line per check and exits with 1 when something failed.
 
+mod common;
+
+use common::{images, text};
 use rmcp::model::*;
-use rmcp::transport::StreamableHttpClientTransport;
-use rmcp::ServiceExt;
 use serde_json::json;
-
-fn text(r: &CallToolResult) -> String {
-    r.content.iter().filter_map(|c| c.as_text()).map(|t| t.text.clone()).collect::<Vec<_>>().join("\n")
-}
-
-fn images(r: &CallToolResult) -> usize {
-    r.content.iter().filter(|c| matches!(c, ContentBlock::Image(_))).count()
-}
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let port = std::env::args().nth(1).unwrap_or_else(|| "7743".into());
     // `mcp_smoke PORT headless`: the server belongs to an editor without a window.
     let headless = std::env::args().nth(2).is_some_and(|a| a == "headless");
-    let transport = StreamableHttpClientTransport::from_uri(format!("http://127.0.0.1:{port}/mcp"));
-    let client = ().serve(transport).await?;
+    let client = common::connect(&port).await?;
     let mut failed = 0;
     let mut check = |name: &str, ok: bool, detail: String| {
         println!("{} {name}: {}", if ok { "PASS" } else { "FAIL" }, detail.lines().next().unwrap_or("").chars().take(140).collect::<String>());

@@ -769,7 +769,12 @@ impl Workspace {
         if !self.maps.contains(&p.to_map) {
             return Err(format!("\"{}\" is not a map.{}", p.to_map, suggestions(&p.to_map, self.maps.iter().map(String::as_str))));
         }
-        let mut other = self.project.load_map(&p.to_map).map_err(|e| format!("{e:#}"))?;
+        // (A map the editor has open behind this one is changed there, as a step of its own
+        // history: its copy on disk would be written over when it is saved again.)
+        let mut other = match self.parked.get(&p.to_map) {
+            Some(d) => d.map.clone(),
+            None => self.project.load_map(&p.to_map).map_err(|e| format!("{e:#}"))?,
+        };
         let [ox, oy, ow, oh] = p.to_rect;
         if ow == 0 || oh == 0 || ox + ow > other.width || oy + oh > other.height {
             return Err(format!("to_rect is empty or outside {} ({}x{})", p.to_map, other.width, other.height));
@@ -801,8 +806,16 @@ impl Workspace {
         crate::mapops::set_target(&mut doc.map, &here, &p.to_map, &there);
         crate::mapops::set_target(&mut other, &there, &this, &here);
         doc.record_objects(before, "mcp-link");
-        self.project.save_map(&other).map_err(|e| format!("saving {}: {e:#}", p.to_map))?;
-        self.mcp_after_write(format!("Linked \"{this}\" (zone \"{here}\" at {x},{y} {w}x{h}) with \"{}\" (zone \"{there}\" at {ox},{oy} {ow}x{oh}). The change to {} was written to disk directly (not undoable there).", p.to_map, p.to_map))
+        let there_said = if let Some(d) = self.parked.get_mut(&p.to_map) {
+            let before = Objects::of(&d.map);
+            d.map.zones = other.zones;
+            d.record_objects(before, "mcp-link");
+            format!("The change to {} is a step of its own (the editor has it open).", p.to_map)
+        } else {
+            self.project.save_map(&other).map_err(|e| format!("saving {}: {e:#}", p.to_map))?;
+            format!("The change to {} was written to disk directly (not undoable there).", p.to_map)
+        };
+        self.mcp_after_write(format!("Linked \"{this}\" (zone \"{here}\" at {x},{y} {w}x{h}) with \"{}\" (zone \"{there}\" at {ox},{oy} {ow}x{oh}). {there_said}", p.to_map))
     }
 
     /// Parses an owner value and applies `f` to its trigger list; returns a description.
@@ -1069,4 +1082,40 @@ fn render_decor(map: &Map, r: &grid::Region, ts: f32) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `link_maps` changes the other map where the editor holds it, not only on disk: a map open
+    /// behind the one in front was written over by its next save, its transition lost (found by
+    /// building a game through the agent server: `crates/studio/examples/mcp_build.rs`).
+    #[test]
+    fn linking_reaches_a_map_open_behind_the_one_in_front() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-mcp-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.create_map("glen", 10, 8, None).unwrap();
+        ws.create_map("grove", 10, 8, None).unwrap();
+        ws.open_map("glen");
+        assert!(ws.parked.contains_key("grove"), "grove is open behind glen");
+        ws.mcp_link_maps(LinkMapsParams { map: None, rect: [9, 2, 1, 3], to_map: "grove".into(), to_rect: [0, 2, 1, 3], name: None }).unwrap();
+        // Read as the agent reads it, and once grove is in front again and saved.
+        let transitions = |m: &Map| m.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Transition { .. })).count();
+        assert_eq!(transitions(&ws.mcp_load_map("grove").unwrap()), 1);
+        ws.open_map("grove");
+        ws.save_all();
+        assert_eq!(transitions(&ws.doc.as_ref().unwrap().map), 1);
+        assert_eq!(transitions(&ws.project.load_map("grove").unwrap()), 1, "on disk too");
+        // A map the editor doesn't hold is written as before.
+        ws.create_map("cave", 6, 6, None).unwrap();
+        ws.open_map("grove");
+        ws.parked.remove("cave");
+        ws.mcp_link_maps(LinkMapsParams { map: None, rect: [9, 6, 1, 2], to_map: "cave".into(), to_rect: [0, 1, 1, 2], name: None }).unwrap();
+        assert_eq!(transitions(&ws.project.load_map("cave").unwrap()), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

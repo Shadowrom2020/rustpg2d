@@ -528,6 +528,12 @@ tabs by the engine itself, so what you see is what players see.
   packs (`pack_list`, `pack_look`, `pack_install`, `pack_share`, `pack_source_add`,
   `pack_source_remove`, `pack_to_project`), and read what every field of a definition, a placed
   thing, a zone or the settings holds (`fields`; `def_template` lists every field).
+  Found by building a whole game through the server from an empty project: `link_maps` lost its
+  transition on the other map when the editor had that map open behind the one in front (its
+  next save wrote over it); `play_test` cut every line at 600 characters, so the `status` lines
+  never showed the map, quests, inventory or flags at their end (they come whole now);
+  `set_project_config` names `srd` (the project check asks for it when library characters bring
+  SRD content); `place_objects` pointed to a tool that doesn't exist (`place_entity`).
 - **Messages name the editor's places:** the problems, the export's warnings, Generate art's
   errors, the agent server's answers and the script functions' descriptions name the Project
   browser's groups and the settings pages (*the World page*, *the Look & feel page*, *the
@@ -684,6 +690,14 @@ tabs by the engine itself, so what you see is what players see.
   opens a project and serves every agent tool where there is no display; map pictures, model
   sheets and model checks need a graphics device, which it asks for without a window (a software
   renderer only with `RUSTPG2D_ALLOW_SOFTWARE=1`), and without one they say so.
+- **An agent builds a game, as a check:** `crates/studio/examples/mcp_build.rs` makes an empty
+  project, starts the editor's agent server on it without a window and builds *Lantern Glen* with
+  the tools alone (two maps joined by a transition, library assets and the starter pack, a chest
+  with states that gives an item, a character with a dialog and a choice, a quest with two steps,
+  a script called by an event, a German translation), checks it, takes a picture of each map and
+  plays it through with `play_test`: the hero talks, takes the quest, opens the chest, crosses to
+  the second map and the quest is done, read from the game's `status` lines. `scripts/ci/smoke.sh`
+  runs it. The autoplay's `talkto` takes names with spaces (`talkto Warden Elm`).
 - **Rhai has its default features on every target:** the web game adds Rhai's `wasm-bindgen`
   feature (hash seeds from the browser, the clock from `performance.now()`), where it used `std`
   and `no_time` before; scripts give the same results on the desktop and in the browser.

@@ -496,8 +496,10 @@ impl Autoplay {
                         let Some((x, y)) = game.nearest_enemy_tile() else { continue };
                         game.tile_to_screen(x, y)
                     } else if arg(0) == "talkto" {
-                        let Some((x, y)) = game.named_entity_tile(arg(1)) else {
-                            say!("[autoplay] talkto: nobody named '{}' here", arg(1));
+                        // (The rest of the line: names have spaces, "Warden Elm".)
+                        let name = cmd[1.min(cmd.len())..].join(" ");
+                        let Some((x, y)) = game.named_entity_tile(&name) else {
+                            say!("[autoplay] talkto: nobody named '{name}' here");
                             continue;
                         };
                         game.tile_to_screen(x, y)

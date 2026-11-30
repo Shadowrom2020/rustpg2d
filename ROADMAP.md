@@ -4210,6 +4210,43 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   does (the engine's `Area::tiles` gave a diagonal 15 ft cone 8 tiles in a ragged shape, a
   straight one 11: part 4). Both answered on 2026-11-30 (below).
 
+  **A game built by an agent (2026-11-30).** Progress: `crates/studio/examples/mcp_build.rs`
+  does an agent's whole job through the agent server and is a check of the smoke run: it makes
+  an empty project (`files::create_project`, what `project empty` makes), a scratch library
+  (filled with the starter as a new library is: a build from source takes
+  `assets/starter_library`) and home, starts `rustpg2d-editor --headless` on them itself, and
+  builds *Lantern Glen* with the tools alone: library materials, scatter sets, the hero and the
+  elder's look (`library_add`), structures and the chest's models from the starter pack
+  (`pack_to_project`); the empty project's `start` map renamed, resized and filled as the glen,
+  its road and meadows painted, a cottage and a pond placed, woods scattered; a second map, the
+  grove, with a camp, joined by `link_maps`; an item, a prop with states (a chest that opens and
+  gives the key), a character (Warden Elm) whose placed entity has a dialog with a choice that
+  starts a two-step quest (the key, then the grove), a script (`write_script`, `check_script`)
+  run by the grove's *Map enter*; German (`translation_template`, `write_translation`); then
+  `problems` without errors, a picture of each map and `play_test`: the hero talks, takes the
+  quest, opens the chest, crosses into the grove, the quest is done with its 50 XP, all read
+  from the `status` lines; a second run in German. About 40 s here; the play-tests' games run
+  with `RUSTPG2D_FIXED_STEP` so a slow software renderer walks as far in a `wait`. Found and
+  **mended**: `link_maps` lost the transition on a map the editor held open behind the one in
+  front (its next save wrote over the disk's copy: now it changes the open map, a step of its
+  own; `mcp_load_map` reads open maps too; test
+  `mcp::exec_maps::tests::linking_reaches_a_map_open_behind_the_one_in_front`); `play_test` cut
+  every line at 600 characters, and a `status` line has the map, quests, inventory and flags at
+  its end, after about 2,000: an agent could not judge any play-test (now `[autoplay]` lines are
+  kept whole, the newest lines within the reply's bound; test
+  `mcp::play::tests::status_lines_reach_the_agent_whole`); the autoplay's `talkto` took one word
+  of a name (`talkto Warden Elm` now); `set_project_config` didn't name `srd`, which the project
+  check asks for as soon as library characters bring SRD content; `place_objects` sent agents to
+  `add_entity`, which doesn't exist; the project check's messages named the 0.35 editor's
+  *Database* tabs. Decided: the check builds on the empty project's `start` map (renamed) because
+  no tool, and no command of the editor, deletes a map; the example starts its own editor (so it
+  owns every scratch folder) and shares its client helpers with `mcp_smoke` in
+  `examples/common/mod.rs`; the dialog is the warden's placed entity's triggers, not the quest's
+  offer, so Say and Choice are the event sheet's own actions. Left as findings: **no tool makes
+  a project** (an agent needs the person, or the script word `project empty`, first) and **no
+  tool or command deletes a map**; the library's assets bring no translations (the starter
+  library has none), so a translated game keeps warnings for them.
+
   **Still open in this part after the switch-over:** the merge itself (the draft pull request
   #356 made ready, at the maintainer's word); the Release workflow has not run in CI yet (the
   first release pull request, now with the `.r2dpack`); the Windows and macOS builds have, in
@@ -4355,7 +4392,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     required job's clippy of the game for wasm32 and x86_64-pc-windows-gnu.
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
-  agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every
+  agent through the server reaches a play-test (done 2026-11-30: `mcp_build`, every check passed,
+  in `smoke.sh`). `scripts/ci/smoke.sh` whole. The packages of every
   platform start (the release pull request's *Packages* check, run by hand on the branch before
   the merge).
 

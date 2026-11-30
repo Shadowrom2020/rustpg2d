@@ -171,31 +171,55 @@ fn release_texts(changelog: &str) -> Vec<(String, String)> {
     out
 }
 
-/// The newest releases with what changed in each.
+/// The newest releases with what changed in each for creators. A release whose notes are only for
+/// the engine's developers (*Engine*, *Maintenance*: a release of fixes under the hood) has
+/// nothing to show and is left out.
 pub fn releases() -> &'static [Release] {
     static ALL: OnceLock<Vec<Release>> = OnceLock::new();
+    ALL.get_or_init(|| releases_of(include_str!("../../../CHANGELOG.md")).into_iter().filter(|(_, news)| *news).map(|(r, _)| r).take(RELEASES_SHOWN).collect())
+}
+
+/// Every release of a changelog, the newest first, each with whether it has news for creators.
+fn releases_of(changelog: &str) -> Vec<(Release, bool)> {
+    release_texts(changelog)
+        .into_iter()
+        .map(|(title, text)| {
+            let (title, blocks) = (drawable(&title), parse(&drawable(&text)));
+            let sections = blocks.iter().filter_map(|b| if let Block::Heading(level, title, anchor) = b { Some(Section { level: *level, title: title.clone(), anchor: anchor.clone() }) } else { None }).collect();
+            let version = title.split_whitespace().next().filter(|v| v.starts_with(|c: char| c.is_ascii_digit())).unwrap_or_default().to_string();
+            let news = blocks.iter().any(|b| !matches!(b, Block::Heading(..)));
+            (Release { title, version, blocks, sections }, news)
+        })
+        .collect()
+}
+
+/// The versions down to the oldest of [`releases`] and whether each has news, the newest first
+/// (with those [`releases`] leaves out, so a version seen last that had none is still found).
+fn versions() -> &'static [(String, bool)] {
+    static ALL: OnceLock<Vec<(String, bool)>> = OnceLock::new();
     ALL.get_or_init(|| {
-        release_texts(include_str!("../../../CHANGELOG.md"))
-            .into_iter()
-            .take(RELEASES_SHOWN)
-            .map(|(title, text)| {
-                let (title, blocks) = (drawable(&title), parse(&drawable(&text)));
-                let sections = blocks.iter().filter_map(|b| if let Block::Heading(level, title, anchor) = b { Some(Section { level: *level, title: title.clone(), anchor: anchor.clone() }) } else { None }).collect();
-                let version = title.split_whitespace().next().filter(|v| v.starts_with(|c: char| c.is_ascii_digit())).unwrap_or_default().to_string();
-                Release { title, version, blocks, sections }
-            })
-            .collect()
+        let all: Vec<(String, bool)> = releases_of(include_str!("../../../CHANGELOG.md")).into_iter().map(|(r, news)| (r.version, news)).collect();
+        let mut shown = 0;
+        let end = all.iter().position(|(_, news)| {
+            shown += usize::from(*news);
+            shown == RELEASES_SHOWN
+        });
+        all[..end.map_or(all.len(), |k| k + 1)].to_vec()
     })
 }
 
 /// How many of [`releases`] are news to someone who saw version `seen` last: those above it
-/// (the newest alone when that version isn't among them, or nothing was seen yet).
+/// (the newest alone when there are none, that version isn't among them, or nothing was seen yet).
 pub fn news_since(seen: &str) -> usize {
-    match releases().iter().position(|r| !seen.is_empty() && r.version == seen) {
-        Some(0) | None => 1,
-        Some(k) => k,
+    news_in(versions(), seen).min(releases().len())
+}
+
+/// [`news_since`] over a list of (version, has news), the newest first.
+fn news_in(versions: &[(String, bool)], seen: &str) -> usize {
+    match versions.iter().position(|(v, _)| !seen.is_empty() && v == seen) {
+        Some(k) => versions[..k].iter().filter(|(_, news)| *news).count().max(1),
+        None => 1,
     }
-    .min(releases().len())
 }
 
 /// A text in the characters the editor's font has: the manual and the changelog are written
@@ -617,9 +641,15 @@ mod tests {
         // The real one: the newest first, each with what changed, its version read from its heading.
         let all = releases();
         assert!(!all.is_empty() && all.len() <= RELEASES_SHOWN);
-        assert!(all.iter().all(|r| r.blocks.len() > 1), "every release says what changed");
+        assert!(all.iter().all(|r| r.blocks.iter().any(|b| !matches!(b, Block::Heading(..)))), "every release shown says what changed");
         assert!(all.iter().skip(1).all(|r| !r.version.is_empty()), "{:?}", all.iter().map(|r| &r.title).collect::<Vec<_>>());
-        // News: everything above the version seen last; the newest alone when that isn't known.
+        // A release with only notes for developers is allowed: *What's new* leaves it out.
+        let log = "## Unreleased\n\n### Maintenance\n\n- ci\n\n## 0.3.0\n\n- three\n\n## 0.2.0\n\n### Editor\n\n- two\n\n## 0.1.1\n\n### Engine\n\n- fix\n\n## 0.1.0\n\n- one\n";
+        let got = releases_of(log);
+        assert_eq!(got.iter().map(|(r, news)| (r.version.as_str(), *news)).collect::<Vec<_>>(), [("", false), ("0.3.0", true), ("0.2.0", true), ("0.1.1", false), ("0.1.0", true)]);
+        let versions: Vec<(String, bool)> = got.into_iter().map(|(r, news)| (r.version, news)).collect();
+        // News: everything above the version seen last that has news; the newest alone when that isn't known.
+        assert_eq!((news_in(&versions, "0.1.0"), news_in(&versions, "0.1.1"), news_in(&versions, "0.2.0"), news_in(&versions, "0.3.0"), news_in(&versions, "9.9")), (2, 2, 1, 1, 1));
         assert_eq!(news_since(""), 1);
         assert_eq!(news_since("0.0.1"), 1);
         if let Some(k) = all.iter().position(|r| !r.version.is_empty()).filter(|k| *k > 0) {

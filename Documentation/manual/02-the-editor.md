@@ -308,6 +308,11 @@ game's own window, as players run it: for the last check). *Own window* refuses 
 built from another engine version than the editor (a build from source whose game wasn't
 rebuilt): the message line says so, and `cargo build -p rustpg2d-game` mends it.
 
+**Closing the Play tab stops the game**: its music and sounds end with it, and opening the tab
+again starts a new game. The same happens when the tab goes with a window of its own (closed by
+the cross on its tab there) or when the project is left. A Play tab only hidden behind another
+tab, or moved into a window of its own, keeps its game running, music and all.
+
 The game's own windows (the shop, the character window, the creator) are laid out for a window
 at least 720 high, as the game's window opens. A Play tab smaller than that shows the game larger
 and scaled down to fit, the way a small window of the game would show it: nothing is cut off,

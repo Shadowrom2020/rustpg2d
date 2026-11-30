@@ -173,6 +173,13 @@ pub fn stop_sound(sound: &Sound) {
     });
 }
 
+/// How many playings of sounds are heard now (a loop counts while it repeats; one stopping
+/// doesn't): what a script checks to know that everything is silent. Opens no sound device.
+pub fn playing() -> usize {
+    let m = MIXER.lock().unwrap_or_else(|e| e.into_inner());
+    m.as_ref().map_or(0, |mixer| mixer.sounds.values().map(|e| e.playing.iter().filter(|h| matches!(h.state(), PlaybackState::Playing | PlaybackState::Resuming)).count()).sum())
+}
+
 /// Sets the loudness of every playing of the sound.
 pub fn set_sound_volume(sound: &Sound, volume: f32) {
     with_mixer(|m| {

@@ -1253,8 +1253,25 @@ impl Shell {
         others.len()
     }
 
+    /// Closes a tab as its cross does, in whichever window it is (a window left without tabs
+    /// closes with the next frame). Refused for the tabs without a cross (the Project browser, a
+    /// pinned tab).
+    pub fn close_tab(&mut self, tab: &Tab) -> Result<(), String> {
+        if matches!(tab, Tab::Browser) || self.pinned.contains(tab) {
+            return Err(format!("{} has no cross (pinned, or the Project browser)", tab.name()));
+        }
+        let dock = match self.windows.find(tab) {
+            Some(k) => &mut self.windows.list[k].dock,
+            None => &mut self.dock,
+        };
+        let at = dock.find_tab(tab).ok_or_else(|| format!("{} isn't open", tab.name()))?;
+        dock.remove_tab(at);
+        Ok(())
+    }
+
     /// The script's words for the windows: `tearoff TAB [X Y W H]`, `tearback TAB|WINDOW|all`,
-    /// `pin TAB`, `unpin TAB`, `closeothers TAB`; each prints the windows and the pins after.
+    /// `pin TAB`, `unpin TAB`, `closeothers TAB`, `closetab TAB`; each prints the windows and the
+    /// pins after.
     pub fn windows_word(&mut self, word: &str, args: &[String]) -> String {
         let name = args.first().map(String::as_str).unwrap_or("");
         let tab = self.tab_named(name);
@@ -1284,6 +1301,7 @@ impl Shell {
                 Ok(format!("{} {}", t.name(), if word == "pin" { "pinned" } else { "unpinned" }))
             }
             ("closeothers", Some(t)) => Ok(format!("closed {}", self.close_others(t))),
+            ("closetab", Some(t)) => self.close_tab(t).map(|()| format!("{} closed", t.name())),
             // (`above TAB BESIDE`: TAB above BESIDE, both in view: a drag from one to the other.)
             ("above", Some(t)) => match args.get(1).and_then(|b| self.tab_named(b)) {
                 Some(beside) => {
@@ -2262,7 +2280,17 @@ impl Shell {
         Ok(format!("settings{pointer} = {text}"))
     }
 
-    /// `tabs=… focus=… history=… problems=… palette=…` for the script's `status`.
+    /// Ends the game of the Play tab: its sounds and music stop with it (they are its own), its
+    /// state is dropped. The Play tab opened again starts it anew.
+    pub fn stop_play(&mut self) {
+        let was = self.play.take().is_some();
+        self.play_error = None;
+        self.try_next = None;
+        if was {
+            self.ws.set_status("The game was stopped: its Play tab was closed");
+        }
+    }
+
     /// Starts the game in the Play tab (everything is saved first: the game reads the
     /// project's files).
     pub fn play_from(&mut self, from: PlayFrom) {
@@ -2550,6 +2578,12 @@ impl Shell {
             if let Some(mut s) = self.sounds.remove(&id) {
                 s.stop();
             }
+        }
+        // The game stops with its last Play tab (closed by its cross, or gone with its window or
+        // a layout without it): no music from a game nobody sees. (Behind another tab, or in
+        // another window, it plays on.)
+        if (self.play.is_some() || self.play_error.is_some()) && !self.has_tab(&Tab::Play) {
+            self.stop_play();
         }
         // A structure is open as a map for as long as its tab is.
         let gone: Vec<String> = self.ws.struct_docs.keys().filter(|id| !self.has_tab(&Tab::Def(RefKind::Structure, (*id).clone()))).cloned().collect();

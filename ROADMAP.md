@@ -4564,7 +4564,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
 What the maintainer noticed while testing the Studio by hand (2026-11-30), fixed before the work
 on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
-- [ ] The game stops with its last Play tab — `bugfix/play-tab-close`
+- [x] The game stops with its last Play tab — `bugfix/play-tab-close`
 
   **Goal.** Closing the Play tab ends the play-test: no music from a game nobody sees.
 
@@ -4580,6 +4580,21 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
   **Verify.** A UI test (the tab closed: `play` is gone); in the window with the sound on: play,
   close the tab, silence; the `[game]` status line gone; torn off and closed by its cross.
+
+  **Done 2026-11-30.** One rule at the start of the window's frame (`Shell::ui`, beside "a sound
+  stops when its tab is closed"): a game (or its error) without a Play tab in any window is
+  stopped (`Shell::stop_play`: the `PlayView` dropped, its sounds with it; the message line says
+  so). It covers the tab's cross in the main window and in a torn-off one, a layout without the
+  tab, and leaving the project (the shell is made anew). Hidden behind another tab or torn off it
+  plays on; a torn-off window closed by its own cross puts its tabs back, the game with them.
+  Script word `closetab TAB` (the tab's cross, in whichever window); the `[status]` line gained
+  `sounding=N` (`gfx::audio::playing()`: playings of sounds heard now, game and editor).
+  *Verified:* GPU test `snapshots::the_game_stops_with_its_last_play_tab` (behind another tab:
+  plays on; closed: gone; torn off and closed there: gone; the window closed: back with its
+  game); in the window with sound on (into ALSA's null device of a scratch `~/.asoundrc`):
+  `sounding=2` and music `music_village` while playing, behind the Overview still 2, after a real
+  click on the tab's cross, after `closetab play` in the main window and in a torn-off one, and
+  after `project close`: `sounding=0 | play=none`. *Not verified:* by ear.
 
 - [ ] The elder's book — `bugfix/elder-book`
 

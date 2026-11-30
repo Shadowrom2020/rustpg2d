@@ -3,6 +3,13 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Fixes
+- **The game stops with its last Play tab:** closing the Play tab (in the main window or in a
+  window of its own) ends the play-test, its music and sounds with it; a Play tab only hidden
+  behind another tab, or moved to another window, plays on.
+
 ## 0.36.0-alpha.1 — 2026-11-30
 
 ### Editor

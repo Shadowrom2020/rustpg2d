@@ -263,17 +263,16 @@ impl Camera for Camera3D {
 impl Camera3D {
     /// The camera's projection times its view, for a picture of this aspect (width / height).
     fn matrix_at(&self, aspect: f32) -> Mat4 {
+        // (glam's right-handed view and OpenGL's projections: the old `look_at_rh`,
+        // `perspective_rh_gl` and `orthographic_rh_gl`; wgpu's z range is fixed up in batch.rs.)
+        let view = glam::camera::rh::view::look_at_mat4(self.position, self.target, self.up);
         match self.projection {
-            Projection::Perspective => {
-                Mat4::perspective_rh_gl(self.fovy, aspect, self.z_near, self.z_far)
-                    * Mat4::look_at_rh(self.position, self.target, self.up)
-            }
+            Projection::Perspective => glam::camera::rh::proj::opengl::perspective(self.fovy, aspect, self.z_near, self.z_far) * view,
             Projection::Orthographics => {
                 let top = self.fovy / 2.0;
                 let right = top * aspect;
 
-                Mat4::orthographic_rh_gl(-right, right, -top, top, self.z_near, self.z_far)
-                    * Mat4::look_at_rh(self.position, self.target, self.up)
+                glam::camera::rh::proj::opengl::orthographic(-right, right, -top, top, self.z_near, self.z_far) * view
             }
         }
     }
@@ -361,15 +360,21 @@ mod tests {
 
     /// The screen's projection and the cameras' matrices are the same, bit for bit, as before
     /// glam's view and projection constructors moved (glam 0.31 to 0.34): every picture is drawn
-    /// through them.
+    /// through them. One exception: glam 0.34's perspective takes the cotangent of half the
+    /// field of view as cos / sin where 0.30 took 1 / tan, which can differ in the last bit of
+    /// x and y (at 60 degrees, not at 45); nothing draws in perspective (the models' cameras
+    /// are orthographic), so the perspective case may be one unit in the last place off.
     #[test]
     fn matrices_stay_the_same() {
+        // Units in the last place between two numbers of the same sign (0 = the same bits).
+        let ulps = |a: f32, b: f32| if a.to_bits() == b.to_bits() { 0 } else if a.is_sign_negative() != b.is_sign_negative() { u32::MAX } else { a.to_bits().abs_diff(b.to_bits()) };
         let made = matrices();
         assert_eq!(made.len(), PINNED.len());
         for ((name, m), (pinned_name, pinned)) in made.iter().zip(PINNED) {
             assert_eq!(*name, pinned_name);
-            let bits = |v: &[f32; 16]| v.map(f32::to_bits);
-            assert_eq!(bits(&m.to_cols_array()), bits(&pinned), "{name}: {:?}", m.to_cols_array());
+            let allowed = if name.starts_with("3d perspective") { 1 } else { 0 };
+            let worst = m.to_cols_array().iter().zip(pinned).map(|(&a, b)| ulps(a, b)).max().unwrap();
+            assert!(worst <= allowed, "{name}: {worst} units in the last place off: {:?}", m.to_cols_array());
         }
     }
 }

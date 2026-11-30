@@ -17,7 +17,8 @@ use crate::texture::{RenderTarget, Screen, Texture2D};
 
 /// The default camera: the screen's pixel grid, (0, 0) at the top left, y down.
 pub(crate) fn screen_projection(width: f32, height: f32) -> Mat4 {
-    Mat4::orthographic_rh_gl(0., width, height, 0., -1., 1.)
+    // (macroquad's: OpenGL's z range, -1 to 1; `fix` in `flush` turns it into wgpu's.)
+    glam::camera::rh::proj::opengl::orthographic(0., width, height, 0., -1., 1.)
 }
 
 /// One corner of a triangle. `color` is 0-255 per channel and reaches shaders as 0-1.

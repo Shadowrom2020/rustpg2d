@@ -524,9 +524,10 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
   data — log with `eprintln!` (prefix like `[game]`, `[events]`) and carry on.
 - Don't add dependencies without a good reason. The stack: wgpu 30 (the version egui-wgpu uses:
   the editor hands its device to `gfx`), egui / eframe 0.37 (the editor), winit 0.30, kira 0.12 (without its default
-  features), fontdue 0.9, glam 0.30 (`scalar-math`: the vertex layout needs unaligned `Vec4`),
+  features), fontdue 0.9, glam 0.34 (`scalar-math`: the vertex layout needs unaligned `Vec4`; projections and views
+  come from `glam::camera`, a test in `gfx/src/camera.rs` pins their matrices),
   image 0.25 (PNG, JPEG), wasm-bindgen (xtask's `wasm-bindgen-cli-support` must be the same
-  version: a test), lewton 0.9, postcard + lz4_flex, ron, rhai, zip 9, png 0.18 (`imageio.rs`); the editor's file dialogs are
+  version: a test), lewton 0.10, postcard + lz4_flex, ron, rhai, zip 9, png 0.18 (`imageio.rs`); the editor's file dialogs are
   `rfd` 0.18 (`xdg-portal`), as the 0.35 editor's.
 - **Compatibility** (maps, defs and save games of older versions load). Until 1.0.0 this is the default, not an
   absolute: a break is allowed only when keeping compatibility costs more than the feature, or makes it impossible.

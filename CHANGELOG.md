@@ -51,6 +51,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Toasts don't cover each other:** "Achievement unlocked", the shown timers and the other
   messages ("Game loaded", "Level 5!") share one stack at the top middle instead of being drawn at
   the same place. Autoplay's `status` has `toasts=`.
+- **The example's interiors:** the starter library's *Counter* has a picture painted for its block
+  (a light wooden top, a panelled front on a plinth) instead of a wall's picture whose top band
+  and lower half were nearly black, so the counters of the tavern, the bakery and the apothecary
+  no longer fade to black. Tilda's shop has a counter of these instead of a row of small tables
+  (talking and trading across it work as before), and the tavern's hearth stands against the back
+  wall, beside the window, with its light and its cooking where it is.
 
 ### Under the hood
 - The editor and the game are built on current versions of the libraries they use (the

@@ -318,6 +318,9 @@ has a sprite sheet (drawn whole) and:
 | **Drift** | Pixels per second, for clouds that move by themselves |
 | **Offset**, **Repeat** x / y, **Size**, **Opacity** | Placement, tiling, scale and transparency |
 
+The map's tab draws them as the game does; **Parallax layers** in its *Layers* menu hides them
+while you work on the map underneath (since 0.36).
+
 Their order in the list is the drawing order. The map's tab draws them as the game does. In the example,
 cloud shadows drift over the Wilds and dark mist moves far below the mine's chasm.
 

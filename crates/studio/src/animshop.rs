@@ -2,8 +2,9 @@
 //! animation drawn over it at the playhead the way the game draws it (each cel's frame at its
 //! place, size, turn and opacity; the particles; a flash as a tint), and under it a strip of
 //! time with a row for each kind of part. The parts themselves are edited in the form below;
-//! the stage reads the definition every frame, so a change shows at once. Sounds are not
-//! played: their marks carry their names.
+//! the stage reads the definition every frame, so a change shows at once. Its sounds are
+//! played when the playhead passes their marks while it plays (not with `RUSTPG2D_MUTE`, as in
+//! the game), and their marks carry their names.
 //!
 //! The engine's `animations.rs` works out cels and particles from the time alone (0.35's
 //! `anim_editor.rs` drew its preview the same way).
@@ -28,12 +29,31 @@ pub struct AnimStage {
     pub looping: bool,
     /// The window's clock at the last frame (the time runs on by what passed since).
     last: Option<f64>,
+    /// The sounds started while it played, the newest last (at most six; also when muted).
+    pub heard: Vec<String>,
+    /// Sound files read for it, by file.
+    loaded: std::collections::HashMap<String, Result<gfx::audio::Sound, String>>,
 }
 
 impl Default for AnimStage {
     fn default() -> AnimStage {
-        AnimStage { time: 0.0, playing: false, looping: true, last: None }
+        AnimStage { time: 0.0, playing: false, looping: true, last: None, heard: Vec::new(), loaded: Default::default() }
     }
+}
+
+/// The sounds whose marks the playhead passed going from `before` to `after` while playing
+/// (`after` below `before`: it went round, past the end to the start): those at `before` and
+/// up to `after`, not at `after` itself (the next frame starts there); at the end of all (`end`)
+/// the ones at the very end too.
+fn passed(d: &AnimationDef, before: f32, after: f32, end: Option<f32>) -> Vec<String> {
+    let in_it = |at: f32| {
+        if after >= before {
+            at >= before && (at < after || end.is_some_and(|e| after >= e && at <= e))
+        } else {
+            at >= before || at < after
+        }
+    };
+    d.sounds.iter().filter(|s| in_it(s.at)).map(|s| s.sound.clone()).collect()
 }
 
 /// How many frames a sheet has (1 when it isn't loaded).
@@ -57,11 +77,12 @@ fn marks(ws: &Workspace, d: &AnimationDef) -> [Vec<(f32, f32, String)>; 4] {
 }
 
 impl AnimStage {
-    /// `ID length=S at=S playing|paused cels=N emitters=N flashes=N sounds=N` for scripts.
+    /// `ID length=S at=S playing|paused cels=N emitters=N flashes=N sounds=N heard=[…]` for
+    /// scripts (`heard`: the sounds started while it played, the newest last).
     pub fn status(&self, ws: &Workspace, id: &str) -> String {
         let Some(d) = ws.project.db.animations.iter().find(|a| a.id == id) else { return "-".into() };
         format!(
-            "{id} length={:.2} at={:.2} {}{} cels={} emitters={} flashes={} sounds={}",
+            "{id} length={:.2} at={:.2} {}{} cels={} emitters={} flashes={} sounds={} heard=[{}]",
             length(ws, d),
             self.time,
             if self.playing { "playing" } else { "paused" },
@@ -69,8 +90,26 @@ impl AnimStage {
             d.cels.len(),
             d.emitters.len(),
             d.flashes.len(),
-            d.sounds.len()
+            d.sounds.len(),
+            self.heard.join(",")
         )
+    }
+
+    /// Starts sound definition `id` once (as the game plays an animation's sound); kept in
+    /// `heard` also when sound is off for the run.
+    fn sound(&mut self, ws: &Workspace, id: &str) {
+        self.heard.push(id.to_string());
+        if self.heard.len() > 6 {
+            self.heard.remove(0);
+        }
+        let Some(def) = ws.project.db.sounds.iter().find(|s| s.id == id) else { return };
+        if crate::artshop::muted() {
+            return;
+        }
+        let file = self.loaded.entry(def.file.clone()).or_insert_with(|| rustpg2d_engine::audio::load_one(&ws.project.path(&def.file)).map(|(s, _)| s));
+        if let Ok(sound) = file {
+            gfx::audio::play_sound(sound, gfx::audio::PlaySoundParams { looped: false, volume: def.volume.clamp(0.0, 1.0) });
+        }
     }
 
     /// The script's words: `time SECS`, `play`, `pause`, `loop on|off`.
@@ -102,17 +141,23 @@ impl AnimStage {
     pub fn show(&mut self, ui: &mut egui::Ui, ws: &Workspace, rs: Option<&RenderState>, thumbs: &mut crate::thumbs::Thumbs, id: &str) {
         let Some(d) = ws.project.db.animations.iter().find(|a| a.id == id) else { return };
         let len = length(ws, d);
-        // The time runs on while it plays.
+        // The time runs on while it plays; the sounds it passes are played.
         let now = ui.input(|i| i.time);
         if self.playing {
+            let before = self.time;
             self.time += self.last.map_or(0.0, |l| (now - l).clamp(0.0, 0.1) as f32);
+            let mut end = None;
             if self.time > len {
                 if self.looping {
                     self.time = 0.0;
                 } else {
                     self.time = len;
                     self.playing = false;
+                    end = Some(len);
                 }
+            }
+            for s in passed(d, before, self.time, end) {
+                self.sound(ws, &s);
             }
             ui.ctx().request_repaint();
         }
@@ -132,7 +177,7 @@ impl AnimStage {
                             self.playing = false;
                         }
                     } else {
-                        let r = ui.button("Play").on_hover_text("Plays it on the stage (its sounds aren't played here)");
+                        let r = ui.button("Play").on_hover_text("Plays it on the stage, its sounds at their marks");
                         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Play the animation"));
                         if r.clicked() {
                             self.play(ws, d);
@@ -322,7 +367,7 @@ mod ui_tests {
         ws.project.db.animations.push(d);
         let mut h = Harness::builder().with_size(egui::vec2(1000.0, 400.0)).build_ui_state(|ui, s: &mut State| s.stage.show(ui, &s.ws, None, &mut s.thumbs, "sparks"), State { ws, stage: AnimStage::default(), thumbs: Default::default() });
         h.run();
-        assert_eq!(h.state().stage.status(&h.state().ws, "sparks"), "sparks length=0.50 at=0.00 paused loop cels=0 emitters=1 flashes=1 sounds=1");
+        assert_eq!(h.state().stage.status(&h.state().ws, "sparks"), "sparks length=0.50 at=0.00 paused loop cels=0 emitters=1 flashes=1 sounds=1 heard=[]");
         // The time set by the script's word: the playhead is there, playing stops.
         let s = h.state_mut();
         s.stage.word(&s.ws, "sparks", &["time".into(), "0.2".into()]).unwrap();
@@ -349,6 +394,41 @@ mod ui_tests {
         h.get_by_label("From the start").click();
         h.run();
         assert_eq!(h.state().stage.time, 0.0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn its_sounds_are_played_when_the_playhead_passes_their_marks() {
+        let mut d = AnimationDef::fresh("ring");
+        d.sounds = vec![AnimSound { at: 0.0, sound: "start".into() }, AnimSound { at: 0.2, sound: "bell".into() }, AnimSound { at: 0.5, sound: "end".into() }];
+        // From the start: the one at 0; on, past 0.2: the bell, once.
+        assert_eq!(passed(&d, 0.0, 0.05, None), ["start"]);
+        assert!(passed(&d, 0.05, 0.15, None).is_empty());
+        assert_eq!(passed(&d, 0.15, 0.25, None), ["bell"]);
+        assert!(passed(&d, 0.25, 0.35, None).is_empty(), "played once");
+        // A mark a frame ends on exactly is the next frame's.
+        assert!(passed(&d, 0.1, 0.2, None).is_empty());
+        assert_eq!(passed(&d, 0.2, 0.3, None), ["bell"]);
+        // Round again (looping): what is left before the end, then the start's.
+        assert_eq!(passed(&d, 0.45, 0.0, None), ["end"]);
+        // Played to its end without looping: the one at the very end too.
+        assert_eq!(passed(&d, 0.45, 0.5, Some(0.5)), ["end"]);
+        // On the stage: heard while it plays (sound is off in tests: counted all the same).
+        let dir = std::env::temp_dir().join(format!("rustpg2d-animshop-sound-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        editor_core::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.project.db.animations.push(d);
+        let mut stage = AnimStage::default();
+        stage.word(&ws, "ring", &["play".into()]).unwrap();
+        // (A twentieth of a second a frame, on the harness's clock.)
+        let mut h = Harness::builder().with_size(egui::vec2(1000.0, 400.0)).with_step_dt(0.05).build_ui_state(|ui, s: &mut State| s.stage.show(ui, &s.ws, None, &mut s.thumbs, "ring"), State { ws, stage, thumbs: Default::default() });
+        for _ in 0..14 {
+            h.step();
+        }
+        let heard = h.state().stage.heard.clone();
+        assert!(heard.starts_with(&["start".to_string(), "bell".to_string(), "end".to_string()]), "{heard:?}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

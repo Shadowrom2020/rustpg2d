@@ -47,7 +47,8 @@ A light hidden by its eye (here or in its own group) gives no light in the view 
 map at night shows what it looks like without it. The map's bar has **Layers**: the painted
 ground, scenery, and characters, objects and items, switched off and on (what is switched off is
 neither drawn nor clicked), and **Light and darkness** (the map at an hour, with its lights) and
-**Fog and weather**, the same switches as *Light* and *Weather* on the bar.
+**Fog and weather**, the same switches as *Light* and *Weather* on the bar, and **Parallax
+layers** (the map's pictures behind and over it, [Maps › Parallax layers](03-maps.md#parallax-layers)).
 
 ### Selecting and moving
 

@@ -532,6 +532,13 @@ tabs by the engine itself, so what you see is what players see.
   errors, the agent server's answers and the script functions' descriptions name the Project
   browser's groups and the settings pages (*the World page*, *the Look & feel page*, *the
   Generate art page*…) instead of 0.35's *Database › …* and *Edit › Settings*.
+- **Parallax layers** can be hidden in a map's *Layers* menu while you work on the map under
+  them (the script's `mapopt parallax on|off`; `[mapview]` adds `parallax=`).
+- **Render its pictures** in a prop's workshop draws the prop's icon from its 3D model again
+  after the model changed (it went stale until now; the command `assets.render_prop`, a step of
+  the history).
+- **An animation's sounds are played on its stage** as the playhead passes their marks (the
+  script's `anim` adds `heard=`).
 
 ### Gameplay
 - **E reaches who is beside you:** with nothing to use right in front, E (and the pad's interact

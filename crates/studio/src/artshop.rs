@@ -61,7 +61,7 @@ fn change_sound(ws: &mut Workspace, id: &str, label: &str, change: impl FnOnce(&
 }
 
 /// Whether sound is switched off for this run (`RUSTPG2D_MUTE`, as for the game).
-fn muted() -> bool {
+pub(crate) fn muted() -> bool {
     std::env::var_os("RUSTPG2D_MUTE").is_some()
 }
 

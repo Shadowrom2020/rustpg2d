@@ -4017,7 +4017,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   | A region of tiles copied / cut / pasted with its ground | Alt+drag selects a region; Ctrl+C / X / V with its ground, one step (2026-11-28) | there |
   | Structures: captured, placed, edited as a map of their own | *Save as structure*, Place, the structure's tab | there |
   | Schedules and patrol routes edited on the map | Inspector + dragged on the map | there |
-  | View: grid, collision, zones, lighting at an hour, weather, parallax | the map's bar | there |
+  | View: grid, collision, zones, lighting at an hour, weather, parallax | the map's bar; parallax layers in its *Layers* menu, `mapopt parallax` (2026-11-30) | there |
   | View: top-down | — | removed (the maintainer, 2026-11-28): maps are edited in the game's isometric view |
   | View: minimap | — | removed (the maintainer, 2026-11-28): the World view shows every map |
   | **Database**: 25 tabs, search, item categories, table, sort, bulk change, undo | Project browser, kind tabs, forms from the schema; the table's bulk change by value, number, percent or formula of x as one step (2026-11-28) | there |
@@ -4027,19 +4027,20 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   | Plugins window: add from a file or the library, on / off, order, parameters, export, to the library, remove | *Plugins* on the *Scripts & plugins* page: each with what it is, on / off, order, its parameters by name with the control that fits, *Remove* (its files kept aside), added from the library or a plugin file; out of the project they go as part of a pack (*Share…*) (2026-11-28) | there |
   | Clean up unused files (definitions nothing uses, stray files; a backup first; offered on close) | *Assets › Clean up unused files* (`assets.cleanup`): the list to tick, a copy beside the project, what is kept remembered (2026-11-28); offered when the project is left: quitting, closing, opening or making another (2026-11-28) | there |
   | **Events**: trigger editors | the event sheet | there |
-  | Events graph (a map's triggers, scripts and maps as a graph) | *Events graph* in a map's bar: its own tab, a click leads where the thing is edited; editing inside the graph (0.35's pencil) is not built (2026-11-28) | there |
+  | Events graph (a map's triggers, scripts and maps as a graph) | *Events graph* in a map's bar: its own tab, a click leads where the thing is edited (2026-11-28). **Decided (2026-11-30):** the graph is for reading and going to; events are edited in the event sheet a click leads to (0.35's pencil inside the graph isn't built: part 7's design promised a graph to read, not to edit) | there |
   | Quest designer: summary (giver, follow-up, steps, rewards), giver / offer / steps / objects / rewards, + Step | the quest told in words over a quest's form, with links, problems and the step buttons (2026-11-28) | there |
   | Scripts: editor with completion, check, API help | script tabs | there |
   | Scripts: find | Ctrl+F in a script's tab, *In all scripts* (2026-11-28; 0.35 had no find) | there |
   | Visual scripts | the canvas in their tab | there |
   | Cut-scene timeline, scrubbed on the map, played from here | the timeline in their tab | there |
-  | Animation editor (cels, emitters, flashes and sounds on a time line, played) | the stage and its strip of time over the form (2026-11-28); the sounds aren't played there | there |
+  | Animation editor (cels, emitters, flashes and sounds on a time line, played) | the stage and its strip of time over the form (2026-11-28); its sounds played at their marks while it plays (2026-11-30) | there |
   | Flags and variables | the *Flags and variables* page (new) | there |
   | **Art**: pixel editor (frames, tools, nudge, replace colours, seamless) | under a sheet's picture, a material's tab; frames added and duplicated, a rectangle selected (2026-11-28) | there (2026-11-28) |
   | Sounds played | the sound's tab | there |
   | 3D models: import, animations' clips, rig templates, check | model workshop; more clip files and clips taken from another model, a rig template's joints moved by numbers (2026-11-28) | there (2026-11-28) |
   | An item's 3D model: imported, its hold point and front set, shown in the hand, its icon rendered | the item workshop at the top of an item's tab (2026-11-28): the hero holding it, standing, walking, striking; *From a file…*, *Find where it is held*, *Other end*, *Turn the handle*, *Turn the front*, how it is held, its length, where along it the hand is, *Render its icon* | there |
   | Character editor: model, pieces, colours, equipment, random colours, new from a model / a file / Meshy | character workshop, *New…*, Generate art; *Start from…* another character of the project (2026-11-28) or of the asset library (2026-11-29) | there |
+  | A prop's pictures rendered from its 3D model (0.35's script word `propictures`) | when a model is given and a building changes, as before; *Render its pictures* in the prop workshop, the command `assets.render_prop` (2026-11-30) | there |
   | Props: pictures, states, hitbox, light, building shape | prop workshop + form; a building's measures and openings by numbers in the form, *Add a door* / *Add a window* / *Add a chimney* in the workshop (2026-11-28) | there (2026-11-28) |
   | Generate art (Meshy), its settings and budget | the Generate art page | there |
   | Import… Tiled maps, Aseprite sheets | — | removed (the maintainer, 2026-11-28); their code leaves with the old editor (part 11), their sections with the manual's rewrite |
@@ -4075,7 +4076,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     dropdown, Ctrl+M and Ctrl+PgUp / PgDn, the decorations' *Erase* brush (scenery is selected
     and deleted), the Build tool's own *Save as structure*, a structure's *Done* / *Cancel* bar
     (its tab is the structure), *Add from library…* in the palettes, a switch for parallax
-    layers; of objects, the palette's *Recent* row and [ ] stepping, *Place more like this*,
+    layers (there since 2026-11-30); of objects, the palette's *Recent* row and [ ] stepping, *Place more like this*,
     *Go to <map>* on a portal, a Transition tool of its own (drawn with Zones); of definitions,
     a sprite chooser that drags over cells, *Edit
     art* and *+ New blank icon*, the UI skin's preview, the title screen's sketch and *Play title
@@ -4276,6 +4277,29 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     nothing set it: its checks in the problems, the art jobs, the agent server's watcher and
     `mcp_need_project` and the shell's first check went with it) and `ViewOpts.minimap` (the
     map editor's minimap, removed on 2026-11-28; nothing read it).
+  - **Two parity gaps closed:** a prop's pictures rendered from its 3D model
+    (`Workspace::render_prop_pictures`, which nothing called) are still needed: they are the
+    prop's icon in the editor and the size the game measures (a lamp's light, a bed's place),
+    and they went stale when a prop's model changed in its field or file. It is now the command
+    `assets.render_prop [PROP]` (a step of the history, not saved at once; refused without a
+    graphics device or a loaded model) and *Render its pictures* in the prop workshop of a prop
+    drawn as a model. **Decided:** the command is `assets.render_prop` rather than
+    `props.render`, so it sits in the *Assets* menu beside *Reload art and scripts* instead of
+    a menu of its own for one entry. Parallax layers can be switched off in the map's *Layers*
+    menu (*Parallax layers*) and by `mapopt parallax on|off`; the `[mapview]` status adds
+    `parallax=on|off:LAYERS`. The animation stage plays its sounds as the playhead passes their
+    marks (once each, also round a loop and at the very end; not with `RUSTPG2D_MUTE`; files
+    read once per stage); `anim` adds `heard=[…]`. The events graph stays for reading and going
+    to (decided, see the parity table). Tests `animshop::ui_tests::its_sounds_are_played_when_the_playhead_passes_their_marks`,
+    `mapview::ui_tests::parallax_layers_are_switched_in_the_layers_menu`, the command lists of
+    `every_command.rs` (`NOT_RUN`: it needs a graphics device) and `mcp/coverage.rs`. In the
+    window on scratch copies: a scratch map given a layer of the spell icons over it (through
+    the agent server's `set_map_settings`): *Layers* › *Parallax layers* clicked hid it
+    (`parallax=off:1`), `mapopt parallax on` showed it again; the chest's model changed to the
+    fish stall's in its field kept the chest as its icon, *Render its pictures* showed the stall
+    and `edit.undo` undid *Render a prop's pictures*; the slash animation played 1.5 s:
+    `heard=[hit,swing,hit,swing,hit,swing]`. Not heard by anybody: the sounds themselves (runs
+    with `RUSTPG2D_MUTE`).
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

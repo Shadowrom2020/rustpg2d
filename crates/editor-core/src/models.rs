@@ -455,15 +455,29 @@ impl Workspace {
     /// Renders the pictures of props shown as 3D models (`only`: one prop, else every one):
     /// each state's model as the game draws it, facing south, into `sprites/prop_pictures/<id>.png`
     /// (a frame per state, twice the world's pixel density, the feet at the bottom middle), which
-    /// become the prop's and its states' pictures: icons in the editor, sizes in the game. Saves.
-    pub fn render_prop_pictures(&mut self, only: Option<&str>) -> String {
+    /// become the prop's and its states' pictures: its icon in the editor's lists, pickers and
+    /// workshop. Done when a prop is given a model ([`Self::show_prop_model`]) and when a
+    /// building changes; this is the command `assets.render_prop` for a model changed otherwise
+    /// (its field, its file). A step of the history when run as the command (not saved).
+    pub fn render_prop_pictures(&mut self, only: Option<&str>) -> Result<String, String> {
+        if let Some(id) = only {
+            let p = self.project.db.prop(id).ok_or_else(|| format!("there is no prop \"{id}\""))?;
+            if p.model.is_empty() && p.states.iter().all(|s| s.model.is_empty()) {
+                return Err(format!("{id} isn't drawn as a 3D model: it has no pictures to render from one"));
+            }
+        }
+        if self.gpu == crate::Gpu::No {
+            return Err("rendering needs a graphics device (the editor's window has one)".into());
+        }
         let done = self.prop_pictures(only);
         if done.is_empty() {
-            return "No prop with a loaded 3D model to render".into();
+            return Err(match only {
+                Some(id) => format!("{id}'s 3D model isn't loaded (look at its model's problems)"),
+                None => "No prop with a loaded 3D model to render".into(),
+            });
         }
-        self.save_defs();
         self.reload_assets();
-        format!("Rendered the pictures of {} from their models: {}", crate::words::count_of(done.len(), "prop"), done.join(", "))
+        Ok(format!("Rendered the pictures of {} from their models: {}", crate::words::count_of(done.len(), "prop"), done.join(", ")))
     }
 
     /// [`Self::render_prop_pictures`] without saving the definitions: the pictures are written

@@ -4667,6 +4667,9 @@ impl Viewer<'_> {
             if std::mem::take(&mut stage.wants_art) {
                 self.asks.push(Ask::Art(RefKind::Prop, id.to_string()));
             }
+            if std::mem::take(&mut stage.wants_render) {
+                self.asks.push(Ask::Run(format!("assets.render_prop {id}")));
+            }
             ui.separator();
         }
         if kind == RefKind::Item {

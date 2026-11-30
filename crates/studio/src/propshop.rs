@@ -85,6 +85,8 @@ pub struct PropStage {
     pub measures: [f32; 3],
     /// *Drawn by Meshy* was clicked: the shell opens Generate art for the prop.
     pub wants_art: bool,
+    /// *Render its pictures* was clicked: the shell runs `assets.render_prop` (a step).
+    pub wants_render: bool,
     /// Someone shown using it (furniture): the mannequin at the use spot in the pose the game
     /// draws for it (sitting, lying, standing at it).
     pub user: bool,
@@ -105,7 +107,7 @@ pub struct PropStage {
 
 impl Default for PropStage {
     fn default() -> PropStage {
-        PropStage { screen: None, input: Input::default(), texture: None, light_pass: None, state: 0, facing: Facing::Down, dark: false, user: true, placing: None, measuring: false, measure_building: true, measures: [96.0, 96.0, 64.0], wants_art: false, rect: egui::Rect::NOTHING, look: None, ppp: 1.0, dragging: false, drags: 0, reach_grab: None }
+        PropStage { screen: None, input: Input::default(), texture: None, light_pass: None, state: 0, facing: Facing::Down, dark: false, user: true, placing: None, measuring: false, measure_building: true, measures: [96.0, 96.0, 64.0], wants_art: false, wants_render: false, rect: egui::Rect::NOTHING, look: None, ppp: 1.0, dragging: false, drags: 0, reach_grab: None }
     }
 }
 
@@ -613,6 +615,9 @@ impl PropStage {
             ui.separator();
             if def.turns() && ui.button("Turn").on_hover_text("Shows it turned a quarter further, as R does for a placed one").clicked() {
                 self.facing = quarter(self.facing);
+            }
+            if (!def.model.is_empty() || def.states.iter().any(|s| !s.model.is_empty())) && ui.button("Render its pictures").on_hover_text("Draws its icon (a picture of each state) from its 3D model, as the game shows it facing south: done by itself when it was given its model, again here after the model changed").clicked() {
+                self.wants_render = true;
             }
             if let Some(s) = &def.use_spot {
                 let doing = match s.pose {

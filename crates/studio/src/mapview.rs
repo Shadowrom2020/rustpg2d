@@ -585,8 +585,9 @@ fn outliner_group(ui: &mut egui::Ui, id: &str, title: &str, default_open: bool, 
 }
 
 impl MapView {
-    /// `map=… tool=… sel=… zoom=… at=X,Y` for the script's `status` (`at`: the tile in the
-    /// middle of the view).
+    /// `map=… tool=… sel=… zoom=… at=X,Y … parallax=on|off:N` for the script's `status` (`at`:
+    /// the tile in the middle of the view; `parallax`: whether the map's N parallax layers are
+    /// drawn).
     pub fn status(&self, ws: &Workspace, name: &str) -> String {
         let sel: Vec<String> = self.sel.iter().map(|s| match s {
             Selection::Entity(u) => format!("e{u}"),
@@ -605,7 +606,8 @@ impl MapView {
             Some(m) => m,
         }, self.ground_mode.label().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" });
         let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
-        format!("map={name} size={size} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
+        let parallax = format!("{}:{}", if self.opts.parallax { "on" } else { "off" }, doc_of(ws, name).map_or(0, |d| d.map.parallax.len()));
+        format!("map={name} size={size} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
     }
 
     /// Selects a thing and brings it into view (a search hit, a problem's place).
@@ -772,6 +774,7 @@ impl MapView {
                 ui.add(egui::Slider::new(&mut self.opts.hour, 0.0..=24.0).fixed_decimals(0).suffix(" h")).on_hover_text("The hour of the day shown");
             }
             ui.checkbox(&mut self.opts.weather, "Fog and weather").on_hover_text("The map's fog, rain or snow, as the game shows it");
+            ui.checkbox(&mut self.opts.parallax, "Parallax layers").on_hover_text("The map's pictures behind it and over it that move slower or faster than the map (its settings' Parallax), as the game draws them");
         })
         .response
         .on_hover_text("What of the map is drawn; what is hidden can't be picked either");
@@ -3747,6 +3750,30 @@ mod ui_tests {
         h.state_mut().ws.undo().unwrap();
         let s = h.state();
         assert_eq!((s.ws.doc.as_ref().unwrap().map.decor.len(), s.ws.project.db.props.len()), (decor, props));
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn parallax_layers_are_switched_in_the_layers_menu() {
+        let mut h = village("parallax");
+        h.run();
+        assert!(h.state().view.opts.parallax, "drawn as the game draws them at first");
+        assert!(h.state().view.status(&h.state().ws, "village").contains(" parallax=on:"));
+        h.get_by_label("Layers").click();
+        h.run();
+        h.get_by_label("Parallax layers").click();
+        h.run();
+        assert!(!h.state().view.opts.parallax);
+        assert!(h.state().view.status(&h.state().ws, "village").contains(" parallax=off:1"), "the village has a layer of clouds");
+        if h.query_all_by_label("Parallax layers").next().is_none() {
+            // (The menu closed with the click: opened again.)
+            h.get_by_label("Layers").click();
+            h.run();
+        }
+        h.get_by_label("Parallax layers").click();
+        h.run();
+        assert!(h.state().view.opts.parallax);
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

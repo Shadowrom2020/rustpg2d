@@ -642,6 +642,18 @@ pub const COMMANDS: &[Command] = &[
         },
     },
     Command {
+        id: "assets.render_prop",
+        title: "Render a prop's pictures",
+        keys: "",
+        params: &["prop"],
+        help: "Draws the pictures of a prop shown as a 3D model from its model, a frame per state facing south, as its icon in lists and pickers (without a prop: every such prop). Done by itself when a model is given; again after the model changed.",
+        changes: true,
+        run: |ws, a| {
+            need_project(ws)?;
+            ws.render_prop_pictures(a.first().map(String::as_str).filter(|p| !p.is_empty()))
+        },
+    },
+    Command {
         id: "agent.start",
         title: "Start the agent server",
         keys: "",

@@ -1571,19 +1571,11 @@ dependencies = [
 
 [[package]]
 name = "glam"
-version = "0.30.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19fc433e8437a212d1b6f1e68c7824af3aed907da60afa994e7f542d18d12aa9"
-dependencies = [
- "bytemuck",
-]
-
-[[package]]
-name = "glam"
 version = "0.34.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "627003914c6057c9c8f0832ee4f870b5a4f599d0cfa83f4072675114860cd0ff"
 dependencies = [
+ "bytemuck",
  "mint",
 ]
 
@@ -2274,7 +2266,7 @@ checksum = "92df3bfdb0c2f061c5899695d1c1c8616b427005970f4b7fb129f587435b4644"
 dependencies = [
  "atomic-arena",
  "cpal",
- "glam 0.34.3",
+ "glam",
  "mint",
  "pastey",
  "rtrb",
@@ -3882,7 +3874,7 @@ version = "0.36.0-alpha.1"
 dependencies = [
  "bytemuck",
  "fontdue",
- "glam 0.30.10",
+ "glam",
  "glow",
  "image",
  "js-sys",

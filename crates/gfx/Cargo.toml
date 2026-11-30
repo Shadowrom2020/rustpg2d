@@ -24,7 +24,7 @@ kira = { version = "0.12", default-features = false, features = ["cpal", "ogg", 
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 winit = "0.30"
-pollster = "0.4"
+pollster = "1.0"
 
 # The web game: a canvas of the page (winit), WebGL 2 (wgpu), and the browser's own services.
 [target.'cfg(target_arch = "wasm32")'.dependencies]

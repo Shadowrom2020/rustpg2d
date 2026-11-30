@@ -123,7 +123,8 @@ The order weighs how many creators each step unlocks against its size:
    combat, classes and spells, instead of yet another JRPG maker (the user's decision, 2026-11-16).
 4. **Content:** one content release, right after the rules (moved before *Reach* on 2026-11-20).
 5. **Reach:** editor comfort, then the editor rewritten on a new foundation (*The Studio*, the
-   user's request of 2026-11-26), then a way in for new creators, then the platforms
+   user's request of 2026-11-26), then what its testing by hand turned up (*Finishing touches*,
+   0.36.1, 2026-11-30), then a way in for new creators, then the platforms
    (*Everywhere* moved to just before 1.0.0 on 2026-11-23, the user's decision).
 6. **1.0.0:** the formats freeze.
 
@@ -4285,6 +4286,108 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   scratch map with a thin plaster panel between the hero and a sign, `talk=-` and two E presses
   open nothing; an open sign beside the hero, `talk=open_sign@5,7:beside`, then its placement's
   text in a dialog; in the window `mapselect walled_sign` shows *What it says here* first.
+
+## 0.36.1 — Finishing touches
+
+What the maintainer noticed while testing the Studio by hand (2026-11-30), fixed before the work
+on *Learning* goes on. Fixes and polish only: nothing here changes a format.
+
+- [ ] The game stops with its last Play tab — `bugfix/play-tab-close`
+
+  **Goal.** Closing the Play tab ends the play-test: no music from a game nobody sees.
+
+  **Design.**
+  - **Closing:** when the last view of the running game goes (the Play tab closed, its torn-off
+    window closed without the tab going back to the main window, the project left), the game is
+    stopped as *Stop* does: its sounds and music end, its state is dropped.
+  - **Not closing:** a Play tab that is only hidden behind another tab, or moved to another
+    window, keeps its game (and its music) as today.
+
+  **Engine.** None expected (`studio/src/play.rs`, `shell.rs`: where a tab is closed; the game's
+  audio already ends with *Stop*).
+
+  **Verify.** A UI test (the tab closed: `play` is gone); in the window with the sound on: play,
+  close the tab, silence; the `[game]` status line gone; torn off and closed by its cross.
+
+- [ ] The elder's book — `bugfix/elder-book`
+
+  **Goal.** The book the elder of the example holds looks like a book held in a hand.
+
+  **Design.**
+  - **The model:** the kit's book (`scripts/art/kit/gear.py`) looked at in the elder's hand in
+    every facing and while walking: its size against the figure, its hold point and direction,
+    its front; rebuilt where it is wrong (an open book lying on the palm, or a closed one held by
+    its spine).
+  - **Content route:** built by the kit's script, applied to the example and the starter library
+    (`apply.py`), the starter history written.
+
+  **Engine.** None.
+
+  **Verify.** `model_sheet` contact sheet of the elder with the book; game screenshots of the
+  elder in four facings; the item workshop's picture of the book.
+
+- [ ] Items on the ground are 3D — `feature/items-in-the-world`
+
+  **Goal.** An item lying in the world is drawn from its 3D model like everything around it, not
+  as a flat icon.
+
+  **Design.**
+  - **Drawing:** a dropped or placed item with a model (`ItemDef.model`) is drawn as that model
+    lying on the ground, through the renderer props and held items use (pose atlas, cel shader,
+    shadow), sorted with characters. An item without a model keeps its icon until it has one.
+  - **How it lies:** a per-item *lying* pose (turned flat, a small tilt) from the hold data the
+    item workshop already sets; a field only if that isn't enough.
+  - **Content:** every item of the starter library that can lie in the world gets a model (the
+    kit's `gear.py`: many exist for held items; food, potions, scrolls, coins, gems, keys and the
+    adventuring gear are new), applied to the example too.
+  - **The editor:** the map view and the Place tool's palette show the same.
+
+  **Engine.** Small: the draw path of items on the ground (`runtime/`, `render/model.rs`), the
+  editor's `scene.rs`; perhaps one field with a serde default. Ask before more than that.
+
+  **Verify.** The example's items on the ground in game screenshots (day, night, behind a wall's
+  cut-away); picking up and dropping; the map view; frame times with fifty items on a map; the
+  content tests.
+
+- [ ] An icon for every item — `feature/item-icons`
+
+  **Goal.** No two different things share an icon: a bedroll, a waterskin and a crowbar each
+  look like themselves in the inventory.
+
+  **Design.**
+  - **The list:** every item of the starter library grouped by the icon it uses (sheet and
+    frame); every group with more than one kind of thing is work.
+  - **The icons:** rendered from the item's 3D model where it has one (the item workshop's
+    *icon*, so icon and model agree), drawn by script otherwise; on new sheets under 2048 px
+    (the old sheets are full).
+  - **Variants** of one thing (a +1 sword and a sword) may share a picture with a mark.
+
+  **Engine.** None (content: sheets, definitions, the starter history).
+
+  **Verify.** A test that fails when two items of different base kinds share an icon; the
+  inventory, a shop and the action bar in screenshots; the Library tab's pictures.
+
+- [ ] The library, easier to find and to take from — `feature/library-take-many`
+
+  **Goal.** A creator finds the library at once and takes many things in one go: "all spells of
+  level 3 into my game".
+
+  **Design.**
+  - **Finding it:** an entry in the menu bar, *From the library…* at the top of the Project
+    browser and on every kind's page (opens the Library tab filtered to that kind); the Overview
+    names it.
+  - **Filters by what a kind is about:** a spell's level, school and classes; an item's kind and
+    rarity; a monster's challenge rating and type; drawn from the definitions' own fields through
+    the field schema, so a kind gets its filters without code of its own.
+  - **Tick all shown / untick all**, a count of what is ticked, and *Add N to the project* as
+    today (with what they need, as one step of the history).
+  - **Script and agents:** the script's `library` words and the agent tools take the same filters.
+
+  **Engine.** None (`editor-core/src/library.rs`, `studio/src/librarypage.rs`).
+
+  **Verify.** A UI test (spells filtered to level 3, all ticked, added: the project has exactly
+  those, undone in one step); in the window the same by hand; a library of several thousand
+  assets stays quick.
 
 ## 0.37.0 — Learning
 

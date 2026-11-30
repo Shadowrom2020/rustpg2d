@@ -140,7 +140,7 @@ pub struct SheetDef {
     /// What the sheet is for (emotion icons over heads, or anything else).
     #[serde(default, skip_serializing_if = "SheetKind::is_sprite")]
     pub kind: SheetKind,
-    /// Named frame ranges (animations), e.g. from an Aseprite export: offered by the *Effect* /
+    /// Named frame ranges (animations, e.g. a walk's frames): offered by the *Effect* /
     /// *Fly* actions and the `tag` option of `effect()` / `fly()`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<SheetTag>,
@@ -1471,15 +1471,15 @@ pub struct PropDef {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub low: bool,
     /// Difficult terrain where it stands (undergrowth, rubble): moving there costs double in
-    /// fights (as a decoration or a placed prop's tile).
+    /// fights (as scenery or a placed prop's tile).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub difficult: bool,
     /// Lightly obscures where it stands (bushes, tall grass, reeds): fighters there are seen
     /// dimly and can hide.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub obscures: bool,
-    /// Lies flat on the ground (a rug, a mat, a puddle): drawn under everyone like a *Flat*
-    /// decoration instead of sorted by its feet, and placed as furniture by its picture.
+    /// Lies flat on the ground (a rug, a mat, a puddle): drawn under everyone like scenery on
+    /// the ground instead of sorted by its feet, and placed as furniture by its picture.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub flat: bool,
     /// A door: E opens it (its "open" state) and closes it again (its first state); a lock keeps
@@ -1488,7 +1488,7 @@ pub struct PropDef {
     /// of) and close them behind them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub door: bool,
-    /// A ladder: the player climbs it (characters keep off), placed as a decoration.
+    /// A ladder: the player climbs it (characters keep off), placed as scenery.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub climb: bool,
     /// A climbable wall or rope rather than a ladder: the Athletics DC to get onto it (0 = no

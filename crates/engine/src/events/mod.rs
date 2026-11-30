@@ -1000,7 +1000,7 @@ pub enum Action {
     /// 20d6), prone for a moment; they stay where they are.
     Fall { feet: u32 },
     /// The hero eats `food` and drinks `water` days' worth (a ration = 1 day of food, a waterskin =
-    /// half a day of water): what *Food and water* counts (Database › Project › Rules).
+    /// half a day of water): what *Food and water* counts (the Rules page).
     Nourish { food: f32, water: f32 },
     /// A group check: the hero and every companion on the map roll `what` against `dc`; when at
     /// least half succeed, `then` runs, else `otherwise` (*Check passed* reads the outcome).

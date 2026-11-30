@@ -237,7 +237,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Solid** `solid` | Shape | true or false | Whether the default state blocks movement. Default: false. |
 | **Hitbox** `hitbox` | Shape | 2 numbers in px | Collision / interaction box (w, h) in pixels, anchored bottom-center. Default: [24.0,16.0]. |
 | **Low** `low` | Shape | true or false | A low prop (a barrel, a chair, a fence): when solid it stops walking but not shots or sight. Solid props that aren't low stop both (trees, statues, stalls). |
-| **Flat** `flat` | Shape | true or false | Lies flat on the ground (a rug, a mat, a puddle): drawn under everyone like a *Flat* decoration instead of sorted by its feet, and placed as furniture by its picture. |
+| **Flat** `flat` | Shape | true or false | Lies flat on the ground (a rug, a mat, a puddle): drawn under everyone like scenery on the ground instead of sorted by its feet, and placed as furniture by its picture. |
 | **Snap** `snap` | Shape *(advanced)* | a whole number in px, 0 to 32 | Placed on a grid of this many pixels (16 or 32: wall pieces); 0 = anywhere. |
 | **Block** `block` | Shape | a number in px | Drawn as a block this many world pixels high (walls, counters): its hitbox raised as a box with its picture on the faces, so a row of them is one wall; blocks in front of the hero are cut down to a stub (crate::render::iso::draw_block). 0 = drawn as its picture. |
 | **Shadow** `shadow` | Shape | true or false | Whether its picture casts a shadow on the ground in the isometric view (as 3D props do); off for glows and light-only props. Default: true. |
@@ -252,9 +252,9 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Sitting / sleeping spot** `use_spot` | Behaviour | an UseSpot or null | Furniture: where and how a character uses it (sits, lies, stands at it). |
 | **Door** `door` | Behaviour | true or false | A door: E opens it (its "open" state) and closes it again (its first state); a lock keeps it shut until its key or a lockpick opens it, and with the key closing it locks it again. Characters walking their routes open unlocked doors (and locked ones they carry the key of) and close them behind them. |
 | **Interactive when placed** `interactive` | Behaviour | true or false | A thing to use (a sign to read, a lever, a notice board): placed on a map it is an object there straight away, with a name to give and events of its own, instead of scenery that only stands there. Props with events, states, things in them, a lock or a spot to sit on are objects anyway. |
-| **Difficult** `difficult` | Terrain | true or false | Difficult terrain where it stands (undergrowth, rubble): moving there costs double in fights (as a decoration or a placed prop's tile). |
+| **Difficult** `difficult` | Terrain | true or false | Difficult terrain where it stands (undergrowth, rubble): moving there costs double in fights (as scenery or a placed prop's tile). |
 | **Obscures** `obscures` | Terrain | true or false | Lightly obscures where it stands (bushes, tall grass, reeds): fighters there are seen dimly and can hide. |
-| **Climb** `climb` | Terrain | true or false | A ladder: the player climbs it (characters keep off), placed as a decoration. |
+| **Climb** `climb` | Terrain | true or false | A ladder: the player climbs it (characters keep off), placed as scenery. |
 | **Climbing difficulty (DC)** `climb_dc` | Terrain | a whole number in DC, 0 to 40 | A climbable wall or rope rather than a ladder: the Athletics DC to get onto it (0 = no check). A failed check finds no hold; a hero with a climb speed needs none. |
 | **Gather** `gather` | Gathering and farming | a Gather or null | Gathering: hitting it with a tool gives items (ore veins, trees, bushes). |
 | **Regrow** `regrow` | Gathering and farming | a Regrow or null | A state that changes back after some in-game time (a depleted vein refills). |
@@ -379,7 +379,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Frame height** `frame_h` | Picture | a whole number in px, at least 1 |  |
 | **Scale** `scale` | Picture | a whole number | Image pixels per world pixel (1 = as before; 2 = high resolution: 64 x 96 frames fill a 32 x 48 place). Positions, hitboxes and tiles stay in world pixels. Default: 1. |
 | **Kind** `kind` | Use | one of Sprite, Emotions | What the sheet is for (emotion icons over heads, or anything else). |
-| **Tags** `tags` | Use *(advanced)* | a list of SheetTag | Named frame ranges (animations), e.g. from an Aseprite export: offered by the *Effect* / *Fly* actions and the tag option of effect() / fly(). |
+| **Tags** `tags` | Use *(advanced)* | a list of SheetTag | Named frame ranges (animations, e.g. a walk's frames): offered by the *Effect* / *Fly* actions and the tag option of effect() / fly(). |
 
 ### Structures
 

@@ -23,7 +23,7 @@ pub enum Target {
     Script(PathBuf, usize),
     Entity(String, u32),
     Zone(String, u32),
-    /// Database › Project.
+    /// The game's settings pages.
     Project,
     /// A setting of the game (its JSON pointer in the settings, `/title/logo`): its page,
     /// scrolled to it.

@@ -4262,6 +4262,16 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     Decorations tool; chapter 19 difficult terrain from props, monsters' special actions and big
     creatures' spaces in fights, no "no breath weapons" (dragonborn breathe), areas on the grid;
     `architecture.md` describes 0.36, not "this branch"; AGENTS.md and CLAUDE.md say isometric.
+  - **The program names its new places** (messages that named 0.35's): the export's warning
+    about a missing font (*Fonts, under Art & sound in the Project browser*), the problems'
+    factions (*the World page*), fonts (*the Look & feel page*) and translations (*the Languages
+    page*), Meshy's key and budget (*the Generate art page, Your Meshy account*), the agent
+    server without a project (*its home screen*), the script API's descriptions of
+    `player_race()`, `background()`, `class()`, `call_common()` and `infect()` (the Project
+    browser's groups), the *Nourish* action's help (*the Rules page*), the log line of *Set
+    faction*, and the form help of a sheet's tags and a prop's *Flat*, *Difficult* and *Climb*
+    (no Aseprite, no decorations: scenery); `21-field-reference.md` written again. No runtime
+    text the game draws changed (no language file needed a line).
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

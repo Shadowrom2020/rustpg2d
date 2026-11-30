@@ -361,7 +361,7 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
     for id in cfg.fonts.ids() {
         match db.font(id) {
             Some(d) => fonts.extend([(&d.file, "font", &d.id)].into_iter().chain((!d.license.is_empty()).then_some((&d.license, "font's licence", &d.id)))),
-            None => c.warnings.push(format!("The project uses the font '{id}', which isn't defined (Database › Fonts); the built-in font is used instead.")),
+            None => c.warnings.push(format!("The project uses the font '{id}', which isn't defined (Fonts, under Art & sound in the Project browser); the built-in font is used instead.")),
         }
     }
     for (rel, kind, id) in assets.chain(fonts) {

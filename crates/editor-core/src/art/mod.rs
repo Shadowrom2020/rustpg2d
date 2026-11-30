@@ -661,7 +661,7 @@ impl ArtState {
     fn reserve(&self, cost: u32, budget: u32) -> Result<()> {
         let mut spent = self.spent.locked();
         if *spent + cost > budget {
-            return Err(anyhow!("this costs {cost} credits, but only {} of this session's budget of {budget} are left (Edit › Settings › Meshy)", budget.saturating_sub(*spent)));
+            return Err(anyhow!("this costs {cost} credits, but only {} of this session's budget of {budget} are left (the Generate art page: the session's budget under Your Meshy account)", budget.saturating_sub(*spent)));
         }
         *spent += cost;
         Ok(())
@@ -678,7 +678,7 @@ impl ArtState {
         req.check()?;
         let key = api_key();
         if key.is_empty() && fake_dir().is_none() {
-            return Err(anyhow!("no Meshy API key: enter one in Edit › Settings › Meshy"));
+            return Err(anyhow!("no Meshy API key: enter one on the Generate art page (Your Meshy account)"));
         }
         let cost = Self::cost(&req, &settings.model);
         self.reserve(cost, settings.budget)?;

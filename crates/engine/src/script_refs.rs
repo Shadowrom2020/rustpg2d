@@ -34,9 +34,9 @@ pub enum IdKind {
     Prop,
     /// A common event.
     CommonEvent,
-    /// A class (Database \u{203A} Classes).
+    /// A class (Characters \u{203A} Classes).
     Class,
-    /// A disease (Database \u{203A} Diseases).
+    /// A disease (Rules \u{203A} Diseases).
     Disease,
 }
 

@@ -52,7 +52,7 @@ pub enum Arg {
     Station,
     /// A prop definition id.
     Prop,
-    /// A faction id (Database \u{203A} Factions).
+    /// A faction id (the factions of the World page).
     Faction,
     /// A common event id.
     Common,
@@ -64,9 +64,9 @@ pub enum Arg {
     Num,
     Bool,
     List,
-    /// A class id (Database \u{203A} Classes).
+    /// A class id (Characters \u{203A} Classes).
     Class,
-    /// A disease id (Database \u{203A} Diseases).
+    /// A disease id (Rules \u{203A} Diseases).
     Disease,
 }
 
@@ -232,10 +232,10 @@ pub const API: &[ApiFn] = api! {
     "player_hp"() -> Num "The player's hit points";
     "player_name"() -> Text "The player's name";
     "player_sex"() -> Text "\"male\" or \"female\"";
-    "player_race"() -> Text "The player's race id (Database \u{203A} Races; a subrace's, e.g. \"hill-dwarf\"), \"\" without one";
+    "player_race"() -> Text "The player's race id (Characters \u{203A} Races in the Project browser; a subrace's, e.g. \"hill-dwarf\"), \"\" without one";
     [since "0.28"] "knows_language"(language: Text) -> Bool "Whether the hero speaks a language (\"dwarvish\", \"elvish\"…): their race's, the creator's picks and their background's";
     [since "0.28"] "has_resistance"(damage: Text) -> Bool "Whether the hero resists a damage type (\"fire\", \"poison\"…): their race's, a dragonborn's ancestry";
-    [since "0.28"] "background"() -> Text "The hero's background id (Database \u{203A} Backgrounds), \"\" without one";
+    [since "0.28"] "background"() -> Text "The hero's background id (Characters \u{203A} Backgrounds in the Project browser), \"\" without one";
     [since "0.28"] "race_choice"(choice: Text) -> List "What the hero picked for a racial choice in the creator, as an array (e.g. race_choice(\"high-elf-cantrip\") = [\"fire-bolt\"]); empty when nothing was picked";
     "carry"(target: Target, prop: Prop) "A character (or \"player\") carries a prop in both hands, e.g. carry(\"player\", \"crate\"); while carrying it holds nothing else and the player can't attack (queued)";
     "stop_carrying"(target: Target) "Puts down what a character carries (queued)";
@@ -257,7 +257,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "roll"(dice: Text) => Num "Rolls dice such as \"2d6+3\", \"1d20+DEX\" or \"8d6\" (STR to CHA = the hero's ability modifier, PROF = the proficiency bonus) and returns the total; the roll goes into the roll log (immediately)";
     [since "0.32"] "trap_state"(target: Text) -> Text "The state of the trap of the zone or prop of that name on this map: \"armed\", \"found\", \"disarmed\", \"sprung\" (\"\" = no such trap)";
     [since "0.32"] "disarm_trap"(target: Text) "Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch) (queued)";
-    [since "0.32"] "infect"(disease: Disease) "Exposes the hero to a disease (Database › Diseases): its saving throw, then its onset (queued)";
+    [since "0.32"] "infect"(disease: Disease) "Exposes the hero to a disease (Rules \u{203A} Diseases in the Project browser): its saving throw, then its onset (queued)";
     [since "0.32"] "cure_disease"(disease: Disease) "Ends the hero's disease (\"\" = every disease); its exhaustion stays (queued)";
     [since "0.32"] "has_disease"(disease: Disease) -> Bool "Whether the hero has the disease, incubating or sick (\"\" = any) (immediately)";
     [since "0.35"] "change_shape"(who: Target, form: Character) "A character (its name or \"self\") takes the shape of a character definition (a lycanthrope's animal) and keeps its hit points; change_shape(who, \"\") or own_shape(who) changes it back (queued)";
@@ -319,7 +319,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.29"] "start_combat"() "Starts a turn-based fight with the hostile characters within 12 tiles of the player; their allies and the party join (queued)";
     [since "0.29"] "in_combat"() -> Bool "Whether a turn-based fight is going on";
     [since "0.29"] "combat_round"() -> Num "The round of the fight going on (1 = the first; 0 = no fight)";
-    [since "0.30"] "class"() -> Text "The hero's class id (Database \u{203A} Classes), \"\" without one";
+    [since "0.30"] "class"() -> Text "The hero's class id (Characters \u{203A} Classes in the Project browser), \"\" without one";
     [since "0.30"] "subclass"() -> Text "The hero's subclass id (\"champion\", \"thief\"), \"\" before they chose one";
     [since "0.30"] "class_level"() -> Num "The hero's level in their class (0 without a class)";
     [since "0.30"] "resource"(resource: Text) -> Num "Uses left of one of the hero's class resources, e.g. resource(\"rage\"), resource(\"ki\"), resource(\"lay-on-hands\") (its hit points); 0 without it. A short or long rest gives them back";
@@ -363,7 +363,7 @@ pub const API: &[ApiFn] = api! {
     "set_text"(name: Text, value: Text) "Sets a text variable (shown by {name} placeholders; saved) (immediately)";
     "input_number"(text: Line, var: Var, min: Num, max: Num) "Asks the player for a whole number between min and max (a window with the text) and puts it into a variable; the event waits (queued)";
     "input_text"(text: Line, var: Text, max_length: Num) "Asks the player for a text (a name, a password; prefilled with the text variable's value) and puts it into a text variable; the event waits (queued)";
-    "call_common"(id: Common) "Runs a common event's actions (Database \u{203A} Common events), as an action of this event would (queued)";
+    "call_common"(id: Common) "Runs a common event's actions (Story \u{203A} Common events in the Project browser), as an action of this event would (queued)";
     "timer_start"(name: Text, seconds: Num) "Starts (or restarts) a hidden timer; when it runs out nothing runs (check it with timer_left()). Timers pause while a menu or a dialog is open, and are saved (immediately)";
     "timer_start"(name: Text, seconds: Num, options: Opts) "Like timer_start(); options #{ shown: true (at the top of the screen), run: \"function\" (runs when it runs out), event: \"name\" (fires that custom event) } (immediately)";
     "timer_left"(name: Text) -> Num "Seconds left on a timer (0 when it isn't running)";

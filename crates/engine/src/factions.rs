@@ -1,4 +1,4 @@
-//! Factions (*Database › Factions*, `ProjectConfig::factions`): who is hostile to whom.
+//! Factions (the *World* settings page, `ProjectConfig::factions`): who is hostile to whom.
 //!
 //! Each faction has an id and a name; an attitude table says how two factions treat each other
 //! (hostile, neutral — the default — or friendly; a faction is friendly to itself). Characters
@@ -122,7 +122,7 @@ impl Factions {
         }
     }
 
-    /// Ids renamed (`Database › Project` renames a faction).
+    /// Ids renamed (the *World* page renames a faction).
     pub fn rename(&mut self, old: &str, new: &str) {
         for f in &mut self.list {
             if f.id == old {

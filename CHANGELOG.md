@@ -528,6 +528,10 @@ tabs by the engine itself, so what you see is what players see.
   packs (`pack_list`, `pack_look`, `pack_install`, `pack_share`, `pack_source_add`,
   `pack_source_remove`, `pack_to_project`), and read what every field of a definition, a placed
   thing, a zone or the settings holds (`fields`; `def_template` lists every field).
+- **Messages name the editor's places:** the problems, the export's warnings, Generate art's
+  errors, the agent server's answers and the script functions' descriptions name the Project
+  browser's groups and the settings pages (*the World page*, *the Look & feel page*, *the
+  Generate art page*…) instead of 0.35's *Database › …* and *Edit › Settings*.
 
 ### Gameplay
 - **E reaches who is beside you:** with nothing to use right in front, E (and the pad's interact

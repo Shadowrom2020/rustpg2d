@@ -34,7 +34,7 @@ fn answer(resp: Result<ureq::http::Response<ureq::Body>, ureq::Error>, what: &st
     if status >= 400 {
         let msg = serde_json::from_str::<Value>(&text).ok().and_then(|v| v.get("message").and_then(|m| m.as_str()).map(str::to_string)).unwrap_or(text);
         bail!(match status {
-            401 => "Meshy refused the API key (401). Check it in Edit › Settings.".to_string(),
+            401 => "Meshy refused the API key (401). Check it on the Generate art page (Your Meshy account).".to_string(),
             402 => format!("Meshy: not enough credits, or the model needs another plan (402): {msg}"),
             429 => format!("Meshy is busy with your other pictures (429): {msg}"),
             _ => format!("{what}: HTTP {status}: {msg}"),

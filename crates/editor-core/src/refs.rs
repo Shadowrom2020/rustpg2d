@@ -52,15 +52,15 @@ pub struct Refs {
     pub quest_stages: HashMap<String, Vec<String>>,
     pub skills: Vec<String>,
     pub spells: Vec<String>,
-    /// Race ids (Database › Races).
+    /// Race ids (Characters › Races).
     pub races: Vec<String>,
-    /// Class and subclass ids (Database › Classes).
+    /// Class and subclass ids (Characters › Classes).
     pub classes: Vec<String>,
-    /// Disease ids (Database › Diseases).
+    /// Disease ids (Rules › Diseases).
     pub diseases: Vec<String>,
-    /// Common event ids (Database › Common events).
+    /// Common event ids (Story › Common events).
     pub common_events: Vec<String>,
-    /// Faction ids (Database › Factions).
+    /// Faction ids (the World page).
     pub factions: Vec<String>,
     /// Crafting stations named by recipes.
     pub stations: Vec<String>,
@@ -68,7 +68,7 @@ pub struct Refs {
     pub achievements: Vec<String>,
     /// Sprite sheet ids (effects).
     pub sheets: Vec<String>,
-    /// Named animations of sprite sheets (Aseprite tags).
+    /// Named animations of sprite sheets (their tags).
     pub sheet_tags: HashMap<String, Vec<rustpg2d_engine::defs::SheetTag>>,
     /// Emotion names (the tags of Emotions sprite sheets).
     pub emotions: Vec<String>,

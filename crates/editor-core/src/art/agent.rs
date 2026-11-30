@@ -13,7 +13,7 @@ impl Workspace {
         let spent = *self.art.spent.locked();
         text(format!(
             "Meshy key: {}. Model: {} ({} credits a picture: icons, props, portraits, pictures). Session budget: {} credits, {} used, {} left. 3D: a model {} credits, a rig {}, each animation clip {} (a 3D character = turnaround picture + model + rig + 4-5 clips, about {} credits; a creature = picture + model; an item's model = model).\nAttacks of 3D characters: {}.\nExtra animations: {}.\nClips for an existing rigged model (kind clips: a rig {} + {} per clip): {}.",
-            if has { "set" } else { "not set (the person enters it in Edit › Settings… › Meshy)" },
+            if has { "set" } else { "not set (the person enters it on the Generate art page, Your Meshy account)" },
             s.model,
             meshy::model_cost(&s.model),
             s.budget,

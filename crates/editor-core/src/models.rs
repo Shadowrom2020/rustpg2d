@@ -85,8 +85,8 @@ impl Workspace {
         format!("{} model files: {} KB -> {} KB", files.len(), before / 1024, after / 1024)
     }
 
-    /// Shares animations of model `source` with model `target` (Database › 3D models › *Copy clips
-    /// from*): the clip files they come from become `target`'s shared clips (fitted to its bones
+    /// Shares animations of model `source` with model `target` (the model workshop's *Take clips
+    /// from another model…*): the clip files they come from become `target`'s shared clips (fitted to its bones
     /// when it loads, `Model::add_clips_retargeted`) and the animations are mapped like the
     /// source's, hit points included. `anims` empty = every animation whose clip is in one of the
     /// source's clip files (clips in its model file can't be shared); animations `target` maps

@@ -4722,7 +4722,7 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A UI test of the path's text; a shot of the shop window with no transparent pixel;
   a save loaded with a level-up waiting, in a screenshot.
 
-- [ ] CI, faster and leaner — `feature/ci-faster`
+- [x] CI, faster and leaner — `feature/ci-faster`
 
   **Goal.** A pull request's checks take clearly less time, and nothing that is checked today
   stops being checked.
@@ -4743,6 +4743,64 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
   **Verify.** Times before and after on the same commit; one release-shaped run through every
   platform job; a red test still turns the check red.
+
+  **Done (2026-11-30).** Measured first over the last pull-request runs (`gh run view --json jobs`,
+  the jobs' logs). Where the minutes went: the tests themselves (about 6.5 minutes of a 10-minute
+  *Build, lint, test*: everything unoptimized, so the editor's tests took 170 s, the drawing test
+  61 s, editor-core's 44 s, `every_command` 39 s, the engine's 39 s); *Runtime smoke* compiling the
+  editor twice (the examples' dev-dependencies change the features of shared crates, so the second
+  `cargo build` compiled the engine, editor-core and the editor again: 4 + 4 minutes); and cold
+  caches: `master` never saved one (its push only reports), and a pull request's cache is its own,
+  so every new branch (Dependabot's, the release's) compiled everything (16 to 21 minutes a job).
+  Queueing was a few seconds.
+
+  | | before | after |
+  |---|---|---|
+  | *Build, lint, test*, warm cache | 7.6 to 10.2 min (last runs about 10) | 7.4 min |
+  | the tests' run (in that job) | 6.5 min | 1 min |
+  | *Runtime smoke*, warm cache | 10 to 13 min of its own | 2.0 min after the test job (done at 9.5) |
+  | a pull request, runner minutes | about 22 | about 9.5 |
+  | *Build, lint, test*, cold cache | 16 to 20 min | 17 to 21 min (rare now: `master`'s cache) |
+  | *Runtime smoke*, cold cache | 20 to 21.5 min | 1.7 min after the test job |
+  | smoke cache / test cache | 1.1 to 1.9 GB / 0.8 GB | none / 0.8 GB |
+  | release-shaped run (all jobs) | 25.6 min (#360) | 23.5 min cold (CI 46379481035) |
+
+  Runs on `feature/ci-faster`: 46379481035 (the first change set, every platform job), 46383844247
+  (cold) and 46387200529 (warm) of the profile chosen, 46389058192 and 46389190082 (`master`'s
+  cache found, and missing: compiled and saved without testing), 46392049228 (a failing test turns
+  *Build, lint, test* red; *Runtime smoke* still ran on the binaries). The final state's cold and
+  warm runs are named in the pull request.
+
+  **Decided while building.**
+  - *Build, lint, test* uses the repository's dev profile (the workspace at opt-level 1, the
+    dependencies at 2) without debug info. Optimizing only the dependencies (workspace at 0) took
+    the tests from 6.7 to 4.8 minutes; the workspace's own code is what the tests spend their time
+    in, so opt-level 1 (about 2 minutes more to compile) brings them to a minute.
+  - *Runtime smoke* runs the binaries *Build, lint, test* built (an artifact, uploaded before the
+    tests, so the smoke runs also when a test fails) and compiles nothing; built with the tests'
+    features in one `cargo build --workspace --bins --examples`, so the tests reuse the libraries.
+    Unoptimized workspace binaries were tried and are too slow for the smoke's timed steps (the
+    agent smoke client timed out). One `cargo build` of binaries and examples in the smoke job
+    itself was tried too (5.5 to 6.3 minutes warm, in parallel): faster to report by 3 minutes,
+    but twice the runner minutes.
+  - `master` fills its cache: the merge's push looks the cache up (`lookup-only`, nothing
+    downloaded) and compiles without testing only when `master` has none for the `Cargo.lock`.
+  - A pull request that changes only documents no check reads skips the work and reports the
+    checks as passed (`scripts/ci/needed.sh`; the manual, `CHANGELOG.md`, the workflows and
+    pictures are read by tests or built in, so they are checked).
+
+  **Not done.** `cargo nextest`: the tests run in about a minute now, so running test binaries in
+  parallel saves too little for a new tool. No mold or lld: Rust 1.99 links with `rust-lld` on
+  Linux already. No change to the platform jobs (*Windows*, *macOS*, *Release builds*): they run
+  for release pull requests only, and their caches can't be warm (a release branch reads only
+  `master`'s caches, and filling those on every merge would cost a Mac and a Windows runner each
+  time); the macOS builds' time varies with the runner (the same build took 7 and 19 minutes).
+  Apt installs (20 seconds) are left as they are. **No CHANGELOG entry yet:** an `## Unreleased`
+  section holding only *Maintenance* fails the editor-core test
+  `the_changelog_is_cut_into_releases_and_the_news_counted` (*What's new* leaves *Maintenance* and
+  *Engine* out, and the test wants every release to say something); the entry goes in with the
+  next creator-facing change, or after `manual::releases` skips a release with nothing to show
+  (a Rust change, not made without the maintainer's word).
 
 - [ ] The library, easier to find and to take from — `feature/library-take-many`
 

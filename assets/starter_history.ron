@@ -21963,6 +21963,7 @@
             ],
             files: {
                 "models/window_leaded_side_3d.glb": [
+                    12881029444726431842,
                     18403367470996832766,
                 ],
             },
@@ -21983,6 +21984,7 @@
             ],
             files: {
                 "models/window_plain_side_3d.glb": [
+                    5629082313470259450,
                     8386434080126782207,
                 ],
             },
@@ -22003,6 +22005,7 @@
             ],
             files: {
                 "models/window_shuttered_side_3d.glb": [
+                    7320070766203063139,
                     11728732110324605152,
                 ],
             },
@@ -22024,6 +22027,7 @@
             files: {
                 "models/window_stained_glass_side_3d.glb": [
                     1839113767433217342,
+                    14891159952356821924,
                 ],
             },
         ),
@@ -24607,6 +24611,7 @@
         ),
         "prop:window_leaded_side": (
             defs: [
+                12516089537187328618,
                 12736037005696540801,
             ],
         ),
@@ -24618,6 +24623,7 @@
         "prop:window_plain_side": (
             defs: [
                 8760085990749959461,
+                13957308709236083736,
             ],
         ),
         "prop:window_shuttered": (
@@ -24627,6 +24633,7 @@
         ),
         "prop:window_shuttered_side": (
             defs: [
+                122708304008693440,
                 4564584012705572017,
             ],
         ),
@@ -24638,6 +24645,7 @@
         "prop:window_stained_glass_side": (
             defs: [
                 6440377025182611157,
+                10420999234387569760,
             ],
         ),
         "prop:wood_fence": (
@@ -31726,11 +31734,13 @@
         ),
         "sheet:window_leaded_side_picture": (
             defs: [
+                3865075074134107517,
                 4610129944325441555,
             ],
             files: {
                 "sprites/prop_pictures/window_leaded_side.png": [
                     9098572555480218350,
+                    18446603431276478300,
                 ],
             },
         ),
@@ -31746,11 +31756,13 @@
         ),
         "sheet:window_plain_side_picture": (
             defs: [
+                1647207147025402114,
                 11873462239710403009,
             ],
             files: {
                 "sprites/prop_pictures/window_plain_side.png": [
                     11015422208032280541,
+                    15579241691667099487,
                 ],
             },
         ),
@@ -31767,9 +31779,11 @@
         "sheet:window_shuttered_side_picture": (
             defs: [
                 640343259272420030,
+                3153946364912162100,
             ],
             files: {
                 "sprites/prop_pictures/window_shuttered_side.png": [
+                    86326701187563395,
                     694837648394470020,
                 ],
             },
@@ -31787,10 +31801,12 @@
         "sheet:window_stained_glass_side_picture": (
             defs: [
                 1579245460285753632,
+                10927481652265066671,
             ],
             files: {
                 "sprites/prop_pictures/window_stained_glass_side.png": [
                     3297615868259184223,
+                    5217992504746033026,
                 ],
             },
         ),

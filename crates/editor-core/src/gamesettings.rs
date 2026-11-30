@@ -348,6 +348,20 @@ impl Workspace {
         format!("start={}@{} spawns=[{}]", c.start_map, c.start_spawn, spawns.join(" "))
     }
 
+    /// Where the hero stands when the game starts: the start map and the middle tile of its
+    /// spawn point (none: the free tile nearest the map's middle). None without a start map.
+    /// (*Try it* of a definition placed nowhere plays there, a stand-in of it beside the hero.)
+    pub fn start_tile(&self) -> Option<(String, (i32, i32))> {
+        let c = &self.project.config;
+        let map = self.map_now(&c.start_map)?;
+        let spawn = map.zones.iter().find(|z| matches!(z.kind, ZoneKind::Spawn) && z.name == c.start_spawn);
+        let tile = match spawn {
+            Some(z) => ((z.x + z.w / 2) as i32, (z.y + z.h / 2) as i32),
+            None => free_tile_near_middle(&map, &self.project.db).map(|(x, y)| (x as i32, y as i32))?,
+        };
+        Some((c.start_map.clone(), tile))
+    }
+
     /// Where the game starts: the start map and its spawn point. Another map without a spawn
     /// given takes that map's first spawn point (or keeps the name when it has none).
     pub fn set_start(&mut self, map: &str, spawn: Option<&str>) -> Result<String, String> {

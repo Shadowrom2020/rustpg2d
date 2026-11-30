@@ -182,8 +182,9 @@ tabs by the engine itself, so what you see is what players see.
   - **Try it:** an event of a placed character, prop, zone or map has a *Try it* button: the game
     starts beside the thing with that event alone played (its conditions checked, an event that
     plays once kept as played), so you see at once what it does; its other events wait. A prop's
-    or a character's own tab has it too: the event is played for a placed one of it (one placed
-    nowhere is refused: place it first).
+    or a character's own tab has it too: the event is played for a placed one of it; one placed
+    nowhere is played for a stand-in of it that appears beside the hero where the game starts
+    (in that game alone: no map or save gets it).
   - **A definition's events in a placed thing's Inspector:** under its own events, *From its
     definition (…)* shows what its definition does for every one of them, folded and read only
     (*Change them in …* opens the definition), each with its own *Try it*.
@@ -653,7 +654,9 @@ tabs by the engine itself, so what you see is what players see.
   (what a map is besides its ground and what stands on it, for forms), `Assets::load_sheet` (one
   picture read again), `ScriptHost::compile_check` (a script checked before it is saved) and
   `Game::raise` (an event raised for a thing as if it had just happened), `Game::raise_one` with
-  `EventAt` (one event of a thing alone: *Try it*) and `render::shared` (what the editor has
+  `EventAt` (one event of a thing alone: *Try it*), `Game::add_stand_in` (a thing of a definition
+  put beside the hero in the running game alone: *Try it* of a definition placed nowhere) and
+  `render::shared` (what the editor has
   loaded, shared with the game it plays: off in the game's own binary). Two new
   optional fields: a light's place and a prop's picture offset (unset, everything is drawn as
   before).

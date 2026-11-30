@@ -38,6 +38,9 @@ pub struct Tried {
     pub owner: rustpg2d_engine::runtime::EventOwner,
     pub at: Option<rustpg2d_engine::runtime::EventAt>,
     pub what: String,
+    /// A definition placed nowhere: a stand-in of it is put beside the hero in the running game
+    /// first (`Game::add_stand_in`), and `owner` becomes it.
+    pub stand_in: Option<(rustpg2d_engine::entity::EntityKind, String)>,
 }
 
 /// The smallest screen, in the game's points, its own windows are laid out for: the game's
@@ -546,12 +549,27 @@ impl PlayView {
             if left > 0.0 {
                 self.raise = Some((left, t));
             } else {
+                // (A definition placed nowhere: a stand-in of it beside the hero, in this game alone.)
+                let mut t = t;
+                let mut missing = None;
+                if let Some((kind, def)) = t.stand_in.take() {
+                    match self.game.add_stand_in(kind, &def) {
+                        Some(uid) => t.owner = rustpg2d_engine::runtime::EventOwner::Entity(uid),
+                        None => missing = Some(format!("no free tile beside the hero for a stand-in of {def}")),
+                    }
+                }
                 // (One event alone, as the button was on; by its name, all that wait for it.)
-                let ran = match t.at {
+                let ran = missing.is_none() && match t.at {
                     Some(at) => self.game.raise_one(&t.on, t.owner, at),
                     None => self.game.raise(&t.on, t.owner),
                 };
-                let why = if t.at.is_some() { "its conditions don't hold in this game, or it plays once and has played" } else { "the conditions of its events don't hold in this game" };
+                let why = if let Some(m) = &missing {
+                    m.as_str()
+                } else if t.at.is_some() {
+                    "its conditions don't hold in this game, or it plays once and has played"
+                } else {
+                    "the conditions of its events don't hold in this game"
+                };
                 self.raised = Some(if ran { format!("Tried: {}", t.what) } else { format!("Tried: {}. Nothing ran: {why}", t.what) });
                 println!("[try] {}", self.raised.as_deref().unwrap_or_default());
             }

@@ -2364,7 +2364,7 @@ impl Shell {
                     Selection::Zone(uid) => EventOwner::Zone(uid),
                     _ => EventOwner::Map,
                 };
-                self.try_next = Some(crate::play::Tried { on, owner, at, what });
+                self.try_next = Some(crate::play::Tried { on, owner, at, what, stand_in: None });
                 self.play_from(PlayFrom::Tile(name.clone(), tile, true));
             }
         }
@@ -4729,7 +4729,8 @@ impl Viewer<'_> {
 
     /// *Try it* on event `k` of definition `id` (a prop or a character), in its own tab: played
     /// for a placed one of it (on the start map first), the hero beside it, that event alone
-    /// raised. Without a placed one it says so.
+    /// raised. Without a placed one, for a stand-in of it put beside the hero on the start map,
+    /// in the running game alone.
     fn try_definition(&mut self, kind: RefKind, id: &str, on: serde_json::Value, k: usize) {
         let Some(ek) = editor_core::mapedit::entity_kind(kind) else { return };
         let Ok(trigger) = serde_json::from_value::<rustpg2d_engine::events::TriggerOn>(on.clone()) else { return };
@@ -4739,16 +4740,25 @@ impl Viewer<'_> {
             crate::toasts::refuse("Try it plays the definition as it is: let the change be taken first");
             return;
         }
-        let Some((map, uid, tile)) = self.ws.placed_one(ek, id) else {
-            let said = format!("{name} isn't placed on any map: Try it plays its events for a placed one (put it on a map with the Place tool)");
-            crate::toasts::refuse(said.clone());
-            self.ws.set_status(said);
-            return;
-        };
         let none = |_: RefKind, _: &str| None;
         let when = editor_core::events::trigger_summary(&on, &none);
+        let at = Some(rustpg2d_engine::runtime::EventAt::Definition(k));
+        let Some((map, uid, tile)) = self.ws.placed_one(ek, id) else {
+            // Placed nowhere: on the start map, a stand-in of it beside the hero (in that game
+            // alone: the project doesn't change).
+            let Some((map, tile)) = self.ws.start_tile() else {
+                let said = format!("{name} isn't placed on any map, and the start map can't be played: Try it needs a map to put a stand-in on");
+                crate::toasts::refuse(said.clone());
+                self.ws.set_status(said);
+                return;
+            };
+            let what = format!("when {when} ({name}); its definition's event {}, for a stand-in beside the hero on {map} (it is placed nowhere)", k + 1);
+            let tried = crate::play::Tried { on: trigger, owner: rustpg2d_engine::runtime::EventOwner::Map, at, what, stand_in: Some((ek, id.to_string())) };
+            self.asks.push(Ask::Try(map, tile, Box::new(tried)));
+            return;
+        };
         let what = format!("when {when} ({name}); its definition's event {}, for the one on {map}", k + 1);
-        let tried = crate::play::Tried { on: trigger, owner: rustpg2d_engine::runtime::EventOwner::Entity(uid), at: Some(rustpg2d_engine::runtime::EventAt::Definition(k)), what };
+        let tried = crate::play::Tried { on: trigger, owner: rustpg2d_engine::runtime::EventOwner::Entity(uid), at, what, stand_in: None };
         self.asks.push(Ask::Try(map, tile, Box::new(tried)));
     }
 
@@ -5677,7 +5687,7 @@ impl Viewer<'_> {
                         Selection::Zone(uid) => EventOwner::Zone(uid),
                         _ => EventOwner::Map,
                     };
-                    self.asks.push(Ask::Try(name.to_string(), tile, Box::new(crate::play::Tried { on, owner, at, what })));
+                    self.asks.push(Ask::Try(name.to_string(), tile, Box::new(crate::play::Tried { on, owner, at, what, stand_in: None })));
                 }
             }
         }

@@ -2208,7 +2208,17 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   (`Workspace::placed_one`, the start map first; `Game::raise_one` with `EventAt::Definition`),
   the hero on a free tile beside it (`mapedit::beside`, shared with the Inspector). A definition
   placed nowhere can't be tried from its tab: a toast says to place it first (a stand-in would
-  need an engine function to add a thing to a running game). **A script's line gone to is
+  need an engine function to add a thing to a running game). **2026-11-30:** it can: the game
+  starts where it starts (`Workspace::start_tile`: the start map's spawn point, with the test
+  setup) and a stand-in of the definition is put on a free tile beside the hero, in front of
+  them when that one is free, facing them (`Game::add_stand_in`, the engine's one addition: a
+  runtime entity of a spawn uid made as spawners make theirs, `occupy` called), then the event
+  is raised for it. Only the running game has it: no map file, save or step of the history.
+  Tests: the engine's `editor_play` (the stand-in's event plays, an unknown definition gets none,
+  the map file stays without it), `mapedit::map_tests::a_definitions_events_are_tried_for_a_placed_one_of_it`
+  (`start_tile`); in the window a new prop *Talking barrel* (from the barrel, an Interact event
+  saying a line) placed nowhere: *Try it* played the village with the barrel beside the hero and
+  its line in the dialog box, the history at 0/0 and no map file naming it. **A script's line gone to is
   marked:** a clicked script error, a problem or a function puts the caret past the line's
   indent, scrolls there and marks the line for 4 seconds (a band and a bar in the margin; typing
   ends it; the `[script]` status adds `:line=N`). **The *Run … in the game* window** opens in the

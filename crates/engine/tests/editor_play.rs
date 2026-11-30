@@ -34,6 +34,8 @@ fn project(root: &Path) -> Project {
         triggers: vec![trigger("(on: Interact, actions: [SetFlag(name: \"def_a\", value: true)])"), trigger("(on: Interact, actions: [SetFlag(name: \"def_b\", value: true)])")],
         ..Default::default()
     });
+    // (Placed nowhere: *Try it* plays it for a stand-in.)
+    db.props.push(PropDef { id: "chest".into(), name: "Chest".into(), triggers: vec![trigger("(on: Interact, actions: [SetFlag(name: \"def_chest\", value: true)])")], ..Default::default() });
     db.sheets.push(SheetDef { id: "pic".into(), image: "sprites/pic.png".into(), frame_w: 4, frame_h: 4, ..Default::default() });
     db.models.push(ModelDef::new("hoe", "models/hoe.glb"));
     std::fs::create_dir_all(root.join("sprites")).unwrap();
@@ -117,6 +119,13 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     assert!(game.raise(&interact, EventOwner::Entity(1)));
     run(&mut game);
     assert_eq!(flags(&game), ["def_a", "def_b", "own_a", "own_b"]);
+    // A definition placed nowhere: a stand-in beside the hero, in this game alone, its event
+    // played for it.
+    let stand_in = game.add_stand_in(rustpg2d_engine::entity::EntityKind::Prop, "chest").expect("a free tile beside the hero");
+    assert!(game.raise_one(&interact, EventOwner::Entity(stand_in), EventAt::Definition(0)));
+    run(&mut game);
+    assert_eq!(flags(&game), ["def_a", "def_b", "def_chest", "own_a", "own_b"]);
+    assert!(game.add_stand_in(rustpg2d_engine::entity::EntityKind::Prop, "no_such_prop").is_none());
     drop(game);
 
     // The editor's process: a game takes what the editor has loaded.

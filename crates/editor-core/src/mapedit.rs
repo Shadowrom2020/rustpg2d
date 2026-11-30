@@ -1394,6 +1394,10 @@ mod map_tests {
         let id = ws.make_def(rustpg2d_engine::refactor::RefKind::Character, "Hen", None).unwrap();
         ws.history_frame(None);
         assert!(ws.placed_one(EntityKind::Character, &id).is_none(), "not placed yet");
+        // (Placed nowhere: tried for a stand-in beside the hero where the game starts.)
+        let start = ws.project.config.start_map.clone();
+        let spawn = ws.spawns_of(&start).into_iter().find(|s| s.name == ws.project.config.start_spawn).expect("a new project starts at a spawn");
+        assert_eq!(ws.start_tile(), Some((start, (spawn.x as i32, spawn.y as i32))));
         ws.create_map("yard", 12, 10, None).unwrap();
         let ts = ws.ts();
         let uid = ws.place_entity(EntityKind::Character, &id, gfx::math::vec2(5.5 * ts, 4.0 * ts)).unwrap();

@@ -70,7 +70,11 @@ change its fields; it closes again with another click.
   read only under the thing's own (*From its definition (…)*), have a *Try it* each too: it
   plays that one event of the definition for this thing alone. A prop's or a character's own tab
   has *Try it* on its events as well: it plays the event for a placed one of it (on the start map
-  first, else the first map it stands on), the hero beside it; one placed nowhere says so. The
+  first, else the first map it stands on), the hero beside it. One placed nowhere is tried too:
+  the game starts where it starts (the start map's spawn point, with the test setup), a stand-in
+  of the definition appears on a free tile beside the hero (in front of the hero when that tile
+  is free), and the event plays for it. The stand-in is in that game alone: no map, no save and
+  no step of the history gets it. The
   Play tab's bar says what was tried, and when nothing ran, that its conditions don't hold in
   that game.
 

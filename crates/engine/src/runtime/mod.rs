@@ -1880,6 +1880,42 @@ impl Game {
         self.fire_only(Self::event_of(on), Self::source_of(owner), Some(at))
     }
 
+    /// Puts a stand-in of definition `def` (a character, a prop or an item) on a free tile beside
+    /// the hero, in the running game alone (no map file or save game knows it): an editor's *Try
+    /// it* for a definition placed nowhere, whose events are then raised for it with
+    /// [`Game::raise_one`] and [`EventOwner::Entity`] of the uid returned. In front of the hero
+    /// when that tile is free, else the nearest free one within 3 tiles; it faces the hero. None
+    /// when there is no such definition or no free tile.
+    pub fn add_stand_in(&mut self, kind: EntityKind, def: &str) -> Option<u32> {
+        let db = &self.project.db;
+        let known = match kind {
+            EntityKind::Character => db.character(def).is_some(),
+            EntityKind::Prop => db.prop(def).is_some(),
+            EntityKind::Item => db.item(def).is_some(),
+        };
+        if !known {
+            eprintln!("[game] stand-in: no {} '{def}'", kind.label());
+            return None;
+        }
+        let ts = self.ts();
+        let hero = crate::grid::feet_tile(self.player.pos, ts);
+        let free = |p: (i32, i32)| {
+            p != hero && !self.tile_blocks_npc(p.0, p.1) && !self.prop_blocks(p.0, p.1) && !self.loaded.entities.iter().any(|e| e.active && !e.gone && crate::grid::feet_tile(e.body.pos, ts) == p)
+        };
+        let (fx, fy) = self.player.facing.dir();
+        let front = (hero.0 + fx as i32, hero.1 + fy as i32);
+        let ring = |r: i32| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy))).filter(move |(dx, dy)| dx.abs().max(dy.abs()) == r);
+        let tile = std::iter::once(front).chain((1..=3).flat_map(ring).map(|(dx, dy)| (hero.0 + dx, hero.1 + dy))).find(|p| free(*p))?;
+        let facing = Facing::from_vec((hero.0 - tile.0) as f32, (hero.1 - tile.1) as f32).unwrap_or(Facing::Down);
+        let uid = self.next_spawn_uid;
+        self.next_spawn_uid += 1;
+        let e = self.new_rt_entity(kind, def, uid, "", crate::grid::feet_spot(tile, ts), facing, true, 0);
+        self.loaded.entities.push(e);
+        // (Pushed in by more than a tile: the occupancy grid learns of it now.)
+        self.occupy(self.loaded.entities.len() - 1);
+        Some(uid)
+    }
+
     fn source_of(owner: EventOwner) -> Source {
         match owner {
             EventOwner::Map => Source::Map,

@@ -261,12 +261,6 @@
         frame_h: 32,
     ),
     (
-        id: "srd_magic",
-        image: "sprites/srd_magic.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
         id: "srd_components",
         image: "sprites/srd_components.png",
         frame_w: 32,
@@ -1951,5 +1945,53 @@
         frame_w: 64,
         frame_h: 64,
         scale: 2,
+    ),
+    (
+        id: "icons_armour",
+        image: "sprites/icons_armour.png",
+        frame_w: 32,
+        frame_h: 32,
+    ),
+    (
+        id: "icons_books",
+        image: "sprites/icons_books.png",
+        frame_w: 32,
+        frame_h: 32,
+    ),
+    (
+        id: "icons_food",
+        image: "sprites/icons_food.png",
+        frame_w: 32,
+        frame_h: 32,
+    ),
+    (
+        id: "icons_gear",
+        image: "sprites/icons_gear.png",
+        frame_w: 32,
+        frame_h: 32,
+    ),
+    (
+        id: "icons_jewellery",
+        image: "sprites/icons_jewellery.png",
+        frame_w: 32,
+        frame_h: 32,
+    ),
+    (
+        id: "icons_magic",
+        image: "sprites/icons_magic.png",
+        frame_w: 32,
+        frame_h: 32,
+    ),
+    (
+        id: "icons_potions",
+        image: "sprites/icons_potions.png",
+        frame_w: 32,
+        frame_h: 32,
+    ),
+    (
+        id: "icons_weapons",
+        image: "sprites/icons_weapons.png",
+        frame_w: 32,
+        frame_h: 32,
     ),
 ]

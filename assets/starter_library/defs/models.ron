@@ -44876,4 +44876,28 @@
         height: 32.0,
         stand: 64.0,
     ),
+    (
+        id: "stairs_up_3d",
+        name: "Stairs up (3D)",
+        file: "models/stairs_up_3d.glb",
+        height: 70.0,
+    ),
+    (
+        id: "stairs_down_3d",
+        name: "Stairs down (3D)",
+        file: "models/stairs_down_3d.glb",
+        height: 20.0,
+    ),
+    (
+        id: "fireplace_3d",
+        name: "Fireplace (3D)",
+        file: "models/fireplace_3d.glb",
+        height: 38.0,
+    ),
+    (
+        id: "fireplace_out_3d",
+        name: "Fireplace, out (3D)",
+        file: "models/fireplace_out_3d.glb",
+        height: 38.0,
+    ),
 ]

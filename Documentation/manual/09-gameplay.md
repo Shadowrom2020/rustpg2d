@@ -981,10 +981,11 @@ needs instead of opening the cooking window. The hearth, oven and fireplace star
 their owners tend them. The forge and the smelter keep burning coal. In the example a cold campfire
 with three logs beside it waits by the forest path.
 
-![The tavern's kitchen hearth against its back wall in the evening, lit](../images/game-hearth.webp)
+![The tavern in the evening: the kitchen hearth lit against its back wall, the stairs up beside it](../images/game-hearth.webp)
 
-The kitchen hearth is a 3D model (since 0.36.1): lit, its fire burns under the pot and its light
-falls into the room; out, the same hearth shows cold ash (a second model, its *out* state's).
+The kitchen hearth and the fireplace are 3D models (since 0.36.1): lit, the fire burns and its light
+falls into the room; out, the same hearth or fireplace shows cold ash (a second model, its *out*
+state's).
 
 ## Gathering and mining
 

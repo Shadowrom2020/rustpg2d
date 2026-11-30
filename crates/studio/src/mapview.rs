@@ -537,6 +537,13 @@ fn outliner_row(ui: &mut egui::Ui, label: &str, selected: bool, (hidden, locked)
     .inner
 }
 
+/// How far to move `r` so it lies inside `within` (as far as it fits: wider than it, its left
+/// edge is kept; taller, its top).
+fn inside(r: egui::Rect, within: egui::Rect) -> egui::Vec2 {
+    let axis = |lo: f32, hi: f32, min: f32, max: f32| if lo < min { min - lo } else if hi > max { (max - hi).max(min - lo) } else { 0.0 };
+    egui::vec2(axis(r.min.x, r.max.x, within.min.x, within.max.x), axis(r.min.y, r.max.y, within.min.y, within.max.y))
+}
+
 /// The room the Outliner's eye and lock take at a row's right end.
 const MARKS_WIDTH: f32 = 2.0 * 16.0 + 3.0 * 4.0 + 14.0;
 
@@ -3437,10 +3444,16 @@ impl MapView {
         let Some(doc) = doc_of(p.ws, name) else { return };
         let (ts, look) = (p.ws.ts(), self.look());
         let painter = ui.painter_at(self.rect);
+        let canvas = self.rect;
         let font = egui::FontId::proportional(12.0);
         let tag = |at: egui::Pos2, text: &str, color: egui::Color32, back: egui::Color32| {
             let galley = painter.layout_no_wrap(text.to_string(), font.clone(), color);
-            let r = egui::Rect::from_center_size(at, galley.size() + egui::vec2(8.0, 3.0));
+            let mut r = egui::Rect::from_center_size(at, galley.size() + egui::vec2(8.0, 3.0));
+            // (A label that would show in part shows whole inside the canvas: near its edge it
+            // was cut off, "to_village > village:house_door" read "e:house_door".)
+            if canvas.intersects(r) {
+                r = r.translate(inside(r, canvas.shrink(2.0)));
+            }
             painter.rect_filled(r, 3.0, back);
             painter.galley(r.min + egui::vec2(4.0, 1.5), galley, color);
         };
@@ -4203,5 +4216,23 @@ mod ui_tests {
         assert_eq!(h.state().view.stops_edit, None);
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A label near the canvas's edge is moved inside it, whole; one that fits stays put.
+    #[test]
+    fn a_label_is_kept_inside_the_canvas() {
+        let canvas = egui::Rect::from_min_max(egui::pos2(100.0, 50.0), egui::pos2(600.0, 400.0));
+        let at = |x: f32, y: f32, w: f32| egui::Rect::from_center_size(egui::pos2(x, y), egui::vec2(w, 16.0));
+        assert_eq!(inside(at(300.0, 200.0, 120.0), canvas), egui::Vec2::ZERO);
+        // Cut off at the left: moved right until its left edge is the canvas's.
+        let r = at(120.0, 200.0, 120.0);
+        assert_eq!(r.translate(inside(r, canvas)).min.x, 100.0);
+        // At the right and the bottom: moved back in.
+        let r = at(590.0, 398.0, 120.0);
+        let moved = r.translate(inside(r, canvas));
+        assert_eq!((moved.max.x, moved.max.y), (600.0, 400.0));
+        // Wider than the canvas: its start is kept in view.
+        let r = at(150.0, 200.0, 900.0);
+        assert_eq!(r.translate(inside(r, canvas)).min.x, 100.0);
     }
 }

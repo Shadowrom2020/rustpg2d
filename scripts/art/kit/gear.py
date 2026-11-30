@@ -246,6 +246,30 @@ def book(height, width=10, cover="#6e2a22", pages="#eadfc4"):
     return v, (width // 2, height, 0), (0, -1, 0), (0, 0, 1)
 
 
+def open_book(height=14, half=9, tilt=25, cover="#6e2a22", pages="#eadfc4", ink="#6a5c50", ribbon="#a8322c"):
+    """An open book held up to read (the activity *Read*, with the kit's `Read` clip): the two
+    halves spread along X (the reader's right at +X), the spine along +Y from the near edge to
+    the far one, the pages facing +Z with lines of text, a ribbon down the gutter. Held *Hang*
+    on the right hand under the right half; the direction and front tip it `tilt` degrees up
+    from level, its far edge away from the reader, so the pages face the reader's eyes whatever
+    the arm does."""
+    v = grid()
+    v.box((-half - 1, half + 1), (0, height), (-2, -1), cover)              # the covers, spread
+    v.box((-1, 1), (0, height), (-3, -2), cover)                            # the spine behind them
+    for side in (-1, 1):
+        x0, x1 = (1, half) if side > 0 else (-half, -1)
+        v.box((x0, x1), (1, height - 1), (-1, 1), pages)                    # each half's pages, above the gutter
+        for k, y in enumerate(range(3, height - 2, 2)):                    # lines of text
+            short = 2 if (k + (side > 0)) % 3 == 2 else 0
+            xs = range(x0 + 1, x1 - 2 - short) if side > 0 else range(x0 + 2 + short, x1 - 1)
+            for x in xs:
+                v.set(x, y, 0, ink)
+    v.box((-1, 1), (1, height - 1), (-1, 0), pages)                         # the gutter
+    v.box((0, 1), (-2, height - 1), (-1, 0), ribbon)                        # the ribbon, hanging out below
+    s, c = round(math.sin(math.radians(tilt)), 4), round(math.cos(math.radians(tilt)), 4)
+    return v, (rnd(half * .45), rnd(height * .3), -4), (0, -s, -c), (0, c, -s)
+
+
 # file (under models/, without .glb): its builder. Lengths are 2 x the item's size in world pixels.
 GEAR = {
     "sword": lambda: sword(48, 4),
@@ -269,6 +293,7 @@ GEAR = {
     "backpack_big": lambda: backpack(30, 18, 9, roll=CLOTH),
     "backpack_magic": lambda: backpack(24, 14, 7, MAGIC, "#4a3258", trim=TRIM),
     "book": lambda: book(16),
+    "open_book": lambda: open_book(),
 }
 
 

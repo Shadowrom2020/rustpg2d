@@ -11,18 +11,17 @@ The same sources always give the same bytes."""
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import clips  # noqa: E402
 import gear  # noqa: E402
 import kit  # noqa: E402
-from kitlib import RIG  # noqa: E402
 
-SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "creatures.py", "build.py", "smooth.py", "rig/human.glb"]
+SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "creatures.py", "clips.py", "build.py", "smooth.py", "rig/human.glb"]
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
@@ -141,7 +140,7 @@ def build(out, only=None, voxel=False):
     if not voxel:
         smooth(out, files, models)
     if not only:
-        shutil.copy(RIG, f"{out}/{kit.CLIP_FILE}")
+        clips.write(f"{out}/{kit.CLIP_FILE}")
         files[kit.CLIP_FILE] = dict(sha256=sha(f"{out}/{kit.CLIP_FILE}"))
     json.dump(defs, open(f"{out}/kit.json", "w"), indent=1)
     return defs, files

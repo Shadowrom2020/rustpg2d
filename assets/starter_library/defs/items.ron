@@ -18856,4 +18856,27 @@
         value: 100,
         cost_cp: 10000,
     ),
+    (
+        id: "open_book",
+        name: "Open book",
+        description: "An old book held open to read, its pages full of small, close lines.",
+        icon: (
+            sheet: "srd_gear",
+            frame: 35,
+        ),
+        consumable: false,
+        on_use: [],
+        weapon: None,
+        armor: None,
+        max_stack: 1,
+        value: 0,
+        model: Some((
+            file: "models/open_book.glb",
+            grip: (4.0, 4.0, -4.0),
+            axis: (0.0, -0.4226, -0.9063),
+            size: 10.0,
+            front: (0.0, 0.9063, -0.4226),
+            hold: Hang,
+        )),
+    ),
 ]

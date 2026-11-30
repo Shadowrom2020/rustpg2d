@@ -72,11 +72,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   (sideways along the wall); it is mirrored, so the fire opening is on the long front, the
   picture sits on its hitbox (*Picture moved by*) and its light lies at the fire instead of behind
   the wall.
-- **The elder's book:** the elder of the example carries a real book: the starter library's
+- **The elder reads a real book:** at his morning spot in the square the elder of the example
+  holds an open 3D book in both hands in front of his chest, his head bowed over it, in every
+  facing; walking and talking he carries the closed book in his right hand. The starter library's
   *Book* has a 3D model from the figure kit (a closed leather book with gilt bands, hanging from
-  the hand by its top edge), and the elder holds one in his left hand, standing in the square,
-  walking and talking. The flat open book that floated in front of his chest while he "read" at
-  his morning spot is gone (that stop no longer has the *Reading* activity).
+  the hand by its top edge), and the new **Open book** (not sold anywhere) is the one to read: a
+  *Reading* activity with it as its tool shows it in the hands, drawn with the figure, instead of
+  the flat book that floated in front of the chest (a reader without such a tool keeps the flat
+  one). The figure kit's people have a new `read` clip for it.
 
 ### Under the hood
 - The editor and the game are built on current versions of the libraries they use (the

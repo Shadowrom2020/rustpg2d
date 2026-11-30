@@ -445,6 +445,14 @@ fishing line and bobber, soil specks, sparks on the anvil, wood chips, an open b
 turn), and turn to the player for a few seconds when talked to. Activities are only for the look:
 nothing is produced.
 
+A reader whose activity has a **book with a 3D model as its tool** holds that book in the hands
+instead of the drawn one: the starter library's **Open book** (an open book of the figure kit,
+not sold anywhere) is made for it, and the kit's figures have a `read` clip that holds it up in
+front of the chest with the head bowed over it. Without a tool, or with an item that has no 3D
+model, the drawn open book shows as before. The example's elder reads this way in the square in
+the morning; walking and talking he carries his closed *Book* in his right hand, which the open
+book takes the place of while he reads.
+
 ## Merchants
 
 To make every copy of a character a trader, open its tab and, in the form's *Gear* section,

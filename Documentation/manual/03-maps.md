@@ -158,7 +158,9 @@ by clicking. Its left panel picks the mode, the wall and the rest:
 - **Doors**: click a **house's wall** to put a door or window there (the house's own door and
   window pictures; a window clicked high on the wall sits that high: an upper floor's), or click a
   **wall piece** to put a *Door* (a door prop placed as an entity, so it opens in play), a *Window*
-  piece (one of the wall props with a window) or a *Gap* (a doorway) in its place.
+  piece (one of the old wall props with a window painted in, *… wall piece (old)*) or a *Gap* (a
+  doorway) in its place. A window put **on** a wall piece (see *Windows* below) is placed with the
+  Place tool, not with this mode.
   **Right-click** a house's door or window, or a door put into a wall, to take it away (the wall
   piece comes back).
 
@@ -170,11 +172,30 @@ tool, or **Alt+drag** a region) and use **Save as structure** in the Inspector. 
 [PROP] | make | clear`, then `mapdrag X1 Y1 X2 Y2` or `mapclick X Y [right]` (tiles).
 
 **Rooms** are drawn open to the viewer: a thin wall along the north and west sides of the floor,
-nothing in front. The starter library's thin walls (*Grey stone wall (thin)*, *Plaster window
-(thin)*… and their *thin, north to south* versions) stand on a tile's edge: the north wall's pieces
-on the bottom edge of the tiles above the floor (a row along them), the west wall's on the right
-edge of the tiles left of it (they snap to 8 px: place them at the tile's right edge). Fill the
-tiles behind them with *Black void* (flat, solid). The example's interiors are built this way.
+nothing in front. The starter library's thin walls (*Grey stone wall (thin)*, *Plaster panel
+(thin)*, *Timber frame (thin)*… and their *thin, north to south* versions) stand on a tile's edge:
+the north wall's pieces on the bottom edge of the tiles above the floor (a row along them), the
+west wall's on the right edge of the tiles left of it (they snap to 8 px: place them at the tile's
+right edge). Fill the tiles behind them with *Black void* (flat, solid). The example's interiors
+are built this way.
+**Windows** are put on a wall, whatever it is made of: the starter library's *Window* (four panes,
+a sill with flowers), *Leaded window* (small diamond panes), *Stained-glass window* (coloured glass
+under a round arch, taller, for a chapel or a hall) and *Shuttered window* (green shutters open on
+both sides) are 3D props without a wall of their own, so the wall piece they hang on shows all
+round them. Place one as scenery on the **wall piece's own tile** with one click: it snaps to the
+wall's foot like the piece (point at the lower part of the wall, where its foot is; the ghost shows
+where it goes) and lies on the wall's south face, its sill 14 px above the floor (the stained
+glass 8 px). For a **west wall** take its *(on a west wall)* form: it snaps to 8 px like the *thin,
+north to south* pieces; put it on the same cell as the piece (at the tile's right edge) and it lies
+on the piece's east face. **R** does not make one form into the other (it turns the window off
+the wall). Both forms work on whole-tile wall blocks too. A window stands on the wall piece under
+it: drawn right after it, behind whoever walks in front of it. Windows don't block, give no light
+and look the same by day and night (for now). On a wall that is **cut down** in front of the hero
+(an inner wall between the hero and the viewer) a window does not yet go down with it: keep them
+on the room's back walls (north and west), as the example does. The older wall pieces with a
+window painted in (*Window wall piece (old, thin)*, *Lit window wall piece (old)*, *Stained-glass
+window wall piece (old)*…) are still in the library for projects that use them; their wall around
+the window is painted in and differs from the walls beside them.
 **Torches** hang on any wall: place *Wall Torch* as scenery on the floor tile in front of the
 wall, close to it (it hangs at wall height with its back to the wall); **R** turns it to face east
 for a west wall. It gives light, doesn't block the floor, and its *out* state is burnt out.

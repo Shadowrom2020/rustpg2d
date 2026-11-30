@@ -321,11 +321,12 @@ impl Workspace {
         self.mcp_after_write(format!("Project settings changed: {}.", if changed.is_empty() { "nothing differs".to_string() } else { changed.join(", ") }))
     }
 
-    /// The map `name`: the open document's (with unsaved edits) or loaded from disk.
+    /// The map `name`: the open document's, or one the editor has open behind it (with unsaved
+    /// edits), else loaded from disk.
     pub(crate) fn mcp_load_map(&self, name: &str) -> Result<rustpg2d_engine::map::Map, String> {
-        match &self.doc {
-            Some(d) if d.map.name == name => Ok(d.map.clone()),
-            _ => self.project.load_map(name).map_err(|e| format!("{e:#}")),
+        match self.doc.iter().chain(self.parked.values()).find(|d| d.map.name == name) {
+            Some(d) => Ok(d.map.clone()),
+            None => self.project.load_map(name).map_err(|e| format!("{e:#}")),
         }
     }
 

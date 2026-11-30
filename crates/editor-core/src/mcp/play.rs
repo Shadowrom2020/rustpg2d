@@ -172,7 +172,7 @@ pub async fn run(plan: PlayPlan) -> Reply {
     let err_lines: Vec<String> = err_task.await.unwrap_or_default();
     lines.extend(err_lines.into_iter().filter(|l| !l.trim().is_empty()).map(|l| format!("stderr: {l}")));
     let total = lines.len();
-    let kept: Vec<String> = lines.into_iter().rev().take(MAX_LINES).map(|l| if l.chars().count() > 600 { format!("{}…", l.chars().take(600).collect::<String>()) } else { l }).collect::<Vec<_>>().into_iter().rev().collect();
+    let kept = last_lines(lines);
     let mut text = format!("Game run: {status}, {:.1} s\n", started.elapsed().as_secs_f32());
     for w in &warnings {
         text += &format!("Warning: {w}\n");
@@ -196,6 +196,29 @@ pub async fn run(plan: PlayPlan) -> Reply {
     }
     Reply::TextImages(text, images)
 }
+
+/// The game's last output lines that fit a reply: at most [`MAX_LINES`] and
+/// [`super::exec::MAX_TEXT`] characters in all, the newest kept. A line is cut at 600 characters,
+/// but not an `[autoplay]` line (its `status` holds the map, quests, inventory and flags at its
+/// end: cut, a play-test could not be judged) up to [`MAX_STATUS`].
+pub fn last_lines(lines: Vec<String>) -> Vec<String> {
+    let mut kept = Vec::new();
+    let mut size = 0;
+    for l in lines.into_iter().rev().take(MAX_LINES) {
+        let most = if l.starts_with("[autoplay]") { MAX_STATUS } else { 600 };
+        let l = if l.chars().count() > most { format!("{}…", l.chars().take(most).collect::<String>()) } else { l };
+        size += l.chars().count() + 1;
+        if size > super::exec::MAX_TEXT - 2000 {
+            break;
+        }
+        kept.push(l);
+    }
+    kept.reverse();
+    kept
+}
+
+/// The longest `[autoplay]` line a play-test's reply keeps (a `status` line of a small game is about 2,500).
+pub const MAX_STATUS: usize = 16_000;
 
 /// A PNG no larger than [`MAX_IMAGE_SIDE`] on either side (nearest neighbour: pixel art).
 pub fn downscale(png: &[u8]) -> Result<Vec<u8>, String> {
@@ -221,5 +244,21 @@ mod tests {
         let (s, _) = rewrite_autoplay("status; quit", dir).unwrap();
         assert_eq!(s, "status; quit");
         assert!(rewrite_autoplay(&"shot a;".repeat(7), dir).is_err());
+    }
+
+    /// A `status` line reaches the agent whole (its quests, inventory and flags come last; cut
+    /// at 600 characters as other lines are, a play-test showed none of them), and the newest
+    /// lines are kept when there are too many.
+    #[test]
+    fn status_lines_reach_the_agent_whole() {
+        let status = format!("[autoplay] dev=on {} map=glen quests=[a:done] inv={{}} flags={{}}", "x=1 ".repeat(1500));
+        let noise = format!("stderr: {}", "y".repeat(2000));
+        let kept = last_lines(vec![noise.clone(), status.clone()]);
+        assert_eq!(kept[1], status);
+        assert_eq!(kept[0].chars().count(), 601, "other lines are cut");
+        let many: Vec<String> = (0..40).map(|i| format!("[autoplay] {i} {}", "z".repeat(4000))).collect();
+        let kept = last_lines(many);
+        assert!(kept.len() < 40 && kept.last().unwrap().starts_with("[autoplay] 39 "), "the newest are kept");
+        assert!(kept.iter().map(|l| l.len() + 1).sum::<usize>() <= super::super::exec::MAX_TEXT);
     }
 }

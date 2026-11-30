@@ -58,6 +58,10 @@ bats and a chest".
   200 rows (`offset`), text cut at 48 k characters, images at most 1280 px and 6 per play-test.
 - Writes are refused while the editor waits for the person to answer its *Unsaved changes*
   question, and nothing works without an open project (the welcome screen).
+- No tool makes a project or deletes a map. An empty project (*A new game* with the basics
+  unticked) has one map, `start`, with a spawn zone `start`: make it the first map with `rename`
+  (kind `map`), `resize_map` and `fill_ground`. `crates/studio/examples/mcp_build.rs` in the
+  source builds a whole small game that way, with the tools alone, and plays it through.
 
 ## Tools
 
@@ -68,7 +72,7 @@ bats and a chest".
 | `editor_state` | Open map, selection, unsaved changes, undo / redo, open script, last status message, server state. |
 | `save` | Saves the open map, definitions and pixel art (writes already save). |
 | `undo {steps}` / `redo {steps}` | Steps on the open map (then unsaved: call `save`). |
-| `set_project_config {patch}` | project.ron: `name`, `start_map`, `start_spawn`, `player`, `language`, `languages`, `day_minutes`, `start_hour`, `inventory_size`, `creation`, `sfx`, `battle_music`, `skills`, `progression`, `dialog_portraits`, `hooks` (script hooks: `[{hook, function, priority}]`), `plugins` (`[{id, enabled, parameters}]`, the plugins' folders are made in the editor's Plugins window), … (`tile_size` can't change). |
+| `set_project_config {patch}` | project.ron: `name`, `start_map`, `start_spawn`, `player`, `language`, `languages`, `day_minutes`, `start_hour`, `inventory_size`, `creation`, `sfx`, `battle_music`, `skills`, `progression`, `dialog_portraits`, `hooks` (script hooks: `[{hook, function, priority}]`), `plugins` (`[{id, enabled, parameters}]`, the plugins' folders are made in the editor's Plugins window), `srd` (`true`: the game uses SRD 5.1 content, such as the library's races and stat blocks, and its credits carry the attribution; the project check asks for it), … (`tile_size` can't change). |
 
 ### Reading maps
 | Tool | Does |
@@ -106,7 +110,7 @@ bats and a chest".
 | `remove_entity {map, uid}` | |
 | `add_zone {map, name, kind, x, y, w, h, triggers, loot}` | `kind`: `"Spawn"`, `"Trigger"`, `{"Portal": {target_map, target_spawn}}`, `{"Spawner": {character, count, respawn}}`, `{"Transition": {target_map, target_zone}}`, `{"FishingSpot": {rod}}`, `{"Drop": {height_ft, target_map, target_spawn}}`. A taken name gets a suffix. |
 | `update_zone {map, uid, patch}` / `remove_zone {map, uid}` | |
-| `link_maps {map, rect, to_map, to_rect, name}` | A pair of transition zones between two maps (the other map is written to disk directly). |
+| `link_maps {map, rect, to_map, to_rect, name}` | A pair of transition zones between two maps (the other map is changed where the editor has it open, as a step of its own; one that isn't open is written to disk directly). |
 | `set_triggers {map, owner, triggers}` / `add_trigger {map, owner, trigger}` | `owner`: `{"map": true}`, `{"entity": UID}`, `{"zone": UID}` or `{"def": {"kind": "item"\|"prop"\|"character", "id": …}}`. Events must suit the owner (`events_reference`); ids in actions and conditions must exist; functions not defined yet are warnings. |
 | `set_map_settings {map, patch}` | `background`, `music`, `battle_music` (`null` = the project's, `""` = none, or a sound), `lighting {mode: Bright\|Outdoor\|Dark, darkness}`, `fog`, `weather {kind: None\|Rain\|Snow\|Fog, intensity}`, `parallax`, `edges {north\|south\|east\|west: {target_map, offset, depth} \| null}`. |
 | `place_structure {map, structure, x, y}` | Stamps a structure (ground, decorations, collision, entities). |
@@ -148,7 +152,8 @@ bats and a chest".
 runs the game (`rustpg2d-game … --dev`) with an autoplay script: commands separated by `;` such as
 `wait 2`, `press e`, `hold right 1`, `click 6 3`, `type Name`, `status`, `shot NAME` — see the
 resource `rustpg2d://docs/autoplay` ([Testing your game](17-testing.md)). `quit` is appended. The reply has the game's output lines
-(`[autoplay] …` status lines with the player's position, hp, quests, inventory, flags, …) and the
+(`[autoplay] …` status lines with the player's position, hp, quests, inventory, flags, …: kept
+whole, other lines are cut at 600 characters; the newest lines when there are many) and the
 screenshots as images. The game opens a real window on the person's screen for the run.
 
 ### Asset library

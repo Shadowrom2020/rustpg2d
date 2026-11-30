@@ -835,7 +835,7 @@ with_params {
     /// Redoes undone edit(s) of the open map.
     #[tool]
     redo: Redo(p: UndoParams) => ed.mcp_undo(p, true), summary = String::new();
-    /// Changes project settings (project.ron) with a merge patch: name, start_map, start_spawn, player, language, languages, day_minutes, start_hour, inventory_size, creation, sfx, battle_music (a sound id: the music while the player fights; maps may override it in set_map_settings), skills, progression, dialog_portraits, model_atlas_mb (MB of GPU memory for rendered character poses, 8 to 128), skin (a UI skin id from defs/skins.ron; empty = the built-in look), title (the title screen: background = {"Map": {map (empty = start map), at: [x, y] tile, hour, drift}} or {"Picture": {sheet}}, logo {sheet, x, y (parts of the window: its middle), scale}, music (sound id), entries [NewGame, Continue, Load, Options, Achievements, Credits, Exit, {"Custom": {label, function, detail}}] (empty = built in), align Left|Center|Right, panel), menu (the pause menu: entries [Resume, Photo, Save, Load, Options, Achievements, Credits, SaveAndQuit, QuitToTitle, {"Custom": …}], align), credits (the Credits page's text), …
+    /// Changes project settings (project.ron) with a merge patch: name, start_map, start_spawn, player, language, languages, day_minutes, start_hour, inventory_size, creation, sfx, battle_music (a sound id: the music while the player fights; maps may override it in set_map_settings), skills, progression, dialog_portraits, model_atlas_mb (MB of GPU memory for rendered character poses, 8 to 128), skin (a UI skin id from defs/skins.ron; empty = the built-in look), title (the title screen: background = {"Map": {map (empty = start map), at: [x, y] tile, hour, drift}} or {"Picture": {sheet}}, logo {sheet, x, y (parts of the window: its middle), scale}, music (sound id), entries [NewGame, Continue, Load, Options, Achievements, Credits, Exit, {"Custom": {label, function, detail}}] (empty = built in), align Left|Center|Right, panel), menu (the pause menu: entries [Resume, Photo, Save, Load, Options, Achievements, Credits, SaveAndQuit, QuitToTitle, {"Custom": …}], align), credits (the Credits page's text), srd (true: the game uses SRD 5.1 content, the credits carry its attribution; the project check asks for it when the game does), …
     #[tool(annotations(idempotent_hint = true))]
     set_project_config: SetProjectConfig(p: PatchParams) => ed.mcp_set_project_config(p);
     /// A map region as text: the painted ground (the material in the middle of each tile, with a legend), the collision grid (ground, decorations, overrides), the decorations by prop, and the entities and zones there with their uids. At most 80x50 tiles per call.
@@ -898,7 +898,7 @@ with_params {
     /// Fills the connected area of the same ground material (or of no ground) at a point with a material. One undo step.
     #[tool]
     fill_ground: FillGround(p: FillGroundParams) => ed.mcp_fill_ground(p);
-    /// Places decorations: a prop as a picture at feet points, or a line of it on its grid. Cheap in great numbers; props that do something (doors, chests, trees to chop) go in with add_entity. One undo step.
+    /// Places decorations: a prop as a picture at feet points, or a line of it on its grid. Cheap in great numbers; props that do something (doors, chests, trees to chop) go in with place_entity. One undo step.
     #[tool]
     place_objects: PlaceObjects(p: PlaceObjectsParams) => ed.mcp_place_objects(p);
     /// Scatters a scatter set's props at random inside circles (forests, flowers, rocks), keeping their spacing. One undo step.
@@ -1003,7 +1003,7 @@ with_params {
     /// Writes translations into lang/<code>.ron (merged; the language is added to the project if new).
     #[tool(annotations(idempotent_hint = true))]
     write_translation: WriteTranslation(p: WriteTranslationParams) => ed.mcp_write_translation(p);
-    /// Saves everything and runs the game with an autoplay script (keys, clicks, `status`, `shot NAME` screenshots); returns the game's output lines and the screenshots. The game opens a window on the person's screen.
+    /// Saves everything and runs the game with an autoplay script (keys, clicks, `status`, `shot NAME` screenshots); returns the game's output lines (`[autoplay]` status lines whole: map, tile, quests, inv, flags, props, dialog_text… come at their end) and the screenshots. The game opens a window on the person's screen.
     #[tool]
     play_test: PlayTest(p: PlayParams) => super::play::plan(ed, p).map(|pl| Reply::PlayPlan(Box::new(pl)));
     /// Assets in the shared library (ready-made tiles, props, characters, items, sounds, structures…) with what each needs.

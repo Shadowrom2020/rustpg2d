@@ -785,7 +785,7 @@ impl Workspace {
                 // (A project without factions leaves the fields dormant: library characters name theirs.)
                 let factions = &self.project.config.factions;
                 if let Some(f) = faction.filter(|f| !f.is_empty() && !factions.is_empty() && factions.get(f).is_none()) {
-                    out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("belongs to the faction \"{f}\", which isn't in Database › Factions (it has no faction until it is added there)"), target: target.clone() });
+                    out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("belongs to the faction \"{f}\", which isn't among the factions of the World page (it has no faction until it is added there)"), target: target.clone() });
                 }
                 if let Some(q) = db.quest(&id).filter(|_| k == RefKind::Quest) {
                     // What the quest's tab worries about (its giver, its steps, its markers, its
@@ -866,7 +866,7 @@ impl Workspace {
                 }
                 unknown(&who, &target, entity_refs(e), out, to);
                 if !e.faction.is_empty() && self.project.config.factions.get(&e.faction).is_none() {
-                    out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {name}: {who}"), text: format!("belongs to the faction \"{}\", which isn't in Database › Factions (it has its definition's until it is added there)", e.faction), target: target.clone() });
+                    out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {name}: {who}"), text: format!("belongs to the faction \"{}\", which isn't among the factions of the World page (it has its definition's until it is added there)", e.faction), target: target.clone() });
                 }
                 self.trigger_problems(&e.triggers, Area::Maps, &format!("map {name}: {who}"), &target, out);
             }
@@ -1039,7 +1039,7 @@ impl Workspace {
             severity: Severity::Warning,
             area: Area::Translations,
             place,
-            text: format!("{} character(s) of the {code} texts have no glyph in the project's fonts: {sample}{more} (players see empty boxes; Database › Project › Fonts: add a font or fallback that has them)", missing.len()),
+            text: format!("{} character(s) of the {code} texts have no glyph in the project's fonts: {sample}{more} (players see empty boxes; the Look & feel page's fonts: add a font or fallback that has them)", missing.len()),
             target: Target::Project,
         });
     }
@@ -1146,7 +1146,7 @@ impl Workspace {
             if !missing.is_empty() {
                 let sample: Vec<String> = missing.iter().take(3).map(|t| format!("\"{}\"", shorten(t, 40))).collect();
                 let more = if missing.len() > 3 { format!(" and {} more", missing.len() - 3) } else { String::new() };
-                out.push(Problem { severity: Severity::Warning, area: Area::Translations, place: format!("lang/{code}.ron"), text: format!("{} text(s) not translated yet: {}{more} (Database › Project › Languages: export the template)", missing.len(), sample.join(", ")), target: Target::Project });
+                out.push(Problem { severity: Severity::Warning, area: Area::Translations, place: format!("lang/{code}.ron"), text: format!("{} text(s) not translated yet: {}{more} (the Languages page: its *Translations*)", missing.len(), sample.join(", ")), target: Target::Project });
             }
             if !unused.is_empty() {
                 out.push(Problem { severity: Severity::Warning, area: Area::Translations, place: format!("lang/{code}.ron"), text: format!("{} translation(s) of texts the project no longer has (delete them from the file)", unused.len()), target: Target::Project });

@@ -62,7 +62,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `levelup [FEATURE VALUE[,VALUE] …]` | Makes the choices of the first waiting level-up (the hero's or a party member's) and closes it (prints `[levelup] LINE: WHO:LEVEL {picks}`): `levelup subclass champion`, `levelup fighter-fighting-style fighter-fighting-style-defense`, `levelup rogue-expertise-1 stealth,thieves-tools`, `levelup fighter-ability-score-improvement-1 ability:str,ability:dex` (or `feat:grappler`). Alone it takes the first options; picks for features of another level or values not offered are left out (listed as *not offered*). The status field `levelup=` shows what waits. |
 | `spawners` | Prints the spawner zones' state. |
 | `close` | The open window's close button. |
-| `talkto NAME` | Right-clicks the character named NAME where it stands now: the player walks there and talks (characters that wander). |
+| `talkto NAME` | Right-clicks the character named NAME (the rest of the command: `talkto Warden Elm`) where it stands now: the player walks there and talks (characters that wander). |
 | `status` | Prints one `[autoplay]` line with the game state (below). |
 | `shot NAME` | A PNG screenshot (play_test returns it as an image). |
 | `quit` | Ends the run (play_test appends it). |

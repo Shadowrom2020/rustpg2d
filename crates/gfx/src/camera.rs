@@ -244,8 +244,25 @@ impl Camera for Camera3D {
         } else {
             (screen_width(), screen_height())
         };
-        let aspect = self.aspect.unwrap_or(width / height);
+        self.matrix_at(self.aspect.unwrap_or(width / height))
+    }
 
+    fn depth_enabled(&self) -> bool {
+        true
+    }
+
+    fn render_pass(&self) -> Option<RenderTarget> {
+        self.render_target.clone()
+    }
+
+    fn viewport(&self) -> Option<(i32, i32, i32, i32)> {
+        self.viewport
+    }
+}
+
+impl Camera3D {
+    /// The camera's projection times its view, for a picture of this aspect (width / height).
+    fn matrix_at(&self, aspect: f32) -> Mat4 {
         match self.projection {
             Projection::Perspective => {
                 Mat4::perspective_rh_gl(self.fovy, aspect, self.z_near, self.z_far)
@@ -259,18 +276,6 @@ impl Camera for Camera3D {
                     * Mat4::look_at_rh(self.position, self.target, self.up)
             }
         }
-    }
-
-    fn depth_enabled(&self) -> bool {
-        true
-    }
-
-    fn render_pass(&self) -> Option<RenderTarget> {
-        self.render_target.clone()
-    }
-
-    fn viewport(&self) -> Option<(i32, i32, i32, i32)> {
-        self.viewport
     }
 }
 
@@ -310,5 +315,61 @@ pub fn pop_camera_state() {
         context.gl.render_target(camera_state.target);
         context.gl.depth_test(camera_state.depth_test);
         context.gl.camera_matrix = camera_state.matrix;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::batch::screen_projection;
+
+    /// The matrices every picture is drawn through, for fixed inputs.
+    fn matrices() -> Vec<(&'static str, Mat4)> {
+        let elevation = 30.0_f32.to_radians();
+        let target = vec3(0.1, 0.85, 0.0);
+        let back = vec3(0.0, elevation.sin(), elevation.cos());
+        let figure = Camera3D { position: target + back * 50.0, target, up: Vec3::Y, fovy: 2.3, aspect: Some(0.75), projection: Projection::Orthographics, z_near: 0.1, z_far: 100.0, ..Default::default() };
+        let prop = Camera3D { position: vec3(0.0, 0.0, 10.0), target: Vec3::ZERO, up: Vec3::Y, fovy: 1.7, aspect: Some(1.0), projection: Projection::Orthographics, z_near: 0.1, z_far: 50.0, ..Default::default() };
+        let seen = Camera3D { position: vec3(3.0, -7.0, 5.0), target: vec3(0.5, 1.0, 0.0), fovy: 60.0_f32.to_radians(), ..Default::default() };
+        let turned = Camera2D { rotation: 12.0, zoom: vec2(2.0 / 640.0, 2.0 / 360.0), target: vec2(100.0, 50.0), offset: vec2(0.1, -0.2), ..Default::default() };
+        vec![
+            ("screen 1280x720", screen_projection(1280.0, 720.0)),
+            ("screen 1024x720", screen_projection(1024.0, 720.0)),
+            ("screen 333.5x211.25", screen_projection(333.5, 211.25)),
+            ("3d default", Camera3D::default().matrix_at(16.0 / 9.0)),
+            ("3d perspective", seen.matrix_at(1.25)),
+            ("3d figure", figure.matrix_at(0.75)),
+            ("3d prop", prop.matrix_at(1.0)),
+            ("2d default", Camera2D::default().matrix()),
+            ("2d turned", turned.matrix()),
+        ]
+    }
+
+    /// What glam 0.30's `Mat4::orthographic_rh_gl`, `perspective_rh_gl` and `look_at_rh` gave
+    /// (columns, as `{:?}` prints them: the shortest text that reads back as the same bits).
+    const PINNED: [(&str, [f32; 16]); 9] = [
+        ("screen 1280x720", [0.0015625, 0.0, 0.0, 0.0, 0.0, -0.0027777778, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, -1.0, 1.0, -0.0, 1.0]),
+        ("screen 1024x720", [0.001953125, 0.0, 0.0, 0.0, 0.0, -0.0027777778, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, -1.0, 1.0, -0.0, 1.0]),
+        ("screen 333.5x211.25", [0.0059970017, 0.0, 0.0, 0.0, 0.0, -0.009467456, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, -1.0, 1.0, -0.0, 1.0]),
+        ("3d default", [1.357995, 0.0, 0.0, 0.0, 0.0, 0.0, 1.000002, 1.0, 0.0, 2.4142134, 0.0, 0.0, 0.0, 0.0, 9.98002, 10.0]),
+        ("3d perspective", [1.3225664, -0.2646763, -0.2561583, -0.2561578, 0.41330197, 0.8469642, 0.81970656, 0.8197049, 0.0, 1.4874808, -0.5123166, -0.5123156, -1.0745853, -0.7146261, 9.048003, 9.067986]),
+        ("3d figure", [1.1594203, 0.0, 0.0, 0.0, 0.0, 0.7530655, -0.01001001, 0.0, 0.0, -0.4347826, -0.017337846, 0.0, -0.11594203, -0.6401062, 0.0075074434, 1.0]),
+        ("3d prop", [1.1764705, 0.0, 0.0, 0.0, 0.0, 1.1764705, 0.0, 0.0, 0.0, 0.0, -0.04008016, 0.0, -0.0, -0.0, -0.60320634, 1.0]),
+        ("2d default", [1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
+        ("2d turned", [0.0030567113, -0.001155065, 0.0, 0.0, -0.0006497241, -0.0054341536, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -0.17318493, 0.18721418, 0.0, 1.0]),
+    ];
+
+    /// The screen's projection and the cameras' matrices are the same, bit for bit, as before
+    /// glam's view and projection constructors moved (glam 0.31 to 0.34): every picture is drawn
+    /// through them.
+    #[test]
+    fn matrices_stay_the_same() {
+        let made = matrices();
+        assert_eq!(made.len(), PINNED.len());
+        for ((name, m), (pinned_name, pinned)) in made.iter().zip(PINNED) {
+            assert_eq!(*name, pinned_name);
+            let bits = |v: &[f32; 16]| v.map(f32::to_bits);
+            assert_eq!(bits(&m.to_cols_array()), bits(&pinned), "{name}: {:?}", m.to_cols_array());
+        }
     }
 }

@@ -461,7 +461,8 @@ tabs by the engine itself, so what you see is what players see.
     item of the running game offers *Its place on MAP* (the map's tab with it selected) or *Its
     definition*; the **State** panel shows and changes its flags, variables, quests, party and
     bag. *Console* shows the developer console with a line to run, and *Script errors (N)*, red,
-    opens by itself when a script fails; a click on an error opens the script. *Own window* runs
+    opens by itself when a script fails (also a line of the Console or of *Run in the game…* that
+    fails); a click on an error opens the script. *Own window* runs
     the real game beside the editor, and refuses (saying so) a game runner built from another
     version than the editor.
   - **Test setup:** *Keep as the test setup* remembers the running game's state, and *Play from

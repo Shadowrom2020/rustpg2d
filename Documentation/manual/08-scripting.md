@@ -329,8 +329,9 @@ Play-tests started from the editor (F5 / F6, the Play tab) run the game with `--
   that take time (dialogs, teleports, walking) run once the console is closed.
 - **In the editor's Play tab** the same console is a panel under the game (*Console* on its bar,
   with a line to type), and **Script errors** lists what went wrong in the scripts while the game
-  ran (a file that doesn't compile, a call that failed): a click on one opens the script at its
-  line. A script's outline runs a function in the game (right-click it, **Run in the game…**; a
+  ran (a file that doesn't compile, a call that failed, a line of the Console or of *Run in the
+  game…* that failed, as `console LINE: …`): a click on one opens the script at its line (for a
+  console line, the line of the project's function it failed in). A script's outline runs a function in the game (right-click it, **Run in the game…**; a
   function with parameters asks for their values).
 
 Exported games ignore `--dev`: players never get the console.

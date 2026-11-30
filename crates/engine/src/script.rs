@@ -347,7 +347,8 @@ impl ScriptHost {
         self.ast.iter_functions().any(|f| f.name == name)
     }
 
-    fn report(&mut self, msg: String) {
+    /// An error of the scripts, kept in `errors` (also one a console line met: `runtime/dev.rs`).
+    pub(crate) fn report(&mut self, msg: String) {
         // (A call of a function the API no longer has says what replaces it.)
         let msg = format!("{msg}{}", crate::script_api::removed_hint(&msg));
         eprintln!("[script] error: {msg}");

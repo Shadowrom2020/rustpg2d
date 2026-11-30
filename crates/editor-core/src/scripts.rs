@@ -570,6 +570,12 @@ mod tests {
         assert_eq!(place(&at("broken.rhai")), Some(("broken.rhai".into(), 3)));
         assert_eq!(place(&at("greet")), Some(("util.rhai".into(), 3)), "{}", at("greet"));
         assert_eq!(place(&at("plain")), Some(("main.rhai".into(), 7)), "{}", at("plain"));
+        // A line run in the game's console (*Run in the game*) that fails in a project function:
+        // listed as `console LINE: …`, at that function's line.
+        let (r, _) = host.eval(&mut world, "greet()");
+        let console = format!("console greet(): {}", r.unwrap_err());
+        assert_eq!(place(&console), Some(("util.rhai".into(), 3)), "{console}");
+        assert_eq!(place(&format!("console nothing(): {}", host.eval(&mut world, "nothing()").0.unwrap_err())), None, "the typed line itself: no file");
         assert_eq!(place("something else entirely"), None);
         let _ = std::fs::remove_dir_all(dir);
     }

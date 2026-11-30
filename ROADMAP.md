@@ -2231,6 +2231,15 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   errors*; `hook_new_function` refuses while the script is unsaved but reads `ws.db`, which knows
   only the script tab shown last (and its refusal can be scrolled out of view on the Scripts &
   plugins page). Nothing of the design is left.
+  **2026-11-30: done.** A line run in the developer console that fails (typed into the
+  Play tab's *Console*, or *Run in the game…*) is a script error too: the engine keeps it with
+  the others as `console LINE: …` (`ScriptHost::report`), so *Script errors* lists it, the
+  status counts it in `scripterrors=` and a click opens the script at the line of the project
+  function it failed in (`scripts::error_place` reads Rhai's `in call to function '…'`); the
+  Console still shows it once. Tests: the engine's `editor_play` (`console_command("boom()")`),
+  `scripts::tests::a_script_error_of_the_game_leads_to_its_file_and_line`; in the window
+  `boom_test()` (a `throw` on line 3) run with *Run in the game…*: `scripterrors=1`, the panel
+  opened by itself, `playerrors 1` went to `boom.rhai` line 3.
   - **An animation is seen and played in its tab** (2026-11-28, STUDIO_PLAN.md task 6;
     `studio/src/animshop.rs`, 0.35's `anim_editor.rs` preview): a stage of 260 x 220 with a
     straw dummy and the animation at the playhead drawn as the game draws it at twice its size

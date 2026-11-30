@@ -292,7 +292,9 @@ impl Game {
                 match r {
                     Ok(v) if !v.is_empty() => self.dev.print(v),
                     Ok(_) => {}
-                    Err(e) => self.dev.print(format!("error: {e}")),
+                    // (A script error as those met while the game runs: printed below with them,
+                    // and listed in `script_errors`, where the editor finds its file and line.)
+                    Err(e) => self.scripts.report(format!("console {line}: {e}")),
                 }
                 queued = actions;
             }

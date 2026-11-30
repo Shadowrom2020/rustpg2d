@@ -294,7 +294,9 @@ definition**; something that came in play, a spawned monster, has only its defin
 does it any time), *State* (the running game's flags, variables, quests, party and bag, seen and
 changed), **Console** (the developer console under the game: its lines, and a line to type and
 **Run**), **Script errors** (what went wrong in the scripts while the game ran, red with their
-count, and shown by themselves when a new one comes; a click on one opens the script at its line),
+count, and shown by themselves when a new one comes; a click on one opens the script at its line;
+a line run in the Console or by *Run in the game…* that fails is listed there too, as
+`console LINE: …`, at the line of the function it failed in),
 *Test setup…* and *Own window* (the same start in the
 game's own window, as players run it: for the last check). *Own window* refuses a game runner
 built from another engine version than the editor (a build from source whose game wasn't

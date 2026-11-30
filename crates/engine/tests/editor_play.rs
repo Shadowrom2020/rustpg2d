@@ -40,6 +40,8 @@ fn project(root: &Path) -> Project {
     db.models.push(ModelDef::new("hoe", "models/hoe.glb"));
     std::fs::create_dir_all(root.join("sprites")).unwrap();
     std::fs::create_dir_all(root.join("models")).unwrap();
+    std::fs::create_dir_all(root.join("scripts")).unwrap();
+    std::fs::write(root.join("scripts/main.rhai"), "fn fine() { 1 }\n\nfn boom() {\n    throw \"it broke\";\n}\n").unwrap();
     std::fs::write(root.join("sprites/pic.png"), picture(8, [200, 40, 40, 255])).unwrap();
     std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project/models/hoe.glb"), root.join("models/hoe.glb")).unwrap();
     let mut map = Map::new("m", 12, 12);
@@ -126,6 +128,18 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     run(&mut game);
     assert_eq!(flags(&game), ["def_a", "def_b", "def_chest", "own_a", "own_b"]);
     assert!(game.add_stand_in(rustpg2d_engine::entity::EntityKind::Prop, "no_such_prop").is_none());
+    assert!(Project::load(&root).unwrap().load_map("m").unwrap().entities.iter().all(|e| e.def != "chest"), "never in the map's file");
+    drop(game);
+
+    // A line run in the developer console that fails is a script error too (the editor's
+    // *Script errors* panel lists it), besides its line in the console.
+    let mut game = Game::new(Project::load(&root).unwrap(), StartOptions { dev: true, ..start() }).unwrap();
+    game.console_command("fine()");
+    assert!(game.script_errors().is_empty(), "{:?}", game.script_errors());
+    game.console_command("boom()");
+    let errors = game.script_errors();
+    assert!(errors.len() == 1 && errors[0].starts_with("console boom(): ") && errors[0].contains("it broke") && errors[0].contains("in call to function 'boom'"), "{errors:?}");
+    assert_eq!(game.console_lines().iter().filter(|l| l.starts_with("error: console boom()")).count(), 1, "once in the console: {:?}", game.console_lines());
     drop(game);
 
     // The editor's process: a game takes what the editor has loaded.

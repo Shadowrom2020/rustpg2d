@@ -80,15 +80,38 @@ starter library file is `starter/starter-library.r2dpack` beside it (0.35's
 
 ## Taking assets into a project
 
-![The Library tab: the starter library's props with their pictures, one ticked, the Bell Tower looked at closely](../images/editor-library.webp)
+![The Library tab: the starter library's spells filtered to level 3, all the project lacks ticked with Tick all shown, Fireball looked at closely](../images/editor-library.webp)
 
-The **Library tab** (*Asset library* under *Game* in the Project browser) shows what the library
+The **Library tab** opens from **Assets › Asset library** (**Ctrl+L**), from **From the library…**
+at the top of the Project browser, from **Add from the library…** on a kind's page (*Show all*:
+it opens on that kind's assets) and from the Overview's *Ready-made assets*. It shows what the library
 holds with a **picture** of each (an item's icon, a prop's picture, a character standing, a ground
 material, a structure, a sound as a waveform's bars drawn from its name; only what is on screen is
 drawn), by kind with how many of each (*All*, *Characters*, *Items*…), searched (names, ids and tags), with the pack each came from; what the
 project has already is marked (a click opens the project's one). Three **filters** narrow it:
 **Pack** (a pack installed, or *Your own*: what you sent from a project), **Licence** (as the packs
 say) and **Tag** (the packs' tags and your own); *Any* shows everything again.
+
+With a kind picked, its **own filters** follow, a row each, offering only the values the library's
+assets of that kind have, with how many have each (a filter with many values, such as a monster's
+challenge rating, is a list to open):
+
+| Kind | Filters |
+|---|---|
+| Spells | Level (0 = a cantrip), School, Class, Concentration, Ritual |
+| Items | Kind (weapon, armour, magic, used up, food, poison, tool, money, teaches a spell, seed, light, bag, furniture), Rarity, Magic (yes / no), Worn on, Weapon (simple / martial) |
+| Characters | Challenge rating, Type (beast, humanoid, dragon…), Size, Hostile |
+| Props | Does (holds things, locks, door, gives light, sat or lain on, gathered, farm plot, climbed, trap, building, counter) |
+| Sounds | Sort (music, ambience, fanfare, effect: by the id's start) |
+| 3D models | Piece for (hair, outfit…), Playable |
+| Recipes | Station |
+
+Filters picked together must all fit (*Level 3* and *Evocation*: the level 3 evocation spells), and
+so must the search and the pack, licence and tag filters. The line under them says how many are
+shown (*21 shown of 159 spells*). **Tick all shown** ticks everything shown that the project
+doesn't have yet, also what is further down than the list draws; **Untick all** clears the ticks.
+So all the spells of level 3 come into a game with *Spells › Level: 3 › Tick all shown › Add 21 to
+the project*.
 
 A click on an asset's picture **looks at it closely** beside the list: a large picture (a character
 or a model turns, a sound can be played), the pack it is from with its version, author,
@@ -98,10 +121,11 @@ or on everything ticked: *Tag them*) and come off with *TAG (take off)*; they ar
 library's `editor/meta.ron`.
 
 Tick what you want and **Add N to the project**: they come with **everything they need** (their
-sprite sheets, ammunition, keys, sounds, models and script functions), as one step of the history.
-Assets already in the project with identical content are reused; an id or file name taken by
-something different gets a `_2` suffix, and all references follow.
-
+sprite sheets, ammunition, keys, sounds, models and script functions), as **one step** of the
+history: one undo takes all of them back. What the project has under the same id already stays as
+it is and is left out (it says how many). What they need that the project has with identical
+content is reused; a file name or id taken by something different gets a `_2` suffix, and all
+references follow.
 **Drag a picture onto a map** to put a character, prop, item or structure there: it comes into the
 project with what it needs and stands where it was let go, as one step (an undo takes both back);
 one the project has already is placed as the project's. Dragged onto the **Project browser**, any

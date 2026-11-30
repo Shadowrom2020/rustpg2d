@@ -164,6 +164,9 @@ pub struct LibAsset {
     pub licence: String,
     /// Its pack's tags and the creator's own, in the alphabet's order.
     pub tags: Vec<String>,
+    /// Its values for each filter of its kind ([`crate::libfilter::FILTERS`]), by the filter's
+    /// word: read with the list, so filtering reads no file.
+    pub facets: crate::libfilter::Facets,
 }
 
 /// An asset of the library looked at closely: where it is from, under which licence, what
@@ -181,6 +184,15 @@ pub struct LibDetail {
     pub functions: Vec<String>,
     /// The project has it (under the same id).
     pub in_project: bool,
+}
+
+/// What many assets are called in a step's name: their kind's when they are all of one
+/// ("spell": *Add 21 spells from the library*), else "asset".
+fn new_noun(assets: &[AssetRef]) -> String {
+    match assets.first() {
+        Some((kind, _)) if assets.iter().all(|a| a.0 == *kind) => kind.label().to_lowercase(),
+        _ => "asset".into(),
+    }
 }
 
 /// The kinds whose assets can stand on a map (dragged from the Library tab onto one).
@@ -205,7 +217,19 @@ impl Workspace {
         }
         let mut out = Vec::new();
         for kind in library::KINDS {
-            for (id, name) in crate::defs::list(&lib.db, kind) {
+            // (Each definition as its file holds it, once: its name and its filters' values.)
+            let rows: Vec<(String, String, crate::libfilter::Facets)> = {
+                use rustpg2d_engine::defs::Def;
+                rustpg2d_engine::with_def_kind!(kind, |T| T::list(&lib.db)
+                    .iter()
+                    .map(|d| {
+                        let v = serde_json::to_value(d).unwrap_or_default();
+                        let name = ["name", "title"].iter().find_map(|f| v.get(*f).and_then(|n| n.as_str()).filter(|n| !n.is_empty()).map(str::to_string)).unwrap_or_else(|| d.id().to_string());
+                        (d.id().to_string(), name, crate::libfilter::facets_of(kind, d.id(), &v))
+                    })
+                    .collect(), else => Vec::new())
+            };
+            for (id, name, facets) in rows {
                 let pack = match claims.get(&(kind.name(), id.as_str())).map(Vec::as_slice) {
                     None | Some([]) => None,
                     Some([one]) => installed.get(*one),
@@ -215,7 +239,7 @@ impl Workspace {
                 tags.extend(meta.of(kind, &id).map(|m| m.tags.clone()).unwrap_or_default());
                 tags.sort_by_key(|t| t.to_lowercase());
                 tags.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
-                out.push(LibAsset { kind, name, pack: pack.map(|p| (p.manifest.id.clone(), p.manifest.title.clone())), licence: pack.map(|p| p.manifest.licence.clone()).unwrap_or_default(), tags, id });
+                out.push(LibAsset { kind, name, pack: pack.map(|p| (p.manifest.id.clone(), p.manifest.title.clone())), licence: pack.map(|p| p.manifest.licence.clone()).unwrap_or_default(), tags, id, facets });
             }
         }
         out
@@ -273,6 +297,31 @@ impl Workspace {
         self.refresh_refs();
         self.stale = true;
         Ok(true)
+    }
+
+    /// *Add N to the project*: library assets (many at once: all the level 3 spells) into the
+    /// project with what they need, as ONE step of the history. What the project has under the
+    /// same id already stays as it is and is left out (adding it again would make a copy beside
+    /// it). Returns what was done in a sentence, or why nothing was.
+    pub fn library_add_many(&mut self, assets: &[AssetRef]) -> Result<String, String> {
+        self.lib.ensure_loaded();
+        let Some(lib) = self.lib.lib.as_ref() else { return Err(self.lib.error.clone().unwrap_or_else(|| "the asset library isn't available".into())) };
+        if let Some((kind, id)) = assets.iter().find(|a| !library::exists(&lib.db, a)) {
+            return Err(format!("the asset library has no {} \"{id}\"", kind.label().to_lowercase()));
+        }
+        let (had, new): (Vec<AssetRef>, Vec<AssetRef>) = assets.iter().cloned().partition(|a| self.project.db.has(a.0, &a.1));
+        if new.is_empty() {
+            return Err(if had.is_empty() { "nothing is ticked".into() } else { format!("the project has {} already", if had.len() == 1 { format!("\"{}\"", had[0].1) } else { format!("all {}", had.len()) }) });
+        }
+        let started = std::time::Instant::now();
+        self.begin(&if new.len() == 1 { format!("Add {} from the library", new[0].1) } else { format!("Add {} from the library", crate::words::count_of(new.len(), &new_noun(&new))) });
+        let said = self.library_to_project(&new).map_err(|e| format!("{e:#}"))?;
+        self.refresh_refs();
+        self.stale = true;
+        if std::env::var_os("RUSTPG2D_PERF").is_some() {
+            eprintln!("[perf] library: {} added in {} ms", new.len(), started.elapsed().as_millis());
+        }
+        Ok(if had.is_empty() { said } else { format!("{} (the project had {} already: left as {} {})", said.trim_end_matches(" Save the definitions to keep them."), had.len(), if had.len() == 1 { "it" } else { "they" }, if had.len() == 1 { "is" } else { "are" }) })
     }
 
     /// The whole library as a workspace of its own to draw pictures of its assets from: nothing
@@ -701,6 +750,69 @@ mod tests {
         assert!(ws.library_assets().iter().any(|a| a.id == "lantern" && a.tags == ["light"]));
         let d = ws.library_detail(RefKind::Prop, "lantern").unwrap();
         assert!(d.pack.is_none() && d.own_tags == ["light"] && d.in_project);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A small library: spells of levels 1 to 3 (one with an icon on a sheet of its own) for
+    /// the filters and *Add N* (the Library tab's test makes the same).
+    fn spell_library(dir: &std::path::Path) {
+        crate::files::create_project(dir).unwrap();
+        let mut lib = Workspace::new(dir.to_path_buf(), crate::Gpu::No).unwrap();
+        std::fs::create_dir_all(dir.join("sprites")).unwrap();
+        std::fs::write(dir.join("sprites/runes.png"), rustpg2d_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
+        lib.make_def(RefKind::Sheet, "Runes", None).unwrap();
+        let mut sheet = lib.def_value(RefKind::Sheet, "runes").unwrap();
+        (sheet["image"], sheet["frame_w"], sheet["frame_h"]) = ("sprites/runes.png".into(), 32.into(), 32.into());
+        lib.set_def_value(RefKind::Sheet, "runes", sheet).unwrap();
+        for (name, level, school) in [("Spark", 1, "evocation"), ("Mist", 2, "conjuration"), ("Blaze", 3, "evocation"), ("Ward", 3, "abjuration"), ("Storm", 3, "evocation")] {
+            let id = lib.make_def(RefKind::Spell, name, None).unwrap();
+            let mut v = lib.def_value(RefKind::Spell, &id).unwrap();
+            (v["level"], v["school"]) = (level.into(), school.into());
+            if name == "Storm" {
+                v["icon"] = serde_json::json!({"sheet": "runes", "frame": 0});
+            }
+            lib.set_def_value(RefKind::Spell, &id, v).unwrap();
+        }
+        lib.save_defs();
+    }
+
+    /// Spells of level 3 picked by the filter and added as ONE step: the project has exactly
+    /// the level 3 spells it lacked (with the sheet one's icon is on); its own Ward stays as it
+    /// was; undone in one step.
+    #[test]
+    fn many_library_assets_are_added_as_one_step() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-library-many-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        spell_library(&dir.join("library"));
+        crate::files::create_project(&dir.join("game")).unwrap();
+        let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
+        ws.lib.lib = Some(Project::load(&dir.join("library")).unwrap());
+        // The project's own Ward (another one than the library's).
+        ws.make_def(RefKind::Spell, "Ward", None).unwrap();
+        ws.history_frame(None);
+        let before = ws.project.db.clone();
+        let list = ws.library_assets();
+        let mut q = crate::libfilter::LibQuery::default();
+        q.set_kind(Some(RefKind::Spell));
+        q.set_facet(&list, "level", "3").unwrap();
+        let picked: Vec<AssetRef> = q.rows(&list, &ws.project.db).iter().map(|a| (a.kind, a.id.clone())).collect();
+        assert_eq!(picked.len(), 3);
+        let done = ws.timeline.done.len();
+        let said = ws.library_add_many(&picked).unwrap();
+        ws.history_frame(None);
+        assert!(said.contains("the project had 1 already"), "{said}");
+        let spells: Vec<&str> = ws.project.db.spells.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(spells, ["ward", "blaze", "storm"]);
+        assert_eq!(ws.project.db.spell("ward"), before.spell("ward"), "the project's Ward stays as it was");
+        assert!(ws.project.db.sheet("runes").is_some() && dir.join("game/sprites/runes.png").is_file(), "what Storm needs came along");
+        assert_eq!(ws.timeline.done.len(), done + 1);
+        assert_eq!(ws.timeline.done.last().unwrap().label, "Add 2 spells from the library");
+        // Nothing new: refused, nothing done.
+        assert!(ws.library_add_many(&[(RefKind::Spell, "ward".into())]).is_err());
+        assert!(ws.library_add_many(&[(RefKind::Spell, "nobody".into())]).is_err());
+        // One undo: as before.
+        ws.undo().unwrap();
+        assert!(ws.project.db == before);
         let _ = std::fs::remove_dir_all(dir);
     }
 

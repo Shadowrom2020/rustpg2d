@@ -3,6 +3,28 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Editor
+- **The asset library, easier to find and to take from:**
+  - **Found at once:** *Assets › Asset library* (**Ctrl+L**), *From the library…* at the top of the
+    Project browser (it is no longer among the game's pages there), *Add from the library…* on every
+    kind's page (the Library tab opens on that kind) and *Ready-made assets* on the Overview.
+  - **Filters by what a kind is about:** a spell's level, school, class, concentration and ritual;
+    an item's kind (weapon, armour, magic, food, tool, money…), rarity and where it is worn; a
+    character's challenge rating, type, size and whether it is hostile; what a prop does; a
+    sound's sort (music, ambience, fanfare, effect); a 3D model's piece; a recipe's station. Each
+    offers the values the library's assets have, with how many have each; picked together they
+    must all fit. The line under them says how many are shown.
+  - **Many at once:** *Tick all shown* (what the project doesn't have yet, also further down than
+    the list draws) and *Untick all*; *Add N to the project* brings them with what they need as
+    one step of the history, leaving what the project has already as it is. All the level 3
+    spells: *Spells › Level: 3 › Tick all shown › Add*.
+  - **Scripts and agents take the same filters:** the script's `library kind spell; library
+    filter level 3; library tick all; library add`, and the agent tools `library_list {kind,
+    filters}` (which also lists the kind's filters with their values) and `library_add {kind,
+    filters}` (everything they pick).
+
 ## 0.36.0-alpha.1 — 2026-11-30
 
 ### Editor

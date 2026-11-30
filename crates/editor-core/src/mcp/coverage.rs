@@ -140,6 +140,7 @@ pub const NOT_FOR_AGENTS: &[(&str, &str)] = &[
     ("map.resize_structure", "agents change structures as definitions (upsert_def)"),
     ("find.search", "agents read with list_defs, get_map, list_scripts and find_usages"),
     ("settings.find", "agents read the settings as project.ron (project_info, set_project_config)"),
+    ("assets.library", "the window's: agents read the library with library_list (the same filters) and take from it with library_add"),
     ("assets.reload", "the tools that write art reload it themselves"),
     ("assets.cleanup", "deleting the creator's files is theirs to decide (the window's clean-up asks)"),
     ("assets.render_prop", "the pictures are only the editor's icons of a prop (the game draws its model); a prop made from a model file renders them itself"),

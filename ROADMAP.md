@@ -4767,6 +4767,30 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   three rounds); screenshot looked at. *Not verified:* a long fight's effect on crops in rain and
   on hunger (they follow the clock's own code).
 
+  **The hero hidden behind a stall (2026-11-30, `bugfix/counters-and-cover`).** Seen when the
+  finished branches were checked together, in a fight on the village; older than 0.36.1 (master
+  does it, and outside fights too). Standing just behind the bread stall (40,25 or 39,24) the
+  hero was drawn behind the stall and wholly hidden by it, and the stall didn't fade (`cover=0`;
+  the fight's grid drawn over the stall only made it look see-through). *Cause:* the see-through
+  cover asked `Assets::prop_rect` where a 3D prop is drawn, a guess from its hitbox: the stall's
+  hitbox is its counter row (92 x 24), its model's awning and back stand over the two rows behind
+  it, so the guess missed the hero there. A fight's start (and `place`) puts the feet at the
+  tile's middle, half a tile further back than a walk there usually ends, which is why it showed in
+  fights. *Done:* the cover asks where the model's picture really is (`Assets::prop_drawn_rect`:
+  the rendered pose's `Cell::drawn`, `Models::drawn_rect`) and only counts the part of it a model
+  over its ground can cover (`Assets::prop_ground` = the model's whole extent seen from above,
+  `render::iso::prism_cover`: the prism from that diamond up to the picture's top, sampled over
+  the body), so a big building's picture box doesn't fade over someone beside its diamond.
+  Pictures keep their rectangle. For every prop and decoration that turns see-through, in and out
+  of fights. *Verified:* tests `render::iso::tests::a_prism_covers_its_silhouette_not_its_corners`
+  and `a_stall_turns_see_through_over_the_hero_behind_it` (`crates/engine/tests/cover.rs`, GPU: the
+  stall fades at 40,25 and 39,24, not with the hero in front of it at 39,29; it fails on the code
+  before); before / after pictures with the old and the new binary, out of a fight at 40,25,
+  39,24, 41,24 (the stall), 46,21 (behind a house), 30,30 (beside the chapel), 8,20, 9,20, 8,19,
+  13,23, 22,16, 23,15 (trees and bushes), 37-39,19-20 (the fish stall), and in a fight at 40,25,
+  39,24 and 45,21: the hero hidden before at the bread stall only, seen through the faded stall
+  after; everywhere else the same before and after. *Not verified:* maps other than the village.
+
 - [x] Only props that do something are marked — `bugfix/passive-props-unmarked`
 
   **Goal.** The yellow frame under the pointer means "this does something": a prop that reacts to

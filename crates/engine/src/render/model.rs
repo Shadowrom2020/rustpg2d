@@ -989,6 +989,15 @@ impl Models {
         draw_texture_ex(&page.rt.texture, top_left.x, top_left.y, tint, DrawTextureParams { source: Some(cell.rect), dest_size: Some(dest), flip_x: true, ..Default::default() });
     }
 
+    /// Where [`Models::draw_flipped`] puts what the pose covers ([`Cell::drawn`]: not the cell's
+    /// empty margin), in the coordinates it draws in.
+    pub fn drawn_rect(&self, cell: &Cell, feet: Vec2, size: f32, flip: bool) -> Rect {
+        let k = size / PX;
+        let d = cell.drawn;
+        let (left, x) = if flip { (feet.x - (cell.rect.w - cell.feet.x) * k, cell.rect.w - d.x - d.w) } else { (feet.x - cell.feet.x * k, d.x) };
+        Rect::new(left + x * k, feet.y - cell.feet.y * k + d.y * k, d.w * k, d.h * k)
+    }
+
     /// Draws a rendered pose into `dest` (screen pixels; UI portraits, windows).
     pub fn draw_in(&self, cell: &Cell, dest: Rect, tint: Color) {
         let c = self.cache.borrow();

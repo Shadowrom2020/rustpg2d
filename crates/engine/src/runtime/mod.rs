@@ -4054,23 +4054,30 @@ impl Game {
         let mut want: std::collections::HashMap<(u8, usize), bool> = std::collections::HashMap::new();
         for (k, (drawn, _, _)) in items.iter().enumerate() {
             let Some(id) = key(*drawn) else { continue };
-            let (prop, state, facing, feet) = match *drawn {
+            let (prop, state, facing, feet, flip) = match *drawn {
                 Drawn::Decor(i) => {
                     let d = &self.loaded.map.decor[i];
-                    (self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)), d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32))
+                    (self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)), d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32), d.flip)
                 }
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
-                    (db.prop(&e.def), e.state, e.body.facing, e.body.pos)
+                    (db.prop(&e.def), e.state, e.body.facing, e.body.pos, false)
                 }
                 _ => continue,
             };
             // (Walls are cut down instead; flat things lie under everyone.)
             let Some(p) = prop.filter(|p| p.block <= 0.0 && !p.flat) else { continue };
-            let r = on_screen(feet, self.assets.prop_rect(p, state, facing, feet, ts));
-            let covers = watched.iter().any(|(w, b)| rank[k] > rank[*w] && {
-                let o = r.intersect(*b).map_or(0.0, |o| o.w * o.h);
-                o > b.w * b.h * 0.15
+            // (Where it is really drawn: a 3D prop reaches beyond its hitbox, over who stands
+            // behind its front, e.g. a market stall's awning over the tiles behind its counter.)
+            let r = on_screen(feet, self.assets.prop_drawn_rect(db, p, state, facing, feet, flip, ts));
+            let ground = self.assets.prop_ground(p, state, facing, feet, flip);
+            let covers = watched.iter().any(|(w, b)| {
+                rank[k] > rank[*w]
+                    && match ground {
+                        // (A model: only where it can be, over its ground, not its picture's corners.)
+                        Some(g) => render::iso::prism_cover(iv, g, r, *b) > 0.15,
+                        None => r.intersect(*b).map_or(0.0, |o| o.w * o.h) > b.w * b.h * 0.15,
+                    }
             });
             want.insert(id, covers);
         }

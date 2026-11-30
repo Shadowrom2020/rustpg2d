@@ -21,6 +21,8 @@ back (north and west) sides and are open to the front, as in the classic isometr
 Buildings and other 3D props cast a shadow on the ground, down and to the right, with a soft darker patch right under them, and so do props drawn as pictures (trees, rocks, lamps): their picture laid along the sun. Props, trees and
 buildings that stand in front of the hero, a companion or a foe near the hero turn see-through
 while they cover them, and solid again afterwards, so nobody disappears behind a house or a tree.
+What counts is where a prop really is on the screen: a 3D prop's whole model, also where it
+reaches beyond its hitbox (a market stall's awning over whoever stands behind its counter).
 
 ## Health and combat
 

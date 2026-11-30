@@ -41,6 +41,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   and talks to them across it. Before, only the tile was framed and a right-click walked beside
   the counter and talked to no one. E across a counter and the mouse ask one rule; someone
   across a counter with nothing to say is no longer turned to by E.
+- **Seen behind a market stall:** the hero standing just behind the village's bread stall (under
+  its awning, behind its counter) was hidden by it, most often in a fight; the stall now turns
+  see-through as other things in front of the hero do. Whether a 3D prop covers someone is
+  measured on its rendered picture and the ground its model stands over, not guessed from its
+  hitbox, for every prop and decoration.
 - **A fight's rounds on the clock:** in a turn-based fight the world's clock stands still, however
   long a turn is thought about, and every round moves it on by six seconds (the SRD's round; the
   round the fight ends in counts whole); afterwards it runs as before. The hour and the light,

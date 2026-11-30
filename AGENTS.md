@@ -125,8 +125,8 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | *macOS* | clippy for editor and game, the engine's tests on `macos-latest` | release PRs, manual runs |
 | *macOS app* | signs the app ad hoc (`codesign --deep`), verifies, zips it (`macos-app.yml`) | release PRs, manual runs |
 
-A feature or fix pull request therefore costs one compile-and-test job (about 7 minutes with a warm
-cache) and the smoke run on its binaries (2 minutes more); the platform and package
+A feature or fix pull request therefore costs one compile-and-test job (7 to 11 minutes with a warm
+cache, as fast as the runner is) and the smoke run on its binaries (2 minutes more); the platform and package
 builds happen when a release branch asks to enter `master`. To try them earlier, run
 *Actions › CI › Run workflow* on the branch (all platform jobs, about 25 minutes: the release
 builds start without a cache), or *Actions ›

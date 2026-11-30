@@ -4756,20 +4756,21 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
   | | before | after |
   |---|---|---|
-  | *Build, lint, test*, warm cache | 7.6 to 10.2 min (last runs about 10) | 7.4 min |
-  | the tests' run (in that job) | 6.5 min | 1 min |
-  | *Runtime smoke*, warm cache | 10 to 13 min of its own | 2.0 min after the test job (done at 9.5) |
-  | a pull request, runner minutes | about 22 | about 9.5 |
-  | *Build, lint, test*, cold cache | 16 to 20 min | 17 to 21 min (rare now: `master`'s cache) |
-  | *Runtime smoke*, cold cache | 20 to 21.5 min | 1.7 min after the test job |
+  | *Build, lint, test*, warm cache | 7.6 to 10.2 min (the last three about 10) | 7.4 and 11.2 min (the second on a slower runner: every step 1.6 to 1.8 times longer) |
+  | the tests' run (in that job) | 6.5 min | 0.6 to 1 min |
+  | *Runtime smoke*, warm cache | 10 to 13 min of its own | 1.6 to 2.0 min after the test job (all green at 9.5 and 12.9) |
+  | a pull request, runner minutes (warm) | about 22 | 9.4 and 12.8 |
+  | *Build, lint, test*, cold cache | 16 to 20 min | 17.3 to 20.7 min (rare now: `master`'s cache) |
+  | *Runtime smoke*, cold cache | 20 to 21.5 min | 1.7 to 2.1 min after the test job |
   | smoke cache / test cache | 1.1 to 1.9 GB / 0.8 GB | none / 0.8 GB |
-  | release-shaped run (all jobs) | 25.6 min (#360) | 23.5 min cold (CI 46379481035) |
+  | release-shaped run (every job), cold | 25.6 min (#360) | 23.5 and 28.5 min (the macOS x86_64 build: 19.7 and 23.5 of them) |
+  | release-shaped run, warm | 17 to 20 min (feature/studio's manual runs) | 20.7 min (the macOS builds: 14 to 15 of them) |
 
   Runs on `feature/ci-faster`: 46379481035 (the first change set, every platform job), 46383844247
   (cold) and 46387200529 (warm) of the profile chosen, 46389058192 and 46389190082 (`master`'s
   cache found, and missing: compiled and saved without testing), 46392049228 (a failing test turns
-  *Build, lint, test* red; *Runtime smoke* still ran on the binaries). The final state's cold and
-  warm runs are named in the pull request.
+  *Build, lint, test* red; *Runtime smoke* still ran on the binaries), and the final state's runs
+  through every job: 46394996028 (all caches of the branch deleted first) and 46399611573 (warm).
 
   **Decided while building.**
   - *Build, lint, test* uses the repository's dev profile (the workspace at opt-level 1, the

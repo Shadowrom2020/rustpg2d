@@ -166,9 +166,9 @@ screenshots as images. The game opens a real window on the person's screen for t
 ### Asset library
 | Tool | Does |
 |---|---|
-| `library_list {kind, filter, offset}` | Ready-made assets (materials, scatter sets, sheets, items, props, characters, sounds, fonts, UI skins, common events, structures, skills, spells, recipes) with what each needs and whether it is in the project. |
+| `library_list {kind, filter, filters, only_new, offset}` | Ready-made assets (materials, scatter sets, sheets, items, props, characters, sounds, fonts, UI skins, common events, structures, skills, spells, recipes) with what each needs and whether it is in the project. `filter` looks for words in ids, names and tags; with a `kind` the reply starts with the kind's own filters and the values its library assets have (`filter level (Level): 0 = 0 (a cantrip) (24), 1 (37), …`), and `filters` picks by them, all together: `{"kind": "spell", "filters": {"level": "3", "school": "evocation"}}`, the Library tab's filters ([Asset library › Taking assets into a project](11-asset-library.md#taking-assets-into-a-project)). |
 | `library_info {kind, id}` | One asset as JSON with its dependencies. |
-| `library_add {assets: [{kind, id}]}` | Copies assets with everything they need (sheets, sounds, script functions) into the project. |
+| `library_add {assets: [{kind, id}]}` or `{kind, filters, filter}` | Copies assets with everything they need (sheets, sounds, script functions) into the project, as one step of the history: those named, or everything of the kind the filters pick that the project hasn't yet (`{"kind": "spell", "filters": {"level": "3"}}`: all the library's level 3 spells). What the project has under the same id stays as it is. |
 | `library_send {assets: [{kind, id}], replace, drop_script_triggers}` | Sends project assets with everything they need to the library. An id the library has already gets a numbered copy, or with `replace` its definition, files and script functions are updated. `drop_script_triggers` leaves the triggers of items, props and characters that run the project's script functions behind (story scripts stay with the game). The library is `$RUSTPG2D_LIBRARY` or the user's own one. |
 
 ### Packs and sources

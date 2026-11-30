@@ -141,6 +141,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     check("pack_source_remove", text(&r).starts_with("Took "), text(&r));
     let r = call("library_info", json!({"kind": "sheet", "id": "smoke"})).await?;
     check("library_info of the sent sheet", text(&r).contains("sprites/smoke.png"), text(&r));
+    // The library's spells of level 3, filtered and added at once (none there: refused).
+    let r = call("library_list", json!({"kind": "spell", "filters": {"level": "3"}, "only_new": true})).await?;
+    let listed = text(&r);
+    if listed.contains("filter level (Level)") {
+        check("library_list with a kind's filters", listed.contains("with level:3"), listed.lines().take(3).collect::<Vec<_>>().join(" | "));
+        let r = call("library_add", json!({"kind": "spell", "filters": {"level": "3"}})).await?;
+        check("library_add of everything the filters pick", text(&r).starts_with("Added to the project") && !r.is_error.unwrap_or(false), text(&r));
+    } else {
+        let r = call("library_add", json!({"kind": "spell", "filters": {"level": "3"}})).await?;
+        check("library_add with filters, nothing there", r.is_error.unwrap_or(false), text(&r));
+    }
     let r = call("play_test", json!({"map": "village", "script": "wait 1; status; shot a", "timeout_secs": 30})).await?;
     check("play_test", text(&r).contains("[autoplay]") && images(&r) == 1, text(&r));
     client.cancel().await?;

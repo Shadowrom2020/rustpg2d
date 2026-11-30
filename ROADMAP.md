@@ -4883,7 +4883,7 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   runs each interleaved: idle 0.8-0.9 ms before and after, walking 0.7 ms both, draw 0.3-0.4 ms
   both. **Not yet:** the all-platform CI run (needs the branch pushed).
 
-- [ ] The library, easier to find and to take from — `feature/library-take-many`
+- [x] The library, easier to find and to take from — `feature/library-take-many`
 
   **Goal.** A creator finds the library at once and takes many things in one go: "all spells of
   level 3 into my game".
@@ -4904,6 +4904,55 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A UI test (spells filtered to level 3, all ticked, added: the project has exactly
   those, undone in one step); in the window the same by hand; a library of several thousand
   assets stays quick.
+
+  **Done 2026-11-30** (approved by the maintainer the same day). **Built:** *Assets › Asset
+  library* (the command `assets.library [KIND]`, **Ctrl+L**: it was free), *From the library…* at
+  the top of the Project browser (the *Asset library* row left the *Game* group of pages: the
+  button sits above all the kinds, where assets are looked for), *Add from the library…* on every
+  kind's page (and the empty page's *Take some from the asset library*, the Overview's *Somebody
+  to talk to*) opening the Library tab on that kind, the Overview's *Ready-made assets* with *Open
+  the asset library*. The filters are one table, `editor-core/src/libfilter.rs` `FILTERS`: per kind
+  the fields that filter, as a JSON pointer into the definition and how it reads (a value; its
+  first word; set or not; which of some fields hold something; the id's start), labels and value
+  words from the field schema (a variant's label, "0 (a cantrip)" from the help's "0 = …", a
+  field's label), a test that every pointer is a field of its kind. Spells: level, school, class,
+  concentration, ritual; items: kind (weapon, armour, magic, used up, food, poison, tool, money,
+  teaches a spell, seed, light, bag, furniture), rarity, magic, worn on, weapon category;
+  characters: challenge rating, type (the SRD type's first word), size, hostile; props: does
+  (holds things, locks, door, gives light, sat or lain on, gathered, farm plot, climbed, trap,
+  building, counter); sounds: sort (music_ / amb_ / fanfare_ / else effect: no field says it);
+  3D models: piece for, playable; recipes: station. Values offered = those the library's assets
+  of the kind have (a value left out of a file is the schema's default), with counts, in their
+  own order (a choice's variants, numbers by size with "1/4" as a quarter, else by words); a filter
+  of up to 12 values is a row of buttons, more is a list (challenge rating). Filters combine with
+  "and" (`LibQuery`, shared by the tab, its words and the agent tools). The values are read with
+  the list, once a library change (`LibAsset::facets`, from the same serialisation the names came
+  from), the kind's offers once a kind change. *Tick all shown* (what the project hasn't, also
+  further down), *Untick all*, "N shown of M spells", *Add N* = `Workspace::library_add_many`: one
+  step, what the project has under the same id is left out and said. **Decided:** one value per
+  filter (levels 1 to 3 at once was left out: the maintainer's example is one level); number
+  fields as a choice of the occurring values (spell levels and challenge ratings are few and
+  read better as words than as a range); the list is drawn only where it is in view
+  (`show_rows`, rows of one height), which also removed the cut at 400 rows a kind; no job on a
+  thread (adding is quick, see below). Agent tools: `library_list {kind, filters, only_new}` starts
+  with the kind's filters and their values; `library_add {kind, filters}` adds all they pick.
+  **Verified:** tests `libfilter::tests::every_filter_reads_a_field_of_its_kind`,
+  `the_starter_library_offers_its_values_and_the_filters_combine`,
+  `library::tests::many_library_assets_are_added_as_one_step`, the UI test
+  `librarypage::ui_tests::all_the_level_3_spells_are_ticked_and_added_as_one_step` (a scratch
+  library of levels 1 to 3: Spells, Level: 3, Tick all shown, Add 3: exactly those with the
+  sheet one's icon is on, one undo), the other Library tab tests, `every_command`, the coverage and
+  docs tests; `mcp_smoke` lists the level 3 spells and adds them by filters. In the window
+  (scratch library with the starter library installed): the example's copy got the 20 level 3
+  spells it lacked (it had Fireball) by Spells › Level: 3 › Tick all shown › Add 20, 42 assets
+  with what they need in 155 ms, its spells file then held exactly the library's 21 level 3
+  spells; one *Edit › Undo* gave back its definitions byte for byte; an empty project got all 21.
+  The menu entry, Ctrl+L, the browser's button, a kind's page's button and the Overview's line were
+  clicked. Speed: the starter library (2,681 assets) is read with its filters' values in 96 ms,
+  a library of 6,991 (its spells and items six times) in 144 ms, once; the tab showing all of
+  them draws at 55 to 60 fps (before the list was drawn only in view: 10 fps); 125 spells were
+  added in 223 ms. **Not verified:** the tab on Windows and macOS; copied pictures of what an undo
+  took back stay in the project's folders (as for one asset before; the clean-up finds them).
 
 ## 0.37.0 — Learning
 

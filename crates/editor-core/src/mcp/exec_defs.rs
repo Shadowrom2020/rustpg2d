@@ -1310,21 +1310,28 @@ impl Workspace {
     pub(crate) fn mcp_library_list(&mut self, p: LibraryListParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
         self.lib.ensure_loaded();
-        let Some(lib) = &self.lib.lib else { return Err(self.lib.error.clone().unwrap_or_else(|| "the asset library is not available".into())) };
+        if self.lib.lib.is_none() {
+            return Err(self.lib.error.clone().unwrap_or_else(|| "the asset library is not available".into()));
+        }
         let kind = match &p.kind {
             Some(k) => Some(parse_ref_kind(k)?),
             None => None,
         };
         let f = p.filter.clone().unwrap_or_default().to_lowercase();
+        let (list, q) = self.mcp_library_query(kind, p.filter.as_deref(), p.filters.as_ref(), p.only_new.unwrap_or(false))?;
+        let Some(lib) = &self.lib.lib else { return Err("the asset library is not available".into()) };
+        // (The kind's own filters first, with the values its assets have.)
+        let mut head = String::new();
+        if let Some(k) = kind {
+            for o in crate::libfilter::offers(&list, k) {
+                let values: Vec<String> = o.values.iter().map(|v| if v.label.eq_ignore_ascii_case(&v.raw) { format!("{} ({})", v.raw, v.count) } else { format!("{} = {} ({})", v.raw, v.label, v.count) }).collect();
+                head += &format!("filter {} ({}): {}\n", o.key, o.label, values.join(", "));
+            }
+        }
         let mut rows = Vec::new();
-        for a in library::all_assets(&lib.db) {
-            if kind.is_some_and(|k| k != a.0) {
-                continue;
-            }
+        for la in q.rows(&list, &self.project.db) {
+            let a: AssetRef = (la.kind, la.id.clone());
             let name = Self::lib_name(&lib.db, &a);
-            if !f.is_empty() && !a.1.to_lowercase().contains(&f) && !name.to_lowercase().contains(&f) {
-                continue;
-            }
             let mut deps: Vec<String> = library::deps(&lib.db, &a).iter().map(|d| format!("{} {}", library::kind_label(d.0), d.1)).collect();
             deps.sort();
             deps.dedup();
@@ -1338,7 +1345,20 @@ impl Workspace {
             ));
         }
         let total = rows.len();
-        text(format!("{total} library assets{}:\n{}", if f.is_empty() { String::new() } else { format!(" matching \"{f}\"") }, page(rows, p.offset.unwrap_or(0))))
+        let filtered = if q.facets.is_empty() { String::new() } else { format!(" with {}", q.facets_said()) };
+        text(format!("{head}{total} library assets{}{filtered}:\n{}", if f.is_empty() { String::new() } else { format!(" matching \"{f}\"") }, page(rows, p.offset.unwrap_or(0))))
+    }
+
+    /// The library's assets and what of them is picked by a kind, words and the kind's own
+    /// filters (`libfilter`), as the Library tab picks them.
+    fn mcp_library_query(&mut self, kind: Option<RefKind>, search: Option<&str>, filters: Option<&std::collections::BTreeMap<String, String>>, only_new: bool) -> Result<(Vec<crate::library::LibAsset>, crate::libfilter::LibQuery), String> {
+        let list = self.library_assets();
+        let mut q = crate::libfilter::LibQuery { search: search.unwrap_or_default().to_string(), only_new, ..Default::default() };
+        q.set_kind(kind);
+        for (key, value) in filters.into_iter().flatten() {
+            q.set_facet(&list, key, value)?;
+        }
+        Ok((list, q))
     }
 
     pub(crate) fn mcp_library_info(&mut self, p: DefParams) -> Result<Reply, String> {
@@ -1372,10 +1392,19 @@ impl Workspace {
             }
             assets.push(r);
         }
-        if assets.is_empty() {
-            return Err("give at least one asset".into());
+        // (Or everything of a kind its filters pick.)
+        if assets.is_empty() && (p.filters.as_ref().is_some_and(|f| !f.is_empty()) || p.filter.as_ref().is_some_and(|f| !f.trim().is_empty())) {
+            let kind = parse_ref_kind(p.kind.as_deref().ok_or("filters need a kind: {\"kind\": \"spell\", \"filters\": {\"level\": \"3\"}}")?)?;
+            let (list, q) = self.mcp_library_query(Some(kind), p.filter.as_deref(), p.filters.as_ref(), true)?;
+            assets = q.rows(&list, &self.project.db).into_iter().map(|a| (a.kind, a.id.clone())).collect();
+            if assets.is_empty() {
+                return Err(format!("nothing of the library fits that the project hasn't yet (library_list {{\"kind\": \"{}\", ...}} shows what fits)", kind.name()));
+            }
         }
-        let msg = self.library_to_project(&assets).map_err(|e| format!("{e:#}"))?;
+        if assets.is_empty() {
+            return Err("give at least one asset, or a kind with filters".into());
+        }
+        let msg = self.library_add_many(&assets)?;
         self.mcp_after_write(msg.replace(" Save the definitions to keep them.", ""))
     }
 

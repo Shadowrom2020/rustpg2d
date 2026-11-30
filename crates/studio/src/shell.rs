@@ -321,6 +321,8 @@ enum Ask {
     PlayIn(Option<String>, bool),
     /// Look for what nothing uses.
     FindUnused,
+    /// The Library tab, showing this kind's assets (`None`: every kind's).
+    Library(Option<RefKind>),
     /// Start the game in the Play tab: from the title screen, on the start map, on a map at a
     /// tile, or again as it was started.
     Play(PlayFrom),
@@ -930,6 +932,14 @@ impl Shell {
             _ => return "defask [delete|rename KIND ID|cancel]".into(),
         }
         self.def_ask.as_ref().map_or_else(|| "-".to_string(), |a| a.status())
+    }
+
+    /// The Library tab in front showing the library's assets of `kind` (`None`: every kind's):
+    /// *Assets › Asset library*, *From the library…* of the Project browser, *Add from the
+    /// library…* of a kind's page.
+    pub fn open_library(&mut self, kind: Option<RefKind>) {
+        self.library.open_at(kind);
+        self.show_tab(Tab::Library);
     }
 
     /// Shows `tab`: brings it to the front when it is open, else opens it beside the documents.
@@ -2136,6 +2146,18 @@ impl Shell {
             self.leave(Leaving::Close);
             return Ok(if self.leaving_asks() { "Asked first: there is something to answer".into() } else { "Closed the project".into() });
         }
+        // (The Library tab, of a kind when one is named: `assets.library spell`.)
+        if let Some(rest) = line.trim().strip_prefix("assets.library").filter(|r| r.is_empty() || r.starts_with(' ')) {
+            let kind = match rest.trim() {
+                "" => None,
+                k => Some(RefKind::parse(k).filter(|k| rustpg2d_engine::library::KINDS.contains(k)).ok_or_else(|| format!("the library has no kind {k}"))?),
+            };
+            self.open_library(kind);
+            return Ok(match kind {
+                Some(k) => format!("The asset library's {}", plural(k.label()).to_lowercase()),
+                None => "The asset library".into(),
+            });
+        }
         // (The editor's own settings: its page, the size of everything. What else only the
         // window does: the palette, play, the manual.)
         match line.trim() {
@@ -2916,6 +2938,7 @@ impl Shell {
                 Ask::NewsSeen => self.news_seen(),
                 Ask::PlayIn(code, now) => self.play_in(code, now),
                 Ask::FindUnused => self.find_unused(),
+                Ask::Library(kind) => self.open_library(kind),
                 Ask::Play(from) => self.play_from(from),
                 Ask::PlayWindow => self.play_window(),
                 Ask::Above(tab, beside) => self.show_above(tab, &beside),
@@ -3922,6 +3945,12 @@ impl Viewer<'_> {
             return;
         }
         ui.add(egui::TextEdit::singleline(self.filter).hint_text("Filter").desired_width(f32::INFINITY));
+        // Where ready-made assets come from, above the project's own: the Library tab.
+        let lib = ui.add_sized([ui.available_width(), ui.spacing().interact_size.y], egui::Button::new("From the library…"));
+        lib.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "From the library…"));
+        if lib.on_hover_text("The asset library (Assets › Asset library): ready-made characters, props, items, spells, sounds and more, filtered by what each kind is about; tick many and add them with what they need").clicked() {
+            self.asks.push(Ask::Library(None));
+        }
         let f = self.filter.trim().to_lowercase();
         // (What is typed is looked for in ids and names, and in the creator's tags and folders.)
         let meta = self.ws.meta.clone();
@@ -3938,9 +3967,6 @@ impl Viewer<'_> {
                 if fits && ui.selectable_label(false, *page).on_hover_text(*about).clicked() {
                     self.asks.push(Ask::Open(Tab::Settings(page)));
                 }
-            }
-            if (f.is_empty() || "library".contains(&f)) && ui.selectable_label(false, "Asset library").on_hover_text("Ready-made characters, props, items, sounds and more: tick what you want and add it to the project").clicked() {
-                self.asks.push(Ask::Open(Tab::Library));
             }
             if (f.is_empty() || "generate art meshy".contains(&f)) && ui.selectable_label(false, "Generate art").on_hover_text("Icons, portraits, pictures and 3D models drawn by Meshy with your own account").clicked() {
                 self.asks.push(Ask::Open(Tab::Art));
@@ -4292,7 +4318,7 @@ impl Viewer<'_> {
                     match k {
                         0 => self.asks.push(Ask::Open(Tab::Settings("Game"))),
                         1 => self.asks.extend(hero_page.map(|p| Ask::Open(Tab::Settings(p)))),
-                        2 => self.asks.push(Ask::Open(Tab::Library)),
+                        2 => self.asks.push(Ask::Library(Some(RefKind::Character))),
                         3 => self.asks.push(Ask::New(Some(RefKind::Quest))),
                         _ => {
                             self.asks.push(Ask::Run("check.problems".into()));
@@ -4362,6 +4388,19 @@ impl Viewer<'_> {
                 });
             }
         }
+        // Where ready-made assets are: the asset library, with the ways to it.
+        ui.add_space(8.0);
+        ui.strong("Ready-made assets");
+        ui.horizontal_wrapped(|ui| {
+            ui.label("The asset library holds characters and monsters, props, items, spells, sounds and more, to take into this game many at once (all the spells of level 3, say).");
+            let r = ui.link("Open the asset library");
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, "Open the asset library"));
+            if r.clicked() {
+                self.asks.push(Ask::Library(None));
+            }
+        });
+        let key = self.prefs.key("assets.library");
+        ui.weak(format!("Also Assets › Asset library{}, From the library… at the top of the Project browser, and Add from the library… on each kind's page.", if key.is_empty() { String::new() } else { format!(" ({key})") }));
         ui.add_space(8.0);
         ui.strong("In this project");
         ui.label(count_of(self.ws.maps.len(), RefKind::Map.label()));
@@ -5083,6 +5122,9 @@ impl Viewer<'_> {
             if ui.button(format!("+ New {}", lower(kind.label()))).clicked() {
                 self.asks.push(Ask::New(Some(kind)));
             }
+            if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Add from the library…").on_hover_text(format!("The asset library's {}: filtered by what they are about, many ticked at once, added with what they need", lower(&plural(kind.label())))).clicked() {
+                self.asks.push(Ask::Library(Some(kind)));
+            }
         });
         // Only the ones something is wrong with, or the ones nothing uses.
         let with_problems = all.iter().filter(|(id, _)| !self.marks.problems_of(kind, id).is_empty()).count();
@@ -5262,7 +5304,7 @@ impl Viewer<'_> {
                     self.asks.push(Ask::New(Some(kind)));
                 }
                 if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Take some from the asset library").on_hover_text("Ready-made ones: tick what you want, they come with what they need").clicked() {
-                    self.asks.push(Ask::Open(Tab::Library));
+                    self.asks.push(Ask::Library(Some(kind)));
                 }
             });
         } else if rows.is_empty() {

@@ -624,6 +624,15 @@ pub const COMMANDS: &[Command] = &[
         },
     },
     Command {
+        id: "assets.library",
+        title: "Asset library",
+        keys: "Ctrl+L",
+        params: &[],
+        help: "The Library tab: ready-made characters, props, items, spells, sounds and more, filtered by what each kind is about (a spell's level, a monster's challenge rating), many ticked at once and added with what they need as one step. A kind after it shows that kind's: assets.library spell.",
+        changes: false,
+        run: |_, _| Err(WINDOW_ONLY.into()),
+    },
+    Command {
         id: "assets.reload",
         title: "Reload art and scripts",
         keys: "",

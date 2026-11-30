@@ -1,17 +1,16 @@
 #head headc.txt
 # (library_install.txt first, both with LIB='~/.local/share/rustpg2d/library': see run.sh)
-tab library
-wait 2
-clickon Props (231)
-wait 4
-# the Bell Tower looked at closely; the Animal Skull (not in the project yet) ticked
-click 345 701
+# The spells of level 3, all ticked (Tick all shown), Fireball looked at closely.
+assets.library spell
 wait 3
-click 377 350
+library filter level 3
+wait 1
+clickon Tick all shown
 wait 2
+library look spell fireball
+wait 3
 library
 # (a click on empty space: the clicks above left the keyboard focus on the browser)
-click 1000 241
 hover 1000 880
 wait 2
 shot $S/out/library.png

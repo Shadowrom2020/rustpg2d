@@ -8,9 +8,11 @@
 //! sends it to the library.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use eframe::egui;
 use eframe::egui_wgpu::RenderState;
+use editor_core::libfilter::{LibQuery, Offer};
 use editor_core::library::{LibAsset, LibDetail};
 use editor_core::Workspace;
 use rustpg2d_engine::library::{AssetRef, KINDS};
@@ -18,15 +20,8 @@ use rustpg2d_engine::refactor::RefKind;
 
 #[derive(Default)]
 pub struct LibraryPage {
-    filter: String,
-    /// The kind shown (`None`: every kind).
-    kind: Option<RefKind>,
-    /// Only what the project doesn't have yet.
-    only_new: bool,
-    /// Only a pack's (by id; "" = the creator's own), of a licence, with a tag (`None`: any).
-    pub pack_filter: Option<String>,
-    pub licence_filter: Option<String>,
-    pub tag_filter: Option<String>,
+    /// What is shown: the kind, the search, the filters (pack, licence, tag and the kind's own).
+    pub query: LibQuery,
     pub ticked: Vec<AssetRef>,
     /// What the last *Add* said.
     pub said: Option<Result<String, String>>,
@@ -41,11 +36,45 @@ pub struct LibraryPage {
     /// A tag typed for what is ticked, and for the asset looked at.
     tag_text: String,
     detail_tag: String,
-    /// What the library holds (read again when it changed).
-    list: Option<Vec<LibAsset>>,
+    /// What the library holds (read again when it changed), with what its filters offer.
+    list: Option<Arc<Vec<LibAsset>>>,
+    choices: Choices,
+    /// The kind's own filters with the values its assets have (made when the list or the kind
+    /// changed: not every frame).
+    offers: Option<(Option<RefKind>, Arc<Vec<Offer>>)>,
     /// Pictures of its assets (the window only).
     pics: Option<LibPictures>,
+    /// Pictures of a library that changed while the tab wasn't drawn: given back when it is.
+    old_pics: Option<LibPictures>,
 }
+
+/// What the pack, licence and tag filters offer: read with the list.
+#[derive(Default)]
+struct Choices {
+    packs: Vec<(String, String)>,
+    own: bool,
+    licences: Vec<String>,
+    tags: Vec<String>,
+}
+
+impl Choices {
+    fn of(list: &[LibAsset]) -> Choices {
+        let mut packs: Vec<(String, String)> = list.iter().filter_map(|a| a.pack.clone()).collect();
+        packs.sort_by_key(|p| p.1.to_lowercase());
+        packs.dedup();
+        let mut licences: Vec<String> = list.iter().map(|a| a.licence.clone()).collect();
+        licences.sort();
+        licences.dedup();
+        let mut tags: Vec<String> = list.iter().flat_map(|a| a.tags.iter().cloned()).collect();
+        tags.sort_by_key(|t| t.to_lowercase());
+        tags.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+        Choices { packs, own: list.iter().any(|a| a.pack.is_none()), licences, tags }
+    }
+}
+
+/// A filter with at most this many values shows them all as buttons; one with more is a list to
+/// open (a monster's challenge rating).
+const CHIPS: usize = 12;
 
 /// What is dragged out of the Library tab: an asset of the library (kind and id). A map puts it
 /// down there and the Project browser brings it in; either brings it into the project first,
@@ -189,10 +218,11 @@ fn names(v: &[AssetRef]) -> String {
 }
 
 impl LibraryPage {
-    /// `assets=N shown=N|- ticked=N detail=KIND:ID|- filters=pack:ID,licence:L,tag:T|- figures=N
-    /// said=… asking=KIND:ID,…|-` for the script's `status` (`shown`: what the list shows now,
-    /// `-` before it was drawn; `figures`: the small workspaces figures are drawn from; `asking`:
-    /// what the *Send to library* window asks about).
+    /// `assets=N kind=KIND|- shown=N|- ticked=N detail=KIND:ID|- filters=pack:ID,licence:L,tag:T|-
+    /// facets=level:3,school:evocation|- figures=N said=… asking=KIND:ID,…|-` for the script's
+    /// `status` (`shown`: what the list shows now, `-` before it was read; `facets`: the kind's own
+    /// filters; `figures`: the small workspaces figures are drawn from; `asking`: what the *Send
+    /// to library* window asks about).
     pub fn status(&self, ws: &Workspace) -> String {
         let n: usize = ws.lib.lib.as_ref().map_or(0, |lib| KINDS.iter().map(|k| editor_core::defs::list(&lib.db, *k).len()).sum());
         let asking = self.sending.as_ref().map_or("-".to_string(), |s| s.differing.iter().map(|(k, id)| format!("{}:{id}", k.name())).collect::<Vec<_>>().join(","));
@@ -202,10 +232,74 @@ impl LibraryPage {
             Some(Err(e)) => format!("failed: {}", e.chars().take(80).collect::<String>()),
         };
         let detail = self.detail.as_ref().map_or("-".to_string(), |(k, id)| format!("{}:{id}", k.name()));
-        let filters = [("pack", &self.pack_filter), ("licence", &self.licence_filter), ("tag", &self.tag_filter)].iter().filter_map(|(w, f)| f.as_ref().map(|v| format!("{w}:{}", if v.is_empty() { "-" } else { v.as_str() }).replace(' ', "_"))).collect::<Vec<_>>().join(",");
-        let shown = self.list.as_ref().map_or("-".to_string(), |l| self.rows(l, ws).len().to_string());
+        let q = &self.query;
+        let filters = [("pack", &q.pack), ("licence", &q.licence), ("tag", &q.tag)].iter().filter_map(|(w, f)| f.as_ref().map(|v| format!("{w}:{}", if v.is_empty() { "-" } else { v.as_str() }).replace(' ', "_"))).collect::<Vec<_>>().join(",");
+        let shown = self.list.as_ref().map_or("-".to_string(), |l| q.rows(l, &ws.project.db).len().to_string());
         let pictures = self.pics.as_ref().map_or(0, |p| p.looks.len());
-        format!("assets={n} shown={shown} ticked={} detail={detail} filters={} figures={pictures} said={said} asking={asking}", self.ticked.len(), if filters.is_empty() { "-" } else { filters.as_str() })
+        let kind = q.kind.map_or("-", |k| k.name());
+        format!(
+            "assets={n} kind={kind} shown={shown} ticked={} detail={detail} filters={} facets={} figures={pictures} said={said} asking={asking}",
+            self.ticked.len(),
+            if filters.is_empty() { "-" } else { filters.as_str() },
+            q.facets_said()
+        )
+    }
+
+    /// The Library tab showing `kind` (`None`: every kind), its assets rather than the packs:
+    /// *Add from the library…* of a kind's page.
+    pub fn open_at(&mut self, kind: Option<RefKind>) {
+        self.on_packs = false;
+        self.query.set_kind(kind);
+    }
+
+    /// What the library holds, read when it changed (or never was). The old pictures are given
+    /// back (without the window's graphics, `rs`: the script's words, when the tab is drawn next).
+    fn ensure_list(&mut self, ws: &mut Workspace, rs: Option<&RenderState>) -> Arc<Vec<LibAsset>> {
+        if let (Some(old), Some(rs)) = (self.old_pics.take(), rs) {
+            old.free(rs);
+        }
+        if std::mem::take(&mut ws.lib.tex_dirty) || self.list.is_none() {
+            let started = std::time::Instant::now();
+            let list = ws.library_assets();
+            if std::env::var_os("RUSTPG2D_PERF").is_some() {
+                eprintln!("[perf] library: {} assets read with their filters' values in {} ms", list.len(), started.elapsed().as_millis());
+            }
+            self.choices = Choices::of(&list);
+            self.list = Some(Arc::new(list));
+            self.offers = None;
+            self.detail_of = None;
+            if let Some(p) = self.pics.take() {
+                match rs {
+                    Some(rs) => p.free(rs),
+                    None => self.old_pics = Some(p),
+                }
+            }
+        }
+        self.list.clone().unwrap_or_default()
+    }
+
+    /// The filters of the kind picked, with the values its assets have.
+    fn offers(&mut self, list: &[LibAsset]) -> Arc<Vec<Offer>> {
+        let kind = self.query.kind;
+        if self.offers.as_ref().is_none_or(|(k, _)| *k != kind) {
+            let made = kind.map(|k| editor_core::libfilter::offers(list, k)).unwrap_or_default();
+            self.offers = Some((kind, Arc::new(made)));
+        }
+        self.offers.as_ref().map(|(_, o)| o.clone()).unwrap_or_default()
+    }
+
+    /// *Tick all shown*: ticks what the list shows that the project hasn't yet (also what is
+    /// past the rows drawn). Returns how many more are ticked.
+    pub fn tick_all(&mut self, ws: &mut Workspace) -> usize {
+        ws.lib.ensure_loaded();
+        let list = self.ensure_list(ws, None);
+        let before = self.ticked.len();
+        for a in self.query.rows(&list, &ws.project.db) {
+            if !ws.project.db.has(a.kind, &a.id) && !self.ticked.iter().any(|(k, i)| *k == a.kind && *i == a.id) {
+                self.ticked.push((a.kind, a.id.clone()));
+            }
+        }
+        self.ticked.len() - before
     }
 
     /// *Send to library* of `assets` (a definition's button): sent at once when the library has
@@ -285,14 +379,13 @@ impl LibraryPage {
         there
     }
 
-    /// Adds what is ticked to the project (with what it needs), as one step.
+    /// Adds what is ticked to the project (with what it needs), as one step; what the project
+    /// has already is left as it is.
     pub fn add(&mut self, ws: &mut Workspace) {
         if self.ticked.is_empty() {
             return;
         }
-        let n = self.ticked.len();
-        ws.begin(&if n == 1 { format!("Add {} from the library", self.ticked[0].1) } else { format!("Add {n} from the library") });
-        let r = ws.library_to_project(&self.ticked).map_err(|e| format!("{e:#}"));
+        let r = ws.library_add_many(&self.ticked);
         ws.set_status(match &r {
             Ok(m) => m.clone(),
             Err(e) => format!("Not added: {e}"),
@@ -303,8 +396,6 @@ impl LibraryPage {
         }
         if r.is_ok() {
             self.ticked.clear();
-            ws.refresh_refs();
-            ws.stale = true;
         }
         self.said = Some(r);
     }
@@ -339,43 +430,59 @@ impl LibraryPage {
             return None;
         }
         ws.lib.lib.as_ref()?;
-        // What the library holds, read again when it changed.
-        if std::mem::take(&mut ws.lib.tex_dirty) || self.list.is_none() {
-            self.list = Some(ws.library_assets());
-            self.detail_of = None;
-            if let (Some(p), Some(rs)) = (self.pics.take(), rs) {
-                p.free(rs);
-            }
-        }
-        let list = self.list.clone().unwrap_or_default();
+        let list = self.ensure_list(ws, rs);
         ui.horizontal_wrapped(|ui| {
             ui.label(egui::RichText::new("Asset library").strong());
-            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Search").desired_width(200.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the library"));
-            ui.checkbox(&mut self.only_new, "Only what the project doesn't have");
+            ui.add(egui::TextEdit::singleline(&mut self.query.search).hint_text("Search").desired_width(200.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the library"));
+            ui.checkbox(&mut self.query.only_new, "Only what the project doesn't have");
         });
         let root = ws.lib.lib.as_ref().map(|l| crate::shell::said_path(&l.root)).unwrap_or_default();
         ui.weak(format!("{root}. What you add comes with what it needs: a character's model, a prop's pictures and sounds, the script functions its events call. Drag a picture onto a map to put it there."));
         // The kinds, with how many of each there are.
         ui.horizontal_wrapped(|ui| {
-            if ui.selectable_label(self.kind.is_none(), format!("All ({})", list.len())).clicked() {
-                self.kind = None;
+            if ui.selectable_label(self.query.kind.is_none(), format!("All ({})", list.len())).clicked() {
+                self.query.set_kind(None);
             }
             for kind in KINDS {
                 let n = list.iter().filter(|a| a.kind == kind).count();
-                if n > 0 && ui.selectable_label(self.kind == Some(kind), format!("{} ({n})", crate::shell::plural(kind.label()))).clicked() {
-                    self.kind = Some(kind);
+                if n > 0 && ui.selectable_label(self.query.kind == Some(kind), format!("{} ({n})", crate::shell::plural(kind.label()))).clicked() {
+                    self.query.set_kind(Some(kind));
                 }
             }
         });
-        self.filters_ui(ui, &list);
+        self.filters_ui(ui);
+        let offers = self.offers(&list);
+        self.facets_ui(ui, &offers);
+        let rows = self.query.rows(&list, &ws.project.db);
         ui.separator();
         let mut add = false;
         ui.horizontal_wrapped(|ui| {
-            let n = self.ticked.len();
-            add = ui.add_enabled(n > 0, egui::Button::new(egui::RichText::new(if n == 0 { "Add to the project".to_string() } else { format!("Add {n} to the project") }).strong())).on_disabled_hover_text("Tick what you want first").clicked();
-            if n > 0 && ui.button("Untick all").clicked() {
+            // What is shown, what is ticked, and the ways to tick many at once.
+            let of = match self.query.kind {
+                Some(k) => format!(" of {} {}", list.iter().filter(|a| a.kind == k).count(), crate::shell::plural(k.label()).to_lowercase()),
+                None => format!(" of {}", list.len()),
+            };
+            ui.label(format!("{} shown{of}", rows.len()));
+            let ticked: std::collections::HashSet<(RefKind, &str)> = self.ticked.iter().map(|(k, i)| (*k, i.as_str())).collect();
+            let new = rows.iter().filter(|a| !ticked.contains(&(a.kind, a.id.as_str())) && !ws.project.db.has(a.kind, &a.id)).count();
+            if ui
+                .add_enabled(new > 0, egui::Button::new("Tick all shown"))
+                .on_hover_text("Ticks everything the list shows that the project doesn't have yet (also what is further down than the list draws)")
+                .on_disabled_hover_text("Everything shown is ticked or in the project already")
+                .clicked()
+            {
+                self.tick_all(ws);
+            }
+            if ui.add_enabled(!self.ticked.is_empty(), egui::Button::new("Untick all")).clicked() {
                 self.ticked.clear();
             }
+            ui.separator();
+            let n = self.ticked.len();
+            add = ui
+                .add_enabled(n > 0, egui::Button::new(egui::RichText::new(if n == 0 { "Add to the project".to_string() } else { format!("Add {n} to the project") }).strong()))
+                .on_hover_text("With what they need, as one step of the history (one undo takes it all back); what the project has already stays as it is")
+                .on_disabled_hover_text("Tick what you want first")
+                .clicked();
             if n > 0 {
                 // The creator's own tags on what is ticked.
                 ui.add(egui::TextEdit::singleline(&mut self.tag_text).hint_text("A tag").desired_width(110.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Tag of the ticked"));
@@ -400,167 +507,222 @@ impl LibraryPage {
                 });
             });
         }
-        let rows = self.rows(&list, ws);
         let pass = ui.ctx().cumulative_pass_nr();
         if let (Some(rs), Some(p)) = (rs, self.pictures(ws)) {
             p.begin_frame(rs, pass);
         }
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            if rows.is_empty() {
-                ui.weak("Nothing fits.");
+        // The list as lines of one height (a kind's heading while every kind is shown, then its
+        // assets): only the lines in view are laid out, so thousands scroll as quickly as a few.
+        enum Line<'a> {
+            Head(RefKind, usize),
+            Asset(&'a LibAsset),
+        }
+        let mut lines: Vec<Line> = Vec::with_capacity(rows.len() + KINDS.len());
+        for (k, a) in rows.iter().enumerate() {
+            if self.query.kind.is_none() && (k == 0 || rows[k - 1].kind != a.kind) {
+                lines.push(Line::Head(a.kind, rows[k..].iter().take_while(|r| r.kind == a.kind).count()));
             }
-            let mut shown_kind = None;
-            let mut of_kind = 0;
-            for a in rows.iter() {
-                if shown_kind != Some(a.kind) {
-                    shown_kind = Some(a.kind);
-                    of_kind = 0;
-                    if self.kind.is_none() {
-                        ui.add_space(4.0);
-                        ui.weak(format!("{} ({})", crate::shell::plural(a.kind.label()), rows.iter().filter(|r| r.kind == a.kind).count()));
-                    }
-                }
-                of_kind += 1;
-                // (A long kind is cut: searching finds the rest.)
-                if of_kind > 400 {
-                    if of_kind == 401 {
-                        ui.weak(format!("… and {} more: search for them.", rows.iter().filter(|r| r.kind == a.kind).count() - 400));
-                    }
-                    continue;
-                }
-                let has = ws.project.db.has(a.kind, &a.id);
-                ui.horizontal(|ui| {
-                    // Its picture: a click looks at it closely, a drag takes it onto a map or the Project browser.
-                    let r = self.picture_box(ui, ws, rs, a, 36.0);
-                    if r.clicked() {
-                        self.detail = Some((a.kind, a.id.clone()));
-                    }
-                    let mut on = self.ticked.iter().any(|(k, i)| *k == a.kind && *i == a.id);
-                    if ui.checkbox(&mut on, label_of(a)).changed() {
-                        if on {
-                            self.ticked.push((a.kind, a.id.clone()));
-                        } else {
-                            self.ticked.retain(|(k, i)| !(*k == a.kind && *i == a.id));
+            lines.push(Line::Asset(a));
+        }
+        let (mut tick, mut untick) = (None, None);
+        let row_height = 38.0;
+        if rows.is_empty() {
+            ui.weak("Nothing fits.");
+        }
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(ui, row_height, lines.len(), |ui, range| {
+            for line in &lines[range] {
+                let size = egui::vec2(ui.available_width(), row_height);
+                ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.set_min_height(row_height);
+                    match line {
+                        Line::Head(kind, n) => {
+                            ui.weak(format!("{} ({n})", crate::shell::plural(kind.label())));
                         }
-                    }
-                    if let Some((_, title)) = &a.pack {
-                        ui.weak(format!("· {title}"));
-                    }
-                    if has && ui.link("in the project").on_hover_text("Open the project's one. Adding it again leaves the project's as it is.").clicked() {
-                        open = Some((a.kind, a.id.clone()));
+                        Line::Asset(a) => {
+                            // Its picture: a click looks at it closely, a drag takes it onto a map or the Project browser.
+                            let r = self.picture_box(ui, ws, rs, a, 36.0);
+                            if r.clicked() {
+                                self.detail = Some((a.kind, a.id.clone()));
+                            }
+                            let mut on = self.ticked.iter().any(|(k, i)| *k == a.kind && *i == a.id);
+                            if ui.checkbox(&mut on, label_of(a)).changed() {
+                                if on {
+                                    tick = Some((a.kind, a.id.clone()));
+                                } else {
+                                    untick = Some((a.kind, a.id.clone()));
+                                }
+                            }
+                            if let Some((_, title)) = &a.pack {
+                                ui.weak(format!("· {title}"));
+                            }
+                            if ws.project.db.has(a.kind, &a.id) && ui.link("in the project").on_hover_text("Open the project's one. Adding it leaves the project's as it is.").clicked() {
+                                open = Some((a.kind, a.id.clone()));
+                            }
+                        }
                     }
                 });
             }
         });
+        if let Some(a) = tick {
+            self.ticked.push(a);
+        }
+        if let Some(a) = untick {
+            self.ticked.retain(|x| *x != a);
+        }
         if add {
             self.add(ws);
         }
         open
     }
 
-    /// What the list shows of `list`: of the kind picked, searched, filtered.
-    fn rows<'a>(&self, list: &'a [LibAsset], ws: &Workspace) -> Vec<&'a LibAsset> {
-        let f = self.filter.trim().to_lowercase();
-        list.iter()
-            .filter(|a| self.kind.is_none_or(|k| k == a.kind))
-            .filter(|a| f.is_empty() || a.id.to_lowercase().contains(&f) || a.name.to_lowercase().contains(&f) || a.tags.iter().any(|t| t.to_lowercase().contains(&f)))
-            .filter(|a| !(self.only_new && ws.project.db.has(a.kind, &a.id)))
-            .filter(|a| self.pack_filter.as_ref().is_none_or(|p| a.pack.as_ref().map_or(p.is_empty(), |(id, _)| id == p)))
-            .filter(|a| self.licence_filter.as_ref().is_none_or(|l| a.licence == *l))
-            .filter(|a| self.tag_filter.as_ref().is_none_or(|t| a.tags.iter().any(|x| x.eq_ignore_ascii_case(t))))
-            .collect()
-    }
-
     /// The script's words: `look KIND ID` (looked at closely; `look -` closes it), `filter
-    /// pack|licence|tag VALUE…|-` (`pack own` = the creator's own), `search TEXT…|-`, `tag KIND
-    /// ID TAG… [off]` (the creator's own tag), `kind KIND|-`.
+    /// pack|licence|tag VALUE…|-` (`pack own` = the creator's own), `filter KEY VALUE…|-` (a
+    /// filter of the kind picked: `filter level 3`, `filter school evocation`), `filter -` (no
+    /// filter at all), `search TEXT…|-`, `only on|off` (only what the project hasn't), `tag KIND
+    /// ID TAG… [off]` (the creator's own tag), `kind KIND|-`, `untick all`.
     pub fn word(&mut self, ws: &mut Workspace, args: &[String]) -> Result<(), String> {
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
         let rest = |i: usize| args.get(i..).unwrap_or_default().join(" ");
         // (The words are about the assets: that side is shown.)
         self.on_packs = false;
+        ws.lib.ensure_loaded();
         match arg(0) {
             "look" if arg(1) == "-" => self.detail = None,
             "look" => {
                 let kind = RefKind::parse(arg(1)).ok_or("look KIND ID")?;
-                ws.lib.ensure_loaded();
                 if !ws.lib.lib.as_ref().is_some_and(|l| l.db.has(kind, arg(2))) {
                     return Err(format!("the library has no {} {}", arg(1), arg(2)));
                 }
                 self.detail = Some((kind, arg(2).to_string()));
             }
+            "filter" if args.len() == 2 && arg(1) == "-" => {
+                let q = std::mem::take(&mut self.query);
+                self.query = LibQuery { kind: q.kind, search: q.search, only_new: q.only_new, ..Default::default() };
+            }
             "filter" => {
                 let value = (rest(2) != "-").then(|| rest(2));
                 match arg(1) {
-                    "pack" => self.pack_filter = value.map(|v| if v == "own" { String::new() } else { v }),
-                    "licence" | "license" => self.licence_filter = value.map(|v| if v == "none" { String::new() } else { v }),
-                    "tag" => self.tag_filter = value,
-                    _ => return Err("filter pack|licence|tag VALUE|-".into()),
+                    "pack" => self.query.pack = value.map(|v| if v == "own" { String::new() } else { v }),
+                    "licence" | "license" => self.query.licence = value.map(|v| if v == "none" { String::new() } else { v }),
+                    "tag" => self.query.tag = value,
+                    "" => return Err("filter pack|licence|tag VALUE|-, filter KEY VALUE|- (a filter of the kind picked), filter -".into()),
+                    key => {
+                        let list = self.ensure_list(ws, None);
+                        self.query.set_facet(&list, key, &rest(2))?;
+                    }
                 }
             }
-            "search" => self.filter = if rest(1) == "-" { String::new() } else { rest(1) },
-            "kind" => self.kind = if arg(1) == "-" { None } else { Some(RefKind::parse(arg(1)).ok_or("kind KIND|-")?) },
+            "search" => self.query.search = if rest(1) == "-" { String::new() } else { rest(1) },
+            "only" => self.query.only_new = arg(1) != "off",
+            "kind" => self.query.set_kind(if arg(1) == "-" { None } else { Some(RefKind::parse(arg(1)).ok_or("kind KIND|-")?) }),
+            "untick" if arg(1) == "all" => self.ticked.clear(),
             "tag" => {
                 let kind = RefKind::parse(arg(1)).ok_or("tag KIND ID TAG [off]")?;
                 let off = args.last().is_some_and(|w| w == "off");
                 let words = &args[3.min(args.len())..args.len() - usize::from(off)];
                 ws.library_tag(&[(kind, arg(2).to_string())], &words.join(" "), !off)?;
             }
-            other => return Err(format!("library {other}: tick, add, send, look, filter, search, kind, tag")),
+            other => return Err(format!("library {other}: tick, untick all, add, send, look, filter, search, only, kind, tag")),
         }
-        self.list = None;
         Ok(())
     }
 
     /// The pack, licence and tag filters (each "any" at first), from what the library holds.
-    fn filters_ui(&mut self, ui: &mut egui::Ui, list: &[LibAsset]) {
-        let mut packs: Vec<(String, String)> = list.iter().filter_map(|a| a.pack.clone()).collect();
-        packs.sort_by_key(|p| p.1.to_lowercase());
-        packs.dedup();
-        let own = list.iter().any(|a| a.pack.is_none());
-        let mut licences: Vec<String> = list.iter().map(|a| a.licence.clone()).collect();
-        licences.sort();
-        licences.dedup();
-        let mut tags: Vec<String> = list.iter().flat_map(|a| a.tags.iter().cloned()).collect();
-        tags.sort_by_key(|t| t.to_lowercase());
-        tags.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    fn filters_ui(&mut self, ui: &mut egui::Ui) {
+        let c = &self.choices;
+        let q = &mut self.query;
         ui.horizontal_wrapped(|ui| {
-            let pack_text = match &self.pack_filter {
+            let pack_text = match &q.pack {
                 None => "Any pack".to_string(),
                 Some(p) if p.is_empty() => "Your own".to_string(),
-                Some(p) => packs.iter().find(|x| x.0 == *p).map_or(p.clone(), |x| x.1.clone()),
+                Some(p) => c.packs.iter().find(|x| x.0 == *p).map_or(p.clone(), |x| x.1.clone()),
             };
             egui::ComboBox::from_label("Pack").selected_text(pack_text).show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.pack_filter, None, "Any pack");
-                if own {
-                    ui.selectable_value(&mut self.pack_filter, Some(String::new()), "Your own").on_hover_text("What you sent to the library from a project: no pack's");
+                ui.selectable_value(&mut q.pack, None, "Any pack");
+                if c.own {
+                    ui.selectable_value(&mut q.pack, Some(String::new()), "Your own").on_hover_text("What you sent to the library from a project: no pack's");
                 }
-                for (id, title) in &packs {
-                    ui.selectable_value(&mut self.pack_filter, Some(id.clone()), title);
+                for (id, title) in &c.packs {
+                    ui.selectable_value(&mut q.pack, Some(id.clone()), title);
                 }
             });
-            let licence_text = match &self.licence_filter {
+            let licence_text = match &q.licence {
                 None => "Any licence".to_string(),
                 Some(l) if l.is_empty() => "None said".to_string(),
                 Some(l) => l.clone(),
             };
             egui::ComboBox::from_label("Licence").selected_text(licence_text).show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.licence_filter, None, "Any licence");
-                for l in &licences {
-                    ui.selectable_value(&mut self.licence_filter, Some(l.clone()), if l.is_empty() { "None said" } else { l.as_str() });
+                ui.selectable_value(&mut q.licence, None, "Any licence");
+                for l in &c.licences {
+                    ui.selectable_value(&mut q.licence, Some(l.clone()), if l.is_empty() { "None said" } else { l.as_str() });
                 }
             });
-            let tag_text = self.tag_filter.clone().unwrap_or_else(|| "Any tag".to_string());
+            let tag_text = q.tag.clone().unwrap_or_else(|| "Any tag".to_string());
             egui::ComboBox::from_label("Tag").selected_text(tag_text).show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.tag_filter, None, "Any tag");
-                for t in &tags {
-                    ui.selectable_value(&mut self.tag_filter, Some(t.clone()), t);
+                ui.selectable_value(&mut q.tag, None, "Any tag");
+                for t in &c.tags {
+                    ui.selectable_value(&mut q.tag, Some(t.clone()), t);
                 }
             });
-            if (self.pack_filter.is_some() || self.licence_filter.is_some() || self.tag_filter.is_some()) && ui.small_button("Any").on_hover_text("Shows everything again: any pack, licence and tag").clicked() {
-                (self.pack_filter, self.licence_filter, self.tag_filter) = (None, None, None);
+            if (q.pack.is_some() || q.licence.is_some() || q.tag.is_some()) && ui.small_button("Any").on_hover_text("Shows everything again: any pack, licence and tag").clicked() {
+                (q.pack, q.licence, q.tag) = (None, None, None);
             }
         });
+    }
+
+    /// The kind's own filters (a spell's level, school and classes…): a row each with the values
+    /// its assets have as buttons, with how many have each, or as a list when there are many.
+    /// Picked together they must all fit.
+    fn facets_ui(&mut self, ui: &mut egui::Ui, offers: &[Offer]) {
+        if offers.is_empty() {
+            return;
+        }
+        let q = &mut self.query;
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let width = offers.iter().map(|o| ui.fonts_mut(|f| f.layout_no_wrap(o.label.clone(), font.clone(), egui::Color32::WHITE).size().x)).fold(0.0, f32::max) + 8.0;
+        for o in offers {
+            ui.horizontal_wrapped(|ui| {
+                let (r, _) = ui.allocate_exact_size(egui::vec2(width, ui.spacing().interact_size.y), egui::Sense::hover());
+                ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, &o.label, font.clone(), ui.visuals().strong_text_color());
+                let picked = q.facets.get(o.key).cloned();
+                if o.values.len() <= CHIPS {
+                    let any = ui.selectable_label(picked.is_none(), "Any");
+                    any.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}: any", o.label)));
+                    if any.clicked() {
+                        q.facets.remove(o.key);
+                    }
+                    for v in &o.values {
+                        let on = picked.as_deref() == Some(v.raw.as_str());
+                        let r = ui.selectable_label(on, format!("{} ({})", v.label, v.count));
+                        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}: {}", o.label, v.label)));
+                        if r.clicked() {
+                            if on {
+                                q.facets.remove(o.key);
+                            } else {
+                                q.facets.insert(o.key, v.raw.clone());
+                            }
+                        }
+                    }
+                } else {
+                    let text = picked.as_ref().and_then(|p| o.values.iter().find(|v| v.raw == *p)).map_or("Any".to_string(), |v| format!("{} ({})", v.label, v.count));
+                    let r = egui::ComboBox::from_id_salt(("library facet", o.key)).selected_text(text).height(400.0).show_ui(ui, |ui| {
+                        let any = ui.selectable_label(picked.is_none(), "Any");
+                        any.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}: any", o.label)));
+                        if any.clicked() {
+                            q.facets.remove(o.key);
+                        }
+                        for v in &o.values {
+                            let r = ui.selectable_label(picked.as_deref() == Some(v.raw.as_str()), format!("{} ({})", v.label, v.count));
+                            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}: {}", o.label, v.label)));
+                            if r.clicked() {
+                                q.facets.insert(o.key, v.raw.clone());
+                            }
+                        }
+                    });
+                    r.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, o.label.clone()));
+                }
+            });
+        }
     }
 
     /// The library's pictures (made when first asked for; `None`: no library).
@@ -1058,6 +1220,99 @@ mod ui_tests {
         h.state_mut().ws.undo().unwrap();
         assert!(!h.state().ws.project.db.has(RefKind::Character, "owlbear"));
         let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The maintainer's example: Library tab › Spells › Level 3 › Tick all shown › Add. The
+    /// project has exactly the library's level 3 spells (with the sheet one's icon is on), as
+    /// one step; one undo and it has none of them again. The script's words do the same.
+    #[test]
+    fn all_the_level_3_spells_are_ticked_and_added_as_one_step() {
+        use egui_kittest::kittest::NodeT;
+        let dir = std::env::temp_dir().join(format!("rustpg2d-library-level3-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // A small library: spells of levels 1 to 3, one with an icon on a sheet of its own.
+        let lib_dir = dir.join("library");
+        editor_core::files::create_project(&lib_dir).unwrap();
+        {
+            let mut lib = Workspace::new(lib_dir.clone(), editor_core::Gpu::No).unwrap();
+            std::fs::create_dir_all(lib_dir.join("sprites")).unwrap();
+            std::fs::write(lib_dir.join("sprites/runes.png"), rustpg2d_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
+            lib.make_def(RefKind::Sheet, "Runes", None).unwrap();
+            let mut sheet = lib.def_value(RefKind::Sheet, "runes").unwrap();
+            (sheet["image"], sheet["frame_w"], sheet["frame_h"]) = ("sprites/runes.png".into(), 32.into(), 32.into());
+            lib.set_def_value(RefKind::Sheet, "runes", sheet).unwrap();
+            for (name, level) in [("Spark", 1), ("Mist", 2), ("Blaze", 3), ("Ward", 3), ("Storm", 3)] {
+                let id = lib.make_def(RefKind::Spell, name, None).unwrap();
+                let mut v = lib.def_value(RefKind::Spell, &id).unwrap();
+                v["level"] = level.into();
+                if name == "Storm" {
+                    v["icon"] = serde_json::json!({"sheet": "runes", "frame": 0});
+                }
+                lib.set_def_value(RefKind::Spell, &id, v).unwrap();
+            }
+            lib.save_defs();
+        }
+        editor_core::files::create_project(&dir.join("game")).unwrap();
+        let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&lib_dir).unwrap());
+        ws.history_frame(None);
+        let before = ws.project.db.clone();
+        let mut h = Harness::builder().with_size(egui::vec2(1300.0, 900.0)).build_ui_state(
+            |ui, s: &mut State| {
+                s.ws.history_frame(None);
+                if let Some(a) = s.page.show(ui, &mut s.ws, None) {
+                    s.opened.push(a);
+                }
+            },
+            State { ws, page: LibraryPage::default(), opened: Vec::new(), dir: dir.clone() },
+        );
+        h.run();
+        // Spells, then their level 3: three shown of five.
+        // (The kind's button: the list's heading of the spells has the same words.)
+        h.query_all_by_label("Spells (5)").next().unwrap().click();
+        h.run();
+        assert!(h.query_all_by_label("5 shown of 5 spells").next().is_some());
+        h.get_by_label("Level: 3").click();
+        h.run();
+        assert!(h.query_all_by_label("3 shown of 5 spells").next().is_some());
+        assert!(h.query_all_by_label("Spark  (spark)").next().is_none());
+        h.get_by_label("Tick all shown").click();
+        h.run();
+        assert_eq!(h.state().page.ticked.len(), 3);
+        h.get_by_label("Add 3 to the project").click();
+        h.run();
+        let s = h.state();
+        assert!(s.page.said.as_ref().is_some_and(|r| r.is_ok()), "{:?}", s.page.said);
+        let mut spells: Vec<&str> = s.ws.project.db.spells.iter().map(|x| x.id.as_str()).collect();
+        spells.sort();
+        assert_eq!(spells, ["blaze", "storm", "ward"]);
+        assert!(s.ws.project.db.sheet("runes").is_some(), "Storm's icon came along");
+        assert_eq!(s.ws.timeline.done.last().unwrap().label, "Add 3 spells from the library");
+        assert!(s.page.ticked.is_empty() && s.page.status(&s.ws).contains("kind=spell shown=3 ticked=0"), "{}", s.page.status(&s.ws));
+        assert!(s.page.status(&s.ws).contains("facets=level:3"));
+        // In the project now: nothing more to tick.
+        assert!(h.get_by_label("Tick all shown").accesskit_node().is_disabled());
+        // One undo: the project has none of them again.
+        h.state_mut().ws.undo().unwrap();
+        assert!(h.state().ws.project.db == before);
+        // The script's words: the same filters, ticked and added.
+        let word = |h: &mut Harness<'_, State>, words: &[&str]| {
+            let s = h.state_mut();
+            s.page.word(&mut s.ws, &words.iter().map(|w| w.to_string()).collect::<Vec<_>>())
+        };
+        word(&mut h, &["filter", "-"]).unwrap();
+        word(&mut h, &["filter", "level", "2"]).unwrap();
+        assert!(word(&mut h, &["filter", "level", "7"]).is_err());
+        assert!(word(&mut h, &["filter", "colour", "red"]).is_err());
+        let n = {
+            let s = h.state_mut();
+            s.page.tick_all(&mut s.ws)
+        };
+        assert_eq!((n, h.state().page.ticked.clone()), (1, vec![(RefKind::Spell, "mist".to_string())]));
+        // Another kind: the spells' filters go.
+        word(&mut h, &["kind", "sheet"]).unwrap();
+        assert!(h.state().page.query.facets.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 

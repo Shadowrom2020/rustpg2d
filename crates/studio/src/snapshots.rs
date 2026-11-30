@@ -215,7 +215,8 @@ fn the_main_screens_look_as_kept() {
     settle(&mut h);
     compare(&mut h, "settings_rules", UI, &mut failed);
 
-    h.state_mut().shell.show_tab(Tab::Library);
+    // (Its items: the filters of a kind show.)
+    h.state_mut().shell.open_library(Some(RefKind::Item));
     settle(&mut h);
     compare(&mut h, "library", DRAWN, &mut failed);
 

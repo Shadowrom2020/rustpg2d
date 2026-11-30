@@ -186,13 +186,14 @@ thread_local! {
     static PLACE_NAMES: std::cell::RefCell<Vec<(PathBuf, String)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// How the window says where `path` is: its path, or, inside a place a test named, that name and
-/// the rest of the path (the kept pictures of `snapshots.rs`: a scratch folder differs from run to run).
+/// How the window says where `path` is: its path with the home folder as `~`
+/// (`editor_core::files::said_path`), or, inside a place a test named, that name and the rest of
+/// the path (the kept pictures of `snapshots.rs`: a scratch folder differs from run to run).
 pub fn said_path(path: &std::path::Path) -> String {
     PLACE_NAMES.with_borrow(|names| {
         names.iter().find_map(|(place, name)| path.strip_prefix(place).ok().map(|rest| if rest.as_os_str().is_empty() { name.clone() } else { format!("{name}/{}", rest.display()) }))
     })
-    .unwrap_or_else(|| path.display().to_string())
+    .unwrap_or_else(|| editor_core::files::said_path(path))
 }
 
 /// From here on, this thread's window says `place` (and what is inside it) by `name`.
@@ -665,7 +666,7 @@ impl Shell {
         self.take_picture();
         self.ws.finish_project_file();
         self.around_another(ws);
-        self.ws.set_status(format!("Opened {}", path.display()));
+        self.ws.set_status(format!("Opened {}", said_path(path)));
         Ok(())
     }
 
@@ -2717,7 +2718,7 @@ impl Shell {
                             let (said, deed) = (format!("{said}."), deed.to_string());
                             ui.scope(|ui| {
                                 ui.set_max_width((ui.available_width() - 140.0).max(40.0));
-                                ui.add(egui::Label::new(said).truncate());
+                                ui.add(egui::Label::new(editor_core::files::said_text(&said)).truncate());
                             });
                             if ui.small_button(deed).on_hover_text("Gives it a number and a name to give, events, what it says, states").clicked() {
                                 match self.ws.take_offer() {
@@ -2727,7 +2728,7 @@ impl Shell {
                             }
                         }
                         _ => {
-                            ui.add(egui::Label::new(&self.ws.status.0).truncate());
+                            ui.add(egui::Label::new(editor_core::files::said_text(&self.ws.status.0)).truncate());
                         }
                     }
                 });
@@ -5530,7 +5531,7 @@ impl Viewer<'_> {
             }
             // A project file is asked for by its name; a project folder by the folder it goes into.
             let folders = editor_core::project_file::folders_allowed();
-            let at = PathBuf::from(h.new_at.trim());
+            let at = editor_core::files::typed_path(&h.new_at);
             let offered = at.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             let want = || if folders { crate::pick::Want::Folder } else { crate::pick::Want::Save("R(ust)PG2D project", editor_core::project_file::EXT, offered.clone()) };
             if let Some(picked) = crate::pick::browse(ui, crate::pick::Key::NewProject, "Browse…", if folders { "The folder the new game's folder goes into" } else { "Where the new game is kept" }, want, at.parent().map(PathBuf::from)) {
@@ -5576,7 +5577,7 @@ impl Viewer<'_> {
         let ok = !h.new.name.trim().is_empty() && !h.new_at.trim().is_empty();
         if ui.add_enabled(ok, egui::Button::new(egui::RichText::new("Make it").strong())).on_hover_text("A project with one map to start on and a script file. Everything else comes from the asset library or is made here.").on_disabled_hover_text("Give it a name first").clicked() {
             let game = editor_core::library::NewGame { name: h.new.name.trim().to_string(), ..h.new.clone() };
-            self.asks.push(Ask::NewProject(PathBuf::from(h.new_at.trim()), game));
+            self.asks.push(Ask::NewProject(editor_core::files::typed_path(&h.new_at), game));
         }
         ui.add_space(10.0);
         ui.strong("Open a project");
@@ -5626,14 +5627,14 @@ impl Viewer<'_> {
                         if ui.link(&name).clicked() {
                             self.asks.push(Ask::OpenProject(p.clone()));
                         }
-                        ui.weak(p.display().to_string());
+                        ui.weak(said_path(&p));
                     });
                 });
             }
         }
         if let Some(example) = editor_core::files::bundled_example() {
             ui.add_space(6.0);
-            if ui.link("The example game").on_hover_text(format!("{}: a small finished game to look into and change (your own copy of it)", example.display())).clicked() {
+            if ui.link("The example game").on_hover_text(format!("{}: a small finished game to look into and change (your own copy of it)", said_path(&example))).clicked() {
                 match editor_core::files::example_copy() {
                     Ok(copy) => self.asks.push(Ask::OpenProject(copy)),
                     Err(e) => self.ws.set_status(format!("{e:#}")),
@@ -6111,6 +6112,36 @@ mod ui_tests {
     /// The whole window around `shell` (the dock, the menu bar, the status bar).
     fn window(shell: Shell) -> Harness<'static, Shell> {
         Harness::builder().with_size(egui::vec2(1200.0, 800.0)).with_accessibility_check(false).build_ui_state(|ui, s: &mut Shell| s.ui(ui, None, 60.0), shell)
+    }
+
+    /// The home screen writes the home folder as `~`: *Worked on lately* under a project's name,
+    /// the place a new game is *Kept in*, and the status line's messages; the field reads back
+    /// as the home folder.
+    #[test]
+    fn the_home_screen_writes_the_home_folder_as_a_tilde() {
+        if cfg!(windows) {
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("rustpg2d-tilde-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        // (Under test the home folder is a scratch one: `paths::home`.)
+        let home = rustpg2d_engine::paths::home().unwrap();
+        let game = home.join("rustpg2d").join("tilde_game");
+        editor_core::files::create_project(&game).unwrap();
+        editor_core::files::remember_recent(&game);
+        let mut h = window(Shell::around(Workspace::empty(), Default::default()));
+        h.run();
+        h.get_by_label("~/rustpg2d/tilde_game");
+        let kept = h.get_by_label("Kept in").accesskit_node().value().unwrap_or_default();
+        assert!(kept.starts_with("~/rustpg2d/my-game"), "{kept}");
+        assert_eq!(editor_core::files::typed_path(&kept), home.join("rustpg2d").join(kept.trim_start_matches("~/rustpg2d/")));
+        h.state_mut().ws.set_status(format!("Opened {}", game.display()));
+        h.run();
+        h.get_by_label("Opened ~/rustpg2d/tilde_game");
+        drop(h);
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(&game);
+        let _ = std::fs::remove_dir_all(base);
     }
 
     fn front(h: &mut Harness<Shell>) -> Option<Tab> {

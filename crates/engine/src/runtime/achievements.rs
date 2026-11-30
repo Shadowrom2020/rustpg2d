@@ -91,17 +91,48 @@ impl Game {
         self.ach.progress.unlocked.keys().cloned().collect()
     }
 
+    /// Where the toasts start: below the shown timers and the "Achievement unlocked" ones, so
+    /// one stack at the top middle where none covers another.
+    pub(super) fn toasts_top(&self) -> f32 {
+        self.timers_bottom().max(self.achievement_toasts_bottom())
+    }
+
+    /// For `toasts=`: the "Achievement unlocked" toasts, `Achievement unlocked: NAME@y`.
+    pub(super) fn achievement_toasts_status(&self) -> Vec<String> {
+        let (h, base) = (64.0, self.timers_bottom());
+        self.ach
+            .toasts
+            .iter()
+            .enumerate()
+            .filter_map(|(k, (id, t))| self.project.db.achievement(id).map(|d| format!("Achievement unlocked: {}@{:.0}", d.name, (base - h + (t / 0.25).min(1.0) * (h + 16.0) + k as f32 * (h + 8.0)).round())))
+            .collect()
+    }
+
+    /// Where the "Achievement unlocked" toasts end now (0 without any): other toasts go below.
+    pub(super) fn achievement_toasts_bottom(&self) -> f32 {
+        let (h, base) = (64.0, self.timers_bottom());
+        self.ach
+            .toasts
+            .iter()
+            .enumerate()
+            .filter(|(_, (id, _))| self.project.db.achievement(id).is_some())
+            .map(|(k, (_, t))| (base - h + (t / 0.25).min(1.0) * (h + 16.0) + k as f32 * (h + 8.0)).round() + h + 8.0)
+            .fold(0.0, f32::max)
+    }
+
     /// "Achievement unlocked" toasts at the top of the screen (above the menu).
     pub(super) fn draw_achievement_toasts(&self) {
         let _font = super::text::role(super::text::Role::Hud);
         let (w, h) = (380.0, 64.0);
         let x = ((screen_width() - w) / 2.0).round();
+        // (Below the shown timers.)
+        let base = self.timers_bottom();
         for (k, (id, t)) in self.ach.toasts.iter().enumerate() {
             let Some(d) = self.project.db.achievement(id) else { continue };
             // Slides down, stays, fades.
             let slide = (t / 0.25).min(1.0);
             let alpha = ((TOAST_TIME - t) / 0.5).clamp(0.0, 1.0);
-            let y = (-h + slide * (h + 16.0) + k as f32 * (h + 8.0)).round();
+            let y = (base - h + slide * (h + 16.0) + k as f32 * (h + 8.0)).round();
             draw_rectangle(x, y, w, h, Color::new(0.08, 0.07, 0.04, 0.92 * alpha));
             draw_rectangle_lines(x, y, w, h, 2.0, Color::new(0.95, 0.78, 0.3, alpha));
             if !d.icon.sheet.is_empty() {

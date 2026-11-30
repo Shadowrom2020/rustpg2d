@@ -4765,7 +4765,7 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   *Not verified:* a noticed trap's prop and a kept counter by pointer (covered by the rule's code
   only).
 
-- [ ] Small things the last pictures showed — `bugfix/studio-small-things`
+- [x] Small things the last pictures showed — `bugfix/studio-small-things`
 
   **Goal.** Three small faults seen while the documentation's pictures were retaken.
 
@@ -4782,6 +4782,28 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
   **Verify.** A UI test of the path's text; a shot of the shop window with no transparent pixel;
   a save loaded with a level-up waiting, in a screenshot.
+
+  **Done 2026-11-30.** *Paths:* `editor_core::files::said_path` (the home folder as `~`, not on
+  Windows), `said_text` (every path inside a message) and `typed_path` (a field's `~` read back);
+  the shell's `said_path` falls back to it. Used by *Worked on lately* (and the example's hover),
+  *Kept in*, the Library tab and the Overview (already through `said_path`), the Publishing page's
+  folder, *Share…*'s folder and its *Written:* line, "Opened …", the status line and the toasts;
+  the fields that show `~` read it back. *Shots:* the game's `shot` sets every pixel's alpha (the
+  frame's blending left it below 255 under dimmed windows); photo mode already did. *Toasts:*
+  they were stacked among themselves, but the "Achievement unlocked" toasts and the shown timers
+  were drawn at the same top-middle place: a level-up that unlocks *Seasoned* right after a load
+  covered "Game loaded". Now one stack (`Game::toasts_top`): shown timers, then achievement
+  toasts, then the others; status `toasts=["text@y" …]`. *Verified:* UI test
+  `shell::ui_tests::the_home_screen_writes_the_home_folder_as_a_tilde`, unit test
+  `files::tests::paths_say_the_home_folder_as_a_tilde`; in the window: a project made under the
+  scratch home showed `~/rustpg2d/tilde_demo` under *Worked on lately* and `~/rustpg2d/my-game` in
+  *Kept in* (screenshot looked at), "Make it" with *Kept in* `~/rustpg2d/tilde-two` made the
+  project in the home folder; the shop window's `shot` has alpha 255 everywhere (PIL); the rogue's
+  save loaded, levelled to 5 with the level-up window answered: `toasts=["Achievement unlocked:
+  Seasoned@16", "Game loaded@88", "Level 4!  +7 HP@128", "Level 5!  +7 HP@168"]` and the
+  screenshot shows them one under the other; two shown timers put "Game saved" at 100, below
+  them. *Not verified:* paths on Windows and macOS; the editor's messages that never reach the
+  status line or toasts (the log panel, problems) still print full paths.
 
 - [ ] CI, faster and leaner — `feature/ci-faster`
 

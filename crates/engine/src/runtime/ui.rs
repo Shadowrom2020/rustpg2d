@@ -286,7 +286,16 @@ impl Ui {
         self.text_scale.max(1.0)
     }
 
-    pub fn draw_toasts(&self) {
+    /// `toasts=`: each toast and where its box's top is (`text@y`), placed as [`Self::draw_toasts`]
+    /// places them from `top`.
+    pub fn toasts_status(&self, top: f32) -> Vec<String> {
+        let s = self.scale();
+        self.toasts.iter().enumerate().map(|(i, (msg, _))| format!("{msg}@{:.0}", top.max(16.0) + i as f32 * 40.0 * s)).collect()
+    }
+
+    /// The toasts at the top middle, one under the other, the first at `top` (below what else
+    /// stands there: shown timers, "Achievement unlocked"), so none covers another.
+    pub fn draw_toasts(&self, top: f32) {
         let _font = super::text::role(Role::Hud);
         let sw = screen_width();
         let s = self.scale();
@@ -294,7 +303,7 @@ impl Ui {
         for (i, (msg, t)) in self.toasts.iter().enumerate() {
             let a = t.min(1.0);
             let w = measure_text(msg, None, font as u16, 1.0).width + 24.0;
-            let (y, h) = (16.0 + i as f32 * 40.0 * s, 34.0 * s);
+            let (y, h) = (top.max(16.0) + i as f32 * 40.0 * s, 34.0 * s);
             super::skin::toast_box(Rect::new((sw - w) / 2.0, y, w, h), a);
             draw_text(msg, (sw - w) / 2.0 + 12.0, y + h * 0.7, font, super::skin::toast_text(a));
         }

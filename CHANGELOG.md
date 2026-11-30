@@ -22,6 +22,15 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   patrols), timers and spawners get the same six seconds a round instead of the real time spent
   thinking. Durations counted in rounds stay rounds. Autoplay's `status` has `clock=` to the
   second.
+- **Paths with `~`:** the editor writes your home folder as `~` wherever it shows a path: the home
+  screen's *Worked on lately* and *Kept in*, the Library tab, the Overview, the Publishing page's
+  folder, a pack's *Share…* folder, the status line and the toasts; a field takes `~` when typed.
+  (Windows keeps full paths.)
+- **Opaque screenshots:** the game's scripted `shot` writes opaque pictures (a dimmed window, a
+  shop or crafting, came out partly see-through); photo mode's pictures were already.
+- **Toasts don't cover each other:** "Achievement unlocked", the shown timers and the other
+  messages ("Game loaded", "Level 5!") share one stack at the top middle instead of being drawn at
+  the same place. Autoplay's `status` has `toasts=`.
 
 ### Under the hood
 - The editor and the game are built on current versions of the libraries they use (the

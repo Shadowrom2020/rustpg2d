@@ -59,7 +59,8 @@ bats and a chest".
 - **Replies are bounded**: grids at most 80x50 tiles per call (ask for regions), listings paged by
   200 rows (`offset`), text cut at 48 k characters, images at most 1280 px and 6 per play-test.
 - Writes are refused while the editor waits for the person to answer its *Unsaved changes*
-  question, and nothing works without an open project (the welcome screen).
+  question, and the tools that read or change the project need one open (without one, the
+  editor's home screen, `create_project` makes one).
 - **A new project**: `create_project` makes one while no project is open (the editor's home
   screen, or `--headless` started without one) and opens it. Without the basics (`basics: false`)
   it has one map, `start`, with a spawn zone `start`: make it the first map with `rename` (kind

@@ -546,6 +546,18 @@ tabs by the engine itself, so what you see is what players see.
 - **An animation's sounds are played on its stage** as the playhead passes their marks (the
   script's `anim` adds `heard=`).
 - The Play tab's *Script errors (N)* switched on was red on blue: it is readable in both themes.
+- **Maps can be deleted:** *Delete…* in a map's menu in the Project browser (a right click; it has
+  *Rename…* too). A map other maps lead to, or that events, definitions, scripts or the title
+  screen name, asks first and lists each place; the start map stays. *Undo* brings the map back,
+  and a copy of its file is kept in the project's `editor/backup/`. The command
+  `map.delete_map NAME [force]` and the agent tool `delete_map` do the same.
+- **Agents make projects:** the agent tool `create_project` makes a new game (with the basics
+  from the asset library, or empty) while no project is open, and opens it; the window shows it
+  as if it had been opened there. `rustpg2d-editor --headless --mcp PORT` starts without a
+  project for that.
+- The Outliner's eye and lock sit at the right end of each row: a group's label follows its fold
+  arrow without a gap. Sounds have a picture in the Library tab (a waveform's bars). A label on
+  the map near the canvas's edge is shown whole instead of cut off.
 
 ### Gameplay
 - **E reaches who is beside you:** with nothing to use right in front, E (and the pad's interact

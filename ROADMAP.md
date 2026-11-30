@@ -4244,7 +4244,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `examples/common/mod.rs`; the dialog is the warden's placed entity's triggers, not the quest's
   offer, so Say and Choice are the event sheet's own actions. Left as findings: **no tool makes
   a project** (an agent needs the person, or the script word `project empty`, first) and **no
-  tool or command deletes a map**; the library's assets bring no translations (the starter
+  tool or command deletes a map** (both came on 2026-11-30: `create_project`, `map.delete_map` /
+  `delete_map`, below); the library's assets bring no translations (the starter
   library has none), so a translated game keeps warnings for them.
 
   **Still open in this part after the switch-over:** the merge itself (the draft pull request
@@ -4390,6 +4391,63 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     `exclude` in `Cargo.toml` any more, and 0.35 had 270 top-level script words (the design's
     126). AGENTS.md's CI table and *Checks before merging* and CLAUDE.md's *Verification* name the
     required job's clippy of the game for wasm32 and x86_64-pc-windows-gnu.
+
+  **Integration and five small things (2026-11-30).** The branches `agent/p12-snapshots` and
+  `agent/p12-agentbuild` merged; then:
+  - **Progress.** *The Outliner* puts each row's and each group's eye and lock at the row's right
+    end (clear of the floating scroll bar, which took the lock's clicks there): the label follows
+    the fold arrow without the gap the two hidden marks left. *The Library tab* draws a sound's
+    picture box as nine bars of a waveform made from its id (`thumbs::sound_bars`; the same for a
+    sound every time, no file read). *The map canvas* moves a zone's or a thing's name label that
+    would show only in part wholly inside the canvas (`mapview::inside`): "to_village >
+    village:house_door" read "e:house_door" at the left edge. *Maps are deleted*:
+    `Workspace::delete_map` / `map_usages`, the command `map.delete_map NAME [force]`, *Rename…*
+    and *Delete…* in a map's menu in the Project browser (defwin's window lists the places:
+    other maps' transitions, portals, edges and triggers, definitions, scripts, the start map,
+    the title screen's background), the agent tool `delete_map`. *Agents make projects*: the
+    tool `create_project {path, name, basics, map, creator, sex}`, `rustpg2d-editor --headless`
+    without a project, the window rebuilding itself around a project an agent made
+    (`McpState.made`, `Shell::adopt_workspace`); `mcp_build` makes its empty project that way.
+  - **Decided while building.** The whole-map command is `map.delete_map`, not `map.delete`:
+    that name deletes placed things already (agents' `erase_objects`, `remove_entity`, …), and a
+    word that deleted a whole map when it named one would be one typo from losing it. A deleted
+    map is a step of the definitions' history carrying the file (`Extra::Written`, as *Use
+    another…* does): *Undo* writes it back and lists the map again, *Redo* takes it again and
+    closes it (`swap_written` keeps `maps` and the open maps in step); a timeline step can't hold
+    a map's existence otherwise (a map's own steps live in its open document). A copy also goes
+    into `editor/backup/<time>/maps/` (as plugins and pack installs keep theirs), since the
+    history ends with the session; `every_command.rs` leaves `editor/backup/` out of its
+    snapshots for that reason. The start map is never deleted, not even with `force` (the game
+    couldn't begin); what names a deleted map is left pointing at nothing and the check lists
+    it, as a definition deleted anyway. `find_usages` of a map now also finds the definitions
+    naming it (a rename of a copy compared list by list) and the title screen. The agents'
+    `undo` takes back map steps only: their tool description says the editor's *Undo* brings a
+    deleted map back. `create_project` works only while no project is open (an agent never
+    takes the person's open project away); the path must be absolute, a `.r2dproject` file
+    unless folders are allowed (a path without the ending would have written beside it), and
+    is refused when it exists and isn't empty; the only other writes are the editor's working
+    copy of a project file and its recent list. The two parts of a step stay separate commits.
+  - **Verify.** Tests `mapview::ui_tests::a_label_is_kept_inside_the_canvas`,
+    `mapedit::map_tests::a_map_is_deleted_as_a_step_unless_it_starts_the_game_or_is_led_to`,
+    `defwin::ui_tests::deleting_a_map_says_what_leads_to_it`,
+    `mcp::exec_maps::tests::an_agent_deletes_a_map`,
+    `mcp::exec_maps::tests::an_agent_makes_a_project_when_none_is_open` (also with
+    `RUSTPG2D_FOLDER_PROJECTS=1`), the command and tool lists of `every_command.rs` and
+    `mcp/coverage.rs`; `screen_map.png` and `screen_library.png` blessed anew for the Outliner,
+    the label and the sound bars (looked at). In the window on a scratch copy of the example:
+    the Outliner hovered (marks at the right end), the house's labels at three views near the
+    canvas's edges, *World › Maps › house* right-clicked, *Delete…* listing four places (the
+    elder's and Tomas's events on the village, its portal `to_house`, the quest
+    `strange_lights`), *Delete anyway*, the toast with *Undo*, `edit.undo` bringing it back; the
+    window on its home screen with `agents start`, a Python client calling `create_project`
+    (a relative path refused; *Bramble Hollow* made with the basics, 24 x 18, the hero female,
+    the window showing its Overview), a second `create_project` refused, `create_map` cave,
+    `link_maps`, `delete_map` refused for the start map and for the led-to cave, then deleted
+    with `force` and the check listing the transition that leads nowhere; `mcp_build` against
+    `--headless` without a project, every check passed.
+    Not tested: the Windows and macOS file dialogs and paths for `create_project` (none open; a
+    Windows path's absoluteness is the standard library's), a deleted map's *Redo* in the
+    window (in the tests only), the sound bars in the light theme.
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test (done 2026-11-30: `mcp_build`, every check passed,

@@ -539,6 +539,7 @@ tabs by the engine itself, so what you see is what players see.
   the history).
 - **An animation's sounds are played on its stage** as the playhead passes their marks (the
   script's `anim` adds `heard=`).
+- The Play tab's *Script errors (N)* switched on was red on blue: it is readable in both themes.
 
 ### Gameplay
 - **E reaches who is beside you:** with nothing to use right in front, E (and the pad's interact

@@ -109,7 +109,7 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | Check | What it does | Runs for |
 |---|---|---|
 | *Branch policy* | `cargo xtask check-branch HEAD BASE` (seconds: xtask without the engine) | every PR (required) |
-| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, `cargo test` (workspace, `--locked`, unoptimized: fast to compile) | every PR (required) |
+| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, `cargo test` (workspace, `--locked`, unoptimized: fast to compile), and clippy of the game for the web (`--target wasm32-unknown-unknown -p rustpg2d-game`) and for Windows (`--target x86_64-pc-windows-gnu -p rustpg2d-game`, no linking) | every PR (required) |
 | *Runtime smoke* | `scripts/ci/smoke.sh`: the game and the editor on a copy of the example project under Xvfb (title, a map, the clock, an old save, quick save, a map change + autosave, a fight, the editor's agent server without a window with the MCP smoke client, the editor in a window opening a map) | every PR (advisory) |
 | *Version* | `cargo xtask check-version BRANCH` | release PRs (required) |
 | *Release builds* | `builds.yml`, all at the same time: macOS editor + game per architecture (two `macos-latest` jobs), Linux editor + game + the packaging tool (`xtask` with `dist`), the web game, Windows editor + game (MinGW-w64) | release PRs, manual runs |
@@ -142,6 +142,8 @@ CI runs them on every pull request; run them locally before pushing:
 ```sh
 cargo build --workspace                      # also rebuilds rustpg2d-game for editor play-tests
 cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo clippy --locked --target wasm32-unknown-unknown -p rustpg2d-game -- -D warnings  # the web game
+cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg2d-game -- -D warnings   # the game for Windows
 cargo test --workspace
 ```
 

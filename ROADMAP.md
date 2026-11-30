@@ -613,7 +613,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     query string, gamepads, downloads and fetching are Rust (`gfx::web`). On the web the sound
     device opens with the player's first key or click (browsers allow it only then); loops
     started before (the music) start with it.
-  - **The old editor** is out of the workspace (`exclude` in `Cargo.toml`) and stays in the tree
+  - **The old editor** is out of the workspace (`exclude` in `Cargo.toml`, gone with it at the switch-over: there is none now) and stays in the tree
     to read until its parts are rebuilt.
 
   **Engine.** This part is the engine: `crates/gfx`, every `use macroquad` (101 of the engine's
@@ -3936,7 +3936,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
 
   **Design.**
   - **The parity table:** every feature of the 0.35 editor (its menus, the 126 editor script
-    commands, the agent tools, the manual's editor chapters) with its place in the new editor or
+    commands (counted 2026-11-30: 0.35's `run_script_cmd` had 270 top-level script words), the agent tools, the manual's editor chapters) with its place in the new editor or
     *removed* and why. Made when part 3 starts, kept in this item, ticked as parts land. The
     branch merges when no row is open.
   - **The editor script** runs commands from the registry and can click: controls are found by
@@ -4159,8 +4159,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   - **CI and packages for `.r2dpack`:** `ci.yml` and `release.yml` upload
     `dist/rustpg2d-starter-library-*.r2dpack`; the release's check, `SHA256SUMS` and `gh release
     create` name it; the Packages action checks the file holds `pack.ron` and reads it with
-    `packs file …; packs wait`. Not run yet: the Release workflow and the Packages action with
-    these changes.
+    `packs file …; packs wait`. The Packages action with these changes passed in manual CI run
+    46315036122 on `ddfadbd` (every platform job); the Release workflow has not run yet.
   - **The test window keeps the keyboard:** a window a script drives reports itself focused and
     ignores the system's `WindowFocused(false)` (`studio/src/main.rs`), so the map view's Ctrl+C /
     Ctrl+V and a field being typed into work in scripted runs whatever window has the system's
@@ -4204,8 +4204,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
 
   **Still open (2026-11-29):** the test
   `findsetting::ui_tests::a_setting_is_found_from_any_page_and_its_field_marked` failed once in a
-  full parallel run and passed alone and in two more full runs (probably global state shared
-  between parallel tests: `config_dir_here`). (`smoke.sh` now sets the XDG folders as well as `HOME`.) Questions for the maintainer: whether the Build tool should refuse a house
+  full parallel run and passed alone and in two more full runs (mended in `07451b9`: the found
+  field's mark ran out while a slow machine drew the test's frames; not shared state). (`smoke.sh` now sets the XDG folders as well as `HOME`.) Questions for the maintainer: whether the Build tool should refuse a house
   standing over water (part 6: it doesn't), and whether a cone aimed diagonally should hit what a straight one
   does (the engine's `Area::tiles` gave a diagonal 15 ft cone 8 tiles in a ragged shape, a
   straight one 11: part 4). Both answered on 2026-11-30 (below).
@@ -4213,7 +4213,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   **Still open in this part after the switch-over:** the merge itself (the draft pull request
   #356 made ready, at the maintainer's word); the Release workflow has not run in CI yet (the
   first release pull request, now with the `.r2dpack`); the Windows and macOS builds have, in
-  three manual runs (before the `.r2dpack` change); and of the Design: snapshot pictures of the
+  manual runs, the last (46315036122 on `ddfadbd`) with the `.r2dpack` changes and every platform
+  job passing; and of the Design: snapshot pictures of the
   main screens (the map canvas has one since 2026-11-29; the others have none). (The agent
   server's tools for packs and sources came on 2026-11-28.)
 
@@ -4300,6 +4301,15 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     and `edit.undo` undid *Render a prop's pictures*; the slash animation played 1.5 s:
     `heard=[hit,swing,hit,swing,hit,swing]`. Not heard by anybody: the sounds themselves (runs
     with `RUSTPG2D_MUTE`).
+  - **Small faults:** the Play tab's *Script errors (N)* switched on drew its red count on the
+    selection's blue; switched on it takes the selected button's own text colour now (red only
+    while off), readable in both themes (in the window: a play-test, a failing console line,
+    the button on and off in the dark and the light theme, looked at). Stale notes here corrected: the Packages action ran with
+    the `.r2dpack` changes (manual run 46315036122 on `ddfadbd`, every platform job passed), the
+    `findsetting` test was mended in `07451b9` (a timer, not shared state), there is no
+    `exclude` in `Cargo.toml` any more, and 0.35 had 270 top-level script words (the design's
+    126). AGENTS.md's CI table and *Checks before merging* and CLAUDE.md's *Verification* name the
+    required job's clippy of the game for wasm32 and x86_64-pc-windows-gnu.
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

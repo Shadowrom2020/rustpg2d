@@ -353,7 +353,9 @@ impl PlayView {
             ui.toggle_value(&mut self.show_console, "Console").on_hover_text("The game's developer console under it: what scripts print, and lines to run (give potion 2, greet())");
             let errors = self.errors_seen;
             let label = if errors == 0 { "Script errors".to_string() } else { format!("Script errors ({errors})") };
-            let label = if errors == 0 { egui::RichText::new(label) } else { egui::RichText::new(label).color(ui.visuals().error_fg_color) };
+            // (Red while off; switched on, the selected button's own text colour: red on its
+            // blue was hard to read in either theme.)
+            let label = if errors == 0 || self.show_errors { egui::RichText::new(label) } else { egui::RichText::new(label).color(ui.visuals().error_fg_color) };
             ui.toggle_value(&mut self.show_errors, label).on_hover_text("What went wrong in the scripts while the game ran: a click on one goes to its line");
             ui.separator();
             if ui.button("Test setup…").on_hover_text("What a test-play starts with: the hero's level, class and bag, flags, variables, quests, the hour, the party").clicked() {

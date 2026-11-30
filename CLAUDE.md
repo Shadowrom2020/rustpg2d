@@ -698,6 +698,7 @@ cargo build --workspace            # ALWAYS after engine changes: the editor's p
                                    # scripted game runs use target/debug/rustpg2d-game
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo clippy --locked --target wasm32-unknown-unknown -p rustpg2d-game -- -D warnings  # the web game (CI's required job runs it)
+cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg2d-game -- -D warnings   # the game for Windows (so does CI's required job)
 cargo test --workspace
 cargo build --release --workspace  # keep release binaries current too (export, user runs)
 ```

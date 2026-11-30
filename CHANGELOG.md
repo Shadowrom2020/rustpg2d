@@ -110,7 +110,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   the hand by its top edge), and the new **Open book** (not sold anywhere) is the one to read: a
   *Reading* activity with it as its tool shows it in the hands, drawn with the figure, instead of
   the flat book that floated in front of the chest (a reader without such a tool keeps the flat
-  one). The figure kit's people have a new `read` clip for it.
+  one). The figure kit's people have a new `read` clip for it. On the ground and in its icon the open
+  book lies on its covers, pages up: an item held tilted is judged flat by its own shape.
 
 ### Under the hood
 - The editor and the game are built on current versions of the libraries they use (the

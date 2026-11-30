@@ -2240,6 +2240,15 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `scripts::tests::a_script_error_of_the_game_leads_to_its_file_and_line`; in the window
   `boom_test()` (a `throw` on line 3) run with *Run in the game…*: `scripterrors=1`, the panel
   opened by itself, `playerrors 1` went to `boom.rhai` line 3.
+  **+ New function** gets the scripts open in tabs with changes not saved from the shell
+  (`Shell::unsaved_scripts`, every tab's own state, shown or not) and refuses while `hooks.rhai`
+  is one of them, in a red toast (`toasts::refuse`) besides its line on the page; the script's
+  `hooks new` asks the same.
+  Tests: `gamesettings::tests::hooks_are_registered_ordered_switched_off_and_get_a_new_function`,
+  `gamepages::ui_tests::a_hook_gets_a_new_function_and_is_switched_off` (the toast), the
+  shell's `a_script_the_editor_writes_is_taken_by_its_tab_or_asked_about`; in the window
+  `hooks.rhai` typed into, the Scripts & plugins page in front: *+ New function* for *damage*
+  refused in a toast, `hooks=` unchanged.
   - **An animation is seen and played in its tab** (2026-11-28, STUDIO_PLAN.md task 6;
     `studio/src/animshop.rs`, 0.35's `anim_editor.rs` preview): a stage of 260 x 220 with a
     straw dummy and the animation at the playhead drawn as the game draws it at twice its size

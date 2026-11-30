@@ -271,12 +271,14 @@ impl Workspace {
 
     /// *+ New function*: writes a function for `hook` into `scripts/hooks.rhai` (what its map
     /// holds as comments, the map handed back where the hook takes a changed one) and registers
-    /// it. Says the function's name.
-    pub fn hook_new_function(&mut self, hook: &str) -> Result<String, String> {
+    /// it. Says the function's name. `unsaved`: the scripts open with changes not saved (the
+    /// window's script tabs, each with its own state): refused while hooks.rhai is one of them.
+    pub fn hook_new_function(&mut self, hook: &str, unsaved: &[std::path::PathBuf]) -> Result<String, String> {
         let Some((_, fields, doc)) = HOOKS.iter().find(|h| h.0 == hook) else { return Err(format!("\"{hook}\" isn't a hook the engine calls")) };
         let path = self.project.scripts_dir().join("hooks.rhai");
-        if self.db.script_file.as_ref() == Some(&path) && self.db.script_dirty {
-            return Err("hooks.rhai is open with changes that aren't saved: save it first".into());
+        let same = |p: &std::path::PathBuf| *p == path || p.canonicalize().ok().is_some_and(|c| path.canonicalize().ok() == Some(c));
+        if (self.db.script_file.as_ref() == Some(&path) && self.db.script_dirty) || unsaved.iter().any(same) {
+            return Err("hooks.rhai is open with changes that aren't saved: save it first (Ctrl+S), then add the function".into());
         }
         let mut name = format!("on_{hook}");
         let mut k = 2;
@@ -515,14 +517,19 @@ mod tests {
     #[test]
     fn hooks_are_registered_ordered_switched_off_and_get_a_new_function() {
         let (mut ws, dir) = ws("hooks");
-        let said = ws.hook_new_function("damage").unwrap();
+        let said = ws.hook_new_function("damage", &[]).unwrap();
         assert!(said.contains("on_damage"), "{said}");
         let text = std::fs::read_to_string(dir.join("scripts").join("hooks.rhai")).unwrap();
         assert!(text.contains("fn on_damage(m)") && text.contains("attacker, target") && text.contains("\n    m\n"), "{text}");
         assert!(ws.refs.functions.iter().any(|f| f == "on_damage"));
+        // hooks.rhai open in a tab with changes not saved (any tab, shown or not): refused, the file as it was.
+        let hooks_file = dir.join("scripts").join("hooks.rhai");
+        let other = dir.join("scripts").join("main.rhai");
+        assert!(ws.hook_new_function("damage", &[other.clone(), hooks_file]).unwrap_err().contains("save it first"));
+        assert_eq!(std::fs::read_to_string(dir.join("scripts").join("hooks.rhai")).unwrap(), text);
         // A second one for the same hook: a name of its own; a hook that only tells hands nothing back.
-        ws.hook_new_function("damage").unwrap();
-        ws.hook_new_function("new_game").unwrap();
+        ws.hook_new_function("damage", &[other]).unwrap();
+        ws.hook_new_function("new_game", &[]).unwrap();
         let text = std::fs::read_to_string(dir.join("scripts").join("hooks.rhai")).unwrap();
         assert!(text.contains("fn on_damage_2(m)") && text.contains("fn on_new_game(m) {\n    // Queue"), "{text}");
         assert!(rustpg2d_engine::script::ScriptHost::new().load_source(&text).is_ok(), "the stubs compile");

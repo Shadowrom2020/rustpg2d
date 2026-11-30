@@ -703,7 +703,8 @@ engine calls script functions at, each with what it is and what its map holds; t
 runs, each picked from the project's script functions, with its priority, on or off, earlier or
 later among equal priorities, and *Take out*; **+ Run a function** adds one, **+ New function**
 writes a function for that hook into `scripts/hooks.rhai` (what its map holds as comments) and runs
-it there ([Scripting › Script hooks](08-scripting.md#script-hooks)). The raw lists are under *Show
+it there (not while `hooks.rhai` is open in a tab with changes not saved: a toast says to save it
+first) ([Scripting › Script hooks](08-scripting.md#script-hooks)). The raw lists are under *Show
 all fields*.
 
 **Find a setting**: the search field at the top of every page (and *Settings › Find a setting*)

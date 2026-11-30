@@ -431,7 +431,8 @@ tabs by the engine itself, so what you see is what players see.
     faction is added, renamed, given another id (followed everywhere, one step) or removed (it says
     what still names it). *Scripts & plugins* lists every hook with what it is for and what it
     hands over, the script functions it runs with their priority, on or off and order, and *+ New
-    function* writes one for the hook into `scripts/hooks.rhai`.
+    function* writes one for the hook into `scripts/hooks.rhai` (not while a tab of that script
+    has changes not saved: a toast beside the button says so).
   - **Translations:** the *Languages* page lists the languages the game is offered in with how
     far each is translated, adds one (a click for the nine languages the game's own menus exist
     in), and opens a language's table: every text players read with its translation typed beside

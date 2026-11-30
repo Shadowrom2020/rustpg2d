@@ -607,6 +607,11 @@ impl Shell {
         self.restore_layout();
     }
 
+    /// The scripts open in tabs with changes not saved (shown or not).
+    pub fn unsaved_scripts(&self) -> Vec<std::path::PathBuf> {
+        self.scripts.values().filter(|t| t.dirty()).map(|t| t.path.clone()).collect()
+    }
+
     /// Whether anything waits to be saved: definitions, maps, scripts.
     pub fn unsaved(&self) -> bool {
         self.ws.is_dirty() || self.scripts.values().any(|t| t.dirty()) || self.pixels.values().any(|p| p.dirty()) || self.langs.dirty()
@@ -4856,7 +4861,9 @@ impl Viewer<'_> {
         // Scripts & plugins: the plugins, then the hooks with their functions.
         if page == "Scripts & plugins" {
             self.plugins.show(ui, self.ws, self.lists);
-            crate::gamepages::hooks(ui, self.ws);
+            // (A new hook function goes into hooks.rhai: not while a tab of it has changes of its own.)
+            let unsaved: Vec<std::path::PathBuf> = self.scripts.values().filter(|t| t.dirty()).map(|t| t.path.clone()).collect();
+            crate::gamepages::hooks(ui, self.ws, &unsaved);
         }
         // Game: where it starts, picked among the start map's spawn points.
         if page == "Game" {
@@ -5856,13 +5863,18 @@ mod ui_tests {
         // Its tab behind another: a hook's new function is written; the tab takes it unseen.
         h.state_mut().show_tab(Tab::Overview);
         h.run();
-        h.state_mut().ws.hook_new_function("heal").unwrap();
+        let unsaved = h.state().unsaved_scripts();
+        h.state_mut().ws.hook_new_function("heal", &unsaved).unwrap();
         h.run();
         assert!(h.state().scripts["hooks.rhai"].text.contains("fn on_heal(m)"));
         assert!(!h.state().scripts["hooks.rhai"].dirty());
         // With changes of its own: asked about, and a save doesn't write over the file meanwhile.
         h.state_mut().scripts.get_mut("hooks.rhai").unwrap().text.push_str("// mine\n");
-        h.state_mut().ws.hook_new_function("damage").unwrap();
+        // (*+ New function* refuses then: the tab's own state counts, shown or not.)
+        let unsaved = h.state().unsaved_scripts();
+        assert!(h.state_mut().ws.hook_new_function("damage", &unsaved).unwrap_err().contains("save it first"));
+        // (Another write of the editor, as a rename's, while it has changes.)
+        h.state_mut().ws.hook_new_function("damage", &[]).unwrap();
         h.run();
         assert_eq!(h.state_mut().watch_word(&[]), "changed:scripts/hooks.rhai");
         assert_eq!(h.state_mut().save_scripts(), 0);

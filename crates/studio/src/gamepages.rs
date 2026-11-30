@@ -244,8 +244,9 @@ pub fn factions(ui: &mut egui::Ui, ws: &mut Workspace) {
 
 /// *Hooks*: every moment the engine calls script functions at, with what it is and the map it
 /// hands over; the functions it runs (picked from the project's), their priority, on / off and
-/// order; *+ New function* writes one.
-pub fn hooks(ui: &mut egui::Ui, ws: &mut Workspace) {
+/// order; *+ New function* writes one (refused in a toast while hooks.rhai is in `unsaved`, the
+/// scripts open in tabs with changes not saved).
+pub fn hooks(ui: &mut egui::Ui, ws: &mut Workspace, unsaved: &[std::path::PathBuf]) {
     ui.strong("Hooks");
     ui.weak("Moments the game calls script functions at, to change what happens: a function gets a map (m) of what is about to happen and hands it back changed. Several on one hook run by priority (lower first), then in their order here.");
     let functions = ws.refs.functions.clone();
@@ -308,7 +309,12 @@ pub fn hooks(ui: &mut egui::Ui, ws: &mut Workspace) {
                     }
                 }
                 if ui.button("+ New function").on_hover_text(format!("Writes a function for {hook} into scripts/hooks.rhai, with what its map holds, and runs it here")).named(egui::Role::Button, format!("New function for {hook}")).clicked() {
-                    r = Some(ws.hook_new_function(hook));
+                    let made = ws.hook_new_function(hook, unsaved);
+                    // (Said where the button is: a line under the page could be scrolled away.)
+                    if let Err(e) = &made {
+                        crate::toasts::refuse(format!("No new function for {hook}: {e}"));
+                    }
+                    r = Some(made);
                 }
             });
         });
@@ -350,13 +356,13 @@ pub fn factions_word(ws: &mut Workspace, args: &[String]) -> String {
 
 /// `hooks [add HOOK FUNCTION|new HOOK|on|off K|priority K N|function K F|up|down K|remove K]`
 /// (K = the entry's number in the settings' list, from 0).
-pub fn hooks_word(ws: &mut Workspace, args: &[String]) -> String {
+pub fn hooks_word(ws: &mut Workspace, args: &[String], unsaved: &[std::path::PathBuf]) -> String {
     let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
     let k = arg(1).parse::<usize>().unwrap_or(usize::MAX);
     let r = match arg(0) {
         "" => Ok(String::new()),
         "add" => ws.hook_add(arg(1), arg(2)),
-        "new" => ws.hook_new_function(arg(1)),
+        "new" => ws.hook_new_function(arg(1), unsaved),
         "on" | "off" => ws.hook_set(k, None, None, Some(arg(0) == "on")).map(|()| String::new()),
         "priority" => ws.hook_set(k, None, Some(arg(2).parse().unwrap_or(0)), None).map(|()| String::new()),
         "function" => ws.hook_set(k, Some(arg(2)), None, None).map(|()| String::new()),
@@ -430,10 +436,21 @@ mod ui_tests {
     #[test]
     fn a_hook_gets_a_new_function_and_is_switched_off() {
         let (ws, dir) = project("hooks");
-        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 900.0)).build_ui_state(|ui, ws: &mut Workspace| hooks(ui, ws), ws);
+        // (hooks.rhai open in a script tab with changes not saved, until it is "saved".)
+        let unsaved = std::rc::Rc::new(std::cell::RefCell::new(vec![dir.join("scripts").join("hooks.rhai")]));
+        let open = unsaved.clone();
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 900.0)).build_ui_state(move |ui, ws: &mut Workspace| hooks(ui, ws, &open.borrow()), ws);
         h.run();
         h.get_by_label("heal").click();
         h.run_steps(2);
+        let mut toasts = crate::toasts::Toasts::around(h.state());
+        h.get_by_label("New function for heal").click();
+        h.run_steps(2);
+        assert_eq!(h.state().hooks_status(), "hooks=[]", "refused");
+        toasts.frame(h.state());
+        let said = toasts.status(h.state()).join(" | ");
+        assert!(said.contains("No new function for heal: hooks.rhai is open with changes that aren't saved") && said.contains("(refused)"), "a toast says it: {said}");
+        unsaved.borrow_mut().clear();
         h.get_by_label("New function for heal").click();
         h.run_steps(2);
         assert_eq!(h.state().hooks_status(), "hooks=[heal:on_heal:0:on]");

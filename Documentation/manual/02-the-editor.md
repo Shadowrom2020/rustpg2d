@@ -435,9 +435,11 @@ The editor watches the project's files (in a project file's working copy). When 
 changes them (another program, an AI agent, a `git pull` in a folder project), it reads them again
 by itself if you have no unsaved changes there, also on a map that is open; otherwise a bar at the
 top asks: *Take the files' version* or *Keep mine*. A script open in a tab does the same, in view
-or not, also when the editor itself writes it (a hook's *+ New function*): unchanged, it takes the
+or not, also when the editor itself writes it (a rename, a plugin): unchanged, it takes the
 new text; with changes typed in it, its tab asks *Take the file's* or *Keep mine*, and saving it
-waits for the answer, so nothing is written over.
+waits for the answer, so nothing is written over. A hook's *+ New function* doesn't write into
+`hooks.rhai` while a tab of it has changes not saved (shown or not): a toast beside the button
+says to save it first.
 
 ### Files the editor can only read in part
 

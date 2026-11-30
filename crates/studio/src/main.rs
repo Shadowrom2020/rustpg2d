@@ -369,7 +369,10 @@ impl Studio {
             "lang" => println!("[lang] {}", self.shell.lang_word(&cmd[1..])),
             "plugins" => println!("[plugins] {}", self.shell.plugins_word(&cmd[1..])),
             "factions" => println!("[factions] {}", gamepages::factions_word(&mut self.shell.ws, &cmd[1..])),
-            "hooks" => println!("[hooks] {}", gamepages::hooks_word(&mut self.shell.ws, &cmd[1..])),
+            "hooks" => {
+                let unsaved = self.shell.unsaved_scripts();
+                println!("[hooks] {}", gamepages::hooks_word(&mut self.shell.ws, &cmd[1..], &unsaved));
+            }
             "start" => println!("[start] {}", gamepages::start_word(&mut self.shell.ws, &cmd[1..])),
             "cleanup" => println!("[cleanup] {}", self.shell.cleanup_word(&cmd[1..])),
             // What another program changed in the project's files: `watch` prints `clean` or

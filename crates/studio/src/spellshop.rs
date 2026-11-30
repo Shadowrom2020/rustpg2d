@@ -231,8 +231,8 @@ mod tests {
         let bolt = spell(SpellRange::Caster, Shape::Line, 100);
         let hit = tiles(&bolt, (1, 1));
         assert!(hit.contains(&(5, 5)) && hit.contains(&(14, 14)) && !hit.contains(&(5, 0)), "{hit:?}");
-        // (No gaps between its diagonal tiles: both tiles beside each corner it passes.)
-        assert!(hit.contains(&(5, 4)) && hit.contains(&(4, 5)) && !hit.contains(&(15, 15)), "{hit:?}");
+        // (One tile wide and as many tiles as straight ahead: the diagonal's own tiles.)
+        assert!(!hit.contains(&(5, 4)) && !hit.contains(&(4, 5)) && hit.contains(&(20, 20)) && hit.len() == 20, "{hit:?}");
     }
 
     #[test]

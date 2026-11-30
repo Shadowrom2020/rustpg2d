@@ -4307,12 +4307,11 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     (`straight_cone_count`), more only where tiles tie, so it stays symmetrical; the coverage is
     exact (the shape clipped to each tile, `covered_part`). Straight ahead nothing changed (a
     test compares it with the old rule); along a diagonal a 15 ft cone covers 12 tiles (was 8),
-    30 ft 30, 60 ft 98 (96 straight). A line is the tiles its middle passes through, and both
-    tiles beside each corner it passes exactly (`line_tiles`): solid and symmetrical, but more
-    tiles along a diagonal (15 ft: 6 instead of 3; 100 ft: 42 instead of 20). **Decided:** a line
-    hits both tiles at a corner rather than one side's staircase (which would be lopsided) or
-    the diagonal tiles alone (gaps a creature stands in unhurt); its length stays the cones'
-    (tiles entered within its length and half a tile of the caster's middle). Tests
+    30 ft 30, 60 ft 98 (96 straight). A line (`line_tiles`) is one tile wide and
+    as many tiles in every direction, each touching the one before at a side or a corner (15 ft:
+    3 straight ahead and 3 along a diagonal). **Decided by the maintainer (2026-11-30):** a
+    one-tile-wide line with the straight count, rather than both tiles at every corner (which
+    doubled a diagonal line's tiles). Tests
     `skills::tests::cones_are_solid_and_as_large_in_every_direction` (15, 30, 60 ft in all eight
     directions and five aims in between: no gaps, never the caster's tile, symmetrical, never
     narrowing by more than a tile, within two tiles of the straight count) and

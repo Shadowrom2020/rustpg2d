@@ -285,44 +285,21 @@ fn covered_part(polygon: &[(f64, f64)], x: f64, y: f64) -> f64 {
     twice.abs() / 2.0
 }
 
-/// A line of `n` tiles from the caster's tile (0, 0) toward (dx, dy): the tiles its middle
-/// passes through, entered before n + 1/2 tiles from the caster's middle. Where it passes
-/// exactly through a corner (a diagonal line at every tile) both tiles beside the corner are
-/// in it, so a turned line has no gaps and stays symmetrical; it then covers more tiles than
-/// straight ahead (a 15 ft line along a diagonal: 6 instead of 3).
+/// A line of `n` tiles from the caster's tile (0, 0) toward (dx, dy): one tile wide and `n`
+/// tiles in every direction (the maintainer's choice, 2026-11-30: a 15 ft line is 3 tiles
+/// straight ahead and 3 along a diagonal, each touching the one before at a side or a corner).
 fn line_tiles(n: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
-    let len = ((dx * dx + dy * dy) as f64).sqrt();
-    let (ux, uy) = (dx as f64 / len, dy as f64 / len);
-    let l = n as f64 + 0.5;
-    let (sx, sy) = (dx.signum(), dy.signum());
-    // (Where the middle line crosses the next column / row border, and how far apart they are.)
-    let step = |u: f64| if u.abs() < 1e-12 { f64::INFINITY } else { 1.0 / u.abs() };
-    let (step_x, step_y) = (step(ux), step(uy));
-    let (mut next_x, mut next_y) = (step_x / 2.0, step_y / 2.0);
-    let (mut x, mut y) = (0, 0);
-    let mut out = Vec::new();
-    loop {
-        let t = next_x.min(next_y);
-        if t >= l - 1e-9 {
-            break;
-        }
-        if (next_x - next_y).abs() < 1e-9 {
-            out.push((x + sx, y));
-            out.push((x, y + sy));
-            x += sx;
-            y += sy;
-            next_x += step_x;
-            next_y += step_y;
-        } else if next_x < next_y {
-            x += sx;
-            next_x += step_x;
-        } else {
-            y += sy;
-            next_y += step_y;
-        }
-        out.push((x, y));
-    }
-    out
+    // One tile wide and as many tiles as straight ahead (a diagonal step is a tile, as the grid
+    // counts distance): a tile a step along the longer side of the aim, the other side following
+    // it (a half rounds away from the caster's row, so mirrored aims give mirrored lines).
+    let (ax, ay) = (dx.abs(), dy.abs());
+    let long = ax.max(ay) as f64;
+    (1..=n)
+        .map(|i| {
+            let along = |d: i32| (i as f64 * d as f64 / long).abs().round() as i32 * d.signum();
+            (along(dx), along(dy))
+        })
+        .collect()
 }
 
 /// What a spell does: its parts act in order on each target. New variants are appended.
@@ -709,16 +686,21 @@ mod tests {
             assert_eq!(line.tiles((0, 0), (1, 0)), (1..=n).map(|x| (x, 0)).collect::<Vec<_>>());
             for aim in EIGHT.into_iter().chain([(2, 1), (3, 1), (-1, 3), (4, -3)]) {
                 let hit = line.tiles((0, 0), aim);
-                assert!(solid(&hit) && !hit.contains(&(0, 0)), "{feet} ft toward {aim:?}: {hit:?}");
-                // As long in feet: every tile begins within its length (and half a tile) of the
-                // caster's middle; its middle at most half a tile's diagonal further.
-                assert!(hit.iter().all(|&(x, y)| ((x * x + y * y) as f32).sqrt() <= n as f32 + 0.5 + 0.71), "{feet} ft toward {aim:?} too long: {hit:?}");
+                // One tile wide, as many tiles as straight ahead, each touching the one before
+                // (the first the caster's tile), never the caster's own.
+                assert_eq!(hit.len(), n as usize, "{feet} ft toward {aim:?}: {hit:?}");
+                let mut before = (0, 0);
+                for &(x, y) in &hit {
+                    assert!((x - before.0).abs().max((y - before.1).abs()) == 1, "{feet} ft toward {aim:?} has a gap: {hit:?}");
+                    before = (x, y);
+                }
+                // Mirrored aims give mirrored lines.
+                let mirrored: Vec<_> = line.tiles((0, 0), (-aim.0, aim.1)).into_iter().map(|(x, y)| (-x, y)).collect();
+                assert_eq!(hit, mirrored, "{feet} ft toward {aim:?}");
             }
         }
-        // Along a diagonal: the diagonal tiles and both beside each corner it passes.
-        let mut d = Area { shape: Shape::Line, feet: 15 }.tiles((0, 0), (1, 1));
-        d.sort();
-        assert_eq!(d, vec![(0, 1), (1, 0), (1, 1), (1, 2), (2, 1), (2, 2)]);
+        // Along a diagonal: the diagonal's tiles alone.
+        assert_eq!(Area { shape: Shape::Line, feet: 15 }.tiles((0, 0), (1, 1)), vec![(1, 1), (2, 2), (3, 3)]);
     }
 
     #[test]

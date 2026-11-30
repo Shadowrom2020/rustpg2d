@@ -590,10 +590,9 @@ tabs by the engine itself, so what you see is what players see.
 - **Cones and lines turned toward a diagonal have no gaps:** a cone covers as many tiles in every
   direction, a solid wedge the same on both sides of the aim (a 15 ft cone: 11 tiles straight
   ahead, 12 along a diagonal, where it had 8 in a ragged shape; 30 ft: 30 both ways; 60 ft: 96
-  and 98). Straight ahead it covers the same tiles as before. A line covers every tile its middle
-  passes through, and where it passes a corner (along a diagonal, at every tile) both tiles beside
-  it, so nobody stands between two of its tiles unhurt (a 15 ft line: 3 tiles straight ahead, 6
-  along a diagonal; 100 ft: 20 and 42). Fights, monsters' breath and the editor's preview of a
+  and 98). Straight ahead it covers the same tiles as before. A line is one tile wide and
+  as many tiles in every direction (a 15 ft line: 3 tiles straight ahead and 3 along a diagonal,
+  each touching the one before). Fights, monsters' breath and the editor's preview of a
   spell's area use the same tiles.
 - **System requirements:** the game draws with wgpu, so a computer needs DirectX 12 or Vulkan on
   Windows, Vulkan on Linux and Metal on macOS (Windows 10 and 11 have DirectX 12), and a web game

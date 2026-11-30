@@ -836,6 +836,13 @@ impl Models {
         Some(Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y))
     }
 
+    /// Whether still model `id` is in the air: its lowest point off the ground (a torch on a wall,
+    /// wares on a counter's top), so it casts no ground shadow. False for figures and for models
+    /// not loaded.
+    pub fn in_the_air(&self, id: &str) -> bool {
+        self.loaded.get(id).is_some_and(|l| l.ground.is_none() && l.model.clips.is_empty() && l.model.joints.len() <= 1)
+    }
+
     pub fn frame_size(&self, id: &str) -> Option<(f32, f32)> {
         self.loaded.get(id).map(|l| (l.frame.0 as f32 / PX, l.frame.1 as f32 / PX))
     }

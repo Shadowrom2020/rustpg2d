@@ -586,7 +586,9 @@ impl LibraryPage {
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Picture of {}", label_of(a))));
         if let (true, Some(rs)) = (ui.is_rect_visible(rect), rs) {
             ui.painter().rect_filled(rect, 3.0, ui.visuals().faint_bg_color);
-            if let Some(t) = self.pictures(ws).and_then(|p| p.of(ws, rs, a.kind, &a.id)) {
+            if a.kind == RefKind::Sound {
+                crate::thumbs::sound_bars(ui.painter(), rect.shrink(5.0), &a.id, ui.visuals().weak_text_color());
+            } else if let Some(t) = self.pictures(ws).and_then(|p| p.of(ws, rs, a.kind, &a.id)) {
                 t.paint(ui, rect.shrink(2.0));
             }
         }

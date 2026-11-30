@@ -82,8 +82,8 @@ starter library file is `starter/starter-library.r2dpack` beside it (0.35's
 
 The **Library tab** (*Asset library* under *Game* in the Project browser) shows what the library
 holds with a **picture** of each (an item's icon, a prop's picture, a character standing, a ground
-material, a structure; only what is on screen is drawn), by kind with how many of each (*All*,
-*Characters*, *Items*…), searched (names, ids and tags), with the pack each came from; what the
+material, a structure, a sound as a waveform's bars drawn from its name; only what is on screen is
+drawn), by kind with how many of each (*All*, *Characters*, *Items*…), searched (names, ids and tags), with the pack each came from; what the
 project has already is marked (a click opens the project's one). Three **filters** narrow it:
 **Pack** (a pack installed, or *Your own*: what you sent from a project), **Licence** (as the packs
 say) and **Tag** (the packs' tags and your own); *Any* shows everything again.

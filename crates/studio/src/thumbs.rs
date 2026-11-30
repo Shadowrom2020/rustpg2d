@@ -294,6 +294,27 @@ pub fn boxed(ui: &mut egui::Ui, side: f32, thumb: impl FnOnce() -> Option<Thumb>
     response
 }
 
+/// A sound's stand-in for a picture: a waveform's bars drawn into `rect`, their heights made
+/// from its id (each sound its own, the same every time; no picture is read).
+pub fn sound_bars(painter: &egui::Painter, rect: egui::Rect, id: &str, color: egui::Color32) {
+    // (FNV-1a over the id, then a step of a small generator per bar.)
+    let mut h = id.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3));
+    let bars = 9;
+    let step = rect.width() / bars as f32;
+    let width = (step * 0.55).max(1.0);
+    for k in 0..bars {
+        h ^= h << 13;
+        h ^= h >> 7;
+        h ^= h << 17;
+        // (Louder in the middle, as a short sound mostly is.)
+        let middle = 1.0 - ((k as f32 + 0.5) / bars as f32 - 0.5).abs() * 1.2;
+        let loud = (0.25 + 0.75 * (h % 1000) as f32 / 1000.0) * middle.max(0.2);
+        let x = rect.left() + step * (k as f32 + 0.5);
+        let half = (rect.height() * 0.5 * loud).max(1.0);
+        painter.rect_filled(egui::Rect::from_center_size(egui::pos2(x, rect.center().y), egui::vec2(width, 2.0 * half)), width * 0.5, color);
+    }
+}
+
 /// Whether definitions of `kind` have pictures ([`Thumbs::of`]).
 pub fn has_pictures(kind: RefKind) -> bool {
     matches!(kind, RefKind::Item | RefKind::Spell | RefKind::Achievement | RefKind::Prop | RefKind::Sheet | RefKind::Character | RefKind::Model | RefKind::Race | RefKind::Material | RefKind::Structure)

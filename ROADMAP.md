@@ -488,6 +488,76 @@ worth it is struck with the reason. No item changes a file format.
   Tilda's door giving the door at every place the door is drawn; the other doors with something
   in front of them (the tavern, the chapel) tried the same way.
 
+- [ ] Two weapons: a light weapon in the left hand — `feature/dual-wielding`
+
+  **Goal.** The SRD's two-weapon fighting is in the rules (`TurnAct`'s off-hand attack asks
+  `Game::both_light`), but nobody can get there: the left hand (`EquipSlot::Offhand`) takes only
+  what is made for it, a shield or a light, and a weapon's slot is `Weapon` (the user, 2026-11-30).
+  A character can hold a weapon in each hand, and the bonus attack follows from it.
+
+  **Design.**
+  - **Equipping:** a one-handed melee weapon can go into the left hand: dragged onto the slot in
+    the character window, and from the item's menu as *Hold in the left hand*. Not a two-handed
+    one, and not while the right hand holds a two-handed one (the rule that already empties the
+    other hand). A shield and a second weapon exclude each other, as they share the slot. The
+    same for companions (their window) and for characters by definition (`CharacterDef`'s
+    equipment), so an enemy can fight with two daggers.
+  - **The rules as the SRD has them:** the bonus-action attack only when both weapons are light
+    (as today), no ability modifier on its damage unless negative, a thrown light weapon may be
+    thrown instead; drawing or stowing both. The fighting style *Two-Weapon Fighting* adds the
+    modifier (check whether the class data's `FeatureEffect` already says so and whether it is
+    read). The left hand's weapon gives no Armor Class, and a magic weapon's bonus counts for the
+    hand it is in.
+  - **Seen:** the left hand's weapon is drawn on the left hand bone (`hands.rs` already puts the
+    off-hand item there), sheathed with the other out of fights; the off-hand attack plays an
+    attack animation of its own side if the model has one, else the usual one. The fight's action
+    bar says why the bonus attack is greyed out (*Both weapons must be light*, as today).
+  - **The AI:** a character holding two light weapons uses the bonus attack (`turns/ai.rs`).
+  - **Content:** a pair for the example to try it with (two daggers or shortswords on a rogue-like
+    companion or a bandit), and the manual's fighting chapter.
+
+  **Engine.** Asked for by the user as a gap in the rules (2026-11-30): equipping a weapon into
+  `EquipSlot::Offhand` (`runtime/equipment.rs`, `inventory_ui.rs`, `companion_ui.rs`), the
+  off-hand attack's damage and style, the AI's use of it. No format change: the slot exists.
+
+  **Verify.** Autoplay: two daggers equipped (`slotdrag`), `status`'s `held=` showing both hands,
+  a fight with `turn attack` then the bonus attack, the roll log's damage without the modifier
+  and with the fighting style; a longsword refused for the left hand with its reason; a
+  two-handed weapon emptying the left hand; a shield replacing the second weapon; a 0.36.1 save
+  with a shield loading as before; pictures of the figure with both weapons.
+
+- [ ] The cut-away: only the walls that really hide the hero — `bugfix/wall-cut-away`
+
+  **Goal.** Too many walls are lowered when the hero stands behind one (the user, 2026-11-30).
+  Today `render::iso::hides` cuts every block that is not wholly north or west of the hero and
+  within six tiles on the screen: half a room's walls drop when one stretch covers the figure.
+  Only what is in front of the hero, as the camera sees it, goes down.
+
+  **Design.**
+  - **Measure by what is drawn:** a block is cut when its drawn box (the prism over its
+    footprint, `iso::prism_cover`, which the see-through props already use) covers the hero's
+    figure, with a margin of about a tile around the figure so the hero and the tile they walk
+    to next stay in view. No fixed radius.
+  - **A run, not teeth:** a wall is a row of blocks: a cut that takes single blocks out of a row
+    looks broken, so neighbours of a cut block in the same straight run go down with it for a
+    tile or two, the cut ending in a step. Try both (the bare rule, and with the run) in pictures
+    and keep the one that reads better; say which.
+  - **Steady:** no flicker while walking along a wall: a block that was cut stays cut until the
+    hero is clearly out from behind it (a little hysteresis, or the margin larger for going back
+    up).
+  - **What stands on a wall** (0.36.1's rule: windows, shelves, torches) follows its own block as
+    it does now, and so do the windows of *Windows as something put on a wall*.
+  - **Also where it matters besides the hero:** in a fight the one whose turn it is; a click
+    target behind a wall stays reachable as today.
+
+  **Engine.** `render/iso.rs` (`hides`), `Game::block_cut`; small. The status's `walls=` keeps
+  counting drawn / cut blocks, which is the measure.
+
+  **Verify.** The example's interiors (the house, the tavern, the bakery, Tilda's shop) with the
+  hero at the same places before and after: pictures side by side and `walls=` counts, fewer cut
+  each time and the hero never covered; a walk along a south wall filmed in steps without
+  flicker; a fight behind a wall; the test `on_top.rs` still passing.
+
 ## 0.37.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on

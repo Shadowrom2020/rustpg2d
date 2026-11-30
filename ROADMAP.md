@@ -413,10 +413,14 @@ worth it is struck with the reason. No item changes a file format.
     Four looks (*Window*, *Leaded window*, *Stained-glass window*, *Shuttered window*) built by
     `scripts/art/props/windows.py`, scenery, no states. Facing south: hitbox 32 × 12 (not 8: the
     Build tool's `is_wall` would take a 3D prop 32 × ≤ 8 on the 32 grid for a wall piece), snap 32,
-    the model's back 6 px south of the hitbox's middle = on the face. Facing east: a second prop
-    *(on a west wall)*, hitbox 8 × 32, snap 8 like the *north to south* pieces, put on the piece's
-    own cell. **R** can't serve: scenery snaps to the grid by its feet, which a quarter turn
-    doesn't move, so one prop can't reach both faces. Placing an *object* (an entity) puts its
+    the model's back 6 px south of the hitbox's middle = on the face; its feet a point on the
+    wall's foot line, after the wall's box (nobody's feet come within 10 px of a wall, so a point
+    is enough for those in front). Facing east: a second prop *(on a west wall)*, snap 8, put on
+    the 8 px cell just east of the wall; its hitbox 4 × 40 lies wholly east of the wall pieces and
+    is ordered as a box (a point there was drawn over a hero standing in front of the window's
+    north half: points go by depth); so it stands on nothing (its middle isn't in the piece), which
+    only matters when a west wall is cut down. **R** can't serve: scenery snaps to the grid by its
+    feet, which a quarter turn doesn't move, so one prop can't reach both faces. Placing an *object* (an entity) puts its
     feet 1 px north of the tile's edge (`grid::snap_feet`, `FEET_INSET`): it is then ordered before
     the wall and hidden behind it, which is one more reason windows stay scenery for now.
   - **The example:** all 29 window pieces of 14 interiors (also the mill, smithy, stone house,
@@ -435,7 +439,8 @@ worth it is struck with the reason. No item changes a file format.
      something), a thing whose model reaches below the top of the block it stands on (a window,
      a sign on a wall) isn't drawn while the block is cut to its stub, instead of being lowered
      by the block's height (wares on a counter's top stay lowered). Its lowest point is the
-     model's bounds (`Models`), so no field.
+     model's bounds (`Models`), so no field. The west-wall windows stand on nothing (see above):
+     `supports` would also take a raised thing whose footprint touches a block's east face.
   2. *Prop states by the hour:* `PropState.hours: Option<[f32; 2]>` (serde default, skipped when
      empty): a prop, placed or scenery, shows the state whose hours hold the clock; the
      decorations' lights of such props are taken each frame instead of once at load

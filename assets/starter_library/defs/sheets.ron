@@ -2874,8 +2874,8 @@
     (
         id: "window_plain_side_picture",
         image: "sprites/prop_pictures/window_plain_side.png",
-        frame_w: 56,
-        frame_h: 73,
+        frame_w: 60,
+        frame_h: 75,
         scale: 2,
     ),
     (
@@ -2888,8 +2888,8 @@
     (
         id: "window_leaded_side_picture",
         image: "sprites/prop_pictures/window_leaded_side.png",
-        frame_w: 52,
-        frame_h: 77,
+        frame_w: 56,
+        frame_h: 80,
         scale: 2,
     ),
     (
@@ -2902,8 +2902,8 @@
     (
         id: "window_stained_glass_side_picture",
         image: "sprites/prop_pictures/window_stained_glass_side.png",
-        frame_w: 54,
-        frame_h: 78,
+        frame_w: 60,
+        frame_h: 81,
         scale: 2,
     ),
     (
@@ -2916,8 +2916,8 @@
     (
         id: "window_shuttered_side_picture",
         image: "sprites/prop_pictures/window_shuttered_side.png",
-        frame_w: 60,
-        frame_h: 71,
+        frame_w: 68,
+        frame_h: 73,
         scale: 2,
     ),
 ]

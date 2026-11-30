@@ -14,9 +14,14 @@ piece under its hitbox's middle (`Game::supports`).
   window's back lies at z = +12 voxels: on the south face of the wall piece whose tile it is put on
   (a thin wall's, a whole tile's), where its feet are. (Not 8 px deep: the Build tool takes a 3D
   prop 32 px wide, at most 8 deep and on the 32 px grid for a wall piece, `build::is_wall`.)
-- **Facing east** (`window_<look>_side_3d.glb`, 8 x 32 px, snaps to 8 px like the thin walls'
-  *north to south* pieces): the same window turned to look east, its back at x = +8 voxels: on
-  the east face of a west wall's piece, put on the same 8 px cell as that piece.
+- **Facing east** (`window_<look>_side_3d.glb`, a prop 4 x 40 px that snaps to 8 px like the thin
+  walls' *north to south* pieces): the same window turned to look east. It is put on the 8 px cell
+  just east of the wall (the floor tile's first 8 px), so its hitbox lies wholly east of the wall
+  piece and is long enough (40 px) to be ordered as a box: drawn after the wall, before whoever
+  stands east of it, wherever along the wall. Its origin is 4 px east of the wall's face and 20 px
+  north of its feet: the window's back lies at x = -8 voxels (the face), its middle 8 voxels south
+  of the origin (16 px north of the feet: the middle of a piece when the feet are on a tile's
+  bottom edge).
 
 Each look comes in three moments of the day: `day` (clear glass with the sky in it), `dusk`
 (glass gone deep blue with the last light) and `night` (dark glass); the window props use the day
@@ -36,8 +41,9 @@ from kitlib import StaticMesh, Vox, X, Y, Z  # noqa: E402
 import numpy as np  # noqa: E402
 
 # Where the window lies (voxels): its back on the wall's face (south: half the hitbox's 12 px depth
-# from its middle; east: half the 8 px width), its sill this high above the floor.
-FACE_SOUTH, FACE_EAST = 12, 8
+# south of its middle; east: 4 px west of the middle of a hitbox put just east of the wall), the
+# east-facing window's middle this far south of its origin, its sill this high above the floor.
+FACE_SOUTH, FACE_EAST, EAST_SHIFT = 12, -8, 8
 SILL_Y = 28
 
 WOOD, WOOD_LIGHT, WOOD_DARK = "#5e4228", "#7a5636", "#3e2a1c"
@@ -91,7 +97,7 @@ class Face:
             for d in range(depth):
                 if side:
                     # Seen from the east the window's left is its south end (z grows to the south).
-                    v.set(FACE_EAST + d, self.sill + w, -across - 1, color)
+                    v.set(FACE_EAST + d, self.sill + w, EAST_SHIFT - across - 1, color)
                 else:
                     v.set(across, self.sill + w, FACE_SOUTH + d, color)
         return v

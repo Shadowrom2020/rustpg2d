@@ -186,9 +186,10 @@ round them. Place one as scenery on the **wall piece's own tile** with one click
 wall's foot like the piece (point at the lower part of the wall, where its foot is; the ghost shows
 where it goes) and lies on the wall's south face, its sill 14 px above the floor (the stained
 glass 8 px). For a **west wall** take its *(on a west wall)* form: it snaps to 8 px like the *thin,
-north to south* pieces; put it on the same cell as the piece (at the tile's right edge) and it lies
-on the piece's east face. **R** does not make one form into the other (it turns the window off
-the wall). Both forms work on whole-tile wall blocks too. A window stands on the wall piece under
+north to south* pieces; click the floor right beside the wall (the first 8 px of the floor tile
+east of it) and it lies on the wall's east face, its middle 16 px north of where it was put (on
+a tile's bottom edge: the middle of that tile's piece). **R** does not make one form into the
+other (it turns the window off the wall). Both forms work on whole-tile wall blocks too. A window stands on the wall piece under
 it: drawn right after it, behind whoever walks in front of it. Windows don't block, give no light
 and look the same by day and night (for now). On a wall that is **cut down** in front of the hero
 (an inner wall between the hero and the viewer) a window does not yet go down with it: keep them

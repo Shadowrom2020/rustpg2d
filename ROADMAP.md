@@ -3929,7 +3929,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `--allow-undefined`; not run in a browser. Not tested: the Windows message box (no Windows
   build made), the Build tool clicked by hand in the editor's window.
 
-- [ ] Part 12: Tests, documentation, switch-over — `feature/studio`
+- [x] Part 12: Tests, documentation, switch-over — `feature/studio`
 
   **Goal.** The new editor replaces the old one completely, and the rules for working on it are
   true again.
@@ -4326,6 +4326,16 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     pictures may differ more there; their CI jobs have no adapter that may draw and skip);
     `RUSTPG2D_FOLDER_PROJECTS=1` in the test's environment changes the home screen's *Kept in*.
 
+  **The switch-over (2026-11-30).** Every design bullet of this part is built: no row of the
+  parity table is open, the editor script clicks by label, eleven main screens are compared with
+  kept pictures, the agent server has 0.35's catalogue and more (and a game built through it from
+  an empty project is part of the smoke run), CI and the packages ship the new editor, the
+  manual's chapters and every picture show the program as it is. The maintainer tested the editor
+  by hand ("it looks okay") and asked for the merge and for 0.36.0 as an alpha: the pull request
+  #356 is merged into `master`, then `release/0.36.0-alpha.1` is cut. CLAUDE.md's and AGENTS.md's
+  paragraphs about the long-lived branch became history. What the testing by hand turned up
+  beyond this is *0.36.1 — Finishing touches*.
+
   **The last round (2026-11-30).** The maintainer answered the open questions and approved the
   engine changes named here (2026-11-30, "fix the cones"):
   - **Cones and lines have no gaps in any direction** (engine, `skills.rs`): a cone is the tiles
@@ -4693,6 +4703,24 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
   **Verify.** A unit test of the rule over the example's props; autoplay with the pointer over a
   chest and over a plain table (a status field for what is marked) and screenshots of both.
+
+- [ ] Small things the last pictures showed — `bugfix/studio-small-things`
+
+  **Goal.** Three small faults seen while the documentation's pictures were retaken.
+
+  **Design.**
+  - **Paths:** the Library tab and the home screen's *Worked on lately* print full folder paths,
+    while *Kept in* writes `~`: the home folder is written as `~` everywhere the editor shows a
+    path.
+  - **The game's `shot`** keeps the frame's transparency: pictures of dimmed windows (a shop,
+    crafting) come out partly see-through. A screenshot (autoplay's and photo mode's) is opaque.
+  - **Toasts over each other:** "Game Loaded" and a level-up's toast drawn at the same place at
+    the same time: toasts queue or stack.
+
+  **Engine.** Small (`gfx` read-back or the shot's writer; the runtime's toasts).
+
+  **Verify.** A UI test of the path's text; a shot of the shop window with no transparent pixel;
+  a save loaded with a level-up waiting, in a screenshot.
 
 - [ ] The library, easier to find and to take from — `feature/library-take-many`
 

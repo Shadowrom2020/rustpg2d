@@ -28,10 +28,10 @@ release/0.2.0                           o-------o
 Note: this repository's main branch is called `master` (not `main`). Until 0.18.2 it used
 git-flow with a `develop` branch, hotfix branches and back-merge pull requests; those are gone.
 
-**One agreed exception (2026-11-26):** `feature/studio`, the rewrite of the editor and of the
-engine's platform layer (ROADMAP.md, *0.36.0 — The Studio*), lives until that work is complete and
-merges into `master` once. A draft pull request into `master` is open from its first push, so CI
-runs on every push. `master` takes only bugfixes meanwhile, and each is merged into the branch.
+One long-lived branch was agreed once: `feature/studio` (2026-11-26 to 2026-11-30), the rewrite of
+the editor and of the engine's platform layer (ROADMAP.md, *0.36.0 — The Studio*), with a draft pull
+request open from its first push so CI ran on every push. It merged into `master` once; branches
+are short-lived again.
 
 ### Rules
 

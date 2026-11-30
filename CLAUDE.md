@@ -92,11 +92,9 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   (`gfx::material`). The game is drawn into a picture (`gfx::Screen`); `gfx::with_screen` draws
   it into any view with its own input, `gfx::init_headless` / `gfx::window::run_headless` draw
   without a window (tests, `model_sheet`).
-- **Until `feature/studio` merges** (ROADMAP.md, *0.36.0 — The Studio*, the long-lived branch
-  AGENTS.md allows): what is left of it is in each part's notes there (the task list
-  `STUDIO_PLAN.md` was finished and removed on 2026-11-29; its recipes are in the *Coding guide*
-  below). Work the roadmap's parts in order on this branch, push to it (the draft pull request #356 runs CI), and keep each part's
-  *Progress*, *Decided while building* and *Verify* notes in ROADMAP.md true.
+- **How the editor came to be** is in ROADMAP.md, *0.36.0 — The Studio* (twelve parts with what
+  was decided and verified while building; merged on 2026-11-30 from the long-lived branch
+  `feature/studio`, pull request #356). Its recipes are in the *Coding guide* below.
 - **Checks that draw:** `cargo test` runs `crates/engine/tests/headless.rs` (the example's house
   off screen against `tests/golden/house.png`; `RUSTPG2D_BLESS=1` rewrites the picture, look at
   it first), the map view's picture of the house against `crates/studio/tests/golden/map_house.png`

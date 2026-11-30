@@ -5166,8 +5166,8 @@ worth it is struck with the reason. No item changes a file format.
   context is thread-local (`gfx`), Rhai is used single-threaded, and the web game has no threads
   at all: what is moved off the main thread must also work spread over frames.
 - **Big single files and objects.** `Game` has about 150 fields and `runtime/mod.rs` 4,900 lines;
-  `WorldState` about 80 fields; the editor's `shell.rs` 6,900 lines, `mapview.rs` 4,200. The editor
-  has about 190 script words and CLAUDE.md is 130 KB, most of it one paragraph.
+  `WorldState` about 80 fields; the editor's `shell.rs` 6,900 lines, `mapview.rs` 4,200. CLAUDE.md is
+  130 KB, most of it one paragraph of the editor's script words.
 - **Tools that trip:** see *Weak spots* below (three agents hit two of them on one day).
 
 - [ ] Measured first: a profile of loading and of a frame — `feature/perf-baseline`
@@ -5298,7 +5298,7 @@ worth it is struck with the reason. No item changes a file format.
     8: check what exists and what creators still build by hand).
   - **What to do next:** the Overview's checklist, empty pages' next step, and Problems' *Fix*
     buttons looked at again against the ten tasks; every refusal says what to do instead.
-  - **Less to choose from:** menus and pages counted (the Map menu's about 48 entries, 22
+  - **Less to choose from:** menus and pages counted (the Map menu's about 48 entries, the
     settings pages' fields, *Show all fields*): what a new creator never needs moves behind
     *More* or advanced, by the tasks' evidence, not by taste.
   - **For those who build with agents:** `mcp_build` (a whole game by tools alone) repeated with

@@ -4464,6 +4464,49 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A test that fails when two items of different base kinds share an icon; the
   inventory, a shop and the action bar in screenshots; the Library tab's pictures.
 
+- [ ] The example's interiors — `bugfix/example-interiors`
+
+  **Goal.** The tavern and Tilda's shop look right: counters that are counters, a fireplace on
+  its wall.
+
+  **Design.**
+  - **The tavern's counter:** its texture fades to black: the counter's model and texture mended
+    (or rebuilt by the kit) so it is lit like the furniture around it.
+  - **Tilda's shop** still uses tables as its counter: replaced with the shop counter; talking
+    and trading across it keeps working (E reaches across a counter).
+  - **The tavern's fireplace** stands away from the wall: placed flush to the back wall, its
+    light and its use spot moved with it.
+  - **Content route:** maps and props changed through the editor in repository mode; existing
+    entities keep their uids; changed assets sent to the starter library, the starter history
+    written.
+
+  **Engine.** None.
+
+  **Verify.** Game screenshots of both rooms, by day and by night; buying from Tilda and the
+  tavern's keeper across their counters in autoplay; the content tests.
+
+- [ ] A fight's rounds on the clock — `bugfix/fight-clock`
+
+  **Goal.** The world's time follows the SRD in a fight: a round is six seconds.
+
+  **Design.**
+  - **In a fight** the world's clock stands still: however long the players think about a turn,
+    no time of the day passes.
+  - **At the end of every round** the clock goes on by six seconds of the world's time.
+  - **At the end of the fight** the clock runs again as before.
+  - **What hangs on the clock** follows it: the hour and the light, schedules of characters not
+    in the fight, timers, regrowing props and crops, conditions and effects counted in the
+    world's time outside fights. Durations counted in rounds stay rounds.
+  - **Saves:** nothing new is saved (a fight isn't saved).
+
+  **Engine.** Small: where the clock is advanced (`runtime/`, the lights' clock) asks whether a
+  fight runs; the round's end in `runtime/turns/` adds the six seconds. The status line's clock
+  shows it.
+
+  **Verify.** A unit test (three rounds = eighteen seconds, whatever the frames took); autoplay:
+  `status` before a fight, after waiting inside a turn, after two rounds and after the fight; a
+  timer and a scheduled character seen standing still while a fight runs elsewhere on the map.
+
 - [ ] The library, easier to find and to take from — `feature/library-take-many`
 
   **Goal.** A creator finds the library at once and takes many things in one go: "all spells of

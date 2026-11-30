@@ -665,8 +665,7 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   - a *Season is* condition and `season()` (the example's calendar plugin already names seasons
     and weekdays under the clock, as text only);
   - the full design block is in git history (ROADMAP.md, 0.20.0).
-- **The example's tavern** (content, found while 0.36.1 was finished): the drinks and supper wares
-  (`wares_drinks`, `wares_supper`) are built and in the example's and the library's definitions,
-  but not laid out on the tavern's counter (row 4, x 1 to 6, Greta at 3,3); and its two floors
-  don't line up (the stairs up stand at the ground floor's north wall, 14,2-14,3, the stairwell
-  down on `tavern_upper` at 14,11 near its south side).
+- **The example's tavern** (content, found while 0.36.1 was finished): its two floors don't line
+  up (the stairs up stand at the ground floor's north wall, 14,2-14,3, the stairwell down on
+  `tavern_upper` at 14,11 near its south side): moving the stairwell means moving its portal and
+  spawn.

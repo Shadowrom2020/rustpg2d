@@ -89,7 +89,7 @@ line=$(game "seed 5; wait 2; waitturn 30; turn fast; turn end; waitturn 30; turn
 # (Two attack rolls: the rat's on its turn, then the player's.)
 expect "a turn-based fight" "$line" "rolls=attack:" ",attack:"
 
-# The new editor without a window (ROADMAP.md, 0.36.0): its agent server on the scratch project,
+# The editor without a window (rustpg2d-editor --headless): its agent server on the scratch project,
 # driven by the smoke client (lists the tools, edits the project, writes art, captures a
 # structure, sends assets to the scratch library, play-tests; needs the game next to it).
 if [ -x "$BIN/rustpg2d-editor" ] && [ -x "$BIN/examples/mcp_smoke" ]; then

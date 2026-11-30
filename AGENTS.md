@@ -29,7 +29,8 @@ Note: this repository's main branch is called `master` (not `main`). Until 0.18.
 git-flow with a `develop` branch, hotfix branches and back-merge pull requests; those are gone.
 
 One long-lived branch was agreed once: `feature/studio` (2026-11-26 to 2026-11-30), the rewrite of
-the editor and of the engine's platform layer (ROADMAP.md, *0.36.0 — The Studio*), with a draft pull
+the editor and of the engine's platform layer (*The Studio*, released as 0.36.0-alpha.1; see
+`Documentation/architecture.md`), with a draft pull
 request open from its first push so CI ran on every push. It merged into `master` once; branches
 are short-lived again.
 

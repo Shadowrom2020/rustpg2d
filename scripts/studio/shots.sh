@@ -1,5 +1,5 @@
 #!/bin/sh
-# The renderer comparison set (ROADMAP 0.36.0, part 1): the same autoplay runs, one picture each,
+# The renderer comparison set (Documentation/architecture.md, §7): the same autoplay runs, one picture each,
 # with every frame taking a sixtieth of a second (RUSTPG2D_FIXED_STEP) so two runners draw the
 # same frames.
 # usage: shots.sh GAME_BINARY OUT_DIR [REPO]

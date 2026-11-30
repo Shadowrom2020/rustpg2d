@@ -2079,4 +2079,18 @@
         frame_h: 81,
         scale: 2,
     ),
+    (
+        id: "wares_drinks_picture",
+        image: "sprites/prop_pictures/wares_drinks.png",
+        frame_w: 52,
+        frame_h: 58,
+        scale: 2,
+    ),
+    (
+        id: "wares_supper_picture",
+        image: "sprites/prop_pictures/wares_supper.png",
+        frame_w: 60,
+        frame_h: 53,
+        scale: 2,
+    ),
 ]

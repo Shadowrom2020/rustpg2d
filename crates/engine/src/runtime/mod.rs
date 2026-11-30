@@ -608,7 +608,7 @@ pub struct Game {
     cover: std::cell::RefCell<std::collections::HashMap<(u8, usize), f32>>,
     cover_alpha: std::cell::Cell<f32>,
     /// What stands on something and follows it this frame (`status on_top=`): `PROP@X,Y>UNDER:stub`
-    /// while drawn on a block's stub, `:ALPHA` while as see-through as the prop under it.
+    /// while drawn on a block's stub, `:ALPHA` while as see-through as the prop under it; `|` between them.
     on_top: std::cell::RefCell<Vec<String>>,
     /// Placed entities of other maps read from disk for companions (`placed_instance`), once
     /// per game: map files don't change while it runs.
@@ -4188,7 +4188,7 @@ impl Game {
     /// `cover=`: how many props are see-through now.
     fn cover_status(&self) -> String {
         let on = self.on_top.borrow();
-        format!("cover={} on_top={}", self.cover.borrow().len(), if on.is_empty() { "-".to_string() } else { on.join(",") })
+        format!("cover={} on_top={}", self.cover.borrow().len(), if on.is_empty() { "-".to_string() } else { on.join("|") })
     }
 
     fn draw_entity(&self, i: usize, t: f32) {

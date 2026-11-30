@@ -93,8 +93,12 @@ for props that turn: a 3D model, `PropDef.model`;
 drawn by `Assets::draw_prop`, which game and editor share, a model standing on its hitbox's middle; placed
 props turn by their `facing`, and `PropDef::hitbox_facing` / `DecorLook::rect_at` turn their hitboxes;
 props with `PropDef.block` are drawn as boxes in window pixels by `iso::draw_block`, ordered by their
-whole footprint and cut to `iso::STUB` when `iso::hides` says they stand in front of the hero); the
-runtime indexes them by chunk (`DecorIndex`), draws the
+whole footprint and cut to `iso::STUB` when `iso::hides` says they stand in front of the hero). A
+prop that isn't solid whose 3D model is in the air (`Models::in_the_air`: wares lying on a counter's
+top) *stands on* the block or the grounded 3D prop whose footprint holds the middle of its hitbox
+(`Game::supports`, worked out per frame from where things are, no field): it is drawn that much lower
+while the block is cut down (onto the stub) and takes the see-through cover of the prop under it
+(status `on_top=`); the runtime indexes them by chunk (`DecorIndex`), draws the
 Sorted ones in the depth-sorted list with characters, and marks the solid ones once per map in the
 occupancy grid's base (`Occupancy::keep_as_base`, `OCC_DECOR` for the collision's broad phase;
 tiles painted *walkable* are taken out again). The file (`map/io.rs`) is `MAGIC` + version + lz4 of

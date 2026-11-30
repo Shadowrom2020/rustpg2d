@@ -5355,6 +5355,32 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   and `game-items` taken again (the stalls in them). The tavern's counter is left for later (row 4,
   x 1 to 6, Greta at 3,3).
 
+  **Wares follow their counter (2026-11-30, `bugfix/wares-follow-their-counter`).** The
+  maintainer approved the engine addition for the two flaws found above, and drinks for the
+  tavern. *Engine:* no field, nothing in the formats: what stands on what is worked out every
+  frame from where things are (`Game::supports`). A prop that isn't solid, not a block and not
+  flat, whose 3D model is in the air (`Models::in_the_air`: a still model without a ground
+  footprint, the rule that already decides its missing ground shadow), stands on the block or the
+  grounded 3D prop whose footprint holds the middle of its own hitbox (where its model stands).
+  While that block is cut down in front of the hero (`Game::block_cut`, factored out of
+  `draw_block`) it is drawn `block - STUB` world pixels lower (its upright camera moved by that
+  height times `iso::HEIGHT`), on the stub; it is drawn with the lower of its own and its support's
+  see-through alpha, so it fades with a stall. *Decided:* lowered rather than hidden (both tried
+  and looked at in the bakery: hidden leaves a bare stub and the wares pop away; lowered keeps
+  them on the counter, as if it were lower); the middle of the hitbox, not the feet, picks the
+  support (a counter ware's feet lie on the edge between two counter tiles, its middle on one;
+  a stall ware's middle lies inside the stall's 24 px deep row). A torch on a wall stands in front
+  of the wall, not on it, and isn't touched (the mine's six torches: `on_top=-` from eight places,
+  walls cut in five). Status `on_top=PROP@X,Y>UNDER:stub|ALPHA,…` (`|` between). *Tavern:* the kit's
+  `wares_drinks` (two mugs of ale, a tankard, a pitcher, a bottle) and `wares_supper` (a board with
+  bread and cheese, a bowl of pumpkin stew, a grilled trout: Greta sells ale, bread, cheese, stew,
+  grilled trout, pie), built, applied, pictures rendered, German names, in the starter library.
+  *Verified:* GPU test `crates/engine/tests/on_top.rs` (the bakery from behind and in front, the
+  bread stall from behind and in front; it fails on the code before: no follower); game pictures
+  of the bakery (hero at 1,3), the apothecary (1,3) and the tavern (5,3, a scratch copy) from behind
+  their counters, the wares on the stubs; the bread and fish stalls with the hero behind them
+  (`on_top=…:0.35`, the wares faded with the stall).
+
 ## 0.36.2 — Solid ground
 
 Before new creators are led in (*Learning*): the project looked over once for what can be easier,

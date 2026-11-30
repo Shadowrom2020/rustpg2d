@@ -67,7 +67,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   and lower half were nearly black, so the counters of the tavern, the bakery and the apothecary
   no longer fade to black. Tilda's shop has a counter of these instead of a row of small tables
   (talking and trading across it work as before), and the tavern's hearth stands against the back
-  wall, beside the window, with its light and its cooking where it is.
+  wall, beside the window, with its light and its cooking where it is. The starter library's
+  *Kitchen Hearth* faces the room: its picture showed the fire on the narrow side of its hitbox
+  (sideways along the wall); it is mirrored, so the fire opening is on the long front, the
+  picture sits on its hitbox (*Picture moved by*) and its light lies at the fire instead of behind
+  the wall.
 - **The elder's book:** the elder of the example carries a real book: the starter library's
   *Book* has a 3D model from the figure kit (a closed leather book with gilt bands, hanging from
   the hand by its top edge), and the elder holds one in his left hand, standing in the square,

@@ -332,18 +332,33 @@ worth it is struck with the reason. No item changes a file format.
     only *Maintenance* under *Unreleased* fails `the_changelog_is_cut_into_releases_and_the_news_counted`:
     a release with nothing for creators is allowed. The figure kit's full build takes 20 to 30
     minutes for any change: built per file by what changed (hashes per output in the manifest).
+    *Done (`bugfix/weak-spots`):* `starter_history` reads `git log HEAD --tags=v*` (the file
+    unchanged on the branch); the starter's `project.ron` brought up to date once, as content
+    (test `the_starter_folder_saved_again_is_the_same`: project.ron and every defs file); *What's
+    new* leaves out a release with only *Engine* / *Maintenance* notes; the kit's build smooths
+    only what changed (`smoothed_from` per output; `--full`; `--check` unchanged): a gear change
+    rebuilt in 74 s instead of 72 minutes (a loaded machine), the outputs those of a full build.
   - **"The game never panics on bad data":** about 90 `unwrap` / `expect` / `panic!` in
     `runtime` and `render` outside tests: each read; those that bad data, a missing file or a
     script can reach become a logged error. A fuzz-like test: the example with random
     definitions' fields emptied, ids broken and files missing must start, enter each map and
-    play ten seconds.
+    play ten seconds. *Done:* 43 outside tests (58 in tests): 2 reachable by a save (a stack of
+    none put on, `equipment.rs`: now logged), 10 only by a mistake in the code (the companion
+    window's, the options' row, a patrol's walk, the model shaders'), 31 can't fail; `tests/bad_data.rs`
+    (two seeded rounds, 40 run once: no panic found beyond those two).
   - **Scripts:** a script may run 2,000,000 operations per call: a slow hook each frame is a
     slow game with no hint why. Time per function in `RUSTPG2D_PERF` and in the Play tab's
     Console; a warning in *Script errors* when one call takes more than a few milliseconds.
+    *Done:* `script.rs` times calls per function with `RUSTPG2D_PERF` and in dev games; over
+    4 ms once per function in *Script errors*; `[perf] scripts …` lines (not yet a Console
+    command of its own).
   - **Save games:** `WorldState` is one RON document with about 80 fields, each new one needing
     its serde default by hand; a test that every field of a 0.35 save and of a save from each
     release since loads exists for 0.35 only: a save of every release kept as a fixture, and a
-    round trip (save, load, save: equal) on the example after ten minutes of autoplay.
+    round trip (save, load, save: equal) on the example after ten minutes of autoplay. *Done:*
+    saves of 0.36.0 and 0.36.1 made by their own games (`saves_of_the_releases_since_0_35_load`);
+    `tests/save_round_trip.rs` after two minutes of play (it found a save during the load's fade
+    writing no map: §8 *Known gaps*).
   - **Memory:** every model, and the pictures of every sheet, stay loaded for the game's life;
     the atlas has a size limit (`model_atlas_mb`), the rest has none: measured on the stress
     project, with *Loading*'s on-demand as the cure and a way to let go of a left map's assets.
@@ -353,10 +368,14 @@ worth it is struck with the reason. No item changes a file format.
     which two branches can add a line without meeting (a table or a registration per module).
   - **Tests that depend on the machine:** the golden pictures' tolerances, clock-timed UI tests
     (one flaked on CI in 0.36.0), tests that install the whole starter library: listed, timed,
-    and the timed ones made independent of the clock.
+    and the timed ones made independent of the clock. *Done:* listed and timed (912 tests);
+    the map history's merging of quick edits takes a moment handed in, the drops handed between
+    windows don't expire in tests; the slow ones (a game made per case in `on_top.rs`, the
+    starter pack built whole) are named in the report, not yet made cheaper.
   - **Dependencies:** wgpu, winit and egui move together by hand; what happens when egui moves
     to a wgpu the engine's shaders don't pass is written down as a procedure (a branch that
-    tries the next egui each release of it, as *Library updates* did for glam).
+    tries the next egui each release of it, as *Library updates* did for glam). *Done:* the
+    steps in `Documentation/architecture.md` §1.
   - **Platforms nobody runs daily:** Windows and macOS are checked at releases only, the web by
     one headless run: the smoke run on a release's Windows and macOS packages in CI (they start,
     a map draws, `status` prints) instead of by hand.

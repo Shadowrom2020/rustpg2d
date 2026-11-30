@@ -82,6 +82,34 @@ minors (which break too) come as one pull request expected to need porting (glam
 the projections into `glam::camera`; `camera::tests::matrices_stay_the_same` pins the matrices as
 0.30 made them, bit for bit but for a perspective camera nothing draws with).
 
+**When egui moves to another wgpu** (Dependabot's `egui` group pull request, or by hand): wgpu,
+winit and glow follow egui-wgpu, and a new wgpu brings a new naga, whose WGSL validation may refuse
+a shader the engine has (`gfx::material`, the engine's `render/` materials: refused when the
+pipeline is made, so at the first frame that draws with it, not when compiling). The steps:
+
+1. A branch `feature/egui-X.Y` from `master` (or Dependabot's branch): egui, eframe, egui-wgpu,
+   egui_dock, egui_kittest at X.Y; wgpu, winit and glow at the versions `cargo tree -i wgpu`
+   (`-i winit`, `-i glow`) shows egui-wgpu X.Y uses, so `Cargo.lock` holds one of each.
+2. `cargo build --workspace`, then port what changed in `crates/gfx` (device, surface, pipeline
+   and texture descriptors) and in the studio's `egui_wgpu` calls (textures handed to egui:
+   `play.rs`, `mapview.rs`, `thumbs.rs`, the workshops; `snapshots.rs`' renderer).
+3. The shaders: `RUSTPG2D_GPU_TESTS=1 cargo test --workspace` on a graphics card and on lavapipe
+   (CLAUDE.md, *Checks that draw*): every material is made by the engine's headless test, the map
+   view's and the editor's kept pictures; a refused shader fails them with naga's message. Fix the
+   WGSL (usually a stricter rule: a type, an attribute, a uniform's layout), not the validation.
+   The kept pictures must still pass within their tolerances; never bless them to get a port
+   through.
+4. The other targets: clippy for `wasm32-unknown-unknown` (wgpu's `webgl`) and
+   `x86_64-pc-windows-gnu`, a web export opened headless (CLAUDE.md, *Web game*), and *Actions ›
+   CI › Run workflow* on the branch for the macOS and Windows jobs.
+5. **When a shader can't be made to pass** (a feature the new naga refuses that the engine needs,
+   or a wgpu bug): don't merge. Close the pull request, add an `ignore` for that egui version to
+   `.github/dependabot.yml` (the `egui` group's crates, `versions: ["X.Y.*"]`) with a comment
+   saying why, keep the branch, and try again with each later egui release (as glam 0.30 to 0.34
+   waited on the cameras' port), the `ignore` removed then. Write the state in §8 *Known gaps*
+   while it lasts.
+6. Merged: the versions in this section's stack list, the CHANGELOG's *Maintenance*.
+
 ## 2. Data model
 
 **Project** = a folder: `project.ron` (`ProjectConfig`: name, player, inventory size, magic, the
@@ -1492,6 +1520,11 @@ on 2026-11-30):
   full paths, not `~`.
 - Library assets bring no translations (the starter library has no `lang/`), so a translated game
   keeps warnings for them.
+- A save made while the screen fades after loading a save (F9, then F5 at once, before the save's
+  map is entered) writes no map (`current_map: ""`, `sync_world` takes the name of the map being
+  left, cleared by `load_game`): that save can't be loaded. Found by `tests/save_round_trip.rs`
+  (0.36.2), which saves after the fade; refusing to save until the map is entered is a change
+  players see, so it waits for a decision.
 - The Library tab's asset detail turns characters, models and races; other kinds' models stand
   still.
 

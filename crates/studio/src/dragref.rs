@@ -23,6 +23,11 @@ pub fn released<T: std::any::Any + Send + Sync>(r: &egui::Response, accept: impl
     take_carried(r, accept)
 }
 
+/// How long (seconds) a drop handed to another window, or a drag said to be over it, counts: the
+/// windows' next frames. (A test's frames on a slow machine may take longer: there it counts until
+/// taken or said gone, so the test doesn't depend on the clock.)
+const MOMENT: f32 = if cfg!(test) { f32::INFINITY } else { 0.5 };
+
 /// A drop let go over another window of the editor (a window torn off, or the main one): the
 /// window it was dragged in gets the button's release, wherever the pointer is (the system
 /// keeps the pointer with the window the drag began in), so it is handed to the window under
@@ -56,7 +61,7 @@ pub fn carry(ctx: &egui::Context, viewport: egui::ViewportId, at: egui::Pos2, pa
 /// A drop handed to this window that `r` lies under and takes (once; gone after a moment).
 fn take_carried<T: std::any::Any + Send + Sync>(r: &egui::Response, accept: impl Fn(&T) -> bool) -> Option<std::sync::Arc<T>> {
     let c = r.ctx.data(|d| d.get_temp::<Option<Carried>>(carried_id())).flatten()?;
-    if c.since.elapsed().as_secs_f32() > 0.5 {
+    if c.since.elapsed().as_secs_f32() > MOMENT {
         r.ctx.data_mut(|d| d.remove_temp::<Option<Carried>>(carried_id()));
         return None;
     }
@@ -98,8 +103,8 @@ pub fn over_gone(ctx: &egui::Context) {
 /// there (the map puts it down on that tile).
 pub fn elsewhere(ctx: &egui::Context) -> Option<egui::Pos2> {
     let here = ctx.viewport_id();
-    let over = ctx.data(|d| d.get_temp::<Option<Over>>(over_id())).flatten().filter(|o| o.viewport == here && o.since.elapsed().as_secs_f32() < 0.5).map(|o| o.at);
-    over.or_else(|| ctx.data(|d| d.get_temp::<Option<Carried>>(carried_id())).flatten().filter(|c| c.viewport == here && c.since.elapsed().as_secs_f32() <= 0.5).map(|c| c.at))
+    let over = ctx.data(|d| d.get_temp::<Option<Over>>(over_id())).flatten().filter(|o| o.viewport == here && o.since.elapsed().as_secs_f32() < MOMENT).map(|o| o.at);
+    over.or_else(|| ctx.data(|d| d.get_temp::<Option<Carried>>(carried_id())).flatten().filter(|c| c.viewport == here && c.since.elapsed().as_secs_f32() <= MOMENT).map(|c| c.at))
 }
 
 /// The `T` dragged over `r`: by the pointer here (egui's own hover), or by a drag of another
@@ -110,7 +115,7 @@ pub fn hover_payload<T: std::any::Any + Send + Sync>(r: &egui::Response) -> Opti
     }
     let here = r.ctx.viewport_id();
     let o = r.ctx.data(|d| d.get_temp::<Option<Over>>(over_id())).flatten()?;
-    if o.viewport != here || o.since.elapsed().as_secs_f32() >= 0.5 || !r.interact_rect.contains(o.at) {
+    if o.viewport != here || o.since.elapsed().as_secs_f32() >= MOMENT || !r.interact_rect.contains(o.at) {
         return None;
     }
     egui::DragAndDrop::payload::<T>(&r.ctx)

@@ -4701,8 +4701,10 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   this machine's GPU): icons 60 fps, 16.7 / 20.6 ms, draw 1.2 ms; models 59 fps, 16.9 / 36.1 ms,
   draw 1.7 ms, `models=601/17/8p` (50 small poses more in the atlas); the content tests, the
   starter history, the gate. The manual's new picture `game-items` (`manual-shots/game/items.txt`).
-  *Not verified:* the web build in a browser (only its clippy), Windows and macOS, by the
-  release build's frame times.
+  The web build (on `feature/item-icons`, the same drawing): the example with ten items placed on
+  a plain map, exported (`export_web`) and played in headless Brave on SwiftShader: the items
+  lying in 3D, `models=76/1/8p`. *Not verified:* Windows and macOS, the release build's frame
+  times.
 
 - [x] An icon for every item — `feature/item-icons`
 
@@ -4754,8 +4756,8 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   rations, a scroll, a vial, a quill; Tilda's shop and the creator's store (every weapon its own
   icon now); the action bar's *Use* list (it shows names, no icons); the Library tab's item list;
   the manual's pictures `game-character`, `game-shop`, `game-shop-coins`, `game-creator-store`
-  taken again. *Not verified:* the web build, Windows and macOS; icons of items a creator adds
-  (they render one with *Render its icon*).
+  taken again. *Not verified:* Windows and macOS; icons of items a creator adds (they render one
+  with *Render its icon*).
 
 - [x] The example's interiors — `bugfix/example-interiors`
 

@@ -89,6 +89,20 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - Dependabot: the crates the platform layer is built on (glam, fontdue, quad-rand, image, kira)
   come in a pull request of their own when a version breaks them, wasm-bindgen's crates together;
   the routine updates stay in one.
+- **CI, faster and leaner:** a pull request's required check *Build, lint, test* takes about 7
+  minutes instead of about 10, and *Runtime smoke* is done 2 minutes after it instead of taking 11
+  to 13 minutes of its own: a pull request costs about 9 runner minutes instead of about 22.
+  - The tests run on the repository's dev profile (the dependencies optimized, from the cache)
+    without debug info: about a minute instead of six (the editor's tests, the drawing tests).
+  - *Runtime smoke* runs on the binaries the test job built (uploaded as an artifact) and
+    compiles nothing; it compiled the editor twice, as the examples' dev-dependencies changed the
+    features of a second build.
+  - A merge into `master` fills `master`'s cache when it has none for its `Cargo.lock` (nothing
+    else is done for it, as before): new branches, Dependabot's updates and release branches start
+    warm instead of compiling every dependency (16 to 21 minutes a job).
+  - A pull request that changes only documents no check reads (`ROADMAP.md`, `AGENTS.md`,
+    `CLAUDE.md`, the root `README.md`, `Documentation/architecture.md`, the issue and pull request
+    templates) reports the checks as passed without running them (`scripts/ci/needed.sh`).
 
 ## 0.36.0-alpha.1 — 2026-11-30
 

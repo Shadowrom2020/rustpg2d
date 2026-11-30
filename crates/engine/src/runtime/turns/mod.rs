@@ -211,6 +211,9 @@ impl std::ops::Deref for Reach {
 
 pub(super) struct Combat {
     pub round: u32,
+    /// A turn of the current round has begun: the round counts on the clock when the fight
+    /// ends in it (`Game::round_passed`).
+    pub begun: bool,
     pub order: Vec<Fighter>,
     /// Index into `order`.
     pub current: usize,
@@ -557,7 +560,7 @@ impl Game {
             }
         }
         let cursor = feet_tile(self.player.pos, ts);
-        let mut c = Combat { round: 1, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: Vec2::ZERO, once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed };
+        let mut c = Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: Vec2::ZERO, once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed };
         c.log(crate::lang::tr_ui("Fight! Initiative:").into_owned());
         let names: Vec<String> = first.iter().map(|(w, init)| format!("{} {init}", self.who_name(*w))).collect();
         c.log(names.join(", "));
@@ -740,6 +743,10 @@ impl Game {
             self.end_rage(w);
         }
         let c = self.fight.take()?;
+        // The round the fight ended in counts whole on the clock (one begun and not over).
+        if c.begun {
+            self.round_passed();
+        }
         for f in c.order.iter().filter(|f| f.side == Side::Party && f.down && !f.out) {
             self.revive(f.who, 1);
         }
@@ -830,6 +837,7 @@ impl Game {
     /// The current fighter's turn starts: its economy, conditions per round, death saves.
     fn begin_turn(&mut self) {
         let Some(c) = &mut self.fight else { return };
+        c.begun = true;
         let f = c.current().clone();
         c.turn = Turn { attacks_left: 1, ..Default::default() };
         c.aim = Aim::Move;
@@ -960,6 +968,16 @@ impl Game {
         }
     }
 
+    /// A round of the fight is over (or the fight ended in it): six seconds of the world's time
+    /// pass. The clock goes on by them, and what hangs on it with it (the hour and the light,
+    /// regrowing props, crops, hunger, diseases); the world outside the fight (characters not in
+    /// it, timers, spawners) plays them out over the next moments. Durations counted in rounds
+    /// (conditions, spells) are counted by the turns themselves.
+    pub(in crate::runtime) fn round_passed(&mut self) {
+        let hours = self.round_clock.round_over(&mut self.world);
+        self.water_crops(hours);
+    }
+
     /// Ends the current turn: the next one in initiative order (a new round after the last).
     pub(super) fn next_turn(&mut self) {
         // A finishing blow still waiting for Kill / Knock out lands as a kill.
@@ -984,8 +1002,11 @@ impl Game {
         if c.current >= c.order.len() {
             c.current = 0;
             c.round += 1;
+            c.begun = false;
             let r = c.round;
             c.log(format!("{} {r}", crate::lang::tr_ui("Round")));
+            // Six seconds of the world's time: the clock goes on (it stands still meanwhile).
+            self.round_passed();
             // Hostile characters near that noticed the party since join now (those without a
             // real-time chase too: a deserter standing guard).
             self.join_fight(true);

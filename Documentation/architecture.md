@@ -459,6 +459,9 @@ and `draw` on its own. `update` runs, in order:
 2. modal screens that pause the world and return early: console, character creator, minigame,
    sleeping, "heal whom?", orders menu, pause menu, world map;
 3. play time, achievements, the clock (`advance_hours`, crops regrow), *Time reached* triggers;
+   in a fight the clock stands still and each round's end adds six seconds
+   (`srd::combat::RoundClock`, `Game::round_passed`); the world outside the fight (characters
+   not in it, timers, spawners) runs on what the rounds gave (`wdt`), not on the frame's time;
 4. debug toggle, quick save / quick load;
 5. the fade state machine (`finish_transition` switches the map at full black);
 6. pending events, autosave, game over;

@@ -171,7 +171,8 @@ dawn.
 A fight starts when an enemy notices you, or when you attack one (X, or a click on it). Everyone
 near rolls **initiative**; the **turn order** bar at the top shows who acts when, with everyone's
 hit points (green: your side, red: your enemies). Then everyone acts **in turns**, on the tiles of
-the map (a tile is 5 feet).
+the map (a tile is 5 feet). Take your time: while you fight, the world's clock stands still, and
+each round moves it on by six seconds (people elsewhere in the village, timers, the time of day).
 
 **Your turn** (and each companion's, unless you handed it to the AI):
 

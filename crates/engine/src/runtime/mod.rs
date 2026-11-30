@@ -590,6 +590,8 @@ pub struct Game {
     chips: Vec<gather::Chip>,
     /// Seconds to the next check of regrowing props.
     regrow_timer: f32,
+    /// The world's time in a fight: rounds of six seconds (`srd::combat::RoundClock`).
+    round_clock: crate::srd::combat::RoundClock,
     /// Frame timing for `status` (a cell: `status` takes `&self`).
     perf: std::cell::RefCell<Perf>,
     /// The light at the hero, worked out once a frame (`Game::light_at_player`): where they
@@ -834,6 +836,7 @@ impl Game {
             heal_pick: None,
             chips: Vec::new(),
             regrow_timer: 0.0,
+            round_clock: Default::default(),
             perf: std::cell::RefCell::new(Perf { log: std::env::var("RUSTPG2D_PERF").is_ok_and(|v| v != "0"), ..Perf::default() }),
             light_here: std::cell::Cell::new(None),
             frame_view: std::cell::Cell::new(None),
@@ -2105,7 +2108,14 @@ impl Game {
         self.update_pictures(dt);
         self.update_routes(dt);
         self.update_camera(dt);
-        self.update_timers(dt);
+        // The world outside a fight runs on the fight's clock while one runs: what the rounds'
+        // ends gave it (six seconds each, `srd::combat::RoundClock`), a frame at a time; else the
+        // frame's time. (Animations, the fight's own walks and the windows run on the frame's.)
+        // A fight just over: what its last rounds gave and wasn't played yet, timers and spawners
+        // take at once (they have no picture to jump); the characters walk on from where they
+        // stand.
+        let (wdt, caught_up) = if self.fight.is_some() { (self.round_clock.take(dt), 0.0) } else { (dt, std::mem::take(&mut self.round_clock.owed)) };
+        self.update_timers(wdt + caught_up);
         self.show_new_rolls();
         self.update_battle(dt);
         self.update_captions(dt);
@@ -2188,7 +2198,8 @@ impl Game {
         }
         self.world.play_time += dt as f64;
         self.update_achievements(dt);
-        if !self.on_title() && self.project.config.day_minutes > 0.0 {
+        // (In a fight the clock stands still: each round's end moves it on, `round_passed`.)
+        if !self.on_title() && self.project.config.day_minutes > 0.0 && self.fight.is_none() {
             let hours = dt * 24.0 / (self.project.config.day_minutes * 60.0);
             self.world.advance_hours(hours);
             self.water_crops(hours);
@@ -2317,7 +2328,8 @@ impl Game {
 
         let frozen = self.runner.busy() || !matches!(self.fade, Fade::None) || self.modal();
         if !frozen && !self.on_title() {
-            self.update_skills(dt);
+            // (The glow of a light spell lasts world time: in a fight the rounds give it.)
+            self.update_skills(wdt);
             // (In a fight conditions run by rounds, on each fighter's turn: `turns/`.)
             self.update_diseases();
             if self.fight.is_none() {
@@ -2330,16 +2342,16 @@ impl Game {
         }
         self.update_player(dt, frozen, consumed);
         self.reveal_fog();
-        self.update_entities(dt, frozen);
+        self.update_entities(dt, wdt, frozen);
         if !frozen {
-            self.update_npc_doors(dt);
+            self.update_npc_doors(wdt);
         }
         self.update_combat(dt, frozen, consumed);
         self.update_emotes(dt);
         self.update_barks(dt);
         if !frozen {
             self.update_projectiles(dt);
-            self.update_spawners(dt);
+            self.update_spawners(wdt + caught_up);
         }
         // Effects and timed lights also play on during cut-scenes (they are part of the show).
         if !frozen || self.cutscene_active() {
@@ -3104,17 +3116,28 @@ impl Game {
         }
     }
 
-    fn update_entities(&mut self, dt: f32, frozen: bool) {
+    /// The characters' frame: `frame_dt` for those in a fight (their walks on screen), `wdt` the
+    /// world's time for the others ([`crate::srd::combat::RoundClock`]: in a fight they stand
+    /// still but for the six seconds each round gives them).
+    fn update_entities(&mut self, frame_dt: f32, wdt: f32, frozen: bool) {
         let ts = self.ts();
         let look = self.frame_look();
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
+            let dt = if self.fight.is_some() && !self.fighting(e.uid) { wdt } else { frame_dt };
             if e.away && !frozen {
                 // Indoors: only the clock brings it out.
-                self.schedule_step(i, dt);
+                if dt > 0.0 {
+                    self.schedule_step(i, dt);
+                }
                 continue;
             }
             if !e.active || e.kind != EntityKind::Character {
+                continue;
+            }
+            // Outside the fight while it has no world time to give: standing still.
+            if dt <= 0.0 {
+                self.loaded.entities[i].body.moving = false;
                 continue;
             }
             if let Some(target) = e.body.move_target {
@@ -3213,7 +3236,7 @@ impl Game {
     pub fn status(&self) -> String {
         let p = self.player.pos / self.ts();
         format!(
-            "{} {} weather={} menu={} autosave={} cutscene={} ui_hidden={} photo={} window={} npcs={:?} fx={:?} worldmap={{{}}} skills={{{}}} {} {} ai={:?} bestiary={:?} dialog_log={} pad={:?} shake={} time={} light={:?} lights={} patrol={:?} schedule={:?} companions={:?} dropped={:?} player={:?} race={} factions={} hooks={} plugins={:?} creator={:?} quests={:?} achievements={:?} minigame={} image={} pose={} climbing={} gather={:?} props={:?} crops={:?} doors={:?} homes={:?} furniture={:?} activities={:?} day={} parallax={} ground={} lang={} fonts={:?} missing_glyphs={} skin={} menu_rows={:?} title_bg={} hud={:?} script_window={} pictures={:?} screen={} timers={:?} input={} texts={:?} routes={:?} common={:?} camera={} view={} {} scroll={} aim={} orders={} compwin={} shop={:?} crafting={:?} map={} tile=({},{}) hp={:?} vars={:?} equip={:?} enemies={} busy={} dialog={} dialog_text={:?} inv={:?} bag={}/{} flags={:?} music={:?} music_loop={} sounds={:?} foes={:?} device={:?} pad_style={} combat={} death_saves={:?} sneak={} battle={} music_fade={} music_effect={} captions={:?} emotes={:?} barks={:?} ambience={:?} friends={:?} markers={:?} offers={:?} {} anims={:?} held={:?} parts={:?} models={} rolls={} abilities={} prof={} profs={} sheet={} statblocks={:?} encounters={:?} class={} levelup={} rest={} resources={} class_fx={} money={} weapon={} armor={} attuned={} charges={} ammo={} knocked_out={} sight={} fall={} survival={:?} load={} senses={} bar={} search={} objects={:?} traps={:?} coating={} diseases={} monster_fx={} react={} {} areas={} detect={} talk={} moves={:?} marked={}",
+            "{} {} weather={} menu={} autosave={} cutscene={} ui_hidden={} photo={} window={} npcs={:?} fx={:?} worldmap={{{}}} skills={{{}}} {} {} ai={:?} bestiary={:?} dialog_log={} pad={:?} shake={} time={} light={:?} lights={} patrol={:?} schedule={:?} companions={:?} dropped={:?} player={:?} race={} factions={} hooks={} plugins={:?} creator={:?} quests={:?} achievements={:?} minigame={} image={} pose={} climbing={} gather={:?} props={:?} crops={:?} doors={:?} homes={:?} furniture={:?} activities={:?} day={} parallax={} ground={} lang={} fonts={:?} missing_glyphs={} skin={} menu_rows={:?} title_bg={} hud={:?} script_window={} pictures={:?} screen={} timers={:?} input={} texts={:?} routes={:?} common={:?} camera={} view={} {} scroll={} aim={} orders={} compwin={} shop={:?} crafting={:?} map={} tile=({},{}) hp={:?} vars={:?} equip={:?} enemies={} busy={} dialog={} dialog_text={:?} inv={:?} bag={}/{} flags={:?} music={:?} music_loop={} sounds={:?} foes={:?} device={:?} pad_style={} combat={} death_saves={:?} sneak={} battle={} music_fade={} music_effect={} captions={:?} emotes={:?} barks={:?} ambience={:?} friends={:?} markers={:?} offers={:?} {} anims={:?} held={:?} parts={:?} models={} rolls={} abilities={} prof={} profs={} sheet={} statblocks={:?} encounters={:?} class={} levelup={} rest={} resources={} class_fx={} money={} weapon={} armor={} attuned={} charges={} ammo={} knocked_out={} sight={} fall={} survival={:?} load={} senses={} bar={} search={} objects={:?} traps={:?} coating={} diseases={} monster_fx={} react={} {} areas={} detect={} talk={} moves={:?} marked={} clock={}",
             self.dev_status(),
             self.perf.borrow_mut().report(),
             self.weather_status(),
@@ -3369,7 +3392,8 @@ impl Game {
             self.detect_status(),
             self.talk_status(),
             self.moves_status(),
-            self.marked_status()
+            self.marked_status(),
+            self.clock_status()
         )
     }
 

@@ -70,6 +70,14 @@ impl Game {
         crate::entity::hour_text(self.world.hour)
     }
 
+    /// `clock=`: the world's clock to the second, `DAY:HH:MM:SS` (days passed), and in a fight
+    /// `+Ns`: the seconds the rounds' ends gave the world outside it that it hasn't played yet.
+    pub(super) fn clock_status(&self) -> String {
+        let secs = (self.world.hour as f64 * 3600.0).round() as u64;
+        let owed = if self.fight.is_some() { format!("+{:.1}s", self.round_clock.owed) } else { String::new() };
+        format!("{}:{:02}:{:02}:{:02}{owed}", self.world.day, secs / 3600, secs / 60 % 60, secs % 60)
+    }
+
     /// Small clock (top right) on maps with day and night.
     pub(super) fn draw_clock(&self) {
         let _font = super::text::role(super::text::Role::Hud);

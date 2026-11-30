@@ -15,6 +15,13 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   or made *Interactive when placed*). Scenery and furniture without a use get no frame, a
   right-click on them walks there as on open ground, and E passes them by: the frame and E ask
   the same rule. Autoplay: `hover X Y` and the status field `marked=`.
+- **A fight's rounds on the clock:** in a turn-based fight the world's clock stands still, however
+  long a turn is thought about, and every round moves it on by six seconds (the SRD's round; the
+  round the fight ends in counts whole); afterwards it runs as before. The hour and the light,
+  regrowing props, crops, hunger and diseases follow it. Characters outside the fight (schedules,
+  patrols), timers and spawners get the same six seconds a round instead of the real time spent
+  thinking. Durations counted in rounds stay rounds. Autoplay's `status` has `clock=` to the
+  second.
 
 ### Under the hood
 - The editor and the game are built on current versions of the libraries they use (the

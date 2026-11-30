@@ -7,6 +7,40 @@ use super::dice::{Mode, D20};
 /// Feet per tile: a tile is a 5 ft square.
 pub const FEET_PER_TILE: u32 = 5;
 
+/// A round of a fight is six seconds of the world's time.
+pub const ROUND_SECONDS: f32 = 6.0;
+
+/// The world's time while a fight runs: its clock stands still, however long a turn is thought
+/// about, and goes on by [`ROUND_SECONDS`] when a round ends. What runs on outside the fight
+/// (characters not in it walking their schedules and patrols, timers, spawners) gets those six
+/// seconds too, played out over the next moments as it would play them ([`RoundClock::take`]):
+/// a walk can't jump.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RoundClock {
+    /// Seconds of the world's time the rounds' ends gave and the world outside the fight hasn't
+    /// played out yet.
+    pub owed: f32,
+}
+
+impl RoundClock {
+    /// A round ended: the clock goes on by six seconds (the hour, the day; what hangs on them
+    /// follows it), and the world outside the fight is owed them. The hours added.
+    pub fn round_over(&mut self, world: &mut crate::state::WorldState) -> f32 {
+        let hours = ROUND_SECONDS / 3600.0;
+        world.advance_hours(hours);
+        self.owed += ROUND_SECONDS;
+        hours
+    }
+
+    /// The seconds of a frame of `dt` real seconds the world outside the fight plays: what it is
+    /// still owed, a frame at a time; none once that is played.
+    pub fn take(&mut self, dt: f32) -> f32 {
+        let t = dt.max(0.0).min(self.owed);
+        self.owed -= t;
+        t
+    }
+}
+
 /// Cover between an attacker and its target.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Cover {
@@ -318,6 +352,32 @@ pub fn step_cost(difficult: bool) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Three rounds are eighteen seconds of the world's time, whatever the frames took: the clock
+    /// jumps by six at each round's end, and the world outside the fight plays the eighteen out
+    /// over frames of any length, never more.
+    #[test]
+    fn three_rounds_are_eighteen_seconds() {
+        let mut world = crate::state::WorldState { hour: 8.0, ..Default::default() };
+        let start = world.total_hours();
+        let mut clock = RoundClock::default();
+        let mut played = 0.0;
+        // Frames of different lengths, long thinking in between.
+        for frames in [vec![0.016; 500], vec![0.05; 3], vec![0.5, 0.25, 2.0, 0.016]] {
+            clock.round_over(&mut world);
+            for dt in frames {
+                played += clock.take(dt);
+            }
+        }
+        let secs = (world.total_hours() - start) * 3600.0;
+        assert!((secs - 18.0).abs() < 0.01, "{secs} s");
+        // (Played out: what each round gave, at most a frame's time per frame.)
+        assert!((played + clock.owed - 18.0).abs() < 1e-3, "{played} + {}", clock.owed);
+        while clock.owed > 0.0 {
+            played += clock.take(1.0);
+        }
+        assert!((played - 18.0).abs() < 1e-3 && clock.take(1.0) == 0.0);
+    }
 
     #[test]
     fn big_creatures_take_squares() {

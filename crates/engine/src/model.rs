@@ -721,19 +721,31 @@ pub fn hold_rotation(axis: Vec3, front: Vec3, to_axis: Vec3, to_front: Vec3) -> 
     }
 }
 
-/// How an item lies on the ground (dropped, placed on a map), worked out from how it is held: the
-/// rotation from its model's own axes to the world's (y up). `axis` and `front` are its hold
-/// data ([`crate::defs::ItemModel`]), `points` its mesh. Measured along its handle (length),
-/// its front and the side across both:
-/// - **long** (the length more than twice the rest: a sword, a spear, a staff, a key): lies
-///   along `along` on its widest side (the thinner of front and side up: a blade flat, a staff
-///   with its front up);
+/// How an item lies on the ground ([`how_it_lies`]): along the ground, on its face or standing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Lies {
+    /// Along the ground on its widest side; the model's direction that is up (the thinner of its
+    /// front and side).
+    Long(Vec3),
+    /// On its face; the model's direction that is up (its thinnest).
+    Flat(Vec3),
+    /// Standing, its handle up (a hanging item's down), its front to the viewer.
+    Stands,
+}
+
+/// How an item lies on the ground (dropped, placed on a map), worked out from how it is held:
+/// `axis` and `front` are its hold data ([`crate::defs::ItemModel`]), `points` its mesh. Measured
+/// along its handle (length), its front and the side across both:
+/// - **long** (the length more than twice the rest: a sword, a spear, a staff, a key): along the
+///   ground on its widest side (the thinner of front and side up: a blade flat, a staff with its
+///   front up);
 /// - **flat** (its thinnest measure up to about half the middle one: a shield, a book, a coin, a
-///   ring): lies on that face (a shield's face, a book's front cover up), its handle along `along`;
-/// - **else it stands** (a potion, an apple, a lantern, a backpack): its handle up (a hanging
-///   item's down: the lantern's ring up), its front toward `toward`. Items hung from the hand or
+///   ring): on that face (a shield's face, a book's front cover up);
+/// - **else it stands** (a potion, an apple, a lantern, a backpack). Items hung from the hand or
 ///   worn on the back always stand unless flat.
-pub fn lying_rotation(axis: Vec3, front: Vec3, hold: crate::defs::HoldStyle, points: &[Vec3], along: Vec3, toward: Vec3) -> Quat {
+///
+/// Also with the handle and front made square to it.
+pub fn how_it_lies(axis: Vec3, front: Vec3, hold: crate::defs::HoldStyle, points: &[Vec3]) -> (Lies, Vec3, Vec3) {
     use crate::defs::HoldStyle;
     let a = axis.normalize_or(Vec3::Y);
     let f = (front - a * front.dot(a)).try_normalize().unwrap_or_else(|| a.any_orthonormal_vector());
@@ -746,24 +758,34 @@ pub fn lying_rotation(axis: Vec3, front: Vec3, hold: crate::defs::HoldStyle, poi
     let hangs = matches!(hold, HoldStyle::Hang | HoldStyle::Back);
     let mut dims = [len, fr, side];
     dims.sort_by(f32::total_cmp);
-    let flat = dims[0] < dims[1] * 0.55;
-    let long = !hangs && len > 2.0 * fr.max(side);
-    if long {
-        // Its widest side down: the thinner of front and side up.
-        let up = if fr <= side { f } else { s };
-        return hold_rotation(a, up, along, Vec3::Y);
-    }
-    if flat {
-        return if len <= fr && len <= side {
-            hold_rotation(a, f, Vec3::Y, toward)
+    let lies = if !hangs && len > 2.0 * fr.max(side) {
+        Lies::Long(if fr <= side { f } else { s })
+    } else if dims[0] < dims[1] * 0.55 {
+        Lies::Flat(if len <= fr && len <= side {
+            a
         } else if fr <= side {
-            hold_rotation(f, a, Vec3::Y, along)
+            f
         } else {
-            hold_rotation(s, a, Vec3::Y, along)
-        };
+            s
+        })
+    } else {
+        Lies::Stands
+    };
+    (lies, a, f)
+}
+
+/// The rotation from an item model's own axes to the world's (y up) that lays it on the ground
+/// as [`how_it_lies`] says: a long one along `along`, a flat one with its handle along `along`
+/// (or, thin along its handle, its front toward `toward`), a standing one with its front toward
+/// `toward` (a hanging item's ring up).
+pub fn lying_rotation(axis: Vec3, front: Vec3, hold: crate::defs::HoldStyle, points: &[Vec3], along: Vec3, toward: Vec3) -> Quat {
+    let (lies, a, f) = how_it_lies(axis, front, hold, points);
+    match lies {
+        Lies::Long(up) => hold_rotation(a, up, along, Vec3::Y),
+        Lies::Flat(up) if up == a => hold_rotation(a, f, Vec3::Y, toward),
+        Lies::Flat(up) => hold_rotation(up, a, Vec3::Y, along),
+        Lies::Stands => hold_rotation(a, f, if hold == crate::defs::HoldStyle::Hang { -Vec3::Y } else { Vec3::Y }, toward),
     }
-    let up = if hold == HoldStyle::Hang { -Vec3::Y } else { Vec3::Y };
-    hold_rotation(a, f, up, toward)
 }
 
 /// Where and how an item model is held, estimated from its shape for a hold style: the hold

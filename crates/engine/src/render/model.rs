@@ -731,19 +731,12 @@ impl Models {
         Some((self.ground_rect(&id, facing)?, height))
     }
 
-    /// An inventory icon of an item's model (`size` pixels square): the model alone, its handle
-    /// pointing up-right like the drawn icons, cel shaded and outlined. Needs a window (GPU).
+    /// An inventory icon of an item's model (`size` pixels square): the model alone, turned as
+    /// [`icon_rotation`] says (a weapon's handle pointing up-right like the drawn icons, a coin's
+    /// face, a potion standing), cel shaded and outlined. Needs a window (GPU).
     pub fn render_item_icon(&self, spec: &crate::defs::ItemModel, size: u32) -> Option<Image> {
         let mesh = self.items.get(&spec.file)?;
-        // Weapons and tools point up-right like the drawn icons, their face to the viewer;
-        // lanterns hang, shields show their face.
-        let diag = vec3(1.0, 1.0, 0.0).normalize();
-        let (to_axis, to_front) = match spec.hold {
-            HoldStyle::Grip | HoldStyle::Upright => (diag, vec3(-1.0, 1.0, 0.0).normalize()),
-            HoldStyle::Hang => (-Vec3::Y, Vec3::Z),
-            HoldStyle::Strap | HoldStyle::Back => (Vec3::Y, Vec3::Z),
-        };
-        let rot = hold_rotation(Vec3::from(spec.axis), item_front(spec, mesh), to_axis, to_front);
+        let rot = icon_rotation(spec, mesh);
         let pts: Vec<(Vec3, Vec3)> = mesh.points.iter().map(|(p, n)| (rot * (*p - Vec3::from(spec.grip)), rot * *n)).collect();
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
         let center = (lo + hi) / 2.0;
@@ -2055,6 +2048,40 @@ fn placed_item(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, to_
     (Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) }, place(far))
 }
 
+/// How an item's model is turned in its inventory icon (the camera looks along -Z, y up), by how
+/// it lies on the ground ([`crate::model::how_it_lies`]): a long thing (a sword, a staff) points
+/// up-right like the drawn icons, its wide side to the viewer (a long thing hung from the hand
+/// hangs, one strapped on or worn on the back shows its front); a flat thing (a coin, a ring, a
+/// book, a folded tunic) shows its face, tipped back a little; anything else (a potion, boots, a
+/// bag) stands, turned a little and seen from a little above, like the props on the map.
+fn icon_rotation(spec: &crate::defs::ItemModel, mesh: &ItemMesh) -> Quat {
+    use crate::model::Lies;
+    let pts: Vec<Vec3> = mesh.points.iter().map(|p| p.0).collect();
+    let (lies, a, f) = crate::model::how_it_lies(Vec3::from(spec.axis), item_front(spec, mesh), spec.hold, &pts);
+    let from_above = |q: Quat, turn: f32, tip: f32| Quat::from_rotation_x(tip.to_radians()) * Quat::from_rotation_y(turn.to_radians()) * q;
+    match lies {
+        Lies::Long(_) => {
+            let diag = vec3(1.0, 1.0, 0.0).normalize();
+            let (to_axis, to_front) = match spec.hold {
+                HoldStyle::Grip | HoldStyle::Upright => (diag, vec3(-1.0, 1.0, 0.0).normalize()),
+                HoldStyle::Hang => (-Vec3::Y, Vec3::Z),
+                HoldStyle::Strap | HoldStyle::Back => (Vec3::Y, Vec3::Z),
+            };
+            hold_rotation(a, f, to_axis, to_front)
+        }
+        Lies::Flat(up) if up == a => from_above(hold_rotation(a, f, Vec3::Z, -Vec3::Y), 20.0, -35.0),
+        // (A long flat thing, a fish or a knife, lies diagonally like a long one.)
+        Lies::Flat(up) => {
+            let handle = if spec.hold == HoldStyle::Hang { -a } else { a };
+            let side = up.cross(a);
+            let range = |d: Vec3| pts.iter().map(|p| p.dot(d)).fold(f32::MIN, f32::max) - pts.iter().map(|p| p.dot(d)).fold(f32::MAX, f32::min);
+            let to = if range(a) > 1.4 * range(side) { vec3(1.0, 1.0, 0.0).normalize() } else { Vec3::Y };
+            from_above(hold_rotation(up, handle, Vec3::Z, to), 20.0, -35.0)
+        }
+        Lies::Stands => from_above(hold_rotation(a, f, if spec.hold == HoldStyle::Hang { -Vec3::Y } else { Vec3::Y }, Vec3::Z), 30.0, 15.0),
+    }
+}
+
 /// An item model's front: its own, else the wider side across its handle.
 fn item_front(spec: &crate::defs::ItemModel, mesh: &ItemMesh) -> Vec3 {
     if spec.front != [0.0; 3] {
@@ -2073,6 +2100,34 @@ mod tests {
         let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
         let def = ModelDef { clips: vec![ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None }], ..ModelDef::new("m", "models/m.glb") };
         read_one(&def, &Database::default(), &|_| Ok(glb.clone())).unwrap()
+    }
+
+    /// Items lying on the ground, made from the example's kit models (no graphics device needed
+    /// to make them): a sword long and low, a potion standing, a coin pile at least
+    /// `LYING_MIN` across; an item without a loaded model isn't drawn in 3D.
+    #[test]
+    fn items_on_the_ground_are_still_models_lying_as_their_shape_says() {
+        use crate::defs::{ItemDef, ItemModel};
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../example_project/");
+        let item = |id: &str, file: &str, size: f32, grip: [f32; 3], axis: [f32; 3], front: [f32; 3]| ItemDef {
+            model: Some(ItemModel { file: file.into(), grip, axis, size, front, hold: HoldStyle::Grip }),
+            ..ItemDef::fresh(id)
+        };
+        let mut db = Database::default();
+        db.items.push(item("sword", "models/sword.glb", 24.0, [0.0, 6.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]));
+        db.items.push(item("potion", "models/item_potion_healing.glb", 6.5, [0.0, 6.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]));
+        db.items.push(item("coin", "models/item_coins_gold.glb", 5.0, [3.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]));
+        db.items.push(item("lost", "models/nowhere.glb", 5.0, [0.0; 3], [0.0, 1.0, 0.0], [0.0; 3]));
+        db.reindex();
+        let m = Models::load(&db, &|p| std::fs::read(format!("{root}{p}")));
+        let [sword, potion, coin] = ["sword", "potion", "coin"].map(|id| m.lying_size(&db, id, Facing::Down).expect(id));
+        // Long and low (a quarter longer than in the hand: about 30 px).
+        assert!(sword.0.w.max(sword.0.h) > 24.0 && sword.1 <= 4.0, "{sword:?}");
+        // Standing: taller than it is wide.
+        assert!(potion.1 > potion.0.w.max(potion.0.h) * 0.8 && potion.1 >= 8.0, "{potion:?}");
+        // Small things are at least LYING_MIN across, and low.
+        assert!(coin.0.w.max(coin.0.h) >= LYING_MIN * 0.7 && coin.1 <= 4.0, "{coin:?}");
+        assert!(!m.lies_in_3d(&db, "lost") && m.lying_size(&db, "lost", Facing::Down).is_none());
     }
 
     #[test]

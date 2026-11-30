@@ -291,4 +291,41 @@ mod ui_tests {
         }
         let _ = std::fs::remove_dir_all(dir);
     }
+
+    /// Icons rendered from items' models onto a sheet of their own (`items.render_icons`): a
+    /// frame each, versions of one thing (the same model) sharing one, the sheet 16 frames wide.
+    /// Needs a graphics adapter: skipped without one, unless `RUSTPG2D_GPU_TESTS=1`.
+    #[test]
+    fn items_icons_are_rendered_onto_a_sheet_of_their_own() {
+        let required = crate::golden::gpu_required();
+        if let Err(e) = gfx::init_headless(640, 480) {
+            assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-itemshop-{}-icons", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir.join("game"));
+        let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::Yes).unwrap();
+        // A second dagger: the same model, so the same picture.
+        let mut two = ws.project.db.item("dagger").unwrap().clone();
+        two.id = "dagger_two".into();
+        ws.project.db.items.push(two);
+        ws.project.db.reindex();
+        let ids: Vec<String> = ["potion", "coin", "dagger", "dagger_two", "key", "no_such_item"].iter().map(|s| s.to_string()).collect();
+        assert!(ws.render_item_icons("bad name", &ids).is_err());
+        let said = ws.render_item_icons("icons_test", &ids).unwrap();
+        assert!(said.contains("5 item icons") && said.contains("(4 pictures)") && said.contains("no_such_item"), "{said}");
+        let icon = |id: &str| ws.project.db.item(id).map(|d| (d.icon.sheet.clone(), d.icon.frame)).unwrap();
+        assert_eq!(icon("potion"), ("icons_test".into(), 0));
+        assert_eq!(icon("dagger"), icon("dagger_two"));
+        assert_ne!(icon("coin"), icon("key"));
+        let png = rustpg2d_engine::imageio::Rgba::decode(&std::fs::read(dir.join("game/sprites/icons_test.png")).unwrap()).unwrap();
+        assert_eq!((png.w, png.h), (16 * 32, 32));
+        // Every picture drawn, the rest of the row empty.
+        let drawn = |k: i32| (0..32).any(|y| (0..32).any(|x| png.get(k * 32 + x, y)[3] > 0));
+        assert!((0..4).all(drawn) && !drawn(4));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

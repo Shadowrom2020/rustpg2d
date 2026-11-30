@@ -676,6 +676,22 @@ pub const COMMANDS: &[Command] = &[
         },
     },
     Command {
+        id: "items.render_icons",
+        title: "Render items' icons onto a sheet",
+        keys: "",
+        params: &["sheet", "item…"],
+        help: "Draws the inventory icons of the items named from their 3D models onto a sheet of their own (sprites/SHEET.png, made anew, 16 icons a row, at most 1024) and makes them their icons: weapons point up-right, flat things show their face, the rest stands seen from a little above. Items turned alike share a picture.",
+        changes: true,
+        run: |ws, a| {
+            need_project(ws)?;
+            let (sheet, ids) = a.split_first().ok_or("name the sheet and the items")?;
+            if ids.is_empty() {
+                return Err("name the items whose icons to render".into());
+            }
+            ws.render_item_icons(sheet, ids)
+        },
+    },
+    Command {
         id: "agent.start",
         title: "Start the agent server",
         keys: "",

@@ -5223,6 +5223,74 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   added in 223 ms. **Not verified:** the tab on Windows and macOS; copied pictures of what an undo
   took back stay in the project's folders (as for one asset before; the clean-up finds them).
 
+- [x] Wares on the counters — `feature/wares-on-counters`
+
+  **Goal.** "Some wares on the counters throughout the whole village map would bring more life to
+  the game": what each seller sells lies on their counter or stall.
+
+  **Design.** Content only: wares as scenery on the counters' tiles, built by the figure kit from
+  the items' models; the tavern and the maps with a fireplace or hearth left for later (another
+  branch was changing them).
+
+  **Engine.** None.
+
+  **Done (2026-11-30).** *What content could do:* a decoration of a prop with a 3D model is drawn
+  from that model with its origin in the middle of the prop's hitbox, and the model is drawn as
+  built: geometry above its origin stands that high (the wall torch already hangs this way). So a
+  model whose things lie at the counter's height, on a prop with a 32 x 32 hitbox, placed with the
+  counter's feet, lies on the counter's top. Its footprint is a point (smaller than 1.25 tiles) on
+  the counter's front edge, so the iso order puts it after the counter's box and after the keeper
+  behind it (nearer the viewer by depth), before whoever stands at the counter. Scenery has no
+  uid, is never framed by the mouse (`Game::reacts` asks entities), and a prop that isn't solid
+  stops neither walking nor E or a click across the counter (`talked_across` asks the counter's
+  tile). A model whose lowest point is off the ground casts no ground shadow (the engine's rule),
+  right for things on a table. The 3D stalls of the village already show wares in their models
+  (cabbages, pumpkins and tomatoes; a tray of fish on ice and a basket; loaves, rolls and a jug),
+  so they got little. *Decided:* groups instead of single items (one ware = three to six things,
+  one prop, one model, one pose a facing: eleven definitions where single items would have been
+  about fifty, and a counter tile costs one pose), tried on Tilda's counter first and looked at.
+  The kit's new `wares.py`: every thing lies as the engine lays a dropped item (`how_it_lies`
+  ported: long along the top, flat on its face, the rest standing as built), turned a little each,
+  a quarter larger than in the hand like items on the ground, raised to the surface (`COUNTER` 20
+  px: the `counter` block; `STALL` 28 px: the stalls' tops, measured on their models: 27.5 to
+  28.5 px); every ware model `stand` 64, `height` 32 (the gear's voxel = half a world pixel). Torches
+  for sale don't burn (their flame left out). The wares sell what the shops' stocks hold: Tilda
+  (`wares_travel` lantern, small pack, two torches, a bandage; `wares_tools` hammer, tongs, dagger,
+  wheat and pumpkin seeds; `wares_clothes` green and red tunics, leather cap, iron helmet;
+  `wares_scrolls` Fireball tome, two scrolls, healing potion, antidote; `wares_apples` a basket of
+  apples, two apples, carrot and wheat seeds), Bram (`wares_bread` two loaves, a festival loaf, a
+  basket of rolls; `wares_pies` two apple pies, flour, a loaf), Wren (`wares_potions` two healing
+  potions, antidote, alchemist's fire, antitoxin and acid vials; `wares_herbs` mortar, two bunches
+  of herbs, two mushrooms, a bandage), the stalls (`wares_fish_stall` two trout and a grilled one,
+  `wares_bread_stall` a loaf and an apple pie). Counter wares snap 32 (placed like the counter);
+  stall wares snap 0, placed at the stall's front edge (fish stall 1288, 704 on its free right part;
+  bread stall 1261, 896 in front of its loaves). Laid out: shop (Tilda at 6,3) on the counter row 4
+  at x 1 travel, 2 clothes, 4 tools, 8 apples, 10 scrolls (5 to 7, in front of her, free); bakery
+  (Bram at 4,4 from 09:00) row 5 at x 2 bread, 6 pies, 7 bread turned a quarter (4 free); apothecary
+  (Wren at 5,4) row 5 at x 3 potions, 7 herbs, 8 potions turned (4 to 6 free); the produce stall left
+  as its model is (full). `apply.py` writes the wares' props (`give_wares`); their pictures rendered
+  from the models (`assets.render_prop`); German names; sent to the starter library; the kit built
+  in full once (`manifest.json`). The smithy has no counter (Brom sells from his own list), so it
+  has none. *Found:* (1) a counter in front of the hero is cut down to a stub when the hero stands
+  behind it (`iso::hides`); the wares on it stay at the counter's height and float over the stub.
+  Tilda's counter can't be got behind (the row runs wall to wall); the bakery's and the
+  apothecary's can (their ends are open), so walking behind them shows it. (2) A stall turning
+  see-through over the hero behind it fades alone: its wares stay solid. Both need the engine: the
+  smallest generic addition would be scenery that *stands on* what is under it (a decoration whose
+  hitbox lies on a block or a 3D prop takes that thing's cut-down height and its see-through
+  cover), or a height for decorations of models (`raised` px, the counter's then dropping to the
+  stub's) which would also let one ware model serve counters and stalls. *Verified:* game pictures
+  of the shop, the bakery, the apothecary and the two stalls before and after at 12:00 and the
+  market at 23:22 (the manual's `game-night`), crops enlarged; the pointer over every dressed
+  counter tile frames the tile or the keeper, never a ware (`marked=`); E across the shop's,
+  bakery's and apothecary's counters and a right-click on Tilda's counter tile reach the keeper
+  (her shop opened); walking along the shop's counter and through the market as before; the hero
+  behind the bread stall still makes it see-through (`cover=1`); frame times in the village and the
+  shop without vsync the same before and after (village 1.2 ms, draw 0.6 ms; poses 600 to 604); the
+  editor's map view of the village shows them; the manual's `banner`, `game-dialog`, `game-night`
+  and `game-items` taken again (the stalls in them). The tavern's counter is left for later (row 4,
+  x 1 to 6, Greta at 3,3).
+
 ## 0.36.2 — Solid ground
 
 Before new creators are led in (*Learning*): the project looked over once for what can be easier,

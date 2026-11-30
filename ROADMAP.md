@@ -4876,6 +4876,35 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   *The fireplace's own look:* its mantel's front edge is still a little flatter than the walls'
   lines (a painted picture); a 3D model like the hearth's (about 33 credits) would make it exact.
 
+  **The stairs and the fireplace in 3D (2026-11-30, `bugfix/tavern-stairs`).** The maintainer:
+  "the stairs to the upper floor in the tavern are flat on the ground, that doesn't match the
+  isometric look", then "place the stairs as planned and move the chest, the fireplace should also
+  become a 3d model". *Stairs:* only the tavern's pair used the flat 32 x 64 picture (sheet
+  `stairs`); no staircase model existed, so `scripts/art/props/stairs.py` builds two from voxels
+  with the figure kit's mesh writer (no credits): `stairs_up_3d`, a closed wooden flight of eight
+  steps (30 x 64 px, the top step at the walls' 48 px, 70 px with its handrail on posts along the
+  west side), and `stairs_down_3d`, a stairwell (a frame, steps going down into the dark to the
+  south, a railing on its north side; 32 x 32 px, 20 px). `stairs_up` is solid with a 30 x 64
+  hitbox; the tavern's entity 25 (uid kept) stands on 14,2-14,3 with its back on the north wall
+  and its east side on the east wall, its foot at the portal on 14,4 (`to_upstairs` and the spawn
+  `from_upstairs` on 14,6 unchanged); its Interact trigger still climbs too. The chest (uid 6,
+  unnamed, no triggers, named by no script, quest or dialog) moved from 14,3 to 14,7, which was
+  free. `stairs_down` (not solid, 32 x 32) stays where it was on `tavern_upper` (entity 13, its
+  portal on the same tile, entered from the west). *Fireplace:* one Meshy prop job (33 credits:
+  balance 2,601 before, 2,568 after), shown 38 px tall on a 40 x 22 hitbox, the out state's model
+  `fireplace_out_3d` recoloured as the hearth's, the light at the fire (0, -10), *Picture moved by*
+  gone; the four placed ones (stone house, farmhouse, Mira's home, `room_tavern`) at y 86, their
+  backs on the wall's line, uids kept. The sheets `stairs` and `fireplace_painted` with their
+  pictures removed from the example and the library (nothing else used them); pictures rendered
+  from the models; sent to the starter library, the starter history written from a bare clone of
+  only this branch and the tags. *Verified:* the tavern's both floors and each fireplace room by
+  day and at 20:00 before and after; the hero going up (a right-click on 14,4: `map=tavern_upper`)
+  and down (a right-click on 14,11: `map=tavern`), standing at the foot and beside the flight
+  (drawn in front of it), the chest opened at 14,7 (its eight things), the stone house's fireplace
+  put out (console `set_state` on a test copy) and relit with a log (`lights=` 1 / 0 / 1, the
+  dialog); the editor's `screenshot_map` of both tavern floors. The manual's `game-hearth` taken
+  again (the stairs beside the hearth).
+
 - [x] A fight's rounds on the clock — `bugfix/fight-clock`
 
   **Goal.** The world's time follows the SRD in a fight: a round is six seconds.

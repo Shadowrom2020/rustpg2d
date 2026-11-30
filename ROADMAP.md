@@ -4704,7 +4704,7 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   *Not verified:* the web build in a browser (only its clippy), Windows and macOS, by the
   release build's frame times.
 
-- [ ] An icon for every item — `feature/item-icons`
+- [x] An icon for every item — `feature/item-icons`
 
   **Goal.** No two different things share an icon: a bedroll, a waterskin and a crowbar each
   look like themselves in the inventory.
@@ -4721,6 +4721,41 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
   **Verify.** A test that fails when two items of different base kinds share an icon; the
   inventory, a shop and the action bar in screenshots; the Library tab's pictures.
+
+  **Done 2026-11-30.** *The list:* before, the starter library's 703 items used 193 pictures, 55
+  of them shared by 565 items (`srd_magic` 13: 70 wondrous items; `srd_gear` 15: 43 pieces of gear,
+  the bedroll, the waterskin and the crowbar among them; every potion one picture, every ring
+  another, all body armour three); the example's 224 items 143 pictures, 24 shared. *After:* 667
+  pictures, 13 shared, each only by versions of one thing drawn from the same model (the named
+  swords and +1 longsword, the magic shields, the +1 and silvered daggers, the maces of
+  disruption, smiting and terror…); the example 223, one shared. *How:* the icons are rendered
+  from the models (`Models::render_item_icon`), turned by how the item lies
+  (`model::how_it_lies`, split from `lying_rotation`): long things up-right as before, flat things
+  face on and tipped back (a long flat one, a fish or a knife, diagonally), the rest standing,
+  turned 30° and seen 15° from above. A batch: the command `assets.render_icons SHEET ITEM…`
+  (`Workspace::render_item_icons`: a sheet of its own, 16 a row, at most 1024 so under 2048 px;
+  items turned alike share a frame). The kit's `icons.py plan` writes the editor script (items whose
+  picture another model's item shares, and those already rendered), run in the window on the
+  starter library: nine sheets by family (`icons_potions` 57 items, `icons_jewellery` 89,
+  `icons_books` 25, `icons_food` 3, `icons_armour` 97, `icons_weapons` 46, `icons_magic` 90,
+  `icons_gear` 108, `icons_world` 21; 536 items); `icons.py sync` gives the example the sheets
+  its items show (eight) and their icons through its agent server. Hand-drawn icons only one thing
+  had stay (the example's food, potion, apple, coins…). The mounts, vehicles, ships and stabling
+  got models for this (the kit's `animal`, `vehicle`, `ship`, `hay_bale`: 21 files), so every
+  item of the library has one now. `srd_magic` is no longer shown by any item: the example drops it,
+  the library keeps it (the SRD import's generic icons). *Decided:* one rule for icons and lying;
+  no per-family render settings were needed beyond it (thin things, a crowbar, a wand, a quill,
+  read as lines with their tips; tried at inventory size). *Verified:* the test
+  `different_things_have_different_icons` (`crates/editor-core/tests/content.rs`: items sharing a
+  picture share a model, in the library and the example); the GPU test
+  `items_icons_are_rendered_onto_a_sheet_of_their_own` (studio `itemshop.rs`); the engine test
+  `items_on_the_ground_are_still_models_lying_as_their_shape_says`; contact sheets of the nine
+  sheets; the inventory in the game with a bedroll, a waterskin, a crowbar, a tinderbox, rope,
+  rations, a scroll, a vial, a quill; Tilda's shop and the creator's store (every weapon its own
+  icon now); the action bar's *Use* list (it shows names, no icons); the Library tab's item list;
+  the manual's pictures `game-character`, `game-shop`, `game-shop-coins`, `game-creator-store`
+  taken again. *Not verified:* the web build, Windows and macOS; icons of items a creator adds
+  (they render one with *Render its icon*).
 
 - [x] The example's interiors — `bugfix/example-interiors`
 

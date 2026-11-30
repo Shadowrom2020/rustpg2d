@@ -3663,8 +3663,8 @@
         id: "counter",
         name: "Counter",
         sprite: (
-            sheet: "painted_walls",
-            frame: 20,
+            sheet: "counter_painted",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",

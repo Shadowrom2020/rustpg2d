@@ -4639,7 +4639,7 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A test that fails when two items of different base kinds share an icon; the
   inventory, a shop and the action bar in screenshots; the Library tab's pictures.
 
-- [ ] The example's interiors — `bugfix/example-interiors`
+- [x] The example's interiors — `bugfix/example-interiors`
 
   **Goal.** The tavern and Tilda's shop look right: counters that are counters, a fireplace on
   its wall.
@@ -4659,6 +4659,27 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
   **Verify.** Game screenshots of both rooms, by day and by night; buying from Tilda and the
   tavern's keeper across their counters in autoplay; the content tests.
+
+  **Done (2026-11-30).** *What was wrong:* the counter is no model but a block (`counter`,
+  *Drawn as a block* 20 px) showing frame 20 of `painted_walls`, a wall's picture whose top
+  eighth (stretched over the block's top) was nearly black and whose lower half was dark brown
+  to black, so the counter's top was black and its front faded to black (the bakery's and the
+  apothecary's counters too). Tilda's counter was ten `small_table` decorations (no uids: scenery)
+  on row 4. The hearth (entity 5, `hearth`, a painted picture) stood with its feet at y 127, its
+  hitbox 47 px in front of the north wall. *What was done:* a picture painted for the block
+  (`sprites/painted/counter.png`, sheet `counter_painted`: a light top band, a lip's shadow, a
+  panelled front on a plinth; drawn by a script, flat colours) given to the `counter` prop and
+  sent to the starter library; the ten small tables replaced by ten `counter` decorations on the
+  same spots; the hearth moved to 400, 92 (its hitbox against the wall; the picture, which is not
+  drawn in strict iso, stands on the floor line there; 16 px east so the window beside it shows),
+  its light and cooking moving with it (it has no use spot). Maps changed through the editor in
+  repository mode; no uids changed. *Verified:* game screenshots of the tavern and the shop at
+  12:00 and 22:30 before and after (the interiors are lit *Bright*, so night looks like day),
+  the bakery and the apothecary; autoplay bought an apple from Tilda (`talkto tilda`, `shop=Some("Tilda's
+  Wares …")`, apple 4 -> 5) and an ale from Greta across the tavern's counter, a right-click on
+  the moved hearth opens its cooking (`crafting=Some("cooking …")`); the content tests; the
+  manual's `game-shop` picture taken again (its minimap shows the counter). *Not verified:* the
+  editor's map view of the changed maps by eye.
 
 - [ ] A fight's rounds on the clock — `bugfix/fight-clock`
 

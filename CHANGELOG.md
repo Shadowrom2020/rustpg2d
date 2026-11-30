@@ -3,6 +3,16 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Fixes
+- **The example's interiors:** the starter library's *Counter* has a picture painted for its block
+  (a light wooden top, a panelled front on a plinth) instead of a wall's picture whose top band
+  and lower half were nearly black, so the counters of the tavern, the bakery and the apothecary
+  no longer fade to black. Tilda's shop has a counter of these instead of a row of small tables
+  (talking and trading across it work as before), and the tavern's hearth stands against the back
+  wall, beside the window, with its light and its cooking where it is.
+
 ## 0.36.0-alpha.1 — 2026-11-30
 
 ### Editor

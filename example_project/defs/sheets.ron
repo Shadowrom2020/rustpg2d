@@ -1945,4 +1945,11 @@
         frame_h: 256,
         scale: 2,
     ),
+    (
+        id: "counter_painted",
+        image: "sprites/painted/counter.png",
+        frame_w: 64,
+        frame_h: 64,
+        scale: 2,
+    ),
 ]

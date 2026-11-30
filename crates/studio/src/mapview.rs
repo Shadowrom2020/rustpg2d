@@ -515,16 +515,36 @@ fn outliner_row(ui: &mut egui::Ui, label: &str, selected: bool, (hidden, locked)
     ui.horizontal(|ui| {
         let row = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), ui.spacing().interact_size.y));
         let near = ui.rect_contains_pointer(row);
-        if mark_button(ui, false, hidden, near, &format!("{} {label}", if hidden { "Show" } else { "Hide" })) {
-            *mark = Some((vec![sel], false, !hidden));
-        }
-        if mark_button(ui, true, locked, near, &format!("{} {label}", if locked { "Unlock" } else { "Lock" })) {
-            *mark = Some((vec![sel], true, !locked));
-        }
+        // (The name first, the eye and the lock at the row's right end: drawn only near the
+        // pointer, before the name they left a wide gap after the group's fold arrow.)
         let text = if hidden { egui::RichText::new(label).weak() } else { egui::RichText::new(label) };
-        ui.add(egui::Button::selectable(selected, text).truncate())
+        let width = (ui.available_width() - MARKS_WIDTH).max(24.0);
+        let resp = ui.scope(|ui| {
+            ui.set_max_width(width);
+            ui.add(egui::Button::selectable(selected, text).truncate())
+        }).inner;
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_space(scroll_bar_room(ui));
+            if mark_button(ui, true, locked, near, &format!("{} {label}", if locked { "Unlock" } else { "Lock" })) {
+                *mark = Some((vec![sel], true, !locked));
+            }
+            if mark_button(ui, false, hidden, near, &format!("{} {label}", if hidden { "Show" } else { "Hide" })) {
+                *mark = Some((vec![sel], false, !hidden));
+            }
+        });
+        resp
     })
     .inner
+}
+
+/// The room the Outliner's eye and lock take at a row's right end.
+const MARKS_WIDTH: f32 = 2.0 * 16.0 + 3.0 * 4.0 + 14.0;
+
+/// What the list's scroll bar covers at the right end of a row (floating, it would take the
+/// lock's clicks).
+fn scroll_bar_room(ui: &egui::Ui) -> f32 {
+    let s = &ui.spacing().scroll;
+    s.bar_width + s.bar_outer_margin
 }
 
 /// Whether a placed thing gives light in the state it is placed in (as `Scene::lights` finds it).
@@ -564,13 +584,16 @@ fn outliner_group(ui: &mut egui::Ui, id: &str, title: &str, default_open: bool, 
         .show_header(ui, |ui| {
             let row = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), ui.spacing().interact_size.y));
             let near = ui.rect_contains_pointer(row);
-            if mark_button(ui, false, all_hidden, near, &format!("{} all {id}", if all_hidden { "Show" } else { "Hide" })) {
-                asked = Some((all.to_vec(), false, !all_hidden));
-            }
-            if mark_button(ui, true, all_locked, near, &format!("{} all {id}", if all_locked { "Unlock" } else { "Lock" })) {
-                asked = Some((all.to_vec(), true, !all_locked));
-            }
             toggle = ui.add(egui::Label::new(title).selectable(false).sense(egui::Sense::click())).clicked();
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(scroll_bar_room(ui));
+                if mark_button(ui, true, all_locked, near, &format!("{} all {id}", if all_locked { "Unlock" } else { "Lock" })) {
+                    asked = Some((all.to_vec(), true, !all_locked));
+                }
+                if mark_button(ui, false, all_hidden, near, &format!("{} all {id}", if all_hidden { "Show" } else { "Hide" })) {
+                    asked = Some((all.to_vec(), false, !all_hidden));
+                }
+            });
         })
         .body(|ui| body(ui, mark));
     crate::form::name_toggle(&triangle, shown.is_some(), id);

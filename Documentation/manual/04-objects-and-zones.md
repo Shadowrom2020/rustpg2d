@@ -30,7 +30,7 @@ What stands on a map and does something is an **object**: a placed copy of a def
 The **Outliner** above the Inspector lists everything placed on the map (characters, objects,
 items, scenery, zones; searched): click one to select it on the map.
 
-Each row has an **eye** and a **lock** (shown under the pointer, and always while they are set), and
+Each row has an **eye** and a **lock** at its right end (shown under the pointer, and always while they are set), and
 each group (*Characters*, *Objects*, *Scenery*, *Zones*…) one for all its rows. A **hidden** thing
 isn't drawn on the map and can't be clicked there (hide the trees to work on the ground under them);
 a **locked** one is drawn, but a click or a drag on the map goes through it to what lies beneath (a

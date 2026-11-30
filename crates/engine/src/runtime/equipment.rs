@@ -310,7 +310,11 @@ impl Game {
             let why = if slot == EquipSlot::Weapon { format!("The {new} needs both hands") } else { format!("Both hands were on the {old}") };
             self.ui.toast(format!("{why}: {old} put away"));
         }
-        let one = self.world.inventory.take_from_slot(i, Some(1)).unwrap();
+        // (A stack of none, as a save or a script may leave one, has nothing to take.)
+        let Some(one) = self.world.inventory.take_from_slot(i, Some(1)) else {
+            eprintln!("[game] inventory slot {} holds no {} to put on (a stack of {})", i + 1, stack.item, stack.count);
+            return false;
+        };
         let old = self.world.equipment.slot_mut(slot).replace(one);
         if let Some(old) = old {
             let inv = &mut self.world.inventory;
@@ -347,7 +351,10 @@ impl Game {
                 self.world.inventory.take_from_slot(i, Some(n));
             }
             _ => {
-                let new = self.world.inventory.take_from_slot(i, None).unwrap();
+                let Some(new) = self.world.inventory.take_from_slot(i, None) else {
+                    eprintln!("[game] inventory slot {} holds no {} to put on (a stack of {})", i + 1, stack.item, stack.count);
+                    return false;
+                };
                 if let Some(old) = self.world.equipment.ammo.replace(new) {
                     self.world.inventory.slots[i] = Some(old);
                 }

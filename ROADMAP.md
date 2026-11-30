@@ -481,8 +481,9 @@ lacks convenience"). Everything old goes; libraries, architecture and compatibil
   engine's renderer leaves macroquad, so that the game draws inside the editor (map views,
   previews, a play panel) and the editor is no longer held at egui 0.31 by `egui-macroquad`.
 - **Older projects:** the new editor opens projects saved by 0.35, through one conversion. Every
-  converter for older versions is removed. 0.35.0 is the bridge: an older project is opened and
-  saved there first. 0.35.0 final is cut from `master` before this release's branch merges.
+  converter for older versions is removed. 0.35 is the bridge: an older project is opened and
+  saved there first. (Corrected 2026-11-30, the maintainer's word: 0.35.0 stays an alpha, and
+  `v0.35.0-alpha.1` is the bridge version; no 0.35.0 final is cut.)
 - **Sharing:** one pack format, and online sources the editor browses and installs from.
 - **One long-lived branch,** `feature/studio`, merged into `master` once at the end (an agreed
   exception to AGENTS.md's short-lived branches).
@@ -1810,8 +1811,6 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   new, resize, events graph, close, settings, link) and puts the other 41 in submenus *Place*,
   *Ground*, *Selection*, *Routes*, *Build*, *Structure*, *Outliner* (`shell::MAP_SUBMENUS`; test
   `the_map_menu_keeps_its_commands_in_submenus`: eight entries or fewer at the top).
-  Open for the maintainer's word: whether the Build tool should refuse a house standing over
-  water (it builds one over a river now).
 
   **2026-11-28:** *Test setup…*: two rows with a picker (two items, an item and a quest) no
   longer share an egui id (the red *First use of widget ID* warnings); `testsetup` and its
@@ -1917,6 +1916,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   - **The Map menu stays short:** the map's own commands at the top, what works on things on it
     in submenus (a test holds the top to eight entries).
   - **What the view hides gives no light either**, so hiding a lamp shows the room without it.
+  - **Where a building stands is the creator's choice** (the maintainer, 2026-11-30): the Build
+    tool doesn't refuse a house over water or anything else; it builds where it is dragged.
 
   **Engine.** `Game` embeddable (part 1). The canvas draws through the engine's renderer into a
   texture, as the old `canvas.rs` drew on the screen. Added for the Play tab: `Game::step`
@@ -3777,7 +3778,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     above recorded under *Decided while building*). The game and the editor refuse older projects
     with a message that names 0.35. (Turned out: see Progress.)
   - **Save games** of 0.35 load where the fields allow it; it is not promised (**Breaking**).
-  - **Fixture:** the example project as of the 0.35.0 tag, for the conversion's test. (Turned out: see Progress.)
+  - **Fixture:** the example project as of the `v0.35.0-alpha.1` tag, for the conversion's test. (Turned out: see Progress.)
 
   **For the maintainer's word** (written 2026-11-28, STUDIO_PLAN.md task 13; nothing is
   removed until the maintainer says so). Counts are of `example_project` and the starter
@@ -3951,7 +3952,8 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     again; `architecture.md`; CLAUDE.md's workspace map, coding guide and verification sections;
     AGENTS.md; the README; the CHANGELOG with its **Breaking** lines.
   - **The merge:** the draft pull request is made ready and merged; 0.36.0 is cut when the user
-    asks.
+    asks. (2026-11-30, the maintainer: when this part is done the branch merges and 0.36.0 is
+    released as an alpha, `0.36.0-alpha.1`, like 0.33 to 0.35.)
 
   **The task list `STUDIO_PLAN.md`** (written 2026-11-28 for agents that took one task a
   session: fourteen tasks, one for each row that was open below) was finished and removed on
@@ -4203,7 +4205,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   `findsetting::ui_tests::a_setting_is_found_from_any_page_and_its_field_marked` failed once in a
   full parallel run and passed alone and in two more full runs (probably global state shared
   between parallel tests: `config_dir_here`). (`smoke.sh` now sets the XDG folders as well as `HOME`.) Questions for the maintainer: whether the Build tool should refuse a house
-  standing over water (part 6), and whether a cone aimed diagonally should hit what a straight one
+  standing over water (part 6: it doesn't), and whether a cone aimed diagonally should hit what a straight one
   does (the engine's `Area::tiles` gave a diagonal 15 ft cone 8 tiles in a ragged shape, a
   straight one 11: part 4). Both answered on 2026-11-30 (below).
 
@@ -4237,6 +4239,12 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     grass with the hero a level 1 wizard at 5,5 and six giant rats at 1,1 / 2,0 / 0,2 / 3,2 / 2,3
     / 3,3 from him: `turn cast burning-hands 6 6` rolled five DEX saves (the old shape reached
     only the rat at 1,1), the rat at 3,3 kept 7/7.
+  - **Decided (no code):** where a building stands is up to the creator (part 6, *Decided*; the
+    open question is gone); 0.35.0 stays an alpha and `v0.35.0-alpha.1` is the bridge for older
+    projects (the line under *Decided with the user* corrected; the refusal, "Open and save it
+    with R(ust)PG2D 0.35 first.", still reads right, and chapter 1 of the manual names the release
+    0.35.0-alpha.1); the window's title stays "R(ust)PG2D Studio"; 0.36.0 is released as an alpha
+    (*The merge*, above).
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

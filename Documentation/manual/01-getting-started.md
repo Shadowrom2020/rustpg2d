@@ -181,5 +181,6 @@ From here, read [The editor](02-the-editor.md) for the whole window, then whatev
 ## Older projects
 
 This editor opens projects of R(ust)PG2D 0.35 and later. A project of an earlier version is refused
-with a message: open and save it with R(ust)PG2D 0.35 first, which converts it (16-pixel tiles,
+with a message: open and save it with R(ust)PG2D 0.35 first (the release 0.35.0-alpha.1 on the
+releases page), which converts it (16-pixel tiles,
 tile maps, the skill tree of 0.27, each with a backup beside the project).

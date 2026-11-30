@@ -3,6 +3,17 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Fixes
+- **A fight's rounds on the clock:** in a turn-based fight the world's clock stands still, however
+  long a turn is thought about, and every round moves it on by six seconds (the SRD's round; the
+  round the fight ends in counts whole); afterwards it runs as before. The hour and the light,
+  regrowing props, crops, hunger and diseases follow it. Characters outside the fight (schedules,
+  patrols), timers and spawners get the same six seconds a round instead of the real time spent
+  thinking. Durations counted in rounds stay rounds. Autoplay's `status` has `clock=` to the
+  second.
+
 ## 0.36.0-alpha.1 — 2026-11-30
 
 ### Editor

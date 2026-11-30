@@ -31,7 +31,9 @@ The **status frame** at the top left shows a small portrait of the hero as dress
 equipped bow or crossbow.
 
 Fights follow the SRD 5.1's combat rules **in turns**, on the map where they happen; exploring
-stays real-time ([Player's guide › Fighting](15-players-guide.md#fighting)).
+stays real-time ([Player's guide › Fighting](15-players-guide.md#fighting)). A round is six
+seconds of the world's time: the clock stands still during a fight and moves on six seconds a
+round ([Time of day](#time-of-day)).
 
 - **A fight starts** when a hostile character notices the player or a companion (within its
   *Sight*; darkness shortens it, and a sneaking hero has to beat its Perception), when the player
@@ -1333,6 +1335,16 @@ midnight move it on), and save games keep it. On outdoor maps the game shows the
 of day* action, the *Time of day* condition, the *Time reached* event and the scripts `hour()`,
 `is_night()` and `set_hour(h)` use it. How dark night gets is a map setting
 ([Maps › Lighting](03-maps.md#lighting)).
+
+**In a fight the clock follows the rounds**, as the SRD counts them: while a turn-based fight
+runs, the clock stands still however long a turn is thought about, and every round that ends
+moves it on by **six seconds**; the round the fight ends in counts as a whole one. After the fight
+it runs as before. What hangs on the clock follows it: the hour and the light, regrowing props and
+crops, hunger and thirst, diseases. The world outside the fight gets the same six seconds a round:
+characters not in the fight (on their schedules or patrols) stand still between rounds and walk on
+for six seconds after each, timers count down six seconds a round, spawners wait as long, and what
+a fight's last rounds gave is taken by timers and spawners when it ends. Durations counted in
+rounds (conditions, spells) stay rounds.
 
 ## Fast travel by signposts
 

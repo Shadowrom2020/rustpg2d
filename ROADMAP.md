@@ -4660,7 +4660,7 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** Game screenshots of both rooms, by day and by night; buying from Tilda and the
   tavern's keeper across their counters in autoplay; the content tests.
 
-- [ ] A fight's rounds on the clock — `bugfix/fight-clock`
+- [x] A fight's rounds on the clock — `bugfix/fight-clock`
 
   **Goal.** The world's time follows the SRD in a fight: a round is six seconds.
 
@@ -4681,6 +4681,31 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A unit test (three rounds = eighteen seconds, whatever the frames took); autoplay:
   `status` before a fight, after waiting inside a turn, after two rounds and after the fight; a
   timer and a scheduled character seen standing still while a fight runs elsewhere on the map.
+
+  **Done 2026-11-30.** "Six seconds of the world's time" is six seconds on the world's clock
+  (`6 / 3600` of an hour), not six real seconds at the clock's pace (with the default 24-minute
+  day a real second is a world minute): `srd::combat::RoundClock` (`round_over` adds them,
+  `take` plays them out). The clock's step in `Game::update` asks whether a fight runs;
+  `Game::round_passed` (`turns/`) is called when a round ends (`next_turn`) and once more when
+  the fight goes (`wind_down`) if a turn of its last round had begun (`Combat::begun`): the round
+  a fight ends in counts whole, a round the party got away at the start of doesn't. What hangs on
+  the clock (hour and light, regrowth, crops through `water_crops`, hunger, diseases, *Time
+  reached*) follows by itself. *Decided:* what runs on real seconds outside the fight (characters
+  not in it with their schedules, patrols, wandering and doors, timers, spawners, a light spell's
+  glow) runs on `wdt`, the seconds the rounds gave, a frame at a time: between rounds they stand
+  still, after each they walk on for six seconds (a walk can't jump); what a fight's last rounds
+  gave and wasn't played yet, timers and spawners take at once when it ends, walkers go on from
+  where they stand. Fighters, animations, weather, the fight's UI, `play_time` and parallel
+  common events keep the frame's time. Nothing new is saved. Status `clock=DAY:HH:MM:SS[+OWEDs]`.
+  *Verified:* unit test `srd::combat::tests::three_rounds_are_eighteen_seconds`; autoplay on the
+  village (a crafted quick save at 06:58, a shown 60 s timer, the goblin Snik made hostile with
+  `set_faction`): before the fight `clock=0:07:00:51`, the hero's turn 07:00:52, after 5 s inside
+  the turn still 07:00:52 with the timer at 59.4 and Elder, Wren and Ida (walking their
+  schedules) where they were; round 2: 07:00:58 `+6.0s`, 8 s later the owed played out (timer
+  53.4, the walkers moved on); round 3: 07:01:04; the fight ended (`defeat_enemies()`) in round 3:
+  3 s later 07:04:11 (the clock running again) and the timer at 38.4 (eighteen seconds for the
+  three rounds); screenshot looked at. *Not verified:* a long fight's effect on crops in rain and
+  on hunger (they follow the clock's own code).
 
 - [ ] Only props that do something are marked — `bugfix/passive-props-unmarked`
 

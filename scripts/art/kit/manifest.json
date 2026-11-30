@@ -6190,6 +6190,12 @@
    "triangles": 812,
    "vertices": 1472
   },
+  "models/wares_drinks.glb": {
+   "colors": 10,
+   "sha256": "0dbef51f252e277e809f1ece568fc33c8fa1581387d6b7ddd25ff8e10857893c",
+   "triangles": 1182,
+   "vertices": 2248
+  },
   "models/wares_fish_stall.glb": {
    "colors": 9,
    "sha256": "029d5a0bf6300ade823b072cc6465e34e78d8e2a1e1fb01c33ccf456ddb856cd",
@@ -6219,6 +6225,12 @@
    "sha256": "b2eebb6544d3a39a73d3e42fd9b9221bdfa6b8e6924c413c5b10b24f7c22f015",
    "triangles": 878,
    "vertices": 1546
+  },
+  "models/wares_supper.glb": {
+   "colors": 14,
+   "sha256": "392c9b1cbf43752af1aa7955ace88c942d3a3ad9a342540ba28fe94495110c75",
+   "triangles": 892,
+   "vertices": 1606
   },
   "models/wares_tools.glb": {
    "colors": 10,
@@ -6301,5 +6313,5 @@
   "smooth.py",
   "rig/human.glb"
  ],
- "sources": "86e48cb47d0d34ae4773edc89fdc0815cc9221a492f2490b81d4924edb6acf37"
+ "sources": "644103672cc7c5a5352360ad5b7bedc9c6ca819eea88afe0ed85c50fd1f08a05"
 }

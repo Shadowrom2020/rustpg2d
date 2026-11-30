@@ -600,9 +600,13 @@ pub struct Game {
     /// The isometric view of the frame being drawn (set while drawing, so overlays and the
     /// upright cameras agree with the world; `None` between frames).
     frame_view: std::cell::Cell<Option<render::iso::View>>,
-    /// Blocks (walls, counters) drawn this frame and how many of them were cut down in front of
-    /// the hero (`status view=`).
+    /// Blocks (walls, counters) drawn this frame and how many of them were cut down because they
+    /// hide the hero (`status view=`, [`Game::block_cuts`]).
     blocks_drawn: std::cell::Cell<(u32, u32)>,
+    /// The blocks that covered someone who must stay visible last frame (0 = a decoration, 1 = a
+    /// placed prop, and its index; on the map named first), before their runs were added: held
+    /// cut a little longer ([`render::iso::HOLD`]) so walking along a wall doesn't flicker.
+    walls_cut: std::cell::RefCell<(String, std::collections::HashSet<(u8, usize)>)>,
     /// How see-through each prop and decoration in front of someone who must stay visible is now
     /// (fading in and out; by `cover_key`; absent = solid) and the alpha of the one being drawn.
     cover: std::cell::RefCell<std::collections::HashMap<(u8, usize), f32>>,
@@ -844,6 +848,7 @@ impl Game {
             light_here: std::cell::Cell::new(None),
             frame_view: std::cell::Cell::new(None),
             blocks_drawn: std::cell::Cell::new((0, 0)),
+            walls_cut: Default::default(),
             cover: Default::default(),
             cover_alpha: std::cell::Cell::new(1.0),
             on_top: Default::default(),
@@ -1476,9 +1481,8 @@ impl Game {
     }
 
     /// Draws prop `p` as a block at `feet` (window pixels: sets the default camera), cut down to a
-    /// stub when it stands between the viewer and the hero; counted for `status view=`.
-    fn draw_block(&self, p: &crate::defs::PropDef, state: usize, facing: Facing, feet: Vec2, tint: Color) {
-        let cut = self.block_cut(p, facing, feet);
+    /// stub when `cut` ([`Game::block_cuts`]); counted for `status view=`.
+    fn draw_block(&self, p: &crate::defs::PropDef, state: usize, facing: Facing, feet: Vec2, tint: Color, cut: bool) {
         let (n, c) = self.blocks_drawn.get();
         self.blocks_drawn.set((n + 1, c + cut as u32));
         set_default_camera();
@@ -1486,11 +1490,47 @@ impl Game {
         self.assets.draw_prop_block(&self.view(), p, state, facing, feet, height, tint);
     }
 
-    /// Whether block prop `p` standing at `feet` is cut down to a stub: it stands between the
-    /// viewer and the hero ([`render::iso::hides`]).
-    fn block_cut(&self, p: &crate::defs::PropDef, facing: Facing, feet: Vec2) -> bool {
-        let [w, h] = p.hitbox_facing(facing);
-        !self.on_title() && render::iso::hides(Rect::new(feet.x - w / 2.0, feet.y - h, w, h), self.player.pos)
+    /// Which of `items` are blocks cut down to a stub this frame: those whose drawn box covers
+    /// the hero or, in a fight, the one whose turn it is ([`render::iso::hides`]; held a little
+    /// longer once cut), with their neighbours in the same straight run of wall
+    /// ([`render::iso::with_runs`]). Worked out once a frame, so the block, what stands on it and
+    /// the status agree.
+    fn block_cuts(&self, items: &[(Drawn, Vec2, render::iso::Footprint)]) -> Vec<bool> {
+        let mut watched = Vec::new();
+        if !self.on_title() {
+            watched.push(self.player.pos);
+            if let Some(who) = self.fight.as_ref().and_then(|f| f.order.get(f.current)).map(|f| f.who).filter(|w| *w != turns::Who::Player) {
+                watched.push(self.who_pos(who));
+            }
+        }
+        // The blocks among the items: their index, key and footprint.
+        let blocks: Vec<(usize, (u8, usize), Rect, f32)> = items
+            .iter()
+            .enumerate()
+            .filter_map(|(k, (drawn, _, _))| {
+                let key = match *drawn {
+                    Drawn::Decor(i) => (0u8, i),
+                    Drawn::Entity(i) => (1u8, i),
+                    _ => return None,
+                };
+                let (p, _, facing, feet) = self.drawn_prop(*drawn).filter(|(p, ..)| p.block > 0.0)?;
+                let [w, h] = p.hitbox_facing(facing);
+                Some((k, key, Rect::new(feet.x - w / 2.0, feet.y - h, w, h), p.block))
+            })
+            .collect();
+        let mut held = self.walls_cut.borrow_mut();
+        if held.0 != self.loaded.map.name {
+            *held = (self.loaded.map.name.clone(), Default::default());
+        }
+        let bare: Vec<bool> = blocks.iter().map(|(_, key, r, height)| watched.iter().any(|feet| render::iso::hides(*r, *height, *feet, held.1.contains(key)))).collect();
+        held.1 = blocks.iter().zip(&bare).filter(|(_, cut)| **cut).map(|((_, key, ..), _)| *key).collect();
+        let rects: Vec<Rect> = blocks.iter().map(|b| b.2).collect();
+        let may: Vec<bool> = rects.iter().map(|r| watched.iter().any(|feet| render::iso::in_front(*r, *feet))).collect();
+        let mut cuts = vec![false; items.len()];
+        for ((k, ..), cut) in blocks.iter().zip(render::iso::with_runs(&rects, &bare, &may, render::iso::RUN)) {
+            cuts[*k] = cut;
+        }
+        cuts
     }
 
     /// The prop drawn as `drawn` (a decoration or a placed prop), with its state, facing and feet.
@@ -3860,13 +3900,14 @@ impl Game {
         let covered = self.update_cover(&items, &order, &iv);
         // What stands on something follows it: on the stub of a block cut down in front of the
         // hero (drawn that much lower), as see-through as a prop fading over them.
+        let cuts = self.block_cuts(&items);
         let on = self.supports(&items);
         let mut on_top = Vec::new();
         let follow: Vec<(f32, f32)> = (0..items.len())
             .map(|k| {
                 let Some(s) = on[k] else { return (covered[k], 0.0) };
                 let below = self.drawn_prop(items[s].0);
-                let drop = below.filter(|(p, _, facing, feet)| p.block > 0.0 && self.block_cut(p, *facing, *feet)).map_or(0.0, |(p, ..)| p.block - p.block.min(render::iso::STUB));
+                let drop = below.filter(|(p, ..)| p.block > 0.0 && cuts[s]).map_or(0.0, |(p, ..)| p.block - p.block.min(render::iso::STUB));
                 let alpha = covered[k].min(covered[s]);
                 if drop > 0.0 || alpha < 1.0 {
                     let (what, under) = (self.drawn_prop(items[k].0).map_or("?", |(p, ..)| p.id.as_str()), below.map_or("?", |(p, ..)| p.id.as_str()));
@@ -3900,7 +3941,7 @@ impl Game {
                     match m.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).filter(|p| p.block > 0.0) {
                         Some(p) => {
                             let facing = if p.turns() { d.facing() } else { Facing::Down };
-                            self.draw_block(p, d.state_index(), facing, vec2(d.x as f32, d.y as f32), WHITE);
+                            self.draw_block(p, d.state_index(), facing, vec2(d.x as f32, d.y as f32), WHITE, cuts[k]);
                             set_camera(&base);
                         }
                         None => self.draw_decor(i),
@@ -3911,7 +3952,7 @@ impl Game {
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
                     if let Some(p) = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten().filter(|p| p.block > 0.0) {
-                        self.draw_block(p, e.state, e.body.facing, e.body.pos, WHITE);
+                        self.draw_block(p, e.state, e.body.facing, e.body.pos, WHITE, cuts[k]);
                         set_camera(&base);
                         continue;
                     }

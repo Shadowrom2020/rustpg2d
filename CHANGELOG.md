@@ -3,6 +3,18 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Fixed
+- **The cut-away lowers only the walls that really hide the hero:** a wall or counter drawn as a
+  block goes down to its stub when its drawn box covers the hero's figure or the room kept around
+  it (about a tile: the hero's tile and the one they walk to next), no longer every block south and
+  east of the hero within six tiles: behind one stretch of wall the rest of the room stands. The
+  cut takes the next piece of the same straight wall with it, so it ends in a clean step, and a
+  piece once down comes back up only when the hero is clearly out from behind it (no flicker while
+  walking along a wall). In a fight the one whose turn it is stays in view the same way. Wares on a
+  counter still follow the part of it they lie on.
+
 ## 0.36.1-alpha.1 — 2026-11-30
 
 ### Editor

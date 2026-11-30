@@ -129,6 +129,61 @@ pub struct ScriptHost {
     extra_dirs: Vec<std::path::PathBuf>,
     /// Text printed by scripts since the last `take_printed` (the dev console shows it).
     printed: Rc<RefCell<Vec<String>>>,
+    /// Script calls timed per function: on with `RUSTPG2D_PERF=1` and in a dev game
+    /// ([`ScriptHost::time_calls`]); off (`None`), a call isn't timed at all.
+    timing: Option<ScriptTimes>,
+}
+
+/// One call of a script function taking longer than this (milliseconds) is reported in the
+/// script errors, once per function: a frame at 60 fps has 16.6 ms for everything, and a hook or a
+/// parallel event runs every frame.
+pub const SLOW_CALL_MS: f64 = 4.0;
+
+/// How long a script function's calls took.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FnTime {
+    pub calls: u32,
+    pub total_ms: f64,
+    pub worst_ms: f64,
+}
+
+/// Script calls timed per function ([`ScriptHost::time_calls`]).
+pub struct ScriptTimes {
+    /// Seconds on some clock (the real one; a test hands in its own).
+    clock: fn() -> f64,
+    /// Prints a `[perf] scripts …` line about once a second (`RUSTPG2D_PERF=1`).
+    log: bool,
+    /// Since the last `[perf] scripts` line.
+    window: std::collections::BTreeMap<String, FnTime>,
+    window_start: f64,
+    /// Functions already reported as slow (once per function and run).
+    warned: std::collections::BTreeSet<String>,
+}
+
+impl ScriptTimes {
+    fn new(clock: fn() -> f64, log: bool) -> ScriptTimes {
+        ScriptTimes { clock, log, window: Default::default(), window_start: clock(), warned: Default::default() }
+    }
+
+    /// The slowest functions since the last line, the most time first: `fn:calls/total/worst ms`.
+    pub fn top(&self, n: usize) -> String {
+        let mut v: Vec<(&String, &FnTime)> = self.window.iter().collect();
+        v.sort_by(|a, b| b.1.total_ms.total_cmp(&a.1.total_ms).then_with(|| a.0.cmp(b.0)));
+        v.iter().take(n).map(|(f, t)| format!("{f}:{}/{:.1}/{:.1}ms", t.calls, t.total_ms, t.worst_ms)).collect::<Vec<_>>().join(" ")
+    }
+}
+
+/// Seconds on the real clock (the browser's in a web game).
+fn real_clock() -> f64 {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        gfx::web::now()
+    }
 }
 
 /// Rhai operations a script call may take (a runaway loop stops with an error).
@@ -155,7 +210,8 @@ impl ScriptHost {
             p.push(s.to_string());
         });
         register_api(&mut engine, &ctx);
-        ScriptHost { engine, ast: AST::empty(), ctx, errors: Vec::new(), printed, extra_dirs: Vec::new() }
+        let perf = std::env::var("RUSTPG2D_PERF").is_ok_and(|v| v != "0");
+        ScriptHost { engine, ast: AST::empty(), ctx, errors: Vec::new(), printed, extra_dirs: Vec::new(), timing: perf.then(|| ScriptTimes::new(real_clock, true)) }
     }
 
     /// The player's unlocked achievements, for `achievement_unlocked(id)`.
@@ -355,6 +411,46 @@ impl ScriptHost {
         self.errors.push(msg);
     }
 
+    /// Times script calls from now on (a dev game: the slow ones are reported in the script errors;
+    /// `RUSTPG2D_PERF=1` turns it on by itself and also prints `[perf] scripts …` lines).
+    pub fn time_calls(&mut self) {
+        if self.timing.is_none() {
+            self.timing = Some(ScriptTimes::new(real_clock, false));
+        }
+    }
+
+    /// The calls timed since the last `[perf] scripts` line (None: calls aren't timed).
+    pub fn script_times(&self) -> Option<&ScriptTimes> {
+        self.timing.as_ref()
+    }
+
+    /// Notes a call of `function` that began at `t0` (seconds on the timing's clock): its time, a
+    /// warning in the script errors the first time one call takes longer than [`SLOW_CALL_MS`],
+    /// and about once a second the `[perf] scripts` line.
+    fn timed(&mut self, function: &str, t0: f64) {
+        let Some(t) = self.timing.as_mut() else { return };
+        let now = (t.clock)();
+        let ms = (now - t0) * 1000.0;
+        let e = t.window.entry(function.to_string()).or_default();
+        e.calls += 1;
+        e.total_ms += ms;
+        e.worst_ms = e.worst_ms.max(ms);
+        let slow = ms > SLOW_CALL_MS && t.warned.insert(function.to_string());
+        if t.log && now - t.window_start >= 1.0 {
+            let (calls, total) = t.window.values().fold((0, 0.0), |(c, s), f| (c + f.calls, s + f.total_ms));
+            eprintln!("[perf] scripts calls={calls} ms={total:.1} top: {}", t.top(5));
+            t.window.clear();
+            t.window_start = now;
+        }
+        if slow {
+            let msg = format!(
+                "calling {function}(): slow, one call took {ms:.1} ms (a frame has 16.6 ms for everything; warned from {SLOW_CALL_MS:.0} ms, once per function). The game stands still while a script runs: do less in one call (fewer loops over characters, tiles or items; stop a loop once found), or spread the work over several calls (a timer, a little each time)"
+            );
+            eprintln!("[script] {msg}");
+            self.errors.push(msg);
+        }
+    }
+
     fn call_inner(&mut self, world: &mut WorldState, function: &str, args: Vec<Dynamic>, owner: Option<u32>) -> Option<Dynamic> {
         {
             let mut c = self.ctx.borrow_mut();
@@ -364,7 +460,11 @@ impl ScriptHost {
         }
         let mut scope = Scope::new();
         scope.push_constant("SELF", owner.map_or(-1, |u| u as i64));
+        let started = self.timing.as_ref().map(|t| (t.clock)());
         let res = self.engine.call_fn::<Dynamic>(&mut scope, &self.ast, function, args);
+        if let Some(t0) = started {
+            self.timed(function, t0);
+        }
         *world = std::mem::take(&mut self.ctx.borrow_mut().world);
         match res {
             Ok(v) => Some(v),
@@ -1442,6 +1542,50 @@ mod tests {
         assert_eq!(host.take_printed(), vec!["hi".to_string()]);
         assert!(host.eval(&mut w, "nope(").0.is_err());
         assert!(host.eval(&mut w, "missing()").0.is_err());
+    }
+
+    thread_local! {
+        static FAKE_NOW: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+        static FAKE_STEP: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+    }
+
+    /// A clock that moves on by `FAKE_STEP` seconds each time it is read: a call (read before
+    /// and after) takes exactly one step.
+    fn fake_clock() -> f64 {
+        let now = FAKE_NOW.with(|n| n.get());
+        FAKE_NOW.with(|n| n.set(now + FAKE_STEP.with(|s| s.get())));
+        now
+    }
+
+    /// Script calls are timed per function only when asked (a dev game, `RUSTPG2D_PERF`); a call
+    /// over [`SLOW_CALL_MS`] is reported in the script errors once per function, in words that say
+    /// what to do and where (`calling f():`, as errors are, so the editor goes to its script).
+    #[test]
+    fn slow_script_calls_are_timed_and_reported_once() {
+        let mut host = ScriptHost::new();
+        host.load_source("fn quick() { 1 } fn slow(m) { m } fn hooked(m) { m }").unwrap();
+        let mut w = WorldState::default();
+        if std::env::var_os("RUSTPG2D_PERF").is_none() {
+            assert!(host.script_times().is_none(), "nothing timed unless asked");
+        }
+        host.timing = Some(ScriptTimes::new(fake_clock, false));
+        FAKE_STEP.with(|s| s.set(0.001));
+        host.call(&mut w, "quick", None);
+        host.call(&mut w, "quick", None);
+        assert!(host.errors.is_empty(), "{:?}", host.errors);
+        FAKE_STEP.with(|s| s.set(0.0125));
+        host.call_args(&mut w, "slow", vec![Dynamic::from(1_i64)], None);
+        host.call_args(&mut w, "slow", vec![Dynamic::from(2_i64)], None);
+        // A hook's call is timed the same way.
+        let _ = host.call_hook(&mut w, "hooked", crate::hooks::map([("amount", Dynamic::from(3_i64))]));
+        assert_eq!(host.errors.len(), 2, "{:?}", host.errors);
+        assert!(host.errors[0].starts_with("calling slow(): slow, one call took 12.5 ms") && host.errors[0].contains("spread the work"), "{}", host.errors[0]);
+        assert!(host.errors[1].starts_with("calling hooked(): slow"), "{}", host.errors[1]);
+        let t = host.script_times().unwrap();
+        let slow = t.window["slow"];
+        assert_eq!((slow.calls, (slow.total_ms * 10.0).round(), (slow.worst_ms * 10.0).round()), (2, 250.0, 125.0));
+        assert_eq!(t.window["quick"].calls, 2);
+        assert_eq!(t.top(2), "slow:2/25.0/12.5ms hooked:1/12.5/12.5ms");
     }
 
     #[test]

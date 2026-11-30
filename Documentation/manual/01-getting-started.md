@@ -58,6 +58,8 @@ starter asset library then lives in a `starter` folder beside it.
 
 ## The home screen
 
+![The home screen: a new game, a project to open, the example worked on lately with its picture, Learn](../images/editor-home.webp)
+
 Started without a project, the editor shows its home screen (with a project open, the same is the
 **Another project** section at the end of the Overview):
 

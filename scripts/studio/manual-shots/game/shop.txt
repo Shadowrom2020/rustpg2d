@@ -1,0 +1,32 @@
+# Tilda's shop window with her wares and the player's items (her greeting and quest first)
+#args --no-title
+#save fighter.ron
+#set current_map "shop"
+#set player_pos (208.0, 272.0)
+#set hour 10.25
+wait 1
+press f9
+wait 3
+talkto tilda
+wait 3
+press e
+wait 1.5
+press e
+wait 1.5
+press e
+wait 1.5
+press e
+wait 1.5
+press e
+wait 1.5
+press e
+wait 1.5
+press e
+wait 1.5
+wait 1
+# (the pointer away from the lists: talkto left it over a row)
+drag 4 716 4 716
+wait 1
+status
+shot $S/out/game-shop.png
+quit

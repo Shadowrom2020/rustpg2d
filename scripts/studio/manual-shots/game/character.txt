@@ -1,0 +1,11 @@
+# The character window: the hero's gear, numbers and bag
+#args --no-title
+#save fighter.ron
+wait 1
+press f9
+wait 2
+press c
+wait 2
+status
+shot $S/out/game-character.png
+quit

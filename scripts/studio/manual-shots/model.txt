@@ -1,0 +1,10 @@
+#head headc.txt
+tab def:model:wolf
+wait 2
+model anim walk
+model face turn
+wait 3
+model
+hover 1000 880
+shot $S/out/model.png
+quit

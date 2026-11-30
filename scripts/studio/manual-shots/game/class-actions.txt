@@ -1,0 +1,16 @@
+# A barbarian's turn: the Class entry chosen, Rage (a bonus action, 3 of 3 rages left) and Reckless Attack
+#args --no-title
+#save barbarian.ron
+#set current_map "forest"
+#set player_pos (1232.0, 1008.0)
+#set hour 10.25
+seed 3
+wait 1
+press f9
+wait 2
+waitturn 10
+press 3
+wait 1.5
+status
+shot $S/out/game-class-actions.png
+quit

@@ -1,0 +1,18 @@
+# The creator's class step: a cleric picking the Life domain (cropped to the window: 880 x 620 at 200, 50)
+wait 3
+press e
+wait 2
+press enter
+wait 1
+press left
+wait 0.3
+press left
+wait 0.5
+press down
+press down
+press down
+wait 1
+hover 1270 710
+status
+shot $S/out/game-creator-class.png
+quit

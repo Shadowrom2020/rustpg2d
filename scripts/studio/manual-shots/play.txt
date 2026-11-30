@@ -1,0 +1,20 @@
+#head headc.txt
+# the game started in the market square with a test setup, the State panel beside it
+testsetup clear
+testsetup level 3
+testsetup class fighter
+testsetup item potion 3
+testsetup item bread 2
+testsetup flag met_elder on
+testsetup var coins_found 7
+testsetup hour 10
+tab play
+wait 1
+play village 34 25 setup
+wait 8
+playstate on
+wait 2
+status
+hover 1000 880
+shot $S/out/play.png
+quit

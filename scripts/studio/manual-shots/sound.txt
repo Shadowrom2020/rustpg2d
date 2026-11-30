@@ -1,0 +1,12 @@
+#head headc.txt
+# (cropped below the Listen row, which says that sound is off for this run: 600 x 255 at 322, 203)
+tab def:sound:music_village
+wait 1
+# a loop that leaves out the first bars: the lighter part of the waveform
+field sound music_village /loop_from 6.4
+wait 2
+sound
+hover 1000 880
+wait 1
+shot $S/out/sound.png
+quit

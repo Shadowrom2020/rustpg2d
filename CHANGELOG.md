@@ -517,6 +517,10 @@ tabs by the engine itself, so what you see is what players see.
     a step is done in another tab than the one in front, the tour says so and shows that tab. A
     tour goes on where it was after a restart, and says *Done* on the Overview. *A quest* makes a
     quest that can be played through, given by a character.
+  - **Pictures:** the manual's and the README's pictures of the game show the isometric view (the
+    banner and 21 pictures taken again), and the manual has pictures of the home screen, the
+    Library tab, the Play tab, Preferences, a prop's, a 3D model's, a sound's, a spell's and a
+    quest's tab.
 
 - **AI agents:** *AI agents* in the Project browser starts and stops the agent server (its port,
   *Start it with the editor*), has the set-up for Claude Code, for Cursor and VS Code and for

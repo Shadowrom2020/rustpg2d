@@ -100,7 +100,14 @@ gh pr merge --merge                          # after CI: the Release workflow ta
 `.github/workflows/ci.yml` runs on every pull request into `master` and on pushes to `master`
 (Ubuntu 22.04, so the binaries need only glibc ≤ 2.35). *Build, lint, test* and *Runtime smoke*
 only report success, without running, on a push to `master` whose tree is the merged pull
-request's (that pull request tested it). Every job uses the Rust version pinned in
+request's (that pull request tested it) and on a pull request that changes only documents no check
+reads (`ROADMAP.md`, `AGENTS.md`, `CLAUDE.md`, the root `README.md`,
+`Documentation/architecture.md`, the issue and pull request templates; the manual, `CHANGELOG.md`
+and the workflows are read by tests, so they are checked): `scripts/ci/needed.sh` decides. Such a
+push to `master` still compiles (without testing) when `master` has no cache for its `Cargo.lock`
+yet: caches of a pull request are its own, `master`'s are read by every branch, so new branches,
+Dependabot's updates and release branches start warm. A newer push to a pull request cancels its
+running checks. Every job uses the Rust version pinned in
 `rust-toolchain.toml` (also `rust-version` in `Cargo.toml` and the `toolchain:` inputs of the
 workflows; an xtask test keeps them equal), so a new stable release never breaks a pull request
 by surprise: bump the three together in a `feature/` branch. Its jobs are the required checks
@@ -109,8 +116,8 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | Check | What it does | Runs for |
 |---|---|---|
 | *Branch policy* | `cargo xtask check-branch HEAD BASE` (seconds: xtask without the engine) | every PR (required) |
-| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, `cargo test` (workspace, `--locked`, unoptimized: fast to compile), and clippy of the game for the web (`--target wasm32-unknown-unknown -p rustpg2d-game`) and for Windows (`--target x86_64-pc-windows-gnu -p rustpg2d-game`, no linking) | every PR (required) |
-| *Runtime smoke* | `scripts/ci/smoke.sh`: the game and the editor on a copy of the example project under Xvfb (title, a map, the clock, an old save, quick save, a map change + autosave, a fight, the editor's agent server without a window with the MCP smoke client, the editor in a window opening a map) | every PR (advisory) |
+| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, the binaries and examples (`cargo build --workspace --bins --examples`, uploaded for *Runtime smoke*), `cargo test` (workspace, `--locked`; the repository's dev profile without debug info: the dependencies, optimized, come from the cache, and the tests run in about a minute), and clippy of the game for the web (`--target wasm32-unknown-unknown -p rustpg2d-game`) and for Windows (`--target x86_64-pc-windows-gnu -p rustpg2d-game`, no linking) | every PR (required) |
+| *Runtime smoke* | `scripts/ci/smoke.sh` on the binaries *Build, lint, test* built (it compiles nothing; it runs after that job, also when a test there failed): the game and the editor on a copy of the example project under Xvfb (title, a map, the clock, an old save, quick save, a map change + autosave, a fight, the editor's agent server without a window with the MCP smoke client, a game built by an agent client, the editor in a window opening a map) | every PR (advisory) |
 | *Version* | `cargo xtask check-version BRANCH` | release PRs (required) |
 | *Release builds* | `builds.yml`, all at the same time: macOS editor + game per architecture (two `macos-latest` jobs), Linux editor + game + the packaging tool (`xtask` with `dist`), the web game, Windows editor + game (MinGW-w64) | release PRs, manual runs |
 | *Packages* | assembles the release builds without compiling: universal macOS binaries (`llvm-lipo`), `xtask dist` (AppImage, Flatpak, Windows zip, unsigned macOS app), smoke test of game and editor under Xvfb, downloads as artifact (kept 30 days: the release publishes them) | release PRs (required) |
@@ -118,9 +125,11 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | *macOS* | clippy for editor and game, the engine's tests on `macos-latest` | release PRs, manual runs |
 | *macOS app* | signs the app ad hoc (`codesign --deep`), verifies, zips it (`macos-app.yml`) | release PRs, manual runs |
 
-A feature or fix pull request therefore costs one compile-and-test job; the platform and package
+A feature or fix pull request therefore costs one compile-and-test job (about 7 minutes with a warm
+cache) and the smoke run on its binaries (2 minutes more); the platform and package
 builds happen when a release branch asks to enter `master`. To try them earlier, run
-*Actions › CI › Run workflow* on the branch (all platform jobs, about 15 minutes), or *Actions ›
+*Actions › CI › Run workflow* on the branch (all platform jobs, about 25 minutes: the release
+builds start without a cache), or *Actions ›
 Release › Run workflow* (builds the downloads as artifacts, or with *from_commit* = a release
 pull request's head commit fetches and checks that pull request's packages; it never tags or
 publishes).

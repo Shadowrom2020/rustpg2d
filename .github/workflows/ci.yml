@@ -8,9 +8,13 @@
 # packaging changes before a release). Merging a release pull request publishes its packages
 # (release.yml) instead of building them again.
 # Runtime smoke (scripts/ci/smoke.sh: the game and the editor, rustpg2d-editor, running under Xvfb)
-# runs for every pull request; it is advisory until it has proven itself stable.
+# runs for every pull request on the binaries Build, lint, test made; it is advisory until it has
+# proven itself stable.
 # A push to master whose tree is the merged pull request's (always: master must be up to date
-# before a merge) only reports the checks; the pull request ran them on that very tree.
+# before a merge) only reports the checks; the pull request ran them on that very tree. It fills
+# master's cache when that has none for the new Cargo.lock (caches of master are read by every
+# branch). A pull request that changes only documents no check reads skips them as well
+# (scripts/ci/needed.sh). Superseded runs of a pull request are cancelled (concurrency).
 name: CI
 
 on:
@@ -53,105 +57,111 @@ jobs:
   build:
     name: Build, lint, test
     runs-on: ubuntu-22.04
+    outputs:
+      # The binaries the Runtime smoke job runs were uploaded.
+      binaries: ${{ steps.binaries.outcome == 'success' }}
     env:
-      # Local debug builds optimize dependencies (Cargo.toml) to keep the game playable; CI only
-      # compiles and runs short tests, so unoptimized is much faster.
-      CARGO_PROFILE_DEV_OPT_LEVEL: "0"
+      # The repository's dev profile (Cargo.toml: the workspace at opt-level 1, the dependencies at
+      # 2, these from the cache): the tests run in about a minute (unoptimized, the editor's and
+      # the drawing tests took six), and the binaries are fast enough for the timed steps of the
+      # Runtime smoke job, which runs them. No debug info: a smaller cache, quicker links.
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
-      # Nothing new to test: a merge into master with the pull request's tree (master only takes
-      # up-to-date branches).
-      - name: Already tested?
-        id: tested
-        shell: bash
+      # Nothing to check: a merge into master with the pull request's tree (master only takes
+      # up-to-date branches), or a pull request that changes only documents no check reads
+      # (scripts/ci/needed.sh). Such a merge into master still fills master's cache when it has
+      # none for this Cargo.lock yet: a pull request's caches are its own, master's are read by
+      # every branch (a new branch, a Dependabot update, a release would start cold otherwise).
+      - name: What to do
+        id: need
+        run: scripts/ci/needed.sh
         env:
           EVENT: ${{ github.event_name }}
-        run: |
-          same_tree() { git rev-parse -q --verify HEAD^2 > /dev/null && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'HEAD^2^{tree}')" ]; }
-          if [ "$EVENT" = push ] && same_tree; then
-            echo "the merged pull request tested this tree"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.tested.outputs.skip != 'true'
+      - if: steps.need.outputs.run == 'true' || steps.need.outputs.warm == 'true'
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.1
           components: clippy
-      - if: steps.tested.outputs.skip != 'true'
+          targets: wasm32-unknown-unknown, x86_64-pc-windows-gnu
+      - name: Master's cache there?
+        id: look
+        if: steps.need.outputs.warm == 'true'
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: ci
-      - if: steps.tested.outputs.skip != 'true'
+          lookup-only: true
+          save-if: false
+      - name: Compile?
+        id: go
+        run: echo "compile=${{ steps.need.outputs.run == 'true' || (steps.need.outputs.warm == 'true' && steps.look.outputs.cache-hit != 'true') }}" >> "$GITHUB_OUTPUT"
+      - if: steps.go.outputs.compile == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci
+      - if: steps.go.outputs.compile == 'true'
         # (mesa-vulkan-drivers: Vulkan's software renderer, for the tests that draw.)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2-dev libudev-dev mesa-vulkan-drivers libvulkan1
-      # No separate `cargo build`: clippy checks every target (all features, so xtask's dist
-      # too) and `cargo test` compiles every crate, binaries included.
-      - if: steps.tested.outputs.skip != 'true'
+      # clippy checks every target (all features, so xtask's dist too).
+      - if: steps.go.outputs.compile == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      # The binaries and examples with the features the tests resolve (`--examples` brings in the
+      # dev-dependencies as `cargo test` does), so the tests compile only their own harnesses.
+      - if: steps.go.outputs.compile == 'true'
+        run: cargo build --workspace --locked --bins --examples
+      # The game, the editor and the agent clients for the Runtime smoke job (before the tests:
+      # it runs even when a test fails).
+      - id: binaries
+        if: steps.need.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-binaries
+          path: |
+            target/debug/rustpg2d-game
+            target/debug/rustpg2d-editor
+            target/debug/examples/mcp_smoke
+            target/debug/examples/mcp_build
+          retention-days: 1
       # The tests that draw (off screen) must run here, on the software renderer.
-      - if: steps.tested.outputs.skip != 'true'
-        run: cargo test --workspace --locked --config 'profile.dev.package."*".opt-level=0'
+      - if: steps.need.outputs.run == 'true'
+        run: cargo test --workspace --locked
         env:
           RUSTPG2D_GPU_TESTS: 1
           RUSTPG2D_ALLOW_SOFTWARE: 1
+      - if: steps.need.outputs.run != 'true' && steps.go.outputs.compile == 'true'
+        run: cargo test --workspace --locked --no-run
       # The game also builds for the web (wasm32; no browser needed to check it compiles).
-      - if: steps.tested.outputs.skip != 'true'
-        run: rustup target add wasm32-unknown-unknown
-      - if: steps.tested.outputs.skip != 'true'
+      - if: steps.go.outputs.compile == 'true'
         run: cargo clippy --locked --target wasm32-unknown-unknown -p rustpg2d-game -- -D warnings
       # The game also compiles for Windows (no linking; the Windows job tests it natively). The
       # editor is checked for Windows by the Windows job and built by the release builds: its
       # TLS (ring) compiles C for the target, which needs MinGW-w64 here.
-      - if: steps.tested.outputs.skip != 'true'
-        run: rustup target add x86_64-pc-windows-gnu
-      - if: steps.tested.outputs.skip != 'true'
+      - if: steps.go.outputs.compile == 'true'
         run: cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg2d-game -- -D warnings
 
   smoke:
     name: Runtime smoke
+    # The binaries the build job made (the same dev profile developers and the editor's play-test
+    # run), nothing compiled here. Skipped (= passed) when the build job had nothing to check.
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.binaries == 'true' }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
+      # Vulkan's software renderer (lavapipe) draws under Xvfb; smoke.sh allows it.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2 libudev1 xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
+      - uses: actions/download-artifact@v8
         with:
-          fetch-depth: 2
-      # Nothing new to test: a merge into master with the pull request's tree (master only takes
-      # up-to-date branches).
-      - name: Already tested?
-        id: tested
-        shell: bash
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          same_tree() { git rev-parse -q --verify HEAD^2 > /dev/null && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'HEAD^2^{tree}')" ]; }
-          if [ "$EVENT" = push ] && same_tree; then
-            echo "the merged pull request tested this tree"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.tested.outputs.skip != 'true'
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.99.1
-      - if: steps.tested.outputs.skip != 'true'
-        uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: smoke
-      - if: steps.tested.outputs.skip != 'true'
-        # Vulkan's software renderer (lavapipe) draws under Xvfb; smoke.sh allows it.
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2-dev libudev-dev xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
-      # The repository's dev profile (optimized dependencies): what developers and the editor's
-      # play-test run; opt-level 0 renders too slowly in software for timed autoplay steps.
-      # (The editor: its agent server without a window, driven by mcp_smoke and by mcp_build (a game
-      # built from an empty project and played), and the editor in a
-      # window opening a map.)
-      - if: steps.tested.outputs.skip != 'true'
-        run: cargo build --locked -p rustpg2d-game -p rustpg2d-editor
-      - if: steps.tested.outputs.skip != 'true'
-        run: cargo build --locked -p rustpg2d-editor --example mcp_smoke --example mcp_build
-      - if: steps.tested.outputs.skip != 'true'
-        run: scripts/ci/smoke.sh
+          name: smoke-binaries
+          path: target/debug
+      # (Artifacts don't keep file modes.) The game, the editor without a window driven by
+      # mcp_smoke and by mcp_build (a game built from an empty project and played), and the editor
+      # in a window opening a map.
+      - run: |
+          chmod +x target/debug/rustpg2d-game target/debug/rustpg2d-editor target/debug/examples/mcp_smoke target/debug/examples/mcp_build
+          scripts/ci/smoke.sh
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

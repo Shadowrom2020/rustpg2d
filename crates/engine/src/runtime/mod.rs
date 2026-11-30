@@ -3753,6 +3753,13 @@ impl Game {
             if let Some((p, state, facing, _)) = prop_of(drawn) {
                 self.assets.draw_prop_contact(p, state, facing, *feet, 1.0);
             }
+            // (Items on the ground drawn from their 3D models too.)
+            if let Drawn::Entity(i) = *drawn {
+                let e = &self.loaded.entities[i];
+                if let Some(d) = (e.kind == EntityKind::Item).then(|| db.item(&e.def)).flatten() {
+                    self.assets.draw_item_contact(db, d, e.body.facing, *feet, 1.0);
+                }
+            }
         }
         for (drawn, feet, _) in &items {
             let Some((p, state, _, flip)) = prop_of(drawn) else { continue };
@@ -4104,10 +4111,11 @@ impl Game {
                 }
                 ok
             }
+            // Its 3D model lying on the ground; an icon (without one) bobs a little.
             EntityKind::Item => db.item(&e.def).is_some_and(|d| {
                 let u = self.u();
                 let bob = ((t * 3.0 + (e.uid % 1024) as f32).sin() * 1.5 * u).round();
-                self.assets.draw_sprite(&d.icon, 0, e.body.pos - vec2(0.0, bob + 2.0 * u), WHITE)
+                self.assets.draw_item(db, d, e.body.facing, e.body.pos, bob + 2.0 * u, WHITE)
             }),
         };
         if !drawn {

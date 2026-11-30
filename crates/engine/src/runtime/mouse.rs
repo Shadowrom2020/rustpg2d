@@ -108,7 +108,10 @@ impl Game {
                 None => None,
             },
             EntityKind::Character => None,
-            EntityKind::Item => db.item(&e.def).map(|d| self.assets.sprite_size(&d.icon, ts)),
+            EntityKind::Item => match db.item(&e.def) {
+                Some(d) => return self.assets.item_rect(db, d, e.body.facing, e.body.pos, ts),
+                None => None,
+            },
         }
         .unwrap_or(vec2(ts, ts));
         Rect::new(e.body.pos.x - size.x / 2.0, e.body.pos.y - size.y, size.x, size.y)

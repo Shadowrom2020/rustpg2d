@@ -50,6 +50,21 @@ pub const DRAW_INDICES: usize = 98_304;
 /// New poses rendered per frame at most (the rest wait a frame, drawn from a nearby pose).
 pub const RENDERS_PER_FRAME: u32 = 24;
 
+/// An item lying on the ground is drawn this much larger than in the hand (seen and clicked
+/// more easily among the things around it), and its longest side at least [`LYING_MIN`] world
+/// pixels (a ring, a coin, a key are told apart).
+pub const LYING_SCALE: f32 = 1.25;
+pub const LYING_MIN: f32 = 10.0;
+/// Model ids of items lying on the ground start with this: `@lying:<item id>`, a still model made
+/// from the item's own 3D model when it is first drawn ([`lying_id`]).
+const LYING: &str = "@lying:";
+
+/// The model id an item with a 3D model is drawn as while it lies on the ground: give it to
+/// [`Models::pose`] as a look's model.
+pub fn lying_id(item: &str) -> String {
+    format!("{LYING}{item}")
+}
+
 /// What a character holds: the weapon (or the tool it uses), its left-hand item, a carried prop.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Gear {
@@ -494,6 +509,8 @@ pub struct Models {
     loaded: HashMap<String, Loaded>,
     /// Held items' models by file.
     items: HashMap<String, ItemMesh>,
+    /// Items lying on the ground as still models ([`lying_id`]), made when first drawn.
+    lying: RefCell<HashMap<String, Loaded>>,
     cache: RefCell<Cache>,
     pub errors: Vec<String>,
     /// Models that loaded but won't draw whole (more vertices than one draw takes).
@@ -660,9 +677,58 @@ impl Models {
         }
     }
 
-    /// Forgets every rendered pose (an item model's marks changed).
+    /// Forgets every rendered pose (an item model's marks changed), and the items lying on the
+    /// ground made from them.
     pub fn clear_poses(&self) {
         self.cache.borrow_mut().poses.clear();
+        self.lying.borrow_mut().clear();
+    }
+
+    /// Makes the still model of an item lying on the ground (`id` = [`lying_id`]) when it isn't
+    /// made yet: the item's own model turned as [`crate::model::lying_rotation`] says, as large as
+    /// in the hand times [`LYING_SCALE`] (at least [`LYING_MIN`] long), standing on the ground with
+    /// its middle at the origin.
+    /// Nothing for other ids, items without a 3D model or one that didn't load.
+    fn ensure_lying(&self, db: &Database, id: &str) {
+        let Some(item) = id.strip_prefix(LYING) else { return };
+        if self.lying.borrow().contains_key(id) {
+            return;
+        }
+        let Some((spec, mesh)) = db.item(item).and_then(|d| d.model.as_ref()).and_then(|m| self.items.get(&m.file).map(|mesh| (m, mesh))) else { return };
+        let pts: Vec<Vec3> = mesh.points.iter().map(|p| p.0).collect();
+        // Along the screen, a little down to the right; standing, its front to the viewer
+        // (directions before the view's turn, which `render` adds).
+        let tilt = 20f32.to_radians();
+        let unturn = Quat::from_rotation_y(-ISO_TURN);
+        let along = unturn * vec3(tilt.cos(), 0.0, tilt.sin());
+        let toward = unturn * Vec3::Z;
+        let rot = crate::model::lying_rotation(Vec3::from(spec.axis), item_front(spec, mesh), spec.hold, &pts, along, toward);
+        // Model units = world pixels.
+        let k = (spec.size * LYING_SCALE).max(LYING_MIN) / mesh.len;
+        let placed: Vec<(Vec3, Vec3)> = mesh.points.iter().map(|(p, n)| (rot * (*p * k), rot * *n)).collect();
+        let (lo, hi) = placed.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
+        let shift = vec3(-(lo.x + hi.x) / 2.0, -lo.y, -(lo.z + hi.z) / 2.0);
+        let vertices = placed.iter().zip(&mesh.uvs).map(|((p, n), uv)| crate::model::SkinVertex { pos: *p + shift, normal: *n, uv: *uv, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0] }).collect();
+        // (At least 4 pixels high: a frame's smallest; the drawing grows the frame to fit.)
+        let height = (hi.y - lo.y).max(4.0);
+        let def = ModelDef { name: item.to_string(), height, stand: height, ..ModelDef::new(id, "") };
+        let l = loaded(&def, &Database::default(), Model::still(vertices, mesh.indices.clone(), mesh.image.clone()), None);
+        self.lying.borrow_mut().insert(id.to_string(), l);
+    }
+
+    /// Whether item `item` is drawn from its 3D model while it lies on the ground (it has one,
+    /// and it loaded).
+    pub fn lies_in_3d(&self, db: &Database, item: &str) -> bool {
+        db.item(item).and_then(|d| d.model.as_ref()).is_some_and(|m| self.items.contains_key(&m.file))
+    }
+
+    /// Where item `item` lying on the ground turned to `facing` covers it (world pixels from the
+    /// point it lies on: x east, y south) and how high it is; None when it isn't drawn in 3D.
+    pub fn lying_size(&self, db: &Database, item: &str, facing: Facing) -> Option<(Rect, f32)> {
+        let id = lying_id(item);
+        self.ensure_lying(db, &id);
+        let height = self.lying.borrow().get(&id)?.height;
+        Some((self.ground_rect(&id, facing)?, height))
     }
 
     /// An inventory icon of an item's model (`size` pixels square): the model alone, its handle
@@ -766,7 +832,8 @@ impl Models {
     /// Where still model `id` stands on the ground, turned to `facing`: world pixels from its
     /// origin (x east, y south); None for figures and models in the air (a torch on a wall).
     pub fn ground_rect(&self, id: &str, facing: Facing) -> Option<Rect> {
-        let l = self.loaded.get(id)?;
+        let lying = self.lying.borrow();
+        let l = self.loaded.get(id).or_else(|| lying.get(id))?;
         let g = l.ground?;
         let k = l.def.height / l.height.max(1e-3);
         let yaw = facing_yaw(facing);
@@ -940,7 +1007,10 @@ impl Models {
 
     /// [`Self::pose`], within the frame's render budget or (`budget` false) rendering now.
     fn pose_with(&self, db: &Database, req: &PoseReq, budget: bool) -> Option<Cell> {
-        let l = self.loaded.get(&req.look.model)?;
+        // (An item lying on the ground: its still model, made when first asked for.)
+        self.ensure_lying(db, &req.look.model);
+        let lying = self.lying.borrow();
+        let l = self.loaded.get(&req.look.model).or_else(|| lying.get(&req.look.model))?;
         // Busts use the rest pose: the head straight, facing the front.
         let (clip_name, frame, time) = if req.bust { (None, 0, 0.0) } else { clip_frame(l, req) };
         let anim = if req.bust { "@bust" } else { req.anim };

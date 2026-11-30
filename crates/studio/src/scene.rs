@@ -127,7 +127,7 @@ impl Scene<'_> {
         match kind {
             EntityKind::Prop => self.db.prop(def).is_some_and(|d| self.assets.draw_prop(self.db, d, 0, Facing::Down, 0, feet, false, tint)),
             EntityKind::Character => self.draw_char(def, None, Facing::Down, feet, tint),
-            EntityKind::Item => self.db.item(def).is_some_and(|d| self.assets.draw_sprite(&d.icon, 0, feet, tint)),
+            EntityKind::Item => self.db.item(def).is_some_and(|d| self.assets.draw_item(self.db, d, Facing::Down, feet, 0.0, tint)),
         }
     }
 
@@ -140,7 +140,10 @@ impl Scene<'_> {
                 None => vec2(ts, ts),
             },
             EntityKind::Character => self.char_size(&e.def, Some(e)),
-            EntityKind::Item => self.db.item(&e.def).map_or(vec2(ts, ts), |d| self.assets.sprite_size(&d.icon, ts)),
+            EntityKind::Item => match self.db.item(&e.def) {
+                Some(d) => return self.assets.item_rect(self.db, d, e.facing, vec2(e.x, e.y), ts),
+                None => vec2(ts, ts),
+            },
         };
         Rect::new(e.x - size.x / 2.0, e.y - size.y, size.x, size.y)
     }
@@ -326,7 +329,7 @@ impl Scene<'_> {
             let drawn = match e.kind {
                 EntityKind::Prop => db.prop(&e.def).is_some_and(|d| self.assets.draw_prop(db, d, d.state_index(&e.state).unwrap_or(0), e.facing, e.frame, pos, false, col)),
                 EntityKind::Character => self.draw_char(&e.def, Some(e), e.facing, pos, col),
-                EntityKind::Item => db.item(&e.def).is_some_and(|d| self.assets.draw_sprite(&d.icon, 0, pos, col)),
+                EntityKind::Item => db.item(&e.def).is_some_and(|d| self.assets.draw_item(db, d, e.facing, pos, 0.0, col)),
             };
             if !drawn {
                 draw_rectangle(e.x - ts / 2.0, e.y - ts, ts, ts, Color::new(1.0, 0.0, 1.0, 0.6));
@@ -344,6 +347,11 @@ impl Scene<'_> {
                     Drawn::Ent(e) if e.kind == EntityKind::Prop => {
                         if let Some(p) = db.prop(&e.def) {
                             self.assets.draw_prop_contact(p, p.state_index(&e.state).unwrap_or(0), e.facing, *feet, tint.a);
+                        }
+                    }
+                    Drawn::Ent(e) if e.kind == EntityKind::Item => {
+                        if let Some(d) = db.item(&e.def) {
+                            self.assets.draw_item_contact(db, d, e.facing, *feet, tint.a);
                         }
                     }
                     Drawn::Decor(i) => {

@@ -4252,6 +4252,16 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
     and the new one hasn't (this part's list, less what came back since: the title screen's
     preview, *Play title screen*, schedule stops clicked on the map), and the graphics
     requirement (DirectX 12 / Vulkan / Metal instead of OpenGL 3).
+  - **Stale words in the documents** (grep of `Documentation/` and the README for OpenGL,
+    macroquad, top-down, the Database, the library window, `RUSTPG2D_EDITOR_SCRIPT`, `.r2dlib`
+    as written): the README says isometric, what the skin's previews really are (the title
+    screen's and the dialog line's, no preview of its own) and the real graphics requirement;
+    chapter 14 names Vulkan, DirectX 12 and the web runner pair instead of OpenGL and macroquad's
+    loader; chapter 16 the graphics drivers and *Take the files' version* (the bar's button;
+    "reload" is no button); chapter 5 the Place tool's *On the ground* layer instead of the
+    Decorations tool; chapter 19 difficult terrain from props, monsters' special actions and big
+    creatures' spaces in fights, no "no breath weapons" (dragonborn breathe), areas on the grid;
+    `architecture.md` describes 0.36, not "this branch"; AGENTS.md and CLAUDE.md say isometric.
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

@@ -450,4 +450,5 @@ something written by a newer version) is left out instead of stopping the whole 
 loading. A bar under the menus says so until you dismiss it, the Problems tab lists which entry
 it was, and the file is backed up next to itself (`items.ron.bak`, `village.map.bak`) before the
 editor could save it without that entry. The game
-logs the same and runs with the rest. Fix the entry in the backup or the original and reload.
+logs the same and runs with the rest. Fix the entry in the original (the backup holds it as it
+was): the editor reads a file again when it changes on disk (see above).

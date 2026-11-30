@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidelines for anyone (people and coding agents) working on R(ust)PG2D: a Rust 2D top-down RPG
+Guidelines for anyone (people and coding agents) working on R(ust)PG2D: a Rust 2D isometric RPG
 engine (`crates/engine`), the game runner (`crates/game`) and the editor (`crates/studio`, the
 binary `rustpg2d-editor`, over `crates/editor-core`).
 

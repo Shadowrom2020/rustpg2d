@@ -69,8 +69,8 @@ always packed. A game finds either one; if both are there, the `data` folder win
 ## Linux
 
 Players unpack the folder (or the zip) and start the game. It runs on x86_64 with **glibc 2.34 or
-newer** (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) and needs OpenGL, X11 or Wayland and
-ALSA. Save games go to `~/.local/share/<game-name>/saves`.
+newer** (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) and needs a graphics driver with
+Vulkan, X11 or Wayland and ALSA. Save games go to `~/.local/share/<game-name>/saves`.
 
 Two optional packages, built from the bundle:
 
@@ -101,8 +101,8 @@ suits all (one that isn't square is centred on a square with see-through sides).
 Players unzip the folder and double-click `<game-name>.exe` (Windows 10 / 11, 64-bit). Save games go
 to `%APPDATA%\<game-name>\saves`. The game isn't code-signed, so Windows SmartScreen shows "Windows
 protected your PC" the first time: *More info*, *Run anyway* (the README in the bundle says so).
-Gamepads work through Windows' own support. Without OpenGL (a virtual machine without 3D acceleration)
-the game says so in a message box.
+Gamepads work through Windows' own support. Without DirectX 12 or Vulkan (a virtual machine without 3D
+acceleration) the game says so in a message box.
 
 ## macOS
 
@@ -119,7 +119,8 @@ Anyway* (on macOS 14 and older: right-click the app, *Open*), or runs
 ## Web and itch.io
 
 The web export writes `releases/<game-name>-web/` (`index.html`, the game runner as WebAssembly,
-macroquad's loader, R(ust)PG2D's browser storage, and `data.pack` with all of the game's files) and,
+`rustpg2d-game.wasm`, with the JavaScript that starts it, `rustpg2d-game.js`, and `data.pack` with all
+of the game's files; it draws with WebGL 2) and,
 with *.zip*, `<game-name>-web.zip` with those files at its root.
 
 **On itch.io**: create a project with *Kind of project: HTML*, upload the zip, and tick *This file

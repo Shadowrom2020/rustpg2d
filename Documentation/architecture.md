@@ -6,16 +6,15 @@ formats and their compatibility rules, the verification tooling, and the caveats
 Written for people (and agents) changing the code; the [Creator's Manual](manual/README.md) is the
 user manual, [CLAUDE.md](../CLAUDE.md) the working rules and the module-by-module map.
 
-This describes the branch of *0.36.0 — The Studio* ([ROADMAP.md](../ROADMAP.md); what is left is
-in its parts' notes): the engine draws, plays sound and reads input through a
-crate of its own (`crates/gfx`), and the editor is rewritten as `crates/studio` (package and
-binary `rustpg2d-editor`) over `crates/editor-core`. The 0.35 editor (`crates/editor`, macroquad
+This describes R(ust)PG2D since *0.36.0 — The Studio* ([ROADMAP.md](../ROADMAP.md)): the engine
+draws, plays sound and reads input through a crate of its own (`crates/gfx`), and the editor is
+`crates/studio` (package and binary `rustpg2d-editor`) over `crates/editor-core`. The 0.35 editor (`crates/editor`, macroquad
 and egui 0.31) was deleted at the switch-over (2026-11-28); its files are in git history at tag
 `v0.35.0-alpha.1`.
 
 ## 1. Technology
 
-| Crate | Lines (0.36 branch) | Role |
+| Crate | Lines (0.36) | Role |
 |---|---|---|
 | `crates/gfx` | ~5 300 | the platform layer: device, draw list, textures and screens, WGSL materials, cameras, shapes, text, input, the window loop, sound |
 | `crates/engine` | ~94 000 | library shared by game and editor: definitions, maps, save games, the runtime (`runtime/`), rendering, scripting, library bundles and packs, exports |
@@ -303,7 +302,7 @@ collected by `content_texts`) and `ui` (runtime strings; English is the key). Th
 
 ## 3. The platform layer (`crates/gfx`)
 
-The engine was written against macroquad 0.4. On this branch it draws, plays sound and reads input
+The engine was written against macroquad 0.4. Since 0.36 it draws, plays sound and reads input
 through `crates/gfx`, which offers the same names and behaviour (`draw_rectangle`,
 `draw_texture_ex`, `draw_mesh`, `set_camera`, `render_target`, `Texture2D`, `Image`, `Material`,
 `is_key_pressed`, `get_time`, `screen_width`…): the runtime's files changed their imports and the

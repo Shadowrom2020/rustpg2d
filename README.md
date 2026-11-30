@@ -10,8 +10,9 @@
 
 # R(ust)PG2D
 
-**Make the top-down RPG you always wanted to play.** R(ust)PG2D is a complete toolkit for classic
-2D role-playing games: a map and content editor and a fast game engine written in Rust. Paint your
+**Make the isometric RPG you always wanted to play.** R(ust)PG2D is a complete toolkit for classic
+2D role-playing games seen at an angle from above: a map and content editor and a fast game engine
+written in Rust. Paint your
 world, fill it with villagers, monsters and quests, and export a finished game for Windows, macOS,
 Linux and the browser with one click. Free and open source under the MIT license; the games you
 make are yours.
@@ -68,7 +69,7 @@ for how to use it all.
 - Cut-scenes, dialogs with drawn portraits and moods, choices, quests with stages, a journal and achievements.
 - Show pictures from events and scripts: a full-body painting when you meet someone, a letter, a map; scaled to fit, scrolling when tall.
 - Translations built in: export a template, translate it, players pick their language.
-- Your own look: UI skins give every window, menu, dialog box and the HUD your frames and colours, with a live preview in the editor; design the title screen (a map at dusk or a picture, your logo and music) and the menus' entries, with entries of your own; scripts add HUD pieces (a coin counter, a boss's health bar) and small windows with buttons.
+- Your own look: UI skins give every window, menu, dialog box and the HUD your frames and colours, seen in the editor's previews of the title screen and of each dialog line as the game draws them; design the title screen (a map at dusk or a picture, your logo and music) and the menus' entries, with entries of your own; scripts add HUD pieces (a coin counter, a boss's health bar) and small windows with buttons.
 - Plugins: add-ons with their own scripts, settings, menu entries and HUD that you switch on, configure and update without touching your content; script hooks let them (and your scripts) change damage, prices, healing and more. The starter library brings a calendar, a minimap, a hard mode and damage-number styles.
 - A Problems list of everything broken in the project (unknown ids, missing files, broken portals, script errors, untranslated texts), each a click away.
 
@@ -128,7 +129,8 @@ runners for every platform and the example project, for:
 | **macOS** 11 or newer, Apple Silicon and Intel | `rustpg2d-X.Y.Z-macos.zip` | Unzip, drag *R(ust)PG2D* into *Applications*. Not notarized: the first start needs *System Settings › Privacy & Security › Open Anyway*. |
 | **Linux** x86_64, glibc 2.34+ (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) | `rustpg2d-X.Y.Z-x86_64.AppImage` or `rustpg2d-X.Y.Z.flatpak` | `chmod +x` the AppImage and start it, or `flatpak install --user rustpg2d-X.Y.Z.flatpak`. |
 
-All of them need a graphics driver with OpenGL 3 (a virtual machine needs 3D acceleration).
+All of them need a graphics driver with DirectX 12 or Vulkan on Windows, Vulkan on Linux, Metal on macOS (a virtual machine
+needs 3D acceleration); exported web games need a browser with WebGL 2.
 
 The **starter asset library** (everything the example game is made of, plus more: materials,
 props, characters, sounds, music, structures, fonts for Chinese, Japanese and Korean) is a download

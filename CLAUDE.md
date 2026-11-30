@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Instructions for Claude Code sessions on **R(ust)PG2D**, a 2D top-down RPG engine with an editor
+Instructions for Claude Code sessions on **R(ust)PG2D**, a 2D isometric RPG engine with an editor
 (Rust; wgpu, winit and egui; Linux, Windows, macOS and the web). The shared rules for everyone — branching concept, checks
 before merging, commit messages — are in AGENTS.md and apply in full:
 

@@ -573,7 +573,7 @@ worth it is struck with the reason. No item changes a file format.
   two-handed weapon emptying the left hand; a shield replacing the second weapon; a 0.36.1 save
   with a shield loading as before; pictures of the figure with both weapons.
 
-- [ ] The cut-away: only the walls that really hide the hero — `bugfix/wall-cut-away`
+- [x] The cut-away: only the walls that really hide the hero — `bugfix/wall-cut-away`
 
   **Goal.** Too many walls are lowered when the hero stands behind one (the user, 2026-11-30).
   Today `render::iso::hides` cuts every block that is not wholly north or west of the hero and

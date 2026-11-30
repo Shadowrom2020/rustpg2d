@@ -26770,4 +26770,16 @@
         file: "models/rock_cliff_3d.glb",
         height: 51.0,
     ),
+    (
+        id: "hearth_3d",
+        name: "Kitchen Hearth (3D)",
+        file: "models/hearth_3d.glb",
+        height: 64.0,
+    ),
+    (
+        id: "hearth_out_3d",
+        name: "Kitchen Hearth, out (3D)",
+        file: "models/hearth_out_3d.glb",
+        height: 64.0,
+    ),
 ]

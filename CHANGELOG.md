@@ -97,12 +97,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   (a light wooden top, a panelled front on a plinth) instead of a wall's picture whose top band
   and lower half were nearly black, so the counters of the tavern, the bakery and the apothecary
   no longer fade to black. Tilda's shop has a counter of these instead of a row of small tables
-  (talking and trading across it work as before), and the tavern's hearth stands against the back
-  wall, beside the window, with its light and its cooking where it is. The starter library's
-  *Kitchen Hearth* faces the room: its picture showed the fire on the narrow side of its hitbox
-  (sideways along the wall); it is mirrored, so the fire opening is on the long front, the
-  picture sits on its hitbox (*Picture moved by*) and its light lies at the fire instead of behind
-  the wall.
+  (talking and trading across it work as before), and the tavern's hearth stands flush against
+  the back wall, beside the window (which shows), with its light and its cooking where it is. The
+  starter library's *Kitchen Hearth* is a 3D model instead of a painted picture, which was drawn
+  for another angle and stood askew in the isometric view: its fire opening faces the room, its
+  light lies at the fire, and its *out* state is the same hearth with cold ash (a model of its
+  own). The *Fireplace* stands flush against its wall in the stone house, the farmhouse and Mira's
+  home (and in the library's *Tavern room* structure): they stood a tile in front of it, and the
+  picture now sits on its hitbox (*Picture moved by*).
 - **The elder reads a real book:** at his morning spot in the square the elder of the example
   holds an open 3D book in both hands in front of his chest, his head bowed over it, in every
   facing; walking and talking he carries the closed book in his right hand. The starter library's

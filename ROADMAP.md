@@ -4841,6 +4841,41 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   front of it, E in front of it and a right-click on it open the cooking window; the editor's
   `screenshot_map` of the tavern. No manual picture shows the tavern's hearth.
 
+  **The hearth in 3D, the fireplaces on their walls (2026-11-30, `bugfix/hearth-and-fireplace`).**
+  The maintainer, after playing: "the hearth in the tavern has a totally wrong perspective, it
+  seems to be oddly askew"; "the fireplace in the stone house should be attached to the back
+  wall". *Why it was askew:* the mirrored painting was drawn for another view; its front edge lay
+  flatter than the walls' 2:1 lines and its side face climbed the other way, so no turn, mirror or
+  offset of the picture could fit it. No 3D model of the example or the library fitted (the
+  smelter is a narrow furnace). *What was done:* one *Prop / building 3D model* job through the
+  editor's agent server (`generate_art` kind `prop`, id `hearth`, a description of a fieldstone
+  kitchen hearth with an arched opening on its long front, a log fire, a hanging pot, a mantel
+  beam and a chimney stub, the old picture as reference): 33 credits (3 the concept, 30 the
+  model), the balance 2,634 before and 2,601 after; added with `art_apply` (`models/hearth_3d.glb`,
+  compacted to 32 colours), then 64 px tall (fitting the hero's 40.5 and the walls' 48) on a
+  54 x 42 hitbox. The *out* state's model `hearth_out_3d` is the same file with the texture's
+  fire colours (bright and orange: flames, embers, the glow on the bricks inside) turned into ash
+  and soot of the same lightness, by a script in the session's scratch (no credits); the default
+  state keeps the light (offset 0, -20: at the fire), the out state has none, as before. The
+  tavern's entity 5 (uid kept) stands at 412, 106: its hitbox's back on the north wall's line,
+  east enough that the window shows; the painted sheet `hearth_painted` and its picture were
+  removed from the example and the library (nothing else used them); pictures rendered from the
+  models (`hearth_picture`, both states). The `fireplace`'s picture (a 36 x 15 px box painted at
+  nearly the right angle) sat with its lowest corner at the hitbox's front middle, 17 px west of
+  where it belongs: *Picture moved by* 16, 9 puts it on its hitbox; and every placed one stood
+  in the second row, its hitbox's back 47 px in front of the wall (stone house uid 3, farmhouse
+  uid 3, Mira's home uid 5, and `room_tavern`'s): their feet moved from y 127 to 80, the hitbox's
+  back on the wall's line, nothing else in the rooms moved. Sent to the starter library
+  (`hearth`, `fireplace`, `room_tavern`), the starter history written from a bare clone of only
+  this branch and the tags. *Verified:* game screenshots of the tavern by day and at 20:00, the
+  hearth lit, put out (a console `set_state` on a test copy with the entity named) and relit with
+  a log (the dialog, `lights=` 3 / 2 / 3, `props=["hearth:out@12,3"]`); E in front of it and a
+  right-click on it open the cooking window; walking along the wall stops at its side, the hero
+  in front of it and beside it; each fireplace room before and after; the editor's
+  `screenshot_map` of the tavern and the stone house. The manual's new picture `game-hearth`.
+  *The fireplace's own look:* its mantel's front edge is still a little flatter than the walls'
+  lines (a painted picture); a 3D model like the hearth's (about 33 credits) would make it exact.
+
 - [x] A fight's rounds on the clock — `bugfix/fight-clock`
 
   **Goal.** The world's time follows the SRD in a fight: a round is six seconds.

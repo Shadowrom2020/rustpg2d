@@ -4164,9 +4164,53 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
   **Still open in this part after the switch-over:** the merge itself (the draft pull request
   #356 made ready, at the maintainer's word); the Release workflow has not run in CI yet (the
   first release pull request, now with the `.r2dpack`); the Windows and macOS builds have, in
-  three manual runs (before the `.r2dpack` change); and of the Design: snapshot pictures of the
-  main screens (the map canvas has one since 2026-11-29; the others have none). (The agent
-  server's tools for packs and sources came on 2026-11-28.)
+  three manual runs (before the `.r2dpack` change). The Design's snapshot pictures of the main
+  screens are done (2026-11-30, below). (The agent server's tools for packs and sources came on
+  2026-11-28.)
+
+  **2026-11-30: snapshot pictures of the main screens** (the Design's *UI tests* line).
+  - **Progress.** `crates/studio/src/snapshots.rs` draws the window's own `Shell::ui` in an
+    `egui_kittest` harness (1280 x 800 points at scale 1) on a scratch copy of the example and
+    compares eleven screens with `crates/studio/tests/golden/screen_*.png`: the home screen,
+    the Overview dark and light, an item's tab (the item workshop's hero holding the iron sword,
+    the form), the items as cards, the Rules page, the Library tab over a library of four assets
+    made in the test, the Problems panel after a check and the History panel after two steps (as
+    the standard layout has them, below the documents), `main.rhai`'s tab, the house's map tab
+    with a chest selected (tools, the engine's canvas, Outliner, Inspector). `golden.rs` is the
+    one comparison for them and `map_house.png` (a channel tolerance, a share of differing
+    pixels, `[golden]` lines with what was measured, `NAME.new.png` + `NAME.diff.png` beside the
+    kept one on a failure, git-ignored, `RUSTPG2D_BLESS=1`). The Play tab's bar and State panel
+    became `play::Bar` and `play::StatePanel` and have `ui_tests` without a GPU (buttons by name,
+    their states, what they ask of the window; the State panel over a `WorldState`: counts,
+    search, a flag set and cleared, an item given, *Keep as the test setup*, *Forget it*).
+    `editor-core/tests/workspace.rs` opens 0.35's fixtures (`project.ron`, `defs/`, the village)
+    as a whole project: nothing left out, the village open, the check (it finds only what the
+    fixtures lack: the other maps, the scripts, the plugins' folders, `lang/de.ron`, a font's
+    licence file, and the quest worries these cause), saved whole and read back equal.
+  - **Decided while building.** `egui_kittest`'s `wgpu` feature, not `snapshot`: the pictures are
+    rendered by its `WgpuTestRenderer` but on the device `gfx` draws with (`gfx::gpu::headless_parts`
+    gives instance, adapter, device and queue; a `RenderState` with a fresh `Renderer` each
+    harness), so the engine's canvas, figures and asset pictures appear as in the window; the
+    `snapshot` feature would have brought `dify`, `open` and `tempfile` and `UPDATE_SNAPSHOTS`
+    beside `RUSTPG2D_BLESS`, and no crate came in (`Cargo.lock` gains only edges). The harness
+    wraps each frame in `gfx::begin_frame` / `end_frame` as `Studio::ui` does (without it the item
+    workshop's figure was not drawn) with gfx's clock on a fixed step. What changes from run to run
+    is kept out: paths through `shell::said_path` with places a test names (`name_place`: the
+    project's location on the Overview, the library's on the Library tab, the home screen's
+    *Kept in*), fps said as 60, the home screen's two lines naming the editor's version covered
+    by a magenta mask (a release would otherwise change the picture). Tolerances from
+    measurement: the editor's own screens 16 per channel / 0.05 % of pixels, screens with the
+    engine's drawing 24 / 1.5 %.
+  - **Verify.** On this machine (NVIDIA RTX 4060, Vulkan) the pictures came back byte for byte in
+    two runs. On lavapipe (the test binary in containers: Arch's Mesa with LLVM 23, and Ubuntu
+    22.04's `mesa-vulkan-drivers` with LLVM 15, CI's own) the same numbers in both: 0 % of the
+    editor's own screens off by more than 16, `screen_items` 0.71 % off by more than 24 (the
+    nearest-filtered item icons' edges, seen in its diff picture), `screen_map` 0 %,
+    `screen_item` 0.005 %, `screen_library` 0.007 %, `map_house` 0.006 %. CI's test step already
+    sets `RUSTPG2D_GPU_TESTS=1` and `RUSTPG2D_ALLOW_SOFTWARE=1` with `mesa-vulkan-drivers`: no
+    change to the workflow. Not run: Windows (DX12) and macOS (Metal) with a graphics card (the
+    pictures may differ more there; their CI jobs have no adapter that may draw and skip);
+    `RUSTPG2D_FOLDER_PROJECTS=1` in the test's environment changes the home screen's *Kept in*.
 
   **Verify.** The parity table has no open row. The example built from an empty project by an
   agent through the server reaches a play-test. `scripts/ci/smoke.sh` whole. The packages of every

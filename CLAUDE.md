@@ -92,9 +92,26 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
 - **Checks that draw:** `cargo test` runs `crates/engine/tests/headless.rs` (the example's house
   off screen against `tests/golden/house.png`; `RUSTPG2D_BLESS=1` rewrites the picture, look at
   it first), the map view's picture of the house against `crates/studio/tests/golden/map_house.png`
-  (`mapview::ui_tests::the_canvas_draws_the_house_as_the_kept_picture`) and the dialog box of
-  `dialogpreview::tests` (`RUSTPG2D_DIALOG_SHOT=FILE` writes its picture); each is skipped without a
-  graphics adapter unless `RUSTPG2D_GPU_TESTS=1`. Comparing with 0.35: `scripts/studio/shots.sh GAME OUT` with both runners, then
+  (`mapview::ui_tests::the_canvas_draws_the_house_as_the_kept_picture`), the editor's main screens
+  against `crates/studio/tests/golden/screen_*.png` (`studio/src/snapshots.rs`: the real `Shell::ui`
+  in an `egui_kittest` harness, drawn by egui's renderer on the engine's device, 1280 x 800 at scale
+  1; the home screen, Overview dark and light, an item's tab, the items' cards, Rules, Library,
+  Problems, History, a script, the house's map tab; a new screen = a `compare(&mut h, NAME, …)`
+  there) and the dialog box of `dialogpreview::tests` (`RUSTPG2D_DIALOG_SHOT=FILE` writes its
+  picture); each is skipped without a graphics adapter unless `RUSTPG2D_GPU_TESTS=1`. The studio's
+  pictures go through `studio/src/golden.rs`: a pixel differs when a channel is off by more than the
+  tolerance, a picture fails above a share of such pixels (the editor's own screens 16 / 0.05 %, with
+  the engine's drawing in them 24 / 1.5 %, the canvas alone 24 / 3 %: one set passes on NVIDIA and
+  on lavapipe, measured 2026-11-30: byte for byte on the card that wrote them, at most 0.71 % on
+  lavapipe (the item icons' nearest-filtered edges), 0 % of the editor's own screens); every
+  comparison prints `[golden] NAME: …` (`--nocapture`); a failure writes `NAME.new.png` and
+  `NAME.diff.png` (red = differs) beside the kept one (git-ignored) and names them;
+  `RUSTPG2D_BLESS=1` rewrites them all (look at each before committing). Nothing in them may change
+  between runs: no real paths (`shell::name_place` says a scratch folder by a fixed name), no clocks
+  (the harness's steps; gfx's clock a fixed step), fps said as 60, the editor's version covered
+  (`Harness::mask`, magenta). Lavapipe without installing it: the test binary in a container
+  (`archlinux` + `vulkan-swrast`, or `ubuntu:22.04` + `mesa-vulkan-drivers` as CI) with
+  `RUSTPG2D_ALLOW_SOFTWARE=1 RUSTPG2D_GPU_TESTS=1`. Comparing with 0.35: `scripts/studio/shots.sh GAME OUT` with both runners, then
   `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG2D_FIXED_STEP` makes the frames equal;
   the 0.35 runner needs a macroquad patched for it, see ROADMAP part 1).
 - **Environment:** `RUSTPG2D_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
@@ -191,7 +208,7 @@ crates/studio/src/      the editor (package and binary rustpg2d-editor): main.rs
                         mapview.rs (a map's tab: view, tools, Outliner, Inspector; buildtool.rs = the Build tool's panel) over scene.rs (a map drawn as the game does),
                         windows.rs (tabs torn off into windows of the system: `Windows`, `Torn` with a dock of its own drawn as an immediate egui viewport; `take_floating` turns egui_dock's floating windows into them; `put_back`, `pinned_left`), dragref.rs (assets dragged from the browser onto a form's reference field; `released::<T>(resp, accept)` = a drop zone's payload, only of its type; `carry` = a drop let go over another window handed to it), pictures.rs (the home screen's pictures of the projects, `<config>/pictures`), layout.rs also: presets, windows and pins in the kept text, a layout per project (`EditorSettings.layouts`, `layout_presets`, `recent_docs`, and the pickers' *Last used*: `EditorSettings.recent_picks` by project and kind, `form::note_pick`),
                         worldview.rs (every map and the ways between them), graphview.rs (a map's events graph in its tab `graph:MAP`: cards on an egui Scene, a click = `Ask::GoTo`; `on_screen` maps a card's place to the window for tests),
-                        nav.rs (back and forward: the documents looked at), toasts.rs (toasts with Undo: `toasts::say` / `refuse` for buttons that change much; commands get theirs in `Shell::run`), prefs.rs (the Preferences tab: theme, size of everything; `prefs::dark()` / `ok_color` for colours that follow the theme), keys.rs (`Keymap` = every shortcut through one lookup, `KeySheet` = the shortcut sheet with rebinding; `Shell::invoke` does a command as its menu entry), layout.rs (the dock's arrangement kept in the editor's settings), titlepreview.rs (the title screen as the game draws it on the Title & menus page), findsetting.rs (the search at the top of the settings pages), questshop.rs (the quest designer at the top of a quest's tab), bulkbar.rs (the bar of a kind's table while rows are chosen), play.rs (the game in a panel: its bar, the State panel, the *Console* and *Script errors* panels, the Inspect click's menu (*Its place on MAP* / *Its definition*), *Run in the game*); examples/mcp_smoke.rs
+                        nav.rs (back and forward: the documents looked at), toasts.rs (toasts with Undo: `toasts::say` / `refuse` for buttons that change much; commands get theirs in `Shell::run`), prefs.rs (the Preferences tab: theme, size of everything; `prefs::dark()` / `ok_color` for colours that follow the theme), keys.rs (`Keymap` = every shortcut through one lookup, `KeySheet` = the shortcut sheet with rebinding; `Shell::invoke` does a command as its menu entry), layout.rs (the dock's arrangement kept in the editor's settings), titlepreview.rs (the title screen as the game draws it on the Title & menus page), findsetting.rs (the search at the top of the settings pages), questshop.rs (the quest designer at the top of a quest's tab), bulkbar.rs (the bar of a kind's table while rows are chosen), golden.rs + snapshots.rs (tests only: kept pictures compared, the main screens drawn), play.rs (the game in a panel: its bar = `Bar`, the State panel = `StatePanel`, both tested without a GPU, the *Console* and *Script errors* panels, the Inspect click's menu (*Its place on MAP* / *Its definition*), *Run in the game*); examples/mcp_smoke.rs
 crates/engine/src/      library: everything shared by game and editor
   defs.rs               Database: sheets, items, props (+states, container, lock, anim),
                         characters (+shop), sounds (+loop_from / loop_to: SoundDef::loop_region), quests, structures; serde formats of defs/*.ron

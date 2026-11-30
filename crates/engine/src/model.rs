@@ -771,6 +771,21 @@ pub fn how_it_lies(axis: Vec3, front: Vec3, hold: crate::defs::HoldStyle, points
     } else {
         Lies::Stands
     };
+    // Held tilted (an open book tipped toward its reader): the hold's directions cut across the
+    // shape and hide that it is flat. Then the model's own axes say so; the face turned to whoever
+    // holds it (away from its front, which shows outward) is up: the pages.
+    if lies == Lies::Stands {
+        let mut own = [(range(Vec3::X), Vec3::X), (range(Vec3::Y), Vec3::Y), (range(Vec3::Z), Vec3::Z)];
+        own.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let (thin, dir) = own[0];
+        let square = |d: Vec3| d.abs().max_element() > 0.999;
+        if thin < own[1].0 * 0.55 && !(square(a) && square(f)) {
+            let lean = if f.dot(dir).abs() > 0.05 { -f.dot(dir) } else { a.dot(dir) };
+            let up = if lean < 0.0 { -dir } else { dir };
+            let along = (a - up * a.dot(up)).try_normalize().unwrap_or_else(|| up.any_orthonormal_vector());
+            return (Lies::Flat(up), along, up);
+        }
+    }
     (lies, a, f)
 }
 
@@ -1429,6 +1444,14 @@ mod tests {
         let lantern = cuboid(Vec3::new(-4.0, 0.0, -4.0), Vec3::new(4.0, 24.0, 4.0));
         let q = lying_rotation(-Vec3::Y, Vec3::Z, HoldStyle::Hang, &lantern, along, toward);
         assert!(near(q * -Vec3::Y, -Vec3::Y), "{q:?}");
+        // An open book held tipped 25 degrees toward its reader (its pages +Y, its covers, the front
+        // others see, -Y; spread along X): the hold's directions cut across it, yet it lies on its
+        // covers, pages up.
+        let open = cuboid(Vec3::new(-10.0, 0.0, -7.0), Vec3::new(10.0, 3.0, 7.0));
+        let tip = Quat::from_rotation_x(25f32.to_radians());
+        let q = lying_rotation(tip * -Vec3::Z, tip * -Vec3::Y, HoldStyle::Hang, &open, along, toward);
+        assert!(near(q * Vec3::Y, Vec3::Y), "{q:?}");
+        assert_eq!(how_it_lies(tip * -Vec3::Z, tip * -Vec3::Y, HoldStyle::Hang, &open).0, Lies::Flat(Vec3::Y));
         // A coin made upright (thin along its handle) lies on its face.
         let coin = cuboid(Vec3::new(-3.0, 0.0, -3.0), Vec3::new(3.0, 1.0, 3.0));
         let q = lying_rotation(Vec3::Y, Vec3::Z, HoldStyle::Grip, &coin, along, toward);

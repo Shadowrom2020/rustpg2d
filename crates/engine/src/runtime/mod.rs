@@ -3765,16 +3765,8 @@ impl Game {
                 flats.push((p.y, i));
                 continue;
             }
-            // (Seated: just in front of the furniture.)
-            let feet = e.npc_seat.as_ref().map_or(p, |s| vec2(p.x, s.prop_feet.y + 0.5));
-            let prop = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten();
-            let hitbox = prop.map(|d| d.hitbox_facing(e.body.facing));
-            let print = match (prop, hitbox) {
-                (Some(d), Some(hb)) if d.block > 0.0 => block_print(feet, hb),
-                _ => footprint(feet, hitbox),
-            };
-            let print = print.raised(prop.map_or(0.0, |d| d.raised_by()));
-            items.push((Drawn::Entity(i), p, print));
+            // (The pointer asks the same: what is drawn in front is what it finds.)
+            items.push((Drawn::Entity(i), p, self.entity_print(i)));
         }
         if !self.photo.hide_player || !self.photo_on() {
             let p = self.player.pos;

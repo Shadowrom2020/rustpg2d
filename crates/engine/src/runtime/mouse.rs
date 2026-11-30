@@ -20,6 +20,12 @@ const APPROACH_TIME: f32 = 1.0;
 const RUN_UP_TILES: i32 = 3;
 /// Give up after this many re-plans in a row without making progress.
 const MAX_STUCK_REPLANS: u8 = 3;
+/// How far from the ground under the pointer a building's feet may be and it still be drawn
+/// there (world pixels): about 600 around, its walls and roof rising up the screen.
+const BUILDING_REACH: f32 = 800.0;
+/// How far from the ground under the pointer something's feet may be and its picture be there
+/// (tiles): the tallest props and figures.
+const NEAR_TILES: f32 = 12.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Goal {
@@ -101,13 +107,16 @@ impl Game {
         self.camera().screen_to_world(p)
     }
 
-    /// Sprite-sized rect of an entity (what the player sees and clicks).
+    /// Sprite-sized rect of an entity (what the player sees and clicks): a prop's picture as drawn
+    /// ([`crate::render::Assets::prop_drawn_rect`]), an item's (at least 0.75 of a tile), a tile
+    /// for a character.
     pub(super) fn entity_click_rect(&self, e: &RtEntity) -> Rect {
         let db = &self.project.db;
         let ts = self.ts();
         let size = match e.kind {
+            // (A 3D prop: what its picture covers, not a box guessed from its hitbox.)
             EntityKind::Prop => match db.prop(&e.def) {
-                Some(d) => return self.assets.prop_rect(d, e.state, e.body.facing, e.body.pos, ts),
+                Some(d) => return self.assets.prop_drawn_rect(db, d, e.state, e.body.facing, e.body.pos, false, ts),
                 None => None,
             },
             EntityKind::Character => None,
@@ -145,24 +154,106 @@ impl Game {
     /// does something under the pointer ([`Self::used_under`]); a counter stands for whoever keeps
     /// it, as E across it does: a counter prop for its keeper ([`Game::counter_keeper`]), a counter's
     /// tile (a solid decoration or tile, no prop) for the character E talks to across it
-    /// ([`Game::talked_across`]), with the tile in front to talk from.
-    pub(super) fn click_target(&self, p: Vec2) -> Option<(usize, Option<TilePos>)> {
+    /// ([`Game::talked_across`]), with the tile in front to talk from. Else a building's door drawn
+    /// under the pointer ([`Self::building_under`]): its doorway, where its way in is.
+    pub(super) fn pick(&self, p: Vec2) -> Option<Pick> {
         if let Some(i) = self.used_under(p) {
             let keeper = self.counter_prop(i).then(|| self.counter_keeper(i, 2)).flatten();
-            return Some((keeper.unwrap_or(i), None));
+            return Some(Pick::Thing(keeper.unwrap_or(i), None));
+        }
+        if let Some(door) = self.building_under(p).and_then(|(_, hit)| hit.door) {
+            return Some(Pick::Door(self.doorway(&door)));
         }
         let ts = self.ts();
-        self.counter_tile_keeper(((p.x / ts).floor() as i32, (p.y / ts).floor() as i32)).map(|(i, front)| (i, Some(front)))
+        self.counter_tile_keeper(((p.x / ts).floor() as i32, (p.y / ts).floor() as i32)).map(|(i, front)| Pick::Thing(i, Some(front)))
     }
 
+    /// The tile a click on a building's door walks to: the one just inside it (where the map's way
+    /// in is: a portal on a doorway the collision leaves open), else, when that is solid, the one
+    /// in front of it.
+    fn doorway(&self, door: &crate::building::SeenDoor) -> TilePos {
+        let ts = self.ts();
+        let tile = |q: Vec2| ((q.x / ts).floor() as i32, (q.y / ts).floor() as i32);
+        let inside = tile(door.at - door.out);
+        if self.tile_solid(inside.0, inside.1) {
+            tile(door.at + door.out)
+        } else {
+            inside
+        }
+    }
+
+    /// The building drawn under screen point over ground point `p` (its walls and roof as the
+    /// view shows them, the one nearest the viewer): its footprint in the drawing order and where
+    /// the line of sight meets it, with the door there. Buildings see-through now (in front of
+    /// the hero or a foe) hide nothing.
+    pub(super) fn building_under(&self, p: Vec2) -> Option<(crate::render::iso::Footprint, crate::building::SightHit)> {
+        use crate::render::iso::Footprint;
+        let db = &self.project.db;
+        let cover = self.cover.borrow();
+        let mut best: Option<(Footprint, crate::building::SightHit)> = None;
+        let mut take = |prop: &crate::defs::PropDef, feet: Vec2, facing: Facing| {
+            let Some(shape) = &prop.building else { return };
+            let placed = crate::building::Placed { shape, hitbox: prop.hitbox, feet, facing };
+            let Some(hit) = placed.sight(p) else { return };
+            if best.as_ref().is_none_or(|(_, b)| hit.z > b.z) {
+                let [w, h] = prop.hitbox_facing(facing);
+                best = Some((Footprint::at_feet(feet, w, h).raised(prop.raised_by()), hit));
+            }
+        };
+        let m = &self.loaded.map;
+        for i in self.loaded.decor_index.near(p.x, p.y, 0.0, 0.0, BUILDING_REACH) {
+            let d = &m.decor[i as usize];
+            if d.layer != crate::decor::DecorLayer::Sorted || cover.contains_key(&(0, i as usize)) {
+                continue;
+            }
+            if let Some(prop) = m.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).filter(|p| p.building.is_some() && !p.flat) {
+                take(prop, vec2(d.x as f32, d.y as f32), d.facing());
+            }
+        }
+        for (i, e) in self.loaded.entities.iter().enumerate() {
+            if e.active && e.kind == EntityKind::Prop && !cover.contains_key(&(1, i)) && e.body.pos.distance(p) < BUILDING_REACH {
+                if let Some(prop) = db.prop(&e.def).filter(|p| p.building.is_some()) {
+                    take(prop, e.body.pos, e.body.facing);
+                }
+            }
+        }
+        best
+    }
+
+    /// The footprint entity `i` is put in the drawing order by ([`crate::render::iso::order`]):
+    /// a block's whole box, a big prop's hitbox, else the point of its feet (seated: just in front
+    /// of the furniture); a roof alone raised over the walls under it.
+    pub(super) fn entity_print(&self, i: usize) -> crate::render::iso::Footprint {
+        use crate::render::iso::Footprint;
+        let e = &self.loaded.entities[i];
+        let feet = e.npc_seat.as_ref().map_or(e.body.pos, |s| vec2(e.body.pos.x, s.prop_feet.y + 0.5));
+        let prop = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten();
+        let big = self.ts() * 1.25;
+        let print = match prop.map(|d| (d, d.hitbox_facing(e.body.facing))) {
+            Some((d, [w, h])) if d.block > 0.0 || w >= big || h >= big => Footprint::at_feet(feet, w, h),
+            _ => Footprint::at_feet(feet, 0.0, 0.0),
+        };
+        print.raised(prop.map_or(0.0, |d| d.raised_by()))
+    }
+
+    /// The entity drawn under the screen point over ground point `p` that `take` keeps: among
+    /// those whose picture is there ([`Self::entity_screen_rect`]), the one drawn last (in the
+    /// isometric order: in front of the others); none drawn behind the building the pointer is on ([`Self::building_under`]):
+    /// its walls and roof are what is seen there.
     fn under(&self, p: Vec2, take: impl Fn(usize) -> bool) -> Option<usize> {
         let s = self.view().to_screen(p);
+        let wall = self.building_under(p).map(|(print, _)| print);
+        let ts = self.ts();
         self.loaded
             .entities
             .iter()
             .enumerate()
-            .filter(|(i, e)| e.active && self.entity_screen_rect(e).contains(s) && take(*i))
-            .max_by(|a, b| crate::render::iso::depth(a.1.body.pos).total_cmp(&crate::render::iso::depth(b.1.body.pos)))
+            // (What stands far off isn't drawn here: its picture isn't worked out.)
+            .filter(|(_, e)| e.active && e.body.pos.distance(p) < ts * NEAR_TILES)
+            .filter(|(i, e)| self.entity_screen_rect(e).contains(s) && take(*i))
+            .map(|(i, _)| (i, self.entity_print(i)))
+            .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::in_front(w, print)))
+            .reduce(|a, b| if crate::render::iso::in_front(&a.1, &b.1) { b } else { a })
             // Furniture in use: its user (clicking a bed talks to the sleeper).
             .map(|(i, _)| self.user_of(i).unwrap_or(i))
     }
@@ -348,12 +439,15 @@ impl Game {
         if !self.loaded.map.in_bounds(tile.0, tile.1) {
             return;
         }
-        let goal = match self.click_target(w) {
-            Some((i, _)) if self.loaded.entities[i].hostile && self.loaded.entities[i].max_hp > 0 => Goal::Attack(self.loaded.entities[i].uid),
+        let goal = match self.pick(w) {
+            Some(Pick::Thing(i, _)) if self.loaded.entities[i].hostile && self.loaded.entities[i].max_hp > 0 => Goal::Attack(self.loaded.entities[i].uid),
             // A counter's tile with someone keeping it: to the tile in front, then talk across it.
-            Some((i, Some(front))) if right => Goal::Across(self.loaded.entities[i].uid, front),
+            Some(Pick::Thing(i, Some(front))) if right => Goal::Across(self.loaded.entities[i].uid, front),
             // A counter (a market stall) with someone keeping it: talk to them, across it.
-            Some((i, None)) if right => Goal::Interact(self.loaded.entities[i].uid),
+            Some(Pick::Thing(i, None)) if right => Goal::Interact(self.loaded.entities[i].uid),
+            // A building's door: into its doorway (where its way in is).
+            Some(Pick::Door(t)) if right => Goal::InteractTile(t),
+            Some(Pick::Door(t)) => Goal::Walk(t),
             None if right => Goal::InteractTile(tile),
             _ => Goal::Walk(tile),
         };
@@ -577,6 +671,8 @@ impl Game {
                 let c = if self.tile_solid(tx, ty) { Color::new(1.0, 0.3, 0.3, 0.4) } else { Color::new(1.0, 1.0, 1.0, 0.35) };
                 draw_rectangle_lines(tx as f32 * ts, ty as f32 * ts, ts, ts, u, c);
             }
+            // (A door: its doorway, framed like a thing to use.)
+            Some(Mark::Door(tx, ty)) => draw_rectangle_lines(tx as f32 * ts, ty as f32 * ts, ts, ts, u, Color::new(1.0, 1.0, 0.4, 0.9)),
             None => {}
         }
     }
@@ -589,15 +685,18 @@ impl Game {
             return None;
         }
         let (w, ts) = (self.mouse_world(), self.ts());
-        if let Some((i, _)) = self.click_target(w) {
-            return Some(Mark::Thing(i));
+        match self.pick(w) {
+            Some(Pick::Thing(i, _)) => return Some(Mark::Thing(i)),
+            Some(Pick::Door(t)) => return Some(Mark::Door(t.0, t.1)),
+            None => {}
         }
         let t = ((w.x / ts).floor() as i32, (w.y / ts).floor() as i32);
         self.loaded.map.in_bounds(t.0, t.1).then_some(Mark::Tile(t.0, t.1))
     }
 
     /// `marked=`: what the pointer marks, `NAME#UID@X,Y` (a thing: its name, else its
-    /// definition; its tile), `tile@X,Y`, or `-` (nothing: the mouse rests, a window is open).
+    /// definition; its tile), `door@X,Y` (a building's door: its doorway), `tile@X,Y`, or `-`
+    /// (nothing: the mouse rests, a window is open).
     pub(super) fn marked_status(&self) -> String {
         let ts = self.ts();
         match self.pointer_mark() {
@@ -607,6 +706,7 @@ impl Game {
                 format!("{who}#{}@{},{}", e.uid, (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor())
             }
             Some(Mark::Tile(x, y)) => format!("tile@{x},{y}"),
+            Some(Mark::Door(x, y)) => format!("door@{x},{y}"),
             None => "-".into(),
         }
     }
@@ -616,7 +716,18 @@ impl Game {
 enum Mark {
     /// Entity K: something a click does something with.
     Thing(usize),
+    /// A building's door drawn under the pointer: its doorway's tile.
+    Door(i32, i32),
     Tile(i32, i32),
+}
+
+/// What a click is for ([`Game::pick`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Pick {
+    /// Entity K, and the tile to talk from when it is someone across a counter's tile.
+    Thing(usize, Option<TilePos>),
+    /// A building's door: the tile of its doorway ([`Game::doorway`]).
+    Door(TilePos),
 }
 
 /// Whether a placed prop has something of its own that a click or E uses: an event (its

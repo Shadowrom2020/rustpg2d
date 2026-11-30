@@ -355,7 +355,7 @@ const FADE_PATIENCE: f32 = 1.0;
 /// Commands that press a key or click once: lost while the screen fades (the frozen world ignores
 /// them), so they wait for the fade.
 fn taps(cmd: &[String]) -> bool {
-    matches!(cmd.first().map(String::as_str), Some("press" | "pad" | "click" | "rclick" | "clickenemy" | "talkto"))
+    matches!(cmd.first().map(String::as_str), Some("press" | "pad" | "click" | "rclick" | "rclickpx" | "clickenemy" | "talkto"))
 }
 
 /// Whether a tap waits another frame: while the game `fading`, up to [`FADE_PATIENCE`] of its time
@@ -515,6 +515,17 @@ impl Autoplay {
                 "hover" => {
                     let p = game.tile_to_screen(secs(1), secs(2));
                     self.mouse_frames.push_back(MouseInject { pos: p, ..Default::default() });
+                    return true;
+                }
+                // hoverpx X Y / rclickpx X Y: the pointer at screen point (X, Y) (the pixels of a
+                // `shot`), without a click or with a right-click: for what is drawn upright there
+                // (a door on a wall) rather than the ground's tile
+                "hoverpx" => {
+                    self.mouse_frames.push_back(MouseInject { pos: vec2(secs(1), secs(2)), ..Default::default() });
+                    return true;
+                }
+                "rclickpx" => {
+                    click(&mut self.mouse_frames, vec2(secs(1), secs(2)), MouseButton::Right);
                     return true;
                 }
                 // rhold X Y SECS: press the right mouse button on a tile and keep it down for SECS

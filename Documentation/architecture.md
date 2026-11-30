@@ -651,7 +651,16 @@ props and scenery that aren't low between the hero's feet and the target's hitbo
 right-click (`Game::walled_off`). Counters and fences are talked over: `Game::talked_across(from,
 tile)` (a solid tile, prop or decoration with a friendly character with something to say straight
 beyond it; a mute passer-by isn't turned) is asked by E and, through the free tile in front, by the
-pointer (`mouse::click_target`), so a counter's frame names its keeper.
+pointer (`mouse::pick`), so a counter's frame names its keeper. **What the pointer finds** is what
+is drawn there (`Game::under`): among the things whose picture is under it (a prop's rendered
+picture, `Assets::prop_drawn_rect`; an item's box of at least 0.75 of a tile; a tile for a
+character) the one drawn last in the isometric order (`iso::in_front`, the order the frame is drawn
+in, `Game::entity_print`), and none behind the building the line of sight meets first
+(`Game::building_under` over `building::Placed::sight`: its walls and roof from the game's angle;
+a building see-through now hides nothing). When nothing that does something is in front, a
+building's door drawn there (`Placed::doors`: openings without a sill on the walls the view shows)
+is the door: its doorway, the tile just inside it where the map's portal is (else the one in front),
+is marked (`marked=door@X,Y`) and walked into.
 
 ### Maps, events, scripts
 

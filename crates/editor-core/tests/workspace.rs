@@ -972,3 +972,85 @@ fn every_kind_keeps_a_changed_field_through_saving_and_nothing_else_changes() {
     assert!(picked.len() >= 20, "{} kinds", picked.len());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 0.35's files as a project of their own: the engine's fixtures (the example's `project.ron`,
+/// `defs/` and village at tag v0.35.0-alpha.1, `crates/engine/tests/fixtures/`) in a folder, opened
+/// by the editor with nothing left out, the village open, the project checked (it finds only what
+/// the fixtures lack and only the tag has: the other maps, the scripts, the plugins' folders, the
+/// German texts, a font's licence file; pictures, models and sounds the check doesn't look for),
+/// saved whole and read again as it was written.
+#[test]
+fn the_0_35_fixtures_open_as_a_project_are_checked_saved_and_read_again() {
+    use serde_json::Value;
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/fixtures");
+    let dir = std::env::temp_dir().join(format!("rustpg2d-core-{}-fixtures-0.35", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("defs")).unwrap();
+    std::fs::create_dir_all(dir.join("maps")).unwrap();
+    std::fs::copy(fixtures.join("project-0.35.0/project.ron"), dir.join("project.ron")).unwrap();
+    for e in std::fs::read_dir(fixtures.join("project-0.35.0/defs")).unwrap().flatten() {
+        std::fs::copy(e.path(), dir.join("defs").join(e.file_name())).unwrap();
+    }
+    std::fs::copy(fixtures.join("maps/village-0.35.0.map"), dir.join("maps/village.map")).unwrap();
+
+    let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
+    assert!(ws.notices.is_empty(), "nothing of 0.35's files is left out: {:?}", ws.notices);
+    assert_eq!(ws.project.config.start_map, "village");
+    ws.open_map("village");
+    let (entities, zones, decor) = {
+        let map = &ws.doc.as_ref().expect("the village is open").map;
+        (map.entities.len(), map.zones.len(), map.decor.len())
+    };
+    assert!(entities > 20 && zones > 5 && decor > 100, "{entities} things, {zones} zones, {decor} decorations");
+    assert!(ws.notices.is_empty(), "nothing of the village is left out: {:?}", ws.notices);
+
+    // The check runs over all of it. What it finds is what the fixtures don't carry (the files
+    // the definitions name, the scripts, the maps the village leads to), never a definition or
+    // a thing of the map it can't make sense of.
+    ws.refresh_problems();
+    let list = &ws.problems.list;
+    for p in list {
+        eprintln!("[0.35 check] {:?} {:?} {}: {}", p.severity, p.area, p.place, p.text);
+    }
+    assert!(ws.problems.built);
+    // (The quests' worries too: their givers, talks, items and flags are on the maps and in the
+    // scripts the fixtures don't have.)
+    let missing = [
+        "which doesn't exist",
+        "isn't defined in scripts/",
+        "but its folder (plugins/",
+        "but has no lang/",
+        "is missing",
+        "nobody offers it",
+        "neither a placed character's name",
+        "and nothing there has that name",
+        "but nothing sets it",
+        "but no map has it",
+        "no event or script starts it",
+    ];
+    let other: Vec<String> = list.iter().filter(|p| !missing.iter().any(|m| p.text.contains(m))).map(|p| format!("{}: {}", p.place, p.text)).collect();
+    assert!(other.is_empty(), "only what the fixtures lack is found: {other:#?}");
+    assert!(list.iter().any(|p| p.text.contains("the portal leads to map \"house\"")), "the village's ways out are checked");
+
+    // Saved whole (every definitions file and the map written by this version), read again.
+    let all = |ws: &Workspace| -> std::collections::BTreeMap<(String, String), Value> {
+        RefKind::DEFS.iter().flat_map(|k| ws.project.db.ids_of(*k).into_iter().map(move |id| (*k, id))).map(|(k, id)| ((k.name().to_string(), id.clone()), ws.def_value(k, &id).unwrap())).collect()
+    };
+    let before = all(&ws);
+    assert!(before.len() > 300, "{} definitions", before.len());
+    let map_before = ws.doc.as_ref().map(|d| (d.map.width, d.map.height, d.map.entities.iter().map(|e| (e.uid, e.def.clone(), e.x, e.y)).collect::<Vec<_>>(), d.map.zones.len(), d.map.decor.len())).unwrap();
+    ws.defs_dirty = true;
+    ws.doc.as_mut().unwrap().mark_changed();
+    ws.save_all();
+    assert!(!ws.is_dirty(), "{}", ws.status.0);
+    let again = Workspace::new(dir.clone(), Gpu::No).unwrap();
+    assert!(again.notices.is_empty(), "what this version wrote reads back whole: {:?}", again.notices);
+    let after = all(&again);
+    assert_eq!(after.len(), before.len());
+    for (key, value) in &before {
+        assert_eq!(after.get(key), Some(value), "{key:?} read back differs");
+    }
+    let map_after = again.doc.as_ref().map(|d| (d.map.width, d.map.height, d.map.entities.iter().map(|e| (e.uid, e.def.clone(), e.x, e.y)).collect::<Vec<_>>(), d.map.zones.len(), d.map.decor.len())).unwrap();
+    assert_eq!(map_after, map_before, "the village reads back as it was");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -1,0 +1,254 @@
+//! The main screens of the editor as kept pictures (`tests/golden/screen_*.png`): drawn by the
+//! window's own `Shell::ui` in an `egui_kittest` harness and turned into pictures by egui's own
+//! renderer (`egui_kittest`'s `wgpu` feature), on the graphics device the engine draws with, as in
+//! the window (`main.rs`: eframe's device given to `gfx`). So a map's canvas, the pictures of
+//! assets and the workshops' figures are in them, drawn by the engine.
+//!
+//! What would differ from run to run is kept still: the window is 1280 x 800 points at a scale
+//! of 1, its fps are said as 60, the harness's clock moves by its own steps (the same number for
+//! each screen), and the scratch folders are said by fixed names (`shell::name_place`). The
+//! comparison and its tolerances are `golden.rs`'; `RUSTPG2D_BLESS=1` writes the pictures anew.
+//! Without a graphics adapter the tests are skipped (`RUSTPG2D_GPU_TESTS=1`: they fail instead).
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use eframe::egui;
+use eframe::egui_wgpu::{self, wgpu, RenderState};
+use editor_core::search::Target;
+use editor_core::{Gpu, Workspace};
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use rustpg2d_engine::refactor::RefKind;
+
+use crate::golden::Tolerance;
+use crate::prefs::Theme;
+use crate::shell::{Shell, Tab};
+
+/// The window's size in points (and pixels: the scale is 1).
+const SIZE: (f32, f32) = (1280.0, 800.0);
+
+/// The editor's own screens: egui draws the same shapes on every device; only edges and blending
+/// may round differently (a pixel's channel by a few steps).
+const UI: Tolerance = Tolerance { channel: 16, percent: 0.05 };
+
+/// Screens with pictures the engine draws (a map's canvas, a figure, assets' pictures): these may
+/// differ more between graphics cards and the software renderer, as `map_house.png` does.
+const DRAWN: Tolerance = Tolerance { channel: 24, percent: 1.5 };
+
+/// The graphics device of a test: made as the engine makes one (`gfx::gpu::headless_parts`), given
+/// to `gfx` on this thread and to each harness's egui renderer.
+struct Graphics {
+    instance: wgpu::Instance,
+    adapter: wgpu::Adapter,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+}
+
+impl Graphics {
+    /// `None` (the test is skipped) without a graphics adapter, unless `RUSTPG2D_GPU_TESTS=1`.
+    fn start() -> Option<Graphics> {
+        match gfx::gpu::headless_parts() {
+            Ok((instance, adapter, device, queue)) => {
+                eprintln!("[snapshots] drawn on {:?} ({:?})", adapter.get_info().name, adapter.get_info().backend);
+                gfx::init(device.clone(), queue.clone(), 16, 16, &gfx::conf::Conf::default());
+                gfx::time::set_fixed_step(Some(0.25));
+                Some(Graphics { instance, adapter, device, queue })
+            }
+            Err(e) => {
+                assert!(!crate::golden::gpu_required(), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+                None
+            }
+        }
+    }
+
+    /// egui's renderer on this device, as eframe makes it for a window (a new one for each
+    /// harness: the harness wants one nothing was drawn with yet).
+    fn render_state(&self) -> RenderState {
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let renderer = egui_wgpu::Renderer::new(&self.device, format, egui_wgpu::RendererOptions::PREDICTABLE);
+        RenderState {
+            adapter: self.adapter.clone(),
+            available_adapters: vec![self.adapter.clone()],
+            instance: self.instance.clone(),
+            device: self.device.clone(),
+            queue: self.queue.clone(),
+            target_format: format,
+            renderer: Arc::new(egui::mutex::RwLock::new(renderer)),
+        }
+    }
+}
+
+/// What the harness draws: the window's shell with its renderer.
+struct Window {
+    shell: Shell,
+    rs: RenderState,
+}
+
+fn window(g: &Graphics, shell: Shell) -> Harness<'static, Window> {
+    let rs = g.render_state();
+    Harness::builder()
+        .with_size(egui::vec2(SIZE.0, SIZE.1))
+        .with_pixels_per_point(1.0)
+        .with_accessibility_check(false)
+        .with_render_cursor(false)
+        .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs.clone()))
+        .build_ui_state(
+            |ui, w: &mut Window| {
+                // (As `Studio::ui` does: the engine's frame around the window's, its clock a
+                // quarter second a frame like the harness's, not the real one.)
+                gfx::begin_frame();
+                w.shell.ui(ui, Some(&w.rs), 60.0);
+                gfx::end_frame();
+            },
+            Window { shell, rs },
+        )
+}
+
+/// A number of frames, the same for every screen (the harness's clock moves a quarter second a
+/// frame: what moves on a screen is where it is after that many).
+fn settle(h: &mut Harness<'static, Window>) {
+    h.run_steps(8);
+}
+
+/// The window as it is now, compared with the kept picture `screen_NAME`; a failure is noted in
+/// `failed` (every screen is compared before the test fails).
+fn compare(h: &mut Harness<'static, Window>, name: &str, tolerance: Tolerance, failed: &mut Vec<String>) {
+    let shot = h.render().expect("the window is drawn");
+    let (w, hgt) = (shot.width(), shot.height());
+    let shot = rustpg2d_engine::imageio::Rgba { w, h: hgt, px: shot.into_raw() };
+    if let Err(e) = crate::golden::compare(&format!("screen_{name}"), &shot, tolerance) {
+        failed.push(e);
+    }
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        if src.is_dir() {
+            if e.file_name() != "saves" {
+                copy(&src, &dst);
+            }
+        } else {
+            std::fs::copy(&src, &dst).unwrap();
+        }
+    }
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let base = std::env::temp_dir().join(format!("rustpg2d-snapshots-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    // (The editor's settings of this test: none yet, nothing remembered.)
+    editor_core::files::config_dir_here(Some(base.join("config")));
+    base
+}
+
+/// The home screen: no project open.
+#[test]
+fn the_home_screen_looks_as_kept() {
+    let Some(g) = Graphics::start() else { return };
+    let base = scratch("home");
+    // (The new game's place is said under the test's home folder: said as the creator's.)
+    if let Some(home) = rustpg2d_engine::paths::home() {
+        crate::shell::name_place(home, "/home/creator");
+    }
+    let mut h = window(&g, Shell::around(Workspace::empty(), Default::default()));
+    h.state_mut().shell.prefs.theme = Theme::Dark;
+    settle(&mut h);
+    // (Its *Learn* lines name the editor's version: covered, so a new version's number doesn't
+    // change the picture. A strip as wide as the page, whatever the number's length.)
+    for words in ["What's new in", "This editor has the starter library"] {
+        let r = h.query_all_by_label_contains(words).next().unwrap_or_else(|| panic!("the home screen says {words}…")).rect();
+        h.mask(egui::Rect::from_min_max(egui::pos2(r.left() - 2.0, r.top() - 1.0), egui::pos2(SIZE.0 - 20.0, r.bottom() + 1.0)));
+    }
+    let mut failed = Vec::new();
+    compare(&mut h, "home", UI, &mut failed);
+    drop(h);
+    editor_core::files::config_dir_here(None);
+    let _ = std::fs::remove_dir_all(base);
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// A copy of the example open in the window, its main screens one after another: the Overview
+/// (dark and light), an item's tab (its workshop and form), the items as a kind's cards, a
+/// settings page, the Library tab over a small library made here, the Problems and History panels
+/// below the documents as the standard layout has them, a script's tab, a map's tab (tools, the
+/// engine's canvas, Outliner and Inspector).
+#[test]
+fn the_main_screens_look_as_kept() {
+    let Some(g) = Graphics::start() else { return };
+    let base = scratch("project");
+    let game = base.join("game");
+    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &game);
+    crate::shell::name_place(game.clone(), "/home/creator/rustpg2d/example_project");
+    let mut shell = Shell::around(Workspace::new(game.clone(), Gpu::Yes).unwrap(), Default::default());
+    shell.prefs.theme = Theme::Dark;
+    // A small library of its own: four of the example's assets, sent into an empty one.
+    let lib = base.join("library");
+    editor_core::files::create_project(&lib).unwrap();
+    shell.ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&lib).unwrap());
+    let assets = [(RefKind::Prop, "chest"), (RefKind::Item, "potion"), (RefKind::Item, "iron_sword"), (RefKind::Character, "elder")].map(|(k, id)| (k, id.to_string()));
+    shell.ws.project_to_library(&assets, false, false).unwrap();
+    crate::shell::name_place(lib, "~/.local/share/rustpg2d/library");
+    shell.ws.set_status("");
+    let mut h = window(&g, shell);
+    let mut failed = Vec::new();
+    settle(&mut h);
+    compare(&mut h, "overview", UI, &mut failed);
+    h.state_mut().shell.prefs.theme = Theme::Light;
+    settle(&mut h);
+    compare(&mut h, "overview_light", UI, &mut failed);
+    h.state_mut().shell.prefs.theme = Theme::Dark;
+
+    h.state_mut().shell.show_tab(Tab::Def(RefKind::Item, "iron_sword".into()));
+    settle(&mut h);
+    compare(&mut h, "item", DRAWN, &mut failed);
+
+    h.state_mut().shell.show_tab(Tab::Kind(RefKind::Item));
+    settle(&mut h);
+    compare(&mut h, "items", DRAWN, &mut failed);
+
+    h.state_mut().shell.show_tab(Tab::Settings("Rules"));
+    settle(&mut h);
+    compare(&mut h, "settings_rules", UI, &mut failed);
+
+    h.state_mut().shell.show_tab(Tab::Library);
+    settle(&mut h);
+    compare(&mut h, "library", DRAWN, &mut failed);
+
+    // The project checked, two steps done: the Problems below, then the History.
+    {
+        let shell = &mut h.state_mut().shell;
+        shell.run("check.problems").unwrap();
+        shell.set_field(RefKind::Item, "potion", "/name", "\"Healing draught\"").unwrap();
+        shell.set_field(RefKind::Item, "potion", "/name", "\"Potion of healing\"").unwrap();
+        shell.show_tab(Tab::Overview);
+        shell.show_tab(Tab::Problems);
+    }
+    settle(&mut h);
+    compare(&mut h, "problems", UI, &mut failed);
+    h.state_mut().shell.show_tab(Tab::History);
+    settle(&mut h);
+    compare(&mut h, "history", UI, &mut failed);
+
+    h.state_mut().shell.go_to(&Target::Script(game.join("scripts/main.rhai"), 0));
+    settle(&mut h);
+    compare(&mut h, "script", UI, &mut failed);
+
+    {
+        let shell = &mut h.state_mut().shell;
+        shell.show_tab(Tab::Map("house".into()));
+        let first = shell.ws.doc.as_ref().and_then(|d| d.map.entities.first()).map(|e| e.uid).expect("the house has things in it");
+        shell.go_to(&Target::Entity("house".into(), first));
+    }
+    settle(&mut h);
+    compare(&mut h, "map", DRAWN, &mut failed);
+
+    drop(h);
+    editor_core::files::config_dir_here(None);
+    let _ = std::fs::remove_dir_all(base);
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}

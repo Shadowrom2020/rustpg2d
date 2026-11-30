@@ -353,7 +353,7 @@ impl LibraryPage {
             ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Search").desired_width(200.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the library"));
             ui.checkbox(&mut self.only_new, "Only what the project doesn't have");
         });
-        let root = ws.lib.lib.as_ref().map(|l| l.root.display().to_string()).unwrap_or_default();
+        let root = ws.lib.lib.as_ref().map(|l| crate::shell::said_path(&l.root)).unwrap_or_default();
         ui.weak(format!("{root}. What you add comes with what it needs: a character's model, a prop's pictures and sounds, the script functions its events call. Drag a picture onto a map to put it there."));
         // The kinds, with how many of each there are.
         ui.horizontal_wrapped(|ui| {

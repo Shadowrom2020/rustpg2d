@@ -768,6 +768,15 @@ tabs by the engine itself, so what you see is what players see.
   `cargo xtask starter-pack` / `xtask dist` with its `index.ron`; CI, the Release workflow
   (`SHA256SUMS`, the release's files) and the Packages check use it (was
   `rustpg2d-starter-library-X.Y.Z.r2dlib`).
+- **Kept pictures of the editor's main screens:** `cargo test` draws the home screen, the
+  Overview (dark and light), an item's tab, the items' cards, the Rules page, the Library tab,
+  the Problems and History panels, a script's tab and a map's tab with the real window code and
+  compares them with `crates/studio/tests/golden/screen_*.png` (on the graphics device the engine
+  draws with; skipped without one unless `RUSTPG2D_GPU_TESTS=1`, as CI sets). One set of pictures
+  passes on a graphics card and on Vulkan's software renderer; a failing picture is written beside
+  the kept one with its difference, and `RUSTPG2D_BLESS=1` writes them anew. Also tested now: 0.35's
+  files opened as a whole project in the editor, checked, saved and read again, and the Play tab's
+  bar and State panel.
 
 ## 0.35.0-alpha.1 — 2026-11-26
 

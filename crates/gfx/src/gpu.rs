@@ -99,9 +99,17 @@ pub async fn adapter(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'
 /// A device without a window, for drawing off screen.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn headless_device() -> Result<(wgpu::Device, wgpu::Queue), Error> {
+    headless_parts().map(|(_, _, device, queue)| (device, queue))
+}
+
+/// [`headless_device`] with the instance and adapter it came from (for an embedder that wants them
+/// too: the editor's tests give egui's renderer the device the engine draws with).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn headless_parts() -> Result<(wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue), Error> {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
     pollster::block_on(async {
         let adapter = adapter(&instance, None).await?;
-        adapter.request_device(&device_descriptor(&adapter)).await.map_err(|e| Error::Gpu(e.to_string()))
+        let (device, queue) = adapter.request_device(&device_descriptor(&adapter)).await.map_err(|e| Error::Gpu(e.to_string()))?;
+        Ok((instance, adapter, device, queue))
     })
 }

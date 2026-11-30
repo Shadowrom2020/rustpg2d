@@ -102,8 +102,10 @@ fn the_figure_kit_is_built_and_applied() {
     for (file, facts) in manifest["files"].as_object().unwrap() {
         for root in [rustpg2d_editor_core::repo_mode::STARTER, rustpg2d_editor_core::repo_mode::EXAMPLE] {
             let path = repo.join(root).join(file);
-            // (The example carries only the creatures its characters use: apply.py --used-creatures.)
-            if root == rustpg2d_editor_core::repo_mode::EXAMPLE && facts["creature"].as_bool() == Some(true) && !path.exists() {
+            // (The example carries only the creatures its characters use and the item models its
+            // items use: apply.py --used-creatures --used-items.)
+            let carried_if_used = facts["creature"].as_bool() == Some(true) || facts["gear"].as_bool() == Some(true);
+            if root == rustpg2d_editor_core::repo_mode::EXAMPLE && carried_if_used && !path.exists() {
                 continue;
             }
             let got = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e} (apply the kit: scripts/art/kit/apply.py)", path.display()));

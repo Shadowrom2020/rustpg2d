@@ -2503,13 +2503,6 @@
         scale: 2,
     ),
     (
-        id: "hearth_painted",
-        image: "sprites/painted/hearth.png",
-        frame_w: 152,
-        frame_h: 128,
-        scale: 2,
-    ),
-    (
         id: "fireplace_painted",
         image: "sprites/painted/fireplace.png",
         frame_w: 144,
@@ -2764,5 +2757,12 @@
         image: "sprites/srd_magic.png",
         frame_w: 32,
         frame_h: 32,
+    ),
+    (
+        id: "hearth_picture",
+        image: "sprites/prop_pictures/hearth.png",
+        frame_w: 136,
+        frame_h: 168,
+        scale: 2,
     ),
 ]

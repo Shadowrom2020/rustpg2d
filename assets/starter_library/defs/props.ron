@@ -1814,7 +1814,7 @@
         id: "hearth",
         name: "Kitchen Hearth",
         sprite: (
-            sheet: "hearth_painted",
+            sheet: "hearth_picture",
             frame: 0,
         ),
         solid: true,
@@ -1823,13 +1823,14 @@
             (
                 name: "out",
                 sprite: (
-                    sheet: "hearth_painted",
+                    sheet: "hearth_picture",
                     frame: 1,
                 ),
                 solid: true,
+                model: "hearth_out_3d",
             ),
         ],
-        hitbox: (60.0, 16.0),
+        hitbox: (54.0, 42.0),
         triggers: [
             (
                 on: Interact,
@@ -1900,9 +1901,9 @@
             color: (255, 170, 90),
             intensity: 0.9,
             flicker: true,
-            offset: Some((4.0, -16.0)),
+            offset: Some((0.0, -20.0)),
         )),
-        picture_offset: (19.0, 10.5),
+        model: "hearth_3d",
     ),
     (
         id: "fireplace",
@@ -1984,6 +1985,7 @@
             intensity: 0.9,
             flicker: true,
         )),
+        picture_offset: (16.0, 9.0),
     ),
     (
         id: "forge",

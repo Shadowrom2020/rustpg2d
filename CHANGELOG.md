@@ -3,7 +3,7 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
-## Unreleased
+## 0.36.1-alpha.1 — 2026-11-30
 
 ### Editor
 - **The asset library, easier to find and to take from:**

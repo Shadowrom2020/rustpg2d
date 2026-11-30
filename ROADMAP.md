@@ -130,10 +130,10 @@ The order weighs how many creators each step unlocks against its size:
    (*Everywhere* moved to just before 1.0.0 on 2026-11-23, the user's decision).
 6. **1.0.0:** the formats freeze.
 
-Behind us: everything up to *The Studio*, the last two released as pre-releases
+Behind us: everything up to *Finishing touches*, the last three released as pre-releases
 (`v0.35.0-alpha.1`, *A New View*: the isometric view and visual scripts; `v0.36.0-alpha.1`, *The
-Studio*: the new editor and platform layer), and *Finishing touches* (0.36.1), merged and waiting
-for its release. Their record is [CHANGELOG.md](CHANGELOG.md); how the result works and why, with
+Studio*: the new editor and platform layer; `v0.36.1-alpha.1`, *Finishing touches*: what testing
+the Studio by hand turned up). Their record is [CHANGELOG.md](CHANGELOG.md); how the result works and why, with
 what is still open (*Known gaps*), is [Documentation/architecture.md](Documentation/architecture.md).
 Next: *Solid ground* (0.36.2).
 

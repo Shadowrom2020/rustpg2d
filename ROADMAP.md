@@ -457,7 +457,7 @@ worth it is struck with the reason. No item changes a file format.
   wall that is cut down (the window goes with it); a new room built with the Build tool and
   windows put on it; a 0.36.1 project with the old window walls still loads and looks as before.
 
-- [ ] Small things the village showed — `bugfix/village-small-things`
+- [x] Small things the village showed — `bugfix/village-small-things`
 
   **Goal.** Three faults seen while playing the example (the user, 2026-11-30), each found at its
   cause, since the same props and rules are in every creator's game.
@@ -481,14 +481,42 @@ worth it is struck with the reason. No item changes a file format.
     `hover` over the door's tiles printing `marked=`), then fix the rule, not the sign's place; a
     test with that door and sign.
 
+  **Decided while building.**
+  - *Windows:* the cause was each building's own numbers: 24 × 24 windows 36 px up on 64 px walls
+    end at 60, 16 px above the doors' tops and under the eaves (a 0.8 roof with 6 px overhang drops
+    them to 59.2), which hid the windows' tops. Now 20 px up, tops level with the doors' (the
+    chapel's tall windows 26 and 30 up); the editor's defaults for a building with nothing to copy
+    are one pair of constants (`build.rs` `DOOR_SIZE` 28 × 44, `WINDOW_SIZE`, `WINDOW_SILL` = 20;
+    they were 26 × 40 with windows 20 × 20 at 26 or 24 × 24 at 24). No village building with
+    windows is a Meshy model (the windmill, the watchtowers and the bell tower are, with no windows
+    to move); the library-only townhouse, brick shop and stone tower have taller walls and were left.
+  - *The brown line:* the white houses' door picture (`painted_openings` frame 0) had its top row
+    opaque brown edge to edge, over see-through corners; those pixels are see-through now. The
+    stone and purple doors have no such row; the atlas pads every picture with its own edge.
+  - *The pointer:* the cause was the rule, not the sign's box: the pointer looked at the ground
+    under the drawn door (inside the house), so a right-click walked beside the house, and the
+    walk's end used what stood in front of the hero, the sign when coming from the west. Now
+    `Game::pick`: what is drawn in front wins (`iso::in_front`, the drawing order), nothing behind
+    a building's walls and roof (`building::Placed::sight`), a prop by its rendered picture
+    (`prop_drawn_rect`), and a building's door drawn there is its doorway (`marked=door@X,Y`).
+
   **Engine.** The pointer's rule (small, `runtime/mouse.rs`); the buildings' defaults or atlas if
-  the cause is there; otherwise content.
+  the cause is there; otherwise content. Done: `mouse.rs` (`pick`, `building_under`, `under`,
+  `entity_print`), `building.rs` (`Placed`: doors seen and the sight line's hit), `iso::in_front`,
+  `build.rs`'s defaults; autoplay `hoverpx` / `rclickpx` for the sweeps.
 
   **Verify.** Pictures of the outdoor walls and doors before and after, enlarged; the sweep over
   Tilda's door giving the door at every place the door is drawn; the other doors with something
   in front of them (the tavern, the chapel) tried the same way.
 
-- [ ] Two weapons: a light weapon in the left hand — `feature/dual-wielding`
+  **Done.** The test `crates/engine/tests/doors.rs` (fails on 0.36.1's rule): the pointer over 99
+  places of Tilda's drawn door marks the door or the sign drawn over its edge, never a tile; a
+  right-click from five places walks into the shop; the tavern's, bakery's, smithy's,
+  apothecary's and chapel's doors marked and walked into. Scripted sweeps before / after over
+  those six doors; right-clicks from beside the sign read it with the old rule (7 of 9) and enter
+  with the new (9 of 9).
+
+- [x] Two weapons: a light weapon in the left hand — `feature/dual-wielding`
 
   **Goal.** The SRD's two-weapon fighting is in the rules (`TurnAct`'s off-hand attack asks
   `Game::both_light`), but nobody can get there: the left hand (`EquipSlot::Offhand`) takes only

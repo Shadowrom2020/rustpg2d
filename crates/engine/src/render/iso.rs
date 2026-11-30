@@ -311,6 +311,13 @@ fn before(a: &Footprint, b: &Footprint) -> Option<bool> {
     }
 }
 
+/// Whether `b` is drawn after (in front of) `a`, as [`order`] puts two of them: box to box where
+/// they share screen columns, else by depth. (What the pointer finds asks this: the one drawn in
+/// front is what is seen.)
+pub fn in_front(a: &Footprint, b: &Footprint) -> bool {
+    before(a, b).unwrap_or(a.depth <= b.depth)
+}
+
 /// The drawing order of `items` (indices): farther first. Only pairs with a footprint wider than
 /// `point` (pixels) are compared box to box; points among themselves go by depth.
 pub fn order(items: &[Footprint], point: f32) -> Vec<usize> {

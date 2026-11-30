@@ -39,7 +39,10 @@ ground, and the props a click or E uses (a chest, a door, a bed or a seat, a sig
 to chop, a farm plot, a trap you noticed, a market stall someone keeps). Scenery and furniture
 without a use (a table, a barrel) get no frame: the pointer shows the tile under it instead, and a
 right-click there walks to that tile as on open ground. E in front of such a prop passes it by and
-talks to whoever is near.
+talks to whoever is near. The pointer finds what is drawn where it is, the thing in front first: a
+sign standing before a house is found where its picture is, the house's door where the door is
+drawn (the frame then shows its doorway, and a right-click, or a left one, walks in), and nothing
+behind a house is found through its walls.
 
 Characters behind a counter (one solid tile between, in a straight line) are talked to across it,
 with E or a right-click. The pointer on the counter in front of someone with something to say (a

@@ -196,6 +196,15 @@ pub fn pick_height(prop: &PropDef) -> f32 {
 /// How much higher every further storey makes a house (world pixels).
 const STOREY: f32 = 48.0;
 
+/// A door's width and height (world pixels) when the building has none to be like: a little taller
+/// than a person (about 40), as the example's houses have.
+pub const DOOR_SIZE: [f32; 2] = [28.0, 44.0];
+/// A window's width and height when the building has none to be like.
+pub const WINDOW_SIZE: [f32; 2] = [24.0, 24.0];
+/// How high a window's bottom is when the building has none to be like: its top level with the
+/// door's, its sill at a standing person's middle. (Higher, a 64 px wall's eaves hide its top.)
+pub const WINDOW_SILL: f32 = DOOR_SIZE[1] - WINDOW_SIZE[1];
+
 /// A building shape for a house `w` x `d` world pixels in the look of `style` with `storeys`
 /// storeys: its walls, roof and pictures, a door in the middle of the front (the south wall, else
 /// the first side not in `closed`: sides joined to another building) and windows along the walls,
@@ -840,7 +849,7 @@ impl Workspace {
         let Some(id) = self.own_building(hit.index) else { return Err("that house can't be changed".into()) };
         let Some(mut shape) = self.project.db.prop(&id).and_then(|p| p.building.clone()) else { return Err("that house can't be changed".into()) };
         let template = shape.openings.iter().find(|o| (o.sill <= 0.0) == door).cloned().or_else(|| style.and_then(|s| s.building?.openings.into_iter().find(|o| (o.sill <= 0.0) == door)));
-        let mut o = template.unwrap_or(Opening { side, at: 0.0, picture: SpriteRef::default(), size: if door { [26.0, 40.0] } else { [20.0, 20.0] }, sill: if door { 0.0 } else { 26.0 } });
+        let mut o = template.unwrap_or(Opening { side, at: 0.0, picture: SpriteRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL } });
         o.side = side;
         o.at = ((along / 8.0).round() * 8.0).clamp(o.size[0] / 2.0 + 2.0, (len - o.size[0] / 2.0 - 2.0).max(o.size[0] / 2.0 + 2.0));
         if !door && z > o.sill + o.size[1] + 8.0 {
@@ -969,7 +978,7 @@ impl Workspace {
             return Err(format!("{name} is a roof without walls"));
         }
         let like = shape.openings.iter().rev().find(|o| (o.sill <= 0.0) == door).cloned();
-        let (picture, size, sill) = like.map_or_else(|| (SpriteRef::default(), if door { [26.0, 40.0] } else { [24.0, 24.0] }, if door { 0.0 } else { 24.0 }), |o| (o.picture, o.size, o.sill));
+        let (picture, size, sill) = like.map_or_else(|| (SpriteRef::default(), if door { DOOR_SIZE } else { WINDOW_SIZE }, if door { 0.0 } else { WINDOW_SILL }), |o| (o.picture, o.size, o.sill));
         let (side, at) = match place {
             Some((side, at)) => {
                 let length = if matches!(side, WallSide::South | WallSide::North) { p.hitbox[0] } else { p.hitbox[1] };
@@ -1268,12 +1277,12 @@ mod tests {
         ws.history_frame(None);
         let shape = |ws: &Workspace| ws.project.db.prop("cottage").unwrap().building.clone().unwrap();
         assert_eq!(building_line(ws.project.db.prop("cottage").unwrap()).as_deref(), Some("Gable:160x128:1/0/0"));
-        // A window: none to be like, so 24 x 24, 24 up, where the walls the game shows have the
+        // A window: none to be like, so 24 x 24, 20 up (its top level with a door's), where the walls the game shows have the
         // most room: the empty east wall (128 pixels free; the front has 66 beside its door).
         ws.building_opening("cottage", false).unwrap();
         ws.history_frame(None);
         let w = shape(&ws).openings[1].clone();
-        assert_eq!((w.side, w.at, w.size, w.sill, w.picture.sheet.as_str()), (WallSide::East, 64.0, [24.0, 24.0], 24.0, ""));
+        assert_eq!((w.side, w.at, w.size, w.sill, w.picture.sheet.as_str()), (WallSide::East, 64.0, [24.0, 24.0], 20.0, ""));
         // A door like the one it has: its picture and size, on the front while it fits there.
         ws.building_opening("cottage", true).unwrap();
         ws.history_frame(None);
@@ -1328,11 +1337,12 @@ mod tests {
         ws.project.db.reindex();
         ws.history_frame(None);
         let shape = |ws: &Workspace| ws.project.db.prop("hut").unwrap().building.clone().unwrap();
-        // A door clicked into the east wall near its north end: kept inside the wall.
-        assert_eq!(ws.building_opening_at("hut", true, Some((WallSide::East, 4.0))).unwrap(), "A door on the east wall, 13 pixels from its north end");
+        // A door clicked into the east wall near its north end (none to be like: the default
+        // size): kept inside the wall.
+        assert_eq!(ws.building_opening_at("hut", true, Some((WallSide::East, 4.0))).unwrap(), "A door on the east wall, 14 pixels from its north end");
         ws.history_frame(None);
         let d = shape(&ws).openings[1].clone();
-        assert_eq!((d.side, d.at, d.size, d.sill), (WallSide::East, 13.0, [26.0, 40.0], 0.0));
+        assert_eq!((d.side, d.at, d.size, d.sill), (WallSide::East, 14.0, DOOR_SIZE, 0.0));
         // The look of the stone house: its height, roof and pictures; the hut's ridge, footprint
         // and the places of its openings stay; its window takes the other's window picture.
         assert_eq!(ws.building_look("hut", "stone").unwrap(), "Hut looks like Stone house now (its footprint, ridge and openings' places are its own)");

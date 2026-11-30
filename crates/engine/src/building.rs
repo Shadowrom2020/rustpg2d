@@ -547,6 +547,160 @@ fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef
     (b.mesh, atlas.image, height, shadowless)
 }
 
+/// A building standing on the map as the game draws it: its shape, its footprint unturned (the
+/// prop's hitbox), where it stands (the middle of its footprint's south edge as placed: the feet
+/// of props) and how it is turned. What the pointer finds on it ([`Placed::sight`]).
+pub struct Placed<'a> {
+    pub shape: &'a BuildingShape,
+    pub hitbox: [f32; 2],
+    pub feet: Vec2,
+    pub facing: crate::entity::Facing,
+}
+
+/// A door of a building the view shows ([`Placed::doors`]): the middle of its foot on the wall
+/// (world pixels), the way out through it (a step south or east), its width and height.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SeenDoor {
+    pub at: Vec2,
+    pub out: Vec2,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// Where a line of sight meets a building ([`Placed::sight`]): how high (world pixels) and the
+/// door drawn there, if it is one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SightHit {
+    pub z: f32,
+    pub door: Option<SeenDoor>,
+}
+
+/// A screen lift of one world pixel up: a point `z` world pixels up is seen where ground point
+/// `p - (z, z) * LIFT` is (the figure renderer's camera from 30° above, over the isometric
+/// ground; the editor's Build tool picks walls with the same).
+pub const LIFT: f32 = crate::render::iso::HEIGHT * crate::render::iso::UPRIGHT;
+
+impl Placed<'_> {
+    /// The footprint as placed (width and depth swapped when it is turned a quarter).
+    fn size(&self) -> Vec2 {
+        use crate::entity::Facing;
+        match self.facing {
+            Facing::Left | Facing::Right => vec2(self.hitbox[1], self.hitbox[0]),
+            _ => vec2(self.hitbox[0], self.hitbox[1]),
+        }
+    }
+
+    /// The middle of the footprint as placed.
+    fn middle(&self) -> Vec2 {
+        self.feet - vec2(0.0, self.size().y / 2.0)
+    }
+
+    /// A point of the building's own frame (x east, z south from its middle, unturned) on the
+    /// map, turned as the model is ([`crate::render::model`]: a quarter turn about the vertical).
+    fn to_map(&self, local: Vec2) -> Vec2 {
+        use crate::entity::Facing;
+        let (x, z) = (local.x, local.y);
+        self.middle()
+            + match self.facing {
+                Facing::Down => vec2(x, z),
+                Facing::Left => vec2(-z, x),
+                Facing::Right => vec2(z, -x),
+                Facing::Up => vec2(-x, -z),
+            }
+    }
+
+    /// [`Self::to_map`] the other way.
+    fn to_local(&self, p: Vec2) -> Vec2 {
+        use crate::entity::Facing;
+        let d = p - self.middle();
+        match self.facing {
+            Facing::Down => d,
+            Facing::Left => vec2(d.y, -d.x),
+            Facing::Right => vec2(-d.y, d.x),
+            Facing::Up => -d,
+        }
+    }
+
+    /// The doors (openings without a sill) on the walls the view shows, the south and east ones
+    /// as the building stands turned.
+    pub fn doors(&self) -> Vec<SeenDoor> {
+        if !self.shape.walls {
+            return Vec::new();
+        }
+        let (hw, hd) = (self.hitbox[0] / 2.0, self.hitbox[1] / 2.0);
+        self.shape
+            .openings
+            .iter()
+            .filter(|o| o.sill <= 0.0)
+            .filter_map(|o| {
+                // (Its middle along the wall and the way out, in the building's own frame: `at`
+                // from the west end of the south and north walls, from the north end of the
+                // east and west ones.)
+                let (mid, out) = match o.side {
+                    WallSide::South => (vec2(o.at - hw, hd), vec2(0.0, 1.0)),
+                    WallSide::North => (vec2(o.at - hw, -hd), vec2(0.0, -1.0)),
+                    WallSide::East => (vec2(hw, o.at - hd), vec2(1.0, 0.0)),
+                    WallSide::West => (vec2(-hw, o.at - hd), vec2(-1.0, 0.0)),
+                };
+                let at = self.to_map(mid);
+                let out = (self.to_map(mid + out) - at).round();
+                // (The view shows the walls facing south and east.)
+                (out.x > 0.5 || out.y > 0.5).then_some(SeenDoor { at, out, width: o.size[0].max(1.0), height: o.size[1].max(1.0) })
+            })
+            .collect()
+    }
+
+    /// What of the building stands over map point `p`: from how high to how high (world
+    /// pixels). Its walls rise from the ground to the roof over its footprint (a roof alone
+    /// from the walls' height); past the walls the roof's eaves reach out as far as its overhang.
+    /// Chimneys and the roof running on into a joined building are left out.
+    fn span_at(&self, p: Vec2) -> Option<(f32, f32)> {
+        let s = self.shape;
+        let q = self.to_local(p);
+        let (w, d) = (self.hitbox[0], self.hitbox[1]);
+        let o = s.overhang.max(0.0);
+        if q.x.abs() > w / 2.0 + o || q.y.abs() > d / 2.0 + o {
+            return None;
+        }
+        let r = Roof { kind: s.roof, along_x: ridge_along_x(s, w, d), w: w / U, d: d / U, h: s.height.max(8.0) / U, k: s.pitch.max(0.0) };
+        let top = roof_y(&r, q.x / U, q.y / U) * U;
+        let inside = q.x.abs() <= w / 2.0 && q.y.abs() <= d / 2.0;
+        match (inside, s.walls) {
+            (true, true) => Some((0.0, top)),
+            (true, false) => Some((s.height.max(8.0), top)),
+            // (The eaves: a board's thickness under the roof.)
+            (false, _) => Some((top - BOARD * U * 2.0, top)),
+        }
+    }
+
+    /// Where the line of sight through ground point `g` (what the pointer shows on the ground)
+    /// first meets the building as drawn, and the door it meets there: its walls and roof, seen
+    /// from above at the game's angle.
+    pub fn sight(&self, g: Vec2) -> Option<SightHit> {
+        let s = self.shape;
+        let size = self.size();
+        let highest = s.height.max(8.0) + s.pitch.max(0.0) * size.x.max(size.y) / 2.0 + 2.0;
+        // From the top down (the viewer's side first), a world pixel at a time.
+        let mut z = highest;
+        while z >= 0.0 {
+            let p = g + vec2(z, z) * LIFT;
+            if let Some((lo, hi)) = self.span_at(p) {
+                if (lo..=hi).contains(&z) {
+                    // A door: the point is on its wall, within its width and under its top.
+                    let door = self.doors().into_iter().find(|dr| {
+                        let along = vec2(dr.out.y, dr.out.x);
+                        let off = p - dr.at;
+                        off.dot(dr.out).abs() <= LIFT * 1.5 && off.dot(along).abs() <= dr.width / 2.0 && z <= dr.height
+                    });
+                    return Some(SightHit { z, door });
+                }
+            }
+            z -= 1.0;
+        }
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

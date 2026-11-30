@@ -156,7 +156,8 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   so their roofs run into each other in valleys. It doesn't block the way; in play it fades out
   like anything else in front of the hero, so the hero stays visible inside.
 - **Doors**: click a **house's wall** to put a door or window there (the house's own door and
-  window pictures; a window clicked high on the wall sits that high: an upper floor's), or click a
+  window pictures and heights, else a window's top level with a door's; a window clicked high on
+  the wall sits that high: an upper floor's), or click a
   **wall piece** to put a *Door* (a door prop placed as an entity, so it opens in play), a *Window*
   piece (one of the old wall props with a window painted in, *… wall piece (old)*) or a *Gap* (a
   doorway) in its place. A window put **on** a wall piece (see *Windows* below) is placed with the

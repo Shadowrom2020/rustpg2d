@@ -9,7 +9,7 @@ description = "R(ust)PG2D's platform layer: window, drawing (wgpu), text, input.
 [dependencies]
 # The same wgpu as egui-wgpu / eframe 0.37 uses: the editor hands its device to this crate.
 wgpu = { version = "30", features = ["webgl", "fragile-send-sync-non-atomic-wasm"] }
-glam = { version = "0.30", features = ["scalar-math", "bytemuck"] }
+glam = { version = "0.34", features = ["scalar-math", "bytemuck"] }
 bytemuck = { version = "1", features = ["derive"] }
 # Text: the rasteriser macroquad used, so glyphs keep their pixels.
 fontdue = "0.9"
@@ -24,7 +24,7 @@ kira = { version = "0.12", default-features = false, features = ["cpal", "ogg", 
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 winit = "0.30"
-pollster = "0.4"
+pollster = "1"
 
 # The web game: a canvas of the page (winit), WebGL 2 (wgpu), and the browser's own services.
 [target.'cfg(target_arch = "wasm32")'.dependencies]

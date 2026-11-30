@@ -721,6 +721,88 @@ pub fn hold_rotation(axis: Vec3, front: Vec3, to_axis: Vec3, to_front: Vec3) -> 
     }
 }
 
+/// How an item lies on the ground ([`how_it_lies`]): along the ground, on its face or standing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Lies {
+    /// Along the ground on its widest side; the model's direction that is up (the thinner of its
+    /// front and side).
+    Long(Vec3),
+    /// On its face; the model's direction that is up (its thinnest).
+    Flat(Vec3),
+    /// Standing, its handle up (a hanging item's down), its front to the viewer.
+    Stands,
+}
+
+/// How an item lies on the ground (dropped, placed on a map), worked out from how it is held:
+/// `axis` and `front` are its hold data ([`crate::defs::ItemModel`]), `points` its mesh. Measured
+/// along its handle (length), its front and the side across both:
+/// - **long** (the length more than twice the rest: a sword, a spear, a staff, a key): along the
+///   ground on its widest side (the thinner of front and side up: a blade flat, a staff with its
+///   front up);
+/// - **flat** (its thinnest measure up to about half the middle one: a shield, a book, a coin, a
+///   ring): on that face (a shield's face, a book's front cover up);
+/// - **else it stands** (a potion, an apple, a lantern, a backpack). Items hung from the hand or
+///   worn on the back always stand unless flat.
+///
+/// Also with the handle and front made square to it.
+pub fn how_it_lies(axis: Vec3, front: Vec3, hold: crate::defs::HoldStyle, points: &[Vec3]) -> (Lies, Vec3, Vec3) {
+    use crate::defs::HoldStyle;
+    let a = axis.normalize_or(Vec3::Y);
+    let f = (front - a * front.dot(a)).try_normalize().unwrap_or_else(|| a.any_orthonormal_vector());
+    let s = a.cross(f);
+    let range = |d: Vec3| {
+        let (l, h) = points.iter().map(|p| p.dot(d)).fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(v), h.max(v)));
+        if l > h { 0.0 } else { h - l }
+    };
+    let (len, fr, side) = (range(a), range(f), range(s));
+    let hangs = matches!(hold, HoldStyle::Hang | HoldStyle::Back);
+    let mut dims = [len, fr, side];
+    dims.sort_by(f32::total_cmp);
+    let lies = if !hangs && len > 2.0 * fr.max(side) {
+        Lies::Long(if fr <= side { f } else { s })
+    } else if dims[0] < dims[1] * 0.55 {
+        Lies::Flat(if len <= fr && len <= side {
+            a
+        } else if fr <= side {
+            f
+        } else {
+            s
+        })
+    } else {
+        Lies::Stands
+    };
+    // Held tilted (an open book tipped toward its reader): the hold's directions cut across the
+    // shape and hide that it is flat. Then the model's own axes say so; the face turned to whoever
+    // holds it (away from its front, which shows outward) is up: the pages.
+    if lies == Lies::Stands {
+        let mut own = [(range(Vec3::X), Vec3::X), (range(Vec3::Y), Vec3::Y), (range(Vec3::Z), Vec3::Z)];
+        own.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let (thin, dir) = own[0];
+        let square = |d: Vec3| d.abs().max_element() > 0.999;
+        if thin < own[1].0 * 0.55 && !(square(a) && square(f)) {
+            let lean = if f.dot(dir).abs() > 0.05 { -f.dot(dir) } else { a.dot(dir) };
+            let up = if lean < 0.0 { -dir } else { dir };
+            let along = (a - up * a.dot(up)).try_normalize().unwrap_or_else(|| up.any_orthonormal_vector());
+            return (Lies::Flat(up), along, up);
+        }
+    }
+    (lies, a, f)
+}
+
+/// The rotation from an item model's own axes to the world's (y up) that lays it on the ground
+/// as [`how_it_lies`] says: a long one along `along`, a flat one with its handle along `along`
+/// (or, thin along its handle, its front toward `toward`), a standing one with its front toward
+/// `toward` (a hanging item's ring up).
+pub fn lying_rotation(axis: Vec3, front: Vec3, hold: crate::defs::HoldStyle, points: &[Vec3], along: Vec3, toward: Vec3) -> Quat {
+    let (lies, a, f) = how_it_lies(axis, front, hold, points);
+    match lies {
+        Lies::Long(up) => hold_rotation(a, up, along, Vec3::Y),
+        Lies::Flat(up) if up == a => hold_rotation(a, f, Vec3::Y, toward),
+        Lies::Flat(up) => hold_rotation(up, a, Vec3::Y, along),
+        Lies::Stands => hold_rotation(a, f, if hold == crate::defs::HoldStyle::Hang { -Vec3::Y } else { Vec3::Y }, toward),
+    }
+}
+
 /// Where and how an item model is held, estimated from its shape for a hold style: the hold
 /// point, the handle direction and the front (see [`crate::defs::ItemModel`]).
 /// - Grip / Upright: the thinner end of its longest side is the handle ([`estimate_grip`]); the
@@ -1329,6 +1411,51 @@ mod tests {
 
     fn fixture() -> Vec<u8> {
         std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap()
+    }
+
+    /// The corners of a box from `lo` to `hi`.
+    fn cuboid(lo: Vec3, hi: Vec3) -> Vec<Vec3> {
+        (0..8).map(|k| Vec3::new(if k & 1 == 0 { lo.x } else { hi.x }, if k & 2 == 0 { lo.y } else { hi.y }, if k & 4 == 0 { lo.z } else { hi.z })).collect()
+    }
+
+    #[test]
+    fn items_lie_flat_long_or_standing_by_their_shape() {
+        use crate::defs::HoldStyle;
+        let (along, toward) = (Vec3::X, Vec3::Z);
+        let near = |a: Vec3, b: Vec3| (a - b).length() < 1e-4;
+        // A sword (along +Y, its edge +X, one voxel thin along Z): along the ground, its blade flat.
+        let sword = cuboid(Vec3::new(-4.0, 0.0, -0.5), Vec3::new(4.0, 48.0, 0.5));
+        let q = lying_rotation(Vec3::Y, Vec3::X, HoldStyle::Grip, &sword, along, toward);
+        assert!(near(q * Vec3::Y, along) && near((q * Vec3::Z).abs(), Vec3::Y), "{q:?}");
+        // A shield (its face +Z): flat on the ground, face up.
+        let shield = cuboid(Vec3::new(-18.0, -18.0, 0.0), Vec3::new(18.0, 18.0, 4.0));
+        let q = lying_rotation(Vec3::Y, Vec3::Z, HoldStyle::Strap, &shield, along, toward);
+        assert!(near(q * Vec3::Z, Vec3::Y), "{q:?}");
+        // A book hanging from the hand by its top edge, its cover +Z (an emblem on it): on its
+        // back, cover up.
+        let book = cuboid(Vec3::new(0.0, 0.0, -2.0), Vec3::new(10.0, 16.0, 3.0));
+        let q = lying_rotation(-Vec3::Y, Vec3::Z, HoldStyle::Hang, &book, along, toward);
+        assert!(near(q * Vec3::Z, Vec3::Y), "{q:?}");
+        // A potion stands: its neck up, its front toward the viewer.
+        let potion = cuboid(Vec3::new(-4.0, 0.0, -4.0), Vec3::new(4.0, 12.0, 4.0));
+        let q = lying_rotation(Vec3::Y, Vec3::Z, HoldStyle::Grip, &potion, along, toward);
+        assert!(near(q * Vec3::Y, Vec3::Y) && near(q * Vec3::Z, toward), "{q:?}");
+        // A lantern is long but hangs: it stands, its ring (the hold point's side) up.
+        let lantern = cuboid(Vec3::new(-4.0, 0.0, -4.0), Vec3::new(4.0, 24.0, 4.0));
+        let q = lying_rotation(-Vec3::Y, Vec3::Z, HoldStyle::Hang, &lantern, along, toward);
+        assert!(near(q * -Vec3::Y, -Vec3::Y), "{q:?}");
+        // An open book held tipped 25 degrees toward its reader (its pages +Y, its covers, the front
+        // others see, -Y; spread along X): the hold's directions cut across it, yet it lies on its
+        // covers, pages up.
+        let open = cuboid(Vec3::new(-10.0, 0.0, -7.0), Vec3::new(10.0, 3.0, 7.0));
+        let tip = Quat::from_rotation_x(25f32.to_radians());
+        let q = lying_rotation(tip * -Vec3::Z, tip * -Vec3::Y, HoldStyle::Hang, &open, along, toward);
+        assert!(near(q * Vec3::Y, Vec3::Y), "{q:?}");
+        assert_eq!(how_it_lies(tip * -Vec3::Z, tip * -Vec3::Y, HoldStyle::Hang, &open).0, Lies::Flat(Vec3::Y));
+        // A coin made upright (thin along its handle) lies on its face.
+        let coin = cuboid(Vec3::new(-3.0, 0.0, -3.0), Vec3::new(3.0, 1.0, 3.0));
+        let q = lying_rotation(Vec3::Y, Vec3::Z, HoldStyle::Grip, &coin, along, toward);
+        assert!(near(q * Vec3::Y, Vec3::Y), "{q:?}");
     }
 
     #[test]

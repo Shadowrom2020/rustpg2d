@@ -224,7 +224,8 @@ impl Studio {
             "wait" => self.script.wait = arg(1).parse().unwrap_or(1.0),
             "status" => {
                 let game = self.shell.play.as_ref().map(|p| p.status()).unwrap_or_else(|| "play=none".into());
-                println!("[status] fps={:.0} {} | {}", self.fps, self.shell.status(), game.chars().take(300).collect::<String>());
+                // (`sounding=N`: the playings of sounds heard now, the game's and the editor's.)
+                println!("[status] fps={:.0} {} sounding={} | {}", self.fps, self.shell.status(), gfx::audio::playing(), game.chars().take(300).collect::<String>());
                 // (The running game's own line in full: its clock, flags, variables…)
                 if self.shell.play.is_some() {
                     println!("[game] {game}");
@@ -289,10 +290,16 @@ impl Studio {
                 };
                 println!("[project] {}", r.map_or_else(|e| format!("failed: {e}"), |()| if self.shell.ws.project_open { format!("{} at {}", self.shell.ws.project.config.name, self.shell.ws.project_location().display()) } else { "none".to_string() }));
             }
-            // The Library tab: `library tick KIND ID`, `library add` (what is ticked, into the project);
-            // `library look KIND ID|-`, `library filter pack|licence|tag VALUE|-`, `library search TEXT|-`,
-            // `library kind KIND|-`, `library tag KIND ID TAG [off]` (librarypage.rs `word`).
+            // The Library tab: `library tick KIND ID`, `library tick all` (what is shown, the project
+            // hasn't), `library untick all`, `library add` (what is ticked, into the project, one step);
+            // `library look KIND ID|-`, `library kind KIND|-`, `library filter pack|licence|tag VALUE|-`,
+            // `library filter KEY VALUE|-` (the kind's own: `filter level 3`), `library filter -`,
+            // `library search TEXT|-`, `library only on|off`, `library tag KIND ID TAG [off]` (librarypage.rs `word`).
             "library" => match arg(1) {
+                "tick" if arg(2) == "all" => {
+                    let n = self.shell.library.tick_all(&mut self.shell.ws);
+                    println!("[library] ticked {n} more | {}", self.shell.library.status(&self.shell.ws));
+                }
                 "tick" => match rustpg2d_engine::refactor::RefKind::parse(arg(2)) {
                     Some(kind) if self.shell.library.tick(&mut self.shell.ws, kind, arg(3)) => {}
                     _ => println!("[script] the library has no {} {}", arg(2), arg(3)),
@@ -841,8 +848,8 @@ impl Studio {
             "toasts" => self.shell.toasts_word(&cmd[1..]).iter().for_each(|l| println!("[toasts] {l}")),
             // Windows torn off: `tearoff TAB [X Y W H]` (as *Move to a new window*), `tearback
             // TAB|WINDOW|all`, `windows` = the windows and the pinned tabs; `pin TAB`, `unpin TAB`,
-            // `closeothers TAB` (a tab's menu).
-            "tearoff" | "tearback" | "windows" | "pin" | "unpin" | "closeothers" | "above" => println!("[windows] {}", self.shell.windows_word(arg(0), &cmd[1..])),
+            // `closeothers TAB` (a tab's menu), `closetab TAB` (its cross).
+            "tearoff" | "tearback" | "windows" | "pin" | "unpin" | "closeothers" | "closetab" | "above" => println!("[windows] {}", self.shell.windows_word(arg(0), &cmd[1..])),
             // A picture of window K torn off: `windowshot K PATH` (through the system's X server:
             // ImageMagick's `import`, as eframe takes no pictures of windows drawn at once).
             "windowshot" => println!("[windowshot] {}", self.window_shot(arg(1), arg(2))),

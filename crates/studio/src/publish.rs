@@ -55,12 +55,17 @@ impl PublishPage {
         self.filled = true;
         self.project = ws.project.root.clone();
         self.name = ws.project.config.name.clone();
-        self.out = ws.default_export_dir().display().to_string();
+        self.out = crate::shell::said_path(&ws.default_export_dir());
         self.opts = ws.default_export_opts();
         self.app_id_edited = false;
         self.result = None;
         self.flatpak_ok = package::flatpak_available();
         self.key.clear();
+    }
+
+    /// The folder the game goes into, as a path (the field writes the home folder as `~`).
+    fn out_path(&self) -> String {
+        editor_core::files::typed_path(&self.out).display().to_string()
     }
 
     /// The pre-flight for what is ticked now (looked at again when something changed).
@@ -69,7 +74,7 @@ impl PublishPage {
         let key = format!("{}|{}|{:?}|{}|{}|{}", self.name, self.out, self.opts, ws.timeline.status(), ws.is_dirty(), ws.problems.status());
         if key != self.key {
             self.key = key;
-            self.preflight = ws.export_preflight(&self.name, &self.out, &self.opts);
+            self.preflight = ws.export_preflight(&self.name, &self.out_path(), &self.opts);
         }
         &self.preflight
     }
@@ -81,7 +86,7 @@ impl PublishPage {
         if self.running.is_some() {
             return;
         }
-        match ws.export_job(&self.name, &self.out, &self.opts) {
+        match ws.export_job(&self.name, &self.out_path(), &self.opts) {
             Ok(job) => {
                 self.result = None;
                 ws.exporting = true;
@@ -261,9 +266,9 @@ impl PublishPage {
         });
         row(ui, "Goes into the folder", &mut |ui, by| {
             ui.add(egui::TextEdit::singleline(&mut self.out).desired_width(520.0)).labelled_by(by);
-            let start = Some(std::path::PathBuf::from(self.out.trim())).filter(|p| !p.as_os_str().is_empty());
+            let start = Some(editor_core::files::typed_path(&self.out)).filter(|p| !p.as_os_str().is_empty());
             if let Some(picked) = crate::pick::browse(ui, crate::pick::Key::PublishOut, "Browse…", "The folder the game is exported into", || crate::pick::Want::Folder, start) {
-                self.out = picked.display().to_string();
+                self.out = crate::shell::said_path(&picked);
             }
         });
         row(ui, "For", &mut |ui, _| {

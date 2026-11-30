@@ -21,6 +21,8 @@ back (north and west) sides and are open to the front, as in the classic isometr
 Buildings and other 3D props cast a shadow on the ground, down and to the right, with a soft darker patch right under them, and so do props drawn as pictures (trees, rocks, lamps): their picture laid along the sun. Props, trees and
 buildings that stand in front of the hero, a companion or a foe near the hero turn see-through
 while they cover them, and solid again afterwards, so nobody disappears behind a house or a tree.
+What counts is where a prop really is on the screen: a 3D prop's whole model, also where it
+reaches beyond its hitbox (a market stall's awning over whoever stands behind its counter).
 
 ## Health and combat
 
@@ -31,7 +33,9 @@ The **status frame** at the top left shows a small portrait of the hero as dress
 equipped bow or crossbow.
 
 Fights follow the SRD 5.1's combat rules **in turns**, on the map where they happen; exploring
-stays real-time ([Player's guide › Fighting](15-players-guide.md#fighting)).
+stays real-time ([Player's guide › Fighting](15-players-guide.md#fighting)). A round is six
+seconds of the world's time: the clock stands still during a fight and moves on six seconds a
+round ([Time of day](#time-of-day)).
 
 - **A fight starts** when a hostile character notices the player or a companion (within its
   *Sight*; darkness shortens it, and a sneaking hero has to beat its Perception), when the player
@@ -923,9 +927,14 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   (+6) and a **Traveller's Pack** (+12), and the bandit chief carries a **Magic Backpack** (+24);
   all three are in the starter library.
 - **Dropping**: G drops the selected stack (Shift+G one item), or drag it out of the window. Dropped
-  items stay where they are, also across map changes and in save games.
+  items stay where they are, also across map changes and in save games. What lies on the ground
+  (dropped, a defeated foe's loot, placed on the map) is drawn from the item's 3D model, lying as
+  such a thing lies (a sword flat, a potion standing; [Database › Items](05-database.md#items));
+  the frame under the pointer shows on it, a click or E picks it up.
 - **Containers** (chests, barrels: *Lootable container* props) open a window next to the inventory:
   take what you want, or store things. Their contents are saved.
+
+![Things lying on the market square: a sword, a potion, a helmet, bread, a lantern, a book, a bedroll, cheese](../images/game-items.webp)
 
 ## Villagers who produce
 
@@ -971,6 +980,12 @@ campfire burns for four in-game hours and then goes out; while it is cold, E on 
 needs instead of opening the cooking window. The hearth, oven and fireplace start lit and stay lit:
 their owners tend them. The forge and the smelter keep burning coal. In the example a cold campfire
 with three logs beside it waits by the forest path.
+
+![The tavern in the evening: the kitchen hearth lit against its back wall, the stairs up beside it](../images/game-hearth.webp)
+
+The kitchen hearth and the fireplace are 3D models (since 0.36.1): lit, the fire burns and its light
+falls into the room; out, the same hearth or fireplace shows cold ash (a second model, its *out*
+state's).
 
 ## Gathering and mining
 
@@ -1333,6 +1348,16 @@ midnight move it on), and save games keep it. On outdoor maps the game shows the
 of day* action, the *Time of day* condition, the *Time reached* event and the scripts `hour()`,
 `is_night()` and `set_hour(h)` use it. How dark night gets is a map setting
 ([Maps › Lighting](03-maps.md#lighting)).
+
+**In a fight the clock follows the rounds**, as the SRD counts them: while a turn-based fight
+runs, the clock stands still however long a turn is thought about, and every round that ends
+moves it on by **six seconds**; the round the fight ends in counts as a whole one. After the fight
+it runs as before. What hangs on the clock follows it: the hour and the light, regrowing props and
+crops, hunger and thirst, diseases. The world outside the fight gets the same six seconds a round:
+characters not in the fight (on their schedules or patrols) stand still between rounds and walk on
+for six seconds after each, timers count down six seconds a round, spawners wait as long, and what
+a fight's last rounds gave is taken by timers and spawners when it ends. Durations counted in
+rounds (conditions, spells) stay rounds.
 
 ## Fast travel by signposts
 

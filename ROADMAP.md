@@ -124,7 +124,9 @@ The order weighs how many creators each step unlocks against its size:
 4. **Content:** one content release, right after the rules (moved before *Reach* on 2026-11-20).
 5. **Reach:** editor comfort, then the editor rewritten on a new foundation (*The Studio*, the
    user's request of 2026-11-26), then what its testing by hand turned up (*Finishing touches*,
-   0.36.1, 2026-11-30), then a way in for new creators, then the platforms
+   0.36.1, 2026-11-30), then the project looked over for what can be easier, faster and less
+   fragile (*Solid ground*, 0.36.2, the user's request of 2026-11-30), then a way in for new
+   creators, then the platforms
    (*Everywhere* moved to just before 1.0.0 on 2026-11-23, the user's decision).
 6. **1.0.0:** the formats freeze.
 
@@ -4564,7 +4566,7 @@ wgpu 30, winit 0.31 beta, kira 0.12). wgpu's version is the one `egui-wgpu` uses
 What the maintainer noticed while testing the Studio by hand (2026-11-30), fixed before the work
 on *Learning* goes on. Fixes and polish only: nothing here changes a format.
 
-- [ ] The game stops with its last Play tab — `bugfix/play-tab-close`
+- [x] The game stops with its last Play tab — `bugfix/play-tab-close`
 
   **Goal.** Closing the Play tab ends the play-test: no music from a game nobody sees.
 
@@ -4581,7 +4583,22 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A UI test (the tab closed: `play` is gone); in the window with the sound on: play,
   close the tab, silence; the `[game]` status line gone; torn off and closed by its cross.
 
-- [ ] The elder's book — `bugfix/elder-book`
+  **Done 2026-11-30.** One rule at the start of the window's frame (`Shell::ui`, beside "a sound
+  stops when its tab is closed"): a game (or its error) without a Play tab in any window is
+  stopped (`Shell::stop_play`: the `PlayView` dropped, its sounds with it; the message line says
+  so). It covers the tab's cross in the main window and in a torn-off one, a layout without the
+  tab, and leaving the project (the shell is made anew). Hidden behind another tab or torn off it
+  plays on; a torn-off window closed by its own cross puts its tabs back, the game with them.
+  Script word `closetab TAB` (the tab's cross, in whichever window); the `[status]` line gained
+  `sounding=N` (`gfx::audio::playing()`: playings of sounds heard now, game and editor).
+  *Verified:* GPU test `snapshots::the_game_stops_with_its_last_play_tab` (behind another tab:
+  plays on; closed: gone; torn off and closed there: gone; the window closed: back with its
+  game); in the window with sound on (into ALSA's null device of a scratch `~/.asoundrc`):
+  `sounding=2` and music `music_village` while playing, behind the Overview still 2, after a real
+  click on the tab's cross, after `closetab play` in the main window and in a torn-off one, and
+  after `project close`: `sounding=0 | play=none`. *Not verified:* by ear.
+
+- [x] The elder's book — `bugfix/elder-book`
 
   **Goal.** The book the elder of the example holds looks like a book held in a hand.
 
@@ -4598,7 +4615,51 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** `model_sheet` contact sheet of the elder with the book; game screenshots of the
   elder in four facings; the item workshop's picture of the book.
 
-- [ ] Items on the ground are 3D — `feature/items-in-the-world`
+  **Done (2026-11-30).** *What was wrong:* the kit had no book, and the elder held no item: his
+  7:00 schedule stop in the square (village entity 118) has the activity *Read*, for which the
+  engine (`runtime/activities.rs`) draws a flat open book of rectangles over his chest, facing
+  the screen whatever way he faces, held by no hand (gone when he faces up). *What was done
+  (content only):* a book in the kit (`gear.py` `book`: 16 x 10 x 4 voxels, leather covers,
+  cream pages, gilt bands and an emblem; held *Hang*, by its top edge, the front cover away from
+  the body); the SRD item `book` got the model (8 px, *Hang*; `kit_build` set its hold point,
+  direction and front), sent to the starter library; the elder (entity 118, uid kept) carries a
+  book in his left hand (the placed character's equipment: his garb and the book) and his 7:00
+  stop lost its *Read* activity, so he stands in the square with the book. *Decided:* the reading
+  is given up rather than the engine changed: a *Read* activity with the book as its tool would
+  show the 3D book and the flat one together. The smallest engine change to have both: the
+  *Read* activity draws its flat book only when it has no tool (its tool, an item with a model,
+  is already drawn in the hand). Seated (the tavern at 18:00) and in bed nothing is held, as for
+  everyone. *Verified:* game screenshots of the elder at his stop facing down, left, right and
+  up, before and after, walking (`held=[… "elder:book@L"]`, `anims=["elder:walk@sw"]`) and
+  seated in the tavern; `model_sheet` of the elder with the book (idle, walk, four facings); the
+  item workshop (`itemshop`: `model=models/book.glb hold=Hang size=8`); the kit applied with
+  `kit_build` of the book (the rest of `apply.py` changes nothing here) and its manifest written
+  (`build.py --check` of everything on this machine reproduces every other output byte for byte;
+  the book's entry and the sources' hash are new); the manual's `game-dialog` picture taken
+  again; the content tests. *Not verified:* the book's icon is still the old picture
+  (`srd_gear` 35; *An icon for every item* may render one from the model).
+
+  **Reading again (2026-11-30, `bugfix/elder-reads`).** The maintainer asked for an open book and
+  the elder reading correctly, so the reading came back with the smallest engine change named
+  above. *Content:* the kit's gear gains an open book (`gear.py` `open_book`: two covers spread,
+  cream page blocks with lines of text, a ribbon down the gutter; 20 x 14 voxels, held *Hang* on
+  the right hand under the right half, its direction and front tipped 25 degrees so the pages face
+  the reader whatever the arm does); the kit makes its first clip of its own (`clips.py`: `Read`,
+  the rig's idle with both hands brought to points fixed to the chest by a two-bone solve and the
+  neck and head bowed; written into `kit_clips.glb`, mapped as `read` on every kit figure:
+  `kit.CLIPS`); the starter library's item `open_book` (*Open book*, not sold, the book's icon)
+  with that model (10 px, *Hang*); the elder's 7:00 stop has *Read* again with `open_book` as its
+  tool, and his closed book moved from the left hand to the right (the weapon slot), which the
+  activity's tool takes the place of while he reads: walking and talking he carries it closed, at
+  his stop he reads the open one, never both. *Engine:* `runtime/activities.rs` draws the flat
+  book only when the *Read* activity's tool isn't an item with a 3D model (`flat_book`, test
+  `a_reader_holding_a_book_model_shows_no_flat_book`); readers without such a tool look as before.
+  *Verified:* game screenshots of the elder at his stop facing down, left, right and up (the stop's
+  facing changed on a scratch copy), talked to (he turns with the closed book) and walking to the
+  bench at 13:00; the same stop without a tool still shows the flat book; `model_sheet` of the
+  elder playing `read` with the open book; the kit's manifest and `build.py --check`.
+
+- [x] Items on the ground are 3D — `feature/items-in-the-world`
 
   **Goal.** An item lying in the world is drawn from its 3D model like everything around it, not
   as a flat icon.
@@ -4621,7 +4682,53 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   cut-away); picking up and dropping; the map view; frame times with fifty items on a map; the
   content tests.
 
-- [ ] An icon for every item — `feature/item-icons`
+  **Done 2026-11-30.** *Engine (small, no field):* `model::lying_rotation` works out how an item
+  lies from its hold data and its shape: **long** (its length more than twice the rest, and not
+  hung or worn on the back: a sword, a staff, a key, a scroll) along the ground on its widest side;
+  **flat** (its thinnest measure under 0.55 of the middle one: a shield, a book, a coin, a ring, a
+  folded tunic) on its face, the front up; **else it stands** (a potion, an apple, a lantern, boots,
+  a backpack), the handle up (a *Hang* item's down), the front to the viewer. `render::model` makes
+  an item's still model `@lying:<item>` from its own mesh when it is first drawn (a quarter larger
+  than in the hand, `LYING_SCALE`, its longest side at least 10 px, `LYING_MIN`, along the screen
+  with a 20° tilt), drawn through the pose atlas with the still models' sheared shadow;
+  `Assets::draw_item` / `draw_item_contact` (the props' contact shadow) / `item_rect` (the box it
+  is pointed at in, at least 0.75 of a tile) serve the game (`draw_entity`, the shadows' pass,
+  `entity_click_rect`) and the editor's `scene.rs` (map view, the Place tool's ghost); without a
+  model, or before its pose is rendered (the frame's budget), the icon as before. Placed items turn
+  with their *Facing*. *Content:* the kit's `gear.py` builds every other item by family (618
+  `item_*` files, 7 MB in the library; families and parameters in the kit's README), `items.py`
+  maps each item to its file (`prop:<id>`: a furniture item is its prop's 3D model at about two
+  thirds of its size; the rug, a painted prop, a rolled rug of the kit); `apply.py` gives the
+  items their models (`--gear-only`, `--used-items`); the test `the_figure_kit_is_built_and_applied`
+  lets the example leave out gear it doesn't use (`gear: true` in the manifest). Items with a
+  model: starter library 56 of 703 before, 682 after (all but the 21 mounts, vehicles and
+  stabling: `NOT_IN_THE_WORLD`); the example 22 of 224 before, all 224 after (196 files). Shared
+  models: only magic versions of a weapon, shield or armour (+1, *of venom*, the named swords). *Held
+  items:* `in_hands` is unchanged (weapon or tool in use, the left hand's item, the back): rings,
+  coins and potions are never in a hand; the new left-hand lights (candle, lamp, bullseye lantern)
+  show in the hand, and the activity tools mortar and tongs in an NPC's. *Decided:* lying is
+  derived, no field; tiny things are drawn at least 10 px long (a ring at hand size, 3 px, can't
+  be seen); rings with a stone, boots and potions read better standing or as the rule puts them,
+  so the builders were shaped for the rule (thin ring bands, boots toes sideways, coins a flat
+  pile). *Verified:* the engine test `items_lie_flat_long_or_standing_by_their_shape`; contact
+  sheets of all 631 kit-modelled items in the game on a plain map in photo mode (13 sheets, fixed
+  coins, rings, cards, rations, rope, saddles, boots, horns, the lamp); the example in the game:
+  ten items on the square by day and at 23:00 (the lantern lit), items in the tavern on the rug
+  with the front walls cut away, a dropped potion (`slotdrag player 0 out`: `dropped=[potionx2…]`),
+  `hover` on a helmet (`marked=iron_helmet#…`, the yellow frame round it) and a right-click picking
+  it up (`dropped=[]`, in `inv`), the loot of the forest's rats and goblins after
+  `defeat_enemies()` (coins, a sword, a tunic, a potion lying where they fell); the editor's map
+  view with nine items placed and the Place tool's ghost; the character workshop with a candle in
+  the left hand and the dagger at the hip; frame times with fifty items on the square (debug build,
+  this machine's GPU): icons 60 fps, 16.7 / 20.6 ms, draw 1.2 ms; models 59 fps, 16.9 / 36.1 ms,
+  draw 1.7 ms, `models=601/17/8p` (50 small poses more in the atlas); the content tests, the
+  starter history, the gate. The manual's new picture `game-items` (`manual-shots/game/items.txt`).
+  The web build (on `feature/item-icons`, the same drawing): the example with ten items placed on
+  a plain map, exported (`export_web`) and played in headless Brave on SwiftShader: the items
+  lying in 3D, `models=76/1/8p`. *Not verified:* Windows and macOS, the release build's frame
+  times.
+
+- [x] An icon for every item — `feature/item-icons`
 
   **Goal.** No two different things share an icon: a bedroll, a waterskin and a crowbar each
   look like themselves in the inventory.
@@ -4639,7 +4746,42 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A test that fails when two items of different base kinds share an icon; the
   inventory, a shop and the action bar in screenshots; the Library tab's pictures.
 
-- [ ] The example's interiors — `bugfix/example-interiors`
+  **Done 2026-11-30.** *The list:* before, the starter library's 703 items used 193 pictures, 55
+  of them shared by 565 items (`srd_magic` 13: 70 wondrous items; `srd_gear` 15: 43 pieces of gear,
+  the bedroll, the waterskin and the crowbar among them; every potion one picture, every ring
+  another, all body armour three); the example's 224 items 143 pictures, 24 shared. *After:* 667
+  pictures, 13 shared, each only by versions of one thing drawn from the same model (the named
+  swords and +1 longsword, the magic shields, the +1 and silvered daggers, the maces of
+  disruption, smiting and terror…); the example 223, one shared. *How:* the icons are rendered
+  from the models (`Models::render_item_icon`), turned by how the item lies
+  (`model::how_it_lies`, split from `lying_rotation`): long things up-right as before, flat things
+  face on and tipped back (a long flat one, a fish or a knife, diagonally), the rest standing,
+  turned 30° and seen 15° from above. A batch: the command `assets.render_icons SHEET ITEM…`
+  (`Workspace::render_item_icons`: a sheet of its own, 16 a row, at most 1024 so under 2048 px;
+  items turned alike share a frame). The kit's `icons.py plan` writes the editor script (items whose
+  picture another model's item shares, and those already rendered), run in the window on the
+  starter library: nine sheets by family (`icons_potions` 57 items, `icons_jewellery` 89,
+  `icons_books` 25, `icons_food` 3, `icons_armour` 97, `icons_weapons` 46, `icons_magic` 90,
+  `icons_gear` 108, `icons_world` 21; 536 items); `icons.py sync` gives the example the sheets
+  its items show (eight) and their icons through its agent server. Hand-drawn icons only one thing
+  had stay (the example's food, potion, apple, coins…). The mounts, vehicles, ships and stabling
+  got models for this (the kit's `animal`, `vehicle`, `ship`, `hay_bale`: 21 files), so every
+  item of the library has one now. `srd_magic` is no longer shown by any item: the example drops it,
+  the library keeps it (the SRD import's generic icons). *Decided:* one rule for icons and lying;
+  no per-family render settings were needed beyond it (thin things, a crowbar, a wand, a quill,
+  read as lines with their tips; tried at inventory size). *Verified:* the test
+  `different_things_have_different_icons` (`crates/editor-core/tests/content.rs`: items sharing a
+  picture share a model, in the library and the example); the GPU test
+  `items_icons_are_rendered_onto_a_sheet_of_their_own` (studio `itemshop.rs`); the engine test
+  `items_on_the_ground_are_still_models_lying_as_their_shape_says`; contact sheets of the nine
+  sheets; the inventory in the game with a bedroll, a waterskin, a crowbar, a tinderbox, rope,
+  rations, a scroll, a vial, a quill; Tilda's shop and the creator's store (every weapon its own
+  icon now); the action bar's *Use* list (it shows names, no icons); the Library tab's item list;
+  the manual's pictures `game-character`, `game-shop`, `game-shop-coins`, `game-creator-store`
+  taken again. *Not verified:* Windows and macOS; icons of items a creator adds (they render one
+  with *Render its icon*).
+
+- [x] The example's interiors — `bugfix/example-interiors`
 
   **Goal.** The tavern and Tilda's shop look right: counters that are counters, a fireplace on
   its wall.
@@ -4660,7 +4802,110 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** Game screenshots of both rooms, by day and by night; buying from Tilda and the
   tavern's keeper across their counters in autoplay; the content tests.
 
-- [ ] A fight's rounds on the clock — `bugfix/fight-clock`
+  **Done (2026-11-30).** *What was wrong:* the counter is no model but a block (`counter`,
+  *Drawn as a block* 20 px) showing frame 20 of `painted_walls`, a wall's picture whose top
+  eighth (stretched over the block's top) was nearly black and whose lower half was dark brown
+  to black, so the counter's top was black and its front faded to black (the bakery's and the
+  apothecary's counters too). Tilda's counter was ten `small_table` decorations (no uids: scenery)
+  on row 4. The hearth (entity 5, `hearth`, a painted picture) stood with its feet at y 127, its
+  hitbox 47 px in front of the north wall. *What was done:* a picture painted for the block
+  (`sprites/painted/counter.png`, sheet `counter_painted`: a light top band, a lip's shadow, a
+  panelled front on a plinth; drawn by a script, flat colours) given to the `counter` prop and
+  sent to the starter library; the ten small tables replaced by ten `counter` decorations on the
+  same spots; the hearth moved to 400, 92 (its hitbox against the wall; the picture, which is not
+  drawn in strict iso, stands on the floor line there; 16 px east so the window beside it shows),
+  its light and cooking moving with it (it has no use spot). Maps changed through the editor in
+  repository mode; no uids changed. *Verified:* game screenshots of the tavern and the shop at
+  12:00 and 22:30 before and after (the interiors are lit *Bright*, so night looks like day),
+  the bakery and the apothecary; autoplay bought an apple from Tilda (`talkto tilda`, `shop=Some("Tilda's
+  Wares …")`, apple 4 -> 5) and an ale from Greta across the tavern's counter, a right-click on
+  the moved hearth opens its cooking (`crafting=Some("cooking …")`); the content tests; the
+  manual's `game-shop` picture taken again (its minimap shows the counter). *Not verified:* the
+  editor's map view of the changed maps by eye.
+
+  **The hearth turned (2026-11-30, `bugfix/tavern-hearth`).** *Why it looked sideways:* not the
+  placed hearth's facing but the definition: the `hearth` picture (`sprites/painted/hearth.png`,
+  both states) was painted with its arch on the lower-right face, which in the isometric view is
+  the east face, the narrow (16 px) side of its 60 x 16 hitbox; against the north wall the fire
+  faced along the wall. A painted prop doesn't turn (`PropDef::turns`: models, buildings and
+  blocks only) and a placed entity isn't mirrored, so the turn is in the definition: the picture
+  mirrored (both frames; the long face with the arch now faces south, as the `fireplace`'s does),
+  `picture_offset` 19, 10.5 so the mirrored picture stands on its hitbox (it spans the same width
+  of wall as before: the window beside it still shows) and the light's place 4, -16 (the fire at
+  the hearth's back; the default, two thirds of the picture's height north, lay behind the wall).
+  The hearth is used only by the tavern's entity 5 (uid and place kept); no library structure uses
+  it; the `fireplace`s (farmhouse, Mira's home, the stone house, `room_tavern`) already face their
+  rooms. Sent to the starter library, the starter history written. *Verified:* game screenshots
+  of the tavern at 12:00 and 20:00 before and after, and at 20:00 on a test copy lit *Dark*;
+  walking into the hearth from the south stops at its front, walking along its front passes in
+  front of it, E in front of it and a right-click on it open the cooking window; the editor's
+  `screenshot_map` of the tavern. No manual picture shows the tavern's hearth.
+
+  **The hearth in 3D, the fireplaces on their walls (2026-11-30, `bugfix/hearth-and-fireplace`).**
+  The maintainer, after playing: "the hearth in the tavern has a totally wrong perspective, it
+  seems to be oddly askew"; "the fireplace in the stone house should be attached to the back
+  wall". *Why it was askew:* the mirrored painting was drawn for another view; its front edge lay
+  flatter than the walls' 2:1 lines and its side face climbed the other way, so no turn, mirror or
+  offset of the picture could fit it. No 3D model of the example or the library fitted (the
+  smelter is a narrow furnace). *What was done:* one *Prop / building 3D model* job through the
+  editor's agent server (`generate_art` kind `prop`, id `hearth`, a description of a fieldstone
+  kitchen hearth with an arched opening on its long front, a log fire, a hanging pot, a mantel
+  beam and a chimney stub, the old picture as reference): 33 credits (3 the concept, 30 the
+  model), the balance 2,634 before and 2,601 after; added with `art_apply` (`models/hearth_3d.glb`,
+  compacted to 32 colours), then 64 px tall (fitting the hero's 40.5 and the walls' 48) on a
+  54 x 42 hitbox. The *out* state's model `hearth_out_3d` is the same file with the texture's
+  fire colours (bright and orange: flames, embers, the glow on the bricks inside) turned into ash
+  and soot of the same lightness, by a script in the session's scratch (no credits); the default
+  state keeps the light (offset 0, -20: at the fire), the out state has none, as before. The
+  tavern's entity 5 (uid kept) stands at 412, 106: its hitbox's back on the north wall's line,
+  east enough that the window shows; the painted sheet `hearth_painted` and its picture were
+  removed from the example and the library (nothing else used them); pictures rendered from the
+  models (`hearth_picture`, both states). The `fireplace`'s picture (a 36 x 15 px box painted at
+  nearly the right angle) sat with its lowest corner at the hitbox's front middle, 17 px west of
+  where it belongs: *Picture moved by* 16, 9 puts it on its hitbox; and every placed one stood
+  in the second row, its hitbox's back 47 px in front of the wall (stone house uid 3, farmhouse
+  uid 3, Mira's home uid 5, and `room_tavern`'s): their feet moved from y 127 to 80, the hitbox's
+  back on the wall's line, nothing else in the rooms moved. Sent to the starter library
+  (`hearth`, `fireplace`, `room_tavern`), the starter history written from a bare clone of only
+  this branch and the tags. *Verified:* game screenshots of the tavern by day and at 20:00, the
+  hearth lit, put out (a console `set_state` on a test copy with the entity named) and relit with
+  a log (the dialog, `lights=` 3 / 2 / 3, `props=["hearth:out@12,3"]`); E in front of it and a
+  right-click on it open the cooking window; walking along the wall stops at its side, the hero
+  in front of it and beside it; each fireplace room before and after; the editor's
+  `screenshot_map` of the tavern and the stone house. The manual's new picture `game-hearth`.
+  *The fireplace's own look:* its mantel's front edge is still a little flatter than the walls'
+  lines (a painted picture); a 3D model like the hearth's (about 33 credits) would make it exact.
+
+  **The stairs and the fireplace in 3D (2026-11-30, `bugfix/tavern-stairs`).** The maintainer:
+  "the stairs to the upper floor in the tavern are flat on the ground, that doesn't match the
+  isometric look", then "place the stairs as planned and move the chest, the fireplace should also
+  become a 3d model". *Stairs:* only the tavern's pair used the flat 32 x 64 picture (sheet
+  `stairs`); no staircase model existed, so `scripts/art/props/stairs.py` builds two from voxels
+  with the figure kit's mesh writer (no credits): `stairs_up_3d`, a closed wooden flight of eight
+  steps (30 x 64 px, the top step at the walls' 48 px, 70 px with its handrail on posts along the
+  west side), and `stairs_down_3d`, a stairwell (a frame, steps going down into the dark to the
+  south, a railing on its north side; 32 x 32 px, 20 px). `stairs_up` is solid with a 30 x 64
+  hitbox; the tavern's entity 25 (uid kept) stands on 14,2-14,3 with its back on the north wall
+  and its east side on the east wall, its foot at the portal on 14,4 (`to_upstairs` and the spawn
+  `from_upstairs` on 14,6 unchanged); its Interact trigger still climbs too. The chest (uid 6,
+  unnamed, no triggers, named by no script, quest or dialog) moved from 14,3 to 14,7, which was
+  free. `stairs_down` (not solid, 32 x 32) stays where it was on `tavern_upper` (entity 13, its
+  portal on the same tile, entered from the west). *Fireplace:* one Meshy prop job (33 credits:
+  balance 2,601 before, 2,568 after), shown 38 px tall on a 40 x 22 hitbox, the out state's model
+  `fireplace_out_3d` recoloured as the hearth's, the light at the fire (0, -10), *Picture moved by*
+  gone; the four placed ones (stone house, farmhouse, Mira's home, `room_tavern`) at y 86, their
+  backs on the wall's line, uids kept. The sheets `stairs` and `fireplace_painted` with their
+  pictures removed from the example and the library (nothing else used them); pictures rendered
+  from the models; sent to the starter library, the starter history written from a bare clone of
+  only this branch and the tags. *Verified:* the tavern's both floors and each fireplace room by
+  day and at 20:00 before and after; the hero going up (a right-click on 14,4: `map=tavern_upper`)
+  and down (a right-click on 14,11: `map=tavern`), standing at the foot and beside the flight
+  (drawn in front of it), the chest opened at 14,7 (its eight things), the stone house's fireplace
+  put out (console `set_state` on a test copy) and relit with a log (`lights=` 1 / 0 / 1, the
+  dialog); the editor's `screenshot_map` of both tavern floors. The manual's `game-hearth` taken
+  again (the stairs beside the hearth).
+
+- [x] A fight's rounds on the clock — `bugfix/fight-clock`
 
   **Goal.** The world's time follows the SRD in a fight: a round is six seconds.
 
@@ -4682,7 +4927,56 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   `status` before a fight, after waiting inside a turn, after two rounds and after the fight; a
   timer and a scheduled character seen standing still while a fight runs elsewhere on the map.
 
-- [ ] Only props that do something are marked — `bugfix/passive-props-unmarked`
+  **Done 2026-11-30.** "Six seconds of the world's time" is six seconds on the world's clock
+  (`6 / 3600` of an hour), not six real seconds at the clock's pace (with the default 24-minute
+  day a real second is a world minute): `srd::combat::RoundClock` (`round_over` adds them,
+  `take` plays them out). The clock's step in `Game::update` asks whether a fight runs;
+  `Game::round_passed` (`turns/`) is called when a round ends (`next_turn`) and once more when
+  the fight goes (`wind_down`) if a turn of its last round had begun (`Combat::begun`): the round
+  a fight ends in counts whole, a round the party got away at the start of doesn't. What hangs on
+  the clock (hour and light, regrowth, crops through `water_crops`, hunger, diseases, *Time
+  reached*) follows by itself. *Decided:* what runs on real seconds outside the fight (characters
+  not in it with their schedules, patrols, wandering and doors, timers, spawners, a light spell's
+  glow) runs on `wdt`, the seconds the rounds gave, a frame at a time: between rounds they stand
+  still, after each they walk on for six seconds (a walk can't jump); what a fight's last rounds
+  gave and wasn't played yet, timers and spawners take at once when it ends, walkers go on from
+  where they stand. Fighters, animations, weather, the fight's UI, `play_time` and parallel
+  common events keep the frame's time. Nothing new is saved. Status `clock=DAY:HH:MM:SS[+OWEDs]`.
+  *Verified:* unit test `srd::combat::tests::three_rounds_are_eighteen_seconds`; autoplay on the
+  village (a crafted quick save at 06:58, a shown 60 s timer, the goblin Snik made hostile with
+  `set_faction`): before the fight `clock=0:07:00:51`, the hero's turn 07:00:52, after 5 s inside
+  the turn still 07:00:52 with the timer at 59.4 and Elder, Wren and Ida (walking their
+  schedules) where they were; round 2: 07:00:58 `+6.0s`, 8 s later the owed played out (timer
+  53.4, the walkers moved on); round 3: 07:01:04; the fight ended (`defeat_enemies()`) in round 3:
+  3 s later 07:04:11 (the clock running again) and the timer at 38.4 (eighteen seconds for the
+  three rounds); screenshot looked at. *Not verified:* a long fight's effect on crops in rain and
+  on hunger (they follow the clock's own code).
+
+  **The hero hidden behind a stall (2026-11-30, `bugfix/counters-and-cover`).** Seen when the
+  finished branches were checked together, in a fight on the village; older than 0.36.1 (master
+  does it, and outside fights too). Standing just behind the bread stall (40,25 or 39,24) the
+  hero was drawn behind the stall and wholly hidden by it, and the stall didn't fade (`cover=0`;
+  the fight's grid drawn over the stall only made it look see-through). *Cause:* the see-through
+  cover asked `Assets::prop_rect` where a 3D prop is drawn, a guess from its hitbox: the stall's
+  hitbox is its counter row (92 x 24), its model's awning and back stand over the two rows behind
+  it, so the guess missed the hero there. A fight's start (and `place`) puts the feet at the
+  tile's middle, half a tile further back than a walk there usually ends, which is why it showed in
+  fights. *Done:* the cover asks where the model's picture really is (`Assets::prop_drawn_rect`:
+  the rendered pose's `Cell::drawn`, `Models::drawn_rect`) and only counts the part of it a model
+  over its ground can cover (`Assets::prop_ground` = the model's whole extent seen from above,
+  `render::iso::prism_cover`: the prism from that diamond up to the picture's top, sampled over
+  the body), so a big building's picture box doesn't fade over someone beside its diamond.
+  Pictures keep their rectangle. For every prop and decoration that turns see-through, in and out
+  of fights. *Verified:* tests `render::iso::tests::a_prism_covers_its_silhouette_not_its_corners`
+  and `a_stall_turns_see_through_over_the_hero_behind_it` (`crates/engine/tests/cover.rs`, GPU: the
+  stall fades at 40,25 and 39,24, not with the hero in front of it at 39,29; it fails on the code
+  before); before / after pictures with the old and the new binary, out of a fight at 40,25,
+  39,24, 41,24 (the stall), 46,21 (behind a house), 30,30 (beside the chapel), 8,20, 9,20, 8,19,
+  13,23, 22,16, 23,15 (trees and bushes), 37-39,19-20 (the fish stall), and in a fight at 40,25,
+  39,24 and 45,21: the hero hidden before at the bread stall only, seen through the faded stall
+  after; everywhere else the same before and after. *Not verified:* maps other than the village.
+
+- [x] Only props that do something are marked — `bugfix/passive-props-unmarked`
 
   **Goal.** The yellow frame under the pointer means "this does something": a prop that reacts to
   nothing isn't marked, so players aren't sent clicking on scenery.
@@ -4704,7 +4998,48 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A unit test of the rule over the example's props; autoplay with the pointer over a
   chest and over a plain table (a status field for what is marked) and screenshots of both.
 
-- [ ] Small things the last pictures showed — `bugfix/studio-small-things`
+  **Done 2026-11-30.** `Game::reacts(i)` (`runtime/mod.rs`) is the one rule: characters and
+  items always; a prop when it has a use of its own (`mouse::prop_has_use`: an event waiting for
+  *Interact* or *Use item*, a container, a lock, a door, a use spot, gathering, a farm plot), was
+  made usable by hand (`mouse::prop_made_usable`: *Interactive when placed*, climbable, or a name
+  given where it is placed: "a placement's mark"), holds a trap the hero noticed, or is a counter
+  someone keeps. The pointer's frame (`pointer_mark`), a right-click (`used_under`: a table in
+  front of a chest lets the chest be clicked, a lone table is plain ground) and E (`front_used`,
+  also what a right-click on a tile uses on arriving) ask it. *Decided:* events that wait for
+  something else (a search, a fight, the clock) don't make a prop marked, and `inert_prop` (what
+  counters and E pass by) now looks only at those waiting for a use; breakable objects aren't
+  marked for that alone (a click doesn't strike: the attack key does); E in front of a counter
+  nobody keeps but someone stands near talks to its keeper, as a right-click does. Autoplay `hover
+  X Y`; status `marked=NAME#UID@x,y|tile@x,y|-`. *Verified:* unit test
+  `runtime::mouse::tests::only_the_example_props_that_do_something_are_marked` (chests, beds,
+  doors marked; tavern and small tables, kegs, crates placed without a use not); autoplay in the
+  tavern: `hover 14 3` = `marked=chest#6@14,3` with the yellow frame, `hover 4 7` (a tavern table)
+  = `marked=tile@4,7` with only the tile's outline (both screenshots looked at); a right-click on the table walked beside it, E there did
+  nothing; a right-click on the chest opened it; talking to Tilda across her shop still works.
+  *Not verified:* a noticed trap's prop and a kept counter by pointer (covered by the rule's code
+  only).
+
+  **A counter someone keeps, by mouse (2026-11-30, `bugfix/counters-and-cover`).** Checking the
+  finished branches together showed the tavern's and Tilda's counters (decorations since *The
+  example's interiors*, no props) unmarked: `reacts` only knew a counter *prop*, so the pointer on
+  the counter tile in front of Greta gave `marked=tile@3,4` and a right-click walked beside the
+  counter and talked to no one, while E from the front reached her across it. *Done:*
+  `Game::talked_across(from, c)` is the one rule for both: tile `c` is what E reaches across (a
+  solid tile, a solid prop or decoration) and a friendly character with something to say
+  (`talker`) stands straight beyond it. E facing a counter asks it; the pointer asks it through
+  `counter_tile_keeper` (the free tile in front, the hero's own first) in `mouse::click_target`,
+  which the frame and the clicks share (a counter prop stands for its keeper there too, so the
+  frame names the keeper). A right-click on such a tile is `Goal::Across(keeper, front)`: walk to
+  that tile, talk across. *Decided:* E no longer turns a mute passer-by across a counter (they
+  have nothing to say; the mouse would otherwise frame anyone beside a fence). *Verified:* test
+  `a_counter_someone_keeps_by_mouse_and_by_key` (`crates/engine/tests/counters.rs`, GPU: hover,
+  right-click and E in the tavern and the shop; it fails on the code before); autoplay: tavern
+  `hover 3 4` = `marked=greta#23@3,3` with her frame, `hover 5 4` = `tile@5,4`, `rclick 3 4` walks
+  to 3,5 and Greta talks, through to `shop=Some("Innkeeper …")`; shop `hover 6 4` =
+  `marked=tilda#3@6,3`, `rclick 6 4` walks to 6,5 and Tilda's picture and talk start; screenshots
+  looked at.
+
+- [x] Small things the last pictures showed — `bugfix/studio-small-things`
 
   **Goal.** Three small faults seen while the documentation's pictures were retaken.
 
@@ -4722,7 +5057,29 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A UI test of the path's text; a shot of the shop window with no transparent pixel;
   a save loaded with a level-up waiting, in a screenshot.
 
-- [ ] CI, faster and leaner — `feature/ci-faster`
+  **Done 2026-11-30.** *Paths:* `editor_core::files::said_path` (the home folder as `~`, not on
+  Windows), `said_text` (every path inside a message) and `typed_path` (a field's `~` read back);
+  the shell's `said_path` falls back to it. Used by *Worked on lately* (and the example's hover),
+  *Kept in*, the Library tab and the Overview (already through `said_path`), the Publishing page's
+  folder, *Share…*'s folder and its *Written:* line, "Opened …", the status line and the toasts;
+  the fields that show `~` read it back. *Shots:* the game's `shot` sets every pixel's alpha (the
+  frame's blending left it below 255 under dimmed windows); photo mode already did. *Toasts:*
+  they were stacked among themselves, but the "Achievement unlocked" toasts and the shown timers
+  were drawn at the same top-middle place: a level-up that unlocks *Seasoned* right after a load
+  covered "Game loaded". Now one stack (`Game::toasts_top`): shown timers, then achievement
+  toasts, then the others; status `toasts=["text@y" …]`. *Verified:* UI test
+  `shell::ui_tests::the_home_screen_writes_the_home_folder_as_a_tilde`, unit test
+  `files::tests::paths_say_the_home_folder_as_a_tilde`; in the window: a project made under the
+  scratch home showed `~/rustpg2d/tilde_demo` under *Worked on lately* and `~/rustpg2d/my-game` in
+  *Kept in* (screenshot looked at), "Make it" with *Kept in* `~/rustpg2d/tilde-two` made the
+  project in the home folder; the shop window's `shot` has alpha 255 everywhere (PIL); the rogue's
+  save loaded, levelled to 5 with the level-up window answered: `toasts=["Achievement unlocked:
+  Seasoned@16", "Game loaded@88", "Level 4!  +7 HP@128", "Level 5!  +7 HP@168"]` and the
+  screenshot shows them one under the other; two shown timers put "Game saved" at 100, below
+  them. *Not verified:* paths on Windows and macOS; the editor's messages that never reach the
+  status line or toasts (the log panel, problems) still print full paths.
+
+- [x] CI, faster and leaner — `feature/ci-faster`
 
   **Goal.** A pull request's checks take clearly less time, and nothing that is checked today
   stops being checked.
@@ -4744,7 +5101,122 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** Times before and after on the same commit; one release-shaped run through every
   platform job; a red test still turns the check red.
 
-- [ ] The library, easier to find and to take from — `feature/library-take-many`
+  **Done (2026-11-30).** Measured first over the last pull-request runs (`gh run view --json jobs`,
+  the jobs' logs). Where the minutes went: the tests themselves (about 6.5 minutes of a 10-minute
+  *Build, lint, test*: everything unoptimized, so the editor's tests took 170 s, the drawing test
+  61 s, editor-core's 44 s, `every_command` 39 s, the engine's 39 s); *Runtime smoke* compiling the
+  editor twice (the examples' dev-dependencies change the features of shared crates, so the second
+  `cargo build` compiled the engine, editor-core and the editor again: 4 + 4 minutes); and cold
+  caches: `master` never saved one (its push only reports), and a pull request's cache is its own,
+  so every new branch (Dependabot's, the release's) compiled everything (16 to 21 minutes a job).
+  Queueing was a few seconds.
+
+  | | before | after |
+  |---|---|---|
+  | *Build, lint, test*, warm cache | 7.6 to 10.2 min (the last three about 10) | 7.4 and 11.2 min (the second on a slower runner: every step 1.6 to 1.8 times longer) |
+  | the tests' run (in that job) | 6.5 min | 0.6 to 1 min |
+  | *Runtime smoke*, warm cache | 10 to 13 min of its own | 1.6 to 2.0 min after the test job (all green at 9.5 and 12.9) |
+  | a pull request, runner minutes (warm) | about 22 | 9.4 and 12.8 |
+  | *Build, lint, test*, cold cache | 16 to 20 min | 17.3 to 20.7 min (rare now: `master`'s cache) |
+  | *Runtime smoke*, cold cache | 20 to 21.5 min | 1.7 to 2.1 min after the test job |
+  | smoke cache / test cache | 1.1 to 1.9 GB / 0.8 GB | none / 0.8 GB |
+  | release-shaped run (every job), cold | 25.6 min (#360) | 23.5 and 28.5 min (the macOS x86_64 build: 19.7 and 23.5 of them) |
+  | release-shaped run, warm | 17 to 20 min (feature/studio's manual runs) | 20.7 min (the macOS builds: 14 to 15 of them) |
+
+  Runs on `feature/ci-faster`: 46379481035 (the first change set, every platform job), 46383844247
+  (cold) and 46387200529 (warm) of the profile chosen, 46389058192 and 46389190082 (`master`'s
+  cache found, and missing: compiled and saved without testing), 46392049228 (a failing test turns
+  *Build, lint, test* red; *Runtime smoke* still ran on the binaries), and the final state's runs
+  through every job: 46394996028 (all caches of the branch deleted first) and 46399611573 (warm).
+
+  **Decided while building.**
+  - *Build, lint, test* uses the repository's dev profile (the workspace at opt-level 1, the
+    dependencies at 2) without debug info. Optimizing only the dependencies (workspace at 0) took
+    the tests from 6.7 to 4.8 minutes; the workspace's own code is what the tests spend their time
+    in, so opt-level 1 (about 2 minutes more to compile) brings them to a minute.
+  - *Runtime smoke* runs the binaries *Build, lint, test* built (an artifact, uploaded before the
+    tests, so the smoke runs also when a test fails) and compiles nothing; built with the tests'
+    features in one `cargo build --workspace --bins --examples`, so the tests reuse the libraries.
+    Unoptimized workspace binaries were tried and are too slow for the smoke's timed steps (the
+    agent smoke client timed out). One `cargo build` of binaries and examples in the smoke job
+    itself was tried too (5.5 to 6.3 minutes warm, in parallel): faster to report by 3 minutes,
+    but twice the runner minutes.
+  - `master` fills its cache: the merge's push looks the cache up (`lookup-only`, nothing
+    downloaded) and compiles without testing only when `master` has none for the `Cargo.lock`.
+  - A pull request that changes only documents no check reads skips the work and reports the
+    checks as passed (`scripts/ci/needed.sh`; the manual, `CHANGELOG.md`, the workflows and
+    pictures are read by tests or built in, so they are checked).
+
+  **Not done.** `cargo nextest`: the tests run in about a minute now, so running test binaries in
+  parallel saves too little for a new tool. No mold or lld: Rust 1.99 links with `rust-lld` on
+  Linux already. No change to the platform jobs (*Windows*, *macOS*, *Release builds*): they run
+  for release pull requests only, and their caches can't be warm (a release branch reads only
+  `master`'s caches, and filling those on every merge would cost a Mac and a Windows runner each
+  time); the macOS builds' time varies with the runner (the same build took 7 and 19 minutes).
+  Apt installs (20 seconds) are left as they are. **No CHANGELOG entry yet:** an `## Unreleased`
+  section holding only *Maintenance* fails the editor-core test
+  `the_changelog_is_cut_into_releases_and_the_news_counted` (*What's new* leaves *Maintenance* and
+  *Engine* out, and the test wants every release to say something); the entry goes in with the
+  next creator-facing change, or after `manual::releases` skips a release with nothing to show
+  (a Rust change, not made without the maintainer's word).
+
+- [x] Library updates — `feature/dependency-updates`
+
+  **Goal.** The crates the engine and the editor are built on are current, each update looked at
+  and tested, not taken blindly.
+
+  **Design.**
+  - **Dependabot's open pull requests:** #357 (postcard, lz4_flex, anyhow, zip) and #359
+    (pollster 1.0) passed; #358 (glam 0.30 to 0.34) fails to build.
+  - **glam 0.30 to 0.34:** glam's changelog read for what replaced the removed constructors, `gfx`
+    moved over; `scalar-math` stays (the vertex layout needs unaligned `Vec4`).
+  - **postcard and lz4_flex** write the maps: the compat tests and the golden pictures decide.
+  - **The rest of the tree:** `cargo update` for what Dependabot's groups leave, majors nobody
+    proposed read once; wgpu, winit and glow stay at egui-wgpu's versions.
+  - **Dependabot's rules:** glam (and the other crates `gfx` took over from macroquad) grouped or
+    limited so a major comes as one pull request that is expected to need work.
+
+  **Engine.** `crates/gfx` (glam's new names); otherwise versions only.
+
+  **Verify.** The whole gate with the golden and snapshot pictures, the web build, one
+  all-platform CI run; frame times as before.
+
+  **Progress.** 2026-11-30, on the branch (not pushed yet):
+  - **glam 0.30 to 0.34:** 0.31 made matrix methods take `&self` and dropped `Vec2::angle_between`,
+    0.33.2 moved the view and projection constructors into the `camera` module (deprecated on
+    `Mat4`), 0.34 removed the old ones; the code used only `Mat4::orthographic_rh_gl`,
+    `perspective_rh_gl` and `look_at_rh` of those (`gfx/src/batch.rs`, `camera.rs`), now
+    `glam::camera::rh::proj::opengl::{orthographic, perspective}` and
+    `glam::camera::rh::view::look_at_mat4`. kira already used glam 0.34, so the tree has one glam
+    again. `scalar-math` kept.
+  - **The proof:** `camera::tests::matrices_stay_the_same` pins the screen's projection (three
+    sizes), the models' orthographic cameras and two 2D cameras with the values glam 0.30 gave
+    (committed first, passing on 0.30): all bit for bit the same on 0.34 except the perspective
+    camera, which nothing draws with, one unit in the last place off at 60 degrees (glam now takes
+    the cotangent as cos / sin, 0.30 as 1 / tan). `house.png` and the editor's
+    `crates/studio/tests/golden/*.png` pass unchanged with `RUSTPG2D_GPU_TESTS=1`.
+  - **The others:** pollster 0.4 to 1.0 (`block_on` as before); lewton 0.9 to 0.10 (a major nobody
+    proposed: the example's 15 Ogg files decode to the same samples, hashed before and after; it
+    drops smallvec 0.6 and maybe-uninit from the tree); `cargo update`: postcard 1.2.0, lz4_flex
+    0.14.2, zip 9.9.0 (on macOS it brings nix 0.32 beside gilrs' 0.31: harmless), anyhow 1.0.105
+    and the lock file's other patch releases. The compat tests load 0.35's maps, definitions and save.
+  - **Left:** glow 0.18 (stays with wgpu's), matchit and walrus-macro (pinned by axum and
+    wasm-bindgen-cli-support); wgpu, winit, egui's crates and wasm-bindgen 0.2.130 unchanged.
+    No other direct dependency has a newer major.
+  - **Dependabot:** a group `gfx-platform` (glam, fontdue, quad-rand, image, kira) takes their
+    major and minor versions (a 0.x minor breaks too) into one pull request expected to need
+    porting, before the routine `cargo-minor` group, which keeps their patches; wasm-bindgen's
+    crates move together.
+
+  **Verify (done).** clippy (workspace, wasm32 game, windows-gnu game), `cargo test --workspace`
+  with `RUSTPG2D_GPU_TESTS=1` (all pass), the release build (strong glibc needs at most 2.34), the
+  web build and the exported example in headless Brave (title over the village, the character
+  creator's 3D figures), the smoke script (all checks), the editor's map and character tabs and a
+  game shot in the village looked at. Frame times in the village, release game, vsync off, six
+  runs each interleaved: idle 0.8-0.9 ms before and after, walking 0.7 ms both, draw 0.3-0.4 ms
+  both. **Not yet:** the all-platform CI run (needs the branch pushed).
+
+- [x] The library, easier to find and to take from — `feature/library-take-many`
 
   **Goal.** A creator finds the library at once and takes many things in one go: "all spells of
   level 3 into my game".
@@ -4765,6 +5237,365 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A UI test (spells filtered to level 3, all ticked, added: the project has exactly
   those, undone in one step); in the window the same by hand; a library of several thousand
   assets stays quick.
+
+  **Done 2026-11-30** (approved by the maintainer the same day). **Built:** *Assets › Asset
+  library* (the command `assets.library [KIND]`, **Ctrl+L**: it was free), *From the library…* at
+  the top of the Project browser (the *Asset library* row left the *Game* group of pages: the
+  button sits above all the kinds, where assets are looked for), *Add from the library…* on every
+  kind's page (and the empty page's *Take some from the asset library*, the Overview's *Somebody
+  to talk to*) opening the Library tab on that kind, the Overview's *Ready-made assets* with *Open
+  the asset library*. The filters are one table, `editor-core/src/libfilter.rs` `FILTERS`: per kind
+  the fields that filter, as a JSON pointer into the definition and how it reads (a value; its
+  first word; set or not; which of some fields hold something; the id's start), labels and value
+  words from the field schema (a variant's label, "0 (a cantrip)" from the help's "0 = …", a
+  field's label), a test that every pointer is a field of its kind. Spells: level, school, class,
+  concentration, ritual; items: kind (weapon, armour, magic, used up, food, poison, tool, money,
+  teaches a spell, seed, light, bag, furniture), rarity, magic, worn on, weapon category;
+  characters: challenge rating, type (the SRD type's first word), size, hostile; props: does
+  (holds things, locks, door, gives light, sat or lain on, gathered, farm plot, climbed, trap,
+  building, counter); sounds: sort (music_ / amb_ / fanfare_ / else effect: no field says it);
+  3D models: piece for, playable; recipes: station. Values offered = those the library's assets
+  of the kind have (a value left out of a file is the schema's default), with counts, in their
+  own order (a choice's variants, numbers by size with "1/4" as a quarter, else by words); a filter
+  of up to 12 values is a row of buttons, more is a list (challenge rating). Filters combine with
+  "and" (`LibQuery`, shared by the tab, its words and the agent tools). The values are read with
+  the list, once a library change (`LibAsset::facets`, from the same serialisation the names came
+  from), the kind's offers once a kind change. *Tick all shown* (what the project hasn't, also
+  further down), *Untick all*, "N shown of M spells", *Add N* = `Workspace::library_add_many`: one
+  step, what the project has under the same id is left out and said. **Decided:** one value per
+  filter (levels 1 to 3 at once was left out: the maintainer's example is one level); number
+  fields as a choice of the occurring values (spell levels and challenge ratings are few and
+  read better as words than as a range); the list is drawn only where it is in view
+  (`show_rows`, rows of one height), which also removed the cut at 400 rows a kind; no job on a
+  thread (adding is quick, see below). Agent tools: `library_list {kind, filters, only_new}` starts
+  with the kind's filters and their values; `library_add {kind, filters}` adds all they pick.
+  **Verified:** tests `libfilter::tests::every_filter_reads_a_field_of_its_kind`,
+  `the_starter_library_offers_its_values_and_the_filters_combine`,
+  `library::tests::many_library_assets_are_added_as_one_step`, the UI test
+  `librarypage::ui_tests::all_the_level_3_spells_are_ticked_and_added_as_one_step` (a scratch
+  library of levels 1 to 3: Spells, Level: 3, Tick all shown, Add 3: exactly those with the
+  sheet one's icon is on, one undo), the other Library tab tests, `every_command`, the coverage and
+  docs tests; `mcp_smoke` lists the level 3 spells and adds them by filters. In the window
+  (scratch library with the starter library installed): the example's copy got the 20 level 3
+  spells it lacked (it had Fireball) by Spells › Level: 3 › Tick all shown › Add 20, 42 assets
+  with what they need in 155 ms, its spells file then held exactly the library's 21 level 3
+  spells; one *Edit › Undo* gave back its definitions byte for byte; an empty project got all 21.
+  The menu entry, Ctrl+L, the browser's button, a kind's page's button and the Overview's line were
+  clicked. Speed: the starter library (2,681 assets) is read with its filters' values in 96 ms,
+  a library of 6,991 (its spells and items six times) in 144 ms, once; the tab showing all of
+  them draws at 55 to 60 fps (before the list was drawn only in view: 10 fps); 125 spells were
+  added in 223 ms. **Not verified:** the tab on Windows and macOS; copied pictures of what an undo
+  took back stay in the project's folders (as for one asset before; the clean-up finds them).
+
+- [x] Wares on the counters — `feature/wares-on-counters`
+
+  **Goal.** "Some wares on the counters throughout the whole village map would bring more life to
+  the game": what each seller sells lies on their counter or stall.
+
+  **Design.** Content only: wares as scenery on the counters' tiles, built by the figure kit from
+  the items' models; the tavern and the maps with a fireplace or hearth left for later (another
+  branch was changing them).
+
+  **Engine.** None.
+
+  **Done (2026-11-30).** *What content could do:* a decoration of a prop with a 3D model is drawn
+  from that model with its origin in the middle of the prop's hitbox, and the model is drawn as
+  built: geometry above its origin stands that high (the wall torch already hangs this way). So a
+  model whose things lie at the counter's height, on a prop with a 32 x 32 hitbox, placed with the
+  counter's feet, lies on the counter's top. Its footprint is a point (smaller than 1.25 tiles) on
+  the counter's front edge, so the iso order puts it after the counter's box and after the keeper
+  behind it (nearer the viewer by depth), before whoever stands at the counter. Scenery has no
+  uid, is never framed by the mouse (`Game::reacts` asks entities), and a prop that isn't solid
+  stops neither walking nor E or a click across the counter (`talked_across` asks the counter's
+  tile). A model whose lowest point is off the ground casts no ground shadow (the engine's rule),
+  right for things on a table. The 3D stalls of the village already show wares in their models
+  (cabbages, pumpkins and tomatoes; a tray of fish on ice and a basket; loaves, rolls and a jug),
+  so they got little. *Decided:* groups instead of single items (one ware = three to six things,
+  one prop, one model, one pose a facing: eleven definitions where single items would have been
+  about fifty, and a counter tile costs one pose), tried on Tilda's counter first and looked at.
+  The kit's new `wares.py`: every thing lies as the engine lays a dropped item (`how_it_lies`
+  ported: long along the top, flat on its face, the rest standing as built), turned a little each,
+  a quarter larger than in the hand like items on the ground, raised to the surface (`COUNTER` 20
+  px: the `counter` block; `STALL` 28 px: the stalls' tops, measured on their models: 27.5 to
+  28.5 px); every ware model `stand` 64, `height` 32 (the gear's voxel = half a world pixel). Torches
+  for sale don't burn (their flame left out). The wares sell what the shops' stocks hold: Tilda
+  (`wares_travel` lantern, small pack, two torches, a bandage; `wares_tools` hammer, tongs, dagger,
+  wheat and pumpkin seeds; `wares_clothes` green and red tunics, leather cap, iron helmet;
+  `wares_scrolls` Fireball tome, two scrolls, healing potion, antidote; `wares_apples` a basket of
+  apples, two apples, carrot and wheat seeds), Bram (`wares_bread` two loaves, a festival loaf, a
+  basket of rolls; `wares_pies` two apple pies, flour, a loaf), Wren (`wares_potions` two healing
+  potions, antidote, alchemist's fire, antitoxin and acid vials; `wares_herbs` mortar, two bunches
+  of herbs, two mushrooms, a bandage), the stalls (`wares_fish_stall` two trout and a grilled one,
+  `wares_bread_stall` a loaf and an apple pie). Counter wares snap 32 (placed like the counter);
+  stall wares snap 0, placed at the stall's front edge (fish stall 1288, 704 on its free right part;
+  bread stall 1261, 896 in front of its loaves). Laid out: shop (Tilda at 6,3) on the counter row 4
+  at x 1 travel, 2 clothes, 4 tools, 8 apples, 10 scrolls (5 to 7, in front of her, free); bakery
+  (Bram at 4,4 from 09:00) row 5 at x 2 bread, 6 pies, 7 bread turned a quarter (4 free); apothecary
+  (Wren at 5,4) row 5 at x 3 potions, 7 herbs, 8 potions turned (4 to 6 free); the produce stall left
+  as its model is (full). `apply.py` writes the wares' props (`give_wares`); their pictures rendered
+  from the models (`assets.render_prop`); German names; sent to the starter library; the kit built
+  in full once (`manifest.json`). The smithy has no counter (Brom sells from his own list), so it
+  has none. *Found:* (1) a counter in front of the hero is cut down to a stub when the hero stands
+  behind it (`iso::hides`); the wares on it stay at the counter's height and float over the stub.
+  Tilda's counter can't be got behind (the row runs wall to wall); the bakery's and the
+  apothecary's can (their ends are open), so walking behind them shows it. (2) A stall turning
+  see-through over the hero behind it fades alone: its wares stay solid. Both need the engine: the
+  smallest generic addition would be scenery that *stands on* what is under it (a decoration whose
+  hitbox lies on a block or a 3D prop takes that thing's cut-down height and its see-through
+  cover), or a height for decorations of models (`raised` px, the counter's then dropping to the
+  stub's) which would also let one ware model serve counters and stalls. *Verified:* game pictures
+  of the shop, the bakery, the apothecary and the two stalls before and after at 12:00 and the
+  market at 23:22 (the manual's `game-night`), crops enlarged; the pointer over every dressed
+  counter tile frames the tile or the keeper, never a ware (`marked=`); E across the shop's,
+  bakery's and apothecary's counters and a right-click on Tilda's counter tile reach the keeper
+  (her shop opened); walking along the shop's counter and through the market as before; the hero
+  behind the bread stall still makes it see-through (`cover=1`); frame times in the village and the
+  shop without vsync the same before and after (village 1.2 ms, draw 0.6 ms; poses 600 to 604); the
+  editor's map view of the village shows them; the manual's `banner`, `game-dialog`, `game-night`
+  and `game-items` taken again (the stalls in them). The tavern's counter is left for later (row 4,
+  x 1 to 6, Greta at 3,3).
+
+  **Wares follow their counter (2026-11-30, `bugfix/wares-follow-their-counter`).** The
+  maintainer approved the engine addition for the two flaws found above, and drinks for the
+  tavern. *Engine:* no field, nothing in the formats: what stands on what is worked out every
+  frame from where things are (`Game::supports`). A prop that isn't solid, not a block and not
+  flat, whose 3D model is in the air (`Models::in_the_air`: a still model without a ground
+  footprint, the rule that already decides its missing ground shadow), stands on the block or the
+  grounded 3D prop whose footprint holds the middle of its own hitbox (where its model stands).
+  While that block is cut down in front of the hero (`Game::block_cut`, factored out of
+  `draw_block`) it is drawn `block - STUB` world pixels lower (its upright camera moved by that
+  height times `iso::HEIGHT`), on the stub; it is drawn with the lower of its own and its support's
+  see-through alpha, so it fades with a stall. *Decided:* lowered rather than hidden (both tried
+  and looked at in the bakery: hidden leaves a bare stub and the wares pop away; lowered keeps
+  them on the counter, as if it were lower); the middle of the hitbox, not the feet, picks the
+  support (a counter ware's feet lie on the edge between two counter tiles, its middle on one;
+  a stall ware's middle lies inside the stall's 24 px deep row). A torch on a wall stands in front
+  of the wall, not on it, and isn't touched (the mine's six torches: `on_top=-` from eight places,
+  walls cut in five). Status `on_top=PROP@X,Y>UNDER:stub|ALPHA,…` (`|` between). *Tavern:* the kit's
+  `wares_drinks` (two mugs of ale, a tankard, a pitcher, a bottle) and `wares_supper` (a board with
+  bread and cheese, a bowl of pumpkin stew, a grilled trout: Greta sells ale, bread, cheese, stew,
+  grilled trout, pie), built, applied, pictures rendered, German names, in the starter library.
+  *Verified:* GPU test `crates/engine/tests/on_top.rs` (the bakery from behind and in front, the
+  bread stall from behind and in front; it fails on the code before: no follower); game pictures
+  of the bakery (hero at 1,3), the apothecary (1,3) and the tavern (5,3, a scratch copy) from behind
+  their counters, the wares on the stubs; the bread and fish stalls with the hero behind them
+  (`on_top=…:0.35`, the wares faded with the stall).
+
+## 0.36.2 — Solid ground
+
+Before new creators are led in (*Learning*): the project looked over once for what can be easier,
+what can be faster and what is fragile (the user's request of 2026-11-30). The items come from a
+first reading of the code and from measurements on the example (2026-11-30, this machine, a debug
+build, NVIDIA GPU); each item starts by measuring or reading further, and what turns out not to be
+worth it is struck with the reason. No item changes a file format.
+
+**What the first look found.**
+- **A frame is cheap, loading is not.** The village (124 entities) takes about 1 ms a frame
+  without vsync (update 0.0 to 0.1 ms, draw 0.4 to 0.8 ms): there is nothing for threads to win in
+  the steady frame on a desktop. The first frame took 2.8 s, a play-test in the editor 782 ms to
+  make its game (with models shared) and its first drawn second ran at 6 fps: the time goes into
+  loading and into the first poses.
+- **Start-up grows with the project, not with the map.** `Assets::load` reads every sheet and
+  material, `Models::load_shared` parses every 3D model (291 files, 52 MB in the example) and every
+  item's model one after the other on the main thread, whether the first map shows them or not.
+  With *An icon for every item* / *Items on the ground are 3D* (0.36.1) every item has a model: 224
+  in the example, 703 in a game that takes the whole library.
+- **One thread does everything in the game.** Threads exist only in the editor (export, packs,
+  the project file, art jobs, the agent server, file dialogs) and for one sound decode. The drawing
+  context is thread-local (`gfx`), Rhai is used single-threaded, and the web game has no threads
+  at all: what is moved off the main thread must also work spread over frames.
+- **Big single files and objects.** `Game` has about 150 fields and `runtime/mod.rs` 4,900 lines;
+  `WorldState` about 80 fields; the editor's `shell.rs` 6,900 lines, `mapview.rs` 4,200. CLAUDE.md is
+  130 KB, most of it one paragraph of the editor's script words.
+- **Tools that trip:** see *Weak spots* below (three agents hit two of them on one day).
+
+- [ ] Measured first: a profile of loading and of a frame — `feature/perf-baseline`
+
+  **Goal.** Numbers every later item is judged by, taken the same way each time, also on weak
+  hardware.
+
+  **Design.**
+  - **A loading report:** `RUSTPG2D_PERF=1` prints start-up in steps (project read, sheets,
+    materials, models with the slowest ten, item models, the map, scripts compiled, first frame,
+    first frame with every visible pose drawn), in the game and in the editor (project opened,
+    first map tab, Play). Memory: resident size after loading and the model atlas' pages.
+  - **A stress project** made by script (not shipped): a 200 x 200 map with 1,000 characters on
+    schedules, 2,000 props, 500 items on the ground, a fight of 30, the whole library's assets
+    in its definitions. The example alone never shows where things stop scaling (every-entity
+    loops each frame, the occupancy grid rebuilt each frame, sorting, A* with many walkers).
+  - **Weak hardware:** the same runs on lavapipe (the software renderer the tests use), in the
+    browser, and on the test Mac; a release build. Frame time budget: 16.6 ms on integrated
+    graphics for the stress project's village-sized part.
+  - **Kept:** the table in `Documentation/architecture.md`, and a test or smoke check that fails
+    when loading the example takes clearly longer than the kept number allows.
+
+  **Engine.** Timing lines only (`runtime`, `render`, `studio/src/play.rs`).
+
+  **Verify.** The report on the example and the stress project, debug and release, three machines.
+
+- [ ] Loading: only what is needed, and not one after the other — `feature/loading`
+
+  **Goal.** A game starts in well under a second on the example and does not start slower
+  because the project has a thousand assets its first map never shows.
+
+  **Design.**
+  - **On demand:** a model, an item's model, a sheet is loaded when something first asks for it
+    (a map's entities and their definitions' states, the party, what the HUD shows), not all at
+    start. What a map needs is known when it is entered: load that, then the rest in the
+    background or never. The editor's thumbnails already ask only for what is on screen
+    (`thumbs::boxed`); `render::shared` already keeps what is loaded between the editor and Play.
+  - **In parallel:** reading and parsing (glTF, PNG / JPEG decode, the texture reduced to 32
+    colours, `model::compact`) are pure functions of bytes: worker threads (the standard
+    library's scoped threads; no new dependency unless measuring says so) hand finished `Model`s
+    and `Image`s to the main thread, which alone creates textures. `Model` and `Image` must be
+    `Send` (`ItemMesh` holds a `RefCell` for its texture: created on the main thread after).
+  - **The web** has no threads: the same queue, worked off a few milliseconds a frame behind a
+    loading bar, and the first map's needs first.
+  - **Meanwhile:** something not loaded yet draws as the mannequin / its icon / nothing for a
+    frame or two (as an item's pose over the render budget does today), never as an error.
+  - **A cache on disk** (parsed, reduced models keyed by the file's stamp, in the per-user cache
+    folder; not in exports' data, or as a build step of the export) only if parsing in parallel
+    is not enough: decide by the numbers.
+  - **First poses:** `RENDERS_PER_FRAME` spreads pose renders over frames; the first second of a
+    map still stutters (6 fps in the editor's Play). Render the visible ones behind the fade-in
+    of a map, the most visible first, and measure whether CPU skinning or the render passes cost
+    (the backlog's *GPU skinning* is judged here).
+
+  **Engine.** `render/mod.rs` (`Assets`), `render/model.rs` (`Models`), `model.rs`, `sys.rs`
+  (reading from a data.pack on a thread: `Pack` reads by seek), `runtime` (map enter), `gfx`
+  (textures made from finished images only on the main thread: stated and asserted).
+
+  **Verify.** The loading report before and after (example, stress project, web, lavapipe); the
+  golden pictures unchanged; a game whose model file is missing or broken still starts and says
+  so; the export with a data.pack; hot reload in a dev play-test.
+
+- [ ] Work beside the frame: what threads are for, and what not — `feature/background-work`
+
+  **Goal.** Nothing a player or creator waits for blocks a frame, and the rules for threads are
+  written down so they don't spread by accident.
+
+  **Design.**
+  - **The rule:** the simulation (`Game::update`: events, scripts, fights, the dice) stays on
+    one thread and in one order, or autoplay runs, seeded dice and save games stop being
+    repeatable. Threads take work whose result is handed over whole: loading (above), saving,
+    searching, encoding.
+  - **Candidates, each measured before it is done:** writing a save (the whole `WorldState` as
+    RON plus its thumbnail's PNG: an autosave on a map change is felt if it takes more than a
+    frame: serialise on the main thread, write and encode beside it, as `project_file.rs` does
+    for the editor); screenshots and photo mode's PNG; A* for many walkers at once (a budget of
+    nodes a frame and paths kept, before any thread: `path.rs` keeps scratch memory per thread
+    already); the ground's chunks built when a map is entered; music decoding (one thread
+    exists).
+  - **The editor:** *Check the project*, Find usages, search, the unused-files scan and the
+    library's listing run on the main thread over every definition and map: measured on the
+    stress project, the slow ones become jobs like the export (`exportjob.rs` is the pattern:
+    work on a copy, a step, *Stop*). Saving packs the project file on a thread already.
+  - **Not done:** a parallel entity update, a render thread, an async runtime in the engine.
+    Say so in `Documentation/architecture.md` with the reason (order, the web, wgpu's device
+    shared with egui).
+
+  **Engine.** `runtime` (saving), `path.rs`, `ground.rs`; `editor-core` (jobs).
+
+  **Verify.** Frame times across an autosave and a map change (no frame over the budget on the
+  example); autoplay runs byte-equal in their status lines before and after (seeded); the web
+  game.
+
+- [ ] Scaling: the loops that touch everything — `feature/scaling`
+
+  **Goal.** A map ten times the village still runs at 60 fps on integrated graphics.
+
+  **Design.** From the stress project's profile, in the order it shows: the occupancy grid
+  rebuilt every frame from every entity (rebuild when something solid moved, or update by
+  entity); loops over all entities for things few have (schedules, crops, spawners, barks,
+  lights: keep lists by what an entity has); characters far from the hero (a coarser step for
+  schedules out of sight; no pose renders for what isn't drawn); drawing sorted every frame
+  (only what is in view is sorted and drawn: check that culling comes before the sort); string
+  ids looked up in `Database` by linear search on hot paths (`db.item(id)`, `db.prop(id)`: an
+  index built once); allocations per frame (status strings, `Vec`s built to be iterated once).
+  Nothing here is done without its line in the profile.
+
+  **Engine.** `runtime/mod.rs`, `occupancy.rs`, `defs.rs` (lookups), `render`.
+
+  **Verify.** The stress project before and after; the example's golden pictures and autoplay
+  status lines unchanged.
+
+- [ ] Easier: the ways in and the long ways round — `feature/easier`
+
+  **Goal.** The most common things a creator does take fewer steps and fewer words to know,
+  found by doing them, before the tutorials write the long ways down.
+
+  **Design.**
+  - **Ten tasks, timed and counted** in the window by someone who has not built the feature (an
+    agent with the manual only, then the user): a new game to a walking hero; a second map joined
+    by a door; a shopkeeper; a locked chest with a key elsewhere; a quest of two steps; an enemy
+    that drops loot; a spell on the hero; a house built and furnished; German added; the game
+    exported. For each: clicks, typed words, dead ends, what had to be looked up. The three worst
+    are mended here, the list goes to *Learning* as the tutorials' order.
+  - **Recipes instead of fields** where the count says so: *Make it a shopkeeper* / *a locked
+    door* / *a container* / *a quest giver* / *a light that can be lit* as one choice that sets
+    the fields and events (0.36.0's behaviour presets as library templates were planned in part
+    8: check what exists and what creators still build by hand).
+  - **What to do next:** the Overview's checklist, empty pages' next step, and Problems' *Fix*
+    buttons looked at again against the ten tasks; every refusal says what to do instead.
+  - **Less to choose from:** menus and pages counted (the Map menu's about 48 entries, the
+    settings pages' fields, *Show all fields*): what a new creator never needs moves behind
+    *More* or advanced, by the tasks' evidence, not by taste.
+  - **For those who build with agents:** `mcp_build` (a whole game by tools alone) repeated with
+    a model that knows nothing of the project: where it guesses wrong, the tool's description or
+    its error says more.
+  - **For us:** CLAUDE.md split (the script words' reference into a file of its own that is
+    read when needed; the rules stay), so sessions and people find the rule in it.
+
+  **Engine.** None expected (`studio`, `editor-core`, the library's templates, the manual).
+
+  **Verify.** The ten tasks again, counted; UI tests for the recipes; the user's own pass.
+
+- [ ] Weak spots and pitfalls — `bugfix/weak-spots`
+
+  **Goal.** The things that bit during 0.36.0 and 0.36.1, and the ones a reading found, mended
+  or fenced.
+
+  **Design.**
+  - **Tools that trip (seen 2026-11-30):** the `starter_history` example reads every local
+    branch (`git log --branches`) and writes other branches' unmerged work into the history:
+    it takes the current branch and the tags only. Opening `assets/starter_library` as a
+    project and saving rewrites its `project.ron`: saving leaves a file alone whose content
+    means the same (or the starter's `project.ron` is brought up to date once). A CHANGELOG with
+    only *Maintenance* under *Unreleased* fails `the_changelog_is_cut_into_releases_and_the_news_counted`:
+    a release with nothing for creators is allowed. The figure kit's full build takes 20 to 30
+    minutes for any change: built per file by what changed (hashes per output in the manifest).
+  - **"The game never panics on bad data":** about 90 `unwrap` / `expect` / `panic!` in
+    `runtime` and `render` outside tests: each read; those that bad data, a missing file or a
+    script can reach become a logged error. A fuzz-like test: the example with random
+    definitions' fields emptied, ids broken and files missing must start, enter each map and
+    play ten seconds.
+  - **Scripts:** a script may run 2,000,000 operations per call: a slow hook each frame is a
+    slow game with no hint why. Time per function in `RUSTPG2D_PERF` and in the Play tab's
+    Console; a warning in *Script errors* when one call takes more than a few milliseconds.
+  - **Save games:** `WorldState` is one RON document with about 80 fields, each new one needing
+    its serde default by hand; a test that every field of a 0.35 save and of a save from each
+    release since loads exists for 0.35 only: a save of every release kept as a fixture, and a
+    round trip (save, load, save: equal) on the example after ten minutes of autoplay.
+  - **Memory:** every model, and the pictures of every sheet, stay loaded for the game's life;
+    the atlas has a size limit (`model_atlas_mb`), the rest has none: measured on the stress
+    project, with *Loading*'s on-demand as the cure and a way to let go of a left map's assets.
+  - **Big files:** `Game`'s 150 fields and the 4,900 lines of `runtime/mod.rs`; `shell.rs`'s
+    6,900: no rewrite, but the parts that every change touches and that conflict in merges (the
+    `Shell` / `Viewer` field lists, `run_script`'s one `match`, `Game::status`) get a shape in
+    which two branches can add a line without meeting (a table or a registration per module).
+  - **Tests that depend on the machine:** the golden pictures' tolerances, clock-timed UI tests
+    (one flaked on CI in 0.36.0), tests that install the whole starter library: listed, timed,
+    and the timed ones made independent of the clock.
+  - **Dependencies:** wgpu, winit and egui move together by hand; what happens when egui moves
+    to a wgpu the engine's shaders don't pass is written down as a procedure (a branch that
+    tries the next egui each release of it, as *Library updates* did for glam).
+  - **Platforms nobody runs daily:** Windows and macOS are checked at releases only, the web by
+    one headless run: the smoke run on a release's Windows and macOS packages in CI (they start,
+    a map draws, `status` prints) instead of by hand.
+
+  **Engine.** Small and scattered (error handling, timing, tests, tools).
+
+  **Verify.** Each bullet names its test or run; the fuzz-like test in `cargo test`.
 
 ## 0.37.0 — Learning
 

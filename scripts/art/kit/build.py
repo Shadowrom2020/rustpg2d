@@ -2,8 +2,8 @@
 
 The models are built from voxels, then smoothed by Blender (`smooth.py`, the painted figures'
 shapes; `blender` on the PATH or $BLENDER; `--voxel` leaves them as voxels, for trying things).
-Writes DIR/models/<id>.glb, DIR/models/kit_clips.glb, DIR/kit.json (the figures' and pieces'
-model definitions) and DIR/gear.json (how each item model is held); the editor's `kit_build` tool
+Writes DIR/models/<id>.glb, DIR/models/kit_clips.glb, DIR/kit.json (the figures', pieces' and
+wares' model definitions) and DIR/gear.json (how each item model is held); the editor's `kit_build` tool
 takes all of it into a project. Building everything also writes manifest.json beside this script:
 the hash of the kit's sources and of every output, which the repository's test compares.
 `--check` builds into a temporary folder and fails when the outputs differ from the manifest.
@@ -11,18 +11,18 @@ The same sources always give the same bytes."""
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import clips  # noqa: E402
 import gear  # noqa: E402
 import kit  # noqa: E402
-from kitlib import RIG  # noqa: E402
+import wares  # noqa: E402
 
-SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "creatures.py", "build.py", "smooth.py", "rig/human.glb"]
+SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "build.py", "smooth.py", "rig/human.glb"]
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
@@ -56,7 +56,7 @@ def glb_counts(path):
 
 def smooth(out, files, models):
     """Smooths the built figures, pieces and creatures (not the gear) with Blender: smooth.py."""
-    gear_files = {f"models/{g}.glb" for g in gear.GEAR}
+    gear_files = {f"models/{g}.glb" for g in gear.GEAR} | {f"models/{w}.glb" for w in wares.WARES}
     with tempfile.TemporaryDirectory() as tmp:
         # The plain heads hair and hats are smoothed with, as voxels.
         refs = {}
@@ -135,13 +135,22 @@ def build(out, only=None, voxel=False):
         mesh, hold = gear.build(name)
         path = f"{out}/models/{name}.glb"
         st = mesh.export(path)
-        files[f"models/{name}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]))
+        files[f"models/{name}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]), gear=True)
         holds.append(dict(file=f"models/{name}.glb", **hold))
     json.dump(holds, open(f"{out}/gear.json", "w"), indent=1)
+    # The wares: the gear laid out on counters, one still model each (voxels, like the gear).
+    for wid in wares.WARES:
+        if only and wid not in only:
+            continue
+        mesh, d = wares.build(wid)
+        path = f"{out}/models/{wid}.glb"
+        st = mesh.export(path)
+        files[f"models/{wid}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]))
+        defs.append(d)
     if not voxel:
         smooth(out, files, models)
     if not only:
-        shutil.copy(RIG, f"{out}/{kit.CLIP_FILE}")
+        clips.write(f"{out}/{kit.CLIP_FILE}")
         files[kit.CLIP_FILE] = dict(sha256=sha(f"{out}/{kit.CLIP_FILE}"))
     json.dump(defs, open(f"{out}/kit.json", "w"), indent=1)
     return defs, files

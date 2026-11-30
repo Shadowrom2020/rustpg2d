@@ -19,7 +19,7 @@ into a window of its own: a map on one screen, an item on the other. From top to
   in the map view, and what a command makes is selected there), *Routes*, *Build*, *Structure*,
   *Outliner*), *Find* (go to anything, find usages), *Settings* (find a setting of the game),
   *Check* (check the project), *Assets*
-  (reload art and scripts, clean up unused files), *Agent* (the AI agent server), *Help* (the
+  (the **asset library**, Ctrl+L; reload art and scripts, clean up unused files), *Agent* (the AI agent server), *Help* (the
   manual for what is in front), **Play** (from the title screen, on this map, again) and
   **Window** (the [layouts](#layouts-and-windows), the windows torn off). Every
   entry is also in the **command palette** (**Ctrl+Shift+P**): type a few letters of what you
@@ -32,17 +32,20 @@ into a window of its own: a map on one screen, an item on the other. From top to
   the name show it in the Project browser.
 - **The Project browser** on the left: everything in the game in fixed groups, the same place for
   the same kind of thing. *Game* holds the game's own pages (the Overview, Game, Hero & party,
-  Rules, World, Look & feel, Title & menus, Sound, Languages, Scripts & plugins, Asset library,
+  Rules, World, Look & feel, Title & menus, Sound, Languages, Scripts & plugins,
   Generate art, AI agents, Publishing); *World* the World view, the maps, structures, ground
   materials and scatter sets; then *Objects*, *Characters*, *Items*, *Rules*, *Story* and *Art &
   sound* with their kinds and how many there are. A click opens it as a tab, *+ New* beside a
-  kind makes one. The filter at the top keeps what fits. **Drag** a row onto a form's field that
+  kind makes one. The filter at the top keeps what fits; **From the library…** under it opens
+  the [asset library](11-asset-library.md#taking-assets-into-a-project), where ready-made assets
+  are taken from (a kind's page, *Show all*, has *Add from the library…*: the library's assets of
+  that kind). **Drag** a row onto a form's field that
   names one of its kind (an item onto a recipe's result, a character onto a quest's giver): the
   field lights up green and takes it when you let go, one step to undo. A field of another kind
   lights up red, says what it names beside the pointer and refuses it. Characters, objects, items
   and structures can also be dragged onto a map to put them down there.
 - **The documents** in the middle: the **Overview** (the checklist to a playable game, the guided
-  tours, what is in the project, the documents you worked on last in this project, the **notes**
+  tours, where the ready-made assets are (*Open the asset library*), what is in the project, the documents you worked on last in this project, the **notes**
   you wrote on its assets, each a link to it, another project), a map, a definition with its form
   and its workshop, a script, a settings page, the World view, the Play tab, the Help tab, each as
   a tab.
@@ -165,6 +168,7 @@ These are the first shortcuts; each can be changed on the [Preferences](#prefere
 | Alt+Left / Alt+Right | Back / forward through the documents looked at (also the mouse's side buttons) |
 | Ctrl+Plus / Ctrl+Minus / Ctrl+0 | Everything larger / smaller / at its normal size |
 | Ctrl+Comma | Preferences |
+| Ctrl+L | The asset library (the Library tab) |
 | F5 | Play from the title screen, in the Play tab |
 | F6 | Play on the map in front, where its view looks |
 | F1 | The manual, at the part for what is in front |
@@ -307,6 +311,11 @@ a line run in the Console or by *Run in the game…* that fails is listed there 
 game's own window, as players run it: for the last check). *Own window* refuses a game runner
 built from another engine version than the editor (a build from source whose game wasn't
 rebuilt): the message line says so, and `cargo build -p rustpg2d-game` mends it.
+
+**Closing the Play tab stops the game**: its music and sounds end with it, and opening the tab
+again starts a new game. The same happens when the tab goes with a window of its own (closed by
+the cross on its tab there) or when the project is left. A Play tab only hidden behind another
+tab, or moved into a window of its own, keeps its game running, music and all.
 
 The game's own windows (the shop, the character window, the creator) are laid out for a window
 at least 720 high, as the game's window opens. A Play tab smaller than that shows the game larger

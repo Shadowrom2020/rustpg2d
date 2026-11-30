@@ -345,6 +345,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -474,6 +479,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -606,6 +616,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -736,6 +751,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -869,6 +889,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -999,6 +1024,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -1131,6 +1161,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -1259,6 +1294,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -1390,6 +1430,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -1519,6 +1564,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -1647,6 +1697,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -1767,6 +1822,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -1894,6 +1954,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -2020,6 +2085,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -2154,6 +2224,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -2284,6 +2359,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -2416,6 +2496,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -2540,6 +2625,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -2672,6 +2762,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -2798,6 +2893,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -2930,6 +3030,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -3061,6 +3166,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -3187,6 +3297,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -3319,6 +3434,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -3442,6 +3562,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -3574,6 +3699,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -3705,6 +3835,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -3834,6 +3969,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -3965,6 +4105,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -4095,6 +4240,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -4228,6 +4378,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -4352,6 +4507,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -4598,6 +4758,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -4957,6 +5122,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -5547,6 +5717,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -5677,6 +5852,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -5810,6 +5990,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -5941,6 +6126,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -6074,6 +6264,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -6199,6 +6394,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -6332,6 +6532,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -6457,6 +6662,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -6589,6 +6799,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -6719,6 +6934,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -6851,6 +7071,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -6969,6 +7194,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -7171,6 +7401,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -7290,6 +7525,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -7411,6 +7651,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -11420,6 +11665,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -11548,6 +11798,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -11679,6 +11934,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -11808,6 +12068,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -15024,6 +15289,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -15153,6 +15423,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -15272,6 +15547,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -15393,6 +15673,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -15512,6 +15797,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -15645,6 +15935,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -15770,6 +16065,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -15902,6 +16202,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -16027,6 +16332,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -16160,6 +16470,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -16286,6 +16601,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -16411,6 +16731,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -16544,6 +16869,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -16671,6 +17001,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -16797,6 +17132,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -16921,6 +17261,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -17048,6 +17393,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -17173,6 +17523,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -17297,6 +17652,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -17430,6 +17790,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -17556,6 +17921,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -17689,6 +18059,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -17815,6 +18190,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -17948,6 +18328,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -18080,6 +18465,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -18211,6 +18601,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -18331,6 +18726,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -18458,6 +18858,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -18591,6 +18996,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -18730,6 +19140,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -18857,6 +19272,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -18981,6 +19401,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -19113,6 +19538,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -19232,6 +19662,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -19359,6 +19794,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -19478,6 +19918,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -19605,6 +20050,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -19730,6 +20180,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -19868,6 +20323,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -19987,6 +20447,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -20114,6 +20579,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -20233,6 +20703,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -20359,6 +20834,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -20478,6 +20958,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -20605,6 +21090,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -20724,6 +21214,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -20851,6 +21346,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -20977,6 +21477,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -21097,6 +21602,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -21216,6 +21726,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -21342,6 +21857,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -21470,6 +21990,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -21595,6 +22120,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -21722,6 +22252,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -21841,6 +22376,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -21969,6 +22509,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -22095,6 +22640,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -22227,6 +22777,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -22354,6 +22909,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -22480,6 +23040,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -22599,6 +23164,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -22720,6 +23290,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -22840,6 +23415,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -22959,6 +23539,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -23081,6 +23666,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -23202,6 +23792,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -23322,6 +23917,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -23449,6 +24049,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -23575,6 +24180,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -23694,6 +24304,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -23815,6 +24430,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -23935,6 +24555,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -24054,6 +24679,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -24181,6 +24811,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -24301,6 +24936,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -24420,6 +25060,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -24547,6 +25192,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -24673,6 +25323,11 @@
                 clip: "Sword_Parry",
                 fps: 12.0,
             ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
         ],
         features: [
             (
@@ -24792,6 +25447,11 @@
                 anim: "block_2h",
                 clip: "Sword_Parry",
                 fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
             ),
         ],
         features: [
@@ -44126,5 +44786,132 @@
         name: "Rock cliff (3D)",
         file: "models/rock_cliff_3d.glb",
         height: 51.0,
+    ),
+    (
+        id: "hearth_3d",
+        name: "Kitchen Hearth (3D)",
+        file: "models/hearth_3d.glb",
+        height: 64.0,
+    ),
+    (
+        id: "hearth_out_3d",
+        name: "Kitchen Hearth, out (3D)",
+        file: "models/hearth_out_3d.glb",
+        height: 64.0,
+    ),
+    (
+        id: "wares_travel",
+        name: "Wares: lantern, pack and torches (3D)",
+        file: "models/wares_travel.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_tools",
+        name: "Wares: tools and seeds (3D)",
+        file: "models/wares_tools.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_clothes",
+        name: "Wares: tunics and caps (3D)",
+        file: "models/wares_clothes.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_scrolls",
+        name: "Wares: scrolls and potions (3D)",
+        file: "models/wares_scrolls.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_apples",
+        name: "Wares: apples and seeds (3D)",
+        file: "models/wares_apples.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_bread",
+        name: "Wares: loaves and rolls (3D)",
+        file: "models/wares_bread.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_pies",
+        name: "Wares: pies and flour (3D)",
+        file: "models/wares_pies.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_potions",
+        name: "Wares: potions and vials (3D)",
+        file: "models/wares_potions.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_herbs",
+        name: "Wares: herbs and a mortar (3D)",
+        file: "models/wares_herbs.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_fish_stall",
+        name: "Wares: trout on a stall (3D)",
+        file: "models/wares_fish_stall.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_bread_stall",
+        name: "Wares: a loaf and a pie on a stall (3D)",
+        file: "models/wares_bread_stall.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "stairs_up_3d",
+        name: "Stairs up (3D)",
+        file: "models/stairs_up_3d.glb",
+        height: 70.0,
+    ),
+    (
+        id: "stairs_down_3d",
+        name: "Stairs down (3D)",
+        file: "models/stairs_down_3d.glb",
+        height: 20.0,
+    ),
+    (
+        id: "fireplace_3d",
+        name: "Fireplace (3D)",
+        file: "models/fireplace_3d.glb",
+        height: 38.0,
+    ),
+    (
+        id: "fireplace_out_3d",
+        name: "Fireplace, out (3D)",
+        file: "models/fireplace_out_3d.glb",
+        height: 38.0,
+    ),
+    (
+        id: "wares_drinks",
+        name: "Wares: ale, a jug and a bottle (3D)",
+        file: "models/wares_drinks.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "wares_supper",
+        name: "Wares: bread and cheese, stew and trout (3D)",
+        file: "models/wares_supper.glb",
+        height: 32.0,
+        stand: 64.0,
     ),
 ]

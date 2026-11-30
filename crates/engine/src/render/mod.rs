@@ -182,6 +182,12 @@ fn average_color(img: &Image, r: Rect) -> Color {
 const PICTURE_SHADOW: f32 = 0.5;
 /// How dark the contact shadow under a 3D prop is.
 const CONTACT_SHADOW: f32 = 0.35;
+/// An item lying on the ground is pointed at in a box at least this many tiles wide (three
+/// quarters of that high) around its middle, however small it is.
+pub const ITEM_HIT: f32 = 0.75;
+/// How far north of its feet (the bottom middle of its place, as a hitbox's) an item on the
+/// ground lies, in tiles: the middle of its place, three quarters of a tile square.
+pub const ITEM_LIFT: f32 = 0.375;
 
 impl Assets {
     /// No images (tests).
@@ -416,6 +422,56 @@ impl Assets {
         }
     }
 
+    /// Draws item `d` lying on the ground at `feet` (the bottom middle of its place, as a prop's
+    /// hitbox: it lies [`ITEM_LIFT`] of a tile north of that, in the middle) through the upright
+    /// camera at `feet`: its 3D model lying as [`model::Models::lying_size`] turns it, else its
+    /// icon standing at the feet, raised by `bob` pixels. False when nothing could be drawn.
+    pub fn draw_item(&self, db: &crate::defs::Database, d: &crate::defs::ItemDef, facing: crate::entity::Facing, feet: Vec2, bob: f32, tint: Color) -> bool {
+        let lift = self.tile_size * ITEM_LIFT;
+        if self.models.lies_in_3d(db, &d.id) {
+            let look = crate::defs::Appearance { model: model::lying_id(&d.id), ..Default::default() };
+            let gear = model::Gear::default();
+            let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing, turn: 0, bust: false };
+            // (Not rendered yet, the frame's budget spent: its icon meanwhile.)
+            if let Some(cell) = self.models.pose(db, &req) {
+                self.models.draw(&cell, feet + iso::lay(vec2(0.0, -lift)), 1.0, tint);
+                return true;
+            }
+        }
+        self.draw_sprite(&d.icon, 0, feet - vec2(0.0, bob), tint)
+    }
+
+    /// Draws the contact shadow of item `d` lying at `feet` (as [`Assets::draw_item`]) when it is
+    /// drawn from its 3D model, through the ground camera (the caller sets it).
+    pub fn draw_item_contact(&self, db: &crate::defs::Database, d: &crate::defs::ItemDef, facing: crate::entity::Facing, feet: Vec2, alpha: f32) {
+        let Some((g, _)) = self.models.lying_size(db, &d.id, facing) else { return };
+        let origin = feet - vec2(0.0, self.tile_size * ITEM_LIFT);
+        iso::contact_shadow(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h), alpha * CONTACT_SHADOW);
+    }
+
+    /// Where item `d` lying at `feet` (as [`Assets::draw_item`]) is drawn, in the coordinates of
+    /// its upright drawing, for pointing at it: a model's box on the screen, at least
+    /// [`ITEM_HIT`] of a tile wide around its middle (a coin, a ring are still hit); an icon's
+    /// frame above the feet.
+    pub fn item_rect(&self, db: &crate::defs::Database, d: &crate::defs::ItemDef, facing: crate::entity::Facing, feet: Vec2, ts: f32) -> Rect {
+        if let Some((g, height)) = self.models.lying_size(db, &d.id, facing) {
+            let lift = ts * ITEM_LIFT;
+            // Its footprint's corners and their tops, laid as the isometric view shows them.
+            let mid = feet + iso::lay(vec2(0.0, -lift));
+            let corners = [vec2(g.x, g.y), vec2(g.x + g.w, g.y), vec2(g.x, g.y + g.h), vec2(g.x + g.w, g.y + g.h)].map(|c| mid + iso::lay(c));
+            let up = height * 30f32.to_radians().cos();
+            let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+            for c in corners {
+                (lo, hi) = (lo.min(c - vec2(0.0, up)), hi.max(c));
+            }
+            let (w, h) = ((hi.x - lo.x).max(ts * ITEM_HIT), (hi.y - lo.y).max(ts * ITEM_HIT * 0.75));
+            let c = (lo + hi) / 2.0;
+            return Rect::new(c.x - w / 2.0, c.y - h / 2.0, w, h);
+        }
+        let size = self.sprite_size(&d.icon, ts);
+        Rect::new(feet.x - size.x / 2.0, feet.y - size.y, size.x, size.y)
+    }
+
     /// Draws the contact shadow of prop `p` (state `state`, facing `facing`) standing at `feet`
     /// when it is a 3D model on the ground: a soft dark patch where it stands
     /// ([`iso::contact_shadow`]), through the ground camera (the caller sets it).
@@ -495,6 +551,42 @@ impl Assets {
         let size = self.sprite_size(p.state_look(state).0, ts);
         let feet = Vec2::from(p.picture_feet(feet.into(), false));
         Rect::new(feet.x - size.x / 2.0, feet.y - size.y, size.x, size.y)
+    }
+
+    /// Where prop `p` is drawn standing at `feet`, as [`Self::draw_prop`] draws it (the
+    /// coordinates of its upright drawing): a 3D prop's picture as it was rendered, what its
+    /// model covers. A model often reaches beyond its hitbox (a stall's awning and back over the
+    /// tiles behind its counter, a house's roof), which [`Self::prop_rect`]'s guess from the
+    /// hitbox misses; what stands there is hidden by it (the see-through cover asks this).
+    /// Pictures, and models not loaded: [`Self::prop_rect`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn prop_drawn_rect(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, ts: f32) -> Rect {
+        let model = p.model_at(state);
+        if !model.is_empty() && self.models.has(&model) {
+            let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
+            let gear = model::Gear::default();
+            let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing, turn: 0, bust: false };
+            if let Some(cell) = self.models.pose(db, &req) {
+                let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+                return self.models.drawn_rect(&cell, feet + iso::lay(off), 1.0, flip);
+            }
+        }
+        self.prop_rect(p, state, facing, feet, ts)
+    }
+
+    /// The ground a 3D prop's model stands over (world pixels: everything it has, roof and awning
+    /// too, seen from above) when it stands at `feet`, mirrored as a decoration placed mirrored
+    /// is drawn; None for pictures and models not standing on the ground.
+    pub fn prop_ground(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool) -> Option<Rect> {
+        let model = p.model_at(state);
+        if model.is_empty() || !self.models.has(&model) {
+            return None;
+        }
+        let g = self.models.ground_rect(&model, if p.turns() { facing } else { crate::entity::Facing::Down })?;
+        // (A picture mirrored on the screen is the model's x and y swapped about its origin.)
+        let g = if flip { Rect::new(g.y, g.x, g.h, g.w) } else { g };
+        let origin = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
+        Some(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h))
     }
 
     /// World size of a sprite (one frame if the sheet is unknown: `fallback`).

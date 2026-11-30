@@ -15,6 +15,12 @@ use crate::gpu::{Gpu, COLOR_FORMAT, DEPTH_FORMAT};
 use crate::material::{Material, MaterialInner, PipelineParams};
 use crate::texture::{RenderTarget, Screen, Texture2D};
 
+/// The default camera: the screen's pixel grid, (0, 0) at the top left, y down.
+pub(crate) fn screen_projection(width: f32, height: f32) -> Mat4 {
+    // (macroquad's: OpenGL's z range, -1 to 1; `fix` in `flush` turns it into wgpu's.)
+    glam::camera::rh::proj::opengl::orthographic(0., width, height, 0., -1., 1.)
+}
+
 /// One corner of a triangle. `color` is 0-255 per channel and reaches shaders as 0-1.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -198,7 +204,7 @@ impl Batch {
     }
 
     pub(crate) fn projection(&self) -> Mat4 {
-        self.camera_matrix.unwrap_or_else(|| Mat4::orthographic_rh_gl(0., self.screen_size.0, self.screen_size.1, 0., -1., 1.))
+        self.camera_matrix.unwrap_or_else(|| screen_projection(self.screen_size.0, self.screen_size.1))
     }
 
     /// Back to the state a frame starts with (what was drawn stays in the list).

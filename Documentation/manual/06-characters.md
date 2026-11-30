@@ -117,6 +117,12 @@ smoothed:
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
   a wizard's hat.
 - **Cloaks.**
+- **Items** (since 0.36.1): every item of the starter library has a voxel model, built by
+  family (potions and vials, scrolls and books, food, coins, gems and
+  jewellery, keys, wands and staffs, bags, rope, lights, adventuring gear, armour and clothes
+  folded, ammunition, instruments, tool kits, herbs and materials, weapons, magic oddments, mounts and ships): about
+  660 small files in 7 MB, drawn on the ground and in the hands
+  ([Database › Items](05-database.md#items)).
 
 The 53 figures of the cast are definitions over these: a baker is the human head with an apron,
 a baker's hat, a short beard and pale clothing. Together 141 files in 14 MB that share one file of
@@ -444,6 +450,14 @@ with an optional tool in the hand. They stay at their spot, work in place with s
 fishing line and bobber, soil specks, sparks on the anvil, wood chips, an open book whose pages
 turn), and turn to the player for a few seconds when talked to. Activities are only for the look:
 nothing is produced.
+
+A reader whose activity has a **book with a 3D model as its tool** holds that book in the hands
+instead of the drawn one: the starter library's **Open book** (an open book of the figure kit,
+not sold anywhere) is made for it, and the kit's figures have a `read` clip that holds it up in
+front of the chest with the head bowed over it. Without a tool, or with an item that has no 3D
+model, the drawn open book shows as before. The example's elder reads this way in the square in
+the morning; walking and talking he carries his closed *Book* in his right hand, which the open
+book takes the place of while he reads.
 
 ## Merchants
 

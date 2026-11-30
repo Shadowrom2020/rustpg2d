@@ -17041,7 +17041,7 @@
                 def: "fireplace",
                 name: "",
                 x: 320.0,
-                y: 127.0,
+                y: 86.0,
                 facing: Down,
                 active: true,
                 frame: 0,

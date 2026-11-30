@@ -590,6 +590,8 @@ pub struct Game {
     chips: Vec<gather::Chip>,
     /// Seconds to the next check of regrowing props.
     regrow_timer: f32,
+    /// The world's time in a fight: rounds of six seconds (`srd::combat::RoundClock`).
+    round_clock: crate::srd::combat::RoundClock,
     /// Frame timing for `status` (a cell: `status` takes `&self`).
     perf: std::cell::RefCell<Perf>,
     /// The light at the hero, worked out once a frame (`Game::light_at_player`): where they
@@ -605,6 +607,9 @@ pub struct Game {
     /// (fading in and out; by `cover_key`; absent = solid) and the alpha of the one being drawn.
     cover: std::cell::RefCell<std::collections::HashMap<(u8, usize), f32>>,
     cover_alpha: std::cell::Cell<f32>,
+    /// What stands on something and follows it this frame (`status on_top=`): `PROP@X,Y>UNDER:stub`
+    /// while drawn on a block's stub, `:ALPHA` while as see-through as the prop under it; `|` between them.
+    on_top: std::cell::RefCell<Vec<String>>,
     /// Placed entities of other maps read from disk for companions (`placed_instance`), once
     /// per game: map files don't change while it runs.
     placed_cache: std::cell::RefCell<std::collections::HashMap<(String, u32), Option<crate::entity::EntityInstance>>>,
@@ -834,12 +839,14 @@ impl Game {
             heal_pick: None,
             chips: Vec::new(),
             regrow_timer: 0.0,
+            round_clock: Default::default(),
             perf: std::cell::RefCell::new(Perf { log: std::env::var("RUSTPG2D_PERF").is_ok_and(|v| v != "0"), ..Perf::default() }),
             light_here: std::cell::Cell::new(None),
             frame_view: std::cell::Cell::new(None),
             blocks_drawn: std::cell::Cell::new((0, 0)),
             cover: Default::default(),
             cover_alpha: std::cell::Cell::new(1.0),
+            on_top: Default::default(),
             placed_cache: Default::default(),
             order_menu: None,
             bar: Default::default(),
@@ -1471,14 +1478,71 @@ impl Game {
     /// Draws prop `p` as a block at `feet` (window pixels: sets the default camera), cut down to a
     /// stub when it stands between the viewer and the hero; counted for `status view=`.
     fn draw_block(&self, p: &crate::defs::PropDef, state: usize, facing: Facing, feet: Vec2, tint: Color) {
-        let [w, h] = p.hitbox_facing(facing);
-        let r = Rect::new(feet.x - w / 2.0, feet.y - h, w, h);
-        let cut = !self.on_title() && render::iso::hides(r, self.player.pos);
+        let cut = self.block_cut(p, facing, feet);
         let (n, c) = self.blocks_drawn.get();
         self.blocks_drawn.set((n + 1, c + cut as u32));
         set_default_camera();
         let height = if cut { p.block.min(render::iso::STUB) } else { p.block };
         self.assets.draw_prop_block(&self.view(), p, state, facing, feet, height, tint);
+    }
+
+    /// Whether block prop `p` standing at `feet` is cut down to a stub: it stands between the
+    /// viewer and the hero ([`render::iso::hides`]).
+    fn block_cut(&self, p: &crate::defs::PropDef, facing: Facing, feet: Vec2) -> bool {
+        let [w, h] = p.hitbox_facing(facing);
+        !self.on_title() && render::iso::hides(Rect::new(feet.x - w / 2.0, feet.y - h, w, h), self.player.pos)
+    }
+
+    /// The prop drawn as `drawn` (a decoration or a placed prop), with its state, facing and feet.
+    fn drawn_prop(&self, drawn: Drawn) -> Option<(&crate::defs::PropDef, usize, Facing, Vec2)> {
+        match drawn {
+            Drawn::Decor(i) => {
+                let d = &self.loaded.map.decor[i];
+                let p = self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id))?;
+                Some((p, d.state_index(), if p.turns() { d.facing() } else { Facing::Down }, vec2(d.x as f32, d.y as f32)))
+            }
+            Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Prop => {
+                let e = &self.loaded.entities[i];
+                Some((self.project.db.prop(&e.def)?, e.state, e.body.facing, e.body.pos))
+            }
+            _ => None,
+        }
+    }
+
+    /// What each of `items` stands on (an index into `items`): a prop that isn't solid whose 3D
+    /// model is in the air (wares on a counter's top, on a stall) stands on the block or the 3D
+    /// prop on the ground whose footprint holds the middle of its own (where its model stands).
+    /// It follows that one: drawn on the stub while a block is cut down, as see-through as a prop
+    /// that fades. Torches on walls stand in front of them, not on them.
+    fn supports(&self, items: &[(Drawn, Vec2, render::iso::Footprint)]) -> Vec<Option<usize>> {
+        let models = &self.assets.models;
+        let mut on = vec![None; items.len()];
+        let raised: Vec<(usize, Vec2)> = items
+            .iter()
+            .enumerate()
+            .filter_map(|(k, (drawn, _, _))| {
+                let (p, state, facing, feet) = self.drawn_prop(*drawn)?;
+                (p.block <= 0.0 && !p.flat && !p.state_look(state).1 && models.in_the_air(&p.model_at(state))).then(|| (k, feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0)))
+            })
+            .collect();
+        if raised.is_empty() {
+            return on;
+        }
+        for (s, (drawn, _, _)) in items.iter().enumerate() {
+            let Some((p, state, facing, feet)) = self.drawn_prop(*drawn) else { continue };
+            let model = p.model_at(state);
+            if !(p.block > 0.0 || (models.has(&model) && models.ground_rect(&model, facing).is_some())) {
+                continue;
+            }
+            let [w, h] = p.hitbox_facing(facing);
+            let r = Rect::new(feet.x - w / 2.0, feet.y - h, w, h);
+            for &(k, mid) in &raised {
+                if on[k].is_none() && k != s && r.contains(mid) {
+                    on[k] = Some(s);
+                }
+            }
+        }
+        on
     }
 
     /// Draws decoration `i`.
@@ -2105,7 +2169,14 @@ impl Game {
         self.update_pictures(dt);
         self.update_routes(dt);
         self.update_camera(dt);
-        self.update_timers(dt);
+        // The world outside a fight runs on the fight's clock while one runs: what the rounds'
+        // ends gave it (six seconds each, `srd::combat::RoundClock`), a frame at a time; else the
+        // frame's time. (Animations, the fight's own walks and the windows run on the frame's.)
+        // A fight just over: what its last rounds gave and wasn't played yet, timers and spawners
+        // take at once (they have no picture to jump); the characters walk on from where they
+        // stand.
+        let (wdt, caught_up) = if self.fight.is_some() { (self.round_clock.take(dt), 0.0) } else { (dt, std::mem::take(&mut self.round_clock.owed)) };
+        self.update_timers(wdt + caught_up);
         self.show_new_rolls();
         self.update_battle(dt);
         self.update_captions(dt);
@@ -2188,7 +2259,8 @@ impl Game {
         }
         self.world.play_time += dt as f64;
         self.update_achievements(dt);
-        if !self.on_title() && self.project.config.day_minutes > 0.0 {
+        // (In a fight the clock stands still: each round's end moves it on, `round_passed`.)
+        if !self.on_title() && self.project.config.day_minutes > 0.0 && self.fight.is_none() {
             let hours = dt * 24.0 / (self.project.config.day_minutes * 60.0);
             self.world.advance_hours(hours);
             self.water_crops(hours);
@@ -2317,7 +2389,8 @@ impl Game {
 
         let frozen = self.runner.busy() || !matches!(self.fade, Fade::None) || self.modal();
         if !frozen && !self.on_title() {
-            self.update_skills(dt);
+            // (The glow of a light spell lasts world time: in a fight the rounds give it.)
+            self.update_skills(wdt);
             // (In a fight conditions run by rounds, on each fighter's turn: `turns/`.)
             self.update_diseases();
             if self.fight.is_none() {
@@ -2330,16 +2403,16 @@ impl Game {
         }
         self.update_player(dt, frozen, consumed);
         self.reveal_fog();
-        self.update_entities(dt, frozen);
+        self.update_entities(dt, wdt, frozen);
         if !frozen {
-            self.update_npc_doors(dt);
+            self.update_npc_doors(wdt);
         }
         self.update_combat(dt, frozen, consumed);
         self.update_emotes(dt);
         self.update_barks(dt);
         if !frozen {
             self.update_projectiles(dt);
-            self.update_spawners(dt);
+            self.update_spawners(wdt + caught_up);
         }
         // Effects and timed lights also play on during cut-scenes (they are part of the show).
         if !frozen || self.cutscene_active() {
@@ -2617,16 +2690,40 @@ impl Game {
         e.kind == EntityKind::Prop && (self.inert_prop(i) || self.project.db.prop(&e.def).is_some_and(|d| d.counter))
     }
 
-    /// A prop E does nothing with (a market stall, a crate): someone across it is talked to.
+    /// A prop E does nothing with (a market stall, a crate): someone across it is talked to. Its
+    /// events don't count unless they wait for it to be used (*Interact*, *Use item*): one that
+    /// only waits for a search or a fight does nothing when it is clicked.
     fn inert_prop(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        if e.kind != EntityKind::Prop || Self::is_placed_furniture(e.uid) || self.is_door(i) {
+        if e.kind != EntityKind::Prop || Self::is_placed_furniture(e.uid) {
             return false;
         }
-        if self.loaded.map.entities.iter().any(|m| m.uid == e.uid && (!m.triggers.is_empty() || m.container.is_some() || m.lock.is_some())) {
-            return false;
+        !mouse::prop_has_use(self.project.db.prop(&e.def), self.loaded.map.entities.iter().find(|m| m.uid == e.uid))
+    }
+
+    /// Whether a click or E does something with entity `i`: what the pointer marks (the yellow
+    /// frame), what a right-click walks to and uses, and what E uses in front of the hero all ask
+    /// this one rule. Characters and items on the ground always do; a prop does when it has
+    /// something of its own to use (an event waiting for it, things in it, a door or a lock, a
+    /// seat or a bed, something to gather, a farm plot: everything [`Self::inert_prop`] looks
+    /// at), was made a thing to use by hand (its definition's *Interactive*, or a name given to
+    /// it where it is placed: events, scripts and quest steps reach it by that), holds a trap the
+    /// hero noticed (E disarms it), is something to climb, or is a counter someone keeps (they are
+    /// talked to across it). Scenery and furniture without a use do nothing.
+    pub(super) fn reacts(&self, i: usize) -> bool {
+        let e = &self.loaded.entities[i];
+        if e.kind != EntityKind::Prop {
+            return true;
         }
-        self.project.db.prop(&e.def).is_none_or(|d| d.triggers.is_empty() && d.container.is_none() && d.lock.is_none() && d.use_spot.is_none() && d.gather.is_none() && !d.plot)
+        let def = self.project.db.prop(&e.def);
+        if !self.inert_prop(i) || mouse::prop_made_usable(def, &e.name) {
+            return true;
+        }
+        let trap = def.and_then(|d| d.trap.as_ref()).is_some_and(|spec| {
+            let st = self.trap_state(e.uid);
+            st.found && st.armed(spec.reset, self.world.total_hours())
+        });
+        trap || self.counter_keeper(i, 2).is_some()
     }
 
     fn facing_entity(&self) -> Option<usize> {
@@ -2640,15 +2737,43 @@ impl Game {
             return Some(i);
         }
         // Nothing (or nothing to use) right in front: someone across a counter in the facing
-        // direction?
-        let ts = self.ts();
+        // direction? (The rule a click on the counter's tile asks too.)
         let (fx, fy) = self.player.facing.dir();
+        let at = self.player_tile();
+        self.talked_across(at, (at.0 + fx.round() as i32, at.1 + fy.round() as i32)).or(near)
+    }
+
+    /// Who is talked to across tile `c` from tile `from` straight beside it: E there, facing it,
+    /// and a click on that tile ([`Self::counter_tile_keeper`]) both ask this one rule. `c` is what
+    /// E reaches across (a solid tile, a solid prop or decoration: a counter), and on its far side
+    /// stands a friendly character with something to say ([`Self::talker`]: a shop, an event,
+    /// a part in a quest).
+    pub(super) fn talked_across(&self, from: (i32, i32), c: (i32, i32)) -> Option<usize> {
+        let d = (c.0 - from.0, c.1 - from.1);
+        if d.0.abs() + d.1.abs() != 1 || !(self.tile_solid(c.0, c.1) || self.prop_blocks(c.0, c.1)) {
+            return None;
+        }
+        let far = (c.0 + d.0, c.1 + d.1);
+        let mid = vec2((far.0 as f32 + 0.5) * self.ts(), (far.1 as f32 + 0.5) * self.ts());
         (0..self.loaded.entities.len())
-            .find(|&i| {
-                let d = self.loaded.entities[i].body.pos - self.player.pos;
-                self.across_counter(i) && (d.x * fx + d.y * fy) > ts
+            .filter(|&i| {
+                let e = &self.loaded.entities[i];
+                e.kind == EntityKind::Character && !e.hostile && self.tile_of(e.body.pos) == far && self.talker(i)
             })
-            .or(near)
+            .min_by(|&a, &b| self.loaded.entities[a].body.pos.distance_squared(mid).total_cmp(&self.loaded.entities[b].body.pos.distance_squared(mid)))
+    }
+
+    /// A click on tile `c` when it is a counter someone keeps ([`Self::talked_across`]): the keeper
+    /// and the tile in front to talk from (free to stand on; the hero's own tile first, else the
+    /// nearest to the hero).
+    pub(super) fn counter_tile_keeper(&self, c: (i32, i32)) -> Option<(usize, (i32, i32))> {
+        let at = self.player_tile();
+        [(0, 1), (0, -1), (1, 0), (-1, 0)]
+            .into_iter()
+            .map(|d| (c.0 - d.0, c.1 - d.1))
+            .filter(|&f| f == at || (self.loaded.map.in_bounds(f.0, f.1) && !self.tile_solid(f.0, f.1) && !self.prop_blocks(f.0, f.1)))
+            .filter_map(|f| self.talked_across(f, c).map(|i| (i, f)))
+            .min_by_key(|&(_, f)| (f.0 - at.0).abs() + (f.1 - at.1).abs())
     }
 
     /// The character using furniture `i` (a bed's sleeper): talking to the furniture talks to it.
@@ -2688,14 +2813,21 @@ impl Game {
         self.fade_active()
     }
 
+    /// What E uses right in front of the hero: only what does something ([`Self::reacts`], the
+    /// rule the pointer's mark asks too); a counter that does nothing itself stands for whoever
+    /// keeps it, as a right-click on it does.
+    pub(super) fn front_used(&self) -> Option<usize> {
+        self.facing_entity().map(|i| if self.inert_prop(i) { self.counter_keeper(i, 2).unwrap_or(i) } else { i }).filter(|&i| self.reacts(i))
+    }
+
     fn interact(&mut self) {
-        let front = self.facing_entity();
+        let front = self.front_used();
         // A found trap the hero stands in or beside: E disarms it.
         if front.is_none() && self.try_disarm(None) {
             return;
         }
         // Something to use right in front (a crate that does nothing gives way to who is near).
-        if let Some(i) = front.filter(|&i| !self.idle_prop(i)) {
+        if let Some(i) = front {
             self.interact_entity(i);
             return;
         }
@@ -2709,20 +2841,10 @@ impl Game {
             self.interact_entity(i);
             return;
         }
-        if let Some(i) = front {
-            self.interact_entity(i);
-            return;
-        }
         for uid in self.zones_inside.clone() {
             self.fire(GameEvent::Interact, Source::Zone(uid));
         }
         self.try_fish();
-    }
-
-    /// A placed prop without a name that does nothing when used (a crate, a barrel).
-    fn idle_prop(&self, i: usize) -> bool {
-        let e = &self.loaded.entities[i];
-        e.kind == EntityKind::Prop && e.name.is_empty() && self.inert_prop(i)
     }
 
     /// Whether entity `i` has something to say when used: a character with an *Interact* event,
@@ -3083,17 +3205,28 @@ impl Game {
         }
     }
 
-    fn update_entities(&mut self, dt: f32, frozen: bool) {
+    /// The characters' frame: `frame_dt` for those in a fight (their walks on screen), `wdt` the
+    /// world's time for the others ([`crate::srd::combat::RoundClock`]: in a fight they stand
+    /// still but for the six seconds each round gives them).
+    fn update_entities(&mut self, frame_dt: f32, wdt: f32, frozen: bool) {
         let ts = self.ts();
         let look = self.frame_look();
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
+            let dt = if self.fight.is_some() && !self.fighting(e.uid) { wdt } else { frame_dt };
             if e.away && !frozen {
                 // Indoors: only the clock brings it out.
-                self.schedule_step(i, dt);
+                if dt > 0.0 {
+                    self.schedule_step(i, dt);
+                }
                 continue;
             }
             if !e.active || e.kind != EntityKind::Character {
+                continue;
+            }
+            // Outside the fight while it has no world time to give: standing still.
+            if dt <= 0.0 {
+                self.loaded.entities[i].body.moving = false;
                 continue;
             }
             if let Some(target) = e.body.move_target {
@@ -3192,7 +3325,7 @@ impl Game {
     pub fn status(&self) -> String {
         let p = self.player.pos / self.ts();
         format!(
-            "{} {} weather={} menu={} autosave={} cutscene={} ui_hidden={} photo={} window={} npcs={:?} fx={:?} worldmap={{{}}} skills={{{}}} {} {} ai={:?} bestiary={:?} dialog_log={} pad={:?} shake={} time={} light={:?} lights={} patrol={:?} schedule={:?} companions={:?} dropped={:?} player={:?} race={} factions={} hooks={} plugins={:?} creator={:?} quests={:?} achievements={:?} minigame={} image={} pose={} climbing={} gather={:?} props={:?} crops={:?} doors={:?} homes={:?} furniture={:?} activities={:?} day={} parallax={} ground={} lang={} fonts={:?} missing_glyphs={} skin={} menu_rows={:?} title_bg={} hud={:?} script_window={} pictures={:?} screen={} timers={:?} input={} texts={:?} routes={:?} common={:?} camera={} view={} {} scroll={} aim={} orders={} compwin={} shop={:?} crafting={:?} map={} tile=({},{}) hp={:?} vars={:?} equip={:?} enemies={} busy={} dialog={} dialog_text={:?} inv={:?} bag={}/{} flags={:?} music={:?} music_loop={} sounds={:?} foes={:?} device={:?} pad_style={} combat={} death_saves={:?} sneak={} battle={} music_fade={} music_effect={} captions={:?} emotes={:?} barks={:?} ambience={:?} friends={:?} markers={:?} offers={:?} {} anims={:?} held={:?} parts={:?} models={} rolls={} abilities={} prof={} profs={} sheet={} statblocks={:?} encounters={:?} class={} levelup={} rest={} resources={} class_fx={} money={} weapon={} armor={} attuned={} charges={} ammo={} knocked_out={} sight={} fall={} survival={:?} load={} senses={} bar={} search={} objects={:?} traps={:?} coating={} diseases={} monster_fx={} react={} {} areas={} detect={} talk={} moves={:?}",
+            "{} {} weather={} menu={} autosave={} cutscene={} ui_hidden={} photo={} window={} npcs={:?} fx={:?} worldmap={{{}}} skills={{{}}} {} {} ai={:?} bestiary={:?} dialog_log={} pad={:?} shake={} time={} light={:?} lights={} patrol={:?} schedule={:?} companions={:?} dropped={:?} player={:?} race={} factions={} hooks={} plugins={:?} creator={:?} quests={:?} achievements={:?} minigame={} image={} pose={} climbing={} gather={:?} props={:?} crops={:?} doors={:?} homes={:?} furniture={:?} activities={:?} day={} parallax={} ground={} lang={} fonts={:?} missing_glyphs={} skin={} menu_rows={:?} title_bg={} hud={:?} script_window={} pictures={:?} screen={} timers={:?} input={} texts={:?} routes={:?} common={:?} camera={} view={} {} scroll={} aim={} orders={} compwin={} shop={:?} crafting={:?} map={} tile=({},{}) hp={:?} vars={:?} equip={:?} enemies={} busy={} dialog={} dialog_text={:?} inv={:?} bag={}/{} flags={:?} music={:?} music_loop={} sounds={:?} foes={:?} device={:?} pad_style={} combat={} death_saves={:?} sneak={} battle={} music_fade={} music_effect={} captions={:?} emotes={:?} barks={:?} ambience={:?} friends={:?} markers={:?} offers={:?} {} anims={:?} held={:?} parts={:?} models={} rolls={} abilities={} prof={} profs={} sheet={} statblocks={:?} encounters={:?} class={} levelup={} rest={} resources={} class_fx={} money={} weapon={} armor={} attuned={} charges={} ammo={} knocked_out={} sight={} fall={} survival={:?} load={} senses={} bar={} search={} objects={:?} traps={:?} coating={} diseases={} monster_fx={} react={} {} areas={} detect={} talk={} moves={:?} marked={} clock={} toasts={:?}",
             self.dev_status(),
             self.perf.borrow_mut().report(),
             self.weather_status(),
@@ -3347,7 +3480,14 @@ impl Game {
             self.areas_status(),
             self.detect_status(),
             self.talk_status(),
-            self.moves_status()
+            self.moves_status(),
+            self.marked_status(),
+            self.clock_status(),
+            {
+                let mut t = self.achievement_toasts_status();
+                t.extend(self.ui.toasts_status(self.toasts_top()));
+                t
+            }
         )
     }
 
@@ -3702,6 +3842,13 @@ impl Game {
             if let Some((p, state, facing, _)) = prop_of(drawn) {
                 self.assets.draw_prop_contact(p, state, facing, *feet, 1.0);
             }
+            // (Items on the ground drawn from their 3D models too.)
+            if let Drawn::Entity(i) = *drawn {
+                let e = &self.loaded.entities[i];
+                if let Some(d) = (e.kind == EntityKind::Item).then(|| db.item(&e.def)).flatten() {
+                    self.assets.draw_item_contact(db, d, e.body.facing, *feet, 1.0);
+                }
+            }
         }
         for (drawn, feet, _) in &items {
             let Some((p, state, _, flip)) = prop_of(drawn) else { continue };
@@ -3711,12 +3858,33 @@ impl Game {
         let prints: Vec<render::iso::Footprint> = items.iter().map(|it| it.2).collect();
         let order = render::iso::order(&prints, 0.5);
         let covered = self.update_cover(&items, &order, &iv);
+        // What stands on something follows it: on the stub of a block cut down in front of the
+        // hero (drawn that much lower), as see-through as a prop fading over them.
+        let on = self.supports(&items);
+        let mut on_top = Vec::new();
+        let follow: Vec<(f32, f32)> = (0..items.len())
+            .map(|k| {
+                let Some(s) = on[k] else { return (covered[k], 0.0) };
+                let below = self.drawn_prop(items[s].0);
+                let drop = below.filter(|(p, _, facing, feet)| p.block > 0.0 && self.block_cut(p, *facing, *feet)).map_or(0.0, |(p, ..)| p.block - p.block.min(render::iso::STUB));
+                let alpha = covered[k].min(covered[s]);
+                if drop > 0.0 || alpha < 1.0 {
+                    let (what, under) = (self.drawn_prop(items[k].0).map_or("?", |(p, ..)| p.id.as_str()), below.map_or("?", |(p, ..)| p.id.as_str()));
+                    let at = self.tile_of(items[k].1);
+                    on_top.push(format!("{what}@{},{}>{under}:{}", at.0, at.1, if drop > 0.0 { "stub".to_string() } else { format!("{alpha:.2}") }));
+                }
+                (alpha, drop * render::iso::HEIGHT)
+            })
+            .collect();
+        *self.on_top.borrow_mut() = on_top;
         let t = get_time() as f32;
         for k in order {
             let (drawn, anchor, _) = items[k];
+            let (alpha, drop) = follow[k];
             let base = iv.upright(anchor);
+            let base = if drop > 0.0 { Camera2D { target: base.target - vec2(0.0, drop), ..base } } else { base };
             set_camera(&base);
-            self.cover_alpha.set(covered[k]);
+            self.cover_alpha.set(alpha);
             let idx = match drawn {
                 Drawn::Projectile(k) => {
                     self.draw_projectile(k);
@@ -3897,7 +4065,8 @@ impl Game {
         self.draw_fps();
         self.draw_image();
         self.draw_captions();
-        self.ui.draw_toasts();
+        // (One stack at the top middle: shown timers, "Achievement unlocked", then the toasts.)
+        self.ui.draw_toasts(self.toasts_top());
         // (Over the toasts: a level-up's "Level 5!" would cover its title.)
         if !self.on_title() {
             self.draw_levelup();
@@ -3974,23 +4143,30 @@ impl Game {
         let mut want: std::collections::HashMap<(u8, usize), bool> = std::collections::HashMap::new();
         for (k, (drawn, _, _)) in items.iter().enumerate() {
             let Some(id) = key(*drawn) else { continue };
-            let (prop, state, facing, feet) = match *drawn {
+            let (prop, state, facing, feet, flip) = match *drawn {
                 Drawn::Decor(i) => {
                     let d = &self.loaded.map.decor[i];
-                    (self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)), d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32))
+                    (self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)), d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32), d.flip)
                 }
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
-                    (db.prop(&e.def), e.state, e.body.facing, e.body.pos)
+                    (db.prop(&e.def), e.state, e.body.facing, e.body.pos, false)
                 }
                 _ => continue,
             };
             // (Walls are cut down instead; flat things lie under everyone.)
             let Some(p) = prop.filter(|p| p.block <= 0.0 && !p.flat) else { continue };
-            let r = on_screen(feet, self.assets.prop_rect(p, state, facing, feet, ts));
-            let covers = watched.iter().any(|(w, b)| rank[k] > rank[*w] && {
-                let o = r.intersect(*b).map_or(0.0, |o| o.w * o.h);
-                o > b.w * b.h * 0.15
+            // (Where it is really drawn: a 3D prop reaches beyond its hitbox, over who stands
+            // behind its front, e.g. a market stall's awning over the tiles behind its counter.)
+            let r = on_screen(feet, self.assets.prop_drawn_rect(db, p, state, facing, feet, flip, ts));
+            let ground = self.assets.prop_ground(p, state, facing, feet, flip);
+            let covers = watched.iter().any(|(w, b)| {
+                rank[k] > rank[*w]
+                    && match ground {
+                        // (A model: only where it can be, over its ground, not its picture's corners.)
+                        Some(g) => render::iso::prism_cover(iv, g, r, *b) > 0.15,
+                        None => r.intersect(*b).map_or(0.0, |o| o.w * o.h) > b.w * b.h * 0.15,
+                    }
             });
             want.insert(id, covers);
         }
@@ -4011,7 +4187,8 @@ impl Game {
 
     /// `cover=`: how many props are see-through now.
     fn cover_status(&self) -> String {
-        format!("cover={}", self.cover.borrow().len())
+        let on = self.on_top.borrow();
+        format!("cover={} on_top={}", self.cover.borrow().len(), if on.is_empty() { "-".to_string() } else { on.join("|") })
     }
 
     fn draw_entity(&self, i: usize, t: f32) {
@@ -4052,10 +4229,11 @@ impl Game {
                 }
                 ok
             }
+            // Its 3D model lying on the ground; an icon (without one) bobs a little.
             EntityKind::Item => db.item(&e.def).is_some_and(|d| {
                 let u = self.u();
                 let bob = ((t * 3.0 + (e.uid % 1024) as f32).sin() * 1.5 * u).round();
-                self.assets.draw_sprite(&d.icon, 0, e.body.pos - vec2(0.0, bob + 2.0 * u), WHITE)
+                self.assets.draw_item(db, d, e.body.facing, e.body.pos, bob + 2.0 * u, WHITE)
             }),
         };
         if !drawn {

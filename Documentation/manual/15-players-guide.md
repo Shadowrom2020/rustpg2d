@@ -34,8 +34,17 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | Left click | Walk to the tile, attack (start a fight with) the enemy under the cursor, advance a dialog |
 | Right click | Walk to the character, item or prop under the cursor and interact with it |
 
+A **yellow frame** under the pointer means "this does something": characters, items on the
+ground, and the props a click or E uses (a chest, a door, a bed or a seat, a sign, a lever, a tree
+to chop, a farm plot, a trap you noticed, a market stall someone keeps). Scenery and furniture
+without a use (a table, a barrel) get no frame: the pointer shows the tile under it instead, and a
+right-click there walks to that tile as on open ground. E in front of such a prop passes it by and
+talks to whoever is near.
+
 Characters behind a counter (one solid tile between, in a straight line) are talked to across it,
-with E or a right-click. A right-click on a market stall talks to the merchant keeping it (inside,
+with E or a right-click. The pointer on the counter in front of someone with something to say (a
+shopkeeper, an innkeeper) frames them, and a right-click there walks to the counter's front and
+talks to them across it, as E does from there. A right-click on a market stall talks to the merchant keeping it (inside,
 behind or in front of it), always from the stall's front: the hero walks round to face them across
 the counter. When nobody keeps the stall, it says so ("No one is tending the fish stall right
 now.").
@@ -164,7 +173,8 @@ dawn.
 A fight starts when an enemy notices you, or when you attack one (X, or a click on it). Everyone
 near rolls **initiative**; the **turn order** bar at the top shows who acts when, with everyone's
 hit points (green: your side, red: your enemies). Then everyone acts **in turns**, on the tiles of
-the map (a tile is 5 feet).
+the map (a tile is 5 feet). Take your time: while you fight, the world's clock stands still, and
+each round moves it on by six seconds (people elsewhere in the village, timers, the time of day).
 
 **Your turn** (and each companion's, unless you handed it to the AI):
 

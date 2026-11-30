@@ -164,6 +164,35 @@ pub fn hides(r: Rect, hero: Vec2) -> bool {
     off.x.abs() < near && off.y < near * 0.75
 }
 
+/// How much of screen rectangle `body` (0 to 1) a thing standing over ground rectangle `ground`
+/// (world pixels) and drawn inside screen rectangle `drawn` covers: the part inside `drawn` and
+/// inside the prism that rises from `ground`'s diamond up to `drawn`'s top. (A box round the
+/// picture alone also counts its empty corners: beside a big building's diamond there is
+/// nothing.) Measured on a grid of points over `body`.
+pub fn prism_cover(v: &View, ground: Rect, drawn: Rect, body: Rect) -> f32 {
+    let g = |x: f32, y: f32| v.to_screen(vec2(x, y));
+    // The diamond: top (north-west corner), right, bottom, left.
+    let (t, r, b, l) = (g(ground.x, ground.y), g(ground.right(), ground.y), g(ground.right(), ground.bottom()), g(ground.x, ground.bottom()));
+    let up = vec2(0.0, (t.y - drawn.y).max(0.0));
+    // Its silhouette raised that high: a hexagon, clockwise on the screen (y down).
+    let hull = [t - up, r - up, r, b, l, l - up];
+    let inside = |p: Vec2| {
+        (0..hull.len()).all(|k| {
+            let (a, c) = (hull[k], hull[(k + 1) % hull.len()]);
+            (c - a).perp_dot(p - a) >= 0.0
+        })
+    };
+    const N: usize = 8;
+    let mut hits = 0;
+    for i in 0..N {
+        for j in 0..N {
+            let p = vec2(body.x + body.w * (i as f32 + 0.5) / N as f32, body.y + body.h * (j as f32 + 0.5) / N as f32);
+            hits += (drawn.contains(p) && inside(p)) as usize;
+        }
+    }
+    hits as f32 / (N * N) as f32
+}
+
 /// A soft round shadow on the ground (through the ground camera, so it lies as an ellipse):
 /// darkest `alpha` in the middle `c`, gone at `radius` world pixels.
 pub fn blob_shadow(c: Vec2, radius: f32, alpha: f32) {
@@ -480,5 +509,26 @@ mod tests {
         let a = Footprint::at_feet(vec2(0.0, 1000.0), 64.0, 64.0);
         let b = Footprint::at_feet(vec2(1000.0, 0.0), 64.0, 64.0);
         assert!(before(&a, &b).is_none());
+    }
+
+    /// A model over a 4 x 4 tiles ground, as high as the diamond is tall: what stands in the
+    /// empty corners of its picture's box isn't covered, what stands over its middle is.
+    #[test]
+    fn a_prism_covers_its_silhouette_not_its_corners() {
+        let v = view();
+        let ground = Rect::new(320.0, 240.0, 128.0, 128.0);
+        let (t, r, b, l) = (v.to_screen(vec2(320.0, 240.0)), v.to_screen(vec2(448.0, 240.0)), v.to_screen(vec2(448.0, 368.0)), v.to_screen(vec2(320.0, 368.0)));
+        let lift = b.y - t.y;
+        let drawn = Rect::new(l.x, t.y - lift, r.x - l.x, b.y - (t.y - lift));
+        let body = |c: Vec2| Rect::new(c.x - 10.0, c.y - 20.0, 20.0, 40.0);
+        // Over the middle of the diamond, and over the raised top: covered.
+        assert!(prism_cover(&v, ground, drawn, body(vec2((l.x + r.x) / 2.0, (t.y + b.y) / 2.0))) > 0.99);
+        assert!(prism_cover(&v, ground, drawn, body(vec2((l.x + r.x) / 2.0, t.y - lift / 2.0))) > 0.99);
+        // The box's corners beside the diamond (bottom left and right, top left and right): nothing.
+        for c in [vec2(l.x + 12.0, b.y - 22.0), vec2(r.x - 12.0, b.y - 22.0), vec2(l.x + 12.0, drawn.y + 22.0), vec2(r.x - 12.0, drawn.y + 22.0)] {
+            assert_eq!(prism_cover(&v, ground, drawn, body(c)), 0.0, "{c:?}");
+        }
+        // Half in the picture's box: at most half.
+        assert!(prism_cover(&v, ground, drawn, body(vec2((l.x + r.x) / 2.0, drawn.y))) <= 0.5);
     }
 }

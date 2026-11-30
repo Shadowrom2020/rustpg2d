@@ -510,6 +510,13 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, b);
                     return true;
                 }
+                // hover X Y: the pointer moved over tile (X, Y) without a click (it rests there
+                // after; `status` then says what it marks: `marked=`)
+                "hover" => {
+                    let p = game.tile_to_screen(secs(1), secs(2));
+                    self.mouse_frames.push_back(MouseInject { pos: p, ..Default::default() });
+                    return true;
+                }
                 // rhold X Y SECS: press the right mouse button on a tile and keep it down for SECS
                 "rhold" => {
                     let p = game.tile_to_screen(secs(1), secs(2));
@@ -696,11 +703,16 @@ impl Autoplay {
 /// `shot PATH`: the screen as a PNG file; in the web game logged to the browser console as
 /// `[shot] PATH data:image/png;base64,…` (automated runs read it from there).
 fn save_shot(path: &str) {
+    // The screen is opaque as players see it, whatever alpha the frame's blending left in its
+    // picture (a dimmed window over the map left it see-through).
+    let mut shot = get_screen_data();
+    for px in shot.bytes.as_chunks_mut::<4>().0 {
+        px[3] = 255;
+    }
     #[cfg(not(target_arch = "wasm32"))]
-    get_screen_data().export_png(path);
+    shot.export_png(path);
     #[cfg(target_arch = "wasm32")]
     {
-        let shot = get_screen_data();
         let (w, h) = (shot.width as u32, shot.height as u32);
         let mut img = rustpg2d_engine::imageio::Rgba::new(w, h);
         // (Screen data comes bottom row first.)

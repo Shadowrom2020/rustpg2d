@@ -186,13 +186,14 @@ thread_local! {
     static PLACE_NAMES: std::cell::RefCell<Vec<(PathBuf, String)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// How the window says where `path` is: its path, or, inside a place a test named, that name and
-/// the rest of the path (the kept pictures of `snapshots.rs`: a scratch folder differs from run to run).
+/// How the window says where `path` is: its path with the home folder as `~`
+/// (`editor_core::files::said_path`), or, inside a place a test named, that name and the rest of
+/// the path (the kept pictures of `snapshots.rs`: a scratch folder differs from run to run).
 pub fn said_path(path: &std::path::Path) -> String {
     PLACE_NAMES.with_borrow(|names| {
         names.iter().find_map(|(place, name)| path.strip_prefix(place).ok().map(|rest| if rest.as_os_str().is_empty() { name.clone() } else { format!("{name}/{}", rest.display()) }))
     })
-    .unwrap_or_else(|| path.display().to_string())
+    .unwrap_or_else(|| editor_core::files::said_path(path))
 }
 
 /// From here on, this thread's window says `place` (and what is inside it) by `name`.
@@ -320,6 +321,8 @@ enum Ask {
     PlayIn(Option<String>, bool),
     /// Look for what nothing uses.
     FindUnused,
+    /// The Library tab, showing this kind's assets (`None`: every kind's).
+    Library(Option<RefKind>),
     /// Start the game in the Play tab: from the title screen, on the start map, on a map at a
     /// tile, or again as it was started.
     Play(PlayFrom),
@@ -665,7 +668,7 @@ impl Shell {
         self.take_picture();
         self.ws.finish_project_file();
         self.around_another(ws);
-        self.ws.set_status(format!("Opened {}", path.display()));
+        self.ws.set_status(format!("Opened {}", said_path(path)));
         Ok(())
     }
 
@@ -929,6 +932,14 @@ impl Shell {
             _ => return "defask [delete|rename KIND ID|cancel]".into(),
         }
         self.def_ask.as_ref().map_or_else(|| "-".to_string(), |a| a.status())
+    }
+
+    /// The Library tab in front showing the library's assets of `kind` (`None`: every kind's):
+    /// *Assets › Asset library*, *From the library…* of the Project browser, *Add from the
+    /// library…* of a kind's page.
+    pub fn open_library(&mut self, kind: Option<RefKind>) {
+        self.library.open_at(kind);
+        self.show_tab(Tab::Library);
     }
 
     /// Shows `tab`: brings it to the front when it is open, else opens it beside the documents.
@@ -1253,8 +1264,25 @@ impl Shell {
         others.len()
     }
 
+    /// Closes a tab as its cross does, in whichever window it is (a window left without tabs
+    /// closes with the next frame). Refused for the tabs without a cross (the Project browser, a
+    /// pinned tab).
+    pub fn close_tab(&mut self, tab: &Tab) -> Result<(), String> {
+        if matches!(tab, Tab::Browser) || self.pinned.contains(tab) {
+            return Err(format!("{} has no cross (pinned, or the Project browser)", tab.name()));
+        }
+        let dock = match self.windows.find(tab) {
+            Some(k) => &mut self.windows.list[k].dock,
+            None => &mut self.dock,
+        };
+        let at = dock.find_tab(tab).ok_or_else(|| format!("{} isn't open", tab.name()))?;
+        dock.remove_tab(at);
+        Ok(())
+    }
+
     /// The script's words for the windows: `tearoff TAB [X Y W H]`, `tearback TAB|WINDOW|all`,
-    /// `pin TAB`, `unpin TAB`, `closeothers TAB`; each prints the windows and the pins after.
+    /// `pin TAB`, `unpin TAB`, `closeothers TAB`, `closetab TAB`; each prints the windows and the
+    /// pins after.
     pub fn windows_word(&mut self, word: &str, args: &[String]) -> String {
         let name = args.first().map(String::as_str).unwrap_or("");
         let tab = self.tab_named(name);
@@ -1284,6 +1312,7 @@ impl Shell {
                 Ok(format!("{} {}", t.name(), if word == "pin" { "pinned" } else { "unpinned" }))
             }
             ("closeothers", Some(t)) => Ok(format!("closed {}", self.close_others(t))),
+            ("closetab", Some(t)) => self.close_tab(t).map(|()| format!("{} closed", t.name())),
             // (`above TAB BESIDE`: TAB above BESIDE, both in view: a drag from one to the other.)
             ("above", Some(t)) => match args.get(1).and_then(|b| self.tab_named(b)) {
                 Some(beside) => {
@@ -2117,6 +2146,18 @@ impl Shell {
             self.leave(Leaving::Close);
             return Ok(if self.leaving_asks() { "Asked first: there is something to answer".into() } else { "Closed the project".into() });
         }
+        // (The Library tab, of a kind when one is named: `assets.library spell`.)
+        if let Some(rest) = line.trim().strip_prefix("assets.library").filter(|r| r.is_empty() || r.starts_with(' ')) {
+            let kind = match rest.trim() {
+                "" => None,
+                k => Some(RefKind::parse(k).filter(|k| rustpg2d_engine::library::KINDS.contains(k)).ok_or_else(|| format!("the library has no kind {k}"))?),
+            };
+            self.open_library(kind);
+            return Ok(match kind {
+                Some(k) => format!("The asset library's {}", plural(k.label()).to_lowercase()),
+                None => "The asset library".into(),
+            });
+        }
         // (The editor's own settings: its page, the size of everything. What else only the
         // window does: the palette, play, the manual.)
         match line.trim() {
@@ -2262,7 +2303,17 @@ impl Shell {
         Ok(format!("settings{pointer} = {text}"))
     }
 
-    /// `tabs=… focus=… history=… problems=… palette=…` for the script's `status`.
+    /// Ends the game of the Play tab: its sounds and music stop with it (they are its own), its
+    /// state is dropped. The Play tab opened again starts it anew.
+    pub fn stop_play(&mut self) {
+        let was = self.play.take().is_some();
+        self.play_error = None;
+        self.try_next = None;
+        if was {
+            self.ws.set_status("The game was stopped: its Play tab was closed");
+        }
+    }
+
     /// Starts the game in the Play tab (everything is saved first: the game reads the
     /// project's files).
     pub fn play_from(&mut self, from: PlayFrom) {
@@ -2551,6 +2602,12 @@ impl Shell {
                 s.stop();
             }
         }
+        // The game stops with its last Play tab (closed by its cross, or gone with its window or
+        // a layout without it): no music from a game nobody sees. (Behind another tab, or in
+        // another window, it plays on.)
+        if (self.play.is_some() || self.play_error.is_some()) && !self.has_tab(&Tab::Play) {
+            self.stop_play();
+        }
         // A structure is open as a map for as long as its tab is.
         let gone: Vec<String> = self.ws.struct_docs.keys().filter(|id| !self.has_tab(&Tab::Def(RefKind::Structure, (*id).clone()))).cloned().collect();
         for id in gone {
@@ -2683,7 +2740,7 @@ impl Shell {
                             let (said, deed) = (format!("{said}."), deed.to_string());
                             ui.scope(|ui| {
                                 ui.set_max_width((ui.available_width() - 140.0).max(40.0));
-                                ui.add(egui::Label::new(said).truncate());
+                                ui.add(egui::Label::new(editor_core::files::said_text(&said)).truncate());
                             });
                             if ui.small_button(deed).on_hover_text("Gives it a number and a name to give, events, what it says, states").clicked() {
                                 match self.ws.take_offer() {
@@ -2693,7 +2750,7 @@ impl Shell {
                             }
                         }
                         _ => {
-                            ui.add(egui::Label::new(&self.ws.status.0).truncate());
+                            ui.add(egui::Label::new(editor_core::files::said_text(&self.ws.status.0)).truncate());
                         }
                     }
                 });
@@ -2881,6 +2938,7 @@ impl Shell {
                 Ask::NewsSeen => self.news_seen(),
                 Ask::PlayIn(code, now) => self.play_in(code, now),
                 Ask::FindUnused => self.find_unused(),
+                Ask::Library(kind) => self.open_library(kind),
                 Ask::Play(from) => self.play_from(from),
                 Ask::PlayWindow => self.play_window(),
                 Ask::Above(tab, beside) => self.show_above(tab, &beside),
@@ -3887,6 +3945,12 @@ impl Viewer<'_> {
             return;
         }
         ui.add(egui::TextEdit::singleline(self.filter).hint_text("Filter").desired_width(f32::INFINITY));
+        // Where ready-made assets come from, above the project's own: the Library tab.
+        let lib = ui.add_sized([ui.available_width(), ui.spacing().interact_size.y], egui::Button::new("From the library…"));
+        lib.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "From the library…"));
+        if lib.on_hover_text("The asset library (Assets › Asset library): ready-made characters, props, items, spells, sounds and more, filtered by what each kind is about; tick many and add them with what they need").clicked() {
+            self.asks.push(Ask::Library(None));
+        }
         let f = self.filter.trim().to_lowercase();
         // (What is typed is looked for in ids and names, and in the creator's tags and folders.)
         let meta = self.ws.meta.clone();
@@ -3903,9 +3967,6 @@ impl Viewer<'_> {
                 if fits && ui.selectable_label(false, *page).on_hover_text(*about).clicked() {
                     self.asks.push(Ask::Open(Tab::Settings(page)));
                 }
-            }
-            if (f.is_empty() || "library".contains(&f)) && ui.selectable_label(false, "Asset library").on_hover_text("Ready-made characters, props, items, sounds and more: tick what you want and add it to the project").clicked() {
-                self.asks.push(Ask::Open(Tab::Library));
             }
             if (f.is_empty() || "generate art meshy".contains(&f)) && ui.selectable_label(false, "Generate art").on_hover_text("Icons, portraits, pictures and 3D models drawn by Meshy with your own account").clicked() {
                 self.asks.push(Ask::Open(Tab::Art));
@@ -4257,7 +4318,7 @@ impl Viewer<'_> {
                     match k {
                         0 => self.asks.push(Ask::Open(Tab::Settings("Game"))),
                         1 => self.asks.extend(hero_page.map(|p| Ask::Open(Tab::Settings(p)))),
-                        2 => self.asks.push(Ask::Open(Tab::Library)),
+                        2 => self.asks.push(Ask::Library(Some(RefKind::Character))),
                         3 => self.asks.push(Ask::New(Some(RefKind::Quest))),
                         _ => {
                             self.asks.push(Ask::Run("check.problems".into()));
@@ -4327,6 +4388,19 @@ impl Viewer<'_> {
                 });
             }
         }
+        // Where ready-made assets are: the asset library, with the ways to it.
+        ui.add_space(8.0);
+        ui.strong("Ready-made assets");
+        ui.horizontal_wrapped(|ui| {
+            ui.label("The asset library holds characters and monsters, props, items, spells, sounds and more, to take into this game many at once (all the spells of level 3, say).");
+            let r = ui.link("Open the asset library");
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, "Open the asset library"));
+            if r.clicked() {
+                self.asks.push(Ask::Library(None));
+            }
+        });
+        let key = self.prefs.key("assets.library");
+        ui.weak(format!("Also Assets › Asset library{}, From the library… at the top of the Project browser, and Add from the library… on each kind's page.", if key.is_empty() { String::new() } else { format!(" ({key})") }));
         ui.add_space(8.0);
         ui.strong("In this project");
         ui.label(count_of(self.ws.maps.len(), RefKind::Map.label()));
@@ -5048,6 +5122,9 @@ impl Viewer<'_> {
             if ui.button(format!("+ New {}", lower(kind.label()))).clicked() {
                 self.asks.push(Ask::New(Some(kind)));
             }
+            if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Add from the library…").on_hover_text(format!("The asset library's {}: filtered by what they are about, many ticked at once, added with what they need", lower(&plural(kind.label())))).clicked() {
+                self.asks.push(Ask::Library(Some(kind)));
+            }
         });
         // Only the ones something is wrong with, or the ones nothing uses.
         let with_problems = all.iter().filter(|(id, _)| !self.marks.problems_of(kind, id).is_empty()).count();
@@ -5227,7 +5304,7 @@ impl Viewer<'_> {
                     self.asks.push(Ask::New(Some(kind)));
                 }
                 if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Take some from the asset library").on_hover_text("Ready-made ones: tick what you want, they come with what they need").clicked() {
-                    self.asks.push(Ask::Open(Tab::Library));
+                    self.asks.push(Ask::Library(Some(kind)));
                 }
             });
         } else if rows.is_empty() {
@@ -5496,7 +5573,7 @@ impl Viewer<'_> {
             }
             // A project file is asked for by its name; a project folder by the folder it goes into.
             let folders = editor_core::project_file::folders_allowed();
-            let at = PathBuf::from(h.new_at.trim());
+            let at = editor_core::files::typed_path(&h.new_at);
             let offered = at.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             let want = || if folders { crate::pick::Want::Folder } else { crate::pick::Want::Save("R(ust)PG2D project", editor_core::project_file::EXT, offered.clone()) };
             if let Some(picked) = crate::pick::browse(ui, crate::pick::Key::NewProject, "Browse…", if folders { "The folder the new game's folder goes into" } else { "Where the new game is kept" }, want, at.parent().map(PathBuf::from)) {
@@ -5542,7 +5619,7 @@ impl Viewer<'_> {
         let ok = !h.new.name.trim().is_empty() && !h.new_at.trim().is_empty();
         if ui.add_enabled(ok, egui::Button::new(egui::RichText::new("Make it").strong())).on_hover_text("A project with one map to start on and a script file. Everything else comes from the asset library or is made here.").on_disabled_hover_text("Give it a name first").clicked() {
             let game = editor_core::library::NewGame { name: h.new.name.trim().to_string(), ..h.new.clone() };
-            self.asks.push(Ask::NewProject(PathBuf::from(h.new_at.trim()), game));
+            self.asks.push(Ask::NewProject(editor_core::files::typed_path(&h.new_at), game));
         }
         ui.add_space(10.0);
         ui.strong("Open a project");
@@ -5592,14 +5669,14 @@ impl Viewer<'_> {
                         if ui.link(&name).clicked() {
                             self.asks.push(Ask::OpenProject(p.clone()));
                         }
-                        ui.weak(p.display().to_string());
+                        ui.weak(said_path(&p));
                     });
                 });
             }
         }
         if let Some(example) = editor_core::files::bundled_example() {
             ui.add_space(6.0);
-            if ui.link("The example game").on_hover_text(format!("{}: a small finished game to look into and change (your own copy of it)", example.display())).clicked() {
+            if ui.link("The example game").on_hover_text(format!("{}: a small finished game to look into and change (your own copy of it)", said_path(&example))).clicked() {
                 match editor_core::files::example_copy() {
                     Ok(copy) => self.asks.push(Ask::OpenProject(copy)),
                     Err(e) => self.ws.set_status(format!("{e:#}")),
@@ -6077,6 +6154,36 @@ mod ui_tests {
     /// The whole window around `shell` (the dock, the menu bar, the status bar).
     fn window(shell: Shell) -> Harness<'static, Shell> {
         Harness::builder().with_size(egui::vec2(1200.0, 800.0)).with_accessibility_check(false).build_ui_state(|ui, s: &mut Shell| s.ui(ui, None, 60.0), shell)
+    }
+
+    /// The home screen writes the home folder as `~`: *Worked on lately* under a project's name,
+    /// the place a new game is *Kept in*, and the status line's messages; the field reads back
+    /// as the home folder.
+    #[test]
+    fn the_home_screen_writes_the_home_folder_as_a_tilde() {
+        if cfg!(windows) {
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("rustpg2d-tilde-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        // (Under test the home folder is a scratch one: `paths::home`.)
+        let home = rustpg2d_engine::paths::home().unwrap();
+        let game = home.join("rustpg2d").join("tilde_game");
+        editor_core::files::create_project(&game).unwrap();
+        editor_core::files::remember_recent(&game);
+        let mut h = window(Shell::around(Workspace::empty(), Default::default()));
+        h.run();
+        h.get_by_label("~/rustpg2d/tilde_game");
+        let kept = h.get_by_label("Kept in").accesskit_node().value().unwrap_or_default();
+        assert!(kept.starts_with("~/rustpg2d/my-game"), "{kept}");
+        assert_eq!(editor_core::files::typed_path(&kept), home.join("rustpg2d").join(kept.trim_start_matches("~/rustpg2d/")));
+        h.state_mut().ws.set_status(format!("Opened {}", game.display()));
+        h.run();
+        h.get_by_label("Opened ~/rustpg2d/tilde_game");
+        drop(h);
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(&game);
+        let _ = std::fs::remove_dir_all(base);
     }
 
     fn front(h: &mut Harness<Shell>) -> Option<Tab> {

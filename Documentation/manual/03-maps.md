@@ -185,6 +185,19 @@ on a post and corners need nothing more. A fence blocks the tile on its north or
 a row and a column free inside an enclosure along its south and east fences. The library's *Fence,
 vertical*, *Fenced flower garden*, *Animal pen* and *Graveyard* structures are built this way;
 *Fence section (north to south)* is the older piece standing across a tile's middle.
+**Wares** lie on counters: the starter library's *Wares* props (*Wares: loaves and rolls*,
+*Wares: potions and vials*, *Wares: tools and seeds*… three to six things each, built by the figure
+kit from the items' models) are placed as scenery **on a counter's tile** (they snap to the tiles
+as the *Counter* does) and their things lie on its top, in front of whoever keeps it. **R** turns
+one a quarter, so the same wares look different on another tile. They do nothing: nobody picks
+them up, the pointer doesn't frame them, they don't block walking, and E or a click across the
+counter still reaches the keeper; leave the tile in front of the keeper free all the same. The
+*on a stall* ones (*Wares: trout on a stall*, *Wares: a loaf and a pie on a stall*) sit at a
+market stall's height: place them with **Shift** (off the grid) on the stall's front edge. Scenery
+whose 3D model is raised off the ground (wares, things on a table) **stands on** the counter or
+the 3D prop under the middle of its hitbox and follows it: when the hero stands behind a counter
+and it is cut down to a stub, its wares lie on the stub; when a stall turns see-through over the
+hero, its wares fade with it. Nothing needs setting for this.
 
 AI agents place them with `place_objects`, `scatter` and `erase_objects` ([chapter 13](13-ai-agents.md)).
 

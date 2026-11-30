@@ -173,7 +173,7 @@ impl Toasts {
                                     }
                                 }
                                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                                    let text = egui::RichText::new(&t.text);
+                                    let text = egui::RichText::new(editor_core::files::said_text(&t.text));
                                     ui.add(egui::Label::new(if t.error { text.color(ui.visuals().error_fg_color) } else { text }).wrap());
                                 });
                             });

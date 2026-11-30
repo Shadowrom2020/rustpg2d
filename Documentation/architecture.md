@@ -29,11 +29,11 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.99), 
 
 - **Platform layer** (`crates/gfx`): **wgpu 30** (feature `webgl`: WebGL 2 in browsers; the
   version egui-wgpu 0.37 uses, so the editor can hand its device to the engine), **winit 0.30**,
-  **fontdue 0.9** (the rasteriser macroquad used, so glyphs keep their pixels), **glam 0.30**
+  **fontdue 0.9** (the rasteriser macroquad used, so glyphs keep their pixels), **glam 0.34**
   (`scalar-math`: the vertex layout needs unaligned `Vec4`), **bytemuck**, **image 0.25** (PNG and
   JPEG decoding), **quad-rand 0.2** (re-exported as `gfx::rand`: the same numbers for the same seed
   as macroquad's `rand`), **kira 0.12** without its default features (cpal, ogg, vorbis, wav, pcm:
-  the realtime thread priority would want D-Bus), **pollster** natively; on the web
+  the realtime thread priority would want D-Bus), **pollster 1** natively; on the web
   **wasm-bindgen 0.2** (0.2.130 in `Cargo.lock`), wasm-bindgen-futures, js-sys, web-sys and
   **glow 0.17** (reading textures back through WebGL). Shapes, text with its glyph atlas, cameras,
   colours and rectangles are macroquad's own code (MIT OR Apache-2.0,
@@ -42,7 +42,7 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.99), 
 - **Engine:** **rhai 1.27** (the scripting language, `script.rs`); **serde + ron 0.12** for every
   text format (project, definitions, map objects, saves, settings, translations); **postcard +
   lz4_flex** for the binary part of map files; **png 0.18** (`imageio.rs`) for pictures the engine
-  and editor decode and write themselves (textures are decoded by gfx's `image`); **lewton 0.9**
+  and editor decode and write themselves (textures are decoded by gfx's `image`); **lewton 0.10**
   decodes Ogg Vorbis music so loops can be gapless; **gltf 1** (3D models), **ttf-parser 0.25**
   (which characters a project font has), **libm** (the math functions newer glibc re-versioned,
   `glibc_compat.rs`, so release binaries built on a rolling distribution still need only glibc
@@ -93,8 +93,12 @@ for props that turn: a 3D model, `PropDef.model`;
 drawn by `Assets::draw_prop`, which game and editor share, a model standing on its hitbox's middle; placed
 props turn by their `facing`, and `PropDef::hitbox_facing` / `DecorLook::rect_at` turn their hitboxes;
 props with `PropDef.block` are drawn as boxes in window pixels by `iso::draw_block`, ordered by their
-whole footprint and cut to `iso::STUB` when `iso::hides` says they stand in front of the hero); the
-runtime indexes them by chunk (`DecorIndex`), draws the
+whole footprint and cut to `iso::STUB` when `iso::hides` says they stand in front of the hero). A
+prop that isn't solid whose 3D model is in the air (`Models::in_the_air`: wares lying on a counter's
+top) *stands on* the block or the grounded 3D prop whose footprint holds the middle of its hitbox
+(`Game::supports`, worked out per frame from where things are, no field): it is drawn that much lower
+while the block is cut down (onto the stub) and takes the see-through cover of the prop under it
+(status `on_top=`); the runtime indexes them by chunk (`DecorIndex`), draws the
 Sorted ones in the depth-sorted list with characters, and marks the solid ones once per map in the
 occupancy grid's base (`Occupancy::keep_as_base`, `OCC_DECOR` for the collision's broad phase;
 tiles painted *walkable* are taken out again). The file (`map/io.rs`) is `MAGIC` + version + lz4 of
@@ -459,6 +463,9 @@ and `draw` on its own. `update` runs, in order:
 2. modal screens that pause the world and return early: console, character creator, minigame,
    sleeping, "heal whom?", orders menu, pause menu, world map;
 3. play time, achievements, the clock (`advance_hours`, crops regrow), *Time reached* triggers;
+   in a fight the clock stands still and each round's end adds six seconds
+   (`srd::combat::RoundClock`, `Game::round_passed`); the world outside the fight (characters
+   not in it, timers, spawners) runs on what the rounds gave (`wdt`), not on the frame's time;
 4. debug toggle, quick save / quick load;
 5. the fade state machine (`finish_transition` switches the map at full black);
 6. pending events, autosave, game over;

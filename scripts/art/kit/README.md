@@ -30,7 +30,7 @@ agent server serves it as `rustpg2d://docs/figure-kit`).
 
 | What | Where it comes from | Engine |
 |---|---|---|
-| The skeleton and the 14 clips | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
+| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
 | A **build**: proportions | `BUILDS` in `kit.py` (medium, dwarf, small, large; each for men and women) | bone lengths of the body and of its outfits |
 | A **head**: head, neck and what the race adds (ears, tusks, a dragon's head, horns, a tail, a skull) | `HEADS` in `kit.py`, `Figure.body` | a 3D model that is a figure, with its own pieces (`parts`); the playable ones are the races' bodies |
 | A **figure of the cast**: a head's file, what it wears, its colours | `CAST` in `kit.py` | a 3D model definition without a file of its own: it names the head's file, its pieces and default colours |
@@ -54,7 +54,8 @@ body and its pieces in one pose and recolours them together.
 
 ## Gear
 
-`gear.py` builds the item models: weapons, shields, tools, lights and backpacks. An item `size`
+`gear.py` builds the item models: weapons, shields, tools, lights, backpacks, books (a closed one carried, an open
+one held up to read with the `Read` clip), and every other item by family (below). An item `size`
 world pixels long is 2 x `size` voxels long, so its voxels are the figures' size. Every item stands
 along +Y with its handle at the bottom and is thin along Z; its builder returns the voxels and
 how it is held: the hold point, the direction from it to the far end, and the front (a blade's
@@ -62,8 +63,79 @@ edge, an axe's head, a bow's back, a shield's face). The front also decides how 
 shows it: the icon looks at the plane of the direction and the front. `kit_build` gives these to
 every item that uses the model file; the items keep their size and their hold style.
 
-After changing an item model, render its icon again (the item form's *Render icon*, or the editor
-script command `itemicon ITEM`).
+After changing an item model, render its icon again (the item workshop's *Render its icon*, the
+editor script's `itemshop icon` with the item's tab in front, or the command `assets.render_icons
+SHEET ITEM…` for many; see *Icons* below).
+
+### Every item, by family
+
+Every item of the starter library that can lie on the ground has a model (since 0.36.1): what
+lies in the world is drawn from it, like the props around it, and so is what is held. Beside the
+held gear, `gear.py` builds them **by family**, each family one parameterised builder:
+
+| Family | Builder | Its parameters |
+|---|---|---|
+| Potions, vials, bottles, flasks | `flask` (round: potions; bulb: long-necked elixirs; tall: vials; square: ink, resistance potions; cone: poisons; flat: oils), `jug`, `tankard`, `waterskin`, `jar`, `tonic` | liquid, glass, stopper, how full |
+| Scrolls, papers, books | `scroll`, `sheet` (a letter folded and sealed), `tome` (the book's builder with colours), `cards` | paper, ribbon, cover, emblem |
+| Food | `fruit` (apple, pumpkin), `root` (carrot), `loaf`, `wedge` (cheese), `fish`, `bowl` (soup, stew), `pie`, `egg`, `bundle` (rations), `sheaf` (wheat), `sack` (flour) | colours, size, cooked |
+| Coins, gems, jewellery, keys | `coins` (a little pile), `gem` (round, brilliant, pearl, rough, drop, prism), `ring_band`, `pendant` (disc, drop, heart, star, scarab, box, brooch; beads), `circlet`, `key` | metal, stone, cut, shape |
+| Wands, rods, staffs | `wand`, `rod_of`, `staff_of` (crystal, orb, curl, fork, leaves, snake) | wood, tip, head |
+| Bags and containers | `sack` (pouches, bags; what spills out), `quiver`, `tube_case`, `chest_box`, `case`, `saddlebags`, `backpack` | cloth, mark, size |
+| Rope, lights, gear | `coil` (rope, silk, string, chain), `candle`, `oil_lamp`, `lantern_of`, `bedroll`, `crowbar`, `spike`, `tent`, `ladder`, `padlock`, … one builder each | colours |
+| Clothes and armour | `folded` (laid down folded: collar, trim, belt, skirt, shoulder pieces and a pattern: quilted, mail, scales, studs, plates, rings, strips, fur, stripes), `helm`, `boots`, `gloves`, `bracers`, `belt`, `cloak`, `goggles`, `saddle` | colours, pattern |
+| Ammunition, instruments | `arrows` (a tied bundle), `bullets`, `needles`; `lute`, `lyre`, `flute`, `pan_flute`, `horn`, `drum`, `bagpipes`, `dulcimer` | head, fletching, wood |
+| Tool kits | `case`: a small case with a handle, its colour and a picture on its front (`mark`) telling what is in it | colour, mark |
+| Herbs, ore, materials | `herb`, `flower`, `leaf_of`, `mushroom`, `seed_packet`, `lump` (ore, coal), `ingot`, `log_of`, `plank`, `pelt` | colours |
+| Weapons | `blade` (straight, curved, a cup hilt), `dagger`, `club`, `mace` (flanged, morningstar, flail), `polearm`, `axe_of`, `hammer_of`, … | length, metal |
+| Magic oddments | `statuette` (figurines), `feather`, `horseshoes`, `carpet`, `orb`, `cube`, `hole_cloth`, … | material, kind |
+
+`FAMILY_GEAR` in `gear.py` names every model file (`item_<what>`) with its builder, its
+parameters and how it is held; `items.py` says which item uses which. A magic version of a thing
+shares its model (a +1 dagger is a dagger) unless it looks different (a wand of fireballs is no
+wand of fear); a furniture item is its prop's 3D model, smaller (`prop:<id>`); mounts, vehicles,
+ships and stabling (bought, not carried) are small models of themselves (`animal`, `vehicle`,
+`ship`, `hay_bale`), for their icons. `apply.py` gives each item its model: the
+file, its size (half its longest side in voxels: world pixels) and how it is held.
+
+**How it lies** is worked out by the engine from how it is held (`lying_rotation` in the engine's
+`model.rs`), so build a model as the kit's convention says and it lies right:
+
+- a **long** thing (more than twice as long as it is wide: a sword, a staff, a scroll, a key) lies
+  along the ground on its widest side;
+- a **flat** thing (its thinnest measure about half the middle one or less: a coin, a ring, a
+  shield, a book, a folded tunic) lies on its face, the front (`+Z`) up;
+- **anything else stands** (a potion, an apple, a pot, a pair of boots, a backpack), `+Y` up and
+  its front toward the viewer; a thing hung from the hand (*Hang*) or worn on the back stands
+  unless it is flat.
+
+**Icons.** An item's inventory icon is rendered from its model (since 0.36.1), turned as it
+lies: long things up-right, flat things face on, the rest standing. `icons.py plan LIBRARY` writes
+the editor script that renders the icons of every item whose picture another kind of thing shares
+(and those already rendered) onto sheets by family (`assets.render_icons SHEET ITEM…`, run in the
+editor's window on the starter library: it needs the graphics device); `icons.py sync PORT
+LIBRARY` gives the example the same sheets and icons through its agent server. Then the starter
+history. The test `different_things_have_different_icons` fails when two items of different
+models share a picture.
+
+On the ground an item is drawn a quarter larger than in the hand and at least 10 world pixels
+long, so a ring or a coin can be seen and pointed at. Check a family together, as the game draws
+it: items dropped in a row on a plain map (a crafted save's `dropped` items), in photo mode.
+
+### Wares
+
+`wares.py` lays the gear out for sale (since 0.36.1): a **ware** is one still model of three to
+six items, each lying or standing as a dropped item does and turned a little its own way, raised
+to the height of the surface they lie on (`COUNTER`: the `counter` block's 20 px; `STALL`: the
+market stalls' tops, 28 px). Its prop (`wares_*`, made by `apply.py`) is scenery that does nothing:
+not solid, not framed by the mouse, its hitbox a counter's tile (32 x 32) with the model's origin
+in its middle. Placed on a counter's tile (the counter wares snap to the tile grid as the counter
+does) it is drawn on the counter's top, after the counter and after the keeper behind it; a
+stall's wares (`snap` 0) are placed at the stall's front edge, the things on the part of its top
+its model leaves free. The models stand `STAND` voxels tall, so they keep the gear's size; one
+whose lowest point is off the ground casts no ground shadow. A ware sells what its seller sells:
+read the shop's stock before adding one, add it to `WARES` (its things: what, where in world
+pixels from the tile's middle, turned, how it lies, raised), build, apply, and give its prop a
+picture from its model (*Render its pictures*, `assets.render_prop ID`).
 
 ## Creatures
 
@@ -134,9 +206,12 @@ sources, so start it in the repository or with `RUSTPG2D_KIT=<this folder>`). It
 armour, clothing, cloaks, helmets and hoods the style they show when worn, points the small races
 and the tiefling at their bodies and removes what the kit retired, and gives the library's monsters and animals their models.
 Model files nothing uses any
-more are deleted by hand afterwards. Run it twice:
-once for the example (the editor started in the repository root; add `--used-creatures`) and once for the starter library
-(the editor opened on `assets/starter_library` with `RUSTPG2D_FOLDER_PROJECTS=1`).
+more are deleted by hand afterwards. It also gives every item of `items.py` the project has its model. Run it twice:
+once for the example (the editor started in the repository root; add `--used-creatures --used-items`:
+the example keeps only the creatures and item models it uses) and once for the starter library
+(the editor opened on `assets/starter_library` with `RUSTPG2D_FOLDER_PROJECTS=1`). `--gear-only`
+builds only the gear (seconds: the figures and creatures are smoothed by Blender, a quarter of an
+hour), when only the gear changed.
 
 Building everything also writes `manifest.json`: the hash of the sources and of every output. A
 test (`the_figure_kit_is_built_and_applied` in `crates/editor-core/tests/content.rs`) compares it with the files in the
@@ -166,6 +241,8 @@ An agent connected to the editor can do the same without a shell: `kit_build` bu
   or `"wings_feather"`) and its characters in `_MONSTER_CAST`.
 - **An item model:** a builder in `gear.py` and its file name in `GEAR`; then give the item the
   model in the editor (*Choose a model…*, which sets its size and hold style) and build again.
+- **An item of a family:** a line `add("item_<what>", lambda: builder(...), hold)` in `gear.py`
+  (or a row of the family's table there) and the item's line in `items.py`; build, apply.
 
 Then look before you keep it: build, apply or `kit_build`, and `model_sheet` with a walk and an
 attack. Check these at game size, not enlarged:

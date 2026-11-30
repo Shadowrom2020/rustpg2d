@@ -636,9 +636,14 @@ pub struct PlayParams {
 
 #[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct LibraryListParams {
-    /// "sheet", "item", "prop", "character", "sound", "structure", "skill", "spell", "recipe", "material", "scatter" or "font"; default all.
+    /// "sheet", "item", "prop", "character", "sound", "structure", "skill", "spell", "recipe", "material", "scatter" or "font"; default all. With a kind the reply starts with the kind's own filters and the values its library assets have.
     pub kind: Option<String>,
+    /// Words looked for in ids, names and tags.
     pub filter: Option<String>,
+    /// The kind's own filters (needs `kind`), all of which must fit: {"level": "3", "school": "evocation"} for spells, {"rarity": "rare", "kind": "weapon"} for items, {"cr": "1/4", "type": "beast", "size": "small"} for characters, {"does": "container"} for props, {"sort": "music"} for sounds; a value as listed or as it reads, any case.
+    pub filters: Option<BTreeMap<String, String>>,
+    /// Only what the project doesn't have yet. Default false.
+    pub only_new: Option<bool>,
     pub offset: Option<usize>,
 }
 
@@ -650,8 +655,15 @@ pub struct AssetId {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct LibraryAddParams {
-    /// Library assets to copy into the project (with everything they need).
+    /// Library assets to copy into the project (with everything they need). Or leave it out and give `kind` with `filters` / `filter`: everything of the library library_list shows for them.
+    #[serde(default)]
     pub assets: Vec<AssetId>,
+    /// With `filters` / `filter` instead of `assets`: the kind whose library assets are added.
+    pub kind: Option<String>,
+    /// Words looked for in ids, names and tags (with `kind`).
+    pub filter: Option<String>,
+    /// The kind's own filters, as library_list takes them: {"level": "3"} adds every level 3 spell of the library.
+    pub filters: Option<BTreeMap<String, String>>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -1036,13 +1048,13 @@ with_params {
     /// Saves everything and runs the game with an autoplay script (keys, clicks, `status`, `shot NAME` screenshots); returns the game's output lines (`[autoplay]` status lines whole: map, tile, quests, inv, flags, props, dialog_text… come at their end) and the screenshots. The game opens a window on the person's screen.
     #[tool]
     play_test: PlayTest(p: PlayParams) => super::play::plan(ed, p).map(|pl| Reply::PlayPlan(Box::new(pl)));
-    /// Assets in the shared library (ready-made tiles, props, characters, items, sounds, structures…) with what each needs.
+    /// Assets in the shared library (ready-made tiles, props, characters, items, sounds, structures…) with what each needs, searched and filtered by what a kind is about (a spell's level, school and class; an item's kind and rarity; a monster's challenge rating, type and size; what a prop does).
     #[tool(annotations(read_only_hint = true))]
     library_list: LibraryList(p: LibraryListParams) => ed.mcp_library_list(p);
     /// One library asset as JSON with its dependencies.
     #[tool(annotations(read_only_hint = true))]
     library_info: LibraryInfo(p: DefParams) => ed.mcp_library_info(p);
-    /// Copies library assets (and everything they need: sheets, sounds, script functions) into the project.
+    /// Copies library assets (and everything they need: sheets, sounds, script functions) into the project, as one step of the history: those named, or everything of a kind its filters pick (all the level 3 spells). What the project has under the same id already stays as it is.
     #[tool]
     library_add: LibraryAdd(p: LibraryAddParams) => ed.mcp_library_add(p);
     /// Sends project assets (and everything they need) to the shared asset library; with replace, the library's versions of the same ids are updated.

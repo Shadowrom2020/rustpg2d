@@ -991,7 +991,7 @@ impl ShareWindow {
             _ => format!("{} assets", ws.project.config.name),
         };
         let manifest = PackManifest { author: s.share_author, licence: if s.share_licence.is_empty() { "CC BY 4.0".into() } else { s.share_licence }, attribution: s.share_attribution, ..PackManifest::new(&title) };
-        let out = if s.share_folder.is_empty() { rustpg2d_engine::paths::home().map(|h| h.join("rustpg2d").join("shared").display().to_string()).unwrap_or_default() } else { s.share_folder };
+        let out = if s.share_folder.is_empty() { rustpg2d_engine::paths::home().map(|h| crate::shell::said_path(&h.join("rustpg2d").join("shared"))).unwrap_or_default() } else { crate::shell::said_path(Path::new(&s.share_folder)) };
         let holds = ws.make_pack(&manifest, &assets, &[], Vec::new()).map(|p| rustpg2d_engine::packs::holds(&p));
         let offered = rustpg2d_engine::plugins::installed(&ws.project.root).into_iter().map(|id| (rustpg2d_engine::plugins::read_def(&ws.project.root, &id).map(|d| d.name).ok().filter(|n| !n.is_empty()).unwrap_or_else(|| id.clone()), id)).map(|(name, id)| (id, name)).collect();
         ShareWindow { manifest, id_typed: false, assets, plugins: Vec::new(), offered, out, holds, error: None, done: None, choices: None, filter: String::new(), kind: None }
@@ -1000,12 +1000,12 @@ impl ShareWindow {
     /// Writes the pack. Remembers who shares and where.
     pub fn share(&mut self, ws: &mut Workspace) -> Result<PathBuf, String> {
         let previews = ws.pack_pictures(&self.assets);
-        let r = ws.share_pack(&self.manifest, &self.assets, &self.plugins, previews, Path::new(self.out.trim()));
+        let r = ws.share_pack(&self.manifest, &self.assets, &self.plugins, previews, &editor_core::files::typed_path(&self.out));
         match &r {
             Ok(file) => {
                 (self.done, self.error) = (Some(file.clone()), None);
                 let m = &self.manifest;
-                editor_core::files::save_settings(&editor_core::files::EditorSettings { share_author: m.author.clone(), share_licence: m.licence.clone(), share_attribution: m.attribution.clone(), share_folder: self.out.trim().to_string(), ..editor_core::files::load_settings() });
+                editor_core::files::save_settings(&editor_core::files::EditorSettings { share_author: m.author.clone(), share_licence: m.licence.clone(), share_attribution: m.attribution.clone(), share_folder: editor_core::files::typed_path(&self.out).display().to_string(), ..editor_core::files::load_settings() });
             }
             Err(e) => self.error = Some(e.clone()),
         }
@@ -1091,9 +1091,9 @@ impl ShareWindow {
                 let l = ui.label("Into the folder").on_hover_text("The pack file is written there and listed in the index.ron there: the folder is a source, as it is or uploaded to any web space");
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut self.out).desired_width(320.0)).labelled_by(l.id);
-                    let start = Some(PathBuf::from(self.out.trim())).filter(|p| !p.as_os_str().is_empty());
+                    let start = Some(editor_core::files::typed_path(&self.out)).filter(|p| !p.as_os_str().is_empty());
                     if let Some(folder) = crate::pick::browse(ui, crate::pick::Key::ShareFolder, "Browse…", "The folder the pack is written into", || crate::pick::Want::Folder, start) {
-                        self.out = folder.display().to_string();
+                        self.out = crate::shell::said_path(&folder);
                     }
                 });
                 ui.end_row();
@@ -1104,7 +1104,7 @@ impl ShareWindow {
                 ui.colored_label(ui.visuals().warn_fg_color, p);
             }
             if let Some(file) = &self.done {
-                ui.colored_label(crate::prefs::ok_color(ui), format!("Written: {}", file.display()));
+                ui.colored_label(crate::prefs::ok_color(ui), format!("Written: {}", crate::shell::said_path(file)));
                 ui.weak("Give the file to someone (they drop it on their editor), or upload the folder and give them its address as a source.");
             }
             ui.horizontal(|ui| {

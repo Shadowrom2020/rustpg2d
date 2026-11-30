@@ -16,6 +16,7 @@ pub mod fromfile;
 pub mod history;
 pub mod langs;
 pub mod library;
+pub mod libfilter;
 pub mod looks;
 pub mod build;
 pub mod chardoc;

@@ -57,6 +57,17 @@ impl Game {
         }
     }
 
+    /// Where the shown timers end at the top of the screen (0 without any, or with the HUD
+    /// hidden): toasts go below them.
+    pub(super) fn timers_bottom(&self) -> f32 {
+        let n = self.world.timers.values().filter(|t| t.shown).count();
+        if n == 0 || self.on_title() || self.ui_hidden {
+            0.0
+        } else {
+            12.0 + n as f32 * 44.0
+        }
+    }
+
     /// For `status()`: `name:seconds` (`+shown`).
     pub(super) fn timers_status(&self) -> Vec<String> {
         self.world.timers.iter().map(|(n, t)| format!("{n}:{:.1}{}", t.left, if t.shown { "+shown" } else { "" })).collect()

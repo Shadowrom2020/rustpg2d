@@ -3,6 +3,167 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Editor
+- **The asset library, easier to find and to take from:**
+  - **Found at once:** *Assets › Asset library* (**Ctrl+L**), *From the library…* at the top of the
+    Project browser (it is no longer among the game's pages there), *Add from the library…* on every
+    kind's page (the Library tab opens on that kind) and *Ready-made assets* on the Overview.
+  - **Filters by what a kind is about:** a spell's level, school, class, concentration and ritual;
+    an item's kind (weapon, armour, magic, food, tool, money…), rarity and where it is worn; a
+    character's challenge rating, type, size and whether it is hostile; what a prop does; a
+    sound's sort (music, ambience, fanfare, effect); a 3D model's piece; a recipe's station. Each
+    offers the values the library's assets have, with how many have each; picked together they
+    must all fit. The line under them says how many are shown.
+  - **Many at once:** *Tick all shown* (what the project doesn't have yet, also further down than
+    the list draws) and *Untick all*; *Add N to the project* brings them with what they need as
+    one step of the history, leaving what the project has already as it is. All the level 3
+    spells: *Spells › Level: 3 › Tick all shown › Add*.
+  - **Scripts and agents take the same filters:** the script's `library kind spell; library
+    filter level 3; library tick all; library add`, and the agent tools `library_list {kind,
+    filters}` (which also lists the kind's filters with their values) and `library_add {kind,
+    filters}` (everything they pick).
+- **Icons from models, many at once:** the command `assets.render_icons SHEET ITEM…` renders
+  items' icons from their 3D models onto a sheet of their own (16 a row, at most 1024; items with
+  the same model share a picture); the item workshop's *Render its icon* turns the model as the
+  item lies (long things up-right, flat ones face on, the rest standing).
+
+### Game
+- **Items on the ground are 3D:** an item lying in the world (dropped, a defeated foe's loot,
+  placed on a map) is drawn from its 3D model like the props around it: sorted with characters
+  and props, lit by day and night, with its shadow, a quarter larger than in the hand and at
+  least 10 pixels long so a ring or a coin can be seen and pointed at. How it lies follows from
+  how it is held: long things (a sword, a staff, a key) lie along the ground on their widest
+  side, flat ones (a shield, a book, a coin, a folded tunic) on their face, the rest stands (a
+  potion, an apple, a lantern, a pair of boots); placed on a map it turns with its *Facing*. The
+  editor's map view and the Place tool's ghost show the same. An item without a model keeps its
+  bobbing icon.
+- **A model for every item:** the starter library's items have a 3D model from the figure kit,
+  built by family: potions,
+  vials and bottles in their liquids' colours, poisons, scrolls, letters and books, food, coins,
+  gems, rings and amulets, keys, wands, rods and staffs, bags and packs, rope and chain, lights,
+  the adventuring gear (bedroll, crowbar, tent, ladder, grappling hook…), clothes and armour laid
+  down folded, helmets, boots and gloves, ammunition, instruments, tool kits, herbs, ore and
+  ingots, the SRD's weapons and the magic oddments; furniture items are their furniture's model,
+  smaller; the mounts, vehicles and ships (bought, not carried) are small models of themselves. A
+  magic version of a thing shares its model. The example's items have them too. Only what is in a
+  hand or on the back is drawn on a character: a ring or a potion is not held.
+- **An icon for every item:** no two different things share an inventory icon any more (the SRD's
+  gear shared a handful: a bedroll, a waterskin and a crowbar were one picture, every ring
+  another). The icons are rendered from the items' models, turned as they lie (a sword points
+  up-right, a coin pile shows its face, a potion stands), onto new sheets by family; a +1 dagger
+  shares the dagger's picture, and icons drawn by hand that only one thing had stay. The
+  inventory, shops, the action bar and the Library tab show them.
+- **Wares on the counters:** the sellers lay out what they sell. Tilda's counter has a lantern, a
+  pack and torches, tools and seed packets, tunics and caps, scrolls and potions, a basket of
+  apples; the bakery's has loaves, a basket of rolls, pies and a sack of flour; the apothecary's
+  potions and vials, herbs, mushrooms and a mortar; the village's fish stall a few trout and the
+  bread stall a loaf and a pie beside what their models show. The starter library has them as
+  thirteen *Wares* props (scenery, built by the figure kit from the items' models; for a tavern
+  too: mugs of ale, a tankard, a jug and a bottle; bread and cheese on a board, a bowl of stew and
+  a trout): place one on a counter's tile and its things lie on the counter's top, drawn in front
+  of the keeper and behind whoever stands at the counter; they can't be picked up, the mouse
+  doesn't frame them and they don't stand in the way of walking or of talking across the counter.
+- **What lies on a counter follows it:** scenery whose 3D model is raised off the ground (wares,
+  things on a table) stands on the counter or the 3D prop under it. When the hero walks behind a
+  counter and it is cut down to a stub, the wares lie on the stub instead of floating where its
+  top was; when a stall turns see-through over the hero behind it, its wares fade with it. Nothing
+  needs setting: it follows from where they are. Autoplay's `status` has `on_top=`.
+
+### Fixes
+- **The game stops with its last Play tab:** closing the Play tab (in the main window or in a
+  window of its own) ends the play-test, its music and sounds with it; a Play tab only hidden
+  behind another tab, or moved to another window, plays on.
+- **Only props that do something are marked:** the yellow frame under the pointer shows only on
+  what a click or E does something with (characters, items, and props with a use: a chest, a door,
+  a bed, a sign, something to gather, a noticed trap, a counter someone keeps, a prop given a name
+  or made *Interactive when placed*). Scenery and furniture without a use get no frame, a
+  right-click on them walks there as on open ground, and E passes them by: the frame and E ask
+  the same rule. Autoplay: `hover X Y` and the status field `marked=`.
+- **The mouse reaches across a counter as E does:** the pointer on a counter's tile with someone
+  with something to say behind it (the tavern's Greta, Tilda in her shop: counters placed as
+  scenery, not as props) frames the keeper, and a right-click there walks to the tile in front
+  and talks to them across it. Before, only the tile was framed and a right-click walked beside
+  the counter and talked to no one. E across a counter and the mouse ask one rule; someone
+  across a counter with nothing to say is no longer turned to by E.
+- **Seen behind a market stall:** the hero standing just behind the village's bread stall (under
+  its awning, behind its counter) was hidden by it, most often in a fight; the stall now turns
+  see-through as other things in front of the hero do. Whether a 3D prop covers someone is
+  measured on its rendered picture and the ground its model stands over, not guessed from its
+  hitbox, for every prop and decoration.
+- **A fight's rounds on the clock:** in a turn-based fight the world's clock stands still, however
+  long a turn is thought about, and every round moves it on by six seconds (the SRD's round; the
+  round the fight ends in counts whole); afterwards it runs as before. The hour and the light,
+  regrowing props, crops, hunger and diseases follow it. Characters outside the fight (schedules,
+  patrols), timers and spawners get the same six seconds a round instead of the real time spent
+  thinking. Durations counted in rounds stay rounds. Autoplay's `status` has `clock=` to the
+  second.
+- **Paths with `~`:** the editor writes your home folder as `~` wherever it shows a path: the home
+  screen's *Worked on lately* and *Kept in*, the Library tab, the Overview, the Publishing page's
+  folder, a pack's *Share…* folder, the status line and the toasts; a field takes `~` when typed.
+  (Windows keeps full paths.)
+- **Opaque screenshots:** the game's scripted `shot` writes opaque pictures (a dimmed window, a
+  shop or crafting, came out partly see-through); photo mode's pictures were already.
+- **Toasts don't cover each other:** "Achievement unlocked", the shown timers and the other
+  messages ("Game loaded", "Level 5!") share one stack at the top middle instead of being drawn at
+  the same place. Autoplay's `status` has `toasts=`.
+- **The example's interiors:** the starter library's *Counter* has a picture painted for its block
+  (a light wooden top, a panelled front on a plinth) instead of a wall's picture whose top band
+  and lower half were nearly black, so the counters of the tavern, the bakery and the apothecary
+  no longer fade to black. Tilda's shop has a counter of these instead of a row of small tables
+  (talking and trading across it work as before), and the tavern's hearth stands flush against
+  the back wall, beside the window (which shows), with its light and its cooking where it is. The
+  starter library's *Kitchen Hearth* is a 3D model instead of a painted picture, which was drawn
+  for another angle and stood askew in the isometric view: its fire opening faces the room, its
+  light lies at the fire, and its *out* state is the same hearth with cold ash (a model of its
+  own). The *Fireplace* is a 3D model the same way (lit and out), and stands flush against its wall
+  in the stone house, the farmhouse and Mira's home (and in the library's *Tavern room* structure)
+  instead of a tile in front of it. *Stairs up* is a wooden flight with a handrail that rises a
+  storey instead of a flat picture on the floor: in the tavern it climbs along the east wall to the
+  north wall beside the hearth, and stepping onto its foot still takes the hero upstairs (the
+  tavern's chest moved a few steps south to make room); *Stairs down* is a stairwell in the floor
+  with a railing, walked into as before.
+- **The elder reads a real book:** at his morning spot in the square the elder of the example
+  holds an open 3D book in both hands in front of his chest, his head bowed over it, in every
+  facing; walking and talking he carries the closed book in his right hand. The starter library's
+  *Book* has a 3D model from the figure kit (a closed leather book with gilt bands, hanging from
+  the hand by its top edge), and the new **Open book** (not sold anywhere) is the one to read: a
+  *Reading* activity with it as its tool shows it in the hands, drawn with the figure, instead of
+  the flat book that floated in front of the chest (a reader without such a tool keeps the flat
+  one). The figure kit's people have a new `read` clip for it. On the ground and in its icon the open
+  book lies on its covers, pages up: an item held tilted is judged flat by its own shape.
+
+### Under the hood
+- The editor and the game are built on current versions of the libraries they use (the
+  graphics' maths, music decoding, the map and pack files): pictures, music, maps and saves stay
+  as they were.
+
+### Maintenance
+- **Library updates:** glam 0.30 to 0.34 (the platform layer's cameras and the screen's
+  projection use glam's new `camera` module, which replaced the removed `Mat4` constructors; a
+  test pins the matrices they make to glam 0.30's), pollster 0.4 to 1.0, lewton 0.9 to 0.10
+  (music decodes to the same samples), postcard 1.2, lz4_flex 0.14.2, zip 9.9, anyhow and the
+  rest of `Cargo.lock` within their versions. Maps, definitions and saves of earlier versions
+  load as before.
+- Dependabot: the crates the platform layer is built on (glam, fontdue, quad-rand, image, kira)
+  come in a pull request of their own when a version breaks them, wasm-bindgen's crates together;
+  the routine updates stay in one.
+- **CI, faster and leaner:** a pull request's required check *Build, lint, test* takes about 7
+  minutes instead of about 10, and *Runtime smoke* is done 2 minutes after it instead of taking 11
+  to 13 minutes of its own: a pull request costs about 9 runner minutes instead of about 22.
+  - The tests run on the repository's dev profile (the dependencies optimized, from the cache)
+    without debug info: about a minute instead of six (the editor's tests, the drawing tests).
+  - *Runtime smoke* runs on the binaries the test job built (uploaded as an artifact) and
+    compiles nothing; it compiled the editor twice, as the examples' dev-dependencies changed the
+    features of a second build.
+  - A merge into `master` fills `master`'s cache when it has none for its `Cargo.lock` (nothing
+    else is done for it, as before): new branches, Dependabot's updates and release branches start
+    warm instead of compiling every dependency (16 to 21 minutes a job).
+  - A pull request that changes only documents no check reads (`ROADMAP.md`, `AGENTS.md`,
+    `CLAUDE.md`, the root `README.md`, `Documentation/architecture.md`, the issue and pull request
+    templates) reports the checks as passed without running them (`scripts/ci/needed.sh`).
+
 ## 0.36.0-alpha.1 — 2026-11-30
 
 ### Editor

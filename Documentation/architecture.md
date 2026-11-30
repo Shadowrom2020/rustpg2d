@@ -136,7 +136,13 @@ for props that turn: a 3D model, `PropDef.model`;
 drawn by `Assets::draw_prop`, which game and editor share, a model standing on its hitbox's middle; placed
 props turn by their `facing`, and `PropDef::hitbox_facing` / `DecorLook::rect_at` turn their hitboxes;
 props with `PropDef.block` are drawn as boxes in window pixels by `iso::draw_block`, ordered by their
-whole footprint and cut to `iso::STUB` when `iso::hides` says they stand in front of the hero). A
+whole footprint and cut to `iso::STUB` when they hide the hero: `Game::block_cuts` decides once a
+frame for every block, and the block, what stands on it and the status's `walls=` read that one
+answer. A block is cut when `iso::hides` finds its drawn box (`iso::block_outline`, the prism over
+its footprint) overlapping the hero's figure with `iso::KEEP_*` room around it (in a fight also the
+figure whose turn it is), measured on the screen with no fixed radius; one cut last frame gets
+`iso::HOLD` more room (no flicker along a wall); `iso::with_runs` then lowers the next piece of the
+same straight run in front of the figure (`iso::RUN`), so the cut ends in a step, not in teeth). A
 prop that isn't solid whose 3D model is in the air (`Models::in_the_air`: wares lying on a counter's
 top) *stands on* the block or the grounded 3D prop whose footprint holds the middle of its hitbox
 (`Game::supports`, worked out per frame from where things are, no field, so no format changed): it
@@ -644,7 +650,7 @@ that the model over its ground can cover (`Assets::prop_ground`, `iso::prism_cov
 from the diamond it stands on up to the picture's top, sampled over the body): someone behind a
 stall's awning, which reaches past the stall's hitbox, fades the stall, and a building's picture
 box doesn't fade over someone beside it. Props drawn as pictures keep their rectangle. Walls and counters drawn as blocks are
-cut down to a stub in front of the hero instead (`iso::hides`); there is no see-through option
+cut down to a stub where they hide the hero instead (`iso::hides`, `Game::block_cuts`); there is no see-through option
 for them. Entities
 are picked on the screen (`entity_screen_rect`: the click rect standing at the feet). Keys and the
 stick move along the screen (`iso::screen_dir_to_world`: up = the map's north-west); click to walk

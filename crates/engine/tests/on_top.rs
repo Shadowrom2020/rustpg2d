@@ -56,10 +56,14 @@ fn wares_follow_the_counter_and_the_stall_they_lie_on() {
     let root = tmp.join("proj");
 
     // (Map, tile, what `on_top=` must hold: the bakery's counter is row 5, x 2 to 7, its wares on 2,
-    // 6 and 7; behind it at 1,3 every tile of it is cut down, in front at 5,8 none. The bread stall's
-    // wares lie on it at 39,27; behind it at 39,24 it fades, in front at 39,29 it doesn't.)
-    let cases: [(&str, (i32, i32), &[&str]); 4] = [
-        ("bakery", (1, 3), &["wares_bread@2,5>counter:stub", "wares_pies@6,5>counter:stub", "wares_bread@7,5>counter:stub"]),
+    // 6 and 7; only the part of it in front of the hero is cut down (`iso::hides`): behind its west
+    // end at 1,3 the pieces at 2 and 3, the bread at 2 on the stub, the pies and the bread at 6 and 7
+    // on the counter's top; behind its middle at 4,4 the east part with them; in front at 5,8 none.
+    // The bread stall's wares lie on it at 39,27; behind it at 39,24 it fades, in front at 39,29 it
+    // doesn't.)
+    let cases: [(&str, (i32, i32), &[&str]); 5] = [
+        ("bakery", (1, 3), &["wares_bread@2,5>counter:stub"]),
+        ("bakery", (4, 4), &["wares_pies@6,5>counter:stub", "wares_bread@7,5>counter:stub"]),
         ("bakery", (5, 8), &[]),
         ("village", (39, 24), &["wares_bread_stall@39,27>stall_bread:0.35"]),
         ("village", (39, 29), &[]),

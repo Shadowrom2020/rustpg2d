@@ -62,6 +62,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - Autoplay: `hoverpx X Y` and `rclickpx X Y` point at a screen pixel (what is drawn upright there).
 - **A stack of nothing in a save** (a hand-edited save, or one a script left) no longer stops the
   game when the hero puts it on: it is logged and nothing happens.
+- **The cut-away lowers only the walls that really hide the hero:** a wall or counter drawn as a
+  block goes down to its stub when its drawn box covers the hero's figure or the room kept around
+  it (about a tile: the hero's tile and the one they walk to next), no longer every block south and
+  east of the hero within six tiles: behind one stretch of wall the rest of the room stands. The
+  cut takes the next piece of the same straight wall with it, so it ends in a clean step, and a
+  piece once down comes back up only when the hero is clearly out from behind it (no flicker while
+  walking along a wall). In a fight the one whose turn it is stays in view the same way. Wares on a
+  counter still follow the part of it they lie on.
 
 ### Maintenance
 - **"The game never panics on bad data", checked:** every `unwrap` / `expect` / `panic!` of the

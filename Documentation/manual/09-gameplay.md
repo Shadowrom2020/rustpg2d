@@ -12,9 +12,13 @@ keys follow the screen (up = up the screen, the map's north-west), clicks pick w
 the cursor, and the map's border fades into its background colour.
 
 Walls and counters stand as solid blocks (props *Drawn as a block*: the starter library's
-building and dungeon walls, windows and pillars, 48 pixels high, and its counter, 20). Blocks
-between the viewer and the hero (south and east of them, within a few tiles) are cut down to a low
-stub, so the hero stays visible inside a room or behind a counter. Houses are 3D buildings made
+building and dungeon walls, windows and pillars, 48 pixels high, and its counter, 20). A block
+that hides the hero, as the screen shows it (its box covers the hero's figure or the room of about
+a tile kept around them: their tile and the one they walk to next), is cut down to a low stub, so
+the hero stays visible inside a room or behind a counter; the rest of the wall keeps standing.
+The cut takes the next piece of the same straight wall with it, so it ends in a clean step, and a
+piece once down comes back up only when the hero is clearly out from behind it, so walking along
+a wall doesn't flicker. In a fight the one whose turn it is is kept in view the same way. Houses are 3D buildings made
 from their measurements (props with a [*Building*](05-database.md#props)): walls, a roof, doors,
 windows and chimneys turned with the view like everything else. Rooms have thin walls along their
 back (north and west) sides and are open to the front, as in the classic isometric games.

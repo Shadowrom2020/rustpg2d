@@ -4722,6 +4722,28 @@ on *Learning* goes on. Fixes and polish only: nothing here changes a format.
   **Verify.** A UI test of the path's text; a shot of the shop window with no transparent pixel;
   a save loaded with a level-up waiting, in a screenshot.
 
+- [ ] CI, faster and leaner — `feature/ci-faster`
+
+  **Goal.** A pull request's checks take clearly less time, and nothing that is checked today
+  stops being checked.
+
+  **Design.**
+  - **Measure first:** the time of every job and step over the last runs (*Build, lint, test*,
+    *Runtime smoke*, the platform and package jobs of a release pull request): where the minutes
+    go.
+  - **To look at:** what the cache keeps and whether it is hit; the workspace compiled more than
+    once in a job (clippy, the tests, the game's clippy for wasm32 and windows-gnu); the smoke job
+    building binaries the test job built already; the apt installs; slow tests (the one that
+    installs the whole starter library took a minute and a half); whether a change of documents
+    alone needs the whole run; jobs that can run side by side.
+  - **Rules that stay:** the required checks stay required; a release's packages are built from
+    the merged commit's tree.
+
+  **Engine.** None (`.github/workflows/`, `scripts/ci/`, perhaps tests that set up less).
+
+  **Verify.** Times before and after on the same commit; one release-shaped run through every
+  platform job; a red test still turns the check red.
+
 - [ ] The library, easier to find and to take from — `feature/library-take-many`
 
   **Goal.** A creator finds the library at once and takes many things in one go: "all spells of

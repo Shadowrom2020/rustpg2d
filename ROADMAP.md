@@ -1050,8 +1050,9 @@ rest as placeholders:
 - [ ] The interface in the new look — `feature/new-ui`
 
   **Decided (the user, 2026-12-01).** The interface is redone in this release too (it was set
-  aside with the placeholders for a moment). Item, spell and status icons stay the placeholders
-  they are unless the user adds them (their cost is the large part: see *Budget*).
+  aside with the placeholders for a moment), with a painted window skin. The current item, spell
+  and status icons are reused in it and named as placeholders with the rest (*Placeholders said
+  plainly*).
 
   **Goal.** Windows and text that belong to the smooth world.
 
@@ -1071,10 +1072,10 @@ rest as placeholders:
     the menus gone through with the new fonts' metrics in all nine languages.
   - The editor is not part of it (it keeps its own look).
 
-  **Budget.** The fonts and the engine work cost no credits. The skin's painted parts are
-  pictures (6 credits each at the study's price): about 100 to 200 credits with second tries.
-  Painted icons would add 600 to 3,600 (704 items, spells, conditions) and are not part of this
-  item unless the user says so. The user's word is needed for the skin's credits.
+  **Budget (the user, 2026-12-01).** Up to 200 Meshy credits for the skin's painted parts
+  (pictures at 6 credits each, with second tries); the fonts and the engine work cost none.
+  Painted icons (600 to 3,600 for 704 items, spells and conditions) are not part of this item:
+  the pixel icons stay, drawn at a size that suits the painted windows.
 
   **Engine.** `runtime/text.rs` and `fonts.rs` (the built-in fonts and roles), `runtime/skin.rs`
   and the skin's definition (nine-slice parts), the windows' layouts, a setting.
@@ -1088,7 +1089,8 @@ rest as placeholders:
 
   **Design.** The README, the manual (the chapters on characters, items, the library and
   publishing) and the starter library's own description say which parts are placeholders
-  (characters, creatures and people, held and worn items, props, icons, effects), that they are
+  (characters, creatures and people, held and worn items, props, item, spell and status icons,
+  effects), that they are
   replaced in a later release, and how a creator replaces them in a project today (model
   import, *Generate art*, their own packs and what their licences must allow). The Library tab
   marks placeholder assets with a word. The README's and the manual's pictures are retaken in

@@ -26,12 +26,15 @@ impl Game {
     /// Called while drawing, after the world and before the HUD: writes the requested thumbnail.
     pub(super) fn capture_thumbnail(&mut self) {
         let Some(slot) = self.thumb_request.take() else { return };
+        let mut watch = crate::perf::Watch::start();
         let shot = get_screen_data();
+        watch.step("save", "screen_read", &format!("slot={slot} size={}x{}", shot.width, shot.height));
         let img = thumbnail(shot.width as u32, shot.height as u32, &shot.bytes);
         let path = self.project.saves_dir().join(format!("{slot}.png"));
         if let Err(e) = img.encode().and_then(|png| crate::sys::write(&path, &png).map_err(Into::into)) {
             eprintln!("[game] thumbnail {}: {e}", path.display());
         }
+        watch.step("save", "thumbnail", &format!("slot={slot}"));
     }
 
     /// Runs what waited for the thumbnail (once it is written).

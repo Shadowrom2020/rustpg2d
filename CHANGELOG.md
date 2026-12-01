@@ -5,6 +5,7 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
+<<<<<<< HEAD
 ### Editor
 - **Slow scripts are named:** a play-test (the Play tab, *Own window*, a game started with `--dev`)
   times every call of a script function. The first time one call takes more than 4 ms, *Script
@@ -120,6 +121,28 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   between windows no longer depend on how fast a test runs.
 - **Documented:** what to do when egui moves to a wgpu whose shader checks the engine's shaders
   don't pass (`Documentation/architecture.md` §1).
+=======
+### Testing
+- **What loading takes and where a frame goes:** with `RUSTPG2D_PERF=1` (the web game:
+  `?perf=1&autoplay=…`) the game says each step of starting (project read, sheets, materials,
+  3D models with the ten slowest by name, buildings, item models, fonts, sounds, scripts, the map,
+  entering it), the first frame, the moment every pose in view is drawn, the memory it holds and
+  the pose atlas' pages; on each map change its reading, entering and first second; each save's
+  steps; each fight round's time; and once a second the milliseconds a frame each part of the game
+  takes (occupancy, schedules, patrols, path searches, depth sorting, new poses, drawing by kind).
+  The editor says when its project is open, its first map tab drawn and its Play tab's game made.
+  One fact a line, starting with `[perf]` (the manual's *Testing* chapter lists them).
+
+### Maintenance
+- `scripts/perf/measure.sh PROJECT OUT.md` measures a project the same way each time (loading,
+  standing, walking, a fight's round, a map change with its autosave; three runs, the medians; a
+  build and a renderer of choice: the GPU, the integrated GPU, lavapipe in a container), and
+  `scripts/perf/stress.py WORK` makes a big game through the editor's agent server to measure (a
+  200 x 200 map, a thousand characters on schedules and patrols, two thousand props, five hundred
+  items, a fight of thirty). The numbers and where the time goes are in
+  `Documentation/architecture.md` (§8, *Measured baselines*); the smoke run fails when loading the
+  example takes clearly longer than kept there.
+>>>>>>> feature/perf-baseline
 
 ## 0.36.1-alpha.1 — 2026-11-30
 

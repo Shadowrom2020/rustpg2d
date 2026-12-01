@@ -100,9 +100,65 @@ searches and the nodes they expanded), all since the previous `status`, so `wait
 measures ten seconds. `RUSTPG2D_VSYNC=0` lets frames come as fast as they can, and
 `RUSTPG2D_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
 a scripted run draws the same frames every time (for comparing pictures). With
-`RUSTPG2D_PERF=1` the game also logs the same as a `[perf] … entities=N` line every second, and
-the script functions that took the most time as `[perf] scripts calls=N ms=T top:
-NAME:calls/total/worst ms …` (chapter 8, *Slow calls*).
+`RUSTPG2D_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
+path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: new poses of 3D models drawn in that second)
+every second; it doesn't change what `status` measures. It also logs the script
+functions that took the most time as `[perf] scripts calls=N ms=T top: NAME:calls/total/worst ms …`
+(chapter 8, *Slow calls*).
+
+## Measuring loading and frames
+
+`RUSTPG2D_PERF=1` (in the web game: `index.html?perf=1&autoplay=…`, the lines in the browser's
+console) makes the game say what loading took and where a frame's time goes, as lines starting
+with `[perf]`, one fact a line in `key=value` words (on the terminal's error output). Nothing is
+measured or printed without it.
+
+| Line | What it says |
+|---|---|
+| `load step=NAME ms=N …` | a step of starting the game: `project_read`, `window_icon`, `plugins`, `sheets`, `materials`, `models` (every 3D model), `buildings`, `item_models`, `assets` (the five before together), `fonts`, `sounds`, `scripts`, `map_read`, `setup`, `enter_map`, and `game_made` (all of making the game, `at_ms=` since the program started); the web game adds `web_pack` and `web_sounds` |
+| `load model id=ID ms=N` | the ten 3D models that took longest to load |
+| `load window_ready ms=N`, `load loop_start ms=N` | since the program started: the window is there, the game starts running |
+| `load first_frame ms=N took_ms=N renders=N` | the first frame: when it was done, how long it took, how many poses of 3D models it drew |
+| `load frame=K work_ms=N present_ms=N` | the first five frames: the game's own work and the wait for the screen |
+| `load poses_settled ms=N frames=N renders=N` | when the first second began in which at most three new poses had to be drawn: everything in view is drawn (`never` when that doesn't happen within 20 seconds) |
+| `mem at=WHEN rss_mb=N peak_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made and once the poses settled |
+| `atlas pages=N of=N solo=N page_px=N poses=N evictions=N` | the pictures of drawn poses: pages of 1024 x 1024 in use, how many are allowed, big poses with a page of their own |
+| `map step=read …`, `map step=enter ms=N map=NAME entities=N` | a map change: reading the map and entering it |
+| `map first_second map=NAME frames=N worst_ms=N renders=N` | the first second on a map: its frames, the slowest of them, the poses drawn |
+| `save step=STEP ms=N slot=NAME` (`serialise`, `write`, `screen_read`, `thumbnail`) | saving (an autosave too): the save game written, then its picture |
+| `fight round=N fighters=N ms=N` | a fight's round is over: how long it took |
+| `systems frames=N NAME=MS/CALLS …` | once a second beside the frame line: how many milliseconds a frame each part of the game took, the largest first, and how often it ran in that second (a part inside another counts in both: `pose_render` inside `draw_standing`, `astar` inside `entities`) |
+
+The parts: `occupancy` (who stands where), `entities` (characters moving; inside it `schedule`,
+`patrol`, `chase`, `wander` and `astar`, the path searches), `clock` (the hour's events: who
+waits for them), `events`, `quests`, `player`,
+`combat`, `fight` (turns), `spawners`, `barks`, `fx`, `gather`, `sound`; drawing: `draw_ground`,
+`draw_collect` (what is near the view), `draw_flat`, `draw_shadows`, `draw_sort` (the depth
+order), `draw_cover` (what fades in front of the hero), `draw_standing` (characters, props,
+items; `pose_render` = new poses of 3D models), `draw_overlays`, `draw_lights`, `draw_weather`,
+`draw_hud`.
+
+The editor says `editor window_ready`, `editor step=project_open` (with the same `load step=`
+lines for the project's pictures and models), `editor first_map_tab` (the first map drawn in a
+tab) and, for the Play tab, `play step=project_read`, `play step=game_made` and its first frames
+(`play step=frame0` …).
+
+Two scripts of the repository take the same numbers every time:
+
+- `scripts/perf/measure.sh PROJECT OUT.md` plays PROJECT (a copy) three times in each of five
+  ways (loading and standing on the start map, walking, a fight's round, a map change there and
+  back with its autosave) with `RUSTPG2D_PERF=1 RUSTPG2D_VSYNC=0 RUSTPG2D_MUTE=1` and writes the medians into
+  OUT.md (the least of the runs and each run's value beside them, the slowest models, the parts of a frame), the logs into
+  `OUT.md.d/`. `BIN=target/release` takes the release build; `RENDERER=igpu` the integrated
+  graphics and `RENDERER=lavapipe` the software renderer, both in a container
+  (`scripts/perf/measure.Dockerfile`; the integrated graphics present to a headless Weston,
+  `scripts/perf/in-weston.sh`, since the desktop shows only what the card driving it draws).
+- `scripts/perf/stress.py WORK` makes a big game through the editor's agent server: a 200 x 200
+  map with about a thousand characters on daily schedules, patrols or wandering, two thousand
+  props (lights, trees and veins to gather, soil plots), five hundred items on the ground, two
+  spawners, every asset of the starter library, a second map to change to and an arena where a
+  fight of thirty starts (`--seed` makes the same game again). `measure.sh WORK/game OUT.md` then
+  measures it.
 
 ## Tips for play-tests
 

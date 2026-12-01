@@ -100,16 +100,15 @@ pub fn call_soon(ctx: &egui::Context, line: String) {
 
 impl PlayView {
     pub fn open(project_dir: &Path, start: StartOptions) -> Result<PlayView> {
-        let t0 = std::time::Instant::now();
+        let mut watch = rustpg2d_engine::perf::Watch::start();
         let project = Project::load(project_dir).with_context(|| format!("loading {}", project_dir.display()))?;
-        let t1 = std::time::Instant::now();
+        watch.step("play", "project_read", "");
         let mut screen = gfx::Screen::new(1280, 720, 1.0);
         let mut input = Input::new();
         // The game is made with its screen current: it sizes things by it.
         let game = gfx::with_screen(&mut screen, &mut input, || Game::new(project, start))?;
-        if std::env::var_os("RUSTPG2D_PERF").is_some() {
-            eprintln!("[perf] play-test: project read {:.0} ms, game made {:.0} ms", (t1 - t0).as_secs_f64() * 1000.0, t1.elapsed().as_secs_f64() * 1000.0);
-        }
+        watch.step("play", "game_made", "");
+        rustpg2d_engine::perf::memory("play_game_made");
         Ok(PlayView { game, screen, input, texture: None, renderer: None, bar: Bar::default(), raise: None, raised: None, state: StatePanel::default(), tapped: Vec::new(), held: Vec::new(), frames: 0, console_input: String::new(), call: None, inspected: None })
     }
 
@@ -427,8 +426,8 @@ impl PlayView {
             }
             (inspecting && over).then(|| game.thing_under_pointer()).flatten()
         });
-        if self.frames < 6 && std::env::var_os("RUSTPG2D_PERF").is_some() {
-            eprintln!("[perf] play-test frame {}: {:.0} ms", self.frames, took.elapsed().as_secs_f64() * 1000.0);
+        if self.frames < 6 {
+            rustpg2d_engine::perf::step("play", &format!("frame{}", self.frames), took.elapsed().as_secs_f64() * 1000.0, "");
         }
         self.frames += 1;
         self.input.end_frame();

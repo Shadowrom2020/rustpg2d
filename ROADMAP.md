@@ -172,7 +172,28 @@ worth it is struck with the reason. No item changes a file format.
   130 KB, most of it one paragraph of the editor's script words.
 - **Tools that trip:** see *Weak spots* below (three agents hit two of them on one day).
 
-- [ ] Measured first: a profile of loading and of a frame — `feature/perf-baseline`
+- [x] Measured first: a profile of loading and of a frame — `feature/perf-baseline`
+
+  **Done.** `RUSTPG2D_PERF=1` (`engine/src/perf.rs`; the web game `?perf=1&autoplay=…`) says each
+  loading step, the ten slowest models, the first frame, when the poses settle, memory and the
+  atlas, map changes, saves, fight rounds and once a second the frame's time by system;
+  `scripts/perf/measure.sh` and `stress.py` take the numbers, kept with the ranked list in
+  `Documentation/architecture.md` (§8, *Measured baselines*); the smoke run fails when loading the
+  example takes more than 6 x 4.1 s. The example's game is made in 1.8 to 2.6 s (3D models 62 %,
+  most of it reducing each texture to 32 colours; sounds 0.4 s, also when muted); the stress
+  project (3,508 entities) runs at 8 to 9 ms a frame in a release build, 6.5 ms of it updating:
+  patrols' collision scanning every entity (3.5 ms) and the clock's every-entity search (1.9 ms);
+  the pose atlas is full on both maps and never settles. Not measured: the test Mac (not
+  available), a browser with a GPU (the web game ran in headless Brave on SwiftShader only).
+
+  **Decided while building.** The integrated GPU stands in for weak graphics beside lavapipe: it
+  can't present on this desktop (the compositor won't take its buffers), so it draws for a
+  headless Weston in a container (`scripts/perf/in-weston.sh`). The machine is shared with other
+  builds, so `measure.sh` also gives the best of the runs. The loading check is a line of
+  `scripts/ci/smoke.sh`, not a test: a factor of 6 over this machine's lavapipe debug number,
+  since CI's machines are slower and vary by two. The stress project is made in blocks stamped as
+  structures because `place_entity` gets slower with every entity on the map (a finding for
+  *Easier*'s agent work).
 
   **Goal.** Numbers every later item is judged by, taken the same way each time, also on weak
   hardware.

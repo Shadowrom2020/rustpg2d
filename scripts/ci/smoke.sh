@@ -2,7 +2,8 @@
 # Runtime smoke test: the game and the editor really run on a scratch copy of the example project
 # (CI's "Runtime smoke" job; runs the same way on a developer machine). It checks `status` fields
 # of scripted runs: title screen, a map with the player, the clock, loading a save game of 0.35,
-# quick-saving, a map change with its autosave, a turn-based fight, the agent server of the editor
+# quick-saving, a map change with its autosave, a turn-based fight, how long loading the example
+# takes (RUSTPG2D_PERF), the agent server of the editor
 # without a window driven by its smoke client (crates/studio/examples/mcp_smoke.rs), a small game
 # built from an empty project through that server and played (crates/studio/examples/mcp_build.rs),
 # and the editor in a window opening a map.
@@ -62,6 +63,21 @@ fi
 
 line=$(game "wait 2; status; quit" --no-title --map house --spawn start)
 expect "a map with the player" "$line" "map=house" "hp=Some(" "fps="
+
+# Loading the example (RUSTPG2D_PERF's `load step=game_made`: everything the game reads and makes
+# before its first frame) stays within LOAD_LIMIT_MS. The limit is LOAD_FACTOR times what a debug
+# build took on lavapipe on the machine the baseline was taken on (Documentation/architecture.md,
+# §8 *Measured baselines*): CI's machines are slower and vary, so only a clear slowdown fails.
+LOAD_KEPT_MS=${LOAD_KEPT_MS:-4100}
+LOAD_FACTOR=${LOAD_FACTOR:-6}
+LOAD_LIMIT_MS=${LOAD_LIMIT_MS:-$((LOAD_KEPT_MS * LOAD_FACTOR))}
+load=$(RUSTPG2D_PERF=1 RUSTPG2D_AUTOPLAY="wait 0.1; quit" timeout 120 "${X[@]}" "$BIN/rustpg2d-game" "$WORK/proj" --no-title 2>&1 | tee -a "$WORK/game.log" | grep '^\[perf\] load step=game_made' | sed -E 's/.* ms=([0-9]+).*/\1/')
+if [ -n "$load" ] && [ "$load" -le "$LOAD_LIMIT_MS" ]; then
+  echo "PASS loading the example: ${load} ms (limit ${LOAD_LIMIT_MS} ms)"
+else
+  echo "FAIL loading the example: ${load:-no load report} ms, more than ${LOAD_LIMIT_MS} ms (${LOAD_FACTOR} x the kept ${LOAD_KEPT_MS} ms)"
+  failed=$((failed + 1))
+fi
 
 # A new game starts on day 0 at 08:00; twenty hours later it is 04:00 of day 1.
 line=$(game "wait 1; settime +20; wait 1; status; quit" --no-title --map house --spawn start)

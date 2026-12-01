@@ -200,9 +200,11 @@ impl Assets {
         let ts = crate::project::TILE_SIZE as f32;
         let mut errors = Vec::new();
         let mut sheets = HashMap::new();
+        let mut watch = crate::perf::Watch::start();
         for def in &project.db.sheets {
             sheets.insert(def.id.clone(), sheet_tex(project, def, &mut errors));
         }
+        watch.step("load", "sheets", &format!("n={}", project.db.sheets.len()));
         let mut materials = HashMap::new();
         let mut material_colors = HashMap::new();
         let mut material_frames = HashMap::new();
@@ -216,6 +218,7 @@ impl Assets {
             material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
             materials.insert(def.id.clone(), image);
         }
+        watch.step("load", "materials", &format!("n={}", materials.len()));
         for e in &errors {
             eprintln!("[assets] {e}");
         }

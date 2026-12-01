@@ -453,6 +453,16 @@ worth it is struck with the reason. No item changes a file format.
     behaviour ones mended or kept there with the reason (the fifteen id fields renames don't
     follow, a turned bed's use spot, someone lying untinted, an undone library add leaving its
     pictures, full paths in the log and the Problems list, library assets without translations).
+    *Done (`bugfix/weak-spots-gaps`):* renames follow all fifteen fields (`Renamer::follow`: not
+    collected as dependencies; `NOT_FOLLOWED` empty); a turned prop's use spot and its user's
+    facing turn with it (`PropDef::use_spot_facing`, `tests/furniture.rs`); someone lying keeps
+    their tint (the same test: 1.7 % of the pixels round the bed differed invisible, 12 % now); an
+    undone library add takes the files it copied away (`history::Extra::Copied`); the Problems list
+    writes `~`; the Library tab turns a prop's model. Kept with the reason in §8: the carry
+    animation (art), sounds and buildings not shared with the Play tab (no numbers asking for it),
+    pictures in the Inspector's pickers (UI of its own), library assets' translations (a redesign:
+    bundles carrying `lang/`, the starter translated first), an item's model standing still in the
+    Library tab, the terminal's full paths (on purpose).
   - **Tools that trip (seen 2026-11-30):** the `starter_history` example reads every local
     branch (`git log --branches`) and writes other branches' unmerged work into the history:
     it takes the current branch and the tags only. Opening `assets/starter_library` as a
@@ -491,6 +501,18 @@ worth it is struck with the reason. No item changes a file format.
   - **Memory:** every model, and the pictures of every sheet, stay loaded for the game's life;
     the atlas has a size limit (`model_atlas_mb`), the rest has none: measured on the stress
     project, with *Loading*'s on-demand as the cure and a way to let go of a left map's assets.
+    *Done (`bugfix/weak-spots-gaps`; debug, NVIDIA; `Documentation/architecture.md` §8 *Memory*):*
+    the memory only grew, to everything the definitions name once *Loading* had read all models
+    beside the frame (example 1,045 to 1,059 MB, stress project 1,264 to 1,283). A model's texture
+    is held once (it was twice), and above 192 MB of loaded models entering a map lets go of those
+    neither it nor the map before shows (`Models::let_go`, `malloc_trim` after it) and stops the
+    loading beside the frame: example 675 to 736 MB after the first map change, stress project 907
+    to 937; a map whose models were let go is entered in 5 to 170 ms (debug, at the black point).
+    `[perf] let_go`, `held`, `mem … swap_mb` lines; test
+    `models_only_a_left_map_needed_are_let_go_and_come_back` (no GPU), a scripted tour of the
+    example with `RUSTPG2D_MODELS_MB=0` (pictures on return looked at). Not done: the sheets'
+    pictures (131 MB on the example, 260 on the stress project: which a map needs isn't known from
+    its entities), a release build's map entry, the web game.
   - **Big files:** `Game`'s 150 fields and the 4,900 lines of `runtime/mod.rs`; `shell.rs`'s
     6,900: no rewrite, but the parts that every change touches and that conflict in merges (the
     `Shell` / `Viewer` field lists, `run_script`'s one `match`, `Game::status`) get a shape in

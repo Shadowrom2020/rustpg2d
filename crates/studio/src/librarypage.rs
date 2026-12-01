@@ -902,6 +902,30 @@ mod ui_tests {
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
 
+    /// What the detail's large picture turns: figures, models, races, and props with a 3D model
+    /// (a building's made one too); a picture prop, an item, a sound stand still. (The turning
+    /// itself needs the models loaded: looked at in the window.)
+    #[test]
+    fn a_props_model_turns_in_the_detail_as_figures_do() {
+        use rustpg2d_engine::defs::{CharacterDef, Database, ItemDef, ModelDef, PropDef};
+        let mut db = Database::default();
+        db.props.push(PropDef { model: "chest_3d".into(), ..PropDef::fresh("chest") });
+        db.props.push(PropDef::fresh("sign"));
+        db.props.push(PropDef { building: Some(Default::default()), ..PropDef::fresh("hut") });
+        db.items.push(ItemDef::fresh("sword"));
+        db.models.push(ModelDef::new("body", "models/body.glb"));
+        let mut hero = CharacterDef::fresh("hero");
+        hero.appearance.model = "body".into();
+        db.characters.push(hero);
+        db.reindex();
+        let model = |k, id| turning_look(&db, k, id).map(|a| a.model);
+        assert_eq!(model(RefKind::Prop, "chest").as_deref(), Some("chest_3d"));
+        assert_eq!(model(RefKind::Prop, "hut"), Some(rustpg2d_engine::building::model_id("hut")));
+        assert_eq!(model(RefKind::Character, "hero").as_deref(), Some("body"));
+        assert_eq!(model(RefKind::Model, "body").as_deref(), Some("body"));
+        assert_eq!((model(RefKind::Prop, "sign"), model(RefKind::Item, "sword"), model(RefKind::Sound, "x")), (None, None, None));
+    }
+
     struct State {
         ws: Workspace,
         page: LibraryPage,

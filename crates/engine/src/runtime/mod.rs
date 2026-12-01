@@ -1154,6 +1154,9 @@ impl Game {
         crate::perf::step("load", "game_made", watch.total(), &format!("at_ms={:.1}", crate::perf::since_start_ms()));
         crate::perf::memory("game_made");
         if crate::perf::on() {
+            crate::perf::say(&format!("held at=game_made {}", game.assets.held()));
+        }
+        if crate::perf::on() {
             game.perf.borrow_mut().load.made_at = crate::perf::since_start_ms();
         }
         Ok(game)
@@ -1440,9 +1443,12 @@ impl Game {
         }
         self.assets.models.need(&needs.into_list());
         self.enter_map_now(map, arrival);
+        self.let_go_of_left_maps();
         if crate::perf::on() {
             let name = self.loaded.map.name.clone();
             crate::perf::step("map", "enter", watch.total(), &format!("map={name} entities={}", self.loaded.entities.len()));
+            crate::perf::memory(&format!("map:{name}"));
+            crate::perf::say(&format!("held at=map:{name} {}", self.assets.held()));
             self.perf.borrow_mut().load.entered = Some((name, crate::perf::since_start_ms(), 0, 0.0, 0));
         }
     }

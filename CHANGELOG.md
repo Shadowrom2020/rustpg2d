@@ -141,6 +141,16 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   before. A candle stand stands before Tilda's counter now: where customers stand no light reached.
 
 ### Engine
+- **A game lets go of the 3D models of maps left behind:** every model and item model stayed
+  loaded for the game's life (and loading reads all of them beside the frame), so a game's memory
+  grew with its definitions. Once the loaded models hold more than 192 MB, entering a map lets go
+  of those neither it nor the map before shows, and from then on a map's models are read when it is
+  entered (at the black point of its fade; the map before keeps its own). A model's texture is no
+  longer held twice. The example toured through its 19 maps: 1,045 to 1,059 MB resident before,
+  675 to 736 MB after the first map change; the stress project 1,264 to 1,283 MB before, 907 to
+  937 after. With `RUSTPG2D_PERF=1` the game says what it let go (`[perf] let_go …`), what its
+  pictures and models hold (`[perf] held …`) and its memory on entering each map, with what the
+  system swapped out (`swap_mb=`); `RUSTPG2D_MODELS_MB=N` sets the budget for a run.
 - **A night colour per map:** a map lit *Outdoor* has a *Night colour* (`MapLighting.night_color`,
   in its *Light and weather* settings as a colour well, and the agents' `set_map_settings`): what
   its unlit places turn to at midnight with the darkness at 100 %. Not set, it is the moonlit blue

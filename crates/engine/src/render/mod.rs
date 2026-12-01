@@ -211,6 +211,16 @@ pub const ITEM_HIT: f32 = 0.75;
 pub const ITEM_LIFT: f32 = 0.375;
 
 impl Assets {
+    /// What the loaded pictures and models hold, for `RUSTPG2D_PERF`'s memory lines: `sheets=N
+    /// sheets_mb=N materials_mb=N` and [`model::Models::held`] (estimates: a sheet's picture is
+    /// kept as an image and as a texture).
+    pub fn held(&self) -> String {
+        let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
+        let sheets: usize = self.sheets.values().map(|s| s.image.bytes.len() * 2).sum();
+        let materials: usize = self.materials.values().map(|i| i.bytes.len()).sum();
+        format!("sheets={} sheets_mb={:.0} materials_mb={:.0} {}", self.sheets.len(), mb(sheets), mb(materials), self.models.held())
+    }
+
     /// No images (tests).
     pub fn empty(tile_size: f32) -> Assets {
         Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default() }

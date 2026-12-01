@@ -105,13 +105,32 @@ pub fn now_secs() -> f64 {
     }
 }
 
-/// The process's resident memory in MB and its peak (Linux: `/proc/self/status`); None elsewhere.
-pub fn resident_mb() -> Option<(f64, f64)> {
+/// Hands memory the allocator keeps after things were let go back to the system: glibc keeps
+/// what was freed in its arenas (the loading threads' too), and the game's memory wouldn't fall
+/// though it holds less. Nothing elsewhere (other systems' allocators give back by themselves, or
+/// can't be asked).
+pub fn give_back_memory() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        extern "C" {
+            fn malloc_trim(pad: usize) -> i32;
+        }
+        // SAFETY: glibc's malloc_trim takes no pointers and only returns free pages.
+        unsafe {
+            malloc_trim(0);
+        }
+    }
+}
+
+/// The process's resident memory in MB, its peak and what of it the system swapped out (Linux:
+/// `/proc/self/status`; a machine short of memory swaps, compressed, what wasn't used lately, and
+/// the resident size falls though nothing was let go); None elsewhere.
+pub fn resident_mb() -> Option<(f64, f64, f64)> {
     #[cfg(target_os = "linux")]
     {
         let s = std::fs::read_to_string("/proc/self/status").ok()?;
         let kb = |key: &str| s.lines().find(|l| l.starts_with(key)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse::<f64>().ok());
-        Some((kb("VmRSS:")? / 1024.0, kb("VmHWM:").unwrap_or(0.0) / 1024.0))
+        Some((kb("VmRSS:")? / 1024.0, kb("VmHWM:").unwrap_or(0.0) / 1024.0, kb("VmSwap:").unwrap_or(0.0) / 1024.0))
     }
     #[cfg(not(target_os = "linux"))]
     {

@@ -7,7 +7,8 @@
 //!   materials, models, item models, buildings, fonts, sounds, scripts, the map, entering it),
 //!   `[perf] load model id=ID ms=N` the ten slowest models, `[perf] load first_frame ms=N` and
 //!   `[perf] load poses_settled ms=N` (since the program started);
-//! - `[perf] mem at=WHEN rss_mb=N peak_mb=N` (Linux; `n/a` elsewhere) and `[perf] atlas …`;
+//! - `[perf] mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` (Linux; `n/a` elsewhere), `[perf] held at=WHEN
+//!   …` (what the loaded pictures and models hold) and `[perf] atlas …`;
 //! - `[perf] systems frames=N name=MS/CALLS …`: once a second beside the frame line, the
 //!   milliseconds a frame each timed system took (nested ones count in their parents too) and
 //!   how often it ran in that second;
@@ -125,14 +126,15 @@ pub fn first(key: &'static str) -> bool {
     })
 }
 
-/// `[perf] mem at=AT rss_mb=N peak_mb=N` (`n/a` where the system doesn't tell).
+/// `[perf] mem at=AT rss_mb=N peak_mb=N swap_mb=N` (`n/a` where the system doesn't tell;
+/// `swap_mb`: what of the game's memory the system swapped out, held all the same).
 pub fn memory(at: &str) {
     if !on() {
         return;
     }
     match crate::sys::resident_mb() {
-        Some((rss, peak)) => say(&format!("mem at={at} rss_mb={rss:.0} peak_mb={peak:.0}")),
-        None => say(&format!("mem at={at} rss_mb=n/a peak_mb=n/a")),
+        Some((rss, peak, swap)) => say(&format!("mem at={at} rss_mb={rss:.0} peak_mb={peak:.0} swap_mb={swap:.0}")),
+        None => say(&format!("mem at={at} rss_mb=n/a peak_mb=n/a swap_mb=n/a")),
     }
 }
 

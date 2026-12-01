@@ -127,10 +127,11 @@ The order weighs how many creators each step unlocks against its size:
 5. **Reach:** editor comfort, then the editor rewritten on a new foundation (*The Studio*, the
    user's request of 2026-11-26), then what its testing by hand turned up (*Finishing touches*),
    then the project looked over for what can be easier, faster and less fragile (*Solid ground*,
-   0.36.2, the user's request of 2026-11-30), then a world to explore (corpses that are looted,
-   maps and the bestiary on parchment, a world map with travel by mount and ship, round ground:
-   0.37.0, the user's request of 2026-12-01), then finer shapes (round buildings, finer figures, and
-   controllers leaving: 0.38.0), then a way in for new creators, then the platforms
+   0.36.2, the user's request of 2026-11-30), then a new look (maps and the bestiary on
+   parchment, and the pixel look replaced by a painted, realistic one: 0.37.0, the user's
+   decision of 2026-12-01), then a world to explore (corpses that are looted, a world map with
+   travel by mount and ship, round ground: 0.38.0), then finer shapes (round buildings, and
+   controllers leaving: 0.39.0), then a way in for new creators, then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
 6. **1.0.0:** the formats freeze.
@@ -141,7 +142,7 @@ Studio*: the new editor and platform layer; `v0.36.1-alpha.1`, *Finishing touche
 the Studio by hand turned up; `v0.36.2-alpha.1`, *Solid ground*: loading, scaling, memory, the
 weak spots, dark rooms and lit windows). Their record is [CHANGELOG.md](CHANGELOG.md); how the result works and why, with
 what is still open (*Known gaps*), is [Documentation/architecture.md](Documentation/architecture.md).
-Next: *A world to explore* (0.37.0).
+Next: *A new look* (0.37.0).
 
 Each version has a theme, and items may move between versions.
 
@@ -832,56 +833,20 @@ worth it is struck with the reason. No item changes a file format.
   when, with the creator off, the player character has no Class or no Stat block (tests
   `hero_from_definition.rs`, `a_plain_hero_without_the_creator_is_said`, the chardoc test).
 
-## 0.37.0 — A world to explore
+## 0.37.0 — A new look
 
-More reasons to walk around, and a world larger than its maps (the user's request of 2026-12-01,
-put before *Learning*, so the tutorials teach it too).
+The pixel look goes (the user's decision of 2026-12-01): games made with R(ust)PG2D look like the
+classic isometric role-playing games of around 2000, with a painted, realistic world and small
+realistic figures, smooth at any zoom, instead of pixel art. Everything changes with it: the
+world (ground, buildings, props, nature, interiors, effects, light), the characters and the
+interface (fonts, windows, icons). It comes before the rest of what was planned as 0.37.0 (*A
+world to explore*, now 0.38.0), so corpses, the world map and round ground are built in the new
+look from the start; the parchment maps, already being built, open the release. The look is the
+genre's, the art is R(ust)PG2D's own: nothing is copied from an existing game.
 
-The defaults in the items below are agreed (the user, 2026-12-01): a corpse decays after 90
-minutes of game time or when its map is left, its left-behind loot a day later, quest items never;
-the minimap's key N; the world map as places and routes with the creator's encounter tables and
-events; the bestiary fitted by what a creature draws. Added the same day, after 0.36.2's
-release: the map screen, the minimap and the bestiary drawn as on parchment (instead of the
-isometric map picture planned first; the minimap too); mounts and vehicles for travel on the
-world map only, owned or as paid passage, ships for rivers and the sea; round ground (lakes,
-clearings) here, round buildings and finer figures in 0.38.0.
-
-- [ ] Corpses that are looted — `feature/lootable-corpses`
-
-  **Goal.** A defeated creature stays where it fell and holds its loot; nothing is scattered on
-  the ground at once.
-
-  **Design.**
-  - **The corpse:** a defeated character with loot (its loot table rolled once, the items it
-    carried and wore that drop) stays on its map lying down and works as a container: the pointer
-    frames it, E or a right-click opens the loot window (*Take all*, item by item), as a chest
-    does. An empty corpse isn't framed.
-  - **Decay:** a corpse disappears when the player leaves the map, or after a while in game time
-    (default 90 minutes; a project setting, 1 to 2 hours is the intent). What is still in it then
-    lies on the ground where it lay, as today's drops do.
-  - **Loot on the ground goes too:** such left-behind loot disappears a full game day later
-    (project setting), except quest items, which stay until taken. Items the player dropped or a
-    creator placed on a map are not touched.
-  - **Fights and companions:** a knocked-out creature is no corpse; a downed companion neither.
-    Summons and creatures marked as leaving nothing (`CharacterDef` loot empty, nothing carried)
-    leave no corpse to open, only the body for the decay time.
-  - **Saves:** corpses, what they hold and the time they have left are saved with the map's state
-    (`WorldState`, serde defaults: an old save has none). Returning to a map after the decay time
-    finds the loot on the ground, after a day more nothing but quest items.
-  - **Scripts and events:** a trigger *When looted* on a character's definition or a placed one,
-    and `corpses()` / `loot_left(uid)` for scripts, if content needs them (decide with the user
-    when the item starts).
-
-  **Engine.** Corpses as lootable containers in the runtime (`runtime/combat.rs` `drop_loot`,
-  `npc_items.rs`, the container window), decay by the world's clock, the ground loot's lifetime,
-  two project settings, `status` fields `corpses=` and `ground_loot=`.
-
-  **Example.** The forest's giant rats and the mine's creatures leave corpses; one quest item
-  dropped by a creature shows the exception.
-
-  **Verify.** Autoplay: a fight won, the corpse opened and half emptied, `settime +2` (the rest
-  on the ground), `settime +24` (gone, the quest item still there); leaving the map and coming
-  back; a save in between loaded. Pictures of a corpse framed and of its window.
+Agreed (the user, 2026-12-01): the whole look, interface included; where the characters come from
+is decided after the look study, from pictures; the study may spend up to 600 Meshy credits
+(balance 2,568 before it).
 
 - [ ] Maps and the bestiary drawn on parchment — `feature/parchment-maps`
 
@@ -929,6 +894,179 @@ clearings) here, round buildings and finer figures in 0.38.0.
   a house, and of bestiary pages, before and after; the player's mark on the right spot at four
   corners of a map; autoplay `press n` twice with `status`; fog and markers still right; a
   project without the skin parts looks as before.
+
+- [ ] The look study — `feature/look-study`
+
+  **Goal.** Pictures the user picks the new look from, before anything is rebuilt: one corner of
+  the village, a house's interior, a fight in the forest and the main windows, in the realistic
+  look.
+
+  **Design.**
+  - **What the pixel look is made of today** (read first, list in the study's notes): figures and
+    props are 3D models drawn into small poses with nearest filtering and textures reduced to 32
+    colours (`model::quantize`, `render/model.rs`), the voxel figure kit at one voxel per drawn
+    pixel, ground materials and wall pictures painted at 32 pixels a tile, item icons of 32
+    pixels, effects as small sprite sheets, the pixel font (ProggyClean) and a pixel window skin.
+    Tiles are 32 pixels by rule: the study says what the world's resolution becomes (the same
+    world size drawn with more pixels per tile, and what that means for maps, hitboxes and
+    scripts that count pixels).
+  - **The world:** the same scene drawn smooth: models at the screen's resolution with their full
+    textures (the Meshy models the library was made from, uncompacted, where they still exist;
+    new ones where not), filtered and lit (a key light, soft shadows on the ground, ambient
+    shade), ground materials as painted textures of a higher resolution with soft transitions,
+    water, the day and night light and the lit windows over it. Two or three variants of
+    rendering (how painted against how plain 3D it looks: an outline or none, a painterly
+    filter or none, how strong the shadows), since "realistic" has a range.
+  - **The characters, to be decided from the study:** the hero, a villager, a guard and two
+    monsters (a giant rat, a larger creature) as (a) Meshy-generated realistic models with rigs
+    and animations and (b) the best freely licensed models that can be found (CC0 / CC BY, their
+    licences named), side by side in the scene at the game's size, with walk, attack and idle;
+    what worn equipment, races and colour features (hair, skin) would take in each; the cost per
+    figure and for the whole cast (about 80 people and 190 creatures today).
+  - **The interface:** the HUD, a dialog, the inventory and the character sheet with smooth open
+    fonts, a painted window skin and painted item icons, as mock-ups over the scene.
+  - **Costs said:** frame time and memory of the smooth world on the stress project's scale
+    (estimates from a prototype of the renderer on a scratch branch, not merged), download and
+    library size, Meshy credits for the whole library by part.
+  - **Budget:** up to 600 Meshy credits; the spend is reported per batch and stops at the limit.
+
+  **Engine.** None merged: a prototype of the smooth rendering on a scratch branch for the
+  pictures only.
+
+  **Verify.** The comparison sheets (today / each variant) for the four scenes and the windows,
+  the characters' sheet, the notes with the numbers; then the user's choices written into the
+  items below, which are planned in detail from them.
+
+- [ ] The smooth renderer — `feature/smooth-render` (planned in detail after the study)
+
+  **Goal.** The engine draws the world as the study's chosen variant: no pixel grid.
+
+  **Design (to be confirmed by the study).** Models drawn at the screen's resolution or into
+  poses large enough for any zoom, with linear filtering and their textures in full colour (no
+  reduction to 32 colours; `compact` keeps sizes sane); lighting and soft ground shadows in the
+  model shader; the ground shader blending painted materials softly; the world's resolution per
+  tile as decided; the light map, weather and effects at that resolution; the camera's zoom
+  smooth. The pose atlas and its memory limit, loading on demand and the let-go of 0.36.2 are
+  measured again and kept within their budgets. Compatibility is not kept (*Compatibility until
+  1.0.0*): maps and definitions are converted once by a script in the repository, older
+  projects are not opened.
+
+  **Engine.** `render/model.rs`, `render/ground.rs`, `render/lighting.rs`, `model.rs`, `gfx`'s
+  filtering, `project::TILE_SIZE` and what counts in pixels.
+
+  **Verify.** The study's scenes drawn by the engine match the chosen variant; the perf baseline
+  retaken on the example and the stress project; every kept picture retaken after looking.
+
+- [ ] The world's art redone — `feature/new-art-world` (planned in detail after the study)
+
+  **Goal.** Every ground material, building, prop, piece of nature, interior and effect of the
+  starter library and the example in the new look.
+
+  **Design.** By part, each with its pictures for the user and its credits said first: ground and
+  water; buildings (the buildings from measurements get painted wall, roof and opening pictures
+  at the new resolution; lit windows and doors as now); props and furniture; nature; interiors'
+  walls and floors; effects (spell and hit effects as smooth sheets or particles); item icons
+  and held items. Models come from where the study decided; what the library can't have in the
+  new look yet is listed and left out, not kept in pixels.
+
+  **Verify.** Per part: contact sheets (`model_sheet`), the village, forest, mine and interiors
+  before and after, by day and at night.
+
+- [ ] Characters and creatures in the new look — `feature/new-art-figures` (planned in detail after the study)
+
+  **Goal.** The cast and the monsters as realistic figures, with what the rules need: races,
+  worn equipment that shows, colour features, every animation the game plays.
+
+  **Design.** From the study's decision (generated, open packs, or a mix): the people's base
+  bodies by race and build with equipment as parts or as variants, the creatures by family,
+  animations retargeted onto shared rigs where possible; the figure kit's voxel pieces and its
+  build scripts retire (see *What leaves*). The character creator's preview, the thumbnails and
+  the bestiary's sketches follow.
+
+  **Verify.** Contact sheets of every figure in every facing and animation; the creator, a
+  fight, the bestiary and the village's crowd in pictures; frame time with the stress project's
+  thousand characters.
+
+- [ ] The interface in the new look — `feature/new-ui` (planned in detail after the study)
+
+  **Goal.** Windows, text and icons that belong to the painted world.
+
+  **Design.** Open-licensed smooth fonts as the built-in fonts (HUD, dialog, lettering; the nine
+  languages' letters covered, so the Latin-1 limit of the pixel font goes), a painted window skin
+  as the starter's default (`runtime/skin.rs`: panels, buttons, tabs, bars, the cursor), painted
+  item, spell and status icons at a larger size, the title screen and menus; the parchment of
+  maps and journal is its paper. The editor is not part of it (it keeps egui's look).
+
+  **Verify.** Every window of the game in pictures at 1280 x 720 and 1920 x 1080; texts of all
+  nine languages fit; the UI scale setting.
+
+- [ ] What leaves with the pixel look — `feature/pixel-look-leaves`
+
+  **Goal.** No pixel-look code, tools or art left behind.
+
+  **Design.** Listed for the user's OK before anything is removed (their rule of 2026-11-24):
+  the reduction of textures to 32 colours and what depends on exact colours (colour features by
+  shade: replaced by masks or tints), the voxel figure kit and its scripts (`scripts/art/kit`),
+  the editor's pixel editor and the pixel side of *Generate art*, the pixel font and skin, the
+  old sprite sheets of items and effects, nearest filtering as the default, the manual's
+  chapters and pictures that teach pixel art. Every screenshot of the README and the manual is
+  retaken.
+
+  **Verify.** The list with what replaces each; after removal the gate, and a search for the
+  removed names.
+
+## 0.38.0 — A world to explore
+
+More reasons to walk around, and a world larger than its maps (the user's request of 2026-12-01;
+planned as 0.37.0 first and moved behind *A new look* the same day, so it is built in that look).
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+The defaults in the items below are agreed (the user, 2026-12-01): a corpse decays after 90
+minutes of game time or when its map is left, its left-behind loot a day later, quest items never;
+the minimap's key N; the world map as places and routes with the creator's encounter tables and
+events; the bestiary fitted by what a creature draws. Added the same day, after 0.36.2's
+release: the map screen, the minimap and the bestiary drawn as on parchment (instead of the
+isometric map picture planned first; the minimap too); mounts and vehicles for travel on the
+world map only, owned or as paid passage, ships for rivers and the sea; round ground (lakes,
+clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 0.37.0).
+
+- [ ] Corpses that are looted — `feature/lootable-corpses`
+
+  **Goal.** A defeated creature stays where it fell and holds its loot; nothing is scattered on
+  the ground at once.
+
+  **Design.**
+  - **The corpse:** a defeated character with loot (its loot table rolled once, the items it
+    carried and wore that drop) stays on its map lying down and works as a container: the pointer
+    frames it, E or a right-click opens the loot window (*Take all*, item by item), as a chest
+    does. An empty corpse isn't framed.
+  - **Decay:** a corpse disappears when the player leaves the map, or after a while in game time
+    (default 90 minutes; a project setting, 1 to 2 hours is the intent). What is still in it then
+    lies on the ground where it lay, as today's drops do.
+  - **Loot on the ground goes too:** such left-behind loot disappears a full game day later
+    (project setting), except quest items, which stay until taken. Items the player dropped or a
+    creator placed on a map are not touched.
+  - **Fights and companions:** a knocked-out creature is no corpse; a downed companion neither.
+    Summons and creatures marked as leaving nothing (`CharacterDef` loot empty, nothing carried)
+    leave no corpse to open, only the body for the decay time.
+  - **Saves:** corpses, what they hold and the time they have left are saved with the map's state
+    (`WorldState`, serde defaults: an old save has none). Returning to a map after the decay time
+    finds the loot on the ground, after a day more nothing but quest items.
+  - **Scripts and events:** a trigger *When looted* on a character's definition or a placed one,
+    and `corpses()` / `loot_left(uid)` for scripts, if content needs them (decide with the user
+    when the item starts).
+
+  **Engine.** Corpses as lootable containers in the runtime (`runtime/combat.rs` `drop_loot`,
+  `npc_items.rs`, the container window), decay by the world's clock, the ground loot's lifetime,
+  two project settings, `status` fields `corpses=` and `ground_loot=`.
+
+  **Example.** The forest's giant rats and the mine's creatures leave corpses; one quest item
+  dropped by a creature shows the exception.
+
+  **Verify.** Autoplay: a fight won, the corpse opened and half emptied, `settime +2` (the rest
+  on the ground), `settime +24` (gone, the quest item still there); leaving the map and coming
+  back; a save in between loaded. Pictures of a corpse framed and of its window.
 
 - [ ] A world map and travel — `feature/world-map`
 
@@ -1050,11 +1188,11 @@ clearings) here, round buildings and finer figures in 0.38.0.
   and in the game; a test that a circle painted by command fills the cells of its disc; older
   maps draw as before (the kept pictures).
 
-## 0.38.0 — Finer shapes
+## 0.39.0 — Finer shapes
 
-Round buildings and finer figures (the user's request of 2026-12-01, behind *A world to explore*;
-both start with pictures for the user, since both change how every game made with the engine
-looks), and the engine becomes mouse and keyboard only.
+Round buildings, and the engine becomes mouse and keyboard only (the user's requests of
+2026-12-01). *Finer figures and better shading*, planned here on the voxel kit, was replaced the
+same day by *A new look* (0.37.0), where the figures are made anew.
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -1088,38 +1226,11 @@ looks), and the engine becomes mouse and keyboard only.
   the hero in front of and behind the wall; collision walked around the tower by autoplay; the
   kept pictures of box buildings unchanged.
 
-- [ ] Finer figures and better shading — `feature/finer-figures`
-
-  **Goal.** Characters with more detail that shows at the game's size: faces, hands and gear that
-  read, and shading that gives them form.
-
-  **Decided (the user, 2026-12-01).** Finer figures and better shading; not larger figures and
-  not another style: the voxel figure kit stays (its script-built pieces, races, worn gear).
-
-  **Design.**
-  - **A look study first:** the hero, a villager and a monster (a giant rat or a wolf) in two or
-    three variants side by side in the village and in a fight, for the user to pick: the kit at a
-    finer grain (more voxels per figure at the same height on screen), the kit as it is with
-    better shading (a key light and rim, ambient shade in folds and under arms, an outline, the
-    32-colour texture's ramps used for form), and both together.
-  - **Then the kit:** the picked look applied by the kit's scripts (`scripts/art/kit`): pieces,
-    races, the cast, gear and creatures rebuilt, colour features and worn equipment kept; the
-    thumbnails, the creator's preview and the bestiary follow.
-  - **Costs watched:** a finer figure has more vertices and bigger poses in the atlas: frame time
-    and memory measured on the stress project against 0.36.2's numbers.
-  - No Meshy credits unless the user says so.
-
-  **Engine.** The model shader's lighting (`render/model.rs`) if the shading asks for it; the kit
-  is scripts and content. Older projects' models keep working.
-
-  **Verify.** The study's pictures; after the rebuild the contact sheets of every kit figure
-  (`model_sheet`), the kept pictures retaken after looking, the stress project's numbers.
-
 - [ ] Mouse and keyboard only: controllers leave — `feature/no-controllers`
 
   **Decided (the user, 2026-12-01).** As a CRPG engine R(ust)PG2D is played with mouse and
   keyboard only from now on. Every piece of code written for controllers is removed completely;
-  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.40.0).
+  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.41.0).
 
   **Goal.** No controller code, settings, texts or documentation left; nothing that pretends a
   gamepad works.
@@ -1146,7 +1257,7 @@ looks), and the engine becomes mouse and keyboard only.
     ignored and not written again).
   - **Said plainly:** the manual's publishing chapter and the README say mouse and keyboard only.
     Consoles are not supported, and the Steam Deck counts as one (the user, 2026-12-01): a game
-    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.40.0)
+    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.41.0)
     sets nothing up for it.
 
   **Engine.** A removal across `runtime/input.rs`, `settings.rs`, `glyphs.rs`, `menu.rs`,
@@ -1160,7 +1271,7 @@ looks), and the engine becomes mouse and keyboard only.
   menus, a fight, the creator, a minigame); Options › Controls has no empty section; a 0.36
   settings file with pad entries loads.
 
-## 0.39.0 — Learning
+## 0.40.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
@@ -1222,7 +1333,7 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.40.0 — Shipping
+## 0.41.0 — Shipping
 
 Steam, signed downloads and a web game that starts sooner (called *Everywhere* until 2026-12-01:
 touch controls, phones in the browser and Android were dropped then, the user's decision: the
@@ -1390,7 +1501,7 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   is gone since 0.36: maps are painted ground now), the database mapped onto SRD
   definitions where it fits, events onto triggers; the RTP's files skipped (licensed for RPG
   Maker only). The full design block is in git history (ROADMAP.md, 0.32.0).
-- **Airships and flying mounts** over the world map (0.37.0's *A world map and travel* has mounts,
+- **Airships and flying mounts** over the world map (0.38.0's *A world map and travel* has mounts,
   boats and ships); a world-map mode with a smaller character walking it at a different scale.
 - **An assistant inside the editor** (left out of 0.36): a chat panel that works on the project
   through the agent tools. Needs a decision on whose account and key it uses; the agent server

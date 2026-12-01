@@ -868,7 +868,9 @@ side by side, every other model and item model queued beside the frame (`Models:
 takes what arrived). Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
 goes through `Models::get`, which loads one not arrived yet there and then (`OnceCell` slots per
 id), so every answer is the one a model loaded at once gives, whatever the threads did; entering
-a map (`enter_map`) loads its needs side by side first (`Models::need`). The sounds are decoded on
+a map (`enter_map`) loads its needs side by side first (`Models::need`); once the loaded models
+hold more than `LET_GO_ABOVE_MB`, entering a map lets go of those neither it nor the map before
+shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*). The sounds are decoded on
 a scoped thread beside the pictures and models (`Audio::load`, itself side by side). The web game
 decodes its sounds before it starts (the browser's decoder is asynchronous) and loads the first
 map's models one after the other. `Pack` reads a data.pack's file by seek with its own file
@@ -1103,10 +1105,12 @@ The shape is derived, not written, because a hand-written table per kind would r
 types and go stale with every engine change, while `schemars` reads the same serde attributes the
 files are written with; without the feature the engine is as before. Where `schemars` writes no
 default (a field read as `true` when left out), `LEFT_OUT_DEFAULTS` gives it, so a form shows what
-the game reads. Fifteen fields name a definition but aren't followed by the engine's renames (a
-quest in *Quest* actions and conditions, an achievement, spells in *Learn spell* and class
-features, a subrace's race, a route's sound, the camp item, a schedule's map…: `NOT_FOLLOWED`):
-they get pickers, but renaming those ids leaves them behind. Fields that *make* a name (a prop's
+the game reads. Every field that names a definition follows its renames (`NOT_FOLLOWED`, for a
+field that couldn't yet, is empty since 0.36.2): the fifteen that didn't (a quest in *Quest*
+actions and conditions, an achievement, spells in *Learn spell* and class features, a buff's
+skill, a subrace's race, a route's sound, the camp item, a schedule's map…) are renamed through
+`Renamer::follow`, which renames without listing them as what a library asset needs (what it
+carries is as it was). Fields that *make* a name (a prop's
 *First state*, `ItemDef.tool`, `ModelPart.style`) are typed with the names in use offered; fields
 that *use* one the project has (a state of that prop, a tool kind, a style: `CHOSEN_NAMES`) are
 choices. A hand-made editor is plugged into the form by type (`form::body`) or by field
@@ -1717,7 +1721,7 @@ take 0.5 to 1.1 s. The web game (release, headless Brave on SwiftShader, a machi
 55): the example made in 13 to 17 s (the pack fetched in 1.1 to 1.9 s, its sounds decoded in
 1.3 s, models 3.4 s), drawn at 2 to 6 frames a second: a smoke number only, a software GL in a
 headless browser. Memory (resident, Linux): 830 to 850 MB after loading the example, 1.0 GB the
-stress project; the pose atlas is full (8 of 8 pages of 1024 x 1024 at the default
+stress project (0.36.2: see *Memory* below); the pose atlas is full (8 of 8 pages of 1024 x 1024 at the default
 `model_atlas_mb`) on both within 20 s. The editor (example, release and debug alike): its window
 in 0.22 s, the project opened in 1.7 to 2.0 s (models 1.4 to 1.65 s; 620 to 660 MB), a map tab drawn
 in 29 to 45 ms (710 to 750 MB), the Play tab's game made in 0.23 to 0.33 s (models shared: 1 ms;
@@ -1744,6 +1748,41 @@ project's 1,000 walkers spend at most 0.036 ms a frame in it (the second their s
 0.002 ms otherwise. Still in one frame on the stress project, and not threaded: *Check the
 project*'s other checks (30 ms), the first *Go to anything* search building its index (25 to
 27 ms), *Find usages* (12 to 13 ms), the Library tab's first frame (55 to 70 ms: its pictures).
+
+**Memory** (0.36.2's *Weak spots*, taken 2026-12-01; debug build, NVIDIA, this machine shared with
+other builds: `[perf] mem` says `swap_mb` beside `rss_mb`, since a machine short of memory swaps
+the game's cold pages and its resident size falls while it holds them all the same). The example
+toured through its 19 maps by the console's `teleport` (3 s each, the forest first) and back; the
+stress project a minute on its start map (every model loaded beside the frame meanwhile), then the
+outskirts, the arena, the start map, the outskirts. `held` is the estimate of `Assets::held`:
+
+| | before | after |
+|---|---|---|
+| example: resident when the game is made (MB) | 824 | 806 |
+| example: resident once every model is loaded beside the frame (MB) | 1045 to 1059, to the end | peak 1025, then 675 to 736 after the first map change |
+| example: models and item models held (MB) | 301 (409 + 224 loaded; 267 with the texture held once) | 30 to 97 (48 to 169 + 17 to 42) |
+| example: entering a map whose models are loaded / were let go (ms) | 0.7 to 1.2 / - | 0.3 to 1 / 5 to 170 (its needs read at the black point) |
+| example, `RUSTPG2D_MODELS_MB=0` (every change lets go): resident, peak (MB) | - | 736, 783; two maps' models 22 to 67 MB, each let go in 1 to 8 ms |
+| stress project: resident when made / once everything is loaded (MB) | 934 / 1264 to 1283 | 906 / peak 1227, then 907 to 937 |
+| stress project: models held (MB) | 332 (559 + 667; 296 with the texture held once) | 98 (153 + 345: what the start map shows) |
+
+Why: every model and item model stayed loaded for the game's life, and *Loading* reads all of them
+beside the frame, so a game's memory was bounded only by its definitions: the example's 409 models
+and 224 item models held about 300 MB besides the pictures, the whole library's 330 MB. Two cures,
+the smallest that do it: a model's texture was held twice (the mesh's and the core's copy: 11 % of
+the models' memory), and `Models::let_go` (`runtime/needs.rs` `let_go_of_left_maps`, after a map
+is entered) lets go of every model and item model neither the map entered nor the one before shows,
+once the loaded ones hold more than `LET_GO_ABOVE_MB` (192 MB; `RUSTPG2D_MODELS_MB` for a run), and
+stops the loading beside the frame: from then on a map's models are read side by side when it is
+entered (`Models::need`), anything else when asked for. The map before keeps its models (a step
+back through a door costs nothing), and below the budget nothing goes, so a game of a few maps
+never reads a model twice. glibc keeps what the loading threads freed in their arenas; `malloc_trim`
+after a let-go (`sys::give_back_memory`) is what makes the resident size fall (without it the tour
+ended at 1,026 MB with 128 MB held). What a pose drew stays in the atlas (bounded by
+`model_atlas_mb`) until its room is needed. Not let go: the sheets' pictures (131 MB on the example,
+260 on the stress project, as image and texture: the UI, icons and effects draw from any of them,
+and which a map needs isn't known from its entities) and the ground materials (2 to 3 MB). Not
+measured: a release build's map entry after a let-go (the debug numbers above), the web game.
 
 **Where the time goes** (what *Loading*, *Work beside the frame* and *Scaling* start from):
 
@@ -1812,25 +1851,27 @@ project*'s other checks (30 ms), the first *Go to anything* search building its 
 ### Known gaps
 
 What is known not to work, or was never checked, as of 0.36.1. Behaviour (each still so in the code
-on 2026-11-30):
-- Fifteen id fields aren't followed by renames (`schema::NOT_FOLLOWED`, §5): renaming such an id
-  leaves them pointing at the old one.
-- A placed prop turned a quarter doesn't turn its use spot (offset and facing are the
-  definition's, `runtime/furniture.rs`): a turned bed is lain on as if it weren't.
-- Someone lying on furniture is drawn untinted when their model has no *sleep* clip
-  (`Assets::draw_on_furniture` lays the standing pose down in white).
-- A carried prop has no carry animation (§4); sounds and building models are made
-  again by every game, not shared with the editor (§4).
+on 2026-12-01; 0.36.2's *Weak spots* mended the others: renames follow every id field, a turned
+bed's use spot turns, someone lying keeps their tint, an undone library add takes its files
+away, the Problems list writes `~`, the Library tab turns a prop's model):
+- A carried prop has no carry animation (§4): the figure kit's rig has no carrying clip, and one is
+  art (a clip made and retargeted onto the kit's rig), not code.
+- Sounds and building models are made again by every game, not shared with the editor (§4): the
+  Play tab's game is made in 0.22 to 0.31 s with the sounds as its longest step (0.1 s beside the
+  models); sharing them is worth it only with numbers that say so.
 - The map Inspector's reference pickers list library assets by name only (no pictures); figure
-  pictures in a picker's library list were never looked at.
-- An undone *Add to project* from the library leaves the pictures it copied in the project's
-  folders (*Clean up unused files* finds them).
-- Messages that never reach the status line or a toast (the log, the Problems list) still print
-  full paths, not `~`.
+  pictures in a picker's library list were never looked at. Pictures there need the library's
+  own workspace drawn beside the project's, as the Library tab does (`LibPictures`): a piece of UI
+  of its own, not a fault.
 - Library assets bring no translations (the starter library has no `lang/`), so a translated game
-  keeps warnings for them.
-- The Library tab's asset detail turns characters, models and races; other kinds' models stand
-  still.
+  keeps warnings for them. Mending it is a redesign: a library asset would carry its texts'
+  translations (a bundle's `lang/` part, merged into the project's language files as scripts are
+  into `library.rhai`), and the starter library's ~700 assets would need their German first.
+- The Library tab's asset detail turns characters, models, races and props with a 3D model; an
+  item's model stands still (it is drawn by the icon renderer, not as a pose).
+- The editor's terminal lines (`[editor] …`, `[models] …`) print full paths on purpose: they go
+  into bug reports, where the real path tells. (The window's *log*, `Shell::log`, is kept but
+  shown nowhere.)
 
 Never checked (not checked since 0.36.0 unless said):
 - a real Windows machine with a graphics card (DirectX 12): the game and the editor ran under

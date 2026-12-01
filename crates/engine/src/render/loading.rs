@@ -139,6 +139,12 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
         s.done.drain().collect()
     }
 
+    /// Forgets what waits in the queue (what is being made is still handed over): nothing more
+    /// is made beside the frame until something is queued again.
+    pub fn forget_waiting(&self) {
+        self.inner.lock().todo.clear();
+    }
+
     /// Things waiting or being made.
     pub fn pending(&self) -> usize {
         let s = self.inner.lock();

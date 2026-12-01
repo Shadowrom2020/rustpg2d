@@ -592,6 +592,31 @@ pub struct Models {
     pub warnings: Vec<String>,
     /// Errors and warnings of models loaded later on demand (said when they were loaded).
     later: RefCell<Vec<String>>,
+    /// The models loading on demand can read again (the project's: not the mannequin, nor the
+    /// buildings made at the start): those [`Models::let_go`] may let go of.
+    on_demand: std::collections::HashSet<String>,
+    /// What the map before the current one needed ([`Models::let_go`] keeps it).
+    previous: Vec<Need>,
+    /// [`LET_GO_ABOVE_MB`] unless set ([`Models::set_let_go_above`]).
+    let_go_above: Option<f64>,
+}
+
+/// What the loaded models hold on the CPU ([`Models::held`]'s estimate, MB) above which entering a
+/// map lets go of the models neither it nor the map before needs ([`Models::let_go`]). Two of
+/// the example's maps need 22 to 67 MB, the stress project's 200 x 200 map 98; every model and
+/// item model of the example holds 267 MB, of the stress project 296. `RUSTPG2D_MODELS_MB` sets it
+/// for a run (measuring, tests).
+pub const LET_GO_ABOVE_MB: f64 = 192.0;
+
+/// What [`Models::let_go`] let go of.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LetGo {
+    pub models: usize,
+    pub items: usize,
+    /// About how much memory they held (MB).
+    pub mb: f64,
+    /// What the loaded models still hold (MB).
+    pub kept_mb: f64,
 }
 
 /// The vertex half of the model shaders (WGSL): the normal travels to the fragment shader.
@@ -677,6 +702,8 @@ impl Models {
         for d in &db.models {
             m.loaded.entry(d.id.clone()).or_default();
         }
+        m.on_demand = db.models.iter().map(|d| d.id.clone()).collect();
+        m.let_go_above = std::env::var("RUSTPG2D_MODELS_MB").ok().and_then(|v| v.parse().ok());
         let files = item_files(db);
         for n in &files {
             if let Need::Item(f) = n {
@@ -731,6 +758,98 @@ impl Models {
             Need::Model(id) => self.loaded.get(id).is_some_and(|s| s.get().is_none()),
             Need::Item(f) => self.items.get(f).is_some_and(|s| s.get().is_none()),
         }
+    }
+
+    /// What the CPU holds of model `l` (an estimate: its mesh, clips and texture's picture).
+    fn bytes_of(l: &Loaded) -> usize {
+        l.model.bytes() + l.texture.as_ref().map_or(0, |t| t.bytes.len())
+    }
+
+    fn item_bytes(m: &ItemMesh) -> usize {
+        m.points.len() * std::mem::size_of::<(Vec3, Vec3)>() + m.uvs.len() * std::mem::size_of::<Vec2>() + m.indices.len() * 2 + m.image.as_ref().map_or(0, |i| i.bytes.len())
+    }
+
+    /// The memory (MB) above which [`Models::let_go`] lets go ([`LET_GO_ABOVE_MB`] unless set).
+    pub fn set_let_go_above(&mut self, mb: f64) {
+        self.let_go_above = Some(mb);
+    }
+
+    /// Whether model `id` is loaded now (not loaded yet, let go of, or failed: false). Asking
+    /// [`Models::has`] would load it.
+    pub fn is_loaded(&self, id: &str) -> bool {
+        self.loaded.get(id).is_some_and(|s| s.get().is_some_and(Option::is_some))
+    }
+
+    /// Whether item model `file` is loaded now.
+    pub fn item_is_loaded(&self, file: &str) -> bool {
+        self.items.get(file).is_some_and(|s| s.get().is_some_and(Option::is_some))
+    }
+
+    /// A map was entered that needs `now` (the game: loaded on demand). When the loaded models
+    /// hold more than [`LET_GO_ABOVE_MB`], lets go of every model and item model neither `now`
+    /// nor the map before needs, with the textures made from them (on the main thread, where
+    /// textures are made and dropped), and stops loading the rest beside the frame: from then
+    /// on a model is read when a map or a look asks for it. Entering the map before again finds
+    /// its models kept; one let go of is read again when asked for (side by side with the rest
+    /// of a map's needs). None when nothing was let go (below the budget, or nothing to let go).
+    pub fn let_go(&mut self, db: &Database, now: &[Need]) -> Option<LetGo> {
+        let previous = std::mem::replace(&mut self.previous, now.to_vec());
+        let loader = self.loader.as_ref()?;
+        let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
+        let held: usize = self.loaded.values().filter_map(|s| s.get()).flatten().map(Self::bytes_of).sum::<usize>() + self.items.values().filter_map(|s| s.get()).flatten().map(Self::item_bytes).sum::<usize>();
+        if mb(held) <= self.let_go_above.unwrap_or(LET_GO_ABOVE_MB) {
+            return None;
+        }
+        loader.forget_waiting();
+        let keep: std::collections::HashSet<&Need> = now.iter().chain(&previous).collect();
+        let mut gone = LetGo::default();
+        let mut freed = 0;
+        for (id, slot) in &mut self.loaded {
+            // (A model that failed stays failed: said once.)
+            if !self.on_demand.contains(id) || !slot.get().is_some_and(Option::is_some) || keep.contains(&Need::Model(id.clone())) {
+                continue;
+            }
+            if let Some(Some(l)) = slot.take() {
+                freed += Self::bytes_of(&l);
+                gone.models += 1;
+            }
+        }
+        for (file, slot) in &mut self.items {
+            if !slot.get().is_some_and(Option::is_some) || keep.contains(&Need::Item(file.clone())) {
+                continue;
+            }
+            if let Some(Some(m)) = slot.take() {
+                freed += Self::item_bytes(&m);
+                gone.items += 1;
+            }
+        }
+        // Items lying on the ground made from item models let go of.
+        let items = &self.items;
+        self.lying.borrow_mut().retain(|id, _| {
+            let item = id.strip_prefix(LYING).and_then(|i| db.item(i)).and_then(|d| d.model.as_ref());
+            item.is_some_and(|m| items.get(&m.file).is_some_and(|s| s.get().is_some_and(Option::is_some)))
+        });
+        (gone.mb, gone.kept_mb) = (mb(freed), mb(held - freed));
+        (gone.models + gone.items > 0).then_some(gone)
+    }
+
+    /// What the loaded models hold, for `RUSTPG2D_PERF`'s memory lines: `models=N items=N
+    /// cpu_mb=N gpu_mb=N` (their meshes, clips and textures' pictures; the textures made from
+    /// them for drawing; estimates).
+    pub fn held(&self) -> String {
+        let (mut models, mut items, mut cpu, mut gpu) = (0, 0, 0usize, 0usize);
+        for l in self.loaded.values().filter_map(|s| s.get()).flatten() {
+            models += 1;
+            cpu += Self::bytes_of(l);
+            gpu += l.textures.borrow().values().map(|t| (t.width() * t.height() * 4.0) as usize).sum::<usize>();
+        }
+        for m in self.items.values().filter_map(|s| s.get()).flatten() {
+            items += 1;
+            cpu += Self::item_bytes(m);
+            gpu += m.texture.borrow().as_ref().map_or(0, |t| (t.width() * t.height() * 4.0) as usize);
+        }
+        let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
+        format!("models={models} items={items} cpu_mb={:.0} gpu_mb={:.0}", mb(cpu), mb(gpu))
     }
 
     /// Models (and item models) still waiting to be loaded beside the frame.
@@ -1730,7 +1849,7 @@ fn loaded(def: &ModelDef, _db: &Database, model: Model, fitted: Option<Box<Fitte
 }
 
 /// What a model of `def` is from its mesh (`fitted`: the rig template it was fitted to).
-fn core_of(def: &ModelDef, model: Model, fitted: Option<Box<Fitted>>) -> Core {
+fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Core {
     let mut align = HashMap::new();
     for c in &model.clips {
         if let Some(yaw) = model.facing_of(Some(c)) {
@@ -1758,7 +1877,8 @@ fn core_of(def: &ModelDef, model: Model, fitted: Option<Box<Fitted>>) -> Core {
     let height = standing(def, &model);
     let (frame, ppu, target_y) = layout(def, height);
     let long = long_body(&model);
-    let texture = model.texture.clone();
+    // (The picture is the core's: the mesh keeps none, or every model's texture was held twice.)
+    let texture = model.texture.take();
     let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
     let lowest = still.map_or(0.0, |(lo, _)| lo.y);
@@ -2546,6 +2666,50 @@ mod tests {
         let said = m.later_errors();
         assert_eq!(said.iter().filter(|e| e.starts_with("model broken:")).count(), 1, "{said:?}");
         assert_eq!(at_once.errors.iter().filter(|e| e.starts_with("model broken:")).count(), 1);
+    }
+
+    /// Above the budget, entering a map lets go of the models neither it nor the map before
+    /// needs; the map before keeps its own, one let go of is read again when a map asks for it,
+    /// and nothing more is loaded beside the frame. Below it nothing goes.
+    #[test]
+    fn models_only_a_left_map_needed_are_let_go_and_come_back() {
+        use crate::defs::{ItemDef, ItemModel};
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut db = Database::default();
+        for id in ["inn", "forest", "cave", "rest"] {
+            db.models.push(ModelDef::new(id, &format!("models/{id}.glb")));
+        }
+        db.items.push(ItemDef { model: Some(ItemModel::new("models/sword.glb")), ..ItemDef::fresh("sword") });
+        db.reindex();
+        let reads = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let r = reads.clone();
+        let read: Reader = std::sync::Arc::new(move |p: &str| {
+            r.lock().unwrap().push(p.to_string());
+            Ok(glb.clone())
+        });
+        let model = |s: &str| Need::Model(s.into());
+        let mut m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[model("inn"), Need::Item("models/sword.glb".into())]);
+        m.need(&[model("forest"), model("cave"), model("rest")]);
+        let all = ["inn", "forest", "cave", "rest"];
+        assert!(all.iter().all(|id| m.is_loaded(id)) && m.item_is_loaded("models/sword.glb"));
+        // Below the budget: everything stays.
+        assert_eq!(m.let_go(&db, &[model("inn")]), None);
+        assert!(all.iter().all(|id| m.is_loaded(id)));
+        // Above it (none at all here): the forest entered after the inn keeps both maps' models.
+        m.set_let_go_above(0.0);
+        let gone = m.let_go(&db, &[model("forest")]).expect("something was let go");
+        assert_eq!((gone.models, gone.items), (2, 1), "the cave, the rest and the sword: {gone:?}");
+        assert!(gone.mb > 0.0 && gone.kept_mb > 0.0, "{gone:?}");
+        assert!(m.is_loaded("inn") && m.is_loaded("forest") && !m.is_loaded("cave") && !m.is_loaded("rest") && !m.item_is_loaded("models/sword.glb"));
+        assert_eq!(m.loading(), 0, "nothing waits to be loaded beside the frame");
+        // The cave entered: read again; the inn (two maps ago) goes, the forest stays.
+        let before = reads.lock().unwrap().len();
+        m.need(&[model("cave")]);
+        assert_eq!(reads.lock().unwrap().len(), before + 1, "the cave read again");
+        m.let_go(&db, &[model("cave")]);
+        assert!(m.is_loaded("cave") && m.is_loaded("forest") && !m.is_loaded("inn"));
+        // Asked for by anything else: read then.
+        assert!(m.has("rest") && m.is_loaded("rest"));
     }
 
     /// Items lying on the ground, made from the example's kit models (no graphics device needed

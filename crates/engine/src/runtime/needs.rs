@@ -3,7 +3,8 @@
 //! its scenery, the player and the party. The game loads those side by side when it enters the
 //! map (`render::model::Models::need`) and the rest of the project's models beside the frame;
 //! anything missed here is loaded when it is first asked for, so this list only has to be good,
-//! not complete.
+//! not complete. Once the models loaded hold more than a budget, entering a map lets go of those
+//! neither it nor the map before shows (`Game::let_go_of_left_maps`).
 
 use crate::defs::{Appearance, Database};
 use crate::entity::EntityKind;
@@ -77,6 +78,42 @@ impl Needs {
 
     pub(crate) fn into_list(self) -> Vec<Need> {
         self.list
+    }
+}
+
+impl super::Game {
+    /// What the map entered shows now (its characters with the party among them as they stand,
+    /// its props in every state, its items and scenery) and the hero.
+    fn shown_needs(&self) -> Vec<Need> {
+        let db = &self.project.db;
+        let mut needs = Needs::default();
+        for e in &self.loaded.entities {
+            match e.kind {
+                EntityKind::Character => needs.look(db, &e.appearance, &e.equipment),
+                EntityKind::Prop => needs.prop(db, &e.def),
+                EntityKind::Item => needs.item(db, &e.def),
+            }
+        }
+        for p in &self.loaded.map.decor_defs {
+            needs.prop(db, p);
+        }
+        if let Some(a) = self.player_appearance() {
+            needs.look(db, &a, &self.world.equipment);
+        }
+        needs.into_list()
+    }
+
+    /// After a map is entered: lets go of the 3D models no map but those left before the last
+    /// one needed, once they hold more than the budget (`render::model::Models::let_go`). Said as
+    /// `[perf] let_go …` with `RUSTPG2D_PERF`.
+    pub(super) fn let_go_of_left_maps(&mut self) {
+        let now = self.shown_needs();
+        let t0 = crate::sys::now_secs();
+        let Some(gone) = self.assets.models.let_go(&self.project.db, &now) else { return };
+        crate::sys::give_back_memory();
+        if crate::perf::on() {
+            crate::perf::say(&format!("let_go map={} models={} items={} mb={:.0} kept_mb={:.0} ms={:.1}", self.loaded.map.name, gone.models, gone.items, gone.mb, gone.kept_mb, (crate::sys::now_secs() - t0) * 1000.0));
+        }
     }
 }
 

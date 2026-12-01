@@ -167,6 +167,10 @@ pub enum Extra {
     /// A fix across the project (*Use another…*) wrote files at once: they are written back as
     /// they were on the step's other side, and the definitions saved as they are restored.
     Written(Box<Written>),
+    /// Files a step copied into the project beside definitions it didn't save (a library asset's
+    /// pictures and models, its script functions in `scripts/library.rhai`): taken away on undo
+    /// (written back as they were), put back on redo; the definitions are restored as any step's.
+    Copied(Box<Written>),
 }
 
 /// Files a step wrote at once, as they were on its other side (`None`: there was no file), and
@@ -366,7 +370,7 @@ impl Workspace {
             std::mem::swap(&mut self.meta, other);
             self.meta.keep_view_of(other);
         }
-        if let Some(Extra::Written(was)) = &mut step.extra {
+        if let Some(Extra::Written(was) | Extra::Copied(was)) = &mut step.extra {
             self.swap_written(was);
         }
         let label = match &step.extra {
@@ -401,7 +405,7 @@ impl Workspace {
                 self.rename_prop_state(prop, from, to);
                 format!("the state rename '{old}' to '{new}' of '{prop}'")
             }
-            None => {
+            None | Some(Extra::Copied(_)) => {
                 self.restore_defs(&mut step.part);
                 "a change to the definitions".to_string()
             }

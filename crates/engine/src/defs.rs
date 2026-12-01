@@ -1968,6 +1968,30 @@ impl PropDef {
         }
     }
 
+    /// Where a copy facing `f` is used: its use spot's offset from the copy's feet and the way its
+    /// user looks, turned with the copy when it turns ([`PropDef::turns`]: a bed turned a quarter
+    /// is lain on along it, a turned chair sat on facing its new way). The spot turns about the
+    /// hitbox's middle, as the model does. None without a use spot.
+    pub fn use_spot_facing(&self, f: crate::entity::Facing) -> Option<([f32; 2], crate::entity::Facing)> {
+        use crate::entity::Facing;
+        let spot = self.use_spot.as_ref()?;
+        if !self.turns() || f == Facing::Down {
+            return Some((spot.offset, spot.facing));
+        }
+        // (The models' yaw of a facing, `render::model::facing_yaw`, in exact quarters: sin, cos.)
+        let (s, c) = match f {
+            Facing::Right => (1.0, 0.0),
+            Facing::Up => (0.0, -1.0),
+            Facing::Left => (-1.0, 0.0),
+            Facing::Down => (0.0, 1.0),
+        };
+        let turn = |x: f32, y: f32| (x * c + y * s, -x * s + y * c);
+        let (x, y) = turn(spot.offset[0], spot.offset[1] + self.hitbox[1] / 2.0);
+        let (dx, dy) = spot.facing.dir();
+        let (dx, dy) = turn(dx, dy);
+        Some(([x, y - self.hitbox_facing(f)[1] / 2.0], Facing::from_vec(dx, dy).unwrap_or(spot.facing)))
+    }
+
     /// Where the picture stands for a prop at `feet` ([`PropDef::picture_offset`]; mirrored
     /// with the picture when `flip`).
     pub fn picture_feet(&self, feet: [f32; 2], flip: bool) -> [f32; 2] {
@@ -3120,6 +3144,28 @@ mod tests {
         assert_eq!((p.hitbox_facing(Facing::Left), p.hitbox_facing(Facing::Up)), ([30.0, 64.0], [64.0, 30.0]));
         p.states.push(PropState { name: "broken".into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: "cart_broken".into(), hours: None });
         assert_eq!((p.model_at(1).as_ref(), p.model_at(5).as_ref()), ("cart_broken", "cart_3d"));
+    }
+
+    /// A bed turned a quarter is lain on turned with it: the spot turns about the hitbox's
+    /// middle as the model does, the head's side turns too. One that only mirrors keeps its spot.
+    #[test]
+    fn a_turned_bed_turns_its_use_spot() {
+        use crate::entity::Facing;
+        // A bed 32 wide and 64 deep; the sleeper's feet 8 px above the foot end, head Up.
+        let spot = UseSpot { pose: Pose::Lie, offset: [0.0, -8.0], facing: Facing::Up, ..Default::default() };
+        let mut bed = PropDef { hitbox: [32.0, 64.0], use_spot: Some(spot), ..PropDef::fresh("bed") };
+        assert_eq!(bed.use_spot_facing(Facing::Right), Some(([0.0, -8.0], Facing::Up)), "a picture only mirrors");
+        bed.model = "bed_3d".into();
+        assert_eq!(bed.use_spot_facing(Facing::Down), Some(([0.0, -8.0], Facing::Up)));
+        // (Its middle 32 px above the feet unturned, 16 turned a quarter: 24 px from the middle,
+        // towards the foot end.)
+        assert_eq!(bed.use_spot_facing(Facing::Right), Some(([24.0, -16.0], Facing::Left)));
+        assert_eq!(bed.use_spot_facing(Facing::Left), Some(([-24.0, -16.0], Facing::Right)));
+        assert_eq!(bed.use_spot_facing(Facing::Up), Some(([0.0, -56.0], Facing::Down)));
+        // A chair facing Down, turned to face Left.
+        let chair = PropDef { hitbox: [24.0, 24.0], model: "chair_3d".into(), use_spot: Some(UseSpot { offset: [0.0, -4.0], ..Default::default() }), ..PropDef::fresh("chair") };
+        assert_eq!(chair.use_spot_facing(Facing::Left).map(|s| s.1), Some(Facing::Left));
+        assert_eq!(PropDef::fresh("rock").use_spot_facing(Facing::Left), None);
     }
 
     #[test]

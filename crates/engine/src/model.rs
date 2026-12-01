@@ -90,6 +90,20 @@ pub const BIG_TEXTURE_MAX: u16 = 512;
 pub const BIG_TEXTURE_COLORS: usize = 48;
 
 impl Model {
+    /// About how many bytes it holds: its mesh, nodes, clips and texture (`RUSTPG2D_PERF`'s
+    /// memory lines; an estimate, the vectors' spare room left out).
+    pub fn bytes(&self) -> usize {
+        use std::mem::size_of;
+        let tracks: usize = self.clips.iter().flat_map(|c| &c.tracks).map(|t| t.times.len() * size_of::<f32>() + t.values.len() * size_of::<[f32; 4]>() + size_of::<Track>()).sum();
+        self.vertices.len() * size_of::<SkinVertex>()
+            + self.indices.len() * size_of::<u16>()
+            + self.nodes.len() * size_of::<Node>()
+            + self.inverse_bind.len() * size_of::<Mat4>()
+            + self.occluder.len() * size_of::<Vec3>()
+            + tracks
+            + self.texture.as_ref().map_or(0, |t| t.bytes.len())
+    }
+
     /// A model that never moves (a building made by [`crate::building`]): one joint, no clips.
     pub fn still(vertices: Vec<SkinVertex>, indices: Vec<u16>, texture: Option<Image>) -> Model {
         let root = Node { name: String::new(), parent: None, t: Vec3::ZERO, r: Quat::IDENTITY, s: Vec3::ONE };

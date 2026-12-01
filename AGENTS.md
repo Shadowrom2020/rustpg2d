@@ -184,13 +184,12 @@ cargo test --workspace
   library, and in the example project when they should be seen in play. The Rust code changes only
   when the engine can't do it, and only after the maintainer agreed to the proposed (small,
   generic) addition. CLAUDE.md (*Content route*) describes the workflow.
-- Map and definition files must stay loadable by older and newer versions: append new enum
-  variants at the end, and give new fields `#[serde(default)]`. Until 1.0.0 a break is allowed
-  when compatibility would cost more than the feature, but only with the maintainer's agreement
-  and a conversion where possible (ROADMAP.md, *Compatibility until 1.0.0*); from 1.0.0 on every
+- Compatibility is not kept until 1.0.0 (the maintainer's decision of 2026-12-01; ROADMAP.md,
+  *Compatibility until 1.0.0*): formats, settings and looks may change freely, and what stops
+  loading is a **Breaking:** line in the CHANGELOG. What costs nothing is still done: append new
+  enum variants at the end, and give new fields `#[serde(default)]`. From 1.0.0 on every
   format change comes with a migration. `crates/engine/tests/fixtures/`
-  holds files that the tests load; add the last release's file there when a
-  format changes. Projects older than 0.35 are refused with a message (0.35 converts them); the
+  holds files that the tests load; they are changed or removed only with the maintainer's word. Projects older than 0.35 are refused with a message (0.35 converts them); the
   fixtures are 0.35's files and an old `project.ron` for that refusal.
 - Tiles are always 32 px (`project::TILE_SIZE`).
 - Features are verified end to end with scripted runs: `RUSTPG2D_AUTOPLAY` for the game and

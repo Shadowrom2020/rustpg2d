@@ -10,27 +10,27 @@ Shipped versions are not listed here: CHANGELOG.md is their record.
 
 ## Compatibility until 1.0.0
 
-The user's policy (2026-11-16): until 1.0.0, compatibility is wanted but not absolute.
+The user's policy (2026-12-01, replacing that of 2026-11-16): **until 1.0.0 compatibility is not
+kept.** Every release before 1.0.0 may change or replace formats, settings, looks and script
+functions freely.
 
-- **Stay compatible where it is reasonable.** The usual rules come first. Append new enum
-  variants, give new fields serde defaults, put new map object fields in `Meta`, and add a
-  fixture of the last release when a format changes. Most items below need nothing more.
-- **Break compatibility only when it costs too much.** That means keeping it would take more
-  work than the feature itself, would bend the feature's design (two ways of storing one thing,
-  dead fields), or the feature can't be built compatibly at all.
-  - The break is part of the item's engine proposal, so the user agrees to it before the work
-    starts.
-  - The item records the break in a *Decided while building* paragraph.
-- **A break comes with a way across where possible.** The editor converts older projects on
-  open, with a backup (as 0.35 did with its 16 px migration and tile converter; 0.36 removed them
-  and refuses projects older than 0.35, for which `v0.35.0-alpha.1` is the bridge).
-  - What can't be converted (usually save games) goes on a **Breaking:** line in the release's
-    CHANGELOG section.
-  - The manual says what creators have to do.
-- **From 1.0.0 on, compatibility is a hard rule again** (see the *1.0.0* section):
+- **Build the feature the simplest way.** Old looks and settings are replaced, not kept beside
+  the new ones; no dead fields, no two ways of storing one thing, no converters written for the
+  sake of older projects. Older project, map and save files may stop loading where that makes an
+  item easier and faster to build.
+- **What is free is still done:** a new field with a serde default and a new enum variant
+  appended at the end cost nothing and keep the example, the starter library and the tests'
+  files loading; that is convenience, not a promise.
+- **Said, not hidden:** what stops loading or changes meaning goes on a **Breaking:** line in the
+  release's CHANGELOG section. The files of older versions in `crates/engine/tests/fixtures/`
+  are changed or removed only with the user's word.
+- **The user's own data** is never changed without a backup, whatever the formats do (CLAUDE.md).
+- **From 1.0.0 on, compatibility is a hard rule** (see the *1.0.0* section):
   - everything made with any 1.x release loads in later 1.x releases;
   - every format change comes with a migration step;
   - script functions are deprecated rather than removed until 2.0.
+  The formats are reviewed and frozen in 1.0.0's *Format review and the migration chain*; what a
+  creator made with the last 0.x release is what 1.0.0 opens.
 
 ## How to work from this roadmap
 
@@ -52,7 +52,8 @@ Instructions for every session (people and coding agents) that implements roadma
 4. **Mark it.** Change the item's mark to `[~] feature/<slug>` in the first commit of the branch
    and to `[x]` (version left empty until the release) in the last one. Keep the *Design* block
    true: if the implementation deviates, edit the block so the roadmap matches the code.
-5. **Compatibility** follows *Compatibility until 1.0.0* below. The default is still CLAUDE.md's
+5. **Compatibility** follows *Compatibility until 1.0.0* below: until 1.0.0 it is not kept (the
+   user, 2026-12-01). What costs nothing is still done, as in CLAUDE.md's
    rules: new `Action`, `Cond`, `TriggerOn`, `ZoneKind`, `OnUnlock` variants are appended; new
    fields get `#[serde(default)]`; new map object fields go into the RON `Meta` of `map/io.rs`;
    save games (`WorldState`) and definitions of every released version still load. Add a test
@@ -1055,6 +1056,8 @@ Round buildings and finer figures (the user's request of 2026-12-01, behind *A w
 both start with pictures for the user, since both change how every game made with the engine
 looks), and the engine becomes mouse and keyboard only.
 
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
 - [ ] Round buildings: towers and round rooms — `feature/round-buildings`
 
   **Goal.** A creator builds a round tower, sees it from outside with a cone roof and walks
@@ -1163,6 +1166,8 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
 *A world to explore* on 2026-12-01 and behind *Finer shapes* the same day).
 
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
 - [ ] Tutorials — `feature/tutorials`
 
   **Goal.** A learning path.
@@ -1222,6 +1227,8 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 Steam, signed downloads and a web game that starts sooner (called *Everywhere* until 2026-12-01:
 touch controls, phones in the browser and Android were dropped then, the user's decision: the
 engine is mouse and keyboard only).
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
 - [ ] The web game's download size — `feature/web-download-size` (moved from the backlog)
 

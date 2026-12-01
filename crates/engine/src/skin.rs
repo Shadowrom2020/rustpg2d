@@ -206,6 +206,59 @@ pub struct SkinDef {
     /// ones.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<(String, SkinColor)>,
+    /// How the map screen (M) and the minimap are drawn: in ink on parchment, from what the
+    /// maps hold (the ground's kinds, the props' map symbols), the names in the map lettering
+    /// font. Parts left empty are the game's own.
+    #[serde(default, skip_serializing_if = "MapLook::is_empty")]
+    pub map: MapLook,
+}
+
+/// How maps are drawn on parchment ([`SkinDef::map`]). Every part is optional: an empty map look
+/// draws on plain paper made by the game, in dark sepia ink with red marks.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct MapLook {
+    /// The paper: a seamless picture repeated under the map (empty = plain paper of the paper
+    /// colour with a little grain).
+    #[serde(default, skip_serializing_if = "crate::defs::SpriteRef::is_empty")]
+    pub paper: crate::defs::SpriteRef,
+    /// The paper's colour: plain paper's, and the fill of symbols that cover what lies under
+    /// them (built in: a pale parchment).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper_color: Option<SkinColor>,
+    /// The ink of everything drawn (built in: dark sepia).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ink: Option<SkinColor>,
+    /// The ink of the player's mark, the quests' marks and their names (built in: a red ink).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub red_ink: Option<SkinColor>,
+    /// The symbols (trees, rocks, wells…): the first of a sprite sheet's frames that hold them in
+    /// this order: tree, conifer, bush, rock, well, sign, landmark, grave, tower, windmill,
+    /// campfire, stall, cave. Drawn as they are (in their own colours, see-through where the map
+    /// should show). Empty = simple shapes drawn by the game in the inks.
+    #[serde(default, skip_serializing_if = "crate::defs::SpriteRef::is_empty")]
+    pub symbols: crate::defs::SpriteRef,
+}
+
+impl MapLook {
+    /// Built-in colours.
+    pub const PAPER: SkinColor = SkinColor::rgb(238, 228, 202);
+    pub const INK: SkinColor = SkinColor::rgb(52, 36, 24);
+    pub const RED_INK: SkinColor = SkinColor::rgb(140, 36, 24);
+
+    pub fn is_empty(&self) -> bool {
+        *self == MapLook::default()
+    }
+
+    pub fn paper_color(&self) -> SkinColor {
+        self.paper_color.unwrap_or(Self::PAPER)
+    }
+    pub fn ink(&self) -> SkinColor {
+        self.ink.unwrap_or(Self::INK)
+    }
+    pub fn red_ink(&self) -> SkinColor {
+        self.red_ink.unwrap_or(Self::RED_INK)
+    }
 }
 
 fn is_default(t: &TextColors) -> bool {

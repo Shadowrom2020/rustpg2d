@@ -29,7 +29,7 @@ pub(super) fn color_of(s: &str) -> Option<Color> {
 }
 
 /// A minimap's side in pixels when its element has no size.
-const MINIMAP_SIZE: f32 = 160.0;
+pub(super) const MINIMAP_SIZE: f32 = 160.0;
 
 impl Game {
     /// Takes what scripts asked of the window (after they ran).

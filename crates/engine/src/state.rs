@@ -464,6 +464,9 @@ pub struct WorldState {
     /// HUD elements scripts set (`hud_text`, `hud_image`, `hud_bar`), by id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub hud: BTreeMap<String, crate::script_ui::HudElement>,
+    /// The player hid the minimap (its key, N): minimap HUD elements aren't drawn.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub minimap_hidden: bool,
     /// A window a script asked to open or close (`window_open`); the game takes it after the
     /// call. Not saved.
     #[serde(skip)]

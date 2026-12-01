@@ -45,6 +45,7 @@ pub mod lang;
 pub mod library;
 pub mod macsign;
 pub mod map;
+pub mod mapdraw;
 pub mod model;
 pub mod path;
 pub mod perf;

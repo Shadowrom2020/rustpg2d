@@ -823,6 +823,8 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
         for p in d.pictures_mut() {
             r.fix(RefKind::Sheet, &mut p.sheet);
         }
+        r.fix(RefKind::Sheet, &mut d.map.paper.sheet);
+        r.fix(RefKind::Sheet, &mut d.map.symbols.sheet);
     }
     r.count
 }
@@ -971,6 +973,7 @@ pub fn refs_of_common_event(d: &crate::common_events::CommonEventDef) -> Vec<(Re
 /// A model's rig template.
 pub fn refs_of_skin(d: &crate::skin::SkinDef) -> Vec<(RefKind, String)> {
     let mut out: Vec<(RefKind, String)> = d.pictures().into_iter().map(|(_, p)| (RefKind::Sheet, p.sheet.clone())).filter(|(_, s)| !s.is_empty()).collect();
+    out.extend([&d.map.paper.sheet, &d.map.symbols.sheet].into_iter().filter(|s| !s.is_empty()).map(|s| (RefKind::Sheet, s.clone())));
     out.dedup();
     out
 }

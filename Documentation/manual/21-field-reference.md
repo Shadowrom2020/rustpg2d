@@ -215,6 +215,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Name** `name` | Basics | a text |  |
 | **Texture** `texture` | Basics | a file of the project | Seamless picture repeated over the ground (path relative to the project; width and height up to 256 px). |
 | **Priority** `priority` | Basics | a whole number | Where two materials meet, the higher one is drawn over the lower one. Default: 50. |
+| **On the map** `map_kind` | Basics | one of Auto, Plain, Water, Road, Paving, Field, Floor, Rug, Sand, Rock, Void, Bridge | How the ground is drawn on a map drawn in ink (the map screen and the minimap, when the UI skin has a map look): water with wave lines, a road between two lines, paving dotted… *Auto* guesses from the material: water that moves, ground that is a hole or a wall (nothing drawn), a floor laid along the cells; everything else is plain paper. |
 | **Edge** `edge` | Edges | one of Crisp, Soft, Straight | How a material's edge meets the materials under it. Default: "Crisp". |
 | **Edge noise** `edge_noise` | Edges | a number in px, 0 to 4 | How ragged the edge is: how far noise moves it, in pixels (0..4). Default: 3.0. |
 | **Edge pixel** `edge_pixel` | Edges | a whole number in px, 1 to 4 | The edge's step size in pixels (the art's pixel size: 1, 2, 4). Default: 2. |
@@ -243,6 +244,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Shadow** `shadow` | Shape | true or false | Whether its picture casts a shadow on the ground in the isometric view (as 3D props do); off for glows and light-only props. Default: true. |
 | **Picture moved by** `picture_offset` | Shape | 2 numbers in px | Where its picture stands: pixels to the right and down from the prop's place (the middle of its hitbox's front edge). 0, 0 puts the middle of the picture's lower edge there; a picture whose foot is elsewhere (a leaning tree, room painted under a base, a sign hanging beside its post) is moved until it stands right. Pictures only: a 3D model stands on the middle of the hitbox. |
 | **Counter** `counter` | Shape | true or false | A counter (a market stall): using it talks to whoever keeps it (stands in, behind or in front of it), from its front; its own triggers run only when nobody does ("No one is here."). Props that do nothing themselves act like this anyway. |
+| **On the map** `map_symbol` | Shape | one of Auto, None, Tree, Conifer, Bush, Rock, Building, Wall, Fence, Furniture, Well, Sign, Landmark, Grave, Tower, Windmill, Campfire, Stall, Cave, Door, Bridge | What it is on a map drawn in ink (the map screen and the minimap, when the UI skin has a map look): a tree, a rock, a well… or nothing. *Auto* decides from the prop: a building, a door, a wall or fence piece, something cut with an axe (a tree) or mined (a rock), a bush, furniture; anything else is left off the map. |
 | **First state** `default_state` | States and events | a state name | Name of the default state (the one placed props start in). Default: "default". |
 | **States** `states` | States and events | a list of PropState | Further states (e.g. "open", "destroyed"), each with its own sprite. |
 | **Triggers** `triggers` | States and events | a list of Trigger |  |
@@ -424,6 +426,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Mana** `mana` | Text and bars | a BarStyle | The spell slots' pips and scripts' bars (hud_bar); called mana since the HUD's mana bar of 0.29 and older. |
 | **Experience** `xp` | Text and bars | a BarStyle | The look of a HUD bar (hit points; mana: the spell slots' pips and scripts' bars; experience). Empty = built-in. |
 | **Colors** `colors` | Text and bars | a list of 2 numbers | Colour names for dialog texts ({c:ember}): new names, or other shades of the built-in ones. |
+| **Maps on parchment** `map` | Map | a MapLook | How the map screen (M) and the minimap are drawn: in ink on parchment, from what the maps hold (the ground's kinds, the props' map symbols), the names in the map lettering font. Parts left empty are the game's own. |
 
 ### Visual scripts
 

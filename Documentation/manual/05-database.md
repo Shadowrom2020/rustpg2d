@@ -261,6 +261,7 @@ along the line through both fists.
 | **Door** | E opens it (its state named `open`, which doesn't block) and closes it (back to its first state). With a lock (*Lockable* or a placed door's own lock: its key, a lockpicking difficulty, *relock*) it stays shut until the key or a lockpick opens it; with the key, closing it locks it again. Villagers on their routes open unlocked doors, and locked ones whose key they carry (their inventory), and close them behind them ([Doors](09-gameplay.md#doors)). The starter library's *Door* (`room_door`) is one, for doorways in timber walls. |
 | **Ladder** | Placed as a decoration, the player climbs where it stands (slower, facing up); characters keep off it. With an **Athletics DC** it is a climbable wall or rope: stepping onto it takes an Athletics check against it, a failure finds no hold for two seconds ([Maps › Climbing, jumping and falling](03-maps.md#climbing-jumping-and-falling)). |
 | **Snap to** | Placed as a decoration it sits on a grid of 8, 16 or 32 pixels (walls, fences). |
+| **On the map** | What the prop is on the map screen and the minimap, drawn in ink (since 0.37, [Maps › Map screen](03-maps.md#map-screen-and-fog-of-war)): *Tree*, *Conifer*, *Bush*, *Rock*, *Well*, *Sign*, *Landmark*, *Grave*, *Tower*, *Windmill*, *Campfire*, *Stall*, *Cave* (symbols), *Building* (the footprint, its roof hatched along the ridge), *Wall*, *Fence*, *Furniture* (its outline), *Door*, *Bridge*, or *None* (left off: pots, candles, lamps). *Auto* (the default) decides from the prop: a building; a door; a block that isn't low (a wall piece); a thin, low, solid piece on the grid (a fence piece); something gathered with an axe (a tree) or a pickaxe (a rock); something that hides who stands in it (a bush); furniture, a counter, a container, a farm plot or a low block; anything else is left off. The starter library's and the example's trees, rocks, wells, signs and landmarks say what they are. |
 | **Lockable** | A default lock for every copy: the key item, whether the key is *used up* or *stays*, what happens when unlocked (disappear, or switch to a state such as *open*), the locked / unlocked messages, *Can be locked again with the key*, and a **Lockpicking** difficulty. A lock without a key item is a door that simply opens. |
 | **Object** | *Can be broken*: the SRD's object statistics (since 0.32). *Material* sets the armor class (cloth 11, glass 13, wood 15, stone 17, iron 19, mithral 21, adamantine 23), *Size* and *Resilient* the hit points (tiny 2 / 5, small 3 / 10, medium 4 / 18, large 5 / 27); *Armor class* and *Hit points* override them (0 = by the tables); a hit below the *Damage threshold* does nothing; *Force DC* lets a locked one be forced open with Strength (Athletics); *When broken* it disappears or takes a state (a door's *open*, a crate's *broken*). Objects ignore poison and psychic damage ([Gameplay › Objects](09-gameplay.md#objects)). |
 | **Trap** | *Trapped*: the same fields as a [Trap zone](04-objects-and-zones.md#zones) (since 0.32), starting from the poison needle. It springs when the prop is used (E: opening, unlocking, sitting) unless the hero found and disarmed it first; found, E disarms it before anything else, and the next E uses the prop. The starter library's *Old Chest* (`chest_trapped`, a needle in its lock) and *Dart statue* (`dart_statue`, the look for a dart trap zone in front of it) ([Gameplay › Traps](09-gameplay.md#traps)). |
@@ -358,6 +359,7 @@ Ground materials painted on maps ([Maps › Painted ground](03-maps.md#painted-g
 | **Footsteps** | The sound of each step on it |
 | **Flow** | The texture drifts this many pixels per second (flowing water) |
 | **Animation** | How many **frames** the texture holds side by side (each one seamless; together up to 256 × 256 px) and how many are shown **per second**: rippling water, bubbling lava. Works together with *Flow* |
+| **On the map** | How the ground is drawn on the map screen and the minimap (since 0.37, [Maps › Map screen](03-maps.md#map-screen-and-fog-of-war)): *Plain* (nothing: grass, meadows, snow), *Water* (shore, lines following it, waves), *Road* (between two lines), *Paving* (two lines, dotted), *Field* (ruled), *Floor* (faint boards), *Rug* (hatched), *Sand* (dots), *Rock* (short hatching), *Void* (blank, its edge drawn as a wall: the darkness round a room, a chasm) or *Bridge* (planks; the water's lines run on under it). *Auto* (the default) guesses: water that moves and can't be walked is *Water*, ground that can't be walked otherwise is *Void*, a floor laid along the cells (*Straight* edge) is *Floor*, the rest *Plain*. The starter library's materials say what they are |
 
 **Painting the texture**: a material's tab has the pixel editor at its top (*Paint*), with the
 texture as one seamless picture shown with part of itself again on every side: a stroke that leaves
@@ -420,6 +422,12 @@ Fonts the game can draw its texts with (TTF or OTF, copied into `fonts/` by *Bro
 one, the game uses its built-in pixel font, which has only Latin letters (with accents and
 umlauts, Latin-1); a font of your own brings every script it has glyphs for: Cyrillic, Greek,
 Japanese, Chinese, Korean. Choose which texts use which font on the *Look & feel* page.
+**Map lettering** (since 0.37) is the font of the names on the map screen and of the map's title
+there; without one the game letters its maps in **IM FELL English Italic** (by Igino Marini, under
+the SIL Open Font License 1.1, built into the game: exported games carry its licence in
+`rustpg2d-LICENSE.txt`). It has Latin letters with the accents of German, French, Spanish,
+Italian, Portuguese and Polish; letters it lacks (Cyrillic, Japanese, Chinese) come from the
+windows' font, then the fallbacks.
 
 | Field | Meaning |
 |---|---|
@@ -471,6 +479,18 @@ selected row, **Disabled**, **Title** for window titles and the speaker's name, 
 bars. **Colour names for dialogs** add names to the dialog colour codes ([Events › Message
 codes](07-events.md#message-codes)): a skin that defines *ember* lets dialogs write
 `{c:ember}…{/c}`, and a built-in name (*gold*, *red*…) can get another shade.
+
+**Maps on parchment** (since 0.37) are the parts the map screen and the minimap are drawn with
+([Maps › Map screen](03-maps.md#map-screen-and-fog-of-war)): the **Paper** (a seamless picture
+repeated under the map; empty = plain paper of the paper colour, with a little grain), the
+**Paper colour** (also the fill of symbols that cover what lies under them), the **Ink** (built in:
+dark sepia) and the **Red ink** (the player's pin, the quests' flags and their names), and the
+**Map symbols**: the first frame of a sprite sheet whose frames hold, in this order, a tree, a
+conifer, a bush, a rock, a well, a sign, a landmark, a grave, a tower, a windmill, a campfire, a
+stall and a cave, drawn as they are (see-through round them; empty = simple shapes drawn by the
+game in the inks). A star chart or a blueprint is another set of these. The starter library's
+*Wood* and *Stone* skins have its parchment (`map_paper`) and its drawn symbols (`map_symbols`,
+13 frames of 128 px).
 
 Play (F5) shows it on the game's own windows. The project check (Problems) warns about a picture
 without a sprite sheet, a corner larger than half its picture, and a project skin that doesn't

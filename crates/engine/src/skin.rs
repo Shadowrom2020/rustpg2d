@@ -380,6 +380,11 @@ mod tests {
         assert_eq!(s, SkinDef { id: "plain".into(), ..Default::default() });
         let n: NineSlice = ron::from_str(r#"(sheet: "ui")"#).unwrap();
         assert_eq!(n, NineSlice::new("ui"));
+        // The map look: empty is the game's own (not written), parts round-trip, the rest built in.
+        assert!(s.map.is_empty() && !ron::to_string(&s).unwrap().contains("map"));
+        let m: SkinDef = ron::from_str(r##"(id: "p", map: (paper: (sheet: "paper", frame: 0), ink: Some("#102030")))"##).unwrap();
+        assert_eq!((m.map.paper.sheet.as_str(), m.map.ink(), m.map.red_ink(), m.map.symbols.is_empty()), ("paper", SkinColor::rgb(16, 32, 48), MapLook::RED_INK, true));
+        assert_eq!(ron::from_str::<SkinDef>(&ron::to_string(&m).unwrap()).unwrap(), m);
     }
 
     #[test]

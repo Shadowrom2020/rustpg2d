@@ -1415,6 +1415,11 @@ mod tests {
         let w = WorldState { bestiary: [("slime".to_string(), 4)].into(), ..Default::default() };
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!((back.defeated("slime"), back.defeated("goblin")), (4, 0));
+        // The minimap hidden (N) is kept; older saves show it.
+        assert!(!old.minimap_hidden);
+        let w = WorldState { minimap_hidden: true, ..Default::default() };
+        assert!(WorldState::from_ron(&w.to_ron().unwrap()).unwrap().minimap_hidden);
+        assert!(!WorldState::default().to_ron().unwrap().contains("minimap_hidden"));
         // A save of 0.31 and older with its quick bar still loads (the quick bar is gone).
         let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, quickbar: ["potion", "", "spell:cure-wounds"])"#).unwrap();
         assert_eq!(old.current_map, "m");

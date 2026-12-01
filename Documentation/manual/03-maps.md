@@ -410,9 +410,37 @@ cloud shadows drift over the Wilds and dark mist moves far below the mine's chas
 
 ### Map screen and fog of war
 
-The in-game map screen (M) shows the whole map. Tick **Fog of war** and it only shows what the
-player has explored: about six tiles around everywhere they have walked, with soft-edged fog over
-the rest, and exits only once found. Explored areas are kept in the save game.
+The in-game map screen (M) and the minimap show the map **drawn in ink on parchment** (since
+0.37), seen from straight above, north up, made from what the map holds rather than from the game's
+picture of it:
+
+- **the ground** by its material's kind (a material's *On the map*, [Definitions ›
+  Materials](05-database.md#materials)): water as an inked shore with lines following it and wave
+  strokes in the open, its lines running on under a bridge's planks; roads between two lines;
+  paving dotted; fields ruled; floors with faint boards; rugs hatched; sand and gravel dotted;
+  rough rock hatched; *void* (the darkness round a room, a chasm) left blank with its edge drawn as
+  a wall, hatched on the outside. Grass, meadows and forest floor are plain paper. The cells of the
+  painted ground are followed, so a shore or a road curves as it was painted;
+- **the props** by their *On the map* ([Definitions › Props](05-database.md#props)): buildings
+  as their footprint with the roof hatched along its ridge, walls, fences, doors with their swing,
+  furniture outlined, and symbols for trees, conifers, bushes, rocks, wells, signs, landmarks,
+  graves, towers, windmills, campfires, stalls and caves. A dense wood is thinned to the trees a
+  map maker would draw;
+- **names**: the doors into buildings name the map they lead to under the building ("The Copper
+  Kettle"), other ways out say where they go ("to Whisperwood", with an arrow at the map's edge),
+  the active quests are red flags with their titles. Names keep off each other, the title's
+  cartouche and the compass; one with no room shows when the pointer is over its place.
+  The map's title stands in a cartouche, a compass rose points north.
+
+Tick **Fog of war** and it only shows what the player has explored: about six tiles around
+everywhere they have walked; the rest is blank parchment with a soft, smoky inked edge, and exits
+show only once found. Explored areas are kept in the save game.
+
+The paper, the inks, the symbols and the lettering come from the UI skin and the fonts
+([Definitions › UI skins](05-database.md#ui-skins), [Fonts](05-database.md#fonts)); a project
+without them gets the game's own (plain paper, dark sepia and red ink, simple symbols, IM FELL
+English Italic). The starter library's skins *Wood* and *Stone* bring a parchment and a sheet of
+drawn symbols (`map_paper`, `map_symbols`), and the example uses them.
 
 ### Edge transitions and map triggers
 

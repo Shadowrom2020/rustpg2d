@@ -26,6 +26,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | Tab | Next tab of the open window |
 | J | Journal: *Quests*, *Bestiary*, *Dialogs*, *People* (the villagers you made friends with, in hearts), *Rolls* (your last checks and dice rolls) |
 | M | The map screen |
+| N | Hide or show the minimap |
 | G | Companion orders (with companions along; also the action bar's *Party*) |
 | H | Hide or show the interface |
 | P | Photo mode (see below) |

@@ -101,7 +101,7 @@ plugins can do:
 |---|---|---|
 | **Calendar** | The weekday and the season under the clock: "Moonday, Spring 3". Parameters: days per season, the seasons' and weekdays' names (comma-separated), show the year. | A `map_enter` hook sets the flag `calendar_on`; its own common event (`defs/common_events.ron`, *Parallel while flag*) refreshes the text variable `calendar_text` every two seconds; a HUD text shows `{calendar_text}`. |
 | **Hard mode** | The player and their companions take more damage (×2) and get less healing (×0.75). Parameters: both factors. A red *Hard mode* under the clock. | `damage` and `heal` hooks (priority 100, after the project's own) and a HUD text. |
-| **Minimap** | A small map in the bottom right corner, with the fog of war and quest pins. | A `Minimap` HUD element only; change its size, corner or tiles across in its `plugin.ron`. |
+| **Minimap** | A small map in the bottom right corner, drawn in ink on parchment like the map screen, with the fog of war, the quests' flags and the player's pin; a small map (a room) shows whole. N hides and shows it (kept in the save). | A `Minimap` HUD element only; change its size, corner or tiles across in its `plugin.ron`. The key is the game's *Minimap* action (Options › Controls). |
 | **Damage number styles** | The numbers over hits: *bold* (bigger, critical hits with "!"), *comic* ("POW!", "OUCH", colourful) or *quiet* (small, soft). Parameters: the style, a minus on damage taken. | A `damage_number` hook. |
 
 The example game uses the Calendar and the Minimap.

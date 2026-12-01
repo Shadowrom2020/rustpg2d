@@ -95,6 +95,7 @@ photo=off|on:ZOOMx:HHh[:hidden]@x,y [photo_last=PATH]
 window=closed|…
 npcs=[…]
 worldmap={…}
+minimap=shown|hidden|none (the HUD's minimap: N hides and shows it, kept in the save; `none` without one)
 skills={spells={..}
 slots=1:LEFT/MOST,2:…
 prepared=[…]
@@ -129,7 +130,7 @@ doors=[name:open|closed[:locked]@x,y …]
 homes=[map …]
 furniture=[map:prop@x,y …]
 lang=CODE
-fonts=[role:font|builtin …]
+fonts=[role:font|builtin …] (the roles `ui`, `dialog`, `hud`, `title` and `map`, the maps' lettering: `map:lettering` = the font built in for it)
 missing_glyphs=N (characters no font had, drawn as empty boxes)
 skin=default|ID[:contrast][!sheet:frame …] (the UI skin: `:contrast` while high contrast shows the built-in look instead, `!sheet:frame` per picture that wasn't found)
 menu_rows=[label …] (the open menu page's rows, the selected one starting with `>`)
@@ -285,7 +286,7 @@ The parts: `occupancy` (who stands where), `entities` (characters moving; inside
 waits for them), `events`, `quests`, `player`,
 `combat`, `fight` (turns), `spawners`, `barks`, `fx`, `gather`, `sound`; drawing:
 `draw_minimap_picture` (a minimap's picture of the map, made a few bands a frame after a map
-change), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
+change), `map_ink_screen` (the map screen's picture, made when it opens or its zoom changes), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
 `draw_sort` (the depth order), `draw_cover` (what fades in front of the hero), `draw_standing`
 (characters, props, items; `pose_render` = new poses of 3D models), `draw_overlays`,
 `draw_lights`, `draw_weather`, `draw_hud`.

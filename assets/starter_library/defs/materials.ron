@@ -42,6 +42,7 @@
         priority: 30,
         walk: Walk,
         step: "step_dirt",
+        map_kind: Road,
     ),
     (
         id: "farmland",
@@ -53,6 +54,7 @@
         priority: 32,
         walk: Walk,
         step: "step_dirt",
+        map_kind: Field,
     ),
     (
         id: "sand",
@@ -64,6 +66,7 @@
         priority: 40,
         walk: Walk,
         step: "step_sand",
+        map_kind: Sand,
     ),
     (
         id: "snow",
@@ -86,6 +89,7 @@
         priority: 50,
         walk: Walk,
         step: "step_stone",
+        map_kind: Paving,
     ),
     (
         id: "flagstones",
@@ -97,6 +101,7 @@
         priority: 52,
         walk: Walk,
         step: "step_stone",
+        map_kind: Paving,
     ),
     (
         id: "stone_tiles",
@@ -108,6 +113,7 @@
         priority: 54,
         walk: Walk,
         step: "step_stone",
+        map_kind: Paving,
     ),
     (
         id: "wood_floor",
@@ -134,6 +140,7 @@
         priority: 58,
         walk: Walk,
         step: "step_wood",
+        map_kind: Rug,
     ),
     (
         id: "rug",
@@ -149,6 +156,7 @@
         priority: 60,
         walk: Walk,
         step: "step_wood",
+        map_kind: Rug,
     ),
     (
         id: "water",
@@ -208,6 +216,7 @@
         priority: 42,
         walk: Walk,
         step: "step_dirt",
+        map_kind: Road,
     ),
     (
         id: "chasm",
@@ -238,6 +247,7 @@
         edge_pixel: 1,
         priority: 30,
         walk: Low,
+        map_kind: Water,
     ),
     (
         id: "hardpan",
@@ -249,6 +259,7 @@
         priority: 32,
         walk: Walk,
         step: "step_gravel",
+        map_kind: Sand,
     ),
     (
         id: "snowfield",
@@ -271,6 +282,7 @@
         priority: 32,
         walk: Walk,
         step: "step_gravel",
+        map_kind: Road,
     ),
     (
         id: "frozen_lake",
@@ -282,6 +294,7 @@
         priority: 34,
         walk: Walk,
         step: "step_ice",
+        map_kind: Water,
     ),
     (
         id: "canal",
@@ -292,6 +305,7 @@
         edge_pixel: 1,
         priority: 30,
         walk: Solid,
+        map_kind: Water,
     ),
     (
         id: "plaza",
@@ -303,6 +317,7 @@
         priority: 32,
         walk: Walk,
         step: "step_stone",
+        map_kind: Paving,
     ),
     (
         id: "flower_grass",
@@ -335,6 +350,7 @@
         priority: 10,
         walk: Walk,
         step: "step_wood",
+        map_kind: Bridge,
     ),
     (
         id: "straw",
@@ -346,6 +362,7 @@
         priority: 10,
         walk: Walk,
         step: "step_grass",
+        map_kind: Field,
     ),
     (
         id: "dirt_mound",
@@ -356,6 +373,7 @@
         edge_pixel: 1,
         priority: 10,
         walk: Low,
+        map_kind: Field,
     ),
     (
         id: "plank_floor",
@@ -389,6 +407,7 @@
         priority: 10,
         walk: Walk,
         step: "step_stone",
+        map_kind: Paving,
     ),
     (
         id: "rubble_floor",
@@ -400,6 +419,7 @@
         priority: 10,
         walk: Walk,
         step: "step_gravel",
+        map_kind: Rock,
     ),
     (
         id: "dungeon_water",
@@ -411,6 +431,7 @@
         priority: 10,
         walk: Walk,
         step: "step_water",
+        map_kind: Water,
     ),
     (
         id: "puddle_floor",
@@ -422,6 +443,7 @@
         priority: 10,
         walk: Walk,
         step: "step_water",
+        map_kind: Water,
     ),
     (
         id: "bone_floor",
@@ -433,6 +455,7 @@
         priority: 10,
         walk: Walk,
         step: "step_stone",
+        map_kind: Rock,
     ),
     (
         id: "tall_grass",
@@ -504,6 +527,7 @@
         priority: 18,
         walk: Walk,
         step: "step_mud",
+        map_kind: Sand,
     ),
     (
         id: "cave_rock",
@@ -515,6 +539,7 @@
         priority: 22,
         walk: Walk,
         step: "step_stone",
+        map_kind: Rock,
     ),
     (
         id: "sandstone_tiles",
@@ -526,5 +551,6 @@
         priority: 34,
         walk: Walk,
         step: "step_stone",
+        map_kind: Paving,
     ),
 ]

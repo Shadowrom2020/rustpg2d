@@ -844,6 +844,12 @@ isometric map picture planned first; the minimap too); mounts and vehicles for t
 world map only, owned or as paid passage, ships for rivers and the sea; round ground (lakes,
 clearings) here, round buildings and finer figures in 0.38.0.
 
+**Compatibility (the user, 2026-12-01).** For this release compatibility is not kept where it costs
+design or time: looks and settings of 0.36 are replaced, not kept beside the new ones, and older
+project, map and save files may stop loading if that makes an item easier and faster to build. What
+stops loading is named in the CHANGELOG as a breaking note; the fixtures of
+`crates/engine/tests/fixtures/` are changed only with the user's word.
+
 - [ ] Corpses that are looted — `feature/lootable-corpses`
 
   **Goal.** A defeated creature stays where it fell and holds its loot; nothing is scattered on
@@ -901,9 +907,9 @@ clearings) here, round buildings and finer figures in 0.38.0.
     frames when a map is entered (0.36.2) too.
   - **The minimap** is the same drawing, small, in a parchment frame (the user, 2026-12-01), and
     **hides on a key:** the minimap plugin (`plugins/minimap`) gets a key that hides and shows it
-    (default N, a plugin parameter; a gamepad button too), remembered in the save. If a plugin
-    can't bind a key today, the engine addition is a generic one: a plugin's own key bindings
-    (name, default key, script function), listed in Options › Controls.
+    (default N, a plugin parameter), remembered in the save. If a plugin can't bind a key today,
+    the engine addition is a generic one: a plugin's own key bindings (name, default key, script
+    function), listed in Options › Controls.
   - **The bestiary:** a parchment page per creature: the creature as a tinted sketch (its pose
     drawn in ink tones with a wash of its colours), its name and text in the script font, its
     numbers as a ruled table; the journal's other pages take the same paper.
@@ -911,9 +917,21 @@ clearings) here, round buildings and finer figures in 0.38.0.
     are parts of the UI skin (`runtime/skin.rs`, a project's fonts), so a project swaps them (a
     star chart, a blueprint); the starter library ships one fantasy set. A project without them
     keeps today's look.
-  - **A look study first:** the village, the forest and a house as drawn maps, the minimap at its
-    size and two bestiary pages (a small and a winged creature), as pictures for the user before
-    the rest is built.
+
+  **Decided (the user, 2026-12-01, after the look study of three variants).** *Variant B, ink
+  only*: the map is drawn in ink on parchment without colour washes, terrain told by line work
+  (water as fine wave lines inside an inked shore, roads as double lines, paving and squares as
+  stipple, fields as ruled lines, forest as tree symbols, walls and fences as lines, buildings as
+  outlined footprints with roof hatching), labels in an italic script, a title cartouche with the
+  map's name, a compass rose, a key only if it doesn't crowd; one dark sepia ink and a red ink for
+  the player's mark, the quests' marks and their labels. The minimap gets the same look and zooms
+  to fit small maps (an interior fills the minimap instead of sitting small in its middle). Fog of
+  war is blank parchment with a soft edge. The bestiary will be variant B too. Also decided that
+  day: the parchment map replaces the game's picture of the map for every project, without a
+  setting to keep the old look (the release's compatibility rule above); the props' map symbol
+  and the materials' map kind with their *Auto* guesses as proposed; fonts under an open licence
+  only (IM FELL English, SIL OFL); the minimap's key is a keyboard key only (controllers leave in
+  0.38.0).
 
   **Engine.** `runtime/worldmap.rs` (`map_picture_step`, `draw_minimap`) drawing the map from its
   data with symbols; `runtime/journal.rs` (the bestiary's page, a sketch shader or a tinted

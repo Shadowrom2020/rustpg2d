@@ -1566,6 +1566,7 @@ pub enum MapSymbol {
     Tree,
     /// A pine or fir.
     Conifer,
+    /// A bush or a shrub.
     Bush,
     /// A rock, a boulder, an ore vein, a stalagmite.
     Rock,
@@ -1577,6 +1578,7 @@ pub enum MapSymbol {
     Fence,
     /// Furniture, a chest, a counter: its outline from above.
     Furniture,
+    /// A well.
     Well,
     /// A signpost or notice board.
     Sign,
@@ -1586,7 +1588,9 @@ pub enum MapSymbol {
     Grave,
     /// A tower (a watchtower, a bell tower).
     Tower,
+    /// A windmill: its sails.
     Windmill,
+    /// A campfire: a ring of stones.
     Campfire,
     /// A market stall.
     Stall,

@@ -1023,6 +1023,10 @@ mod tests {
         // Sneaking: Left Ctrl / V and the left stick (which no longer hides the interface).
         assert_eq!((Act::Sneak.default_keys(), Act::Sneak.default_pad()), (&[KeyCode::LeftControl, KeyCode::V][..], &[Pad::LStick][..]));
         assert!(Act::HideUi.default_pad().is_empty() && Act::from_id("sneak") == Some(Act::Sneak));
+        // N hides the minimap: a keyboard key only, clashing with nothing in play.
+        assert_eq!((Act::Minimap.default_keys(), Act::from_id("minimap")), (&[KeyCode::N][..], Some(Act::Minimap)));
+        assert!(Act::Minimap.default_pad().is_empty() && !Act::Minimap.pad_rebindable() && Act::Minimap.rebindable());
+        assert!(conflicts(Act::Minimap, KeyCode::N).is_empty());
         // The gamepad's defaults don't clash either (B as Back only cancels aiming in play).
         for a in Act::ALL.into_iter().filter(|a| a.pad_rebindable()) {
             for p in a.default_pad() {

@@ -631,7 +631,8 @@ impl Game {
         let paper_world = paper_repeat(look) * u;
         // (Before the camera: making the symbols the first time draws into a picture of their own.)
         let (sym_tex, sym_rects) = symbols(look, inks);
-        let k_tex = mapdraw::texels_per_tile(pic.shown * SUPERSAMPLE);
+        // (Masks as fine as the picture is: a big map's picture is smaller than shown.)
+        let k_tex = mapdraw::texels_per_tile(pic.ppt / SUPERSAMPLE);
         let cam = Camera2D { target: world / 2.0, zoom: vec2(2.0 / world.x, 2.0 / world.y), render_target: Some(pic.rt.clone()), ..Default::default() };
         set_camera(&cam);
         for _ in 0..steps {
@@ -649,13 +650,12 @@ impl Game {
             }
             if k >= 1 {
                 let (top, bottom) = ((k - 1) as f32 * span, k as f32 * span);
-                let last = k == pic.rows;
-                for (n, t) in pic.things.iter().enumerate() {
-                    let fy = t.feet_y();
-                    let first = k == 1;
-                    if (fy >= top || first) && (fy < bottom || last) {
-                        draw_thing(t, pic.wall_edges.get(n).copied().unwrap_or([true; 4]), inks, &sym_tex, &sym_rects, u, ts, mini);
-                    }
+                // (Sorted by their feet: the band's are a run; what lies above or below the map
+                // belongs to its first or last band.)
+                let from = if k == 1 { 0 } else { pic.things.partition_point(|t| t.feet_y() < top) };
+                let to = if k == pic.rows { pic.things.len() } else { pic.things.partition_point(|t| t.feet_y() < bottom) };
+                for n in from..to.max(from) {
+                    draw_thing(&pic.things[n], pic.wall_edges.get(n).copied().unwrap_or([true; 4]), inks, &sym_tex, &sym_rects, u, ts, mini);
                 }
             }
             pic.step += 1;
@@ -689,7 +689,7 @@ impl Game {
         mat.set_uniform("Origin", origin);
         mat.set_uniform("Span", vec2(masks.w as f32, masks.h as f32) * texel);
         mat.set_uniform("Scale", pic.ppt / ts);
-        mat.set_uniform("Shown", SUPERSAMPLE);
+        mat.set_uniform("Shown", pic.ppt / pic.shown);
         mat.set_uniform("Detail", if pic.mini { 0.0f32 } else { 1.0 });
         mat.set_uniform("PerTile", pic.shown);
         gl_use_material(&mat);

@@ -774,7 +774,7 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
     }
     r.fix(RefKind::Sound, &mut config.battle_music);
     let f = &mut config.fonts;
-    for s in [&mut f.ui, &mut f.dialog, &mut f.hud, &mut f.title].into_iter().chain(f.fallback.iter_mut()) {
+    for s in [&mut f.ui, &mut f.dialog, &mut f.hud, &mut f.title, &mut f.map].into_iter().chain(f.fallback.iter_mut()) {
         r.fix(RefKind::Font, s);
     }
     r.fix(RefKind::Skin, &mut config.skin);

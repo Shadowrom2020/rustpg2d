@@ -230,13 +230,13 @@ mod ui_tests {
         // Its page is in front, the search is cleared, the field was brought into view and marked.
         let front = h.state_mut().dock.find_active_focused().map(|(_, t)| t.clone());
         assert_eq!(front, Some(Tab::Settings("Rules")));
-        assert!(h.state().find_setting.query.is_empty());
+        assert!(h.state().pages.find_setting.query.is_empty());
         assert_eq!(super::status(), "RulesSettings.camp_item:marked");
         // The command fills the search in on the page of the first hit.
         let said = h.state_mut().run("settings.find title hour").unwrap();
         h.run();
         assert!(said.contains("/title/background/Map/hour"), "{said}");
-        assert_eq!(h.state().find_setting.query, "title hour");
+        assert_eq!(h.state().pages.find_setting.query, "title hour");
         assert_eq!(h.state_mut().dock.find_active_focused().map(|(_, t)| t.clone()), Some(Tab::Settings("Title & menus")));
         // A setting inside a group that is folded: the groups on the way open.
         h.state_mut().go_to(&editor_core::search::Target::Setting("/title/logo".into()));
@@ -246,7 +246,7 @@ mod ui_tests {
         // opened last), marked there.
         h.state_mut().show_tab(Tab::Def(rustpg2d_engine::refactor::RefKind::Item, "lamp".into()));
         h.state_mut().show_tab(Tab::Settings("Game"));
-        h.state_mut().find_setting.query.clear();
+        h.state_mut().pages.find_setting.query.clear();
         h.run();
         let field = h.get_by_role_and_label(egui::accesskit::Role::SearchInput, "Find a setting");
         field.focus();
@@ -256,7 +256,7 @@ mod ui_tests {
         h.run_steps(4);
         assert_eq!(h.state_mut().dock.find_active_focused().map(|(_, t)| t.clone()), Some(Tab::Def(rustpg2d_engine::refactor::RefKind::Item, "lamp".into())));
         assert_eq!(super::status(), "ItemDef.max_stack:marked");
-        let (said, _) = h.state_mut().find_setting.word(&["weapon".into(), "damage".into(), "type".into()]).unwrap();
+        let (said, _) = h.state_mut().pages.find_setting.word(&["weapon".into(), "damage".into(), "type".into()]).unwrap();
         assert!(said.contains("item item:/weapon/damage_type"), "{said}");
         // Go to anything finds settings too.
         assert!(h.state_mut().ws.search("camp item").iter().any(|e| e.target == editor_core::search::Target::Setting("/rules/camp_item".into())));

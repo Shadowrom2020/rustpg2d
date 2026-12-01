@@ -124,7 +124,8 @@ pub struct FontRoles {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fallback: Vec<String>,
     /// The lettering of maps drawn on parchment (the UI skin's map look): names of places and
-    /// the map's title. Letters it lacks come from the windows' font (`ui`), then the fallbacks.
+    /// the map's title, and the journal's pages. Letters it lacks come from the windows' font
+    /// (`ui`), then the fallbacks.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub map: String,
 }

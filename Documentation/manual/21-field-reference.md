@@ -426,7 +426,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Mana** `mana` | Text and bars | a BarStyle | The spell slots' pips and scripts' bars (hud_bar); called mana since the HUD's mana bar of 0.29 and older. |
 | **Experience** `xp` | Text and bars | a BarStyle | The look of a HUD bar (hit points; mana: the spell slots' pips and scripts' bars; experience). Empty = built-in. |
 | **Colors** `colors` | Text and bars | a list of 2 numbers | Colour names for dialog texts ({c:ember}): new names, or other shades of the built-in ones. |
-| **Maps on parchment** `map` | Map | a MapLook | How the map screen (M) and the minimap are drawn: in ink on parchment, from what the maps hold (the ground's kinds, the props' map symbols), the names in the map lettering font. Parts left empty are the game's own. |
+| **Maps on parchment** `map` | Map | a MapLook | How the map screen (M), the minimap and the journal (J) are drawn: in ink on parchment; the maps from what they hold (the ground's kinds, the props' map symbols), the names and the journal's pages in the map lettering font. Parts left empty are the game's own. |
 
 ### Visual scripts
 

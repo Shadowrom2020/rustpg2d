@@ -206,9 +206,9 @@ pub struct SkinDef {
     /// ones.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<(String, SkinColor)>,
-    /// How the map screen (M) and the minimap are drawn: in ink on parchment, from what the
-    /// maps hold (the ground's kinds, the props' map symbols), the names in the map lettering
-    /// font. Parts left empty are the game's own.
+    /// How the map screen (M), the minimap and the journal (J) are drawn: in ink on parchment;
+    /// the maps from what they hold (the ground's kinds, the props' map symbols), the names and
+    /// the journal's pages in the map lettering font. Parts left empty are the game's own.
     #[serde(default, skip_serializing_if = "MapLook::is_empty")]
     pub map: MapLook,
 }
@@ -218,8 +218,8 @@ pub struct SkinDef {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct MapLook {
-    /// The paper: a seamless picture repeated under the map (empty = plain paper of the paper
-    /// colour with a little grain).
+    /// The paper: a seamless picture repeated under the map and the journal's pages (empty =
+    /// plain paper of the paper colour with a little grain).
     #[serde(default, skip_serializing_if = "crate::defs::SpriteRef::is_empty")]
     pub paper: crate::defs::SpriteRef,
     /// The paper's colour: plain paper's, and the fill of symbols that cover what lies under
@@ -229,7 +229,8 @@ pub struct MapLook {
     /// The ink of everything drawn (built in: dark sepia).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ink: Option<SkinColor>,
-    /// The ink of the player's mark, the quests' marks and their names (built in: a red ink).
+    /// The ink of the player's mark, the quests' marks and their names, and of the journal's
+    /// open page, failures and the player's answers (built in: a red ink).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub red_ink: Option<SkinColor>,
     /// The symbols (trees, rocks, wells…): the first of a sprite sheet's frames that hold them in

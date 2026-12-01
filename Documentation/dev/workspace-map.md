@@ -207,6 +207,11 @@ crates/engine/src/      library: everything shared by game and editor
                         things (props by PropDef::map_symbol, woods thinned), open_edges (wall pieces outlined
                         as one), place_labels (greedy, leader lines, dropped when crowded), minimap_view (a
                         small map fitted); runtime/parchment.rs draws them
+  render/sketch.rs      the bestiary's ink sketches: make (a pose rendered whole and larger by render/model.rs
+                        Models::still: colours, normals, depth; sketch_yaw: animals from the side), ink (the CPU
+                        filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
+                        (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
+                        parchment with them; crates/engine/tests/bestiary.rs fits every starter creature (GPU)
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API
   unused.rs             unused assets: models / sheets / sounds / materials / fonts nothing names (other defs, config,

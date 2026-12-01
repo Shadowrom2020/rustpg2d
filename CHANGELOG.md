@@ -26,6 +26,21 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The minimap** is the same drawing, simplified for its size, in a frame of paper; a small map
   (a room) fills it instead of sitting small in its middle. **N hides and shows it** (the
   *Minimap* action of Options › Controls; kept in the save). `status` prints `minimap=shown|hidden|none`.
+- **The journal on parchment:** the journal (J) is a sheet of the same parchment, written in the same
+  inks and lettering: its title and its pages' names along the top (the open one in red ink,
+  underlined; a click on a name switches), no buttons. The **bestiary** shows each creature as an
+  **ink sketch** in a frame, drawn by the game from its own 3D model the first time its page opens
+  (its pose rendered larger, an animal from its side with its wings and tail in view, an upright
+  figure three quarters from the front, then outlined, its overlapping parts lined and its shadows
+  hatched, in ink only), beside a ruled table of its numbers (armour class, hit points, speed,
+  challenge, size, defeated), its abilities in a ruled row, its attacks with their damage types,
+  traits and drops below. The creature is **whole inside its frame**, wings, tails and held weapons
+  too (a giant rat used to be drawn far outside it, over the numbers), fitted by what its pose draws
+  and never more than five times the size the game draws it. *Quests* (objectives in ruled boxes,
+  ticked or crossed), *Dialogs* (the player's answers in red ink), *People* (each friend's portrait
+  framed, the hearts in red ink) and *Rolls* (ruled lines, failures in red) take the same paper; the
+  keys, the mouse, scrolling and the hint line are as before. The window is a little larger
+  (840 x 540). `status` prints `journal=` (the open page and what it shows).
 - **Map lettering:** the names on maps are lettered in a font of their own (the *Map lettering*
   role of the project's fonts); without one, in **IM FELL English Italic** by Igino Marini (SIL
   Open Font License 1.1), built into the game. Exported games carry its licence in
@@ -49,6 +64,7 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 ### Breaking
 - **The game's picture of the map is gone:** every project's map screen and minimap are drawn on
   parchment now, with the game's own paper, inks, symbols and lettering where its skin has none.
+  The journal too: its old look (the skin's panel, buttons and window text colours) is gone.
   There is no setting to keep the old look (the user's choice for 0.37: compatibility is not kept
   where it costs design or time). Projects, maps and save games of 0.36 still load unchanged: the
   new fields have defaults (*Auto*, empty), the minimap's hidden state is new in the save.

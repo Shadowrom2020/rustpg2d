@@ -846,6 +846,25 @@ red flags, the player's red pin, cartouche, compass; the fog of war as a second 
 paper again where the fog texture (one texel a tile, filtered) says unexplored, with a smoky band
 at its edge. The minimap fits a map smaller than its tiles across whole (`minimap_view`).
 
+**The journal on parchment** (0.37, `runtime/journal.rs`, `runtime/rolls.rs`): the same paper,
+inks and lettering (`parchment::draw_paper`, `worn_edge`, `Role::Map` for every text of the
+window), the pages' names as lettering with the open one in red ink; layout constants in pixels,
+the heading's sizes fitted per language (`heading_with`, tested against the nine languages' strings
+with the lettering font's own advances). The bestiary's picture is an ink sketch
+(`render/sketch.rs`), made once per creature and look on the main thread and kept as a texture in
+the journal (`Journal::sketches`): `Models::still` puts the idle pose together as the atlas
+renders do (`posed`: the body, the pieces it wears, what it holds, carried; `render` uses the same),
+turns it (`sketch_yaw`: by the pose's own extent, animals from the side), takes its drawn bounds
+seen 18° from above, and renders it at twice the shown size, as large as the frame's room allows
+(at most `MAX_SCALE` times the game's size), into three targets read back (unlit colours,
+normals, depth with its own near and far). `sketch::ink` then draws on the CPU: the silhouette
+smoothed and outlined (wider on the side away from the light), lines where the depth steps
+toward the viewer and between strongly different colour areas, diagonal hatching whose width
+grows with the shadow (crossed where darkest), small dark spots filled, shrunk by two. The fit is
+by construction (the picture is the drawn bounds); `tests/bestiary.rs` renders every starter
+creature and checks it. The People page reads the project's maps once for the friends' looks
+(`find_faces`) and draws their busts tinted toward the paper.
+
 `render/ground.rs` draws the ground (above), sprites draw at their feet (`Assets::draw_sprite`;
 decorations by chunk, `DecorIndex::near`). Characters are 3D models (below); figure sheets of 0.17
 load as plain sprites. `render/lighting.rs` renders the lights into a

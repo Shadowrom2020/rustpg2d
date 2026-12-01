@@ -423,7 +423,7 @@ one, the game uses its built-in pixel font, which has only Latin letters (with a
 umlauts, Latin-1); a font of your own brings every script it has glyphs for: Cyrillic, Greek,
 Japanese, Chinese, Korean. Choose which texts use which font on the *Look & feel* page.
 **Map lettering** (since 0.37) is the font of the names on the map screen and of the map's title
-there; without one the game letters its maps in **IM FELL English Italic** (by Igino Marini, under
+there, and of the journal's pages ([Gameplay › Quests, journal, bestiary](09-gameplay.md#quests-journal-bestiary-and-dialog-log)); without one the game letters its maps in **IM FELL English Italic** (by Igino Marini, under
 the SIL Open Font License 1.1, built into the game: exported games carry its licence in
 `rustpg2d-LICENSE.txt`). It has Latin letters with the accents of German, French, Spanish,
 Italian, Portuguese and Polish; letters it lacks (Cyrillic, Japanese, Chinese) come from the
@@ -480,11 +480,12 @@ bars. **Colour names for dialogs** add names to the dialog colour codes ([Events
 codes](07-events.md#message-codes)): a skin that defines *ember* lets dialogs write
 `{c:ember}…{/c}`, and a built-in name (*gold*, *red*…) can get another shade.
 
-**Maps on parchment** (since 0.37) are the parts the map screen and the minimap are drawn with
-([Maps › Map screen](03-maps.md#map-screen-and-fog-of-war)): the **Paper** (a seamless picture
+**Maps on parchment** (since 0.37) are the parts the map screen, the minimap and the journal are
+drawn with ([Maps › Map screen](03-maps.md#map-screen-and-fog-of-war), [Gameplay › Quests, journal, bestiary](09-gameplay.md#quests-journal-bestiary-and-dialog-log)): the **Paper** (a seamless picture
 repeated under the map; empty = plain paper of the paper colour, with a little grain), the
 **Paper colour** (also the fill of symbols that cover what lies under them), the **Ink** (built in:
-dark sepia) and the **Red ink** (the player's pin, the quests' flags and their names), and the
+dark sepia) and the **Red ink** (the player's pin, the quests' flags and their names; the journal's open page, failed
+quests and rolls, the player's answers), and the
 **Map symbols**: the first frame of a sprite sheet whose frames hold, in this order, a tree, a
 conifer, a bush, a rock, a well, a sign, a landmark, a grave, a tower, a windmill, a campfire, a
 stall and a cave, drawn as they are (see-through round them; empty = simple shapes drawn by the

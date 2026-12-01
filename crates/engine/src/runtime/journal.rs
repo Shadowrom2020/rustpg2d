@@ -245,6 +245,30 @@ fn lines(text: &str, size: f32, w: f32) -> Vec<String> {
     wrap(text, size, w)
 }
 
+/// `items` joined by `sep` into lines no wider than `w` at `size`: a line breaks between items
+/// (an attack isn't split from its damage), and only an item wider than a line is wrapped.
+fn item_lines(items: &[String], sep: &str, size: f32, w: f32) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for item in items {
+        let joined = if cur.is_empty() { item.clone() } else { format!("{cur}{sep}{item}") };
+        if measure_plain(&joined, size).width <= w {
+            cur = joined;
+            continue;
+        }
+        if !cur.is_empty() {
+            out.push(std::mem::take(&mut cur));
+        }
+        let mut wrapped = lines(item, size, w);
+        cur = wrapped.pop().unwrap_or_default();
+        out.extend(wrapped);
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
 impl Game {
     pub(super) fn journal_open(&self) -> bool {
         self.journal.is_open()
@@ -872,11 +896,12 @@ impl Game {
                 format!("{item}{n} ({}%)", l.chance.round())
             })
             .collect();
-        let sections: Vec<(String, String)> = [("Attacks", attacks.join("  ·  ")), ("Traits", traits.join(", ")), ("Drops", drops.join(", "))].into_iter().filter(|(_, t)| !t.is_empty()).map(|(l, t)| (tr(l), t)).collect();
-        let lw = sections.iter().map(|(l, _)| measure_plain(l, SMALL + 1.0).width).fold(0.0, f32::max) + 12.0;
+        let traits: Vec<String> = traits.iter().map(|t| t.to_string()).collect();
+        let sections: Vec<(String, Vec<String>, &str)> = [("Attacks", attacks, "  ·  "), ("Traits", traits, ", "), ("Drops", drops, ", ")].into_iter().filter(|(_, t, _)| !t.is_empty()).map(|(l, t, sep)| (tr(l), t, sep)).collect();
+        let lw = sections.iter().map(|(l, ..)| measure_plain(l, SMALL + 1.0).width).fold(0.0, f32::max) + 12.0;
         y += 6.0;
-        for (label, text) in &sections {
-            let ls = lines(text, SMALL + 1.0, w - lw);
+        for (label, items, sep) in &sections {
+            let ls = item_lines(items, sep, SMALL + 1.0, w - lw);
             for (k, line) in ls.iter().enumerate() {
                 y += line_step(line, SMALL + 1.0, 18.0);
                 if y > bottom {

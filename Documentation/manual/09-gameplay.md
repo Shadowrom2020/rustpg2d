@@ -1435,16 +1435,37 @@ scripts use `used_item()`, `self_name()` and `is_consumable(item)`
 
 ## Quests, journal, bestiary and dialog log
 
-The **journal** (J) has four tabs:
+The **journal** (J) is a sheet of parchment written in ink, like the map screen (since 0.37): the
+paper, the inks and the lettering are the UI skin's map look and the *Map lettering* font
+([Definitions › UI skins](05-database.md#ui-skins); without them the game's own parchment, sepia and
+red inks and IM FELL English Italic). Its pages are named along its top, the open one in red ink and
+underlined; a click on a name, Tab or Left / Right switch them:
 
-- **Quests**: active quests (newest first) and finished ones, with who gave them, the description,
-  the rewards and the objectives reached so far ([Definitions › Quests](05-database.md#quests)).
-- **Bestiary**: every kind of character the player has defeated, how many, a portrait, the
-  definition's *Description*, its numbers and drops. The *Defeated count* condition and
+![The journal's bestiary page: the wolf drawn in ink in its frame, its numbers in a ruled table](../images/journal-bestiary.webp)
+
+- **Quests**: active quests (newest first) and finished ones (faded; failed ones in red ink), with
+  who gave them, the description, the rewards and the objectives reached so far, each with a ruled
+  box (ticked when done, crossed when failed) ([Definitions › Quests](05-database.md#quests)).
+- **Bestiary**: every kind of character the player has defeated and how many; the chosen one's page
+  has its name, the definition's *Description*, an **ink sketch** of it in a frame, its numbers in a
+  ruled table beside it (armour class, hit points, speed, challenge, size, defeated; for a
+  character without an SRD stat block its health, damage, defence and experience), its six
+  abilities in a ruled row, and its attacks, traits and drops. The sketch is drawn by the game
+  from the character's own 3D model the first time its page is shown: its idle pose rendered
+  larger than the game draws it, an animal from its side (head to the left, wings and tail in
+  view), an upright figure three quarters from the front, with what it holds and wears; then an
+  outline, lines where one part stands in front of another and between its colour areas, and
+  hatching in its shadows, in ink only. It is fitted to the frame by what it draws (shrunk when
+  larger, at most five times the size the game draws it, so a rat stays smaller than a dragon),
+  standing on a dashed ground line. The *Defeated count* condition and
   `defeated_count("giant-rat")` make "defeat ten giant rats" quests without a script.
-- **Dialogs**: the last 1000 lines of every conversation, with the options the player picked, so
-  nothing said is lost.
-- **People**: the characters the player is friends with ([Friendship and gifts](#friendship-and-gifts)).
+- **Dialogs**: the last 1000 lines of every conversation, with the options the player picked (in
+  red ink), so nothing said is lost.
+- **People**: the characters the player is friends with, each with their portrait in a small frame
+  (tinted like an old drawing; found on the current map, else on the project's other maps by their
+  name there; nobody found: the name's first letter) and ten hearts in red ink
+  ([Friendship and gifts](#friendship-and-gifts)).
+- **Rolls**: the last checks, saving throws and dice rolls as ruled lines (failures in red ink).
 
 ### Quest markers
 

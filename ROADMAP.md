@@ -857,7 +857,7 @@ is decided after the look study, from pictures; the study may spend up to 600 Me
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-- [ ] Maps and the bestiary drawn on parchment — `feature/parchment-maps`
+- [x] Maps and the bestiary drawn on parchment — `feature/parchment-maps`, `feature/parchment-journal`
 
   **Goal.** The map screen, the minimap and the bestiary look like something from the game's
   world: drawn in ink on parchment. Today the map's ground is drawn from straight above while
@@ -930,6 +930,25 @@ is decided after the look study, from pictures; the study may spend up to 600 Me
   `status` `minimap=`. Not built: a key (legend) on the map screen. **Remains (part 2):** the
   bestiary and the journal's pages on parchment (the creature as a tinted sketch, the script
   font, numbers as a ruled table), with their pictures before and after.
+
+  **Done (part 2, 2026-12-01: the journal and the bestiary).** The journal (`runtime/journal.rs`,
+  the roll log in `runtime/rolls.rs`) is drawn on the skin's paper in its inks and the map
+  lettering: title and pages' names as lettering, the open one red and underlined; the bestiary in
+  variant B as the user chose it (no colour): the list with counts, the name, the description, a
+  framed **ink sketch** beside a ruled table (armour class, hit points, speed, challenge, size,
+  defeated), the abilities in a ruled row, attacks, traits and drops; Quests, Dialogs, People
+  (portraits framed, tinted toward the paper) and Rolls on the same paper, their keys, mouse and
+  scrolling unchanged. The sketch (`render/sketch.rs`) is made from the creature's 3D model, not
+  from its small picture: `Models::still` renders the idle pose whole at twice the page's size
+  (colours, normals, depth), an animal from its side (head left, wings and tail in view), an upright
+  figure three quarters from the front; a CPU filter outlines it (smoothed silhouette, wider away
+  from the light), lines depth steps and colour areas, hatches the shadows; made once per creature
+  and kept. Fitted by its drawn bounds (at most five times the game's size), so every creature is
+  whole in its frame (*The bestiary's pictures inside their frames*, 0.38.0, done here). The
+  window grew to 840 x 540; `status` `journal=`. Weak spots: the figure kit's humans are smooth,
+  featureless shapes in ink (their faces are texture detail the filter barely lines); tiny
+  creatures (a snake, a sprite) stay small in the frame by the size limit; a texture with strong
+  stripes (the cow) gets stripes of colour lines.
 
 - [ ] The look study — `feature/look-study`
 
@@ -1173,7 +1192,14 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   loaded; the editor's document driven by its script
   words; pictures of the world map in play and in the editor.
 
-- [ ] The bestiary's pictures inside their frames — `bugfix/bestiary-pictures`
+- [x] The bestiary's pictures inside their frames — `bugfix/bestiary-pictures`
+
+  **Done in 0.37.0** with *Maps and the bestiary drawn on parchment* (part 2,
+  `feature/parchment-journal`): the bestiary's picture is an ink sketch rendered from the pose's
+  drawn bounds (wings, tails, what it holds and wears counted), as large as the frame allows and at
+  most five times the game's size, standing on the frame's ground line; the test
+  `every_creature_of_the_starter_library_fits_its_frame` (`crates/engine/tests/bestiary.rs`)
+  renders every starter creature and checks the drawing lies inside the frame.
 
   **Goal.** The journal's bestiary shows each creature whole, inside its picture frame; today
   large and wide creatures stick out of it.

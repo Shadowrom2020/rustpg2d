@@ -93,6 +93,7 @@ music_effect=-|ID:SECS_LEFT@DUCK|-@DUCK (a fanfare playing and how loud the musi
 captions=[text, <left, right> …]
 photo=off|on:ZOOMx:HHh[:hidden]@x,y [photo_last=PATH]
 window=closed|…
+journal=closed|quests:SEL:ID|bestiary:SEL:ID[:sketch=WxH]|dialogs:scroll=N/MAX|people:N:faces=F|rolls:scroll=N/MAX (the open journal page: the chosen quest or creature (`sketch=` once its ink sketch is made, its size in pixels), how far a log is scrolled up from the newest line, how many friends and how many of them have a portrait)
 npcs=[…]
 worldmap={…}
 minimap=shown|hidden|none (the HUD's minimap: N hides and shows it, kept in the save; `none` without one)

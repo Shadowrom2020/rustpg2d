@@ -126,7 +126,9 @@ The order weighs how many creators each step unlocks against its size:
 5. **Reach:** editor comfort, then the editor rewritten on a new foundation (*The Studio*, the
    user's request of 2026-11-26), then what its testing by hand turned up (*Finishing touches*),
    then the project looked over for what can be easier, faster and less fragile (*Solid ground*,
-   0.36.2, the user's request of 2026-11-30), then a way in for new creators, then the platforms
+   0.36.2, the user's request of 2026-11-30), then a world to explore (corpses that are looted,
+   the map drawn as the world is, a world map with travel: 0.37.0, the user's request of
+   2026-12-01), then a way in for new creators, then the platforms
    (*Everywhere* moved to just before 1.0.0 on 2026-11-23, the user's decision).
 6. **1.0.0:** the formats freeze.
 
@@ -783,10 +785,142 @@ worth it is struck with the reason. No item changes a file format.
   when, with the creator off, the player character has no Class or no Stat block (tests
   `hero_from_definition.rs`, `a_plain_hero_without_the_creator_is_said`, the chardoc test).
 
-## 0.37.0 — Learning
+## 0.37.0 — A world to explore
+
+More reasons to walk around, and a world larger than its maps (the user's request of 2026-12-01,
+put before *Learning*, so the tutorials teach it too).
+
+- [ ] Corpses that are looted — `feature/lootable-corpses`
+
+  **Goal.** A defeated creature stays where it fell and holds its loot; nothing is scattered on
+  the ground at once.
+
+  **Design.**
+  - **The corpse:** a defeated character with loot (its loot table rolled once, the items it
+    carried and wore that drop) stays on its map lying down and works as a container: the pointer
+    frames it, E or a right-click opens the loot window (*Take all*, item by item), as a chest
+    does. An empty corpse isn't framed.
+  - **Decay:** a corpse disappears when the player leaves the map, or after a while in game time
+    (default 90 minutes; a project setting, 1 to 2 hours is the intent). What is still in it then
+    lies on the ground where it lay, as today's drops do.
+  - **Loot on the ground goes too:** such left-behind loot disappears a full game day later
+    (project setting), except quest items, which stay until taken. Items the player dropped or a
+    creator placed on a map are not touched.
+  - **Fights and companions:** a knocked-out creature is no corpse; a downed companion neither.
+    Summons and creatures marked as leaving nothing (`CharacterDef` loot empty, nothing carried)
+    leave no corpse to open, only the body for the decay time.
+  - **Saves:** corpses, what they hold and the time they have left are saved with the map's state
+    (`WorldState`, serde defaults: an old save has none). Returning to a map after the decay time
+    finds the loot on the ground, after a day more nothing but quest items.
+  - **Scripts and events:** a trigger *When looted* on a character's definition or a placed one,
+    and `corpses()` / `loot_left(uid)` for scripts, if content needs them (decide with the user
+    when the item starts).
+
+  **Engine.** Corpses as lootable containers in the runtime (`runtime/combat.rs` `drop_loot`,
+  `npc_items.rs`, the container window), decay by the world's clock, the ground loot's lifetime,
+  two project settings, `status` fields `corpses=` and `ground_loot=`.
+
+  **Example.** The forest's giant rats and the mine's creatures leave corpses; one quest item
+  dropped by a creature shows the exception.
+
+  **Verify.** Autoplay: a fight won, the corpse opened and half emptied, `settime +2` (the rest
+  on the ground), `settime +24` (gone, the quest item still there); leaving the map and coming
+  back; a save in between loaded. Pictures of a corpse framed and of its window.
+
+- [ ] The map and the minimap drawn as the world is — `feature/map-as-the-world`
+
+  **Goal.** The map screen and the minimap look like the place: today the ground is drawn from
+  straight above while buildings and props are drawn isometric on it, which looks wrong.
+
+  **Design.**
+  - **One view:** the map's picture is drawn in the game's isometric view, ground included (the
+    ground turned and squashed as `render/iso.rs` does for the game: the map becomes a diamond),
+    with buildings, props and scenery as they stand. The other way round (structures and props
+    from above) would need a second picture of every model, so it is the fallback only if the
+    diamond reads badly at the minimap's size: decide by pictures of both on the village, the
+    forest and an interior when the item starts.
+  - **What stays:** fog of war, quest markers, the player's mark, zoom and drag on the map screen
+    (M), the picture made over several frames when a map is entered (0.36.2).
+  - **The minimap hides on a key:** the minimap plugin (`plugins/minimap`) gets a key that hides
+    and shows it (default N, a plugin parameter; a gamepad button too), remembered in the save.
+    If a plugin can't bind a key today, the engine addition is a generic one: a plugin's own key
+    bindings (name, default key, script function), listed in Options › Controls.
+
+  **Engine.** `runtime/worldmap.rs` (`map_picture_step`, `draw_minimap`) drawing through the
+  isometric view; plugin key bindings if missing; `status` `minimap=shown|hidden`.
+
+  **Example.** The example and the starter library's minimap plugin updated; the manual's
+  pictures of the map screen retaken.
+
+  **Verify.** Pictures of the map screen and the minimap on the village, the forest, the mine and
+  a house, before and after; the player's mark on the right spot at four corners of a map;
+  autoplay `press n` twice with `status`; fog and markers still right.
+
+- [ ] A world map and travel — `feature/world-map`
+
+  **Goal.** Creators design a whole world: a world map with places on it, and journeys between
+  them on which things happen.
+
+  **Design.**
+  - **The world as a definition:** a world map is a picture (or a painted map) with *places* (a
+    name, a point, the game map and spawn it leads to, shown from the start or once discovered)
+    and *routes* between places (the days or hours a journey takes, the terrain, what it needs:
+    a flag, an item, a vehicle later). A project may have several (a continent, a region).
+  - **In play:** leaving a map by a *World exit* zone (or a script) opens the world map; the
+    player picks a place they know a route to and the journey plays: the party's mark moves along
+    the route, the clock advances by the route's time, survival rules apply (food, water, the
+    forced march, 0.32's rules).
+  - **Random encounters, by the creator:** a route (or its terrain) has an encounter table as
+    encounter zones have (`srd/encounter.rs`: entries, difficulty, the chance per day or per
+    stretch); a rolled encounter stops the journey on a small battle map of that terrain (a map
+    the creator names per terrain) and the journey goes on after it, or the party flees back.
+  - **Events on the way, by the creator:** a route can carry events at a point of the journey or
+    by chance (a common event or a script function: a merchant met, a storm, a choice), run with
+    the ordinary event system; they may change the journey (delay, turn back, a detour place
+    discovered).
+  - **The editor:** a world map is a document: the picture, places dragged onto it, routes drawn
+    between them, each with its form; the World view (every map and the ways between them) shows
+    world places beside transitions. The project check names places that lead nowhere and routes
+    with a missing map.
+  - **Vehicles** (a boat, an airship: *Backlog*) build on routes later and are not part of this
+    item.
+
+  **Engine.** A new definitions file for world maps (places, routes, encounter tables, events), a
+  zone kind and an action / script function to open the world map and to travel, the travel
+  screen in the runtime, `WorldState` (known places, the journey under way), the editor's
+  document. A large item: split into pull requests when it starts (data and play; encounters and
+  events; the editor's document), with a short plan for the user first.
+
+  **Example.** Emberbrook's region: the village, the forest, the mine and one new far place
+  reached only by travel, with an encounter table on the road and one event on the way.
+
+  **Verify.** Autoplay: a journey from the village to the far place (`status`: place, clock,
+  rations), one with a seeded encounter fought and the journey continued, one with the event's
+  choice; a save in the middle of a journey loaded; the editor's document driven by its script
+  words; pictures of the world map in play and in the editor.
+
+- [ ] The bestiary's pictures inside their frames — `bugfix/bestiary-pictures`
+
+  **Goal.** The journal's bestiary shows each creature whole, inside its picture frame; today
+  large and wide creatures stick out of it.
+
+  **Design.** The creature's pose is fitted to the frame by what it draws (its drawn bounds, as
+  poses are cut to since 0.36.2), scaled down when larger and never scaled up beyond the game's
+  size, centred on its feet line; wings, tails and held weapons count. Clipped to the frame as a
+  last resort.
+
+  **Engine.** `runtime/journal.rs` (the bestiary page's picture) and the pose's bounds from
+  `render/model.rs`; a fix.
+
+  **Verify.** Pictures of the bestiary page for a small, a tall, a wide and a winged creature
+  (giant rat, ogre, wolf, dragon) with nothing outside the frame; a test that the drawn rectangle
+  lies inside the frame for every creature of the starter library.
+
+## 0.38.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
-2026-11-23, and behind *The Studio* on 2026-11-26, so that they teach the new editor).
+2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, and behind
+*A world to explore* on 2026-12-01).
 
 - [ ] Tutorials — `feature/tutorials`
 
@@ -842,7 +976,7 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.38.0 — Everywhere
+## 0.39.0 — Everywhere
 
 Touch screens, phones, Steam and signed downloads. The engine lines below name the platform layer
 of 0.36 (`crates/gfx`: winit, wgpu), which replaced macroquad.
@@ -1053,8 +1187,8 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   is gone since 0.36: maps are painted ground now), the database mapped onto SRD
   definitions where it fits, events onto triggers; the RTP's files skipped (licensed for RPG
   Maker only). The full design block is in git history (ROADMAP.md, 0.32.0).
-- **Vehicles:** a boat, a ship, an airship over the world map; a world-map mode with a smaller
-  character and a different scale.
+- **Vehicles:** a boat, a ship, an airship over the world map (0.37.0's *A world map and travel*
+  has the routes they would use); a world-map mode with a smaller character and a different scale.
 - **Gamepad remapping in the editor's play panel** (the editor's own shortcut sheet with rebinding
   exists: `studio/src/keys.rs`).
 - **An assistant inside the editor** (left out of 0.36): a chat panel that works on the project

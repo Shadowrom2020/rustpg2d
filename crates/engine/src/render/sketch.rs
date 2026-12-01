@@ -360,7 +360,7 @@ mod tests {
         let d = distance_sq(&seed, w, h);
         for y in 0..h {
             for x in 0..w {
-                let want = ((x as f32 - 4.0).powi(2) + (y as f32 - 3.0).powi(2)) as f32;
+                let want = (x as f32 - 4.0).powi(2) + (y as f32 - 3.0).powi(2);
                 assert_eq!(d[y * w + x], want, "({x}, {y})");
             }
         }

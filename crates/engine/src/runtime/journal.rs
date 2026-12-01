@@ -93,8 +93,9 @@ pub(super) struct Journal {
     /// The bestiary's sketches by creature and look (made when first shown; None: it has none).
     sketches: RefCell<HashMap<String, Option<SketchTex>>>,
     /// How the people the player made friends with look, by their name on the map (found when the
-    /// People page is first shown: on this map, then in the project's maps).
-    faces: RefCell<Option<HashMap<String, Appearance>>>,
+    /// People page first shows them: on this map, then in the project's maps; None: looked for,
+    /// not found).
+    faces: RefCell<HashMap<String, Option<Appearance>>>,
 }
 
 impl Journal {
@@ -307,7 +308,7 @@ impl Game {
             }
             JournalTab::Dialogs => format!("dialogs:scroll={}/{}", j.log_scroll, j.log_max.get()),
             JournalTab::People => {
-                let faces = j.faces.borrow().as_ref().map_or(0, |f| self.friend_keys().iter().filter(|(k, ..)| f.contains_key(k)).count());
+                let faces = self.friend_keys().iter().filter(|(k, ..)| j.faces.borrow().get(k).is_some_and(Option::is_some)).count();
                 format!("people:{}:faces={faces}", self.friend_keys().len())
             }
             JournalTab::Rolls => format!("rolls:scroll={}/{}", j.log_scroll, j.log_max.get()),
@@ -996,9 +997,15 @@ impl Game {
             Self::draw_empty_page("No friends yet. Talk to people, help them, bring them gifts they like.", r, inks);
             return;
         }
-        if self.journal.faces.borrow().is_none() {
-            let names: Vec<String> = friends.iter().map(|(k, ..)| k.clone()).collect();
-            *self.journal.faces.borrow_mut() = Some(self.find_faces(&names));
+        // (Looked for once per friend: a new friend is looked for when first shown.)
+        let unknown: Vec<String> = friends.iter().map(|(k, ..)| k.clone()).filter(|k| !self.journal.faces.borrow().contains_key(k)).collect();
+        if !unknown.is_empty() {
+            let mut found = self.find_faces(&unknown);
+            let mut faces = self.journal.faces.borrow_mut();
+            for k in unknown {
+                let a = found.remove(&k);
+                faces.insert(k, a);
+            }
         }
         let faces = self.journal.faces.borrow();
         let row_h = 36.0;
@@ -1015,7 +1022,7 @@ impl Game {
             // The portrait, framed (its colours tinted toward the ink, as a drawing in sepia).
             let pr = Rect::new(x, y + 2.0, 30.0, 30.0);
             draw_rectangle(pr.x, pr.y, pr.w, pr.h, alpha(inks.paper, 0.6));
-            match faces.as_ref().and_then(|f| f.get(key)).and_then(|a| self.model_bust(a)) {
+            match faces.get(key).and_then(Option::as_ref).and_then(|a| self.model_bust(a)) {
                 Some(cell) => {
                     let tint = Color::new(0.55 + inks.paper.r * 0.4, 0.5 + inks.paper.g * 0.4, 0.42 + inks.paper.b * 0.4, 1.0);
                     self.assets.models.draw_in(&cell, Rect::new(pr.x + 2.0, pr.y + 2.0, pr.w - 4.0, pr.h - 4.0), tint);
@@ -1036,6 +1043,8 @@ impl Game {
                 let filled = points - h * 10;
                 super::combat::draw_heart(at, y + 10.0, heart, if filled >= 5 { inks.red } else { empty });
                 if (5..10).contains(&filled) {
+                    // (A half heart: its right half paper again, then faint like an empty one.)
+                    super::combat::draw_heart_right_half(at, y + 10.0, heart, Color { a: 1.0, ..inks.paper });
                     super::combat::draw_heart_right_half(at, y + 10.0, heart, empty);
                 }
             }

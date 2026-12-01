@@ -26,6 +26,44 @@ pub(in crate::runtime) const OCC_ROUGH: u8 = 64;
 /// cross it in fights.
 pub(in crate::runtime) const OCC_DROP: u8 = 128;
 
+/// Where each thing of a list is, by uid: the map's placed entities (`Loaded::placed`), made
+/// again wherever that list changes (a map entered, furniture placed or taken away). Answers as a
+/// search from the start of the list does, also when the list changed since: a uid found is
+/// checked against the list, and one not found is searched for when the list's length or its
+/// last uid aren't what they were (things are only added at the end). With two things of one
+/// uid it always searches.
+#[derive(Default)]
+pub(super) struct ByUid {
+    at: std::collections::HashMap<u32, usize>,
+    len: usize,
+    last: Option<u32>,
+}
+
+impl ByUid {
+    pub fn of(uids: impl Iterator<Item = u32>) -> Self {
+        let mut at = std::collections::HashMap::new();
+        let (mut len, mut last) = (0, None);
+        for (i, uid) in uids.enumerate() {
+            at.entry(uid).or_insert(i);
+            (len, last) = (i + 1, Some(uid));
+        }
+        ByUid { at, len, last }
+    }
+
+    /// The first thing of `list` with uid `uid` (`uid_of` reads a thing's).
+    pub fn find<'a, T>(&self, list: &'a [T], uid: u32, uid_of: impl Fn(&T) -> u32) -> Option<&'a T> {
+        let unique = self.at.len() == self.len;
+        match self.at.get(&uid).and_then(|&i| list.get(i)) {
+            Some(t) if unique && uid_of(t) == uid => Some(t),
+            None if unique && !self.at.contains_key(&uid) && list.len() == self.len && list.last().map(&uid_of) == self.last => None,
+            _ => list.iter().find(|t| uid_of(t) == uid),
+        }
+    }
+}
+
+/// The side of a block of [`Occupancy::who`], in tiles.
+const BLOCK: u32 = 4;
+
 #[derive(Default)]
 pub(super) struct Occupancy {
     w: u32,
@@ -33,20 +71,84 @@ pub(super) struct Occupancy {
     cells: Vec<u8>,
     /// What stays every frame (solid decorations), copied in by [`Occupancy::clear`].
     base: Vec<u8>,
+    /// Who stands near each block of [`BLOCK`] x [`BLOCK`] tiles (row by row, `bw` blocks a row):
+    /// every entity of the list (index, uid) whose hitbox, a tile larger on every side, touches
+    /// the block, as it stood when the occupancy was rebuilt or [`Occupancy::list`] was told.
+    /// Collision's narrow phase looks at these instead of at every entity of the map.
+    who: Vec<Vec<(u32, u32)>>,
+    bw: u32,
+    /// How many entities the list had when `who` was filled, and the uid of the last of them:
+    /// entities pushed since are looked at one by one; a different uid there means the list was
+    /// cut since (see [`Occupancy::listed`]).
+    listed: usize,
+    last_uid: u32,
 }
 
 impl Occupancy {
     pub fn new(w: u32, h: u32) -> Self {
-        Occupancy { w, h, cells: vec![0; (w as usize) * (h as usize)], base: Vec::new() }
+        let (bw, bh) = (w.div_ceil(BLOCK).max(1), h.div_ceil(BLOCK).max(1));
+        Occupancy { w, h, cells: vec![0; (w as usize) * (h as usize)], base: Vec::new(), who: vec![Vec::new(); (bw * bh) as usize], bw, listed: 0, last_uid: 0 }
     }
 
-    /// Back to the static marks (none, or what [`Occupancy::keep_as_base`] kept).
+    /// Back to the static marks (none, or what [`Occupancy::keep_as_base`] kept), and nobody
+    /// listed.
     pub fn clear(&mut self) {
         if self.base.len() == self.cells.len() {
             self.cells.copy_from_slice(&self.base);
         } else {
             self.cells.fill(0);
         }
+        for b in &mut self.who {
+            b.clear();
+        }
+        self.listed = 0;
+        self.last_uid = 0;
+    }
+
+    /// The blocks a rectangle touches, clamped to the map (something beyond its edge counts in
+    /// the edge's blocks, for the entity and the question alike).
+    fn blocks(&self, r: Rect, ts: f32) -> impl Iterator<Item = usize> {
+        let bw = self.bw.max(1);
+        let bh = self.who.len() as u32 / bw;
+        let side = ts * BLOCK as f32;
+        let clamp = |v: f32, n: u32| ((v / side).floor() as i64).clamp(0, n.saturating_sub(1) as i64) as u32;
+        let (x0, x1) = (clamp(r.x, bw), clamp(r.x + r.w, bw));
+        let (y0, y1) = (clamp(r.y, bh), clamp(r.y + r.h, bh));
+        // (Nothing to list in an empty grid.)
+        let rows = (y0..=y1).take(if self.who.is_empty() { 0 } else { usize::MAX });
+        rows.flat_map(move |y| (x0..=x1).map(move |x| (y * bw + x) as usize))
+    }
+
+    /// Lists entity `i` (uid `uid`, hitbox `r`) in the blocks its hitbox touches, a tile larger
+    /// on every side: it moves less than a tile a frame, so that holds until the next rebuild
+    /// (one moved further is listed again by `Game::occupy`). Every entity is listed, solid or
+    /// not, active or not: collision asks for their flags as they are when it looks.
+    pub fn list(&mut self, i: usize, uid: u32, r: Rect, ts: f32) {
+        let grown = Rect::new(r.x - ts, r.y - ts, r.w + 2.0 * ts, r.h + 2.0 * ts);
+        for b in self.blocks(grown, ts) {
+            self.who[b].push((i as u32, uid));
+        }
+    }
+
+    /// The whole list was listed: `n` entities, the last of them with uid `last_uid`.
+    pub fn listed_all(&mut self, n: usize, last_uid: u32) {
+        self.listed = n;
+        self.last_uid = last_uid;
+    }
+
+    /// How many entities were listed by the last rebuild, if the list still starts with them:
+    /// `uid_at(listed - 1)` must still be the last one listed (an entity taken out before it
+    /// moves it down). None = the list was cut since: look at every entity.
+    pub fn listed(&self, uid_at: impl Fn(usize) -> Option<u32>) -> Option<usize> {
+        match self.listed {
+            0 => Some(0),
+            n => (uid_at(n - 1) == Some(self.last_uid)).then_some(n),
+        }
+    }
+
+    /// The entities listed near `r` (index, uid; one may come more than once).
+    pub fn near(&self, r: Rect, ts: f32) -> impl Iterator<Item = (usize, u32)> + '_ {
+        self.blocks(r, ts).flat_map(move |b| self.who[b].iter().map(|&(i, uid)| (i as usize, uid)))
     }
 
     /// The marks made so far stay through every [`Occupancy::clear`] (static decorations).
@@ -189,5 +291,148 @@ mod tests {
             o.clear();
             assert_eq!((0..64).map(|i| o.get(i % 8, i / 8)).collect::<Vec<u8>>(), base, "exactly the base again");
         }
+    }
+
+    /// A small stand-in for the runtime's entities: a uid and a hitbox.
+    #[derive(Clone)]
+    struct Thing {
+        uid: u32,
+        r: Rect,
+    }
+
+    /// What the narrow phase finds overlapping `r`, through the blocks (as `Game::any_near`
+    /// does: the listed ones, the ones added since, every one when the list was cut).
+    fn found(o: &Occupancy, list: &[Thing], r: Rect, ts: f32) -> Vec<u32> {
+        let hit = |t: &Thing| t.r.overlaps(&r);
+        let mut out: Vec<u32> = match o.listed(|i| list.get(i).map(|t| t.uid)) {
+            None => list.iter().filter(|t| hit(t)).map(|t| t.uid).collect(),
+            Some(n) => o.near(r, ts).filter_map(|(i, _)| list.get(i)).chain(list.get(n..).unwrap_or(&[])).filter(|t| hit(t)).map(|t| t.uid).collect(),
+        };
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    fn searched(list: &[Thing], r: Rect) -> Vec<u32> {
+        let mut out: Vec<u32> = list.iter().filter(|t| t.r.overlaps(&r)).map(|t| t.uid).collect();
+        out.sort();
+        out
+    }
+
+    fn rebuild(o: &mut Occupancy, list: &[Thing], ts: f32) {
+        o.clear();
+        for (i, t) in list.iter().enumerate() {
+            o.list(i, t.uid, t.r, ts);
+        }
+        o.listed_all(list.len(), list.last().map_or(0, |t| t.uid));
+    }
+
+    /// Every hitbox of the list moved by (dx, dy), and the questions asked: each thing's hitbox
+    /// and a grid of rectangles over the whole map and beyond its edges.
+    fn agrees(o: &Occupancy, list: &[Thing], ts: f32) {
+        let mut asks: Vec<Rect> = list.iter().map(|t| t.r).collect();
+        for y in -2..24 {
+            for x in -2..24 {
+                asks.push(Rect::new(x as f32 * ts * 0.75, y as f32 * ts * 0.75, 20.0, 24.0));
+            }
+        }
+        for r in asks {
+            assert_eq!(found(o, list, r, ts), searched(list, r), "at {:?}", r);
+        }
+    }
+
+    #[test]
+    fn who_stands_near_is_who_a_search_finds() {
+        let ts = 32.0;
+        let mut o = Occupancy::new(16, 16);
+        let mut list: Vec<Thing> = (0..60u32).map(|k| Thing { uid: 100 + k, r: Rect::new(((k * 37) % 520) as f32 - 8.0, ((k * 53) % 520) as f32 - 8.0, 16.0 + (k % 3) as f32 * 20.0, 20.0) }).collect();
+        rebuild(&mut o, &list, ts);
+        agrees(&o, &list, ts);
+        // Everyone walks less than a tile (as a frame's steps do): still found.
+        for (k, t) in list.iter_mut().enumerate() {
+            t.r.x += [-31.0, 31.0, 0.0, 12.0][k % 4];
+            t.r.y += [0.0, -31.0, 31.0, -12.0][k % 4];
+        }
+        agrees(&o, &list, ts);
+        // Added since (a spawn, a stand-in, a dropped item): found without being listed.
+        list.push(Thing { uid: 900, r: Rect::new(200.0, 200.0, 16.0, 20.0) });
+        list.push(Thing { uid: 901, r: Rect::new(-40.0, 600.0, 16.0, 20.0) });
+        agrees(&o, &list, ts);
+        // Moved by more than a tile and listed again there (`Game::occupy`).
+        list[3].r = Rect::new(400.0, 40.0, 16.0, 20.0);
+        o.list(3, list[3].uid, list[3].r, ts);
+        list[60].r = Rect::new(20.0, 420.0, 16.0, 20.0);
+        o.list(60, list[60].uid, list[60].r, ts);
+        agrees(&o, &list, ts);
+        // Rebuilt the next frame: the same.
+        rebuild(&mut o, &list, ts);
+        agrees(&o, &list, ts);
+    }
+
+    #[test]
+    fn a_list_cut_since_is_searched_whole() {
+        let ts = 32.0;
+        let mut o = Occupancy::new(16, 16);
+        let mut list: Vec<Thing> = (0..20u32).map(|k| Thing { uid: k + 1, r: Rect::new(k as f32 * 24.0, k as f32 * 20.0, 16.0, 20.0) }).collect();
+        rebuild(&mut o, &list, ts);
+        assert_eq!(o.listed(|i| list.get(i).map(|t| t.uid)), Some(20));
+        // One gone (`gone`, a spawner's characters vanishing): the ones after it moved down.
+        list.remove(4);
+        assert_eq!(o.listed(|i| list.get(i).map(|t| t.uid)), None);
+        agrees(&o, &list, ts);
+        // Taken out and as many added: still seen as cut.
+        list.push(Thing { uid: 77, r: Rect::new(100.0, 100.0, 16.0, 20.0) });
+        assert_eq!(o.listed(|i| list.get(i).map(|t| t.uid)), None);
+        agrees(&o, &list, ts);
+        // The last one taken out: cut as well.
+        rebuild(&mut o, &list, ts);
+        list.pop();
+        assert_eq!(o.listed(|i| list.get(i).map(|t| t.uid)), None);
+        agrees(&o, &list, ts);
+        // Only added to: the listed ones stand, the new ones are looked at one by one.
+        rebuild(&mut o, &list, ts);
+        list.push(Thing { uid: 78, r: Rect::new(300.0, 10.0, 16.0, 20.0) });
+        assert_eq!(o.listed(|i| list.get(i).map(|t| t.uid)), Some(19));
+        agrees(&o, &list, ts);
+        // A new map (an empty list, then a full one): nothing listed, everything new.
+        o = Occupancy::new(8, 8);
+        rebuild(&mut o, &[], ts);
+        assert_eq!(o.listed(|i| list.get(i).map(|t| t.uid)), Some(0));
+        agrees(&o, &list, ts);
+        // The occupancy a game starts with (no map yet).
+        let o = Occupancy::default();
+        agrees(&o, &list, ts);
+    }
+
+    #[test]
+    fn by_uid_finds_what_a_search_finds() {
+        let mut list: Vec<(u32, &str)> = vec![(5, "a"), (9, "b"), (2, "c"), (7, "d")];
+        let search = |l: &[(u32, &'static str)], uid: u32| l.iter().find(|t| t.0 == uid).map(|t| t.1);
+        let mut index = ByUid::of(list.iter().map(|t| t.0));
+        let check = |index: &ByUid, l: &[(u32, &'static str)]| {
+            for uid in 0..12 {
+                assert_eq!(index.find(l, uid, |t| t.0).map(|t| t.1), search(l, uid), "uid {uid}");
+            }
+        };
+        check(&index, &list);
+        // Changed without the index made again: added, taken out, both (as long as before).
+        list.push((11, "e"));
+        check(&index, &list);
+        list.remove(0);
+        check(&index, &list);
+        list.retain(|t| t.0 != 2);
+        list.push((3, "f"));
+        check(&index, &list);
+        list.pop();
+        check(&index, &list);
+        index = ByUid::of(list.iter().map(|t| t.0));
+        check(&index, &list);
+        // Made again: right, and two with one uid give the first, as a search does.
+        list.push((9, "twin"));
+        index = ByUid::of(list.iter().map(|t| t.0));
+        check(&index, &list);
+        assert_eq!(index.find(&list, 9, |t| t.0).map(|t| t.1), Some("b"));
+        check(&ByUid::default(), &list);
+        check(&ByUid::default(), &[]);
     }
 }

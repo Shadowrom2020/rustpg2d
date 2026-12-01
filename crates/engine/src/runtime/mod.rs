@@ -402,6 +402,21 @@ struct Loaded {
     decor_looks: Vec<crate::decor::DecorLook>,
     /// Scenery whose state follows the clock, and its lights (`hours.rs`).
     hours: hours::Hours,
+    /// Where each of the map's placed entities is in `map.entities`, by uid ([`Loaded::placed`]).
+    placed: occupancy::ByUid,
+}
+
+impl Loaded {
+    /// The map's placed entity of `uid` (an index by uid instead of a search of every placed one;
+    /// never wrong: see [`occupancy::ByUid`]).
+    fn placed(&self, uid: u32) -> Option<&crate::entity::EntityInstance> {
+        self.placed.find(&self.map.entities, uid, |e| e.uid)
+    }
+
+    /// The index of [`Loaded::placed`] made again (after `map.entities` changed).
+    fn index_placed(&mut self) {
+        self.placed = occupancy::ByUid::of(self.map.entities.iter().map(|e| e.uid));
+    }
 }
 
 enum Fade {
@@ -909,7 +924,7 @@ impl Game {
             thumb_request: None,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default() },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default() },
             project,
             assets,
             audio,
@@ -1424,7 +1439,8 @@ impl Game {
         occupancy.keep_as_base();
         let decor_index = crate::decor::DecorIndex::build(&map.decor, map.width, map.height);
         let hours = hours::Hours::of(&map, &self.project.db);
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, occupancy, materials, walls, decor_index, decor_looks, hours });
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default() });
+        self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.follow_the_hour();
         self.rebuild_occupancy();
@@ -1801,6 +1817,12 @@ impl Game {
                 occupancy.add_high(e.body.rect(), ts);
             }
         }
+        // Who stands near each block of tiles, for collision's narrow phase: everyone, since a
+        // door may close (turn solid) before the next rebuild.
+        for (i, e) in entities.iter().enumerate() {
+            occupancy.list(i, e.uid, e.body.rect(), ts);
+        }
+        occupancy.listed_all(entities.len(), entities.last().map_or(0, |e| e.uid));
         // Placed props that are difficult terrain or obscure (a bush to gather): their tile.
         for e in entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop) {
             let Some(d) = db.prop(&e.def).filter(|d| d.difficult || d.obscures) else { continue };
@@ -1815,6 +1837,9 @@ impl Game {
     pub(super) fn occupy(&mut self, i: usize) {
         let ts = self.ts();
         let Loaded { entities, occupancy, .. } = &mut self.loaded;
+        if let Some(e) = entities.get(i) {
+            occupancy.list(i, e.uid, e.body.rect(), ts);
+        }
         if let Some(e) = entities.get(i).filter(|e| e.active && e.solid) {
             occupancy.add(e.kind, e.body.rect(), ts);
             if e.kind == EntityKind::Prop && !e.low {
@@ -1858,10 +1883,46 @@ impl Game {
         if !self.loaded.occupancy.any_in(r, ts, occupancy::OCC_NEAR) {
             return false;
         }
-        self.loaded
-            .entities
-            .iter()
-            .any(|e| e.active && e.solid && Some(e.uid) != ignore && e.body.rect().overlaps(&r) && !from.is_some_and(|f| e.kind == EntityKind::Character && e.body.rect().overlaps(&f)))
+        self.any_near(r, |e| e.active && e.solid && Some(e.uid) != ignore && e.body.rect().overlaps(&r) && !from.is_some_and(|f| e.kind == EntityKind::Character && e.body.rect().overlaps(&f)))
+    }
+
+    /// Whether an entity that may overlap `r` (one listed near it by the occupancy, or added to
+    /// the list since) is one `blocks` says yes to: collision's narrow phase without a look at
+    /// every entity of the map. Every entity is asked when the list was cut since the occupancy
+    /// listed it.
+    fn any_near(&self, r: Rect, blocks: impl Fn(&RtEntity) -> bool) -> bool {
+        let entities = &self.loaded.entities;
+        let Some(listed) = self.loaded.occupancy.listed(|i| entities.get(i).map(|e| e.uid)) else {
+            return entities.iter().any(blocks);
+        };
+        self.loaded.occupancy.near(r, self.ts()).any(|(i, _)| entities.get(i).is_some_and(&blocks)) || entities.get(listed..).is_some_and(|new| new.iter().any(&blocks))
+    }
+
+    /// For tests: the indexes the update keeps instead of searching every entity agree with the
+    /// search. For every entity's hitbox (and the hitbox a tile further each way, where it may be
+    /// by the next frame), the entities overlapping it that the occupancy finds are those a
+    /// search of every entity finds; every entity's placed instance found by uid is the one a
+    /// search of the map's placed entities finds. The error says the first that doesn't.
+    #[doc(hidden)]
+    pub fn indexes_agree(&self) -> Result<(), String> {
+        let ts = self.ts();
+        for e in &self.loaded.entities {
+            let r = e.body.rect();
+            for (dx, dy) in [(0.0, 0.0), (ts * 0.9, 0.0), (-ts * 0.9, 0.0), (0.0, ts * 0.9), (0.0, -ts * 0.9)] {
+                let at = Rect::new(r.x + dx, r.y + dy, r.w, r.h);
+                for other in &self.loaded.entities {
+                    let it = |o: &RtEntity| o.uid == other.uid && o.body.rect().overlaps(&at);
+                    if self.any_near(at, it) != self.loaded.entities.iter().any(it) {
+                        return Err(format!("near {} ({} at {:.0},{:.0}): the occupancy and a search disagree about {} ({})", e.uid, e.def, at.x, at.y, other.uid, other.def));
+                    }
+                }
+            }
+            let (found, searched) = (self.loaded.placed(e.uid).map(|p| p as *const _), self.loaded.map.entities.iter().find(|p| p.uid == e.uid).map(|p| p as *const _));
+            if found != searched {
+                return Err(format!("the placed entity of {} ({}): the index and a search disagree", e.uid, e.def));
+            }
+        }
+        Ok(())
     }
 
     /// Where `mover` (hitbox `body`) can stand near `pos`: `pos` itself if the hitbox is free
@@ -2096,7 +2157,7 @@ impl Game {
     /// `on` matches.
     fn listens(&self, i: usize, on: impl Fn(&crate::events::TriggerOn) -> bool) -> bool {
         let e = &self.loaded.entities[i];
-        let placed = self.loaded.map.entities.iter().find(|p| p.uid == e.uid).map_or(&[][..], |p| p.triggers.as_slice());
+        let placed = self.loaded.placed(e.uid).map_or(&[][..], |p| p.triggers.as_slice());
         self.project.db.def_triggers(e.kind, &e.def).iter().chain(placed).any(|t| on(&t.on))
     }
 

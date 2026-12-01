@@ -1162,7 +1162,10 @@ Play, a settings page, everything of a kind, a definition, a map, the World view
 graph, a script, Flags and variables, Publishing, the Library, Generate art, Help or AI agents. The
 asset library is a tab of this program (`librarypage.rs`, packs in `packspage.rs`), not a second
 process. File dialogs (`pick.rs`, rfd) run beside the window, which keeps drawing; the answer is
-taken by a key in a later frame.
+taken by a key in a later frame. The pages' and workshops' state is one struct, `Pages`
+(`Shell::pages`), which `Viewer` borrows whole; their script words are a table of their own
+(`words.rs`). Both are shaped so that two branches adding a page each don't meet (§8, *Where
+branches meet*).
 
 **Maps in the editor.** A map's tab is a `MapView` (`mapview.rs`: its camera, tool and selection;
 two tabs of two maps each have their own); the map pressed on becomes the workspace's `doc`, the one
@@ -1856,6 +1859,44 @@ measured: a release build's map entry after a let-go (the debug numbers above), 
   block on a small staging map and stamps it as a structure (its calls still went from 16 to 36 ms
   as the big map filled). 0.36.2: the check is asked again only when what it reads changed
   (`projectcheck.rs`): 8.2 and 16.5 ms a call in a release editor (18.4 and 26.5 before).
+
+### Where branches meet
+
+Several branches are often worked on at once (by agents too) and merged one after another, so
+the places every change touches decide how often a merge stops. Replaying the merges up to
+0.36.2 (`git merge-tree` on each merge's two parents) showed them: `Game::status` (one `format!`
+string of 149 parts and its arguments: every new field changed the same line; 35 of the 92
+commits on `runtime/mod.rs` since 0.27), the one-line `Shell { … }` and `Viewer { … }` literals
+and the field lists before them (49 and 37 of the 121 commits on `shell.rs` since 0.35), the arms
+of `run_script`'s `match` (69 of the 91 commits on the editor's `main.rs`) and its `mod` lines,
+appended where the last one was. They now have a shape in which an addition is a line of its own,
+in a place that depends on what is added, not at the end of a list:
+
+- `Game::status` is `runtime/status.rs`: a field a line, a new one beside the fields it belongs
+  with; the manual's description of the line (`17-testing.md`) is a field a line too (a
+  paragraph's lines are joined by a space, so it reads the same).
+- The editor's pages and workshops are `Pages` (one field each, alphabetical, `Default`), borrowed
+  whole by `Viewer`; `Shell { … }` and `Viewer { … }` are written a field a line.
+- The pages' script words are `words.rs`'s table (alphabetical; a new page's adapter lives in the
+  page's own file); `run_script`'s `match` keeps the window's own words.
+- The editor's `mod` lines are in alphabetical order.
+
+What still meets: two additions beside the same neighbour (two status fields after `clock=`, two
+pages whose names sort together), `Shell`'s and `Game`'s own field lists, the `Tab` enum's
+matches (`title`, `name`, `tab_named`, `help_topic`: new tabs are rare), the game's autoplay
+commands (`crates/game/src/main.rs`: 2 of its 11 commits since 0.35 added one, no conflict seen),
+and the documents everyone writes into: `CHANGELOG.md` (the most frequent conflict: two entries
+added at the end of the same section) and `ROADMAP.md` (*Done* notes and status marks). For those
+the cure would cost more than the conflicts do: `merge=union` in `.gitattributes` keeps both sides'
+lines, right for two added entries but silently wrong for two edits of the same entry (it keeps
+both versions; one of the replayed CHANGELOG conflicts was such an edit), and changelog fragments
+collected at the release are a step every release would need. Resolve them by keeping both sides.
+
+`runtime/mod.rs` (5,400 lines) and `Game`'s 137 fields were left as they are. A later split would
+move out the blocks a new feature edits, as `status.rs` was: `execute` (the actions, 630 lines),
+the map change (`enter_map`) and `update`'s systems, each into its system's file; and `Game`'s
+fields would become the systems' own state structs (a fight's, the UI's, the clock's), each owned
+by its module, so that a new system adds one field of its own type instead of several.
 
 ### Known gaps
 

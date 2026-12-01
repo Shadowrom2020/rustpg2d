@@ -453,50 +453,16 @@ pub struct Shell {
     scripts_seen: u64,
     /// Where the main window's inside is on the screen, as seen last (`windows places`).
     main_at: Option<egui::Rect>,
-    /// The Flags and variables page.
-    pub names: crate::namespage::NamesPage,
-    /// The Publishing page.
-    pub publish: crate::publish::PublishPage,
-    /// The title screen's preview on the *Title & menus* page.
-    pub title_preview: crate::titlepreview::TitlePreview,
-    /// *Find a setting* at the top of the settings' pages.
-    pub find_setting: crate::findsetting::FindSetting,
-    /// The Library tab.
-    pub library: crate::librarypage::LibraryPage,
-    pub art: crate::artpage::ArtPage,
+    /// The project's pages and workshops (a new one is a field there, not here).
+    pub pages: Pages,
     pub help: crate::helpview::HelpView,
-    pub tour: crate::tourpanel::TourPanel,
     pub agents: crate::agentspage::AgentsPage,
-    /// Translations, on the Languages page.
-    pub langs: crate::langpage::LangPage,
-    /// Plugins, on the Scripts & plugins page.
-    pub plugins: crate::pluginspage::PluginsPage,
     /// The language play-tests start in (`None`: as the player's settings say).
     pub play_lang: Option<String>,
     /// The editor is newer than the one whose news were looked at: the Overview says so.
     pub news: bool,
     /// The home screen's fields.
     pub home: Home,
-    /// The timelines of the cut-scenes open in tabs, by id.
-    pub timelines: std::collections::HashMap<String, crate::timeline::Timeline>,
-    /// The canvases of the visual scripts open in tabs, by id.
-    pub nodes: std::collections::HashMap<String, crate::nodesview::NodesView>,
-    /// The workshops of the props open in tabs, by id.
-    pub stages: std::collections::HashMap<String, crate::propshop::PropStage>,
-    /// The workshops of the characters open in tabs, by id.
-    pub figures: std::collections::HashMap<String, crate::charshop::CharStage>,
-    pub model_stages: std::collections::HashMap<String, crate::modelshop::ModelStage>,
-    /// The workshops of the items open in tabs, by id.
-    pub item_stages: std::collections::HashMap<String, crate::itemshop::ItemStage>,
-    /// The animations open in tabs, by id: played on their stage.
-    pub anim_stages: std::collections::HashMap<String, crate::animshop::AnimStage>,
-    /// The pixel editors of sprite sheets, by sheet (a picture changed there waits to be saved).
-    pub pixels: std::collections::HashMap<String, crate::pixeledit::PixelEdit>,
-    /// The sounds and sprite sheets open in tabs, by id: listened to, cut into frames.
-    pub sounds: std::collections::HashMap<String, crate::artshop::SoundStage>,
-    /// The spells open in tabs, by id: where their area is aimed in the drawing.
-    pub spells: std::collections::HashMap<String, crate::spellshop::SpellStage>,
-    pub sheets: std::collections::HashMap<String, crate::artshop::SheetStage>,
     /// Where a cut-scene has everyone at its playhead (its map, the moment, the frame it was
     /// looked at in): the map's tab shows it while the timeline is in view.
     pub scrub: Option<(String, editor_core::cutscene::Preview, u64)>,
@@ -536,6 +502,55 @@ pub struct Shell {
     pub pinned: Vec<Tab>,
     /// The menu bar's menus as drawn last, and whether each is folded under *More*.
     menu_fold: Vec<(String, bool)>,
+}
+
+/// The state of the project's pages and workshops, made anew with the project (what belongs to
+/// the editor and not to a project, the Help tab, the AI agents page, the Preferences, is kept in
+/// `Shell` across projects). `Viewer` borrows it whole, so a new page or workshop is one field
+/// here, in its alphabetical place: two branches that each add one meet only when their names are
+/// neighbours.
+#[derive(Default)]
+pub struct Pages {
+    /// The animations open in tabs, by id: played on their stage.
+    pub anim_stages: std::collections::HashMap<String, crate::animshop::AnimStage>,
+    /// Generate art.
+    pub art: crate::artpage::ArtPage,
+    /// The workshops of the characters open in tabs, by id.
+    pub figures: std::collections::HashMap<String, crate::charshop::CharStage>,
+    /// *Find a setting* at the top of the settings' pages.
+    pub find_setting: crate::findsetting::FindSetting,
+    /// The workshops of the items open in tabs, by id.
+    pub item_stages: std::collections::HashMap<String, crate::itemshop::ItemStage>,
+    /// Translations, on the Languages page.
+    pub langs: crate::langpage::LangPage,
+    /// The Library tab.
+    pub library: crate::librarypage::LibraryPage,
+    /// The workshops of the 3D models open in tabs, by id.
+    pub model_stages: std::collections::HashMap<String, crate::modelshop::ModelStage>,
+    /// The Flags and variables page.
+    pub names: crate::namespage::NamesPage,
+    /// The canvases of the visual scripts open in tabs, by id.
+    pub nodes: std::collections::HashMap<String, crate::nodesview::NodesView>,
+    /// The pixel editors of sprite sheets, by sheet (a picture changed there waits to be saved).
+    pub pixels: std::collections::HashMap<String, crate::pixeledit::PixelEdit>,
+    /// Plugins, on the Scripts & plugins page.
+    pub plugins: crate::pluginspage::PluginsPage,
+    /// The Publishing page.
+    pub publish: crate::publish::PublishPage,
+    /// The sprite sheets open in tabs, by id: cut into frames.
+    pub sheets: std::collections::HashMap<String, crate::artshop::SheetStage>,
+    /// The sounds open in tabs, by id: listened to.
+    pub sounds: std::collections::HashMap<String, crate::artshop::SoundStage>,
+    /// The spells open in tabs, by id: where their area is aimed in the drawing.
+    pub spells: std::collections::HashMap<String, crate::spellshop::SpellStage>,
+    /// The workshops of the props open in tabs, by id.
+    pub stages: std::collections::HashMap<String, crate::propshop::PropStage>,
+    /// The timelines of the cut-scenes open in tabs, by id.
+    pub timelines: std::collections::HashMap<String, crate::timeline::Timeline>,
+    /// The title screen's preview on the *Title & menus* page.
+    pub title_preview: crate::titlepreview::TitlePreview,
+    /// The guided tour that is followed.
+    pub tour: crate::tourpanel::TourPanel,
 }
 
 /// What leaves the open project: the editor quits, the project is closed, another one is opened
@@ -621,7 +636,57 @@ impl Shell {
             dock.set_focused_node_and_surface(at.node_path());
         }
         let toasts = crate::toasts::Toasts::around(&ws);
-        Shell { ws, dock, play: None, play_error: None, start, palette: Palette::default(), lists: Vec::new(), cats: Default::default(), browser_filter: String::new(), forms: Default::default(), show_all: false, thumbs: Default::default(), new_asset: None, share: None, cleanup: None, lib_look: None, marks: Marks::default(), maps: Default::default(), world: Default::default(), graphs: Default::default(), link: None, scripts: Default::default(), scripts_seen: 0, main_at: None, names: Default::default(), publish: Default::default(), title_preview: Default::default(), find_setting: Default::default(), library: Default::default(), art: Default::default(), help: Default::default(), tour: Default::default(), agents: Default::default(), langs: Default::default(), plugins: Default::default(), play_lang: None, news: false, timelines: Default::default(), nodes: Default::default(), stages: Default::default(), figures: Default::default(), model_stages: Default::default(), item_stages: Default::default(), anim_stages: Default::default(), pixels: Default::default(), sounds: Default::default(), spells: Default::default(), sheets: Default::default(), scrub: None, try_next: None, home: Home::default(), log: Vec::new(), leaving: None, quit_now: false, cleanup_passed: false, checks_itself: false, check_in: 3, made_here: None, def_ask: None, setup: None, nav: Default::default(), toasts, prefs: Default::default(), layout: Default::default(), windows: Default::default(), pinned: Vec::new(), menu_fold: Vec::new() }
+        // (A field a line: two branches that each add one meet only when they add beside the same.)
+        Shell {
+            ws,
+            dock,
+            play: None,
+            play_error: None,
+            start,
+            palette: Palette::default(),
+            lists: Vec::new(),
+            cats: Default::default(),
+            browser_filter: String::new(),
+            forms: Default::default(),
+            show_all: false,
+            thumbs: Default::default(),
+            new_asset: None,
+            share: None,
+            cleanup: None,
+            lib_look: None,
+            marks: Marks::default(),
+            maps: Default::default(),
+            world: Default::default(),
+            graphs: Default::default(),
+            link: None,
+            scripts: Default::default(),
+            scripts_seen: 0,
+            main_at: None,
+            pages: Pages::default(),
+            help: Default::default(),
+            agents: Default::default(),
+            play_lang: None,
+            news: false,
+            scrub: None,
+            try_next: None,
+            home: Home::default(),
+            log: Vec::new(),
+            leaving: None,
+            quit_now: false,
+            cleanup_passed: false,
+            checks_itself: false,
+            check_in: 3,
+            made_here: None,
+            def_ask: None,
+            setup: None,
+            nav: Default::default(),
+            toasts,
+            prefs: Default::default(),
+            layout: Default::default(),
+            windows: Default::default(),
+            pinned: Vec::new(),
+            menu_fold: Vec::new(),
+        }
     }
 
     /// The window around another workspace (another project, or none). What belongs to the
@@ -659,7 +724,7 @@ impl Shell {
 
     /// Whether anything waits to be saved: definitions, maps, scripts.
     pub fn unsaved(&self) -> bool {
-        self.ws.is_dirty() || self.scripts.values().any(|t| t.dirty()) || self.pixels.values().any(|p| p.dirty()) || self.langs.dirty()
+        self.ws.is_dirty() || self.scripts.values().any(|t| t.dirty()) || self.pages.pixels.values().any(|p| p.dirty()) || self.pages.langs.dirty()
     }
 
     /// Opens another project in this window (a project file, or a folder). Refused while
@@ -948,7 +1013,7 @@ impl Shell {
     /// *Assets › Asset library*, *From the library…* of the Project browser, *Add from the
     /// library…* of a kind's page.
     pub fn open_library(&mut self, kind: Option<RefKind>) {
-        self.library.open_at(kind);
+        self.pages.library.open_at(kind);
         self.show_tab(Tab::Library);
     }
 
@@ -1409,7 +1474,7 @@ impl Shell {
             // A cut-scene's map looks at where its moment is: the camera's frame, else its
             // first actor.
             if let (Tab::Def(RefKind::Cutscene, id), ts) = (beside, self.ws.ts()) {
-                let time = self.timelines.get(id).map_or(0.0, |t| t.time);
+                let time = self.pages.timelines.get(id).map_or(0.0, |t| t.time);
                 if let Some(p) = self.ws.cutscene_preview(id, time) {
                     if let Some(at) = p.camera.map(|c| c.0).or_else(|| p.actors.first().map(|a| a.1)) {
                         let view = self.maps.entry(m.clone()).or_default();
@@ -1489,15 +1554,15 @@ impl Shell {
             self.ws.problems.stale = true;
         }
         // A language's table that was typed into is a file too.
-        if self.langs.save(&mut self.ws) {
+        if self.pages.langs.save(&mut self.ws) {
             saved += 1;
         }
         // Pictures painted in their sheets' tabs are files of their own too.
-        let painted: Vec<String> = self.pixels.iter().filter(|(_, p)| p.dirty()).map(|(id, _)| id.clone()).collect();
+        let painted: Vec<String> = self.pages.pixels.iter().filter(|(_, p)| p.dirty()).map(|(id, _)| id.clone()).collect();
         for key in painted {
             // (A material's editor is kept under a key of its own: its id is what follows.)
             let id = key.strip_prefix(MATERIAL_KEY).unwrap_or(&key).to_string();
-            match self.pixels.get_mut(&key).map(|p| p.save(&mut self.ws, &id)) {
+            match self.pages.pixels.get_mut(&key).map(|p| p.save(&mut self.ws, &id)) {
                 Some(Err(e)) => self.ws.set_status(e),
                 Some(Ok(())) => saved += 1,
                 None => {}
@@ -1535,7 +1600,7 @@ impl Shell {
     pub fn timeline_word(&mut self, args: &[String]) -> String {
         let Some(Tab::Def(RefKind::Cutscene, id)) = self.in_front() else { return String::new() };
         let Some(pos) = self.ws.project.db.cutscenes.iter().position(|d| d.id == id) else { return String::new() };
-        let tl = self.timelines.entry(id.clone()).or_default();
+        let tl = self.pages.timelines.entry(id.clone()).or_default();
         let arg = |k: usize| args.get(k).map(String::as_str).unwrap_or("");
         match arg(0) {
             "time" => tl.time = arg(1).parse().unwrap_or(0.0),
@@ -1568,7 +1633,7 @@ impl Shell {
             }
             _ => {}
         }
-        let tl = &self.timelines[&id];
+        let tl = &self.pages.timelines[&id];
         let preview = self.ws.cutscene_preview(&id, tl.time);
         let actors: Vec<String> = preview.as_ref().map_or(Vec::new(), |p| p.actors.iter().map(|(n, v, w)| format!("{n}@{:.1},{:.1}{}", v.x, v.y, if *w { "~" } else { "" })).collect());
         let cam = preview.and_then(|p| p.camera).map_or("-".into(), |(c, z)| format!("{:.1},{:.1}x{z:.1}", c.x, c.y));
@@ -1579,7 +1644,7 @@ impl Shell {
     /// its `status` line ("" when no visual script's tab is in front).
     pub fn nodes_word(&mut self, args: &[String]) -> String {
         let Some(Tab::Def(RefKind::VisualScript, id)) = self.in_front() else { return String::new() };
-        let view = self.nodes.entry(id.clone()).or_default();
+        let view = self.pages.nodes.entry(id.clone()).or_default();
         if args.is_empty() {
             view.status(&self.ws, &id)
         } else {
@@ -1591,7 +1656,7 @@ impl Shell {
     /// its `status` line ("" when no prop's tab is in front).
     pub fn prop_word(&mut self, args: &[String]) -> String {
         let Some(Tab::Def(RefKind::Prop, id)) = self.in_front() else { return String::new() };
-        let stage = self.stages.entry(id.clone()).or_default();
+        let stage = self.pages.stages.entry(id.clone()).or_default();
         stage.word(&mut self.ws, &id, args);
         stage.status(&self.ws, &id)
     }
@@ -1600,7 +1665,7 @@ impl Shell {
     /// `status` line ("" when no item's tab is in front).
     pub fn item_word(&mut self, args: &[String]) -> String {
         let Some(Tab::Def(RefKind::Item, id)) = self.in_front() else { return String::new() };
-        let stage = self.item_stages.entry(id.clone()).or_default();
+        let stage = self.pages.item_stages.entry(id.clone()).or_default();
         match stage.word(&mut self.ws, &id, args) {
             Ok(()) => stage.status(&self.ws, &id),
             Err(e) => format!("{id}: {e}"),
@@ -1636,7 +1701,7 @@ impl Shell {
     /// ("" when no animation's tab is in front).
     pub fn anim_word(&mut self, args: &[String]) -> String {
         let Some(Tab::Def(RefKind::Animation, id)) = self.in_front() else { return String::new() };
-        let stage = self.anim_stages.entry(id.clone()).or_default();
+        let stage = self.pages.anim_stages.entry(id.clone()).or_default();
         match stage.word(&self.ws, &id, args) {
             Ok(()) => stage.status(&self.ws, &id),
             Err(e) => format!("{id}: {e}"),
@@ -1647,7 +1712,7 @@ impl Shell {
     /// its `status` line ("" when no character's tab is in front).
     pub fn char_word(&mut self, args: &[String]) -> String {
         let Some(Tab::Def(RefKind::Character, id)) = self.in_front() else { return String::new() };
-        let stage = self.figures.entry(id.clone()).or_default();
+        let stage = self.pages.figures.entry(id.clone()).or_default();
         match stage.word(&mut self.ws, &id, args) {
             Ok(()) => stage.status(&self.ws, &id),
             Err(e) => format!("{id}: {e}"),
@@ -1656,8 +1721,8 @@ impl Shell {
 
     /// The Generate art page: the words of `ArtPage::word`; returns its `status` lines.
     pub fn art_word(&mut self, args: &[String]) -> String {
-        match self.art.word(&mut self.ws, args) {
-            Ok(()) => self.art.status(&self.ws),
+        match self.pages.art.word(&mut self.ws, args) {
+            Ok(()) => self.pages.art.status(&self.ws),
             Err(e) => format!("failed: {e}"),
         }
     }
@@ -1784,12 +1849,12 @@ impl Shell {
 
     /// Translations on the Languages page: the words of `LangPage::word`; returns its `status` line.
     pub fn lang_word(&mut self, args: &[String]) -> String {
-        match self.langs.word(&mut self.ws, args) {
+        match self.pages.langs.word(&mut self.ws, args) {
             Ok(want) => {
                 if let Some(crate::langpage::Want::PlayIn(code, now)) = want {
                     self.play_in(code, now);
                 }
-                format!("{} play={}", self.langs.status(&self.ws), self.play_lang.as_deref().unwrap_or("-"))
+                format!("{} play={}", self.pages.langs.status(&self.ws), self.play_lang.as_deref().unwrap_or("-"))
             }
             Err(e) => format!("failed: {e}"),
         }
@@ -1851,8 +1916,8 @@ impl Shell {
 
     /// Plugins on the Scripts & plugins page: the words of `PluginsPage::word`; returns its `status` line.
     pub fn plugins_word(&mut self, args: &[String]) -> String {
-        match self.plugins.word(&mut self.ws, args) {
-            Ok(()) => self.plugins.status(&self.ws),
+        match self.pages.plugins.word(&mut self.ws, args) {
+            Ok(()) => self.pages.plugins.status(&self.ws),
             Err(e) => format!("failed: {e}"),
         }
     }
@@ -1867,8 +1932,8 @@ impl Shell {
 
     /// The tour that is followed: the words of `TourPanel::word`; returns its `status` line.
     pub fn tour_word(&mut self, ctx: &egui::Context, args: &[String]) -> String {
-        match self.tour.word(&self.ws, args) {
-            Ok(()) => self.tour.status(ctx, &self.ws),
+        match self.pages.tour.word(&self.ws, args) {
+            Ok(()) => self.pages.tour.status(ctx, &self.ws),
             Err(e) => format!("failed: {e}"),
         }
     }
@@ -1877,8 +1942,8 @@ impl Shell {
     /// picture or a sound opens *New…* with it.
     pub fn dropped(&mut self, file: &std::path::Path) {
         if crate::packspage::PacksPage::takes(file) {
-            self.library.on_packs = true;
-            self.library.packs.open_file(&mut self.ws, file);
+            self.pages.library.on_packs = true;
+            self.pages.library.packs.open_file(&mut self.ws, file);
             self.show_tab(Tab::Library);
             return;
         }
@@ -1907,9 +1972,9 @@ impl Shell {
                 Err(e) => format!("failed: {e} | {}", w.status()),
             };
         }
-        self.library.on_packs = true;
-        match self.library.packs.word(&mut self.ws, args) {
-            Ok(()) => self.library.packs.status(&mut self.ws),
+        self.pages.library.on_packs = true;
+        match self.pages.library.packs.word(&mut self.ws, args) {
+            Ok(()) => self.pages.library.packs.status(&mut self.ws),
             Err(e) => format!("failed: {e}"),
         }
     }
@@ -1924,7 +1989,7 @@ impl Shell {
             Some(Tab::Def(kind, id)) if rustpg2d_engine::library::KINDS.contains(&kind) => vec![(kind, id)],
             _ => Vec::new(),
         };
-        let ticked: Vec<_> = self.library.ticked.iter().filter(|a| self.ws.project.db.has(a.0, &a.1) && !start.contains(a)).cloned().collect();
+        let ticked: Vec<_> = self.pages.library.ticked.iter().filter(|a| self.ws.project.db.has(a.0, &a.1) && !start.contains(a)).cloned().collect();
         start.extend(ticked);
         self.share = Some(crate::packspage::ShareWindow::choosing(&self.ws, start));
         Ok("The Share as a pack window".into())
@@ -1938,10 +2003,10 @@ impl Shell {
             Some(Tab::Def(RefKind::Material, id)) => (id, true),
             _ => return String::new(),
         };
-        let edit = if material { self.pixels.entry(material_key(&id)).or_insert_with(crate::pixeledit::PixelEdit::of_material) } else { self.pixels.entry(id.clone()).or_default() };
+        let edit = if material { self.pages.pixels.entry(material_key(&id)).or_insert_with(crate::pixeledit::PixelEdit::of_material) } else { self.pages.pixels.entry(id.clone()).or_default() };
         // (The frame a sheet is painted in is the one picked in its picture.)
         if let (false, Some("frame"), Some(k)) = (material, args.first().map(String::as_str), args.get(1).and_then(|k| k.parse().ok())) {
-            self.sheets.entry(id.clone()).or_default().frame = Some(k);
+            self.pages.sheets.entry(id.clone()).or_default().frame = Some(k);
         }
         match edit.word(&mut self.ws, &id, args) {
             Ok(()) => edit.status(&id),
@@ -1953,7 +2018,7 @@ impl Shell {
     /// its `status` line ("" when no model's tab is in front).
     pub fn model_word(&mut self, args: &[String]) -> String {
         let Some(Tab::Def(RefKind::Model, id)) = self.in_front() else { return String::new() };
-        let stage = self.model_stages.entry(id.clone()).or_default();
+        let stage = self.pages.model_stages.entry(id.clone()).or_default();
         match stage.word(&mut self.ws, &id, args) {
             Ok(()) => stage.status(&self.ws, &id),
             Err(e) => format!("{id}: {e}"),
@@ -1964,7 +2029,7 @@ impl Shell {
     /// sound's tab is in front).
     pub fn sound_word(&mut self, args: &[String], now: f64) -> String {
         let Some(Tab::Def(RefKind::Sound, id)) = self.in_front() else { return String::new() };
-        let stage = self.sounds.entry(id.clone()).or_default();
+        let stage = self.pages.sounds.entry(id.clone()).or_default();
         match args.first().map(String::as_str) {
             Some("play") => stage.play(&self.ws, &id, false, now),
             Some("loop") => stage.play(&self.ws, &id, true, now),
@@ -1983,7 +2048,7 @@ impl Shell {
     /// spell's tab is in front).
     pub fn spell_word(&mut self, args: &[String]) -> String {
         let Some(Tab::Def(RefKind::Spell, id)) = self.in_front() else { return String::new() };
-        let stage = self.spells.entry(id.clone()).or_default();
+        let stage = self.pages.spells.entry(id.clone()).or_default();
         if let Err(e) = stage.word(&mut self.ws, &id, args) {
             return format!("{id}: {e}");
         }
@@ -1994,7 +2059,7 @@ impl Shell {
     /// line ("" when no sheet's tab is in front).
     pub fn sheet_word(&mut self, args: &[String]) -> String {
         let Some(Tab::Def(RefKind::Sheet, id)) = self.in_front() else { return String::new() };
-        let stage = self.sheets.entry(id.clone()).or_default();
+        let stage = self.pages.sheets.entry(id.clone()).or_default();
         let num = |k: usize| args.get(k).and_then(|a| a.parse::<u32>().ok());
         match args.first().map(String::as_str) {
             Some("cut") => {
@@ -2138,7 +2203,7 @@ impl Shell {
         // first page that has a hit.)
         if let Some(words) = line.trim().strip_prefix("settings.find").filter(|w| w.is_empty() || w.starts_with(' ')) {
             let said = self.ws.run_line(line)?;
-            self.find_setting.query = words.trim().to_string();
+            self.pages.find_setting.query = words.trim().to_string();
             let page = self.ws.find_setting(words).into_iter().find(|h| h.kind.is_none()).map_or(editor_core::schema::PAGES[0].0, |h| h.page);
             self.show_tab(Tab::Settings(page));
             return Ok(said);
@@ -2337,7 +2402,7 @@ impl Shell {
         if !self.ws.project_open {
             return;
         }
-        self.tour.played();
+        self.pages.tour.played();
         if matches!(&from, PlayFrom::Tile(map, ..) if editor_core::structdoc::is_scratch(map)) {
             self.ws.set_status("A structure is no map to play on: place it on a map and play from there");
             return;
@@ -2441,7 +2506,7 @@ impl Shell {
             Ok(_) => {
                 // (What happens there isn't seen: a tour's step waiting for it says so.)
                 self.ws.seen.started_outside();
-                self.tour.played();
+                self.pages.tour.played();
                 self.ws.set_status("The game runs in its own window")
             }
             Err(e) => self.ws.set_status(format!("The game could not be started: {e}")),
@@ -2515,10 +2580,10 @@ impl Shell {
     /// export, a pack looked at or installed, art being generated, the project file written.
     pub fn jobs(&self) -> Vec<(String, Option<Tab>)> {
         let mut jobs = Vec::new();
-        if let Some(line) = self.publish.job_line() {
+        if let Some(line) = self.pages.publish.job_line() {
             jobs.push((line, Some(Tab::Publish)));
         }
-        if let Some(line) = self.library.packs.job_line() {
+        if let Some(line) = self.pages.library.packs.job_line() {
             jobs.push((line, Some(Tab::Library)));
         }
         let art = self.ws.art.jobs.iter().filter(|j| j.lock().is_ok_and(|j| matches!(j.stage, editor_core::art::Stage::Drawing | editor_core::art::Stage::Converting))).count();
@@ -2599,7 +2664,7 @@ impl Shell {
         // The theme and the size of everything, as the Preferences have them.
         self.prefs.apply(&ctx);
         // An export done on its thread, whether its page is in view or not.
-        self.publish.poll(&mut self.ws);
+        self.pages.publish.poll(&mut self.ws);
         // A file dropped on the window: *New…* with it (a 3D model or a picture as a prop, a sound).
         if self.ws.project_open {
             let dropped: Vec<std::path::PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
@@ -2613,9 +2678,9 @@ impl Shell {
             self.ws.looking_at = format!("the {} tab ({})", tab.title(&self.ws), tab.name());
         }
         // A sound stops when its tab is closed.
-        let closed: Vec<String> = self.sounds.keys().filter(|id| !self.has_tab(&Tab::Def(RefKind::Sound, (*id).clone()))).cloned().collect();
+        let closed: Vec<String> = self.pages.sounds.keys().filter(|id| !self.has_tab(&Tab::Def(RefKind::Sound, (*id).clone()))).cloned().collect();
         for id in closed {
-            if let Some(mut s) = self.sounds.remove(&id) {
+            if let Some(mut s) = self.pages.sounds.remove(&id) {
                 s.stop();
             }
         }
@@ -2942,7 +3007,7 @@ impl Shell {
                 Ask::Palette(text) => self.open_palette(PaletteKind::Commands, &text),
                 Ask::New(kind) => self.new_asset = Some(crate::gallery::NewAsset::of(kind)),
                 Ask::Art(kind, id) => {
-                    self.art.set_for(kind, &id, &self.ws);
+                    self.pages.art.set_for(kind, &id, &self.ws);
                     self.show_tab(Tab::Art);
                 }
                 Ask::Share(assets) => self.share = Some(crate::packspage::ShareWindow::of(&self.ws, assets)),
@@ -3005,7 +3070,7 @@ impl Shell {
         self.layout = layout;
         self.gallery_ui(&ctx, rs);
         // A tour that is followed: its steps, and a frame around the control to use.
-        match self.tour.show(&ctx, &self.ws) {
+        match self.pages.tour.show(&ctx, &self.ws) {
             Some(crate::tourpanel::Want::Help(file, words)) => {
                 let (chapter, anchor) = editor_core::manual::topic(file, words);
                 self.help.open(chapter, &anchor);
@@ -3043,7 +3108,7 @@ impl Shell {
                 self.share = Some(w);
             }
         }
-        self.library.send_ui(&ctx, &mut self.ws);
+        self.pages.library.send_ui(&ctx, &mut self.ws);
         // The editor has a newer starter library than the asset library: said once, a line.
         self.ws.lib.check_news();
         if let Some(line) = self.ws.lib.news.take() {
@@ -3059,7 +3124,39 @@ impl Shell {
     /// What draws the tabs, over the window's parts (the dock and the windows are taken out
     /// meanwhile). `window`: the window torn off it draws in (`None`: the main window).
     fn viewer<'a>(&'a mut self, rs: Option<&'a eframe::egui_wgpu::RenderState>, asks: &'a mut Vec<Ask>, window: Option<u64>) -> Viewer<'a> {
-        Viewer { ws: &mut self.ws, play: &mut self.play, play_error: &mut self.play_error, start: &self.start, lists: &self.lists, cats: &self.cats, filter: &mut self.browser_filter, forms: &mut self.forms, show_all: &mut self.show_all, thumbs: &mut self.thumbs, marks: &self.marks, maps: &mut self.maps, world: &mut self.world, graphs: &mut self.graphs, link: &mut self.link, scripts: &mut self.scripts, names: &mut self.names, publish: &mut self.publish, title_preview: &mut self.title_preview, find_setting: &mut self.find_setting, library: &mut self.library, art: &mut self.art, help: &mut self.help, tour: &mut self.tour, agents: &mut self.agents, prefs: &mut self.prefs, langs: &mut self.langs, plugins: &mut self.plugins, play_lang: &self.play_lang, news: &mut self.news, home: &mut self.home, timelines: &mut self.timelines, nodes: &mut self.nodes, stages: &mut self.stages, figures: &mut self.figures, model_stages: &mut self.model_stages, item_stages: &mut self.item_stages, anim_stages: &mut self.anim_stages, pixels: &mut self.pixels, sounds: &mut self.sounds, spells: &mut self.spells, sheets: &mut self.sheets, scrub: &mut self.scrub, try_next: &mut self.try_next, rs, asks, pinned: &self.pinned, window, recent: self.layout.recent() }
+        // (A field a line, as in `Shell::around`.)
+        Viewer {
+            ws: &mut self.ws,
+            play: &mut self.play,
+            play_error: &mut self.play_error,
+            start: &self.start,
+            lists: &self.lists,
+            cats: &self.cats,
+            filter: &mut self.browser_filter,
+            forms: &mut self.forms,
+            show_all: &mut self.show_all,
+            thumbs: &mut self.thumbs,
+            marks: &self.marks,
+            maps: &mut self.maps,
+            world: &mut self.world,
+            graphs: &mut self.graphs,
+            link: &mut self.link,
+            scripts: &mut self.scripts,
+            pages: &mut self.pages,
+            help: &mut self.help,
+            agents: &mut self.agents,
+            prefs: &mut self.prefs,
+            play_lang: &self.play_lang,
+            news: &mut self.news,
+            home: &mut self.home,
+            scrub: &mut self.scrub,
+            try_next: &mut self.try_next,
+            rs,
+            asks,
+            pinned: &self.pinned,
+            window,
+            recent: self.layout.recent(),
+        }
     }
 
     /// `toasts`: the toasts that show, a line each (`TEXT (undo)`, `TEXT (refused)`); `toasts
@@ -3199,7 +3296,7 @@ impl Shell {
         // (The rows of the library's list have the Library tab's pictures, as the pickers'
         // *From library…* have: asked for only while a row is on screen.)
         let pass = ctx.cumulative_pass_nr();
-        let lib_pictures = if state.library { rs.and_then(|rs| self.library.form_pictures(&mut self.ws, rs, pass)) } else { None };
+        let lib_pictures = if state.library { rs.and_then(|rs| self.pages.library.form_pictures(&mut self.ws, rs, pass)) } else { None };
         let mut pics = rs.map(|rs| crate::thumbs::Pics { thumbs: &mut self.thumbs, ws: &self.ws, rs, lib: lib_pictures });
         let pictures = pics.as_mut().map(|p| p as &mut dyn crate::form::Pictures);
         let lib = &self.ws.lib;
@@ -3236,16 +3333,16 @@ impl Shell {
             };
             let made = match art {
                 Some(a) => {
-                    (self.art.kind, self.art.id, self.art.description) = (a, id, name.clone());
+                    (self.pages.art.kind, self.pages.art.id, self.pages.art.description) = (a, id, name.clone());
                     Ok(())
                 }
-                None => self.ws.make_def(*kind, name, None).map(|id| self.art.set_for(*kind, &id, &self.ws)),
+                None => self.ws.make_def(*kind, name, None).map(|id| self.pages.art.set_for(*kind, &id, &self.ws)),
             };
             match made {
                 Ok(()) => {
                     self.new_asset = None;
-                    if self.art.description.trim().is_empty() {
-                        self.art.description = name.clone();
+                    if self.pages.art.description.trim().is_empty() {
+                        self.pages.art.description = name.clone();
                     }
                     self.ws.set_status(format!("Generate art is set up for {name}: describe it and start the job there (it spends Meshy credits)"));
                     self.show_tab(Tab::Art);
@@ -3784,32 +3881,14 @@ struct Viewer<'a> {
     graphs: &'a mut std::collections::HashMap<String, crate::graphview::GraphView>,
     link: &'a mut Option<(String, String)>,
     scripts: &'a mut std::collections::HashMap<String, crate::scriptedit::ScriptTab>,
-    names: &'a mut crate::namespage::NamesPage,
-    publish: &'a mut crate::publish::PublishPage,
-    title_preview: &'a mut crate::titlepreview::TitlePreview,
-    find_setting: &'a mut crate::findsetting::FindSetting,
-    library: &'a mut crate::librarypage::LibraryPage,
-    art: &'a mut crate::artpage::ArtPage,
+    /// The pages and workshops, whole (`Shell::pages`).
+    pages: &'a mut Pages,
     help: &'a mut crate::helpview::HelpView,
-    tour: &'a mut crate::tourpanel::TourPanel,
     agents: &'a mut crate::agentspage::AgentsPage,
     prefs: &'a mut crate::prefs::Prefs,
-    langs: &'a mut crate::langpage::LangPage,
-    plugins: &'a mut crate::pluginspage::PluginsPage,
     play_lang: &'a Option<String>,
     news: &'a mut bool,
     home: &'a mut Home,
-    timelines: &'a mut std::collections::HashMap<String, crate::timeline::Timeline>,
-    nodes: &'a mut std::collections::HashMap<String, crate::nodesview::NodesView>,
-    stages: &'a mut std::collections::HashMap<String, crate::propshop::PropStage>,
-    figures: &'a mut std::collections::HashMap<String, crate::charshop::CharStage>,
-    model_stages: &'a mut std::collections::HashMap<String, crate::modelshop::ModelStage>,
-    item_stages: &'a mut std::collections::HashMap<String, crate::itemshop::ItemStage>,
-    anim_stages: &'a mut std::collections::HashMap<String, crate::animshop::AnimStage>,
-    pixels: &'a mut std::collections::HashMap<String, crate::pixeledit::PixelEdit>,
-    sounds: &'a mut std::collections::HashMap<String, crate::artshop::SoundStage>,
-    spells: &'a mut std::collections::HashMap<String, crate::spellshop::SpellStage>,
-    sheets: &'a mut std::collections::HashMap<String, crate::artshop::SheetStage>,
     scrub: &'a mut Option<(String, editor_core::cutscene::Preview, u64)>,
     try_next: &'a mut Option<crate::play::Tried>,
     rs: Option<&'a eframe::egui_wgpu::RenderState>,
@@ -3911,12 +3990,12 @@ impl egui_dock::TabViewer for Viewer<'_> {
             Tab::Map(m) => self.map(ui, m),
             Tab::Script(f) => self.script(ui, f),
             Tab::Library => {
-                if let Some((kind, id)) = self.library.show(ui, self.ws, self.rs) {
+                if let Some((kind, id)) = self.pages.library.show(ui, self.ws, self.rs) {
                     self.asks.push(Ask::Open(Tab::Def(kind, id)));
                 }
             }
             Tab::Art => {
-                if let Some((kind, id)) = self.art.show(ui, self.ws) {
+                if let Some((kind, id)) = self.pages.art.show(ui, self.ws) {
                     self.asks.push(Ask::Open(Tab::Def(kind, id)));
                 }
             }
@@ -3936,9 +4015,9 @@ impl egui_dock::TabViewer for Viewer<'_> {
                 if self.scripts.values().any(|t| t.dirty()) {
                     ui.colored_label(ui.visuals().warn_fg_color, "Scripts have changes that aren't saved yet: Ctrl+S, or they aren't in the export.");
                 }
-                self.publish.show(ui, self.ws);
+                self.pages.publish.show(ui, self.ws);
                 // A note's link: the Languages page, the clean-up.
-                match self.publish.lead.take() {
+                match self.pages.publish.lead.take() {
                     Some(editor_core::export::Lead::Languages) => self.asks.push(Ask::Open(Tab::Settings("Languages"))),
                     Some(editor_core::export::Lead::Cleanup) => self.asks.push(Ask::Run("assets.cleanup".into())),
                     None => {}
@@ -3947,7 +4026,7 @@ impl egui_dock::TabViewer for Viewer<'_> {
             Tab::Names => {
                 // (Scripts saved from their tabs change what the page shows.)
                 let saved = self.scripts.values().filter(|t| !t.dirty()).count().to_string();
-                if let Some(target) = self.names.show(ui, self.ws, &saved) {
+                if let Some(target) = self.pages.names.show(ui, self.ws, &saved) {
                     self.go(&target);
                 }
             }
@@ -4298,8 +4377,8 @@ impl Viewer<'_> {
         ui.add_space(8.0);
         ui.strong("Learn by doing");
         ui.weak("Three short tours through the editor: each shows its steps and points at what to click.");
-        if let Some(k) = self.tour.offer(ui, self.ws) {
-            self.tour.start(self.ws, k);
+        if let Some(k) = self.pages.tour.offer(ui, self.ws) {
+            self.pages.tour.start(self.ws, k);
         }
         ui.add_space(8.0);
         ui.strong("To a playable game");
@@ -4788,7 +4867,7 @@ impl Viewer<'_> {
             ui.separator();
         }
         if kind == RefKind::Prop {
-            let stage = self.stages.entry(id.to_string()).or_default();
+            let stage = self.pages.stages.entry(id.to_string()).or_default();
             stage.show(ui, self.ws, self.rs, self.thumbs, id);
             if std::mem::take(&mut stage.wants_art) {
                 self.asks.push(Ask::Art(RefKind::Prop, id.to_string()));
@@ -4799,7 +4878,7 @@ impl Viewer<'_> {
             ui.separator();
         }
         if kind == RefKind::Item {
-            self.item_stages.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
+            self.pages.item_stages.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
             ui.separator();
         }
         if kind == RefKind::Quest {
@@ -4809,11 +4888,11 @@ impl Viewer<'_> {
             ui.separator();
         }
         if kind == RefKind::Animation {
-            self.anim_stages.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
+            self.pages.anim_stages.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
             ui.separator();
         }
         if kind == RefKind::Character {
-            let figure = self.figures.entry(id.to_string()).or_default();
+            let figure = self.pages.figures.entry(id.to_string()).or_default();
             figure.show(ui, self.ws, self.rs, self.thumbs, id);
             if let Some((map, uid)) = figure.go_to.take() {
                 self.asks.push(Ask::GoTo(Target::Entity(map, uid)));
@@ -4821,26 +4900,26 @@ impl Viewer<'_> {
             ui.separator();
         }
         if kind == RefKind::Model {
-            self.model_stages.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
+            self.pages.model_stages.entry(id.to_string()).or_default().show(ui, self.ws, self.rs, self.thumbs, id);
             ui.separator();
         }
         if kind == RefKind::Material {
-            self.pixels.entry(material_key(id)).or_insert_with(crate::pixeledit::PixelEdit::of_material).show(ui, self.ws, id, None);
+            self.pages.pixels.entry(material_key(id)).or_insert_with(crate::pixeledit::PixelEdit::of_material).show(ui, self.ws, id, None);
             ui.separator();
         }
         if kind == RefKind::Sound {
-            self.sounds.entry(id.to_string()).or_default().show(ui, self.ws, id);
+            self.pages.sounds.entry(id.to_string()).or_default().show(ui, self.ws, id);
             ui.separator();
         }
         if kind == RefKind::Spell {
-            self.spells.entry(id.to_string()).or_default().show(ui, self.ws, id);
+            self.pages.spells.entry(id.to_string()).or_default().show(ui, self.ws, id);
             ui.separator();
         }
         if kind == RefKind::Sheet {
-            let stage = self.sheets.entry(id.to_string()).or_default();
+            let stage = self.pages.sheets.entry(id.to_string()).or_default();
             stage.show(ui, self.ws, self.rs, self.thumbs, id);
             let frame = stage.frame;
-            self.pixels.entry(id.to_string()).or_default().show(ui, self.ws, id, frame);
+            self.pages.pixels.entry(id.to_string()).or_default().show(ui, self.ws, id, frame);
             ui.separator();
         }
         // What the project check found wrong, marked at its fields.
@@ -4851,7 +4930,7 @@ impl Viewer<'_> {
         // The form shows what was typed last, also while that isn't a valid definition yet.
         let mut value = self.forms.get(&key).map_or_else(|| saved.clone(), |(v, _)| v.clone());
         let pass = ui.ctx().cumulative_pass_nr();
-        let lib = self.rs.and_then(|rs| self.library.form_pictures(self.ws, rs, pass));
+        let lib = self.rs.and_then(|rs| self.pages.library.form_pictures(self.ws, rs, pass));
         let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs, lib });
         let pictures = pics.as_mut().map(|p| p as &mut dyn crate::form::Pictures);
         let mut cx = crate::form::Cx { lists: self.lists, maps: &self.ws.maps, show_all: *self.show_all, compact: false, pictures, refs: Some(&self.ws.refs), asks: Vec::new(), said: Default::default() };
@@ -5013,27 +5092,27 @@ impl Viewer<'_> {
             });
         });
         // *Find a setting*, on any page.
-        if let Some(hit) = self.find_setting.show(ui) {
+        if let Some(hit) = self.pages.find_setting.show(ui) {
             self.asks.push(Ask::GoTo(Target::Setting(hit.pointer)));
         }
         ui.separator();
         // The Languages page: the translations before the settings.
         if page == "Languages" {
-            if let Some(crate::langpage::Want::PlayIn(code, now)) = self.langs.show(ui, self.ws, self.play_lang) {
+            if let Some(crate::langpage::Want::PlayIn(code, now)) = self.pages.langs.show(ui, self.ws, self.play_lang) {
                 self.asks.push(Ask::PlayIn(code, now));
             }
         }
         // Title & menus: the title screen as the game draws it, before its fields.
         if page == "Title & menus" {
             let mut stop = false;
-            self.title_preview.show(ui, self.ws, self.rs, self.play.is_some(), &mut stop);
+            self.pages.title_preview.show(ui, self.ws, self.rs, self.play.is_some(), &mut stop);
             if stop {
                 *self.play = None;
             }
         }
         // Scripts & plugins: the plugins, then the hooks with their functions.
         if page == "Scripts & plugins" {
-            self.plugins.show(ui, self.ws, self.lists);
+            self.pages.plugins.show(ui, self.ws, self.lists);
             // (A new hook function goes into hooks.rhai: not while a tab of it has changes of its own.)
             let unsaved: Vec<std::path::PathBuf> = self.scripts.values().filter(|t| t.dirty()).map(|t| t.path.clone()).collect();
             crate::gamepages::hooks(ui, self.ws, &unsaved);
@@ -5068,7 +5147,7 @@ impl Viewer<'_> {
         }
         let mut value = self.ws.config_value();
         let pass = ui.ctx().cumulative_pass_nr();
-        let lib = self.rs.and_then(|rs| self.library.form_pictures(self.ws, rs, pass));
+        let lib = self.rs.and_then(|rs| self.pages.library.form_pictures(self.ws, rs, pass));
         let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs, lib });
         let pictures = pics.as_mut().map(|p| p as &mut dyn crate::form::Pictures);
         let mut cx = crate::form::Cx { lists: self.lists, maps: &self.ws.maps, show_all: *self.show_all, compact: false, pictures, refs: Some(&self.ws.refs), asks: Vec::new(), said: Default::default() };
@@ -5107,7 +5186,7 @@ impl Viewer<'_> {
                 self.asks.push(Ask::Share(vec![(kind, id.to_string())]));
             }
             if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Send to library").on_hover_text("Puts it into the asset library with what it needs (pictures, sounds, models, the script functions its events call), for your other projects. When the library has it, or something it needs, in another version, you are asked whether to replace that or add copies.").clicked() {
-                self.library.send(self.ws, vec![(kind, id.to_string())]);
+                self.pages.library.send(self.ws, vec![(kind, id.to_string())]);
             }
             if ui.button("Find usages").clicked() {
                 self.asks.push(Ask::Run(format!("find.usages {} {id}", kind.name())));
@@ -5751,7 +5830,7 @@ impl Viewer<'_> {
         let Some(pos) = self.ws.project.db.cutscenes.iter().position(|d| d.id == id) else { return };
         // (Changed on a copy: the form's helpers read the project while the timeline is shown.)
         let mut def = self.ws.project.db.cutscenes[pos].clone();
-        let tl = self.timelines.entry(id.to_string()).or_default();
+        let tl = self.pages.timelines.entry(id.to_string()).or_default();
         let mut pics = self.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *self.thumbs, ws: &*self.ws, rs, lib: None });
         let pictures = pics.as_mut().map(|p| p as &mut dyn crate::form::Pictures);
         let mut cx = crate::form::Cx { lists: self.lists, maps: &self.ws.maps, show_all: *self.show_all, compact: false, pictures, refs: Some(&self.ws.refs), asks: Vec::new(), said: Default::default() };
@@ -5815,10 +5894,10 @@ impl Viewer<'_> {
             crate::form::set_narrow(ui.ctx(), false);
         });
         if !self.ws.project.db.has(RefKind::VisualScript, id) {
-            self.nodes.remove(id);
+            self.pages.nodes.remove(id);
             return;
         }
-        match self.nodes.entry(id.to_string()).or_default().show(ui, self.ws, id) {
+        match self.pages.nodes.entry(id.to_string()).or_default().show(ui, self.ws, id) {
             Some(crate::nodesview::Ask::Open(other)) => self.asks.push(Ask::Open(Tab::Def(RefKind::VisualScript, other))),
             None => {}
         }

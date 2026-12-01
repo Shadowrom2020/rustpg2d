@@ -227,7 +227,8 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
   lacks them and a UI test stops at a missing glyph; text from the manual or the changelog goes
   through `manual::drawable`.
 - Borrows in the editor's UI: the dock's tabs are drawn by `Viewer` (`impl egui_dock::TabViewer`
-  in `shell.rs`), which borrows the fields of `Shell` it needs one by one; what a tab wants from
+  in `shell.rs`), which borrows the fields of `Shell` it needs one by one, and the pages' and
+  workshops' state (`Shell::pages`, a `Pages`) whole; what a tab wants from
   the window (a tab opened, a thing gone to, a command run, a project left) it pushes as an `Ask`,
   which `Shell::ui` handles after the dock is drawn. A page or workshop is a struct with
   `show(&mut self, ui, ws, …)`, `status` and `word` (*Adding something to the editor* below).
@@ -253,15 +254,22 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
    Result<(), String>` (the script's words). Copy the shape of `pluginspage.rs` (a block on a
    settings page), `itemshop.rs` (a block at the top of a definition's tab) or `cleanupwin.rs`
    (a window).
-3. **Wiring** in `crates/studio/src/shell.rs`: a field of `Shell`, the same field borrowed in
-   `Viewer` (two places: the struct and where `Viewer { … }` is built in `Shell::ui`), the call
-   where it is shown (`Viewer::definition` for a definition's tab, `Viewer::settings` for a
-   settings page, `impl TabViewer for Viewer` for a tab of its own), and a `*_word` function.
-   What a tab's UI wants from the window goes through the `Ask` enum (handled in `Shell::ui`).
-4. **Script word** in `crates/studio/src/main.rs`: `mod <name>;` at the top, and one line in
-   `run_script`: `"word" => println!("[word] {}", self.shell.word_word(&cmd[1..])),`, and its
-   entry in `Documentation/dev/editor-script.md` (`- \`word …\` what it does, what it prints`: a
-   test fails without it).
+3. **Wiring** in `crates/studio/src/shell.rs`: a field of `Pages` in its alphabetical place
+   (`Viewer` borrows `Pages` whole: nothing else to add for it; `Shell` and `Viewer` keep only
+   what belongs to the window and the editor), and the call where it is shown, as
+   `self.pages.<name>` (`Viewer::definition` for a definition's tab, `Viewer::settings` for a
+   settings page, `impl TabViewer for Viewer` for a tab of its own). What a tab's UI wants from
+   the window goes through the `Ask` enum (handled in `Shell::ui`).
+4. **Script word**: `mod <name>;` in its alphabetical place in `crates/studio/src/main.rs`; in
+   the page's own file `pub fn script_word(shell: &mut crate::shell::Shell, args: &[String]) ->
+   String` (the page's `word` on `shell.pages.<name>`, then its `status`, or `failed: …`); its line
+   `("word", |s, _, a| crate::<name>::script_word(s, a)),` in the alphabetical table of
+   `crates/studio/src/words.rs` (printed as `[word] …`; a test keeps it in order); and its entry
+   in `Documentation/dev/editor-script.md` (`- \`word …\` what it does, what it prints`: a test
+   fails without it).
+
+Each of these is a line in a list of a line an entry, kept in alphabetical order, or a file of the
+page's own: two branches that each add a page meet only when their names are neighbours.
 
 A **new tab** also needs: a variant of `Tab`, its `title` and `name`, `tab_named`, the list in
 `show_tab` (`find_tab_from`), and `help_topic` (which manual chapter F1 opens).
@@ -379,8 +387,10 @@ itself is still built as content on top of it. The checklist below is for that c
   (`translation_template de`, `write_translation`; tests in `lang.rs`). Existing entities keep
   their uids (saves reference them): add new ones, don't delete and recreate.
 - **Testing hooks:** add autoplay commands and editor script words (`run_script` in
-  `crates/studio/src/main.rs`) and extend `Game::status()` so the feature can be verified from a
-  script.
+  `crates/studio/src/main.rs`, or `words.rs` for a page's) and extend `Game::status()` so the
+  feature can be verified from a script: a field is a line in `runtime/status.rs`, put beside the
+  fields it belongs with (not at the end), its `*_status` function in its system's file, and a
+  line of its own in the status paragraph of the manual's `17-testing.md` (a field a line).
 
 ## Verification
 

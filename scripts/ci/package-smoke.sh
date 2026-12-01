@@ -261,7 +261,8 @@ EOF
     grep -m1 '^\[studio\] pictures' "$WORK/editor-agent.log"
 
     # The editor's window: the scratch project, the village's map, a picture of the window.
-    (RUSTPG2D_STUDIO_SCRIPT="wait 3; map.open village; wait 2; status; shot $WORK/editor-window.png; wait 1; quit" limit "$LIMIT" ${X[@]+"${X[@]}"} "$EDITOR" "$WORK/proj" 2>&1; echo "[exit] $?") | tr -d '\r' > "$WORK/editor-window.log"
+    # (The picture is taken with the next frame, which a software renderer may need seconds for: Windows' runner once quit before it.)
+    (RUSTPG2D_STUDIO_SCRIPT="wait 3; map.open village; wait 2; status; shot $WORK/editor-window.png; wait 10; quit" limit "$LIMIT" ${X[@]+"${X[@]}"} "$EDITOR" "$WORK/proj" 2>&1; echo "[exit] $?") | tr -d '\r' > "$WORK/editor-window.log"
     expect "the editor's window opens a map" "$(grep '^\[status\]' "$WORK/editor-window.log" | tail -1)" "focus=map:village" "map=village" || tail -20 "$WORK/editor-window.log"
     picture "the editor's window" "$WORK/editor-window.png"
     expect "the editor quits cleanly" "$(grep '^\[exit\]' "$WORK/editor-window.log")" "[exit] 0"

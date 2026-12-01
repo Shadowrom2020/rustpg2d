@@ -1505,7 +1505,7 @@ buildings, walls and symbols for trees, rocks and the like, the player as a red 
 quests as red flags with their titles, the doors and ways out named after the maps they lead to
 (map settings, [Maps](03-maps.md)), the map's title in a cartouche and a compass rose. Names keep
 off each other; one without room shows under the pointer. The game pauses meanwhile. Large maps
-scroll and zoom; a small one (a room) opens large. On maps with **fog of war** only the explored
+scroll and zoom; the map opens whole and as large as it fits on the sheet (a room large, a very large map at the smallest zoom, scrolling), its names small and kept off each other and off the roofs. On maps with **fog of war** only the explored
 parts show, the rest is blank parchment ([Maps › Map screen and fog of
 war](03-maps.md#map-screen-and-fog-of-war)).
 

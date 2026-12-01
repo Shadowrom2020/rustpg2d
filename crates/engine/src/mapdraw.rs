@@ -329,13 +329,22 @@ pub fn open_edges(boxes: &[[f32; 4]]) -> Vec<[bool; 4]> {
         .collect()
 }
 
-/// A name to put on the map: where it belongs (screen pixels) and its size.
+/// Which side of its place a name tries first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Below,
+    Above,
+    Right,
+    Left,
+}
+
+/// A name to put on the map: where it belongs (screen pixels), its size and the side it tries
+/// first (the rest follow: below, above, right, left).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Label {
     pub at: Vec2,
     pub size: Vec2,
-    /// Beside its place first (a flag's name, right of its flag), else below it first.
-    pub beside: bool,
+    pub first: Side,
 }
 
 /// Where a placed label went: its box (x, y, w, h) and whether a line leads from it back to its
@@ -346,38 +355,59 @@ pub struct Placed {
     pub leader: bool,
 }
 
-/// Puts the labels (most important first) where they cover neither a label placed before nor a
-/// `blocked` box, inside `bounds` (x, y, w, h): below their place, above it, beside it (or
-/// beside it first: [`Label::beside`]), then a little further off with a leader line. A label that finds no room is dropped (`None`).
+/// The room kept between two names (screen pixels).
+pub const LABEL_GAP: f32 = 4.0;
+
+/// Puts the labels (most important first) where they cover neither a name placed before (with
+/// [`LABEL_GAP`] between them) nor a `blocked` box (buildings' footprints, the cartouche, the
+/// compass, the player's pin), inside `bounds` (x, y, w, h): on their first side, then the
+/// others, then a little further off with a leader line. A label that finds no room is dropped
+/// (`None`): the map screen shows it under the pointer.
 pub fn place_labels(labels: &[Label], bounds: [f32; 4], blocked: &[[f32; 4]]) -> Vec<Option<Placed>> {
-    let overlaps = |a: &[f32; 4], b: &[f32; 4]| a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+    let overlaps = |a: &[f32; 4], b: &[f32; 4], m: f32| a[0] < b[0] + b[2] + m && b[0] < a[0] + a[2] + m && a[1] < b[1] + b[3] + m && b[1] < a[1] + a[3] + m;
     let inside = |r: &[f32; 4]| r[0] >= bounds[0] && r[1] >= bounds[1] && r[0] + r[2] <= bounds[0] + bounds[2] && r[1] + r[3] <= bounds[1] + bounds[3];
-    let mut taken: Vec<[f32; 4]> = blocked.to_vec();
+    let mut names: Vec<[f32; 4]> = Vec::new();
     labels
         .iter()
         .map(|l| {
             let (w, h) = (l.size.x, l.size.y);
             let (cx, cy) = (l.at.x, l.at.y);
-            let gap = 4.0;
-            let (below, above, right, left) = ((cx - w / 2.0, cy + gap), (cx - w / 2.0, cy - gap - h), (cx + gap * 2.0, cy - h / 2.0), (cx - gap * 2.0 - w, cy - h / 2.0));
-            let near = if l.beside { [right, left, above, below] } else { [below, above, right, left] };
-            let far = [
-                (cx - w / 2.0, cy + gap + h * 1.3),
-                (cx - w / 2.0, cy - gap - h * 2.3),
-                (cx + gap * 2.0 + w * 0.3, cy + h * 0.6),
-                (cx - gap * 2.0 - w * 1.3, cy + h * 0.6),
-                (cx + gap * 2.0 + w * 0.3, cy - h * 1.6),
-                (cx - gap * 2.0 - w * 1.3, cy - h * 1.6),
-            ];
-            let pick = near.iter().map(|p| (*p, false)).chain(far.iter().map(|p| (*p, true))).map(|((x, y), leader)| ([x, y, w, h], leader)).find(|(r, _)| inside(r) && !taken.iter().any(|t| overlaps(r, t)));
+            let gap = 3.0;
+            let side = |s: Side| match s {
+                Side::Below => (cx - w / 2.0, cy + gap),
+                Side::Above => (cx - w / 2.0, cy - gap - h),
+                Side::Right => (cx + gap * 2.0, cy - h / 2.0),
+                Side::Left => (cx - gap * 2.0 - w, cy - h / 2.0),
+            };
+            let order = std::iter::once(l.first).chain([Side::Below, Side::Above, Side::Right, Side::Left].into_iter().filter(|s| *s != l.first));
+            let far = [(cx - w / 2.0, cy + gap + h * 1.2), (cx - w / 2.0, cy - gap - h * 2.2), (cx + gap * 2.0 + w * 0.25, cy + h * 0.6), (cx - gap * 2.0 - w * 1.25, cy + h * 0.6)];
+            let pick = order
+                .map(|s| (side(s), false))
+                .chain(far.into_iter().map(|p| (p, true)))
+                .map(|((x, y), leader)| ([x, y, w, h], leader))
+                .find(|(r, _)| inside(r) && !blocked.iter().any(|b| overlaps(r, b, 0.0)) && !names.iter().any(|n| overlaps(r, n, LABEL_GAP)));
             pick.map(|(rect, leader)| {
-                taken.push(rect);
+                names.push(rect);
                 Placed { rect, leader }
             })
         })
         .collect()
 }
 
+/// The lettering's size on the map screen at `zoom` shown pixels a tile: small names as a map
+/// maker writes them, larger when zoomed in, between 12 and 20 pixels.
+pub fn label_size(zoom: f32) -> f32 {
+    (zoom * 1.25).clamp(12.0, 20.0).round()
+}
+
+/// The map screen's opening zoom for a map `mw` x `mh` tiles in a view `vw` x `vh` pixels: the
+/// whole map as large as fits inside `margin` pixels a side, between `least` and `most` pixels a
+/// tile (a map too large for `least` scrolls).
+pub fn opening_zoom(mw: f32, mh: f32, vw: f32, vh: f32, margin: f32, least: f32, most: f32) -> f32 {
+    let fit = ((vw - 2.0 * margin) / mw.max(1.0)).min((vh - 2.0 * margin) / mh.max(1.0));
+    // (Quarter pixels: the same map always opens at the same zoom.)
+    ((fit * 4.0).floor() / 4.0).clamp(least, most)
+}
 /// A minimap's view of a map `mw` x `mh` tiles in a square `side` pixels across, showing
 /// `tiles` tiles across around `player` (tiles; kept inside the map). A map that fits in fewer
 /// tiles than that both ways is shown whole as large as it fits (`fit`), centred; without `fit`
@@ -534,18 +564,39 @@ mod tests {
     }
 
     #[test]
-    fn labels_keep_apart_or_are_dropped() {
+    fn labels_keep_apart_off_roofs_or_are_dropped() {
         let size = vec2(60.0, 14.0);
-        let labels = [Label { at: vec2(100.0, 100.0), size, beside: false }, Label { at: vec2(104.0, 100.0), size, beside: false }, Label { at: vec2(300.0, 100.0), size, beside: true }];
+        let l = |x: f32, first: Side| Label { at: vec2(x, 100.0), size, first };
+        let labels = [l(100.0, Side::Below), l(104.0, Side::Below), l(300.0, Side::Right)];
         let placed = place_labels(&labels, [0.0, 0.0, 400.0, 300.0], &[]);
         let r: Vec<[f32; 4]> = placed.iter().map(|p| p.unwrap().rect).collect();
-        assert_eq!(r[0], [70.0, 104.0, 60.0, 14.0], "below its place");
-        assert_eq!(r[1], [74.0, 82.0, 60.0, 14.0], "the second one above it");
+        assert_eq!(r[0], [70.0, 103.0, 60.0, 14.0], "below its place");
+        assert_eq!(r[1], [74.0, 83.0, 60.0, 14.0], "the second one above it");
         assert!(!placed[1].unwrap().leader);
-        assert_eq!(r[2], [308.0, 93.0, 60.0, 14.0], "a flag's name right of it");
-        // No room anywhere: dropped.
+        assert_eq!(r[2], [306.0, 93.0, 60.0, 14.0], "a flag's name right of it");
+        // Names keep a gap: one that would touch another goes elsewhere.
+        let touching = place_labels(&[l(100.0, Side::Below), l(162.0, Side::Below)], [0.0, 0.0, 400.0, 300.0], &[]);
+        let (a, b) = (touching[0].unwrap().rect, touching[1].unwrap().rect);
+        assert!(b[0] >= a[0] + a[2] + LABEL_GAP || b[1] + b[3] + LABEL_GAP <= a[1] || b[1] >= a[1] + a[3] + LABEL_GAP, "{a:?} {b:?}");
+        // A building's footprint is no place for a name: under it is, not over the roof below.
+        let roof_below = [70.0, 103.0, 60.0, 30.0];
+        let p = place_labels(&labels[..1], [0.0, 0.0, 400.0, 300.0], &[roof_below])[0].unwrap();
+        assert_eq!(p.rect, [70.0, 83.0, 60.0, 14.0], "above, the roof below being taken");
+        // No room anywhere: dropped (shown under the pointer).
         let crowded = place_labels(&labels[..1], [0.0, 0.0, 400.0, 300.0], &[[0.0, 0.0, 400.0, 300.0]]);
         assert_eq!(crowded, vec![None]);
+    }
+
+    #[test]
+    fn the_map_opens_as_large_as_it_fits() {
+        // The village (80 x 60) in a view of 1194 x 572 with 12 px of margin: its height decides.
+        assert_eq!(opening_zoom(80.0, 60.0, 1194.0, 572.0, 12.0, 4.0, 48.0), 9.0);
+        // A room is large, at most the largest zoom; a huge map opens at the least and scrolls.
+        assert_eq!(opening_zoom(12.0, 10.0, 1194.0, 572.0, 12.0, 4.0, 48.0), 48.0);
+        assert_eq!(opening_zoom(1024.0, 1024.0, 1194.0, 572.0, 12.0, 4.0, 48.0), 4.0);
+        assert_eq!(opening_zoom(64.0, 48.0, 1194.0, 572.0, 12.0, 4.0, 48.0), 11.25);
+        // The lettering grows with the zoom between limits.
+        assert_eq!((label_size(8.0), label_size(12.0), label_size(40.0)), (12.0, 15.0, 20.0));
     }
 
     #[test]

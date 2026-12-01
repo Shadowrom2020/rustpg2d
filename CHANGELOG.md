@@ -19,7 +19,7 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   rose, the player as a red pin, the active quests as red flags with their titles, the doors and
   ways out named after where they lead ("The Copper Kettle" under its house, "to Whisperwood" with
   an arrow at the edge), placed so they don't cover each other (one without room shows under the
-  pointer); a small map (a room) opens large. The fog of war is blank parchment with a soft, smoky
+  pointer); the map opens whole and as large as it fits, its names small (they grow with the zoom) and kept off the roofs. The fog of war is blank parchment with a soft, smoky
   inked edge. Zoom, drag, Center and the keys are as before (zoom goes up to 48 px a tile).
 - **The minimap** is the same drawing, simplified for its size, in a frame of paper; a small map
   (a room) fills it instead of sitting small in its middle. **N hides and shows it** (the

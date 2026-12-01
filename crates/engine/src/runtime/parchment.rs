@@ -24,7 +24,7 @@ use super::text::{draw_plain, measure_plain, role, Role};
 use super::Game;
 use crate::defs::MapSymbol;
 use crate::ground::MapKind;
-use crate::mapdraw::{self, Thing};
+use crate::mapdraw::{self, Side, Thing};
 
 /// The picture is made at this many times the pixels per tile it is shown at.
 pub(super) const SUPERSAMPLE: f32 = 2.0;
@@ -720,11 +720,14 @@ impl Game {
     }
 }
 
-/// A place named on the map screen: its label, where it belongs (screen), the box over which
-/// the pointer shows it (screen), whether it is a quest's (red), an arrow out of the map.
+/// A place named on the map screen: its label, where the label belongs and the side it tries
+/// first (screen), where its flag or arrow stands, the box over which the pointer shows it,
+/// whether it is a quest's (red), an arrow out of the map.
 struct Name {
     text: String,
     at: Vec2,
+    mark: Vec2,
+    first: Side,
     hover: Rect,
     red: bool,
     arrow: Option<Vec2>,
@@ -857,7 +860,8 @@ impl Game {
             neatline(full, inks);
         }
 
-        // The cartouche and the compass first: names keep off them.
+        // The cartouche and the compass first: names keep off them, off the buildings' roofs
+        // and off the player's pin.
         let title = self.map_title(&self.loaded.map.name);
         let cart = cartouche(vec2(v.x + 14.0, v.y + 14.0), &title, 30.0, (v.w * 0.45).max(160.0), inks);
         let cr = 46.0;
@@ -866,8 +870,18 @@ impl Game {
         let mut blocked = vec![[cart.x, cart.y, cart.w, cart.h], [cc.x - cr, cc.y - cr - 22.0, 2.0 * cr, 2.0 * cr + 22.0]];
         let pp = self.map_to_screen(self.player.pos / ts);
         blocked.push([pp.x - 7.0, pp.y - 20.0, 14.0, 22.0]);
+        let things = self.worldmap.ink_screen.as_ref().map(|p| p.things.as_slice()).unwrap_or(&[]);
+        let footprint = |t: &Thing| {
+            let [x, y, w, h] = t.rect;
+            let a = self.map_to_screen(vec2(x, y) / ts);
+            Rect::new(a.x, a.y, w / ts * zoom, h / ts * zoom)
+        };
+        blocked.extend(things.iter().filter(|t| t.sym == MapSymbol::Building).map(|t| {
+            let r = footprint(t);
+            [r.x, r.y, r.w, r.h]
+        }));
 
-        // The names: quests first (red), then the places one goes to.
+        // The names: quests first (red), then the buildings and ways one goes to.
         let mut names: Vec<Name> = Vec::new();
         if self.settings.quest_markers {
             for mk in self.quest_markers() {
@@ -876,10 +890,9 @@ impl Game {
                     continue;
                 }
                 let text: String = crate::lang::tr_ui(&mk.title).chars().take(32).collect();
-                names.push(Name { text, at: p + vec2(8.0, -13.0), hover: Rect::new(p.x - 8.0, p.y - 22.0, 22.0, 24.0), red: true, arrow: None });
+                names.push(Name { text, at: p + vec2(8.0, -13.0), mark: p, first: Side::Right, hover: Rect::new(p.x - 8.0, p.y - 22.0, 22.0, 24.0), red: true, arrow: None });
             }
         }
-        let things = self.worldmap.ink_screen.as_ref().map(|p| p.things.as_slice()).unwrap_or(&[]);
         for (r, target, c) in self.map_exits().into_iter().filter_map(|(r, t)| Some((r, t, self.explored_center(r)?))) {
             let wc = c * ts;
             // A door into a building: the building's name under it; another way out: "to …".
@@ -888,45 +901,46 @@ impl Game {
                 wc.x >= x - 0.3 * ts && wc.x <= x + w + 0.3 * ts && wc.y >= y - 0.3 * ts && wc.y <= y + h + 0.7 * ts
             });
             let title = self.map_title(&target);
-            let (text, at, hover) = match house {
-                Some(t) => {
-                    let [x, y, w, h] = t.rect;
-                    let a = self.map_to_screen(vec2(x, y) / ts);
-                    (title, self.map_to_screen(vec2(x + w / 2.0, y + h) / ts), Rect::new(a.x, a.y, w / ts * zoom, h / ts * zoom))
-                }
-                None => {
-                    let p = self.map_to_screen(c);
-                    (crate::lang::tr_ui(&format!("to {title}")).to_string(), p, Rect::new(p.x - 10.0, p.y - 10.0, 20.0, 20.0))
-                }
-            };
-            if !v.contains(at) {
-                continue;
-            }
-            // Ways over the map's edge get an arrow pointing out.
-            let arrow = if r.x <= 0.01 {
-                Some(vec2(-1.0, 0.0))
+            let p = self.map_to_screen(c);
+            // Ways over the map's edge get an arrow pointing out, their name outside the map's rule.
+            let edge = if r.x <= 0.01 {
+                Some((vec2(-1.0, 0.0), Side::Left, vec2(full.x - 22.0, p.y)))
             } else if r.x + r.w >= mw - 0.01 {
-                Some(vec2(1.0, 0.0))
+                Some((vec2(1.0, 0.0), Side::Right, vec2(full.right() + 22.0, p.y)))
             } else if r.y <= 0.01 {
-                Some(vec2(0.0, -1.0))
+                Some((vec2(0.0, -1.0), Side::Above, vec2(p.x, full.y - 22.0)))
             } else if r.y + r.h >= mh - 0.01 {
-                Some(vec2(0.0, 1.0))
+                Some((vec2(0.0, 1.0), Side::Below, vec2(p.x, full.bottom() + 22.0)))
             } else {
                 None
             };
-            names.push(Name { text, at, hover, red: false, arrow });
+            let to = || crate::lang::tr_ui(&format!("to {title}")).to_string();
+            let name = match (house, edge) {
+                (Some(t), _) => {
+                    let f = footprint(t);
+                    Name { text: title.clone(), at: vec2(f.x + f.w / 2.0, f.bottom()), mark: p, first: Side::Below, hover: f, red: false, arrow: None }
+                }
+                (None, Some((d, first, at))) => Name { text: to(), at, mark: p, first, hover: Rect::new(p.x - 12.0, p.y - 12.0, 24.0, 24.0), red: false, arrow: Some(d) },
+                (None, None) => Name { text: to(), at: p, mark: p, first: Side::Below, hover: Rect::new(p.x - 10.0, p.y - 10.0, 20.0, 20.0), red: false, arrow: None },
+            };
+            // (Two doors of one house into the same map: one name.)
+            if !v.contains(name.mark) || names.iter().any(|n| n.text == name.text && n.at.distance(name.at) < 3.0 * zoom) {
+                continue;
+            }
+            names.push(name);
         }
-        let size = |red: bool| if red { 17.0 } else { 18.0 };
-        let labels: Vec<mapdraw::Label> = names.iter().map(|n| mapdraw::Label { at: n.at, size: vec2(letter_width(&n.text, size(n.red)) + 4.0, size(n.red) + 2.0), beside: n.red }).collect();
+        let s_name = mapdraw::label_size(zoom);
+        let size = |red: bool| if red { s_name - 1.0 } else { s_name };
+        let labels: Vec<mapdraw::Label> = names.iter().map(|n| mapdraw::Label { at: n.at, size: vec2(letter_width(&n.text, size(n.red)) + 4.0, size(n.red) + 2.0), first: n.first }).collect();
         let placed = mapdraw::place_labels(&labels, [v.x + 2.0, v.y + 2.0, v.w - 4.0, v.h - 4.0], &blocked);
         // Flags and arrows under the names.
         for n in &names {
             if n.red {
-                flag(n.at - vec2(8.0, -13.0), 18.0, inks.red, inks.ink);
+                flag(n.mark, 18.0, inks.red, inks.ink);
             }
             if let Some(d) = n.arrow {
-                let tip = n.at + d * 16.0;
-                let tail = n.at - d * 2.0;
+                let tip = n.mark + d * 16.0;
+                let tail = n.mark - d * 2.0;
                 let side = vec2(-d.y, d.x) * 5.0;
                 draw_line(tail.x, tail.y, tip.x - d.x * 6.0, tip.y - d.y * 6.0, 1.6, inks.ink);
                 draw_triangle(tip, tip - d * 8.0 + side, tip - d * 8.0 - side, inks.ink);
@@ -951,7 +965,6 @@ impl Game {
             }
             letter(&n.text, rect[0] + 2.0, rect[1] + s * 0.85, s, col, inks.paper);
         }
-
         // The player: a red pin on the spot, or an arrow at the view's edge pointing there.
         if v.contains(pp) {
             pin(pp, 7.0, inks.red, inks.paper);
@@ -1187,8 +1200,11 @@ pub(super) fn cartouche(at: Vec2, title: &str, size: f32, max_w: f32, inks: Inks
 
 /// The double rule round a drawn map, and the sheet's darker edge.
 pub(super) fn neatline(r: Rect, inks: Inks) {
-    draw_rectangle_lines(r.x - 3.0, r.y - 3.0, r.w + 6.0, r.h + 6.0, 1.6, inks.ink);
-    draw_rectangle_lines(r.x - 7.0, r.y - 7.0, r.w + 14.0, r.h + 14.0, 0.8, inks.ink);
+    // (Whole pixels: a rectangle's lines lie inside it, half their thickness wide, and a line
+    // between two rows of pixels would not show at a zoom of quarter pixels.)
+    let (x, y, x1, y1) = (r.x.floor(), r.y.floor(), r.right().ceil(), r.bottom().ceil());
+    draw_rectangle_lines(x - 4.0, y - 4.0, x1 - x + 8.0, y1 - y + 8.0, 4.0, inks.ink);
+    draw_rectangle_lines(x - 8.0, y - 8.0, x1 - x + 16.0, y1 - y + 16.0, 2.0, inks.ink);
 }
 
 /// The worn edge of the sheet inside `r`: the ink's colour fading in from every side.

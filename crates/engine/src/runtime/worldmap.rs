@@ -16,10 +16,10 @@ use super::text::draw_text;
 
 /// Zoom levels in screen pixels per tile.
 const ZOOMS: [f32; 8] = [4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0];
-/// The map opens at the largest zoom that shows all of it, but not smaller than this (larger
-/// maps scroll instead of turning into a few pixels per tile).
-const MIN_OPEN_ZOOM: f32 = 8.0;
-const MAX_OPEN_ZOOM: f32 = 40.0;
+/// The map opens whole, as large as it fits (in quarter pixels a tile), between these (a map
+/// too large even at the least scrolls).
+const MIN_OPEN_ZOOM: f32 = 4.0;
+const MAX_OPEN_ZOOM: f32 = 48.0;
 /// Keyboard scroll speed in screen pixels per second.
 const KEY_SPEED: f32 = 700.0;
 const WHEEL_STEP: f32 = 80.0;
@@ -28,7 +28,7 @@ const HEAD: f32 = 52.0;
 const FOOT: f32 = 34.0;
 const BAR: f32 = 10.0;
 /// The paper round the map when the map screen opens (screen pixels a side).
-const INK_MARGIN: f32 = 28.0;
+const INK_MARGIN: f32 = 12.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Drag {
@@ -131,10 +131,9 @@ impl Game {
     pub(super) fn open_world_map(&mut self) {
         let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
         let v = view_rect();
-        // (A margin of paper round the map's rule.)
-        let fit = ((v.w - 2.0 * INK_MARGIN) / mw).min((v.h - 2.0 * INK_MARGIN) / mh);
-        // Exactly fitting (+ / - then step through the zoom levels).
-        let zoom = fit.floor().clamp(MIN_OPEN_ZOOM, MAX_OPEN_ZOOM);
+        // The whole map as large as it fits, a little paper round its rule (+ / - then step
+        // through the zoom levels; the cartouche and the compass may lie over blank corners).
+        let zoom = crate::mapdraw::opening_zoom(mw, mh, v.w, v.h, INK_MARGIN, MIN_OPEN_ZOOM, MAX_OPEN_ZOOM);
         self.reveal_fog();
         let center = self.player.pos / self.ts();
         let wm = &mut self.worldmap;

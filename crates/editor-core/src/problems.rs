@@ -252,6 +252,8 @@ pub struct Problems {
     factions_read: f64,
     /// The kinds ([`Problem::kind`]) shown in full though there are many of them.
     pub unfolded: BTreeSet<String>,
+    /// The export's project check, asked again only when what it reads changed (`projectcheck.rs`).
+    pub check_memo: crate::projectcheck::CheckMemo,
 }
 
 /// A group of the Problems panel: (severity, area, the entries shown, the kinds folded with how
@@ -646,7 +648,8 @@ impl Workspace {
         self.script_problems(&mut out);
         self.visual_script_problems(&mut out);
         self.translation_problems(&mut out);
-        self.project_problems(&mut out);
+        let check = self.project_check();
+        self.project_problems(&mut out, check);
         out.sort_by(|a, b| a.severity.cmp(&b.severity).then(a.area.cmp(&b.area)).then(a.place.cmp(&b.place)));
         self.problems.list = out;
         self.problems.stale = false;
@@ -1154,7 +1157,7 @@ impl Workspace {
         }
     }
 
-    fn project_problems(&self, out: &mut Vec<Problem>) {
+    fn project_problems(&self, out: &mut Vec<Problem>, check: rustpg2d_engine::release::Check) {
         // SRD content wants its attribution in the credits (the licence, CC BY 4.0).
         if !self.project.config.srd {
             let srd = rustpg2d_engine::srd::rules::srd_content(&self.project.db);
@@ -1169,7 +1172,6 @@ impl Workspace {
                 });
             }
         }
-        let (_, check) = rustpg2d_engine::release::check(&self.project);
         // (Missing art and sound files are listed per definition.)
         let skip = |m: &String| m.contains("' has no file (");
         for e in check.errors.iter().filter(|m| !skip(m)) {

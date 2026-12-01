@@ -114,15 +114,21 @@ impl Workspace {
         if let Some(doc) = &mut self.doc {
             doc.end_stroke();
         }
+        // (`RUSTPG2D_PERF`: what a write tool costs after its change, `[perf] editor step=after_write_PART`.)
+        let mut watch = rustpg2d_engine::perf::Watch::start();
         self.save_all();
+        watch.step("editor", "after_write_save", "");
         self.refresh_refs();
+        watch.step("editor", "after_write_refs", "");
         self.problems.stale = true;
         self.watch_resnapshot();
+        watch.step("editor", "after_write_watch", "");
         let mut out = done;
         if self.doc.as_ref().is_some_and(|d| d.is_dirty()) || self.defs_dirty {
             out.push_str("\nWarning: saving failed, see the editor's status line.");
         }
-        let (_, check) = rustpg2d_engine::release::check(&self.project);
+        let check = self.project_check();
+        watch.step("editor", "after_write_check", "");
         for e in check.errors {
             out.push_str(&format!("\nProject error: {e}"));
         }
@@ -246,7 +252,7 @@ impl Workspace {
         }
         s += &format!("Asset library: {} (library_list)\n", rustpg2d_engine::library::library_dir().display());
         s += &self.mcp_state_line();
-        let (_, check) = rustpg2d_engine::release::check(&self.project);
+        let check = self.project_check();
         if check.errors.is_empty() && check.warnings.is_empty() {
             s += "Project check: OK";
         } else {

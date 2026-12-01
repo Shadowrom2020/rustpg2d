@@ -31,6 +31,11 @@ impl Watch {
             format!("changed:{}", self.changed.join(","))
         }
     }
+
+    /// Whether `path` is as the editor last wrote or read it (its stamp is the snapshot's).
+    pub fn as_known(&self, path: &std::path::Path) -> bool {
+        self.ready && std::fs::metadata(path).is_ok_and(|m| self.stamps.get(path) == Some(&(m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len())))
+    }
 }
 
 /// What changed, by the editor part that has to react.

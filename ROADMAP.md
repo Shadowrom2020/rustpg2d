@@ -1141,9 +1141,10 @@ looks), and the engine becomes mouse and keyboard only.
     commands go.
   - **Settings and saves:** old settings files with controller entries load (the entries are
     ignored and not written again).
-  - **Said plainly:** the manual's publishing chapter and the README say mouse and keyboard only
-    (a game on Steam is then not a controller game, and not for a handheld's built-in pad without
-    the player's own key mapping).
+  - **Said plainly:** the manual's publishing chapter and the README say mouse and keyboard only.
+    Consoles are not supported, and the Steam Deck counts as one (the user, 2026-12-01): a game
+    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.40.0)
+    sets nothing up for it.
 
   **Engine.** A removal across `runtime/input.rs`, `settings.rs`, `glyphs.rs`, `menu.rs`,
   `actionbar.rs`, `creator.rs`, `input_box.rs`, `skills.rs`, `minigame.rs`, `sys.rs`,

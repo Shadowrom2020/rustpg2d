@@ -934,12 +934,11 @@ rest as placeholders:
     light) with variant C's stronger ground shadows and a light colour grade; no painterly filter
     (it smears detail and the interface), no outline (invisible at this size).
   - **The world now, the rest as placeholders** (the release's intro).
-  - **Resolution:** open. The study proposed a view that scales with the window (a tile 96 x 48
-    pixels at 720p, 144 x 72 at 1080p). The user's concern: very large screens. Proposed and
-    waiting for the user's word: scale with the window up to the art's own detail (about 1440p),
-    above that show more of the world up to a limit (about one and a half times the normal
-    view), ultrawide screens get more world at the sides, a *view size* option for the player and
-    a separate interface scale.
+  - **Resolution (the user agreed, 2026-12-01):** the view scales with the window (a tile 96 x 48
+    pixels at 720p, 144 x 72 at 1080p) up to the art's own detail (about 1440p); above that it
+    shows more of the world, up to a limit (about one and a half times the normal view), and
+    only then scales again; ultrawide screens get more world at the sides; a *view size* option
+    for the player (closer, normal, wider) and a separate interface scale.
 
   **Found by it.**
   - What the art needs at that scale: 4 texels per world pixel for the ground (128 a tile edge),
@@ -951,8 +950,8 @@ rest as placeholders:
     frame time unchanged, the stress project's 3.3 to 4.1 ms a frame becoming 5.3 to 6.6; the
     example on disk 85 MB to 317 MB.
   - The only full-quality originals of the earlier Meshy art (49 props, 88 nature pictures, 42
-    ground materials, about 440 MB) lie in the git-ignored `scripts/art/meshy/work/` of the
-    maintainer's checkout: back them up before anything else. The buildings' wall, roof and
+    ground materials, about 440 MB) lay in the git-ignored `scripts/art/meshy/work/` of the
+    maintainer's checkout alone; a copy is in `~/Documents/Meshy/work` since 2026-12-01. The buildings' wall, roof and
     opening pictures have no originals and are painted anew.
   - Meshy's prices: a model 30 credits, a picture 6, a rig 5, a clip 3.
 
@@ -981,8 +980,9 @@ rest as placeholders:
     feet: decided when the item starts), `project::TILE_SIZE` goes, and the picture's pixels per
     tile is the renderer's affair. The grid keeps the rules (combat's squares, collision, paths,
     fog, zones) and is drawn only in a fight.
-  - **The view's size:** as the user decides (*The look study*, Resolution); an interface scale
-    of its own.
+  - **The view's size:** as decided (*The look study*, Resolution): scaling with the window up
+    to the art's detail, then more world within a limit, the *view size* option; the interface
+    scale is the interface item's.
   - Compatibility is not kept (*Compatibility until 1.0.0*): maps and definitions are converted
     once by a script in the repository, older projects are not opened.
 
@@ -1001,12 +1001,16 @@ rest as placeholders:
   **Goal.** The ground materials, the buildings, the interiors' walls and floors and the nature
   of the starter library and the example in the new look.
 
-  **Design.** By part, each with its pictures for the user and its credits said before they are
-  spent (the study's estimates: ground about 400, buildings about 270, interiors about 180,
-  nature 0 to 500; 850 to 1,350 together, of a balance of 2,296: the user's word is needed
-  before the first paid batch):
-  - **First:** the Meshy originals backed up (*The look study*), then imported in full quality
-    where they exist (88 nature pictures, 42 ground materials: no credits).
+  **Budget (the user, 2026-12-01).** Up to 1,350 Meshy credits for these four parts (the study's
+  estimates: ground about 400, buildings about 270, interiors about 180, nature 0 to 500), of a
+  balance of 2,296; within it nothing needs asking or reporting beforehand. The spend is written
+  down per part all the same, and the work stops at the limit.
+
+  **Design.** By part, each with its pictures for the user:
+  - **First:** the Meshy originals imported in full quality where they exist (88 nature
+    pictures, 42 ground materials: no credits). They are backed up in the maintainer's
+    `~/Documents/Meshy/work` (2026-12-01, with the look study's models beside them); new
+    generations are copied there too.
   - **Ground and water:** painted textures at the new density that repeat without showing it,
     for every material of the library; water with its flow.
   - **Buildings:** painted wall, roof and opening pictures (doors, windows) for the buildings
@@ -1042,6 +1046,41 @@ rest as placeholders:
 
   **Verify.** The study's pictures; contact sheets of every kit figure (`model_sheet`); the
   stress project's numbers.
+
+- [ ] The interface in the new look — `feature/new-ui`
+
+  **Decided (the user, 2026-12-01).** The interface is redone in this release too (it was set
+  aside with the placeholders for a moment). Item, spell and status icons stay the placeholders
+  they are unless the user adds them (their cost is the large part: see *Budget*).
+
+  **Goal.** Windows and text that belong to the smooth world.
+
+  **Design.**
+  - **Fonts:** open-licensed smooth fonts as the built-in fonts for the HUD, dialogs and
+    lettering (the study's choice, all under the SIL OFL: Cinzel for titles, Alegreya and
+    Alegreya Sans for text, EB Garamond for numbers, Noto Serif CJK for Japanese and Chinese;
+    together they cover Latin-1 and the nine languages; their licence files shipped beside
+    them and in exported games' licence text). The Latin-1 limit of the pixel font goes.
+  - **A painted window skin** as the starter's default (`runtime/skin.rs`: panels, buttons,
+    tabs, bars, the cursor, the title screen), as nine-slice parts with thin borders, in the
+    study's mock-up's direction (dark leather and metal); the parchment of maps and journal is
+    its paper. Projects swap it as today.
+  - **An interface scale** (a setting; a default by the window's size), separate from the
+    view's size.
+  - **Layouts** of the HUD, dialogs, the inventory, the character sheet, shops, the creator and
+    the menus gone through with the new fonts' metrics in all nine languages.
+  - The editor is not part of it (it keeps its own look).
+
+  **Budget.** The fonts and the engine work cost no credits. The skin's painted parts are
+  pictures (6 credits each at the study's price): about 100 to 200 credits with second tries.
+  Painted icons would add 600 to 3,600 (704 items, spells, conditions) and are not part of this
+  item unless the user says so. The user's word is needed for the skin's credits.
+
+  **Engine.** `runtime/text.rs` and `fonts.rs` (the built-in fonts and roles), `runtime/skin.rs`
+  and the skin's definition (nine-slice parts), the windows' layouts, a setting.
+
+  **Verify.** Every window of the game in pictures at 1280 x 720, 1920 x 1080 and 3840 x 2160;
+  the texts of all nine languages fit; the interface scale at three values.
 
 - [ ] Placeholders said plainly — `feature/placeholders-documented`
 
@@ -1508,9 +1547,7 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   characters, people and creatures (Meshy figures fit the genre: about 10,000 credits for the
   cast, worn equipment needs fitted pieces, colours need masks; no realistic openly licensed
   cast was found); models for held and worn items (about 6,000 credits); props (about 2,200);
-  painted icons (600 to 3,600) and effects (up to 720); the interface in the new look (smooth
-  open fonts: the study named Cinzel, Alegreya, EB Garamond and Noto Serif CJK, all under the
-  OFL; a painted window skin; a UI scale); and then what leaves with the pixel look (the
+  painted icons (600 to 3,600) and effects (up to 720); and then what leaves with the pixel look (the
   32-colour reduction, the voxel kit, the pixel editor, the pixel font and skin), listed for
   the user's OK first. Ways to bring the cost down: the example's cast first, one model per
   creature family, fewer items that show.

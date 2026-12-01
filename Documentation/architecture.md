@@ -1559,6 +1559,20 @@ browser with a GPU.
 | map change there: worst frame (ms) | 514 | 560 | - | - | - | 15 | 23 | - |
 | map change back: worst frame (ms) | 7 | 22 | - | - | - | 50 | 37 | - |
 
+The table is from before 0.36.2's *Scaling*. After it (`feature/scaling`, taken 2026-12-01 the
+same way, release builds, three runs, medians, the best in brackets; load averages 1 to 2 on the
+NVIDIA runs, 3 to 12 on the integrated GPU's), the stress project's start map, before and after
+side by side in the same session:
+
+| stress, release | NVIDIA before | NVIDIA after | Intel iGPU before | Intel iGPU after |
+|---|---|---|---|---|
+| standing: frame avg / worst (ms) | 8.8 (8.2) / 17.7 | 2.4 (2.4) / 10.7 | 9.9 (9.1) / 17.9 | 3.6 (2.5) / 11.5 |
+| standing: update (ms) | 7.0 (6.4) | 1.2 (1.2) | 7.6 (7.1) | 1.8 (1.3) |
+| walking: frame avg / worst (ms) | 8.8 (8.1) / 15.8 | 2.4 (2.4) / 10.1 | 10.0 (9.1) / 17.1 | 3.3 (3.3) / 12.1 |
+| walking: update (ms) | 7.0 (6.3) | 1.2 (1.2) | 7.9 (7.0) | 1.6 (1.6) |
+| `patrol` / `clock` / `occupancy` standing (ms a frame) | 4.09 / 1.99 / 0.18 | 0.43 / 0.13 / 0.27 | - | - |
+| a fight of 30: the first round (ms) | 2367 | 2250 | - | - |
+
 The example's map change goes from the forest to the wilds (1,024 x 1,024: read 62 to 104 ms,
 entered 169 to 195 ms) and back; the stress project's from its start map to a 40 x 40 one and back.
 Each autosave after it costs 25 to 30 ms in one frame (the screen read back 19 to 22 ms, the
@@ -1583,12 +1597,18 @@ in 35 to 57 ms.
      `rect_blocked_by`, whose narrow phase scans every entity (`entities.iter().any`) whenever the
      occupancy grid says something solid is near, so every moving character pays for all 3,508
      entities (30 of 48 samples in a frame). *Scaling*: the grid's cells know only *that*
-     something stands there, not *who*.
+     something stands there, not *who*. **Since 0.36.2** the occupancy also lists who stands near
+     each block of 4 x 4 tiles (every entity, solid or not, a tile larger on every side, at the
+     rebuild and when `occupy` is told); the narrow phase asks those, the entities added to the
+     list since, and every entity only when the list was cut since the rebuild: 0.43 ms.
   2. `clock` 1.9 ms (debug 2.1): `check_clock` asks every entity every frame whether it waits for
      the hour (`listens`), and each asking finds its placed instance in `map.entities` by a linear
      search of the uid: 3,508 squared comparisons a frame for a map without a single Hour trigger
      (11 of 48 samples). *Scaling*: only when the hour changed, and an index by uid (`listens` is
-     used elsewhere too).
+     used elsewhere too). **Since 0.36.2** an index by uid (`Loaded::placed`, made again when the
+     map's placed entities change): 0.13 ms, still once per entity a frame (asking only when the
+     hour changed would need every Hour trigger's hour, companions' and visitors' included: not
+     worth it at this size).
   3. New poses: `pose_render` 0.4 ms standing, several ms walking (24 a frame at most); the atlas
      is full and evicts, so poses are drawn again and again: 5,000 renders in 20 s on the stress
      map (48 pages cleared), 874 to 926 in the village, 50 to 90 a second while people walk, and

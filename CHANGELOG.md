@@ -3,7 +3,7 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
-## Unreleased
+## 0.36.2-alpha.1 — 2026-12-01
 
 ### Editor
 - **Slow scripts are named:** a play-test (the Play tab, *Own window*, a game started with `--dev`)

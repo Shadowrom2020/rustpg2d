@@ -132,12 +132,13 @@ The order weighs how many creators each step unlocks against its size:
    (*Everywhere* moved to just before 1.0.0 on 2026-11-23, the user's decision).
 6. **1.0.0:** the formats freeze.
 
-Behind us: everything up to *Finishing touches*, the last three released as pre-releases
+Behind us: everything up to *Solid ground*, the last four released as pre-releases
 (`v0.35.0-alpha.1`, *A New View*: the isometric view and visual scripts; `v0.36.0-alpha.1`, *The
 Studio*: the new editor and platform layer; `v0.36.1-alpha.1`, *Finishing touches*: what testing
-the Studio by hand turned up). Their record is [CHANGELOG.md](CHANGELOG.md); how the result works and why, with
+the Studio by hand turned up; `v0.36.2-alpha.1`, *Solid ground*: loading, scaling, memory, the
+weak spots, dark rooms and lit windows). Their record is [CHANGELOG.md](CHANGELOG.md); how the result works and why, with
 what is still open (*Known gaps*), is [Documentation/architecture.md](Documentation/architecture.md).
-Next: *Solid ground* (0.36.2).
+Next: *A world to explore* (0.37.0).
 
 Each version has a theme, and items may move between versions.
 
@@ -443,7 +444,7 @@ worth it is struck with the reason. No item changes a file format.
   translating 58 texts one by one; the map Inspector's small panel (a container's fields need
   scrolling there).
 
-- [~] Weak spots and pitfalls — `bugfix/weak-spots`
+- [x] Weak spots and pitfalls — `bugfix/weak-spots`
 
   **Goal.** The things that bit during 0.36.0 and 0.36.1, and the ones a reading found, mended
   or fenced.

@@ -301,6 +301,16 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   between windows no longer depend on how fast a test runs.
 - **Documented:** what to do when egui moves to a wgpu whose shader checks the engine's shaders
   don't pass (`Documentation/architecture.md` §1).
+- **The release's packages run on their platforms in CI:** a release pull request (or a manual
+  run) now starts the Windows zip's game and editor on a Windows runner (*Windows package*), the
+  signed macOS app's on a Mac runner after `codesign --verify --deep --strict` (*macOS package*),
+  and the web game exported by the AppImage's editor in a headless Chrome (*Web game*), instead of
+  by hand. One script for all of them and for the AppImage in *Packages*,
+  `scripts/ci/package-smoke.sh`: the game's title screen and a map (`status`, a picture that is not
+  one colour, a clean exit), the editor's agent server drawing a map off screen, the editor's
+  window opening a map; every run has a time limit, so a window that hangs fails instead of
+  holding the runner. The three new jobs are advisory; the macOS app job no longer runs its own
+  informative check.
 - `scripts/perf/measure.sh PROJECT OUT.md` measures a project the same way each time (loading,
   standing, walking, a fight's round, a map change with its autosave; three runs, the medians; a
   build and a renderer of choice: the GPU, the integrated GPU, lavapipe in a container), and

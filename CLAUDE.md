@@ -436,6 +436,14 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   types through egui's AccessKit tree (`get_by_label`, `query_all_by_label`, `type_text`); every
   control has a name (`labelled_by`, or `widget_info` as `Named` in `pluginspage.rs` does), and
   `pick::answer_next` answers a file dialog. Add a test there for new UI behaviour.
+- **The release's own packages** are run by CI on their platforms (release pull requests and
+  manual runs: *Packages* on Linux, *Windows package*, *macOS package*, *Web game*; AGENTS.md)
+  with `scripts/ci/package-smoke.sh` (the game's title and a map with its picture, the editor's
+  agent server drawing a map off screen and its window opening one; `CHECKS=web` exports the web
+  game and plays it in a headless Chrome). By hand only what CI doesn't run: games exported for
+  Windows and macOS (below), the editor's own exports on those platforms, a real graphics card.
+  The script runs locally on any package or build: `GAME=… EDITOR=… EXAMPLE=… WORK=<scratch>
+  scripts/ci/package-smoke.sh`.
 - **Packages a game is exported as** (the Publishing page: `publish appimage|flatpak on`, `publish
   out <scratch>`, `publish go`): the AppImage runs directly, a Flatpak goes into
   `FLATPAK_USER_DIR=<scratch>` with `flatpak install --user --no-deps --bundle` and `flatpak run

@@ -349,6 +349,7 @@ jobs:
       - name: Export and play the web game
         run: |
           cd "$RUNNER_TEMP"
+          chmod +x "$GITHUB_WORKSPACE"/dist/rustpg2d-*-x86_64.AppImage   # an artifact keeps no file modes
           "$GITHUB_WORKSPACE"/dist/rustpg2d-*-x86_64.AppImage --appimage-extract > /dev/null
           google-chrome --version
           CHECKS=web EDITOR="$RUNNER_TEMP/squashfs-root/AppRun" EXAMPLE="$RUNNER_TEMP/squashfs-root/usr/share/rustpg2d/example_project" BROWSER="$(command -v google-chrome)" \

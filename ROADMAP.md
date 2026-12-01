@@ -605,7 +605,11 @@ worth it is struck with the reason. No item changes a file format.
     footprint 32 x 12 on the 32 px grid, its model moved onto the wall's face by
     `scripts/art/props/wall_torch.py`, gone with a cut wall); none is windowless, so none is *Dark*.
     *Outdoor*'s night is a moonlit blue even at 1.0 (`lighting::ambient`): a room's corners can't
-    be nearly black under it (an engine question: a night colour per map).
+    be nearly black under it (an engine question: a night colour per map). *Done (2026-12-01,
+    `feature/night-colour`, approved: "a night color per map is a great idea"):* `MapLighting.night_color`
+    (moonlight `#1a2147` = the old numbers when not set, not written into map files); the 14
+    interiors are `#05050a` at darkness 0.9, a candle stand added before Tilda's counter (its front
+    had no light at all).
   - **The Build tool's *Doors › A window*** puts the chosen window on the clicked piece's face;
     right-click takes it off; one step each. The nine old window pieces are gone from the example
     and the starter library (nothing used them; older projects keep their own definitions, so their

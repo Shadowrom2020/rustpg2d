@@ -598,7 +598,14 @@ worth it is struck with the reason. No item changes a file format.
   - **By the hour (content):** *dusk* (18 to 21) and *night* (21 to 6) states with their models;
     a soft warm daylight on the floor side by day, a weaker one at dusk, none at night. The
     example's interiors with windows are *Outdoor* (darkness 0.5) instead of *Bright*; candle stands
-    added where a room had no light of its own; the chapel stays *Dark*.
+    added where a room had no light of its own; the chapel stays *Dark*. *Later (2026-12-01,
+    `feature/dark-rooms`, the maintainer: "the darkness in buildings should be near realistic"):*
+    all 14 interiors, the chapel too, are *Outdoor* at darkness 0.9, with candle stands by doors,
+    beds and tables and wall torches where people work (the wall torch hangs on walls now:
+    footprint 32 x 12 on the 32 px grid, its model moved onto the wall's face by
+    `scripts/art/props/wall_torch.py`, gone with a cut wall); none is windowless, so none is *Dark*.
+    *Outdoor*'s night is a moonlit blue even at 1.0 (`lighting::ambient`): a room's corners can't
+    be nearly black under it (an engine question: a night colour per map).
   - **The Build tool's *Doors › A window*** puts the chosen window on the clicked piece's face;
     right-click takes it off; one step each. The nine old window pieces are gone from the example
     and the starter library (nothing used them; older projects keep their own definitions, so their

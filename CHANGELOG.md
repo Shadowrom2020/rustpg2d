@@ -90,12 +90,27 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Windows by the hour:** the four windows are one prop each, turned to face east for a west wall
   (the *on a west wall* forms are gone; none of the example's windows used them); their glass is
   clear by day, deep blue at dusk (18:00 to 21:00) and dark at night (21:00 to 6:00), and by day and at dusk a soft light falls into the room in front of them. The
-  example's interiors with windows are lit *Outdoor* now (night darkness 50 %), so the hour shows
+  example's interiors with windows are lit *Outdoor* now (night darkness 90 %, see *Dark rooms at night*), so the hour shows
   indoors; their hearths and ovens light them at night, and candle stands stand where a room had
   no light of its own (the house, the apothecary, the shop, the cottages, the mill, the tavern and
-  its guest rooms). The chapel keeps its own darkness. The nine older wall pieces with a window
+  its guest rooms). The nine older wall pieces with a window
   painted in are gone from the example and the starter library (nothing used them; projects that
   have them keep their own).
+- **Dark rooms at night:** the example's interiors get really dark at night (night darkness 90 %
+  instead of 50 %, the chapel too, which is lit *Outdoor* now like the other rooms with windows:
+  daylight by day, its candles and torches at night), and every room has lights where people live
+  and work: candle stands by the doors, the beds and the tables, wall torches in the tavern, the
+  smithy, the mill, the apothecary, the bakery, the shop, the chapel and the inn's hall, the
+  hearths, ovens, fireplaces and the forge as before. Corners far from a light are nearly dark.
+- **The wall torch hangs on walls:** like the windows it is put on a wall piece's face with one
+  click (snapping to the wall, turned to face east on a west wall: `place_objects`, the map view),
+  and goes down with a wall that is cut down in front of the hero (its light stays). Its 3D model
+  lies with its back on the wall's face (`scripts/art/props/wall_torch.py` moves the model files;
+  the prop's footprint is 32 x 12 on the 32 px grid, its light a little in front of the wall). The
+  mine's torches and the library's *Dungeon room (torches)* hang on their walls the same way.
+- **Tilda's counter is shorter:** it stops two tiles short of the shop's west wall, so she isn't
+  boxed in behind it (the way round leads behind the counter); her wares sit on the rest of it,
+  none in front of her, and trading across the counter works as before.
 
 ### Engine
 - **Prop states by the clock:** a prop state's *By the clock (from, to)* (`PropState.hours`)
@@ -195,6 +210,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   One fact a line, starting with `[perf]` (the manual's *Testing* chapter lists them). A frame
   over its sixtieth of a second says where its time went (`frame slow`), in the game and in the
   editor, and the editor times each line of its script and each agent's write.
+- The manual's picture of the tavern in the evening (`game-hearth.webp`) is taken again by a script
+  of its own (`scripts/studio/manual-shots/game/hearth.txt`), with the rooms' new darkness and lights.
 
 ### Maintenance
 - **CLAUDE.md split:** the rules stay in it (47 KB, was 133 KB); the reference it held moved into

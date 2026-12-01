@@ -199,14 +199,17 @@ behind whoever walks in front of it, and blocks nothing. **By the hour** its gla
 by day, deep blue at dusk (18:00 to 21:00), dark at night (21:00 to 6:00; states by the clock,
 [Definitions › Props](05-database.md#props)); by day and at dusk a soft light falls into the room
 in front of it (seen where the map isn't *Always bright*), at night none. The example's interiors
-with windows are lit *Outdoor* for that (the chapel stays *Dark*), their hearths, ovens and candle
-stands lighting them at night. On
+with windows (the chapel too) are lit *Outdoor* for that, at a *Night darkness* of 90 %: their
+hearths, ovens, the forge, candle stands and wall torches light them at night. On
 a wall that is **cut down** in front of the hero (an inner wall between the hero and the viewer) a
 window goes down with it: it isn't drawn while its piece is a stub (its light stays) and is back
 once the hero steps out from behind the wall.
-**Torches** hang on any wall: place *Wall Torch* as scenery on the floor tile in front of the
-wall, close to it (it hangs at wall height with its back to the wall); **R** turns it to face east
-for a west wall. It gives light, doesn't block the floor, and its *out* state is burnt out.
+**Torches** hang on walls the way windows do (since 0.36.2): place *Wall Torch* as scenery with
+one click on a wall piece's tile or on the floor tile in front of it, and it goes on the wall's face
+in the middle of that piece, facing south on a north wall and turned to face east on a west wall
+(**R** picks the wall at a corner). It gives light a little in front of the wall, doesn't block the
+floor, its *out* state is burnt out, and like a window it goes down with a wall that is cut down in
+front of the hero (its light stays).
 **Fences** work the same: *Fence section* runs east to west on a tile's bottom edge, and north to
 south it is the same section turned a quarter (**R**, or what the **Build** tool's *Walls* lay along
 a north-south edge). Every section carries a post at both ends, shared with its neighbour: runs end
@@ -343,9 +346,11 @@ picture's height, a little north of a character's feet; *Its place (east, south)
 it elsewhere, in pixels from the place of what carries it (a lantern on a post's arm, the hearth
 at the back of a range). A prop's states can follow the clock (*By the clock* in its states,
 [Definitions › Props](05-database.md#props)): the windows' glass and their light change at dusk
-and at night by themselves. An interior lit *Outdoor* gets darker at night like the world outside
-(the example's houses, at a *Night darkness* of 50 %, with a candle stand where a room has no
-hearth). **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
+and at night by themselves. An interior lit *Outdoor* is light by day and gets darker at night
+like the world outside (the example's houses, at a *Night darkness* of 90 %: a room is dark at
+night where no light reaches, with a candle stand by the door, the beds and the tables, a wall
+torch where people work, the hearth or the oven). *Outdoor* at night is a moonlit blue even at
+100 %; a room without windows (a cellar, a crypt) is *Dark*, dark by day too. **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
 editor, and the states props show at that hour.
 
 ![The village with Light on at 22:00](../images/editor-lighting.webp)

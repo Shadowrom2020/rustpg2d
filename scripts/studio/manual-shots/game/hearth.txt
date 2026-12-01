@@ -1,0 +1,12 @@
+# The tavern in the evening: the kitchen hearth lit against its back wall, the candle stands and a wall torch, the stairs up
+#args --no-title
+#save fighter.ron
+#set current_map "tavern"
+#set player_pos (304.0, 176.0)
+#set hour 20.25
+wait 1
+press f9
+wait 4
+status
+shot $S/out/game-hearth.png
+quit

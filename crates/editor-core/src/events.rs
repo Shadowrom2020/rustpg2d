@@ -479,7 +479,13 @@ fn action_line(a: &Value, names: Names) -> String {
         }
         "Companion" => format!("{} {} the party", f.who("target"), if f.yes("join") { "joins" } else { "leaves" }),
         "OpenShop" => format!("Open the shop of {}", f.who("target")),
-        "Equip" => format!("{} puts on {}", f.who("target"), f.def(RefKind::Item, "item")),
+        "Equip" => match f.text("slot") {
+            "" => format!("{} puts on {}", f.who("target"), f.def(RefKind::Item, "item")),
+            "Offhand" => format!("{} takes {} in the left hand", f.who("target"), f.def(RefKind::Item, "item")),
+            "Weapon" => format!("{} takes {} in the right hand", f.who("target"), f.def(RefKind::Item, "item")),
+            "Ring2" => format!("{} puts on {} as the second ring", f.who("target"), f.def(RefKind::Item, "item")),
+            slot => format!("{} puts on {} ({})", f.who("target"), f.def(RefKind::Item, "item"), slot.to_lowercase()),
+        },
         "LearnSpell" => format!("The hero learns {}", f.def(RefKind::Spell, "spell")),
         "TeachSpell" => format!("{} learns {}", f.who("target"), f.def(RefKind::Spell, "spell")),
         "CastSpell" => format!("The hero casts {}", f.def(RefKind::Spell, "spell")),
@@ -733,6 +739,11 @@ mod tests {
         assert_eq!(line(json!({"GiveMoney": {"cp": 250}})), "Give 2 gp 5 sp");
         assert_eq!(line(json!("EndCutscene")), "End the cut-scene");
         assert_eq!(line(json!({"SetTime": {"hour": 7.5}})), "Set the time to 07:30");
+        // Equip: its own slot, or the one asked for.
+        let equip = |slot| serde_json::to_value(rustpg2d_engine::events::Action::Equip { target: "player".into(), item: "potion".into(), slot }).unwrap();
+        assert_eq!(line(equip(None)), "The hero puts on Healing Potion");
+        assert_eq!(line(equip(Some(rustpg2d_engine::defs::EquipSlot::Offhand))), "The hero takes Healing Potion in the left hand");
+        assert_eq!(line(equip(Some(rustpg2d_engine::defs::EquipSlot::Head))), "The hero puts on Healing Potion (head)");
         let cond = json!({"cond": {"Flag": {"name": "met_elder"}}, "negate": true});
         assert_eq!(condition_summary(&cond, &names), "the flag met_elder is not set");
         assert_eq!(line(json!({"If": {"conditions": [cond], "then": [{"Wait": {"seconds": 1.0}}], "otherwise": []}})), "If the flag met_elder is not set: 1 action");

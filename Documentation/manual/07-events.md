@@ -186,6 +186,9 @@ across map changes and in save games.
 - **Set active** (show / hide an entity), **Set prop state**, **Set locked**, **Move** (walk by
   tiles), **Face**, **Teleport** (the player to a map's spawn point).
 - **Equip item**, **Unequip slot**, **Give item to character**, **Take item from character**.
+  *Equip item*'s *Slot* puts it somewhere else than its own slot: a light melee weapon into the
+  *Offhand* (the left hand: fighting with two weapons), a ring into *Ring2*; a slot that doesn't
+  take the item puts nothing on (the log says why). *The slot since 0.36*
 - **Patrol**, **Schedule** (follow / stop), **Companion** (joins / leaves), **Companion order**,
   **Open companion window**.
 - **Change shape**: a character takes another character definition's shape, or its own again (a

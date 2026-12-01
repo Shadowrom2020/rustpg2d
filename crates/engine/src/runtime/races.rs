@@ -98,6 +98,57 @@ impl Game {
         self.refresh_hostility();
     }
 
+    /// A new game without the character creator: the player character's definition makes the
+    /// hero as a classed party member's makes it. Its stat block's ability scores are the hero's
+    /// (as written: the race's bonuses aren't added again) and its proficiencies and damage
+    /// resistances are added; its class (subclass and choices: ability score improvements raise
+    /// the scores, `cantrips` / `spells` are learned) at its level, with the experience of that
+    /// level; the levels whose choices it doesn't make wait for the level-up window. Hit points,
+    /// armor class and speed follow from these as the hero's always do (hit die, CON, level;
+    /// worn gear; the race), not from the stat block.
+    pub(super) fn begin_as_player_definition(&mut self) {
+        let Some(d) = self.project.db.character(&self.project.config.player).cloned() else { return };
+        if d.stats.is_none() && d.class.is_none() {
+            return;
+        }
+        if let Some(b) = &d.stats {
+            *self.world.base_abilities_mut() = b.abilities;
+            for p in &b.proficiencies {
+                self.world.set_proficient(p, true);
+            }
+            // (Only the plain damage types: the SRD's longer words, "… from nonmagical attacks", aren't the hero's kind.)
+            self.world.resistances.extend(b.resistances.iter().filter_map(|r| crate::srd::DamageType::parse(r)).map(|t| t.id().to_string()));
+        }
+        if let Some(hc) = d.class.as_ref().filter(|hc| !hc.class.is_empty()) {
+            let Some(c) = self.project.db.class(&hc.class).cloned() else {
+                eprintln!("[classes] the player character's class '{}' doesn't exist", hc.class);
+                return self.finish_defined_hero();
+            };
+            let level = d.level.max(1);
+            self.world.level = level;
+            self.world.xp = self.world.xp.max(self.project.config.progression.xp_for_level(level));
+            self.world.class = Some(crate::classes::HeroClass { class: hc.class.clone(), subclass: hc.subclass.clone(), ..Default::default() });
+            // The choices it makes (subclass, features, ability scores, spells), then the levels
+            // still asking for some.
+            self.apply_level_picks("player", hc.picks.clone());
+            let spells_given = hc.picks.contains_key("cantrips") || hc.picks.contains_key("spells");
+            for l in 1..=level {
+                let open = Self::level_choices(&c, l).iter().any(|(f, _)| if f == "subclass" { hc.subclass.is_empty() } else { !hc.picks.contains_key(f) });
+                if open || (!spells_given && Self::spell_gains(&c, l) != (0, 0)) {
+                    self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: l });
+                }
+            }
+        }
+        self.finish_defined_hero();
+    }
+
+    /// After the hero's class, level or scores changed at the start: training, full hit points.
+    fn finish_defined_hero(&mut self) {
+        self.refresh_training();
+        self.init_skills(false);
+        self.world.player_hp = Some(self.player_max_hp());
+    }
+
     /// The hero's darkvision in feet (0 = none).
     pub(super) fn darkvision_ft(&self) -> u32 {
         // (Or from an item: Goggles of Night; or a spell: Darkvision.)

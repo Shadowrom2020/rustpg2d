@@ -56,6 +56,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Clean up unused files looks through the project beside the window:** the window says it is
   looking until the list is there (on the stress project that look held the window for 41 to 54 ms;
   opening the window now takes 2 ms).
+- **Where the hero's class comes from, said where it matters:** the player character's tab (under
+  its empty *Class*) and its *Rules* card say whether its Class, Level and Stat block make the
+  hero (the character creator off) or the creator does (on); the *Hero & party* page says the same
+  with *Open the player's character*. The event sheet's *Equip item* names the hand
+  ("takes the dagger in the left hand").
 
 ### Game
 - **Two weapons: a light weapon in the left hand.** A light melee weapon (a dagger, a shortsword, a
@@ -74,6 +79,18 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - The figure holds a weapon in each hand; out of fights the second one hangs at the right hip.
   Autoplay: `turn offhand NAME [strike|throw]`, `turn specs` lists the bonus attacks (`:offhand`),
   `held=` shows `@hipL` for the sheathed second weapon.
+- **Events and scripts put a weapon into the left hand:** *Equip item* has a *Slot* (empty = the
+  item's own) and `equip(target, item, slot)` takes one (`"offhand"`, `"ring2"`, as `unequip()`
+  names them); a slot that doesn't take the item puts nothing on and the log says why ("The
+  Greataxe needs both hands"). A character given a two-handed weapon this way puts away what its
+  left hand held.
+- **The hero from the player character when the creator is off:** a new game without the
+  character creator takes the hero's class (with its subclass and choices; the picks `cantrips` and
+  `spells` are spells it knows), level and its stat block's ability scores, proficiencies and
+  damage resistances from the player character's form, as a party member's class is taken; the
+  levels whose choices the form doesn't make wait for the level-up window. Hit points, armor class
+  and speed follow from the class, level, gear and race as always. With the creator on nothing
+  changes.
 
 ### Art
 - The starter library's **Merchant** trades (apples and potions, as *Merchant (female)* does): a
@@ -183,6 +200,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   counter) is still drawn on the stub. The pointer doesn't find a window that is gone. A window
   placed as a prop on a wall facing south is no longer drawn behind its wall: what stands on
   something is drawn right after it.
+- **A save right after loading can be loaded:** F5 (or the menu's save) while the screen fades
+  after loading a save, or after *New game*, wrote a save without its map that could not be loaded
+  again. It now waits for the map and is written as it is entered; *Save and exit* quits once it is.
 
 ### Testing
 - **What loading takes and where a frame goes:** with `RUSTPG2D_PERF=1` (the web game:
@@ -196,6 +216,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   One fact a line, starting with `[perf]` (the manual's *Testing* chapter lists them). A frame
   over its sixtieth of a second says where its time went (`frame slow`), in the game and in the
   editor, and the editor times each line of its script and each agent's write.
+- The smoke run's loading limit follows loading on demand: 6 x 600 ms (lavapipe debug 283 to
+  343 ms, 2026-12-01), was 6 x 4.1 s. New tests with a game each: a save during the fade after
+  loading (`save_while_loading`), `equip` into the left hand (`equip_slot`), the hero from the
+  player character with the creator off and on (`hero_from_definition`).
 
 ### Maintenance
 - **CLAUDE.md split:** the rules stay in it (47 KB, was 133 KB); the reference it held moved into

@@ -68,7 +68,8 @@ expect "a map with the player" "$line" "map=house" "hp=Some(" "fps="
 # before its first frame) stays within LOAD_LIMIT_MS. The limit is LOAD_FACTOR times what a debug
 # build took on lavapipe on the machine the baseline was taken on (Documentation/architecture.md,
 # §8 *Measured baselines*): CI's machines are slower and vary, so only a clear slowdown fails.
-LOAD_KEPT_MS=${LOAD_KEPT_MS:-4100}
+# Kept 2026-12-01: a lavapipe debug build took 283 to 343 ms once pictures and models were loaded on demand.
+LOAD_KEPT_MS=${LOAD_KEPT_MS:-600}
 LOAD_FACTOR=${LOAD_FACTOR:-6}
 LOAD_LIMIT_MS=${LOAD_LIMIT_MS:-$((LOAD_KEPT_MS * LOAD_FACTOR))}
 load=$(RUSTPG2D_PERF=1 RUSTPG2D_AUTOPLAY="wait 0.1; quit" timeout 120 "${X[@]}" "$BIN/rustpg2d-game" "$WORK/proj" --no-title 2>&1 | tee -a "$WORK/game.log" | grep '^\[perf\] load step=game_made' | sed -E 's/.* ms=([0-9]+).*/\1/')

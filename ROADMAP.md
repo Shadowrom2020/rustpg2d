@@ -485,7 +485,7 @@ worth it is struck with the reason. No item changes a file format.
     round trip (save, load, save: equal) on the example after ten minutes of autoplay. *Done:*
     saves of 0.36.0 and 0.36.1 made by their own games (`saves_of_the_releases_since_0_35_load`);
     `tests/save_round_trip.rs` after two minutes of play (it found a save during the load's fade
-    writing no map: §8 *Known gaps*).
+    writing no map: delayed until the map is entered, *The hero's rules and a save while loading*).
   - **Memory:** every model, and the pictures of every sheet, stay loaded for the game's life;
     the atlas has a size limit (`model_atlas_mb`), the rest has none: measured on the stress
     project, with *Loading*'s on-demand as the cure and a way to let go of a left map's assets.
@@ -741,6 +741,29 @@ worth it is struck with the reason. No item changes a file format.
   hero at the same places before and after: pictures side by side and `walls=` counts, fewer cut
   each time and the hero never covered; a walk along a south wall filmed in steps without
   flicker; a fight behind a wall; the test `on_top.rs` still passing.
+
+- [x] The hero's rules and a save while loading — `feature/hero-rules`
+
+  **Done.** Four engine changes the maintainer approved (2026-12-01). *A save during the fade
+  after loading is delayed*: F5, the menu's saves, *Save and exit* and `Game::save_game` asked for
+  before the loaded (or new) game's map is entered wait for it (`Game.save_waiting`) and are
+  written as it is entered, instead of writing `current_map: ""` (test `save_while_loading.rs`).
+  *A slot for `equip()` and the Equip action*: `equip(target, item, slot)` and the action's
+  *Slot* (`Option<EquipSlot>`, `#[serde(default)]`) put a light melee weapon into the left hand
+  (`hands::slot_refusal` says why not in the log); the event sheet's sentence names the hand
+  (tests `equip_slot.rs`, `equip_takes_a_slot`, `a_slot_asked_for_says_why_it_refuses`). *The
+  hero from the player character with the creator off*: its class (subclass, picks; `cantrips` /
+  `spells` learned), level and stat block's scores, proficiencies and damage resistances, as
+  `recruit` does for a party member; hit points, armor class and speed stay derived (test
+  `hero_from_definition.rs`); the hero's tab, its *Rules* card and the *Hero & party* page say
+  which holds. *The smoke run's loading limit*: 600 ms kept (lavapipe debug 283 to 343 ms after
+  loading on demand), the factor 6 unchanged.
+
+  **Decided while building.** The stat block's hit points, armor class, speed, attacks, actions,
+  challenge, languages and senses are a monster's: not mapped onto the hero (no new format). The
+  class's starting equipment isn't given without the creator: the player character's own
+  equipment is. A slot the item doesn't go in puts nothing on (the old behaviour for an item
+  without a slot), logged as `[events] Equip: …`.
 
 ## 0.37.0 — Learning
 

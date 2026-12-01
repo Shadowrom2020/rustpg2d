@@ -828,6 +828,9 @@ pub struct Game {
     resuming: bool,
     /// An autosave is due (after a map change, or `Autosave`): written once no event runs.
     autosave_pending: bool,
+    /// A save asked for while a loaded game's map wasn't entered yet (the fade after loading):
+    /// its slot, written as soon as the map is entered (`write_save`, `finish_transition`).
+    save_waiting: Option<String>,
     /// The time (day * 24 + hour) the map's *Time reached* triggers last looked at (None after
     /// loading or starting a game: nothing fires for the time before).
     clock_seen: Option<f64>,
@@ -979,6 +982,7 @@ impl Game {
             skills: Default::default(),
             resuming: false,
             autosave_pending: false,
+            save_waiting: None,
             clock_seen: None,
             settings: crate::settings::Settings::default(),
             juice: Default::default(),
@@ -1668,6 +1672,7 @@ impl Game {
             Ok(map) => {
                 watch.step("map", "read", &format!("map={map_name}"));
                 self.enter_map(map, arrival);
+                self.write_waiting_save();
                 if crate::perf::on() {
                     crate::perf::step("map", "change", watch.total(), &format!("map={map_name}"));
                 }
@@ -1677,6 +1682,10 @@ impl Game {
                 self.ui.toast(format!("Missing map: {map_name}"));
                 // (Otherwise the next real map change would skip its Map enter triggers too.)
                 self.resuming = false;
+                if let Some(slot) = self.save_waiting.take() {
+                    eprintln!("[game] the save {slot} asked for while loading is not written: the map {map_name} could not be read");
+                    self.ui.toast(format!("Save failed: missing map {map_name}"));
+                }
             }
         }
     }
@@ -3475,6 +3484,11 @@ impl Game {
         if fresh && self.world.player_race.is_empty() && !race.is_empty() {
             self.begin_as_race(&race);
         }
+        // Without the creator, the player character's class, level and stat block make the hero
+        // (with it, the creator does).
+        if fresh && !self.project.config.creation.enabled && self.world.class.is_none() && self.world.level == 0 {
+            self.begin_as_player_definition();
+        }
         self.refresh_player_size();
     }
 
@@ -3733,9 +3747,10 @@ impl Game {
         }
     }
 
-    /// The player chose Quit in the pause menu.
+    /// The player chose Quit in the pause menu (*Save and exit* first waits for a save asked
+    /// for while a loaded game's map wasn't entered yet).
     pub fn wants_quit(&self) -> bool {
-        self.menu.quit
+        self.menu.quit && self.save_waiting.is_none()
     }
 
     /// One-line summary of the game state (for logs and automated tests).
@@ -3967,7 +3982,8 @@ impl Game {
     }
 
     /// Saves the game in `slot` and returns once its file is written (its thumbnail follows
-    /// with the next frame drawn).
+    /// with the next frame drawn). Right after a load, before its map is entered (the fade), the
+    /// save waits and is written as the map is entered ([`Game::save_waiting`]).
     pub fn save_game(&mut self, slot: &str) -> Result<()> {
         self.save_beside(slot)?;
         self.writer.wait();
@@ -3989,7 +4005,15 @@ impl Game {
         Ok(())
     }
 
-    /// Writes the save file of `slot` (the game keeps its own slot for *Save and quit*).
+    /// Whether a loaded game's map isn't entered yet (the fade after loading: the world's map
+    /// and the hero's place are the save's, not yet the running game's).
+    fn map_not_entered(&self) -> bool {
+        self.loaded.map.name.is_empty()
+    }
+
+    /// Writes the save file of `slot` (the game keeps its own slot for *Save and quit*). Asked
+    /// for while a loaded game's map isn't entered yet (a save taken then would name no map),
+    /// it waits for that and is written then (`write_waiting_save`).
     fn write_save(&mut self, slot: &str) -> Result<()> {
         if self.runner.busy() {
             return Err(anyhow!("can't save during an event"));
@@ -3997,6 +4021,10 @@ impl Game {
         // (Fights aren't saved: the save waits for the end of the fight.)
         if self.fight.is_some() {
             return Err(anyhow!("can't save during a fight"));
+        }
+        if self.map_not_entered() {
+            self.save_waiting = Some(slot.to_string());
+            return Ok(());
         }
         self.sync_world();
         if self.hooked("save") {
@@ -4012,6 +4040,21 @@ impl Game {
         watch.step("save", "handed", &format!("slot={slot}"));
         self.request_thumbnail(slot);
         Ok(())
+    }
+
+    /// The slot of a save asked for while a loaded game's map isn't entered yet: written as
+    /// soon as it is (`None` when no save waits).
+    pub fn save_waiting(&self) -> Option<&str> {
+        self.save_waiting.as_deref()
+    }
+
+    /// Writes the save asked for while a loaded game's map wasn't entered yet, now that it is.
+    fn write_waiting_save(&mut self) {
+        let Some(slot) = self.save_waiting.take() else { return };
+        if let Err(e) = self.write_save(&slot) {
+            eprintln!("[game] the save {slot} asked for while loading failed: {e:#}");
+            self.ui.toast(format!("Save failed: {e}"));
+        }
     }
 
     /// Takes what the writer finished: a save that could not be written is said (a toast and
@@ -5172,14 +5215,16 @@ impl ActionHost for Game {
                 self.heal_area(vec2(*x, *y) * ts, *radius, *amount);
                 Step::Continue
             }
-            Action::Equip { target, item } => {
-                if target == "player" {
+            Action::Equip { target, item, slot } => {
+                if let Some(why) = slot.and_then(|s| crate::hands::slot_refusal(&self.project.db, s, item)) {
+                    eprintln!("[events] Equip: {why}");
+                } else if target == "player" {
                     if self.world.item_count(item) == 0 {
                         self.world.give_item(item, 1);
                     }
-                    self.equip_item(item);
+                    self.equip_item_to(item, *slot);
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
-                    self.npc_equip(i, item);
+                    self.npc_equip_to(i, item, *slot);
                 } else {
                     eprintln!("[events] Equip: no character '{target}' on this map");
                 }

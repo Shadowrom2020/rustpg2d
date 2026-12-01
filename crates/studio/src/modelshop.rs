@@ -928,7 +928,8 @@ mod ui_tests {
             let ws = &h.state().ws;
             let mut few = rustpg2d_engine::defs::Database { models: ws.project.db.models.iter().filter(|m| [id.as_str(), "rig_quadruped", "rig_bird"].contains(&m.id.as_str())).cloned().collect(), ..Default::default() };
             few.reindex();
-            rustpg2d_engine::render::model::Models::load(&few, &|rel| std::fs::read(ws.project.path(rel)))
+            let root = ws.project.root.clone();
+            rustpg2d_engine::render::model::Models::load(&few, &|rel| std::fs::read(root.join(rel)))
         };
         h.state_mut().ws.assets.models = few;
         h.run();

@@ -497,8 +497,11 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   mood names). Picking the wrong one puts zone names into translation templates or hides dialogs
   from them.
 
-- The editor shares loaded models and sheet pictures with its Play tab (`render::shared`, keyed by file stamps): code that
+- The editor shares loaded models, item models and sheet pictures with its Play tab (`render::shared`, keyed by file stamps): code that
   writes or deletes a project file the game loads calls `rustpg2d_engine::render::shared::forget(&path)` after the write.
+- Only the main thread makes textures (gfx's context is a thread-local there; elsewhere `get_context` panics): work on a
+  thread (`render::loading`) makes `Image`s and other CPU data and hands them over; code in `render/model.rs` asks for a model
+  through `Models::get` / `item`, never the `loaded` / `items` maps directly (in the game a model may not have arrived yet).
 - egui refuses textures wider or taller than 2048 px (the pixel editor refuses larger pictures:
   `pixels::MAX_SIDE`; the Generate art page shrinks its previews): keep generated sheets under that, e.g. `items.png` is full at 61
   icons; new icons go on their own sheet (`food.png`).

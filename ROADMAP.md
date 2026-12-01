@@ -217,7 +217,41 @@ worth it is struck with the reason. No item changes a file format.
 
   **Verify.** The report on the example and the stress project, debug and release, three machines.
 
-- [ ] Loading: only what is needed, and not one after the other — `feature/loading`
+- [x] Loading: only what is needed, and not one after the other — `feature/loading`
+
+  **Done (2026-12-01).** The game reads the models and item models its first map shows
+  (`runtime/needs.rs`) side by side on scoped threads before it starts, the rest beside the frame
+  (two threads; the web a few ms a frame), anything asked for earlier when it is asked
+  (`Models::get`: `OnceCell` slots, so every answer is the one of a model loaded at once);
+  entering a map reads its needs side by side (`Models::need`); sheets and materials are decoded
+  side by side, the sounds beside the models; the editor reads all models side by side; the
+  Play tab shares item models (`ItemCore`). Only the main thread makes textures (stated in gfx,
+  a test). The pose atlas: a pose keeps only what it draws. Numbers (release, NVIDIA, best of
+  three, load 2 to 5; `Documentation/architecture.md` §8):
+
+  | | before | after |
+  |---|---|---|
+  | example: game made / first frame since the start | 1.67 s / 1.96 s | 0.20 s / 0.46 s |
+  | of it: models / sounds / sheets | 1.08 / 0.38 / 0.10 s | 0.09 / 0.10 (beside) / 0.04 s |
+  | example, debug on lavapipe: game made | 2.72 s | 0.28 s |
+  | stress project: game made | 2.21 s | 0.30 s |
+  | editor (debug): project's models / Play tab's game | 2.15 s / 0.58 to 1.6 s | 0.85 s / 0.22 to 0.31 s |
+  | village, 20 s: atlas pages used, pages cleared, new poses a second at the end | 8 of 8, 5 to 6, 30 to 56 | 4 of 8, 0, 2 to 11 |
+  | stress map, 24 s: renders, pages cleared | 4,785, 45 | 2,918, 3 |
+
+  **Decided while building.** The atlas thrashed because the looping clips play on the clock at
+  their fps: the kit's idle is 10 s at 8 fps (80 frames per look and facing), sitting 85 to 128,
+  the axe idle of work 135, so one loop of the village needs about 950 poses where 8 pages held
+  about 580 in frames sized for the figure's whole reach; the pose keys repeat (whole frame
+  numbers). Cutting each pose to what it draws halves its room and fits the village without
+  changing a picture (big poses with their own texture and portraits keep their frame). No
+  stand-ins: what isn't loaded when it is needed is read then (a wait of milliseconds, rare after
+  the map's needs). `quantize` isn't repeated work: the textures it reduces are the 80 props'
+  Meshy JPEGs, never stored reduced; loaded on demand they cost 0.09 to 0.12 s, so no cache on
+  disk. Struck: *First poses* (rendering the visible ones behind the fade-in, GPU skinning): a
+  pose costs 0.22 to 0.58 ms (release), the first frame 21 to 66 ms with its 24; worth it only
+  with *Scaling*'s numbers. Sounds are still decoded when muted (side by side it is 0.1 s,
+  beside the models). Not measured: the test Mac, a browser with a GPU.
 
   **Goal.** A game starts in well under a second on the example and does not start slower
   because the project has a thousand assets its first map never shows.

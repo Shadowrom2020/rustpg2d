@@ -99,6 +99,28 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   uid). The stress project (200 x 200 tiles, 3,508 entities, release build) updates in 1.2 ms a
   frame instead of 7.0 ms, its frames take 2.4 ms instead of 8.8 (NVIDIA) and 3.6 instead of 9.9
   (the integrated GPU); the same game plays out the same way (seeded runs' status lines equal).
+- **Games start in a fifth of a second:** the game reads the 3D models its first map shows (its
+  characters with what they wear and hold, its props in every state, the items lying on it, its
+  scenery, the player) side by side on the processor's cores before it starts, and the rest
+  beside the frame while it plays (two threads; the web game a few milliseconds a frame); anything
+  asked for before it arrived is read when it is asked for, so nothing looks or plays different.
+  Pictures and ground textures are decoded side by side, the sounds beside the models. The example
+  is made in 0.2 s instead of 1.7 s (release, NVIDIA; its first frame at 0.46 s instead of 1.96 s;
+  a debug build on lavapipe 0.28 s instead of 2.7 s), the stress project of 3,508 entities in 0.3
+  s instead of 2.2 s, and a project with more assets than its first map shows doesn't start
+  slower. Entering a map reads what it shows that hasn't arrived yet, side by side. A missing or
+  broken model file is said once (`[models] ID: …`) and the figure is drawn as the mannequin, as
+  before. The editor reads every model of a project side by side when it opens it (2.2 s to 0.85
+  s in a debug build), and its Play tab shares the items' models with it too (they were read again
+  for every play-test). Only the main thread makes textures: workers hand over finished pictures
+  and models.
+- **Poses stay drawn:** a pose of a 3D character keeps only the part of its frame it draws on in
+  the atlas (about half the room for a person), so a village's cast fits: on the example's village
+  4 of the 8 pages are used and no page is cleared in 20 s, where every page was full and cleared
+  again and again (the idle animation plays 80 frames per look and facing, sitting up to 128); 2
+  to 11 new poses are drawn a second instead of 30 to 56. On the stress project's map 2,077 poses
+  fit where 696 did (3 pages cleared in 20 s instead of 45). The pictures are the same but for
+  single pixels where a figure drawn scaled samples exactly between two of its pixels.
 
 ### Fixes
 - **A door drawn under the pointer is the door:** the pointer finds what is drawn where it is, the

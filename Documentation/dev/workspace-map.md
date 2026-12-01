@@ -220,7 +220,7 @@ crates/engine/src/      library: everything shared by game and editor
                         inventory_ui, shop_ui, crafting_ui (Open crafting window; quality steps roll a check), achievements (checks, toasts), minigame (fishing; locks are DEX checks in locks.rs), furniture (sitting, sleeping: PropDef.use_spot), gather (gathering props with a tool, regrowing prop states), farm (farm plots: planting seeds, crops growing, harvest), activities (characters seen fishing / hammering / reading at their spot), crafting_ui also checks RecipeDef.station_state against the station prop (cooking fires), orders (companion orders menu, G / pad LB: AI fights / I command, stay, follow, gear), companion_ui (a companion's window: gear, bag, the player's inventory), npc_use (characters use the items they carry: potions when critical, cures, buffs; companion ammo), healing ("heal whom?" choice for heal spells / items with ItemDef.use_on, companions' HUD rows, Action::HealCharacter), journal, creator, patrol (routes; walk_to_tile = A* walking shared with schedule = daily routines, stops on other maps = visitors, furniture), companions (follow, carried across maps via WorldState.companions, Companion.ai = the AI plays their turns), lights (light sources,
                         clock), skills (skill bonuses, spells, aiming, K screen), fx (Fly /
                         Effect actions: scripted flying sprites and one-shot animations), menu (title/pause/options),
-                        worldmap (M map screen), paperdoll (drawing characters: Game::look, model poses),
+                        worldmap (M map screen), paperdoll (drawing characters: Game::look, model poses), needs (what a map shows, loaded before its first frame),
                         npc_items (NPC equipment / carried items: combat, drops, saved changes), mouse,
                         spawner (spawner and encounter zones: groups, SpawnerRt.group, encounter_group = the budget pick;
                         status encounters=), ui (dialogs, toasts), input (+ injection for autoplay), barks (speech
@@ -258,8 +258,12 @@ crates/engine/src/      library: everything shared by game and editor
                         triggers also get Hour / MapEnter, MapEnter also on loading); the
                         beast window MenuKind::Shape / BarPick::Shape; status shape= summons=)
   quest.rs, inventory.rs, entity.rs, path.rs (A*), render/ (Assets, chunked tile renderer;
-                        shared.rs = what the editor and its Play tab load alike (models' `Core`, sheets' `SheetPicture`) shared by weak
+                        shared.rs = what the editor and its Play tab load alike (models' `Core`, items' `ItemCore`, sheets' `SheetPicture`) shared by weak
                         references keyed by definition + file stamps; `shared::enable` (Workspace with a GPU), off in the game binary;
+                        loading.rs = loading beside the frame (0.36.2): `run_side_by_side` (scoped threads over a list), `Loader` (a queue
+                        worked off by background threads, on the web a few ms a frame; asked twice = made once); the game's models
+                        load on demand (`Models::lazy`: the first map's needs side by side, runtime/needs.rs lists them; the rest beside
+                        the frame; `Models::get` loads one not arrived yet when asked), the editor's all at once (`Models::load_shared`, side by side);
                         lighting.rs = day/night ambient, LightPass light map, tile_lights;
                         parallax.rs = Map.parallax image layers behind / over the map;
                         iso.rs = the isometric view: project (x − y, (x + y) / 2), View (ground camera turned 45°

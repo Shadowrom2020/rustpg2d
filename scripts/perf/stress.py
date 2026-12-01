@@ -17,9 +17,9 @@ the big map, because placing entities one by one on the big map gets slower with
 holds (`place_entity` saves the map and checks the whole project after each call; this script
 times a sample of such calls on the empty and on the full map and says so).
 
-Usage (after `cargo build -p rustpg2d-game -p rustpg2d-editor`; `--release` for target/release):
+Usage (after `cargo build -p rustpg2d-game -p rustpg2d-editor`; `--bin target/release` for a release editor):
 
-    scripts/perf/stress.py WORK [--port 7790] [--seed 1] [--bin target/debug]
+    scripts/perf/stress.py WORK [--port 7790] [--seed 1] [--bin target/debug] [--blocks 25]
 
 makes WORK/game (the project; a folder), WORK/lib (its own asset library), WORK/editor.log and
 WORK/stress-build.txt (what each phase took). WORK is wiped first.

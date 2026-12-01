@@ -417,11 +417,13 @@ struct Perf {
     load: LoadWatch,
     /// When the fight's current round began (ms since the start; `RUSTPG2D_PERF`).
     round_began: f64,
+    /// Poses rendered in all at the last `[perf]` line.
+    renders_seen: u64,
 }
 
 /// What the loading report watches after the game is made: the first frame, then the first
-/// moment no pose has been rendered for [`SETTLED_AFTER`] seconds (every pose in view drawn),
-/// and the first second on each map entered.
+/// second in which at most [`SETTLED_RENDERS`] poses were rendered (every pose in view drawn;
+/// idle animations still add one now and then), and the first second on each map entered.
 #[derive(Default)]
 struct LoadWatch {
     /// Milliseconds since the start when the game was made; 0: not yet (or the report is off).
@@ -430,18 +432,19 @@ struct LoadWatch {
     /// When the last frame ended (ms since the start): a frame's time on the report's own clock
     /// (the frame clock's first `dt` after loading holds the loading).
     last_at: f64,
-    /// The last frame that rendered a pose (ms since the start) and the frames until then.
-    last_render: Option<(f64, u32)>,
+    /// The second being counted: when it began (ms since the start), the frames before it,
+    /// the poses rendered in it.
+    second: (f64, u32, u32),
     settled: bool,
     /// The first second on a map: its name, when it was entered (ms since the start), frames,
     /// the worst frame (ms), pose renders.
     entered: Option<(String, f64, u32, f32, u32)>,
 }
 
-/// Seconds without a pose render after which the poses in view count as drawn.
-const SETTLED_AFTER: f64 = 1.0;
+/// At most this many poses rendered in a second: the poses in view count as drawn.
+const SETTLED_RENDERS: u32 = 3;
 /// Seconds after which the report stops waiting for the poses to settle.
-const SETTLE_GIVE_UP: f64 = 30.0;
+const SETTLE_GIVE_UP: f64 = 20.0;
 
 /// Frames since a moment: how many, their real seconds (not the capped `dt`), the worst, and the
 /// seconds of updating and drawing.
@@ -511,12 +514,13 @@ impl Perf {
         if w.frames == 1 {
             crate::perf::say(&format!("load first_frame ms={now:.1} took_ms={took:.1} renders={renders}"));
         }
-        if renders > 0 {
-            w.last_render = Some((now, w.frames));
-        }
         if !w.settled {
-            let (at, frames) = w.last_render.unwrap_or((w.made_at, 0));
-            if now - at >= SETTLED_AFTER * 1000.0 {
+            if w.second.0 <= 0.0 {
+                w.second = (w.made_at, 0, 0);
+            }
+            w.second.2 += renders;
+            let (at, frames, in_it) = w.second;
+            if now - at >= 1000.0 && in_it <= SETTLED_RENDERS {
                 w.settled = true;
                 crate::perf::say(&format!("load poses_settled ms={at:.1} frames={frames} renders={}", models.renders().1));
                 crate::perf::memory("poses_settled");
@@ -526,6 +530,8 @@ impl Perf {
                 crate::perf::say(&format!("load poses_settled ms=never within_s={SETTLE_GIVE_UP} renders={}", models.renders().1));
                 crate::perf::memory("poses_settled");
                 crate::perf::say(&format!("atlas {}", models.atlas_report()));
+            } else if now - at >= 1000.0 {
+                w.second = (now, w.frames, 0);
             }
         }
         if let Some((map, at, frames, worst, poses)) = &mut w.entered {
@@ -937,7 +943,7 @@ impl Game {
             chips: Vec::new(),
             regrow_timer: 0.0,
             round_clock: Default::default(),
-            perf: std::cell::RefCell::new(Perf { log: std::env::var("RUSTPG2D_PERF").is_ok_and(|v| v != "0"), ..Perf::default() }),
+            perf: std::cell::RefCell::new(Perf { log: crate::perf::on(), ..Perf::default() }),
             light_here: std::cell::Cell::new(None),
             frame_view: std::cell::Cell::new(None),
             blocks_drawn: std::cell::Cell::new((0, 0)),
@@ -2283,7 +2289,9 @@ impl Game {
             let frames = p.second.frames;
             let line = p.second.take();
             let (fighters, round) = self.fight.as_ref().map_or((0, 0), |f| (f.order.len(), f.round));
-            crate::perf::say(&format!("{line} entities={} fight={fighters} round={round} map={}", self.loaded.entities.iter().filter(|e| e.active).count(), self.loaded.map.name));
+            let total = self.assets.models.renders().1;
+            let poses = total.saturating_sub(std::mem::replace(&mut p.renders_seen, total));
+            crate::perf::say(&format!("{line} poses={poses} entities={} fight={fighters} round={round} map={}", self.loaded.entities.iter().filter(|e| e.active).count(), self.loaded.map.name));
             let systems = crate::perf::systems_report(frames);
             if !systems.is_empty() {
                 crate::perf::say(&format!("systems {systems}"));
@@ -2409,7 +2417,9 @@ impl Game {
             self.world.advance_hours(hours);
             self.water_crops(hours);
         }
+        let t = crate::perf::span("clock");
         self.check_clock();
+        drop(t);
         self.update_survival();
         // Once a second the hero's passive Perception looks for traps nearby.
         self.trap_look -= dt;

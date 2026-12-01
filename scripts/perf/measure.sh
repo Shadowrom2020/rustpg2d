@@ -12,9 +12,12 @@
 # (OUT.md.d/). The renderer and the build:
 #   BIN=target/release      the binaries (default target/debug)
 #   RENDERER=gpu            the machine's default adapter (a window on the display)
-#   RENDERER=igpu           the integrated GPU (Mesa's Intel driver, VK_ICD_FILENAMES)
-#   RENDERER=lavapipe       the software renderer, in a container (Arch + vulkan-swrast + Xvfb:
-#                           the image scripts/perf/lavapipe.Dockerfile, LAVAPIPE_IMAGE)
+#   RENDERER=igpu           the integrated GPU (Mesa's Intel driver) in a container, presenting to a
+#                           headless Weston (scripts/perf/in-weston.sh): the desktop's compositor
+#                           can't show what a GPU without the display draws
+#   RENDERER=lavapipe       the software renderer, in a container under Xvfb
+#   (The container: docker build -t rustpg2d-perf:local -f scripts/perf/measure.Dockerfile scripts/perf;
+#   PERF_IMAGE names another.)
 #   LABEL="debug, NVIDIA"   the column's name (default: BIN and RENDERER)
 # The scenarios' places (defaults: the example; a project with maps/arena.map is the stress
 # project of scripts/perf/stress.py): MAP_A / MAP_B as MAP:SPAWN (the map change goes A -> B -> A
@@ -28,7 +31,7 @@ BIN=$(cd "${BIN:-$ROOT/target/debug}" && pwd)
 RUNS=${RUNS:-3}
 RENDERER=${RENDERER:-gpu}
 LABEL=${LABEL:-$(basename "$BIN") $RENDERER}
-LAVAPIPE_IMAGE=${LAVAPIPE_IMAGE:-rustpg2d-perf-lavapipe:local}
+PERF_IMAGE=${PERF_IMAGE:-rustpg2d-perf:local}
 LOGS="$OUT.d"
 WORK=${WORK:-$ROOT/target/scratch/measure-$$}
 if [ -f "$PROJECT/maps/arena.map" ]; then
@@ -51,13 +54,19 @@ game() {
   rm -rf "$WORK/proj/saves" "$WORK/settings"; mkdir -p "$WORK/settings"
   case $RENDERER in
     gpu) env "${envs[@]}" timeout 600 "$BIN/rustpg2d-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1 ;;
-    igpu) env "${envs[@]}" VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.json timeout 600 "$BIN/rustpg2d-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1 ;;
-    lavapipe)
+    igpu|lavapipe)
       local de=()
       for e in "${envs[@]}"; do de+=(-e "$e"); done
-      timeout 900 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp "${de[@]}" -e RUSTPG2D_ALLOW_SOFTWARE=1 -e RUSTPG2D_GFX_INFO=1 \
-        -v "$BIN:$BIN:ro" -v "$WORK:$WORK" "$LAVAPIPE_IMAGE" \
-        xvfb-run -a -s "-screen 0 1280x720x24" "$BIN/rustpg2d-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1 ;;
+      if [ "$RENDERER" = igpu ]; then
+        timeout 900 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp "${de[@]}" -e RUSTPG2D_GFX_INFO=1 -e VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.json \
+          --device /dev/dri --group-add "$(getent group render | cut -d: -f3)" --group-add "$(getent group video | cut -d: -f3)" \
+          -v "$BIN:$BIN:ro" -v "$WORK:$WORK" -v "$ROOT/scripts/perf:/perf:ro" "$PERF_IMAGE" \
+          /perf/in-weston.sh "$BIN/rustpg2d-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1
+      else
+        timeout 900 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp "${de[@]}" -e RUSTPG2D_ALLOW_SOFTWARE=1 -e RUSTPG2D_GFX_INFO=1 \
+          -e VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json -v "$BIN:$BIN:ro" -v "$WORK:$WORK" "$PERF_IMAGE" \
+          xvfb-run -a -s "-screen 0 1280x720x24" "$BIN/rustpg2d-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1
+      fi ;;
     *) echo "RENDERER is gpu, igpu or lavapipe"; exit 2 ;;
   esac
 }
@@ -216,9 +225,11 @@ with open(out, 'w') as f:
     f.write(f'{datetime.date.today()}, {cpu}, {platform.system()} {platform.release()}; renderer {renderer}; binaries {binp}; load average after each round: {loads}\n')
     if adapter:
         f.write(f'adapter: `{adapter}`\n')
-    f.write(f'\n| metric | median | runs |\n|---|---|---|\n')
+    # (`best`: the least of the runs; on a shared machine other work only ever adds time.)
+    f.write(f'\n| metric | median | best | runs |\n|---|---|---|---|\n')
     for k, v in rows.items():
-        f.write(f"| {k} | {fmt(med(v))} | {' / '.join(fmt(x) for x in v)} |\n")
+        best = min((x for x in v if x is not None), default=None)
+        f.write(f"| {k} | {fmt(med(v))} | {fmt(best)} | {' / '.join(fmt(x) for x in v)} |\n")
     if slow:
         f.write('\nThe slowest models to load (median ms):\n\n')
         for k, v in sorted(slow.items(), key=lambda kv: -med(kv[1]))[:10]:

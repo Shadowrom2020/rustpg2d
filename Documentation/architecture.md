@@ -1256,7 +1256,9 @@ where their fields allow it, which is not promised. What the rules mean per form
 | `crates/studio/examples/mcp_smoke.rs` | a real MCP client against the agent server (`PORT`, or `PORT headless` against `--headless`): tools, resources, prompts, painting with undo, `write_asset`, `upsert_def`, `capture_structure`, `library_send`, `play_test` | the smoke script; by hand with a scratch library |
 | `crates/studio/examples/mcp_build.rs` | an agent's whole job through the agent server: an empty project (and a scratch library and home) it makes and starts `--headless` on itself, a small game built with the tools only (maps joined by a transition, library assets and packs, a prop with states, an item, a character with a dialog and choice, a two-step quest, a script on an event, a translation), the project check, map pictures, and `play_test` playing it through (read from `status`) | the smoke script; by hand (`mcp_build WORK [PORT]`) |
 | `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/compat.rs` loads files of earlier versions (`tests/fixtures/`); `crates/engine/tests/headless.rs` plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG2D_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG2D_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG2D_BLESS=1` writing them anew; `crates/editor-core/tests/workspace.rs` also opens 0.35's fixtures as a project, checks, saves and reads it again | CI on every pull request, with Vulkan's software renderer (`RUSTPG2D_GPU_TESTS=1`, `RUSTPG2D_ALLOW_SOFTWARE=1`) |
-| `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
+| `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight, loading within its kept time: `LOAD_KEPT_MS` x `LOAD_FACTOR`), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
+| `RUSTPG2D_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the pose atlas), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, pose renders, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
+| `scripts/perf/measure.sh` + `stress.py` | a project played the same way each time (standing, walking, a fight's round, a map change there and back with its autosave; three runs, the medians) on the GPU, the integrated GPU (presenting to a headless Weston) or lavapipe, those two in a container (`scripts/perf/measure.Dockerfile`), debug or release; `stress.py` makes the big project through the agent server (a seed; not shipped) | by hand, for the numbers below (§8, *Measured baselines*) |
 | `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG2D_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
 | CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once, the web pair through `xtask web`), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app* on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
 | Release workflow | on a version without its tag (a merged release PR): publishes the packages of the merged PR's CI run (builds them only when they are gone), tags | pushes to master |
@@ -1445,14 +1447,12 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   (the map view, the game in a tab, the workshops' pictures) is tested through editor script runs
   in the real window and the headless golden picture. The game, the editor's agent server and the
   editor's window run in CI (`scripts/ci/smoke.sh`).
-- **Measured baselines** (the numbers later work is judged against; this machine: an NVIDIA RTX
-  4060 on Linux with Vulkan, debug builds unless said; more in §3 to §5 and §7 beside what they
-  measure):
+- **Earlier measurements** (an NVIDIA RTX 4060 on Linux with Vulkan, debug builds unless said;
+  loading, frames and where they go are in *Measured baselines* below; more in §3 to §5 and §7
+  beside what they measure):
   - a frame of the forest map: 0.8 ms of CPU drawing and 1.5 ms sending 1,377 draw calls in 6
     passes (with macroquad, which flushed at every camera change, 4.7 ms); without vsync the forest
     runs at about 600 frames a second, the house at 4,000;
-  - the village in a release build without vsync: 0.8 to 0.9 ms a frame standing, 0.7 ms walking,
-    0.3 to 0.4 ms of it drawing;
   - fifty items on the village square: as icons 60 fps (16.7 ms a frame, the worst 20.6), drawing
     1.2 ms; as 3D models 59 fps (16.9, the worst 36.1), drawing 1.7 ms, 50 more poses in the atlas;
   - the editor's map view of the village (80 x 60 tiles, 130 things, 475 pieces of scenery) draws in
@@ -1470,6 +1470,100 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   the crates that define the file formats) and warns. Every runner also carries the fingerprint as
   `ENGINE_BUILD_TAG` in its bytes, so the exports check runners they can't run (web, other
   platforms) and refuse one built from another engine.
+
+### Measured baselines
+
+Taken 2026-12-01 with `scripts/perf/measure.sh` (three runs each, medians; loading also the best
+of the three in brackets: other work on a shared machine only ever adds time) on a desktop with
+a 20-core Intel Core i7-14700T, an NVIDIA RTX 4060, the CPU's integrated Intel UHD 770 (Mesa,
+presenting to a headless Weston in a container) and lavapipe (Mesa 26.3, in a container), Linux,
+Vulkan, without vsync. The machine was shared with other builds: load averages of 2 to 13 on its
+28 threads during these runs (up to 110 in earlier passes, which are not used); loading varied up
+to two-fold between runs, frames within about 30 %. *Example* = `example_project` (start map the
+village, 80 x 60, 130 entities); *stress* = the project `scripts/perf/stress.py` makes (seed 1:
+the 200 x 200 start map with 3,508 entities: 1,000 characters (500 on schedules, 400 patrolling,
+100 wandering), 2,000 props (289 lights, 311 to gather, 100 soil plots), 500 items, two spawners;
+the whole starter library: 532 models, 704 items). Not measured: the test Mac (not available), a
+browser with a GPU.
+
+| | example debug NVIDIA | example release NVIDIA | example release Intel iGPU | example debug lavapipe | example release lavapipe | stress debug NVIDIA | stress release NVIDIA | stress release Intel iGPU |
+|---|---|---|---|---|---|---|---|---|
+| game made (ms) | 2597 (2500) | 3246 (1800) | 1934 (1838) | 2132 (2116) | 2933 (1784) | 2853 (2786) | 2143 (1895) | 1887 (1878) |
+| of it: 3D models | 1809 (1760) | 2015 (1125) | 1260 (1213) | 1499 (1483) | 1957 (1162) | 2015 (1941) | 1410 (1228) | 1244 (1238) |
+| of it: sounds | 484 (456) | 731 (450) | 410 (392) | 385 (382) | 582 (407) | 470 (456) | 422 (384) | 356 (356) |
+| of it: sheets | 129 (119) | 268 (95) | 128 (121) | 108 (106) | 223 (101) | 192 (187) | 177 (163) | 167 (166) |
+| of it: item models | 85 (82) | 117 (56) | 56 (54) | 73 (72) | 83 (55) | 100 (100) | 65 (57) | 59 (58) |
+| of it: map read + entered | 2 + 41 | 2 + 66 | 1 + 30 | 1 + 33 | 1 + 43 | 14 + 26 | 11 + 22 | 10 + 19 |
+| first frame, since the start (ms) | 2915 (2768) | 3914 (2132) | 2058 (1927) | 2256 (2234) | 3169 (1885) | 3179 (3084) | 2434 (2178) | 2006 (1998) |
+| first second: worst frame (ms) | 24 | 65 | 91 | 666 | 1083 | 29 | 22 | 90 |
+| standing: frame avg / worst (ms) | 1.5 / 10.9 | 2.4 / 15.9 | 1.2 / 5.9 | 11.3 / 41.6 | 13.4 / 45.8 | 12.1 / 19.8 | 8.9 / 21.2 | 7.9 / 14.3 |
+| standing: update / draw (ms) | 0.1 / 0.8 | 0.1 / 1.2 | 0.0 / 0.5 | 0.1 / 1.0 | 0.1 / 1.0 | 9.7 / 1.6 | 6.5 / 1.2 | 6.2 / 1.1 |
+| walking: frame avg / worst (ms) | 2.6 / 15.2 | 1.0 / 15.8 | 1.2 / 5.4 | - | - | 12.0 / 23.2 | 12.6 / 27.6 | 8.0 / 14.2 |
+| a fight: fighters, the first round (ms) | 4, 1867 | 4, 1851 | - | - | - | 30, 2401 | 30, 2570 | - |
+| map change there: worst frame (ms) | 514 | 560 | - | - | - | 15 | 23 | - |
+| map change back: worst frame (ms) | 7 | 22 | - | - | - | 50 | 37 | - |
+
+The example's map change goes from the forest to the wilds (1,024 x 1,024: read 62 to 104 ms,
+entered 169 to 195 ms) and back; the stress project's from its start map to a 40 x 40 one and back.
+Each autosave after it costs 25 to 30 ms in one frame (the screen read back 19 to 22 ms, the
+thumbnail 6 ms, the save's RON and its writing under 4 ms). Lavapipe draws the stress project at
+57 to 60 ms a frame (debug; update 13, drawing 6: the rest is rasterising), and its first frames
+take 0.5 to 1.1 s. The web game (release, headless Brave on SwiftShader, a machine loaded 30 to
+55): the example made in 13 to 17 s (the pack fetched in 1.1 to 1.9 s, its sounds decoded in
+1.3 s, models 3.4 s), drawn at 2 to 6 frames a second: a smoke number only, a software GL in a
+headless browser. Memory (resident, Linux): 830 to 850 MB after loading the example, 1.0 GB the
+stress project; the pose atlas is full (8 of 8 pages of 1024 x 1024 at the default
+`model_atlas_mb`) on both within 20 s. The editor (example, release and debug alike): its window
+in 0.22 s, the project opened in 1.7 to 2.0 s (models 1.4 to 1.65 s; 620 to 660 MB), a map tab drawn
+in 29 to 45 ms (710 to 750 MB), the Play tab's game made in 0.23 to 0.33 s (models shared: 1 ms;
+item models read again: 53 to 79 ms; sounds decoded side by side: 0.1 s; 1.1 GB), its first frame
+in 35 to 57 ms.
+
+**Where the time goes** (what *Loading*, *Work beside the frame* and *Scaling* start from):
+
+- **A frame of the stress project** (release, NVIDIA, standing: 8.9 ms = update 6.5 + drawing 1.2
+  + handing over; `RUSTPG2D_PERF`'s `systems` line, ms a frame; gdb samples of the debug build):
+  1. `patrol` 3.5 ms (debug 6.2) for 400 patrolling characters: nearly all of it in `try_move` ->
+     `rect_blocked_by`, whose narrow phase scans every entity (`entities.iter().any`) whenever the
+     occupancy grid says something solid is near, so every moving character pays for all 3,508
+     entities (30 of 48 samples in a frame). *Scaling*: the grid's cells know only *that*
+     something stands there, not *who*.
+  2. `clock` 1.9 ms (debug 2.1): `check_clock` asks every entity every frame whether it waits for
+     the hour (`listens`), and each asking finds its placed instance in `map.entities` by a linear
+     search of the uid: 3,508 squared comparisons a frame for a map without a single Hour trigger
+     (11 of 48 samples). *Scaling*: only when the hour changed, and an index by uid (`listens` is
+     used elsewhere too).
+  3. New poses: `pose_render` 0.4 ms standing, several ms walking (24 a frame at most); the atlas
+     is full and evicts, so poses are drawn again and again: 5,000 renders in 20 s on the stress
+     map (48 pages cleared), 874 to 926 in the village, 50 to 90 a second while people walk, and
+     the renders never stop climbing (`poses_settled ms=never` within 20 s on both maps). *Loading*
+     (*First poses*): the atlas's size and the pose keys (each animation frame, facing and turn of
+     the walk is a pose).
+  4. The rest is small: drawing standing things without new poses 0.2 ms, overlays 0.24, the
+     occupancy rebuild 0.18, 289 lights 0.14, shadows 0.05, cover 0.04, the depth sort 0.03 ms
+     (culling before the sort works); `wander` 0.15, `chase` 0.16, `schedule` 0.09, A* under
+     0.03 ms (searches are budgeted). A fight of 30: 2.4 to 2.6 s for the AI's 29 turns without
+     pauses, frames under 7 ms. The budget of 16.6 ms on integrated graphics holds for the stress
+     project (7.9 ms standing, the worst 14.3), but its update grows with every entity of the
+     map, not with what is in view.
+- **Loading the example** (release, best of three: 1.8 s to the game, 2.1 s to the first frame,
+  0.24 to 0.3 s of it the window):
+  1. 3D models 1.1 to 1.2 s (62 %): in the debug build's samples 36 of 60 were in
+     `model::read_image`, 34 of them in `quantize`, each model's texture reduced to 32 colours by
+     median cut on every start; the slowest are `windmill_3d` and `watchtower_3d` (30 to 50 ms).
+     *Loading*: in parallel and only what is needed, or kept reduced.
+  2. Sounds 0.39 to 0.45 s for 53, decoded one after the other also with `RUSTPG2D_MUTE=1` (the
+     editor's Play decodes them side by side: 0.1 s).
+  3. Sheets 0.1 s (306 pictures), item models 0.05 s, buildings 0.02 s, the map 0.03 to 0.07 s.
+     In the editor's Play the item models are read again while the models are shared.
+  4. A map change to a big map stalls a frame for 0.5 s (reading, entering, the first frame) and
+     the autosave adds 25 to 30 ms to one frame: *Work beside the frame*.
+- **Making the stress project through the agent server** (`stress.py`, debug editor): 93 s.
+  `place_entity` took 11 ms a call on the empty 200 x 200 map and 52 ms with 3,500 entities on it,
+  because every write saves, refreshes the references and runs the project check, which loads the
+  start map: a script placing thousands one by one is quadratic. The script places each 40 x 40
+  block on a small staging map and stamps it as a structure (its calls still went from 16 to 36 ms
+  as the big map filled).
 
 ### Known gaps
 

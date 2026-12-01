@@ -1127,6 +1127,27 @@ mod tests {
         out
     }
 
+    /// Every word of the script's own table (the arms of `word`'s first `match`, not the words
+    /// inside them) has its entry in the reference that sessions and people read,
+    /// `Documentation/dev/editor-script.md`: a line of a list that starts with it.
+    #[test]
+    fn every_script_word_is_in_the_reference() {
+        let src = include_str!("main.rs");
+        let body = &src[src.find("    fn word(&mut self").expect("the word table")..src.find("impl eframe::App for Studio").expect("its end")];
+        let doc = include_str!("../../../Documentation/dev/editor-script.md");
+        let mut missing = Vec::new();
+        for line in body.lines().filter(|l| l.starts_with("            \"") && l.contains("=>")) {
+            let arms = line.split("=>").next().unwrap_or_default().split(" if ").next().unwrap_or_default();
+            for w in arms.split('|').map(|w| w.trim().trim_matches('"')).filter(|w| !w.is_empty()) {
+                let entry = |sep: &str| doc.contains(&format!("\n- `{w}{sep}"));
+                if !entry(" ") && !entry("`") && !missing.contains(&w) {
+                    missing.push(w);
+                }
+            }
+        }
+        assert!(missing.is_empty(), "Documentation/dev/editor-script.md has no entry (a line `- `WORD …` …`) for the script words {missing:?}");
+    }
+
     /// Every script word alone, and with one word of junk after it, on a project without a
     /// window: none panics (a bare `publish` did, slicing words that weren't there).
     #[test]

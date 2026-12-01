@@ -23,6 +23,28 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The Build tool's *Doors › A window*** puts the chosen window on the clicked wall piece's face
   (turned on a west wall) instead of swapping the piece for a painted one; a right-click takes it
   off again. One step of the history each.
+- **Shorter ways to the common jobs**, found by doing ten of them in a new game and counting the
+  clicks (the roadmap's *Easier*):
+  - **A house in a new game:** the Build tool's *House* (and *Roof*) refused a project without a
+    building of its own and said to make a prop first. *Built like* now lists the asset library's
+    houses: a click takes one into the project as the look (one step to undo) and the drag builds.
+  - **Lists:** an empty list that is folded (a shop's stock, a loot table, a container's contents)
+    has its *+ Add* on its row, as a missing group's has, and an entry just added opens with its
+    fields: a shop's first item is three clicks fewer. A new loot line starts at 100 % (at 0 % it
+    never dropped), and the character's *Loot* card says its chance as typed (50 % was "5000 %").
+  - **A placed thing's own** container, lock, shop, loot, look or equipment starts as its
+    definition's when added: a chest given contents of its own kept no slots and no state to open
+    to, so its lid no longer opened.
+  - **Two maps joined:** after the first side of a transition, the other map's Zones tool is ready
+    with *Transition* picked.
+  - **The hero's class:** the player's character's tab says, under its empty *Class* and on its
+    *Rules* card, that the player's class comes from the character creator or a *Set class* action:
+    a class set in the hero's form does nothing for the player.
+  - **The map's Inspector offers the asset library** in its pickers as a definition's form does (a
+    *Set class* action's class, a *Learn spell*'s spell come along when picked): before, it did so
+    only after some definition's tab had been shown.
+  - The quest designer no longer shows a check made before a change beside the quest as it is
+    ("It Nothing starts it" beside "Given by Tilda").
 
 ### Game
 - **Two weapons: a light weapon in the left hand.** A light melee weapon (a dagger, a shortsword, a
@@ -43,6 +65,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   `held=` shows `@hipL` for the sheathed second weapon.
 
 ### Art
+- The starter library's **Merchant** trades (apples and potions, as *Merchant (female)* does): a
+  new character made *as one of the asset library* from it was a merchant who sold nothing.
 - **Windows put on walls:** the starter library's *Window*, *Leaded window*, *Stained-glass window*
   and *Shuttered window* (each also *on a west wall*) are 3D props that lie on a wall piece's face,
   so whatever the wall is made of shows all round them; placed as scenery with one click on the
@@ -123,6 +147,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   One fact a line, starting with `[perf]` (the manual's *Testing* chapter lists them).
 
 ### Maintenance
+- **CLAUDE.md split:** the rules stay in it (47 KB, was 133 KB); the reference it held moved into
+  `Documentation/dev/`: `editor-script.md` (every word of the editor's script and what `status`
+  prints, one entry a word; the test `every_script_word_is_in_the_reference` fails when
+  `run_script` learns a word it lacks), `workspace-map.md` (the crates and their modules; the test
+  `the_workspace_map_names_real_files` fails when a file it names is gone) and `game-autoplay.md`
+  (the game's autoplay notes; the manual's `17-testing.md` stays the complete list).
 - **"The game never panics on bad data", checked:** every `unwrap` / `expect` / `panic!` of the
   runtime and the renderer read (43 outside tests: two reachable by a save, now logged; the rest
   can't fail or only by a mistake in the code), and a test (`bad_data.rs`) that spoils a copy of

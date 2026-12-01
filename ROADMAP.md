@@ -323,7 +323,7 @@ worth it is struck with the reason. No item changes a file format.
   `place_entity` of the agent server saves, refreshes the references and checks the whole
   project per call (11 ms on an empty 200 x 200 map, 52 ms with 3,500 entities): for *Easier*.
 
-- [ ] Easier: the ways in and the long ways round — `feature/easier`
+- [x] Easier: the ways in and the long ways round — `feature/easier`
 
   **Goal.** The most common things a creator does take fewer steps and fewer words to know,
   found by doing them, before the tutorials write the long ways down.
@@ -351,9 +351,45 @@ worth it is struck with the reason. No item changes a file format.
   - **For us:** CLAUDE.md split (the script words' reference into a file of its own that is
     read when needed; the rules stay), so sessions and people find the rule in it.
 
-  **Engine.** None expected (`studio`, `editor-core`, the library's templates, the manual).
+  **Engine.** None (`studio`, `editor-core`, the starter library's *Merchant*, the manual).
 
   **Verify.** The ten tasks again, counted; UI tests for the recipes; the user's own pass.
+
+  **Done** (2026-12-01, by an agent with the manual; the user's own pass is still to come). The
+  ten tasks in the window, scripted with real clicks and typing in a new game made with the
+  basics (clicks, besides typing and Ctrl+N / F5 / E; a dead end = a way the window offers that
+  doesn't lead there, or something one has to know that it doesn't say):
+
+  | # | Task | Before | After |
+  |---|---|---|---|
+  | 1 | A new game to a walking hero | 2 clicks, its name, F5, E | the same: short already |
+  | 2 | A second map joined by a door (transition zones) | 11; the other map's tool had to be picked again although the bar said it waited | 9 |
+  | 3 | A shopkeeper (*as one of the asset library*) | 17; dead end: the library's *Merchant* sold nothing; the shop's stock behind two folds (*Items*, the new entry) | 10 (*Merchant* trades); a shop by hand 5 instead of 7 |
+  | 4 | A locked chest, its key on another map | 22; dead end: the chest's own container started empty (no state to open to: its lid never opened, nothing said why) | 20, the lid opens |
+  | 5 | A quest of two steps | 9 to giver and steps (+6 in the form for step 1 *has the key*); the designer said "It Nothing starts it" beside "Given by Tilda" | 9 (+6); the designer says only what holds now |
+  | 6 | An enemy that drops loot (*Giant Rat*) | 16; a new loot line at 0 % never dropped | 13, the line drops |
+  | 7 | A spell on the hero | ~25; dead end: the hero's *Class* in its form is ignored for the player; the event's pickers offered no library class or spell before a Library trip | 15 (*When the map is entered*: *Set class*, *Learn spell*, both *From library*); the hero's tab says the way |
+  | 8 | A house built and furnished | dead end: *House* refused a new game ("make a prop with a Building shape first"); ~10 with a Library trip; furnishing a room ~20 (counted from its steps, not run to the end) | the house 4 (*Built like* offers the library's houses); furnishing not shortened |
+  | 9 | German added | 2 to the table, then each of 58 texts typed | the same |
+  | 10 | The game exported | 2 (*Publishing*, *Export*) | the same |
+
+  Mended: the house in a new game, the forms' folded lists (an empty list's *+ Add* on its row, a
+  new entry open, a loot line at 100 %), a placed thing's own starting as its definition's, the
+  other map's Zones tool readied for a transition, the hero's class said where one adds it, the
+  map Inspector's pickers offering the library, the quest designer's stale lines, the *Merchant*.
+  *For us*: CLAUDE.md 133 KB -> 47 KB, its reference in `Documentation/dev/` (`editor-script.md`
+  kept complete against `run_script` by a test, `workspace-map.md` against the source files,
+  `game-autoplay.md`). The order for *Learning*'s tutorials, the longest first: 8, 7, 4, 3, 6, 2,
+  5, 9, 10, 1. Struck, with the reason: *recipes* (*Make it a shopkeeper*, *a locked door*…): the
+  library's presets (merchants, *Locked Chest*, *Old Chest*) cover the starts, and the counts left
+  (a lock's key, a shop's stock, a step's *has an item*) are fields a recipe would still ask for;
+  *less to choose from*: the Map menu (48 entries) and the settings pages were never opened on
+  the ten tasks, so the evidence names nothing to move; *agents*: `mcp_build` with a model that
+  knows nothing of the project wasn't run (it needs such a model's session, not this one).
+  Still long and left for *Learning* or later: a step's *done when the player has an item* only
+  in the form; a house's inside (an interior map, its portals and furniture: not counted);
+  translating 58 texts one by one; the map Inspector's small panel (a container's fields need
+  scrolling there).
 
 - [~] Weak spots and pitfalls — `bugfix/weak-spots`
 

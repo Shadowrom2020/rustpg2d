@@ -293,6 +293,36 @@ fn add_name() -> String {
     }
 }
 
+/// What an entry added to a list starts with where the plainest value of its kind does nothing:
+/// type, field, value (a loot line at 0 % never drops).
+const NEW_ENTRIES: &[(&str, &str, f64)] = &[("LootEntry", "chance", 100.0)];
+
+/// A new entry of a list: the plainest value of its kind (past [`NEW_ENTRIES`]).
+fn new_entry(inner: Node) -> Value {
+    let mut new = inner.blank();
+    if new.is_null() {
+        new = blank_past_default(inner);
+    }
+    for (ty, key, value) in NEW_ENTRIES.iter().filter(|(ty, ..)| *ty == inner.type_name()) {
+        if let Some(map) = new.as_object_mut() {
+            map.insert(key.to_string(), Value::from(*value));
+        } else {
+            eprintln!("[form] a new {ty} isn't a group of fields");
+        }
+    }
+    new
+}
+
+/// The list being drawn (by its pointer) just got entry `k`: the next frame shows it open.
+fn just_added(ctx: &egui::Context, k: usize) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(("form: added", pointer_here())), k));
+}
+
+/// The entry the list being drawn just got, once.
+fn take_added(ctx: &egui::Context) -> Option<usize> {
+    ctx.data_mut(|d| d.remove_temp::<usize>(egui::Id::unique(("form: added", pointer_here()))))
+}
+
 /// Gives a control its name for screen readers, tests and the script's `clickon` (its text
 /// may say less: "+ Add", "x").
 pub fn name(r: &egui::Response, name: impl Into<String>) {
@@ -1367,7 +1397,42 @@ pub fn node_ui(ui: &mut egui::Ui, cx: &mut Cx, node: Node, row: Row, v: &mut Val
             let about = if n == 0 { "none".to_string() } else { format!("{n}") };
             // (Events are open, also while there are none: what happens is what one comes for.)
             let events = matches!(&shape, Shape::List(inner) if inner.type_name() == "Trigger");
-            group(ui, (label, "list"), [label, help, &about], depth <= 1 && (events || (n > 0 && n <= 6)), |_| (), |ui| in_list(label, || body(ui, cx, node, site, v, depth + 1))).0
+            let open = depth <= 1 && (events || (n > 0 && n <= 6));
+            // An empty list folded: its *+ Add* on its row, as a missing group's is ("Shop none
+            // + Add"), so its first entry isn't behind a fold (not for a list of kinds to pick).
+            let plain = match &shape {
+                Shape::List(inner) => !matches!(inner.shape(), Shape::Choice(variants) if variants.iter().any(|v| v.data.is_some())) && !events,
+                _ => false,
+            };
+            let id = ui.make_persistent_id((label, "list"));
+            let folded = !CollapsingState::load_with_default_open(ui.ctx(), id, open).is_open();
+            let (changed, add) = group(
+                ui,
+                (label, "list"),
+                [label, help, &about],
+                open,
+                |ui| {
+                    if !(plain && n == 0 && folded) {
+                        return false;
+                    }
+                    let add = ui.small_button("+ Add");
+                    name(&add, format!("Add to {label}"));
+                    add.clicked()
+                },
+                |ui| in_list(label, || body(ui, cx, node, site, v, depth + 1)),
+            );
+            if add {
+                if let (Shape::List(inner), Some(list)) = (&shape, v.as_array_mut()) {
+                    list.push(new_entry(*inner));
+                    cx.said.list = Some("added");
+                    let mut state = CollapsingState::load_with_default_open(ui.ctx(), id, open);
+                    state.set_open(true);
+                    state.store(ui.ctx());
+                    just_added(ui.ctx(), 0);
+                    return true;
+                }
+            }
+            changed
         }
         _ => {
             let about = summary(v);
@@ -1605,6 +1670,7 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
             let rows = is_inline(&inner_shape);
             let (mut remove, mut up, mut down) = (None, None, None);
             let n = list.len();
+            let added = take_added(ui.ctx());
             for (k, item) in list.iter_mut().enumerate() {
                 at_key(&k.to_string(), || ui.push_id(k, |ui| {
                     let entry = match list_name() {
@@ -1634,6 +1700,12 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
                             buttons(ui);
                         });
                     } else {
+                        // (An entry just added opens: its fields are what comes next.)
+                        if added == Some(k) {
+                            let mut state = CollapsingState::load_with_default_open(ui.ctx(), ui.make_persistent_id("entry"), true);
+                            state.set_open(true);
+                            state.store(ui.ctx());
+                        }
                         let about = summary(item);
                         changed |= group(ui, "entry", [&format!("{}.", k + 1), "", &about], false, buttons, |ui| body(ui, cx, inner, site, item, depth + 1)).0;
                     }
@@ -1662,6 +1734,7 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
                     let pick = add.inner.flatten();
                     if let Some(k) = pick {
                         list.push(variants[k].blank());
+                        just_added(ui.ctx(), list.len() - 1);
                         cx.said.list = Some("added");
                         changed = true;
                     }
@@ -1670,11 +1743,8 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
                     let add = ui.button("+ Add");
                     name(&add, add_name());
                     if add.clicked() {
-                        let mut new = inner.blank();
-                        if new.is_null() {
-                            new = blank_past_default(inner);
-                        }
-                        list.push(new);
+                        list.push(new_entry(inner));
+                        just_added(ui.ctx(), list.len() - 1);
                         cx.said.list = Some("added");
                         changed = true;
                     }
@@ -2183,6 +2253,35 @@ mod ui_tests {
         assert!(h.query_all_by_value("nobody  (missing)").next().is_some());
     }
 
+    /// A shop's stock, from nothing: the empty list's *+ Add* is on its folded row, and the
+    /// entry it adds opens with its fields; so does the next one added inside the list.
+    #[test]
+    fn an_empty_list_adds_from_its_row_and_a_new_entry_opens() {
+        let mut h = form(RefKind::Character, "elder");
+        h.state_mut().value["shop"] = serde_json::json!({"title": "", "currency": "coin", "items": [], "sell_rate": 50, "open_on_talk": true});
+        h.run();
+        assert!(h.query_all_by_label("Open Items").next().is_some(), "the empty list starts folded");
+        h.get_by_label("Add to Items").click();
+        h.run();
+        h.run();
+        assert_eq!(h.state().value["shop"]["items"].as_array().map(Vec::len), Some(1));
+        assert!(h.query_all_by_label("Close Items").next().is_some(), "the list opened");
+        assert!(h.query_all_by_label("Close entry 1 of Items").next().is_some(), "its entry opened");
+        assert!(h.query_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Item").next().is_some(), "its fields show");
+        // The list's own *+ Add* (one of that name: the row's is gone while it is open).
+        h.get_by_label("Add to Items").click();
+        h.run();
+        h.run();
+        assert!(h.query_all_by_label("Close entry 2 of Items").next().is_some(), "the next one opens too");
+        // Any empty list of plain entries does it: a loot table, whose new line drops at once
+        // (at 0 % it never would).
+        h.state_mut().value["loot"] = serde_json::json!([]);
+        h.run();
+        h.get_by_label("Add to Loot").click();
+        h.run();
+        assert_eq!(h.state().value["loot"][0]["chance"], 100.0);
+    }
+
     #[test]
     fn a_change_in_a_form_is_named_in_the_history_by_its_definition_and_field() {
         let (mut h, dir) = prop_form("names", serde_json::json!({"name": "Small cottage", "states": [{"name": "shut", "sprite": {"sheet": "", "frame": 0}}], "building": {}}));
@@ -2202,7 +2301,7 @@ mod ui_tests {
         // was done to which list.
         h.get_by_label("Add to States").click();
         h.run();
-        assert!(h.query_all_by_label("Open entry 2 of States").next().is_some(), "an entry's triangle is named by its list");
+        assert!(h.query_all_by_label("Close entry 2 of States").next().is_some(), "an entry's triangle is named by its list, and the new one is open");
         h.get_by_label("Remove entry 1 of States").click();
         h.run();
         assert_eq!(h.state().ws.def_value(RefKind::Prop, "cottage").unwrap()["states"].as_array().map(Vec::len), Some(1));

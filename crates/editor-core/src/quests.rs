@@ -264,11 +264,14 @@ impl Workspace {
     /// worries with what the project check found besides about it (after a check).
     pub fn quest_story_in(&self, id: &str, places: &Places) -> Option<QuestStory> {
         let mut story = self.quest_told(id, places)?;
-        if self.problems.built {
+        // (Only a check of the project as it is: one made before the giver was picked would say
+        // beside "Given by Tilda" that nothing starts it.)
+        if self.problems.built && !self.problems.stale {
             // (The check lists the quest's own worries too, word for word: those aren't doubled.)
             let own: Vec<String> = story.worries.iter().map(|w| w.1.clone()).collect();
             for p in self.problems.list.iter().filter(|p| p.target == Target::Def(RefKind::Quest, id.to_string()) && !own.contains(&p.text)) {
-                let text = format!("It {}", p.text);
+                // (A whole sentence stays as it is; a part of one says what it is about.)
+                let text = if p.text.starts_with(|c: char| c.is_lowercase()) { format!("It {}", p.text) } else { p.text.clone() };
                 if !story.worries.iter().any(|(_, w)| w.eq_ignore_ascii_case(&text)) {
                     story.worries.push((p.severity == crate::problems::Severity::Error, text));
                 }
@@ -965,6 +968,23 @@ mod tests {
         // After the check the tab says each once.
         let after = ws.quest_story("ring").unwrap().worries;
         assert_eq!(after, tab, "nothing doubled");
+        // What the check found of its own is said as it was written: a whole sentence stays one
+        // ("It Nothing starts it" was said), a part of one is about the quest.
+        let quest = Target::Def(RefKind::Quest, "ring".into());
+        let first = ws.problems.list.iter().position(|p| p.target == quest).unwrap();
+        let mut sentence = ws.problems.list[first].clone();
+        sentence.text = "Nothing gives it in this test".into();
+        let mut part = sentence.clone();
+        part.text = "is looked at in this test".into();
+        ws.problems.list.extend([sentence, part]);
+        let said = ws.quest_story("ring").unwrap().worries;
+        assert!(said.iter().any(|w| w.1 == "Nothing gives it in this test") && said.iter().any(|w| w.1 == "It is looked at in this test"), "{said:?}");
+        // A check made before the project changed says nothing in the tab: the tab is told from
+        // the project as it is, and it says the opposite once the giver is picked.
+        ws.problems.stale = true;
+        let stale = ws.quest_story("ring").unwrap().worries;
+        assert!(!stale.iter().any(|w| w.1.contains("in this test")), "{stale:?}");
+        assert_eq!(stale, ws.quest_told("ring", &ws.places()).unwrap().worries);
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -167,6 +167,20 @@ pub fn add(name: &'static str, secs: f64) {
     });
 }
 
+/// The systems timed since the last report: name and seconds (for one frame's share: the
+/// difference of two of these, [`systems_since`]).
+pub fn systems_now() -> Vec<(&'static str, f64)> {
+    SYSTEMS.with(|s| s.borrow().iter().map(|e| (e.0, e.1)).collect())
+}
+
+/// `name=MS …` of the systems that took at least `least_ms` since `before` ([`systems_now`]),
+/// the largest first: where a slow frame's time went.
+pub fn systems_since(before: &[(&'static str, f64)], least_ms: f64) -> String {
+    let mut v: Vec<(&'static str, f64)> = systems_now().into_iter().map(|(n, t)| (n, (t - before.iter().find(|b| b.0 == n).map_or(0.0, |b| b.1)) * 1000.0)).filter(|e| e.1 >= least_ms).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.iter().map(|(n, ms)| format!("{n}={ms:.1}")).collect::<Vec<_>>().join(" ")
+}
+
 /// The systems timed since the last call over `frames` frames: `frames=N name=MS/CALLS …`, the
 /// milliseconds a frame, the largest first; then starts afresh. Empty when nothing was timed.
 pub fn systems_report(frames: u32) -> String {

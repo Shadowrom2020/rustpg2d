@@ -1797,6 +1797,14 @@ impl Shell {
                 if let Err(e) = self.run("assets.cleanup") {
                     return format!("failed: {e}");
                 }
+                // (A script reads the list at once: it waits for the look through the project.)
+                if let Some(mut w) = self.cleanup.take() {
+                    if w.take_scan(&mut self.ws, true) {
+                        self.cleanup = Some(w);
+                    } else {
+                        return format!("failed: {}", self.ws.status.0);
+                    }
+                }
             }
             "pick" => {
                 if let Some(w) = self.cleanup.as_mut().filter(|w| w.cleanup.picks.contains_key(arg(1))) {
@@ -2133,9 +2141,8 @@ impl Shell {
             self.save_scripts();
             return match crate::cleanupwin::CleanupWindow::open(&mut self.ws) {
                 Ok(w) => {
-                    let said = format!("{} unused", w.listing().len());
                     self.cleanup = Some(w);
-                    Ok(said)
+                    Ok("Looking through the project for what nothing uses".into())
                 }
                 Err(e) => Err(e),
             };

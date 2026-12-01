@@ -55,6 +55,8 @@ mod orders;
 mod captions;
 mod battle;
 mod photo;
+mod writer;
+mod mapread;
 pub mod input;
 pub mod glyphs;
 pub mod skin;
@@ -662,6 +664,14 @@ pub struct Game {
     dev: dev::Dev,
     /// A save waits for its thumbnail (captured while drawing), and what waits for that.
     thumb_request: Option<String>,
+    /// Save games, their thumbnails and photos written beside the frame (`writer.rs`).
+    writer: writer::Writer,
+    /// The next map, read beside the frame while the screen fades out (`mapread.rs`).
+    map_read: Option<mapread::MapRead>,
+    /// The tile grids made with the map read beside the frame, for entering it.
+    map_grids: Option<(String, crate::ground::TileGrids)>,
+    /// The screen was read back once (`thumbs.rs`, [`Game::warm_read_back`]).
+    read_back_ready: bool,
     after_thumb: Option<thumbs::AfterThumb>,
     /// Seconds since the player was defeated.
     game_over: Option<f32>,
@@ -977,6 +987,10 @@ impl Game {
             captions: Default::default(),
             dev: dev::Dev::new(start.dev, &project.scripts_dir()),
             thumb_request: None,
+            writer: Default::default(),
+            map_read: None,
+            map_grids: None,
+            read_back_ready: false,
             after_thumb: None,
             fullscreen: None,
             loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default() },
@@ -1132,6 +1146,7 @@ impl Game {
             game.title_scene();
         }
         watch.step("load", "enter_map", &format!("entities={}", game.loaded.entities.len()));
+        game.warm_read_back();
         crate::perf::step("load", "game_made", watch.total(), &format!("at_ms={:.1}", crate::perf::since_start_ms()));
         crate::perf::memory("game_made");
         if crate::perf::on() {
@@ -1155,6 +1170,12 @@ impl Game {
     fn take_map(&mut self, name: &str) -> Result<Map> {
         if let Some(i) = self.cache.iter().position(|m| m.name == name) {
             return Ok(self.cache.remove(i).unwrap());
+        }
+        // (Read while the screen faded out; one read for another map is let go.)
+        if let Some(read) = self.map_read.take().filter(|r| r.name() == name) {
+            let (map, grids) = read.take()?;
+            self.map_grids = Some((name.to_string(), grids));
+            return Ok(map);
         }
         self.project.load_map(name)
     }
@@ -1440,16 +1461,19 @@ impl Game {
         // Patrolling characters continue where they were when the player comes back.
         self.persist_patrols();
         let ts = self.ts();
+        // (`RUSTPG2D_PERF`: the parts of entering, `[perf] map step=enter_PART`.)
+        let mut watch = crate::perf::Watch::start();
+        let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
         // Tiles painted solid in the collision layer; the painted ground adds tiles with half
         // their cells blocked (for planning), decorations what they cover (occupancy).
-        let mut solid = map.compute_solid();
+        // (Made beside the frame with the map when it was read there.)
+        let grids = self.map_grids.take().filter(|(name, _)| *name == map.name).map(|(_, g)| g).unwrap_or_else(|| crate::ground::TileGrids::of(&map, &self.project.db.materials));
+        let crate::ground::TileGrids { solid, shot, walls, table: materials } = grids;
         let mut ladder = vec![false; solid.len()];
         let mut climb_dc = std::collections::HashMap::new();
-        let mut shot = solid.clone();
-        let materials = crate::ground::MaterialTable::new(&map.materials, &self.project.db);
-        let walls = solid.clone();
-        materials.apply_to_tiles(&map, &mut solid, &mut shot);
+        part(&mut watch, "enter_solid");
         let entities = self.build_entities(&map);
+        part(&mut watch, "enter_entities");
         let mut tile_lights = Vec::new();
         let mut occupancy = occupancy::Occupancy::new(map.width, map.height);
         // Decorations: solid ones are marked for good, ladders climbed, lamps lit.
@@ -1500,8 +1524,11 @@ impl Game {
             }
         }
         occupancy.keep_as_base();
+        part(&mut watch, "enter_decor");
         let decor_index = crate::decor::DecorIndex::build(&map.decor, map.width, map.height);
+        part(&mut watch, "enter_decor_index");
         let hours = hours::Hours::of(&map, &self.project.db);
+        part(&mut watch, "enter_hours");
         let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default() });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
@@ -1517,6 +1544,7 @@ impl Game {
             self.place_on_schedule(i);
         }
         self.rebuild_occupancy();
+        part(&mut watch, "enter_placed");
         if !old.map.name.is_empty() && old.map.name != self.loaded.map.name {
             self.cache.push_front(old.map);
             self.cache.truncate(MAP_CACHE);
@@ -1562,10 +1590,12 @@ impl Game {
         self.setup_spawners();
         // Veins and crops that regrew while the player was away.
         self.update_regrow();
+        part(&mut watch, "enter_arrive");
         let music = self.loaded.map.music.clone();
         if !music.is_empty() {
             self.set_peace_music(&music);
         }
+        part(&mut watch, "enter_music");
         // Loading a saved game resumes it: the player didn't enter the map, so its "Map enter"
         // triggers don't run again (their effects are part of the save).
         if std::mem::take(&mut self.resuming) {
@@ -1602,7 +1632,17 @@ impl Game {
         if leaving_map {
             self.companions_follow_again();
         }
+        self.read_map_beside(map);
         self.fade = Fade::Out { t: 0.0, map: map.to_string(), arrival };
+    }
+
+    /// Starts reading map `name` on a thread for the change at the end of the fade-out
+    /// ([`Game::take_map`] takes it), unless it is the map here, kept in the cache, or read already.
+    fn read_map_beside(&mut self, name: &str) {
+        if name.is_empty() || name == self.loaded.map.name || self.cache.iter().any(|m| m.name == name) || self.map_read.as_ref().is_some_and(|r| r.name() == name) {
+            return;
+        }
+        self.map_read = mapread::MapRead::start(name, self.project.map_path(name), self.project.db.materials.clone());
     }
 
     fn finish_transition(&mut self, map_name: String, arrival: Arrival) {
@@ -1628,6 +1668,9 @@ impl Game {
             Ok(map) => {
                 watch.step("map", "read", &format!("map={map_name}"));
                 self.enter_map(map, arrival);
+                if crate::perf::on() {
+                    crate::perf::step("map", "change", watch.total(), &format!("map={map_name}"));
+                }
             }
             Err(e) => {
                 eprintln!("[game] cannot load map '{map_name}': {e:#}");
@@ -1670,10 +1713,16 @@ impl Game {
     /// Draws the decorations of `layer` inside `view` (Flat and Above; Sorted ones go through
     /// the depth-sorted list of [`Game::draw`]).
     fn draw_decor_layer(&self, layer: crate::decor::DecorLayer, view: Rect) {
+        self.draw_decor_layer_where(layer, view, |_| true);
+    }
+
+    /// [`Game::draw_decor_layer`] of the decorations whose feet's `y` `keep` likes (a band of the
+    /// map's picture).
+    fn draw_decor_layer_where(&self, layer: crate::decor::DecorLayer, view: Rect, keep: impl Fn(f32) -> bool) {
         let m = &self.loaded.map;
         use crate::decor::DecorLayer;
         let flat_too = |i: u32| layer == DecorLayer::Flat && m.decor[i as usize].layer == DecorLayer::Sorted && self.decor_flat(i as usize);
-        let mut list: Vec<u32> = self.loaded.decor_index.near(view.x, view.y, view.w, view.h, crate::decor::REACH).filter(|&i| m.decor[i as usize].layer == layer || flat_too(i)).collect();
+        let mut list: Vec<u32> = self.loaded.decor_index.near(view.x, view.y, view.w, view.h, crate::decor::REACH).filter(|&i| (m.decor[i as usize].layer == layer || flat_too(i)) && keep(m.decor[i as usize].y as f32)).collect();
         list.sort_by(|&a, &b| {
             let (a, b) = (&m.decor[a as usize], &m.decor[b as usize]);
             render::iso::depth(vec2(a.x as f32, a.y as f32)).total_cmp(&render::iso::depth(vec2(b.x as f32, b.y as f32)))
@@ -2429,11 +2478,17 @@ impl Game {
     /// Runs one frame: update and draw.
     pub fn frame(&mut self) {
         let real = get_frame_time();
+        let systems = if crate::perf::on() { crate::perf::systems_now() } else { Vec::new() };
         let t0 = get_time();
         self.step(real);
         let t1 = get_time();
         self.draw();
         let t2 = get_time();
+        // (A frame over its budget says where its time went, before the second's report starts
+        // its systems afresh.)
+        if crate::perf::on() && t2 - t0 > 1.0 / 60.0 {
+            crate::perf::say(&format!("frame slow ms={:.1} update_ms={:.1} draw_ms={:.1} map={} {}", (t2 - t0) * 1000.0, (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, self.loaded.map.name, crate::perf::systems_since(&systems, 1.0)));
+        }
         self.perf_sample(real, (t1 - t0) as f32, (t2 - t1) as f32);
     }
 
@@ -2481,6 +2536,8 @@ impl Game {
     }
 
     pub fn update(&mut self, dt: f32) {
+        // What the writer finished: a failed save is said, a photo says where it went.
+        self.writer_news();
         // Summoned creatures that vanished last frame leave the list here, where nothing holds
         // an entity's index.
         self.loaded.entities.retain(|e| !e.gone);
@@ -2613,7 +2670,7 @@ impl Game {
             self.debug = !self.debug;
         }
         if input::act_pressed(Act::QuickSave) {
-            match self.save_game("quick") {
+            match self.save_beside("quick") {
                 Ok(()) => self.ui.toast("Game saved".into()),
                 Err(e) => self.ui.toast(format!("Save failed: {e}")),
             }
@@ -3909,7 +3966,24 @@ impl Game {
         self.world.player_facing = self.player.facing;
     }
 
+    /// Saves the game in `slot` and returns once its file is written (its thumbnail follows
+    /// with the next frame drawn).
     pub fn save_game(&mut self, slot: &str) -> Result<()> {
+        self.save_beside(slot)?;
+        self.writer.wait();
+        let mut failed = None;
+        for done in self.writer.finished() {
+            match done {
+                writer::Done::Failed(e) => failed = Some(e),
+                other => self.writer_said(other),
+            }
+        }
+        failed.map_or(Ok(()), |e| Err(anyhow!(e)))
+    }
+
+    /// Saves the game in `slot`, its file written beside the frame (`writer.rs`): what the
+    /// player's saves do (quick save, the menu's, *Save and quit*).
+    pub(super) fn save_beside(&mut self, slot: &str) -> Result<()> {
         self.write_save(slot)?;
         self.slot = Some(slot.to_string());
         Ok(())
@@ -3933,10 +4007,35 @@ impl Game {
         let mut watch = crate::perf::Watch::start();
         let ron = self.world.to_ron()?;
         watch.step("save", "serialise", &format!("slot={slot} bytes={}", ron.len()));
-        crate::sys::write(&dir.join(format!("{slot}.ron")), ron.as_bytes())?;
-        watch.step("save", "write", &format!("slot={slot}"));
+        // (Written whole beside the frame, in order with its thumbnail; a failure is said when known.)
+        self.writer.send(writer::Job::File { path: dir.join(format!("{slot}.ron")), bytes: ron.into_bytes(), what: format!("the save {slot}") });
+        watch.step("save", "handed", &format!("slot={slot}"));
         self.request_thumbnail(slot);
         Ok(())
+    }
+
+    /// Takes what the writer finished: a save that could not be written is said (a toast and
+    /// the log), a photo's place is kept for its line.
+    fn writer_news(&mut self) {
+        for done in self.writer.finished() {
+            self.writer_said(done);
+        }
+    }
+
+    fn writer_said(&mut self, done: writer::Done) {
+        match done {
+            writer::Done::Failed(e) => self.ui.toast(e),
+            writer::Done::Photo(Ok(place)) => self.photo.last = place,
+            writer::Done::Photo(Err(e)) => self.photo.last = format!("could not be saved ({e})"),
+        }
+    }
+
+    /// Waits until the files handed to the writer are written (save games, thumbnails,
+    /// photos): before the saves are read, and when the game ends (closing waits for a save in
+    /// flight; dropping the game does too).
+    pub fn finish_writes(&mut self) {
+        self.writer.wait();
+        self.writer_news();
     }
 
     /// Writes a due autosave once the game is calm: no event, cut-scene, dialog, fade or
@@ -3957,6 +4056,8 @@ impl Game {
 
     /// For `status()`: "pending", "saved" (the file exists) or "none".
     fn autosave_status(&self) -> &'static str {
+        // (What was handed to the writer is on disk first: the answer doesn't hang on its speed.)
+        self.writer.wait();
         if self.autosave_pending {
             "pending"
         } else if crate::sys::exists(&self.project.saves_dir().join(format!("{AUTOSAVE}.ron"))) {
@@ -3980,6 +4081,7 @@ impl Game {
     }
 
     pub fn load_game(&mut self, slot: &str) -> Result<()> {
+        self.finish_writes();
         let s = crate::sys::read_to_string(&self.project.saves_dir().join(format!("{slot}.ron")))?;
         let world = WorldState::from_ron(&s)?;
         // The save's map first: if it can't be read, the running game stays as it is.
@@ -4072,7 +4174,9 @@ impl Game {
         self.frame_view.set(Some(self.view()));
         self.assets.models.begin_frame();
         // (Renders into a texture: before any camera is set.)
+        let t = crate::perf::span("draw_minimap_picture");
         self.prepare_minimap();
+        drop(t);
         // Options › Accessibility: text size and high contrast, for everything drawn below.
         self.ui.text_scale = self.settings.text_scale();
         ui::set_contrast(self.settings.high_contrast);

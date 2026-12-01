@@ -215,7 +215,12 @@ impl Studio {
                 self.script.cmds.push_front(cmd);
                 return;
             }
+            // (`RUSTPG2D_PERF`: what each line took, `[perf] editor word=WORD ms=N`.)
+            let (word, began) = (rustpg2d_engine::perf::on().then(|| cmd.iter().take(3).cloned().collect::<Vec<_>>().join("_")), std::time::Instant::now());
             self.word(ctx, cmd);
+            if let Some(word) = word {
+                rustpg2d_engine::perf::say(&format!("editor word={word} ms={:.1}", began.elapsed().as_secs_f64() * 1000.0));
+            }
         }
     }
 
@@ -909,14 +914,22 @@ impl eframe::App for Studio {
             self.frames = 0;
             self.fps_time = 0.0;
         }
+        let began = std::time::Instant::now();
         self.run_script(&ctx, dt);
+        let script_ms = began.elapsed().as_secs_f64() * 1000.0;
         // Agents work between frames, like script commands.
         self.shell.ws.mcp_drain();
+        let agents_ms = began.elapsed().as_secs_f64() * 1000.0 - script_ms;
         // (A project an agent made and opened: the window shows it as if opened here.)
         if self.shell.ws.mcp.made.take().is_some() {
             self.shell.adopt_workspace();
         }
         self.shell.ui(ui, frame.wgpu_render_state(), self.fps);
+        // (`RUSTPG2D_PERF`: a frame over its budget says where its time went.)
+        let ms = began.elapsed().as_secs_f64() * 1000.0;
+        if ms > 1000.0 / 60.0 && rustpg2d_engine::perf::on() {
+            rustpg2d_engine::perf::say(&format!("editor frame slow ms={ms:.1} script_ms={script_ms:.1} agents_ms={agents_ms:.1} ui_ms={:.1} looking={}", ms - script_ms - agents_ms, self.shell.ws.looking_at.replace(' ', "_")));
+        }
         // (What the editor copies is what a script's Ctrl+V pastes.)
         if let Some(text) = ctx.output(|o| o.commands.iter().rev().find_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None })) {
             self.script.clipboard = text;

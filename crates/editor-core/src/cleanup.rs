@@ -31,6 +31,38 @@ pub fn size(bytes: u64) -> String {
     }
 }
 
+/// The clean-up's look through the project, running beside the window
+/// ([`Workspace::cleanup_start`]).
+pub struct CleanupScan {
+    rx: std::sync::mpsc::Receiver<Result<Unused, String>>,
+    kept: BTreeSet<String>,
+    basics: BTreeSet<String>,
+}
+
+impl CleanupScan {
+    /// The list once the look is done (`None` while it runs).
+    pub fn poll(&self) -> Option<Result<Cleanup, String>> {
+        match self.rx.try_recv() {
+            Ok(found) => Some(found.map(|u| self.picked(u))),
+            Err(std::sync::mpsc::TryRecvError::Empty) => None,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(Err("the clean-up's look through the project stopped".into())),
+        }
+    }
+
+    /// The list, waiting for the look to be done.
+    pub fn wait(self) -> Result<Cleanup, String> {
+        let found = self.rx.recv().map_err(|_| "the clean-up's look through the project stopped".to_string())?;
+        found.map(|u| self.picked(u))
+    }
+
+    /// What was kept before comes unticked; what came with the new game is listed, never ticked first.
+    fn picked(&self, unused: Unused) -> Cleanup {
+        let mut c = Cleanup { unused, picks: BTreeMap::new(), from_disk: false, basics: self.basics.clone() };
+        c.picks = c.entries().into_iter().map(|e| (e.key.clone(), !self.kept.contains(&e.key) && !e.basics)).collect();
+        c
+    }
+}
+
 /// What a project has and doesn't use, with what is ticked to go.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cleanup {
@@ -99,18 +131,29 @@ impl Workspace {
     /// Looks for what the project doesn't use (the definitions are saved first: the list is
     /// of the project as it is on disk). What was kept before comes unticked.
     pub fn cleanup_find(&mut self) -> Result<Cleanup, String> {
+        self.cleanup_start()?.wait()
+    }
+
+    /// [`Workspace::cleanup_find`] beside the window: the project is saved and its settings and
+    /// definitions copied here, the maps, scripts and plugins read and looked through on a thread
+    /// (on the stress project, 3 maps and the whole starter library, 50 to 170 ms in one frame).
+    pub fn cleanup_start(&mut self) -> Result<CleanupScan, String> {
         if !self.project_open {
             return Err("no project is open".into());
         }
         if self.is_dirty() {
             self.save_all();
         }
-        let unused = unused::find_in(&self.project).map_err(|e| format!("{e:#}"))?.deletable();
         let kept = crate::files::load_settings().cleanup_kept.get(&self.cleanup_key()).cloned().unwrap_or_default();
-        let mut c = Cleanup { unused, picks: BTreeMap::new(), from_disk: false, basics: self.basics_keys() };
-        // (What came with the new game is listed, never ticked first.)
-        c.picks = c.entries().into_iter().map(|e| (e.key.clone(), !kept.contains(&e.key) && !e.basics)).collect();
-        Ok(c)
+        let project = rustpg2d_engine::project::Project { root: self.project.root.clone(), config: self.project.config.clone(), db: self.project.db.clone() };
+        let (tx, rx) = std::sync::mpsc::channel();
+        let look = move || {
+            let _ = tx.send(unused::find_in(&project).map(|u| u.deletable()).map_err(|e| format!("{e:#}")));
+        };
+        if let Err(e) = std::thread::Builder::new().name("rustpg2d-cleanup".into()).spawn(look) {
+            return Err(format!("the clean-up couldn't start: {e}"));
+        }
+        Ok(CleanupScan { rx, kept, basics: self.basics_keys() })
     }
 
     /// What is offered when the project is left: the unused things that weren't kept before

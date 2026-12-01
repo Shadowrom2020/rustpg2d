@@ -14,8 +14,9 @@ project with the basics, every asset of the starter library added, then
 Deterministic (`--seed`, default 1). The 200 x 200 map is filled in 25 blocks of 40 x 40: each block
 is placed one entity at a time on a 40 x 40 staging map, captured as a structure and stamped onto
 the big map, because placing entities one by one on the big map gets slower with every entity it
-holds (`place_entity` saves the map and checks the whole project after each call; this script
-times a sample of such calls on the empty and on the full map and says so).
+holds (`place_entity` saves the map after each call, and before 0.36.2 checked the whole project,
+loading the start map, every time; this script times a sample of such calls on the empty and on
+the full map and says so).
 
 Usage (after `cargo build -p rustpg2d-game -p rustpg2d-editor`; `--bin target/release` for a release editor):
 

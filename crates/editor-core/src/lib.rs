@@ -39,6 +39,7 @@ pub mod packs;
 pub mod pixels;
 pub mod plugins;
 pub mod problems;
+pub mod projectcheck;
 pub mod quests;
 pub mod project_file;
 pub mod refs;

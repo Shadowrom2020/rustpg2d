@@ -253,6 +253,8 @@ fn play_time(secs: f64) -> String {
 impl Game {
     /// Lists the save files (newest first).
     fn scan_saves(&mut self) {
+        // (A save still being written is listed as it will be.)
+        self.finish_writes();
         let dir = self.project.saves_dir();
         let mut out = Vec::new();
         for p in crate::sys::files_in(&dir).into_iter().flatten() {
@@ -602,7 +604,7 @@ impl Game {
     }
 
     fn do_save(&mut self, slot: &str) {
-        match self.save_game(slot) {
+        match self.save_beside(slot) {
             Ok(()) => {
                 self.menu.open = false;
                 self.ui.toast(format!("Saved \"{}\"", display_name(slot)));
@@ -685,7 +687,7 @@ impl Game {
             (_, Row::Opt(o)) => self.change_opt(o, 1, true),
             (_, Row::SaveQuit) => {
                 let slot = self.save_quit_slot();
-                match self.save_game(&slot) {
+                match self.save_beside(&slot) {
                     // The title screen comes once the thumbnail shows this game's world.
                     Ok(()) => self.after_thumb = Some(super::thumbs::AfterThumb::ToTitle(slot)),
                     Err(_) if self.runner.busy() => self.menu.message = Some("You can't save in the middle of an event.".into()),
@@ -695,7 +697,7 @@ impl Game {
             (_, Row::Quit) => self.go(Page::ConfirmQuit),
             (_, Row::SaveExit) => {
                 let slot = self.save_quit_slot();
-                match self.save_game(&slot) {
+                match self.save_beside(&slot) {
                     Ok(()) => self.menu.quit = true,
                     Err(_) if self.runner.busy() => {
                         self.menu.message = Some("You can't save in the middle of an event. Cancel, finish it, then exit.".into())
@@ -730,6 +732,7 @@ impl Game {
             },
             (Page::ConfirmOverwrite(s), Row::Yes) => self.do_save(&s),
             (Page::ConfirmDelete(s), Row::Yes) => {
+                self.finish_writes();
                 let _ = crate::sys::remove_file(&self.project.saves_dir().join(format!("{s}.ron")));
                 let _ = crate::sys::remove_file(&self.project.saves_dir().join(format!("{s}.png")));
                 self.go(Page::Load);

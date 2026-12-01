@@ -4,7 +4,7 @@
 //! The logic is `editor_core::cleanup`.
 
 use eframe::egui;
-use editor_core::cleanup::{size, Cleanup};
+use editor_core::cleanup::{size, Cleanup, CleanupScan};
 use editor_core::Workspace;
 
 pub struct CleanupWindow {
@@ -13,21 +13,55 @@ pub struct CleanupWindow {
     pub then: Option<crate::shell::Leaving>,
     /// Deleting went wrong: the project isn't left (the status line says why).
     pub failed: bool,
+    /// Still looking through the project, beside the window (`Workspace::cleanup_start`).
+    scan: Option<CleanupScan>,
 }
 
 impl CleanupWindow {
-    /// Looks through the project (it is saved first).
+    /// Looks through the project (it is saved first) beside the window: the window says so
+    /// until the list is there.
     pub fn open(ws: &mut Workspace) -> Result<CleanupWindow, String> {
-        Ok(CleanupWindow { cleanup: ws.cleanup_find()?, then: None, failed: false })
+        let empty = Cleanup { unused: Default::default(), picks: Default::default(), from_disk: false, basics: Default::default() };
+        Ok(CleanupWindow { cleanup: empty, then: None, failed: false, scan: Some(ws.cleanup_start()?) })
     }
 
     /// Offered on leaving (`Workspace::cleanup_offer`): `then` is done after it.
     pub fn leaving(cleanup: Cleanup, then: crate::shell::Leaving) -> CleanupWindow {
-        CleanupWindow { cleanup, then: Some(then), failed: false }
+        CleanupWindow { cleanup, then: Some(then), failed: false, scan: None }
     }
 
-    /// `TICKED/ALL`, with `:leaving` while it is offered on leaving.
+    /// Takes the list when the look through the project is done (`wait`: waits for it, as a
+    /// script does); false when it failed (the status line says why).
+    pub fn take_scan(&mut self, ws: &mut Workspace, wait: bool) -> bool {
+        let Some(scan) = self.scan.take() else { return true };
+        let found = if wait {
+            scan.wait()
+        } else {
+            match scan.poll() {
+                Some(found) => found,
+                None => {
+                    self.scan = Some(scan);
+                    return true;
+                }
+            }
+        };
+        match found {
+            Ok(c) => {
+                self.cleanup = c;
+                true
+            }
+            Err(e) => {
+                ws.set_status(format!("The clean-up couldn't look through the project: {e}"));
+                false
+            }
+        }
+    }
+
+    /// `TICKED/ALL`, with `:leaving` while it is offered on leaving; `looking` until the list is there.
     pub fn status(&self) -> String {
+        if self.scan.is_some() {
+            return "looking".into();
+        }
         format!("{}{}", self.cleanup.status(), if self.then.is_some() { ":leaving" } else { "" })
     }
 
@@ -38,10 +72,22 @@ impl CleanupWindow {
 
     /// The window. Returns false once it is answered or closed.
     pub fn show(&mut self, ctx: &egui::Context, ws: &mut Workspace) -> bool {
+        if !self.take_scan(ws, false) {
+            return false;
+        }
         let mut answer: Option<bool> = None;
         let mut open = true;
         let entries = self.cleanup.entries();
+        let looking = self.scan.is_some();
         egui::Window::new("Clean up unused files").open(&mut open).collapsible(false).resizable(true).default_width(620.0).anchor(egui::Align2::CENTER_CENTER, [0.0, -30.0]).order(egui::Order::Foreground).show(ctx, |ui| {
+            if looking {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label("Looking through the project for what nothing uses…");
+                });
+                ui.ctx().request_repaint();
+                return;
+            }
             if entries.is_empty() {
                 ui.label("Nothing is unused: every picture, model, sound, ground and font of the project is named by something, and no file lies about in their folders.");
                 if ui.button("Close").clicked() {
@@ -144,7 +190,6 @@ mod ui_tests {
         }
         ws.history_frame(None);
         let win = CleanupWindow::open(&mut ws).unwrap();
-        assert_eq!(win.listing().len(), 2);
         let mut h = Harness::builder().with_size(egui::vec2(900.0, 700.0)).build_ui_state(
             |ui, s: &mut State| {
                 if let Some(mut w) = s.win.take() {
@@ -155,7 +200,18 @@ mod ui_tests {
             },
             State { ws, win: Some(win) },
         );
+        // The window says it is looking until the list comes from beside it (its spinner keeps
+        // repainting: frames are stepped, not run until still).
+        h.run_steps(1);
+        for _ in 0..400 {
+            if h.state().win.as_ref().is_some_and(|w| w.status() != "looking") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            h.run_steps(1);
+        }
         h.run();
+        assert_eq!(h.state().win.as_ref().map(|w| w.listing().len()), Some(2));
         // Both are listed and ticked; the horn is unticked, the rest deleted.
         h.get_by_label("Sound old_bell");
         h.get_by_label("Sound old_horn").click();

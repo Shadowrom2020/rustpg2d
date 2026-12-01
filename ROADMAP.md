@@ -287,7 +287,7 @@ worth it is struck with the reason. No item changes a file format.
   golden pictures unchanged; a game whose model file is missing or broken still starts and says
   so; the export with a data.pack; hot reload in a dev play-test.
 
-- [ ] Work beside the frame: what threads are for, and what not — `feature/background-work`
+- [x] Work beside the frame: what threads are for, and what not — `feature/background-work`
 
   **Goal.** Nothing a player or creator waits for blocks a frame, and the rules for threads are
   written down so they don't spread by accident.
@@ -317,6 +317,22 @@ worth it is struck with the reason. No item changes a file format.
   **Verify.** Frame times across an autosave and a map change (no frame over the budget on the
   example); autoplay runs byte-equal in their status lines before and after (seeded); the web
   game.
+
+  **Done** (2026-12-01). Measured first, the biggest first (release, NVIDIA, a quiet machine; the
+  numbers in `Documentation/architecture.md` §8, the rule and its reasons in §4 *Work beside the
+  frame*): a save's file and thumbnail and photo mode's PNG go to one writer thread
+  (`runtime/writer.rs`; a quick save's frame 15 -> 3 ms, a photo's 66 -> 2.2); the next map is read
+  and its tile grids made while the screen fades out (`runtime/mapread.rs`), the ground's blocked
+  tiles found a chunk at a time and its chunk textures copied by rows, a minimap's picture of the
+  map drawn three bands a frame (forest -> Wilds: the worst frame 149 -> 17.4 ms). The editor: the
+  project check an agent's write returns is memoised by what it reads (`projectcheck.rs`;
+  `place_entity` 18.4 -> 8.2 ms on an empty map, 26.5 -> 16.5 on 3,500 things), *Clean up unused
+  files* looks on a thread (41 to 54 ms -> 2). Seeded runs: the same status lines and save files
+  (what differs between two runs of the old runner differs alike). Not done, by the numbers: A*
+  (at most 0.036 ms a frame with 1,000 walkers), *Check the project*'s other checks (30 ms), the
+  first search's index (25 ms), *Find usages* (12 ms), the Library tab's first frame (55 to 70 ms,
+  its pictures: *Loading*'s), music decoding (*Loading*'s). The web game: built and linted, not
+  run.
 
 - [x] Scaling: the loops that touch everything — `feature/scaling`
 

@@ -36,9 +36,9 @@ impl Game {
         watch.step("save", "thumbnail_handed", &format!("slot={slot}"));
     }
 
-    /// Reads the screen back once in the first frame, while the game is still loading: the
-    /// first read-back of a program sets up the memory it is read into (10 ms of the first
-    /// save's frame, the later ones took 1.5 ms). Not on the web (`readPixels` sets up nothing).
+    /// Reads the screen back once while the game is made (no frame waits for it): the first
+    /// read-back of a program sets up the memory it is read into (10 ms of the first save's
+    /// frame, the later ones took 1.5 ms). Not on the web (`readPixels` sets up nothing).
     pub(super) fn warm_read_back(&mut self) {
         if std::mem::replace(&mut self.read_back_ready, true) || cfg!(target_arch = "wasm32") {
             return;

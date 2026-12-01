@@ -143,7 +143,7 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   the example (release build, a quiet machine): the change from the forest to the Wilds (1,024 x
   1,024 tiles) held one frame for 139 to 152 ms, now 17.4; a quick save's frame took 14 to 16 ms,
   now 3; a photo's 64 to 66 ms, now 2.2 (the first read-back of the screen, about 10 ms, moved
-  into the first frame, while the game is still loading). The same game plays out the same way,
+  into making the game). The same game plays out the same way,
   and saves are the same files. The web game does the same work at once (it has no threads). How
   threads are used, and what they are not used for, is in `Documentation/architecture.md` (*Work
   beside the frame*).

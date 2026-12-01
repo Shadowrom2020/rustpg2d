@@ -736,8 +736,8 @@ main thread chooses, and touches nothing of the `Game` meanwhile:
 minimap's picture of a map is drawn three bands (rows of ground chunks) a frame after a map change,
 in the order one picture of the whole map would be drawn (`worldmap.rs`, `map_picture_step`), and
 shows once it is whole; the map screen (M) still draws it at once. The screen's read-back for a
-thumbnail stays on the main thread (the first read-back of a program is done in the first frame,
-`warm_read_back`, where it costs nothing anyone sees).
+thumbnail stays on the main thread (the first read-back of a program, which sets up the memory
+it is read into, is done while the game is made, `warm_read_back`, where no frame waits for it).
 
 **Not done, and why:**
 - **A parallel entity update.** Entities read and change each other (collision, fights, the
@@ -1714,7 +1714,6 @@ example; the stress project for the editor):
 | that frame's parts (ms) | read 25 to 30, grids 50, entering 15, the minimap's picture 40 to 55 | the map taken 0 (read while fading out), entering 7; the minimap's picture 3 a frame over 11 frames |
 | a quick save's frame, the program's first / a later one (ms) | 14.3 / 15.3, 5.4 | 3.0 / 3.0, 2.6 |
 | a photo's frame, the first / a later one (ms) | 63.7 / 66.0, 54.4 / 55.2 | 2.2, 2.2 |
-| the first frame (ms; the first read-back of the screen moved into it) | 13.7 to 28.1 | 23.3 to 37.3 |
 | editor: an agent's `place_entity`, empty 200 x 200 map / start map with 3,500 things (ms a call, median of 500) | 18.4 / 26.5 (of it the project check 11.6) | 8.2 / 16.5 (1.5) |
 | editor: *Check the project*, the first / a second time (ms) | 42 / 42 | 43 / 32 |
 | editor: *Clean up unused files* opened (ms in one frame) | 41 to 54 | 2 (the look runs beside the window) |

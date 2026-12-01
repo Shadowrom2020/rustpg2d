@@ -128,7 +128,7 @@ measured or printed without it.
 | `map first_second map=NAME frames=N worst_ms=N renders=N` | the first second on a map: its frames, the slowest of them, the poses drawn |
 | `save step=STEP ms=N slot=NAME` (`serialise`, `handed`, `screen_read`, `thumbnail_handed`) | saving (an autosave too), in the frame: the save game made and handed to the writer, then its picture read from the screen and handed over |
 | `save step=beside_KIND ms=N` (`file`, `thumbnail`, `photo`) | the writer beside the game: a save's file written, a thumbnail made small, encoded and written, a photo encoded and written (no frame waits for these) |
-| `load step=read_back ms=N` | the first frame reads the screen back once, so the first save's thumbnail doesn't pay for setting that up |
+| `load step=read_back ms=N` | making the game reads the screen back once, so the first save's thumbnail doesn't pay for setting that up |
 | `frame slow ms=N update_ms=N draw_ms=N map=NAME PART=MS …` | a frame over its sixtieth of a second: where its time went, the parts that took 1 ms or more |
 | `fight round=N fighters=N ms=N` | a fight's round is over: how long it took |
 | `systems frames=N NAME=MS/CALLS …` | once a second beside the frame line: how many milliseconds a frame each part of the game took, the largest first, and how often it ran in that second (a part inside another counts in both: `pose_render` inside `draw_standing`, `astar` inside `entities`) |

@@ -1146,6 +1146,7 @@ impl Game {
             game.title_scene();
         }
         watch.step("load", "enter_map", &format!("entities={}", game.loaded.entities.len()));
+        game.warm_read_back();
         crate::perf::step("load", "game_made", watch.total(), &format!("at_ms={:.1}", crate::perf::since_start_ms()));
         crate::perf::memory("game_made");
         if crate::perf::on() {
@@ -4171,7 +4172,6 @@ impl Game {
         // between frames see what is on the screen).
         self.frame_view.set(None);
         self.frame_view.set(Some(self.view()));
-        self.warm_read_back();
         self.assets.models.begin_frame();
         // (Renders into a texture: before any camera is set.)
         let t = crate::perf::span("draw_minimap_picture");

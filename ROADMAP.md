@@ -844,6 +844,13 @@ world to explore*, now 0.38.0), so corpses, the world map and round ground are b
 look from the start; the parchment maps, already being built, open the release. The look is the
 genre's, the art is R(ust)PG2D's own: nothing is copied from an existing game.
 
+**The grid stays and hides (the user, 2026-12-01).** Tiles are not given up: the square grid
+carries the rules (the SRD's 5-foot squares in a fight, collision, paths, the fog of war, zones)
+and stays for them. What goes is the rule that a tile is 32 pixels: a tile becomes a unit of the
+world, and the picture has as many pixels per tile as the look needs. Nothing looks like a grid
+any more (the ground painted freely, walls and buildings at any angle and round, the squares
+shown only in a fight, where the player needs them).
+
 Agreed (the user, 2026-12-01): the whole look, interface included; where the characters come from
 is decided after the look study, from pictures; the study may spend up to 600 Meshy credits
 (balance 2,568 before it).
@@ -907,9 +914,11 @@ is decided after the look study, from pictures; the study may spend up to 600 Me
     colours (`model::quantize`, `render/model.rs`), the voxel figure kit at one voxel per drawn
     pixel, ground materials and wall pictures painted at 32 pixels a tile, item icons of 32
     pixels, effects as small sprite sheets, the pixel font (ProggyClean) and a pixel window skin.
-    Tiles are 32 pixels by rule: the study says what the world's resolution becomes (the same
-    world size drawn with more pixels per tile, and what that means for maps, hitboxes and
-    scripts that count pixels).
+    Tiles are 32 pixels by rule: the grid stays for the rules, the rule goes (the intro above).
+    The study says what the world's resolution becomes (pixels per tile at the default zoom) and
+    lists everything that counts in pixels today and moves to world units: positions and
+    hitboxes in maps and definitions, building measures, light radii, script functions and
+    autoplay commands that take pixels, the camera.
   - **The world:** the same scene drawn smooth: models at the screen's resolution with their full
     textures (the Meshy models the library was made from, uncompacted, where they still exist;
     new ones where not), filtered and lit (a key light, soft shadows on the ground, ambient
@@ -944,9 +953,13 @@ is decided after the look study, from pictures; the study may spend up to 600 Me
   **Design (to be confirmed by the study).** Models drawn at the screen's resolution or into
   poses large enough for any zoom, with linear filtering and their textures in full colour (no
   reduction to 32 colours; `compact` keeps sizes sane); lighting and soft ground shadows in the
-  model shader; the ground shader blending painted materials softly; the world's resolution per
-  tile as decided; the light map, weather and effects at that resolution; the camera's zoom
-  smooth. The pose atlas and its memory limit, loading on demand and the let-go of 0.36.2 are
+  model shader; the ground shader blending painted materials softly; the light map, weather and
+  effects at the picture's resolution; the camera's zoom smooth. **World units:** a tile is a
+  unit of the world, no longer 32 pixels: positions, hitboxes, building measures, light radii
+  and the script API count in world units (a tile = 1, or feet: decided when the item is
+  planned), `project::TILE_SIZE` goes, and the picture's pixels per tile is the renderer's
+  affair. The grid keeps the rules (combat's squares, collision, paths, fog, zones) and is drawn
+  only in a fight. The pose atlas and its memory limit, loading on demand and the let-go of 0.36.2 are
   measured again and kept within their budgets. Compatibility is not kept (*Compatibility until
   1.0.0*): maps and definitions are converted once by a script in the repository, older
   projects are not opened.

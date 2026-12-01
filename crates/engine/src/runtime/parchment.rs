@@ -582,7 +582,7 @@ pub(super) fn draw_paper(p: &MapPics, dest: Rect, anchor: Vec2, size: f32) {
 }
 
 /// The paper's repeat on the screen (shown pixels).
-fn paper_repeat(p: &MapPics) -> f32 {
+pub(super) fn paper_repeat(p: &MapPics) -> f32 {
     paper(p).1.w.max(16.0)
 }
 

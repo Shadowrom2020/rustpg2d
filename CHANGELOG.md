@@ -5,7 +5,6 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
-<<<<<<< HEAD
 ### Editor
 - **Slow scripts are named:** a play-test (the Play tab, *Own window*, a game started with `--dev`)
   times every call of a script function. The first time one call takes more than 4 ms, *Script
@@ -14,6 +13,16 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   A hook or a parallel event runs every frame, and a frame has 16.6 ms for everything: a slow one
   made a slow game with no hint why. With `RUSTPG2D_PERF=1` the game also prints the functions
   that took the most time about once a second (`[perf] scripts …`). Players' games time nothing.
+
+- **Windows go onto walls by themselves:** a window placed with a click on a wall piece's tile, or
+  on the floor tile in front of it, goes on the wall's face in the middle of that piece, facing
+  south on a north wall, turned to face east on a west wall (no aiming at the floor's first 8 px
+  any more); **R** picks the wall at a room's corner, and with a placed window selected moves it
+  to the other wall of its corner. The agent tool `place_objects` puts windows on walls the same
+  way.
+- **The Build tool's *Doors › A window*** puts the chosen window on the clicked wall piece's face
+  (turned on a west wall) instead of swapping the piece for a painted one; a right-click takes it
+  off again. One step of the history each.
 
 ### Game
 - **Two weapons: a light weapon in the left hand.** A light melee weapon (a dagger, a shortsword, a
@@ -61,17 +70,6 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   Nothing new is saved; older files load as they are. Such a prop stays scenery when placed, and
   the map view shows the states of the hour its *Light and darkness* is set to.
 
-### Editor
-- **Windows go onto walls by themselves:** a window placed with a click on a wall piece's tile, or
-  on the floor tile in front of it, goes on the wall's face in the middle of that piece, facing
-  south on a north wall, turned to face east on a west wall (no aiming at the floor's first 8 px
-  any more); **R** picks the wall at a room's corner, and with a placed window selected moves it
-  to the other wall of its corner. The agent tool `place_objects` puts windows on walls the same
-  way.
-- **The Build tool's *Doors › A window*** puts the chosen window on the clicked wall piece's face
-  (turned on a west wall) instead of swapping the piece for a painted one; a right-click takes it
-  off again. One step of the history each.
-
 ### Fixes
 - **A door drawn under the pointer is the door:** the pointer finds what is drawn where it is, the
   thing in front first: a building's door on its wall marks its doorway (`marked=door@X,Y`), and a
@@ -99,6 +97,17 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   walking along a wall). In a fight the one whose turn it is stays in view the same way. Wares on a
   counter still follow the part of it they lie on.
 
+### Testing
+- **What loading takes and where a frame goes:** with `RUSTPG2D_PERF=1` (the web game:
+  `?perf=1&autoplay=…`) the game says each step of starting (project read, sheets, materials,
+  3D models with the ten slowest by name, buildings, item models, fonts, sounds, scripts, the map,
+  entering it), the first frame, the moment every pose in view is drawn, the memory it holds and
+  the pose atlas' pages; on each map change its reading, entering and first second; each save's
+  steps; each fight round's time; and once a second the milliseconds a frame each part of the game
+  takes (occupancy, schedules, patrols, path searches, depth sorting, new poses, drawing by kind).
+  The editor says when its project is open, its first map tab drawn and its Play tab's game made.
+  One fact a line, starting with `[perf]` (the manual's *Testing* chapter lists them).
+
 ### Maintenance
 - **"The game never panics on bad data", checked:** every `unwrap` / `expect` / `panic!` of the
   runtime and the renderer read (43 outside tests: two reachable by a save, now logged; the rest
@@ -121,19 +130,6 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   between windows no longer depend on how fast a test runs.
 - **Documented:** what to do when egui moves to a wgpu whose shader checks the engine's shaders
   don't pass (`Documentation/architecture.md` §1).
-=======
-### Testing
-- **What loading takes and where a frame goes:** with `RUSTPG2D_PERF=1` (the web game:
-  `?perf=1&autoplay=…`) the game says each step of starting (project read, sheets, materials,
-  3D models with the ten slowest by name, buildings, item models, fonts, sounds, scripts, the map,
-  entering it), the first frame, the moment every pose in view is drawn, the memory it holds and
-  the pose atlas' pages; on each map change its reading, entering and first second; each save's
-  steps; each fight round's time; and once a second the milliseconds a frame each part of the game
-  takes (occupancy, schedules, patrols, path searches, depth sorting, new poses, drawing by kind).
-  The editor says when its project is open, its first map tab drawn and its Play tab's game made.
-  One fact a line, starting with `[perf]` (the manual's *Testing* chapter lists them).
-
-### Maintenance
 - `scripts/perf/measure.sh PROJECT OUT.md` measures a project the same way each time (loading,
   standing, walking, a fight's round, a map change with its autosave; three runs, the medians; a
   build and a renderer of choice: the GPU, the integrated GPU, lavapipe in a container), and
@@ -142,7 +138,6 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   items, a fight of thirty). The numbers and where the time goes are in
   `Documentation/architecture.md` (§8, *Measured baselines*); the smoke run fails when loading the
   example takes clearly longer than kept there.
->>>>>>> feature/perf-baseline
 
 ## 0.36.1-alpha.1 — 2026-11-30
 

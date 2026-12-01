@@ -828,7 +828,16 @@ half-resolution target (ambient colour, one additive glow per light in view) and
 over the scene. The ambient colour comes from one function, `lighting::ambient(MapLighting, hour)`
 (the light pass, the map view's *Light*, stealth's `light_level`): *Outdoor* goes from white
 towards the map's `night_color` (moonlight `MapLighting::MOONLIGHT` = the fixed numbers of before
-0.36.2, not written into map files) by darkness × (1 − daylight), with the warm dusk and dawn tint. `Assets::load` loads every sheet and material texture up front (materials' average
+0.36.2, not written into map files) by darkness × (1 − daylight), with the warm dusk and dawn tint.
+Lit windows (0.36.2, `BuildingShape::lit_windows`) are worked out from a building's openings
+(`building::Placed::windows`): each casts a small light on the ground outside (left out where a
+building hides that ground on the screen, `building::map_glows`, so a far wall's window doesn't light
+its own roof), and its pane is drawn over the window in the world pass with its picture's glass lit
+(`Assets::draw_lit_windows`, `building::lit_picture`) while marking the screen's alpha (0 = the pane
+shows: `lighting::pane_mark`); whatever stands in front of it, drawn later, writes its alpha back.
+The multiply leaves the screen's alpha alone, and `LightPass::draw_with_panes` then draws the panes
+once more where the alpha says they show (and sets it back to 1), so they keep their colours at
+night exactly where they are seen, without a depth buffer. `Assets::load` loads every sheet and material texture up front (materials' average
 colours for overviews; the pictures decoded side by side, the textures made on the main thread); a
 missing image becomes a checkerboard. The editor (`Assets::load`) reads every 3D model too, side by
 side, since it lists every model's problems; the game (`Assets::load_for_game`) reads them on

@@ -323,8 +323,8 @@ The example has 35 structures (pieces of nature and the buildings of the village
 library adds town houses, a brick shop, a watchtower, city walls, fences, hedges, a plaza, a market,
 a canal, a campsite and dungeon rooms, corridors and a prison cell. Their buildings are building
 props (*Stone house*, *Thatched cottage*, *Timber-framed hall*, *Chapel*, the library's *Town house
-(blue roof)*, *Brick shop* and *Stone watchtower*, with an invisible *Window glow* light behind each
-lit window), the lookout tower the *Watchtower* model, the dungeon rooms standing walls with torches
+(blue roof)*, *Brick shop* and *Stone watchtower*, whose windows light up at night by themselves:
+[Lighting](#lighting)), the lookout tower the *Watchtower* model, the dungeon rooms standing walls with torches
 hung on them, their trees the painted tree props.
 
 ## Map settings
@@ -346,7 +346,20 @@ picture's height, a little north of a character's feet; *Its place (east, south)
 it elsewhere, in pixels from the place of what carries it (a lantern on a post's arm, the hearth
 at the back of a range). A prop's states can follow the clock (*By the clock* in its states,
 [Definitions › Props](05-database.md#props)): the windows' glass and their light change at dusk
-and at night by themselves. An interior lit *Outdoor* is light by day and gets darker at night
+and at night by themselves. **Lit windows** (since 0.36.2): the windows of buildings (props
+*Built from walls and a roof*, their openings with a sill) glow warm from inside as the world
+darkens, from dusk on and fully from 21:00 to 5:00 on an *Outdoor* map, always on a *Dark* one,
+never on an *Always bright* one: the pane shows its clear glass turned to lamplight (stained
+glass glows in its own colours) with its frame dark against it, untouched by the darkness where
+it is seen (a person or a roof in front of it covers it), and a little warm light falls on the
+ground just outside under it (left out where a building hides that ground in the view, so a window
+on a far wall doesn't light its own roof). Nothing is
+placed for it: where each window is comes from its opening (wall, place, size, sill) and from how
+the building stands and is turned, so it moves with the window. A house nobody lives in stays
+dark: untick *Windows lit at night* in its *Building* section ([Definitions ›
+Props](05-database.md#props)). The *Window glow* prop (an invisible light placed by hand beside a
+window, which older projects use) is still in the library; on a building with lit windows it
+would glow twice. An interior lit *Outdoor* is light by day and gets darker at night
 like the world outside (the example's houses, at a *Night darkness* of 90 %: a room is dark at
 night where no light reaches, with a candle stand by the door, the beds and the tables, a wall
 torch where people work, the hearth or the oven). The *Night colour* (since 0.36.2, a colour well

@@ -67,6 +67,7 @@ fn tidy_schema(mut v: Value) -> Value {
 /// ones missing here.
 const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("BuildingShape", "walls", Defaulted::Bool(true)),
+    ("BuildingShape", "lit_windows", Defaulted::Bool(true)),
     ("HookDef", "enabled", Defaulted::Bool(true)),
     ("PropDef", "shadow", Defaulted::Bool(true)),
     ("TitleScreen", "panel", Defaulted::Bool(true)),
@@ -546,6 +547,7 @@ const LABELS: &[(&str, &str)] = &[
     ("*.id", "Id"),
     ("EntityInstance.text", "What it says here"),
     ("MapLighting.night_color", "Night colour"),
+    ("BuildingShape.lit_windows", "Windows lit at night"),
     ("*.hp", "Hit points"),
     ("*.max_hp", "Hit points"),
     ("*.xp", "Experience"),

@@ -1593,6 +1593,11 @@ pub struct BuildingShape {
     /// into theirs and each hides what the other covers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub joins: Vec<Join>,
+    /// Whether its windows light up from inside when it gets dark: the panes glow warm and a
+    /// little light falls on the ground under each, worked out from the windows themselves (on
+    /// maps whose light isn't *Bright*). Off for a house nobody lives in.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub lit_windows: bool,
 }
 
 /// Another building prop a building is joined to ([`BuildingShape::joins`]).
@@ -1607,7 +1612,7 @@ pub struct Join {
 /// The serde defaults: 64 px walls, a gable roof 3/4 steep reaching 6 px past them.
 impl Default for BuildingShape {
     fn default() -> Self {
-        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![] }
+        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true }
     }
 }
 

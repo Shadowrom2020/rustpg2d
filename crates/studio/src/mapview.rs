@@ -1488,6 +1488,7 @@ impl MapView {
                 let current = p.ws.doc.as_ref().is_some_and(|d| d.map.name == name);
                 let Some(saved) = current.then(|| p.ws.map_settings_value()).flatten() else { return };
                 let mut value = self.pending.as_ref().filter(|(s, ..)| *s == Selection::None).map_or_else(|| saved.clone(), |(_, v, _)| v.clone());
+                crate::form::library_of(p.ws.lib.lib.as_ref());
                 let mut pics = p.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *p.thumbs, ws: &*p.ws, rs, lib: None });
                 let pictures = pics.as_mut().map(|x| x as &mut dyn crate::form::Pictures);
                 let mut cx = crate::form::Cx { lists: p.lists, maps: &p.ws.maps, show_all: p.show_all, compact: true, pictures, refs: Some(&p.ws.refs), asks: Vec::new(), said: Default::default() };
@@ -1743,6 +1744,9 @@ impl MapView {
                     _ => None,
                 };
                 crate::sheet::set_inherited(ui.ctx(), inherited);
+                // (Its pickers offer the asset library's too, as a definition's form does: a Set
+                // class action's class, a Learn spell's spell come along when picked.)
+                crate::form::library_of(p.ws.lib.lib.as_ref());
                 let before = value.clone();
                 let changed = crate::form::sections_ui(ui, &mut cx, node, &mut value, sections) || state_changed;
                 if let (true, Selection::Entity(_), Some((rk, id))) = (changed, one, &def) {

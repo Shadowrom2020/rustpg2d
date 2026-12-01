@@ -5828,6 +5828,8 @@ impl Viewer<'_> {
     }
 
     fn map(&mut self, ui: &mut egui::Ui, name: &str) {
+        // (The Inspector's pickers offer the asset library's too, as a definition's form does.)
+        self.ws.lib.ensure_loaded();
         let view = self.maps.entry(name.to_string()).or_default();
         // (A cut-scene's moment, while its timeline was in view this frame or the last.)
         let frame = ui.ctx().cumulative_frame_nr();

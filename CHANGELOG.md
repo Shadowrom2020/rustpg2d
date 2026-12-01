@@ -40,6 +40,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   - **The hero's class:** the player's character's tab says, under its empty *Class* and on its
     *Rules* card, that the player's class comes from the character creator or a *Set class* action:
     a class set in the hero's form does nothing for the player.
+  - **The map's Inspector offers the asset library** in its pickers as a definition's form does (a
+    *Set class* action's class, a *Learn spell*'s spell come along when picked): before, it did so
+    only after some definition's tab had been shown.
   - The quest designer no longer shows a check made before a change beside the quest as it is
     ("It Nothing starts it" beside "Given by Tilda").
 

@@ -345,6 +345,16 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   between windows no longer depend on how fast a test runs.
 - **Documented:** what to do when egui moves to a wgpu whose shader checks the engine's shaders
   don't pass (`Documentation/architecture.md` §1).
+- **Fewer merge conflicts:** the places every feature touched, and where merges stopped, have a
+  shape in which two branches each add a line without meeting: the game's `status` line is
+  written a field a line (`runtime/status.rs`, out of `runtime/mod.rs`; the manual's description
+  of it a field a line too), the editor's pages and workshops are one struct borrowed whole
+  (`Pages`), their script words a table (`crates/studio/src/words.rs`), and the editor's modules
+  and the window's literals are a line each, in order. Besides the call where it is shown, a new
+  page with a script word now takes four lines, each in an alphabetical list of its own (`Pages`,
+  the `mod` lines, `words.rs`, the script's reference), and code in its own file, instead of eight
+  places, two of them one-line literals every addition rewrote. What the game and the editor print
+  is unchanged, byte for byte (`Documentation/architecture.md` §8, *Where branches meet*).
 - **The release's packages run on their platforms in CI:** a release pull request (or a manual
   run) now starts the Windows zip's game and editor on a Windows runner (*Windows package*), the
   signed macOS app's on a Mac runner after `codesign --verify --deep --strict` (*macOS package*),

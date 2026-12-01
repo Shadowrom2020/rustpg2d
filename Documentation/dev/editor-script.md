@@ -2,9 +2,14 @@
 
 Reference for driving the editor's window from a script (`RUSTPG2D_STUDIO_SCRIPT`), for sessions
 and people verifying editor features. CLAUDE.md holds the rules (scratch folders, verification);
-this file holds the words. Every word `run_script` knows (`crates/studio/src/main.rs`, `fn word`)
-has its own entry here: the test `every_script_word_is_in_the_reference` in `main.rs` fails and
-names the word until it has one.
+this file holds the words. Every word `run_script` knows has its own entry here: the test
+`every_script_word_is_in_the_reference` in `main.rs` fails and names the word until it has one.
+The words live in two places: the pages' and workshops' words that answer with a line are a table,
+`crates/studio/src/words.rs` (`WORDS`, a word a line in alphabetical order, looked at first: a new
+page's word goes there, with what it does in the page's own file); the window's own words (input,
+tabs, the map view, the Play tab) and those that print more than an answer are the `match` of
+`fn word` in `crates/studio/src/main.rs`. A word is in one of them, never both (test
+`the_word_table_is_in_order_and_alone`).
 
 ## Running a script
 

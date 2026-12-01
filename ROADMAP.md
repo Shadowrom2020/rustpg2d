@@ -517,6 +517,15 @@ worth it is struck with the reason. No item changes a file format.
     6,900: no rewrite, but the parts that every change touches and that conflict in merges (the
     `Shell` / `Viewer` field lists, `run_script`'s one `match`, `Game::status`) get a shape in
     which two branches can add a line without meeting (a table or a registration per module).
+    *Done (`bugfix/weak-spots-shape`):* the merges replayed (`git merge-tree`) named the spots:
+    `Game::status` is `runtime/status.rs`, a field a line (the manual's `17-testing.md` describes
+    it a field a line too); the pages and workshops are one `Pages` borrowed whole by `Viewer`,
+    `Shell { … }` / `Viewer { … }` a field a line; the pages' script words are the table
+    `crates/studio/src/words.rs`; the editor's `mod` lines sorted. Output unchanged byte for byte
+    (game and editor runs compared); two branches each adding a page, a word and a status field
+    merged without a conflict. Left alone with the reason in `Documentation/architecture.md` §8
+    (*Where branches meet*): `runtime/mod.rs` and `Game`'s fields (what a later split would be),
+    the `Tab` matches, the game's autoplay commands, CHANGELOG / ROADMAP conflicts.
   - **Tests that depend on the machine:** the golden pictures' tolerances, clock-timed UI tests
     (one flaked on CI in 0.36.0), tests that install the whole starter library: listed, timed,
     and the timed ones made independent of the clock. *Done:* listed and timed (912 tests);

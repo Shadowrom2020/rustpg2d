@@ -68,7 +68,10 @@ frames, a cut-scene's timeline, a visual script's canvas ([Art and sound](10-art
   has them (*Create it*, *Take it from the library* for a definition that doesn't exist). A problem
   inside a group that is folded is said under the group.
 - Lists have *+ Add*, *Remove* and a menu to move or copy an entry; a list of events is an
-  [event sheet](07-events.md).
+  [event sheet](07-events.md). An empty list that is folded (*Items none*: a shop's stock, a loot
+  table, a container's contents) has its **+ Add** on its row (since 0.36.2), as a missing group's
+  is (*Shop none + Add*), and an entry just added opens with its fields, so the first thing a new
+  list holds is one click away. A new loot line starts at a chance of 100 %.
 - Two parts have an editor of their own: a **stat block** (a character's SRD numbers: the **SRD
   template** it starts from, picked from the SRD's NPCs with what each fills in on hover, the
   template's numbers then changed freely; the six **abilities** in a row with their modifiers;

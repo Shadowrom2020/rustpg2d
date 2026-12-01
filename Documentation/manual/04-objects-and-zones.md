@@ -85,8 +85,8 @@ entered (a gate that starts *open*). Then its form:
 |---|---|
 | **Placed here** | Its **Name** (like `guard` or `cellar_door`: actions and scripts address objects by this name, so give one to everything an event should talk to), **Facing**, **Active** (hidden ones can be shown later with the *Set active* action, e.g. a reward that appears), a character's **Faction**, a stack's count. A prop whose definition's events read what each placed one says (the library's **sign** and **notice board**: their event shows it with `self_text()`, [Scripting](08-scripting.md)) has **What it says here** first: type the sign's words, and it says them when used, without an event of its own (a placed sign that has its own event leaves it empty, or both show). Other props have it under *Show all fields*. |
 | **Daily life** (characters) | A patrol route (*Add waypoints*: clicks on the map), a daily schedule, an activity ([Characters](06-characters.md)). |
-| **Its own, instead of the definition's** | What this one has differently: a prop's container, lock, loot and light; a character's **Behavior** (it stands still, wanders or chases: the villager who wanders elsewhere stays at the well here; while it has none, the line under it says what its definition does), look, equipment, carried items, portrait, shop, loot, stat block and light. Left empty, the definition's counts. |
-| **Events** | Its own events, *in addition to* its definition's, as an event sheet. Under them, **From its definition (Statue)**: the definition's events, which play for this one too, read only and folded (open one to read its conditions and actions as sentences); *Change them in Statue* opens the definition's tab, and each has its own *Try it*. A definition without events shows nothing there. See [Events](07-events.md). |
+| **Its own, instead of the definition's** | What this one has differently: a prop's container, lock, loot and light; a character's **Behavior** (it stands still, wanders or chases: the villager who wanders elsewhere stays at the well here; while it has none, the line under it says what its definition does), look, equipment, carried items, portrait, shop, loot, stat block and light. Left empty, the definition's counts. **+ Add** starts it as the definition's (since 0.36.2): a chest's own container keeps the definition's slots and the state it opens to (its lid still opens), a merchant's own shop its stock; then change what differs. (A *Behavior* of its own starts standing still: it is there to differ.) |
+| **Events** | Its own events, *in addition to* its definition's, as an event sheet (its pickers offer the asset library's assets too, as a definition's form does: a *Learn spell*'s spell picked *From library* comes into the project). Under them, **From its definition (Statue)**: the definition's events, which play for this one too, read only and folded (open one to read its conditions and actions as sentences); *Change them in Statue* opens the definition's tab, and each has its own *Try it*. A definition without events shows nothing there. See [Events](07-events.md). |
 
 What happens to an object during the game (a prop's state, a door unlocked, a character defeated,
 an object hidden) is kept across map changes and in save games.
@@ -120,7 +120,8 @@ There are three ways to connect maps:
 
 1. Choose **Zones** (Z) and the kind **Transition**.
 2. Drag over the exit on this map. The map's bar says that it waits for its other side.
-3. Open the other map and drag the other end there (where the road arrives).
+3. Open the other map and drag the other end there (where the road arrives): its **Zones** tool is
+   ready, with *Transition* picked (since 0.36.2).
 
 The two are linked: each leads to the other. Entering one moves the player one tile inside the
 other end (away from the map edge, so they don't bounce back). **Link…** in a transition's Inspector

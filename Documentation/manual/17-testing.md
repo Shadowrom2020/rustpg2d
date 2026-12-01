@@ -115,14 +115,15 @@ measured or printed without it.
 
 | Line | What it says |
 |---|---|
-| `load step=NAME ms=N …` | a step of starting the game: `project_read`, `window_icon`, `plugins`, `sheets`, `materials`, `models` (every 3D model), `buildings`, `item_models`, `assets` (the five before together), `fonts`, `sounds`, `scripts`, `map_read`, `setup`, `enter_map`, and `game_made` (all of making the game, `at_ms=` since the program started); the web game adds `web_pack` and `web_sounds` |
-| `load model id=ID ms=N` | the ten 3D models that took longest to load |
+| `load step=NAME ms=N …` | a step of starting the game: `project_read`, `window_icon`, `plugins`, `map_read` (the first map is read first: what it shows is loaded first), `sheets`, `materials`, `models` (the 3D models and item models the first map shows, side by side: `first=` how many it needs, `later=` how many more are loaded beside the frame while the game plays), `buildings`, `assets` (the steps before together), `sounds` (decoded beside the pictures and models: `waited_ms=` how much longer than them they took), `fonts`, `scripts`, `setup`, `enter_map`, and `game_made` (all of making the game, `at_ms=` since the program started); the web game adds `web_pack` and `web_sounds`. The editor loads every model when it opens a project (side by side) and says `models` and `item_models` for all of them |
+| `load model id=ID ms=N` | the ten 3D models that took longest to load (of those loaded before the game started) |
+| `models needed=N loaded_now=N ms=N waiting=N` | a map is entered: how many models it shows, how many of them weren't loaded yet and were loaded now (side by side), how long that took, how many are still waiting to be loaded beside the frame |
 | `load window_ready ms=N`, `load loop_start ms=N` | since the program started: the window is there, the game starts running |
 | `load first_frame ms=N took_ms=N renders=N` | the first frame: when it was done, how long it took, how many poses of 3D models it drew |
 | `load frame=K work_ms=N present_ms=N` | the first five frames: the game's own work and the wait for the screen |
 | `load poses_settled ms=N frames=N renders=N` | when the first second began in which at most three new poses had to be drawn: everything in view is drawn (`never` when that doesn't happen within 20 seconds) |
 | `mem at=WHEN rss_mb=N peak_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made and once the poses settled |
-| `atlas pages=N of=N solo=N page_px=N poses=N evictions=N` | the pictures of drawn poses: pages of 1024 x 1024 in use, how many are allowed, big poses with a page of their own |
+| `atlas pages=N of=N solo=N page_px=N poses=N evictions=N` | the pictures of drawn poses: pages of 1024 x 1024 in use, how many are allowed, big poses with a page of their own; each pose keeps only the part of its frame it draws on, `evictions=` how often a full page was cleared for new poses |
 | `map step=read …`, `map step=enter ms=N map=NAME entities=N`, `map step=change ms=N map=NAME` | a map change: taking the map (read while the screen faded out: what was left to wait for), entering it, both together; `map step=enter_PART` its parts (`solid`: the walking grids, `entities`, `decor`, `decor_index`, `hours`, `placed`, `arrive`, `music`) |
 | `map first_second map=NAME frames=N worst_ms=N renders=N` | the first second on a map: its frames, the slowest of them, the poses drawn |
 | `save step=STEP ms=N slot=NAME` (`serialise`, `handed`, `screen_read`, `thumbnail_handed`) | saving (an autosave too), in the frame: the save game made and handed to the writer, then its picture read from the screen and handed over |

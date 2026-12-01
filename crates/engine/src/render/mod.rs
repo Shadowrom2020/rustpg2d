@@ -9,6 +9,7 @@ pub mod character;
 pub mod fish;
 pub mod ground;
 pub mod lighting;
+pub mod loading;
 pub mod model;
 pub mod recolor;
 pub mod shared;
@@ -73,22 +74,40 @@ impl SheetTex {
     }
 }
 
+// (The same file as one loaded in this process, unchanged: its picture is taken.)
+static PICTURES: shared::Cache<shared::Stamp, SheetPicture> = shared::Cache::new();
+
+/// A sheet's picture loaded in this process from the same file, unchanged ([`shared`]).
+fn shared_picture(project: &Project, def: &crate::defs::SheetDef) -> Option<std::sync::Arc<SheetPicture>> {
+    let path = project.path(&def.image);
+    shared::stamp(&path).and_then(|st| PICTURES.get(&path.to_string_lossy(), &st))
+}
+
 /// A sheet's image read and cut into frames as its definition says.
 fn sheet_tex(project: &Project, def: &crate::defs::SheetDef, errors: &mut Vec<String>) -> SheetTex {
-    // (The same file as one loaded in this process, unchanged: its picture is taken.)
-    static PICTURES: shared::Cache<shared::Stamp, SheetPicture> = shared::Cache::new();
-    let path = project.path(&def.image);
-    let stamp = shared::stamp(&path);
-    let id = path.to_string_lossy();
-    let picture = match stamp.and_then(|st| PICTURES.get(&id, &st)) {
-        Some(p) => p,
-        None => {
-            let before = errors.len();
-            let image = load_image(project, &def.image, errors);
+    let decoded = match shared_picture(project, def) {
+        Some(p) => Ok(p),
+        None => Err(decode_image(project, &def.image)),
+    };
+    sheet_from(project, def, decoded, errors)
+}
+
+/// A sheet from its picture taken from another owner, or its image decoded (on any thread) and
+/// made into a texture here (the main thread).
+fn sheet_from(project: &Project, def: &crate::defs::SheetDef, decoded: Result<std::sync::Arc<SheetPicture>, Result<Image, String>>, errors: &mut Vec<String>) -> SheetTex {
+    let picture = match decoded {
+        Ok(p) => p,
+        Err(image) => {
+            let path = project.path(&def.image);
+            let ok = image.is_ok();
+            let image = image.unwrap_or_else(|e| {
+                errors.push(e);
+                placeholder(64, 64)
+            });
             let p = std::sync::Arc::new(SheetPicture { texture: texture(&image), image });
             // (A file that didn't load is read again: its error is said each time.)
-            if let (Some(st), true) = (stamp, errors.len() == before) {
-                PICTURES.put(&id, st, &p);
+            if let (Some(st), true) = (shared::stamp(&path), ok) {
+                PICTURES.put(&path.to_string_lossy(), st, &p);
             }
             p
         }
@@ -136,17 +155,19 @@ fn placeholder(w: u16, h: u16) -> Image {
 }
 
 fn load_image(project: &Project, rel: &str, errors: &mut Vec<String>) -> Image {
+    decode_image(project, rel).unwrap_or_else(|e| {
+        errors.push(e);
+        placeholder(64, 64)
+    })
+}
+
+/// A project picture read and decoded (any thread); the error names the file.
+fn decode_image(project: &Project, rel: &str) -> Result<Image, String> {
     let path = project.path(rel);
-    match crate::sys::read(&path)
+    crate::sys::read(&path)
         .map_err(|e| e.to_string())
         .and_then(|b| Image::from_file_with_format(&b, None).map_err(|e| e.to_string()))
-    {
-        Ok(img) => img,
-        Err(e) => {
-            errors.push(format!("{}: {e}", path.display()));
-            placeholder(64, 64)
-        }
-    }
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn texture(img: &Image) -> Texture2D {
@@ -195,26 +216,52 @@ impl Assets {
         Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default() }
     }
 
-    /// Loads all sprite sheet and material images. Needs a macroquad window.
+    /// Loads all sprite sheets, material images and 3D models (the editor: every model, side by
+    /// side on the cores). Needs a graphics context on this thread (textures are made here).
     pub fn load(project: &Project) -> Assets {
+        Assets::load_with(project, || model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel))))
+    }
+
+    /// [`Assets::load`] for the game: 3D models on demand ([`model::Models::lazy`]), what `first`
+    /// names (the first map's needs) before the game starts, the rest beside the frame.
+    pub fn load_for_game(project: &Project, first: &[model::Need]) -> Assets {
+        let root = project.root.clone();
+        let read: model::Reader = std::sync::Arc::new(move |rel: &str| crate::sys::read(&root.join(rel)));
+        let root = project.root.clone();
+        let stamp: model::Stamper = std::sync::Arc::new(move |rel: &str| shared::stamp(&root.join(rel)));
+        Assets::load_with(project, || model::Models::lazy(&project.db, read, stamp, first))
+    }
+
+    fn load_with(project: &Project, models: impl FnOnce() -> model::Models) -> Assets {
         let ts = crate::project::TILE_SIZE as f32;
         let mut errors = Vec::new();
         let mut sheets = HashMap::new();
         let mut watch = crate::perf::Watch::start();
-        for def in &project.db.sheets {
-            sheets.insert(def.id.clone(), sheet_tex(project, def, &mut errors));
+        // The pictures decoded side by side (those another owner in this process has taken), the
+        // textures made here.
+        let threads = loading::threads_now();
+        let decoded = loading::run_side_by_side(&project.db.sheets, threads, &|def| match shared_picture(project, def) {
+            Some(p) => Ok(p),
+            None => Err(decode_image(project, &def.image)),
+        });
+        for (def, d) in project.db.sheets.iter().zip(decoded) {
+            sheets.insert(def.id.clone(), sheet_from(project, def, d, &mut errors));
         }
         watch.step("load", "sheets", &format!("n={}", project.db.sheets.len()));
         let mut materials = HashMap::new();
         let mut material_colors = HashMap::new();
         let mut material_frames = HashMap::new();
-        for def in &project.db.materials {
-            if def.texture.is_empty() {
-                continue;
-            }
+        let textured: Vec<&crate::ground::MaterialDef> = project.db.materials.iter().filter(|d| !d.texture.is_empty()).collect();
+        let decoded = loading::run_side_by_side(&textured, threads, &|def| {
+            let mut errors = Vec::new();
             let image = load_image(project, &def.texture, &mut errors);
             let (fw, fh) = def.frame_size(image.width as u32, image.height as u32);
-            material_colors.insert(def.id.clone(), average_color(&image, Rect::new(0.0, 0.0, fw.max(1) as f32, fh.max(1) as f32)));
+            let color = average_color(&image, Rect::new(0.0, 0.0, fw.max(1) as f32, fh.max(1) as f32));
+            (image, color, errors)
+        });
+        for (def, (image, color, errs)) in textured.into_iter().zip(decoded) {
+            errors.extend(errs);
+            material_colors.insert(def.id.clone(), color);
             material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
             materials.insert(def.id.clone(), image);
         }
@@ -223,7 +270,7 @@ impl Assets {
             eprintln!("[assets] {e}");
         }
         let generation = next_generation();
-        let models = model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel)));
+        let models = models();
         models.set_atlas_mb(project.config.model_atlas_mb);
         errors.extend(models.errors.iter().cloned());
         Assets { tile_size: ts, sheets, materials, material_colors, material_frames, generation, errors, models }

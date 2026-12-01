@@ -513,31 +513,85 @@ impl Cache {
     }
 }
 
-/// A held item's 3D model: its mesh as it stands in the file, its texture and its length.
-struct ItemMesh {
+/// A held item's 3D model as read from its file: its mesh as it stands there, its texture's
+/// picture and its length (shared by the owners of the same file in this process).
+struct ItemCore {
     points: Vec<(Vec3, Vec3)>,
     uvs: Vec<Vec2>,
     indices: Vec<u16>,
     image: Option<Image>,
-    texture: RefCell<Option<Texture2D>>,
     /// The longest side of its bounds (model units).
     len: f32,
     /// The spread of its points (for its automatic front).
     cov: Mat3,
 }
 
+/// A held item's 3D model ([`ItemCore`]) and its texture, made on the main thread when first drawn.
+struct ItemMesh {
+    core: std::sync::Arc<ItemCore>,
+    texture: RefCell<Option<Texture2D>>,
+}
+
+impl std::ops::Deref for ItemMesh {
+    type Target = ItemCore;
+    fn deref(&self) -> &ItemCore {
+        &self.core
+    }
+}
+
+/// A model's (or an item model's) place among the project's: filled when it is first asked for,
+/// or when loading beside the frame hands it over; `None` when its files didn't load (said once).
+type Slot<T> = std::cell::OnceCell<Option<T>>;
+
+/// A slot filled already.
+fn ready<T>(v: T) -> Slot<T> {
+    let s = Slot::new();
+    let _ = s.set(Some(v));
+    s
+}
+
+/// Something of the project's 3D models to load: a model by its id, an item's model by its file.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Need {
+    Model(String),
+    Item(String),
+}
+
+/// What loading a [`Need`] made (CPU data only: textures are made from it on the main thread),
+/// and how long it took (ms).
+enum Made {
+    Model(std::sync::Arc<Core>),
+    Item(std::sync::Arc<ItemCore>),
+}
+
+/// Reads a project file (a path relative to the project) on any thread.
+pub type Reader = std::sync::Arc<dyn Fn(&str) -> std::io::Result<Vec<u8>> + Send + Sync>;
+/// A project file's [`super::shared::Stamp`] (None: never shared).
+pub type Stamper = std::sync::Arc<dyn Fn(&str) -> Option<super::shared::Stamp> + Send + Sync>;
+
 /// The project's models and their rendered poses.
+///
+/// Loaded all at once ([`Models::load`], the editor: in parallel), or on demand ([`Models::lazy`],
+/// the game): what the map needs before its first frame ([`Models::need`], side by side), the rest
+/// beside the frame (threads natively, a few milliseconds a frame on the web), and anything asked
+/// for before it arrived when it is asked for. Either way every question about a model gets the
+/// same answer: one not loaded yet is loaded then.
 #[derive(Default)]
 pub struct Models {
-    loaded: HashMap<String, Loaded>,
+    loaded: HashMap<String, Slot<Loaded>>,
     /// Held items' models by file.
-    items: HashMap<String, ItemMesh>,
+    items: HashMap<String, Slot<ItemMesh>>,
+    /// Loading on demand and beside the frame ([`Models::lazy`]); None: everything was loaded at once.
+    loader: Option<super::loading::Loader<Need, (Made, f64)>>,
     /// Items lying on the ground as still models ([`lying_id`]), made when first drawn.
     lying: RefCell<HashMap<String, Loaded>>,
     cache: RefCell<Cache>,
+    /// What didn't load (models loaded at once: all of them; on demand: those loaded at the start).
     pub errors: Vec<String>,
     /// Models that loaded but won't draw whole (more vertices than one draw takes).
     pub warnings: Vec<String>,
+    /// Errors and warnings of models loaded later on demand (said when they were loaded).
+    later: RefCell<Vec<String>>,
 }
 
 /// The vertex half of the model shaders (WGSL): the normal travels to the fragment shader.
@@ -577,84 +631,257 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
 impl Models {
     /// Loads the models of `db` (files through `read`, relative to the project).
-    pub fn load(db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> Models {
+    pub fn load(db: &Database, read: &(dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sync)) -> Models {
         Models::load_shared(db, read, &|_| None)
     }
 
     /// [`Models::load`], taking a model already loaded in this process when its definition and
     /// files are the same (`stamp`: a file's [`super::shared::stamp`]; None for one never shares).
-    pub fn load_shared(db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> Models {
+    /// Every model and item model is read, side by side on the cores ([`super::loading`]).
+    pub fn load_shared(db: &Database, read: &(dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sync), stamp: &(dyn Fn(&str) -> Option<super::shared::Stamp> + Sync)) -> Models {
         let mut m = Models::default();
         let mut watch = crate::perf::Watch::start();
-        // Characters without a model are drawn as the mannequin: the project's, else the engine's.
-        if db.model(MANNEQUIN).is_none() {
-            let def = ModelDef { clips: crate::model::guess_clips(&crate::model::clip_names(MANNEQUIN_CLIPS).unwrap_or_default()), clip_files: vec![BUILTIN_CLIPS.into()], ..ModelDef::new(MANNEQUIN, BUILTIN) };
-            let builtin = |p: &str| -> std::io::Result<Vec<u8>> {
-                Ok(match p {
-                    BUILTIN => MANNEQUIN_GLB.to_vec(),
-                    _ => MANNEQUIN_CLIPS.to_vec(),
-                })
-            };
-            match load_one(&def, db, &builtin, &|_| Some((0, 0, 0, 0))) {
-                Ok(l) => {
-                    m.loaded.insert(MANNEQUIN.into(), l);
-                }
-                Err(e) => eprintln!("[models] the built-in mannequin: {e:#}"),
+        m.add_mannequin(db);
+        let needs: Vec<Need> = db.models.iter().map(|d| Need::Model(d.id.clone())).collect();
+        let made = super::loading::run_side_by_side(&needs, super::loading::threads_now(), &|n| make(n, &db.models, read, stamp));
+        let mut times = Vec::new();
+        for (n, r) in needs.iter().zip(made) {
+            if let Ok((_, ms)) = &r {
+                times.push((*ms, n.clone()));
             }
-        }
-        // (`RUSTPG2D_PERF`: each model's time, the slowest said.)
-        let mut times: Vec<(f64, &str)> = Vec::new();
-        for def in &db.models {
-            let t0 = crate::perf::on().then(crate::sys::now_secs);
-            let one = load_one(def, db, read, stamp);
-            if let Some(t0) = t0 {
-                times.push(((crate::sys::now_secs() - t0) * 1000.0, def.id.as_str()));
-            }
-            match one {
-                Ok(l) => {
-                    if let Some(w) = oversize(&def.id, &l.model) {
-                        eprintln!("[models] {w}");
-                        m.warnings.push(w);
-                    }
-                    m.loaded.insert(def.id.clone(), l);
-                }
-                Err(e) => {
-                    eprintln!("[models] {}: {e:#}", def.id);
-                    m.errors.push(format!("model {}: {e:#}", def.id));
-                }
-            }
+            m.install_at_once(db, n, r);
         }
         if crate::perf::on() {
-            watch.step("load", "models", &format!("n={} loaded={}", db.models.len(), m.loaded.len()));
-            times.sort_by(|a, b| b.0.total_cmp(&a.0));
-            for (ms, id) in times.iter().take(10) {
-                crate::perf::say(&format!("load model id={id} ms={ms:.1}"));
-            }
+            watch.step("load", "models", &format!("n={} loaded={}", db.models.len(), m.loaded_count()));
+            say_slowest(&mut times);
         }
         m.add_buildings(db, &crate::building::picture_reader(db, read));
         watch.step("load", "buildings", &format!("n={}", m.loaded.keys().filter(|id| crate::building::prop_of(id).is_some()).count()));
-        for it in &db.items {
-            let Some(im) = it.model.as_ref().filter(|im| !m.items.contains_key(&im.file)) else { continue };
-            match read(&im.file).map_err(anyhow::Error::from).and_then(|b| Model::load(&b)) {
-                Ok(model) => {
-                    let mut points = Vec::new();
-                    model.skin(&model.pose(None, 0.0), &mut points);
-                    let (lo, hi) = points.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
-                    let len = (hi - lo).max_element().max(1e-4);
-                    let uvs = model.vertices.iter().map(|v| v.uv).collect();
-                    let cov = crate::model::spread(&points.iter().map(|p| p.0).collect::<Vec<_>>()).1;
-                    m.items.insert(im.file.clone(), ItemMesh { points, uvs, indices: model.indices.clone(), image: model.texture.clone(), texture: RefCell::new(None), len, cov });
-                }
-                Err(e) => {
-                    eprintln!("[models] item {}: {e:#}", it.id);
-                    m.errors.push(format!("item model {} ({}): {e:#}", it.id, im.file));
-                }
-            }
+        let files = item_files(db);
+        let made = super::loading::run_side_by_side(&files, super::loading::threads_now(), &|n| make(n, &db.models, read, stamp));
+        for (n, r) in files.iter().zip(made) {
+            m.install_at_once(db, n, r);
         }
-        watch.step("load", "item_models", &format!("n={} items={}", m.items.len(), db.items.len()));
+        watch.step("load", "item_models", &format!("n={} items={}", m.items.values().filter(|s| s.get().is_some_and(Option::is_some)).count(), db.items.len()));
         m
     }
 
+    /// The models of `db` loaded on demand (the game): the mannequin and the buildings at once,
+    /// then what `first` names (the first map's needs) side by side, the rest beside the frame;
+    /// whatever is asked for before it arrived is loaded when it is asked for. Files are read
+    /// through `read` (any thread).
+    pub fn lazy(db: &Database, read: Reader, stamp: Stamper, first: &[Need]) -> Models {
+        let mut m = Models::default();
+        let mut watch = crate::perf::Watch::start();
+        m.add_mannequin(db);
+        for d in &db.models {
+            m.loaded.entry(d.id.clone()).or_default();
+        }
+        let files = item_files(db);
+        for n in &files {
+            if let Need::Item(f) = n {
+                m.items.entry(f.clone()).or_default();
+            }
+        }
+        let defs = std::sync::Arc::new(db.models.clone());
+        let (r, s) = (read.clone(), stamp.clone());
+        let work: super::loading::Work<Need, (Made, f64)> = std::sync::Arc::new(move |n: &Need| make(n, &defs, &*r, &*s));
+        let loader = super::loading::Loader::new(work);
+        // (The rest in the definitions' order, after what is needed first.)
+        loader.queue(db.models.iter().map(|d| Need::Model(d.id.clone())).filter(|n| !first.contains(n)).chain(files.into_iter().filter(|n| !first.contains(n))));
+        m.loader = Some(loader);
+        let mut times = m.need_timed(first);
+        if crate::perf::on() {
+            watch.step("load", "models", &format!("n={} loaded={} first={} later={}", db.models.len(), m.loaded_count(), first.len(), m.loading()));
+            say_slowest(&mut times);
+        }
+        m.add_buildings(db, &crate::building::picture_reader(db, &*read));
+        watch.step("load", "buildings", &format!("n={}", m.loaded.keys().filter(|id| crate::building::prop_of(id).is_some()).count()));
+        m
+    }
+
+    /// Loads what `needs` names that isn't loaded yet, side by side (a map's needs before its
+    /// first frame), then goes on loading the rest beside the frame. Nothing for models loaded at
+    /// once.
+    pub fn need(&self, needs: &[Need]) {
+        let _ = self.need_timed(needs);
+    }
+
+    fn need_timed(&self, needs: &[Need]) -> Vec<(f64, Need)> {
+        let Some(loader) = &self.loader else { return Vec::new() };
+        let missing: Vec<Need> = needs.iter().filter(|n| self.slot_empty(n)).cloned().collect();
+        let t0 = crate::perf::on().then(crate::sys::now_secs);
+        let mut times = Vec::new();
+        for (n, r) in loader.take_many(&missing, super::loading::threads_now()) {
+            if let Ok((_, ms)) = &r {
+                times.push((*ms, n.clone()));
+            }
+            self.install(&n, r);
+        }
+        if let Some(t0) = t0 {
+            crate::perf::say(&format!("models needed={} loaded_now={} ms={:.1} waiting={}", needs.len(), missing.len(), (crate::sys::now_secs() - t0) * 1000.0, loader.pending()));
+        }
+        loader.background(super::loading::THREADS_BESIDE);
+        times
+    }
+
+    /// Whether `n` is one of the project's and not loaded (nor failed) yet.
+    fn slot_empty(&self, n: &Need) -> bool {
+        match n {
+            Need::Model(id) => self.loaded.get(id).is_some_and(|s| s.get().is_none()),
+            Need::Item(f) => self.items.get(f).is_some_and(|s| s.get().is_none()),
+        }
+    }
+
+    /// Models (and item models) still waiting to be loaded beside the frame.
+    pub fn loading(&self) -> usize {
+        self.loader.as_ref().map_or(0, |l| l.pending())
+    }
+
+    /// Models loaded so far (failed ones not counted).
+    fn loaded_count(&self) -> usize {
+        self.loaded.values().filter(|s| s.get().is_some_and(Option::is_some)).count()
+    }
+
+    /// Errors and warnings of the models loaded on demand after the start (said when they were
+    /// loaded).
+    pub fn later_errors(&self) -> Vec<String> {
+        self.later.borrow().clone()
+    }
+
+    /// The built-in mannequin (characters without a model are drawn as it), unless the project
+    /// has its own.
+    fn add_mannequin(&mut self, db: &Database) {
+        if db.model(MANNEQUIN).is_some() {
+            return;
+        }
+        let def = ModelDef { clips: crate::model::guess_clips(&crate::model::clip_names(MANNEQUIN_CLIPS).unwrap_or_default()), clip_files: vec![BUILTIN_CLIPS.into()], ..ModelDef::new(MANNEQUIN, BUILTIN) };
+        let builtin = |p: &str| -> std::io::Result<Vec<u8>> {
+            Ok(match p {
+                BUILTIN => MANNEQUIN_GLB.to_vec(),
+                _ => MANNEQUIN_CLIPS.to_vec(),
+            })
+        };
+        match load_one(&def, &db.models, &builtin, &|_| Some((0, 0, 0, 0))) {
+            Ok(core) => {
+                self.loaded.insert(MANNEQUIN.into(), ready(Loaded::of(core)));
+            }
+            Err(e) => eprintln!("[models] the built-in mannequin: {e:#}"),
+        }
+    }
+
+    /// Puts what loading `n` made into its place, loaded all at once: errors and warnings into
+    /// [`Self::errors`] / [`Self::warnings`] (said as they always were).
+    fn install_at_once(&mut self, db: &Database, n: &Need, r: Result<(Made, f64), String>) {
+        match (n, r) {
+            (Need::Model(id), Ok((Made::Model(core), _))) => {
+                if let Some(w) = oversize(id, &core.model) {
+                    eprintln!("[models] {w}");
+                    self.warnings.push(w);
+                }
+                self.loaded.insert(id.clone(), ready(Loaded::of(core)));
+            }
+            (Need::Item(file), Ok((Made::Item(core), _))) => {
+                self.items.insert(file.clone(), ready(ItemMesh { core, texture: RefCell::new(None) }));
+            }
+            (Need::Model(id), r) => {
+                let e = r.err().unwrap_or_default();
+                eprintln!("[models] {id}: {e}");
+                self.errors.push(format!("model {id}: {e}"));
+                let slot = Slot::new();
+                let _ = slot.set(None);
+                self.loaded.insert(id.clone(), slot);
+            }
+            (Need::Item(file), r) => {
+                let e = r.err().unwrap_or_default();
+                for it in db.items.iter().filter(|it| it.model.as_ref().is_some_and(|m| &m.file == file)) {
+                    eprintln!("[models] item {}: {e}", it.id);
+                    self.errors.push(format!("item model {} ({file}): {e}", it.id));
+                }
+                let slot = Slot::new();
+                let _ = slot.set(None);
+                self.items.insert(file.clone(), slot);
+            }
+        }
+    }
+
+    /// Puts what loading `n` made into its place (if it is still empty): a failure is said here,
+    /// once.
+    fn install(&self, n: &Need, r: Result<(Made, f64), String>) {
+        match n {
+            Need::Model(id) => {
+                if let Some(slot) = self.loaded.get(id).filter(|s| s.get().is_none()) {
+                    let _ = slot.set(self.made_model(id, r));
+                }
+            }
+            Need::Item(file) => {
+                if let Some(slot) = self.items.get(file).filter(|s| s.get().is_none()) {
+                    let _ = slot.set(self.made_item(file, r));
+                }
+            }
+        }
+    }
+
+    fn made_model(&self, id: &str, r: Result<(Made, f64), String>) -> Option<Loaded> {
+        match r {
+            Ok((Made::Model(core), _)) => {
+                if let Some(w) = oversize(id, &core.model) {
+                    eprintln!("[models] {w}");
+                    self.later.borrow_mut().push(w);
+                }
+                Some(Loaded::of(core))
+            }
+            r => {
+                let e = r.err().unwrap_or_else(|| "not a model".into());
+                eprintln!("[models] {id}: {e}");
+                self.later.borrow_mut().push(format!("model {id}: {e}"));
+                None
+            }
+        }
+    }
+
+    fn made_item(&self, file: &str, r: Result<(Made, f64), String>) -> Option<ItemMesh> {
+        match r {
+            Ok((Made::Item(core), _)) => Some(ItemMesh { core, texture: RefCell::new(None) }),
+            r => {
+                let e = r.err().unwrap_or_else(|| "not an item model".into());
+                eprintln!("[models] item model {file}: {e}");
+                self.later.borrow_mut().push(format!("item model {file}: {e}"));
+                None
+            }
+        }
+    }
+
+    /// Loaded model `id` (loaded now when it is the project's and hasn't arrived yet).
+    fn get(&self, id: &str) -> Option<&Loaded> {
+        let slot = self.loaded.get(id)?;
+        slot.get_or_init(|| {
+            let loader = self.loader.as_ref()?;
+            self.made_model(id, loader.take(&Need::Model(id.to_string())))
+        })
+        .as_ref()
+    }
+
+    /// Item model `file` (loaded now when it hasn't arrived yet).
+    fn item(&self, file: &str) -> Option<&ItemMesh> {
+        let slot = self.items.get(file)?;
+        slot.get_or_init(|| {
+            let loader = self.loader.as_ref()?;
+            self.made_item(file, loader.take(&Need::Item(file.to_string())))
+        })
+        .as_ref()
+    }
+
+    /// Takes what loading beside the frame finished (the web game: works the queue off for a few
+    /// milliseconds first).
+    fn take_arrived(&self) {
+        let Some(loader) = &self.loader else { return };
+        #[cfg(target_arch = "wasm32")]
+        loader.work_for(WEB_LOADING_SECS);
+        for (n, r) in loader.drain() {
+            self.install(&n, r);
+        }
+    }
     /// Builds the models of the building props of `db` ([`crate::building`]), their pictures read
     /// through `read`.
     fn add_buildings(&mut self, db: &Database, picture: &dyn Fn(&crate::defs::SpriteRef) -> Option<crate::building::Picture>) {
@@ -668,7 +895,7 @@ impl Models {
                 eprintln!("[models] {w}");
                 self.warnings.push(w);
             }
-            self.loaded.insert(id, loaded(&def, db, built.model, None));
+            self.loaded.insert(id, ready(loaded(&def, db, built.model, None)));
         }
     }
 
@@ -693,7 +920,7 @@ impl Models {
             if let (Some(shape), true) = (&q.building, q.model.is_empty()) {
                 let built = crate::building::build_joined(shape, q.hitbox, picture, &others);
                 let def = building_def(&id, &q.name, built.height);
-                self.loaded.insert(id, loaded(&def, &Database::default(), built.model, None));
+                self.loaded.insert(id, ready(loaded(&def, &Database::default(), built.model, None)));
             }
         }
     }
@@ -701,7 +928,7 @@ impl Models {
     /// Whether model `id` is the very same loaded model here and in `other`: read once and shared
     /// ([`super::shared`]).
     pub fn shares(&self, other: &Models, id: &str) -> bool {
-        matches!((self.loaded.get(id), other.loaded.get(id)), (Some(a), Some(b)) if std::sync::Arc::ptr_eq(&a.core, &b.core))
+        matches!((self.get(id), other.get(id)), (Some(a), Some(b)) if std::sync::Arc::ptr_eq(&a.core, &b.core))
     }
 
     /// Sets the pose atlas's size in MB (`ProjectConfig::model_atlas_mb`); when it has more pages
@@ -734,7 +961,7 @@ impl Models {
         if self.lying.borrow().contains_key(id) {
             return;
         }
-        let Some((spec, mesh)) = db.item(item).and_then(|d| d.model.as_ref()).and_then(|m| self.items.get(&m.file).map(|mesh| (m, mesh))) else { return };
+        let Some((spec, mesh)) = db.item(item).and_then(|d| d.model.as_ref()).and_then(|m| self.item(&m.file).map(|mesh| (m, mesh))) else { return };
         let pts: Vec<Vec3> = mesh.points.iter().map(|p| p.0).collect();
         // Along the screen, a little down to the right; standing, its front to the viewer
         // (directions before the view's turn, which `render` adds).
@@ -759,7 +986,7 @@ impl Models {
     /// Whether item `item` is drawn from its 3D model while it lies on the ground (it has one,
     /// and it loaded).
     pub fn lies_in_3d(&self, db: &Database, item: &str) -> bool {
-        db.item(item).and_then(|d| d.model.as_ref()).is_some_and(|m| self.items.contains_key(&m.file))
+        db.item(item).and_then(|d| d.model.as_ref()).is_some_and(|m| self.item(&m.file).is_some())
     }
 
     /// Where item `item` lying on the ground turned to `facing` covers it (world pixels from the
@@ -775,7 +1002,7 @@ impl Models {
     /// [`icon_rotation`] says (a weapon's handle pointing up-right like the drawn icons, a coin's
     /// face, a potion standing), cel shaded and outlined. Needs a window (GPU).
     pub fn render_item_icon(&self, spec: &crate::defs::ItemModel, size: u32) -> Option<Image> {
-        let mesh = self.items.get(&spec.file)?;
+        let mesh = self.item(&spec.file)?;
         let rot = icon_rotation(spec, mesh);
         let pts: Vec<(Vec3, Vec3)> = mesh.points.iter().map(|(p, n)| (rot * (*p - Vec3::from(spec.grip)), rot * *n)).collect();
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
@@ -828,21 +1055,21 @@ impl Models {
 
     /// Whether an item model file is loaded.
     pub fn has_item_model(&self, file: &str) -> bool {
-        self.items.contains_key(file)
+        self.item(file).is_some()
     }
 
     /// An item model's triangles (indices into its points).
     pub fn item_indices(&self, file: &str) -> Vec<u16> {
-        self.items.get(file).map(|m| m.indices.clone()).unwrap_or_default()
+        self.item(file).map(|m| m.indices.clone()).unwrap_or_default()
     }
 
     /// An item model's points (as in the file) and longest side, for the editor's estimates.
     pub fn item_points(&self, file: &str) -> Option<(Vec<Vec3>, f32)> {
-        self.items.get(file).map(|m| (m.points.iter().map(|p| p.0).collect(), m.len))
+        self.item(file).map(|m| (m.points.iter().map(|p| p.0).collect(), m.len))
     }
 
     pub fn has(&self, id: &str) -> bool {
-        self.loaded.contains_key(id)
+        self.get(id).is_some()
     }
 
     /// What a look is drawn as: its model, else the mannequin.
@@ -854,7 +1081,7 @@ impl Models {
     /// The facing a still picture of a look shows best (thumbnails, cards): the side of a model
     /// that is long from nose to tail (a wolf, a horse, a shark), else the front.
     pub fn portrait_facing(&self, a: &Appearance) -> Facing {
-        if self.loaded.get(&a.model).is_some_and(|l| l.long) {
+        if self.get(&a.model).is_some_and(|l| l.long) {
             Facing::Left
         } else {
             Facing::Down
@@ -866,7 +1093,7 @@ impl Models {
     /// origin (x east, y south); None for figures and models in the air (a torch on a wall).
     pub fn ground_rect(&self, id: &str, facing: Facing) -> Option<Rect> {
         let lying = self.lying.borrow();
-        let l = self.loaded.get(id).or_else(|| lying.get(id))?;
+        let l = self.get(id).or_else(|| lying.get(id))?;
         let g = l.ground?;
         let k = l.def.height / l.height.max(1e-3);
         let yaw = facing_yaw(facing);
@@ -880,19 +1107,19 @@ impl Models {
     /// wares on a counter's top), so it casts no ground shadow. False for figures and for models
     /// not loaded.
     pub fn in_the_air(&self, id: &str) -> bool {
-        self.loaded.get(id).is_some_and(|l| l.ground.is_none() && l.model.clips.is_empty() && l.model.joints.len() <= 1)
+        self.get(id).is_some_and(|l| l.ground.is_none() && l.model.clips.is_empty() && l.model.joints.len() <= 1)
     }
 
     /// How high the lowest point of still model `id` is above the ground it stands on (world
     /// pixels): a window's sill on a wall's face, wares on a counter's top. None for figures and
     /// for models not loaded.
     pub fn lowest(&self, id: &str) -> Option<f32> {
-        let l = self.loaded.get(id).filter(|l| l.model.clips.is_empty() && l.model.joints.len() <= 1)?;
+        let l = self.get(id).filter(|l| l.model.clips.is_empty() && l.model.joints.len() <= 1)?;
         Some(l.lowest * l.def.height / l.height.max(1e-3))
     }
 
     pub fn frame_size(&self, id: &str) -> Option<(f32, f32)> {
-        self.loaded.get(id).map(|l| (l.frame.0 as f32 / PX, l.frame.1 as f32 / PX))
+        self.get(id).map(|l| (l.frame.0 as f32 / PX, l.frame.1 as f32 / PX))
     }
 
     /// Cache numbers for `status`: poses, pages (of the most allowed), renders this frame,
@@ -917,6 +1144,7 @@ impl Models {
 
     /// Call once per frame (resets the per-frame render budget).
     pub fn begin_frame(&self) {
+        self.take_arrived();
         let mut c = self.cache.borrow_mut();
         c.frame += 1;
         c.renders = 0;
@@ -953,7 +1181,7 @@ impl Models {
     #[allow(clippy::too_many_arguments)]
     pub fn sheet(&self, db: &Database, look: &Appearance, gear: &Gear, anims: &[String], facings: &[Facing], moments: usize, ground: Color) -> Option<(Image, (u32, u32))> {
         let look = self.look_of(look);
-        let (fw, fh) = self.loaded.get(&look.model)?.frame;
+        let (fw, fh) = self.get(&look.model)?.frame;
         // Room for swings and for what the figure holds.
         // (Room below the feet too: a building's front corner reaches past them.)
         let (cw, ch) = (fw * 2, fh * 2);
@@ -992,7 +1220,7 @@ impl Models {
     /// colour features, its bones and animations, and for a piece the bones the figures it fits
     /// lack. Lines starting with `!` are problems. None = the model isn't loaded.
     pub fn check(&self, db: &Database, id: &str) -> Option<Vec<String>> {
-        let l = self.loaded.get(id)?;
+        let l = self.get(id)?;
         let m = &l.model;
         let mut out = Vec::new();
         let (v, t) = (m.vertices.len(), m.indices.len() / 3);
@@ -1011,7 +1239,7 @@ impl Models {
         // The size of one pixel of the drawn figure in the model's units, and the model's finest
         // detail against it (the shortest edge of a triangle).
         let figure = match &l.def.part {
-            Some(p) => p.fits.iter().find_map(|b| self.loaded.get(b)),
+            Some(p) => p.fits.iter().find_map(|b| self.get(b)),
             None => Some(l),
         };
         let edge = m.indices.as_chunks::<3>().0.iter().flat_map(|t| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])]).map(|(a, b)| (m.vertices[a as usize].pos - m.vertices[b as usize].pos).length()).filter(|d| *d > 1e-6).fold(f32::MAX, f32::min);
@@ -1026,7 +1254,7 @@ impl Models {
                     out.push("! it has no slot: it never shows".to_string());
                 }
                 for b in &p.fits {
-                    match self.loaded.get(b) {
+                    match self.get(b) {
                         None => out.push(format!("! it fits {b}, which isn't a loaded model")),
                         Some(body) => {
                             let bind = m.bind_to(&body.model);
@@ -1071,13 +1299,13 @@ impl Models {
         // (An item lying on the ground: its still model, made when first asked for.)
         self.ensure_lying(db, &req.look.model);
         let lying = self.lying.borrow();
-        let l = self.loaded.get(&req.look.model).or_else(|| lying.get(&req.look.model))?;
+        let l = self.get(&req.look.model).or_else(|| lying.get(&req.look.model))?;
         // Busts use the rest pose: the head straight, facing the front.
         let (clip_name, frame, time) = if req.bust { (None, 0, 0.0) } else { clip_frame(l, req) };
         let anim = if req.bust { "@bust" } else { req.anim };
         let part_ids = parts_of(db, &req.look.model, req.look, req.gear);
-        let parts: Vec<&Loaded> = part_ids.iter().filter_map(|id| self.loaded.get(id)).collect();
-        let carried = crate::hands::carried_model(db, &req.gear.carrying).and_then(|id| self.loaded.get(&id));
+        let parts: Vec<&Loaded> = part_ids.iter().filter_map(|id| self.get(id)).collect();
+        let carried = crate::hands::carried_model(db, &req.gear.carrying).and_then(|id| self.get(&id));
         let key = PoseKey { model: req.look.model.clone(), colors: hash(&req.look.colors), gear: hash(req.gear), parts: hash(&part_ids), anim: anim.to_string(), frame, facing: req.facing as u8, turn: if req.bust { 0 } else { req.turn } };
         let mut c = self.cache.borrow_mut();
         if let Some(cell) = c.poses.get(&key).cloned() {
@@ -1095,7 +1323,7 @@ impl Models {
         c.renders += 1;
         c.renders_total += 1;
         let _t = crate::perf::span("pose_render");
-        let cell = render(&mut c, l, &parts, carried, &self.items, db, req, clip_name.as_deref(), time);
+        let cell = render(&mut c, l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time);
         c.poses.insert(key, cell.clone());
         Some(cell)
     }
@@ -1145,7 +1373,11 @@ impl Models {
         let Some(page) = c.pages.get(cell.page) else { return };
         let r = Rect::new(cell.rect.x + cell.base.x, cell.rect.y + cell.base.y, cell.base.w, cell.base.h);
         let src = Rect::new(r.x + part.x * r.w, r.y + part.y * r.h, part.w * r.w, part.h * r.h);
-        draw_texture_ex(&page.rt.texture, dest.x, dest.y, tint, DrawTextureParams { source: Some(src), dest_size: Some(dest.size()), ..Default::default() });
+        // (Only what lies in the cell: around it the frame is clear, and the page holds other poses.)
+        let Some(inside) = src.intersect(cell.rect) else { return };
+        let (kx, ky) = (dest.w / src.w.max(1e-6), dest.h / src.h.max(1e-6));
+        let to = Rect::new(dest.x + (inside.x - src.x) * kx, dest.y + (inside.y - src.y) * ky, inside.w * kx, inside.h * ky);
+        draw_texture_ex(&page.rt.texture, to.x, to.y, tint, DrawTextureParams { source: Some(inside), dest_size: Some(to.size()), ..Default::default() });
     }
 
     /// Draws a rendered pose turned by `angle` (radians) about `center` (world pixels), as big
@@ -1162,7 +1394,7 @@ impl Models {
 
     /// What model `id` is made of.
     pub fn info(&self, id: &str) -> Option<ModelInfo> {
-        let l = self.loaded.get(id)?;
+        let l = self.get(id)?;
         let m = &l.model;
         Some(ModelInfo {
             vertices: m.vertices.len(),
@@ -1180,7 +1412,7 @@ impl Models {
     /// shades of hair from the same browns of boots, for colour features.
     pub fn texture_heights(&self, id: &str) -> HashMap<[u8; 3], (f32, u32)> {
         let mut out: HashMap<[u8; 3], (f32, u32)> = HashMap::new();
-        let Some(l) = self.loaded.get(id) else { return out };
+        let Some(l) = self.get(id) else { return out };
         let (Some(t), m) = (&l.texture, &l.model) else { return out };
         let mut pts = Vec::new();
         m.skin(&m.pose(None, 0.0), &mut pts);
@@ -1209,7 +1441,7 @@ impl Models {
 
     /// Model `id` at rest with its joints (a fitted rig template's: the editor drags them).
     pub fn rig_view(&self, id: &str) -> Option<RigView> {
-        let m = &self.loaded.get(id)?.model;
+        let m = &self.get(id)?.model;
         let mut pts = Vec::new();
         m.skin(&m.pose(None, 0.0), &mut pts);
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
@@ -1225,13 +1457,13 @@ impl Models {
 
     /// Model `id`'s texture as loaded (downsized), for picking colour features.
     pub fn texture_image(&self, id: &str) -> Option<&Image> {
-        self.loaded.get(id)?.texture.as_ref()
+        self.get(id)?.texture.as_ref()
     }
 
     /// Takes an edited definition (height, clips, colour features…) without reading the files
     /// again; its poses render anew. False when the model isn't loaded (a new file: reload).
     pub fn set_def(&mut self, def: &ModelDef) -> bool {
-        let Some(l) = self.loaded.get_mut(&def.id) else { return false };
+        let Some(l) = self.loaded.get_mut(&def.id).and_then(|s| s.get_mut()).and_then(Option::as_mut) else { return false };
         if l.def == effective(def, l.fitted.as_deref()) {
             return true;
         }
@@ -1277,7 +1509,7 @@ impl Models {
     /// How long one loop of a model's animation lasts as it plays (seconds; its clip at the
     /// mapped fps). None without the model or a clip for it.
     pub fn cycle_seconds(&self, id: &str, anim: &str) -> Option<f32> {
-        let l = self.loaded.get(id)?;
+        let l = self.get(id)?;
         let map = l.def.clip_of(anim)?;
         let clip = l.model.clip(&map.clip)?;
         let fps = map.fps.max(1.0);
@@ -1286,7 +1518,7 @@ impl Models {
 
     /// The clip mapping of model `id`'s animation `anim`, if the model has that clip.
     pub fn clip_map(&self, id: &str, anim: &str) -> Option<&ClipMap> {
-        self.loaded.get(id).and_then(|l| l.def.clip_of(anim).filter(|c| l.model.clip(&c.clip).is_some()))
+        self.get(id).and_then(|l| l.def.clip_of(anim).filter(|c| l.model.clip(&c.clip).is_some()))
     }
 
     /// The animation a character with `gear` plays for `base` ("attack", "idle", "walk", "block"):
@@ -1345,7 +1577,7 @@ impl Models {
     }
 
     pub fn has_anim(&self, id: &str, anim: &str) -> bool {
-        self.loaded.get(id).is_some_and(|l| l.def.clip_of(anim).is_some_and(|c| l.model.clip(&c.clip).is_some()))
+        self.get(id).is_some_and(|l| l.def.clip_of(anim).is_some_and(|c| l.model.clip(&c.clip).is_some()))
     }
 
     /// `RUSTPG2D_MODEL_DEBUG=1`: the first atlas page in the screen's corner (screen camera).
@@ -1367,7 +1599,7 @@ impl Models {
 
     /// The model's colour features (for the creator and the editor).
     pub fn def(&self, id: &str) -> Option<&ModelDef> {
-        self.loaded.get(id).map(|l| &l.def)
+        self.get(id).map(|l| &l.def)
     }
 }
 
@@ -1392,23 +1624,24 @@ type CoreKey = (ModelDef, Option<ModelDef>, Vec<super::shared::Stamp>);
 static SHARED: super::shared::Cache<CoreKey, Core> = super::shared::Cache::new();
 
 /// Model `def` loaded, or taken from another owner in this process when it is loaded from the
-/// same definition and files (`stamp`).
-fn load_one(def: &ModelDef, db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> anyhow::Result<Loaded> {
-    let template = def.rig.as_ref().and_then(|r| db.model(&r.template)).filter(|t| t.id != def.id);
+/// same definition and files (`stamp`). `defs`: the project's models (rig templates). Pure work on
+/// the files' bytes: any thread.
+fn load_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> anyhow::Result<std::sync::Arc<Core>> {
+    let template = def.rig.as_ref().and_then(|r| defs.iter().find(|d| d.id == r.template)).filter(|t| t.id != def.id);
     let files = |d: &'_ ModelDef| std::iter::once(d.file.clone()).chain(d.clip_files.iter().cloned()).chain(d.shared_clips.iter().cloned()).collect::<Vec<_>>();
     let stamps: Option<Vec<_>> = files(def).iter().chain(template.map(files).unwrap_or_default().iter()).map(|f| stamp(f)).collect();
-    let Some(stamps) = stamps else { return read_one(def, db, read) };
+    let Some(stamps) = stamps else { return read_one(def, defs, read).map(std::sync::Arc::new) };
     let key = (def.clone(), template.cloned(), stamps);
     if let Some(core) = SHARED.get(&def.id, &key) {
-        return Ok(Loaded::of(core));
+        return Ok(core);
     }
-    let l = read_one(def, db, read)?;
-    SHARED.put(&def.id, key, &l.core);
-    Ok(l)
+    let core = std::sync::Arc::new(read_one(def, defs, read)?);
+    SHARED.put(&def.id, key, &core);
+    Ok(core)
 }
 
 /// Model `def` read from its files.
-fn read_one(def: &ModelDef, db: &Database, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> anyhow::Result<Loaded> {
+fn read_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> anyhow::Result<Core> {
     use anyhow::Context;
     let load = |def: &ModelDef| -> anyhow::Result<Model> {
         let bytes = read(&def.file).with_context(|| format!("reading {}", def.file))?;
@@ -1424,16 +1657,80 @@ fn read_one(def: &ModelDef, db: &Database, read: &dyn Fn(&str) -> std::io::Resul
     let mut model = load(def)?;
     let mut fitted = None;
     if let Some(rig) = &def.rig {
-        let tdef = db.model(&rig.template).filter(|t| t.id != def.id).ok_or_else(|| anyhow::anyhow!("no rig template \"{}\"", rig.template))?;
+        let tdef = defs.iter().find(|d| d.id == rig.template).filter(|t| t.id != def.id).ok_or_else(|| anyhow::anyhow!("no rig template \"{}\"", rig.template))?;
         let template = load(tdef).with_context(|| format!("rig template {}", tdef.id))?;
         let fit = model.fit_rig(&template, rig.turn, &def.nudges())?;
         fitted = Some(Box::new(Fitted { base: std::mem::replace(&mut model, fit), template, clips: tdef.clips.clone() }));
     }
-    Ok(loaded(def, db, model, fitted))
+    Ok(core_of(def, model, fitted))
 }
+
+/// What loading `n` makes, and how long it took (ms): any thread.
+fn make(n: &Need, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> Result<(Made, f64), String> {
+    let t0 = crate::sys::now_secs();
+    let made = match n {
+        Need::Model(id) => match defs.iter().find(|d| &d.id == id) {
+            Some(def) => load_one(def, defs, read, stamp).map(Made::Model).map_err(|e| format!("{e:#}")),
+            None => Err("no such model".into()),
+        },
+        Need::Item(file) => load_item(file, read, stamp).map(Made::Item).map_err(|e| format!("{e:#}")),
+    };
+    made.map(|m| (m, (crate::sys::now_secs() - t0) * 1000.0))
+}
+
+/// Item models read in this process (the editor's and its play-test's), by file.
+static SHARED_ITEMS: super::shared::Cache<super::shared::Stamp, ItemCore> = super::shared::Cache::new();
+
+/// An item's 3D model read from `file` (or taken from another owner in this process: [`super::shared`]).
+fn load_item(file: &str, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> anyhow::Result<std::sync::Arc<ItemCore>> {
+    let st = stamp(file);
+    if let Some(core) = st.and_then(|st| SHARED_ITEMS.get(file, &st)) {
+        return Ok(core);
+    }
+    let model = Model::load(&read(file)?)?;
+    let mut points = Vec::new();
+    model.skin(&model.pose(None, 0.0), &mut points);
+    let (lo, hi) = points.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
+    let len = (hi - lo).max_element().max(1e-4);
+    let uvs = model.vertices.iter().map(|v| v.uv).collect();
+    let cov = crate::model::spread(&points.iter().map(|p| p.0).collect::<Vec<_>>()).1;
+    let core = std::sync::Arc::new(ItemCore { points, uvs, indices: model.indices, image: model.texture, len, cov });
+    if let Some(st) = st {
+        SHARED_ITEMS.put(file, st, &core);
+    }
+    Ok(core)
+}
+
+/// Every item's model file of `db`, once each, in the items' order.
+fn item_files(db: &Database) -> Vec<Need> {
+    let mut seen = std::collections::HashSet::new();
+    db.items.iter().filter_map(|it| it.model.as_ref()).filter(|m| seen.insert(m.file.clone())).map(|m| Need::Item(m.file.clone())).collect()
+}
+
+/// `[perf] load model id=ID ms=N`: the ten slowest of `times`.
+fn say_slowest(times: &mut [(f64, Need)]) {
+    if !crate::perf::on() {
+        return;
+    }
+    times.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (ms, n) in times.iter().filter(|(_, n)| matches!(n, Need::Model(_))).take(10) {
+        if let Need::Model(id) = n {
+            crate::perf::say(&format!("load model id={id} ms={ms:.1}"));
+        }
+    }
+}
+
+/// How long the web game works off the loading queue each frame (seconds): it has no threads.
+#[cfg(target_arch = "wasm32")]
+const WEB_LOADING_SECS: f64 = 0.004;
 
 /// A loaded model of `def` from its mesh (`fitted`: the rig template it was fitted to).
 fn loaded(def: &ModelDef, _db: &Database, model: Model, fitted: Option<Box<Fitted>>) -> Loaded {
+    Loaded::of(std::sync::Arc::new(core_of(def, model, fitted)))
+}
+
+/// What a model of `def` is from its mesh (`fitted`: the rig template it was fitted to).
+fn core_of(def: &ModelDef, model: Model, fitted: Option<Box<Fitted>>) -> Core {
     let mut align = HashMap::new();
     for c in &model.clips {
         if let Some(yaw) = model.facing_of(Some(c)) {
@@ -1465,7 +1762,7 @@ fn loaded(def: &ModelDef, _db: &Database, model: Model, fitted: Option<Box<Fitte
     let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
     let lowest = still.map_or(0.0, |(lo, _)| lo.y);
-    Loaded::of(std::sync::Arc::new(Core { def: effective(def, fitted.as_deref()), model, texture, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }))
+    Core { def: effective(def, fitted.as_deref()), model, texture, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
 }
 
 impl Loaded {
@@ -1748,7 +2045,7 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
 /// Renders one pose into the atlas. `carried`: the model of the prop the figure carries
 /// ([`crate::hands::carried_model`]).
 #[allow(clippy::too_many_arguments)]
-fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &HashMap<String, ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Cell {
+fn render<'a>(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Cell {
     let (w, h) = if req.bust { (BUST, BUST) } else { l.frame };
     let clip_ref = clip.and_then(|n| l.model.clip(n));
     let world = l.model.pose(clip_ref, time);
@@ -1849,7 +2146,7 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>
     // Out of combat a one-handed weapon hangs at the left hip, not in the hand; a second one, the
     // left hand's, at the right hip.
     let hips = [(l.hip[0], sheathed(db, req.gear, req.anim)), (l.hip[1], sheathed_offhand(db, req.gear, req.anim))]
-        .map(|(hb, id)| hb.zip(id).and_then(|(hb, id)| db.item(id)?.model.as_ref().and_then(|m| items.get(&m.file).map(|mesh| (hb, id, m, mesh)))));
+        .map(|(hb, id)| hb.zip(id).and_then(|(hb, id)| db.item(id)?.model.as_ref().and_then(|m| items(&m.file).map(|mesh| (hb, id, m, mesh)))));
     for layer in &layers {
         // (By the hand: two of the same weapon are told apart.)
         if hips[usize::from(layer.hand == Hand::Left)].is_some_and(|h| h.1 == layer.id) {
@@ -1867,7 +2164,7 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>
         let Some(anchor) = anchor else { continue };
         // The item's own 3D model: its mesh on the hand, the handle along the grip axis (an item
         // without a model isn't shown).
-        let im = db.item(&layer.id).and_then(|d| d.model.as_ref()).and_then(|m| items.get(&m.file).map(|mesh| (m, mesh)));
+        let im = db.item(&layer.id).and_then(|d| d.model.as_ref()).and_then(|m| items(&m.file).map(|mesh| (m, mesh)));
         if let Some((spec, mesh)) = im {
             let one = match layer.hand {
                 Hand::Right => hands3[0],
@@ -1914,7 +2211,7 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>
     }
     // A backpack on the upper back: against the back's skin, its top along the spine, its front
     // facing away from the body.
-    let worn = req.gear.back.as_ref().filter(|_| !req.bust).and_then(|id| db.item(id)).and_then(|d| d.model.as_ref()).and_then(|m| items.get(&m.file).map(|mesh| (m, mesh)));
+    let worn = req.gear.back.as_ref().filter(|_| !req.bust).and_then(|id| db.item(id)).and_then(|d| d.model.as_ref()).and_then(|m| items(&m.file).map(|mesh| (m, mesh)));
     if let (Some((spec, mesh)), Some(bb)) = (worn, l.back) {
         let m = world[bb.node];
         let anchor = turn.transform_point3(m.transform_point3(bb.at));
@@ -1958,6 +2255,24 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>
     let (w0, h0) = (w, h);
     let (w, h) = (w0 + left + right, h0 + top + bottom);
     let shift = vec2((right as f32 - left as f32) / 2.0, (bottom as f32 - top as f32) / 2.0);
+    // What of the cell (the picture with its outline's pixel around it: (w + 2) x (h + 2)) is
+    // drawn: the figure with what it wears and holds, the outline, the shadow; a pixel more each
+    // way. Only that part goes into the atlas (the rest is clear): a person standing in the
+    // middle of a roomy frame takes half the room.
+    let whole = vec2((w + 2) as f32, (h + 2) as f32);
+    let at = vec2(left as f32, top as f32);
+    // (Not a portrait, and not a big pose with a texture of its own: its place there stays as it was.)
+    let crop = if req.bust || flo.x > fhi.x || w + 2 > SOLO_FROM || h + 2 > SOLO_FROM {
+        Rect::new(0.0, 0.0, whole.x, whole.y)
+    } else {
+        let (mut lo, mut hi) = (flo + at, fhi + at + vec2(2.0, 2.0));
+        for v in &shadow {
+            let s = to_px0(v.position) + at + vec2(1.0, 1.0);
+            (lo, hi) = (lo.min(s), hi.max(s));
+        }
+        let (lo, hi) = ((lo - vec2(1.0, 1.0)).floor().max(Vec2::ZERO), (hi + vec2(1.0, 1.0)).ceil().min(whole));
+        if hi.x > lo.x && hi.y > lo.y { Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y) } else { Rect::new(0.0, 0.0, whole.x, whole.y) }
+    };
     let scratch = c
         .scratch
         .entry((w, h))
@@ -2014,31 +2329,42 @@ fn render(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>
     });
     // Into the atlas, with a soft dark outline: the picture four times shifted by a pixel in a
     // dark, half-clear tint, then itself (it keeps figures apart from the painted ground).
-    let (page, rect) = alloc(c, w + 2, h + 2);
+    let (page, rect) = alloc(c, crop.w as u32, crop.h as u32);
     set_camera(&page_camera(&c.pages[page].rt));
+    // The part of the picture (w x h, drawn turned upside down: render targets' rows) that lands
+    // in the crop when its top left corner goes to the cell's `(dx, dy)`, and where it goes.
+    let part = |dx: f32, dy: f32| -> Option<(Rect, Vec2)> {
+        let (x0, y0) = ((crop.x - dx).max(0.0), (crop.y - dy).max(0.0));
+        let (x1, y1) = ((crop.x + crop.w - dx).min(w as f32), (crop.y + crop.h - dy).min(h as f32));
+        (x1 > x0 && y1 > y0).then(|| (Rect::new(x0, h as f32 - y1, x1 - x0, y1 - y0), vec2(rect.x + x0 + dx - crop.x, rect.y + y0 + dy - crop.y)))
+    };
+    let copy = |texture: &Texture2D, dx: f32, dy: f32, tint: Color| {
+        if let Some((source, to)) = part(dx, dy) {
+            draw_texture_ex(texture, to.x, to.y, tint, DrawTextureParams { source: Some(source), dest_size: Some(source.size()), flip_y: true, ..Default::default() });
+        }
+    };
     if let Some(rt) = &shadow_rt {
-        draw_texture_ex(&rt.texture, rect.x + 1.0, rect.y + 1.0, Color::new(0.0, 0.0, 0.0, SHADOW_ALPHA), DrawTextureParams { dest_size: Some(vec2(w as f32, h as f32)), flip_y: true, ..Default::default() });
+        copy(&rt.texture, 1.0, 1.0, Color::new(0.0, 0.0, 0.0, SHADOW_ALPHA));
     }
     // (A tint multiplies: this darkens every colour to the outline's dark brown or below.)
     let dark = Color::new(0.15, 0.10, 0.09, 1.0);
-    let (x, y) = (rect.x + 1.0, rect.y + 1.0);
     // (Not for a joined building: its outline would draw a seam across the walls it shares.)
     let outline: &[(f32, f32)] = if l.model.occluder.is_empty() { &[(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] } else { &[] };
     for (dx, dy) in outline {
-        draw_texture_ex(&scratch.texture, x + dx, y + dy, dark, DrawTextureParams { dest_size: Some(vec2(w as f32, h as f32)), flip_y: true, ..Default::default() });
+        copy(&scratch.texture, 1.0 + dx, 1.0 + dy, dark);
     }
-    draw_texture_ex(&scratch.texture, x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(w as f32, h as f32)), flip_y: true, ..Default::default() });
+    copy(&scratch.texture, 1.0, 1.0, WHITE);
     pop_camera_state();
-    let feet = to_px(Vec3::ZERO) + vec2(1.0, 1.0);
-    let head = l.model.node("head").map(|n| to_px(turn.transform_point3(world[n].w_axis.truncate())) + vec2(1.0, 1.0));
-    let base = Rect::new(left as f32, top as f32, (w0 + 2) as f32, (h0 + 2) as f32);
+    // (Places in the cell, then in the crop.)
+    let off = vec2(crop.x, crop.y);
+    let feet = to_px(Vec3::ZERO) + vec2(1.0, 1.0) - off;
+    let head = l.model.node("head").map(|n| to_px(turn.transform_point3(world[n].w_axis.truncate())) + vec2(1.0, 1.0) - off);
+    let base = Rect::new(left as f32 - crop.x, top as f32 - crop.y, (w0 + 2) as f32, (h0 + 2) as f32);
     // (With the outline's pixel around it, inside the cell.)
-    let whole = vec2((w + 2) as f32, (h + 2) as f32);
-    let (dlo, dhi) = ((flo + vec2(left as f32, top as f32)).floor().max(Vec2::ZERO), (fhi + vec2(left as f32 + 2.0, top as f32 + 2.0)).ceil().min(whole));
-    let drawn = if dhi.x > dlo.x && dhi.y > dlo.y { Rect::new(dlo.x, dlo.y, dhi.x - dlo.x, dhi.y - dlo.y) } else { Rect::new(0.0, 0.0, whole.x, whole.y) };
-    Cell { page, rect, base, feet, head, tips: tips.into_iter().map(|(id, p)| (id, p + vec2(1.0, 1.0))).collect(), drawn }
+    let (dlo, dhi) = ((flo + at).floor().max(Vec2::ZERO), (fhi + at + vec2(2.0, 2.0)).ceil().min(whole));
+    let drawn = if dhi.x > dlo.x && dhi.y > dlo.y { Rect::new(dlo.x - crop.x, dlo.y - crop.y, dhi.x - dlo.x, dhi.y - dlo.y) } else { Rect::new(0.0, 0.0, crop.w, crop.h) };
+    Cell { page, rect, base, feet, head, tips: tips.into_iter().map(|(id, p)| (id, p + vec2(1.0, 1.0) - off)).collect(), drawn }
 }
-
 /// How far a still model's shadow reaches per unit of height (across the screen, toward the
 /// viewer): the sun stands high in the north-west.
 const SHADOW_RUN: Vec2 = Vec2::new(0.55, 0.35);
@@ -2179,7 +2505,47 @@ mod tests {
     fn loaded() -> Loaded {
         let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
         let def = ModelDef { clips: vec![ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None }], ..ModelDef::new("m", "models/m.glb") };
-        read_one(&def, &Database::default(), &|_| Ok(glb.clone())).unwrap()
+        Loaded::of(std::sync::Arc::new(read_one(&def, &[], &|_| Ok(glb.clone())).unwrap()))
+    }
+
+    /// Loaded on demand: what the map needs at once, the rest beside the frame; a model asked for
+    /// twice is read once, a broken one is said once and stays missing (drawn as nothing, never
+    /// an error); every answer is the one a model loaded at once gives.
+    #[test]
+    fn models_on_demand_are_read_once_and_a_broken_one_is_said_once() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut db = Database::default();
+        for id in ["a", "broken", "c", "d"] {
+            db.models.push(ModelDef { clips: vec![ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None }], ..ModelDef::new(id, &format!("models/{id}.glb")) });
+        }
+        db.reindex();
+        let reads = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let (r, bytes) = (reads.clone(), glb.clone());
+        let read: Reader = std::sync::Arc::new(move |p: &str| {
+            r.lock().unwrap().push(p.to_string());
+            if p.contains("broken") { Ok(b"not a model".to_vec()) } else { Ok(bytes.clone()) }
+        });
+        let at_once = Models::load(&db, &|p: &str| if p.contains("broken") { Ok(b"not a model".to_vec()) } else { Ok(glb.clone()) });
+        let m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[Need::Model("a".into())]);
+        assert_eq!(reads.lock().unwrap().first().map(String::as_str), Some("models/a.glb"), "the map's needs are read first");
+        for _ in 0..2 {
+            assert!(m.has("a") && m.has("c") && m.has("d"));
+            assert!(!m.has("broken"));
+            assert_eq!(m.frame_size("c"), at_once.frame_size("c"));
+            assert_eq!(m.cycle_seconds("d", "walk"), at_once.cycle_seconds("d", "walk"));
+        }
+        let start = std::time::Instant::now();
+        while m.loading() > 0 && start.elapsed().as_secs() < 30 {
+            std::thread::yield_now();
+        }
+        m.begin_frame();
+        let reads = reads.lock().unwrap().clone();
+        for id in ["a", "broken", "c", "d"] {
+            assert_eq!(reads.iter().filter(|p| **p == format!("models/{id}.glb")).count(), 1, "{id} read once: {reads:?}");
+        }
+        let said = m.later_errors();
+        assert_eq!(said.iter().filter(|e| e.starts_with("model broken:")).count(), 1, "{said:?}");
+        assert_eq!(at_once.errors.iter().filter(|e| e.starts_with("model broken:")).count(), 1);
     }
 
     /// Items lying on the ground, made from the example's kit models (no graphics device needed

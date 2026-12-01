@@ -217,7 +217,41 @@ worth it is struck with the reason. No item changes a file format.
 
   **Verify.** The report on the example and the stress project, debug and release, three machines.
 
-- [ ] Loading: only what is needed, and not one after the other — `feature/loading`
+- [x] Loading: only what is needed, and not one after the other — `feature/loading`
+
+  **Done (2026-12-01).** The game reads the models and item models its first map shows
+  (`runtime/needs.rs`) side by side on scoped threads before it starts, the rest beside the frame
+  (two threads; the web a few ms a frame), anything asked for earlier when it is asked
+  (`Models::get`: `OnceCell` slots, so every answer is the one of a model loaded at once);
+  entering a map reads its needs side by side (`Models::need`); sheets and materials are decoded
+  side by side, the sounds beside the models; the editor reads all models side by side; the
+  Play tab shares item models (`ItemCore`). Only the main thread makes textures (stated in gfx,
+  a test). The pose atlas: a pose keeps only what it draws. Numbers (release, NVIDIA, best of
+  three, load 2 to 5; `Documentation/architecture.md` §8):
+
+  | | before | after |
+  |---|---|---|
+  | example: game made / first frame since the start | 1.67 s / 1.96 s | 0.20 s / 0.46 s |
+  | of it: models / sounds / sheets | 1.08 / 0.38 / 0.10 s | 0.09 / 0.10 (beside) / 0.04 s |
+  | example, debug on lavapipe: game made | 2.72 s | 0.28 s |
+  | stress project: game made | 2.21 s | 0.30 s |
+  | editor (debug): project's models / Play tab's game | 2.15 s / 0.58 to 1.6 s | 0.85 s / 0.22 to 0.31 s |
+  | village, 20 s: atlas pages used, pages cleared, new poses a second at the end | 8 of 8, 5 to 6, 30 to 56 | 4 of 8, 0, 2 to 11 |
+  | stress map, 24 s: renders, pages cleared | 4,785, 45 | 2,918, 3 |
+
+  **Decided while building.** The atlas thrashed because the looping clips play on the clock at
+  their fps: the kit's idle is 10 s at 8 fps (80 frames per look and facing), sitting 85 to 128,
+  the axe idle of work 135, so one loop of the village needs about 950 poses where 8 pages held
+  about 580 in frames sized for the figure's whole reach; the pose keys repeat (whole frame
+  numbers). Cutting each pose to what it draws halves its room and fits the village without
+  changing a picture (big poses with their own texture and portraits keep their frame). No
+  stand-ins: what isn't loaded when it is needed is read then (a wait of milliseconds, rare after
+  the map's needs). `quantize` isn't repeated work: the textures it reduces are the 80 props'
+  Meshy JPEGs, never stored reduced; loaded on demand they cost 0.09 to 0.12 s, so no cache on
+  disk. Struck: *First poses* (rendering the visible ones behind the fade-in, GPU skinning): a
+  pose costs 0.22 to 0.58 ms (release), the first frame 21 to 66 ms with its 24; worth it only
+  with *Scaling*'s numbers. Sounds are still decoded when muted (side by side it is 0.1 s,
+  beside the models). Not measured: the test Mac, a browser with a GPU.
 
   **Goal.** A game starts in well under a second on the example and does not start slower
   because the project has a thousand assets its first map never shows.
@@ -339,7 +373,7 @@ worth it is struck with the reason. No item changes a file format.
   `place_entity` of the agent server saves, refreshes the references and checks the whole
   project per call (11 ms on an empty 200 x 200 map, 52 ms with 3,500 entities): for *Easier*.
 
-- [ ] Easier: the ways in and the long ways round — `feature/easier`
+- [x] Easier: the ways in and the long ways round — `feature/easier`
 
   **Goal.** The most common things a creator does take fewer steps and fewer words to know,
   found by doing them, before the tutorials write the long ways down.
@@ -367,9 +401,45 @@ worth it is struck with the reason. No item changes a file format.
   - **For us:** CLAUDE.md split (the script words' reference into a file of its own that is
     read when needed; the rules stay), so sessions and people find the rule in it.
 
-  **Engine.** None expected (`studio`, `editor-core`, the library's templates, the manual).
+  **Engine.** None (`studio`, `editor-core`, the starter library's *Merchant*, the manual).
 
   **Verify.** The ten tasks again, counted; UI tests for the recipes; the user's own pass.
+
+  **Done** (2026-12-01, by an agent with the manual; the user's own pass is still to come). The
+  ten tasks in the window, scripted with real clicks and typing in a new game made with the
+  basics (clicks, besides typing and Ctrl+N / F5 / E; a dead end = a way the window offers that
+  doesn't lead there, or something one has to know that it doesn't say):
+
+  | # | Task | Before | After |
+  |---|---|---|---|
+  | 1 | A new game to a walking hero | 2 clicks, its name, F5, E | the same: short already |
+  | 2 | A second map joined by a door (transition zones) | 11; the other map's tool had to be picked again although the bar said it waited | 9 |
+  | 3 | A shopkeeper (*as one of the asset library*) | 17; dead end: the library's *Merchant* sold nothing; the shop's stock behind two folds (*Items*, the new entry) | 10 (*Merchant* trades); a shop by hand 5 instead of 7 |
+  | 4 | A locked chest, its key on another map | 22; dead end: the chest's own container started empty (no state to open to: its lid never opened, nothing said why) | 20, the lid opens |
+  | 5 | A quest of two steps | 9 to giver and steps (+6 in the form for step 1 *has the key*); the designer said "It Nothing starts it" beside "Given by Tilda" | 9 (+6); the designer says only what holds now |
+  | 6 | An enemy that drops loot (*Giant Rat*) | 16; a new loot line at 0 % never dropped | 13, the line drops |
+  | 7 | A spell on the hero | ~25; dead end: the hero's *Class* in its form is ignored for the player; the event's pickers offered no library class or spell before a Library trip | 15 (*When the map is entered*: *Set class*, *Learn spell*, both *From library*); the hero's tab says the way |
+  | 8 | A house built and furnished | dead end: *House* refused a new game ("make a prop with a Building shape first"); ~10 with a Library trip; furnishing a room ~20 (counted from its steps, not run to the end) | the house 4 (*Built like* offers the library's houses); furnishing not shortened |
+  | 9 | German added | 2 to the table, then each of 58 texts typed | the same |
+  | 10 | The game exported | 2 (*Publishing*, *Export*) | the same |
+
+  Mended: the house in a new game, the forms' folded lists (an empty list's *+ Add* on its row, a
+  new entry open, a loot line at 100 %), a placed thing's own starting as its definition's, the
+  other map's Zones tool readied for a transition, the hero's class said where one adds it, the
+  map Inspector's pickers offering the library, the quest designer's stale lines, the *Merchant*.
+  *For us*: CLAUDE.md 133 KB -> 47 KB, its reference in `Documentation/dev/` (`editor-script.md`
+  kept complete against `run_script` by a test, `workspace-map.md` against the source files,
+  `game-autoplay.md`). The order for *Learning*'s tutorials, the longest first: 8, 7, 4, 3, 6, 2,
+  5, 9, 10, 1. Struck, with the reason: *recipes* (*Make it a shopkeeper*, *a locked door*…): the
+  library's presets (merchants, *Locked Chest*, *Old Chest*) cover the starts, and the counts left
+  (a lock's key, a shop's stock, a step's *has an item*) are fields a recipe would still ask for;
+  *less to choose from*: the Map menu (48 entries) and the settings pages were never opened on
+  the ten tasks, so the evidence names nothing to move; *agents*: `mcp_build` with a model that
+  knows nothing of the project wasn't run (it needs such a model's session, not this one).
+  Still long and left for *Learning* or later: a step's *done when the player has an item* only
+  in the form; a house's inside (an interior map, its portals and furniture: not counted);
+  translating 58 texts one by one; the map Inspector's small panel (a container's fields need
+  scrolling there).
 
 - [~] Weak spots and pitfalls — `bugfix/weak-spots`
 

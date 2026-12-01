@@ -23,6 +23,28 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The Build tool's *Doors › A window*** puts the chosen window on the clicked wall piece's face
   (turned on a west wall) instead of swapping the piece for a painted one; a right-click takes it
   off again. One step of the history each.
+- **Shorter ways to the common jobs**, found by doing ten of them in a new game and counting the
+  clicks (the roadmap's *Easier*):
+  - **A house in a new game:** the Build tool's *House* (and *Roof*) refused a project without a
+    building of its own and said to make a prop first. *Built like* now lists the asset library's
+    houses: a click takes one into the project as the look (one step to undo) and the drag builds.
+  - **Lists:** an empty list that is folded (a shop's stock, a loot table, a container's contents)
+    has its *+ Add* on its row, as a missing group's has, and an entry just added opens with its
+    fields: a shop's first item is three clicks fewer. A new loot line starts at 100 % (at 0 % it
+    never dropped), and the character's *Loot* card says its chance as typed (50 % was "5000 %").
+  - **A placed thing's own** container, lock, shop, loot, look or equipment starts as its
+    definition's when added: a chest given contents of its own kept no slots and no state to open
+    to, so its lid no longer opened.
+  - **Two maps joined:** after the first side of a transition, the other map's Zones tool is ready
+    with *Transition* picked.
+  - **The hero's class:** the player's character's tab says, under its empty *Class* and on its
+    *Rules* card, that the player's class comes from the character creator or a *Set class* action:
+    a class set in the hero's form does nothing for the player.
+  - **The map's Inspector offers the asset library** in its pickers as a definition's form does (a
+    *Set class* action's class, a *Learn spell*'s spell come along when picked): before, it did so
+    only after some definition's tab had been shown.
+  - The quest designer no longer shows a check made before a change beside the quest as it is
+    ("It Nothing starts it" beside "Given by Tilda").
 
 - **Agents' writes are quick on big projects:** the project check a write tool returns (and
   *Problems* and `project_info` use) is run again only when something it reads changed: the
@@ -54,6 +76,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   `held=` shows `@hipL` for the sheathed second weapon.
 
 ### Art
+- The starter library's **Merchant** trades (apples and potions, as *Merchant (female)* does): a
+  new character made *as one of the asset library* from it was a merchant who sold nothing.
 - **Windows put on walls:** the starter library's *Window*, *Leaded window*, *Stained-glass window*
   and *Shuttered window* (each also *on a west wall*) are 3D props that lie on a wall piece's face,
   so whatever the wall is made of shows all round them; placed as scenery with one click on the
@@ -86,6 +110,28 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   uid). The stress project (200 x 200 tiles, 3,508 entities, release build) updates in 1.2 ms a
   frame instead of 7.0 ms, its frames take 2.4 ms instead of 8.8 (NVIDIA) and 3.6 instead of 9.9
   (the integrated GPU); the same game plays out the same way (seeded runs' status lines equal).
+- **Games start in a fifth of a second:** the game reads the 3D models its first map shows (its
+  characters with what they wear and hold, its props in every state, the items lying on it, its
+  scenery, the player) side by side on the processor's cores before it starts, and the rest
+  beside the frame while it plays (two threads; the web game a few milliseconds a frame); anything
+  asked for before it arrived is read when it is asked for, so nothing looks or plays different.
+  Pictures and ground textures are decoded side by side, the sounds beside the models. The example
+  is made in 0.2 s instead of 1.7 s (release, NVIDIA; its first frame at 0.46 s instead of 1.96 s;
+  a debug build on lavapipe 0.28 s instead of 2.7 s), the stress project of 3,508 entities in 0.3
+  s instead of 2.2 s, and a project with more assets than its first map shows doesn't start
+  slower. Entering a map reads what it shows that hasn't arrived yet, side by side. A missing or
+  broken model file is said once (`[models] ID: …`) and the figure is drawn as the mannequin, as
+  before. The editor reads every model of a project side by side when it opens it (2.2 s to 0.85
+  s in a debug build), and its Play tab shares the items' models with it too (they were read again
+  for every play-test). Only the main thread makes textures: workers hand over finished pictures
+  and models.
+- **Poses stay drawn:** a pose of a 3D character keeps only the part of its frame it draws on in
+  the atlas (about half the room for a person), so a village's cast fits: on the example's village
+  4 of the 8 pages are used and no page is cleared in 20 s, where every page was full and cleared
+  again and again (the idle animation plays 80 frames per look and facing, sitting up to 128); 2
+  to 11 new poses are drawn a second instead of 30 to 56. On the stress project's map 2,077 poses
+  fit where 696 did (3 pages cleared in 20 s instead of 45). The pictures are the same but for
+  single pixels where a figure drawn scaled samples exactly between two of its pixels.
 - **Saving, photos and map changes no longer hold up a frame:** a save game's file and its
   thumbnail, and photo mode's pictures, are encoded and written beside the game by a thread of
   their own, in the order they were made (the game only makes the save and reads the screen); a
@@ -151,6 +197,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   editor, and the editor times each line of its script and each agent's write.
 
 ### Maintenance
+- **CLAUDE.md split:** the rules stay in it (47 KB, was 133 KB); the reference it held moved into
+  `Documentation/dev/`: `editor-script.md` (every word of the editor's script and what `status`
+  prints, one entry a word; the test `every_script_word_is_in_the_reference` fails when
+  `run_script` learns a word it lacks), `workspace-map.md` (the crates and their modules; the test
+  `the_workspace_map_names_real_files` fails when a file it names is gone) and `game-autoplay.md`
+  (the game's autoplay notes; the manual's `17-testing.md` stays the complete list).
 - **"The game never panics on bad data", checked:** every `unwrap` / `expect` / `panic!` of the
   runtime and the renderer read (43 outside tests: two reachable by a save, now logged; the rest
   can't fail or only by a mistake in the code), and a test (`bad_data.rs`) that spoils a copy of

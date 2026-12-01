@@ -2846,7 +2846,26 @@
         weapon: None,
         defense: 0,
         triggers: [],
-        shop: None,
+        shop: Some((
+            title: "",
+            currency: "coin",
+            items: [
+                (
+                    item: "apple",
+                    count: 0,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
+                    item: "potion",
+                    count: 3,
+                    unlimited: false,
+                    price: 0,
+                ),
+            ],
+            sell_rate: 50,
+            open_on_talk: true,
+        )),
         appearance: (
             model: "merchant",
         ),

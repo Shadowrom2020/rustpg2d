@@ -474,7 +474,9 @@ click **+ Add** beside **Shop** (it says *none* until then). The shop has:
   dialog choice, or `open_shop(target)`).
 
 A placed character can have its own stock and prices, or become a merchant on its own (*Shop* in
-the Inspector's *Their own, instead of the definition's*). In the game, talking to a merchant runs its *Interact* triggers (a greeting) and then
+the Inspector's *Their own, instead of the definition's*). The starter library's merchants trade
+already: *Merchant*, *Merchant (female)*, the *Dwarf Trader*, the blacksmith and the innkeeper; a
+new character made *as one of the asset library* from one of them only needs placing. In the game, talking to a merchant runs its *Interact* triggers (a greeting) and then
 opens the trade window. Items the player sells join the stock, and every merchant's stock is kept
 in save games. Prices can change with the *buy* and *sell* [script hooks](08-scripting.md#script-hooks)
 (the example's friends' prices), and an *Ability check* (Persuasion) in a dialog makes a haggle.
@@ -544,7 +546,11 @@ portraits off.
 ## The player character and the character creator
 
 The player is a character too: *Player character* on the *Hero & party* page names the definition, and
-its look and equipment are what a new game starts with.
+its look and equipment are what a new game starts with. Its **Class** in the form is not the
+player's: the player gets a class from the character creator (below), or from a **Set class**
+action on the player (an event of the first map, *When the map is entered* with *Only once*, then
+**Learn spell** for a spell the class lists). The hero's tab says so, under its empty *Class* and on
+its *Rules* card (since 0.36.2).
 
 The **character creator** (*Character creator* on the *Hero & party* page)
 lets players create their hero after *New game*, step by step in the order of an SRD 5.1 hero.

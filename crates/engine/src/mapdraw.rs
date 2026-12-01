@@ -105,8 +105,10 @@ pub fn masks(map: &Map, kinds: &[MapKind], rows: std::ops::Range<u32>, k: u32) -
     let void = planes[8].clone();
     // Softened about a third of a tile, so the cells' steps become curves (a texel a tile is
     // soft enough under the GPU's filtering).
-    for p in planes.iter_mut().take(10) {
-        for _ in 1..k {
+    // Rooms keep their corners: floors, rugs and the void round them are softened only a little.
+    for (n, p) in planes.iter_mut().take(10).enumerate() {
+        let passes = if matches!(n, 4 | 5 | 8) { k.min(2) } else { k };
+        for _ in 1..passes {
             blur(p, w, h);
         }
     }
@@ -237,7 +239,7 @@ pub fn things<'a>(map: &Map, db: &Database, placed: impl Iterator<Item = (&'a st
         }
         let [w, h] = if d.turns() && turn % 2 == 1 { [d.hitbox[1], d.hitbox[0]] } else { d.hitbox };
         let ridge_ew = match d.building.as_ref().map(|b| b.ridge) {
-            Some(crate::defs::Ridge::EastWest) => turn % 2 == 0,
+            Some(crate::defs::Ridge::EastWest) => turn.is_multiple_of(2),
             Some(crate::defs::Ridge::NorthSouth) => turn % 2 == 1,
             _ => w >= h,
         };
@@ -512,7 +514,7 @@ mod tests {
         let mut db = Database { props: vec![tree, well], ..Default::default() };
         db.reindex();
         let map = map_with(10, 10, &[]);
-        let placed = vec![("oak", vec2(100.0, 100.0), 0), ("oak", vec2(110.0, 100.0), 0), ("oak", vec2(160.0, 100.0), 0), ("well", vec2(50.0, 40.0), 0), ("nothing", vec2(0.0, 0.0), 0)];
+        let placed = [("oak", vec2(100.0, 100.0), 0), ("oak", vec2(110.0, 100.0), 0), ("oak", vec2(160.0, 100.0), 0), ("well", vec2(50.0, 40.0), 0), ("nothing", vec2(0.0, 0.0), 0)];
         let all = things(&map, &db, placed.iter().map(|(a, b, c)| (*a, *b, *c)), 0.0);
         assert_eq!(all.len(), 4);
         assert_eq!(all[0].sym, MapSymbol::Well, "north first");

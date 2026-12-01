@@ -943,8 +943,23 @@ stops loading is named in the CHANGELOG as a breaking note; the fixtures of
 
   **Verify.** Pictures of the map screen and the minimap on the village, the forest, the mine and
   a house, and of bestiary pages, before and after; the player's mark on the right spot at four
-  corners of a map; autoplay `press n` twice with `status`; fog and markers still right; a
-  project without the skin parts looks as before.
+  corners of a map; autoplay `press n` twice with `status`; fog and markers still right.
+
+  **Done (part 1, 2026-12-01: the map screen and the minimap).** `runtime/parchment.rs` over
+  `mapdraw.rs` draws every map in ink on parchment (variant B) from its data: the ground by
+  `MaterialDef::map_kind` through an ink shader (soft masks per band from the ground cells, so
+  shores and roads curve; water-lining from a depth field that runs on under bridges), the props
+  by `PropDef::map_symbol` (both with *Auto* guesses, set on the library's and the example's
+  definitions), names placed greedily with leader lines (a dropped one shows under the pointer),
+  red pin and flags, cartouche, compass, fog as paper with a smoky edge. The skin's `map` (paper,
+  inks, symbols) and the font role `map` (IM FELL English Italic built in, its OFL in the
+  runner's licence file) are the shared parts the journal's pages can use next; the starter's
+  *Wood* and *Stone* skins carry a parchment and a drawn symbol sheet. The minimap fits small maps;
+  N hides and shows it (the engine's *Minimap* action rather than a plugin key: plugins can't
+  bind keys, and a plugin key binding system was more than this needed), kept in the save,
+  `status` `minimap=`. Not built: a key (legend) on the map screen. **Remains (part 2):** the
+  bestiary and the journal's pages on parchment (the creature as a tinted sketch, the script
+  font, numbers as a ruled table), with their pictures before and after.
 
 - [ ] A world map and travel — `feature/world-map`
 

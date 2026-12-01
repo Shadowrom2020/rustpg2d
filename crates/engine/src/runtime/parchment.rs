@@ -826,7 +826,7 @@ impl Game {
         }
         let pp = to_screen(self.player.pos / ts);
         if r.contains(pp) {
-            pin(pp, 4.0, inks.red, inks.paper);
+            pin(pp, 5.5, inks.red, inks.paper);
         }
         draw_rectangle_lines(r.x - 1.0, r.y - 1.0, r.w + 2.0, r.h + 2.0, 1.4, inks.ink);
         draw_rectangle_lines(outer.x + 2.5, outer.y + 2.5, outer.w - 5.0, outer.h - 5.0, 0.8, inks.ink);

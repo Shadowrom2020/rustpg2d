@@ -89,7 +89,12 @@ impl Game {
         if let Some(b) = self.hero_form_block() {
             return b.speed_ft.max(b.speeds.fly);
         }
-        let base = self.player_race().map_or(30, |r| r.walk_feet()) + self.class_speed_ft(self.unarmored());
+        // (The game's creator's own walking speed for the hero, else the race's.)
+        let walk = match self.world.hero_own.walk_ft {
+            0 => self.player_race().map_or(30, |r| r.walk_feet()),
+            own => own,
+        };
+        let base = walk + self.class_speed_ft(self.unarmored());
         let base = if self.armor_too_heavy() { base.saturating_sub(10) } else { base };
         // (Fly: its flying speed when faster.)
         let fly = crate::srd::conditions::buffs(&self.world.effects).find_map(|b| if let crate::srd::conditions::Buff::Fly { feet } = b { Some(*feet) } else { None }).unwrap_or(0);
@@ -190,8 +195,12 @@ impl Game {
         // The class's (Purity of Body: poison).
         let t = self.hero_traits();
         resistances.extend(t.iter().flat_map(|t| t.resistances.iter().cloned()));
-        let immunities = t.map(|t| t.immunities).unwrap_or_default();
-        crate::srd::Defenses { resistances, immunities, ..Default::default() }
+        let mut immunities = t.map(|t| t.immunities).unwrap_or_default();
+        // The game's creator's own for the hero (the player character's stat block).
+        let own = &self.world.hero_own;
+        resistances.extend(own.resistances.iter().cloned());
+        immunities.extend(own.immunities.iter().cloned());
+        crate::srd::Defenses { resistances, immunities, vulnerabilities: own.vulnerabilities.clone() }
     }
 
     /// Movement speed factor from armor (heavy armor slows down).

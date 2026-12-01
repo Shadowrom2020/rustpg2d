@@ -57,9 +57,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   looking until the list is there (on the stress project that look held the window for 41 to 54 ms;
   opening the window now takes 2 ms).
 - **Where the hero's class comes from, said where it matters:** the player character's tab (under
-  its empty *Class*) and its *Rules* card say whether its Class, Level and Stat block make the
-  hero (the character creator off) or the creator does (on); the *Hero & party* page says the same
-  with *Open the player's character*. The event sheet's *Equip item* names the hand
+  its empty *Class*) and its *Rules* card say whether its Race, Class, Level and Stat block make the
+  hero (the character creator off: with what is taken and what is ignored for the hero) or the
+  creator does (on); the *Hero & party* page says the same with *Open the player's character*.
+  With the creator off, the project check warns when the player character has no Class or no
+  Stat block (the hero then starts as a plain level 1 character). The event sheet's *Equip item* names the hand
   ("takes the dagger in the left hand").
 
 ### Game
@@ -84,13 +86,18 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   names them); a slot that doesn't take the item puts nothing on and the log says why ("The
   Greataxe needs both hands"). A character given a two-handed weapon this way puts away what its
   left hand held.
-- **The hero from the player character when the creator is off:** a new game without the
-  character creator takes the hero's class (with its subclass and choices; the picks `cantrips` and
-  `spells` are spells it knows), level and its stat block's ability scores, proficiencies and
-  damage resistances from the player character's form, as a party member's class is taken; the
-  levels whose choices the form doesn't make wait for the level-up window. Hit points, armor class
-  and speed follow from the class, level, gear and race as always. With the creator on nothing
-  changes.
+- **The hero from the player character when the creator is off:** the game editor decides. A new
+  game without the character creator makes the hero from the player character's form, and the hero
+  is an ordinary SRD character from then on: its race (or the race of its look's body) with the
+  race's traits, speed, darkvision, languages and resistances; its class (with its subclass and
+  choices; the picks `cantrips` and `spells` are spells it knows) and level; of its stat block the
+  ability scores (final: no racial increases on top), the hit points as the starting maximum (levels
+  add the hit die and CON to it; kept in saves), speed, darkvision and senses, proficiencies, the
+  languages it names, resistances, immunities, vulnerabilities and condition immunities; its
+  equipment (not the class's starting equipment). The levels whose choices the form doesn't make
+  wait for the level-up window. Armor class comes from the gear and class as for any hero; the
+  stat block's AC, attacks, challenge, actions and spellcasting stay unused. With the creator on
+  nothing changes.
 
 ### Art
 - The starter library's **Merchant** trades (apples and potions, as *Merchant (female)* does): a

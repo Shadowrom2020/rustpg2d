@@ -759,11 +759,22 @@ worth it is struck with the reason. No item changes a file format.
   which holds. *The smoke run's loading limit*: 600 ms kept (lavapipe debug 283 to 343 ms after
   loading on demand), the factor 6 unchanged.
 
-  **Decided while building.** The stat block's hit points, armor class, speed, attacks, actions,
-  challenge, languages and senses are a monster's: not mapped onto the hero (no new format). The
-  class's starting equipment isn't given without the creator: the player character's own
-  equipment is. A slot the item doesn't go in puts nothing on (the old behaviour for an item
-  without a slot), logged as `[events] Equip: …`.
+  **Decided while building.** The class's starting equipment isn't given without the creator: the
+  player character's own equipment is. A slot the item doesn't go in puts nothing on (the old
+  behaviour for an item without a slot), logged as `[events] Equip: …`.
+
+  **Then: all of the hero's stats** — `feature/hero-all-stats` (the maintainer, 2026-12-01: "let
+  the game editor decide and set all the stats for a character, then treat it as a normal SRD
+  character"; the editor decides race, stat block and equipment). *Done.* Besides class, level,
+  scores and proficiencies: the race of the form (else of its look's body) with its traits, speed,
+  darkvision, languages and resistances; of the stat block the hit points as the starting maximum
+  (`WorldState.hero_own` = `HeroOwn`, serde default: the offset to what the rules give, so levels
+  add to it and saves keep it), the speed, darkvision and senses, the languages it names,
+  resistances, immunities, vulnerabilities and condition immunities. Ignored for the hero and said
+  so on its tab and *Rules* card: the stat block's AC (gear and class), attacks, multiattack, CR /
+  XP, actions, legendary actions, spellcasting, size and other speeds. The project check warns
+  when, with the creator off, the player character has no Class or no Stat block (tests
+  `hero_from_definition.rs`, `a_plain_hero_without_the_creator_is_said`, the chardoc test).
 
 ## 0.37.0 — Learning
 

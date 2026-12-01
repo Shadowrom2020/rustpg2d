@@ -306,8 +306,9 @@ character creator offers them on its *Class* step (with level 1's choices and sp
 starter store's gear instead of the starting equipment when the project has one); the hero then is
 a class at their level, and
 *Set class* / `set_class()` give or change one in play. With the creator off, a new game takes the
-hero's class (subclass and choices), level and the stat block's scores and proficiencies from the
-player character's form *(since 0.36.2;
+hero's race, class (subclass and choices), level, the stat block's scores, hit points, speed,
+senses, languages and defenses, and the equipment from the player character's form, and the hero
+is an ordinary SRD character from then on *(since 0.36.2;
 [Characters › The player character](06-characters.md#the-player-character-and-the-character-creator))*.
 
 - **Starting**: the class's saving throws and armor, weapon and tool proficiencies, the skills

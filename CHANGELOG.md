@@ -23,6 +23,28 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The Build tool's *Doors › A window*** puts the chosen window on the clicked wall piece's face
   (turned on a west wall) instead of swapping the piece for a painted one; a right-click takes it
   off again. One step of the history each.
+- **Shorter ways to the common jobs**, found by doing ten of them in a new game and counting the
+  clicks (the roadmap's *Easier*):
+  - **A house in a new game:** the Build tool's *House* (and *Roof*) refused a project without a
+    building of its own and said to make a prop first. *Built like* now lists the asset library's
+    houses: a click takes one into the project as the look (one step to undo) and the drag builds.
+  - **Lists:** an empty list that is folded (a shop's stock, a loot table, a container's contents)
+    has its *+ Add* on its row, as a missing group's has, and an entry just added opens with its
+    fields: a shop's first item is three clicks fewer. A new loot line starts at 100 % (at 0 % it
+    never dropped), and the character's *Loot* card says its chance as typed (50 % was "5000 %").
+  - **A placed thing's own** container, lock, shop, loot, look or equipment starts as its
+    definition's when added: a chest given contents of its own kept no slots and no state to open
+    to, so its lid no longer opened.
+  - **Two maps joined:** after the first side of a transition, the other map's Zones tool is ready
+    with *Transition* picked.
+  - **The hero's class:** the player's character's tab says, under its empty *Class* and on its
+    *Rules* card, that the player's class comes from the character creator or a *Set class* action:
+    a class set in the hero's form does nothing for the player.
+  - **The map's Inspector offers the asset library** in its pickers as a definition's form does (a
+    *Set class* action's class, a *Learn spell*'s spell come along when picked): before, it did so
+    only after some definition's tab had been shown.
+  - The quest designer no longer shows a check made before a change beside the quest as it is
+    ("It Nothing starts it" beside "Given by Tilda").
 
 ### Game
 - **Two weapons: a light weapon in the left hand.** A light melee weapon (a dagger, a shortsword, a
@@ -43,6 +65,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   `held=` shows `@hipL` for the sheathed second weapon.
 
 ### Art
+- The starter library's **Merchant** trades (apples and potions, as *Merchant (female)* does): a
+  new character made *as one of the asset library* from it was a merchant who sold nothing.
 - **Windows put on walls:** the starter library's *Window*, *Leaded window*, *Stained-glass window*
   and *Shuttered window* (each also *on a west wall*) are 3D props that lie on a wall piece's face,
   so whatever the wall is made of shows all round them; placed as scenery with one click on the
@@ -69,6 +93,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   state). A state set by an event or a script wins until the prop is set back to its first state.
   Nothing new is saved; older files load as they are. Such a prop stays scenery when placed, and
   the map view shows the states of the hour its *Light and darkness* is set to.
+- **Big maps update faster:** characters walking no longer look at every entity of the map to
+  see what is in their way (the occupancy lists who stands near each block of tiles), and the
+  clock no longer searches the map's placed entities for each entity every frame (an index by
+  uid). The stress project (200 x 200 tiles, 3,508 entities, release build) updates in 1.2 ms a
+  frame instead of 7.0 ms, its frames take 2.4 ms instead of 8.8 (NVIDIA) and 3.6 instead of 9.9
+  (the integrated GPU); the same game plays out the same way (seeded runs' status lines equal).
 - **Games start in a fifth of a second:** the game reads the 3D models its first map shows (its
   characters with what they wear and hold, its props in every state, the items lying on it, its
   scenery, the player) side by side on the processor's cores before it starts, and the rest
@@ -118,6 +148,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   piece once down comes back up only when the hero is clearly out from behind it (no flicker while
   walking along a wall). In a fight the one whose turn it is stays in view the same way. Wares on a
   counter still follow the part of it they lie on.
+- **A window goes down with its wall:** a window on a wall that is cut down in front of the hero
+  was drawn on the floor in front of the stub; now it goes with its wall (not drawn while the wall
+  is down, its light staying) and is back when the hero steps out, without flickering while they
+  walk along the wall. The rule needs no setting: what a block holds and whose 3D model reaches
+  below the block's top lies on its face and goes with it; what lies on its top (wares on a
+  counter) is still drawn on the stub. The pointer doesn't find a window that is gone. A window
+  placed as a prop on a wall facing south is no longer drawn behind its wall: what stands on
+  something is drawn right after it.
 
 ### Testing
 - **What loading takes and where a frame goes:** with `RUSTPG2D_PERF=1` (the web game:
@@ -131,6 +169,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   One fact a line, starting with `[perf]` (the manual's *Testing* chapter lists them).
 
 ### Maintenance
+- **CLAUDE.md split:** the rules stay in it (47 KB, was 133 KB); the reference it held moved into
+  `Documentation/dev/`: `editor-script.md` (every word of the editor's script and what `status`
+  prints, one entry a word; the test `every_script_word_is_in_the_reference` fails when
+  `run_script` learns a word it lacks), `workspace-map.md` (the crates and their modules; the test
+  `the_workspace_map_names_real_files` fails when a file it names is gone) and `game-autoplay.md`
+  (the game's autoplay notes; the manual's `17-testing.md` stays the complete list).
 - **"The game never panics on bad data", checked:** every `unwrap` / `expect` / `panic!` of the
   runtime and the renderer read (43 outside tests: two reachable by a save, now logged; the rest
   can't fail or only by a mistake in the code), and a test (`bad_data.rs`) that spoils a copy of
@@ -148,6 +192,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   build smooths only the models whose voxels (or smoothing) changed, the rest taken from the last
   build: a change to the gear rebuilds in about a minute instead of half an hour or more (`--full`
   smooths everything; `--check` still does).
+- **Two slow tests share one game:** `on_top` (now also windows on cut walls) loads a save for each
+  place instead of starting a game, and `counters` walks from the tavern into the shop in the same
+  game: about 3 s each instead of 12 s and 10 s on an idle machine.
 - **Tests that read the clock:** the map history's merging of quick edits and the drops handed
   between windows no longer depend on how fast a test runs.
 - **Documented:** what to do when egui moves to a wgpu whose shader checks the engine's shaders

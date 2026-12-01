@@ -330,6 +330,9 @@ struct Core {
     /// A still model standing on the ground: where it stands (model units, x east / z south
     /// from its origin, at rest), for its contact shadow; None for figures and things in the air.
     ground: Option<Rect>,
+    /// A still model's lowest point at rest (model units above its origin, the ground it stands
+    /// on); 0 for figures.
+    lowest: f32,
 }
 
 /// The pieces the figure of `look` shows on body model `body`, as model ids in slot order: the
@@ -1107,6 +1110,14 @@ impl Models {
         self.get(id).is_some_and(|l| l.ground.is_none() && l.model.clips.is_empty() && l.model.joints.len() <= 1)
     }
 
+    /// How high the lowest point of still model `id` is above the ground it stands on (world
+    /// pixels): a window's sill on a wall's face, wares on a counter's top. None for figures and
+    /// for models not loaded.
+    pub fn lowest(&self, id: &str) -> Option<f32> {
+        let l = self.get(id).filter(|l| l.model.clips.is_empty() && l.model.joints.len() <= 1)?;
+        Some(l.lowest * l.def.height / l.height.max(1e-3))
+    }
+
     pub fn frame_size(&self, id: &str) -> Option<(f32, f32)> {
         self.get(id).map(|l| (l.frame.0 as f32 / PX, l.frame.1 as f32 / PX))
     }
@@ -1748,11 +1759,10 @@ fn core_of(def: &ModelDef, model: Model, fitted: Option<Box<Fitted>>) -> Core {
     let (frame, ppu, target_y) = layout(def, height);
     let long = long_body(&model);
     let texture = model.texture.clone();
-    let ground = (model.clips.is_empty() && model.joints.len() <= 1)
-        .then(|| model.bounds())
-        .filter(|(lo, _)| lo.y < height * 0.1)
-        .map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
-    Core { def: effective(def, fitted.as_deref()), model, texture, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground }
+    let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
+    let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
+    let lowest = still.map_or(0.0, |(lo, _)| lo.y);
+    Core { def: effective(def, fitted.as_deref()), model, texture, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
 }
 
 impl Loaded {

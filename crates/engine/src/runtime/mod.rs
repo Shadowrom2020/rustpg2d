@@ -240,6 +240,20 @@ const COVER_ALPHA: f32 = 0.35;
 /// Seconds a prop takes to fade to see-through and back.
 const COVER_FADE: f32 = 0.25;
 
+/// What a raised thing stands on ([`Game::supports`]): the index among the frame's items of the
+/// block or 3D prop under it, and whether it lies on that block's face rather than on its top
+/// (its model's lowest point is more than [`ON_TOP_SLACK`] below the block's top: a window on a
+/// wall): then it goes with the block while the block is cut down, instead of lying on the stub.
+#[derive(Clone, Copy)]
+struct Support {
+    under: usize,
+    face: bool,
+}
+
+/// How far (world pixels) a model's lowest point may lie below a block's top and still sit on it
+/// ([`Support::face`]): wares on a counter rest on its top within it.
+const ON_TOP_SLACK: f32 = 2.0;
+
 /// What one step of the depth-sorted world drawing draws.
 #[derive(Clone, Copy)]
 enum Drawn {
@@ -403,6 +417,21 @@ struct Loaded {
     decor_looks: Vec<crate::decor::DecorLook>,
     /// Scenery whose state follows the clock, and its lights (`hours.rs`).
     hours: hours::Hours,
+    /// Where each of the map's placed entities is in `map.entities`, by uid ([`Loaded::placed`]).
+    placed: occupancy::ByUid,
+}
+
+impl Loaded {
+    /// The map's placed entity of `uid` (an index by uid instead of a search of every placed one;
+    /// never wrong: see [`occupancy::ByUid`]).
+    fn placed(&self, uid: u32) -> Option<&crate::entity::EntityInstance> {
+        self.placed.find(&self.map.entities, uid, |e| e.uid)
+    }
+
+    /// The index of [`Loaded::placed`] made again (after `map.entities` changed).
+    fn index_placed(&mut self) {
+        self.placed = occupancy::ByUid::of(self.map.entities.iter().map(|e| e.uid));
+    }
 }
 
 enum Fade {
@@ -712,8 +741,12 @@ pub struct Game {
     cover: std::cell::RefCell<std::collections::HashMap<(u8, usize), f32>>,
     cover_alpha: std::cell::Cell<f32>,
     /// What stands on something and follows it this frame (`status on_top=`): `PROP@X,Y>UNDER:stub`
-    /// while drawn on a block's stub, `:ALPHA` while as see-through as the prop under it; `|` between them.
+    /// while drawn on a block's stub, `:hidden` while gone with the block it lies on the face of,
+    /// `:ALPHA` while as see-through as the prop under it; `|` between them.
     on_top: std::cell::RefCell<Vec<String>>,
+    /// The placed props not drawn this frame because they lie on the face of a block cut down
+    /// ([`Game::supports`]): the pointer doesn't find them.
+    gone_with_walls: std::cell::RefCell<Vec<usize>>,
     /// Placed entities of other maps read from disk for companions (`placed_instance`), once
     /// per game: map files don't change while it runs.
     placed_cache: std::cell::RefCell<std::collections::HashMap<(String, u32), Option<crate::entity::EntityInstance>>>,
@@ -946,7 +979,7 @@ impl Game {
             thumb_request: None,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default() },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default() },
             project,
             assets,
             audio,
@@ -1000,6 +1033,7 @@ impl Game {
             cover: Default::default(),
             cover_alpha: std::cell::Cell::new(1.0),
             on_top: Default::default(),
+            gone_with_walls: Default::default(),
             placed_cache: Default::default(),
             order_menu: None,
             bar: Default::default(),
@@ -1468,7 +1502,8 @@ impl Game {
         occupancy.keep_as_base();
         let decor_index = crate::decor::DecorIndex::build(&map.decor, map.width, map.height);
         let hours = hours::Hours::of(&map, &self.project.db);
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, occupancy, materials, walls, decor_index, decor_looks, hours });
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default() });
+        self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.follow_the_hour();
         self.rebuild_occupancy();
@@ -1730,20 +1765,24 @@ impl Game {
         }
     }
 
-    /// What each of `items` stands on (an index into `items`): a prop that isn't solid whose 3D
-    /// model is in the air (wares on a counter's top, on a stall) stands on the block or the 3D
-    /// prop on the ground whose footprint holds the middle of its own (where its model stands).
-    /// It follows that one: drawn on the stub while a block is cut down, as see-through as a prop
-    /// that fades. Torches on walls stand in front of them, not on them.
-    fn supports(&self, items: &[(Drawn, Vec2, render::iso::Footprint)]) -> Vec<Option<usize>> {
+    /// What each of `items` stands on ([`Support`]): a prop that isn't solid whose 3D model is in
+    /// the air (wares on a counter's top, on a stall; a window on a wall) stands on the block or
+    /// the 3D prop on the ground whose footprint holds the middle of its own (where its model
+    /// stands), and follows it: drawn on the stub while a block is cut down, as see-through as a
+    /// prop that fades. One whose model reaches below its block's top ([`Support::face`]: a window
+    /// on a wall piece, its hitbox's middle inside the piece whichever way it is turned) lies on
+    /// the block's face, not on its top, and goes with it while it is cut.
+    fn supports(&self, items: &[(Drawn, Vec2, render::iso::Footprint)]) -> Vec<Option<Support>> {
         let models = &self.assets.models;
         let mut on = vec![None; items.len()];
-        let raised: Vec<(usize, Vec2)> = items
+        // (Its index, the middle of its hitbox, how high its model's lowest point is.)
+        let raised: Vec<(usize, Vec2, f32)> = items
             .iter()
             .enumerate()
             .filter_map(|(k, (drawn, _, _))| {
                 let (p, state, facing, feet) = self.drawn_prop(*drawn)?;
-                (p.block <= 0.0 && !p.flat && !p.state_look(state).1 && models.in_the_air(&p.model_at(state))).then(|| (k, feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0)))
+                let model = p.model_at(state);
+                (p.block <= 0.0 && !p.flat && !p.state_look(state).1 && models.in_the_air(&model)).then(|| (k, feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0), models.lowest(&model).unwrap_or(0.0)))
             })
             .collect();
         if raised.is_empty() {
@@ -1757,10 +1796,9 @@ impl Game {
             }
             let [w, h] = p.hitbox_facing(facing);
             let r = Rect::new(feet.x - w / 2.0, feet.y - h, w, h);
-            for &(k, mid) in &raised {
+            for &(k, mid, lowest) in &raised {
                 if on[k].is_none() && k != s && r.contains(mid) {
-                    on[k] = Some(s);
-                }
+                    on[k] = Some(Support { under: s, face: p.block > 0.0 && lowest < p.block - ON_TOP_SLACK });                }
             }
         }
         on
@@ -1845,6 +1883,12 @@ impl Game {
                 occupancy.add_high(e.body.rect(), ts);
             }
         }
+        // Who stands near each block of tiles, for collision's narrow phase: everyone, since a
+        // door may close (turn solid) before the next rebuild.
+        for (i, e) in entities.iter().enumerate() {
+            occupancy.list(i, e.uid, e.body.rect(), ts);
+        }
+        occupancy.listed_all(entities.len(), entities.last().map_or(0, |e| e.uid));
         // Placed props that are difficult terrain or obscure (a bush to gather): their tile.
         for e in entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop) {
             let Some(d) = db.prop(&e.def).filter(|d| d.difficult || d.obscures) else { continue };
@@ -1859,6 +1903,9 @@ impl Game {
     pub(super) fn occupy(&mut self, i: usize) {
         let ts = self.ts();
         let Loaded { entities, occupancy, .. } = &mut self.loaded;
+        if let Some(e) = entities.get(i) {
+            occupancy.list(i, e.uid, e.body.rect(), ts);
+        }
         if let Some(e) = entities.get(i).filter(|e| e.active && e.solid) {
             occupancy.add(e.kind, e.body.rect(), ts);
             if e.kind == EntityKind::Prop && !e.low {
@@ -1902,10 +1949,46 @@ impl Game {
         if !self.loaded.occupancy.any_in(r, ts, occupancy::OCC_NEAR) {
             return false;
         }
-        self.loaded
-            .entities
-            .iter()
-            .any(|e| e.active && e.solid && Some(e.uid) != ignore && e.body.rect().overlaps(&r) && !from.is_some_and(|f| e.kind == EntityKind::Character && e.body.rect().overlaps(&f)))
+        self.any_near(r, |e| e.active && e.solid && Some(e.uid) != ignore && e.body.rect().overlaps(&r) && !from.is_some_and(|f| e.kind == EntityKind::Character && e.body.rect().overlaps(&f)))
+    }
+
+    /// Whether an entity that may overlap `r` (one listed near it by the occupancy, or added to
+    /// the list since) is one `blocks` says yes to: collision's narrow phase without a look at
+    /// every entity of the map. Every entity is asked when the list was cut since the occupancy
+    /// listed it.
+    fn any_near(&self, r: Rect, blocks: impl Fn(&RtEntity) -> bool) -> bool {
+        let entities = &self.loaded.entities;
+        let Some(listed) = self.loaded.occupancy.listed(|i| entities.get(i).map(|e| e.uid)) else {
+            return entities.iter().any(blocks);
+        };
+        self.loaded.occupancy.near(r, self.ts()).any(|(i, _)| entities.get(i).is_some_and(&blocks)) || entities.get(listed..).is_some_and(|new| new.iter().any(&blocks))
+    }
+
+    /// For tests: the indexes the update keeps instead of searching every entity agree with the
+    /// search. For every entity's hitbox (and the hitbox a tile further each way, where it may be
+    /// by the next frame), the entities overlapping it that the occupancy finds are those a
+    /// search of every entity finds; every entity's placed instance found by uid is the one a
+    /// search of the map's placed entities finds. The error says the first that doesn't.
+    #[doc(hidden)]
+    pub fn indexes_agree(&self) -> Result<(), String> {
+        let ts = self.ts();
+        for e in &self.loaded.entities {
+            let r = e.body.rect();
+            for (dx, dy) in [(0.0, 0.0), (ts * 0.9, 0.0), (-ts * 0.9, 0.0), (0.0, ts * 0.9), (0.0, -ts * 0.9)] {
+                let at = Rect::new(r.x + dx, r.y + dy, r.w, r.h);
+                for other in &self.loaded.entities {
+                    let it = |o: &RtEntity| o.uid == other.uid && o.body.rect().overlaps(&at);
+                    if self.any_near(at, it) != self.loaded.entities.iter().any(it) {
+                        return Err(format!("near {} ({} at {:.0},{:.0}): the occupancy and a search disagree about {} ({})", e.uid, e.def, at.x, at.y, other.uid, other.def));
+                    }
+                }
+            }
+            let (found, searched) = (self.loaded.placed(e.uid).map(|p| p as *const _), self.loaded.map.entities.iter().find(|p| p.uid == e.uid).map(|p| p as *const _));
+            if found != searched {
+                return Err(format!("the placed entity of {} ({}): the index and a search disagree", e.uid, e.def));
+            }
+        }
+        Ok(())
     }
 
     /// Where `mover` (hitbox `body`) can stand near `pos`: `pos` itself if the hitbox is free
@@ -2140,7 +2223,7 @@ impl Game {
     /// `on` matches.
     fn listens(&self, i: usize, on: impl Fn(&crate::events::TriggerOn) -> bool) -> bool {
         let e = &self.loaded.entities[i];
-        let placed = self.loaded.map.entities.iter().find(|p| p.uid == e.uid).map_or(&[][..], |p| p.triggers.as_slice());
+        let placed = self.loaded.placed(e.uid).map_or(&[][..], |p| p.triggers.as_slice());
         self.project.db.def_triggers(e.kind, &e.def).iter().chain(placed).any(|t| on(&t.on))
     }
 
@@ -4138,36 +4221,49 @@ impl Game {
         drop(t);
         let t = crate::perf::span("draw_sort");
         let prints: Vec<render::iso::Footprint> = items.iter().map(|it| it.2).collect();
-        let order = render::iso::order(&prints, 0.5);
+        // What stands on something is drawn right after it (a window whose feet are its wall
+        // piece's: by their footprints alone either may come first).
+        let on = self.supports(&items);
+        let order = render::iso::after_holders(&render::iso::order(&prints, 0.5), &on.iter().map(|s| s.map(|s| s.under)).collect::<Vec<_>>());
         drop(t);
         let t = crate::perf::span("draw_cover");
         let covered = self.update_cover(&items, &order, &iv);
         // What stands on something follows it: on the stub of a block cut down in front of the
-        // hero (drawn that much lower), as see-through as a prop fading over them.
+        // hero (drawn that much lower), as see-through as a prop fading over them. What lies on a
+        // block's face goes with it instead: not drawn while it is cut.
         let cuts = self.block_cuts(&items);
-        let on = self.supports(&items);
         let mut on_top = Vec::new();
-        let follow: Vec<(f32, f32)> = (0..items.len())
+        let mut gone = Vec::new();
+        let follow: Vec<Option<(f32, f32)>> = (0..items.len())
             .map(|k| {
-                let Some(s) = on[k] else { return (covered[k], 0.0) };
+                let Some(Support { under: s, face }) = on[k] else { return Some((covered[k], 0.0)) };
                 let below = self.drawn_prop(items[s].0);
-                let drop = below.filter(|(p, ..)| p.block > 0.0 && cuts[s]).map_or(0.0, |(p, ..)| p.block - p.block.min(render::iso::STUB));
+                let cut = below.is_some_and(|(p, ..)| p.block > 0.0) && cuts[s];
+                let drop = below.filter(|_| cut && !face).map_or(0.0, |(p, ..)| p.block - p.block.min(render::iso::STUB));
                 let alpha = covered[k].min(covered[s]);
-                if drop > 0.0 || alpha < 1.0 {
+                if cut || alpha < 1.0 {
                     let (what, under) = (self.drawn_prop(items[k].0).map_or("?", |(p, ..)| p.id.as_str()), below.map_or("?", |(p, ..)| p.id.as_str()));
                     let at = self.tile_of(items[k].1);
-                    on_top.push(format!("{what}@{},{}>{under}:{}", at.0, at.1, if drop > 0.0 { "stub".to_string() } else { format!("{alpha:.2}") }));
+                    let how = if cut && face { "hidden".to_string() } else if cut { "stub".to_string() } else { format!("{alpha:.2}") };
+                    on_top.push(format!("{what}@{},{}>{under}:{how}", at.0, at.1));
                 }
-                (alpha, drop * render::iso::HEIGHT)
+                if cut && face {
+                    if let Drawn::Entity(i) = items[k].0 {
+                        gone.push(i);
+                    }
+                    return None;
+                }
+                Some((alpha, drop * render::iso::HEIGHT))
             })
             .collect();
         *self.on_top.borrow_mut() = on_top;
+        *self.gone_with_walls.borrow_mut() = gone;
         drop(t);
         let standing = crate::perf::span("draw_standing");
         let t = get_time() as f32;
         for k in order {
             let (drawn, anchor, _) = items[k];
-            let (alpha, drop) = follow[k];
+            let Some((alpha, drop)) = follow[k] else { continue };
             let base = iv.upright(anchor);
             let base = if drop > 0.0 { Camera2D { target: base.target - vec2(0.0, drop), ..base } } else { base };
             set_camera(&base);

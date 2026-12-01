@@ -140,7 +140,10 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   further one 48 px higher, with windows of its own). A new building prop is made in that look, as
   big as the rectangle (its door in the middle of the front, windows along the walls, a chimney
   when the look has one) and placed there; the prop's form changes its doors, windows and roof
-  ([Definitions › Props](05-database.md#props)). **Drag a house against another one** (or
+  ([Definitions › Props](05-database.md#props)). A project without a building of its own (a new
+  game) lists the **asset library's houses** under *Built like* (and *Roofed like*) instead
+  (since 0.36.2): a click takes one into the project, with what it needs, as the look (one step
+  of the history), and the drag builds at once. **Drag a house against another one** (or
   start the drag inside it) and it becomes a **wing** of that one: as high and in its look, the two
   props are *joined* (*Joined to* in their forms), and where a ridge points into the other house its
   roof runs on until it meets that one's: an L- or T-shaped house under one roof. Each is still a
@@ -199,8 +202,8 @@ in front of it (seen where the map isn't *Always bright*), at night none. The ex
 with windows are lit *Outdoor* for that (the chapel stays *Dark*), their hearths, ovens and candle
 stands lighting them at night. On
 a wall that is **cut down** in front of the hero (an inner wall between the hero and the viewer) a
-window does not yet go down with it: keep them on the room's back walls (north and west), as the
-example does.
+window goes down with it: it isn't drawn while its piece is a stub (its light stays) and is back
+once the hero steps out from behind the wall.
 **Torches** hang on any wall: place *Wall Torch* as scenery on the floor tile in front of the
 wall, close to it (it hangs at wall height with its back to the wall); **R** turns it to face east
 for a west wall. It gives light, doesn't block the floor, and its *out* state is burnt out.
@@ -223,7 +226,9 @@ market stall's height: place them with **Shift** (off the grid) on the stall's f
 whose 3D model is raised off the ground (wares, things on a table) **stands on** the counter or
 the 3D prop under the middle of its hitbox and follows it: when the hero stands behind a counter
 and it is cut down to a stub, its wares lie on the stub; when a stall turns see-through over the
-hero, its wares fade with it. Nothing needs setting for this.
+hero, its wares fade with it. What reaches below a block's top (a window on a wall's face) lies on
+its face, not on its top: it goes with the block while the block is cut down. Nothing needs
+setting for this.
 
 AI agents place them with `place_objects`, `scatter` and `erase_objects` ([chapter 13](13-ai-agents.md)).
 

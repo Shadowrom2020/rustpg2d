@@ -250,7 +250,7 @@ impl Game {
             .enumerate()
             // (What stands far off isn't drawn here: its picture isn't worked out.)
             .filter(|(_, e)| e.active && e.body.pos.distance(p) < ts * NEAR_TILES)
-            .filter(|(i, e)| self.entity_screen_rect(e).contains(s) && take(*i))
+            .filter(|(i, e)| self.entity_screen_rect(e).contains(s) && take(*i) && !self.gone_with_walls.borrow().contains(i))
             .map(|(i, _)| (i, self.entity_print(i)))
             .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
             .reduce(|a, b| if crate::render::iso::drawn_over(&a.1, &b.1) { b } else { a })

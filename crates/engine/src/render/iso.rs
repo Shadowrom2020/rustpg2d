@@ -476,12 +476,49 @@ pub fn order(items: &[Footprint], point: f32) -> Vec<usize> {
     out
 }
 
+/// `order` with each item that something holds (`held_by[i]`: wares on a counter, a window on a
+/// wall piece) moved to right after its holder, the held ones of a holder in the order they came;
+/// the others keep their order. (A window's feet are its wall piece's: their depths tie, and by
+/// their footprints alone either may come first.)
+pub fn after_holders(order: &[usize], held_by: &[Option<usize>]) -> Vec<usize> {
+    let mut out = Vec::with_capacity(order.len());
+    let mut held: Vec<Vec<usize>> = vec![Vec::new(); held_by.len()];
+    for &i in order {
+        match held_by.get(i).copied().flatten() {
+            Some(h) if h != i && h < held.len() => held[h].push(i),
+            _ => out.push(i),
+        }
+    }
+    let mut k = 0;
+    while k < out.len() {
+        let i = out[k];
+        let mine = std::mem::take(&mut held[i]);
+        out.splice(k + 1..k + 1, mine);
+        k += 1;
+    }
+    // (A holder not in `order`: what it holds goes at the end.)
+    out.extend(held.into_iter().flatten());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn view() -> View {
         View { target: vec2(320.0, 240.0), scale: 2.0, screen: vec2(1280.0, 720.0) }
+    }
+
+    #[test]
+    fn what_something_holds_is_drawn_right_after_it() {
+        // (0 the hero, 1 a wall piece, 2 its window, 3 a counter, 4 and 5 its wares, 6 a barrel.)
+        let held = [None, None, Some(1), None, Some(3), Some(3), None];
+        // The window came before its wall (their depths tie), the wares on both sides of the hero.
+        assert_eq!(after_holders(&[2, 1, 4, 0, 3, 6, 5], &held), vec![1, 2, 0, 3, 4, 5, 6]);
+        // Already right after: unchanged.
+        assert_eq!(after_holders(&[0, 1, 2, 3, 4, 5, 6], &held), vec![0, 1, 2, 3, 4, 5, 6]);
+        // Nothing held: unchanged.
+        assert_eq!(after_holders(&[6, 5, 4], &[None; 7]), vec![6, 5, 4]);
     }
 
     fn tile(x: f32, y: f32) -> Rect {

@@ -2669,7 +2669,7 @@ impl Game {
             self.debug = !self.debug;
         }
         if input::act_pressed(Act::QuickSave) {
-            match self.save_game("quick") {
+            match self.save_beside("quick") {
                 Ok(()) => self.ui.toast("Game saved".into()),
                 Err(e) => self.ui.toast(format!("Save failed: {e}")),
             }
@@ -3965,7 +3965,24 @@ impl Game {
         self.world.player_facing = self.player.facing;
     }
 
+    /// Saves the game in `slot` and returns once its file is written (its thumbnail follows
+    /// with the next frame drawn).
     pub fn save_game(&mut self, slot: &str) -> Result<()> {
+        self.save_beside(slot)?;
+        self.writer.wait();
+        let mut failed = None;
+        for done in self.writer.finished() {
+            match done {
+                writer::Done::Failed(e) => failed = Some(e),
+                other => self.writer_said(other),
+            }
+        }
+        failed.map_or(Ok(()), |e| Err(anyhow!(e)))
+    }
+
+    /// Saves the game in `slot`, its file written beside the frame (`writer.rs`): what the
+    /// player's saves do (quick save, the menu's, *Save and quit*).
+    pub(super) fn save_beside(&mut self, slot: &str) -> Result<()> {
         self.write_save(slot)?;
         self.slot = Some(slot.to_string());
         Ok(())
@@ -4000,11 +4017,15 @@ impl Game {
     /// the log), a photo's place is kept for its line.
     fn writer_news(&mut self) {
         for done in self.writer.finished() {
-            match done {
-                writer::Done::Failed(e) => self.ui.toast(e),
-                writer::Done::Photo(Ok(place)) => self.photo.last = place,
-                writer::Done::Photo(Err(e)) => self.photo.last = format!("could not be saved ({e})"),
-            }
+            self.writer_said(done);
+        }
+    }
+
+    fn writer_said(&mut self, done: writer::Done) {
+        match done {
+            writer::Done::Failed(e) => self.ui.toast(e),
+            writer::Done::Photo(Ok(place)) => self.photo.last = place,
+            writer::Done::Photo(Err(e)) => self.photo.last = format!("could not be saved ({e})"),
         }
     }
 

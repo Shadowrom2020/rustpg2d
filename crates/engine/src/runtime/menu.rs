@@ -604,7 +604,7 @@ impl Game {
     }
 
     fn do_save(&mut self, slot: &str) {
-        match self.save_game(slot) {
+        match self.save_beside(slot) {
             Ok(()) => {
                 self.menu.open = false;
                 self.ui.toast(format!("Saved \"{}\"", display_name(slot)));
@@ -687,7 +687,7 @@ impl Game {
             (_, Row::Opt(o)) => self.change_opt(o, 1, true),
             (_, Row::SaveQuit) => {
                 let slot = self.save_quit_slot();
-                match self.save_game(&slot) {
+                match self.save_beside(&slot) {
                     // The title screen comes once the thumbnail shows this game's world.
                     Ok(()) => self.after_thumb = Some(super::thumbs::AfterThumb::ToTitle(slot)),
                     Err(_) if self.runner.busy() => self.menu.message = Some("You can't save in the middle of an event.".into()),
@@ -697,7 +697,7 @@ impl Game {
             (_, Row::Quit) => self.go(Page::ConfirmQuit),
             (_, Row::SaveExit) => {
                 let slot = self.save_quit_slot();
-                match self.save_game(&slot) {
+                match self.save_beside(&slot) {
                     Ok(()) => self.menu.quit = true,
                     Err(_) if self.runner.busy() => {
                         self.menu.message = Some("You can't save in the middle of an event. Cancel, finish it, then exit.".into())

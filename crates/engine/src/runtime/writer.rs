@@ -3,7 +3,8 @@
 //! handed to one writer thread, which encodes the pictures and writes the files one after the
 //! other, in the order they were handed over (`Documentation/architecture.md`, *Work beside the
 //! frame*). The simulation never waits for it, except where it reads what was written: loading a
-//! save, listing the saves, `status`, quitting (see [`Writer::wait`]).
+//! save, listing the saves, `status`, quitting, and `Game::save_game` (the API: it returns once
+//! the file is written; the player's saves go through `save_beside`) (see [`Writer::wait`]).
 //!
 //! Each file is written whole ([`crate::sys::write`]: beside it, then renamed over it), so a game
 //! closed or killed while a save is written leaves the old file or the new one, never half of one.

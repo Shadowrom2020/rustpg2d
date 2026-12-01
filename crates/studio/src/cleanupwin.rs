@@ -200,8 +200,9 @@ mod ui_tests {
             },
             State { ws, win: Some(win) },
         );
-        h.run();
-        // The window says it is looking until the list comes from beside it.
+        // The window says it is looking until the list comes from beside it (its spinner keeps
+        // repainting: frames are stepped, not run until still).
+        h.run_steps(1);
         for _ in 0..400 {
             if h.state().win.as_ref().is_some_and(|w| w.status() != "looking") {
                 break;

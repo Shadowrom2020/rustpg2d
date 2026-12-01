@@ -726,9 +726,9 @@ main thread chooses, and touches nothing of the `Game` meanwhile:
 
 | Work | Where | Handed over |
 |---|---|---|
-| Writing a save game (its RON serialised on the main thread), its thumbnail (the screen read back on the main thread, made small and encoded beside it), photo mode's PNG (encoded and written beside it) | `runtime/writer.rs`: one writer thread, made with the first job, doing the jobs in the order given; each file written whole (`sys::write`: beside it, then renamed) | what failed (a toast) and where a photo went, taken at the start of `update`; loading a save, listing and deleting saves, `status`'s `autosave=` and the end of the game (`Game::finish_writes`, the writer's `Drop`) wait for the jobs handed over, so a game closed right after a save has it whole, and one killed meanwhile has the old file or the new one |
+| Writing a save game (its RON serialised on the main thread), its thumbnail (the screen read back on the main thread, made small and encoded beside it), photo mode's PNG (encoded and written beside it) | `runtime/writer.rs`: one writer thread, made with the first job, doing the jobs in the order given; each file written whole (`sys::write`: beside it, then renamed) | what failed (a toast) and where a photo went, taken at the start of `update`; loading a save, listing and deleting saves, `status`'s `autosave=` and the end of the game (`Game::finish_writes`, the writer's `Drop`) wait for the jobs handed over, so a game closed right after a save has it whole, and one killed meanwhile has the old file or the new one; `Game::save_game` (the API, tests) returns once its file is written, the player's saves (`save_beside`) don't wait |
 | Reading the next map and making its tile grids (`ground::TileGrids`: the collision layer and the painted ground's blocked tiles) | `runtime/mapread.rs`: a thread started when the fade-out begins | at the black point (`Game::take_map`), waiting only for what is left |
-| Sounds' decoding | `Audio::load` (several threads), the music's own | when loaded |
+| Loading: pictures and the first map's models side by side, the other models beside the frame, sounds beside the models (*Rendering and assets*) | `render/loading.rs` (`Loader`, `THREADS_BESIDE`), `Audio::load` | whole pictures and models, taken by the main thread, which alone makes textures |
 | The editor: packing the project file, the export, packs, the clean-up's look through the project | `project_file.rs`, `exportjob.rs`, `packjob.rs`, `cleanup.rs` (`CleanupScan`: on copies of the settings and definitions) | polled by the window; a script or an agent waits |
 | The agent server | a tokio thread (`mcp/server.rs`) | tool calls run on the main thread between frames |
 
@@ -1779,13 +1779,16 @@ project*'s other checks (30 ms), the first *Go to anything* search building its 
      In the editor's Play the item models are read again while the models are shared (0.36.2:
      shared).
   4. A map change to a big map stalls a frame for 0.5 s (reading, entering, the first frame) and
-     the autosave adds 25 to 30 ms to one frame: *Work beside the frame*.
+     the autosave adds 25 to 30 ms to one frame: *Work beside the frame*. 0.36.2: the map is read
+     while the screen fades out, the minimap's picture drawn over frames, the save written beside
+     the frame: 17 ms and 3 ms (the table above).
 - **Making the stress project through the agent server** (`stress.py`, debug editor): 93 s.
   `place_entity` took 11 ms a call on the empty 200 x 200 map and 52 ms with 3,500 entities on it,
   because every write saves, refreshes the references and runs the project check, which loads the
   start map: a script placing thousands one by one is quadratic. The script places each 40 x 40
   block on a small staging map and stamps it as a structure (its calls still went from 16 to 36 ms
-  as the big map filled).
+  as the big map filled). 0.36.2: the check is asked again only when what it reads changed
+  (`projectcheck.rs`): 8.2 and 16.5 ms a call in a release editor (18.4 and 26.5 before).
 
 ### Known gaps
 

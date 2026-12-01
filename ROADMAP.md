@@ -508,6 +508,14 @@ worth it is struck with the reason. No item changes a file format.
   - **Platforms nobody runs daily:** Windows and macOS are checked at releases only, the web by
     one headless run: the smoke run on a release's Windows and macOS packages in CI (they start,
     a map draws, `status` prints) instead of by hand.
+    *Done (`bugfix/weak-spots-platforms`):* `scripts/ci/package-smoke.sh` (bash: Linux, macOS, Git
+    Bash on Windows; a time limit on every run, pictures checked for more than one colour) and
+    ci.yml's advisory jobs *Windows package* (the zip on `windows-latest`, WARP allowed with
+    `RUSTPG2D_ALLOW_SOFTWARE=1`), *macOS package* (the signed app's zip, `codesign --verify`, the
+    runner's Metal) and *Web game* (the AppImage's editor exports the example, headless Chrome with
+    SwiftShader plays it); *Packages* runs the same script on the AppImage. Run here on Linux
+    only (release binaries, a package made with `xtask dist`); the Windows and macOS jobs and
+    the web job first run on the next release pull request (or *Actions › CI › Run workflow*).
 
   **Engine.** Small and scattered (error handling, timing, tests, tools).
 

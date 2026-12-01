@@ -322,7 +322,9 @@ crates/xtask/           `cargo xtask check-version | check-branch | release-note
                         workflows/builds.yml (release builds of every platform in parallel: macOS per
                         architecture, Linux + xtask, web, Windows), workflows/macos-app.yml (codesign +
                         zip of the app the Packages job assembled), both called by ci.yml and release.yml,
-                        actions/packages (assembly: llvm-lipo, xtask dist, smoke test; no compiling),
+                        actions/packages (assembly: llvm-lipo, xtask dist, smoke test; no compiling);
+                        scripts/ci/smoke.sh (every PR's runtime smoke), scripts/ci/package-smoke.sh (a
+                        release's packages run on Linux, Windows, macOS and in a browser),
                         dependabot, PR / issue templates
 assets/starter_library/ the editor's starter asset library: a library folder (project.ron, defs/,
                         sprites/, materials/, tilesets/ (pictures of converted tiles), sounds/, fonts/,

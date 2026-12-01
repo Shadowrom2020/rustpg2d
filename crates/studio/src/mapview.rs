@@ -3127,8 +3127,8 @@ impl MapView {
         // Lights only where it is dark (weather alone just tints the daylight), as in the game.
         let hidden = ws.view_marks(&doc.map.name, false);
         let hide = crate::scene::Hide { things: !self.layers[2], scenery: !self.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(&doc.map) };
-        let lighting = render::weather::tint_ambient(base, weather).map(|a| (a, if base.is_some() { scene.lights(&doc.map, &hide) } else { Vec::new() }));
-        let brightness = lighting.as_ref().map_or(1.0, |(c, _)| (c.r + c.g + c.b) / 3.0);
+        let lighting = render::weather::tint_ambient(base, weather).map(|a| if base.is_some() { (a, scene.lights(&doc.map, &hide), scene.window_panes(&doc.map, &hide)) } else { (a, Vec::new(), Vec::new()) });
+        let brightness = lighting.as_ref().map_or(1.0, |(c, ..)| (c.r + c.g + c.b) / 3.0);
         let (mw, mh) = (doc.map.width as f32 * ts, doc.map.height as f32 * ts);
         let bg = doc.map.background;
         draw_rectangle(0.0, 0.0, mw, mh, Color::from_rgba(bg[0], bg[1], bg[2], 255));
@@ -3159,8 +3159,8 @@ impl MapView {
         if self.opts.parallax {
             render::parallax::draw(scene.assets, &map.parallax, true, view, time as f32);
         }
-        if let Some((ambient, lights)) = lighting {
-            self.light_pass.get_or_insert_with(LightPass::new).draw(&cam, ambient, &lights, ts, time);
+        if let Some((ambient, lights, panes)) = lighting {
+            self.light_pass.get_or_insert_with(LightPass::new).draw_with_panes(&cam, ambient, &lights, &panes, ts, time);
             set_camera(&cam);
         }
         if weather.active() && !overview {
@@ -4199,8 +4199,9 @@ mod ui_tests {
         kept.unwrap();
     }
 
-    /// A click on what hangs above everyone (a window's glow on Tilda's shop) picks it, not the
-    /// house it hangs on; and a building is hit where it is drawn, not far above it (the
+    /// A click on what hangs above everyone (a window's glow on Tilda's shop, as older projects
+    /// placed them: put there for the test, the example's windows light themselves) picks it, not
+    /// the house it hangs on; and a building is hit where it is drawn, not far above it (the
     /// thatched cottage south of the shop caught every click over the shop's front). Needs a
     /// graphics adapter (the buildings' models give their frames), as the test above.
     #[test]
@@ -4218,12 +4219,14 @@ mod ui_tests {
         ws.open_map("village");
         let ts = ws.ts();
         let mut view = MapView::default();
-        let map = ws.doc.as_ref().unwrap().map.clone();
-        let slot = |id: &str| map.decor_defs.iter().position(|d| d == id).unwrap() as u16;
-        let shop = *map.decor.iter().find(|d| d.def == slot("house_red_small")).unwrap();
+        let mut map = ws.doc.as_ref().unwrap().map.clone();
+        let slot = |map: &Map, id: &str| map.decor_defs.iter().position(|d| d == id).unwrap() as u16;
+        let shop = *map.decor.iter().find(|d| d.def == slot(&map, "house_red_small")).unwrap();
         let shop_feet = vec2(shop.x as f32, shop.y as f32);
-        // The glow nearest the shop's west window, and the thatched cottage nearest south of it.
-        let glow = *map.decor.iter().filter(|d| d.def == slot("window_glow")).min_by_key(|d| (d.x - (shop.x - 48)).abs() + (d.y - (shop.y - 32)).abs()).unwrap();
+        // A glow hung by the shop's west window, and the thatched cottage nearest south of it.
+        let glow = rustpg2d_engine::decor::Decor { def: map.decor_slot("window_glow"), x: shop.x - 48, y: shop.y - 32, flip: false, state: 0, layer: rustpg2d_engine::decor::DecorLayer::Above };
+        map.decor.push(glow);
+        let slot = |id: &str| slot(&map, id);
         let cottage = *map.decor.iter().filter(|d| d.def == slot("cottage_thatched") && d.y > shop.y + 5 * ts as i32).min_by_key(|d| (d.x - shop.x).abs() + (d.y - shop.y).abs()).unwrap();
         view.cam = Some((shop_feet, 3.0));
         view.size = (1200, 800);

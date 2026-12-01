@@ -34,7 +34,6 @@
         ],
         decor_defs: [
             "cottage_red_small",
-            "window_glow",
         ],
         decor: [
             (
@@ -44,22 +43,6 @@
                 flip: false,
                 state: 0,
                 layer: Sorted,
-            ),
-            (
-                def: 1,
-                x: 48,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
-            ),
-            (
-                def: 1,
-                x: 112,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
             ),
         ],
         clear: [
@@ -135,7 +118,6 @@
         ],
         decor_defs: [
             "cottage_red",
-            "window_glow",
         ],
         decor: [
             (
@@ -145,22 +127,6 @@
                 flip: false,
                 state: 0,
                 layer: Sorted,
-            ),
-            (
-                def: 1,
-                x: 48,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
-            ),
-            (
-                def: 1,
-                x: 176,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
             ),
         ],
         clear: [
@@ -967,7 +933,6 @@
         ],
         decor_defs: [
             "cottage_red",
-            "window_glow",
         ],
         decor: [
             (
@@ -977,22 +942,6 @@
                 flip: false,
                 state: 0,
                 layer: Sorted,
-            ),
-            (
-                def: 1,
-                x: 48,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
-            ),
-            (
-                def: 1,
-                x: 176,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
             ),
         ],
         clear: [
@@ -8275,7 +8224,6 @@
         ],
         decor_defs: [
             "hall_timber",
-            "window_glow",
         ],
         decor: [
             (
@@ -8285,38 +8233,6 @@
                 flip: false,
                 state: 0,
                 layer: Sorted,
-            ),
-            (
-                def: 1,
-                x: 144,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
-            ),
-            (
-                def: 1,
-                x: 48,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
-            ),
-            (
-                def: 1,
-                x: 240,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
-            ),
-            (
-                def: 1,
-                x: 304,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
             ),
         ],
         clear: [
@@ -9154,7 +9070,6 @@
         ],
         decor_defs: [
             "house_red",
-            "window_glow",
         ],
         decor: [
             (
@@ -9164,30 +9079,6 @@
                 flip: false,
                 state: 0,
                 layer: Sorted,
-            ),
-            (
-                def: 1,
-                x: 144,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
-            ),
-            (
-                def: 1,
-                x: 48,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
-            ),
-            (
-                def: 1,
-                x: 176,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
             ),
         ],
         clear: [
@@ -12149,7 +12040,6 @@
         ],
         decor_defs: [
             "farmhouse_thatched",
-            "window_glow",
         ],
         decor: [
             (
@@ -12159,30 +12049,6 @@
                 flip: false,
                 state: 0,
                 layer: Sorted,
-            ),
-            (
-                def: 1,
-                x: 144,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
-            ),
-            (
-                def: 1,
-                x: 48,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
-            ),
-            (
-                def: 1,
-                x: 176,
-                y: 128,
-                flip: false,
-                state: 0,
-                layer: Above,
             ),
         ],
         clear: [

@@ -109,6 +109,35 @@ fn starter_library_has_every_example_asset() {
     assert!(wrong.is_empty(), "the starter library is out of date with the example project:\n{}", wrong.join("\n"));
 }
 
+/// Buildings light their windows by themselves at night (`BuildingShape::lit_windows`): no map
+/// of the example and no structure of the example or the starter library has the hand-placed
+/// glow `window_glow` any more (it would glow twice, beside the window). The prop itself stays in
+/// the library for older projects that place it.
+#[test]
+fn no_window_glow_is_placed_by_hand() {
+    const GLOW: &str = "window_glow";
+    let root = repo().join(rustpg2d_editor_core::repo_mode::EXAMPLE);
+    let example = Project::load(&root).unwrap();
+    let mut found = Vec::new();
+    for name in example.list_maps() {
+        let map = example.load_map(&name).unwrap();
+        let n = map.decor.iter().filter(|d| map.decor_defs.get(d.def as usize).is_some_and(|id| id == GLOW)).count();
+        let m = map.entities.iter().filter(|e| e.def == GLOW).count();
+        if n + m > 0 {
+            found.push(format!("map {name}: {}", n + m));
+        }
+    }
+    for (place, db) in [("example", &example.db), ("starter library", &starter().db)] {
+        for s in &db.structures {
+            if s.decor_defs.iter().any(|id| id == GLOW) || s.entities.iter().any(|e| e.def == GLOW) {
+                found.push(format!("structure {} of the {place}", s.id));
+            }
+        }
+    }
+    assert!(found.is_empty(), "hand-placed window glows left:\n{}", found.join("\n"));
+    assert!(starter().db.prop(GLOW).is_some(), "the prop window_glow stays in the starter library");
+}
+
 /// The figure kit's models in the starter library and the example are what its sources
 /// build: `scripts/art/kit/manifest.json` (written by `build.py`) names the sources' hash and
 /// every output's. No Python here: the hashes say whether someone rebuilt and applied.

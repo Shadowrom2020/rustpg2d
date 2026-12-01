@@ -138,7 +138,9 @@ crates/engine/src/      library: everything shared by game and editor
                         WallSide, chimneys) -> build() = a still Model (units = tiles, x east, y up, z south), registered as
                         model `@building:<prop>` (Models::add_buildings / rebuild_building; PropDef::model_at gives it);
                         BuildingShape.walls = false: a roof alone; joins = joined buildings (build_joined: the roof runs
-                        on into the other's, their shape is Model::occluder = depth-only geometry, Model::shadowless)
+                        on into the other's, their shape is Model::occluder = depth-only geometry, Model::shadowless);
+                        lit windows: Placed::windows (SeenWindow: pane, light), glows / map_glows (Glow; a light
+                        dropped where a building hides its ground: Placed::hides), lit_picture (the glass lit)
   decor.rs              decorations: Decor (a prop's picture at a pixel position; Flat / Sorted / Above),
                         Map.decor_defs + Map.decor, DecorIndex (by chunk), DecorLook, ScatterDef
                         (defs/scatter.ron); the runtime
@@ -264,7 +266,9 @@ crates/engine/src/      library: everything shared by game and editor
                         worked off by background threads, on the web a few ms a frame; asked twice = made once); the game's models
                         load on demand (`Models::lazy`: the first map's needs side by side, runtime/needs.rs lists them; the rest beside
                         the frame; `Models::get` loads one not arrived yet when asked), the editor's all at once (`Models::load_shared`, side by side);
-                        lighting.rs = day/night ambient, LightPass light map, tile_lights;
+                        lighting.rs = day/night ambient, LightPass light map, tile_lights; window_light (lit windows'
+                        strength by the hour), LitPane + pane_mark (lit panes marked in the screen's alpha, lit again
+                        after the multiply: LightPass::draw_with_panes; Assets::draw_lit_windows / lit_pane);
                         parallax.rs = Map.parallax image layers behind / over the map;
                         iso.rs = the isometric view: project (x − y, (x + y) / 2), View (ground camera turned 45°
                         and squashed, upright cameras at feet, above() for screen overlays), order (depth by

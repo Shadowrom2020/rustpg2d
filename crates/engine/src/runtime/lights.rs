@@ -3,10 +3,10 @@
 use gfx::prelude::*;
 
 use super::{Game, RtEntity};
-use crate::defs::{EquipSlot, LightSpec};
+use crate::defs::{EquipSlot, LightSpec, SpriteRef};
 use crate::entity::EntityKind;
 use crate::map::LightMode;
-use crate::render::lighting::Light;
+use crate::render::lighting::{self, Light, LitPane};
 use super::text::{draw_text, measure_text};
 
 impl Game {
@@ -58,6 +58,40 @@ impl Game {
         }
         out.extend(self.fx_lights());
         out.extend(self.animation_lights());
+        let strength = self.window_strength();
+        if strength > 0.0 {
+            self.each_window(|l, _| out.extend(l.map(|l| Light { spec: LightSpec { intensity: l.spec.intensity * strength, ..l.spec.clone() }, ..l.clone() })));
+        }
+        out
+    }
+
+    /// How brightly the windows of lived-in buildings glow now ([`lighting::window_light`]).
+    pub(super) fn window_strength(&self) -> f32 {
+        lighting::window_light(self.loaded.map.lighting, self.world.hour)
+    }
+
+    /// Every lit window on the map at full strength: its light and, on a wall the view shows, its
+    /// pane ([`crate::building::glows`]): the scenery's found when the map was entered
+    /// ([`crate::building::map_glows`]), placed buildings' now.
+    fn each_window(&self, mut f: impl FnMut(Option<&Light>, Option<&([Vec2; 4], SpriteRef)>)) {
+        for (l, pane) in &self.loaded.window_glows {
+            f(l.as_ref(), pane.as_ref());
+        }
+        for e in self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop) {
+            let Some(p) = self.project.db.prop(&e.def).filter(|p| p.building.is_some()) else { continue };
+            for (l, pane) in crate::building::glows(p, e.body.facing, e.body.pos, false) {
+                f(l.as_ref(), pane.as_ref());
+            }
+        }
+    }
+
+    /// The panes of the lit windows on walls the view shows, for the light pass to light where
+    /// they show (none by day).
+    pub(super) fn window_panes(&self) -> Vec<LitPane> {
+        let mut out = Vec::new();
+        if self.window_strength() > 0.0 {
+            self.each_window(|_, pane| out.extend(pane.and_then(|(corners, picture)| self.assets.lit_pane(*corners, picture))));
+        }
         out
     }
 

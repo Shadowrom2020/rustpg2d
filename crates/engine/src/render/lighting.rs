@@ -2,6 +2,12 @@
 //! dungeons) and adds soft circles of light around light sources. A light map (ambient color
 //! plus the lights) is drawn into a render target with the world camera, then multiplied over
 //! the screen.
+//!
+//! Lit windows ([`LitPane`]) are no light of the light map: the pane drawn over its window in the
+//! world ([`crate::render::Assets::draw_lit_windows`]) marks itself in the screen's alpha (0 where
+//! it shows at full strength; whatever is drawn later in front of it writes its own alpha back),
+//! and after the light map is multiplied in, the panes are drawn again where that mark says they
+//! show, so they keep their own colours at night and nothing in front of them lights up.
 
 use gfx::material::{BlendFactor, BlendState, BlendValue, Equation, PipelineParams};
 use gfx::prelude::*;
@@ -46,6 +52,72 @@ pub fn ambient(l: MapLighting, hour: f32) -> Option<Color> {
     Some(Color::new(c.x, c.y, c.z, 1.0))
 }
 
+/// How brightly the windows of lived-in buildings glow from inside at `hour` on a map lit `l`
+/// ([`crate::defs::BuildingShape::lit_windows`]): 0 (by day, or on a map that never gets dark)
+/// to 1. They light up as the world darkens, by the same clock: on an *Outdoor* map with the
+/// dusk's ramp of [`daylight`] (fully lit from 21 to 5), on a *Dark* one always.
+pub fn window_light(l: MapLighting, hour: f32) -> f32 {
+    if ambient(l, hour).is_none() {
+        return 0.0;
+    }
+    match l.mode {
+        LightMode::Bright => 0.0,
+        LightMode::Outdoor => 1.0 - daylight(hour),
+        LightMode::Dark => 1.0,
+    }
+}
+
+/// A window pane lit from inside ([`crate::building::SeenWindow::pane`]): its corners where the
+/// ground camera shows them (bottom left, bottom right, top right, top left as seen from outside),
+/// its lit picture ([`crate::building::lit_picture`]) and where in it the window is (texture
+/// coordinates: the top left corner and the size).
+#[derive(Clone, Debug)]
+pub struct LitPane {
+    pub corners: [Vec2; 4],
+    pub texture: Texture2D,
+    pub uv: Rect,
+}
+
+impl LitPane {
+    /// A pane's four corners `corners` (as [`LitPane::corners`], in the coordinates it is drawn
+    /// in) with their picture's corners in `uv`, in `color`.
+    pub fn vertices(corners: [Vec2; 4], uv: Rect, color: Color) -> [gfx::models::Vertex; 4] {
+        // (A hair inside the picture: nearest sampling on its edge could take the next one.)
+        let (u0, u1, v0, v1) = (uv.x + uv.w * 0.002, uv.x + uv.w * 0.998, uv.y + uv.h * 0.002, uv.y + uv.h * 0.998);
+        let uvs = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)];
+        let mut out = [gfx::models::Vertex::new(0.0, 0.0, 0.0, 0.0, 0.0, color); 4];
+        for (v, (p, (u, w))) in out.iter_mut().zip(corners.into_iter().zip(uvs)) {
+            *v = gfx::models::Vertex::new(p.x, p.y, 0.0, u, w, color);
+        }
+        out
+    }
+}
+
+/// The two triangles of a pane's four corners.
+pub const PANE_TRIANGLES: [u16; 6] = [0, 1, 2, 0, 2, 3];
+
+/// The material a lit pane is drawn with over its window in the world: blended as usual, and
+/// marking the screen's alpha as `1 - its opacity` (the strength, in the vertex colour's alpha),
+/// which whatever is drawn in front of it later writes back ([`LightPass::draw_with_panes`]).
+pub fn pane_mark() -> Option<Material> {
+    thread_local! {
+        static MARK: Option<Material> = load_material(
+            ShaderSource::Wgsl { source: DEFAULT_SHADER },
+            MaterialParams {
+                pipeline_params: PipelineParams {
+                    color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha))),
+                    alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::OneMinusValue(BlendValue::SourceAlpha))),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .map_err(|e| eprintln!("[render] lit window shader: {e}"))
+        .ok();
+    }
+    MARK.with(|m| m.clone())
+}
+
 /// The ambient light a hero with darkvision sees: dark places lifted towards a dim, cool grey
 /// (the SRD: darkness as dim light, in shades of grey), bright light unchanged.
 pub fn darkvision(ambient: Option<Color>) -> Option<Color> {
@@ -83,6 +155,8 @@ pub struct LightPass {
     rt: Option<(RenderTarget, u32, u32)>,
     glow: Texture2D,
     multiply: Option<Material>,
+    /// Draws lit panes where the screen's alpha says they show ([`pane_mark`]), and sets it back.
+    panes: Option<Material>,
 }
 
 impl Default for LightPass {
@@ -114,6 +188,8 @@ impl LightPass {
             MaterialParams {
                 pipeline_params: PipelineParams {
                     color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::DestinationColor), BlendFactor::Zero)),
+                    // (The screen's alpha stays: it marks the lit panes.)
+                    alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
                     ..Default::default()
                 },
                 ..Default::default()
@@ -121,12 +197,34 @@ impl LightPass {
         )
         .map_err(|e| eprintln!("[render] lighting shader: {e}"))
         .ok();
-        LightPass { rt: None, glow, multiply }
+        // A lit pane over the darkened screen: its own colour where the screen's alpha is 0 (it
+        // showed there), the screen's where it is 1 (something stood in front); the alpha back
+        // to 1 where the pane's picture is.
+        let panes = load_material(
+            ShaderSource::Wgsl { source: DEFAULT_SHADER },
+            MaterialParams {
+                pipeline_params: PipelineParams {
+                    color_blend: Some(BlendState::new(Equation::Add, BlendFactor::OneMinusValue(BlendValue::DestinationAlpha), BlendFactor::Value(BlendValue::DestinationAlpha))),
+                    alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::One)),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .map_err(|e| eprintln!("[render] lit window shader: {e}"))
+        .ok();
+        LightPass { rt: None, glow, multiply, panes }
     }
 
     /// Darkens what was drawn with `cam` by `ambient` and lights `lights` (call after the world,
     /// before the UI). `ts` = tile size in pixels (light radii are in tiles), `t` = time.
     pub fn draw(&mut self, cam: &Camera2D, ambient: Color, lights: &[Light], ts: f32, t: f64) {
+        self.draw_with_panes(cam, ambient, lights, &[], ts, t);
+    }
+
+    /// [`LightPass::draw`], then the window panes lit from inside where they show (drawn with the
+    /// world camera `cam` over the screen: see the module's notes).
+    pub fn draw_with_panes(&mut self, cam: &Camera2D, ambient: Color, lights: &[Light], panes: &[LitPane], ts: f32, t: f64) {
         // Half resolution: lights are soft anyway.
         let (w, h) = ((screen_width() / 2.0).max(1.0) as u32, (screen_height() / 2.0).max(1.0) as u32);
         if self.rt.as_ref().is_none_or(|r| (r.1, r.2) != (w, h)) {
@@ -171,6 +269,21 @@ impl LightPass {
             // Without the shader: a plain dark overlay (no light circles).
             None => draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.0, 0.0, 0.0, 1.0 - (ambient.r + ambient.g + ambient.b) / 3.0)),
         }
+        // The lit panes, where nothing stood in front of them.
+        if let (Some(m), false) = (&self.panes, panes.is_empty()) {
+            set_camera(cam);
+            gl_use_material(m);
+            for p in panes {
+                let c = p.corners;
+                let (lo, hi) = c.iter().fold((c[0], c[0]), |(lo, hi), q| (lo.min(*q), hi.max(*q)));
+                if hi.x < view.x || lo.x > view.right() || hi.y < view.y || lo.y > view.bottom() {
+                    continue;
+                }
+                gfx::models::draw_geometry(&LitPane::vertices(c, p.uv, WHITE), &PANE_TRIANGLES, Some(&p.texture));
+            }
+            gl_use_default_material();
+            set_default_camera();
+        }
     }
 }
 
@@ -199,6 +312,20 @@ mod tests {
         let dark = MapLighting { mode: LightMode::Dark, darkness: 1.0, ..Default::default() };
         assert_eq!(ambient(dark, 12.0).map(|c| (c.r, c.g, c.b)), Some((0.0, 0.0, 0.0)));
         assert!(ambient(MapLighting::default(), 0.0).is_none());
+    }
+
+    #[test]
+    fn windows_light_up_as_the_world_darkens() {
+        let out = MapLighting { mode: LightMode::Outdoor, darkness: 0.7, ..Default::default() };
+        assert_eq!(window_light(out, 12.0), 0.0);
+        assert_eq!(window_light(out, 22.0), 1.0);
+        assert_eq!(window_light(out, 3.0), 1.0);
+        assert!((window_light(out, 19.5) - 0.5).abs() < 1e-4);
+        assert!(window_light(out, 6.0) > 0.4 && window_light(out, 6.0) < 0.6);
+        // A map that never gets dark: never; a dark one: always.
+        assert_eq!(window_light(MapLighting::default(), 23.0), 0.0);
+        assert_eq!(window_light(MapLighting { darkness: 0.0, ..out }, 23.0), 0.0);
+        assert_eq!(window_light(MapLighting { mode: LightMode::Dark, darkness: 0.8, ..Default::default() }, 12.0), 1.0);
     }
 
     /// The ambient light as maps had it before the night colour could be chosen.

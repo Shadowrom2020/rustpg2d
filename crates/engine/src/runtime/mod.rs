@@ -408,6 +408,9 @@ struct Loaded {
     entities: Vec<RtEntity>,
     /// Lights of light-giving tiles (computed when the map is entered).
     tile_lights: Vec<render::lighting::Light>,
+    /// The scenery buildings' windows lit from inside at full strength: each one's light and its
+    /// pane on a wall the view shows ([`crate::building::glows`], found when the map is entered).
+    window_glows: Vec<crate::building::Glow>,
     /// The tiles solid entities stand on, rebuilt every frame ([`Game::rebuild_occupancy`]).
     occupancy: occupancy::Occupancy,
     /// What the painted ground's materials do (walking, footsteps), by cell value.
@@ -997,7 +1000,7 @@ impl Game {
             read_back_ready: false,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default() },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default() },
             project,
             assets,
             audio,
@@ -1539,7 +1542,9 @@ impl Game {
         part(&mut watch, "enter_decor_index");
         let hours = hours::Hours::of(&map, &self.project.db);
         part(&mut watch, "enter_hours");
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default() });
+        let window_glows = crate::building::map_glows(&map, &self.project.db, |_| true);
+        part(&mut watch, "enter_windows");
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default() });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.follow_the_hour();
@@ -1868,13 +1873,26 @@ impl Game {
         on
     }
 
-    /// Draws decoration `i`.
-    fn draw_decor(&self, i: usize) {
+    /// Draws decoration `i`; false when nothing could be drawn (a model not loaded yet).
+    fn draw_decor(&self, i: usize) -> bool {
         let m = &self.loaded.map;
         let d = &m.decor[i];
-        let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)) else { return };
+        let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)) else { return false };
         let tint = Color { a: self.cover_alpha.get(), ..WHITE };
-        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), 0, vec2(d.x as f32, d.y as f32), d.flip, tint);
+        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), 0, vec2(d.x as f32, d.y as f32), d.flip, tint)
+    }
+
+    /// Draws decoration `i` as it stands in the world: [`Game::draw_decor`], a building with its
+    /// windows lit from inside at night (not in the map's pictures: the light pass lights them).
+    fn draw_decor_lit(&self, i: usize) {
+        if !self.draw_decor(i) {
+            return;
+        }
+        let m = &self.loaded.map;
+        let d = &m.decor[i];
+        if let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)).filter(|p| p.building.is_some()) {
+            self.assets.draw_lit_windows(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip, self.window_strength(), self.cover_alpha.get());
+        }
     }
 
     /// For `status()`: the material under the player's feet ("-" = none) and how many the map
@@ -4444,7 +4462,7 @@ impl Game {
                             self.draw_block(p, d.state_index(), facing, vec2(d.x as f32, d.y as f32), WHITE, cuts[k]);
                             set_camera(&base);
                         }
-                        None => self.draw_decor(i),
+                        None => self.draw_decor_lit(i),
                     }
                     continue;
                 }
@@ -4528,8 +4546,8 @@ impl Game {
         let scene_light = self.weather_ambient(dark);
         if let Some(ambient) = scene_light {
             // Lights show only where it is dark: weather alone (by day) just tints the scene.
-            let lights = if dark.is_some() { self.lights() } else { Vec::new() };
-            self.light_pass.get_or_insert_with(render::lighting::LightPass::new).draw(&cam, ambient, &lights, ts, get_time());
+            let (lights, panes) = if dark.is_some() { (self.lights(), self.window_panes()) } else { (Vec::new(), Vec::new()) };
+            self.light_pass.get_or_insert_with(render::lighting::LightPass::new).draw_with_panes(&cam, ambient, &lights, &panes, ts, get_time());
             set_camera(&cam);
         }
         drop(t);
@@ -4754,6 +4772,9 @@ impl Game {
         let drawn = match e.kind {
             EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
                 let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.frame, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
+                if ok {
+                    self.assets.draw_lit_windows(d, e.body.facing, e.body.pos, false, self.window_strength(), self.cover_alpha.get());
+                }
                 if e.planted.is_some() {
                     self.draw_crop(i);
                 }

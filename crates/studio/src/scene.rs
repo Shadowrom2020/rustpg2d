@@ -259,9 +259,21 @@ impl Scene<'_> {
         hits.into_iter().copied().collect()
     }
 
+    /// How brightly `map`'s lived-in buildings' windows glow at the hour shown (none without it).
+    fn window_strength(&self, map: &Map) -> f32 {
+        self.hour.map_or(0.0, |h| render::lighting::window_light(map.lighting, h))
+    }
+
     fn draw_decor(&self, map: &Map, i: usize, tint: Color) {
         let d = &map.decor[i];
-        let drawn = map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)).is_some_and(|p| self.assets.draw_prop(self.db, p, self.decor_state(p, d), d.facing(), 0, vec2(d.x as f32, d.y as f32), d.flip, tint));
+        let feet = vec2(d.x as f32, d.y as f32);
+        let drawn = map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)).is_some_and(|p| {
+            let ok = self.assets.draw_prop(self.db, p, self.decor_state(p, d), d.facing(), 0, feet, d.flip, tint);
+            if ok {
+                self.assets.draw_lit_windows(p, d.facing(), feet, d.flip, self.window_strength(map), tint.a);
+            }
+            ok
+        });
         if !drawn {
             draw_rectangle(d.x as f32 - 8.0, d.y as f32 - 16.0, 16.0, 16.0, Color::new(1.0, 0.0, 1.0, 0.6));
         }
@@ -343,7 +355,13 @@ impl Scene<'_> {
             let col = if e.active { tint } else { Color { a: tint.a * 0.4, ..tint } };
             let pos = vec2(e.x, e.y);
             let drawn = match e.kind {
-                EntityKind::Prop => db.prop(&e.def).is_some_and(|d| self.assets.draw_prop(db, d, self.placed_state(d, e), e.facing, e.frame, pos, false, col)),
+                EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
+                    let ok = self.assets.draw_prop(db, d, self.placed_state(d, e), e.facing, e.frame, pos, false, col);
+                    if ok && e.active {
+                        self.assets.draw_lit_windows(d, e.facing, pos, false, self.window_strength(map), col.a);
+                    }
+                    ok
+                }),
                 EntityKind::Character => self.draw_char(&e.def, Some(e), e.facing, pos, col),
                 EntityKind::Item => db.item(&e.def).is_some_and(|d| self.assets.draw_item(db, d, e.facing, pos, 0.0, col)),
             };
@@ -463,7 +481,39 @@ impl Scene<'_> {
                 out.push(Light::of(vec2(e.x, e.y), lift, &l));
             }
         }
+        let strength = self.window_strength(map);
+        if strength > 0.0 {
+            self.each_window(map, hide, |w, _| out.extend(w.map(|w| Light { spec: rustpg2d_engine::defs::LightSpec { intensity: w.spec.intensity * strength, ..w.spec.clone() }, ..w })));
+        }
         out
+    }
+
+    /// The panes of `map`'s lit windows the view shows at the hour shown, for the light pass (as
+    /// the game: [`rustpg2d_engine::building::glows`]).
+    pub fn window_panes(&self, map: &Map, hide: &Hide) -> Vec<render::lighting::LitPane> {
+        let mut out = Vec::new();
+        if self.window_strength(map) > 0.0 {
+            self.each_window(map, hide, |_, pane| out.extend(pane.and_then(|(corners, picture)| self.assets.lit_pane(corners, &picture))));
+        }
+        out
+    }
+
+    /// Every lit window of `map`'s buildings (scenery and placed props `hide` leaves in) at full
+    /// strength: its light and, on a wall the view shows, its pane.
+    fn each_window(&self, map: &Map, hide: &Hide, mut f: impl FnMut(Option<render::lighting::Light>, Option<([Vec2; 4], rustpg2d_engine::defs::SpriteRef)>)) {
+        use rustpg2d_engine::building::{glows, map_glows};
+        // (The scenery's as the game finds them when the map is entered.)
+        if !hide.scenery {
+            for (l, pane) in map_glows(map, self.db, |d| !hide.slots.contains(&d.def)) {
+                f(l, pane);
+            }
+        }
+        for e in map.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop && !hide.things && !hide.uids.contains(&e.uid)) {
+            let Some(p) = self.db.prop(&e.def).filter(|p| p.building.is_some()) else { continue };
+            for (l, pane) in glows(p, e.facing, vec2(e.x, e.y), false) {
+                f(l, pane);
+            }
+        }
     }
 }
 

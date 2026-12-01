@@ -65,6 +65,19 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   ("takes the dagger in the left hand").
 
 ### Game
+- **Windows light up by themselves at night:** every window of a building prop (one of its
+  *Openings* with a sill) on a map that gets dark glows warm from inside as the world
+  darkens (from dusk, fully from 21:00 to 5:00; always on a *Dark* map): the pane shows its
+  picture's clear glass turned to lamplight (stained glass in its own colours) with its frame dark
+  against it, untouched by the darkness wherever it is seen (what stands in front of it covers
+  it), and a little warm light falls on the ground just outside under it (not where a house hides
+  that ground: a far wall's window doesn't light its own roof). Where each
+  window is comes from the opening itself (its wall, place, size and sill) and how the building
+  stands and is turned, so nothing is placed by hand any more. The building's *Windows lit at
+  night* (on by default, the field `lit_windows`) keeps an empty house dark. The editor's map view
+  shows it with *Light* on. The hand-placed *Window glow* lights are gone from the example's
+  village and from the six house structures of the example and the starter library (the prop
+  stays in the library for older projects).
 - **Two weapons: a light weapon in the left hand.** A light melee weapon (a dagger, a shortsword, a
   handaxe…) goes into the *Left hand* slot: dragged there in the character window, or with Shift
   and Enter / U / a double-click / a right-click (*Hold in the left hand*; gamepad LT + A). A

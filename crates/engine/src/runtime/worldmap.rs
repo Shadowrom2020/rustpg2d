@@ -448,7 +448,9 @@ impl Game {
                                 self.assets.draw_sprite(d.state_look(e.state).0, e.frame, e.body.pos, WHITE);
                             }
                         }
-                        None => self.draw_decor(i),
+                        None => {
+                            self.draw_decor(i);
+                        }
                     }
                 }
             }

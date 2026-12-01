@@ -14,8 +14,13 @@ pub struct Mesh {
 }
 
 pub fn draw_mesh(mesh: &Mesh) {
+    draw_geometry(&mesh.vertices, &mesh.indices, mesh.texture.as_ref());
+}
+
+/// [`draw_mesh`] from borrowed triangles (nothing to allocate for a few drawn every frame).
+pub fn draw_geometry(vertices: &[Vertex], indices: &[u16], texture: Option<&Texture2D>) {
     let context = get_context();
-    context.gl.texture(mesh.texture.as_ref());
+    context.gl.texture(texture);
     context.gl.draw_mode(DrawMode::Triangles);
-    context.gl.geometry(&mesh.vertices[..], &mesh.indices[..]);
+    context.gl.geometry(vertices, indices);
 }

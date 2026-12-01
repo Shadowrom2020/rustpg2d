@@ -133,6 +133,9 @@ pub struct Assets {
     pub errors: Vec<String>,
     /// 3D character models and their rendered poses.
     pub models: model::Models,
+    /// Sheets with windows in them as lit from inside ([`Assets::draw_lit_windows`]), made when
+    /// first drawn.
+    pub lit_sheets: std::cell::RefCell<HashMap<String, Option<Texture2D>>>,
 }
 
 /// The colours chosen for a sheet's colour features, in feature order (`None` = as drawn).
@@ -223,7 +226,7 @@ impl Assets {
 
     /// No images (tests).
     pub fn empty(tile_size: f32) -> Assets {
-        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default() }
+        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default() }
     }
 
     /// Loads all sprite sheets, material images and 3D models (the editor: every model, side by
@@ -283,7 +286,7 @@ impl Assets {
         let models = models();
         models.set_atlas_mb(project.config.model_atlas_mb);
         errors.extend(models.errors.iter().cloned());
-        Assets { tile_size: ts, sheets, materials, material_colors, material_frames, generation, errors, models }
+        Assets { tile_size: ts, sheets, materials, material_colors, material_frames, generation, errors, models, lit_sheets: Default::default() }
     }
 
     /// Reads one sheet's image again (or for the first time: a picture the editor just wrote),
@@ -291,6 +294,7 @@ impl Assets {
     pub fn load_sheet(&mut self, project: &Project, def: &crate::defs::SheetDef) {
         let mut errors = Vec::new();
         self.sheets.insert(def.id.clone(), sheet_tex(project, def, &mut errors));
+        self.lit_sheets.borrow_mut().remove(&def.id);
         for e in &errors {
             eprintln!("[assets] {e}");
         }
@@ -480,6 +484,63 @@ impl Assets {
         } else {
             self.draw_sprite_flipped(&SpriteRef { frame: sp.frame + frame, ..sp.clone() }, feet, tint, flip)
         }
+    }
+
+    /// Draws the windows of building prop `p` standing at `feet` (as [`Assets::draw_prop`] drew
+    /// it, through the same upright camera) lit from inside at `strength` (0..1,
+    /// [`lighting::window_light`]; nothing at 0): each pane on a wall the view shows in its
+    /// picture's lit colours ([`crate::building::lit_picture`]), `alpha` as see-through as the
+    /// building, marked in the screen's alpha for the light pass to light it again where nothing
+    /// stands in front of it ([`lighting::pane_mark`], [`Assets::lit_pane`]).
+    pub fn draw_lit_windows(&self, p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2, flip: bool, strength: f32, alpha: f32) {
+        if strength <= 0.0 || alpha <= 0.0 {
+            return;
+        }
+        let Some(shape) = p.building.as_ref() else { return };
+        let Some(mark) = lighting::pane_mark() else { return };
+        let placed = crate::building::Placed { shape, hitbox: p.hitbox, feet, facing };
+        let middle = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
+        let col = Color::new(1.0, 1.0, 1.0, strength.min(1.0) * alpha);
+        gl_use_material(&mark);
+        for w in placed.windows() {
+            let w = if flip { w.mirrored(middle) } else { w };
+            if !w.faces_view() {
+                continue;
+            }
+            let Some((texture, uv)) = self.lit_picture(w.picture) else { continue };
+            // (Ground points as the upright drawing at the feet shows them.)
+            let corners = w.pane().map(|g| feet + iso::lay(g - feet));
+            gfx::models::draw_geometry(&lighting::LitPane::vertices(corners, uv, col), &lighting::PANE_TRIANGLES, Some(&texture));
+        }
+        gl_use_default_material();
+    }
+
+    /// A lit window's pane for the light pass: its corners where the ground camera shows them
+    /// ([`crate::building::glows`]) and its picture lit from inside.
+    pub fn lit_pane(&self, corners: [Vec2; 4], picture: &SpriteRef) -> Option<lighting::LitPane> {
+        let (texture, uv) = self.lit_picture(picture)?;
+        Some(lighting::LitPane { corners, texture, uv })
+    }
+
+    /// Picture `sp` lit from inside: its sheet's lit texture and where in it the picture is
+    /// (texture coordinates).
+    fn lit_picture(&self, sp: &SpriteRef) -> Option<(Texture2D, Rect)> {
+        let s = self.sheets.get(&sp.sheet)?;
+        let texture = self.lit_sheet(&sp.sheet)?;
+        let (cw, ch) = sp.cells();
+        let r = s.region(sp.frame, cw, ch);
+        let (tw, th) = (texture.width().max(1.0), texture.height().max(1.0));
+        Some((texture, Rect::new(r.x / tw, r.y / th, r.w / tw, r.h / th)))
+    }
+
+    /// Sheet `id`'s picture with its windows lit from inside ([`crate::building::lit_picture`]).
+    fn lit_sheet(&self, id: &str) -> Option<Texture2D> {
+        if let Some(t) = self.lit_sheets.borrow().get(id) {
+            return t.clone();
+        }
+        let t = self.sheets.get(id).map(|s| texture(&crate::building::lit_picture(&s.image)));
+        self.lit_sheets.borrow_mut().insert(id.to_string(), t.clone());
+        t
     }
 
     /// Draws item `d` lying on the ground at `feet` (the bottom middle of its place, as a prop's

@@ -193,10 +193,11 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
   image 0.25 (PNG, JPEG), wasm-bindgen (xtask's `wasm-bindgen-cli-support` must be the same
   version: a test), lewton 0.10, postcard + lz4_flex, ron, rhai, zip 9, png 0.18 (`imageio.rs`); the editor's file dialogs are
   `rfd` 0.18 (`xdg-portal`), as the 0.35 editor's.
-- **Compatibility** (maps, defs and save games of older versions load). Until 1.0.0 this is the default, not an
-  absolute: a break is allowed only when keeping compatibility costs more than the feature, or makes it impossible.
-  The user must agree to the break, and it comes with a conversion where possible (ROADMAP.md, *Compatibility until
-  1.0.0*). From 1.0.0 on it is a hard rule, with a migration for every format change. The default rules:
+- **Compatibility** is not kept until 1.0.0 (the user's decision of 2026-12-01; ROADMAP.md, *Compatibility until
+  1.0.0*): build a feature the simplest way; old looks and settings are replaced, older project, map and save files
+  may stop loading. What breaks goes on a **Breaking:** line in the CHANGELOG; the fixtures are changed or removed only
+  with the user's word. From 1.0.0 on it is a hard rule, with a migration for every format change. The rules below
+  cost nothing and are still followed where they do:
   - New variants of `Action`, `TriggerOn`, `Cond`, `ZoneKind`, `OnUnlock` are **appended**
     at the end (map files store variant indices).
   - New fields get `#[serde(default)]` (or `default = "fn"`). New map object fields go in the

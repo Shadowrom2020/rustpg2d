@@ -10,27 +10,27 @@ Shipped versions are not listed here: CHANGELOG.md is their record.
 
 ## Compatibility until 1.0.0
 
-The user's policy (2026-11-16): until 1.0.0, compatibility is wanted but not absolute.
+The user's policy (2026-12-01, replacing that of 2026-11-16): **until 1.0.0 compatibility is not
+kept.** Every release before 1.0.0 may change or replace formats, settings, looks and script
+functions freely.
 
-- **Stay compatible where it is reasonable.** The usual rules come first. Append new enum
-  variants, give new fields serde defaults, put new map object fields in `Meta`, and add a
-  fixture of the last release when a format changes. Most items below need nothing more.
-- **Break compatibility only when it costs too much.** That means keeping it would take more
-  work than the feature itself, would bend the feature's design (two ways of storing one thing,
-  dead fields), or the feature can't be built compatibly at all.
-  - The break is part of the item's engine proposal, so the user agrees to it before the work
-    starts.
-  - The item records the break in a *Decided while building* paragraph.
-- **A break comes with a way across where possible.** The editor converts older projects on
-  open, with a backup (as 0.35 did with its 16 px migration and tile converter; 0.36 removed them
-  and refuses projects older than 0.35, for which `v0.35.0-alpha.1` is the bridge).
-  - What can't be converted (usually save games) goes on a **Breaking:** line in the release's
-    CHANGELOG section.
-  - The manual says what creators have to do.
-- **From 1.0.0 on, compatibility is a hard rule again** (see the *1.0.0* section):
+- **Build the feature the simplest way.** Old looks and settings are replaced, not kept beside
+  the new ones; no dead fields, no two ways of storing one thing, no converters written for the
+  sake of older projects. Older project, map and save files may stop loading where that makes an
+  item easier and faster to build.
+- **What is free is still done:** a new field with a serde default and a new enum variant
+  appended at the end cost nothing and keep the example, the starter library and the tests'
+  files loading; that is convenience, not a promise.
+- **Said, not hidden:** what stops loading or changes meaning goes on a **Breaking:** line in the
+  release's CHANGELOG section. The files of older versions in `crates/engine/tests/fixtures/`
+  are changed or removed only with the user's word.
+- **The user's own data** is never changed without a backup, whatever the formats do (CLAUDE.md).
+- **From 1.0.0 on, compatibility is a hard rule** (see the *1.0.0* section):
   - everything made with any 1.x release loads in later 1.x releases;
   - every format change comes with a migration step;
   - script functions are deprecated rather than removed until 2.0.
+  The formats are reviewed and frozen in 1.0.0's *Format review and the migration chain*; what a
+  creator made with the last 0.x release is what 1.0.0 opens.
 
 ## How to work from this roadmap
 
@@ -52,7 +52,8 @@ Instructions for every session (people and coding agents) that implements roadma
 4. **Mark it.** Change the item's mark to `[~] feature/<slug>` in the first commit of the branch
    and to `[x]` (version left empty until the release) in the last one. Keep the *Design* block
    true: if the implementation deviates, edit the block so the roadmap matches the code.
-5. **Compatibility** follows *Compatibility until 1.0.0* below. The default is still CLAUDE.md's
+5. **Compatibility** follows *Compatibility until 1.0.0* below: until 1.0.0 it is not kept (the
+   user, 2026-12-01). What costs nothing is still done, as in CLAUDE.md's
    rules: new `Action`, `Cond`, `TriggerOn`, `ZoneKind`, `OnUnlock` variants are appended; new
    fields get `#[serde(default)]`; new map object fields go into the RON `Meta` of `map/io.rs`;
    save games (`WorldState`) and definitions of every released version still load. Add a test
@@ -128,9 +129,10 @@ The order weighs how many creators each step unlocks against its size:
    then the project looked over for what can be easier, faster and less fragile (*Solid ground*,
    0.36.2, the user's request of 2026-11-30), then a world to explore (corpses that are looted,
    maps and the bestiary on parchment, a world map with travel by mount and ship, round ground:
-   0.37.0, the user's request of 2026-12-01), then finer shapes (round buildings, finer figures:
-   0.38.0), then a way in for new creators, then the platforms
-   (*Everywhere* moved to just before 1.0.0 on 2026-11-23, the user's decision).
+   0.37.0, the user's request of 2026-12-01), then finer shapes (round buildings, finer figures, and
+   controllers leaving: 0.38.0), then a way in for new creators, then the platforms
+   (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
+   controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
 6. **1.0.0:** the formats freeze.
 
 Behind us: everything up to *Solid ground*, the last four released as pre-releases
@@ -1052,7 +1054,9 @@ clearings) here, round buildings and finer figures in 0.38.0.
 
 Round buildings and finer figures (the user's request of 2026-12-01, behind *A world to explore*;
 both start with pictures for the user, since both change how every game made with the engine
-looks).
+looks), and the engine becomes mouse and keyboard only.
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
 - [ ] Round buildings: towers and round rooms — `feature/round-buildings`
 
@@ -1111,11 +1115,58 @@ looks).
   **Verify.** The study's pictures; after the rebuild the contact sheets of every kit figure
   (`model_sheet`), the kept pictures retaken after looking, the stress project's numbers.
 
+- [ ] Mouse and keyboard only: controllers leave — `feature/no-controllers`
+
+  **Decided (the user, 2026-12-01).** As a CRPG engine R(ust)PG2D is played with mouse and
+  keyboard only from now on. Every piece of code written for controllers is removed completely;
+  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.40.0).
+
+  **Goal.** No controller code, settings, texts or documentation left; nothing that pretends a
+  gamepad works.
+
+  **Design.**
+  - **Out of the engine:** the `gilrs` dependency (and the `libudev` it needs on Linux: the
+    packages' and CI's lists, the Flatpak's and AppImage's libraries), the web game's Gamepad
+    API (`gfx/src/web.rs`, the `web-sys` features), the gamepad's part of `runtime/input.rs`
+    (buttons, sticks, the mapping of actions to buttons), button glyphs (`runtime/glyphs.rs`),
+    the controller rows of Options › Controls and their settings (`settings.rs`), the cursor
+    moved by a stick, vibration if any, and what menus, the action bar, the creator, the text
+    box, skills and minigames do for a pad only.
+  - **Out of the content and the API:** script functions, event conditions and plugin parameters
+    that name a gamepad or a button (a removed script function goes into `script_api::REMOVED`
+    with its keyboard replacement, so a script that calls it is told what to use); dialog codes
+    that show a button's glyph show the key's instead.
+  - **Touch:** the platform layer's touch events have no reader after this; they are removed with
+    it unless something of the mouse path uses them.
+  - **Texts:** the nine language files lose the controller lines; the manual (`15-players-guide.md`,
+    `09-gameplay.md`, `14-publishing.md`, `06-characters.md`, `07-events.md`, `08-scripting.md`,
+    `17-testing.md`), the README and the autoplay reference lose every mention; autoplay's pad
+    commands go.
+  - **Settings and saves:** old settings files with controller entries load (the entries are
+    ignored and not written again).
+  - **Said plainly:** the manual's publishing chapter and the README say mouse and keyboard only.
+    Consoles are not supported, and the Steam Deck counts as one (the user, 2026-12-01): a game
+    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.40.0)
+    sets nothing up for it.
+
+  **Engine.** A removal across `runtime/input.rs`, `settings.rs`, `glyphs.rs`, `menu.rs`,
+  `actionbar.rs`, `creator.rs`, `input_box.rs`, `skills.rs`, `minigame.rs`, `sys.rs`,
+  `crates/gfx` (web), `crates/game`, `editor-core/src/package.rs`, `xtask`'s packaging, the
+  workflows' package lists.
+
+  **Verify.** `grep -ri gamepad\|gilrs\|controller` finds nothing but unrelated words; the
+  packages no longer carry or ask for libudev (the AppImage in `debian:bookworm-slim`, the
+  Flatpak); every control still works by mouse and keyboard (the smoke run, the autoplay runs of
+  menus, a fight, the creator, a minigame); Options › Controls has no empty section; a 0.36
+  settings file with pad entries loads.
+
 ## 0.39.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
 *A world to explore* on 2026-12-01 and behind *Finer shapes* the same day).
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
 - [ ] Tutorials — `feature/tutorials`
 
@@ -1171,51 +1222,31 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.40.0 — Everywhere
+## 0.40.0 — Shipping
 
-Touch screens, phones, Steam and signed downloads. The engine lines below name the platform layer
-of 0.36 (`crates/gfx`: winit, wgpu), which replaced macroquad.
+Steam, signed downloads and a web game that starts sooner (called *Everywhere* until 2026-12-01:
+touch controls, phones in the browser and Android were dropped then, the user's decision: the
+engine is mouse and keyboard only).
 
-- [ ] Touch controls — `feature/touch`
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-  **Goal.** The game plays on touch screens: tablets, phones in the browser, and touch laptops.
+- [ ] The web game's download size — `feature/web-download-size` (moved from the backlog)
 
-  **Design.**
-  - **When:** `settings.touch` is `auto`, `on` or `off`; `auto` switches on at the first touch.
-  - **Controls:**
-    - a virtual stick on the left half;
-    - buttons: attack, interact, menu, plus configurable ones;
-    - tap a tile to walk there and interact (right-click does this for the mouse today);
-    - tap a UI row to click it;
-    - long press = right-click;
-    - pinch to zoom in photo mode.
-  - **Look:** buttons in the skin's style.
+  **Goal.** A web export starts sooner.
 
-  **Engine.** `runtime/input.rs` (the touch events of `crates/gfx`), `mouse.rs`, UI hit tests;
-  autoplay `touch X Y`, `touchhold`, `swipe`.
-
-  **Verify.** Autoplay touch commands: walk, talk, fight, shop and menus; screenshots of the
-  buttons; `status` prints `touch=`.
-
-- [ ] Mobile web — `feature/mobile-web`
-
-  **Goal.** Web exports work on phones.
-
-  **Design.**
-  - **Phone basics:** touch (from above), a full-screen button, a web manifest (installable, with
-    the icon), a landscape hint, UI scale for small screens, sound unlocked by the first tap.
-  - **Download size** (moved from the backlog): today `data.pack` is fetched whole before the
-    game starts, and the 3D models are 29 of the example's 46 MB.
-    - Models become separate files, fetched on map enter (the player's model and those of the
-      map's characters) and when a character first needs one.
-    - `data.pack` keeps everything else and shows its download progress.
-    - Desktop stays as it is.
+  **Design.** Today `data.pack` is fetched whole before the game starts, and the 3D models are
+  the larger part of it.
+  - Models become separate files, fetched on map enter (the player's model and those of the
+    map's characters) and when a character first needs one (the game loads models on demand
+    since 0.36.2).
+  - `data.pack` keeps everything else and shows its download progress.
+  - Desktop stays as it is.
 
   **Engine.** `sys.rs` (web), the web files of the export (`web/`), `release::export_web`, model
   loading in `render/model.rs`.
 
-  **Verify.** Headless Brave with a phone viewport and touch emulation: start, walk, talk.
-  Measure the start download size before and after.
+  **Verify.** Headless Brave: start, walk, talk; the start download size measured before and
+  after.
 
 - [ ] Steamworks — `feature/steamworks`
 
@@ -1252,28 +1283,6 @@ of 0.36 (`crates/gfx`: winit, wgpu), which replaced macroquad.
   **Engine.** Packaging only. Needs the user's certificates and accounts; ask first.
 
   **Verify.** `osslsigncode verify`; `spctl -a -vv` on the test Mac.
-
-- [ ] Android export — `feature/android`
-
-  **Goal.** Games as Android apps.
-
-  **Design.**
-  - **Runner:** the game on Android through winit's `android-activity` and wgpu (Vulkan, GLES
-    for older devices), packaged by `xtask` in CI; check the tools of the day when it starts.
-  - **Export:** writes an APK / AAB with the game's `data.pack` in its assets, the icon and the
-    app id, signed with the creator's keystore.
-  - **Controls:** touch, from above.
-  - **iOS:** stays in the backlog (it needs a Mac and an Apple developer account).
-
-  **Engine.**
-  - `sys.rs`: Android paths (saves in the app's data folder);
-  - `release.rs`: `Platform::Android`;
-  - a CI job.
-
-  The riskiest item of the road. If it grows too big, it moves after 1.0.
-
-  **Verify.** The example on an Android emulator (`emulator -no-window`, `adb exec-out screencap`):
-  start, walk, save, load.
 
 ## 1.0.0 — Stable
 
@@ -1327,7 +1336,7 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
 
   **Design.** A bug bash:
   - the example and the samples played through on every platform: Linux (AppImage, Flatpak),
-    Windows, macOS, web, and Android if shipped;
+    Windows, macOS, web;
   - performance on big maps;
   - the manual read through, with every screenshot current;
   - the problems list empty for the example and the samples.
@@ -1376,7 +1385,6 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
     at will, teleporting, summoning).
 - **Right-to-left text** (Arabic, Hebrew): shaping and bidirectional runs in `runtime/text.rs`,
   after 0.24's fonts.
-- **iOS export:** needs a Mac and an Apple developer account; after Android (*Everywhere*).
 - **RPG Maker MV / MZ importer** (moved from 0.32, 2026-11-16: R(ust)PG2D follows the SRD rules,
   not the JRPG model): maps and art (the design took them through 0.35's tile converter, which
   is gone since 0.36: maps are painted ground now), the database mapped onto SRD
@@ -1384,8 +1392,6 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   Maker only). The full design block is in git history (ROADMAP.md, 0.32.0).
 - **Airships and flying mounts** over the world map (0.37.0's *A world map and travel* has mounts,
   boats and ships); a world-map mode with a smaller character walking it at a different scale.
-- **Gamepad remapping in the editor's play panel** (the editor's own shortcut sheet with rebinding
-  exists: `studio/src/keys.rs`).
 - **An assistant inside the editor** (left out of 0.36): a chat panel that works on the project
   through the agent tools. Needs a decision on whose account and key it uses; the agent server
   for outside agents exists.

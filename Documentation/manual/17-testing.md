@@ -123,25 +123,33 @@ measured or printed without it.
 | `load poses_settled ms=N frames=N renders=N` | when the first second began in which at most three new poses had to be drawn: everything in view is drawn (`never` when that doesn't happen within 20 seconds) |
 | `mem at=WHEN rss_mb=N peak_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made and once the poses settled |
 | `atlas pages=N of=N solo=N page_px=N poses=N evictions=N` | the pictures of drawn poses: pages of 1024 x 1024 in use, how many are allowed, big poses with a page of their own |
-| `map step=read …`, `map step=enter ms=N map=NAME entities=N` | a map change: reading the map and entering it |
+| `map step=read …`, `map step=enter ms=N map=NAME entities=N`, `map step=change ms=N map=NAME` | a map change: taking the map (read while the screen faded out: what was left to wait for), entering it, both together; `map step=enter_PART` its parts (`solid`: the walking grids, `entities`, `decor`, `decor_index`, `hours`, `placed`, `arrive`, `music`) |
 | `map first_second map=NAME frames=N worst_ms=N renders=N` | the first second on a map: its frames, the slowest of them, the poses drawn |
-| `save step=STEP ms=N slot=NAME` (`serialise`, `write`, `screen_read`, `thumbnail`) | saving (an autosave too): the save game written, then its picture |
+| `save step=STEP ms=N slot=NAME` (`serialise`, `handed`, `screen_read`, `thumbnail_handed`) | saving (an autosave too), in the frame: the save game made and handed to the writer, then its picture read from the screen and handed over |
+| `save step=beside_KIND ms=N` (`file`, `thumbnail`, `photo`) | the writer beside the game: a save's file written, a thumbnail made small, encoded and written, a photo encoded and written (no frame waits for these) |
+| `load step=read_back ms=N` | the first frame reads the screen back once, so the first save's thumbnail doesn't pay for setting that up |
+| `frame slow ms=N update_ms=N draw_ms=N map=NAME PART=MS …` | a frame over its sixtieth of a second: where its time went, the parts that took 1 ms or more |
 | `fight round=N fighters=N ms=N` | a fight's round is over: how long it took |
 | `systems frames=N NAME=MS/CALLS …` | once a second beside the frame line: how many milliseconds a frame each part of the game took, the largest first, and how often it ran in that second (a part inside another counts in both: `pose_render` inside `draw_standing`, `astar` inside `entities`) |
 
 The parts: `occupancy` (who stands where), `entities` (characters moving; inside it `schedule`,
 `patrol`, `chase`, `wander` and `astar`, the path searches), `clock` (the hour's events: who
 waits for them), `events`, `quests`, `player`,
-`combat`, `fight` (turns), `spawners`, `barks`, `fx`, `gather`, `sound`; drawing: `draw_ground`,
-`draw_collect` (what is near the view), `draw_flat`, `draw_shadows`, `draw_sort` (the depth
-order), `draw_cover` (what fades in front of the hero), `draw_standing` (characters, props,
-items; `pose_render` = new poses of 3D models), `draw_overlays`, `draw_lights`, `draw_weather`,
-`draw_hud`.
+`combat`, `fight` (turns), `spawners`, `barks`, `fx`, `gather`, `sound`; drawing:
+`draw_minimap_picture` (a minimap's picture of the map, made a few bands a frame after a map
+change), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
+`draw_sort` (the depth order), `draw_cover` (what fades in front of the hero), `draw_standing`
+(characters, props, items; `pose_render` = new poses of 3D models), `draw_overlays`,
+`draw_lights`, `draw_weather`, `draw_hud`.
 
 The editor says `editor window_ready`, `editor step=project_open` (with the same `load step=`
 lines for the project's pictures and models), `editor first_map_tab` (the first map drawn in a
 tab) and, for the Play tab, `play step=project_read`, `play step=game_made` and its first frames
-(`play step=frame0` …).
+(`play step=frame0` …). A frame of the window over its sixtieth of a second says `editor frame
+slow ms=N script_ms=N agents_ms=N ui_ms=N looking=TAB` (the script's words, the agents' tool
+calls, drawing), each line of an editor script `editor word=WORD ms=N`, and each write of an
+agent what came after the change: `editor step=after_write_save|after_write_refs|after_write_watch|after_write_check
+ms=N` (saving, the suggestions, the file watcher, the project check).
 
 Two scripts of the repository take the same numbers every time:
 

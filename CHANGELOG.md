@@ -24,6 +24,17 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   (turned on a west wall) instead of swapping the piece for a painted one; a right-click takes it
   off again. One step of the history each.
 
+- **Agents' writes are quick on big projects:** the project check a write tool returns (and
+  *Problems* and `project_info` use) is run again only when something it reads changed: the
+  settings, the files the definitions name, the start map's spawn point, the maps there are, the
+  translations and plugins offered. What comes back is the same as before. `place_entity` on the
+  stress project (`scripts/perf/stress.py`, 500 calls one by one, medians): 18.4 ms a call on an
+  empty 200 x 200 map, now 8.2; 26.5 ms on the start map with 3,500 things, now 16.5 (the check's
+  part 11.6 ms, now 1.5). A second *Check the project* is 10 ms quicker too.
+- **Clean up unused files looks through the project beside the window:** the window says it is
+  looking until the list is there (on the stress project that look held the window for 41 to 54 ms;
+  opening the window now takes 2 ms).
+
 ### Game
 - **Two weapons: a light weapon in the left hand.** A light melee weapon (a dagger, a shortsword, a
   handaxe…) goes into the *Left hand* slot: dragged there in the character window, or with Shift
@@ -75,6 +86,21 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   uid). The stress project (200 x 200 tiles, 3,508 entities, release build) updates in 1.2 ms a
   frame instead of 7.0 ms, its frames take 2.4 ms instead of 8.8 (NVIDIA) and 3.6 instead of 9.9
   (the integrated GPU); the same game plays out the same way (seeded runs' status lines equal).
+- **Saving, photos and map changes no longer hold up a frame:** a save game's file and its
+  thumbnail, and photo mode's pictures, are encoded and written beside the game by a thread of
+  their own, in the order they were made (the game only makes the save and reads the screen); a
+  game closed right after a save waits for it, and a save is still never half written (killed
+  while saving, the old file or the new one is there). The next map is read, and its walking
+  grids made, while the screen fades out; the painted ground's blocked tiles are found a chunk at
+  a time and its chunks' textures copied a row at a time; a minimap's picture of a big map is
+  drawn a few rows a frame after the change (it shows once it is whole, during the fade-in). On
+  the example (release build, a quiet machine): the change from the forest to the Wilds (1,024 x
+  1,024 tiles) held one frame for 139 to 152 ms, now 17.4; a quick save's frame took 14 to 16 ms,
+  now 3; a photo's 64 to 66 ms, now 2.2 (the first read-back of the screen, about 10 ms, moved
+  into the first frame, while the game is still loading). The same game plays out the same way,
+  and saves are the same files. The web game does the same work at once (it has no threads). How
+  threads are used, and what they are not used for, is in `Documentation/architecture.md` (*Work
+  beside the frame*).
 
 ### Fixes
 - **A door drawn under the pointer is the door:** the pointer finds what is drawn where it is, the
@@ -120,7 +146,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   steps; each fight round's time; and once a second the milliseconds a frame each part of the game
   takes (occupancy, schedules, patrols, path searches, depth sorting, new poses, drawing by kind).
   The editor says when its project is open, its first map tab drawn and its Play tab's game made.
-  One fact a line, starting with `[perf]` (the manual's *Testing* chapter lists them).
+  One fact a line, starting with `[perf]` (the manual's *Testing* chapter lists them). A frame
+  over its sixtieth of a second says where its time went (`frame slow`), in the game and in the
+  editor, and the editor times each line of its script and each agent's write.
 
 ### Maintenance
 - **"The game never panics on bad data", checked:** every `unwrap` / `expect` / `panic!` of the

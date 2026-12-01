@@ -716,6 +716,41 @@ building's door drawn there (`Placed::doors`: openings without a sill on the wal
 is the door: its doorway, the tile just inside it where the map's portal is (else the one in front),
 is marked (`marked=door@X,Y`) and walked into.
 
+### Work beside the frame
+
+**The rule:** the simulation is one thread and one order. `Game::update` (events, scripts, fights,
+the dice, the clock, every entity) runs on the thread that draws, in the order above, every frame:
+that is what makes autoplay runs and seeded dice repeat and a save game mean the same on every
+machine. A thread only takes work whose result is handed over whole, at a point of the frame the
+main thread chooses, and touches nothing of the `Game` meanwhile:
+
+| Work | Where | Handed over |
+|---|---|---|
+| Writing a save game (its RON serialised on the main thread), its thumbnail (the screen read back on the main thread, made small and encoded beside it), photo mode's PNG (encoded and written beside it) | `runtime/writer.rs`: one writer thread, made with the first job, doing the jobs in the order given; each file written whole (`sys::write`: beside it, then renamed) | what failed (a toast) and where a photo went, taken at the start of `update`; loading a save, listing and deleting saves, `status`'s `autosave=` and the end of the game (`Game::finish_writes`, the writer's `Drop`) wait for the jobs handed over, so a game closed right after a save has it whole, and one killed meanwhile has the old file or the new one |
+| Reading the next map and making its tile grids (`ground::TileGrids`: the collision layer and the painted ground's blocked tiles) | `runtime/mapread.rs`: a thread started when the fade-out begins | at the black point (`Game::take_map`), waiting only for what is left |
+| Sounds' decoding | `Audio::load` (several threads), the music's own | when loaded |
+| The editor: packing the project file, the export, packs, the clean-up's look through the project | `project_file.rs`, `exportjob.rs`, `packjob.rs`, `cleanup.rs` (`CleanupScan`: on copies of the settings and definitions) | polled by the window; a script or an agent waits |
+| The agent server | a tokio thread (`mcp/server.rs`) | tool calls run on the main thread between frames |
+
+**Spread over frames instead:** GPU work, which belongs to the thread that owns the device. The
+minimap's picture of a map is drawn three bands (rows of ground chunks) a frame after a map change,
+in the order one picture of the whole map would be drawn (`worldmap.rs`, `map_picture_step`), and
+shows once it is whole; the map screen (M) still draws it at once. The screen's read-back for a
+thumbnail stays on the main thread (the first read-back of a program is done in the first frame,
+`warm_read_back`, where it costs nothing anyone sees).
+
+**Not done, and why:**
+- **A parallel entity update.** Entities read and change each other (collision, fights, the
+  occupancy, events they raise); any split by thread changes the order, and the order is what
+  makes runs repeatable.
+- **A render thread.** The device is wgpu's, and in the editor it is egui's (`gfx::init` takes
+  eframe's device and queue); gfx's draw list is a thread-local `Context`; WebGL has one thread.
+- **An async runtime in the engine.** The web game has no threads (wasm32 without atomics) and the
+  game loop is a future the window polls: whatever a thread does natively is done at once (or over
+  frames) on the web, so `writer.rs` and `mapread.rs` do their work in place there.
+- **A* on a thread or with a budget.** The stress project's 1,000 walkers spend under 0.03 ms a
+  frame in it (`astar` in `[perf] systems`): nothing to win.
+
 ### Maps, events, scripts
 
 Map changes: `transition(map, arrival)` starts a fade; `finish_transition` → `take_map` (cache or
@@ -1595,6 +1630,28 @@ in 0.22 s, the project opened in 1.7 to 2.0 s (models 1.4 to 1.65 s; 620 to 660 
 in 29 to 45 ms (710 to 750 MB), the Play tab's game made in 0.23 to 0.33 s (models shared: 1 ms;
 item models read again: 53 to 79 ms; sounds decoded side by side: 0.1 s; 1.1 GB), its first frame
 in 35 to 57 ms.
+
+After 0.36.2's *Work beside the frame* (`feature/background-work`, taken 2026-12-01, release, NVIDIA,
+the old and the new runner one after the other, three times each, load averages 1 to 4; the
+example; the stress project for the editor):
+
+| | before (best / median) | after (best / median) |
+|---|---|---|
+| forest -> Wilds: the worst frame of the change (ms) | 139 / 149 | 17.4 / 17.4 |
+| that frame's parts (ms) | read 25 to 30, grids 50, entering 15, the minimap's picture 40 to 55 | the map taken 0 (read while fading out), entering 7; the minimap's picture 3 a frame over 11 frames |
+| a quick save's frame, the program's first / a later one (ms) | 14.3 / 15.3, 5.4 | 3.0 / 3.0, 2.6 |
+| a photo's frame, the first / a later one (ms) | 63.7 / 66.0, 54.4 / 55.2 | 2.2, 2.2 |
+| the first frame (ms; the first read-back of the screen moved into it) | 13.7 to 28.1 | 23.3 to 37.3 |
+| editor: an agent's `place_entity`, empty 200 x 200 map / start map with 3,500 things (ms a call, median of 500) | 18.4 / 26.5 (of it the project check 11.6) | 8.2 / 16.5 (1.5) |
+| editor: *Check the project*, the first / a second time (ms) | 42 / 42 | 43 / 32 |
+| editor: *Clean up unused files* opened (ms in one frame) | 41 to 54 | 2 (the look runs beside the window) |
+
+Beside the frame (the writer thread): a save's file 0.1 to 0.3 ms, its thumbnail made and encoded
+2.7 to 4.2 ms, a photo (1280 x 720) encoded and written 55 to 62 ms. A* stays on the main thread: the stress
+project's 1,000 walkers spend at most 0.036 ms a frame in it (the second their schedules start),
+0.002 ms otherwise. Still in one frame on the stress project, and not threaded: *Check the
+project*'s other checks (30 ms), the first *Go to anything* search building its index (25 to
+27 ms), *Find usages* (12 to 13 ms), the Library tab's first frame (55 to 70 ms: its pictures).
 
 **Where the time goes** (what *Loading*, *Work beside the frame* and *Scaling* start from):
 

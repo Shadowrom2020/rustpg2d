@@ -130,31 +130,11 @@ impl Game {
             return;
         }
         let shot = get_screen_data();
-        let (w, h) = (shot.width as u32, shot.height as u32);
-        let mut img = crate::imageio::Rgba::new(w, h);
-        // (OpenGL reads rows bottom-up.)
-        for y in 0..h {
-            let row = ((h - 1 - y) * w * 4) as usize;
-            for x in 0..w {
-                let i = row + (x * 4) as usize;
-                img.set(x as i32, y as i32, [shot.bytes[i], shot.bytes[i + 1], shot.bytes[i + 2], 255]);
-            }
-        }
         let name = format!("{}-{}.png", file_stem(&self.project.config.name), stamp(crate::sys::unix_now()));
-        // Into the Pictures folder, else (no permission, a sandbox) beside the save games.
-        let saved = img.encode().map_err(|e| e.to_string()).and_then(|png| {
-            crate::sys::give_player(&photos_dir(self).join(&name), &png).or_else(|e| match fallback_dir(self) {
-                Some(dir) => crate::sys::give_player(&dir.join(&name), &png),
-                None => Err(e),
-            }).map_err(|e| e.to_string())
-        });
-        match saved {
-            Ok(place) => self.photo.last = place,
-            Err(e) => {
-                eprintln!("[game] photo {name}: {e}");
-                self.photo.last = format!("could not be saved ({e})");
-            }
-        }
+        // Into the Pictures folder, else (no permission, a sandbox) beside the save games; encoded
+        // and written beside the frame (`writer.rs`), its place said when it is there.
+        let dirs = std::iter::once(photos_dir(self)).chain(fallback_dir(self)).collect();
+        self.writer.send(super::writer::Job::Photo { name, dirs, w: shot.width as u32, h: shot.height as u32, bytes: shot.bytes });
         self.photo.since = 0.0;
         // (A click like a camera's shutter.)
         self.audio.play(&self.project.config.sfx.pickup);

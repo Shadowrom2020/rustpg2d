@@ -253,6 +253,8 @@ fn play_time(secs: f64) -> String {
 impl Game {
     /// Lists the save files (newest first).
     fn scan_saves(&mut self) {
+        // (A save still being written is listed as it will be.)
+        self.finish_writes();
         let dir = self.project.saves_dir();
         let mut out = Vec::new();
         for p in crate::sys::files_in(&dir).into_iter().flatten() {
@@ -730,6 +732,7 @@ impl Game {
             },
             (Page::ConfirmOverwrite(s), Row::Yes) => self.do_save(&s),
             (Page::ConfirmDelete(s), Row::Yes) => {
+                self.finish_writes();
                 let _ = crate::sys::remove_file(&self.project.saves_dir().join(format!("{s}.ron")));
                 let _ = crate::sys::remove_file(&self.project.saves_dir().join(format!("{s}.png")));
                 self.go(Page::Load);

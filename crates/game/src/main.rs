@@ -343,6 +343,8 @@ async fn game_main() {
         }
         frames += 1;
     }
+    // (A save handed to the writer is on disk before the game ends.)
+    game.finish_writes();
 }
 
 /// Scripted input for automated play-throughs.

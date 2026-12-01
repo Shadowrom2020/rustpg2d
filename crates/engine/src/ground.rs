@@ -474,9 +474,15 @@ pub struct MaterialTable {
 
 impl MaterialTable {
     pub fn new(materials: &[String], db: &crate::defs::Database) -> Self {
+        Self::of_defs(materials, &db.materials)
+    }
+
+    /// [`MaterialTable::new`] from the material definitions alone (a map read beside the frame:
+    /// `runtime/mapread.rs`).
+    pub fn of_defs(materials: &[String], defs: &[MaterialDef]) -> Self {
         let mut t = MaterialTable { walk: vec![Walk::Walk], step: vec![String::new()] };
         for id in materials {
-            let d = db.material(id);
+            let d = defs.iter().find(|d| d.id == *id);
             t.walk.push(d.map_or(Walk::Walk, |d| d.walk));
             t.step.push(d.map_or(String::new(), |d| d.step.clone()));
         }
@@ -501,21 +507,67 @@ impl MaterialTable {
     /// Adds the ground to a map's tile grids (`solid`, `shot`: one entry per tile, from the tile
     /// layers and the collision overrides); tiles painted *Walkable* in the collision layer stay
     /// free, *Solid* ones are already set.
+    ///
+    /// The same answer as [`MaterialTable::tile_blocked`] / [`MaterialTable::tile_blocks_shot`]
+    /// tile by tile, found a chunk at a time: a chunk of one value answers for all its tiles at
+    /// once, the others count their own cells (a map of 1,024 x 1,024 tiles took 50 ms asking
+    /// every tile's cells one by one, in the frame a map is entered).
     pub fn apply_to_tiles(&self, map: &crate::map::Map, solid: &mut [bool], shot: &mut [bool]) {
-        if map.ground.is_empty() {
+        let g = &map.ground;
+        if g.is_empty() {
             return;
         }
-        for ty in 0..map.height {
-            for tx in 0..map.width {
-                if map.collision_at(tx, ty) != crate::map::CollisionOverride::Auto {
-                    continue;
-                }
-                let i = (ty * map.width + tx) as usize;
-                if let Some(s) = solid.get_mut(i) {
-                    *s |= self.tile_blocked(&map.ground, tx, ty);
-                }
-                if let Some(s) = shot.get_mut(i) {
-                    *s |= self.tile_blocks_shot(&map.ground, tx, ty);
+        // What each value does, looked up once.
+        let (mut blocks, mut stops) = ([false; 256], [false; 256]);
+        for v in 0..256 {
+            let w = self.walk_of(v as u8);
+            (blocks[v], stops[v]) = (w.blocks_walking(), w == Walk::Solid);
+        }
+        let half = CELLS * CELLS;
+        let mut mark = |tx: u32, ty: u32, walls: bool, shots: bool| {
+            if map.collision_at(tx, ty) != crate::map::CollisionOverride::Auto {
+                return;
+            }
+            let i = (ty * map.width + tx) as usize;
+            if let Some(s) = solid.get_mut(i) {
+                *s |= walls;
+            }
+            if let Some(s) = shot.get_mut(i) {
+                *s |= shots;
+            }
+        };
+        let (cw, ch) = g.chunks_size();
+        for cy in 0..ch {
+            for cx in 0..cw {
+                let (tx0, ty0) = (cx * CHUNK_SIZE, cy * CHUNK_SIZE);
+                let (tx1, ty1) = ((tx0 + CHUNK_SIZE).min(map.width), (ty0 + CHUNK_SIZE).min(map.height));
+                match g.chunk(cx, cy) {
+                    None => {}
+                    Some(GroundChunk::Fill(v)) => {
+                        let (walls, shots) = (blocks[*v as usize], stops[*v as usize]);
+                        if walls || shots {
+                            for ty in ty0..ty1 {
+                                for tx in tx0..tx1 {
+                                    mark(tx, ty, walls, shots);
+                                }
+                            }
+                        }
+                    }
+                    Some(GroundChunk::Cells(cells)) => {
+                        for ty in ty0..ty1 {
+                            for tx in tx0..tx1 {
+                                let (mut walls, mut shots) = (0, 0);
+                                let (lx, ly) = ((tx - tx0) * CELLS, (ty - ty0) * CELLS);
+                                for y in ly..ly + CELLS {
+                                    for &v in &cells[(y * CHUNK_CELLS + lx) as usize..(y * CHUNK_CELLS + lx + CELLS) as usize] {
+                                        walls += blocks[v as usize] as u32;
+                                        shots += stops[v as usize] as u32;
+                                    }
+                                }
+                                mark(tx, ty, walls * 2 >= half, shots * 2 >= half);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -535,9 +587,74 @@ impl MaterialTable {
     }
 }
 
+/// A map's tile grids for walking and shots: the collision layer's solid tiles, with the painted
+/// ground's ([`MaterialTable::apply_to_tiles`]) and without (`walls`). Pure data of the map and
+/// the material definitions, so a map read beside the frame has them made there too.
+pub struct TileGrids {
+    pub solid: Vec<bool>,
+    pub shot: Vec<bool>,
+    pub walls: Vec<bool>,
+    pub table: MaterialTable,
+}
+
+impl TileGrids {
+    pub fn of(map: &crate::map::Map, defs: &[MaterialDef]) -> TileGrids {
+        let mut solid = map.compute_solid();
+        let mut shot = solid.clone();
+        let walls = solid.clone();
+        let table = MaterialTable::of_defs(&map.materials, defs);
+        table.apply_to_tiles(map, &mut solid, &mut shot);
+        TileGrids { solid, shot, walls, table }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The ground's tiles found a chunk at a time are the tiles found one by one: whole chunks of
+    /// one value, painted chunks, the map's last part chunk, the collision layer's overrides.
+    #[test]
+    fn tiles_from_chunks_are_tiles_one_by_one() {
+        let mut db = crate::defs::Database::default();
+        for (id, walk) in [("water", Walk::Low), ("rock", Walk::Solid), ("grass", Walk::Walk)] {
+            let mut m = MaterialDef::fresh(id);
+            m.walk = walk;
+            db.materials.push(m);
+        }
+        db.reindex();
+        let mut map = crate::map::Map::new("m", CHUNK_SIZE * 3 + 5, CHUNK_SIZE * 2 + 3);
+        map.materials = vec!["grass".into(), "water".into(), "rock".into()];
+        map.ground.fill(1);
+        // A whole chunk of rock, a whole one of water, and blots of each across chunk borders.
+        let span = (CHUNK_SIZE * crate::project::TILE_SIZE) as f32;
+        map.ground.paint_rect((span, 0.0), (span * 2.0 - 1.0, span - 1.0), 3);
+        map.ground.paint_rect((span * 2.0, span), (span * 3.0 - 1.0, span * 2.0 - 1.0), 2);
+        let mut seed = 7u32;
+        for _ in 0..60 {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            let (x, y) = ((seed >> 8) % (map.width * 32), (seed >> 4) % (map.height * 32));
+            map.ground.paint_circle((x as f32, y as f32), 10.0 + (seed % 40) as f32, 1 + (seed % 3) as u8);
+        }
+        map.set_collision(1, 1, crate::map::CollisionOverride::Walkable);
+        map.set_collision(CHUNK_SIZE + 2, 3, crate::map::CollisionOverride::Walkable);
+        let t = MaterialTable::new(&map.materials, &db);
+        let n = (map.width * map.height) as usize;
+        let (mut solid, mut shot) = (vec![false; n], vec![false; n]);
+        t.apply_to_tiles(&map, &mut solid, &mut shot);
+        let mut walls = 0;
+        for ty in 0..map.height {
+            for tx in 0..map.width {
+                let i = (ty * map.width + tx) as usize;
+                let auto = map.collision_at(tx, ty) == crate::map::CollisionOverride::Auto;
+                assert_eq!(solid[i], auto && t.tile_blocked(&map.ground, tx, ty), "walking at {tx},{ty}");
+                assert_eq!(shot[i], auto && t.tile_blocks_shot(&map.ground, tx, ty), "shots at {tx},{ty}");
+                walls += solid[i] as u32;
+            }
+        }
+        assert!(walls > CHUNK_SIZE * CHUNK_SIZE && walls < n as u32, "a mix of blocked and free tiles: {walls}");
+        assert!(!solid[(map.width + 1) as usize], "painted walkable stays free");
+    }
 
     #[test]
     fn rectangles_take_the_cells_inside() {

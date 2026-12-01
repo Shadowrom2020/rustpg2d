@@ -150,7 +150,14 @@ is drawn that much lower while the block is cut down (onto the stub; lowered rat
 which left a bare stub and made the wares pop away) and takes the see-through cover of the prop
 under it (status `on_top=`). The middle of its hitbox picks the support, not its feet, which may
 lie on the edge between two counter tiles; a torch on a wall stands in front of the wall and isn't
-touched. A prop's picture can be moved off its place (`PropDef.picture_offset`: its shadow and
+touched. One whose model's lowest point (`Models::lowest`, kept from the model's bounds at load)
+lies more than 2 px (`ON_TOP_SLACK`) below its block's top lies on the block's *face*, not on its
+top (a window on a wall piece, its hitbox's middle inside the piece either way it is turned): it
+isn't drawn while the block is cut (`on_top=…:hidden`; the pointer skips it, its light stays, so a
+room's light doesn't jump as the hero walks along a wall). What stands on something is drawn right
+after it (`iso::after_holders` over the drawing order): a window's feet are its wall piece's, their
+depths tie, and by footprints alone either could come first (a window placed as a prop came before
+its wall and was hidden behind it). A prop's picture can be moved off its place (`PropDef.picture_offset`: its shadow and
 clicked area move with it) and its light put where it sits on the ground (`LightSpec.offset`;
 unset, the old rule: north of the prop by two thirds of its picture's height, which in the
 isometric view lies beside a lamp); neither turns with a prop turned a quarter, and neither does

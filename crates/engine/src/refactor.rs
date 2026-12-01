@@ -273,6 +273,7 @@ impl Renamer<'_> {
                 self.fix(RefKind::Race, w);
             }
         }
+        self.features(&mut m.effects);
     }
 
     fn crop(&mut self, c: &mut Option<crate::defs::Crop>) {
@@ -319,6 +320,9 @@ impl Renamer<'_> {
         }
         self.stat_spells(&mut e.stats);
         self.stat_diseases(&mut e.stats);
+        for s in &mut e.schedule {
+            self.follow(RefKind::Map, &mut s.map);
+        }
     }
 
     /// The diseases a stat block's attacks give (a diseased rat's bite): renamed with the disease,
@@ -380,14 +384,55 @@ impl Renamer<'_> {
         }
         // (The creatures it summons travel with it.)
         for p in &mut d.parts {
-            if let crate::skills::SpellPart::Summon { creature, .. } = p {
-                self.fix(RefKind::Character, creature);
+            match p {
+                crate::skills::SpellPart::Summon { creature, .. } => self.fix(RefKind::Character, creature),
+                crate::skills::SpellPart::Buff { buff } | crate::skills::SpellPart::Mark { buff } => self.buff(buff),
+                _ => {}
             }
         }
         // (Renamed with their class; not a dependency: a spell travels without the classes.)
         if self.found.is_none() {
             for c in &mut d.classes {
                 self.fix(RefKind::Class, c);
+            }
+        }
+    }
+
+    /// An id renamed with what it names, but not collected as a dependency (a library asset
+    /// travels without it; the project's check doesn't list it as missing): the quests and
+    /// achievements events start, the spells features and conditions name, a buff's skill, a
+    /// subrace's race, a schedule's map.
+    fn follow(&mut self, kind: RefKind, s: &mut String) {
+        if self.found.is_none() {
+            self.fix(kind, s);
+        }
+    }
+
+    /// A boon or bane: the skill it helps.
+    fn buff(&mut self, b: &mut crate::srd::conditions::Buff) {
+        if let crate::srd::conditions::Buff::SkillBonus { skill, .. } = b {
+            self.follow(RefKind::Skill, skill);
+        }
+    }
+
+    /// A condition given (a weapon's, a touch's, a trap's, *Apply effect*): its buff.
+    fn effect(&mut self, e: &mut Option<crate::srd::ConditionSpec>) {
+        if let Some(b) = e.as_mut().and_then(|e| e.buff.as_mut()) {
+            self.buff(b);
+        }
+    }
+
+    /// What class features, racial traits and magic items do: the spells and skills they name.
+    fn features(&mut self, effects: &mut [crate::classes::FeatureEffect]) {
+        use crate::classes::{ActEffect, FeatureEffect};
+        for e in effects {
+            match e {
+                FeatureEffect::CheckAdvantage { skill } => self.follow(RefKind::Skill, skill),
+                FeatureEffect::AlwaysPrepared { spells } => spells.iter_mut().for_each(|s| self.follow(RefKind::Spell, s)),
+                FeatureEffect::SpellDamageBonus { spell, .. } => self.follow(RefKind::Spell, spell),
+                FeatureEffect::Act { effect: ActEffect::Spell { spell, .. }, .. } => self.follow(RefKind::Spell, spell),
+                FeatureEffect::Act { effect: ActEffect::Boon { buff, .. }, .. } => self.buff(buff),
+                _ => {}
             }
         }
     }
@@ -407,6 +452,10 @@ impl Renamer<'_> {
         }
         for s in &mut d.skills {
             self.fix(RefKind::Skill, &mut s.skill);
+        }
+        self.follow(RefKind::Race, &mut d.parent);
+        for t in &mut d.traits {
+            self.features(&mut t.effects);
         }
     }
 
@@ -470,6 +519,7 @@ impl Renamer<'_> {
         }
         if let Some(w) = w {
             self.fix(RefKind::Animation, &mut w.hit_anim);
+            self.effect(&mut w.effect);
         }
     }
 
@@ -558,6 +608,8 @@ impl Renamer<'_> {
                 Cond::Defeated { character, .. } => self.fix(RefKind::Character, character),
                 Cond::PlayerRace { race } => self.fix(RefKind::Race, race),
                 Cond::Class { class, .. } => self.fix(RefKind::Class, class),
+                Cond::KnowsSpell { spell } => self.follow(RefKind::Spell, spell),
+                Cond::Quest { quest, .. } => self.follow(RefKind::Quest, quest),
                 _ => {}
             }
         }
@@ -583,6 +635,22 @@ impl Renamer<'_> {
             Action::TeachSpell { spell, .. } | Action::CastSpell { spell, .. } => self.fix(RefKind::Spell, spell),
             Action::If { conditions, .. } => self.conditions(conditions),
             Action::SetSkill { skill, .. } => self.fix(RefKind::Skill, skill),
+            Action::LearnSpell { spell } => self.follow(RefKind::Spell, spell),
+            Action::Quest { quest, .. } => self.follow(RefKind::Quest, quest),
+            Action::UnlockAchievement { id } => self.follow(RefKind::Achievement, id),
+            Action::Carry { prop, .. } => self.follow(RefKind::Prop, prop),
+            Action::ApplyEffect { effect, .. } => {
+                if let Some(b) = &mut effect.buff {
+                    self.buff(b);
+                }
+            }
+            Action::MoveRoute { steps, .. } => {
+                for st in steps {
+                    if let crate::routes::RouteStep::Sound { sound } = st {
+                        self.follow(RefKind::Sound, sound);
+                    }
+                }
+            }
             _ => {}
         });
     }
@@ -637,6 +705,9 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
         if let Some(g) = &mut d.gather {
             r.loot(&mut g.loot);
         }
+        if let Some(t) = &mut d.trap {
+            r.effect(&mut t.condition);
+        }
     }
     for d in &mut db.characters {
         r.fix(RefKind::Race, &mut d.race);
@@ -649,6 +720,7 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
         r.portraits(&mut d.portrait, &mut d.moods);
         r.stat_spells(&mut d.stats);
         r.stat_diseases(&mut d.stats);
+        r.effect(&mut d.touch_effect);
     }
     for d in &mut db.structures {
         r.structure(d);
@@ -696,6 +768,7 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
         r.fix(RefKind::Model, s);
     }
     r.fix(RefKind::Map, &mut config.start_map);
+    r.follow(RefKind::Item, &mut config.rules.camp_item);
     for (_, s) in config.sfx.fields_mut() {
         r.fix(RefKind::Sound, s);
     }
@@ -721,6 +794,9 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
             r.fix(RefKind::Item, &mut s.item);
         }
         r.class_anims(d);
+        for f in &mut d.features {
+            r.features(&mut f.effects);
+        }
     }
     for d in &mut db.animations {
         animation_refs(&mut r, d);
@@ -1087,6 +1163,39 @@ mod tests {
     }
 
     /// The kinds' files are the defs files in order (`parse_defs` / `save_defs` rely on it).
+    /// The ids renames didn't follow until 0.36.2 (a class's always prepared spells, a quest an
+    /// event starts, a subrace's race, a schedule's map…): renamed with what they name, and not
+    /// carried as dependencies (what a library asset brings is as it was).
+    #[test]
+    fn spells_quests_races_and_schedules_follow_renames() {
+        use crate::classes::{ClassDef, ClassFeature, FeatureEffect};
+        let mut db = Database::default();
+        let feature = ClassFeature { id: "domain".into(), effects: vec![FeatureEffect::AlwaysPrepared { spells: vec!["bless".into()] }], ..Default::default() };
+        db.classes.push(ClassDef { id: "cleric".into(), features: vec![feature], ..Default::default() });
+        db.races.push(crate::races::RaceDef { id: "hill-dwarf".into(), parent: "dwarf".into(), ..Default::default() });
+        let start = Action::Quest { quest: "rats".into(), op: crate::quest::QuestOp::Start, stage: 0 };
+        let knows = Condition::new(Cond::KnowsSpell { spell: "bless".into() });
+        db.props.push(crate::defs::PropDef { id: "altar".into(), triggers: vec![Trigger { conditions: vec![knows], actions: vec![start], ..Trigger::new(TriggerOn::Interact) }], ..Default::default() });
+        db.reindex();
+        assert!(db.refs_of(RefKind::Prop, "altar").is_empty(), "no dependencies: {:?}", db.refs_of(RefKind::Prop, "altar"));
+        let mut config = ProjectConfig::new("t");
+        config.rules.camp_item = "bedroll".into();
+        assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Spell, "bless", "blessing"), 2);
+        assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Quest, "rats", "cellar_rats"), 1);
+        assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Race, "dwarf", "mountain_folk"), 1);
+        assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Item, "bedroll", "blanket"), 1);
+        assert_eq!(db.classes[0].features[0].effects[0], FeatureEffect::AlwaysPrepared { spells: vec!["blessing".into()] });
+        assert_eq!(db.props[0].triggers[0].conditions[0].cond, Cond::KnowsSpell { spell: "blessing".into() });
+        assert!(matches!(&db.props[0].triggers[0].actions[0], Action::Quest { quest, .. } if quest == "cellar_rats"));
+        assert_eq!((db.races[0].parent.as_str(), config.rules.camp_item.as_str()), ("mountain_folk", "blanket"));
+        let mut map = Map::new("village", 4, 4);
+        let mut baker = crate::entity::EntityInstance::new(1, crate::entity::EntityKind::Character, "baker", 0.0, 0.0);
+        baker.schedule.push(crate::entity::ScheduleStop { map: "bakery".into(), ..crate::entity::ScheduleStop::new(8.0, 1, 1) });
+        map.entities.push(baker);
+        assert_eq!(rename_in_map(&mut map, RefKind::Map, "bakery", "bakehouse"), 1);
+        assert_eq!(map.entities[0].schedule[0].map, "bakehouse");
+    }
+
     #[test]
     fn kinds_match_the_defs_files() {
         assert_eq!(RefKind::DEFS.map(|k| k.file().unwrap()), crate::project::DEFS);

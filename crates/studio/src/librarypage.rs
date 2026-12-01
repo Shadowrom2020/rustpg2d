@@ -179,28 +179,40 @@ impl LibPictures {
         l.1.of(&l.0, rs, kind, id)
     }
 
-    /// The large picture: a figure turns (a facing a second, idling), anything else as in the list.
+    /// The large picture: a figure or a prop's 3D model turns (a facing a second, idling),
+    /// anything else as in the list.
     fn large(&mut self, main: &Workspace, rs: &RenderState, kind: RefKind, id: &str, time: f32) -> Option<crate::thumbs::Thumb> {
         use rustpg2d_engine::entity::Facing;
-        if !matches!(kind, RefKind::Character | RefKind::Model | RefKind::Race) {
+        let turns = main.lib.lib.as_ref().and_then(|l| turning_look(&l.db, kind, id)).is_some();
+        if !turns {
             return self.of(main, rs, kind, id);
         }
         let l = self.look(main, kind, id)?;
-        let db = &l.0.project.db;
-        let look = match kind {
-            RefKind::Character => db.character(id)?.appearance.clone(),
-            RefKind::Model => rustpg2d_engine::defs::Appearance { model: id.to_string(), ..Default::default() },
-            _ => {
-                let r = db.race(id)?;
-                rustpg2d_engine::defs::Appearance { model: r.bodies_male.first().or(r.bodies_female.first())?.clone(), ..Default::default() }
-            }
-        };
+        let look = turning_look(&l.0.project.db, kind, id)?;
         let look = l.0.assets.models.look_of(&look);
         let facing = [Facing::Down, Facing::Right, Facing::Up, Facing::Left][(time as usize) % 4];
         let gear = rustpg2d_engine::render::model::Gear::default();
         let req = rustpg2d_engine::render::model::PoseReq { look: &look, gear: &gear, anim: "idle", time, once: false, facing, turn: 0, bust: false };
         l.1.pose(&l.0, rs, &req).map(|p| p.thumb)
     }
+}
+
+/// The look the Library tab's large picture turns for library asset `kind` `id`: a character's,
+/// a 3D model, a race's first body, a prop's 3D model (its first state's); None for what stands
+/// still (pictures, items, sounds…).
+fn turning_look(db: &rustpg2d_engine::defs::Database, kind: RefKind, id: &str) -> Option<rustpg2d_engine::defs::Appearance> {
+    use rustpg2d_engine::defs::Appearance;
+    let model = match kind {
+        RefKind::Character => return Some(db.character(id)?.appearance.clone()),
+        RefKind::Model => id.to_string(),
+        RefKind::Race => {
+            let r = db.race(id)?;
+            r.bodies_male.first().or(r.bodies_female.first())?.clone()
+        }
+        RefKind::Prop => db.prop(id)?.model_at(0).to_string(),
+        _ => return None,
+    };
+    (!model.is_empty()).then(|| Appearance { model, ..Default::default() })
 }
 
 /// *Send to library* asked first.

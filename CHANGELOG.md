@@ -199,6 +199,27 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   beside the frame*).
 
 ### Fixes
+- **Renames follow every id:** renaming a quest, an achievement, a spell, a skill, a race, a sound,
+  an item or a map renames it too where *Quest* actions and conditions, *Unlock achievement*,
+  *Learn spell*, *Knows spell*, *Carry prop*, a move route's *Sound* step, a buff's skill (an
+  effect given by *Apply effect*, a weapon, a touch, a trap or a spell), class features, racial
+  traits and magic items (spells always prepared, a *Spell* action, advantage on a skill, a spell's
+  damage bonus), a subrace's race, the camp item and a schedule stop's map name it. Those fifteen
+  places kept the old id. What a library asset brings with it is as before.
+- **A turned bed is lain on along it:** furniture with a 3D model placed turned a quarter was used
+  as if it weren't: the sleeper lay across a turned bed, at the unturned bed's spot. The use spot and
+  the way its user looks (a bed's head side, a chair's front) turn with it, for the hero and for
+  characters on their schedules. Autoplay's `pose=` says where the user is and looks
+  (`lie#12@330,180:left`).
+- **Someone lying keeps their tint:** a character lying in a bed whose model has no sleeping clip
+  was drawn in plain white: invisible, flashing from a hit or faded, it lay there solid.
+- **Undoing *Add to the project* takes its files away:** the pictures and models a library asset
+  copied into the project's folders, and the script functions it added to `scripts/library.rhai`,
+  go with the undo and come back with a redo; before, they stayed for *Clean up unused files* to
+  find.
+- **The Problems list writes `~`** for the home folder in what it found (and the forms' marks of a
+  problem), as the status line does.
+- **The Library tab turns a prop's 3D model** in an asset's detail, as it turns figures.
 - **Tilda's shop glows at its windows again:** the two window glows of the shop stayed where they
   were when the house was moved 12 px west, so at dusk and at night the west window was left out
   of its light; they moved with it.

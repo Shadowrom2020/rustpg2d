@@ -2664,7 +2664,7 @@ impl Shell {
             if let Target::Def(kind, id) = &p.target {
                 let entry = self.marks.problems.entry((*kind, id.clone())).or_default();
                 let error = p.severity == editor_core::problems::Severity::Error;
-                entry.insert(if error { 0 } else { entry.len() }, (error, p.text.clone()));
+                entry.insert(if error { 0 } else { entry.len() }, (error, editor_core::files::said_text(&p.text)));
             }
         }
 
@@ -4619,7 +4619,8 @@ impl Viewer<'_> {
                             if ui.link(&p.place).on_hover_text("Go there").clicked() {
                                 go = Some(p.target.clone());
                             }
-                            ui.label(&p.text);
+                            // (Paths in it with the home folder as `~`, as the status line says them.)
+                            ui.label(editor_core::files::said_text(&p.text));
                             // A broken reference: what is missing can be made, or taken from the library.
                             if let Some((kind, id)) = p.missing().filter(|(k, _)| k.is_def()) {
                                 let what = lower(kind.label());
@@ -4952,7 +4953,7 @@ impl Viewer<'_> {
                 let pointer = self.ws.problem_field(p)?;
                 let missing = p.missing().filter(|(k, _)| k.is_def());
                 let library = missing.as_ref().is_some_and(|(k, i)| self.ws.lib.lib.as_ref().is_some_and(|l| l.db.has(*k, i)));
-                Some(crate::form::FieldProblem { pointer, error: p.severity == editor_core::problems::Severity::Error, text: p.text.clone(), missing, library })
+                Some(crate::form::FieldProblem { pointer, error: p.severity == editor_core::problems::Severity::Error, text: editor_core::files::said_text(&p.text), missing, library })
             })
             .collect()
     }
@@ -6219,6 +6220,34 @@ mod ui_tests {
         h.state_mut().ws.set_status(format!("Opened {}", game.display()));
         h.run();
         h.get_by_label("Opened ~/rustpg2d/tilde_game");
+        drop(h);
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(&game);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// The Problems list writes the home folder as `~` in what it found, as the status line does
+    /// (the problem itself keeps the path: agents read it).
+    #[test]
+    fn the_problems_list_writes_the_home_folder_as_a_tilde() {
+        if cfg!(windows) {
+            return;
+        }
+        let base = std::env::temp_dir().join(format!("rustpg2d-tilde-problems-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let game = rustpg2d_engine::paths::home().unwrap().join("rustpg2d").join("tilde_problems");
+        let _ = std::fs::remove_dir_all(&game);
+        editor_core::files::create_project(&game).unwrap();
+        let mut h = window(Shell::around(Workspace::new(game.clone(), Gpu::No).unwrap(), Default::default()));
+        h.run();
+        h.state_mut().run("check.problems").unwrap();
+        let text = format!("can't read {}", game.join("models/broken.glb").display());
+        let problem = editor_core::problems::Problem { severity: editor_core::problems::Severity::Error, area: editor_core::problems::Area::Project, place: "model broken".into(), text: text.clone(), target: Target::Def(RefKind::Model, "broken".into()) };
+        h.state_mut().ws.problems.list.push(problem);
+        h.run_steps(2);
+        h.get_by_label("can't read ~/rustpg2d/tilde_problems/models/broken.glb");
+        assert!(h.query_by_label(&text).is_none());
+        assert_eq!(h.state().ws.problems.list.last().unwrap().text, text);
         drop(h);
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(&game);

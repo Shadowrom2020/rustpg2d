@@ -853,26 +853,7 @@ pub fn takes_placed_name(site: &str) -> bool {
 
 /// Ids the engine's renames don't follow (yet): the form still shows a picker there.
 #[rustfmt::skip]
-const NOT_FOLLOWED: &[(&str, &[RefKind])] = {
-    use RefKind::*;
-    &[
-        ("ActEffect.Spell.spell", &[Spell]),
-        ("Action.Carry.prop", &[Prop]),
-        ("Action.LearnSpell.spell", &[Spell]),
-        ("Action.Quest.quest", &[Quest]),
-        ("Action.UnlockAchievement.id", &[Achievement]),
-        ("Buff.SkillBonus.skill", &[Skill]),
-        ("Cond.KnowsSpell.spell", &[Spell]),
-        ("Cond.Quest.quest", &[Quest]),
-        ("FeatureEffect.AlwaysPrepared.spells", &[Spell]),
-        ("FeatureEffect.CheckAdvantage.skill", &[Skill]),
-        ("FeatureEffect.SpellDamageBonus.spell", &[Spell]),
-        ("RaceDef.parent", &[Race]),
-        ("RouteStep.Sound.sound", &[Sound]),
-        ("RulesSettings.camp_item", &[Item]),
-        ("ScheduleStop.map", &[Map]),
-    ]
-};
+const NOT_FOLLOWED: &[(&str, &[RefKind])] = &[];
 
 /// Fields that hold an id, with the kinds it may name: exactly the fields the engine's renames
 /// follow (the test `references_agree_with_renames` renames through made-up values with
@@ -881,7 +862,9 @@ const NOT_FOLLOWED: &[(&str, &[RefKind])] = {
 const REFERENCES: &[(&str, &[RefKind])] = {
     use RefKind::*;
     &[
+        ("ActEffect.Spell.spell", &[Spell]),
         ("Action.CallCommon.id", &[CommonEvent]),
+        ("Action.Carry.prop", &[Prop]),
         ("Action.CastSpell.spell", &[Spell]),
         ("Action.ChangeShape.form", &[Character]),
         ("Action.CureDisease.disease", &[Disease]),
@@ -890,10 +873,12 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.ExposeDisease.disease", &[Disease]),
         ("Action.GiveItem.item", &[Item]),
         ("Action.GiveItemTo.item", &[Item]),
+        ("Action.LearnSpell.spell", &[Spell]),
         ("Action.PlayMusic.sound", &[Sound]),
         ("Action.PlayMusicEffect.sound", &[Sound]),
         ("Action.PlaySound.sound", &[Sound]),
         ("Action.Poison.item", &[Item]),
+        ("Action.Quest.quest", &[Quest]),
         ("Action.SetClass.class", &[Class]),
         ("Action.SetSkill.skill", &[Skill]),
         ("Action.SetSpawners.map", &[Map]),
@@ -905,9 +890,11 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.TakeItemFrom.item", &[Item]),
         ("Action.TeachSpell.spell", &[Spell]),
         ("Action.Teleport.map", &[Map]),
+        ("Action.UnlockAchievement.id", &[Achievement]),
         ("AnimSound.sound", &[Sound]),
         ("Appearance.model", &[Model]),
         ("Appearance.parts", &[Model]),
+        ("Buff.SkillBonus.skill", &[Skill]),
         ("Cel.sheet", &[Sheet]),
         ("CharacterCreation.body_female", &[Model]),
         ("CharacterCreation.body_male", &[Model]),
@@ -919,7 +906,9 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Cond.HasDisease.disease", &[Disease]),
         ("Cond.HasItem.item", &[Item]),
         ("Cond.KnockedOut.name", &[Character]),
+        ("Cond.KnowsSpell.spell", &[Spell]),
         ("Cond.PlayerRace.race", &[Race]),
+        ("Cond.Quest.quest", &[Quest]),
         ("Cond.Skill.skill", &[Skill]),
         ("Costly.item", &[Item]),
         ("CutsceneDef.map", &[Map]),
@@ -927,6 +916,9 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("EncounterEntry.character", &[Character]),
         ("EntityInstance.def", &[Item, Prop, Character]),
         ("FeatureEffect.Act.anim", &[Animation]),
+        ("FeatureEffect.AlwaysPrepared.spells", &[Spell]),
+        ("FeatureEffect.CheckAdvantage.skill", &[Skill]),
+        ("FeatureEffect.SpellDamageBonus.spell", &[Spell]),
         ("FontRoles.dialog", &[Font]),
         ("FontRoles.fallback", &[Font]),
         ("FontRoles.hud", &[Font]),
@@ -975,13 +967,17 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("QuestTarget.map", &[Map]),
         ("RaceDef.bodies_female", &[Model]),
         ("RaceDef.bodies_male", &[Model]),
+        ("RaceDef.parent", &[Race]),
         ("RaceSkill.skill", &[Skill]),
         ("Ranged.ammo", &[Item]),
         ("RecipeDef.result", &[Item]),
         ("RecipeDef.skill", &[Skill]),
         ("RewardItem.item", &[Item]),
         ("RigFit.template", &[Model]),
+        ("RouteStep.Sound.sound", &[Sound]),
+        ("RulesSettings.camp_item", &[Item]),
         ("ScatterDef.props.0", &[Prop]),
+        ("ScheduleStop.map", &[Map]),
         ("ShopEntry.item", &[Item]),
         ("ShopSpec.currency", &[Item]),
         ("SpellDef.classes", &[Class]),

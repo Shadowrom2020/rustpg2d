@@ -1103,10 +1103,12 @@ The shape is derived, not written, because a hand-written table per kind would r
 types and go stale with every engine change, while `schemars` reads the same serde attributes the
 files are written with; without the feature the engine is as before. Where `schemars` writes no
 default (a field read as `true` when left out), `LEFT_OUT_DEFAULTS` gives it, so a form shows what
-the game reads. Fifteen fields name a definition but aren't followed by the engine's renames (a
-quest in *Quest* actions and conditions, an achievement, spells in *Learn spell* and class
-features, a subrace's race, a route's sound, the camp item, a schedule's map…: `NOT_FOLLOWED`):
-they get pickers, but renaming those ids leaves them behind. Fields that *make* a name (a prop's
+the game reads. Every field that names a definition follows its renames (`NOT_FOLLOWED`, for a
+field that couldn't yet, is empty since 0.36.2): the fifteen that didn't (a quest in *Quest*
+actions and conditions, an achievement, spells in *Learn spell* and class features, a buff's
+skill, a subrace's race, a route's sound, the camp item, a schedule's map…) are renamed through
+`Renamer::follow`, which renames without listing them as what a library asset needs (what it
+carries is as it was). Fields that *make* a name (a prop's
 *First state*, `ItemDef.tool`, `ModelPart.style`) are typed with the names in use offered; fields
 that *use* one the project has (a state of that prop, a tool kind, a style: `CHOSEN_NAMES`) are
 choices. A hand-made editor is plugged into the form by type (`form::body`) or by field
@@ -1811,25 +1813,27 @@ project*'s other checks (30 ms), the first *Go to anything* search building its 
 ### Known gaps
 
 What is known not to work, or was never checked, as of 0.36.1. Behaviour (each still so in the code
-on 2026-11-30):
-- Fifteen id fields aren't followed by renames (`schema::NOT_FOLLOWED`, §5): renaming such an id
-  leaves them pointing at the old one.
-- A placed prop turned a quarter doesn't turn its use spot (offset and facing are the
-  definition's, `runtime/furniture.rs`): a turned bed is lain on as if it weren't.
-- Someone lying on furniture is drawn untinted when their model has no *sleep* clip
-  (`Assets::draw_on_furniture` lays the standing pose down in white).
-- A carried prop has no carry animation (§4); sounds and building models are made
-  again by every game, not shared with the editor (§4).
+on 2026-12-01; 0.36.2's *Weak spots* mended the others: renames follow every id field, a turned
+bed's use spot turns, someone lying keeps their tint, an undone library add takes its files
+away, the Problems list writes `~`, the Library tab turns a prop's model):
+- A carried prop has no carry animation (§4): the figure kit's rig has no carrying clip, and one is
+  art (a clip made and retargeted onto the kit's rig), not code.
+- Sounds and building models are made again by every game, not shared with the editor (§4): the
+  Play tab's game is made in 0.22 to 0.31 s with the sounds as its longest step (0.1 s beside the
+  models); sharing them is worth it only with numbers that say so.
 - The map Inspector's reference pickers list library assets by name only (no pictures); figure
-  pictures in a picker's library list were never looked at.
-- An undone *Add to project* from the library leaves the pictures it copied in the project's
-  folders (*Clean up unused files* finds them).
-- Messages that never reach the status line or a toast (the log, the Problems list) still print
-  full paths, not `~`.
+  pictures in a picker's library list were never looked at. Pictures there need the library's
+  own workspace drawn beside the project's, as the Library tab does (`LibPictures`): a piece of UI
+  of its own, not a fault.
 - Library assets bring no translations (the starter library has no `lang/`), so a translated game
-  keeps warnings for them.
-- The Library tab's asset detail turns characters, models and races; other kinds' models stand
-  still.
+  keeps warnings for them. Mending it is a redesign: a library asset would carry its texts'
+  translations (a bundle's `lang/` part, merged into the project's language files as scripts are
+  into `library.rhai`), and the starter library's ~700 assets would need their German first.
+- The Library tab's asset detail turns characters, models, races and props with a 3D model; an
+  item's model stands still (it is drawn by the icon renderer, not as a pose).
+- The editor's terminal lines (`[editor] …`, `[models] …`) print full paths on purpose: they go
+  into bug reports, where the real path tells. (The window's *log*, `Shell::log`, is kept but
+  shown nowhere.)
 
 Never checked (not checked since 0.36.0 unless said):
 - a real Windows machine (DirectX 12): the game and the editor ran under Wine and in CI's build

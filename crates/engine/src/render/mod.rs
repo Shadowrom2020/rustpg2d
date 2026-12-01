@@ -418,7 +418,7 @@ impl Assets {
                 if let Some(c) = cell(Facing::Down, Anim::Idle(0)) {
                     // (On the mattress, not on the floor under it: a little above the feet's spot.)
                     let lift = vec2(0.0, MATTRESS * k);
-                    self.models.draw_rotated(&c, pos + head * fh / 2.0 - lift, angle, size, WHITE);
+                    self.models.draw_rotated(&c, pos + head * fh / 2.0 - lift, angle, size, tint);
                     drawn = true;
                 }
             }

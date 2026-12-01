@@ -701,7 +701,7 @@ beyond it; a mute passer-by isn't turned) is asked by E and, through the free ti
 pointer (`mouse::pick`), so a counter's frame names its keeper. **What the pointer finds** is what
 is drawn there (`Game::under`): among the things whose picture is under it (a prop's rendered
 picture, `Assets::prop_drawn_rect`; an item's box of at least 0.75 of a tile; a tile for a
-character) the one drawn last in the isometric order (`iso::in_front`, the order the frame is drawn
+character) the one drawn last in the isometric order (`iso::drawn_over`, the order the frame is drawn
 in, `Game::entity_print`), and none behind the building the line of sight meets first
 (`Game::building_under` over `building::Placed::sight`: its walls and roof from the game's angle;
 a building see-through now hides nothing). When nothing that does something is in front, a

@@ -546,13 +546,13 @@ worth it is struck with the reason. No item changes a file format.
   - *The pointer:* the cause was the rule, not the sign's box: the pointer looked at the ground
     under the drawn door (inside the house), so a right-click walked beside the house, and the
     walk's end used what stood in front of the hero, the sign when coming from the west. Now
-    `Game::pick`: what is drawn in front wins (`iso::in_front`, the drawing order), nothing behind
+    `Game::pick`: what is drawn in front wins (`iso::drawn_over`, the drawing order), nothing behind
     a building's walls and roof (`building::Placed::sight`), a prop by its rendered picture
     (`prop_drawn_rect`), and a building's door drawn there is its doorway (`marked=door@X,Y`).
 
   **Engine.** The pointer's rule (small, `runtime/mouse.rs`); the buildings' defaults or atlas if
   the cause is there; otherwise content. Done: `mouse.rs` (`pick`, `building_under`, `under`,
-  `entity_print`), `building.rs` (`Placed`: doors seen and the sight line's hit), `iso::in_front`,
+  `entity_print`), `building.rs` (`Placed`: doors seen and the sight line's hit), `iso::drawn_over`,
   `build.rs`'s defaults; autoplay `hoverpx` / `rclickpx` for the sweeps.
 
   **Verify.** Pictures of the outdoor walls and doors before and after, enlarged; the sweep over

@@ -252,8 +252,8 @@ impl Game {
             .filter(|(_, e)| e.active && e.body.pos.distance(p) < ts * NEAR_TILES)
             .filter(|(i, e)| self.entity_screen_rect(e).contains(s) && take(*i))
             .map(|(i, _)| (i, self.entity_print(i)))
-            .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::in_front(w, print)))
-            .reduce(|a, b| if crate::render::iso::in_front(&a.1, &b.1) { b } else { a })
+            .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
+            .reduce(|a, b| if crate::render::iso::drawn_over(&a.1, &b.1) { b } else { a })
             // Furniture in use: its user (clicking a bed talks to the sleeper).
             .map(|(i, _)| self.user_of(i).unwrap_or(i))
     }

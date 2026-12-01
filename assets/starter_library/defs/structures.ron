@@ -29873,7 +29873,7 @@
             (
                 def: 3,
                 x: 80,
-                y: 67,
+                y: 64,
                 flip: false,
                 state: 0,
                 layer: Sorted,
@@ -29897,7 +29897,7 @@
             (
                 def: 3,
                 x: 144,
-                y: 67,
+                y: 64,
                 flip: false,
                 state: 0,
                 layer: Sorted,

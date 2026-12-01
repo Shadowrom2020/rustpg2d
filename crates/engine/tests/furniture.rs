@@ -113,6 +113,11 @@ fn lie_down(root: &Path, map: &str, uid: u32, feet: Vec2, invisible: bool) -> (G
     frames(&mut game, 6);
     let mid = game.tile_to_screen(feet.x / 32.0 - 0.5, (feet.y - 14.0) / 32.0 - 0.5);
     let pixels = crop(Rect::new(mid.x - 60.0, mid.y - 70.0, 120.0, 110.0));
+    // (`RUSTPG2D_FURNITURE_SHOT=DIR` keeps the screen: `bed.png`, `bed-invisible.png`.)
+    if let Some(dir) = std::env::var_os("RUSTPG2D_FURNITURE_SHOT") {
+        let name = if invisible { "bed-invisible.png" } else { "bed.png" };
+        gfx::texture::get_screen_data().export_png(&Path::new(&dir).join(name).to_string_lossy());
+    }
     (game, pixels)
 }
 

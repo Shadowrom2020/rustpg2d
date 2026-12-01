@@ -134,10 +134,18 @@ pub struct ScriptHost {
     timing: Option<ScriptTimes>,
 }
 
-/// One call of a script function taking longer than this (milliseconds) is reported in the
-/// script errors, once per function: a frame at 60 fps has 16.6 ms for everything, and a hook or a
-/// parallel event runs every frame.
+/// A call of a script function taking longer than this (milliseconds) is a slow one: a frame at
+/// 60 fps has 16.6 ms for everything, and a hook or a parallel event runs every frame. A function
+/// is reported in the script errors, once, with its [`SLOW_CALLS`]th slow call, or at once with
+/// one of [`FRAME_MS`].
 pub const SLOW_CALL_MS: f64 = 4.0;
+
+/// How many calls of a function must be slow before it is reported: one such call may be the
+/// machine's doing (another program busy, the first call after loading), not the script's.
+pub const SLOW_CALLS: u32 = 3;
+
+/// A call that takes a whole frame at 60 fps is reported the first time: the game visibly stood still.
+pub const FRAME_MS: f64 = 16.6;
 
 /// How long a script function's calls took.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -158,11 +166,13 @@ pub struct ScriptTimes {
     window_start: f64,
     /// Functions already reported as slow (once per function and run).
     warned: std::collections::BTreeSet<String>,
+    /// The slow calls of each function so far, and the worst of them (ms).
+    slow: std::collections::BTreeMap<String, (u32, f64)>,
 }
 
 impl ScriptTimes {
     fn new(clock: fn() -> f64, log: bool) -> ScriptTimes {
-        ScriptTimes { clock, log, window: Default::default(), window_start: clock(), warned: Default::default() }
+        ScriptTimes { clock, log, window: Default::default(), window_start: clock(), warned: Default::default(), slow: Default::default() }
     }
 
     /// The slowest functions since the last line, the most time first: `fn:calls/total/worst ms`.
@@ -425,7 +435,7 @@ impl ScriptHost {
     }
 
     /// Notes a call of `function` that began at `t0` (seconds on the timing's clock): its time, a
-    /// warning in the script errors the first time one call takes longer than [`SLOW_CALL_MS`],
+    /// warning in the script errors with its [`SLOW_CALLS`]th call longer than [`SLOW_CALL_MS`] (or the first of [`FRAME_MS`]),
     /// and about once a second the `[perf] scripts` line.
     fn timed(&mut self, function: &str, t0: f64) {
         let Some(t) = self.timing.as_mut() else { return };
@@ -435,16 +445,26 @@ impl ScriptHost {
         e.calls += 1;
         e.total_ms += ms;
         e.worst_ms = e.worst_ms.max(ms);
-        let slow = ms > SLOW_CALL_MS && t.warned.insert(function.to_string());
+        let mut slow = None;
+        if ms > SLOW_CALL_MS && !t.warned.contains(function) {
+            let (n, worst) = t.slow.entry(function.to_string()).or_default();
+            *n += 1;
+            *worst = worst.max(ms);
+            if *n >= SLOW_CALLS || ms >= FRAME_MS {
+                slow = Some((*n, *worst));
+                t.warned.insert(function.to_string());
+            }
+        }
         if t.log && now - t.window_start >= 1.0 {
             let (calls, total) = t.window.values().fold((0, 0.0), |(c, s), f| (c + f.calls, s + f.total_ms));
             eprintln!("[perf] scripts calls={calls} ms={total:.1} top: {}", t.top(5));
             t.window.clear();
             t.window_start = now;
         }
-        if slow {
+        if let Some((n, worst)) = slow {
+            let took = if n == 1 { format!("one call took {worst:.1} ms") } else { format!("{n} calls took more than {SLOW_CALL_MS:.0} ms, the longest {worst:.1} ms") };
             let msg = format!(
-                "calling {function}(): slow, one call took {ms:.1} ms (a frame has 16.6 ms for everything; warned from {SLOW_CALL_MS:.0} ms, once per function). The game stands still while a script runs: do less in one call (fewer loops over characters, tiles or items; stop a loop once found), or spread the work over several calls (a timer, a little each time)"
+                "calling {function}(): slow, {took} (a frame has 16.6 ms for everything; said once per function). The game stands still while a script runs: do less in one call (fewer loops over characters, tiles or items; stop a loop once found), or spread the work over several calls (a timer, a little each time)"
             );
             eprintln!("[script] {msg}");
             self.errors.push(msg);
@@ -1580,16 +1600,21 @@ mod tests {
         FAKE_STEP.with(|s| s.set(0.0125));
         host.call_args(&mut w, "slow", vec![Dynamic::from(1_i64)], None);
         host.call_args(&mut w, "slow", vec![Dynamic::from(2_i64)], None);
-        // A hook's call is timed the same way.
+        // (One or two slow calls may be the machine's doing: nothing is said yet.)
+        assert!(host.errors.is_empty(), "{:?}", host.errors);
+        host.call_args(&mut w, "slow", vec![Dynamic::from(3_i64)], None);
+        host.call_args(&mut w, "slow", vec![Dynamic::from(4_i64)], None);
+        // A hook's call is timed the same way; one that takes a whole frame is said at once.
+        FAKE_STEP.with(|s| s.set(0.02));
         let _ = host.call_hook(&mut w, "hooked", crate::hooks::map([("amount", Dynamic::from(3_i64))]));
         assert_eq!(host.errors.len(), 2, "{:?}", host.errors);
-        assert!(host.errors[0].starts_with("calling slow(): slow, one call took 12.5 ms") && host.errors[0].contains("spread the work"), "{}", host.errors[0]);
-        assert!(host.errors[1].starts_with("calling hooked(): slow"), "{}", host.errors[1]);
+        assert!(host.errors[0].starts_with("calling slow(): slow, 3 calls took more than 4 ms, the longest 12.5 ms") && host.errors[0].contains("spread the work"), "{}", host.errors[0]);
+        assert!(host.errors[1].starts_with("calling hooked(): slow, one call took 20.0 ms"), "{}", host.errors[1]);
         let t = host.script_times().unwrap();
         let slow = t.window["slow"];
-        assert_eq!((slow.calls, (slow.total_ms * 10.0).round(), (slow.worst_ms * 10.0).round()), (2, 250.0, 125.0));
+        assert_eq!((slow.calls, (slow.total_ms * 10.0).round(), (slow.worst_ms * 10.0).round()), (4, 500.0, 125.0));
         assert_eq!(t.window["quick"].calls, 2);
-        assert_eq!(t.top(2), "slow:2/25.0/12.5ms hooked:1/12.5/12.5ms");
+        assert_eq!(t.top(2), "slow:4/50.0/12.5ms hooked:1/20.0/20.0ms");
     }
 
     #[test]

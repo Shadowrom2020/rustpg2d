@@ -7,8 +7,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ### Editor
 - **Slow scripts are named:** a play-test (the Play tab, *Own window*, a game started with `--dev`)
-  times every call of a script function. The first time one call takes more than 4 ms, *Script
-  errors* lists it, once per function, as `calling NAME(): slow, one call took N ms …` with what to
+  times every call of a script function. When a third call of a function takes more than 4 ms (or one call a whole frame), *Script
+  errors* lists it, once per function, as `calling NAME(): slow, 3 calls took more than 4 ms …` with what to
   do about it (less work in one call, or the work spread over several); a click opens its script.
   A hook or a parallel event runs every frame, and a frame has 16.6 ms for everything: a slow one
   made a slow game with no hint why. With `RUSTPG2D_PERF=1` the game also prints the functions

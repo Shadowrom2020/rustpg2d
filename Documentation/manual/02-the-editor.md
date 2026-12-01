@@ -306,8 +306,8 @@ changed), **Console** (the developer console under the game: its lines, and a li
 **Run**), **Script errors** (what went wrong in the scripts while the game ran, red with their
 count, and shown by themselves when a new one comes; a click on one opens the script at its line;
 a line run in the Console or by *Run in the game…* that fails is listed there too, as
-`console LINE: …`, at the line of the function it failed in; so is a script function one of whose
-calls took more than 4 ms, as `calling NAME(): slow, …`: chapter 8, *Limits, errors and
+`console LINE: …`, at the line of the function it failed in; so is a script function whose
+calls keep taking more than 4 ms, as `calling NAME(): slow, …`: chapter 8, *Limits, errors and
 debugging*),
 *Test setup…* and *Own window* (the same start in the
 game's own window, as players run it: for the last check). *Own window* refuses a game runner

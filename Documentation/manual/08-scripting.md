@@ -1367,9 +1367,10 @@ strength, seconds)` (`apply_condition(target, condition, seconds, options)`: `"p
 - **Slow calls** *(since 0.36.2)*: the game stands still while a script runs, and a frame has
   16.6 ms for everything, so a function called often (a hook, a parallel common event, a timer's)
   that takes long makes the whole game stutter. In a play-test (the Play tab, *Own window*, a game
-  started with `--dev`) every call is timed: the first time one call of a function takes more than
-  4 ms, **Script errors** lists `calling NAME(): slow, one call took N ms …` (once per function; a
-  click opens its script). Do less in one call (fewer loops over characters, tiles or items, stop a
+  started with `--dev`) every call is timed: when a third call of a function takes more than
+  4 ms, or one call a whole frame (16.6 ms), **Script errors** lists `calling NAME(): slow, 3 calls
+  took more than 4 ms, the longest N ms …` (once per function; a click opens its script; a single
+  slow call may be the computer's doing and is not listed). Do less in one call (fewer loops over characters, tiles or items, stop a
   loop once it found what it looks for), or spread the work over several calls. With
   `RUSTPG2D_PERF=1` the game also prints the functions that took the most time about once a
   second: `[perf] scripts calls=N ms=T top: NAME:calls/total/worst ms …`.

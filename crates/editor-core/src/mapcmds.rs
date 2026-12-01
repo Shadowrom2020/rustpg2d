@@ -214,8 +214,7 @@ pub(crate) fn place(ws: &mut Workspace, a: &[String]) -> Out {
             Ok(ws.status.0.clone())
         }
         RefKind::Prop if !ws.prop_acts(&id) => {
-            let at = ws.scenery_spot(&id, world);
-            let d = ws.place_scenery(&id, at, None, false, 0)?;
+            let d = ws.place_scenery(&id, world, None, false, 0)?;
             select(ws, Some(Selection::Scenery(d)));
             Ok(format!("Placed {} on {}, {} as scenery", ws.def_label(rustpg2d_engine::entity::EntityKind::Prop, &id), t.0, t.1))
         }
@@ -234,7 +233,7 @@ pub(crate) fn scenery(ws: &mut Workspace, a: &[String]) -> Out {
     ws.unname();
     let prop = word(a, 0, "prop")?.to_string();
     let t = tile(a, 1)?;
-    let at = ws.scenery_spot(&prop, middle(ws, (t.0 as f32, t.1 as f32)));
+    let at = middle(ws, (t.0 as f32, t.1 as f32));
     let d = ws.place_scenery(&prop, at, layer(a.get(3))?, false, 0)?;
     select(ws, Some(Selection::Scenery(d)));
     Ok(format!("Placed {prop} on {}, {} as scenery", t.0, t.1))

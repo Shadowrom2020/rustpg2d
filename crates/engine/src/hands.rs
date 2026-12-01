@@ -256,7 +256,7 @@ mod tests {
         assert_eq!(carried_model(&db, "nothing"), None);
         let p = &mut db.props[0];
         p.model = "crate_3d".into();
-        p.states.push(crate::defs::PropState { name: "open".into(), sprite: SpriteRef::new("props", 4), solid: false, light: None, model: "crate_open_3d".into() });
+        p.states.push(crate::defs::PropState { name: "open".into(), sprite: SpriteRef::new("props", 4), solid: false, light: None, model: "crate_open_3d".into(), hours: None });
         assert_eq!(carried_model(&db, "crate").as_deref(), Some("crate_3d"));
         db.props.push(crate::defs::PropDef { building: Some(Default::default()), ..crate::defs::PropDef::fresh("hut") });
         assert_eq!(carried_model(&db, "hut"), Some(crate::building::model_id("hut")));

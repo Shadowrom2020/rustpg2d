@@ -37,6 +37,7 @@ impl Game {
     pub(super) fn lights(&self) -> Vec<Light> {
         let ts = self.ts();
         let mut out = self.loaded.tile_lights.clone();
+        out.extend(self.loaded.hours.lights.iter().cloned());
         if !self.on_title() {
             if let Some(l) = self.player_light() {
                 out.push(Light::of(self.player.pos, ts * 0.6, &l));

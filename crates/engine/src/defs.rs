@@ -1866,6 +1866,26 @@ pub struct PropState {
     /// The state's own 3D model ([`PropDef::model`]; "" = the prop's).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub model: String,
+    /// Shown by the clock: from the first hour to the second (in-game hours, 0 to 24; 20 to 6
+    /// runs over midnight). Every placed copy and every piece of scenery of the prop shows this
+    /// state while the clock is in these hours, and its first state when no state's hours hold
+    /// the clock (a window's glass by day, at dusk, at night; a shop's shutters closed at
+    /// night). A state set by an event or a script (*Set prop state*, `set_state`) wins over
+    /// the hours until the prop is set back to its first state; so does a state chosen for
+    /// scenery in the map's Inspector. Empty: the state is only set by events and scripts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hours: Option<[f32; 2]>,
+}
+
+/// Whether in-game hour `h` (0 to 24) lies in `[from, to)`, which may run over midnight
+/// (20 to 6). A range whose ends are equal holds no hour.
+pub fn in_hours(h: f32, [from, to]: [f32; 2]) -> bool {
+    let (h, from, to) = (h.rem_euclid(24.0), from.rem_euclid(24.0), to.rem_euclid(24.0));
+    if from <= to {
+        from <= h && h < to
+    } else {
+        h >= from || h < to
+    }
 }
 
 pub fn default_state_name() -> String {
@@ -1895,6 +1915,27 @@ impl PropDef {
     }
     pub fn state_name(&self, index: usize) -> &str {
         if index == 0 { &self.default_state } else { self.states.get(index - 1).map_or("", |s| s.name.as_str()) }
+    }
+
+    /// Whether some of its states are shown by the clock ([`PropState::hours`]).
+    pub fn has_hours(&self) -> bool {
+        self.states.iter().any(|s| s.hours.is_some())
+    }
+
+    /// The state (an index, 0 = the first) the clock shows at `hour`: the first whose hours
+    /// hold it, else the first state.
+    pub fn state_at_hour(&self, hour: f32) -> usize {
+        self.states.iter().position(|s| s.hours.is_some_and(|r| in_hours(hour, r))).map_or(0, |i| i + 1)
+    }
+
+    /// The state a copy shows whose own state is `chosen` (set by an event, a script or the
+    /// map's Inspector), at `hour` (`None`: no clock, the editor without its hour): a state
+    /// other than the first wins, else the clock decides ([`PropState::hours`]).
+    pub fn shown_state(&self, chosen: usize, hour: Option<f32>) -> usize {
+        match hour {
+            Some(h) if chosen == 0 && self.has_hours() => self.state_at_hour(h),
+            _ => chosen,
+        }
     }
     /// The 3D model of state `index` ("" = none: the picture is drawn).
     pub fn model_at(&self, index: usize) -> std::borrow::Cow<'_, str> {
@@ -3071,7 +3112,7 @@ mod tests {
         p.model = "cart_3d".into();
         assert!(p.turns() && p.model_at(0) == "cart_3d");
         assert_eq!((p.hitbox_facing(Facing::Left), p.hitbox_facing(Facing::Up)), ([30.0, 64.0], [64.0, 30.0]));
-        p.states.push(PropState { name: "broken".into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: "cart_broken".into() });
+        p.states.push(PropState { name: "broken".into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: "cart_broken".into(), hours: None });
         assert_eq!((p.model_at(1).as_ref(), p.model_at(5).as_ref()), ("cart_broken", "cart_3d"));
     }
 
@@ -3105,6 +3146,32 @@ mod tests {
         assert!(p.solid && p.hitbox == [28.0, 16.0] && p.name == "New prop" && p.id == "x");
         assert_eq!((ItemDef::fresh("x").name.as_str(), CharacterDef::fresh("x").name.as_str()), ("New item", "New character"));
         assert_eq!(SheetDef::fresh("x").image.as_str(), "sprites/new.png");
+    }
+
+    #[test]
+    fn states_by_the_hour() {
+        let state = |name: &str, hours: Option<[f32; 2]>| PropState { name: name.into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: String::new(), hours };
+        // A window: its first state by day, dusk from 18 to 21, night from 21 over midnight to 6.
+        let window = PropDef { states: vec![state("dusk", Some([18.0, 21.0])), state("night", Some([21.0, 6.0]))], ..PropDef::fresh("w") };
+        assert!(window.has_hours());
+        let at = |h: f32| window.state_name(window.state_at_hour(h)).to_string();
+        assert_eq!([at(12.0), at(18.0), at(20.99), at(21.0), at(23.5), at(0.0), at(2.0), at(5.99), at(6.0)], ["default", "dusk", "dusk", "night", "night", "night", "night", "night", "default"]);
+        assert_eq!(at(26.0), "night", "hours past 24 are the next day's");
+        // What an event or a script chose wins; the first state lets the clock decide; no clock
+        // (the editor without its hour) shows what was chosen.
+        assert_eq!((window.shown_state(0, Some(2.0)), window.shown_state(1, Some(2.0)), window.shown_state(0, Some(12.0)), window.shown_state(0, None)), (2, 1, 0, 0));
+        // Without hours: as before, whatever the clock.
+        let lamp = PropDef { states: vec![state("lit", None)], ..PropDef::fresh("l") };
+        assert!(!lamp.has_hours());
+        assert_eq!((lamp.shown_state(0, Some(2.0)), lamp.shown_state(1, Some(2.0))), (0, 1));
+        // Equal ends hold no hour; a range may run up to 24.
+        assert!(!in_hours(5.0, [5.0, 5.0]) && in_hours(23.0, [20.0, 24.0]) && !in_hours(0.0, [20.0, 24.0]));
+        // Older files load, and a state without hours writes none.
+        let old: PropState = ron::from_str(r#"(name: "lit", sprite: (sheet: "s", frame: 1))"#).unwrap();
+        assert_eq!(old.hours, None);
+        assert!(!ron::to_string(&old).unwrap().contains("hours"));
+        let new: PropState = ron::from_str(r#"(name: "night", sprite: (sheet: "s", frame: 1), hours: Some((21.0, 6.0)))"#).unwrap();
+        assert_eq!(new.hours, Some([21.0, 6.0]));
     }
 
     #[test]

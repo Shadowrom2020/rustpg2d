@@ -130,7 +130,7 @@ pub fn categories(db: &Database, kind: rustpg2d_engine::refactor::RefKind) -> Ve
                     (5, "Gathering and farming")
                 } else if d.trap.is_some() {
                     (6, "Traps")
-                } else if d.lock.is_some() || !d.triggers.is_empty() || !d.states.is_empty() {
+                } else if d.lock.is_some() || !d.triggers.is_empty() || d.states.iter().any(|s| s.hours.is_none()) {
                     (7, "Things that react")
                 } else {
                     (9, "Scenery")

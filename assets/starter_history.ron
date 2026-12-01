@@ -21957,6 +21957,26 @@
                 ],
             },
         ),
+        "model:window_leaded_dusk_3d": (
+            defs: [
+                9806865777514911253,
+            ],
+            files: {
+                "models/window_leaded_dusk_3d.glb": [
+                    13470748609413121076,
+                ],
+            },
+        ),
+        "model:window_leaded_night_3d": (
+            defs: [
+                12379765321685723340,
+            ],
+            files: {
+                "models/window_leaded_night_3d.glb": [
+                    10468062634191579911,
+                ],
+            },
+        ),
         "model:window_leaded_side_3d": (
             defs: [
                 14687820427969899737,
@@ -21975,6 +21995,26 @@
             files: {
                 "models/window_plain_3d.glb": [
                     6465727051893148950,
+                ],
+            },
+        ),
+        "model:window_plain_dusk_3d": (
+            defs: [
+                15243681874485347402,
+            ],
+            files: {
+                "models/window_plain_dusk_3d.glb": [
+                    15666383336307348212,
+                ],
+            },
+        ),
+        "model:window_plain_night_3d": (
+            defs: [
+                224776424352739589,
+            ],
+            files: {
+                "models/window_plain_night_3d.glb": [
+                    6037314414897098798,
                 ],
             },
         ),
@@ -21999,6 +22039,26 @@
                 ],
             },
         ),
+        "model:window_shuttered_dusk_3d": (
+            defs: [
+                17141598681940303466,
+            ],
+            files: {
+                "models/window_shuttered_dusk_3d.glb": [
+                    8546117109618287015,
+                ],
+            },
+        ),
+        "model:window_shuttered_night_3d": (
+            defs: [
+                15698810645842821513,
+            ],
+            files: {
+                "models/window_shuttered_night_3d.glb": [
+                    18228075126268918313,
+                ],
+            },
+        ),
         "model:window_shuttered_side_3d": (
             defs: [
                 7088520250948209110,
@@ -22017,6 +22077,26 @@
             files: {
                 "models/window_stained_glass_3d.glb": [
                     12685533074333505064,
+                ],
+            },
+        ),
+        "model:window_stained_glass_dusk_3d": (
+            defs: [
+                4072564555877267815,
+            ],
+            files: {
+                "models/window_stained_glass_dusk_3d.glb": [
+                    2472086449452978089,
+                ],
+            },
+        ),
+        "model:window_stained_glass_night_3d": (
+            defs: [
+                4286051825725299568,
+            ],
+            files: {
+                "models/window_stained_glass_night_3d.glb": [
+                    12166813798736686368,
                 ],
             },
         ),
@@ -24618,6 +24698,7 @@
         "prop:window_leaded": (
             defs: [
                 2568122167931368989,
+                5074774100109603546,
             ],
         ),
         "prop:window_leaded_side": (
@@ -24629,6 +24710,7 @@
         "prop:window_plain": (
             defs: [
                 1264642493052879413,
+                5268881822389886520,
             ],
         ),
         "prop:window_plain_side": (
@@ -24639,6 +24721,7 @@
         ),
         "prop:window_shuttered": (
             defs: [
+                6658097682083282532,
                 13328350145796894653,
             ],
         ),
@@ -24650,6 +24733,7 @@
         ),
         "prop:window_stained_glass": (
             defs: [
+                6143984379534143890,
                 15844932959744113301,
             ],
         ),
@@ -31751,6 +31835,7 @@
             ],
             files: {
                 "sprites/prop_pictures/window_leaded.png": [
+                    6200327700942981925,
                     16135223868206954929,
                 ],
             },
@@ -31773,6 +31858,7 @@
             ],
             files: {
                 "sprites/prop_pictures/window_plain.png": [
+                    4597292754282922866,
                     11368795492006615968,
                 ],
             },
@@ -31796,6 +31882,7 @@
             files: {
                 "sprites/prop_pictures/window_shuttered.png": [
                     2466731909739772778,
+                    10423335531146885294,
                 ],
             },
         ),
@@ -31817,6 +31904,7 @@
             ],
             files: {
                 "sprites/prop_pictures/window_stained_glass.png": [
+                    4363098211313917817,
                     11844174161379389129,
                 ],
             },

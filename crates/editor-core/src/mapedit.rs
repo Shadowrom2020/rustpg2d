@@ -348,12 +348,13 @@ impl Workspace {
     /// Whether a prop does something by itself (events, states to switch between (a lamp lit
     /// and out), things in it, a lock, a use, something to gather, a trap, an object that
     /// breaks) or says it is a thing to use (`interactive`: a sign): placed, it is an object of
-    /// the map. A prop that only stands there is scenery.
+    /// the map. A prop that only stands there is scenery; so is one whose states only follow
+    /// the clock (a window's glass by day and at night: `PropState::hours`).
     /// (`states` are the states besides the first, `default_state`.)
     pub fn prop_acts(&self, prop: &str) -> bool {
         self.project.db.prop(prop).is_some_and(|p| {
             p.interactive
-                || !p.triggers.is_empty() || !p.states.is_empty() || p.container.is_some() || p.lock.is_some() || p.use_spot.is_some() || p.gather.is_some() || p.regrow.is_some() || p.plot || p.door || p.climb || p.object.is_some() || p.trap.is_some()
+                || !p.triggers.is_empty() || p.states.iter().any(|s| s.hours.is_none()) || p.container.is_some() || p.lock.is_some() || p.use_spot.is_some() || p.gather.is_some() || p.regrow.is_some() || p.plot || p.door || p.climb || p.object.is_some() || p.trap.is_some()
         })
     }
 
@@ -366,12 +367,25 @@ impl Workspace {
         }
     }
 
-    /// Puts `prop` down as scenery at `world` (see [`Self::scenery_spot`]), a quarter `turn`ed
-    /// when it turns, in `layer` (`None`: on the ground when it is flat, else standing).
+    /// Where scenery of `prop` put down at `world` (the pointer) stands and how it is turned: a
+    /// window that hangs on walls (`build::hangs_on_wall`) on the wall piece there, in its middle
+    /// and turned to the piece's face (`Workspace::wall_mount`); anything else as
+    /// [`Self::scenery_spot`] says, turned `turn`.
+    pub fn scenery_place(&self, prop: &str, world: Vec2, turn: u8) -> (Vec2, u8) {
+        let mount = self.project.db.prop(prop).filter(|p| crate::build::hangs_on_wall(p)).and_then(|p| self.wall_mount(p, world, turn));
+        match mount {
+            Some((feet, t, _)) => (feet, t),
+            None => (self.scenery_spot(prop, world), turn),
+        }
+    }
+
+    /// Puts `prop` down as scenery at `world` (the pointer: see [`Self::scenery_place`]), a
+    /// quarter `turn`ed when it turns, in `layer` (`None`: on the ground when it is flat, else
+    /// standing).
     pub fn place_scenery(&mut self, prop: &str, world: Vec2, layer: Option<DecorLayer>, flip: bool, turn: u8) -> Result<Decor, String> {
         let Some(def) = self.project.db.prop(prop) else { return Err(format!("there is no prop \"{prop}\"")) };
         let (flat, turns) = (def.flat, def.turns());
-        let at = self.scenery_spot(prop, world);
+        let (at, turn) = self.scenery_place(prop, world, turn);
         let label = self.def_label(EntityKind::Prop, prop);
         let ts = self.ts();
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
@@ -1402,11 +1416,25 @@ impl Workspace {
     /// Turns a piece of scenery a quarter further (props that turn). Returns it as it is now.
     pub fn turn_scenery(&mut self, d: Decor) -> Result<Decor, String> {
         let prop = self.doc.as_ref().and_then(|doc| doc.map.decor_defs.get(d.def as usize).cloned()).unwrap_or_default();
-        if !self.project.db.prop(&prop).is_some_and(|p| p.turns()) {
+        let Some(p) = self.project.db.prop(&prop).filter(|p| p.turns()) else {
             return Err("Only props with a 3D model or pictures from four sides turn".into());
-        }
+        };
         let mut new = d;
-        new.set_turn((d.turn() + 1) % 4);
+        if crate::build::hangs_on_wall(p) {
+            // A window: from a north wall to a west wall and back, onto a wall piece of the other
+            // way where it hangs (a room's corner), else turned where it is.
+            // (Looked for from the middle of the floor tile in front of it.)
+            let turn = if d.turn() == 3 { 0 } else { 3 };
+            let (ts, [w, depth]) = (self.ts(), p.hitbox);
+            let front = if d.turn() == 3 { vec2(d.x as f32 + depth / 2.0 + ts / 2.0, d.y as f32 - w / 2.0) } else { vec2(d.x as f32, d.y as f32 + ts / 2.0) };
+            new.set_turn(turn);
+            if let Some((feet, t, _)) = self.wall_mount(p, front, turn).filter(|m| m.1 == turn) {
+                (new.x, new.y) = (feet.x.round() as i32, feet.y.round() as i32);
+                new.set_turn(t);
+            }
+        } else {
+            new.set_turn((d.turn() + 1) % 4);
+        }
         if self.set_scenery(d, new) {
             Ok(new)
         } else {
@@ -1574,7 +1602,7 @@ mod map_tests {
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         // A sign (nothing of its own: scenery), a lever and a lamp (a state besides the first: things).
         let sign = PropDef { name: "Sign".into(), ..PropDef::fresh("sign") };
-        let lever = PropDef { name: "Lever".into(), default_state: "off".into(), states: vec![PropState { name: "on".into(), sprite: SpriteRef::default(), solid: false, light: None, model: String::new() }], ..PropDef::fresh("lever") };
+        let lever = PropDef { name: "Lever".into(), default_state: "off".into(), states: vec![PropState { name: "on".into(), sprite: SpriteRef::default(), solid: false, light: None, model: String::new(), hours: None }], ..PropDef::fresh("lever") };
         ws.project.db.props.extend([sign, lever]);
         ws.project.db.reindex();
         ws.history_frame(None);

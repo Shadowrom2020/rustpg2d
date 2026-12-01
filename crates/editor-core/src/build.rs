@@ -67,6 +67,46 @@ pub fn is_window(p: &PropDef) -> bool {
     is_wall(p) && (p.id.contains("window") || p.name.to_lowercase().contains("window"))
 }
 
+/// Props that hang on a wall's face (the windows put on walls): scenery with a 3D model that
+/// turns, blocks nothing and stands on nothing of its own, on the wall pieces' grid (*Snap to*
+/// 32), at least a wall piece wide and 9 to 12 px deep, the model's back on the hitbox's front
+/// edge. Facing south it lies on the south face of an east-to-west wall piece; turned to face
+/// east, on the east face of a north-to-south one.
+pub fn hangs_on_wall(p: &PropDef) -> bool {
+    !p.solid && !p.flat && !p.door && p.block <= 0.0 && p.building.is_none() && !p.model.is_empty() && p.snap >= 32 && p.hitbox[0] >= 30.0 && p.hitbox[1] > 8.0 && p.hitbox[1] <= 12.0
+}
+
+/// Wall pieces something can hang on: blocks a wall high (not a counter, not a door).
+pub fn holds_windows(p: &PropDef) -> bool {
+    !p.door && !hangs_on_wall(p) && p.block >= 32.0
+}
+
+/// Where a prop that hangs on walls (`hangs_on_wall`) goes on the wall piece whose footprint is
+/// `wall`: its feet and its quarter turns. On a north-to-south piece (`north_south`) it is turned
+/// to face east, its back on the piece's east face and its middle at the piece's middle;
+/// otherwise it faces south, its back on the piece's south face (its feet on the piece's foot),
+/// in the middle.
+pub fn mount_on(p: &PropDef, wall: Rect, north_south: bool) -> (Vec2, u8) {
+    let [w, d] = p.hitbox;
+    if north_south {
+        (vec2(wall.x + wall.w - d / 2.0, wall.y + wall.h / 2.0 + w / 2.0), 3)
+    } else {
+        (vec2(wall.x + wall.w / 2.0, wall.y + wall.h), 0)
+    }
+}
+
+/// The footprint of scenery `d` of prop `p` (its hitbox turned with it).
+pub fn decor_rect(p: &PropDef, d: &Decor) -> Rect {
+    let [w, h] = if p.turns() && d.turn() % 2 == 1 { [p.hitbox[1], p.hitbox[0]] } else { p.hitbox };
+    Rect::new(d.x as f32 - w / 2.0, d.y as f32 - h, w, h)
+}
+
+/// Which ways a wall piece with footprint `r` runs: east to west (it has a south face), north to
+/// south (an east face); a whole tile both.
+fn runs(r: Rect) -> (bool, bool) {
+    (r.w >= r.h, r.h >= r.w)
+}
+
 pub fn is_house(p: &PropDef) -> bool {
     p.building.as_ref().is_some_and(|b| b.walls)
 }
@@ -424,6 +464,50 @@ impl Workspace {
             }
         }
         best.map(|(index, prop, rect, z, face)| Hit { index, prop: prop.clone(), rect, z, face })
+    }
+
+    /// The wall piece a prop that hangs on walls (`hangs_on_wall`) goes onto when it is put down
+    /// at `world`, and where on it (feet, quarter turns): an east-to-west piece when the click
+    /// is on its tile or on the floor tile south of it, a north-to-south piece when it is on its
+    /// tile or on the floor tile east of it. A piece on the clicked tile goes before one beside
+    /// it; where both ways are (a room's corner) `turn` decides: facing east (3) the
+    /// north-to-south one, else the other; then the nearest. `None`: no wall piece there.
+    pub fn wall_mount(&self, prop: &PropDef, world: Vec2, turn: u8) -> Option<(Vec2, u8, usize)> {
+        let doc = self.doc.as_ref()?;
+        let db = &self.project.db;
+        let ts = self.ts();
+        let (cx, cy) = ((world.x / ts).floor(), (world.y / ts).floor());
+        let want_ns = turn == 3;
+        // (Its rank: not on the clicked tile, not the way `turn` asks, how far; then where it goes.)
+        type Rank = (bool, bool, f32);
+        let mut best: Option<(Rank, Vec2, u8, usize)> = None;
+        for (i, d) in doc.map.decor.iter().enumerate() {
+            let Some(p) = doc.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).filter(|p| holds_windows(p)) else { continue };
+            let r = decor_rect(p, d);
+            let (col, row) = (((r.x + r.w / 2.0) / ts).floor(), ((r.y + r.h / 2.0) / ts).floor());
+            let (ew, ns) = runs(r);
+            for north_south in [false, true] {
+                if !(if north_south { ns } else { ew }) {
+                    continue;
+                }
+                // On its own tile, or on the floor tile in front of the face (south or east).
+                let caught = if north_south {
+                    world.y >= r.y && world.y < r.y + r.h && (cx == col || cx == col + 1.0)
+                } else {
+                    world.x >= r.x && world.x < r.x + r.w && (cy == row || cy == row + 1.0)
+                };
+                if !caught {
+                    continue;
+                }
+                let own = if north_south { cx == col } else { cy == row };
+                let rank = (!own, north_south != want_ns, world.distance(vec2(r.x + r.w / 2.0, r.y + r.h / 2.0)));
+                if best.as_ref().is_none_or(|b| rank.partial_cmp(&b.0) == Some(std::cmp::Ordering::Less)) {
+                    let (feet, t) = mount_on(prop, r, north_south);
+                    best = Some((rank, feet, t, i));
+                }
+            }
+        }
+        best.map(|(_, feet, t, i)| (feet, t, i))
     }
 
     fn wall_prop(&self, wall: &str) -> Result<PropDef, String> {
@@ -797,9 +881,15 @@ impl Workspace {
 
     /// Puts a door, a window or a gap into the house or wall piece the pointer (ground point
     /// `g`) shows. A house gets an opening of its own where the pointer meets its south or
-    /// east wall; a wall piece becomes door prop `piece` (an object: it opens in play), window
-    /// wall prop `piece`, or nothing.
+    /// east wall; a wall piece becomes door prop `piece` (an object: it opens in play), or
+    /// nothing; a window `piece` that hangs on walls (`hangs_on_wall`) is put on the piece's face
+    /// (see [`Self::hang_window`]), an older window wall piece takes the piece's place.
     pub fn put_opening(&mut self, g: Vec2, what: Put, piece: &str) -> Result<String, String> {
+        if what == Put::Window {
+            if let Some(w) = self.project.db.prop(piece).filter(|w| hangs_on_wall(w)).cloned() {
+                return self.hang_window(g, &w);
+            }
+        }
         let Some(hit) = self.build_pick(g, |p| is_wall(p) || is_house(p)) else { return Err("click a wall or a house".into()) };
         let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
         if hit.prop.building.is_some() {
@@ -834,6 +924,55 @@ impl Workspace {
         Ok(msg)
     }
 
+    /// Puts window `w` (a prop that hangs on walls) on the wall piece the pointer (ground point
+    /// `g`) shows, in the middle of the face it meets: the south face of a piece running east to
+    /// west, the east face of one running north to south (the window turned to face east); a
+    /// whole-tile piece by the face the pointer is on. A house gets a window of its own instead.
+    /// One step of the history.
+    pub fn hang_window(&mut self, g: Vec2, w: &PropDef) -> Result<String, String> {
+        let Some(hit) = self.build_pick(g, |p| holds_windows(p) || is_house(p)) else { return Err("click a wall or a house".into()) };
+        let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
+        if hit.prop.building.is_some() {
+            return self.house_opening(hit, g, false, false, *snap);
+        }
+        let (ew, ns) = runs(hit.rect);
+        let north_south = if ew && ns { hit.face == 2 } else { ns };
+        let (feet, turn) = mount_on(w, hit.rect, north_south);
+        let wall_name = self.def_label(EntityKind::Prop, &hit.prop.id);
+        let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
+        let slot = doc.map.decor_slot(&w.id);
+        let mut d = Decor { def: slot, x: feet.x.round() as i32, y: feet.y.round() as i32, flip: false, state: 0, layer: DecorLayer::Sorted };
+        d.set_turn(turn);
+        if doc.map.decor.contains(&d) {
+            return Err(format!("{} is on that wall already", w.name));
+        }
+        doc.map.decor.push(d);
+        let label = format!("Put {} on {wall_name}", w.name);
+        self.commit_map(*snap, &label);
+        Ok(format!("Put {} on {wall_name}{}", w.name, if north_south { " (its east face)" } else { "" }))
+    }
+
+    /// The window hanging on the wall piece the pointer (ground point `g`) shows: its place in
+    /// the map's scenery (the one whose middle is in the piece, nearest the pointer).
+    fn window_on_wall(&self, g: Vec2) -> Option<usize> {
+        let hit = self.build_pick(g, holds_windows)?;
+        let doc = self.doc.as_ref()?;
+        let db = &self.project.db;
+        let at = g + vec2(hit.z, hit.z) * LIFT;
+        doc.map
+            .decor
+            .iter()
+            .enumerate()
+            .filter_map(|(i, d)| {
+                let p = db.prop(doc.map.decor_defs.get(d.def as usize)?).filter(|p| hangs_on_wall(p))?;
+                let r = decor_rect(p, d);
+                let mid = vec2(r.x + r.w / 2.0, r.y + r.h / 2.0);
+                hit.rect.contains(mid).then(|| (i, mid.distance(at)))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    }
+
     /// A door or window where the pointer meets a house's south or east wall.
     fn house_opening(&mut self, hit: Hit, g: Vec2, door: bool, gap: bool, snap: crate::mapedit::MapSnap) -> Result<String, String> {
         if gap {
@@ -865,8 +1004,9 @@ impl Workspace {
         Ok(format!("Put a {what} into '{id}'"))
     }
 
-    /// Takes away the house's door or window the pointer shows, or a door put into a wall
-    /// (wall prop `wall` comes back in its place; "" = a gap stays).
+    /// Takes away the house's door or window the pointer shows, a door put into a wall (wall
+    /// prop `wall` comes back in its place; "" = a gap stays), or a window hanging on the wall
+    /// piece it shows.
     pub fn take_opening(&mut self, g: Vec2, wall: &str) -> Result<String, String> {
         let ts = self.ts();
         let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
@@ -890,6 +1030,14 @@ impl Workspace {
             }
             self.commit_map(*snap, "Take a door out of the wall");
             return Ok("Took the door away".into());
+        }
+        if let Some(i) = self.window_on_wall(g) {
+            let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
+            let d = doc.map.decor.remove(i);
+            let id = doc.map.decor_defs.get(d.def as usize).cloned().unwrap_or_default();
+            let label = format!("Take {} off the wall", self.def_label(EntityKind::Prop, &id));
+            self.commit_map(*snap, &label);
+            return Ok(format!("Took {} off the wall", self.def_label(EntityKind::Prop, &id)));
         }
         let Some(hit) = self.build_pick(g, is_house).filter(|h| h.face != 0) else { return Err("right-click a door or window in a wall".into()) };
         let Some(shape) = &hit.prop.building else { return Err("right-click a door or window in a wall".into()) };
@@ -1177,6 +1325,64 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_go_onto_the_wall_piece_clicked_and_turn_from_wall_to_wall() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-build-windows-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let wall = PropDef { block: 48.0, hitbox: [32.0, 8.0], snap: 32, ..PropDef::fresh("wall") };
+        let side = PropDef { block: 48.0, hitbox: [8.0, 32.0], snap: 8, ..PropDef::fresh("wall_side") };
+        let window = PropDef { solid: false, hitbox: [40.0, 12.0], snap: 32, model: "window_3d".into(), ..PropDef::fresh("window") };
+        assert!(hangs_on_wall(&window) && holds_windows(&wall) && holds_windows(&side) && !holds_windows(&window));
+        ws.project.db.props.extend([wall, side, window]);
+        ws.project.db.reindex();
+        ws.history_frame(None);
+        let map = ws.project.config.start_map.clone();
+        ws.open_map(&map);
+        // A room's north-west corner: the north wall's pieces on the bottom edge of row 1 (tiles
+        // 2 and 3), the west wall's (north to south) on the east edge of column 1 (rows 2 and 3).
+        {
+            let doc = ws.doc.as_mut().unwrap();
+            let (n, w) = (doc.map.decor_slot("wall"), doc.map.decor_slot("wall_side"));
+            for x in [80, 112] {
+                doc.map.decor.push(Decor { def: n, x, y: 64, flip: false, state: 0, layer: DecorLayer::Sorted });
+            }
+            for y in [96, 128] {
+                doc.map.decor.push(Decor { def: w, x: 60, y, flip: false, state: 0, layer: DecorLayer::Sorted });
+            }
+        }
+        let p = ws.project.db.prop("window").unwrap().clone();
+        let at = |x: f32, y: f32| vec2(x * 32.0, y * 32.0);
+        let spot = |ws: &Workspace, x: f32, y: f32, turn: u8| ws.wall_mount(&p, at(x, y), turn).map(|(f, t, _)| (f.x, f.y, t));
+        // On a north piece's own tile, or the floor tile south of it: on its south face, in the
+        // middle (feet on its foot), facing south.
+        assert_eq!(spot(&ws, 3.5, 1.5, 0), Some((112.0, 64.0, 0)));
+        assert_eq!(spot(&ws, 3.2, 2.8, 3), Some((112.0, 64.0, 0)));
+        // On a west piece's tile, or the floor tile east of it: turned to face east, its back on
+        // the piece's east face (feet 6 px west of it), its middle at the piece's middle.
+        assert_eq!(spot(&ws, 1.5, 3.5, 0), Some((58.0, 132.0, 3)));
+        assert_eq!(spot(&ws, 2.9, 3.1, 0), Some((58.0, 132.0, 3)));
+        // The corner's floor tile has both: the turn picks.
+        assert_eq!(spot(&ws, 2.5, 2.5, 0), Some((80.0, 64.0, 0)));
+        assert_eq!(spot(&ws, 2.5, 2.5, 3), Some((58.0, 100.0, 3)));
+        // Nowhere near a wall: none (placed on its own grid instead).
+        assert_eq!(spot(&ws, 6.5, 6.5, 0), None);
+        // Placed there and turned: from the north wall to the west wall of its corner and back,
+        // one step each.
+        let d = ws.place_scenery("window", at(2.5, 1.5), None, false, 0).unwrap();
+        assert_eq!((d.x, d.y, d.turn()), (80, 64, 0));
+        let d = ws.turn_scenery(d).unwrap();
+        assert_eq!((d.x, d.y, d.turn()), (58, 100, 3));
+        let d = ws.turn_scenery(d).unwrap();
+        assert_eq!((d.x, d.y, d.turn()), (80, 64, 0));
+        // In the middle of the north wall there is no west wall to go to: it turns where it is.
+        let e = ws.place_scenery("window", at(3.5, 2.5), None, false, 0).unwrap();
+        let e = ws.turn_scenery(e).unwrap();
+        assert_eq!((e.x, e.y, e.turn()), (112, 64, 3));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn walls_run_along_tile_edges_and_turn_north_to_south() {

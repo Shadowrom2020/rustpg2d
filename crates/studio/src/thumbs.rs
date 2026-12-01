@@ -210,7 +210,7 @@ impl Thumbs {
             let look = crate::scene::Look { center, zoom, screen: screen_size };
             // (What stands on it rises above its ground: the ground a little lower in the picture.)
             let look = crate::scene::Look { center: center - look.pan(vec2(0.0, ts * zoom * 0.6)), ..look };
-            let scene = crate::scene::Scene { db: &ws.project.db, assets: &ws.assets, look };
+            let scene = crate::scene::Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None };
             let mut screen = self.structures.remove(id).map_or_else(|| gfx::Screen::new(screen_size.x as u32, screen_size.y as u32, 1.0), |(_, s)| s);
             let mut input = gfx::input::Input::default();
             gfx::with_screen(&mut screen, &mut input, || {

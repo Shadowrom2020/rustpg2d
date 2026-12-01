@@ -580,6 +580,7 @@ const LABELS: &[(&str, &str)] = &[
     ("PropDef.picture_offset", "Picture moved by"),
     ("PropDef.interactive", "Interactive when placed"),
     ("LightSpec.offset", "Its place (east, south)"),
+    ("PropState.hours", "By the clock (from, to)"),
     ("CharacterDef.max_hp", "Hit points (old)"),
     ("CharacterDef.stats", "Stat block"),
     ("CharacterDef.gear_locked", "Gear can't be changed"),
@@ -1099,7 +1100,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("ModelDef.height", "px", 0.0, f64::NAN), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),
     ("MaterialDef.edge_noise", "px", 0.0, 4.0), ("MaterialDef.edge_pixel", "px", 1.0, 4.0), ("Rim.width", "px", 1.0, 8.0),
     ("EntityInstance.x", "px", f64::NAN, f64::NAN), ("EntityInstance.y", "px", f64::NAN, f64::NAN), ("Decor.x", "px", f64::NAN, f64::NAN), ("Decor.y", "px", f64::NAN, f64::NAN),
-    ("LightSpec.offset", "px", f64::NAN, f64::NAN), ("ParallaxLayer.offset", "px", f64::NAN, f64::NAN), ("Emitter.size", "px", 0.0, f64::NAN), ("Emitter.size_end", "px", 0.0, f64::NAN),
+    ("LightSpec.offset", "px", f64::NAN, f64::NAN), ("PropState.hours", "h", 0.0, 24.0), ("ParallaxLayer.offset", "px", f64::NAN, f64::NAN), ("Emitter.size", "px", 0.0, f64::NAN), ("Emitter.size_end", "px", 0.0, f64::NAN),
     ("NineSlice.corner", "px", 0.0, f64::NAN),
     // Speeds in world pixels a second.
     ("CharacterDef.speed", "px/s", 0.0, f64::NAN), ("PatrolRoute.speed", "px/s", 0.0, f64::NAN), ("MaterialDef.scroll", "px/s", f64::NAN, f64::NAN),

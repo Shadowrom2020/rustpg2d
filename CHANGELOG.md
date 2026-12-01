@@ -149,8 +149,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   beside the frame*).
 
 ### Fixes
-- **A door drawn under the pointer is the door:** the pointer finds what is drawn where it is, the
 - *Render its pictures* (`assets.render_prop`) takes a building too: its model is built from its measurements, so it has no model file, and the command refused it as a painted prop.
+- **A door drawn under the pointer is the door:** the pointer finds what is drawn where it is, the
   thing in front first: a building's door on its wall marks its doorway (`marked=door@X,Y`), and a
   right-click on it walks in (a left click walks into the doorway). Before, the pointer looked at
   the ground under the door, inside the house: a right-click on Tilda's door walked beside the

@@ -121,7 +121,19 @@ clicked area move with it) and its light put where it sits on the ground (`Light
 unset, the old rule: north of the prop by two thirds of its picture's height, which in the
 isometric view lies beside a lamp); neither turns with a prop turned a quarter, and neither does
 its use spot. A prop's 3D model is as tall as its `ModelDef.height`, not a size on the prop (one
-size for one thing: a model several props share changes for all of them). The runtime indexes decorations by chunk (`DecorIndex`), draws the
+size for one thing: a model several props share changes for all of them). **States by the clock**
+(`PropState.hours`, 0.36.2): `PropDef::shown_state(chosen, hour)` is the state shown, the chosen
+one when it isn't the first, else the first whose hours hold the clock. The runtime looks once an
+in-game minute (`runtime/hours.rs`, `Game::follow_the_hour`): placed props get it as their
+`state` with `RtEntity::by_hour` set (an event's or script's `set_prop_state` clears it and wins;
+`persist` saves the first state for a state the clock set, so saves hold nothing new), scenery
+in `Map.decor`'s state bits (the placed byte kept in `Loaded.hours` and put back before the map
+goes into the cache), and the lights of such scenery are kept apart from `tile_lights` and taken
+again only when a shown state changed. The editor's `Scene.hour` (the map view's hour while its
+light is on) shows the same; `Workspace::prop_acts` doesn't count states with hours, so a window
+stays scenery. Windows hang on walls by the editor's placing alone (`build::hangs_on_wall`,
+`Workspace::wall_mount`, `build::mount_on`): their feet on the piece's foot (facing south) or 6 px
+west of its east face (turned east), the hitbox 40 × 12 so it is ordered as a box either way. The runtime indexes decorations by chunk (`DecorIndex`), draws the
 Sorted ones in the depth-sorted list with characters, and marks the solid ones once per map in the
 occupancy grid's base (`Occupancy::keep_as_base`, `OCC_DECOR` for the collision's broad phase;
 tiles painted *walkable* are taken out again). The file (`map/io.rs`) is `MAGIC` + version + lz4 of

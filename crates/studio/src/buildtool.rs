@@ -45,7 +45,7 @@ impl BuildMode {
             BuildMode::Room => "Drag the room's floor. Its back walls (north and west) are built, or all four with a doorway in the south wall; with a roof, it gets one over it.",
             BuildMode::House => "Drag the house's footprint: a new building in the chosen look, its door in the middle of the front, windows along the walls. Dragged against another house it becomes a wing of that one: an L-shaped house under one roof.",
             BuildMode::Roof => "A roof alone over walls you built, in the look of the chosen building, as high as the walls under it. Drag a rectangle, or mark its tiles (paint them, or click inside a room of walls) and Build roof: any shape, joined into one roof. In play it fades out in front of the hero like anything else.",
-            BuildMode::Doors => "Click a house's wall: a door or window there. Click a wall piece: a door (it opens in play), a window piece or a gap. Right-click a house's door or window, or a door in a wall, to take it away.",
+            BuildMode::Doors => "Click a house's wall: a door or window there. Click a wall piece: a door in its place (it opens in play), a window on its face, or a gap. Right-click a house's door or window, a door in a wall or a window on one to take it away.",
         }
     }
 
@@ -112,6 +112,12 @@ fn offered_wall(p: &PropDef) -> bool {
     build::is_wall(p) && !p.id.ends_with("_side")
 }
 
+/// Windows to put on wall pieces: those that hang on a wall's face first, then wall pieces with
+/// a window in them (they take the piece's place).
+fn offered_window(p: &PropDef) -> bool {
+    build::hangs_on_wall(p) || (build::is_window(p) && !p.id.ends_with("_side"))
+}
+
 /// Buildings to build like (those built here are copies of them).
 fn offered_look(p: &PropDef) -> bool {
     build::is_house(p) && !p.id.contains("_built_")
@@ -128,7 +134,10 @@ impl BuildTool {
         first(&mut self.wall, &build::is_wall);
         first(&mut self.style, &build::is_house);
         first(&mut self.door, &|p| p.door);
-        first(&mut self.window, &build::is_window);
+        if !db.prop(&self.window).is_some_and(offered_window) {
+            // (A window that hangs on walls first.)
+            self.window = db.props.iter().find(|p| build::hangs_on_wall(p)).or_else(|| db.props.iter().find(|p| offered_window(p))).map(|p| p.id.clone()).unwrap_or_default();
+        }
     }
 
     /// `mode:wall:…` for the script's `status`.
@@ -378,8 +387,10 @@ impl BuildTool {
                         list(ui, p, "Door for wall pieces (houses take their own)", &doors, &mut self.door, false);
                     }
                     Put::Window => {
-                        let windows = rows(p, &|d| build::is_window(d) && !d.id.ends_with("_side"));
-                        list(ui, p, "Window piece for walls (houses take their own)", &windows, &mut self.window, false);
+                        let mut windows = rows(p, &build::hangs_on_wall);
+                        windows.extend(rows(p, &|d| offered_window(d) && !build::hangs_on_wall(d)));
+                        list(ui, p, "Window for wall pieces (houses take their own)", &windows, &mut self.window, false);
+                        ui.weak("A window is put on the face of the wall piece clicked (a west wall's: turned to face east); a wall piece with a window in it takes the piece's place. Right-click a window to take it off.");
                     }
                     Put::Gap => {
                         ui.weak("A click takes the wall piece away: a doorway.");

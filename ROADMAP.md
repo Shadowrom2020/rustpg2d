@@ -434,24 +434,34 @@ worth it is struck with the reason. No item changes a file format.
     and an object window can't be placed on the face, see above); the Build tool placing these
     windows. The dusk and night models are built by the script but not used.
 
-  **Engine.** Proposed, not built (asked before it is built; none changes a file's format):
-  1. *Things on a block's face go down with it:* in `Game::draw` (the `follow` of what stands on
-     something), a thing whose model reaches below the top of the block it stands on (a window,
-     a sign on a wall) isn't drawn while the block is cut to its stub, instead of being lowered
-     by the block's height (wares on a counter's top stay lowered). Its lowest point is the
-     model's bounds (`Models`), so no field. The west-wall windows stand on nothing (see above):
-     `supports` would also take a raised thing whose footprint touches a block's east face.
-  2. *Prop states by the hour:* `PropState.hours: Option<[f32; 2]>` (serde default, skipped when
-     empty): a prop, placed or scenery, shows the state whose hours hold the clock; the
-     decorations' lights of such props are taken each frame instead of once at load
-     (`tile_lights`); the editor's `prop_acts` doesn't count such states, so the prop stays
-     scenery. The windows then get *dusk* and *night* states (the models are ready) with a soft
-     daylight by day and none at night. (Smaller but narrower: let `TriggerOwner::Prop` take
-     *Map enter* and *Time reached*, which the runtime already delivers to every entity; that
-     needs the windows to be objects, and objects to be placed on the prop's own grid.)
-  3. *The Build tool's doors: window* puts one of these windows on the clicked wall piece
-     (its *on a west wall* form for a north-to-south piece) instead of swapping the piece for a
-     window piece; the Build tool's window choice lists the window props.
+  **Done (2026-12-01, `feature/wall-windows-hours`, approved 2026-11-30).**
+  - **Prop states by the hour** (engine): `PropState.hours: Option<[f32; 2]>`; `PropDef::shown_state`
+    = the chosen state when it isn't the first, else the first state whose hours hold the clock.
+    The runtime looks once an in-game minute (`runtime/hours.rs`): placed props take it as their
+    state (`RtEntity::by_hour`; `set_prop_state` clears it and wins; a state the clock set isn't
+    saved), scenery in its state bits (put back before the map is cached), and only the scenery
+    whose shown state changed has its light taken again. `prop_acts` doesn't count such states (a
+    window stays scenery); the map view shows the hour's states while its light is on.
+  - **One prop per look, turned for a west wall:** the *on a west wall* forms are gone; the windows'
+    hitbox is 40 x 12 (ordered as a box both ways: facing east it lies 12 x 40 inside the wall, so
+    `supports` takes the piece it lies on, which the cut-wall rule below needs), and the editor puts
+    them on walls itself (`build::hangs_on_wall`, `Workspace::wall_mount`, `build::mount_on`): a
+    click on a wall piece's tile or on the floor tile in front of it, any form of wall; **R** picks
+    the wall at a corner and moves a selected window to the other wall of its corner; the agents'
+    `place_objects` does the same. No placed window in the example was a west-wall form.
+  - **By the hour (content):** *dusk* (18 to 21) and *night* (21 to 6) states with their models;
+    a soft warm daylight on the floor side by day, a weaker one at dusk, none at night. The
+    example's interiors with windows are *Outdoor* (darkness 0.5) instead of *Bright*; candle stands
+    added where a room had no light of its own; the chapel stays *Dark*.
+  - **The Build tool's *Doors › A window*** puts the chosen window on the clicked piece's face;
+    right-click takes it off; one step each. The nine old window pieces are gone from the example
+    and the starter library (nothing used them; older projects keep their own definitions, so their
+    maps load as before).
+
+  **Left:** *things on a block's face go down with it* (in `Game::draw`'s `follow`: a thing whose
+  model reaches below the top of the block it stands on isn't drawn while the block is cut to its
+  stub, instead of being lowered; wares on a counter's top stay lowered), on the cut-away branch's
+  code. Turned windows now stand on their piece, so `supports` needs no change for them.
 
   **Verify.** Each interior before and after, by day, evening and night, with the hero behind a
   wall that is cut down (the window goes with it); a new room built with the Build tool and

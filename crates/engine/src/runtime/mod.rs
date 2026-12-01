@@ -81,6 +81,7 @@ mod objects;
 mod traps;
 mod poisons;
 mod diseases;
+mod hours;
 mod checks;
 mod shapes;
 mod areas;
@@ -268,6 +269,8 @@ struct RtEntity {
     frame: u32,
     /// Current state of a prop (index into its definition's states; 0 = default).
     state: usize,
+    /// `state` is the one the clock shows (`hours.rs`), not one an event or a script set.
+    by_hour: bool,
     solid: bool,
     /// A low prop (`PropDef::low`): while solid it stops walking but not shots.
     low: bool,
@@ -397,6 +400,8 @@ struct Loaded {
     /// The map's decorations by chunk, and what each `decor_defs` slot does.
     decor_index: crate::decor::DecorIndex,
     decor_looks: Vec<crate::decor::DecorLook>,
+    /// Scenery whose state follows the clock, and its lights (`hours.rs`).
+    hours: hours::Hours,
 }
 
 enum Fade {
@@ -794,7 +799,7 @@ impl Game {
             thumb_request: None,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![] },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default() },
             project,
             assets,
             audio,
@@ -1058,6 +1063,7 @@ impl Game {
             unlocked: false,
             obj_hp: None,
             state: 0,
+            by_hour: false,
             patrol: None,
             schedule: None,
             away: false,
@@ -1090,6 +1096,7 @@ impl Game {
         let now = self.world.total_hours();
         let e = &mut self.loaded.entities[i];
         e.state = idx;
+        e.by_hour = false;
         e.frame = 0;
         e.solid = solid;
         e.changed_at = Some(now);
@@ -1267,7 +1274,7 @@ impl Game {
                     }
                 }
             }
-            if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]) {
+            if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]).filter(|p| !p.has_hours()) {
                 if let Some(l) = p.state_light(d.state_index()) {
                     let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
                     tile_lights.push(render::lighting::Light::of(vec2(d.x as f32, d.y as f32), lift, l));
@@ -1288,7 +1295,10 @@ impl Game {
         }
         occupancy.keep_as_base();
         let decor_index = crate::decor::DecorIndex::build(&map.decor, map.width, map.height);
-        let old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, occupancy, materials, walls, decor_index, decor_looks });
+        let hours = hours::Hours::of(&map, &self.project.db);
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, occupancy, materials, walls, decor_index, decor_looks, hours });
+        old.hours.restore(&mut old.map);
+        self.follow_the_hour();
         self.rebuild_occupancy();
         self.restore_unlocked();
         // Quest objects show only once their quest is under way; offers and the markers' routes
@@ -2095,7 +2105,8 @@ impl Game {
             self.world.set_dropped_count(&map, uid, count);
             return;
         }
-        let state = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten().map(|d| d.state_name(e.state).to_string());
+        // (A state the clock shows isn't saved: it decides again after loading.)
+        let state = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten().map(|d| d.state_name(if e.by_hour { 0 } else { e.state }).to_string());
         let st = EntityState {
             // Indoors at a schedule stop is not inactive (the schedule brings it out again);
             // a hidden character stays hidden wherever its schedule is.
@@ -2156,6 +2167,7 @@ impl Game {
         // an entity's index.
         self.loaded.entities.retain(|e| !e.gone);
         self.light_here.set(None);
+        self.follow_the_hour();
         self.rebuild_occupancy();
         // Coins that reached the bag (picked up, from a chest, a script's) go into the purse.
         self.world.bank_coins();

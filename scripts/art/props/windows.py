@@ -1,6 +1,6 @@
 """python3 scripts/art/props/windows.py OUT_DIR: the 3D models of the windows put on walls (the props
-*Window*, *Leaded window*, *Stained-glass window*, *Shuttered window* and their *on a west wall*
-forms), built from voxels with the figure kit's mesh writer, the same bytes each run.
+*Window*, *Leaded window*, *Stained-glass window*, *Shuttered window*), built from voxels with the
+figure kit's mesh writer, the same bytes each run.
 
 A window is a relief that lies on a wall's face: a frame, panes, a sill, no wall of its own, so it
 shows the wall it is put on (any material) around it. Units: two voxels to a world pixel, as the
@@ -9,24 +9,21 @@ height), so the window sits where it is built: its sill 14 px above the floor (t
 8 px). Being off the ground, the model is "in the air": the game draws it right after the wall
 piece under its hitbox's middle (`Game::supports`).
 
-- **Facing south** (`window_<look>_3d.glb`, a prop 32 x 12 px that snaps to 32 px like the thin
-  walls): the model's origin is the middle of the prop's hitbox, 6 px north of its feet, and the
-  window's back lies at z = +12 voxels: on the south face of the wall piece whose tile it is put on
-  (a thin wall's, a whole tile's), where its feet are. (Not 8 px deep: the Build tool takes a 3D
-  prop 32 px wide, at most 8 deep and on the 32 px grid for a wall piece, `build::is_wall`.)
-- **Facing east** (`window_<look>_side_3d.glb`, a prop 4 x 40 px that snaps to 8 px like the thin
-  walls' *north to south* pieces): the same window turned to look east. It is put on the 8 px cell
-  just east of the wall (the floor tile's first 8 px), so its hitbox lies wholly east of the wall
-  piece and is long enough (40 px) to be ordered as a box: drawn after the wall, before whoever
-  stands east of it, wherever along the wall. Its origin is 4 px east of the wall's face and 20 px
-  north of its feet: the window's back lies at x = -8 voxels (the face), its middle 8 voxels south
-  of the origin (16 px north of the feet: the middle of a piece when the feet are on a tile's
-  bottom edge).
+The model faces south: its origin is the middle of the prop's hitbox (40 x 12 px, snapping to 32 px
+like the thin walls), 6 px north of its feet, and the window's back lies at z = +12 voxels, on the
+hitbox's front edge: on the south face of the wall piece whose foot its feet are on (a thin wall's,
+a whole tile's). The same prop turned to face east (R, or the editor's wall snapping on a
+north-to-south piece) lies on a wall's east face: the engine turns the model and the hitbox (12 x
+40) together, so the back is again on the hitbox's front edge; the editor puts its feet 6 px west of
+the face and 20 px south of the piece's middle (`build::mount_on`). (Not 8 px deep: the Build tool
+takes a 3D prop 32 px wide, at most 8 deep and on the 32 px grid for a wall piece, `build::is_wall`;
+40 px wide: a footprint that long is ordered as a box, drawn after the wall and before whoever
+stands in front of it, also turned along a west wall.)
 
 Each look comes in three moments of the day: `day` (clear glass with the sky in it), `dusk`
-(glass gone deep blue with the last light) and `night` (dark glass); the window props use the day
-models, the others are there for a window that follows the clock (ROADMAP.md, *Windows as something
-put on a wall*). The day model's file has no moment in its name.
+(glass gone deep blue with the last light) and `night` (dark glass); the props show them as their
+first state and their *dusk* and *night* states, by the hour (`PropState.hours`). The day model's
+file has no moment in its name.
 
 Put them into the example and the starter library through the editor (`write_asset`, `upsert_def`
 of the models and the props, then `library_send` of the props with `replace`) and write the starter
@@ -40,10 +37,9 @@ sys.path.insert(0, os.path.join(HERE, "..", "kit"))
 from kitlib import StaticMesh, Vox, X, Y, Z  # noqa: E402
 import numpy as np  # noqa: E402
 
-# Where the window lies (voxels): its back on the wall's face (south: half the hitbox's 12 px depth
-# south of its middle; east: 4 px west of the middle of a hitbox put just east of the wall), the
-# east-facing window's middle this far south of its origin, its sill this high above the floor.
-FACE_SOUTH, FACE_EAST, EAST_SHIFT = 12, -8, 8
+# Where the window lies (voxels): its back on the wall's face (half the hitbox's 12 px depth south
+# of its middle), its sill this high above the floor.
+FACE_SOUTH = 12
 SILL_Y = 28
 
 WOOD, WOOD_LIGHT, WOOD_DARK = "#5e4228", "#7a5636", "#3e2a1c"
@@ -89,17 +85,13 @@ class Face:
             for v in range(v0, v1):
                 self.put(u, v, color, depth)
 
-    def vox(self, side):
-        """The voxels: facing south (back on z = FACE_SOUTH) or east (back on x = FACE_EAST)."""
+    def vox(self):
+        """The voxels, facing south: the back on z = FACE_SOUTH."""
         v = Vox(np.zeros(3), X, Y, Z, 1.0, None)
         for (u, w), (color, depth) in self.cells.items():
             across = u - self.w // 2
             for d in range(depth):
-                if side:
-                    # Seen from the east the window's left is its south end (z grows to the south).
-                    v.set(FACE_EAST + d, self.sill + w, EAST_SHIFT - across - 1, color)
-                else:
-                    v.set(across, self.sill + w, FACE_SOUTH + d, color)
+                v.set(across, self.sill + w, FACE_SOUTH + d, color)
         return v
 
 
@@ -233,15 +225,13 @@ def main():
     os.makedirs(out, exist_ok=True)
     for look, make in LOOKS.items():
         for moment in MOMENTS:
-            face = make(moment)
-            for side in (False, True):
-                name = "window_" + look + ("" if moment == "day" else "_" + moment) + ("_side" if side else "") + "_3d"
-                mesh = StaticMesh()
-                face.vox(side).emit(mesh)
-                info = mesh.export(os.path.join(out, f"{name}.glb"))
-                lo, hi = info["lo"], info["hi"]
-                print(f"{name}: {info['vertices']} vertices, {len(info['colors'])} colours, x {lo[0] / 2:.1f}..{hi[0] / 2:.1f} px, "
-                      f"z {lo[2] / 2:.1f}..{hi[2] / 2:.1f} px, {lo[1] / 2:.1f}..{hi[1] / 2:.1f} px above the floor")
+            name = "window_" + look + ("" if moment == "day" else "_" + moment) + "_3d"
+            mesh = StaticMesh()
+            make(moment).vox().emit(mesh)
+            info = mesh.export(os.path.join(out, f"{name}.glb"))
+            lo, hi = info["lo"], info["hi"]
+            print(f"{name}: {info['vertices']} vertices, {len(info['colors'])} colours, x {lo[0] / 2:.1f}..{hi[0] / 2:.1f} px, "
+                  f"z {lo[2] / 2:.1f}..{hi[2] / 2:.1f} px, {lo[1] / 2:.1f}..{hi[1] / 2:.1f} px above the floor")
 
 
 main()

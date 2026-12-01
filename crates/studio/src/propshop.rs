@@ -609,7 +609,7 @@ impl PropStage {
                 while names.iter().any(|s| *s == format!("state{n}")) {
                     n += 1;
                 }
-                def.states.push(PropState { name: format!("state{n}"), sprite: def.sprite.clone(), solid: def.solid, light: None, model: String::new() });
+                def.states.push(PropState { name: format!("state{n}"), sprite: def.sprite.clone(), solid: def.solid, light: None, model: String::new(), hours: None });
                 self.state = def.states.len();
             }
             ui.separator();
@@ -979,7 +979,7 @@ impl PropStage {
         e.state = if self.state == 0 { String::new() } else { def.state_names()[self.state].clone() };
         e.facing = self.facing;
         map.entities.push(e);
-        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look };
+        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None };
         let mut screen = self.screen.take().unwrap_or_else(|| gfx::Screen::new(size.0, size.1, 1.0));
         screen.resize(size.0, size.1, 1.0);
         let mut input = std::mem::take(&mut self.input);

@@ -407,6 +407,21 @@ fn behaviour_words(b: &rustpg2d_engine::defs::Behavior) -> String {
     }
 }
 
+/// The quarter turn after `turn` for what is about to be placed: a window that hangs on walls
+/// goes from a north wall's (facing south) to a west wall's (facing east) and back.
+fn next_turn(ws: &Workspace, place: Option<&(RefKind, String)>, turn: u8) -> u8 {
+    match place {
+        Some((RefKind::Prop, id)) if ws.project.db.prop(id).is_some_and(build::hangs_on_wall) => {
+            if turn == 3 {
+                0
+            } else {
+                3
+            }
+        }
+        _ => (turn + 1) % 4,
+    }
+}
+
 fn layer_label(l: DecorLayer) -> &'static str {
     match l {
         DecorLayer::Flat => "On the ground",
@@ -459,7 +474,7 @@ fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Sc
     let m = editor_core::structdoc::MARGIN as i32;
     let shift = vec2((origin.0 - m) as f32 * ts, (origin.1 - m) as f32 * ts);
     let look = Look { center: scene.look.center - shift, ..scene.look };
-    let ghost = Scene { db: scene.db, assets: scene.assets, look };
+    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour };
     let tint = Color::new(1.0, 1.0, 1.0, 0.55);
     set_camera(&look.ground());
     let view = look.visible();
@@ -801,7 +816,7 @@ impl MapView {
             // (The same switches as the bar's Light and Weather: one place to find every layer.)
             ui.checkbox(&mut self.opts.lighting, "Light and darkness").on_hover_text("The map's darkness at the hour and the light of its lamps, fires and torches (a lamp hidden in the Outliner gives none)");
             if self.opts.lighting {
-                ui.add(egui::Slider::new(&mut self.opts.hour, 0.0..=24.0).fixed_decimals(0).suffix(" h")).on_hover_text("The hour of the day shown");
+                ui.add(egui::Slider::new(&mut self.opts.hour, 0.0..=24.0).fixed_decimals(0).suffix(" h")).on_hover_text("The hour of the day shown (also the states of props that follow the clock: windows by day, at dusk, at night)");
             }
             ui.checkbox(&mut self.opts.weather, "Fog and weather").on_hover_text("The map's fog, rain or snow, as the game shows it");
             ui.checkbox(&mut self.opts.parallax, "Parallax layers").on_hover_text("The map's pictures behind it and over it that move slower or faster than the map (its settings' Parallax), as the game draws them");
@@ -811,11 +826,11 @@ impl MapView {
         const GRID: &str = "The tiles' lines (G)";
         const ZONES: &str = "Zones and their names";
         const BLOCKED: &str = "Where nobody can walk: red = blocked, yellow = low (water), green = opened by hand";
-        const LIGHT: &str = "The map's darkness and lights at the hour beside it";
+        const LIGHT: &str = "The map's darkness and lights at the hour beside it, and the states props show then";
         const WEATHER: &str = "The map's weather";
         let opts = &mut self.opts;
         let hour = |ui: &mut egui::Ui, hour: &mut f32| {
-            ui.add(egui::Slider::new(hour, 0.0..=24.0).fixed_decimals(0).suffix(" h")).on_hover_text("The hour of the day shown");
+            ui.add(egui::Slider::new(hour, 0.0..=24.0).fixed_decimals(0).suffix(" h")).on_hover_text("The hour of the day shown (also the states of props that follow the clock: windows by day, at dusk, at night)");
         };
         if fold == 0 {
             ui.weak("Show");
@@ -1052,7 +1067,10 @@ impl MapView {
                     });
                     ui.checkbox(&mut self.place_flip, "Mirror at random").on_hover_text("Each one placed is mirrored left to right half of the time");
                     if def.is_some_and(|d| d.turns()) && ui.button(format!("Facing {} · Turn", rustpg2d_engine::decor::turn_facing(self.place_turn).label().to_lowercase())).on_hover_text("R").clicked() {
-                        self.place_turn = (self.place_turn + 1) % 4;
+                        self.place_turn = next_turn(p.ws, self.place.as_ref(), self.place_turn);
+                    }
+                    if def.is_some_and(build::hangs_on_wall) {
+                        ui.weak("Click a wall piece, or the floor in front of it: it goes on the wall's face, in the middle of the piece (R: a north wall or a west wall, where a corner has both).");
                     }
                     if def.is_some_and(|d| d.snap > 0) {
                         ui.weak("Drag for a row of them.");
@@ -1480,7 +1498,10 @@ impl MapView {
                 let d = *d;
                 let Some(prop) = doc.map.decor_defs.get(d.def as usize).cloned() else { return };
                 let def = p.ws.project.db.prop(&prop);
-                let (turns, states): (bool, Vec<String>) = def.map_or((false, Vec::new()), |q| (q.turns(), q.states.iter().map(|s| s.name.clone()).collect()));
+                // (Its states, the first one first: index 0 is the first state; with states by the clock it
+                // means "as the clock says".)
+                let hours = def.is_some_and(|q| q.has_hours());
+                let (turns, states): (bool, Vec<String>) = def.map_or((false, Vec::new()), |q| (q.turns(), q.state_names()));
                 ui.horizontal(|ui| {
                     if let Some(rs) = p.rs {
                         crate::thumbs::boxed(ui, 44.0, || p.thumbs.of(p.ws, rs, RefKind::Prop, &prop));
@@ -1533,7 +1554,12 @@ impl MapView {
                 ui.checkbox(&mut new.flip, "Mirrored").on_hover_text("Left to right");
                 if states.len() > 1 {
                     let mut k = d.state_index().min(states.len() - 1);
-                    egui::ComboBox::from_label("Shown in state").selected_text(states[k].as_str()).show_index(ui, &mut k, states.len(), |i| states[i].clone());
+                    let shown = |i: usize| if i == 0 && hours { format!("{} (by the clock)", states[0]) } else { states[i].clone() };
+                    egui::ComboBox::from_label("Shown in state").selected_text(shown(k)).show_index(ui, &mut k, states.len(), shown).on_hover_text(if hours {
+                        "Its first state lets the clock decide (the states' hours); another state is shown at every hour"
+                    } else {
+                        "The state this piece of scenery shows"
+                    });
                     let turn = d.turn();
                     new.state = k as u8;
                     new.set_turn(turn);
@@ -2088,7 +2114,7 @@ impl MapView {
     }
 
     fn scene<'a>(&self, ws: &'a Workspace) -> Scene<'a> {
-        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look() }
+        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour) }
     }
 
     /// What is under pixel `at` of what the Select tool picks: characters, objects and items in
@@ -2643,14 +2669,15 @@ impl MapView {
                 Ok(())
             }
             RefKind::Prop if !p.ws.prop_acts(&id) => {
-                if p.ws.project.db.prop(&id).is_some_and(|d| d.snap > 0) {
+                if p.ws.project.db.prop(&id).is_some_and(|d| d.snap > 0 && !build::hangs_on_wall(d)) {
                     // (On its own grid: a drag makes a row, put down when the button goes up.)
                     self.drag = Some(Drag::Row { from: world });
                     Ok(())
                 } else {
                     self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
                     let flip = self.place_flip && (self.seed >> 33) & 1 == 1;
-                    let at = if self.shift { world.round() } else { p.ws.scenery_spot(&id, world) };
+                    // (Where it goes is the workspace's to say: a window onto the wall piece there.)
+                    let at = if self.shift { world.round() } else { world };
                     p.ws.place_scenery(&id, at, self.place_layer, flip, self.place_turn).map(|d| self.sel = vec![Selection::Scenery(d)])
                 }
             }
@@ -2844,7 +2871,7 @@ impl MapView {
         }
         if turn && self.tool == Tool::Place && self.place.is_some() {
             // (What is about to be placed turns, not what was placed last.)
-            self.place_turn = (self.place_turn + 1) % 4;
+            self.place_turn = next_turn(p.ws, self.place.as_ref(), self.place_turn);
         } else if turn {
             self.act(p, name, "turn");
         }
@@ -3303,14 +3330,15 @@ impl MapView {
                         Some((RefKind::Scatter, _)) => draw_circle_lines(w.x, w.y, self.scatter_size, 1.5 * px, Color::new(0.4, 1.0, 0.5, 1.0)),
                         Some((RefKind::Prop, id)) if !ws.prop_acts(id) => {
                             if let Some(def) = scene.db.prop(id) {
-                                let at = if self.shift { w.round() } else { ws.scenery_spot(id, w) };
+                                // (A window goes onto the wall piece under the pointer, turned to its face.)
+                                let (at, turn) = if self.shift { (w.round(), self.place_turn) } else { ws.scenery_place(id, w, self.place_turn) };
                                 if let Some(Drag::Row { from }) = &self.drag {
                                     // The row runs along the longer way, as it will be put down.
                                     let a = ws.scenery_spot(id, *from);
                                     let b = if (at.x - a.x).abs() >= (at.y - a.y).abs() { vec2(at.x, a.y) } else { vec2(a.x, at.y) };
                                     draw_line(a.x, a.y, b.x, b.y, 3.0 * px, YELLOW);
                                 }
-                                let facing = rustpg2d_engine::decor::turn_facing(if def.turns() { self.place_turn } else { 0 });
+                                let facing = rustpg2d_engine::decor::turn_facing(if def.turns() { turn } else { 0 });
                                 let draw = || scene.assets.draw_prop(scene.db, def, 0, facing, 0, at, false, ghost);
                                 if def.flat {
                                     draw();
@@ -4150,7 +4178,7 @@ mod ui_tests {
             let map = &s.ws.doc.as_ref().unwrap().map;
             let hidden = s.ws.view_marks("village", false);
             let hide = crate::scene::Hide { things: !s.view.layers[2], scenery: !s.view.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(map) };
-            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look() }.lights(map, &hide).len()
+            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None }.lights(map, &hide).len()
         };
         let (lamps, pieces) = {
             let s = h.state();

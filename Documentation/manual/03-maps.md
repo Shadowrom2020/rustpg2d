@@ -157,12 +157,13 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   like anything else in front of the hero, so the hero stays visible inside.
 - **Doors**: click a **house's wall** to put a door or window there (the house's own door and
   window pictures; a window clicked high on the wall sits that high: an upper floor's), or click a
-  **wall piece** to put a *Door* (a door prop placed as an entity, so it opens in play), a *Window*
-  piece (one of the old wall props with a window painted in, *… wall piece (old)*) or a *Gap* (a
-  doorway) in its place. A window put **on** a wall piece (see *Windows* below) is placed with the
-  Place tool, not with this mode.
-  **Right-click** a house's door or window, or a door put into a wall, to take it away (the wall
-  piece comes back).
+  **wall piece** to put a *Door* in its place (a door prop placed as an entity, so it opens in
+  play), a *Gap* (a doorway, the piece taken away) or a *Window* on it: the window chosen in the
+  panel (*Window*, *Leaded window*… see *Windows* below) goes on the face of the piece the pointer
+  is on, in its middle, turned to face east on a west wall; the piece stays. (A wall piece with a
+  window painted in, where a project has one, takes the piece's place instead.)
+  **Right-click** a house's door or window, a door put into a wall (the wall piece comes back) or a
+  window on a wall piece to take it away.
 
 Each wall, floor, house, roof and door is one step of the history, the building props it made or
 changed included. To keep what you built as a piece to place again, select it (a box with the Select
@@ -182,22 +183,23 @@ are built this way.
 a sill with flowers), *Leaded window* (small diamond panes), *Stained-glass window* (coloured glass
 under a round arch, taller, for a chapel or a hall) and *Shuttered window* (green shutters open on
 both sides) are 3D props without a wall of their own, so the wall piece they hang on shows all
-round them. Place one as scenery on the **wall piece's own tile** with one click: it snaps to the
-wall's foot like the piece (point at the lower part of the wall, where its foot is; the ghost shows
-where it goes) and lies on the wall's south face, its sill 14 px above the floor (the stained
-glass 8 px). For a **west wall** take its *(on a west wall)* form: it snaps to 8 px like the *thin,
-north to south* pieces; click the floor right beside the wall (the first 8 px of the floor tile
-east of it) and it lies on the wall's east face, its middle 16 px north of where it was put (on
-a tile's bottom edge: the middle of that tile's piece). **R** does not make one form into the
-other (it turns the window off the wall). Both forms work on whole-tile wall blocks too. A window
-is drawn right after the wall it lies on, behind whoever walks in front of it. Windows don't
-block, give no light
-and look the same by day and night (for now). On a wall that is **cut down** in front of the hero
-(an inner wall between the hero and the viewer) a window does not yet go down with it: keep them
-on the room's back walls (north and west), as the example does. The older wall pieces with a
-window painted in (*Window wall piece (old, thin)*, *Lit window wall piece (old)*, *Stained-glass
-window wall piece (old)*…) are still in the library for projects that use them; their wall around
-the window is painted in and differs from the walls beside them.
+round them. Place one as scenery with one click on a **wall piece's tile, or on the floor tile in
+front of it** (south of a north wall, east of a west wall): it goes on the wall's face in the middle
+of that piece, its sill 14 px above the floor (the stained glass 8 px), facing south on a north wall
+and turned to face east on a west wall; the ghost shows where it goes. Where a click could mean
+both (a room's corner) **R** (or *Turn*) picks the wall: facing south the north wall, facing east
+the west wall; **R** with a placed window selected moves it to the other wall of its corner (else
+it turns where it stands). It works on whole-tile wall blocks too, and the Build tool's *Doors*
+mode puts them on the walls it builds (above). A window is drawn right after the wall it lies on,
+behind whoever walks in front of it, and blocks nothing. **By the hour** its glass changes: clear
+by day, deep blue at dusk (18:00 to 21:00), dark at night (21:00 to 6:00; states by the clock,
+[Definitions › Props](05-database.md#props)); by day and at dusk a soft light falls into the room
+in front of it (seen where the map isn't *Always bright*), at night none. The example's interiors
+with windows are lit *Outdoor* for that (the chapel stays *Dark*), their hearths, ovens and candle
+stands lighting them at night. On
+a wall that is **cut down** in front of the hero (an inner wall between the hero and the viewer) a
+window does not yet go down with it: keep them on the room's back walls (north and west), as the
+example does.
 **Torches** hang on any wall: place *Wall Torch* as scenery on the floor tile in front of the
 wall, close to it (it hangs at wall height with its back to the wall); **R** turns it to face east
 for a west wall. It gives light, doesn't block the floor, and its *out* state is burnt out.
@@ -333,8 +335,12 @@ the player's equipped light. Each light has a radius in tiles, a colour, a stren
 flicker. A light lies on the ground around a point: by default north of a prop by two thirds of its
 picture's height, a little north of a character's feet; *Its place (east, south)* (since 0.36) puts
 it elsewhere, in pixels from the place of what carries it (a lantern on a post's arm, the hearth
-at the back of a range). **Light** in the map's bar (with the hour beside it) shows darkness and
-lights in the editor.
+at the back of a range). A prop's states can follow the clock (*By the clock* in its states,
+[Definitions › Props](05-database.md#props)): the windows' glass and their light change at dusk
+and at night by themselves. An interior lit *Outdoor* gets darker at night like the world outside
+(the example's houses, at a *Night darkness* of 50 %, with a candle stand where a room has no
+hearth). **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
+editor, and the states props show at that hour.
 
 ![The village with Light on at 22:00](../images/editor-lighting.webp)
 

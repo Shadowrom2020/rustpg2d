@@ -477,7 +477,7 @@ fn walls_rooms_houses_and_roofs_are_built_as_one_step_each() {
     let thick = pick(&|p| build::is_wall(p) && !build::thin(p));
     let house = pick(&build::is_house);
     let door = pick(&|p| p.door);
-    let window = pick(&build::is_window);
+    let window = pick(&build::hangs_on_wall);
     let props = db.props.len();
     let count = |ws: &Workspace| (ws.doc.as_ref().unwrap().map.entities.len(), ws.doc.as_ref().unwrap().map.decor.len(), ws.project.db.props.len());
     let (entities, decor, _) = count(&ws);
@@ -531,13 +531,23 @@ fn walls_rooms_houses_and_roofs_are_built_as_one_step_each() {
     let inside = ws.roof_fill(at(1.5, 1.5));
     assert_eq!(inside.as_ref().map(|c| c.len()), Ok(12 + 14), "{inside:?}");
     assert!(ws.roof_fill(at(-3.5, -3.5)).is_err());
-    // A window piece and a door put into its walls: the door is an object.
+    // A window put on its walls: on the piece's south face, in its middle (its feet on the piece's
+    // foot), the piece kept; a right-click takes it off again. Each one step. Then a door put into
+    // the wall: the door is an object.
     let wall_piece = *ws.doc.as_ref().unwrap().map.decor.iter().rev().find(|d| ws.build_footprint(d).is_some_and(|(p, _)| p.id == thick)).unwrap();
+    let pieces = count(&ws).1;
     ws.put_opening(seen(&ws, &wall_piece), Put::Window, &window).unwrap();
     ws.history_frame(None);
-    let window_piece = *ws.doc.as_ref().unwrap().map.decor.last().unwrap();
-    assert_eq!((window_piece.x, window_piece.y), (wall_piece.x, wall_piece.y));
-    ws.put_opening(seen(&ws, &window_piece), Put::Door, &door).unwrap();
+    let hung = *ws.doc.as_ref().unwrap().map.decor.last().unwrap();
+    assert_eq!((ws.doc.as_ref().unwrap().map.decor_defs[hung.def as usize].as_str(), hung.x, hung.y, hung.turn()), (window.as_str(), wall_piece.x, wall_piece.y, 0));
+    assert_eq!(count(&ws).1, pieces + 1);
+    assert!(last(&ws).starts_with("Put ") && last(&ws).contains(" on "), "{}", last(&ws));
+    assert!(ws.put_opening(seen(&ws, &wall_piece), Put::Window, &window).is_err(), "one window to a place");
+    ws.take_opening(seen(&ws, &wall_piece), &thick).unwrap();
+    ws.history_frame(None);
+    assert_eq!(count(&ws).1, pieces);
+    assert!(last(&ws).starts_with("Take ") && last(&ws).ends_with(" off the wall"), "{}", last(&ws));
+    ws.put_opening(seen(&ws, &wall_piece), Put::Door, &door).unwrap();
     ws.history_frame(None);
     assert_eq!(count(&ws).0, entities + 1);
     // The door taken away again: the wall comes back. (A door is a box of a tile, as high as its

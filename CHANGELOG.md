@@ -14,8 +14,35 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   floor, the bakery, the apothecary, the shop, the houses and cottages, the farmhouse, the mill,
   the smithy, the stone house, the chapel) and the library's room structures have them on the
   room's plain wall instead of the wall pieces with a window painted in, whose wall showed as a
-  patch of another texture. Those older pieces stay in the library for projects that use them,
-  named as old ones (*Window wall piece (old, thin)*…).
+  patch of another texture.
+- **Windows by the hour:** the four windows are one prop each, turned to face east for a west wall
+  (the *on a west wall* forms are gone; none of the example's windows used them); their glass is
+  clear by day, deep blue at dusk (18:00 to 21:00) and dark at night (21:00 to 6:00), and by day and at dusk a soft light falls into the room in front of them. The
+  example's interiors with windows are lit *Outdoor* now (night darkness 50 %), so the hour shows
+  indoors; their hearths and ovens light them at night, and candle stands stand where a room had
+  no light of its own (the house, the apothecary, the shop, the cottages, the mill, the tavern and
+  its guest rooms). The chapel keeps its own darkness. The nine older wall pieces with a window
+  painted in are gone from the example and the starter library (nothing used them; projects that
+  have them keep their own).
+
+### Engine
+- **Prop states by the clock:** a prop state's *By the clock (from, to)* (`PropState.hours`)
+  shows it while the game's clock is in those hours, for every placed copy and every piece of
+  scenery of the prop, without events (20 to 6 runs over midnight; out of all hours the first
+  state). A state set by an event or a script wins until the prop is set back to its first state.
+  Nothing new is saved; older files load as they are. Such a prop stays scenery when placed, and
+  the map view shows the states of the hour its *Light and darkness* is set to.
+
+### Editor
+- **Windows go onto walls by themselves:** a window placed with a click on a wall piece's tile, or
+  on the floor tile in front of it, goes on the wall's face in the middle of that piece, facing
+  south on a north wall, turned to face east on a west wall (no aiming at the floor's first 8 px
+  any more); **R** picks the wall at a room's corner, and with a placed window selected moves it
+  to the other wall of its corner. The agent tool `place_objects` puts windows on walls the same
+  way.
+- **The Build tool's *Doors › A window*** puts the chosen window on the clicked wall piece's face
+  (turned on a west wall) instead of swapping the piece for a painted one; a right-click takes it
+  off again. One step of the history each.
 
 ## 0.36.1-alpha.1 — 2026-11-30
 

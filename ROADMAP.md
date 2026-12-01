@@ -790,6 +790,13 @@ worth it is struck with the reason. No item changes a file format.
 More reasons to walk around, and a world larger than its maps (the user's request of 2026-12-01,
 put before *Learning*, so the tutorials teach it too).
 
+The defaults in the items below are agreed (the user, 2026-12-01): a corpse decays after 90
+minutes of game time or when its map is left, its left-behind loot a day later, quest items never;
+the map and the minimap in the isometric view (the ground turned, a diamond), from above only if
+pictures show the diamond reads badly; the minimap's key N; the world map as places and routes
+with the creator's encounter tables and events, vehicles later; the bestiary fitted by what a
+creature draws.
+
 - [ ] Corpses that are looted — `feature/lootable-corpses`
 
   **Goal.** A defeated creature stays where it fell and holds its loot; nothing is scattered on

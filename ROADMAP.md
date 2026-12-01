@@ -1095,6 +1095,32 @@ rest as placeholders:
   **Verify.** The study's pictures; contact sheets of every kit figure (`model_sheet`); the
   stress project's numbers.
 
+- [ ] Four demo figures in the example — `feature/demo-figures`
+
+  **Decided (the user, 2026-12-01).** The look study's Meshy figures are used in the example to
+  show what the engine can draw: the giant rat, the troll, the guard and the villager. The hero
+  stays the voxel figure (worn equipment and the creator's choices don't show on a Meshy body).
+  The missing animation clips were bought the same day while the study's rigs were alive (up to
+  100 credits; the files in `~/Documents/Meshy/look-study-2026-12-01/demo-clips`).
+
+  **Goal.** Four realistic, animated figures in the example beside the voxel placeholders.
+
+  **Design.** After the smooth renderer: the four models imported in full quality (clips reduced
+  to their animation: Meshy's clip files each carry the whole mesh), their clips mapped to the
+  game's animations, held items in their hands (the guard's spear), sizes and hitboxes checked.
+  The giant rat replaces the model of every giant rat (forest fights), the troll becomes one
+  creature of the example (a place for it: the mine or the wilds), the guard and one villager
+  replace their voxel figures. The rat has no Meshy rig (it uses a rig template): what its
+  animations lack is made on the template. They go to the starter library as demo assets; the
+  documentation names them as the look the placeholders will be replaced by.
+
+  **Engine.** None expected beyond the smooth renderer; if outfit pieces bound to a model id
+  draw on a replaced body (seen in the study), the pieces are taken off these characters.
+
+  **Verify.** Contact sheets of the four in every facing and animation; the village, a forest
+  fight with rats and the troll's place in pictures; a fight won and lost against each (hurt and
+  death clips play).
+
 - [ ] The interface in the new look — `feature/new-ui`
 
   **Decided (the user, 2026-12-01).** The interface is redone in this release too (it was set

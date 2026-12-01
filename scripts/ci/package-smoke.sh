@@ -197,7 +197,7 @@ if want game; then
     grep '^\[gfx\]' "$WORK/game-title.log" | head -1
     expect "the game's title screen" "$(grep '^\[autoplay\]' "$WORK/game-title.log" | tail -1)" "menu=title" || tail -20 "$WORK/game-title.log"
     expect "the game quits cleanly" "$(grep '^\[exit\]' "$WORK/game-title.log")" "[exit] 0"
-    game "$WORK/game-map.log" "wait 3; status; shot $WORK/game-map.png; wait 0.5; quit" --no-title --map house --spawn start
+    game "$WORK/game-map.log" "wait 6; status; shot $WORK/game-map.png; wait 2; quit" --no-title --map house --spawn start
     expect "the game on a map" "$(grep '^\[autoplay\]' "$WORK/game-map.log" | tail -1)" "map=house" "hp=Some(" || tail -20 "$WORK/game-map.log"
     picture "the game's picture of the map" "$WORK/game-map.png"
   fi

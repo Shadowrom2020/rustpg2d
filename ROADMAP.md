@@ -855,6 +855,25 @@ Agreed (the user, 2026-12-01): the whole look, interface included; where the cha
 is decided after the look study, from pictures; the study may spend up to 600 Meshy credits
 (balance 2,568 before it).
 
+**After the study (the user, 2026-12-01): a step back.** The study (272 credits; its sheets and
+notes are summarised in *The look study* below) showed the smooth world and Meshy figures that fit
+the genre, and a price of 20,000 to 24,000 credits for the whole library, 16,000 of it for
+creatures, people and the items they hold and wear. So the release does the world and leaves the
+rest as placeholders:
+- **Now, in the new look:** nature, ground, buildings and interiors, drawn by the smooth
+  renderer (the study's variant A: plain smooth 3D with a key light, with C's stronger ground
+  shadows and a light colour grade; no painterly filter, no outline).
+- **Kept as they are and declared placeholders in the documentation:** the voxel characters,
+  creatures and people, held and worn items, props, icons and effects. They are replaced in a
+  later release, when their source and its cost are settled; a creator can replace any of them
+  in their own project today.
+- **The voxel figures get finer:** the plan of *Finer figures and better shading* is taken up
+  again (more voxels per figure, better shading), so the placeholders sit better in the smooth
+  world.
+- Freely licensed figure packs were looked at and set aside: the realistic ones don't exist, and
+  the stylised ones are a different look or (Quaternius' licence of 2026-08-28) may not be passed
+  on inside a library of assets.
+
 - [ ] Maps and the bestiary drawn on parchment — `feature/parchment-maps`
 
   **Goal.** The map screen, the minimap and the bestiary look like something from the game's
@@ -902,131 +921,183 @@ is decided after the look study, from pictures; the study may spend up to 600 Me
   corners of a map; autoplay `press n` twice with `status`; fog and markers still right; a
   project without the skin parts looks as before.
 
-- [ ] The look study — `feature/look-study`
+- [x] The look study — `study/new-look` (a scratch branch, never merged)
 
-  **Goal.** Pictures the user picks the new look from, before anything is rebuilt: one corner of
-  the village, a house's interior, a fight in the forest and the main windows, in the realistic
-  look.
+  **Done (2026-12-01).** Four scenes (the village by the shop, the shop's interior, a forest
+  fight, the village at night) as today's look against three variants drawn by a prototype of
+  smooth rendering; the hero, a villager, a guard, a troll and a giant rat as Meshy figures and
+  as an openly licensed pack beside the voxel kit; mock-ups of the HUD, a dialog, the inventory
+  and the character sheet. 272 Meshy credits (balance 2,296 after it).
+
+  **Decided from it (the user, 2026-12-01).**
+  - **Rendering:** variant A (plain smooth 3D: linear filtering, full-colour textures, a key
+    light) with variant C's stronger ground shadows and a light colour grade; no painterly filter
+    (it smears detail and the interface), no outline (invisible at this size).
+  - **The world now, the rest as placeholders** (the release's intro).
+  - **Resolution (the user agreed, 2026-12-01):** the view scales with the window (a tile 96 x 48
+    pixels at 720p, 144 x 72 at 1080p) up to the art's own detail (about 1440p); above that it
+    shows more of the world, up to a limit (about one and a half times the normal view), and
+    only then scales again; ultrawide screens get more world at the sides; a *view size* option
+    for the player (closer, normal, wider) and a separate interface scale.
+
+  **Found by it.**
+  - What the art needs at that scale: 4 texels per world pixel for the ground (128 a tile edge),
+    512-pixel textures for props, 1024 for figures, poses rendered at the view's scale instead of
+    a fixed one; texture repetition of the ground is the most visible flaw (anti-tiling), walls
+    show seams between atlas cells (padding), plain plaster walls read as boxes (painted wall
+    and roof pictures, ambient shade).
+  - Costs in a debug build: memory about double (the example 825 MB to 1,600 MB), the example's
+    frame time unchanged, the stress project's 3.3 to 4.1 ms a frame becoming 5.3 to 6.6; the
+    example on disk 85 MB to 317 MB.
+  - The only full-quality originals of the earlier Meshy art (49 props, 88 nature pictures, 42
+    ground materials, about 440 MB) lay in the git-ignored `scripts/art/meshy/work/` of the
+    maintainer's checkout alone; a copy is in `~/Documents/Meshy/work` since 2026-12-01. The buildings' wall, roof and
+    opening pictures have no originals and are painted anew.
+  - Meshy's prices: a model 30 credits, a picture 6, a rig 5, a clip 3.
+
+- [ ] The smooth renderer — `feature/smooth-render`
+
+  **Goal.** The engine draws the world as the study's variant A with stronger shadows and a light
+  grade: no pixel grid, at any zoom.
 
   **Design.**
-  - **What the pixel look is made of today** (read first, list in the study's notes): figures and
-    props are 3D models drawn into small poses with nearest filtering and textures reduced to 32
-    colours (`model::quantize`, `render/model.rs`), the voxel figure kit at one voxel per drawn
-    pixel, ground materials and wall pictures painted at 32 pixels a tile, item icons of 32
-    pixels, effects as small sprite sheets, the pixel font (ProggyClean) and a pixel window skin.
-    Tiles are 32 pixels by rule: the grid stays for the rules, the rule goes (the intro above).
-    The study says what the world's resolution becomes (pixels per tile at the default zoom) and
-    lists everything that counts in pixels today and moves to world units: positions and
-    hitboxes in maps and definitions, building measures, light radii, script functions and
-    autoplay commands that take pixels, the camera.
-  - **The world:** the same scene drawn smooth: models at the screen's resolution with their full
-    textures (the Meshy models the library was made from, uncompacted, where they still exist;
-    new ones where not), filtered and lit (a key light, soft shadows on the ground, ambient
-    shade), ground materials as painted textures of a higher resolution with soft transitions,
-    water, the day and night light and the lit windows over it. Two or three variants of
-    rendering (how painted against how plain 3D it looks: an outline or none, a painterly
-    filter or none, how strong the shadows), since "realistic" has a range.
-  - **The characters, to be decided from the study:** the hero, a villager, a guard and two
-    monsters (a giant rat, a larger creature) as (a) Meshy-generated realistic models with rigs
-    and animations and (b) the best freely licensed models that can be found (CC0 / CC BY, their
-    licences named), side by side in the scene at the game's size, with walk, attack and idle;
-    what worn equipment, races and colour features (hair, skin) would take in each; the cost per
-    figure and for the whole cast (about 80 people and 190 creatures today).
-  - **The interface:** the HUD, a dialog, the inventory and the character sheet with smooth open
-    fonts, a painted window skin and painted item icons, as mock-ups over the scene.
-  - **Costs said:** frame time and memory of the smooth world on the stress project's scale
-    (estimates from a prototype of the renderer on a scratch branch, not merged), download and
-    library size, Meshy credits for the whole library by part.
-  - **Budget:** up to 600 Meshy credits; the spend is reported per batch and stops at the limit.
-
-  **Engine.** None merged: a prototype of the smooth rendering on a scratch branch for the
-  pictures only.
-
-  **Verify.** The comparison sheets (today / each variant) for the four scenes and the windows,
-  the characters' sheet, the notes with the numbers; then the user's choices written into the
-  items below, which are planned in detail from them.
-
-- [ ] The smooth renderer — `feature/smooth-render` (planned in detail after the study)
-
-  **Goal.** The engine draws the world as the study's chosen variant: no pixel grid.
-
-  **Design (to be confirmed by the study).** Models drawn at the screen's resolution or into
-  poses large enough for any zoom, with linear filtering and their textures in full colour (no
-  reduction to 32 colours; `compact` keeps sizes sane); lighting and soft ground shadows in the
-  model shader; the ground shader blending painted materials softly; the light map, weather and
-  effects at the picture's resolution; the camera's zoom smooth. **World units:** a tile is a
-  unit of the world, no longer 32 pixels: positions, hitboxes, building measures, light radii
-  and the script API count in world units (a tile = 1, or feet: decided when the item is
-  planned), `project::TILE_SIZE` goes, and the picture's pixels per tile is the renderer's
-  affair. The grid keeps the rules (combat's squares, collision, paths, fog, zones) and is drawn
-  only in a fight. The pose atlas and its memory limit, loading on demand and the let-go of 0.36.2 are
-  measured again and kept within their budgets. Compatibility is not kept (*Compatibility until
-  1.0.0*): maps and definitions are converted once by a script in the repository, older
-  projects are not opened.
+  - **Models and poses:** drawn at the view's scale (not a fixed one), supersampled, with
+    premultiplied alpha, linear filtering and mipmaps; textures in full colour (the reduction to
+    32 colours goes for new art; `compact` keeps sizes sane); atlas cells padded (no seams on
+    walls); the pose atlas' budget raised and measured (it thrashed in the prototype).
+  - **Light:** a key light with sky and ground ambient in the model shader, ambient shade where
+    things meet the ground, soft ground shadows at variant C's strength, a colour grade and a
+    slight vignette as a last pass; the light map, weather, lit windows and effects at the
+    picture's resolution.
+  - **Ground:** the materials' textures at 4 texels a world pixel, wide soft edges where
+    materials meet, and anti-tiling (the repetition of a texture broken up by rotation, offset
+    or a second layer).
+  - **The placeholders in it:** the voxel figures, creatures, held and worn items, props, icons
+    and effects are drawn by the same renderer, smoothly scaled, as what they are; nothing is
+    filtered to hide that they are voxel or pixel art.
+  - **World units:** a tile is a unit of the world, no longer 32 pixels: positions, hitboxes,
+    building measures, light radii and the script API count in world units (a tile = 1, or
+    feet: decided when the item starts), `project::TILE_SIZE` goes, and the picture's pixels per
+    tile is the renderer's affair. The grid keeps the rules (combat's squares, collision, paths,
+    fog, zones) and is drawn only in a fight.
+  - **The view's size:** as decided (*The look study*, Resolution): scaling with the window up
+    to the art's detail, then more world within a limit, the *view size* option; the interface
+    scale is the interface item's.
+  - Compatibility is not kept (*Compatibility until 1.0.0*): maps and definitions are converted
+    once by a script in the repository, older projects are not opened.
 
   **Engine.** `render/model.rs`, `render/ground.rs`, `render/lighting.rs`, `model.rs`, `gfx`'s
-  filtering, `project::TILE_SIZE` and what counts in pixels.
+  filtering and a post pass, `project::TILE_SIZE` and what counts in pixels, the camera. The
+  study's prototype (`study/new-look`, `render/smooth.rs`, switched by environment variables) is
+  read for what worked, not merged.
 
-  **Verify.** The study's scenes drawn by the engine match the chosen variant; the perf baseline
-  retaken on the example and the stress project; every kept picture retaken after looking.
+  **Verify.** The study's four scenes drawn by the engine match variant A with the stronger
+  shadows; the perf baseline retaken on the example and the stress project (memory and the pose
+  atlas within budgets that are written down); every kept picture retaken after looking; the
+  web game and the software renderer run it.
 
-- [ ] The world's art redone — `feature/new-art-world` (planned in detail after the study)
+- [ ] The world's art: nature, ground, buildings, interiors — `feature/new-art-world`
 
-  **Goal.** Every ground material, building, prop, piece of nature, interior and effect of the
-  starter library and the example in the new look.
+  **Goal.** The ground materials, the buildings, the interiors' walls and floors and the nature
+  of the starter library and the example in the new look.
 
-  **Design.** By part, each with its pictures for the user and its credits said first: ground and
-  water; buildings (the buildings from measurements get painted wall, roof and opening pictures
-  at the new resolution; lit windows and doors as now); props and furniture; nature; interiors'
-  walls and floors; effects (spell and hit effects as smooth sheets or particles); item icons
-  and held items. Models come from where the study decided; what the library can't have in the
-  new look yet is listed and left out, not kept in pixels.
+  **Budget (the user, 2026-12-01).** Up to 1,350 Meshy credits for these four parts (the study's
+  estimates: ground about 400, buildings about 270, interiors about 180, nature 0 to 500), of a
+  balance of 2,296; within it nothing needs asking or reporting beforehand. The spend is written
+  down per part all the same, and the work stops at the limit.
 
-  **Verify.** Per part: contact sheets (`model_sheet`), the village, forest, mine and interiors
-  before and after, by day and at night.
+  **Design.** By part, each with its pictures for the user:
+  - **First:** the Meshy originals imported in full quality where they exist (88 nature
+    pictures, 42 ground materials: no credits). They are backed up in the maintainer's
+    `~/Documents/Meshy/work` (2026-12-01, with the look study's models beside them); new
+    generations are copied there too.
+  - **Ground and water:** painted textures at the new density that repeat without showing it,
+    for every material of the library; water with its flow.
+  - **Buildings:** painted wall, roof and opening pictures (doors, windows) for the buildings
+    from measurements, at the new resolution; chimneys; the lit windows' pictures.
+  - **Interiors:** wall blocks, floors, windows put on walls, doors.
+  - **Nature:** trees, bushes, rocks, plants, as models or pictures as each reads best.
+  - What a part can't have in the new look yet is listed, not hidden.
 
-- [ ] Characters and creatures in the new look — `feature/new-art-figures` (planned in detail after the study)
+  **Verify.** Per part: contact sheets, the village, forest, mine and interiors before and
+  after, by day and at night; the starter library and the example identical; the library's size.
 
-  **Goal.** The cast and the monsters as realistic figures, with what the rules need: races,
-  worn equipment that shows, colour features, every animation the game plays.
+- [ ] The voxel figures, finer — `feature/finer-figures`
 
-  **Design.** From the study's decision (generated, open packs, or a mix): the people's base
-  bodies by race and build with equipment as parts or as variants, the creatures by family,
-  animations retargeted onto shared rigs where possible; the figure kit's voxel pieces and its
-  build scripts retire (see *What leaves*). The character creator's preview, the thumbnails and
-  the bestiary's sketches follow.
+  **Goal.** The placeholder figures sit better in the smooth world: faces, hands and gear that
+  read, and shading that gives them form.
 
-  **Verify.** Contact sheets of every figure in every facing and animation; the creator, a
-  fight, the bestiary and the village's crowd in pictures; frame time with the stress project's
-  thousand characters.
+  **Decided (the user, 2026-12-01).** The plan of before the new look, taken up again: finer
+  figures and better shading on the voxel figure kit, at the same size on screen; not another
+  style.
 
-- [ ] The interface in the new look — `feature/new-ui` (planned in detail after the study)
+  **Design.**
+  - **A short look study first:** the hero, a villager and a monster in the smooth village as
+    the kit is, at a finer grain (more voxels per figure), with better shading (the renderer's
+    key light and ambient shade on the voxels, the texture's ramps used for form), and both: the
+    user picks.
+  - **Then the kit:** the picked look applied by the kit's scripts (`scripts/art/kit`): pieces,
+    races, the cast, gear and creatures rebuilt, colour features and worn equipment kept; the
+    thumbnails, the creator's preview and the bestiary's sketches follow.
+  - **Costs watched:** vertices, the poses' size in the atlas, the kit's build time.
+  - No Meshy credits.
 
-  **Goal.** Windows, text and icons that belong to the painted world.
+  **Engine.** None beyond the smooth renderer's lighting; the kit is scripts and content.
 
-  **Design.** Open-licensed smooth fonts as the built-in fonts (HUD, dialog, lettering; the nine
-  languages' letters covered, so the Latin-1 limit of the pixel font goes), a painted window skin
-  as the starter's default (`runtime/skin.rs`: panels, buttons, tabs, bars, the cursor), painted
-  item, spell and status icons at a larger size, the title screen and menus; the parchment of
-  maps and journal is its paper. The editor is not part of it (it keeps egui's look).
+  **Verify.** The study's pictures; contact sheets of every kit figure (`model_sheet`); the
+  stress project's numbers.
 
-  **Verify.** Every window of the game in pictures at 1280 x 720 and 1920 x 1080; texts of all
-  nine languages fit; the UI scale setting.
+- [ ] The interface in the new look — `feature/new-ui`
 
-- [ ] What leaves with the pixel look — `feature/pixel-look-leaves`
+  **Decided (the user, 2026-12-01).** The interface is redone in this release too (it was set
+  aside with the placeholders for a moment), with a painted window skin. The current item, spell
+  and status icons are reused in it and named as placeholders with the rest (*Placeholders said
+  plainly*).
 
-  **Goal.** No pixel-look code, tools or art left behind.
+  **Goal.** Windows and text that belong to the smooth world.
 
-  **Design.** Listed for the user's OK before anything is removed (their rule of 2026-11-24):
-  the reduction of textures to 32 colours and what depends on exact colours (colour features by
-  shade: replaced by masks or tints), the voxel figure kit and its scripts (`scripts/art/kit`),
-  the editor's pixel editor and the pixel side of *Generate art*, the pixel font and skin, the
-  old sprite sheets of items and effects, nearest filtering as the default, the manual's
-  chapters and pictures that teach pixel art. Every screenshot of the README and the manual is
-  retaken.
+  **Design.**
+  - **Fonts:** open-licensed smooth fonts as the built-in fonts for the HUD, dialogs and
+    lettering (the study's choice, all under the SIL OFL: Cinzel for titles, Alegreya and
+    Alegreya Sans for text, EB Garamond for numbers, Noto Serif CJK for Japanese and Chinese;
+    together they cover Latin-1 and the nine languages; their licence files shipped beside
+    them and in exported games' licence text). The Latin-1 limit of the pixel font goes.
+  - **A painted window skin** as the starter's default (`runtime/skin.rs`: panels, buttons,
+    tabs, bars, the cursor, the title screen), as nine-slice parts with thin borders, in the
+    study's mock-up's direction (dark leather and metal); the parchment of maps and journal is
+    its paper. Projects swap it as today.
+  - **An interface scale** (a setting; a default by the window's size), separate from the
+    view's size.
+  - **Layouts** of the HUD, dialogs, the inventory, the character sheet, shops, the creator and
+    the menus gone through with the new fonts' metrics in all nine languages.
+  - The editor is not part of it (it keeps its own look).
 
-  **Verify.** The list with what replaces each; after removal the gate, and a search for the
-  removed names.
+  **Budget (the user, 2026-12-01).** Up to 200 Meshy credits for the skin's painted parts
+  (pictures at 6 credits each, with second tries); the fonts and the engine work cost none.
+  Painted icons (600 to 3,600 for 704 items, spells and conditions) are not part of this item:
+  the pixel icons stay, drawn at a size that suits the painted windows.
+
+  **Engine.** `runtime/text.rs` and `fonts.rs` (the built-in fonts and roles), `runtime/skin.rs`
+  and the skin's definition (nine-slice parts), the windows' layouts, a setting.
+
+  **Verify.** Every window of the game in pictures at 1280 x 720, 1920 x 1080 and 3840 x 2160;
+  the texts of all nine languages fit; the interface scale at three values.
+
+- [ ] Placeholders said plainly — `feature/placeholders-documented`
+
+  **Goal.** Nobody takes the voxel and pixel art for the engine's final look.
+
+  **Design.** The README, the manual (the chapters on characters, items, the library and
+  publishing) and the starter library's own description say which parts are placeholders
+  (characters, creatures and people, held and worn items, props, item, spell and status icons,
+  effects), that they are
+  replaced in a later release, and how a creator replaces them in a project today (model
+  import, *Generate art*, their own packs and what their licences must allow). The Library tab
+  marks placeholder assets with a word. The README's and the manual's pictures are retaken in
+  the new look.
+
+  **Verify.** The texts read through; the Library tab's mark in a picture; a search for claims
+  that contradict it.
 
 ## 0.38.0 — A world to explore
 
@@ -1204,8 +1275,8 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
 ## 0.39.0 — Finer shapes
 
 Round buildings, and the engine becomes mouse and keyboard only (the user's requests of
-2026-12-01). *Finer figures and better shading*, planned here on the voxel kit, was replaced the
-same day by *A new look* (0.37.0), where the figures are made anew.
+2026-12-01). *Finer figures and better shading*, planned here first, is part of *A new look*
+(0.37.0).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -1473,6 +1544,15 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
 
 ## Backlog (unscheduled ideas)
 
+- **The rest of the new look** (set aside on 2026-12-01 after the look study, until their source
+  and cost are settled; the voxel and pixel art stays as placeholders meanwhile): realistic
+  characters, people and creatures (Meshy figures fit the genre: about 10,000 credits for the
+  cast, worn equipment needs fitted pieces, colours need masks; no realistic openly licensed
+  cast was found); models for held and worn items (about 6,000 credits); props (about 2,200);
+  painted icons (600 to 3,600) and effects (up to 720); and then what leaves with the pixel look (the
+  32-colour reduction, the voxel kit, the pixel editor, the pixel font and skin), listed for
+  the user's OK first. Ways to bring the cost down: the example's cast first, one model per
+  creature family, fewer items that show.
 - **Between adventures** (moved from 0.32.0 on 2026-11-20, for later consideration): the SRD's
   *Between Adventures* chapter and the remaining character rules. Its design as planned:
   - **Lifestyle expenses** (wretched to aristocratic, per day) and services (inns, food, a

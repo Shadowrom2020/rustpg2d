@@ -165,11 +165,11 @@ const SCREENFUL: usize = 24;
 
 /// Under the player's character's empty *Class*: where the player's class comes from, with the
 /// character creator on (`creator`) or off.
-fn player_class_note(creator: bool) -> &'static str {
+fn player_class_note(creator: bool) -> String {
     if creator {
-        "The character creator is on (Hero & party): it gives the player's class and scores, so this Class, Level and Stat block aren't used for the player. Turned off, a new game takes them from here."
+        "The character creator is on (Hero & party): it gives the player's race, class and scores, so this Race, Class, Level and Stat block aren't used for the player. Turned off, a new game takes them from here.".into()
     } else {
-        "The character creator is off (Hero & party): a new game takes the player's class (with its subclass and choices), Level and Stat block's scores from here. Without a class the hero has none until a Set class action."
+        format!("The character creator is off (Hero & party): a new game makes the hero from here; without a Class it has none (a plain level 1 hero) until a Set class action. {} {}", editor_core::chardoc::PLAYER_TAKEN, editor_core::chardoc::PLAYER_LEFT_OUT)
     }
 }
 
@@ -4863,8 +4863,8 @@ impl Viewer<'_> {
         crate::sheet::set_tryable(ui.ctx(), tryable);
         // (Whether the player's class is taken from the hero's form: said where one would add it.)
         let player = kind == RefKind::Character && self.ws.project.config.player == id;
-        let note = player_class_note(self.ws.project.config.creation.enabled);
-        crate::form::set_field_note(ui.ctx(), player.then(|| crate::form::FieldNote { key: "class", text: note.into() }));
+        let creator = self.ws.project.config.creation.enabled;
+        crate::form::set_field_note(ui.ctx(), player.then(|| crate::form::FieldNote { key: "class", text: player_class_note(creator) }));
         let changed = match editor_core::schema::of_kind(kind) {
             Some(node) => crate::form::definition_ui(ui, &mut cx, node, &mut value),
             None => crate::form::value_ui(ui, kind.label(), &mut value),
@@ -5055,9 +5055,9 @@ impl Viewer<'_> {
             let player = self.ws.project.config.player.clone();
             ui.horizontal_wrapped(|ui| {
                 ui.weak(if self.ws.project.config.creation.enabled {
-                    "The character creator gives the hero's class and scores. Turned off, a new game takes them (class, level, stat block) from the player's character."
+                    "The character creator gives the hero's race, class and scores. Turned off, a new game takes them (race, class, level, stat block, equipment) from the player's character."
                 } else {
-                    "The character creator is off: a new game takes the hero's class, level and stat block from the player's character."
+                    "The character creator is off: a new game takes the hero's race, class, level, stat block and equipment from the player's character."
                 });
                 if self.ws.project.db.character(&player).is_some() && ui.button("Open the player's character").clicked() {
                     self.asks.push(Ask::Open(Tab::Def(RefKind::Character, player.clone())));

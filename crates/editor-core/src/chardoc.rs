@@ -95,6 +95,13 @@ impl CharacterDoc {
     }
 }
 
+/// With the character creator off: what of the player character makes the hero at a new game
+/// (the hero's tab and its *Rules* card say it).
+pub const PLAYER_TAKEN: &str = "Taken for the hero: its Race, its Class with subclass and choices, its Level, and of its Stat block the ability scores (final: the race adds nothing on top), hit points (the maximum at the start; levels add to it), speed, darkvision and senses, proficiencies, languages, resistances, immunities and condition immunities; its equipment and carried items. From then on it is an ordinary SRD hero.";
+
+/// With the character creator off: what of the player character's stat block the hero ignores.
+pub const PLAYER_LEFT_OUT: &str = "Ignored for the hero: the Stat block's armour class (the worn gear and the class give it), attacks, multiattack, challenge and XP, actions, legendary actions, spellcasting, size and other speeds; and the class's starting equipment (the equipment here is the hero's).";
+
 impl Workspace {
     /// Character `id` as one document: its rules, its own events, its shop and loot, and each
     /// placed one of it on every map (the open maps as they are being worked on, the others
@@ -110,12 +117,11 @@ impl Workspace {
             d.rules.insert(
                 0,
                 match (creator, has) {
-                    (true, true) => "The player's character: the character creator is on, so its Class, Level and Stat block here aren't used for the player; the creator gives them (or a Set class action on the player)",
-                    (true, false) => "The player's character: a class comes from the character creator, or from a Set class action (on the player)",
-                    (false, true) => "The player's character: the character creator is off, so a new game takes the hero's Class (subclass and choices), Level and the Stat block's scores and proficiencies from here",
-                    (false, false) => "The player's character: the character creator is off; a Class, Level and Stat block here would make the hero at a new game (or a Set class action on the player)",
-                }
-                .to_string(),
+                    (true, true) => "The player's character: the character creator is on, so its Race, Class, Level and Stat block here aren't used for the player; the creator gives them (or a Set class action on the player)".to_string(),
+                    (true, false) => "The player's character: a class comes from the character creator, or from a Set class action (on the player)".to_string(),
+                    (false, true) => format!("The player's character: the character creator is off, so a new game makes the hero from here. {PLAYER_TAKEN} {PLAYER_LEFT_OUT}"),
+                    (false, false) => format!("The player's character: the character creator is off, so a new game makes the hero from here; without a Class and a Stat block it is a plain level 1 hero (the Rules page's scores). {PLAYER_TAKEN}"),
+                },
             );
         }
         let ts = self.ts();
@@ -166,7 +172,8 @@ mod tests {
         let player = ws.project.config.player.clone();
         ws.project.db.characters.iter_mut().find(|c| c.id == player).unwrap().class = Some(rustpg2d_engine::classes::HeroClass { class: "wizard".into(), ..Default::default() });
         let hero = ws.character_doc(&player).unwrap();
-        assert!(hero.rules[0].contains("creator is off") && hero.rules[0].contains("takes the hero's Class"), "{:?}", hero.rules);
+        assert!(hero.rules[0].contains("creator is off") && hero.rules[0].contains(PLAYER_TAKEN) && hero.rules[0].contains(PLAYER_LEFT_OUT), "{:?}", hero.rules);
+        assert!(PLAYER_LEFT_OUT.contains("armour class") && PLAYER_TAKEN.contains("hit points"));
         // On, it isn't used: the creator gives it.
         ws.project.config.creation.enabled = true;
         let hero = ws.character_doc(&player).unwrap();

@@ -2115,8 +2115,9 @@ pub struct CharacterDef {
     pub moods: std::collections::BTreeMap<String, SpriteRef>,
     /// Its SRD stat block (abilities, armor class, hit points, attacks, challenge; `None` = none):
     /// fights use it; scripts read it. The player's character with the character creator off:
-    /// its ability scores and proficiencies are the hero's at a new game (hit points, armor
-    /// class and speed follow from the class, level, gear and race).
+    /// at a new game its ability scores (final), hit points (the starting maximum), speed,
+    /// darkvision and senses, proficiencies, languages and defenses are the hero's; its armor
+    /// class, attacks, challenge, actions and spellcasting are not used (gear and class decide).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stats: Option<crate::srd::StatBlock>,
     /// A party member's class (with its subclass and choices): as a companion it levels with the

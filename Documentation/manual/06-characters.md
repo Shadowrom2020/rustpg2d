@@ -551,16 +551,31 @@ come from depends on the character creator (*Hero & party*):
 
 - **The creator on**: the creator gives them (below); the player character's *Class*, *Level* and
   *Stat block* aren't used for the player.
-- **The creator off** *(since 0.36.2)*: a new game takes them from the player character's form, as
-  a party member's class does: its **Class** with *Subclass* and *Picks* (the choices of its
-  levels; the picks `cantrips` and `spells` are spells the hero knows, a wizard's spellbook), its
-  **Level** (with that level's experience), and its **Stat block**'s ability scores (as written:
-  the race's increases aren't added again), proficiencies and damage resistances. Hit points, armor
-  class and speed aren't taken from the stat block: they follow from the class's hit die, the level
-  and CON, the worn gear and the race, as the hero's always do; its attacks, challenge, actions and
-  languages are a monster's and stay out of it. A level whose choices the form doesn't make (a
-  subclass not picked, spells not listed) waits for the level-up window. The class's starting
-  equipment isn't given: the player character's own equipment and carried items are.
+- **The creator off** *(since 0.36.2)*: the game editor decides. A new game makes the hero from
+  the player character's form, and from then on the hero is an ordinary SRD character (levels by
+  its class, rests, conditions, spells, armor class from the gear) exactly as one made in the
+  creator. Taken for the hero:
+  - its **Race** (or, when the form names none, the race its look's body belongs to), with what the
+    race gives: traits, speed, darkvision, languages, resistances, proficiencies; its sex and body
+    are the form's look;
+  - its **Class** with *Subclass* and *Picks* (the choices of its levels; the picks `cantrips` and
+    `spells` are spells the hero knows, a wizard's spellbook) and its **Level** (with that level's
+    experience); a level whose choices the form doesn't make (a subclass not picked, spells not
+    listed) waits for the level-up window;
+  - of its **Stat block**: the **ability scores** as written (final: the race's increases aren't
+    added on top), the **hit points** as the maximum at the start (later levels add the hit die's
+    roll and CON to it, as for any hero; kept in the save), the **speed** (instead of the race's),
+    **darkvision** and **senses** (blindsight, tremorsense, truesight as a stat block writes them),
+    the **proficiencies**, the **languages** it names ("Common, Elvish"), damage **resistances**,
+    **immunities** and **vulnerabilities**, and **condition immunities**;
+  - its **equipment** and **carried items**; the class's starting equipment is not given.
+
+  Not used for the hero (a monster's numbers): the stat block's armor class (the worn gear and the
+  class give it), attacks, multiattack, challenge and XP, actions, legendary actions, spellcasting,
+  size and its other speeds (flying, swimming, climbing). The hero's tab and its *Rules* card list
+  this, and the project check warns when the player character has no Class or no Stat block (the
+  hero then starts as a plain level 1 character without a class, or with the *Rules* page's
+  scores).
 
 Either way a **Set class** action on the player (an event of the first map, *When the map is
 entered* with *Only once*, then **Learn spell** for a spell the class lists) gives or changes the

@@ -769,11 +769,16 @@ for then (F5, the menu, *Save and exit*, `Game::save_game`) waits in `Game.save_
 written right after `enter_map` (0.36.2; before, it wrote `current_map: ""`, which can't be
 loaded); `wants_quit` waits for it too.
 
-A new game with the character creator off takes the hero's class (subclass and picks), level and
-stat block's scores, proficiencies and damage resistances from the player character's definition
-(`begin_as_player_definition` in `runtime/races.rs`, from `prepare_world`, as `recruit` does for a
-classed party member: the levels whose choices the definition doesn't make wait for the level-up
-window); hit points stay derived from the hit die, level and CON.
+A new game with the character creator off makes the hero from the player character's definition
+(`begin_as_player_definition` in `runtime/races.rs`, from `prepare_world`, after `begin_as_race`
+with the form's race or its look's body's): the class (subclass and picks) and level as `recruit`
+does for a classed party member (the levels whose choices the definition doesn't make wait for the
+level-up window), the stat block's scores (final), proficiencies and languages into the world, and
+what the hero's rules don't derive into `WorldState.hero_own` (`HeroOwn`: the maximum hit points
+as an offset to `player_max_hp`'s rule, so levels add to the set value; the walking speed,
+darkvision and senses text, resistances / immunities / vulnerabilities and condition immunities,
+read by `hero_speed_ft`, `darkvision_ft`, `sense_of`, `player_defenses`, `apply_player_effect`).
+Armor class stays the gear's and class's.
 
 Events: `fire(event, source)` collects matching triggers (definition, instance, companion and
 visitor triggers), checks `once` keys in `world.fired` and the conditions, and pushes the actions

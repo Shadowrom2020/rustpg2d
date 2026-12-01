@@ -3480,7 +3480,12 @@ impl Game {
         self.world.inventory.resize(cap);
         // A new game is the player character's race (the creator may choose another).
         let fresh = self.world.play_time == 0.0 && self.world.current_map.is_empty();
-        let race = self.project.db.character(&self.project.config.player).map(|d| d.race.clone()).unwrap_or_default();
+        let player = self.project.db.character(&self.project.config.player);
+        let mut race = player.map(|d| d.race.clone()).unwrap_or_default();
+        // (Without the creator a race its look's body belongs to, when its form names none.)
+        if race.is_empty() && !self.project.config.creation.enabled {
+            race = player.and_then(|d| self.project.db.race_of_body(&d.appearance.model)).map(|r| r.id.clone()).unwrap_or_default();
+        }
         if fresh && self.world.player_race.is_empty() && !race.is_empty() {
             self.begin_as_race(&race);
         }

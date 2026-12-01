@@ -214,28 +214,13 @@ impl Audio {
         // (The web game's are decoded already.)
         #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
         let mut decoded: Vec<Option<Result<Sound, String>>> = project.db.sounds.iter().map(|def| PRELOADED.with(|p| p.borrow_mut().remove(&def.id))).collect();
-        // The editor's play-test decodes them side by side, as many at once as there are cores
-        // (the game's own binary one after the other, as it always did).
+        // Decoded side by side, as many at once as there are cores (natively; the game starts them
+        // beside its pictures and models, `Game::new`).
         #[cfg(not(target_arch = "wasm32"))]
-        if crate::render::shared::enabled() {
+        {
             let todo: Vec<usize> = (0..decoded.len()).filter(|&i| decoded[i].is_none()).collect();
-            let next = std::sync::atomic::AtomicUsize::new(0);
-            let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8).min(todo.len());
-            let done: Vec<(usize, Result<Sound, String>)> = std::thread::scope(|s| {
-                let workers: Vec<_> = (0..threads)
-                    .map(|_| {
-                        s.spawn(|| {
-                            let mut out = Vec::new();
-                            while let Some(&i) = todo.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                                out.push((i, decode(&project.db.sounds[i])));
-                            }
-                            out
-                        })
-                    })
-                    .collect();
-                workers.into_iter().flat_map(|w| w.join().unwrap_or_default()).collect()
-            });
-            for (i, r) in done {
+            let done = crate::render::loading::run_side_by_side(&todo, crate::render::loading::threads_now(), &|&i| decode(&project.db.sounds[i]));
+            for (i, r) in todo.into_iter().zip(done) {
                 decoded[i] = Some(r);
             }
         }

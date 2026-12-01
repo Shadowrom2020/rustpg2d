@@ -434,8 +434,12 @@ crates/engine/src/      library: everything shared by game and editor
                         triggers also get Hour / MapEnter, MapEnter also on loading); the
                         beast window MenuKind::Shape / BarPick::Shape; status shape= summons=)
   quest.rs, inventory.rs, entity.rs, path.rs (A*), render/ (Assets, chunked tile renderer;
-                        shared.rs = what the editor and its Play tab load alike (models' `Core`, sheets' `SheetPicture`) shared by weak
+                        shared.rs = what the editor and its Play tab load alike (models' `Core`, items' `ItemCore`, sheets' `SheetPicture`) shared by weak
                         references keyed by definition + file stamps; `shared::enable` (Workspace with a GPU), off in the game binary;
+                        loading.rs = loading beside the frame (0.36.2): `run_side_by_side` (scoped threads over a list), `Loader` (a queue
+                        worked off by background threads, on the web a few ms a frame; asked twice = made once); the game's models
+                        load on demand (`Models::lazy`: the first map's needs side by side, `runtime/needs.rs` lists them; the rest beside
+                        the frame; `Models::get` loads one not arrived yet when asked), the editor's all at once (`Models::load_shared`, side by side);
                         lighting.rs = day/night ambient, LightPass light map, tile_lights;
                         parallax.rs = Map.parallax image layers behind / over the map;
                         iso.rs = the isometric view: project (x − y, (x + y) / 2), View (ground camera turned 45°
@@ -847,8 +851,11 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   mood names). Picking the wrong one puts zone names into translation templates or hides dialogs
   from them.
 
-- The editor shares loaded models and sheet pictures with its Play tab (`render::shared`, keyed by file stamps): code that
+- The editor shares loaded models, item models and sheet pictures with its Play tab (`render::shared`, keyed by file stamps): code that
   writes or deletes a project file the game loads calls `rustpg2d_engine::render::shared::forget(&path)` after the write.
+- Only the main thread makes textures (gfx's context is a thread-local there; elsewhere `get_context` panics): work on a
+  thread (`render::loading`) makes `Image`s and other CPU data and hands them over; code in `render/model.rs` asks for a model
+  through `Models::get` / `item`, never the `loaded` / `items` maps directly (in the game a model may not have arrived yet).
 - egui refuses textures wider or taller than 2048 px (the pixel editor refuses larger pictures:
   `pixels::MAX_SIDE`; the Generate art page shrinks its previews): keep generated sheets under that, e.g. `items.png` is full at 61
   icons; new icons go on their own sheet (`food.png`).

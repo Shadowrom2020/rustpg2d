@@ -768,7 +768,10 @@ decorations by chunk, `DecorIndex::near`). Characters are 3D models (below); fig
 load as plain sprites. `render/lighting.rs` renders the lights into a
 half-resolution target (ambient colour, one additive glow per light in view) and multiplies it
 over the scene. `Assets::load` loads every sheet and material texture up front (materials' average
-colours for overviews); a missing image becomes a checkerboard. In the editor's process
+colours for overviews; the pictures decoded side by side, the textures made on the main thread); a
+missing image becomes a checkerboard. The editor (`Assets::load`) reads every 3D model too, side by
+side, since it lists every model's problems; the game (`Assets::load_for_game`) reads them on
+demand (*Loading and threads* below). In the editor's process
 (`render::shared::enable`, called by `Workspace` with a graphics device) loaded things are shared:
 a sheet's picture (`SheetTex` derefs to an `Arc<SheetPicture>`: texture and image) and a model's
 `Core` (`Loaded` derefs to an `Arc<Core>`: the mesh, clips, texture, fit; its own pose textures and
@@ -776,13 +779,39 @@ binds stay per owner) are kept in `shared::Cache`s by id with what they were mad
 definition, a rig template's, each file's modified time, length and path: `shared::Stamp`) as weak
 references. A later load (the Play tab's `Game::new`, the editor's own `reload_assets`) takes them
 when nothing changed and reads the rest; nothing is kept that no one holds. A model changed in the
-editor (`Models::set_def`) is copied first (`Arc::make_mut`). The editor's process also decodes the
-sounds on several threads (`Audio::load`); sounds, building models and items' meshes are not
-shared: each `Game` makes its own. Sharing took the time a play-test in the editor needs to make
-its game on the example from 2.0 s to 0.16 s (measured before every item had a 3D model; 0.78 s
-since). Code that writes a file the game loads calls
+editor (`Models::set_def`) is copied first (`Arc::make_mut`). Items' 3D models are shared the same
+way since 0.36.2 (`ItemMesh` derefs to an `Arc<ItemCore>` kept by file and stamp; its texture is
+per owner). Sounds and building models are not shared: each `Game` makes its own. Sharing took the
+time a play-test in the editor needs to make its game on the example from 2.0 s to 0.16 s (measured
+before every item had a 3D model; 0.78 s since, 0.22 to 0.31 s with 0.36.2's loading, most of it
+the sounds). Code that writes a file the game loads calls
 `shared::forget(path)` after the write (the stamp then counts it, so a rewrite of the same length
 with the old modified time is still read again). The game's own binary never enables it: it loads as before.
+
+**Loading and threads** (0.36.2). The simulation (`Game::update`) runs on one thread in one order;
+loading is done beside it, and its results are handed over whole. **Only the main thread makes
+textures**: gfx's context is a thread-local of the thread that opened the window (`get_context`
+panics anywhere else, a test in `gfx/src/texture.rs` keeps it so), so workers make CPU data only
+(`Image`s, a model's `Core`, an item's `ItemCore`, decoded sounds) and the main thread makes the
+textures from it (`texture_for`, `SheetTex`, an item's texture when first drawn). The pieces:
+`render/loading.rs` (`run_side_by_side` = scoped threads of the standard library over a list,
+`threads_now` = the cores less one, at most 8; `Loader` = a queue of things to make, worked off by
+background threads (`THREADS_BESIDE` = 2) natively and `WEB_LOADING_SECS` (4 ms) a frame on the
+web, which has no threads; a thing asked for is made once: still queued, the asker makes it; being
+made, the asker waits for that worker; a failure is handed over like a result and said once).
+`Game::new` reads the first map before the pictures, `runtime/needs.rs` lists what it shows (its
+characters' models with their pieces and held or worn items, its props in every state, the items
+on it, its scenery, the player), and `Assets::load_for_game` decodes the sheets and materials side
+by side and makes `Models::lazy`: the mannequin and the buildings at once, the first map's needs
+side by side, every other model and item model queued beside the frame (`Models::begin_frame`
+takes what arrived). Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
+goes through `Models::get`, which loads one not arrived yet there and then (`OnceCell` slots per
+id), so every answer is the one a model loaded at once gives, whatever the threads did; entering
+a map (`enter_map`) loads its needs side by side first (`Models::need`). The sounds are decoded on
+a scoped thread beside the pictures and models (`Audio::load`, itself side by side). The web game
+decodes its sounds before it starts (the browser's decoder is asynchronous) and loads the first
+map's models one after the other. `Pack` reads a data.pack's file by seek with its own file
+handle, so workers read packed games too.
 A sheet's `SheetTex` cuts frames in image pixels (`frame_w`, `src_rect`) but every draw function
 draws them at `world_size()` = image size / `SheetDef::scale`, so high-resolution (2x) sheets
 take the same place as 1x ones; code that needs a sprite's size in the world uses `world_size()`
@@ -1457,16 +1486,25 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   an id index that verifies its hits and falls back to a scan, so an index left stale by an
   in-place edit is slower, never wrong; `Database::reindex` refreshes it.
 - Characters are 3D models drawn as pictures (`render/model.rs`):
-  - Every model of the project is read and parsed when the assets load (`Models::load`), before the
-    title screen; the example's models are about 34 MB of GLB. Start-up time and memory grow with
-    the cast (in 0.18.2 the example's models took 0.22 s and 38 MB natively, 0.45 s in a browser).
-    The web game downloads `data.pack` whole and uncompressed before it starts: the models are 29
-    of the example's 46 MB.
+  - The game reads a model when something first needs it (*Loading and threads*, §4): the first
+    map's before the game starts, side by side, the rest beside the frame while it plays; the
+    editor reads all of them when it opens a project, side by side. The example's models are about
+    34 MB of GLB in 398 definitions and 224 item models (the village needs 108 of them at the start); a project
+    with more assets doesn't start slower, it loads more beside the frame. The web game downloads
+    `data.pack` whole and uncompressed before it starts: the models are 29 of the example's 46 MB.
   - A pose (model, colours, gear, animation frame at the clip's fps, facing and `turn`) is skinned on the CPU
     and rendered off screen once, then kept in an atlas of 1024 x 1024 pages (4 MB each), as many
-    as `ProjectConfig::model_atlas_mb` allows (8 to 128 MB, default 32 = 8 pages). At most
-    `RENDERS_PER_FRAME` (24) poses render per frame; over that, a character shows another cached
-    frame of the same model and facing meanwhile.
+    as `ProjectConfig::model_atlas_mb` allows (8 to 128 MB, default 32 = 8 pages); a pose keeps only
+    the part of its frame it draws on (the figure, its outline and shadow, a pixel round them: a
+    person in the middle of a roomy frame takes about half the room; a portrait and a big pose with
+    a texture of its own keep their whole frame). At most `RENDERS_PER_FRAME` (24) poses render per
+    frame; over that, a character shows another cached frame of the same model and facing
+    meanwhile. Looping animations play on the clock at their clip's fps, so a character standing
+    in view asks for every frame of its idle clip in turn: the kit's idle is 10 s at 8 fps, 80 poses
+    per look and facing (sitting 85 to 128, the axe-holding idle of work 135); when what is in view
+    over one loop is more than the atlas holds, the page drawn from longest ago is cleared and its
+    poses come back a loop later, again and again (0.36.1 on the village: 50 to 90 renders a second
+    for good; cut to what they draw, the village's poses take 4 of the 8 pages).
   - Walkers on a diagonal are drawn turned an eighth from their four-way `Facing` (`PoseReq::turn`,
     from `Body::heading`, the last frame's step; `ProjectConfig::eight_facings`): their walk poses
     double, the facing itself (interaction, maps, saves) stays four-way.
@@ -1529,7 +1567,36 @@ Known properties of the current implementation (see the CHANGELOG for what each 
 
 ### Measured baselines
 
-Taken 2026-12-01 with `scripts/perf/measure.sh` (three runs each, medians; loading also the best
+**After 0.36.2's loading** (*Loading and threads*, §4; taken 2026-12-01 on the same machine with
+`scripts/perf/measure.sh`, three runs each, the median and the best in brackets, load averages 2 to
+5 unless said; the before column is the 0.36.1 binary measured the same hour, the table further
+down is its first measuring):
+
+| | before | after |
+|---|---|---|
+| example release NVIDIA: game made (ms) | 1718 (1672) | 228 (199) |
+| of it: 3D models (ms) | 1125 (1080) | 115 (90): the village's 108 models and item models |
+| of it: sounds (ms) | 385 (378) | 107 (102), beside the models: 0 ms waited |
+| of it: sheets (ms) | 104 (95) | 40 (38) |
+| first frame, since the start (ms) | 1964 (1955) | 464 (457) |
+| resident memory when the game is made (MB) | 834 to 836 | 699 to 730 (the rest of the models arrive beside the frame: the same as before once all are read) |
+| example debug NVIDIA: game made / first frame (ms) | 2593 (2500) / 2852 (2764) | 319 (316) / 622 (576) |
+| example debug lavapipe: game made (ms) | 2833 (2719) | 343 (283) |
+| stress release NVIDIA: game made / first frame (ms) | 2226 (2208) / 2551 (2505) | 344 (296) / 613 (571) |
+| editor, debug, project opened: its models (ms; load 15 to 18) | 2153 | 854 (every model, side by side) |
+| editor's Play tab, debug: game made (ms; load 15 to 18) | 576 and 1603 (item models read again: 94 and 467) | 307 and 218 (shared; the sounds are the longest step) |
+| village, 20 s standing after loading (release; load 20 to 33): atlas | 8 of 8 pages, 5 and 6 cleared, 969 and 1040 renders | 4 of 8 pages, none cleared, 798 and 657 renders |
+| the same, new poses a second at the end / `pose_render` ms a frame | 30 to 56 / 0.15 | 2 to 11 / 0.005 |
+| stress map, 24 s (release): renders, pages cleared, poses held | 4785, 45, 696 | 2918, 3, 2077 |
+
+Frames, the map change (the wilds read and entered, 0.15 to 0.23 s in one frame) and the walk are
+unchanged. The poses still don't settle by `poses_settled`'s rule (at most three new ones in a
+second) within 20 s on either map: walkers keep turning to new directions. The web game (release,
+headless Brave on SwiftShader, one run): the example made in 1.15 s after its pack (0.34 s) and
+sounds (0.67 s), the first map's 108 models and item models 0.8 s one after the other, the rest 4
+ms a frame while it plays (before: 13 to 17 s on a machine loaded 30 to 55, its models 3.4 s).
+
+**Before 0.36.2's loading:** taken 2026-12-01 with `scripts/perf/measure.sh` (three runs each, medians; loading also the best
 of the three in brackets: other work on a shared machine only ever adds time) on a desktop with
 a 20-core Intel Core i7-14700T, an NVIDIA RTX 4060, the CPU's integrated Intel UHD 770 (Mesa,
 presenting to a headless Weston in a container) and lavapipe (Mesa 26.3, in a container), Linux,
@@ -1594,7 +1661,10 @@ in 35 to 57 ms.
      map (48 pages cleared), 874 to 926 in the village, 50 to 90 a second while people walk, and
      the renders never stop climbing (`poses_settled ms=never` within 20 s on both maps). *Loading*
      (*First poses*): the atlas's size and the pose keys (each animation frame, facing and turn of
-     the walk is a pose).
+     the walk is a pose). 0.36.2: the keys repeat (whole frame numbers of the clip); the atlas was
+     too small for one loop of the looping clips (the kit's idle is 80 frames, sitting up to 128,
+     per look and facing) with every pose in a frame of the figure's whole reach; poses now keep
+     only what they draw (the table above).
   4. The rest is small: drawing standing things without new poses 0.2 ms, overlays 0.24, the
      occupancy rebuild 0.18, 289 lights 0.14, shadows 0.05, cover 0.04, the depth sort 0.03 ms
      (culling before the sort works); `wander` 0.15, `chase` 0.16, `schedule` 0.09, A* under
@@ -1607,11 +1677,17 @@ in 35 to 57 ms.
   1. 3D models 1.1 to 1.2 s (62 %): in the debug build's samples 36 of 60 were in
      `model::read_image`, 34 of them in `quantize`, each model's texture reduced to 32 colours by
      median cut on every start; the slowest are `windmill_3d` and `watchtower_3d` (30 to 50 ms).
-     *Loading*: in parallel and only what is needed, or kept reduced.
+     *Loading*: in parallel and only what is needed, or kept reduced. 0.36.2: the textures reduced
+     are the 80 props' Meshy JPEGs (512 or 1024 pixels, 20,000 to 180,000 colours each; the kit's
+     figures have none, their colours are materials), which aren't stored reduced, so nothing is
+     reduced twice; loaded on demand and side by side the first map's take 0.09 to 0.12 s, so the
+     cache on disk the item allowed wasn't made.
   2. Sounds 0.39 to 0.45 s for 53, decoded one after the other also with `RUSTPG2D_MUTE=1` (the
-     editor's Play decodes them side by side: 0.1 s).
+     editor's Play decodes them side by side: 0.1 s). 0.36.2: side by side in the game too, beside
+     the models.
   3. Sheets 0.1 s (306 pictures), item models 0.05 s, buildings 0.02 s, the map 0.03 to 0.07 s.
-     In the editor's Play the item models are read again while the models are shared.
+     In the editor's Play the item models are read again while the models are shared (0.36.2:
+     shared).
   4. A map change to a big map stalls a frame for 0.5 s (reading, entering, the first frame) and
      the autosave adds 25 to 30 ms to one frame: *Work beside the frame*.
 - **Making the stress project through the agent server** (`stress.py`, debug editor): 93 s.
@@ -1631,7 +1707,7 @@ on 2026-11-30):
   definition's, `runtime/furniture.rs`): a turned bed is lain on as if it weren't.
 - Someone lying on furniture is drawn untinted when their model has no *sleep* clip
   (`Assets::draw_on_furniture` lays the standing pose down in white).
-- A carried prop has no carry animation (§4); sounds, building models and items' meshes are made
+- A carried prop has no carry animation (§4); sounds and building models are made
   again by every game, not shared with the editor (§4).
 - The map Inspector's reference pickers list library assets by name only (no pictures); figure
   pictures in a picker's library list were never looked at.

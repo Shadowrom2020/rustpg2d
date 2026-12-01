@@ -39,6 +39,7 @@ mod progression;
 mod factions;
 mod hooks;
 mod races;
+mod needs;
 mod paperdoll;
 mod npc_items;
 mod occupancy;
@@ -831,9 +832,57 @@ impl Game {
         // The enabled plugins join the project for this game (hooks, menus, definitions).
         let plugins = crate::plugins::apply(&mut project);
         watch.step("load", "plugins", &format!("n={}", plugins.ids.len()));
-        let assets = Assets::load(&project);
-        // (The sum of its steps: sheets, materials, models, buildings, item models.)
-        watch.step("load", "assets", "");
+        // The title screen's own map behind it (unless a map to start on was given).
+        let title_map = (start.title && start.map.is_none() && start.pos.is_none() && start.spawn.is_none()).then(|| title_map(&project.config)).flatten();
+        // A save to start from (`--load`): its map and place.
+        let save = match &start.load {
+            Some(f) => Some(WorldState::from_ron(&crate::sys::read_to_string(f).with_context(|| format!("reading {}", f.display()))?).with_context(|| format!("reading the save {}", f.display()))?),
+            None => None,
+        };
+        // (Read before the pictures and models: what it shows is loaded first.)
+        let map_name = save.as_ref().map(|w| w.current_map.clone()).or(start.map.clone()).or(title_map.clone()).unwrap_or_else(|| project.config.start_map.clone());
+        let map = project.load_map(&map_name)?;
+        watch.step("load", "map_read", &format!("map={map_name} size={}x{} entities={} decor={}", map.width, map.height, map.entities.len(), map.decor.len()));
+        let mut first = needs::Needs::default();
+        first.map(&project.db, &map);
+        if let Some(d) = project.db.character(&project.config.player) {
+            let eq = save.as_ref().map_or(&d.equipment, |w| &w.equipment);
+            first.look(&project.db, save.as_ref().and_then(|w| w.player_appearance.as_ref()).unwrap_or(&d.appearance), eq);
+        }
+        let first = first.into_list();
+        // The sounds are decoded beside the pictures and models (natively; one after the other
+        // on the web, decoded before the game starts there).
+        let (assets, audio) = std::thread::scope(|s| {
+            let sounds = (!start.silent && cfg!(not(target_arch = "wasm32"))).then(|| s.spawn(|| {
+                let t0 = crate::sys::now_secs();
+                let audio = Audio::load(&project);
+                (audio, (crate::sys::now_secs() - t0) * 1000.0)
+            }));
+            let assets = Assets::load_for_game(&project, &first);
+            // (The sum of its steps: sheets, materials, models (the first map's, with its item models), buildings.)
+            watch.step("load", "assets", "");
+            let waited = crate::sys::now_secs();
+            let audio = match sounds.map(|h| h.join()) {
+                Some(Ok((audio, took))) => {
+                    crate::perf::step("load", "sounds", took, &format!("n={} beside_the_models waited_ms={:.1}", project.db.sounds.len(), (crate::sys::now_secs() - waited) * 1000.0));
+                    audio
+                }
+                // (A panic while decoding a file was caught there already; this is anything else.)
+                Some(Err(_)) => {
+                    eprintln!("[audio] the sounds could not be loaded: the game is silent");
+                    Audio::silent()
+                }
+                None if start.silent => Audio::silent(),
+                None => {
+                    let t0 = crate::sys::now_secs();
+                    let audio = Audio::load(&project);
+                    crate::perf::step("load", "sounds", (crate::sys::now_secs() - t0) * 1000.0, &format!("n={}", project.db.sounds.len()));
+                    audio
+                }
+            };
+            watch.lap();
+            (assets, audio)
+        });
         text::install_project(&project);
         watch.step("load", "fonts", &format!("n={}", project.db.fonts.len()));
         let skin = (!project.config.skin.is_empty()).then(|| project.db.skin(&project.config.skin)).flatten();
@@ -841,8 +890,6 @@ impl Game {
             eprintln!("[skin] the project's skin {:?} is not defined: using the built-in look", project.config.skin);
         }
         skin::install(skin, &|n| assets.sheets.get(&n.sheet).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture.clone(), s.src_rect(n.frame))));
-        let audio = if start.silent { Audio::silent() } else { Audio::load(&project) };
-        watch.step("load", "sounds", &format!("n={}", project.db.sounds.len()));
         let combat = PlayerCombat::new(project.db.character(&project.config.player));
         let mut scripts = ScriptHost::new();
         if start.dev {
@@ -858,16 +905,6 @@ impl Game {
             Some(c) => (vec2(c.hitbox[0], c.hitbox[1]), c.speed),
             None => (vec2(ts * 0.75, ts * 0.5), 70.0),
         };
-        // The title screen's own map behind it (unless a map to start on was given).
-        let title_map = (start.title && start.map.is_none() && start.pos.is_none() && start.spawn.is_none()).then(|| title_map(&project.config)).flatten();
-        // A save to start from (`--load`): its map and place.
-        let save = match &start.load {
-            Some(f) => Some(WorldState::from_ron(&crate::sys::read_to_string(f).with_context(|| format!("reading {}", f.display()))?).with_context(|| format!("reading the save {}", f.display()))?),
-            None => None,
-        };
-        let map_name = save.as_ref().map(|w| w.current_map.clone()).or(start.map.clone()).or(title_map.clone()).unwrap_or_else(|| project.config.start_map.clone());
-        let map = project.load_map(&map_name)?;
-        watch.step("load", "map_read", &format!("map={map_name} size={}x{} entities={} decor={}", map.width, map.height, map.entities.len(), map.decor.len()));
         let player = Body {
             pos: Vec2::ZERO,
             facing: Facing::Down,
@@ -1336,6 +1373,13 @@ impl Game {
 
     fn enter_map(&mut self, map: Map, arrival: Arrival) {
         let watch = crate::perf::Watch::start();
+        // What it shows loaded side by side first (the rest of the models arrive beside the frame).
+        let mut needs = needs::Needs::default();
+        needs.map(&self.project.db, &map);
+        if let Some(a) = self.player_appearance() {
+            needs.look(&self.project.db, &a, &self.world.equipment);
+        }
+        self.assets.models.need(&needs.into_list());
         self.enter_map_now(map, arrival);
         if crate::perf::on() {
             let name = self.loaded.map.name.clone();

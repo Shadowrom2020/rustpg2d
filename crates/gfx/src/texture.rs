@@ -565,3 +565,18 @@ pub fn draw_texture_ex(texture: &Texture2D, x: f32, y: f32, color: Color, params
 pub fn set_default_filter_mode(filter: FilterMode) {
     get_context().default_filter_mode = filter;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Images are made anywhere (loading decodes them on worker threads), textures only where the
+    /// graphics context is: a worker that tries is stopped, never racing the frame for the device.
+    #[test]
+    fn a_worker_thread_makes_images_but_no_textures() {
+        let made = std::thread::spawn(|| Image::gen_image_color(2, 2, Color::new(1.0, 0.0, 0.0, 1.0))).join().expect("an image on a worker");
+        assert_eq!(made.bytes.len(), 16);
+        let texture = std::thread::spawn(move || Texture2D::from_image(&made)).join();
+        assert!(texture.is_err(), "a texture made off the thread that has the graphics context");
+    }
+}

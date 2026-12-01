@@ -125,9 +125,9 @@ fn a_door_drawn_under_the_pointer_is_the_door() {
     let root = tmp.join("proj");
     let project = Project::load(&root).expect("the example loads");
 
-    // Tilda's shop: its doorway (the portal) at 59,26, the sign in front of the house at 58,27.
-    let shop = door_of(&project, (59, 26));
-    let mut game = start(&root, 59, 30);
+    // Tilda's shop: its doorway (the portal) at 58,26, the sign in front of the house beside it.
+    let shop = door_of(&project, (58, 26));
+    let mut game = start(&root, 58, 30);
     let (mut doors, mut sign, mut other) = (0, 0, Vec::new());
     for k in 0..=8 {
         for j in 0..=10 {
@@ -135,7 +135,7 @@ fn a_door_drawn_under_the_pointer_is_the_door() {
             let at = on_screen(&game, &shop, across, up);
             pointer(&mut game, at, false);
             match field(&game, "marked").as_str() {
-                "door@59,26" => doors += 1,
+                "door@58,26" => doors += 1,
                 m if m.starts_with("sign#") => sign += 1,
                 m => other.push(format!("{across:.2},{up:.2}: {m}")),
             }
@@ -149,7 +149,7 @@ fn a_door_drawn_under_the_pointer_is_the_door() {
 
     // A right-click on the door walks in, from the street, from beside the sign (where the walk
     // used to end facing it) and from the east; never the sign.
-    for from in [(59, 30), (56, 28), (55, 27), (62, 28), (61, 31)] {
+    for from in [(58, 30), (55, 28), (54, 27), (61, 28), (60, 31)] {
         let mut game = start(&root, from.0, from.1);
         let at = on_screen(&game, &shop, 0.0, 0.6);
         pointer(&mut game, at, true);

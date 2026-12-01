@@ -733,9 +733,10 @@ main thread chooses, and touches nothing of the `Game` meanwhile:
 | The agent server | a tokio thread (`mcp/server.rs`) | tool calls run on the main thread between frames |
 
 **Spread over frames instead:** GPU work, which belongs to the thread that owns the device. The
-minimap's picture of a map is drawn three bands (rows of ground chunks) a frame after a map change,
-in the order one picture of the whole map would be drawn (`worldmap.rs`, `map_picture_step`), and
-shows once it is whole; the map screen (M) still draws it at once. The screen's read-back for a
+minimap's picture of a map is drawn three bands (rows of ground chunks) a frame after a map change
+(`parchment.rs`, `ink_picture_step`: a band's paper and ground ink, then the props whose feet lie
+in the band before, so what reaches into the next band is drawn over its ground), and shows once it
+is whole; the map screen (M) draws its own at once when it opens or its zoom changes. The screen's read-back for a
 thumbnail stays on the main thread (the first read-back of a program, which sets up the memory
 it is read into, is done while the game is made, `warm_read_back`, where no frame waits for it).
 
@@ -820,6 +821,30 @@ zone *Enter* or an interaction with the stage's target. Every quest change goes 
 the *Quest* action: the old step's done actions, the new step's start actions, the rewards.
 
 ### Rendering and assets
+
+**Maps on parchment** (0.37, `runtime/parchment.rs` over `mapdraw.rs`): the map screen and the
+minimap are no picture of the game's drawing any more but a drawing made from the map's data, north
+up, from straight above, into a render target at twice the pixels per tile it is shown at (lines
+drawn as shapes come out smooth at half size; the map screen's at its zoom, made again when the
+zoom changes, the minimap's at its own). Per band of 32 tile rows: the paper (the skin's
+`MapLook::paper` repeated, or paper the game makes from the paper colour), then the ground: the
+CPU turns the band's ground cells (plus a margin of four tiles, the map's edge repeated there)
+into three RGBA masks, a channel per kind (`MaterialDef::map_kind`: water with bridges, ways,
+paving, fields; floors, rugs, sand, rock; void, bridges, and the chamfer depth into water and into
+void in tiles), softened about a third of a tile so the cells' steps curve; an ink shader samples
+them filtered, so every line is the 0.5 level of a mask or a depth, as wide in shown pixels as it
+should be (`fwidth`), the patterns (waves, dots, ruling, hatching, planks along the depth) in
+picture pixels and the edges moved a little by noise as a hand would. Then the props as `Thing`s
+by their feet (`PropDef::map_symbol`): shapes for buildings (hitbox = footprint, roof hatched along
+the ridge), walls (pieces' shared edges left out, `open_edges`), fences, furniture, doors, bridges;
+frames of the skin's symbol sheet (`MapLook::symbols`, `MapSymbol::PICTURES` order; or a sheet the
+game draws once in the inks) for the rest, trees thinned (`mapdraw::things`). What is drawn on the
+screen over it: names in the map lettering (`Role::Map`: the project's font, else IM FELL English
+Italic built in, `text::LETTERING_FONT`, then the windows' font for letters it lacks) with a paper
+halo, placed greedily apart (`place_labels`; a dropped one shows under the pointer), the quests'
+red flags, the player's red pin, cartouche, compass; the fog of war as a second shader drawing the
+paper again where the fog texture (one texel a tile, filtered) says unexplored, with a smoky band
+at its edge. The minimap fits a map smaller than its tiles across whole (`minimap_view`).
 
 `render/ground.rs` draws the ground (above), sprites draw at their feet (`Assets::draw_sprite`;
 decorations by chunk, `DecorIndex::near`). Characters are 3D models (below); figure sheets of 0.17

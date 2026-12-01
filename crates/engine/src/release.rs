@@ -30,8 +30,12 @@ use crate::project::Project;
 pub const DATA_DIR: &str = "data";
 
 /// R(ust)PG2D's license (the repository's LICENSE file), shipped with every exported game for the
-/// engine inside it.
-pub const ENGINE_LICENSE: &str = include_str!("../../../LICENSE");
+/// engine inside it, followed by the licence of the font built into it (the maps' lettering).
+pub const ENGINE_LICENSE: &str = concat!(
+    include_str!("../../../LICENSE"),
+    "\n\n---\n\nThe game runner has a font built in for the names on its maps: IM FELL English Italic by Igino Marini, under the SIL Open Font License 1.1:\n\n",
+    include_str!("../fonts/OFL.txt")
+);
 /// Its file name in exports and game packages.
 pub const ENGINE_LICENSE_FILE: &str = "rustpg2d-LICENSE.txt";
 

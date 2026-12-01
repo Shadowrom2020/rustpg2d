@@ -75,5 +75,18 @@
             ("ember", "#ff8a3d"),
             ("parchment", "#e2cfab"),
         ],
+        map: (
+            paper: (
+                sheet: "map_paper",
+                frame: 0,
+            ),
+            paper_color: Some("#eadfc1"),
+            ink: Some("#342418"),
+            red_ink: Some("#8c2418"),
+            symbols: (
+                sheet: "map_symbols",
+                frame: 0,
+            ),
+        ),
     ),
 ]

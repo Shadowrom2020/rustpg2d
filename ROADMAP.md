@@ -855,6 +855,8 @@ Agreed (the user, 2026-12-01): the whole look, interface included; where the cha
 is decided after the look study, from pictures; the study may spend up to 600 Meshy credits
 (balance 2,568 before it).
 
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
 - [ ] Maps and the bestiary drawn on parchment — `feature/parchment-maps`
 
   **Goal.** The map screen, the minimap and the bestiary look like something from the game's
@@ -875,9 +877,9 @@ is decided after the look study, from pictures; the study may spend up to 600 Me
     frames when a map is entered (0.36.2) too.
   - **The minimap** is the same drawing, small, in a parchment frame (the user, 2026-12-01), and
     **hides on a key:** the minimap plugin (`plugins/minimap`) gets a key that hides and shows it
-    (default N, a plugin parameter; a gamepad button too), remembered in the save. If a plugin
-    can't bind a key today, the engine addition is a generic one: a plugin's own key bindings
-    (name, default key, script function), listed in Options › Controls.
+    (default N, a plugin parameter), remembered in the save. If a plugin can't bind a key today,
+    the engine addition is a generic one: a plugin's own key bindings (name, default key, script
+    function), listed in Options › Controls.
   - **The bestiary:** a parchment page per creature: the creature as a tinted sketch (its pose
     drawn in ink tones with a wash of its colours), its name and text in the script font, its
     numbers as a ruled table; the journal's other pages take the same paper.
@@ -885,9 +887,21 @@ is decided after the look study, from pictures; the study may spend up to 600 Me
     are parts of the UI skin (`runtime/skin.rs`, a project's fonts), so a project swaps them (a
     star chart, a blueprint); the starter library ships one fantasy set. A project without them
     keeps today's look.
-  - **A look study first:** the village, the forest and a house as drawn maps, the minimap at its
-    size and two bestiary pages (a small and a winged creature), as pictures for the user before
-    the rest is built.
+
+  **Decided (the user, 2026-12-01, after the look study of three variants).** *Variant B, ink
+  only*: the map is drawn in ink on parchment without colour washes, terrain told by line work
+  (water as fine wave lines inside an inked shore, roads as double lines, paving and squares as
+  stipple, fields as ruled lines, forest as tree symbols, walls and fences as lines, buildings as
+  outlined footprints with roof hatching), labels in an italic script, a title cartouche with the
+  map's name, a compass rose, a key only if it doesn't crowd; one dark sepia ink and a red ink for
+  the player's mark, the quests' marks and their labels. The minimap gets the same look and zooms
+  to fit small maps (an interior fills the minimap instead of sitting small in its middle). Fog of
+  war is blank parchment with a soft edge. The bestiary will be variant B too. Also decided that
+  day: the parchment map replaces the game's picture of the map for every project, without a
+  setting to keep the old look (the release's compatibility rule above); the props' map symbol
+  and the materials' map kind with their *Auto* guesses as proposed; fonts under an open licence
+  only (IM FELL English, SIL OFL); the minimap's key is a keyboard key only (controllers leave in
+  0.38.0).
 
   **Engine.** `runtime/worldmap.rs` (`map_picture_step`, `draw_minimap`) drawing the map from its
   data with symbols; `runtime/journal.rs` (the bestiary's page, a sketch shader or a tinted
@@ -899,8 +913,23 @@ is decided after the look study, from pictures; the study may spend up to 600 Me
 
   **Verify.** Pictures of the map screen and the minimap on the village, the forest, the mine and
   a house, and of bestiary pages, before and after; the player's mark on the right spot at four
-  corners of a map; autoplay `press n` twice with `status`; fog and markers still right; a
-  project without the skin parts looks as before.
+  corners of a map; autoplay `press n` twice with `status`; fog and markers still right.
+
+  **Done (part 1, 2026-12-01: the map screen and the minimap).** `runtime/parchment.rs` over
+  `mapdraw.rs` draws every map in ink on parchment (variant B) from its data: the ground by
+  `MaterialDef::map_kind` through an ink shader (soft masks per band from the ground cells, so
+  shores and roads curve; water-lining from a depth field that runs on under bridges), the props
+  by `PropDef::map_symbol` (both with *Auto* guesses, set on the library's and the example's
+  definitions), names placed greedily with leader lines (a dropped one shows under the pointer),
+  red pin and flags, cartouche, compass, fog as paper with a smoky edge. The skin's `map` (paper,
+  inks, symbols) and the font role `map` (IM FELL English Italic built in, its OFL in the
+  runner's licence file) are the shared parts the journal's pages can use next; the starter's
+  *Wood* and *Stone* skins carry a parchment and a drawn symbol sheet. The minimap fits small maps;
+  N hides and shows it (the engine's *Minimap* action rather than a plugin key: plugins can't
+  bind keys, and a plugin key binding system was more than this needed), kept in the save,
+  `status` `minimap=`. Not built: a key (legend) on the map screen. **Remains (part 2):** the
+  bestiary and the journal's pages on parchment (the creature as a tinted sketch, the script
+  font, numbers as a ruled table), with their pictures before and after.
 
 - [ ] The look study — `feature/look-study`
 

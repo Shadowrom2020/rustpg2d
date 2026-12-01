@@ -1500,9 +1500,18 @@ or on the title screen.
 
 ## The map screen
 
-M (or the map button) shows the current map from above with the player's marker and the exits
-labelled with the titles of the maps they lead to (map settings, [Maps](03-maps.md)); labels of
-doors side by side stack instead of covering each other. The game pauses meanwhile. Large maps scroll and zoom. On maps
-with **fog of war** only the explored parts show ([Maps › Fog of war](03-maps.md#map-screen-and-fog-of-war)).
+M (or the map button) shows the current map drawn in ink on parchment (since 0.37): the ground,
+buildings, walls and symbols for trees, rocks and the like, the player as a red pin, the active
+quests as red flags with their titles, the doors and ways out named after the maps they lead to
+(map settings, [Maps](03-maps.md)), the map's title in a cartouche and a compass rose. Names keep
+off each other; one without room shows under the pointer. The game pauses meanwhile. Large maps
+scroll and zoom; the map opens whole and as large as it fits on the sheet (a room large, a very large map at the smallest zoom, scrolling), its names small and kept off each other and off the roofs. On maps with **fog of war** only the explored
+parts show, the rest is blank parchment ([Maps › Map screen and fog of
+war](03-maps.md#map-screen-and-fog-of-war)).
+
+The **minimap** (the starter library's *Minimap* plugin, or a script's `hud_minimap`) is the same
+drawing, simplified for its size (thicker lines, no dotting, small things left out) in a frame of
+paper: the map around the player, or a small map whole and as large as it fits. **N** hides and
+shows it (Options › Controls; kept in the save).
 
 ![The map screen](../images/game-map.webp)

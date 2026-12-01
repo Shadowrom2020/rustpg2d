@@ -60,7 +60,7 @@ impl Game {
         out.debug("npcs", self.npc_items_status());
         out.debug("fx", self.fx_status());
         out.put("worldmap", format_args!("{{{}}}", self.world_map_status()));
-        out.put("skills", format_args!("{{{}}}", self.skills_status()));
+        out.put("minimap", self.minimap_status());        out.put("skills", format_args!("{{{}}}", self.skills_status()));
         out.part(self.progression_status());
         out.part(self.effects_status());
         out.debug("ai", self.ai_status());

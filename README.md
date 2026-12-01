@@ -62,6 +62,7 @@ for how to use it all.
 - Painted maps up to 1024 × 1024 tiles: paint the ground with brushes in materials (grass, roads, water) whose edges blend naturally, and place trees, rocks, walls and houses freely; scatter a forest of tens of thousands of trees in a few strokes.
 - Structures: a house, a market row or a dungeon room placed with one click; capture your own from any map.
 - Day and night with dynamic lights, rain, snow and fog, parallax skies and cloud shadows, ladders and watchtowers, fog of war.
+- Maps drawn in ink on parchment: the map screen and the minimap draw every map from what it holds (shores, roads, buildings, trees as a map maker would), lettered in an old-print italic, with your skin's paper, inks and symbols.
 
 **Stories**
 - Events without code: triggers, conditions and actions clicked together in the editor.
@@ -114,7 +115,7 @@ also in the editor's asset library for your own games.
   <tr>
     <td><img src="Documentation/images/game-combat.webp" alt="The hero fights goblin archers in Whisperwood: the turn order, the cursor on a goblin, the action bar"></td>
     <td><img src="Documentation/images/game-shop.webp" alt="Tilda's shop window with her wares and the player's items"></td>
-    <td><img src="Documentation/images/game-map.webp" alt="The map screen of the village with its exits labelled"></td>
+    <td><img src="Documentation/images/game-map.webp" alt="The map screen: the village drawn in ink on parchment, its houses and ways named"></td>
   </tr>
 </table>
 

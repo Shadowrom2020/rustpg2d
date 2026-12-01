@@ -181,6 +181,8 @@
         "Map: zoom in": "Carte : zoom avant",
         "Map: zoom out": "Carte : zoom arrière",
         "Map: center": "Carte : centrer",
+        "Minimap (show / hide)": "Mini-carte (afficher / masquer)",
+        "N": "N",
         "Fight action {}": "Action de combat {}",
         "Orders (companions)": "Ordres (compagnons)",
 

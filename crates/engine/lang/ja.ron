@@ -484,7 +484,7 @@
         "Map - {}": "マップ - {}",
         "to {}": "{} へ",
         "Center": "中央へ",
-        "Arrows / WASD, drag or wheel ({key:run}: sideways): scroll   {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "矢印 / WASD、ドラッグかホイール（{key:run}：横）：スクロール   {key:zoom_in} / {key:zoom_out}：ズーム   {key:map_center}：自分を中央に   {key:map} / {key:cancel}：閉じる",
+        "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "矢印 / WASD かドラッグ：スクロール   ホイール、{key:zoom_in} / {key:zoom_out}：ズーム   {key:map_center}：自分を中央に   {key:map} / {key:cancel}：閉じる",
         "Loading...": "読み込み中...",
         "Loading sounds...": "サウンドを読み込み中...",
         "Acrobatics": "軽業",

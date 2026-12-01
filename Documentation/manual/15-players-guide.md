@@ -86,7 +86,7 @@ in feet, half from standing.
 - **Loot window**: click a stack to take it (right-click: one), click your own to store it; T takes
   everything; Tab switches side.
 - **Crafting window**: *Make* (or Enter / E) makes one, Shift up to ten.
-- **Map screen**: arrows, dragging or the wheel scroll; + / − zoom; Space centres on you.
+- **Map screen**: arrows or dragging scroll; the wheel and + / − zoom; Space centres on you.
 - **Journal**: Tab or Left / Right switch tabs; the *Dialogs* and *Rolls* tabs scroll with Up / Down,
   PgUp / PgDn, Home / End.
 - **Level-up window** (opens by itself when a level brings choices or new features, for the hero and

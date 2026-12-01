@@ -483,7 +483,7 @@
         "Map - {}": "Mapa - {}",
         "to {}": "para {}",
         "Center": "Centralizar",
-        "Arrows / WASD, drag or wheel ({key:run}: sideways): scroll   {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "Setas / WASD, arrastar ou roda ({key:run}: para o lado): rolar   {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: centralizar em você   {key:map} / {key:cancel}: fechar",
+        "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "Setas / WASD ou arrastar: rolar   Roda, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: centralizar em você   {key:map} / {key:cancel}: fechar",
         "Loading...": "Carregando...",
         "Loading sounds...": "Carregando sons...",
         "Acrobatics": "Acrobacia",

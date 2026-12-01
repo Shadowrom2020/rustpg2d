@@ -484,7 +484,7 @@
         "Map - {}": "Карта - {}",
         "to {}": "в {}",
         "Center": "По центру",
-        "Arrows / WASD, drag or wheel ({key:run}: sideways): scroll   {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "Стрелки / WASD, перетаскивание или колесо ({key:run}: вбок): прокрутка   {key:zoom_in} / {key:zoom_out}: масштаб   {key:map_center}: к вам   {key:map} / {key:cancel}: закрыть",
+        "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "Стрелки / WASD или перетаскивание: прокрутка   Колесо, {key:zoom_in} / {key:zoom_out}: масштаб   {key:map_center}: к вам   {key:map} / {key:cancel}: закрыть",
         "Loading...": "Загрузка...",
         "Loading sounds...": "Загрузка звуков...",
         "Acrobatics": "Акробатика",

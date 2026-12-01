@@ -483,7 +483,7 @@
         "Map - {}": "Carte - {}",
         "to {}": "vers {}",
         "Center": "Centrer",
-        "Arrows / WASD, drag or wheel ({key:run}: sideways): scroll   {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "Flèches / WASD, glisser ou molette ({key:run} : de côté) : défiler   {key:zoom_in} / {key:zoom_out} : zoom   {key:map_center} : centrer sur vous   {key:map} / {key:cancel} : fermer",
+        "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "Flèches / WASD ou glisser : défiler   Molette, {key:zoom_in} / {key:zoom_out} : zoom   {key:map_center} : centrer sur vous   {key:map} / {key:cancel} : fermer",
         "Loading...": "Chargement...",
         "Loading sounds...": "Chargement des sons...",
         "Acrobatics": "Acrobaties",

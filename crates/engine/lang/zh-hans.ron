@@ -484,7 +484,7 @@
         "Map - {}": "地图 - {}",
         "to {}": "通往 {}",
         "Center": "居中",
-        "Arrows / WASD, drag or wheel ({key:run}: sideways): scroll   {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "方向键 / WASD、拖动或滚轮（{key:run}：横向）：滚动   {key:zoom_in} / {key:zoom_out}：缩放   {key:map_center}：以你为中心   {key:map} / {key:cancel}：关闭",
+        "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "方向键 / WASD 或拖动：滚动   滚轮、{key:zoom_in} / {key:zoom_out}：缩放   {key:map_center}：以你为中心   {key:map} / {key:cancel}：关闭",
         "Loading...": "加载中...",
         "Loading sounds...": "正在加载声音...",
         "Acrobatics": "体操",

@@ -1,7 +1,7 @@
 //! The map screen (M or the map button in the HUD): the current map drawn in ink on parchment
 //! (`parchment.rs`) with the player and the ways to other maps. It pauses the game while open.
 //! Scroll with the arrow keys or WASD, by dragging the map or the scrollbars, or with the mouse
-//! wheel (Shift: sideways); the + and - keys zoom, Space centers on the player, M or Esc close.
+//! (the wheel zooms at the pointer); the + and - keys zoom, Space centers on the player, M or Esc close.
 //! On maps with fog of war only the explored tiles (`WorldState::explored`) are shown. The HUD's
 //! minimaps are drawn the same way (N hides and shows them).
 
@@ -22,7 +22,6 @@ const MIN_OPEN_ZOOM: f32 = 4.0;
 const MAX_OPEN_ZOOM: f32 = 48.0;
 /// Keyboard scroll speed in screen pixels per second.
 const KEY_SPEED: f32 = 700.0;
-const WHEEL_STEP: f32 = 80.0;
 const MARGIN: f32 = 24.0;
 const HEAD: f32 = 52.0;
 const FOOT: f32 = 34.0;
@@ -314,15 +313,15 @@ impl Game {
         }
         let zoom = self.worldmap.zoom;
         self.worldmap.center += dir * KEY_SPEED * dt / zoom;
-        // Mouse wheel: up / down, with Shift sideways.
+        // Mouse wheel: zooms a step, the spot under the pointer staying under it.
         let wheel = input::wheel();
         if wheel != 0.0 {
-            let step = -wheel.signum() * WHEEL_STEP / zoom;
-            if input::act_down(Act::Run) {
-                self.worldmap.center.x += step;
-            } else {
-                self.worldmap.center.y += step;
-            }
+            let v = view_rect();
+            let at = if v.contains(m) { m } else { v.center() };
+            let spot = self.worldmap.center + (at - v.center()) / zoom;
+            self.zoom_map(if wheel > 0.0 { 1 } else { -1 });
+            self.worldmap.center = spot - (at - v.center()) / self.worldmap.zoom;
+            self.clamp_map_center();
         }
         // Dragging the map or a scrollbar.
         let (th, tv) = bar_tracks();
@@ -455,7 +454,7 @@ impl Game {
             }
         }
         super::glyphs::draw_hint_in(
-            "Arrows / WASD, drag or wheel ({key:run}: sideways): scroll   {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close",
+            "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close",
             p.x + 16.0,
             skin::hint_baseline(p.bottom()),
             16.0,

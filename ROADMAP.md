@@ -1178,6 +1178,40 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   with it) beside one of the hero in front of it; a test that a pane's strength follows its
   building's fade.
 
+- [ ] Plugins bind their own keys — `feature/plugin-keys`
+
+  **Goal.** A plugin can have keys of its own, so it can add things a player switches or opens
+  (the user's request of 2026-12-01; the minimap's N key had to become an engine action in 0.37.0
+  because plugins can't bind keys).
+
+  **Design.**
+  - **Declared by the plugin:** a plugin lists its key bindings beside its parameters: a name
+    the player reads (translated like other plugin texts), a default key (with modifiers), and
+    the script function it calls; optionally when it counts (exploring only, also in a fight,
+    also while a window is open) and whether it fires once per press or while held.
+  - **For the player:** the bindings appear in Options › Controls under the plugin's name and are
+    rebound and reset like the engine's keys; clashes with engine keys and other plugins are
+    shown there; the player's choices are saved with the other controls.
+  - **For the creator:** the editor's plugin page shows a plugin's keys with their defaults, the
+    project can change a default or turn a binding off, and the project check names clashes of
+    defaults. A plugin's script can ask whether its key is down and what it is called now (for a
+    hint such as "Press N").
+  - **Keyboard only** (mouse and keyboard only since 2026-12-01: no pad buttons).
+  - **The minimap's key moves back** into the minimap plugin as its first user, and the engine's
+    own action for it goes.
+
+  **Engine.** `plugins.rs` (the bindings in a plugin's definition), `runtime/input.rs` and the
+  controls page (`settings.rs`, the Options menu), two script functions (`plugin_key_down(name)`,
+  `plugin_key_label(name)`; the `API` table and the manual's `08-scripting.md`), the editor's
+  plugin page, the project check; autoplay presses them like any key.
+
+  **Example.** The minimap plugin's N; one more small plugin in the starter library that shows
+  the idea (a quick-look at the quest log on a key).
+
+  **Verify.** Autoplay: the plugin's key pressed with `status`, rebound in Options and pressed
+  again, a clash shown; a save and the settings loaded again; the editor's plugin page driven by
+  its script words; a UI test of the controls page with a plugin's rows.
+
 - [ ] Round ground: lakes, clearings, plazas — `feature/round-ground`
 
   **Goal.** A creator paints round and curved features of the ground: a round lake, a clearing,

@@ -967,6 +967,23 @@ creature draws.
   (giant rat, ogre, wolf, dragon) with nothing outside the frame; a test that the drawn rectangle
   lies inside the frame for every creature of the starter library.
 
+- [ ] Lit windows fade with their house — `bugfix/faded-lit-panes`
+
+  **Found (2026-12-01, while checking 0.36.2).** When the hero walks into a doorway and the house
+  fades to show them, its lit window panes stay at full brightness on the faded house.
+
+  **Goal.** A lit pane is as faded as the building it belongs to.
+
+  **Design.** The pane drawn over a window (`building::lit_picture`, the world pass) and its
+  second drawing over the light map (`LightPass::draw_with_panes`) take the building's fade as
+  their strength; the pool on the ground stays (the light is still on inside).
+
+  **Engine.** `building.rs`, `render/lighting.rs`, where the building's fade is known; a fix.
+
+  **Verify.** A picture at night of the hero in the shop's doorway (the house faded, its panes
+  with it) beside one of the hero in front of it; a test that a pane's strength follows its
+  building's fade.
+
 ## 0.38.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on

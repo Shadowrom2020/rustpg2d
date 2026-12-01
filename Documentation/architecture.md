@@ -1590,7 +1590,13 @@ down is its first measuring):
 | stress map, 24 s (release): renders, pages cleared, poses held | 4785, 45, 696 | 2918, 3, 2077 |
 
 Frames, the map change (the wilds read and entered, 0.15 to 0.23 s in one frame) and the walk are
-unchanged. The poses still don't settle by `poses_settled`'s rule (at most three new ones in a
+unchanged, and so are the pictures but for single pixels: a pose drawn scaled (half size in the
+world) samples its page exactly on the edge between two of its pixels, and which one wins depends on
+where the pose lies in its page, which cutting it moves (3 pixels of a rat's tail on a 1280 x 720
+screenshot; the kept pictures: `screen_item` 0.019 % of its pixels, none by more than 24, the rest
+as on the commit before). Seeded autoplay runs (a village walk, a map change there and back) give
+the same `status` lines and, after a fixed wait, the same screenshot (the map change's but for that
+rat's 3 pixels); a fight's differ between two runs of 0.36.1 already. The poses still don't settle by `poses_settled`'s rule (at most three new ones in a
 second) within 20 s on either map: walkers keep turning to new directions. The web game (release,
 headless Brave on SwiftShader, one run): the example made in 1.15 s after its pack (0.34 s) and
 sounds (0.67 s), the first map's 108 models and item models 0.8 s one after the other, the rest 4

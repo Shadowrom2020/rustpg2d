@@ -89,7 +89,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   4 of the 8 pages are used and no page is cleared in 20 s, where every page was full and cleared
   again and again (the idle animation plays 80 frames per look and facing, sitting up to 128); 2
   to 11 new poses are drawn a second instead of 30 to 56. On the stress project's map 2,077 poses
-  fit where 696 did (3 pages cleared in 20 s instead of 45). The pictures are the same.
+  fit where 696 did (3 pages cleared in 20 s instead of 45). The pictures are the same but for
+  single pixels where a figure drawn scaled samples exactly between two of its pixels.
 
 ### Fixes
 - **A door drawn under the pointer is the door:** the pointer finds what is drawn where it is, the

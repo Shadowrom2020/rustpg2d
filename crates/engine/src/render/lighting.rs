@@ -55,14 +55,20 @@ pub fn ambient(l: MapLighting, hour: f32) -> Option<Color> {
 /// How brightly the windows of lived-in buildings glow from inside at `hour` on a map lit `l`
 /// ([`crate::defs::BuildingShape::lit_windows`]): 0 (by day, or on a map that never gets dark)
 /// to 1. They light up as the world darkens, by the same clock: on an *Outdoor* map with the
-/// dusk's ramp of [`daylight`] (fully lit from 21 to 5), on a *Dark* one always.
+/// dusk's ramp of [`daylight`] (fully lit from 21 on) until the house goes to bed: they fade
+/// from 23:30 and are dark from 0:30 until the next dusk. On a *Dark* map always.
 pub fn window_light(l: MapLighting, hour: f32) -> f32 {
     if ambient(l, hour).is_none() {
         return 0.0;
     }
     match l.mode {
         LightMode::Bright => 0.0,
-        LightMode::Outdoor => 1.0 - daylight(hour),
+        LightMode::Outdoor => {
+            let h = hour.rem_euclid(24.0);
+            // Awake: all evening, fading around midnight; the small hours and the dawn stay dark.
+            let awake = if h >= 12.0 { 1.0 - ((h - 23.5) / 1.0).clamp(0.0, 1.0) } else { 1.0 - ((h + 0.5) / 1.0).clamp(0.0, 1.0) };
+            (1.0 - daylight(hour)) * awake
+        }
         LightMode::Dark => 1.0,
     }
 }
@@ -319,9 +325,13 @@ mod tests {
         let out = MapLighting { mode: LightMode::Outdoor, darkness: 0.7, ..Default::default() };
         assert_eq!(window_light(out, 12.0), 0.0);
         assert_eq!(window_light(out, 22.0), 1.0);
-        assert_eq!(window_light(out, 3.0), 1.0);
         assert!((window_light(out, 19.5) - 0.5).abs() < 1e-4);
-        assert!(window_light(out, 6.0) > 0.4 && window_light(out, 6.0) < 0.6);
+        // The house goes to bed: fading around midnight, dark from half past until the next dusk.
+        assert_eq!(window_light(out, 23.5), 1.0);
+        assert!((window_light(out, 0.0) - 0.5).abs() < 1e-4);
+        for h in [0.5, 3.0, 6.0, 9.0] {
+            assert_eq!(window_light(out, h), 0.0, "{h}");
+        }
         // A map that never gets dark: never; a dark one: always.
         assert_eq!(window_light(MapLighting::default(), 23.0), 0.0);
         assert_eq!(window_light(MapLighting { darkness: 0.0, ..out }, 23.0), 0.0);

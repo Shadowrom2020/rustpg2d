@@ -348,11 +348,12 @@ at the back of a range). A prop's states can follow the clock (*By the clock* in
 [Definitions › Props](05-database.md#props)): the windows' glass and their light change at dusk
 and at night by themselves. **Lit windows** (since 0.36.2): the windows of buildings (props
 *Built from walls and a roof*, their openings with a sill) glow warm from inside as the world
-darkens, from dusk on and fully from 21:00 to 5:00 on an *Outdoor* map, always on a *Dark* one,
+darkens, from dusk on and fully from 21:00 until the house goes to bed (they fade from 23:30 and
+are dark from 0:30 until the next dusk) on an *Outdoor* map, always on a *Dark* one,
 never on an *Always bright* one: the pane shows its clear glass turned to lamplight (stained
 glass glows in its own colours) with its frame dark against it, untouched by the darkness where
-it is seen (a person or a roof in front of it covers it), and a little warm light falls on the
-ground just outside under it (left out where a building hides that ground in the view, so a window
+it is seen (a person or a roof in front of it covers it), and a pool of warm light falls on the
+ground in front of it, out from the wall by the height of the window (left out where a building hides that ground in the view, so a window
 on a far wall doesn't light its own roof). Nothing is
 placed for it: where each window is comes from its opening (wall, place, size, sill) and from how
 the building stands and is turned, so it moves with the window. A house nobody lives in stays

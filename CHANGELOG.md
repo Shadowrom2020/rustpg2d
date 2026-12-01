@@ -67,10 +67,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 ### Game
 - **Windows light up by themselves at night:** every window of a building prop (one of its
   *Openings* with a sill) on a map that gets dark glows warm from inside as the world
-  darkens (from dusk, fully from 21:00 to 5:00; always on a *Dark* map): the pane shows its
+  darkens (from dusk, fully from 21:00, dark again after midnight: fading from 23:30 to 0:30; always on a *Dark* map): the pane shows its
   picture's clear glass turned to lamplight (stained glass in its own colours) with its frame dark
   against it, untouched by the darkness wherever it is seen (what stands in front of it covers
-  it), and a little warm light falls on the ground just outside under it (not where a house hides
+  it), and a pool of warm light falls on the ground in front of it, out from the wall by the window's height, so it lights the ground more than its own wall (not where a house hides
   that ground: a far wall's window doesn't light its own roof). Where each
   window is comes from the opening itself (its wall, place, size and sill) and how the building
   stands and is turned, so nothing is placed by hand any more. The building's *Windows lit at

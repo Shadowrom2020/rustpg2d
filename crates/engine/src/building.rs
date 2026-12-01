@@ -590,11 +590,14 @@ pub struct SeenWindow<'a> {
     pub picture: &'a SpriteRef,
 }
 
-/// The warm light a lit window casts on the ground outside ([`SeenWindow::light`]): small, so a
-/// house doesn't light its street like a lamp.
-pub const WINDOW_LIGHT: crate::defs::LightSpec = crate::defs::LightSpec { radius: 1.5, color: [255, 196, 120], intensity: 0.6, flicker: false, offset: None };
+/// The warm light a lit window casts on the ground outside ([`SeenWindow::light`]): a pool as
+/// wide as a small lamp's, weaker, so a house doesn't light its street.
+pub const WINDOW_LIGHT: crate::defs::LightSpec = crate::defs::LightSpec { radius: 2.0, color: [255, 196, 120], intensity: 1.0, flicker: false, offset: None };
 
-/// How far out from the wall's foot the light of a window lies (world pixels).
+/// How far out from the wall's foot the light of a window lies at least (world pixels): added to
+/// it the height of the window's middle ([`SeenWindow::light_out`]), as light through a higher
+/// window falls further out. Far enough that the pool lies on the ground and only its edge
+/// reaches the wall the window is in.
 pub const WINDOW_LIGHT_OUT: f32 = 14.0;
 
 impl SeenWindow<'_> {
@@ -617,11 +620,17 @@ impl SeenWindow<'_> {
         [self.seen_at(0.0, 0.0), self.seen_at(1.0, 0.0), self.seen_at(1.0, 1.0), self.seen_at(0.0, 1.0)]
     }
 
+    /// How far out from the wall's foot its light lies on the ground: [`WINDOW_LIGHT_OUT`] and
+    /// the height of its middle, at most two tiles.
+    pub fn light_out(&self) -> f32 {
+        (WINDOW_LIGHT_OUT + self.sill + self.height / 2.0).min(64.0)
+    }
+
     /// The light it casts at `strength` (0..1, [`crate::render::lighting::window_light`]): on
-    /// the ground a little out from the wall under it.
+    /// the ground in front of the wall, out from under it ([`Self::light_out`]).
     pub fn light(&self, strength: f32) -> crate::render::lighting::Light {
         let spec = crate::defs::LightSpec { intensity: WINDOW_LIGHT.intensity * strength.clamp(0.0, 1.0), ..WINDOW_LIGHT };
-        crate::render::lighting::Light::new(self.foot + self.out * WINDOW_LIGHT_OUT, &spec)
+        crate::render::lighting::Light::new(self.foot + self.out * self.light_out(), &spec)
     }
 
     /// The window of a building drawn mirrored (a picture flipped left to right) about `feet`:
@@ -634,14 +643,15 @@ impl SeenWindow<'_> {
 }
 
 /// The windows of building prop `p` standing at `feet` turned `facing` (mirrored when `flip`),
-/// lit from inside: for each, its light on the ground at full strength
-/// ([`SeenWindow::light`]) and, on a wall the view shows, its pane where the view shows it
-/// ([`SeenWindow::pane`]) with its picture. None when it isn't a building or its windows stay
+/// lit from inside: for each on a wall the view shows, its light on the ground at full strength
+/// ([`SeenWindow::light`]) and its pane where the view shows it ([`SeenWindow::pane`]) with its
+/// picture; a far wall's window gives neither (its pool would lie behind the house, where the
+/// view shows the house's own roof, and light that). None when it isn't a building or its windows stay
 /// dark.
 pub fn glows(p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2, flip: bool) -> impl Iterator<Item = Glow> + '_ {
     let middle = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
     p.building.iter().flat_map(move |shape| {
-        Placed { shape, hitbox: p.hitbox, feet, facing }.windows().map(|w| if flip { w.mirrored(middle) } else { w }).map(|w| (Some(w.light(1.0)), w.faces_view().then(|| (w.pane(), w.picture.clone())))).collect::<Vec<_>>()
+        Placed { shape, hitbox: p.hitbox, feet, facing }.windows().map(|w| if flip { w.mirrored(middle) } else { w }).map(|w| (w.faces_view().then(|| w.light(1.0)), w.faces_view().then(|| (w.pane(), w.picture.clone())))).collect::<Vec<_>>()
     })
 }
 
@@ -1024,7 +1034,7 @@ mod tests {
                 let middle = placed.middle();
                 assert!((w.foot - middle).dot(w.out) > 60.0 && w.out.length() == 1.0, "{facing:?} {n}: {w:?}");
                 let light = w.light(1.0);
-                assert!(((light.pos - w.foot).dot(w.out) - WINDOW_LIGHT_OUT).abs() < 1e-3);
+                assert!(((light.pos - w.foot).dot(w.out) - w.light_out()).abs() < 1e-3 && w.light_out() > WINDOW_LIGHT_OUT + w.sill);
                 let q = placed.to_local(light.pos);
                 assert!(q.x.abs() > hitbox[0] / 2.0 || q.y.abs() > hitbox[1] / 2.0, "{facing:?} {n}: the light lies outside the walls");
                 shown += w.faces_view() as usize;

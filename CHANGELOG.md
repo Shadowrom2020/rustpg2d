@@ -69,6 +69,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   state). A state set by an event or a script wins until the prop is set back to its first state.
   Nothing new is saved; older files load as they are. Such a prop stays scenery when placed, and
   the map view shows the states of the hour its *Light and darkness* is set to.
+- **Big maps update faster:** characters walking no longer look at every entity of the map to
+  see what is in their way (the occupancy lists who stands near each block of tiles), and the
+  clock no longer searches the map's placed entities for each entity every frame (an index by
+  uid). The stress project (200 x 200 tiles, 3,508 entities, release build) updates in 1.2 ms a
+  frame instead of 7.0 ms, its frames take 2.4 ms instead of 8.8 (NVIDIA) and 3.6 instead of 9.9
+  (the integrated GPU); the same game plays out the same way (seeded runs' status lines equal).
 
 ### Fixes
 - **A door drawn under the pointer is the door:** the pointer finds what is drawn where it is, the

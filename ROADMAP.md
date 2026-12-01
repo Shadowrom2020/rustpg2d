@@ -284,7 +284,7 @@ worth it is struck with the reason. No item changes a file format.
   example); autoplay runs byte-equal in their status lines before and after (seeded); the web
   game.
 
-- [ ] Scaling: the loops that touch everything — `feature/scaling`
+- [x] Scaling: the loops that touch everything — `feature/scaling`
 
   **Goal.** A map ten times the village still runs at 60 fps on integrated graphics.
 
@@ -302,6 +302,26 @@ worth it is struck with the reason. No item changes a file format.
 
   **Verify.** The stress project before and after; the example's golden pictures and autoplay
   status lines unchanged.
+
+  **Done** (2026-12-01). The profile's two lines, the biggest first: collision's narrow phase asks
+  only who the occupancy lists near each block of 4 x 4 tiles (`patrol` 4.09 -> 0.43 ms a frame),
+  and the clock's question who waits for the hour finds placed entities by an index by uid
+  (`clock` 1.99 -> 0.13 ms). The stress project, release, same session (medians; `measure.sh`):
+
+  | | NVIDIA before | after | Intel iGPU before | after |
+  |---|---|---|---|---|
+  | standing: frame / update (ms) | 8.8 / 7.0 | 2.4 / 1.2 | 9.9 / 7.6 | 3.6 / 1.8 |
+  | walking: frame / update (ms) | 8.8 / 7.0 | 2.4 / 1.2 | 10.0 / 7.9 | 3.3 / 1.6 |
+
+  Three seeded runs of the example (a walk in the village, a fight with `seed 1`, a day with
+  `settime`, `RUSTPG2D_FIXED_STEP`) give the same status lines before and after. Not done, by the
+  profile: the occupancy rebuilt by what moved (0.27 ms a frame, 0.09 of it the new list of who
+  stands where), lists by what an entity has, a coarser step far from the hero, the sort and
+  `Database` lookups (each under 0.2 ms; `db.item` / `prop` / `character` / `sheet` have an
+  index already, `DefIndex`), the clock asked only when an Hour trigger's hour passed (0.13 ms).
+  Found outside the engine:
+  `place_entity` of the agent server saves, refreshes the references and checks the whole
+  project per call (11 ms on an empty 200 x 200 map, 52 ms with 3,500 entities): for *Easier*.
 
 - [ ] Easier: the ways in and the long ways round — `feature/easier`
 

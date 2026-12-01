@@ -77,6 +77,8 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("SpriteRef", "h", Defaulted::Int(1)),
     ("FontDef", "scale", Defaulted::Float(1.0)),
     ("RaceDef", "size", Defaulted::Float(1.0)),
+    // (Moonlight, `MapLighting::MOONLIGHT`: a test keeps the two equal.)
+    ("MapLighting", "night_color", Defaulted::Str("#1a2147")),
     // (An enum's default that isn't its first variant: a form would show the first.)
     ("TitleScreen", "align", Defaulted::Str("Center")),
     ("PauseMenu", "align", Defaulted::Str("Center")),
@@ -543,6 +545,7 @@ pub fn label(site: &str, key: &str) -> String {
 const LABELS: &[(&str, &str)] = &[
     ("*.id", "Id"),
     ("EntityInstance.text", "What it says here"),
+    ("MapLighting.night_color", "Night colour"),
     ("*.hp", "Hit points"),
     ("*.max_hp", "Hit points"),
     ("*.xp", "Experience"),

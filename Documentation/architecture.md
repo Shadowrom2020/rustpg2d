@@ -825,7 +825,10 @@ the *Quest* action: the old step's done actions, the new step's start actions, t
 decorations by chunk, `DecorIndex::near`). Characters are 3D models (below); figure sheets of 0.17
 load as plain sprites. `render/lighting.rs` renders the lights into a
 half-resolution target (ambient colour, one additive glow per light in view) and multiplies it
-over the scene. `Assets::load` loads every sheet and material texture up front (materials' average
+over the scene. The ambient colour comes from one function, `lighting::ambient(MapLighting, hour)`
+(the light pass, the map view's *Light*, stealth's `light_level`): *Outdoor* goes from white
+towards the map's `night_color` (moonlight `MapLighting::MOONLIGHT` = the fixed numbers of before
+0.36.2, not written into map files) by darkness × (1 − daylight), with the warm dusk and dawn tint. `Assets::load` loads every sheet and material texture up front (materials' average
 colours for overviews; the pictures decoded side by side, the textures made on the main thread); a
 missing image becomes a checkerboard. The editor (`Assets::load`) reads every 3D model too, side by
 side, since it lists every model's problems; the game (`Assets::load_for_game`) reads them on

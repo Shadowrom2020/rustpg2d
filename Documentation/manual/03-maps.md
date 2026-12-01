@@ -336,7 +336,7 @@ Select nothing (Esc) and the Inspector shows the map's settings.
 | Setting | Effect |
 |---|---|
 | **Always bright** | The default: no darkness. |
-| **Outdoor (day & night)** | Bright by day, darker at night by the map's *Night darkness*, with warm dusk and dawn. The game shows the time of day. |
+| **Outdoor (day & night)** | Bright by day, darker at night by the map's *Night darkness*, with warm dusk and dawn, towards its *Night colour*. The game shows the time of day. |
 | **Dark (dungeon, cave)** | Constant darkness; at 100 % only light sources show anything. |
 
 Light comes from props (per state, so a lamp can be lit or off; as scenery too), characters, items (a lantern in the hand, a torch on the ground), any placed entity, and
@@ -349,8 +349,14 @@ at the back of a range). A prop's states can follow the clock (*By the clock* in
 and at night by themselves. An interior lit *Outdoor* is light by day and gets darker at night
 like the world outside (the example's houses, at a *Night darkness* of 90 %: a room is dark at
 night where no light reaches, with a candle stand by the door, the beds and the tables, a wall
-torch where people work, the hearth or the oven). *Outdoor* at night is a moonlit blue even at
-100 %; a room without windows (a cellar, a crypt) is *Dark*, dark by day too. **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
+torch where people work, the hearth or the oven). The *Night colour* (since 0.36.2, a colour well
+beside *Night darkness*) is what an *Outdoor* map's unlit places turn to at midnight with the
+darkness at 100 % (less darkness stays between it and the day): moonlight, a deep blue, unless
+the map says otherwise, which keeps a village readable at night; nearly black suits rooms, where
+no moon shines in (the example's interiors: `#05050a`, a room is nearly black at night where no
+lamp reaches, the faintest cool tint left so the lit area's edge isn't cut hard). A room without
+windows (a cellar, a crypt) is *Dark*, dark by day too; *Dark* and *Always bright* maps don't use
+the night colour. **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
 editor, and the states props show at that hour.
 
 ![The village with Light on at 22:00](../images/editor-lighting.webp)

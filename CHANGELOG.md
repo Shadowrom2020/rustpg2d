@@ -135,8 +135,19 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Tilda's counter is shorter:** it stops two tiles short of the shop's west wall, so she isn't
   boxed in behind it (the way round leads behind the counter); her wares sit on the rest of it,
   none in front of her, and trading across the counter works as before.
+- **Rooms nearly black at night:** the example's 14 interiors have a near-black *Night colour*
+  (`#05050a`, the faintest cool tint) instead of the village's moonlight, so a room's corners
+  that no lamp reaches are nearly black at night, not dark blue; by day and at dusk they look as
+  before. A candle stand stands before Tilda's counter now: where customers stand no light reached.
 
 ### Engine
+- **A night colour per map:** a map lit *Outdoor* has a *Night colour* (`MapLighting.night_color`,
+  in its *Light and weather* settings as a colour well, and the agents' `set_map_settings`): what
+  its unlit places turn to at midnight with the darkness at 100 %. Not set, it is the moonlit blue
+  every map had (the same numbers, nothing written into the map file), so maps of before look and
+  load as they did. The game's light, the map view's *Light*, the title screen's map and the
+  light stealth measures at the hero all come from the one ambient function: in a near-black room
+  the hero is less visible than under moonlight, never more (the shop's door 0.64 to 0.54).
 - **Prop states by the clock:** a prop state's *By the clock (from, to)* (`PropState.hours`)
   shows it while the game's clock is in those hours, for every placed copy and every piece of
   scenery of the prop, without events (20 to 6 runs over midnight; out of all hours the first
@@ -188,6 +199,15 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   beside the frame*).
 
 ### Fixes
+- **Tilda's shop glows at its windows again:** the two window glows of the shop stayed where they
+  were when the house was moved 12 px west, so at dusk and at night the west window was left out
+  of its light; they moved with it.
+- **A click on the map picks what is drawn there:** a house was hit by clicks far above it (the
+  height of its picture's frame counted from the click down to its footprint: the thatched cottage
+  south of Tilda's shop caught every click over the shop's front, and clicks again went only
+  between it and the shop), and scenery that hangs *Above everyone* (a window's glow) was picked
+  behind the house it hangs on. A big thing is now hit only inside its frame, and what is drawn
+  above everyone is picked first.
 - *Render its pictures* (`assets.render_prop`) takes a building too: its model is built from its measurements, so it has no model file, and the command refused it as a painted prop.
 - **A door drawn under the pointer is the door:** the pointer finds what is drawn where it is, the
   thing in front first: a building's door on its wall marks its doorway (`marked=door@X,Y`), and a
@@ -242,6 +262,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   343 ms, 2026-12-01), was 6 x 4.1 s. New tests with a game each: a save during the fade after
   loading (`save_while_loading`), `equip` into the left hand (`equip_slot`), the hero from the
   player character with the creator off and on (`hero_from_definition`).
+- New tests: `the_night_colour_is_moonlight_unless_a_map_says_otherwise` and
+  `a_map_without_a_night_colour_reads_moonlight_and_writes_nothing` (`render/lighting.rs`), the
+  map round trip with a night colour (`roundtrip_max_size_map`), and the map view's
+  `a_click_picks_what_is_drawn_there` (on a graphics adapter: the shop's glow, the shop, the
+  cottage south of it).
 - The manual's picture of the tavern in the evening (`game-hearth.webp`) is taken again by a script
   of its own (`scripts/studio/manual-shots/game/hearth.txt`), with the rooms' new darkness and lights.
 

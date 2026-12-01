@@ -223,14 +223,15 @@ impl Scene<'_> {
     /// things are hit by their picture. Big ones (a house, a wall: `hitbox` of more than a
     /// tile) are hit by their shape instead, the footprint raised to the picture's height, so
     /// that the empty corners of a big picture's frame don't catch clicks meant for what
-    /// stands beside it.
+    /// stands beside it; never above the frame (the frame's whole height reaches past the
+    /// footprint's far corner: a house four tiles south caught clicks over the houses before it).
     fn covers(&self, r: Rect, feet: Vec2, flat: bool, hitbox: Option<[f32; 2]>, at: Vec2) -> bool {
         let big = self.ts() * 1.25;
         match hitbox {
             Some([w, h]) if !flat && (w >= big || h >= big) => {
                 let print = Rect::new(feet.x - w / 2.0, feet.y - h, w, h);
                 let lift = r.h * self.look.iso().upright_scale();
-                (0..=12).any(|k| print.contains(self.look.to_world(at + vec2(0.0, lift * k as f32 / 12.0))))
+                self.screen_rect(r, feet, flat).contains(at) && (0..=12).any(|k| print.contains(self.look.to_world(at + vec2(0.0, lift * k as f32 / 12.0))))
             }
             _ => self.screen_rect(r, feet, flat).contains(at),
         }
@@ -251,8 +252,10 @@ impl Scene<'_> {
                 self.covers(r, vec2(d.x as f32, d.y as f32), flat, hitbox, at)
             })
             .collect();
-        // What stands in front first; what lies on the ground last.
-        hits.sort_by(|a, b| (a.layer == rustpg2d_engine::decor::DecorLayer::Flat).cmp(&(b.layer == rustpg2d_engine::decor::DecorLayer::Flat)).then((b.x + b.y).cmp(&(a.x + a.y))));
+        // What hangs above everyone first (it is drawn over all: a window's glow on a house),
+        // then what stands in front; what lies on the ground last.
+        use rustpg2d_engine::decor::DecorLayer::{Above, Flat};
+        hits.sort_by(|a, b| (b.layer == Above).cmp(&(a.layer == Above)).then((a.layer == Flat).cmp(&(b.layer == Flat))).then((b.x + b.y).cmp(&(a.x + a.y))));
         hits.into_iter().copied().collect()
     }
 

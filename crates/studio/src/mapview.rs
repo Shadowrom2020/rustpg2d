@@ -4199,6 +4199,50 @@ mod ui_tests {
         kept.unwrap();
     }
 
+    /// A click on what hangs above everyone (a window's glow on Tilda's shop) picks it, not the
+    /// house it hangs on; and a building is hit where it is drawn, not far above it (the
+    /// thatched cottage south of the shop caught every click over the shop's front). Needs a
+    /// graphics adapter (the buildings' models give their frames), as the test above.
+    #[test]
+    fn a_click_picks_what_is_drawn_there() {
+        let required = crate::golden::gpu_required();
+        if let Err(e) = gfx::init_headless(1280, 720) {
+            assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg2d-mapview-{}-picks", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
+        ws.open_map("village");
+        let ts = ws.ts();
+        let mut view = MapView::default();
+        let map = ws.doc.as_ref().unwrap().map.clone();
+        let slot = |id: &str| map.decor_defs.iter().position(|d| d == id).unwrap() as u16;
+        let shop = *map.decor.iter().find(|d| d.def == slot("house_red_small")).unwrap();
+        let shop_feet = vec2(shop.x as f32, shop.y as f32);
+        // The glow nearest the shop's west window, and the thatched cottage nearest south of it.
+        let glow = *map.decor.iter().filter(|d| d.def == slot("window_glow")).min_by_key(|d| (d.x - (shop.x - 48)).abs() + (d.y - (shop.y - 32)).abs()).unwrap();
+        let cottage = *map.decor.iter().filter(|d| d.def == slot("cottage_thatched") && d.y > shop.y + 5 * ts as i32).min_by_key(|d| (d.x - shop.x).abs() + (d.y - shop.y).abs()).unwrap();
+        view.cam = Some((shop_feet, 3.0));
+        view.size = (1200, 800);
+        let look = view.look();
+        let pick = |at: Vec2| view.things_at(&ws, &map, at);        // The middle of the glow's picture: half its height above its feet.
+        let glow_at = look.to_screen(vec2(glow.x as f32, glow.y as f32)) - vec2(0.0, 16.0 * look.iso().upright_scale());
+        let here = pick(glow_at);
+        assert_eq!(here.first(), Some(&Selection::Scenery(glow)), "{here:?}");
+        // The shop's wall below the window: the shop, never the cottage four tiles south.
+        let wall = look.to_screen(shop_feet - vec2(40.0, 4.0)) - vec2(0.0, 20.0 * look.iso().upright_scale());
+        let there = pick(wall);
+        assert!(there.contains(&Selection::Scenery(shop)), "{there:?}");
+        assert!(!there.contains(&Selection::Scenery(cottage)), "the cottage at {},{} is hit over the shop: {there:?}", cottage.x, cottage.y);
+        // The cottage itself still is, where it is drawn.
+        let roof = look.to_screen(vec2(cottage.x as f32, cottage.y as f32) - vec2(0.0, 80.0)) - vec2(0.0, 40.0 * look.iso().upright_scale());
+        assert!(pick(roof).contains(&Selection::Scenery(cottage)), "{:?}", pick(roof));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn things_are_hidden_and_locked_in_the_outliner_and_clicks_go_through_them() {
         let mut h = village("marks");

@@ -187,10 +187,40 @@ pub struct MapLighting {
     /// 0..1: how dark it gets without lights (outdoor: at midnight).
     #[serde(default = "default_darkness")]
     pub darkness: f32,
+    /// The colour of the night on a map that follows the clock: what the unlit world turns to
+    /// at midnight (with the darkness at 1; less darkness stays between it and the day). The
+    /// default is moonlight, a deep blue that keeps a village readable at night; black, or nearly
+    /// black, suits rooms, where no moon shines in and only lamps, candles and hearths light
+    /// the way. Always bright and always dark maps don't use it.
+    #[serde(default = "MapLighting::moonlight", skip_serializing_if = "MapLighting::is_moonlight")]
+    pub night_color: crate::skin::SkinColor,
 }
 
 fn default_darkness() -> f32 {
     0.7
+}
+
+impl MapLighting {
+    /// The night of a map that doesn't say otherwise: moonlight blue.
+    pub const MOONLIGHT: crate::skin::SkinColor = crate::skin::SkinColor::rgb(26, 33, 71);
+
+    fn moonlight() -> crate::skin::SkinColor {
+        Self::MOONLIGHT
+    }
+
+    fn is_moonlight(c: &crate::skin::SkinColor) -> bool {
+        *c == Self::MOONLIGHT
+    }
+
+    /// The night colour as the ambient light goes to it (0..1 a channel). Moonlight gives the
+    /// numbers every map had before the colour could be chosen, exactly (its bytes round them).
+    pub fn night_rgb(&self) -> [f32; 3] {
+        let [r, g, b] = self.night_color.rgb3();
+        if [r, g, b] == Self::MOONLIGHT.rgb3() {
+            return [0.10, 0.13, 0.28];
+        }
+        [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0]
+    }
 }
 
 /// What falls from the sky on a map.
@@ -263,7 +293,7 @@ impl Weather {
 
 impl Default for MapLighting {
     fn default() -> Self {
-        MapLighting { mode: LightMode::Bright, darkness: default_darkness() }
+        MapLighting { mode: LightMode::Bright, darkness: default_darkness(), night_color: MapLighting::MOONLIGHT }
     }
 }
 

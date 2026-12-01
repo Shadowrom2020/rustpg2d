@@ -457,7 +457,7 @@ mod tests {
         }
         m.set_collision(512, 512, CollisionOverride::Solid);
         m.music = "theme".into();
-        m.lighting = crate::map::MapLighting { mode: crate::map::LightMode::Dark, darkness: 0.9 };
+        m.lighting = crate::map::MapLighting { mode: crate::map::LightMode::Dark, darkness: 0.9, night_color: crate::skin::SkinColor::rgb(5, 5, 10) };
         m.fog = true;
         m.weather = crate::map::Weather::new(crate::map::WeatherKind::Snow, 0.3);
         let uid = m.alloc_uid();

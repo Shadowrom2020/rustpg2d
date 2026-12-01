@@ -543,6 +543,7 @@ pub fn label(site: &str, key: &str) -> String {
 const LABELS: &[(&str, &str)] = &[
     ("*.id", "Id"),
     ("EntityInstance.text", "What it says here"),
+    ("MapLighting.night_color", "Night colour"),
     ("*.hp", "Hit points"),
     ("*.max_hp", "Hit points"),
     ("*.xp", "Experience"),

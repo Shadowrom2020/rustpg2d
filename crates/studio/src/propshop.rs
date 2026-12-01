@@ -1006,7 +1006,7 @@ impl PropStage {
                 waiting = !scene.standing(*pos, || ws.assets.draw_on_furniture(&ws.project.db, &a, (*pose, *pos, *facing), (cover, at), get_time() as f32, WHITE));
             }
             if dark {
-                if let Some(ambient) = render::lighting::ambient(MapLighting { mode: LightMode::Dark, darkness: 0.85 }, 0.0) {
+                if let Some(ambient) = render::lighting::ambient(MapLighting { mode: LightMode::Dark, darkness: 0.85, ..Default::default() }, 0.0) {
                     light_pass.get_or_insert_with(LightPass::new).draw(&cam, ambient, &scene.lights(&map, &Default::default()), ts, get_time());
                     set_camera(&cam);
                 }

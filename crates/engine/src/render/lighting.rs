@@ -25,7 +25,9 @@ pub fn is_night(hour: f32) -> bool {
     daylight(hour) < 0.5
 }
 
-/// The color the unlit world is multiplied with; `None` = no darkness at all.
+/// The color the unlit world is multiplied with; `None` = no darkness at all. Everything that
+/// asks how dark a map is asks here (the light pass, the map view's preview, stealth's light at
+/// the hero), so they agree.
 pub fn ambient(l: MapLighting, hour: f32) -> Option<Color> {
     let darkness = l.darkness.clamp(0.0, 1.0);
     let (k, night, warm) = match l.mode {
@@ -33,7 +35,7 @@ pub fn ambient(l: MapLighting, hour: f32) -> Option<Color> {
         LightMode::Outdoor => {
             let d = daylight(hour);
             // A warm tint while the light changes at dawn and dusk.
-            (darkness * (1.0 - d), vec3(0.10, 0.13, 0.28), d * (1.0 - d) * 4.0 * darkness)
+            (darkness * (1.0 - d), Vec3::from(l.night_rgb()), d * (1.0 - d) * 4.0 * darkness)
         }
         LightMode::Dark => (darkness, vec3(0.0, 0.0, 0.0), 0.0),
     };
@@ -183,20 +185,69 @@ mod tests {
         assert!(daylight(6.0) > 0.4 && daylight(6.0) < 0.6);
         assert!(daylight(19.5) > 0.4 && daylight(19.5) < 0.6);
         assert!(is_night(23.0) && !is_night(9.0));
-        let out = MapLighting { mode: LightMode::Outdoor, darkness: 0.7 };
+        let out = MapLighting { mode: LightMode::Outdoor, darkness: 0.7, ..Default::default() };
         assert!(ambient(out, 12.0).is_none());
         // Darkvision lifts the night but never darkens.
         let lit = darkvision(ambient(out, 0.0)).unwrap();
         let n = ambient(out, 0.0).unwrap();
         assert!(lit.r > n.r + 0.1 && lit.g >= n.g && lit.b >= n.b, "{lit:?} vs {n:?}");
         assert_eq!(darkvision(None), None);
-        let cave = darkvision(ambient(MapLighting { mode: LightMode::Dark, darkness: 1.0 }, 12.0)).unwrap();
+        let cave = darkvision(ambient(MapLighting { mode: LightMode::Dark, darkness: 1.0, ..Default::default() }, 12.0)).unwrap();
         assert!(cave.r > 0.25 && cave.r < 0.5, "a cave stays dim: {cave:?}");
         let night = ambient(out, 0.0).unwrap();
         assert!(night.r < 0.5 && night.b > night.r);
-        let dark = MapLighting { mode: LightMode::Dark, darkness: 1.0 };
+        let dark = MapLighting { mode: LightMode::Dark, darkness: 1.0, ..Default::default() };
         assert_eq!(ambient(dark, 12.0).map(|c| (c.r, c.g, c.b)), Some((0.0, 0.0, 0.0)));
         assert!(ambient(MapLighting::default(), 0.0).is_none());
+    }
+
+    /// The ambient light as maps had it before the night colour could be chosen.
+    fn before(darkness: f32, hour: f32) -> Option<(f32, f32, f32)> {
+        let d = daylight(hour);
+        let (k, warm) = (darkness * (1.0 - d), d * (1.0 - d) * 4.0 * darkness);
+        if k <= 0.002 && warm <= 0.002 {
+            return None;
+        }
+        let c = vec3(1.0, 1.0, 1.0).lerp(vec3(0.10, 0.13, 0.28), k) * vec3(1.0, 1.0 - warm * 0.12, 1.0 - warm * 0.3);
+        Some((c.x, c.y, c.z))
+    }
+
+    #[test]
+    fn the_night_colour_is_moonlight_unless_a_map_says_otherwise() {
+        let rgb = |c: Option<Color>| c.map(|c| (c.r, c.g, c.b));
+        // Not set: exactly the numbers of before, at every hour and darkness.
+        for darkness in [0.4, 0.7, 0.9, 1.0] {
+            let l = MapLighting { mode: LightMode::Outdoor, darkness, ..Default::default() };
+            assert_eq!(l.night_color, MapLighting::MOONLIGHT);
+            for hour in [0.0, 3.5, 5.5, 6.0, 9.0, 12.0, 18.5, 19.5, 20.5, 22.0, 23.0] {
+                assert_eq!(rgb(ambient(l, hour)), before(darkness, hour), "darkness {darkness} at {hour}");
+            }
+        }
+        // A colour of its own: reached at midnight with darkness 1, the day unchanged.
+        let room = MapLighting { mode: LightMode::Outdoor, darkness: 1.0, night_color: crate::skin::SkinColor::rgb(5, 5, 10) };
+        let (r, g, b) = rgb(ambient(room, 0.0)).unwrap();
+        assert!((r - 5.0 / 255.0).abs() < 1e-6 && (g - 5.0 / 255.0).abs() < 1e-6 && (b - 10.0 / 255.0).abs() < 1e-6, "{r} {g} {b}");
+        assert_eq!(ambient(room, 12.0), None);
+        // Less darkness stays between the day and it.
+        let dim = MapLighting { darkness: 0.5, ..room };
+        let (r, ..) = rgb(ambient(dim, 0.0)).unwrap();
+        assert!((r - (0.5 + 0.5 * 5.0 / 255.0)).abs() < 1e-5, "{r}");
+        // Black nights are darker than moonlit ones; always dark maps don't use the colour.
+        let moon = MapLighting { night_color: MapLighting::MOONLIGHT, ..room };
+        assert!(ambient(room, 23.0).unwrap().b < ambient(moon, 23.0).unwrap().b);
+        let cave = MapLighting { mode: LightMode::Dark, ..room };
+        assert_eq!(rgb(ambient(cave, 0.0)), Some((0.0, 0.0, 0.0)));
+    }
+
+    #[test]
+    fn a_map_without_a_night_colour_reads_moonlight_and_writes_nothing() {
+        let old: MapLighting = ron::from_str("(mode: Outdoor, darkness: 0.9)").unwrap();
+        assert_eq!(old.night_color, MapLighting::MOONLIGHT);
+        assert!(!ron::to_string(&old).unwrap().contains("night"), "a map of before is written as it was");
+        let room = MapLighting { night_color: crate::skin::SkinColor::rgb(5, 5, 10), ..old };
+        let text = ron::to_string(&room).unwrap();
+        assert!(text.contains("night_color:\"#05050a\""), "{text}");
+        assert_eq!(ron::from_str::<MapLighting>(&text).unwrap(), room);
     }
     #[test]
     fn a_light_sits_where_its_spec_says_else_by_the_rule() {

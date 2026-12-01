@@ -514,7 +514,6 @@ impl Workspace {
         self.project.db.prop(wall).filter(|p| is_wall(p)).cloned().ok_or_else(|| if wall.is_empty() { "pick a wall first".to_string() } else { format!("\"{wall}\" is no wall") })
     }
 
-    /// The look a new house or roof takes: the chosen building, else the first one.
     /// The asset library's houses the project hasn't, `(id, name)`: the looks the Build tool
     /// offers while the project has no building of its own to build or roof like (a new game).
     pub fn library_house_looks(&mut self) -> Vec<(String, String)> {
@@ -523,6 +522,7 @@ impl Workspace {
         lib.db.props.iter().filter(|p| is_house(p) && !p.id.contains("_built_") && self.project.db.prop(&p.id).is_none()).map(|p| (p.id.clone(), if p.name.is_empty() { p.id.clone() } else { p.name.clone() })).collect()
     }
 
+    /// The look a new house or roof takes: the chosen building, else the first one.
     fn build_style(&self, style: &str) -> Option<PropDef> {
         let db = &self.project.db;
         db.prop(style).filter(|p| is_house(p)).or_else(|| db.props.iter().find(|p| is_house(p))).cloned()

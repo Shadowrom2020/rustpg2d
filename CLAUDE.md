@@ -161,7 +161,8 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `engine/src/script_api.rs`, and its code
   examples must compile), `07-events.md` with every event, condition and action,
   `13-ai-agents.md` with every agent server tool (a test) and `17-testing.md` with every
-  autoplay command (a test). `Documentation/architecture.md` and the references in `Documentation/dev/` are the only
+  autoplay command (a test); `Documentation/dev/editor-script.md` with every word of the editor's
+  script (a test). `Documentation/architecture.md` and the references in `Documentation/dev/` are the only
   documents outside the manual (for developers of the engine and the editor).
   Screenshots live in `Documentation/images/` as lossless WebP (taken with autoplay / editor
   scripts on a scratch copy of the example).
@@ -258,7 +259,9 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
    settings page, `impl TabViewer for Viewer` for a tab of its own), and a `*_word` function.
    What a tab's UI wants from the window goes through the `Ask` enum (handled in `Shell::ui`).
 4. **Script word** in `crates/studio/src/main.rs`: `mod <name>;` at the top, and one line in
-   `run_script`: `"word" => println!("[word] {}", self.shell.word_word(&cmd[1..])),`.
+   `run_script`: `"word" => println!("[word] {}", self.shell.word_word(&cmd[1..])),`, and its
+   entry in `Documentation/dev/editor-script.md` (`- \`word …\` what it does, what it prints`: a
+   test fails without it).
 
 A **new tab** also needs: a variant of `Tab`, its `title` and `name`, `tab_named`, the list in
 `show_tab` (`find_tab_from`), and `help_topic` (which manual chapter F1 opens).

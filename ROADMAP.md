@@ -127,8 +127,9 @@ The order weighs how many creators each step unlocks against its size:
    user's request of 2026-11-26), then what its testing by hand turned up (*Finishing touches*),
    then the project looked over for what can be easier, faster and less fragile (*Solid ground*,
    0.36.2, the user's request of 2026-11-30), then a world to explore (corpses that are looted,
-   the map drawn as the world is, a world map with travel: 0.37.0, the user's request of
-   2026-12-01), then a way in for new creators, then the platforms
+   maps and the bestiary on parchment, a world map with travel by mount and ship, round ground:
+   0.37.0, the user's request of 2026-12-01), then finer shapes (round buildings, finer figures:
+   0.38.0), then a way in for new creators, then the platforms
    (*Everywhere* moved to just before 1.0.0 on 2026-11-23, the user's decision).
 6. **1.0.0:** the formats freeze.
 
@@ -836,10 +837,12 @@ put before *Learning*, so the tutorials teach it too).
 
 The defaults in the items below are agreed (the user, 2026-12-01): a corpse decays after 90
 minutes of game time or when its map is left, its left-behind loot a day later, quest items never;
-the map and the minimap in the isometric view (the ground turned, a diamond), from above only if
-pictures show the diamond reads badly; the minimap's key N; the world map as places and routes
-with the creator's encounter tables and events, vehicles later; the bestiary fitted by what a
-creature draws.
+the minimap's key N; the world map as places and routes with the creator's encounter tables and
+events; the bestiary fitted by what a creature draws. Added the same day, after 0.36.2's
+release: the map screen, the minimap and the bestiary drawn as on parchment (instead of the
+isometric map picture planned first; the minimap too); mounts and vehicles for travel on the
+world map only, owned or as paid passage, ships for rivers and the sea; round ground (lakes,
+clearings) here, round buildings and finer figures in 0.38.0.
 
 - [ ] Corpses that are looted — `feature/lootable-corpses`
 
@@ -878,34 +881,52 @@ creature draws.
   on the ground), `settime +24` (gone, the quest item still there); leaving the map and coming
   back; a save in between loaded. Pictures of a corpse framed and of its window.
 
-- [ ] The map and the minimap drawn as the world is — `feature/map-as-the-world`
+- [ ] Maps and the bestiary drawn on parchment — `feature/parchment-maps`
 
-  **Goal.** The map screen and the minimap look like the place: today the ground is drawn from
-  straight above while buildings and props are drawn isometric on it, which looks wrong.
+  **Goal.** The map screen, the minimap and the bestiary look like something from the game's
+  world: drawn in ink on parchment. Today the map's ground is drawn from straight above while
+  buildings and props are drawn isometric on it, which looks wrong, and the bestiary is a plain
+  window.
 
   **Design.**
-  - **One view:** the map's picture is drawn in the game's isometric view, ground included (the
-    ground turned and squashed as `render/iso.rs` does for the game: the map becomes a diamond),
-    with buildings, props and scenery as they stand. The other way round (structures and props
-    from above) would need a second picture of every model, so it is the fallback only if the
-    diamond reads badly at the minimap's size: decide by pictures of both on the village, the
-    forest and an interior when the item starts.
-  - **What stays:** fog of war, quest markers, the player's mark, zoom and drag on the map screen
-    (M), the picture made over several frames when a map is entered (0.36.2).
-  - **The minimap hides on a key:** the minimap plugin (`plugins/minimap`) gets a key that hides
-    and shows it (default N, a plugin parameter; a gamepad button too), remembered in the save.
-    If a plugin can't bind a key today, the engine addition is a generic one: a plugin's own key
-    bindings (name, default key, script function), listed in Options › Controls.
+  - **A drawn map:** a map's picture is made from what the map holds, not from the game's
+    drawing: the parchment as the ground, the terrain as muted washes by material (water, grass,
+    road, stone, sand: a colour per material, the creator's to change), inked outlines where
+    water, roads and walls end, small drawn symbols for buildings, trees, rocks and doors (by a
+    prop's kind and size; a prop may name its symbol or none), names of places in a script font.
+    Seen from straight above, north up: a drawn map needs no second view of the models, which
+    settles the question of the isometric map picture planned first.
+  - **Fog of war** is blank parchment with a soft inked edge; quest markers and the player's mark
+    are ink symbols; zoom and drag on the map screen (M) stay, the picture made over several
+    frames when a map is entered (0.36.2) too.
+  - **The minimap** is the same drawing, small, in a parchment frame (the user, 2026-12-01), and
+    **hides on a key:** the minimap plugin (`plugins/minimap`) gets a key that hides and shows it
+    (default N, a plugin parameter; a gamepad button too), remembered in the save. If a plugin
+    can't bind a key today, the engine addition is a generic one: a plugin's own key bindings
+    (name, default key, script function), listed in Options › Controls.
+  - **The bestiary:** a parchment page per creature: the creature as a tinted sketch (its pose
+    drawn in ink tones with a wash of its colours), its name and text in the script font, its
+    numbers as a ruled table; the journal's other pages take the same paper.
+  - **From the skin:** the parchment, the ink and wash colours, the symbols and the script font
+    are parts of the UI skin (`runtime/skin.rs`, a project's fonts), so a project swaps them (a
+    star chart, a blueprint); the starter library ships one fantasy set. A project without them
+    keeps today's look.
+  - **A look study first:** the village, the forest and a house as drawn maps, the minimap at its
+    size and two bestiary pages (a small and a winged creature), as pictures for the user before
+    the rest is built.
 
-  **Engine.** `runtime/worldmap.rs` (`map_picture_step`, `draw_minimap`) drawing through the
-  isometric view; plugin key bindings if missing; `status` `minimap=shown|hidden`.
+  **Engine.** `runtime/worldmap.rs` (`map_picture_step`, `draw_minimap`) drawing the map from its
+  data with symbols; `runtime/journal.rs` (the bestiary's page, a sketch shader or a tinted
+  pose); skin parts and a font role; a symbol field on props; plugin key bindings if missing;
+  `status` `minimap=shown|hidden`.
 
-  **Example.** The example and the starter library's minimap plugin updated; the manual's
-  pictures of the map screen retaken.
+  **Example.** The example and the starter library get the parchment set and the minimap plugin
+  updated; the manual's pictures of the map screen and the journal retaken.
 
   **Verify.** Pictures of the map screen and the minimap on the village, the forest, the mine and
-  a house, before and after; the player's mark on the right spot at four corners of a map;
-  autoplay `press n` twice with `status`; fog and markers still right.
+  a house, and of bestiary pages, before and after; the player's mark on the right spot at four
+  corners of a map; autoplay `press n` twice with `status`; fog and markers still right; a
+  project without the skin parts looks as before.
 
 - [ ] A world map and travel — `feature/world-map`
 
@@ -916,7 +937,8 @@ creature draws.
   - **The world as a definition:** a world map is a picture (or a painted map) with *places* (a
     name, a point, the game map and spawn it leads to, shown from the start or once discovered)
     and *routes* between places (the days or hours a journey takes, the terrain, what it needs:
-    a flag, an item, a vehicle later). A project may have several (a continent, a region).
+    a flag, an item, a kind of vehicle). A project may have several (a continent, a region). In
+    play it is drawn on parchment as the maps are (*Maps and the bestiary drawn on parchment*).
   - **In play:** leaving a map by a *World exit* zone (or a script) opens the world map; the
     player picks a place they know a route to and the journey plays: the party's mark moves along
     the route, the clock advances by the route's time, survival rules apply (food, water, the
@@ -933,21 +955,36 @@ creature draws.
     between them, each with its form; the World view (every map and the ways between them) shows
     world places beside transitions. The project check names places that lead nowhere and routes
     with a missing map.
-  - **Vehicles** (a boat, an airship: *Backlog*) build on routes later and are not part of this
-    item.
+  - **Mounts and vehicles, for travel only** (the user, 2026-12-01): a definition with a kind
+    (land: a horse, a cart; river: a boat; sea: a ship), a speed, what it carries (party size,
+    load), its price and upkeep per day (fodder, a crew's pay), a picture for the world map and
+    optionally an encounter table of its own (pirates, a storm). A route says which kinds can
+    travel it: a road on foot or mounted, a river only by boat, the sea only by ship. They are
+    never ridden on ordinary maps or in fights.
+  - **Owned or as passage:** a vehicle is bought (a shop's ware, a quest's reward, a script) and
+    then stays at the place where the party left it (a ship in its harbour: a journey by sea
+    starts where the ship lies); a place can also sell passage for one journey (a fare by the
+    route's length) or hire out mounts. The world map shows where the party's vehicles are; the
+    party's mark is the horse, the cart or the ship while travelling, and the journey takes the
+    vehicle's time.
+  - **Not here:** airships and flying mounts (*Backlog*).
 
-  **Engine.** A new definitions file for world maps (places, routes, encounter tables, events), a
-  zone kind and an action / script function to open the world map and to travel, the travel
-  screen in the runtime, `WorldState` (known places, the journey under way), the editor's
-  document. A large item: split into pull requests when it starts (data and play; encounters and
-  events; the editor's document), with a short plan for the user first.
+  **Engine.** A new definitions file for world maps (places, routes, encounter tables, events) and
+  one for vehicles, a zone kind and an action / script function to open the world map and to
+  travel, the travel screen in the runtime, `WorldState` (known places, the journey under way,
+  the vehicles owned and where they are), the editor's document and the vehicles' forms. A large
+  item: split into pull requests when it starts (data and play; encounters and events; mounts and
+  vehicles; the editor's document), with a short plan for the user first.
 
   **Example.** Emberbrook's region: the village, the forest, the mine and one new far place
-  reached only by travel, with an encounter table on the road and one event on the way.
+  reached only by travel, with an encounter table on the road and one event on the way; a horse
+  for hire in the village, a river boat, and a harbour whose ship sails to an island.
 
   **Verify.** Autoplay: a journey from the village to the far place (`status`: place, clock,
   rations), one with a seeded encounter fought and the journey continued, one with the event's
-  choice; a save in the middle of a journey loaded; the editor's document driven by its script
+  choice; a journey on a hired horse (shorter), one by an owned ship found again in the harbour
+  where it was left, a sea route refused without a ship; a save in the middle of a journey
+  loaded; the editor's document driven by its script
   words; pictures of the world map in play and in the editor.
 
 - [ ] The bestiary's pictures inside their frames — `bugfix/bestiary-pictures`
@@ -984,11 +1021,97 @@ creature draws.
   with it) beside one of the hero in front of it; a test that a pane's strength follows its
   building's fade.
 
-## 0.38.0 — Learning
+- [ ] Round ground: lakes, clearings, plazas — `feature/round-ground`
+
+  **Goal.** A creator paints round and curved features of the ground: a round lake, a clearing,
+  a circular plaza, a winding shore that doesn't show its cells.
+
+  **Design.** The ground is painted in cells finer than a tile and its edges are shaped by the
+  ground shader, so this is tools and edges, not a new format: a round brush with a size, circle
+  and ellipse tools (filled and as a ring: dragged from the middle, snapping to tiles with a
+  key), a smoothing stroke that rounds a painted edge, and edges that stay round where two
+  materials meet (the shader's stair-steps softened for the materials that ask for it, e.g.
+  water and paths, as a material's setting). Collision of water follows the painted cells as
+  today. Zones get a circle shape if they don't have one (a round clearing's encounter zone).
+
+  **Engine.** The editor's terrain tools (`editor-core/src/mapedit.rs`, the map view's Terrain
+  tool, `map.*` commands for agents: `map.circle`, `map.ellipse`), a material's edge setting in
+  `render/ground.rs` if the pictures ask for it. Map files unchanged.
+
+  **Example.** The village's pond made round, a round clearing in the forest.
+
+  **Verify.** Pictures of a round lake, a ring path and an ellipse at three sizes in the editor
+  and in the game; a test that a circle painted by command fills the cells of its disc; older
+  maps draw as before (the kept pictures).
+
+## 0.38.0 — Finer shapes
+
+Round buildings and finer figures (the user's request of 2026-12-01, behind *A world to explore*;
+both start with pictures for the user, since both change how every game made with the engine
+looks).
+
+- [ ] Round buildings: towers and round rooms — `feature/round-buildings`
+
+  **Goal.** A creator builds a round tower, sees it from outside with a cone roof and walks
+  around inside its round room.
+
+  **Design.**
+  - **A look study first:** one tower outside (round wall, cone roof, a door, two windows) and
+    its interior (a round room with a curved wall that is cut away in front of the hero), as
+    pictures in the village, before anything else is built.
+  - **Outside:** a building's footprint may be round or an ellipse (`BuildingShape`: a shape
+    beside its rectangle; walls as a ring of segments, a cone or dome roof, openings placed by
+    angle); its collision is the round footprint; lit windows, the fade when the hero is behind
+    it and doors work as for box buildings.
+  - **Inside:** curved interior walls (block walls are squares on the tile grid today): a wall
+    drawn along a curve with the room's material, cut away like straight walls, with windows and
+    torches put on it; the floor painted with *Round ground*'s tools.
+  - **Other round things** fall out of it or are noted for later: a round well house, a
+    lighthouse, an arena; round stairs are not part of it.
+
+  **Engine.** `building.rs` (shape, mesh, openings, sight and hiding), collision and the occupancy
+  grid for a round footprint, the interior walls' drawing and cut-away (`iso::hides`), the Build
+  tool. Formats: new fields with defaults; decide with the user when the item starts whether
+  curved interior walls are a new prop kind or a property of block walls.
+
+  **Example.** A wizard's tower at the village's edge with two round floors.
+
+  **Verify.** Pictures of the tower from outside by day and night and of both floors inside with
+  the hero in front of and behind the wall; collision walked around the tower by autoplay; the
+  kept pictures of box buildings unchanged.
+
+- [ ] Finer figures and better shading — `feature/finer-figures`
+
+  **Goal.** Characters with more detail that shows at the game's size: faces, hands and gear that
+  read, and shading that gives them form.
+
+  **Decided (the user, 2026-12-01).** Finer figures and better shading; not larger figures and
+  not another style: the voxel figure kit stays (its script-built pieces, races, worn gear).
+
+  **Design.**
+  - **A look study first:** the hero, a villager and a monster (a giant rat or a wolf) in two or
+    three variants side by side in the village and in a fight, for the user to pick: the kit at a
+    finer grain (more voxels per figure at the same height on screen), the kit as it is with
+    better shading (a key light and rim, ambient shade in folds and under arms, an outline, the
+    32-colour texture's ramps used for form), and both together.
+  - **Then the kit:** the picked look applied by the kit's scripts (`scripts/art/kit`): pieces,
+    races, the cast, gear and creatures rebuilt, colour features and worn equipment kept; the
+    thumbnails, the creator's preview and the bestiary follow.
+  - **Costs watched:** a finer figure has more vertices and bigger poses in the atlas: frame time
+    and memory measured on the stress project against 0.36.2's numbers.
+  - No Meshy credits unless the user says so.
+
+  **Engine.** The model shader's lighting (`render/model.rs`) if the shading asks for it; the kit
+  is scripts and content. Older projects' models keep working.
+
+  **Verify.** The study's pictures; after the rebuild the contact sheets of every kit figure
+  (`model_sheet`), the kept pictures retaken after looking, the stress project's numbers.
+
+## 0.39.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
-2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, and behind
-*A world to explore* on 2026-12-01).
+2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
+*A world to explore* on 2026-12-01 and behind *Finer shapes* the same day).
 
 - [ ] Tutorials — `feature/tutorials`
 
@@ -1044,7 +1167,7 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.39.0 — Everywhere
+## 0.40.0 — Everywhere
 
 Touch screens, phones, Steam and signed downloads. The engine lines below name the platform layer
 of 0.36 (`crates/gfx`: winit, wgpu), which replaced macroquad.
@@ -1255,8 +1378,8 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   is gone since 0.36: maps are painted ground now), the database mapped onto SRD
   definitions where it fits, events onto triggers; the RTP's files skipped (licensed for RPG
   Maker only). The full design block is in git history (ROADMAP.md, 0.32.0).
-- **Vehicles:** a boat, a ship, an airship over the world map (0.37.0's *A world map and travel*
-  has the routes they would use); a world-map mode with a smaller character and a different scale.
+- **Airships and flying mounts** over the world map (0.37.0's *A world map and travel* has mounts,
+  boats and ships); a world-map mode with a smaller character walking it at a different scale.
 - **Gamepad remapping in the editor's play panel** (the editor's own shortcut sheet with rebinding
   exists: `studio/src/keys.rs`).
 - **An assistant inside the editor** (left out of 0.36): a chat panel that works on the project

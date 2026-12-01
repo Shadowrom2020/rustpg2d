@@ -292,8 +292,7 @@ jobs:
         env:
           RUSTPG2D_ALLOW_SOFTWARE: "1"
         run: |
-          top=$(ls -d "$(cygpath -u "$RUNNER_TEMP")"/windows-zip/rustpg2d-*/ | head -1)
-          top=${top%/}
+          top=$(find "$(cygpath -u "$RUNNER_TEMP")/windows-zip" -mindepth 1 -maxdepth 1 -type d -name 'rustpg2d-*' | head -1)
           GAME="$top/rustpg2d-game.exe" EDITOR="$top/rustpg2d-editor.exe" EXAMPLE="$top/example_project" \
             WORK="$(cygpath -u "$RUNNER_TEMP")/rustpg2d-package-smoke" bash scripts/ci/package-smoke.sh
       - uses: actions/upload-artifact@v7
@@ -349,8 +348,9 @@ jobs:
       - name: Export and play the web game
         run: |
           cd "$RUNNER_TEMP"
-          chmod +x "$GITHUB_WORKSPACE"/dist/rustpg2d-*-x86_64.AppImage   # an artifact keeps no file modes
-          "$GITHUB_WORKSPACE"/dist/rustpg2d-*-x86_64.AppImage --appimage-extract > /dev/null
+          appimage=$(find "$GITHUB_WORKSPACE/dist" -maxdepth 1 -name 'rustpg2d-*-x86_64.AppImage' | head -1)
+          chmod +x "$appimage"   # an artifact keeps no file modes
+          "$appimage" --appimage-extract > /dev/null
           google-chrome --version
           CHECKS=web EDITOR="$RUNNER_TEMP/squashfs-root/AppRun" EXAMPLE="$RUNNER_TEMP/squashfs-root/usr/share/rustpg2d/example_project" BROWSER="$(command -v google-chrome)" \
             WORK="$RUNNER_TEMP/rustpg2d-package-smoke" bash "$GITHUB_WORKSPACE/scripts/ci/package-smoke.sh"

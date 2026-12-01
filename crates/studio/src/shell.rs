@@ -163,6 +163,9 @@ struct FolderDrag(String);
 /// they are (items by category, characters by creature type).
 const SCREENFUL: usize = 24;
 
+/// Under the player's character's empty *Class*: where the player's class comes from instead.
+const PLAYER_CLASS: &str = "The player's class doesn't come from here: the character creator gives one, or a Set class action on the player (an event, e.g. When the map is entered).";
+
 /// The categories among `rows` in their order, with how many rows each has.
 fn categories_of(cats: Option<&std::collections::HashMap<String, (u32, String)>>, rows: &[(String, String)]) -> Vec<(u32, String, usize)> {
     let mut found: Vec<(u32, String, usize)> = Vec::new();
@@ -4844,10 +4847,14 @@ impl Viewer<'_> {
         // (A prop's or a character's events are tried for a placed one of it: *Try it*.)
         let tryable = matches!(kind, RefKind::Prop | RefKind::Character);
         crate::sheet::set_tryable(ui.ctx(), tryable);
+        // (The player's class isn't taken from the hero's form: said where one would add it.)
+        let player = kind == RefKind::Character && self.ws.project.config.player == id;
+        crate::form::set_field_note(ui.ctx(), player.then(|| crate::form::FieldNote { key: "class", text: PLAYER_CLASS.into() }));
         let changed = match editor_core::schema::of_kind(kind) {
             Some(node) => crate::form::definition_ui(ui, &mut cx, node, &mut value),
             None => crate::form::value_ui(ui, kind.label(), &mut value),
         };
+        crate::form::set_field_note(ui.ctx(), None);
         crate::sheet::set_tryable(ui.ctx(), false);
         let tried = crate::sheet::take_tried(ui.ctx()).filter(|_| tryable);
         crate::form::set_narrow(ui.ctx(), was_narrow);

@@ -123,6 +123,32 @@ fn offered_look(p: &PropDef) -> bool {
     build::is_house(p) && !p.id.contains("_built_")
 }
 
+/// While the project has no building to build or roof like (a new game): the asset library's
+/// houses, a click taking one into the project (with what it needs, one step) as the look.
+fn library_looks(ui: &mut egui::Ui, p: &mut Parts, chosen: &mut String) {
+    let offered = p.ws.library_house_looks();
+    if offered.is_empty() {
+        ui.weak("Nor has the asset library: a prop's tab makes one (Measurements…, a building).");
+        return;
+    }
+    ui.weak("The asset library has these: a click takes one into the project as the look.");
+    egui::ScrollArea::vertical().id_salt("library looks").auto_shrink([false, true]).max_height(240.0).show(ui, |ui| {
+        for (id, name) in offered {
+            let r = ui.add(egui::Button::new(name.as_str()).truncate()).on_hover_text(format!("{id}, from the asset library with what it needs: one step to undo"));
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Take {name} from the asset library")));
+            if r.clicked() {
+                match p.ws.bring_from_library(RefKind::Prop, &id, &format!("Took {name} from the asset library")) {
+                    Ok(_) => {
+                        *chosen = id.clone();
+                        p.ws.set_status(format!("{name} is in the project now: drag on the map to build like it"));
+                    }
+                    Err(e) => p.ws.set_status(e),
+                }
+            }
+        }
+    });
+}
+
 impl BuildTool {
     /// What isn't picked yet (or is gone) becomes the first there is, so the tool builds at once.
     pub fn defaults(&mut self, db: &Database) {
@@ -339,9 +365,15 @@ impl BuildTool {
                         ui.selectable_value(&mut self.storeys, n, n.to_string());
                     }
                 });
+                let looks = rows(p, &offered_look);
+                if looks.is_empty() {
+                    // (Nothing to build like yet: what to take comes first, saving a house later.)
+                    list(ui, p, "Built like", &looks, &mut self.style, false);
+                    library_looks(ui, p, &mut self.style);
+                    return;
+                }
                 self.save_house(ui, p);
                 ui.separator();
-                let looks = rows(p, &offered_look);
                 list(ui, p, "Built like", &looks, &mut self.style, true);
             }
             BuildMode::Roof => {
@@ -370,6 +402,9 @@ impl BuildTool {
                 });
                 let looks = rows(p, &offered_look);
                 list(ui, p, "Roofed like", &looks, &mut self.style, false);
+                if looks.is_empty() {
+                    library_looks(ui, p, &mut self.style);
+                }
                 let walls = rows(p, &|d| offered_wall(d) && d.block > 0.0);
                 list(ui, p, "As high as (where no wall stands under it)", &walls, &mut self.wall, true);
             }
@@ -400,5 +435,59 @@ impl BuildTool {
                 list(ui, p, "Wall that comes back when a door is taken away", &walls, &mut self.wall, true);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+    use crate::thumbs::Thumbs;
+    use editor_core::Workspace;
+    use egui_kittest::kittest::Queryable;
+    use egui_kittest::Harness;
+
+    struct State {
+        ws: Workspace,
+        tool: BuildTool,
+        thumbs: Thumbs,
+        link: Option<(String, String)>,
+    }
+
+    /// A new game has no building to build like: the House panel offers the asset library's,
+    /// and a click takes one into the project as the look (one step), so the drag builds at once.
+    #[test]
+    fn a_new_game_takes_a_house_look_from_the_library_in_the_panel() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-build-looks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        assert!(!ws.project.db.props.iter().any(build::is_house));
+        ws.open_map("start");
+        assert!(ws.build_house(gfx::prelude::Rect::new(64.0, 64.0, 96.0, 96.0), "", 1).unwrap_err().contains("Built like"), "the refusal says where to pick one");
+        let tool = BuildTool { mode: BuildMode::House, ..Default::default() };
+        let mut h = Harness::builder().with_size(egui::vec2(320.0, 900.0)).build_ui_state(
+            |ui, s: &mut State| {
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &[], thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, asks: Vec::new() };
+                s.tool.panel(ui, &mut parts);
+                s.ws.history_frame(None);
+            },
+            State { ws, tool, thumbs: Thumbs::default(), link: None },
+        );
+        h.run();
+        h.get_by_label("This project has none yet.");
+        h.get_by_label("Take Small stone house from the asset library").click();
+        h.run();
+        let s = h.state();
+        assert_eq!(s.tool.style, "house_stone_small");
+        assert!(s.ws.project.db.prop("house_stone_small").is_some_and(build::is_house));
+        assert_eq!(s.ws.timeline.done.last().unwrap().label, "Took Small stone house from the asset library");
+        // The project has a look now: the panel lists it as its own, the library's offer is gone.
+        h.run();
+        assert!(h.query_all_by_label("This project has none yet.").next().is_none());
+        assert!(h.query_all_by_label("Take Stone house from the asset library").next().is_none());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

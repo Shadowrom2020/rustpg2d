@@ -140,7 +140,10 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   further one 48 px higher, with windows of its own). A new building prop is made in that look, as
   big as the rectangle (its door in the middle of the front, windows along the walls, a chimney
   when the look has one) and placed there; the prop's form changes its doors, windows and roof
-  ([Definitions › Props](05-database.md#props)). **Drag a house against another one** (or
+  ([Definitions › Props](05-database.md#props)). A project without a building of its own (a new
+  game) lists the **asset library's houses** under *Built like* (and *Roofed like*) instead
+  (since 0.36.2): a click takes one into the project, with what it needs, as the look (one step
+  of the history), and the drag builds at once. **Drag a house against another one** (or
   start the drag inside it) and it becomes a **wing** of that one: as high and in its look, the two
   props are *joined* (*Joined to* in their forms), and where a ridge points into the other house its
   roof runs on until it meets that one's: an L- or T-shaped house under one roof. Each is still a

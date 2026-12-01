@@ -301,6 +301,9 @@ pub struct MapView {
     pending: Option<(Selection, serde_json::Value, String)>,
     /// A thing to bring into view with the next frame (true: centred on it).
     reveal: Option<(Selection, bool)>,
+    /// The transition (map, zone) waiting for its other side that this map's Zones tool was
+    /// readied for, once (`bar`).
+    link_ready: Option<(String, String)>,
     /// *Save as structure*: the name typed, and whether the ground comes along.
     structure_name: String,
     structure_ground: bool,
@@ -365,6 +368,7 @@ impl Default for MapView {
             scrub: None,
             pending: None,
             reveal: None,
+            link_ready: None,
             structure_name: String::new(),
             structure_ground: true,
             menu_tile: (0, 0),
@@ -398,6 +402,21 @@ fn doc_of<'a>(ws: &'a Workspace, name: &str) -> Option<&'a MapDoc> {
 
 /// What a scenery layer is called.
 /// How a character's behaviour reads after "it" (the Inspector's note under a placed one's own).
+/// What a placed thing's *+ Add* under *Its own, instead of the definition's* just made from
+/// nothing starts as its definition's, where that has one: a chest's own container keeps the
+/// definition's slots and the state it opens to, a merchant's own shop its stock.
+fn own_from_definition(ws: &Workspace, kind: RefKind, id: &str, sections: schema::Sections, before: &serde_json::Value, value: &mut serde_json::Value) {
+    let Some(def) = ws.def_value(kind, id) else { return };
+    // (Not its behaviour: one of its own is there to differ, the wanderer standing still here.)
+    let own = sections.iter().filter(|(title, _)| title.contains("own, instead")).flat_map(|(_, fields)| fields.split_whitespace().map(|f| f.trim_start_matches('~'))).filter(|f| *f != "behavior");
+    for key in own {
+        let added = before.get(key).is_none_or(serde_json::Value::is_null) && value.get(key).is_some_and(|v| !v.is_null());
+        if let Some(theirs) = def.get(key).filter(|d| added && !d.is_null()) {
+            value[key] = theirs.clone();
+        }
+    }
+}
+
 fn behaviour_words(b: &rustpg2d_engine::defs::Behavior) -> String {
     use rustpg2d_engine::defs::Behavior;
     match b {
@@ -933,8 +952,15 @@ impl MapView {
             ui.weak("changed");
         }
         if let Some((map, zone)) = p.link.clone() {
+            // (Another map shown while a transition waits: its Zones tool is ready to draw the other side, once.)
+            let ready = (map.clone(), zone.clone());
+            if map != name && !name.starts_with('@') && self.link_ready.as_ref() != Some(&ready) {
+                self.link_ready = Some(ready);
+                self.tool = Tool::Zones;
+                self.zone_kind = "Transition".into();
+            }
             ui.separator();
-            ui.colored_label(ui.visuals().warn_fg_color, format!("{map}: {zone} waits for its other side")).on_hover_text("Open another map and draw a Transition zone there (Zones tool): the two become each other's other side.");
+            ui.colored_label(ui.visuals().warn_fg_color, format!("{map}: {zone} waits for its other side")).on_hover_text("Open another map: its Zones tool is ready to drag a Transition zone there, and the two become each other's other side.");
             if ui.small_button("Stop").clicked() {
                 *p.link = None;
             }
@@ -1717,7 +1743,11 @@ impl MapView {
                     _ => None,
                 };
                 crate::sheet::set_inherited(ui.ctx(), inherited);
+                let before = value.clone();
                 let changed = crate::form::sections_ui(ui, &mut cx, node, &mut value, sections) || state_changed;
+                if let (true, Selection::Entity(_), Some((rk, id))) = (changed, one, &def) {
+                    own_from_definition(p.ws, *rk, id, sections, &before, &mut value);
+                }
                 crate::sheet::set_inherited(ui.ctx(), None);
                 let tried_inherited = crate::sheet::take_tried_inherited(ui.ctx());
                 crate::form::set_field_button(ui.ctx(), None);
@@ -2809,7 +2839,7 @@ impl MapView {
             }
             _ => {
                 *p.link = Some((name.to_string(), zone));
-                p.ws.set_status("Now draw the transition's other side on another map (Zones, Transition)");
+                p.ws.set_status("Now open the map of its other side: its Zones tool is ready there to drag the Transition");
             }
         }
     }
@@ -3616,6 +3646,53 @@ mod ui_tests {
             },
             state,
         )
+    }
+
+    /// A placed chest given a container of its own: it starts as its definition's (the slots,
+    /// the state it opens to), not as an empty one that would no longer open its lid.
+    #[test]
+    fn a_placed_things_own_starts_as_its_definitions() {
+        let mut h = village("own");
+        h.run();
+        h.state_mut().ws.run_line("map.place prop chest 30 40").unwrap();
+        h.state_mut().ws.history_frame(None);
+        let (uid, theirs) = {
+            let s = h.state();
+            let map = &s.ws.doc.as_ref().unwrap().map;
+            let uid = map.entities.iter().filter(|e| e.def == "chest").map(|e| e.uid).max().expect("the chest placed");
+            (uid, s.ws.project.db.prop("chest").and_then(|d| d.container.clone()).filter(|c| !c.open_state.is_empty()).expect("the example's chest opens to a state"))
+        };
+        h.state_mut().view.sel = vec![Selection::Entity(uid)];
+        h.run();
+        h.get_by_label("Add Container").click();
+        h.run();
+        h.run();
+        let own = h.state().ws.doc.as_ref().unwrap().map.entity(uid).unwrap().container.clone().expect("its own container");
+        assert_eq!((own.size, own.open_state.as_str()), (theirs.size, theirs.open_state.as_str()));
+        let _ = std::fs::remove_dir_all(&h.state().dir);
+    }
+
+    /// A transition drawn on another map waits for its other side: this map's Zones tool is
+    /// readied for it once (Transition picked), and another tool picked after stays.
+    #[test]
+    fn a_waiting_transition_readies_the_zones_tool_of_another_map() {
+        let mut h = village("link");
+        h.run();
+        assert_eq!(h.state().view.tool, Tool::Select);
+        h.state_mut().link = Some(("forest".into(), "transition_9".into()));
+        h.run();
+        assert_eq!((h.state().view.tool, h.state().view.zone_kind.as_str()), (Tool::Zones, "Transition"));
+        h.get_by_label("forest: transition_9 waits for its other side");
+        h.state_mut().view.tool = Tool::Select;
+        h.run();
+        assert_eq!(h.state().view.tool, Tool::Select, "readied once, not held");
+        let _ = std::fs::remove_dir_all(&h.state().dir);
+        // Its own map's tool is left alone.
+        let mut h = village("link-own");
+        h.state_mut().link = Some(("village".into(), "transition_9".into()));
+        h.run();
+        assert_eq!(h.state().view.tool, Tool::Select);
+        let _ = std::fs::remove_dir_all(&h.state().dir);
     }
 
     #[test]

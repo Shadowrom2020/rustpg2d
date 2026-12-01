@@ -84,7 +84,7 @@ impl CharacterDoc {
         if let Some(s) = &c.shop {
             d.shop.push(format!("{}: {}", if s.title.is_empty() { "A shop" } else { s.title.as_str() }, count_of(s.items.len(), "thing")));
         }
-        d.loot = c.loot.iter().map(|l| format!("{} x{}-{} ({:.0} %)", l.item, l.min, l.max.max(l.min), l.chance * 100.0)).collect();
+        d.loot = c.loot.iter().map(|l| format!("{} x{}-{} ({:.0} %)", l.item, l.min, l.max.max(l.min), l.chance)).collect();
         d
     }
 
@@ -102,6 +102,17 @@ impl Workspace {
     pub fn character_doc(&self, id: &str) -> Option<CharacterDoc> {
         let c = self.project.db.character(id)?;
         let mut d = CharacterDoc::of_def(c);
+        // (The player's class isn't read from here: a class on the hero would say what doesn't happen.)
+        if self.project.config.player == id {
+            d.rules.insert(
+                0,
+                if c.class.is_some() {
+                    "The player's character: its Class here isn't used in play; the player gets a class from the character creator, or from a Set class action (on the player)".to_string()
+                } else {
+                    "The player's character: a class comes from the character creator, or from a Set class action (on the player)".to_string()
+                },
+            );
+        }
         let ts = self.ts();
         let open = self.open_maps();
         for name in &self.maps {
@@ -141,5 +152,8 @@ mod tests {
         assert_eq!(p.events.len(), e.triggers.len());
         assert!(p.events.iter().all(|w| w.starts_with("When ")), "{:?}", p.events);
         assert!(ws.character_doc("nobody").is_none());
+        // The player's character says where the player's class comes from (not from its form).
+        let hero = ws.character_doc(&ws.project.config.player).unwrap();
+        assert!(hero.rules[0].starts_with("The player's character") && hero.rules[0].contains("Set class"), "{:?}", hero.rules);
     }
 }

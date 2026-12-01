@@ -323,7 +323,7 @@ worth it is struck with the reason. No item changes a file format.
   `place_entity` of the agent server saves, refreshes the references and checks the whole
   project per call (11 ms on an empty 200 x 200 map, 52 ms with 3,500 entities): for *Easier*.
 
-- [ ] Easier: the ways in and the long ways round — `feature/easier`
+- [~] Easier: the ways in and the long ways round — `feature/easier`
 
   **Goal.** The most common things a creator does take fewer steps and fewer words to know,
   found by doing them, before the tutorials write the long ways down.

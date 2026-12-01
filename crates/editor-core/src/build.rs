@@ -515,6 +515,14 @@ impl Workspace {
     }
 
     /// The look a new house or roof takes: the chosen building, else the first one.
+    /// The asset library's houses the project hasn't, `(id, name)`: the looks the Build tool
+    /// offers while the project has no building of its own to build or roof like (a new game).
+    pub fn library_house_looks(&mut self) -> Vec<(String, String)> {
+        self.lib.ensure_loaded();
+        let Some(lib) = self.lib.lib.as_ref() else { return Vec::new() };
+        lib.db.props.iter().filter(|p| is_house(p) && !p.id.contains("_built_") && self.project.db.prop(&p.id).is_none()).map(|p| (p.id.clone(), if p.name.is_empty() { p.id.clone() } else { p.name.clone() })).collect()
+    }
+
     fn build_style(&self, style: &str) -> Option<PropDef> {
         let db = &self.project.db;
         db.prop(style).filter(|p| is_house(p)).or_else(|| db.props.iter().find(|p| is_house(p))).cloned()
@@ -590,7 +598,7 @@ impl Workspace {
         let ts = self.ts();
         let wall_def = if wall.is_empty() { None } else { Some(self.wall_prop(wall)?) };
         if roof.is_some_and(|(style, _)| self.build_style(style).is_none()) {
-            return Err("this project has no building whose roof to copy: make a prop with a Building shape first".into());
+            return Err("this project has no building whose roof to copy: pick one under the Build tool's Roofed like (the asset library's houses are offered there), or make a prop with a Building shape".into());
         }
         let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
@@ -666,7 +674,7 @@ impl Workspace {
         for fr in houses {
             r = cut_against(r, fr);
         }
-        let Some(style) = self.build_style(style) else { return Err("this project has no building to build like: make a prop with a Building shape first".into()) };
+        let Some(style) = self.build_style(style) else { return Err("this project has no building to build like: pick one under the Build tool's Built like (the asset library's houses are offered there), or make a prop with a Building shape".into()) };
         // A house it touches: the new one is its wing, in its look.
         let neighbour = self.doc.as_ref().and_then(|doc| {
             doc.map.decor.iter().enumerate().find_map(|(i, d)| {
@@ -740,7 +748,7 @@ impl Workspace {
             return Err("mark the roof's tiles first".into());
         }
         let ts = self.ts();
-        let Some(style) = self.build_style(style) else { return Err("this project has no building whose roof to copy: make a prop with a Building shape first".into()) };
+        let Some(style) = self.build_style(style) else { return Err("this project has no building whose roof to copy: pick one under the Build tool's Roofed like (the asset library's houses are offered there), or make a prop with a Building shape".into()) };
         let height = self.roof_height(cells, wall);
         let rects: Vec<Rect> = cut_into_rects(cells).into_iter().map(|(x, y, w, h)| Rect::new(x as f32 * ts, y as f32 * ts, w as f32 * ts, h as f32 * ts)).collect();
         let mut ids: Vec<String> = Vec::new();

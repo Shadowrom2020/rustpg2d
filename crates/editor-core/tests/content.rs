@@ -163,3 +163,27 @@ fn different_things_have_different_icons() {
         assert!(wrong.is_empty(), "{root}: different things share an icon:\n{}", wrong.join("\n"));
     }
 }
+
+/// The workspace map sessions read (`Documentation/dev/workspace-map.md`, which CLAUDE.md points
+/// to) names source files that are there: every Rust file it mentions (alone, or with folders
+/// before it) is a file of some crate. A module renamed or removed fails here until the map says so.
+#[test]
+fn the_workspace_map_names_real_files() {
+    let repo = repo();
+    let map = std::fs::read_to_string(repo.join("Documentation/dev/workspace-map.md")).expect("the workspace map");
+    let mut files = Vec::new();
+    let mut dirs = vec![repo.join("crates")];
+    while let Some(dir) = dirs.pop() {
+        for e in std::fs::read_dir(&dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() && e.file_name() != "target" {
+                dirs.push(p);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                files.push(p.strip_prefix(&repo).unwrap().to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    let named = map.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '/' | '.' | '-'))).map(|w| w.trim_end_matches('.')).filter(|w| w.ends_with(".rs") && w.len() > 3);
+    let missing: BTreeSet<&str> = named.filter(|w| !files.iter().any(|f| f == w || f.ends_with(&format!("/{}", w.trim_start_matches('/'))))).collect();
+    assert!(missing.is_empty(), "Documentation/dev/workspace-map.md names files no crate has: {missing:?}");
+}

@@ -1,0 +1,417 @@
+# The editor's script words
+
+Reference for driving the editor's window from a script (`RUSTPG2D_STUDIO_SCRIPT`), for sessions
+and people verifying editor features. CLAUDE.md holds the rules (scratch folders, verification);
+this file holds the words. Every word `run_script` knows (`crates/studio/src/main.rs`, `fn word`)
+has its own entry here: the test `every_script_word_is_in_the_reference` in `main.rs` fails and
+names the word until it has one.
+
+## Running a script
+
+```sh
+RUSTPG2D_STUDIO_SCRIPT="wait 2; status; tab def:item:potion; goto elder; pick 0; palette rename; map.open house; edit.undo; tab play; shot /path/a.png; quit" \
+  target/debug/rustpg2d-editor <project> [--map M --spawn S]
+```
+
+- Words are separated by `;`. A line that is no script word is a **command of the editor**
+  (`crates/editor-core/src/commands.rs`; a word with spaces in double quotes:
+  `defs.make prop file:"/a b/c.png" Name`, `commands::words`).
+- Set the scratch `RUSTPG2D_EDITOR_CONFIG` / `RUSTPG2D_LIBRARY` / `RUSTPG2D_SETTINGS_DIR`,
+  `RUSTPG2D_REPO=0` and `RUSTPG2D_FOLDER_PROJECTS=1` (and `HOME`, `RUSTPG2D_MUTE=1`) for test runs.
+- A window a script drives keeps the keyboard whatever window has the system's focus.
+- Build first (`cargo build -p rustpg2d-editor`): the script runs the binary, not the sources.
+- Words that want something not given say so and do nothing: no word panics on what is left out
+  (`every_script_word_survives_missing_words`).
+- Find a control's place in a screenshot (crop it with PIL when small), or better, by its name
+  (`clickon`, `where`, `labels`).
+
+## What `status` prints
+
+`status` prints a `[status]` line (`fps=N`, the shell's state, `sounding=N` = the playings of
+sounds heard now, game and editor, then the game's line cut short; the first line adds `notices=N`
+while the bar of what a load left out shows, `Workspace.notices`; `nav=K/N` = back and forward;
+`jobs=[…]` while something runs beside the window: an export, a pack job, art, the project file
+written), and then, when they apply:
+
+- `[game]` the running game's own line in full (its clock, flags, variables…; ends with
+  `consolelines=N scripterrors=N inspected=DEF#UID|- playsize=WxH`, the game's screen in its points,
+  at least 1024 x 720: a smaller tab is scaled; with a saved size other than 100 % the script's
+  `size W H` is in points); `play=none` without a game.
+- `[mapview]` the map in front: `map=NAME size=WxH`, the tool, `at=X,Y` (the tile in the middle of
+  the view), `stops=eUID|- hidden=N locked=N parallax=on|off:LAYERS`.
+- `[names]` the Flags and variables page; `[dialog] shown|waiting|none made=N[ line=SPEAKER:TEXT][ error=…]`
+  the event sheet's dialog-box preview; `[publish]` the Publishing page (`result=running:STEP K/N|done|cancelled|failed icon=file|portrait|model|emblem:WxH`).
+- `[script] file:saved|changed:problemsN:functionsN[:suggestions …][:line=N][:find=TEXT:K/N[:all=TEXT:M]]`
+  while a script's tab is in front (`:line=` while a line gone to is marked).
+- `[sound]`, `[sheet]`, `[spell]`, `[char]`, `[prop]`, `[nodes]` while such a tab is in front (as
+  the word of the same name prints).
+- `[said]` the editor's last message; `[world] … link=MAP:ZONE|-` the World view (adds
+  `picked=MAP:ZONE|- cards=[MAP@X,Y …]`).
+
+## Waiting, pictures, ending
+
+- `wait SECS` waits (1 without a number).
+- `status` prints the lines above.
+- `shot PATH` a picture of the whole window.
+- `windowshot K PATH` a torn-off window through ImageMagick `import` (eframe takes no picture of
+  immediate viewports).
+- `mapshot X Y W H PATH [ZOOM]` a picture of tiles as agents get it.
+- `size W H` the window's size (in points with a saved size other than 100 %).
+- `quit` ends at once, never asks.
+- `closewindow` the window's close button, which asks when something is unsaved.
+- `leave` prints `-|quit|close|open|new` (what waits for an answer); `leave save|discard|stay`
+  answers. The `project …` words refuse while something is unsaved.
+
+## The window for real
+
+- `click X Y [ctrl|shift|right]` a click at a window point (`right`: menus).
+- `hover X Y` the pointer there.
+- `drag X1 Y1 X2 Y2` a drag.
+- `draghold X1 Y1 X2 Y2` a drag kept held until `dragrelease` (`wait`, `windowshot`, `status`
+  meanwhile); a place outside the main window, in its points, is over another window
+  (`windows places`): an asset carried there lights up the field or map under it.
+- `dragrelease` lets go of the held drag.
+- `wheel DY` the wheel at the pointer.
+- `type TEXT` types into the focused field.
+- `press KEY` `Enter|Escape|Tab|…`, also chords: `press ctrl+f`, `press ctrl+shift+p` (modifiers
+  held, the key); Ctrl+C/X/V become egui's Copy/Cut/Paste, Ctrl+V pasting what the editor copied
+  last.
+
+## Controls by name
+
+Controls are found by their names in egui's accessibility tree of the running window
+(`labels.rs`), the names the UI tests use.
+
+- `clickon LABEL… [#K] [ctrl|shift|right]` clicks the control of that name: the exact name, else
+  its start; a field over its row's label, a usable control over a greyed-out one; several are
+  refused with their places, `#K` = the K-th in reading order. A last word `label` after a label
+  means the row's label, not its field (`hoveron Stack size label; press F1`).
+- `hoveron LABEL… [#K]` the pointer over it.
+- `where LABEL…` prints `[where] X,Y WxH Role "name"` for each.
+- `labels [TEXT]` the named controls on screen: only what shows, canvases' controls where they are
+  drawn; a control covered by a window or modal at its middle is left out. A colour well is named
+  by its row's label, a value's parts `<Label> red|green|blue|alpha` or `<Label> 1|2`, a
+  translation's field `Translation of <text…>`, a World view card by its map's name; a checkbox
+  ends with `(checked)` / `(not checked)`. On the World view a way is picked by `click X Y` on its
+  line; a second quick click opens its map at its zone.
+
+## Tabs, documents and windows
+
+- `tab NAME` opens a tab (`tab_named` in `shell.rs`): `def:KIND:ID` (`def:item:potion`),
+  `kind:item` (everything of a kind as cards or a list, `Tab::Kind`), `map:NAME`, `graph:MAP`,
+  `settings:rules`, `settings:hero-party`…, `script:main.rhai`, `overview`, `world`, `names`,
+  `publish`, `library`, `art`, `help`, `agents`, `prefs`, `play`, `problems`, `history`.
+- `palette TEXT…` the command palette with that typed: prints
+  its first eight entries as `[palette] K LABEL | DETAIL`.
+- `goto TEXT…` *Go to anything* with that typed (as `palette`).
+- `pick K` the K-th entry of the open palette (prints `[palette] answer: …` when it asks back).
+- `new [KIND]` opens the *New…* gallery (`defs.make KIND [from:ID|library:ID|file:PATH] NAME`
+  makes one without it; `library:ID` = starting as that asset of the library, with what it needs;
+  `file:PATH` = from a `.glb` (a prop, or a 3D model for characters) / `.png` (a prop, a sheet,
+  ground) / `.ogg` / `.ttf` (a font)); `new map` opens *New…* on a map.
+- `dropfile PATH` a file dropped on the window: *New…* with it (a pack too).
+- `pickanswer PATH` what the next *Browse…* file dialog answers: a scripted run never opens a real
+  one; `click` the button after it.
+- `field KIND ID /POINTER VALUE` changes a field without the UI.
+- `allfields on|off` = *Show all fields*.
+- `setting /POINTER VALUE` changes one of the game's settings (the value is JSON:
+  `setting /player "hero"`).
+- `bulk KIND ID,ID… FIELD set|add|percent|formula VALUE…` a change of many as a kind's table
+  makes it (FIELD = key, label or its start).
+- `defask delete|rename KIND ID` the *Delete…* / *Rename…* windows of a definition (`KIND` `map`
+  too) as the buttons open them; `defask cancel`; `defask` prints `-`, `delete:KIND:ID:PLACES` or
+  `rename:KIND:ID:NAME>NEW:ID>NEW:PLACES[:why not]`. In the window click *Delete anyway*,
+  *Rename*, *Cancel*, *More*.
+- `crumbs` the breadcrumbs (`Items > Potion of Healing`).
+- `menubar` the menus shown `| more=[…]`.
+- `back` the document looked at before (`status` adds `nav=K/N`).
+- `forward` the one after.
+- `toasts` prints the toasts that show, `(undo)` / `(refused)`; `toasts undo` = the newest's Undo.
+- `tearoff TAB [X Y W H]` *Move to a new window*.
+- `tearback TAB|WINDOW|all` back into the main window.
+- `windows` prints `windows=[1:map:village 2:play] pinned=[…] front=main|K`; `windows places`
+  prints `places=[main:X,Y,WxH K:X,Y,WxH …]`: each window's inside on the screen, so a `drag` from
+  the main window can be let go over a torn-off one at screen point minus main's corner; a tab let
+  go there joins the group under the pointer (`windows::put_at`), an asset is handed over by
+  `dragref::carry`.
+- `pin TAB` a tab's menu: *Pin*.
+- `unpin TAB` *Unpin*.
+- `closeothers TAB` *Close others*.
+- `closetab TAB` its cross, in whichever window: the Play tab's last view closed stops its game
+  (`play=none`).
+- `above TAB BESIDE` TAB above BESIDE, both in view: for a `drag` from one to the other.
+- `layout [use|save|delete NAME]` prints `[Standard,Maps,Writing,Wide] own=[…]`.
+- `prefs` prints `theme= scale= keys=`; `prefs theme dark|light|system`, `prefs scale N` (percent).
+- `keys` prints the changed shortcuts; `keys set COMMAND SHORTCUT|-`, `keys reset [COMMAND]`.
+  Theme, size, shortcuts and layout are written into the scratch `RUSTPG2D_EDITOR_CONFIG`'s
+  `editor.ron`. Commands only the window does: `view.back`, `view.forward`, `view.commands`,
+  `view.zoom_in|zoom_out|zoom_reset`, `view.reset_layout`, `edit.preferences`, `play.title`,
+  `play.here`, `help.topic`.
+- `watch` files another program changed: prints `clean|changed:FILES` (also script tabs whose file
+  changed under unsaved changes, `changed:scripts/hooks.rhai`); `watch reload|keep` answers the bar
+  and those tabs' bars.
+
+## Projects
+
+- `project new PATH [sex:male|female|ask] [creator:on|off] [map:WxH]` with the basics from the
+  asset library, as the home screen makes one; the home screen's other questions optional (as
+  today without them: the player chooses the sex, no creator, 40 x 30). It needs a library with
+  the starter set.
+- `project empty PATH [same words]` an empty project.
+- `project open PATH`, `project close`.
+- `project example` = the home screen's *The example game*: the bundled example's copy in
+  `~/rustpg2d` (a build from source has none: it says so). Set `HOME` to a scratch folder: new
+  projects default to `~/rustpg2d`.
+
+## The map view
+
+By tiles: a whole number is a tile's middle. With the map's tab not shown these say so and do
+nothing.
+
+- `mapclick X Y [ctrl|shift|right|double]` a click on the map.
+- `mapdrag X1 Y1 X2 Y2 [alt]` a drag (alt with the Select tool: a region of tiles, copied and pasted
+  with its ground).
+- `maphover X Y` real pointer input over a tile.
+- `mapview CX CY ZOOM` the view.
+- `maptool select|terrain|place|build|zones|collision` a tool (a tool's panel moves the map's
+  picture: `wait 0.5` before the next `mapclick`, or it lands beside the tile).
+- `mapopt grid|zones|collision|light|weather|parallax|ground|scenery|things on|off [HOUR]` what is
+  shown.
+- `mapplace KIND ID` the Place tool's choice (character, prop, item, structure, scatter).
+- `mapzone KIND` the Zones tool's kind.
+- `mapground MATERIAL|erase [brush|line|rect|fill] [WIDTH] [square] [snap]` the Terrain tool.
+- `mapbuild walls [WALL] | room [WALL|-] [FLOOR|-] [all] [roof] | house [LOOK|-] [STOREYS] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | make | clear | save [house=PROP] NAME`
+  the Build tool's choices; then `mapdrag` / `mapclick [right]` build: walls follow the pointer,
+  so drag them along one axis; `save` = the *House* panel's house built last, or `house=PROP`,
+  saved as a structure with its wings.
+- `mapselect NAME` selects a placed thing by name.
+- `mapact delete|duplicate|turn|interactive|scenery|copy|cut|paste|row|column|route|stops|hide|show|lock|unlock|try K`
+  on the selection. `try K`: event K of the selected thing alone, played at once
+  (`Game::raise_one`); `try def K`: its definition's event K; `try NAME`, e.g. `try Interact`: every
+  event of it waiting for that, as the game raises it; prints `[try] …`. `route`: the map's clicks
+  add waypoints to the selected character's patrol; `stops`: they add stops to its daily schedule
+  (a click on a prop with a use spot: a stop there), the Inspector's *Add stops on the map*;
+  `hide|show|lock|unlock`: the Outliner's eye and lock for the selection, kept in
+  `editor/meta.ron`.
+- The map's operations as commands without the pointer: `map.place KIND ID X Y`, `map.paint`,
+  `map.zone`, `map.delete`, `map.move`, `map.set THING /POINTER JSON`, `map.walls`…
+  (`editor-core/src/mapcmds.rs`); THING = `e12`, `z3`, a name, `X,Y`, `PROP@X,Y` (scenery),
+  `X,Y+WxH` (a region), none = the selection; what a command selects reaches the map's view through
+  `Workspace.picked`; `map.copy|cut|paste` and the view's Ctrl+C / X / V share `Workspace.clip`;
+  the Map menu shows them in submenus (`shell::MAP_SUBMENUS`). Whole maps: `map.new NAME [W H] [GROUND]`,
+  `map.resize W H` (on a structure's map `@structure:ID` it resizes the structure),
+  `map.delete_map NAME [force]` (never the start map, one led to or named only with `force`; one
+  step of the history, `Extra::Written` writing the file back on undo, a copy in
+  `editor/backup/<time>/maps/`; `map.delete` deletes placed things).
+- *Try it* of a placed thing's events: `clickon Try it #K` (the placed one's events first, then
+  the definition's, shown read only under its own: `sheet::set_inherited`); a prop's or a
+  character's own tab has *Try it* too (`clickon Try it`: the event played for a placed one,
+  `Workspace::placed_one`, start map first; placed nowhere: for a stand-in beside the hero on the
+  start map, `Workspace::start_tile`, `Game::add_stand_in`, in that game alone).
+- A structure's tab `def:structure:ID` is the structure as a map of its own, named
+  `@structure:ID`: showing the tab makes it the map in front, so `maptool`, `mapplace`,
+  `mapclick`, `mapdrag`, `mapground`… work on it: its own tiles start at 1, 1, the tiles around
+  them are room for what hangs over its edge, and there is no Zones tool; what is done there is a
+  step of the definitions.
+- `graph` with a map's events graph in front (`map.graph` opens its tab) prints
+  `MAP nodes= edges= focus= functions= search=`; `graph dump`, `graph focus entity UID|zone UID|-`,
+  `graph functions all|map`, `graph find TEXT|-`, `graph next` (the next card that has it; the
+  status adds `hit=K/N` while searching), `graph click NODE` (a node as the dump names it:
+  `owner entity 118`, `fn talk`), `graph view X Y ZOOM`.
+
+## Pages
+
+- `names` the Flags and variables page: `names open flag|variable|text NAME`,
+  `names rename KIND OLD NEW`; `status` adds `[names]`.
+- `publish` the Publishing page: `publish name|out VALUE`,
+  `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`, `publish check` = the
+  pre-flight, `publish go` starts the export on its thread, `publish wait`, `publish cancel`,
+  `publish icon PATH|-` (test on a scratch `out`).
+- `lang` translations on the Languages page (tab `settings:languages`): `lang add CODE`,
+  `lang open CODE`, `lang set K TRANSLATION…` = the K-th text without a translation,
+  `lang update|clean|save|close`, `lang remove CODE`, `lang play CODE|-`; prints
+  `own= langs=[de:done/total …] table=CODE:missing=N/M:saved|changed said= play= font=-|looking|none|FONT`
+  (the font found for letters the editor's font lacks).
+- `factions [add NAME…|name ID NAME…|id OLD NEW|remove ID|set A B hostile|neutral|friendly]`
+  prints `factions=[id:name …] player=ID table=[a/b:attitude …]`.
+- `hooks [add HOOK FUNCTION|new HOOK|on|off K|priority K N|function K F|up|down K|remove K]` (K = the
+  entry's place in the settings' list, from 0; `new` refuses, as *+ New function* does in a toast,
+  while a tab of `hooks.rhai` has changes not saved: `Shell::unsaved_scripts`) prints
+  `hooks=[hook:function:priority:on|off …]`.
+- `start [MAP [SPAWN]|spawn]` (`spawn` = *Add a spawn point*) prints `start=MAP@SPAWN spawns=[name@x,y …]`.
+- `plugins` on the Scripts & plugins page: `plugins add ID` = from the library,
+  `plugins file PATH`, `plugins remove ID`, `plugins on|off|up|down ID`,
+  `plugins set ID NAME VALUE…|-`; prints `[id:on|off:version …] said=`.
+- `titlepreview` the Title & menus page's preview: `shown|hidden|held|waiting WxH rebuilt=N live=L ms=M`,
+  `held` while the Play tab has a game.
+- `findsetting TEXT…` prints the hits `K page pointer label`; `findsetting pick K` goes there and
+  marks the field (command `settings.find TEXT`).
+- `cleanup` the clean-up of unused files: `cleanup open`, `cleanup pick KEY on|off` (keys
+  `sound:ID`, `file:PATH`), `cleanup delete|keep|cancel`; prints `closed` or `TICKED/ALL[:leaving]`
+  and a line an entry; `:leaving` = offered when the project is left (not for a project made in
+  this window, nor with fewer than `cleanup::OFFER_FROM` unused things; what a new game started
+  with, `AssetMeta::basics`, never), and any answer goes on leaving; the copy goes beside the
+  project: a scratch one.
+- `agents` the AI agents page: `agents start [PORT]`, `agents stop`, `agents autostart on|off`,
+  `agents copy claude|cursor|desktop|ask`; prints `off|ADDRESS calls=N autostart= copied=`.
+- `tour` guided tours: `tour start first-map|talking-character|a-quest`, `tour skip`, `tour end`,
+  `tour did` = *I did it* for a step the game's own window can't show; prints
+  `ID done/steps [x - .] now=STEP at=X,Y (CONTROL) [wait=TAB]` (the place and name of the control it
+  points at: `click` it; the tab the step is done in while that isn't in view), may end
+  `[outside] [finished=ID,…]`; tours are kept per project in the scratch `RUSTPG2D_EDITOR_CONFIG`.
+- `help` the Help tab (the manual): `help topic` = F1 (the part for the tab in front),
+  `help open FILE [ANCHOR]`, `help search TEXT…`, `help hit K`, `help back`, `help news [K]` =
+  *What's new* (alone: as its button, the news then count as seen in the scratch
+  `RUSTPG2D_EDITOR_CONFIG`); prints `chapter=FILE|news:VERSION at=ANCHOR hits=N [field=LABEL] pictures=N [zoom=FILE]`;
+  F1 with the pointer on a field's label (`hover X Y; press F1`) is about that field.
+- `art` the Generate art page: prints `kind= id= cost= left= key=yes|no jobs=N` and a line a job;
+  `art kind icon|portrait|image|model|creature|gear|prop|clips`, `art id ID`,
+  `art describe TEXT…`, `art for CHARACTER`, `art attack NAME`, `art extras A,B`, `art draw` =
+  the job started with its cost confirmed, `art redo JOB PICTURE`, `art add JOB [ID]`,
+  `art from SHEET|-` (*Model it from* a figure sheet), `art turn JOB DEG` (a finished 3D result
+  turned; status `from=`, `turned=JOB@DEG:N`). **Only with `RUSTPG2D_MESHY_FAKE=<dir>`**
+  (`picture.png`, 3D: `views.png`, `model.glb`, `rig.glb`, `clips.glb`), or a real key spends
+  credits.
+- `testsetup` what a test-play starts with: prints it; `testsetup open|close` = its window
+  (*Test setup…*), `testsetup level N|class ID|-|item ID N|flag NAME on|off|var NAME N|-|quest ID STAGE [done]|-|hour H|-|day N|party NAME on|off|clear`
+  changes it (`day N` = the calendar's, 1 on the first day: stored as N - 1, the engine's days
+  passed).
+
+## The Library tab and packs
+
+The Library tab opens with the command `assets.library [KIND]` (= *Assets › Asset library*,
+Ctrl+L, the Project browser's *From the library…*, a kind's page's *Add from the library…*). Set
+`RUSTPG2D_LIBRARY` to a scratch folder.
+
+- `library` prints `[library] assets=N kind=KIND|- shown=N ticked=N detail=KIND:ID|- filters= facets=level:3,…|- figures=N said=… asking=`.
+  `library tick KIND ID`, `library tick all` (what is shown that the project hasn't: *Tick all
+  shown*), `library untick all`, `library add` (ONE step; what the project has under the same id is
+  left out), `library look KIND ID|-` (an asset's detail), `library filter pack|licence|tag VALUE|-`
+  (`pack own` = your own), `library filter KEY VALUE…|-` (the kind's own filters,
+  `editor-core/src/libfilter.rs` `FILTERS`: `library kind spell; library filter level 3`, a value as
+  kept or as it reads), `library filter -` (every filter off), `library search TEXT|-`,
+  `library only on|off`, `library kind KIND|-`, `library tag KIND ID TAG [off]`;
+  `library send KIND ID` = a definition's *Send to library* (sent at once, or its window asks when
+  the library has some of it in another version: the status adds `asking=KIND:ID,…|-`),
+  `library send replace|copy|cancel` answers it.
+- `packs` prints `installed=N sources=N pending=TITLE VERSION new/same/differing SAME|- said=…`;
+  `packs file PATH` = a pack file looked at, `packs starter` = the starter library this editor has,
+  looked at as a pack, `packs same keep|replace|copy`, `packs take KIND ID` / `packs delete KIND ID`
+  (an update: the pack's version of what was changed here, what the pack dropped),
+  `packs install`, `packs cancel`, `packs project` (prints the project's assets older than the
+  library's packs) / `packs project PACK [kind:id…]` (takes the library's version),
+  `packs add ADDRESS` / `packs remove ADDRESS` = a source. Looking at and installing run as a job
+  beside the window (`packjob.rs`): `packs wait` (until it is done), `packs stop` (before it
+  writes), the status adds `job=WHAT:STEP[:writing]|-`. `packs share` = *Packs › Share as a pack…*
+  (opens it, prints `assets=N[kind:id,…] title= id= version= by= licence= out= holds= done=`),
+  `packs share pick KIND ID on|off|title TEXT…|version V|author TEXT…|licence TEXT…|out FOLDER|write|close`.
+  The commands `packs.share FOLDER TITLE VERSION kind:id… [author:… licence:…]` (without words: opens
+  the window), `packs.look FILE`, `packs.install FILE [keep|replace|copy]`, `packs.source ADDRESS`,
+  `packs.get ADDRESS ID [keep|replace|copy]`, `packs.list` do the same without the page. Sources and
+  what *Share…* remembers are in the editor's settings: a scratch `RUSTPG2D_EDITOR_CONFIG`; the
+  official source, first in the list, is the release's `index.ron`: `RUSTPG2D_STARTER_URL=<folder>`
+  (a folder `xtask starter-pack` wrote) moves it there for tests.
+
+## Workshops and tabs of one kind
+
+Each of these works while its tab is in front.
+
+- A script's tab `script:main.rhai`: `click` into the text, `type`, `press`; `status` adds
+  `[script]`.
+- `find open TEXT…|next|prev|case on|off|all|hit K|close` a script's find bar (its tab in front;
+  the `[script]` line adds `:find=TEXT:K/N[:all=TEXT:M]`).
+- `timeline` a cut-scene's timeline (`def:cutscene:ID`): prints `ID@secs/length Nt Nc [actor@x,y~ …] cam=`;
+  `timeline time SECS`, `timeline cue TRACK CUE`, `timeline add TRACK ACTION LABEL`,
+  `timeline map` = its map above, `timeline play`.
+- `spell` a spell's tab `def:spell:ID` (`spellshop.rs`): prints
+  `ID shape=sphere|cylinder|cube|cone|line|none size=Nft|- range=self|touch|Nft|sight tiles=N aim=DX,DY[ out_of_range]`,
+  the tiles a fight hits (`SpellDef::area_tiles`); `spell aim DX DY` (tiles from the caster) /
+  `spell aim -` (straight ahead).
+- `sound` a sound's tab `def:sound:ID`: `sound play|loop|stop`,
+  `sound volume PERCENT|loopfrom SECS|loopto SECS|end` (the waveform's handles: `SoundDef.loop_from`
+  / `loop_to`); prints `ID file= length= playing|looping|stopped[ muted] volume= loop=FROM-TO|end`.
+- `sheet` a sprite sheet's tab `def:sheet:ID`: `sheet cut ACROSS DOWN`, `sheet frame K`; prints
+  `ID picture=WxH frames=AxD each=WxH frame= tags=[…]`.
+- `prop` a prop's workshop (`def:prop:ID`): prints
+  `ID state= facing= dark= hitbox=WxH [spot=X,Y] [light=R] [building=Roof:WxD:doors/windows/chimneys]`
+  and where each handle is in the window, `nw@X,Y ne@ se@ sw@ spot@ reach@`, for `drag`;
+  `prop state NAME`, `prop turn`, `prop dark on|off`, `prop usual light|picture`,
+  `prop add door|window|chimney` (a building's *Add a door* / *Add a window* / *Add a chimney*;
+  *Render its pictures* = the command `assets.render_prop ID`, the prop's icon from its model; its
+  measures and openings by number: `field prop ID /building/ridge "NorthSouth"`,
+  `/building/openings/K/at`…), `prop user on|off` (*Someone using it* at the use spot),
+  `prop put door|window|-` (*Click a wall for a door / window*: the next click on a wall),
+  `prop ridge` (turned), `prop look PROP` (*Copy the look of…*), `prop footprint W D`,
+  `prop measures building|box W D H`, `prop meshy`, `prop size N` (how tall its 3D model is shown in
+  pixels: the model's own height, `Workspace::model_height`); the status adds `model=ID size=H` for
+  a prop with a model, `lightat=X,Y` / `picture=X,Y` when moved, `user=sit|lie|stand|off`, a
+  building's `roof=RIDGE:pitch=:overhang=` and `placing=door|window`, and the handles `lightat@`,
+  `picture@`, `ridge@`, `overhang@`, `openK@`, `size@`.
+- `pixels` the pixel editor of a sheet's tab, and of a ground material's `def:material:ID` (its
+  texture, seamless: pixels beside the frame are its own again): prints `ID closed` or
+  `ID frame=K WxH tool= colors=a/b saved|changed used=N [sel=X,Y+WxH [floating]] canvas@X,Y zoom=Z`:
+  pixel (px, py) is at window X + (px + 0.5) * Z, Y + (py + 0.5) * Z for `click` / `drag`;
+  `pixels ground on|off` (a material's *On the ground*; status `ground=`),
+  `pixels open|close|frame K|addframe|dupframe|tool pencil|eraser|fill|line|rectangle|pick|select|color RRGGBB[AA] [2]|dot X Y [2]|line|rect X1 Y1 X2 Y2 [2]|fill X Y [2]|select X1 Y1 X2 Y2|select -|undo|redo|copy|cut|paste|flip|clear|nudge DX DY|replace FROM TO [all]|zoom N|fit|save`;
+  with a selection copy, cut, flip, clear, fill and replace keep to it, `paste` floats (at the
+  selection's corner, the frame's without one; `nudge` or a `drag` from inside it moves it;
+  `select -`, a click or another tool sets it down); `file.save_all` saves painted pictures too.
+- `model` a 3D model's workshop (`def:model:ID`): prints
+  `ID ok|problemsN|not loaded clips=N rig=own|TEMPLATE@TURN|none [joints=N] anims=[walk=Clip@fps …] missing=[…] shown=ANIM`
+  (`joints=` = the rig template's joints moved by hand); `model play ANIM CLIP|-`,
+  `model fps ANIM N`, `model guess`, `model rig TEMPLATE|- [TURN]`, `model joint JOINT DX DY DZ` (a
+  joint of the rig template moved: across, up, to the front in parts of the model's height; set,
+  not added) / `model joint JOINT -` (put back), `model face front|left|back|right|turn`,
+  `model anim NAME`, `model check` = the check's lines, `!` before a problem, `model clips FILE` = a
+  file of clips added, `model share SOURCE [ANIM…] [replace]` = another model's clips taken;
+  `model view front|side|top`, `model jointat JOINT` (where a joint is drawn, for `drag`),
+  `model mirror`, `model hit ANIM 0..1|-` (*Where the blow lands*), `model colour RRGGBB`,
+  `model feature RRGGBB NAME|-`; the status adds `view= hits=[anim@t …] features=[name:N …] [colour=]`.
+- `anim` an animation's stage (`def:animation:ID`): prints
+  `ID length=S at=S playing|paused[ loop] cels=N emitters=N flashes=N sounds=N heard=[…]` (the
+  sounds started while it played, also muted); `anim time SECS|play|pause|loop on|off`.
+- `itemshop` an item's workshop (`def:item:ID`): prints
+  `ID model=FILE|- hold= size= at= icon=SHEET:FRAME anim= said=`; `itemshop model FILE.glb`,
+  `itemshop hold estimate|turnhandle|turnfront|flip|at FRACTION|style NAME|size PX`, `itemshop icon`
+  (the command `assets.render_icons SHEET ITEM…` = many at once onto `sprites/SHEET.png`, same model
+  = same frame), `itemshop anim idle|walk|attack`, `itemshop face front|left|back|right|turn`.
+- `char` a character's workshop (`def:character:ID`): prints
+  `ID model= facing= anim= parts=[slot:piece …] colors=[feature:rrggbb …] slots=N features=N`;
+  `char model ID`, `char part SLOT ID|-|own`, `char color FEATURE RRGGBB|-`, `char random`,
+  `char from CHARACTER` (*Start from…*: its model, pieces and colours), `char wear SLOT ITEM|-`
+  (status adds `wears=[slot:item …]`), `char face front|left|back|right|turn`,
+  `char anim walk|idle|attack|hurt`, `char library ID` (*Start from…* a library character, with
+  what it needs), `char doc` (the whole character: rules, talk, shop, loot, placed ones),
+  `char goto K` (the K-th placed one, from 0, on its map); status adds `libpictures=N`.
+- `nodes` a visual script's canvas (`def:visual_script:ID`): prints
+  `ID:nodes/links:problems[:palette] sel={…}`; `nodes add KIND X Y` (0.35's kinds: `if`,
+  `value:num`, `math:add`, `call:FUNCTION`…; prints the node's id), `nodes link FROM OUT TO IN`,
+  `nodes value NODE INPUT VALUE`, `nodes select N…`, `nodes delete|group|copy|paste [X Y]`,
+  `nodes box X1 Y1 X2 Y2 [add]` (the Shift+drag box), `nodes fit`, `nodes code` = the Rhai with its
+  problems; the status adds `view=X,Y+WxH`.
+- `quest` a quest's designer (`def:quest:ID`): prints
+  `ID giver=GIVER@MAP:X,Y offer=asks|says|silent|started|none steps=N[1:has:key 2:flag:NAME 3:talk:WHO …] rewards=ITEM*N,…,Nxp next=IDS problems=E/W said=`;
+  `quest add JOURNAL…`, `quest up N`, `quest remove N`.
+- The event sheet's dialog-box preview: `status` adds `[dialog]`.
+
+## The Play tab
+
+- `play title|start|here|again|window|MAP X Y [setup]` (a word with a tile after it is a map, also
+  a map called `start`; without `setup` the map's *Map enter* events run and may move the hero).
+- `key NAME` a tap (one frame).
+- `keyhold NAME SECS` walking (keys move along the screen, so `down` goes to the tile at x+1, y+1).
+- `pause` the game.
+- `resume` it.
+- `playstep` one frame of a paused game.
+- `playspeed N` its speed.
+- `playflag NAME on|off` a flag of the running game.
+- `playvar NAME VALUE` a variable of it.
+- `playstate on|off` the State panel.
+- `playinspect on|off|place|definition` (`place` / `definition` answer the menu an Inspect click
+  opened).
+- `playconsole` the Play tab's Console: prints its last lines; `playconsole LINE…` runs one,
+  `playconsole on|off` shows it.
+- `playerrors` prints `[scripterror] K: …`, also a failed Console or *Run in the game* line as
+  `console LINE: …`; `playerrors K` goes to the K-th's script.
+- `playkeep [-]` the running game's state as the test setup (`testsetup` prints it).
+- `status` adds the game's own line in full as `[game]`.

@@ -1,0 +1,356 @@
+# Workspace map
+
+What lives where: the crates of R(ust)PG2D and their modules, for sessions and people working on
+the code. CLAUDE.md points here; `Documentation/architecture.md` explains how the pieces work
+together. The test `the_workspace_map_names_real_files` (`crates/editor-core/tests/content.rs`)
+fails when a source file this map names is gone or moved. (`architecture.md` covers the
+runtime's frame, the data model, formats and compatibility rules, caveats: keep it current when
+the architecture changes, and this map when a module is added, moved or removed.) The modules:
+
+```
+crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / end frame, with_screen), batch.rs
+                        (the draw list: draw calls with their projection, one render pass per run into the same
+                        picture), texture.rs (Image, Texture2D, RenderTarget, Screen, read-backs), material.rs
+                        (WGSL materials, declarations generated), camera.rs, shapes.rs, text.rs (+ atlas; macroquad's
+                        code), input.rs (Input: fed by the window or an embedder), window.rs (winit: desktop and
+                        the web's canvas), audio.rs (kira), web.rs (the browser's services), time.rs, gpu.rs
+crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: project, open maps, selection, view,
+                        status), doc.rs (MapDoc + undo), history.rs (definitions' undo: history_frame), timeline.rs (the one history over definitions and maps: `Workspace::begin` names a step), meta.rs (the
+                        creator's folders, tags, notes, favourites, and the pack an asset came from with what the project keeps of that pack: editor/meta.ron, `Workspace::meta_edit`, `packs_used`, `add_pack_credits`; a map's things hidden and locked in the Outliner, by `mark_of` (`e12`, `z3`, `s:oak`), no step of the history: `view_marks` / `set_view_marks` / `clear_view_marks`), schema.rs (the
+                        field schema: shapes from the engine's types + labels, sections, id fields), rename.rs,
+                        refs.rs, search.rs, problems.rs, mapops.rs, mapedit.rs (what changes the open map, a step each; `placed_one` = a placed one of a definition, start map first, and `beside` = a free tile next to it, for *Try it*), events.rs (triggers, conditions and actions in words; the actions' groups), scripts.rs (a script editor's logic: context, suggestions, typing, painting, issues; `error_place` / `Workspace::script_error_place` = a game's script error as its file and line), names.rs (flags, variables, text variables: where each is set and read, rename everywhere), export.rs + package.rs (the game's export with its pre-flight; AppImage / Flatpak), cutscene.rs (a cut-scene at a moment: where its actors are, the camera), fromfile.rs (new definitions from files: a .glb or .png as a prop, a .png as a sheet or as ground, a sound file as a sound, a .ttf / .otf as a font), plugins.rs (a project's plugins: rows with their plugin.ron, added from the library or a file, removed with the folder kept aside, on / off, parameters, order), cleanup.rs (clean up unused files over the engine's unused.rs: Cleanup with its picks, cleanup_find / cleanup_apply, what is kept remembered in the editor's settings; `files::config_dir_here` gives a test settings of its own: the core's tests never touch the real ones), langs.rs (translations: Workspace::languages = how far each is, LangTable = a language's texts being translated, written as lang/<code>.ron), structdoc.rs (a structure worked on as a map of its own, MARGIN tiles larger on every side (own_tiles): open_structure, sync_structures = finished changes into the definition and the map rebuilt when the definition changed, resize_structure), packs.rs (packs in the editor, free functions under the Workspace's: `preview_of`, `install_into`, `update_in`, `record_installed`, `record_starter` (a library filled before 0.36), `starter_news` (said once: `packs.ron`'s `told`); pack_preview, install_pack into the library with SameId::Keep / Replace / Copy and the record `packs.ron`, update_pack = a newer version asset by asset over starter_update::plan / apply with the pack's history `packs/<id>/history.ron` and a backup of the library first, share_pack = a selection as a pack file + its index entry, read_index / download = sources by web address or folder; `sources` = the official one (`official_source`: the release's `index.ron`, `starter::official_index`) unless removed, then the creator's, `add_source` / `remove_source` in the editor's settings; commands `packs.share|look|install|source|get|list`), pixels.rs (a picture painted a frame at a time: PixelDoc with its tools, frame operations and own undo; `seamless` = a material's texture, wrapped at the frame's edges), tours.rs (guided tours as data: TOURS, each Step with its Check of the project's state, its anchors (the controls to point at, the nearest first) and its Place (the tab it is done in); TourRun::done / current / tab), manual.rs (the Creator's Manual built in: chapters() from Documentation/manual, parse = Markdown into blocks, search, topic = a chapter's section by words; a test keeps the manual's links valid; releases() = the changelog's newest versions for *What's new*; drawable = what the editor's font lacks written plainly: a studio test draws every chapter, so a new sign in the manual needs its line there), modelcheck.rs (a 3D model looked over: Workspace::model_checked = the engine's check with the clips its files hold and what is missing, model_play / model_guess / model_rig = the fixes; `model_height` = how tall it is shown, one step; `sync_models` = loaded models following their definitions after undo / redo), looks.rs (a character's look: the colour features and piece slots of its model, what another model changes), graph.rs (a map's events graph: who has events, their events, script functions, maps; edges owns / calls / event / state / travel; `Workspace::events_graph`, a `Card` a node in the event sheet's words, `Graph::dump`), visualedit.rs (a visual script's canvas without its UI: the palette's entries, linking, adding, copying, grouping), settingsfind.rs (*Find a setting*: every setting and the fields inside them with page, pointer and the groups on the way; `Workspace::find_setting`), exportjob.rs (the export as a job on a thread: `Workspace::export_job`, progress and cancel; `Workspace.exporting` makes saving wait; `Staging` = each step written into `.<slug>-export-<pid>` beside the target and moved in whole, leftovers cleared by the next export), build.rs of the crate (the manual's pictures built in: `manual::picture`), words.rs (counted nouns: `plural`, `count_of`, `counted`), quests.rs (a quest told from the project: `Workspace::places`, `quest_story` with lines that lead somewhere and worries; `quest_add_step` / `quest_move_step` / `quest_remove_step`), bulk.rs (one field of several definitions: `BulkOp`, `Workspace::bulk_change`, the Rhai formula of x), scriptfind.rs (text in scripts: `find_in`, `Workspace::find_in_scripts`), build.rs (the Build tool: walls, rooms, houses, roofs, openings; sync_buildings; a building by hand: `building_opening_at`, `building_look`, `prop_from_measures`, `houses_here` / `save_house_as_structure`),
+                        mapcmds.rs (the map view's operations as the commands `map.place|scenery|row|scatter|paint|paint_line|paint_rect|fill|collision|zone|delete|duplicate|move|turn|align|replace|interactive|make_scenery|copy|cut|paste|waypoint[_remove]|stop[_remove]|spot|set|settings|link|save_structure|walls|room|house|roof|opening|take_opening|take_wall|hide|show|lock|unlock|open_structure|resize_structure`; things by words `e12`, `z3`, NAME, `X,Y`, `PROP@X,Y`, `X,Y+WxH`, none = the selection; `Workspace.clip` the one map clipboard, `Workspace.picked` what a command selected, for the view), gamesettings.rs (the settings pages beyond forms: factions (`names::NameKind::Faction`), hooks, where the game starts, `add_start_spawn`, `map_picture`, `says_own_text`), chardoc.rs (a character as one document: rules, day, talk, shop, loot, every placed one; `Workspace::character_doc`), packjob.rs (packs looked at, installed and updated on a thread as `exportjob.rs` does: on a copy of the library handed back with `Workspace::library_changed`, step, download progress, stop until it writes),
+                        testsetup.rs (what a test-play starts with: kept per project, written as a save),
+                        world.rs (the maps and the ways between them: survey_world, link_transitions), models.rs, library.rs (the asset library as the workspace uses it: library_to_project, make_from_library, start_with_basics, library_look = one library asset with what it needs as a workspace to draw pictures from; the Library tab's `library_assets`, `library_detail`, `library_tag`, `bring_from_library`, `library_pictures`, `picture_ready`; `look_from_library` over `library_merge`; `LibState::check_news`; `library_add_many` = *Add N to the project*, one step), libfilter.rs (the library filtered by what a kind is about: `FILTERS` = per kind the fields that make filters (a JSON pointer and how it reads: a value, its first word, set or not, which of some fields hold something, the id's start), labels and value words from the field schema; `offers` = the values the library's assets of a kind have, with counts; `LibQuery` = kind, search, pack / licence / tag and the kind's own filters, all "and"; the Library tab, its script words and `library_list` / `library_add` share it), starter.rs (where the starter library comes from; `open_library` fills a new library once by installing it, records an old one, leaves the starter's own folder alone), art/ (Meshy
+                        jobs), project_file.rs (projects are one file, <name>.r2dproject = the data.pack format: a working copy
+                        in <data>/rustpg2d/work (`<RUSTPG2D_EDITOR_CONFIG>/work` in tests), packed again on a thread
+                        when it changed, `.r2dwork` record, recovery, "(changed N)" copies; folders are converted on
+                        open unless RUSTPG2D_FOLDER_PROJECTS=1), files.rs (settings = <config>/editor.ron, recent, the bundled
+                        example of packaged R(ust)PG2D = packed into ~/rustpg2d/example_project.r2dproject), repo_mode.rs (repository
+                        mode: started in a checkout, the editor works on example_project and the starter library), mcp/ (the agent server:
+                        tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte), srd_import.rs (the SRD 5.1 import from a
+                        5e-database checkout, pinned SRD_COMMIT: races, subraces, traits, choices, the 334 monsters as library characters
+                        (import_monsters; update_monsters_in = the example's), backgrounds, the 12 classes (import_classes: feature_effects
+                        maps feature indexes to effects, starting equipment to library items); run by hand as the example
+                        `cargo run -p rustpg2d-editor-core --example srd_import -- CHECKOUT`, in the library only for its tests)
+crates/studio/src/      the editor (package and binary rustpg2d-editor): main.rs (the eframe window, the RUSTPG2D_STUDIO_SCRIPT
+                        runner `run_script`; `--headless [PROJECT] --mcp PORT` = the agent server without a window), shell.rs (dock, browser, palettes, tabs), form.rs (forms from the
+                        field schema; a tab narrower than `form::NARROW_BELOW` (640) draws its form narrow: `is_narrow` / `set_narrow`), thumbs.rs (pictures of assets from the engine's textures), gallery.rs (New…),
+                        sheet.rs (the event sheet: every list of triggers / conditions / actions in a form as When / If / Do rows), scriptedit.rs (a script's tab), namespage.rs (Flags and variables), publish.rs (Publishing), timeline.rs (a cut-scene's timeline, in its tab), nodesview.rs (a visual script's canvas, in its tab), artshop.rs (a sound played, its waveform with loop points and volume, and a sprite sheet cut into frames, at the top of their tabs; `SoundStage::listen` = play / loop / stop only, for the Library tab), pixeledit.rs (the pixel editor under a sprite sheet's picture and at the top of a ground material's tab: the canvas, tools, colours, the wheel zooming at the pointer, *On the ground*), modelshop.rs (the model workshop at the top of a 3D model's tab: the model playing its animations, the check's problems, each animation's clip picked, rig templates, the skeleton from the front / side / top with joints dragged, *Mirror*, *Where the blow lands*, *Colours on the model*), animshop.rs (an animation's stage at the top of its tab: a straw dummy with the animation drawn as the game draws it, a strip of time), itemshop.rs (the item workshop at the top of an item's tab: its 3D model in the hero's hand, where and how it is held, its icon rendered), charshop.rs (the character workshop at the top of a character's tab: the figure animated, its model, pieces and colours picked, *Start from…* the project's or the library's characters (`LibPictures`), the whole character's cards), spellshop.rs (a spell's area at the top of its tab: the tiles it covers on the isometric grid, the caster, the aim), propshop.rs (the prop workshop at the top of a prop's tab: the prop on a stage, its hitbox, use spot and light dragged, someone using it, a building's ridge, eaves and openings dragged), librarypage.rs (the Library tab: pictures, filters by pack / licence / tag, an asset's detail, drags onto maps and the browser), tourpanel.rs (a tour being followed: its window, the frame around the control to use; a control a tour points at calls `tourpanel::mark(ui, "tool:Terrain", rect)` (one scrolled out of view says nothing), in a form `mark_here` under the scope the Inspector sets (`thing:add:event`); every tab marks `tab:NAME` while it is drawn), helpview.rs (the Help tab: the manual's chapters, search, links, *What's new*, a field asked about; `Shell::help_topic` = what F1 opens), pluginspage.rs (plugins at the top of the Scripts & plugins page), cleanupwin.rs (the *Clean up unused files* window), defwin.rs (*Delete…* and *Rename…* of a definition or a map as windows: where a used one is used (a map's: `Workspace::map_usages`), a new name and under *More* a new id), setupwin.rs (*Test setup…*: what a test-play starts with, as a form), langpage.rs (translations at the top of the Languages page: the languages, a language's table, the language play-tests start in), agentspage.rs (the AI agents page: the agent server started and stopped, the set-up for an agent's program copied, the calls), packspage.rs (packs on the Library tab: a pack shown before it is installed, the installed ones, sources read beside the editor, the job line with *Stop*; the *Share…* window), gamepages.rs (the settings pages' own blocks: *Where the game starts*, the factions' table, the hooks; script words `factions`, `hooks`, `start`), statblock.rs (a stat block's editor in the forms: template, abilities, attacks / actions / traits as cards), classlevels.rs (a class's levels as a table: features, numbers, spell slots), dialogpreview.rs (the line of talk being written, drawn by a silent game's `Game::draw_dialog_preview`: asked for by the sheet, painted by the shell after the dock), artpage.rs (the Generate art page: the form, the account, the jobs; a UI test must never click *Draw it*), pick.rs (the system's file dialogs: `pick::browse` = a *Browse…* button, the answer taken by its `Key` in a later frame; `answer_next` for tests), labels.rs (the script's controls by name: an egui plugin keeping each frame's AccessKit nodes, their places from `read_response`; `clickon`, `where`, `labels`),
+                        mapview.rs (a map's tab: view, tools, Outliner, Inspector; buildtool.rs = the Build tool's panel) over scene.rs (a map drawn as the game does),
+                        windows.rs (tabs torn off into windows of the system: `Windows`, `Torn` with a dock of its own drawn as an immediate egui viewport; `take_floating` turns egui_dock's floating windows into them; `put_back`, `pinned_left`), dragref.rs (assets dragged from the browser onto a form's reference field; `released::<T>(resp, accept)` = a drop zone's payload, only of its type; `carry` = a drop let go over another window handed to it), pictures.rs (the home screen's pictures of the projects, `<config>/pictures`), layout.rs also: presets, windows and pins in the kept text, a layout per project (`EditorSettings.layouts`, `layout_presets`, `recent_docs`, and the pickers' *Last used*: `EditorSettings.recent_picks` by project and kind, `form::note_pick`),
+                        worldview.rs (every map and the ways between them), graphview.rs (a map's events graph in its tab `graph:MAP`: cards on an egui Scene, a click = `Ask::GoTo`; `on_screen` maps a card's place to the window for tests),
+                        nav.rs (back and forward: the documents looked at), toasts.rs (toasts with Undo: `toasts::say` / `refuse` for buttons that change much; commands get theirs in `Shell::run`), prefs.rs (the Preferences tab: theme, size of everything; `prefs::dark()` / `ok_color` for colours that follow the theme), keys.rs (`Keymap` = every shortcut through one lookup, `KeySheet` = the shortcut sheet with rebinding; `Shell::invoke` does a command as its menu entry), layout.rs (the dock's arrangement kept in the editor's settings), titlepreview.rs (the title screen as the game draws it on the Title & menus page), findsetting.rs (the search at the top of the settings pages), questshop.rs (the quest designer at the top of a quest's tab), bulkbar.rs (the bar of a kind's table while rows are chosen), golden.rs + snapshots.rs (tests only: kept pictures compared, the main screens drawn), play.rs (the game in a panel: its bar = `Bar`, the State panel = `StatePanel`, both tested without a GPU, the *Console* and *Script errors* panels, the Inspect click's menu (*Its place on MAP* / *Its definition*), *Run in the game*); examples/mcp_smoke.rs
+crates/engine/src/      library: everything shared by game and editor
+  defs.rs               Database: sheets, items, props (+states, container, lock, anim),
+                        characters (+shop), sounds (+loop_from / loop_to: SoundDef::loop_region), quests, structures; serde formats of defs/*.ron
+  skills.rs             SkillSettings (project: magic), SpellDef (SRD 5.1 spells: level, SpellCast, SpellRange, Area/Shape (`SpellDef::area_tiles(origin, point)` = the tiles it hits, for fights and the editor's preview),
+                        components, concentration, classes, parts: Vec<SpellPart>, story_only, SpellVisual; projects
+                        below RULES_VERSION are refused);
+                        runtime/spells.rs (slots by class level, known / prepared / spellbook, concentration, scrolls,
+                        casting out of fights, level-up picks), runtime/turns/casting.rs (Cast in fights: targets,
+                        areas, resolve_spell, buffs in AC / speed / rolls); buffs = srd::conditions::Buff on ActiveCondition
+  srd/                  the SRD 5.1 rules: equipment.rs (armor_class, weapon / armor proficiency, coins: change,
+                        format_cp, FOCUS; ItemDef srd / cost_cp / weight / coin_cp, Weapon category + properties,
+                        Armor category / base_ac / dex_max / str_min, RULES_VERSION 4;
+                        runtime/equipment.rs, runtime/money.rs = the purse, shops in coins), magic_items.rs (MagicItem =
+                        ItemDef.magic: rarity, attunement (MAX_ATTUNED 3), bonus, effects = FeatureEffect, charges +
+                        recharge at dawn (ItemStack.spent), ItemSpell, use_parts; SRD text parsers; runtime/magic_items.rs:
+                        items in effect folded into hero_traits / who_traits, WorldState.attuned / ability_base, dawn,
+                        spells from items in the Cast window; EquipSlot::WORN = neck, cloak, belt, feet, hands, two rings), dice.rs (expressions `2d6+STR`, seedable thread-local Rng: `seed`,
+                        RUSTPG2D_SEED, autoplay starts at 1; advantage / disadvantage), abilities.rs (six abilities,
+                        modifier, proficiency bonus, the 18 SKILLS and the TOOLS by SRD index id, proficiency_id),
+                        check.rs (Spec = what a check rolls: skill / ability / ability:tool / save; RollRecord = the
+                        encounter.rs (Difficulty, EncounterEntry, the SRD's
+                        XP_BY_CR, budget = own formula, pick within it, seed_of); combat.rs (pure rules of fights: FEET_PER_TILE, AttackSituation / odds, attack rolls, crit_dice,
+                        Cover::of_lines, DeathSaves, step_cost); statblock.rs StatAttack + multiattack;
+                        roll log); conditions.rs (Condition, ConditionSpec / ActiveCondition = WorldState.effects and
+                        RtEntity.effects, rules(); 0.27's status effects read through reprs; runtime/effects.rs, rest.rs =
+                        short / long rest); damage.rs (DamageType, Defenses); rules.rs (rules.ron = the SRD's
+                        texts of conditions, damage types, languages, alignments, abilities, skills + its race /
+                        background ids, written by srd_import; ATTRIBUTION / ATTRIBUTION_FILE, srd_content(db),
+                        ProjectConfig.srd); statblock.rs (StatBlock = CharacterDef.stats / EntityInstance.stats; npcs.ron = the
+                        SRD's 35 NPC templates, written by srd_import: npc_template(id)); RulesSettings (ProjectConfig.rules: the new hero's scores, proficiencies, show
+                        checks), RULES_VERSION (ProjectConfig.rules_version). WorldState.abilities /
+                        proficiencies / rolls + check() / roll_dice(); runtime/rolls.rs shows checks, the journal's
+                        Rolls page, status rolls= abilities= prof= profs=
+  races.rs              RaceDef (defs/races.ron): bodies per sex, creator looks, proficiencies (no max HP / speed / defense since 0.36: walk_ft, hp_per_level, traits; adopt_old_speeds converts 0.35's speed percent on load)
+                        (RaceDef.skills), size, SRD data (parent = subrace's race, merged(), ability_bonuses,
+                        walk_ft, size_category, darkvision_ft, languages, resistances, traits, choices
+                        (RaceChoice/ChoiceKind), colors); build_hero (creator picks -> scores, proficiencies,
+                        languages, resistances); runtime/races.rs applies them (WorldState.player_race)
+  backgrounds.rs        BackgroundDef (defs/backgrounds.ron: proficiencies, language_choices, equipment, feature),
+                        LANGUAGES / language_label (runtime key language:<id>)
+  classes.rs            ClassDef (defs/classes.ron: hit die, saves, proficiencies, skill choices, equipment, levels 1-20
+                        with features + numbers, subclasses), ClassFeature (FeatureEffect = the passive vocabulary +
+                        Resource / Act (ActEffect, ActCost) / riders, FeatureChoice), HeroClass (class, subclass, picks: WorldState.class, CharacterDef.class + level,
+                        Companion.class), ClassTraits::of (effects at a level); runtime/classes.rs (hit die, AC, speed,
+                        training for checks, member_block = a classed party member's stat block, set_class_of),
+                        runtime/levelup.rs (the level-up window over WorldState.levelups; autoplay `levelup`)
+  achievements.rs       AchievementDef (defs/achievements.ron), Progress = the player's unlocks
+                        (achievements.ron next to settings.ron, not in save games)
+  crafting.rs           RecipeDef (defs/recipes.ron): result, ingredients, station, skill level;
+                        missing / craft / fits
+  structure.rs          StructureDef::capture / place (ground cells + decorations + clear marks +
+                        collision + entities; editor-only, placing writes ordinary ground / decor)
+  project.rs            ProjectConfig (project.ron), defs loading/saving (DEFS list, parse_defs),
+                        TILE_SIZE = 32, CharacterCreation / SexChoice, made_before_035 / refuse_before_035 (MADE_BEFORE_035:
+                        projects older than 0.35 are refused)
+  settings.rs           player options (Options menu): ~/.config/rustpg2d/<game>/settings.ron,
+                        RUSTPG2D_SETTINGS_DIR overrides the folder (set it to a scratch dir in tests)
+  render/character.rs   Anim (what a character does: walk, idle, attack, hurt, extra clips) and the look /
+                        equipment of a placed character. Characters are 3D models: an Appearance =
+                        model + colors (feature name -> colour); Models::look_of resolves it (model, else
+                        the built-in mannequin, models/mannequin*.glb embedded in the engine); render/recolor.rs maps a model's feature shades onto
+                        the chosen colour by brightness. ModelDef.playable / female = offered by the
+                        creator. Old figure sheets (`kind: Body`) load as plain sprites.
+  hands.rs              held items: in_hands() = what is in which Hand (the weapon or a tool in use, the left
+                        hand's item, by their kind; a carried prop fills both); render/model.rs
+                        puts their 3D models (ItemDef.model) on the hand bones (an item without one isn't
+                        shown), held_tip = a held item's far end; carried_model() = a carried prop's 3D
+                        model (its first state's), drawn upright in front of the chest at most ARMFUL of
+                        the figure's height (render/model.rs carried_prop; a painted prop isn't drawn).
+                        Items on the ground: model::lying_rotation (long along the ground, flat on its face,
+                        else standing, from the hold data), render/model.rs lying_id(item) = a still model
+                        made on first draw (LYING_SCALE, LYING_MIN), Assets::draw_item / draw_item_contact /
+                        item_rect (the game, the editor's scene); without a model the icon
+  (pieces)              figures from pieces: ModelDef.part (ModelPart: slot, style, fits, hides, offer) = a model worn
+                        by others, ModelDef.parts = a figure's own pieces, ModelDef.stand = the figure's height when
+                        its file is only its head, Appearance.parts (slot -> piece id or style, NO_PART), ItemDef.wear
+                        = the style shown while worn (Gear.worn); render/model.rs parts_of (own < chosen < worn, hides),
+                        pieces skinned with the body's pose (Model::bind_to / skin_on) and drawn in the same pass,
+                        feature colours by name with the body's defaults; creator rows Hair style / Beard
+                        (CHOSEN_SLOTS); Models::sheet / check (agent tools model_sheet, model_check), oversize
+                        (DRAW_VERTICES) -> Models.warnings; status parts=
+  model.rs              3D character models: Model::load (gltf crate: skinned mesh, nodes, skin, clips,
+                        texture downsized), add_clips (more files of the same rig), pose (root motion
+                        removed), skin (CPU), facing_of (clip alignment); render/model.rs renders poses
+                        off screen (cel shader, outline, held items on quads at the hand bones, busts)
+                        into cached atlas pages (Models in Assets; PoseReq / Cell / Gear); ModelDef in
+                        defs/models.ron, Appearance.model
+  ground.rs             painted ground: MaterialDef (defs/materials.ron), Ground = chunked 8 px cells (a
+                        map material slot + 1), brushes (paint_circle / line / flood_fill), MaterialTable
+                        (walking per cell, tiles blocked when half their cells are, footsteps);
+                        render/ground.rs draws it with a GLSL ES 100 shader (cell textures, atlas,
+                        material table texture, crisp / soft edges, rims, flow)
+  building.rs           buildings from measurements: PropDef.building (BuildingShape: walls on the hitbox, Gable / Hip /
+                        Shed / Flat roof, ridge, pitch, overhang, tiled pictures in one atlas, Opening doors / windows by
+                        WallSide, chimneys) -> build() = a still Model (units = tiles, x east, y up, z south), registered as
+                        model `@building:<prop>` (Models::add_buildings / rebuild_building; PropDef::model_at gives it);
+                        BuildingShape.walls = false: a roof alone; joins = joined buildings (build_joined: the roof runs
+                        on into the other's, their shape is Model::occluder = depth-only geometry, Model::shadowless)
+  decor.rs              decorations: Decor (a prop's picture at a pixel position; Flat / Sorted / Above),
+                        Map.decor_defs + Map.decor, DecorIndex (by chunk), DecorLook, ScatterDef
+                        (defs/scatter.ron); the runtime
+                        draws them sorted with characters and puts solid ones into the occupancy base
+  hooks.rs              script hooks: HookDef (ProjectConfig.hooks: hook, function, priority, enabled), HOOKS (names, map
+                        fields, docs), HookTable; ScriptHost::call_hook (map in, changed map or () out, under
+                        HOOK_OPERATIONS); runtime/hooks.rs Game::hook / hooked at the call sites (damage, heal,
+                        item_use, xp, level_up, buy / sell (shop_ui price cache), craft, map_enter, new_game,
+                        save, load, menu_open, effect_apply); status hooks=
+  plugins.rs            plugins: plugins/<id>/ (plugin.ron = PluginDef: version, api, parameters (ParamDef / ParamKind /
+                        ParamValue), hooks, title / pause entries, hud; scripts/, defs/ with files relative to
+                        the folder), ProjectConfig.plugins (PluginRef: id, enabled, parameter values, load order);
+                        apply (the game adds the enabled ones in Game::new: hooks, menus, missing defs; scripts via
+                        ScriptHost::set_extra_dirs, plugin_param), `pack` = a plugin shared as a pack of its own (`Pack::of_plugin`, id
+                        `plugin.<id>`), `from_file` reads such packs and 0.35's `.r2dplugin`, install / remove; the editor's plugins.rs / pluginspage.rs (the
+                        Scripts & plugins page; `plugins …` script words); status plugins=
+  dialog_codes.rs       message codes in dialog / choice texts ({c:gold}…{/c}, {i:item}, {w:0.5}, {s:2},
+                        {name:…}, {at:top}): split / plain / unknown_codes; runtime/ui.rs types and
+                        draws them (codes become private-use marks that survive wrapping)
+  fog.rs                fog of war: Explored (tiles per map, saved as a compact string), REVEAL_RADIUS
+  fonts.rs              project fonts: FontDef (defs/fonts.ron: TTF / OTF, pixel grid, scale, licence),
+                        FontRoles (ProjectConfig.fonts: ui / dialog / hud / title + fallbacks), Coverage
+                        (ttf-parser cmap), builtin_covers (ProggyClean = Latin-1 + €); runtime/text.rs
+                        draws with them (text::role guards, runs split per character by font)
+  menus.rs              the title screen and pause menu: TitleScreen (ProjectConfig.title: background map
+                        at a tile / hour or a picture, logo, music, darkening, entries, align, panel),
+                        PauseMenu (ProjectConfig.menu), MenuEntry (built-in + Custom = a script function),
+                        ProjectConfig.credits; runtime/menu.rs builds its rows from them (empty = built in)
+  pictures.rs           picture layers: Picture / PictureLook / PictureMove / PictureTargets, Easing, Blend
+                        (WorldState.pictures, saved); runtime/pictures.rs runs Show / Move / Erase picture
+                        and draws them above the map, below the HUD
+  routes.rs             move routes: RouteStep (move, toward / away, turn, wait, jump, speed, anim, sound,
+                        through, script; summary / parse); runtime/routes.rs runs them (Action::MoveRoute,
+                        routes end with the map, hop drawing, route clips)
+  common_events.rs      CommonEventDef (defs/common_events.ron): name, CommonTrigger (Call | Parallel{flag} |
+                        Autorun{flag}), actions; Action::CallCommon inserts them; runtime/common.rs runs the
+                        parallel ones (own ActionRunner each, Game.common_runs) and queues autorun ones
+  camera.rs             CameraAim (Player | Tile | Follow) of Action::Camera; runtime/camera.rs pans / zooms
+                        (Game.cam, camera_focus feeds Game::camera; back to the player when the event is
+                        over); runtime/scroll_text.rs = Action::ScrollText (modal overlay, also on the title)
+  runtime/input_box.rs  Input number / Input text: the window, its input, status input=; WorldState.texts = text
+                        variables ({name} placeholders, Cond::TextVar, get_text / set_text)
+  timers.rs             timers: Timer (left, shown, function / event at the end), tick, clock
+                        (WorldState.timers, saved); runtime/timers.rs counts down (not in menus / dialogs),
+                        draws shown ones, queues their end; Cond::Timer
+  screen_fx.rs          Tint screen / Fade out / Fade in: Overlay (a colour changing over seconds), ScreenFx
+                        (WorldState.screen, saved); runtime/juice.rs draws them (+ the unsaved flash)
+  script_ui.rs          script UI data: HudElement / HudKind (text, image, bar, minimap: runtime/worldmap.rs draw_minimap from the map screen's picture) / Anchor (WorldState.hud, saved),
+                        Source (a bar's value: variable, number, hp:NAME, max_hp:NAME), ScriptWindow /
+                        WindowRow / WindowRequest (WorldState.window_request, not saved); runtime/script_hud.rs
+                        draws the HUD elements and the modal script window
+  skin.rs               UI skins: SkinDef (defs/skins.ron: nine-slice pictures of sheet frames, colours,
+                        dialog colour names; every part optional), ProjectConfig.skin; runtime/skin.rs
+                        draws every window frame, button, cursor, toast, HUD frame, bar and window text
+                        colour (each call takes the place's built-in colour: no skin = unchanged look)
+  state.rs              WorldState = save game (flags, vars, inventory, quests, shops,
+                        player name/sex/look), Sex, expand_text() placeholders
+  map/                  Map (painted ground, decorations, collision, objects), zones (spawn, portal,
+                        trigger, spawner, encounter, transition), io.rs = map file format (postcard ground /
+                        decor + RON `Meta`; versions 1 / 2 (tile maps) are refused)
+  events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
+  script.rs             Rhai engine and the script API
+  unused.rs             unused assets: models / sheets / sounds / materials / fonts nothing names (other defs, config,
+                        maps' Meta as RON strings, script + plugin text as substrings; used assets add theirs until
+                        stable; playable models, pieces fitting used bodies, mannequin, emotions sheets by rule; rig_*
+                        = tools) + stray files in asset folders; slim (release::game_files: exports leave them out),
+                        delete (backup first); the editor's cleanup.rs / cleanupwin.rs (Assets menu, when a project is left)
+  script_refs.rs        ids inside scripts: string arguments of API calls (API_IDS), used for
+                        renames (rename_in_script) and the editor's script check
+  runtime/              Game: mod.rs (loop, actions, drawing), charwin (the tabbed character window:
+                        Character = inventory_ui, Sheet (SRD character sheet) / Spells = skills; C/I, K, L, Tab), cutscene (Play
+                        cutscene: HUD off, bars, walk_to / approach / place), combat (HP, damage outside fights, defeat, HUD), turns/ (SRD
+                        turn-based fights: Game.fight = Combat (not saved), start / join / end, initiative, the walk with
+                        opportunity attacks, attacks, combat_damage, death saves; actions.rs = TurnAct + the SRD's actions;
+                        ai.rs; ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions
+                        (the bar's Class entry, uses in WorldState.spent / Companion.spent, rests), riders, reactions,
+                        ClassFx (rage…), ai_class_step; casting.rs = spells (Aim::Cast(spell, slot)); status combat= / death_saves= / resources= / class_fx=,
+                        autoplay `turn …` = Game::turn_command, `turn class ACT`, `turn cast SPELL [NAME|X Y] [slot N]`, `turn aim`, `turn log`), equipment, locks,
+                        inventory_ui, shop_ui, crafting_ui (Open crafting window; quality steps roll a check), achievements (checks, toasts), minigame (fishing; locks are DEX checks in locks.rs), furniture (sitting, sleeping: PropDef.use_spot), gather (gathering props with a tool, regrowing prop states), farm (farm plots: planting seeds, crops growing, harvest), activities (characters seen fishing / hammering / reading at their spot), crafting_ui also checks RecipeDef.station_state against the station prop (cooking fires), orders (companion orders menu, G / pad LB: AI fights / I command, stay, follow, gear), companion_ui (a companion's window: gear, bag, the player's inventory), npc_use (characters use the items they carry: potions when critical, cures, buffs; companion ammo), healing ("heal whom?" choice for heal spells / items with ItemDef.use_on, companions' HUD rows, Action::HealCharacter), journal, creator, patrol (routes; walk_to_tile = A* walking shared with schedule = daily routines, stops on other maps = visitors, furniture), companions (follow, carried across maps via WorldState.companions, Companion.ai = the AI plays their turns), lights (light sources,
+                        clock), skills (skill bonuses, spells, aiming, K screen), fx (Fly /
+                        Effect actions: scripted flying sprites and one-shot animations), menu (title/pause/options),
+                        worldmap (M map screen), paperdoll (drawing characters: Game::look, model poses),
+                        npc_items (NPC equipment / carried items: combat, drops, saved changes), mouse,
+                        spawner (spawner and encounter zones: groups, SpawnerRt.group, encounter_group = the budget pick;
+                        status encounters=), ui (dialogs, toasts), input (+ injection for autoplay), barks (speech
+                        bubbles over heads), soundscape (Ambience zones, footsteps by material), stealth (sneaking:
+                        Act::Sneak toggle, light at the player, enemies' player_sight, unaware = surprised), movement (Drop
+                        zones: falls, running jumps as a player route; climbable walls with PropDef.climb_dc;
+                        status fall= / climbing=), survival (srd/survival.rs in play: the load (carried weight, plain
+                        rule or variant encumbrance -> speed, Training.heavy_load), food and water at each day's end,
+                        the forced march, fast pace = -5 passive Perception; RulesSettings options; status survival= / load=),
+                        checks (checks outside fights: Training.sight from the light at the hero + darkvision,
+                        Training.help from companions, group checks, contests via WorldState; status senses=),
+                        actionbar (the action bar outside fights: BarEntry lists, Make camp;
+                        the quick bar is gone; status bar=), objects (props as SRD objects: PropDef.object,
+                        breaking by the swing, forcing in locks.rs, RtEntity.obj_hp; status objects=), traps
+                        (srd/traps.rs TrapSpec on ZoneKind::Trap / PropDef.trap, WorldState.traps by map/uid: noticing
+                        once a second, Search, E disarms, springing; status traps=), poisons (srd/poisons.rs
+                        PoisonDef on ItemDef.poison: coating the weapon (WorldState.coating, AttackSpec.poison),
+                        expose_to_poison (Action::Poison), poison saves' advantage, wake_poisoned; status coating=),
+                        diseases (diseases.rs DiseaseDef in defs/diseases.ron, WorldState.diseases: catching from
+                        HitRider.disease / ExposeDisease, onset, the course in long rests, healing blocked, fits when
+                        hurt, sight penalty via Training.sight_penalty; status diseases=),
+                        turns/monster_actions.rs (StatBlock actions / legendary / regeneration / pack_tactics in
+                        fights: save actions as synthetic spells with Game.action_dc, recharge, legendary actions
+                        after turns, Legendary Resistance in who_check, troll regeneration; status monster_fx=),
+                        turns/vision.rs senses (sense_of / perceives: stat block senses text, Buff::Sense and
+                        FeatureEffect::Sense for the hero; stealth.rs sense_tiles for noticing outside fights),
+                        turns/reactions.rs (make_attack = attack_with: protection_before the roll, hit_reaction
+                        (Shield, StatBlock::parry, Uncanny Dodge, Deflect) then land_attack, hurt_reaction =
+                        Hellish Rebuke; the hero's asked in MenuKind::Reaction (Combat.pending_react holds the
+                        attack; settings.auto_reactions = by rule); status react=), shapes.rs (WorldState.shape =
+                        HeroShape: hero_form_block stands in via who_block(Player) and the hero's AC / speed /
+                        max HP / attacks; RtEntity.shape keeps the old entity (Polymorph), RtEntity.summon
+                        (SpellPart::Summon: AI companions, join fights); ActEffect::Shape = Wild Shape; Action::ChangeShape / change_shape() =
+                        change_shape (NpcShape.keep_hp: shared hit points, defeat_how reverts first: lycanthropes; characters' own
+                        triggers also get Hour / MapEnter, MapEnter also on loading); the
+                        beast window MenuKind::Shape / BarPick::Shape; status shape= summons=)
+  quest.rs, inventory.rs, entity.rs, path.rs (A*), render/ (Assets, chunked tile renderer;
+                        shared.rs = what the editor and its Play tab load alike (models' `Core`, sheets' `SheetPicture`) shared by weak
+                        references keyed by definition + file stamps; `shared::enable` (Workspace with a GPU), off in the game binary;
+                        lighting.rs = day/night ambient, LightPass light map, tile_lights;
+                        parallax.rs = Map.parallax image layers behind / over the map;
+                        iso.rs = the isometric view: project (x − y, (x + y) / 2), View (ground camera turned 45°
+                        and squashed, upright cameras at feet, above() for screen overlays), order (depth by
+                        feet, big footprints box to box), border_fade; Game::view / camera / upright; model.rs
+                        ELEVATION 30° + ISO_TURN; keys move along the screen (screen_dir_to_world); draw_block = PropDef.block
+                        walls as boxes, hides = the cut-away: a block whose drawn box covers the hero (Game::block_cuts once a frame, with_runs, HOLD); status view= … walls=;
+                        Game::supports = what stands on a block or 3D prop, drawn right after it (after_holders): on the stub of a cut
+                        block, or gone with it when its model reaches below the block's top (a window, Models::lowest; the pointer
+                        skips it); status on_top= PROP@X,Y>UNDER:stub|hidden|ALPHA)
+  packs.rs              packs (0.36): the one file format (`.r2dpack`, a zip: pack.ron = PackManifest, assets/ = a
+                        Bundle, plugins/, previews/, history.ron; FORMAT); Pack::from_bytes also reads 0.35's asset
+                        packages, plugin files and the starter library file as packs; SourceIndex / IndexEntry =
+                        what a source offers (size and SHA-256 checked); starter_from_dir = the starter library's
+                        folder as the pack `rustpg2d.starter` (`starter_file_name`: rustpg2d-starter-library-X.Y.Z.r2dpack)
+  library.rs            asset library + .r2dpack bundles (open_library only opens or makes an empty one: nothing comes
+                        in by itself; OLD_STARTER_STAMP recognises a library filled before 0.36); refactor.rs = id renames / refs_of_*;
+                        starter_update.rs = a pack's update asset by asset (StarterHistory, plan, apply, backup);
+                        starter_pack.rs = 0.35's starter library file (.r2dlib), read only
+  release.rs            standalone game export (Platform:
+                        Linux / Windows / MacOS = <Name>.app, data in Contents/Resources; export_web;
+                        packed = data.pack, else a loose data folder; bundled_root mounts the pack);
+                        pack.rs = the data.pack format (scrambled index + files; Pack reads by seek);
+                        macsign.rs = ad-hoc signing of exported macOS apps (CodeResources + code
+                        directories, no Mac needed); hash.rs = SHA-256 / SHA-1 / Base64
+  lang.rs               languages: lang/<code>.ron (texts = content, ui = runtime texts; built-in runtime texts in
+                        engine/lang/<code>.ron: de, fr, es, pt-br, it, pl, ru, ja, zh-hans; builtin_ui), tr (content, used by expand_text + translate_db), tr_ui (runtime
+                        texts, `{}` templates), content_texts / template (translation templates);
+                        runtime/text.rs = the draw_text / measure_text the runtime imports (translating)
+  sys.rs                the game's file / clock access: native std::fs (+ a mounted data.pack), web =
+                        in-memory files from data.pack + localStorage (web/rustpg2d.js plugin); use it,
+                        not std::fs, in game code
+  web/                  index.html of exported web games (the runner pair comes from `cargo xtask-web`)
+  desktop.rs            Windows start-up of game and editor (attach console, panic message box);
+                        icon.rs = window icons, hero_icon (icon.png, else the player portrait) /
+                        fit_icon / emblem (also the packages' icons; exports write the icon as
+                        icon.png, the editor renders the player model's bust when there is no
+                        portrait: editor-core's Workspace::model_icon)
+  paths.rs              per-user folders per platform (XDG / %APPDATA%, %LOCALAPPDATA%, %USERPROFILE% /
+                        ~/Library/Application Support, ~/Library/Caches); under_test() = a cargo test binary's own home
+  glibc_compat.rs       math functions newer glibc re-versioned, defined in the engine so the game
+                        and editor binaries need only glibc 2.34 even when built on a rolling
+                        release (check: `readelf -V target/release/rustpg2d-game`, weak needs don't count)
+crates/game/src/main.rs game binary: CLI args, window, RUSTPG2D_AUTOPLAY script runner
+crates/packaging/       AppImage (pinned type2 runtime + squashfs via backhand) and Flatpak bundles
+                        (flatpak CLI, or `flatpak-spawn --host` inside a sandbox) from an AppSpec;
+                        glibc_needed (ELF version needs); re-exports the engine's icon.rs
+crates/xtask/           `cargo xtask check-version | check-branch | release-notes` (no engine, builds in
+                        seconds) and `cargo xtask-dist` (feature `dist`: toolkit AppImage + Flatpak, Windows
+                        zip, macOS app folder + tar to sign on a Mac, the starter library as a pack
+                        (rustpg2d-starter-library-X.Y.Z.r2dpack; also `xtask starter-pack [DIR]`) and `index.ron`
+                        beside it = the official source of packs, published with the release)
+.github/                workflows/ci.yml (required checks; scripts/ci/needed.sh = what a job has to do: nothing for a
+                        merge already tested or a change of documents alone, master's cache filled), workflows/release.yml (merging a release PR =
+                        tag + GitHub Release with the packages of the merged PR's CI run),
+                        workflows/builds.yml (release builds of every platform in parallel: macOS per
+                        architecture, Linux + xtask, web, Windows), workflows/macos-app.yml (codesign +
+                        zip of the app the Packages job assembled), both called by ci.yml and release.yml,
+                        actions/packages (assembly: llvm-lipo, xtask dist, smoke test; no compiling),
+                        dependabot, PR / issue templates
+assets/starter_library/ the editor's starter asset library: a library folder (project.ron, defs/,
+                        sprites/, materials/, tilesets/ (pictures of converted tiles), sounds/, fonts/,
+                        scripts/library.rhai) = the example's assets + extras; beside it starter_history.ron
+                        (every version ever shipped: the `starter_history` example writes it). Not built into
+                        the editor: releases ship it as the pack rustpg2d-starter-library-X.Y.Z.r2dpack
+                        (engine packs::starter_from_dir, written by `xtask dist` / `xtask starter-pack`), editor-core's
+                        starter.rs finds it (RUSTPG2D_STARTER_PACK=<file>|installed, repository
+                        folder, the installed pack `<data>/rustpg2d/starter/starter-library.r2dpack` (0.35's .r2dlib
+                        read too), a dev build's source folder), fills a new library with it once, and
+                        the Library tab takes it as a pack (packspage.rs: *Take the one this editor has*,
+                        or *Download it* from the release, checked against its SHA256SUMS)
+example_project/        the example game, plain project files (edit them through the editor / its
+                        AI agent server, see *Example content*)
+scripts/art/rigs/       templates.py: the rig templates (Blender: skeleton, stand-in mesh, Walk / Idle /
+                        Attack / Hurt) -> models/rig_*.glb of the example and the starter library
+scripts/art/kit/        the figure kit: the starter library's voxel people built by script (README.md = style
+                        guide, served as the agent resource rustpg2d://docs/figure-kit): kitlib.py (skeleton from
+                        rig/human.glb, voxel blocks with merged faces, the .glb writer), figure.py (a build's body,
+                        outfits, hair, beards, headwear, cloak as separate meshes on the same bones), kit.py (builds,
+                        heads, pieces, the cast as definitions over the heads' files, items' shown styles), gear.py (item
+                        models: weapons, shields, tools, backpacks, each with its hold point, direction and front; and every
+                        other item by family: FAMILY_GEAR = `item_<what>` files from parameterised builders (flask, scroll,
+                        tome, fruit, coins, gem, ring_band, pendant, key, wand, sack, coil, folded, helm, boots, case, …) with
+                        their hold style), items.py (ITEMS: item id -> model file or `prop:<id>`), icons.py (`plan LIBRARY` = the editor script rendering the
+                        icons other things share onto icons_<family> sheets, `sync PORT LIBRARY` = the example takes them; test
+                        different_things_have_different_icons), creatures.py
+                        (animals and monsters sculpted in voxels with the joints of their rig template; kit.py CREATURE_MODELS =
+                        models over those files by size and colour, MONSTERS / MONSTER_CAST = the library characters that use them), build.py (--out DIR, --check; writes
+                        manifest.json, compared by the test the_figure_kit_is_built_and_applied in crates/editor-core/tests/content.rs), apply.py PORT
+                        (through an editor's agent server: files, model defs, items' wear, every item's model by items.py, race bodies, the
+                        monsters' models; `--used-creatures --used-items` for the example, `--gear-only` = kit_build of the gear alone). After a change:
+                        build, apply to the example (repository mode) and to the starter library (opened as a project),
+                        then the starter_history example.
+```

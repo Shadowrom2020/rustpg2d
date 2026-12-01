@@ -1357,7 +1357,7 @@
                 model: "wall_torch_out_3d",
             ),
         ],
-        hitbox: (8.0, 14.0),
+        hitbox: (32.0, 12.0),
         triggers: [],
         container: None,
         lock: None,
@@ -1366,7 +1366,9 @@
             color: (255, 190, 120),
             intensity: 1.0,
             flicker: true,
+            offset: Some((0.0, 4.0)),
         )),
+        snap: 32,
         model: "wall_torch_3d",
     ),
     (

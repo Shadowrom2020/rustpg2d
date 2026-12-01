@@ -4863,8 +4863,8 @@ impl Viewer<'_> {
         crate::sheet::set_tryable(ui.ctx(), tryable);
         // (Whether the player's class is taken from the hero's form: said where one would add it.)
         let player = kind == RefKind::Character && self.ws.project.config.player == id;
-        let note = player_class_note(self.ws.project.config.creation.enabled);
-        crate::form::set_field_note(ui.ctx(), player.then(|| crate::form::FieldNote { key: "class", text: note }));
+        let creator = self.ws.project.config.creation.enabled;
+        crate::form::set_field_note(ui.ctx(), player.then(|| crate::form::FieldNote { key: "class", text: player_class_note(creator) }));
         let changed = match editor_core::schema::of_kind(kind) {
             Some(node) => crate::form::definition_ui(ui, &mut cx, node, &mut value),
             None => crate::form::value_ui(ui, kind.label(), &mut value),

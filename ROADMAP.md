@@ -957,8 +957,12 @@ clearings) here, round buildings and finer figures in 0.38.0.
     with a missing map.
   - **Mounts and vehicles, for travel only** (the user, 2026-12-01): a definition with a kind
     (land: a horse, a cart; river: a boat; sea: a ship), a speed, what it carries (party size,
-    load), its price and upkeep per day (fodder, a crew's pay), a picture for the world map and
-    optionally an encounter table of its own (pirates, a storm). A route says which kinds can
+    load), its price, a picture for the world map and an encounter table of its own (a ship's:
+    pirates, a storm, a sea monster; rolled on the routes it travels beside or instead of the
+    route's table, the creator's choice per vehicle). **Upkeep is optional** (the user,
+    2026-12-01): a project setting turns it on (off by default), and then each vehicle's
+    definition says what a day costs (fodder, a crew's pay: money or items, the creator's
+    numbers), paid while travelling and, if the creator wants, while it waits. A route says which kinds can
     travel it: a road on foot or mounted, a river only by boat, the sea only by ship. They are
     never ridden on ordinary maps or in fights.
   - **Owned or as passage:** a vehicle is bought (a shop's ware, a quest's reward, a script) and

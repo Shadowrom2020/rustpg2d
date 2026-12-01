@@ -18,7 +18,8 @@ a tile kept around them: their tile and the one they walk to next), is cut down 
 the hero stays visible inside a room or behind a counter; the rest of the wall keeps standing.
 The cut takes the next piece of the same straight wall with it, so it ends in a clean step, and a
 piece once down comes back up only when the hero is clearly out from behind it, so walking along
-a wall doesn't flicker. In a fight the one whose turn it is is kept in view the same way. Houses are 3D buildings made
+a wall doesn't flicker. Wares on a counter lie on its stub; a window on a wall goes with it while
+it is cut down. In a fight the one whose turn it is is kept in view the same way. Houses are 3D buildings made
 from their measurements (props with a [*Building*](05-database.md#props)): walls, a roof, doors,
 windows and chimneys turned with the view like everything else. Rooms have thin walls along their
 back (north and west) sides and are open to the front, as in the classic isometric games.

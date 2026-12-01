@@ -96,6 +96,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   piece once down comes back up only when the hero is clearly out from behind it (no flicker while
   walking along a wall). In a fight the one whose turn it is stays in view the same way. Wares on a
   counter still follow the part of it they lie on.
+- **A window goes down with its wall:** a window on a wall that is cut down in front of the hero
+  was drawn on the floor in front of the stub; now it goes with its wall (not drawn while the wall
+  is down, its light staying) and is back when the hero steps out, without flickering while they
+  walk along the wall. The rule needs no setting: what a block holds and whose 3D model reaches
+  below the block's top lies on its face and goes with it; what lies on its top (wares on a
+  counter) is still drawn on the stub. The pointer doesn't find a window that is gone. A window
+  placed as a prop on a wall facing south is no longer drawn behind its wall: what stands on
+  something is drawn right after it.
 
 ### Testing
 - **What loading takes and where a frame goes:** with `RUSTPG2D_PERF=1` (the web game:
@@ -126,6 +134,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   build smooths only the models whose voxels (or smoothing) changed, the rest taken from the last
   build: a change to the gear rebuilds in about a minute instead of half an hour or more (`--full`
   smooths everything; `--check` still does).
+- **Two slow tests share one game:** `on_top` (now also windows on cut walls) loads a save for each
+  place instead of starting a game, and `counters` walks from the tavern into the shop in the same
+  game: about 3 s each instead of 12 s and 10 s on an idle machine.
 - **Tests that read the clock:** the map history's merging of quick edits and the drops handed
   between windows no longer depend on how fast a test runs.
 - **Documented:** what to do when egui moves to a wgpu whose shader checks the engine's shaders

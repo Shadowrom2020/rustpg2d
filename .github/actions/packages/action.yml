@@ -69,23 +69,20 @@ runs:
         export RUSTPG2D_MUTE=1 RUSTPG2D_ALLOW_SOFTWARE=1 RUSTPG2D_SETTINGS_DIR="$RUNNER_TEMP/settings" XDG_DATA_HOME="$RUNNER_TEMP/data" HOME="$RUNNER_TEMP/home"
         export RUSTPG2D_EDITOR_CONFIG="$RUNNER_TEMP/editor-config" RUSTPG2D_LIBRARY="$RUNNER_TEMP/library" RUSTPG2D_REPO=0
         mkdir -p "$HOME"
-        RUSTPG2D_AUTOPLAY="wait 2; status; quit" timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" \
-          squashfs-root/usr/bin/rustpg2d-game squashfs-root/usr/share/rustpg2d/example_project 2>&1 | tee game.log
-        grep -q "menu=title" game.log
+        # The game and the editor from the AppImage as on Windows and macOS (ci.yml): the game's
+        # title and a map with its picture, the editor's agent server drawing a map off screen, its
+        # window opening a map (scripts/ci/package-smoke.sh, logs in $RUNNER_TEMP/rustpg2d-package-smoke).
+        GAME="$RUNNER_TEMP/squashfs-root/usr/bin/rustpg2d-game" EDITOR="$RUNNER_TEMP/squashfs-root/AppRun" EXAMPLE="$RUNNER_TEMP/squashfs-root/usr/share/rustpg2d/example_project" \
+          WORK="$RUNNER_TEMP/rustpg2d-package-smoke" bash "$GITHUB_WORKSPACE/scripts/ci/package-smoke.sh"
         test "$(head -c 4 squashfs-root/usr/lib/rustpg2d/rustpg2d-game.wasm | od -An -c | tr -d ' ')" = '\0asm'
         test "$(head -c 2 squashfs-root/usr/lib/rustpg2d/rustpg2d-game.exe)" = "MZ"
         test "$(head -c 4 squashfs-root/usr/lib/rustpg2d/rustpg2d-game-macos | od -An -tx1 | tr -d ' ')" = "cafebabe"
         test "$(unzip -l "$GITHUB_WORKSPACE"/dist/rustpg2d-*-windows-x86_64.zip | grep -cE '/(rustpg2d-editor\.exe|rustpg2d-game\.exe|rustpg2d-game-linux|rustpg2d-game-macos|rustpg2d-game\.wasm|example_project/project\.ron)$')" -eq 6
         test "$(tar -tf "$GITHUB_WORKSPACE/dist/macos/macos-app.tar" | grep -cE 'Contents/(MacOS/rustpg2d-editor|MacOS/rustpg2d-game|Info\.plist|Resources/rustpg2d-game-linux|Resources/rustpg2d-game\.exe|Resources/example_project/project\.ron)$')" -eq 6
-        # The editor (rustpg2d-editor, the AppImage's command): its home screen, then a copy of the
-        # bundled example with a map open.
+        # The editor (rustpg2d-editor, the AppImage's command) without a project: its home screen.
         RUSTPG2D_STUDIO_SCRIPT="wait 2; status; quit" timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" \
           squashfs-root/AppRun 2>&1 | tee editor.log
         grep -q '^\[status\] .* project=- ' editor.log
-        cp -r squashfs-root/usr/share/rustpg2d/example_project example
-        RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_STUDIO_SCRIPT="wait 2; map.open village; wait 1; status; quit" timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" \
-          squashfs-root/AppRun "$RUNNER_TEMP/example" 2>&1 | tee editor-map.log
-        grep -q '^\[status\] .* focus=map:village map=village ' editor-map.log
         # The starter asset library: a download of its own, a pack the packaged editor reads (beside
         # the window: `packs wait` until it is read).
         starter=$(ls "$GITHUB_WORKSPACE"/dist/rustpg2d-starter-library-*.r2dpack)
@@ -97,21 +94,3 @@ runs:
         grep -qE '^\[packs\] .*pending=Starter_asset_library [0-9A-Za-z.+-]+ [0-9]+/[0-9]+/[0-9]+ ' starter.log
         # Beside it the index that makes the release's downloads a source of packs (the editors' official one).
         grep -q "file: \"$(basename "$starter")\"" "$GITHUB_WORKSPACE/dist/index.ron"
-        # The AI agent server without a window (MCP over Streamable HTTP) answers initialize and lists its tools.
-        cp -r squashfs-root/usr/share/rustpg2d/example_project agent-example
-        RUSTPG2D_FOLDER_PROJECTS=1 timeout 150 squashfs-root/AppRun --headless "$RUNNER_TEMP/agent-example" --mcp 7743 --seconds 90 > mcp-editor.log 2>&1 &
-        agent=$!
-        for i in $(seq 1 60); do
-          curl -s -m 2 -D mcp-headers.txt -o mcp-init.txt http://127.0.0.1:7743/mcp -X POST -H 'Content-Type: application/json' \
-            -H 'Accept: application/json, text/event-stream' \
-            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' && break
-          sleep 1
-        done
-        grep -q '"serverInfo":{"name":"rustpg2d-editor"' mcp-init.txt
-        sid=$(grep -i '^mcp-session-id:' mcp-headers.txt | tr -d '\r' | cut -d' ' -f2)
-        curl -s -m 5 http://127.0.0.1:7743/mcp -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-          -H "Mcp-Session-Id: $sid" -d '{"jsonrpc":"2.0","method":"notifications/initialized"}' > /dev/null
-        curl -s -m 5 http://127.0.0.1:7743/mcp -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-          -H "Mcp-Session-Id: $sid" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' > mcp-tools.txt
-        grep -q '"name":"get_map"' mcp-tools.txt
-        kill "$agent" 2>/dev/null || true

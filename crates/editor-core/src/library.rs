@@ -380,7 +380,18 @@ impl Workspace {
         let b = Bundle::collect_with_needed_scripts(&lib.db, &lib.root, rustpg2d_engine::project::TILE_SIZE, "library", assets)?;
         let root = self.project.root.clone();
         let lib_root = lib.root.clone();
+        let script = self.project.scripts_dir().join(library::LIBRARY_SCRIPT);
+        let script_was = std::fs::read(&script).ok();
         let report = b.merge_into(&mut self.project.db, &root)?;
+        // Undone, the files it copied go again (and the script file is as it was): the step's
+        // definitions aren't saved, so nothing else names them.
+        let mut copied: Vec<(std::path::PathBuf, Option<Vec<u8>>)> = report.files.iter().map(|f| (root.join(f), None)).collect();
+        if std::fs::read(&script).ok() != script_was {
+            copied.push((script, script_was));
+        }
+        if !copied.is_empty() {
+            self.db_hist.record(crate::history::Extra::Copied(Box::new(crate::history::Written { files: copied, docs: Vec::new() })));
+        }
         // What came from a pack is remembered as that pack's: whose work it is (the game's
         // credits), and which version it came as (updates).
         let installed = crate::packs::installed_at(&lib_root);
@@ -810,9 +821,13 @@ mod tests {
         // Nothing new: refused, nothing done.
         assert!(ws.library_add_many(&[(RefKind::Spell, "ward".into())]).is_err());
         assert!(ws.library_add_many(&[(RefKind::Spell, "nobody".into())]).is_err());
-        // One undo: as before.
+        // One undo: as before, the sheet's picture it copied gone too; redone, back.
+        let runes = dir.join("game/sprites/runes.png");
         ws.undo().unwrap();
         assert!(ws.project.db == before);
+        assert!(!runes.exists(), "the picture the add copied is gone with it");
+        ws.redo().unwrap();
+        assert!(ws.project.db.sheet("runes").is_some() && runes.is_file(), "redone, the picture is back");
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -21,6 +21,8 @@ pub(in crate::runtime) struct Thrown {
     pub item: Option<String>,
     /// Its pile on the ground (a dropped item's uid).
     pub drop: Option<u32>,
+    /// Thrown from the left hand (two-weapon fighting): picked up, it goes back there.
+    pub offhand: bool,
 }
 
 /// Whether item `d` is the weapon a stat block attack named `attack` uses (by name, id or SRD
@@ -34,6 +36,10 @@ impl Game {
     /// The item a thrown attack throws: the hero's weapon in hand; a character's weapon in hand
     /// when it is the attack's, else the project's item for the attack (an orc's javelin).
     pub(super) fn thrown_item(&self, who: Who, spec: &AttackSpec) -> Option<String> {
+        // (The left hand's: its own weapon.)
+        if spec.offhand {
+            return self.offhand_item(who);
+        }
         match who {
             Who::Player => self.world.equipment.item(EquipSlot::Weapon).map(str::to_string),
             Who::Npc(_) => {
@@ -52,11 +58,12 @@ impl Game {
     /// until it is picked up again. A consumable one (a flask, a vial) shatters instead.
     pub(super) fn after_throw(&mut self, who: Who, target: Who, spec: &AttackSpec) {
         let item = self.thrown_item(who, spec);
+        let hand = if spec.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
         // Out of the hand.
         match who {
             Who::Player => {
                 if item.is_some() {
-                    let slot = self.world.equipment.slot_mut(EquipSlot::Weapon);
+                    let slot = self.world.equipment.slot_mut(hand);
                     match slot {
                         Some(s) if s.count > 1 => s.count -= 1,
                         _ => *slot = None,
@@ -66,8 +73,8 @@ impl Game {
             Who::Npc(_) => {
                 if let (Some(i), Some(id)) = (self.who_index(who), &item) {
                     let e = &mut self.loaded.entities[i];
-                    if e.equipment.item(EquipSlot::Weapon) == Some(id.as_str()) {
-                        *e.equipment.slot_mut(EquipSlot::Weapon) = None;
+                    if e.equipment.item(hand) == Some(id.as_str()) {
+                        *e.equipment.slot_mut(hand) = None;
                         crate::runtime::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
                         self.persist_npc_items(i);
                     }
@@ -88,7 +95,8 @@ impl Game {
             return;
         }
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
-            f.thrown.push(Thrown { attack: if who == Who::Player { String::new() } else { spec.name.clone() }, item, drop });
+            // (The left hand's weapon is no attack of the stat block: the attacks stay.)
+            f.thrown.push(Thrown { attack: if who == Who::Player || spec.offhand { String::new() } else { spec.name.clone() }, item, drop, offhand: spec.offhand });
         }
     }
 
@@ -136,10 +144,12 @@ impl Game {
         e.active = e.count > 0;
         let (map, uid, left) = (self.loaded.map.name.clone(), e.uid, e.count);
         self.world.set_dropped_count(&map, uid, left);
+        // (Into the hand it was thrown from.)
+        let hand = if th.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
         match who {
             Who::Player => {
-                if self.world.equipment.item(EquipSlot::Weapon).is_none() {
-                    *self.world.equipment.slot_mut(EquipSlot::Weapon) = Some(crate::inventory::ItemStack::new(&item, 1));
+                if self.world.equipment.item(hand).is_none() {
+                    *self.world.equipment.slot_mut(hand) = Some(crate::inventory::ItemStack::new(&item, 1));
                 } else {
                     self.world.give_item(&item, 1);
                 }
@@ -147,8 +157,8 @@ impl Game {
             Who::Npc(_) => {
                 if let Some(j) = self.who_index(who) {
                     let e = &mut self.loaded.entities[j];
-                    if e.equipment.item(EquipSlot::Weapon).is_none() {
-                        *e.equipment.slot_mut(EquipSlot::Weapon) = Some(crate::inventory::ItemStack::new(&item, 1));
+                    if e.equipment.item(hand).is_none() {
+                        *e.equipment.slot_mut(hand) = Some(crate::inventory::ItemStack::new(&item, 1));
                     } else {
                         e.inventory.push(crate::inventory::ItemStack::new(&item, 1));
                     }

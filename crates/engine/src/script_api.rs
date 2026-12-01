@@ -348,6 +348,7 @@ pub const API: &[ApiFn] = api! {
     "light_at"(x: Num, y: Num, radius: Num, seconds: Num, options: Opts) "Like light_at(); options #{ color: [r, g, b], flicker: true } (queued)";
     "heal_area"(x: Num, y: Num, radius: Num, amount: Num) "Heals the player and friendly characters within radius tiles of tile x, y (queued)";
     "equip"(target: Target, item: Item) "Puts an item into its slot on a character (clothing, armor, weapon, left hand); what it wore there is carried instead. The player takes it from the inventory (queued)";
+    [since "0.36"] "equip"(target: Target, item: Item, slot: Text) "Like equip(), into a slot: \"weapon\", \"offhand\" (the left hand: a shield, a light, or a light melee weapon for fighting with two), \"ring2\", \"head\"… as unequip() names them. A slot that doesn't take the item puts nothing on; the log says why, e.g. equip(\"player\", \"dagger\", \"offhand\") (queued)";
     "unequip"(target: Target, slot: Text) "Takes off what a character wears in \"clothing\", \"head\", \"body\", \"weapon\", \"offhand\" or \"tool\" (into its carried items) (queued)";
     "give_item_to"(target: Target, item: Item, count: Num) "Adds items to what a character carries (dropped when it is defeated) (queued)";
     "take_item_from"(target: Target, item: Item, count: Num) "Takes items from what a character carries (queued)";

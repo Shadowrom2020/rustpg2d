@@ -84,7 +84,7 @@ impl CharacterDoc {
         if let Some(s) = &c.shop {
             d.shop.push(format!("{}: {}", if s.title.is_empty() { "A shop" } else { s.title.as_str() }, count_of(s.items.len(), "thing")));
         }
-        d.loot = c.loot.iter().map(|l| format!("{} x{}-{} ({:.0} %)", l.item, l.min, l.max.max(l.min), l.chance * 100.0)).collect();
+        d.loot = c.loot.iter().map(|l| format!("{} x{}-{} ({:.0} %)", l.item, l.min, l.max.max(l.min), l.chance)).collect();
         d
     }
 
@@ -95,6 +95,13 @@ impl CharacterDoc {
     }
 }
 
+/// With the character creator off: what of the player character makes the hero at a new game
+/// (the hero's tab and its *Rules* card say it).
+pub const PLAYER_TAKEN: &str = "Taken for the hero: its Race, its Class with subclass and choices, its Level, and of its Stat block the ability scores (final: the race adds nothing on top), hit points (the maximum at the start; levels add to it), speed, darkvision and senses, proficiencies, languages, resistances, immunities and condition immunities; its equipment and carried items. From then on it is an ordinary SRD hero.";
+
+/// With the character creator off: what of the player character's stat block the hero ignores.
+pub const PLAYER_LEFT_OUT: &str = "Ignored for the hero: the Stat block's armour class (the worn gear and the class give it), attacks, multiattack, challenge and XP, actions, legendary actions, spellcasting, size and other speeds; and the class's starting equipment (the equipment here is the hero's).";
+
 impl Workspace {
     /// Character `id` as one document: its rules, its own events, its shop and loot, and each
     /// placed one of it on every map (the open maps as they are being worked on, the others
@@ -102,6 +109,21 @@ impl Workspace {
     pub fn character_doc(&self, id: &str) -> Option<CharacterDoc> {
         let c = self.project.db.character(id)?;
         let mut d = CharacterDoc::of_def(c);
+        // (The player's class, level and stat block are read from here only with the character
+        // creator off: said either way.)
+        if self.project.config.player == id {
+            let creator = self.project.config.creation.enabled;
+            let has = c.class.is_some() || c.stats.is_some();
+            d.rules.insert(
+                0,
+                match (creator, has) {
+                    (true, true) => "The player's character: the character creator is on, so its Race, Class, Level and Stat block here aren't used for the player; the creator gives them (or a Set class action on the player)".to_string(),
+                    (true, false) => "The player's character: a class comes from the character creator, or from a Set class action (on the player)".to_string(),
+                    (false, true) => format!("The player's character: the character creator is off, so a new game makes the hero from here. {PLAYER_TAKEN} {PLAYER_LEFT_OUT}"),
+                    (false, false) => format!("The player's character: the character creator is off, so a new game makes the hero from here; without a Class and a Stat block it is a plain level 1 hero (the Rules page's scores). {PLAYER_TAKEN}"),
+                },
+            );
+        }
         let ts = self.ts();
         let open = self.open_maps();
         for name in &self.maps {
@@ -125,7 +147,8 @@ mod tests {
     #[test]
     fn a_character_is_told_with_its_rules_talk_shop_loot_and_places() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let ws = Workspace::new(root.join("example_project"), crate::Gpu::No).unwrap();
+        // (Changed below in memory only: nothing is saved.)
+        let mut ws = Workspace::new(root.join("example_project"), crate::Gpu::No).unwrap();
         // Someone placed on the example's maps with a shop of their own definition.
         let (id, def) = ws.project.db.characters.iter().find(|c| c.shop.is_some()).map(|c| (c.id.clone(), c.clone())).expect("a shopkeeper");
         let d = ws.character_doc(&id).unwrap();
@@ -141,5 +164,19 @@ mod tests {
         assert_eq!(p.events.len(), e.triggers.len());
         assert!(p.events.iter().all(|w| w.starts_with("When ")), "{:?}", p.events);
         assert!(ws.character_doc("nobody").is_none());
+        // The player's character says where the player's class comes from (not from its form).
+        let hero = ws.character_doc(&ws.project.config.player).unwrap();
+        assert!(hero.rules[0].starts_with("The player's character") && hero.rules[0].contains("Set class"), "{:?}", hero.rules);
+        // With the creator off, a class on the hero is the hero's at a new game.
+        ws.project.config.creation.enabled = false;
+        let player = ws.project.config.player.clone();
+        ws.project.db.characters.iter_mut().find(|c| c.id == player).unwrap().class = Some(rustpg2d_engine::classes::HeroClass { class: "wizard".into(), ..Default::default() });
+        let hero = ws.character_doc(&player).unwrap();
+        assert!(hero.rules[0].contains("creator is off") && hero.rules[0].contains(PLAYER_TAKEN) && hero.rules[0].contains(PLAYER_LEFT_OUT), "{:?}", hero.rules);
+        assert!(PLAYER_LEFT_OUT.contains("armour class") && PLAYER_TAKEN.contains("hit points"));
+        // On, it isn't used: the creator gives it.
+        ws.project.config.creation.enabled = true;
+        let hero = ws.character_doc(&player).unwrap();
+        assert!(hero.rules[0].contains("aren't used for the player"), "{:?}", hero.rules);
     }
 }

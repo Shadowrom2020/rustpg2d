@@ -1593,6 +1593,11 @@ pub struct BuildingShape {
     /// into theirs and each hides what the other covers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub joins: Vec<Join>,
+    /// Whether its windows light up from inside when it gets dark: the panes glow warm and a
+    /// little light falls on the ground under each, worked out from the windows themselves (on
+    /// maps whose light isn't *Bright*). Off for a house nobody lives in.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub lit_windows: bool,
 }
 
 /// Another building prop a building is joined to ([`BuildingShape::joins`]).
@@ -1607,7 +1612,7 @@ pub struct Join {
 /// The serde defaults: 64 px walls, a gable roof 3/4 steep reaching 6 px past them.
 impl Default for BuildingShape {
     fn default() -> Self {
-        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![] }
+        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true }
     }
 }
 
@@ -1866,6 +1871,26 @@ pub struct PropState {
     /// The state's own 3D model ([`PropDef::model`]; "" = the prop's).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub model: String,
+    /// Shown by the clock: from the first hour to the second (in-game hours, 0 to 24; 20 to 6
+    /// runs over midnight). Every placed copy and every piece of scenery of the prop shows this
+    /// state while the clock is in these hours, and its first state when no state's hours hold
+    /// the clock (a window's glass by day, at dusk, at night; a shop's shutters closed at
+    /// night). A state set by an event or a script (*Set prop state*, `set_state`) wins over
+    /// the hours until the prop is set back to its first state; so does a state chosen for
+    /// scenery in the map's Inspector. Empty: the state is only set by events and scripts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hours: Option<[f32; 2]>,
+}
+
+/// Whether in-game hour `h` (0 to 24) lies in `[from, to)`, which may run over midnight
+/// (20 to 6). A range whose ends are equal holds no hour.
+pub fn in_hours(h: f32, [from, to]: [f32; 2]) -> bool {
+    let (h, from, to) = (h.rem_euclid(24.0), from.rem_euclid(24.0), to.rem_euclid(24.0));
+    if from <= to {
+        from <= h && h < to
+    } else {
+        h >= from || h < to
+    }
 }
 
 pub fn default_state_name() -> String {
@@ -1896,6 +1921,27 @@ impl PropDef {
     pub fn state_name(&self, index: usize) -> &str {
         if index == 0 { &self.default_state } else { self.states.get(index - 1).map_or("", |s| s.name.as_str()) }
     }
+
+    /// Whether some of its states are shown by the clock ([`PropState::hours`]).
+    pub fn has_hours(&self) -> bool {
+        self.states.iter().any(|s| s.hours.is_some())
+    }
+
+    /// The state (an index, 0 = the first) the clock shows at `hour`: the first whose hours
+    /// hold it, else the first state.
+    pub fn state_at_hour(&self, hour: f32) -> usize {
+        self.states.iter().position(|s| s.hours.is_some_and(|r| in_hours(hour, r))).map_or(0, |i| i + 1)
+    }
+
+    /// The state a copy shows whose own state is `chosen` (set by an event, a script or the
+    /// map's Inspector), at `hour` (`None`: no clock, the editor without its hour): a state
+    /// other than the first wins, else the clock decides ([`PropState::hours`]).
+    pub fn shown_state(&self, chosen: usize, hour: Option<f32>) -> usize {
+        match hour {
+            Some(h) if chosen == 0 && self.has_hours() => self.state_at_hour(h),
+            _ => chosen,
+        }
+    }
     /// The 3D model of state `index` ("" = none: the picture is drawn).
     pub fn model_at(&self, index: usize) -> std::borrow::Cow<'_, str> {
         match index.checked_sub(1).and_then(|i| self.states.get(i)).filter(|s| !s.model.is_empty()) {
@@ -1925,6 +1971,30 @@ impl PropDef {
             Facing::Left | Facing::Right if self.turns() => [self.hitbox[1], self.hitbox[0]],
             _ => self.hitbox,
         }
+    }
+
+    /// Where a copy facing `f` is used: its use spot's offset from the copy's feet and the way its
+    /// user looks, turned with the copy when it turns ([`PropDef::turns`]: a bed turned a quarter
+    /// is lain on along it, a turned chair sat on facing its new way). The spot turns about the
+    /// hitbox's middle, as the model does. None without a use spot.
+    pub fn use_spot_facing(&self, f: crate::entity::Facing) -> Option<([f32; 2], crate::entity::Facing)> {
+        use crate::entity::Facing;
+        let spot = self.use_spot.as_ref()?;
+        if !self.turns() || f == Facing::Down {
+            return Some((spot.offset, spot.facing));
+        }
+        // (The models' yaw of a facing, `render::model::facing_yaw`, in exact quarters: sin, cos.)
+        let (s, c) = match f {
+            Facing::Right => (1.0, 0.0),
+            Facing::Up => (0.0, -1.0),
+            Facing::Left => (-1.0, 0.0),
+            Facing::Down => (0.0, 1.0),
+        };
+        let turn = |x: f32, y: f32| (x * c + y * s, -x * s + y * c);
+        let (x, y) = turn(spot.offset[0], spot.offset[1] + self.hitbox[1] / 2.0);
+        let (dx, dy) = spot.facing.dir();
+        let (dx, dy) = turn(dx, dy);
+        Some(([x, y - self.hitbox_facing(f)[1] / 2.0], Facing::from_vec(dx, dy).unwrap_or(spot.facing)))
     }
 
     /// Where the picture stands for a prop at `feet` ([`PropDef::picture_offset`]; mirrored
@@ -2073,14 +2143,20 @@ pub struct CharacterDef {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub moods: std::collections::BTreeMap<String, SpriteRef>,
     /// Its SRD stat block (abilities, armor class, hit points, attacks, challenge; `None` = none):
-    /// fights use it; scripts read it.
+    /// fights use it; scripts read it. The player's character with the character creator off:
+    /// at a new game its ability scores (final), hit points (the starting maximum), speed,
+    /// darkvision and senses, proficiencies, languages and defenses are the hero's; its armor
+    /// class, attacks, challenge, actions and spellcasting are not used (gear and class decide).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stats: Option<crate::srd::StatBlock>,
     /// A party member's class (with its subclass and choices): as a companion it levels with the
-    /// hero and fights with its class features (`None` = none, its stat block alone).
+    /// hero and fights with its class features (`None` = none, its stat block alone). The
+    /// player's character with the character creator off: the hero's class at a new game (the
+    /// choices `cantrips` and `spells` are spells it knows).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
-    /// The level it joins at (with a class; 0 = 1).
+    /// The level it joins at (with a class; 0 = 1); the player's character's with the character
+    /// creator off: the hero's level at a new game.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub level: u32,
 }
@@ -3071,8 +3147,30 @@ mod tests {
         p.model = "cart_3d".into();
         assert!(p.turns() && p.model_at(0) == "cart_3d");
         assert_eq!((p.hitbox_facing(Facing::Left), p.hitbox_facing(Facing::Up)), ([30.0, 64.0], [64.0, 30.0]));
-        p.states.push(PropState { name: "broken".into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: "cart_broken".into() });
+        p.states.push(PropState { name: "broken".into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: "cart_broken".into(), hours: None });
         assert_eq!((p.model_at(1).as_ref(), p.model_at(5).as_ref()), ("cart_broken", "cart_3d"));
+    }
+
+    /// A bed turned a quarter is lain on turned with it: the spot turns about the hitbox's
+    /// middle as the model does, the head's side turns too. One that only mirrors keeps its spot.
+    #[test]
+    fn a_turned_bed_turns_its_use_spot() {
+        use crate::entity::Facing;
+        // A bed 32 wide and 64 deep; the sleeper's feet 8 px above the foot end, head Up.
+        let spot = UseSpot { pose: Pose::Lie, offset: [0.0, -8.0], facing: Facing::Up, ..Default::default() };
+        let mut bed = PropDef { hitbox: [32.0, 64.0], use_spot: Some(spot), ..PropDef::fresh("bed") };
+        assert_eq!(bed.use_spot_facing(Facing::Right), Some(([0.0, -8.0], Facing::Up)), "a picture only mirrors");
+        bed.model = "bed_3d".into();
+        assert_eq!(bed.use_spot_facing(Facing::Down), Some(([0.0, -8.0], Facing::Up)));
+        // (Its middle 32 px above the feet unturned, 16 turned a quarter: 24 px from the middle,
+        // towards the foot end.)
+        assert_eq!(bed.use_spot_facing(Facing::Right), Some(([24.0, -16.0], Facing::Left)));
+        assert_eq!(bed.use_spot_facing(Facing::Left), Some(([-24.0, -16.0], Facing::Right)));
+        assert_eq!(bed.use_spot_facing(Facing::Up), Some(([0.0, -56.0], Facing::Down)));
+        // A chair facing Down, turned to face Left.
+        let chair = PropDef { hitbox: [24.0, 24.0], model: "chair_3d".into(), use_spot: Some(UseSpot { offset: [0.0, -4.0], ..Default::default() }), ..PropDef::fresh("chair") };
+        assert_eq!(chair.use_spot_facing(Facing::Left).map(|s| s.1), Some(Facing::Left));
+        assert_eq!(PropDef::fresh("rock").use_spot_facing(Facing::Left), None);
     }
 
     #[test]
@@ -3105,6 +3203,32 @@ mod tests {
         assert!(p.solid && p.hitbox == [28.0, 16.0] && p.name == "New prop" && p.id == "x");
         assert_eq!((ItemDef::fresh("x").name.as_str(), CharacterDef::fresh("x").name.as_str()), ("New item", "New character"));
         assert_eq!(SheetDef::fresh("x").image.as_str(), "sprites/new.png");
+    }
+
+    #[test]
+    fn states_by_the_hour() {
+        let state = |name: &str, hours: Option<[f32; 2]>| PropState { name: name.into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: String::new(), hours };
+        // A window: its first state by day, dusk from 18 to 21, night from 21 over midnight to 6.
+        let window = PropDef { states: vec![state("dusk", Some([18.0, 21.0])), state("night", Some([21.0, 6.0]))], ..PropDef::fresh("w") };
+        assert!(window.has_hours());
+        let at = |h: f32| window.state_name(window.state_at_hour(h)).to_string();
+        assert_eq!([at(12.0), at(18.0), at(20.99), at(21.0), at(23.5), at(0.0), at(2.0), at(5.99), at(6.0)], ["default", "dusk", "dusk", "night", "night", "night", "night", "night", "default"]);
+        assert_eq!(at(26.0), "night", "hours past 24 are the next day's");
+        // What an event or a script chose wins; the first state lets the clock decide; no clock
+        // (the editor without its hour) shows what was chosen.
+        assert_eq!((window.shown_state(0, Some(2.0)), window.shown_state(1, Some(2.0)), window.shown_state(0, Some(12.0)), window.shown_state(0, None)), (2, 1, 0, 0));
+        // Without hours: as before, whatever the clock.
+        let lamp = PropDef { states: vec![state("lit", None)], ..PropDef::fresh("l") };
+        assert!(!lamp.has_hours());
+        assert_eq!((lamp.shown_state(0, Some(2.0)), lamp.shown_state(1, Some(2.0))), (0, 1));
+        // Equal ends hold no hour; a range may run up to 24.
+        assert!(!in_hours(5.0, [5.0, 5.0]) && in_hours(23.0, [20.0, 24.0]) && !in_hours(0.0, [20.0, 24.0]));
+        // Older files load, and a state without hours writes none.
+        let old: PropState = ron::from_str(r#"(name: "lit", sprite: (sheet: "s", frame: 1))"#).unwrap();
+        assert_eq!(old.hours, None);
+        assert!(!ron::to_string(&old).unwrap().contains("hours"));
+        let new: PropState = ron::from_str(r#"(name: "night", sprite: (sheet: "s", frame: 1), hours: Some((21.0, 6.0)))"#).unwrap();
+        assert_eq!(new.hours, Some([21.0, 6.0]));
     }
 
     #[test]

@@ -9,6 +9,7 @@ pub mod character;
 pub mod fish;
 pub mod ground;
 pub mod lighting;
+pub mod loading;
 pub mod model;
 pub mod recolor;
 pub mod shared;
@@ -73,22 +74,40 @@ impl SheetTex {
     }
 }
 
+// (The same file as one loaded in this process, unchanged: its picture is taken.)
+static PICTURES: shared::Cache<shared::Stamp, SheetPicture> = shared::Cache::new();
+
+/// A sheet's picture loaded in this process from the same file, unchanged ([`shared`]).
+fn shared_picture(project: &Project, def: &crate::defs::SheetDef) -> Option<std::sync::Arc<SheetPicture>> {
+    let path = project.path(&def.image);
+    shared::stamp(&path).and_then(|st| PICTURES.get(&path.to_string_lossy(), &st))
+}
+
 /// A sheet's image read and cut into frames as its definition says.
 fn sheet_tex(project: &Project, def: &crate::defs::SheetDef, errors: &mut Vec<String>) -> SheetTex {
-    // (The same file as one loaded in this process, unchanged: its picture is taken.)
-    static PICTURES: shared::Cache<shared::Stamp, SheetPicture> = shared::Cache::new();
-    let path = project.path(&def.image);
-    let stamp = shared::stamp(&path);
-    let id = path.to_string_lossy();
-    let picture = match stamp.and_then(|st| PICTURES.get(&id, &st)) {
-        Some(p) => p,
-        None => {
-            let before = errors.len();
-            let image = load_image(project, &def.image, errors);
+    let decoded = match shared_picture(project, def) {
+        Some(p) => Ok(p),
+        None => Err(decode_image(project, &def.image)),
+    };
+    sheet_from(project, def, decoded, errors)
+}
+
+/// A sheet from its picture taken from another owner, or its image decoded (on any thread) and
+/// made into a texture here (the main thread).
+fn sheet_from(project: &Project, def: &crate::defs::SheetDef, decoded: Result<std::sync::Arc<SheetPicture>, Result<Image, String>>, errors: &mut Vec<String>) -> SheetTex {
+    let picture = match decoded {
+        Ok(p) => p,
+        Err(image) => {
+            let path = project.path(&def.image);
+            let ok = image.is_ok();
+            let image = image.unwrap_or_else(|e| {
+                errors.push(e);
+                placeholder(64, 64)
+            });
             let p = std::sync::Arc::new(SheetPicture { texture: texture(&image), image });
             // (A file that didn't load is read again: its error is said each time.)
-            if let (Some(st), true) = (stamp, errors.len() == before) {
-                PICTURES.put(&id, st, &p);
+            if let (Some(st), true) = (shared::stamp(&path), ok) {
+                PICTURES.put(&path.to_string_lossy(), st, &p);
             }
             p
         }
@@ -114,6 +133,9 @@ pub struct Assets {
     pub errors: Vec<String>,
     /// 3D character models and their rendered poses.
     pub models: model::Models,
+    /// Sheets with windows in them as lit from inside ([`Assets::draw_lit_windows`]), made when
+    /// first drawn.
+    pub lit_sheets: std::cell::RefCell<HashMap<String, Option<Texture2D>>>,
 }
 
 /// The colours chosen for a sheet's colour features, in feature order (`None` = as drawn).
@@ -136,17 +158,19 @@ fn placeholder(w: u16, h: u16) -> Image {
 }
 
 fn load_image(project: &Project, rel: &str, errors: &mut Vec<String>) -> Image {
+    decode_image(project, rel).unwrap_or_else(|e| {
+        errors.push(e);
+        placeholder(64, 64)
+    })
+}
+
+/// A project picture read and decoded (any thread); the error names the file.
+fn decode_image(project: &Project, rel: &str) -> Result<Image, String> {
     let path = project.path(rel);
-    match crate::sys::read(&path)
+    crate::sys::read(&path)
         .map_err(|e| e.to_string())
         .and_then(|b| Image::from_file_with_format(&b, None).map_err(|e| e.to_string()))
-    {
-        Ok(img) => img,
-        Err(e) => {
-            errors.push(format!("{}: {e}", path.display()));
-            placeholder(64, 64)
-        }
-    }
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn texture(img: &Image) -> Texture2D {
@@ -190,40 +214,79 @@ pub const ITEM_HIT: f32 = 0.75;
 pub const ITEM_LIFT: f32 = 0.375;
 
 impl Assets {
-    /// No images (tests).
-    pub fn empty(tile_size: f32) -> Assets {
-        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default() }
+    /// What the loaded pictures and models hold, for `RUSTPG2D_PERF`'s memory lines: `sheets=N
+    /// sheets_mb=N materials_mb=N` and [`model::Models::held`] (estimates: a sheet's picture is
+    /// kept as an image and as a texture).
+    pub fn held(&self) -> String {
+        let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
+        let sheets: usize = self.sheets.values().map(|s| s.image.bytes.len() * 2).sum();
+        let materials: usize = self.materials.values().map(|i| i.bytes.len()).sum();
+        format!("sheets={} sheets_mb={:.0} materials_mb={:.0} {}", self.sheets.len(), mb(sheets), mb(materials), self.models.held())
     }
 
-    /// Loads all sprite sheet and material images. Needs a macroquad window.
+    /// No images (tests).
+    pub fn empty(tile_size: f32) -> Assets {
+        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default() }
+    }
+
+    /// Loads all sprite sheets, material images and 3D models (the editor: every model, side by
+    /// side on the cores). Needs a graphics context on this thread (textures are made here).
     pub fn load(project: &Project) -> Assets {
+        Assets::load_with(project, || model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel))))
+    }
+
+    /// [`Assets::load`] for the game: 3D models on demand ([`model::Models::lazy`]), what `first`
+    /// names (the first map's needs) before the game starts, the rest beside the frame.
+    pub fn load_for_game(project: &Project, first: &[model::Need]) -> Assets {
+        let root = project.root.clone();
+        let read: model::Reader = std::sync::Arc::new(move |rel: &str| crate::sys::read(&root.join(rel)));
+        let root = project.root.clone();
+        let stamp: model::Stamper = std::sync::Arc::new(move |rel: &str| shared::stamp(&root.join(rel)));
+        Assets::load_with(project, || model::Models::lazy(&project.db, read, stamp, first))
+    }
+
+    fn load_with(project: &Project, models: impl FnOnce() -> model::Models) -> Assets {
         let ts = crate::project::TILE_SIZE as f32;
         let mut errors = Vec::new();
         let mut sheets = HashMap::new();
-        for def in &project.db.sheets {
-            sheets.insert(def.id.clone(), sheet_tex(project, def, &mut errors));
+        let mut watch = crate::perf::Watch::start();
+        // The pictures decoded side by side (those another owner in this process has taken), the
+        // textures made here.
+        let threads = loading::threads_now();
+        let decoded = loading::run_side_by_side(&project.db.sheets, threads, &|def| match shared_picture(project, def) {
+            Some(p) => Ok(p),
+            None => Err(decode_image(project, &def.image)),
+        });
+        for (def, d) in project.db.sheets.iter().zip(decoded) {
+            sheets.insert(def.id.clone(), sheet_from(project, def, d, &mut errors));
         }
+        watch.step("load", "sheets", &format!("n={}", project.db.sheets.len()));
         let mut materials = HashMap::new();
         let mut material_colors = HashMap::new();
         let mut material_frames = HashMap::new();
-        for def in &project.db.materials {
-            if def.texture.is_empty() {
-                continue;
-            }
+        let textured: Vec<&crate::ground::MaterialDef> = project.db.materials.iter().filter(|d| !d.texture.is_empty()).collect();
+        let decoded = loading::run_side_by_side(&textured, threads, &|def| {
+            let mut errors = Vec::new();
             let image = load_image(project, &def.texture, &mut errors);
             let (fw, fh) = def.frame_size(image.width as u32, image.height as u32);
-            material_colors.insert(def.id.clone(), average_color(&image, Rect::new(0.0, 0.0, fw.max(1) as f32, fh.max(1) as f32)));
+            let color = average_color(&image, Rect::new(0.0, 0.0, fw.max(1) as f32, fh.max(1) as f32));
+            (image, color, errors)
+        });
+        for (def, (image, color, errs)) in textured.into_iter().zip(decoded) {
+            errors.extend(errs);
+            material_colors.insert(def.id.clone(), color);
             material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
             materials.insert(def.id.clone(), image);
         }
+        watch.step("load", "materials", &format!("n={}", materials.len()));
         for e in &errors {
             eprintln!("[assets] {e}");
         }
         let generation = next_generation();
-        let models = model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel)));
+        let models = models();
         models.set_atlas_mb(project.config.model_atlas_mb);
         errors.extend(models.errors.iter().cloned());
-        Assets { tile_size: ts, sheets, materials, material_colors, material_frames, generation, errors, models }
+        Assets { tile_size: ts, sheets, materials, material_colors, material_frames, generation, errors, models, lit_sheets: Default::default() }
     }
 
     /// Reads one sheet's image again (or for the first time: a picture the editor just wrote),
@@ -231,6 +294,7 @@ impl Assets {
     pub fn load_sheet(&mut self, project: &Project, def: &crate::defs::SheetDef) {
         let mut errors = Vec::new();
         self.sheets.insert(def.id.clone(), sheet_tex(project, def, &mut errors));
+        self.lit_sheets.borrow_mut().remove(&def.id);
         for e in &errors {
             eprintln!("[assets] {e}");
         }
@@ -368,7 +432,7 @@ impl Assets {
                 if let Some(c) = cell(Facing::Down, Anim::Idle(0)) {
                     // (On the mattress, not on the floor under it: a little above the feet's spot.)
                     let lift = vec2(0.0, MATTRESS * k);
-                    self.models.draw_rotated(&c, pos + head * fh / 2.0 - lift, angle, size, WHITE);
+                    self.models.draw_rotated(&c, pos + head * fh / 2.0 - lift, angle, size, tint);
                     drawn = true;
                 }
             }
@@ -420,6 +484,63 @@ impl Assets {
         } else {
             self.draw_sprite_flipped(&SpriteRef { frame: sp.frame + frame, ..sp.clone() }, feet, tint, flip)
         }
+    }
+
+    /// Draws the windows of building prop `p` standing at `feet` (as [`Assets::draw_prop`] drew
+    /// it, through the same upright camera) lit from inside at `strength` (0..1,
+    /// [`lighting::window_light`]; nothing at 0): each pane on a wall the view shows in its
+    /// picture's lit colours ([`crate::building::lit_picture`]), `alpha` as see-through as the
+    /// building, marked in the screen's alpha for the light pass to light it again where nothing
+    /// stands in front of it ([`lighting::pane_mark`], [`Assets::lit_pane`]).
+    pub fn draw_lit_windows(&self, p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2, flip: bool, strength: f32, alpha: f32) {
+        if strength <= 0.0 || alpha <= 0.0 {
+            return;
+        }
+        let Some(shape) = p.building.as_ref() else { return };
+        let Some(mark) = lighting::pane_mark() else { return };
+        let placed = crate::building::Placed { shape, hitbox: p.hitbox, feet, facing };
+        let middle = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
+        let col = Color::new(1.0, 1.0, 1.0, strength.min(1.0) * alpha);
+        gl_use_material(&mark);
+        for w in placed.windows() {
+            let w = if flip { w.mirrored(middle) } else { w };
+            if !w.faces_view() {
+                continue;
+            }
+            let Some((texture, uv)) = self.lit_picture(w.picture) else { continue };
+            // (Ground points as the upright drawing at the feet shows them.)
+            let corners = w.pane().map(|g| feet + iso::lay(g - feet));
+            gfx::models::draw_geometry(&lighting::LitPane::vertices(corners, uv, col), &lighting::PANE_TRIANGLES, Some(&texture));
+        }
+        gl_use_default_material();
+    }
+
+    /// A lit window's pane for the light pass: its corners where the ground camera shows them
+    /// ([`crate::building::glows`]) and its picture lit from inside.
+    pub fn lit_pane(&self, corners: [Vec2; 4], picture: &SpriteRef) -> Option<lighting::LitPane> {
+        let (texture, uv) = self.lit_picture(picture)?;
+        Some(lighting::LitPane { corners, texture, uv })
+    }
+
+    /// Picture `sp` lit from inside: its sheet's lit texture and where in it the picture is
+    /// (texture coordinates).
+    fn lit_picture(&self, sp: &SpriteRef) -> Option<(Texture2D, Rect)> {
+        let s = self.sheets.get(&sp.sheet)?;
+        let texture = self.lit_sheet(&sp.sheet)?;
+        let (cw, ch) = sp.cells();
+        let r = s.region(sp.frame, cw, ch);
+        let (tw, th) = (texture.width().max(1.0), texture.height().max(1.0));
+        Some((texture, Rect::new(r.x / tw, r.y / th, r.w / tw, r.h / th)))
+    }
+
+    /// Sheet `id`'s picture with its windows lit from inside ([`crate::building::lit_picture`]).
+    fn lit_sheet(&self, id: &str) -> Option<Texture2D> {
+        if let Some(t) = self.lit_sheets.borrow().get(id) {
+            return t.clone();
+        }
+        let t = self.sheets.get(id).map(|s| texture(&crate::building::lit_picture(&s.image)));
+        self.lit_sheets.borrow_mut().insert(id.to_string(), t.clone());
+        t
     }
 
     /// Draws item `d` lying on the ground at `feet` (the bottom middle of its place, as a prop's

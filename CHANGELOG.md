@@ -3,6 +3,377 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## 0.36.2-alpha.1 — 2026-12-01
+
+### Editor
+- **Slow scripts are named:** a play-test (the Play tab, *Own window*, a game started with `--dev`)
+  times every call of a script function. When a third call of a function takes more than 4 ms (or one call a whole frame), *Script
+  errors* lists it, once per function, as `calling NAME(): slow, 3 calls took more than 4 ms …` with what to
+  do about it (less work in one call, or the work spread over several); a click opens its script.
+  A hook or a parallel event runs every frame, and a frame has 16.6 ms for everything: a slow one
+  made a slow game with no hint why. With `RUSTPG2D_PERF=1` the game also prints the functions
+  that took the most time about once a second (`[perf] scripts …`). Players' games time nothing.
+
+- **Windows go onto walls by themselves:** a window placed with a click on a wall piece's tile, or
+  on the floor tile in front of it, goes on the wall's face in the middle of that piece, facing
+  south on a north wall, turned to face east on a west wall (no aiming at the floor's first 8 px
+  any more); **R** picks the wall at a room's corner, and with a placed window selected moves it
+  to the other wall of its corner. The agent tool `place_objects` puts windows on walls the same
+  way.
+- **The Build tool's *Doors › A window*** puts the chosen window on the clicked wall piece's face
+  (turned on a west wall) instead of swapping the piece for a painted one; a right-click takes it
+  off again. One step of the history each.
+- **Shorter ways to the common jobs**, found by doing ten of them in a new game and counting the
+  clicks (the roadmap's *Easier*):
+  - **A house in a new game:** the Build tool's *House* (and *Roof*) refused a project without a
+    building of its own and said to make a prop first. *Built like* now lists the asset library's
+    houses: a click takes one into the project as the look (one step to undo) and the drag builds.
+  - **Lists:** an empty list that is folded (a shop's stock, a loot table, a container's contents)
+    has its *+ Add* on its row, as a missing group's has, and an entry just added opens with its
+    fields: a shop's first item is three clicks fewer. A new loot line starts at 100 % (at 0 % it
+    never dropped), and the character's *Loot* card says its chance as typed (50 % was "5000 %").
+  - **A placed thing's own** container, lock, shop, loot, look or equipment starts as its
+    definition's when added: a chest given contents of its own kept no slots and no state to open
+    to, so its lid no longer opened.
+  - **Two maps joined:** after the first side of a transition, the other map's Zones tool is ready
+    with *Transition* picked.
+  - **The hero's class:** the player's character's tab says, under its empty *Class* and on its
+    *Rules* card, that the player's class comes from the character creator or a *Set class* action:
+    a class set in the hero's form does nothing for the player.
+  - **The map's Inspector offers the asset library** in its pickers as a definition's form does (a
+    *Set class* action's class, a *Learn spell*'s spell come along when picked): before, it did so
+    only after some definition's tab had been shown.
+  - The quest designer no longer shows a check made before a change beside the quest as it is
+    ("It Nothing starts it" beside "Given by Tilda").
+
+- **Agents' writes are quick on big projects:** the project check a write tool returns (and
+  *Problems* and `project_info` use) is run again only when something it reads changed: the
+  settings, the files the definitions name, the start map's spawn point, the maps there are, the
+  translations and plugins offered. What comes back is the same as before. `place_entity` on the
+  stress project (`scripts/perf/stress.py`, 500 calls one by one, medians): 18.4 ms a call on an
+  empty 200 x 200 map, now 8.2; 26.5 ms on the start map with 3,500 things, now 16.5 (the check's
+  part 11.6 ms, now 1.5). A second *Check the project* is 10 ms quicker too.
+- **Clean up unused files looks through the project beside the window:** the window says it is
+  looking until the list is there (on the stress project that look held the window for 41 to 54 ms;
+  opening the window now takes 2 ms).
+- **Where the hero's class comes from, said where it matters:** the player character's tab (under
+  its empty *Class*) and its *Rules* card say whether its Race, Class, Level and Stat block make the
+  hero (the character creator off: with what is taken and what is ignored for the hero) or the
+  creator does (on); the *Hero & party* page says the same with *Open the player's character*.
+  With the creator off, the project check warns when the player character has no Class or no
+  Stat block (the hero then starts as a plain level 1 character). The event sheet's *Equip item* names the hand
+  ("takes the dagger in the left hand").
+
+### Game
+- **Windows light up by themselves at night:** every window of a building prop (one of its
+  *Openings* with a sill) on a map that gets dark glows warm from inside as the world
+  darkens (from dusk, fully from 21:00, dark again after midnight: fading from 23:30 to 0:30; always on a *Dark* map): the pane shows its
+  picture's clear glass turned to lamplight (stained glass in its own colours) with its frame dark
+  against it, untouched by the darkness wherever it is seen (what stands in front of it covers
+  it), and a pool of warm light falls on the ground in front of it, out from the wall by the window's height, so it lights the ground more than its own wall (not where a house hides
+  that ground: a far wall's window doesn't light its own roof). Where each
+  window is comes from the opening itself (its wall, place, size and sill) and how the building
+  stands and is turned, so nothing is placed by hand any more. The building's *Windows lit at
+  night* (on by default, the field `lit_windows`) keeps an empty house dark. The editor's map view
+  shows it with *Light* on. The hand-placed *Window glow* lights are gone from the example's
+  village and from the six house structures of the example and the starter library (the prop
+  stays in the library for older projects).
+- **Two weapons: a light weapon in the left hand.** A light melee weapon (a dagger, a shortsword, a
+  handaxe…) goes into the *Left hand* slot: dragged there in the character window, or with Shift
+  and Enter / U / a double-click / a right-click (*Hold in the left hand*; gamepad LT + A). A
+  longsword or a hand crossbow is refused with the reason, a two-handed weapon and the left hand's
+  weapon put each other away, a shield and a second weapon take each other's place. The same for
+  companions in their window and for characters by their definition's equipment (the character
+  workshop offers light weapons for the left hand), so an enemy can fight with two daggers.
+- The fight's **off-hand attack** as the SRD has it: a bonus action after the Attack action with
+  two light weapons, no ability modifier on its damage unless negative (the fighting style
+  *Two-Weapon Fighting* adds it), the left hand's weapon's own +N, a thrown light weapon thrown
+  instead (picked up again into the left hand). Characters the AI plays use it. The left hand's
+  weapon gives no armor class; *Dueling* now needs the other hand free of weapons for party
+  members too.
+- The figure holds a weapon in each hand; out of fights the second one hangs at the right hip.
+  Autoplay: `turn offhand NAME [strike|throw]`, `turn specs` lists the bonus attacks (`:offhand`),
+  `held=` shows `@hipL` for the sheathed second weapon.
+- **Events and scripts put a weapon into the left hand:** *Equip item* has a *Slot* (empty = the
+  item's own) and `equip(target, item, slot)` takes one (`"offhand"`, `"ring2"`, as `unequip()`
+  names them); a slot that doesn't take the item puts nothing on and the log says why ("The
+  Greataxe needs both hands"). A character given a two-handed weapon this way puts away what its
+  left hand held.
+- **The hero from the player character when the creator is off:** the game editor decides. A new
+  game without the character creator makes the hero from the player character's form, and the hero
+  is an ordinary SRD character from then on: its race (or the race of its look's body) with the
+  race's traits, speed, darkvision, languages and resistances; its class (with its subclass and
+  choices; the picks `cantrips` and `spells` are spells it knows) and level; of its stat block the
+  ability scores (final: no racial increases on top), the hit points as the starting maximum (levels
+  add the hit die and CON to it; kept in saves), speed, darkvision and senses, proficiencies, the
+  languages it names, resistances, immunities, vulnerabilities and condition immunities; its
+  equipment (not the class's starting equipment). The levels whose choices the form doesn't make
+  wait for the level-up window. Armor class comes from the gear and class as for any hero; the
+  stat block's AC, attacks, challenge, actions and spellcasting stay unused. With the creator on
+  nothing changes.
+
+### Art
+- The starter library's **Merchant** trades (apples and potions, as *Merchant (female)* does): a
+  new character made *as one of the asset library* from it was a merchant who sold nothing.
+- **Windows put on walls:** the starter library's *Window*, *Leaded window*, *Stained-glass window*
+  and *Shuttered window* (each also *on a west wall*) are 3D props that lie on a wall piece's face,
+  so whatever the wall is made of shows all round them; placed as scenery with one click on the
+  wall piece's tile, they snap to its foot and are drawn with it, behind whoever walks in front
+  (built by `scripts/art/props/windows.py`). The example's interiors (the tavern and its upper
+  floor, the bakery, the apothecary, the shop, the houses and cottages, the farmhouse, the mill,
+  the smithy, the stone house, the chapel) and the library's room structures have them on the
+  room's plain wall instead of the wall pieces with a window painted in, whose wall showed as a
+  patch of another texture.
+- **Windows by the hour:** the four windows are one prop each, turned to face east for a west wall
+  (the *on a west wall* forms are gone; none of the example's windows used them); their glass is
+  clear by day, deep blue at dusk (18:00 to 21:00) and dark at night (21:00 to 6:00), and by day and at dusk a soft light falls into the room in front of them. The
+  example's interiors with windows are lit *Outdoor* now (night darkness 90 %, see *Dark rooms at night*), so the hour shows
+  indoors; their hearths and ovens light them at night, and candle stands stand where a room had
+  no light of its own (the house, the apothecary, the shop, the cottages, the mill, the tavern and
+  its guest rooms). The nine older wall pieces with a window
+  painted in are gone from the example and the starter library (nothing used them; projects that
+  have them keep their own).
+- **Dark rooms at night:** the example's interiors get really dark at night (night darkness 90 %
+  instead of 50 %, the chapel too, which is lit *Outdoor* now like the other rooms with windows:
+  daylight by day, its candles and torches at night), and every room has lights where people live
+  and work: candle stands by the doors, the beds and the tables, wall torches in the tavern, the
+  smithy, the mill, the apothecary, the bakery, the shop, the chapel and the inn's hall, the
+  hearths, ovens, fireplaces and the forge as before. Corners far from a light are nearly dark.
+- **The wall torch hangs on walls:** like the windows it is put on a wall piece's face with one
+  click (snapping to the wall, turned to face east on a west wall: `place_objects`, the map view),
+  and goes down with a wall that is cut down in front of the hero (its light stays). Its 3D model
+  lies with its back on the wall's face (`scripts/art/props/wall_torch.py` moves the model files;
+  the prop's footprint is 32 x 12 on the 32 px grid, its light a little in front of the wall). The
+  mine's torches and the library's *Dungeon room (torches)* hang on their walls the same way.
+- **Tilda's counter is shorter:** it stops two tiles short of the shop's west wall, so she isn't
+  boxed in behind it (the way round leads behind the counter); her wares sit on the rest of it,
+  none in front of her, and trading across the counter works as before.
+- **Rooms nearly black at night:** the example's 14 interiors have a near-black *Night colour*
+  (`#05050a`, the faintest cool tint) instead of the village's moonlight, so a room's corners
+  that no lamp reaches are nearly black at night, not dark blue; by day and at dusk they look as
+  before. A candle stand stands before Tilda's counter now: where customers stand no light reached.
+
+### Engine
+- **A game lets go of the 3D models of maps left behind:** every model and item model stayed
+  loaded for the game's life (and loading reads all of them beside the frame), so a game's memory
+  grew with its definitions. Once the loaded models hold more than 192 MB, entering a map lets go
+  of those neither it nor the map before shows, and from then on a map's models are read when it is
+  entered (at the black point of its fade; the map before keeps its own). A model's texture is no
+  longer held twice. The example toured through its 19 maps: 1,045 to 1,059 MB resident before,
+  675 to 736 MB after the first map change; the stress project 1,264 to 1,283 MB before, 907 to
+  937 after. With `RUSTPG2D_PERF=1` the game says what it let go (`[perf] let_go …`), what its
+  pictures and models hold (`[perf] held …`) and its memory on entering each map, with what the
+  system swapped out (`swap_mb=`); `RUSTPG2D_MODELS_MB=N` sets the budget for a run.
+- **A night colour per map:** a map lit *Outdoor* has a *Night colour* (`MapLighting.night_color`,
+  in its *Light and weather* settings as a colour well, and the agents' `set_map_settings`): what
+  its unlit places turn to at midnight with the darkness at 100 %. Not set, it is the moonlit blue
+  every map had (the same numbers, nothing written into the map file), so maps of before look and
+  load as they did. The game's light, the map view's *Light*, the title screen's map and the
+  light stealth measures at the hero all come from the one ambient function: in a near-black room
+  the hero is less visible than under moonlight, never more (the shop's door 0.64 to 0.54).
+- **Prop states by the clock:** a prop state's *By the clock (from, to)* (`PropState.hours`)
+  shows it while the game's clock is in those hours, for every placed copy and every piece of
+  scenery of the prop, without events (20 to 6 runs over midnight; out of all hours the first
+  state). A state set by an event or a script wins until the prop is set back to its first state.
+  Nothing new is saved; older files load as they are. Such a prop stays scenery when placed, and
+  the map view shows the states of the hour its *Light and darkness* is set to.
+- **Big maps update faster:** characters walking no longer look at every entity of the map to
+  see what is in their way (the occupancy lists who stands near each block of tiles), and the
+  clock no longer searches the map's placed entities for each entity every frame (an index by
+  uid). The stress project (200 x 200 tiles, 3,508 entities, release build) updates in 1.2 ms a
+  frame instead of 7.0 ms, its frames take 2.4 ms instead of 8.8 (NVIDIA) and 3.6 instead of 9.9
+  (the integrated GPU); the same game plays out the same way (seeded runs' status lines equal).
+- **Games start in a fifth of a second:** the game reads the 3D models its first map shows (its
+  characters with what they wear and hold, its props in every state, the items lying on it, its
+  scenery, the player) side by side on the processor's cores before it starts, and the rest
+  beside the frame while it plays (two threads; the web game a few milliseconds a frame); anything
+  asked for before it arrived is read when it is asked for, so nothing looks or plays different.
+  Pictures and ground textures are decoded side by side, the sounds beside the models. The example
+  is made in 0.2 s instead of 1.7 s (release, NVIDIA; its first frame at 0.46 s instead of 1.96 s;
+  a debug build on lavapipe 0.28 s instead of 2.7 s), the stress project of 3,508 entities in 0.3
+  s instead of 2.2 s, and a project with more assets than its first map shows doesn't start
+  slower. Entering a map reads what it shows that hasn't arrived yet, side by side. A missing or
+  broken model file is said once (`[models] ID: …`) and the figure is drawn as the mannequin, as
+  before. The editor reads every model of a project side by side when it opens it (2.2 s to 0.85
+  s in a debug build), and its Play tab shares the items' models with it too (they were read again
+  for every play-test). Only the main thread makes textures: workers hand over finished pictures
+  and models.
+- **Poses stay drawn:** a pose of a 3D character keeps only the part of its frame it draws on in
+  the atlas (about half the room for a person), so a village's cast fits: on the example's village
+  4 of the 8 pages are used and no page is cleared in 20 s, where every page was full and cleared
+  again and again (the idle animation plays 80 frames per look and facing, sitting up to 128); 2
+  to 11 new poses are drawn a second instead of 30 to 56. On the stress project's map 2,077 poses
+  fit where 696 did (3 pages cleared in 20 s instead of 45). The pictures are the same but for
+  single pixels where a figure drawn scaled samples exactly between two of its pixels.
+- **Saving, photos and map changes no longer hold up a frame:** a save game's file and its
+  thumbnail, and photo mode's pictures, are encoded and written beside the game by a thread of
+  their own, in the order they were made (the game only makes the save and reads the screen); a
+  game closed right after a save waits for it, and a save is still never half written (killed
+  while saving, the old file or the new one is there). The next map is read, and its walking
+  grids made, while the screen fades out; the painted ground's blocked tiles are found a chunk at
+  a time and its chunks' textures copied a row at a time; a minimap's picture of a big map is
+  drawn a few rows a frame after the change (it shows once it is whole, during the fade-in). On
+  the example (release build, a quiet machine): the change from the forest to the Wilds (1,024 x
+  1,024 tiles) held one frame for 139 to 152 ms, now 17.4; a quick save's frame took 14 to 16 ms,
+  now 3; a photo's 64 to 66 ms, now 2.2 (the first read-back of the screen, about 10 ms, moved
+  into making the game). The same game plays out the same way,
+  and saves are the same files. The web game does the same work at once (it has no threads). How
+  threads are used, and what they are not used for, is in `Documentation/architecture.md` (*Work
+  beside the frame*).
+
+### Fixes
+- **Renames follow every id:** renaming a quest, an achievement, a spell, a skill, a race, a sound,
+  an item or a map renames it too where *Quest* actions and conditions, *Unlock achievement*,
+  *Learn spell*, *Knows spell*, *Carry prop*, a move route's *Sound* step, a buff's skill (an
+  effect given by *Apply effect*, a weapon, a touch, a trap or a spell), class features, racial
+  traits and magic items (spells always prepared, a *Spell* action, advantage on a skill, a spell's
+  damage bonus), a subrace's race, the camp item and a schedule stop's map name it. Those fifteen
+  places kept the old id. What a library asset brings with it is as before.
+- **A turned bed is lain on along it:** furniture with a 3D model placed turned a quarter was used
+  as if it weren't: the sleeper lay across a turned bed, at the unturned bed's spot. The use spot and
+  the way its user looks (a bed's head side, a chair's front) turn with it, for the hero and for
+  characters on their schedules. Autoplay's `pose=` says where the user is and looks
+  (`lie#12@330,180:left`).
+- **Someone lying keeps their tint:** a character lying in a bed whose model has no sleeping clip
+  was drawn in plain white: invisible, flashing from a hit or faded, it lay there solid.
+- **Undoing *Add to the project* takes its files away:** the pictures and models a library asset
+  copied into the project's folders, and the script functions it added to `scripts/library.rhai`,
+  go with the undo and come back with a redo; before, they stayed for *Clean up unused files* to
+  find.
+- **The Problems list writes `~`** for the home folder in what it found (and the forms' marks of a
+  problem), as the status line does.
+- **The Library tab turns a prop's 3D model** in an asset's detail, as it turns figures.
+- **Tilda's shop glows at its windows again:** the two window glows of the shop stayed where they
+  were when the house was moved 12 px west, so at dusk and at night the west window was left out
+  of its light; they moved with it.
+- **A click on the map picks what is drawn there:** a house was hit by clicks far above it (the
+  height of its picture's frame counted from the click down to its footprint: the thatched cottage
+  south of Tilda's shop caught every click over the shop's front, and clicks again went only
+  between it and the shop), and scenery that hangs *Above everyone* (a window's glow) was picked
+  behind the house it hangs on. A big thing is now hit only inside its frame, and what is drawn
+  above everyone is picked first.
+- *Render its pictures* (`assets.render_prop`) takes a building too: its model is built from its measurements, so it has no model file, and the command refused it as a painted prop.
+- **A door drawn under the pointer is the door:** the pointer finds what is drawn where it is, the
+  thing in front first: a building's door on its wall marks its doorway (`marked=door@X,Y`), and a
+  right-click on it walks in (a left click walks into the doorway). Before, the pointer looked at
+  the ground under the door, inside the house: a right-click on Tilda's door walked beside the
+  sign in front of the shop and read it, or said "Can't get there". Nothing behind a building is
+  found through its walls and roof (unless it is see-through, covering the hero or a foe), and a
+  prop's 3D picture is clicked where it is drawn, not in a box guessed from its hitbox.
+- **Windows at the height of the doors:** the village's houses had their windows 36 px up, their
+  tops 16 px above the doors' and partly under the eaves; now their tops are level with the doors'
+  (20 px up), the chapel's tall windows a little lower too, in the example and the starter
+  library. A window the editor adds to a building with none to copy sits there too (24 × 24, 20 px
+  up; a door 28 × 44).
+- **No brown line over the white houses' doors:** the door picture's top row ran as a dark line
+  over the wall above the door; the picture is see-through there now.
+- Autoplay: `hoverpx X Y` and `rclickpx X Y` point at a screen pixel (what is drawn upright there).
+- **A stack of nothing in a save** (a hand-edited save, or one a script left) no longer stops the
+  game when the hero puts it on: it is logged and nothing happens.
+- **The cut-away lowers only the walls that really hide the hero:** a wall or counter drawn as a
+  block goes down to its stub when its drawn box covers the hero's figure or the room kept around
+  it (about a tile: the hero's tile and the one they walk to next), no longer every block south and
+  east of the hero within six tiles: behind one stretch of wall the rest of the room stands. The
+  cut takes the next piece of the same straight wall with it, so it ends in a clean step, and a
+  piece once down comes back up only when the hero is clearly out from behind it (no flicker while
+  walking along a wall). In a fight the one whose turn it is stays in view the same way. Wares on a
+  counter still follow the part of it they lie on.
+- **A window goes down with its wall:** a window on a wall that is cut down in front of the hero
+  was drawn on the floor in front of the stub; now it goes with its wall (not drawn while the wall
+  is down, its light staying) and is back when the hero steps out, without flickering while they
+  walk along the wall. The rule needs no setting: what a block holds and whose 3D model reaches
+  below the block's top lies on its face and goes with it; what lies on its top (wares on a
+  counter) is still drawn on the stub. The pointer doesn't find a window that is gone. A window
+  placed as a prop on a wall facing south is no longer drawn behind its wall: what stands on
+  something is drawn right after it.
+- **A save right after loading can be loaded:** F5 (or the menu's save) while the screen fades
+  after loading a save, or after *New game*, wrote a save without its map that could not be loaded
+  again. It now waits for the map and is written as it is entered; *Save and exit* quits once it is.
+
+### Testing
+- **What loading takes and where a frame goes:** with `RUSTPG2D_PERF=1` (the web game:
+  `?perf=1&autoplay=…`) the game says each step of starting (project read, sheets, materials,
+  3D models with the ten slowest by name, buildings, item models, fonts, sounds, scripts, the map,
+  entering it), the first frame, the moment every pose in view is drawn, the memory it holds and
+  the pose atlas' pages; on each map change its reading, entering and first second; each save's
+  steps; each fight round's time; and once a second the milliseconds a frame each part of the game
+  takes (occupancy, schedules, patrols, path searches, depth sorting, new poses, drawing by kind).
+  The editor says when its project is open, its first map tab drawn and its Play tab's game made.
+  One fact a line, starting with `[perf]` (the manual's *Testing* chapter lists them). A frame
+  over its sixtieth of a second says where its time went (`frame slow`), in the game and in the
+  editor, and the editor times each line of its script and each agent's write.
+- The smoke run's loading limit follows loading on demand: 6 x 600 ms (lavapipe debug 283 to
+  343 ms, 2026-12-01), was 6 x 4.1 s. New tests with a game each: a save during the fade after
+  loading (`save_while_loading`), `equip` into the left hand (`equip_slot`), the hero from the
+  player character with the creator off and on (`hero_from_definition`).
+- New tests: `the_night_colour_is_moonlight_unless_a_map_says_otherwise` and
+  `a_map_without_a_night_colour_reads_moonlight_and_writes_nothing` (`render/lighting.rs`), the
+  map round trip with a night colour (`roundtrip_max_size_map`), and the map view's
+  `a_click_picks_what_is_drawn_there` (on a graphics adapter: the shop's glow, the shop, the
+  cottage south of it).
+- The manual's picture of the tavern in the evening (`game-hearth.webp`) is taken again by a script
+  of its own (`scripts/studio/manual-shots/game/hearth.txt`), with the rooms' new darkness and lights.
+
+### Maintenance
+- **CLAUDE.md split:** the rules stay in it (47 KB, was 133 KB); the reference it held moved into
+  `Documentation/dev/`: `editor-script.md` (every word of the editor's script and what `status`
+  prints, one entry a word; the test `every_script_word_is_in_the_reference` fails when
+  `run_script` learns a word it lacks), `workspace-map.md` (the crates and their modules; the test
+  `the_workspace_map_names_real_files` fails when a file it names is gone) and `game-autoplay.md`
+  (the game's autoplay notes; the manual's `17-testing.md` stays the complete list).
+- **"The game never panics on bad data", checked:** every `unwrap` / `expect` / `panic!` of the
+  runtime and the renderer read (43 outside tests: two reachable by a save, now logged; the rest
+  can't fail or only by a mistake in the code), and a test (`bad_data.rs`) that spoils a copy of
+  the example a different way each round (definitions removed or emptied, a model, a sheet, a
+  sound, a script, a map and a translation garbled or gone, the hero's character missing) and
+  plays it: every map entered, ten seconds of play, no panic.
+- **Save games kept:** a quick save of 0.36.0 and of 0.36.1, played by their own games (quests,
+  the bag, a fight's leftovers, a level-up), load and are written again byte for byte
+  (`saves_of_the_releases_since_0_35_load`); a save of the example played for two minutes, loaded
+  and saved again, is the same file but for when it was saved (`save_round_trip.rs`).
+- **Tools that tripped:** `starter_history` reads the current branch and the release tags only,
+  never another branch's unmerged work; the starter library's `project.ron` is in the shape the
+  editor writes (saving the starter folder writes the same bytes: a test); *What's new* allows a
+  release whose notes are only *Engine* or *Maintenance* (it leaves it out); the figure kit's
+  build smooths only the models whose voxels (or smoothing) changed, the rest taken from the last
+  build: a change to the gear rebuilds in about a minute instead of half an hour or more (`--full`
+  smooths everything; `--check` still does).
+- **Two slow tests share one game:** `on_top` (now also windows on cut walls) loads a save for each
+  place instead of starting a game, and `counters` walks from the tavern into the shop in the same
+  game: about 3 s each instead of 12 s and 10 s on an idle machine.
+- **Tests that read the clock:** the map history's merging of quick edits and the drops handed
+  between windows no longer depend on how fast a test runs.
+- **Documented:** what to do when egui moves to a wgpu whose shader checks the engine's shaders
+  don't pass (`Documentation/architecture.md` §1).
+- **Fewer merge conflicts:** the places every feature touched, and where merges stopped, have a
+  shape in which two branches each add a line without meeting: the game's `status` line is
+  written a field a line (`runtime/status.rs`, out of `runtime/mod.rs`; the manual's description
+  of it a field a line too), the editor's pages and workshops are one struct borrowed whole
+  (`Pages`), their script words a table (`crates/studio/src/words.rs`), and the editor's modules
+  and the window's literals are a line each, in order. Besides the call where it is shown, a new
+  page with a script word now takes four lines, each in an alphabetical list of its own (`Pages`,
+  the `mod` lines, `words.rs`, the script's reference), and code in its own file, instead of eight
+  places, two of them one-line literals every addition rewrote. What the game and the editor print
+  is unchanged, byte for byte (`Documentation/architecture.md` §8, *Where branches meet*).
+- **The release's packages run on their platforms in CI:** a release pull request (or a manual
+  run) now starts the Windows zip's game and editor on a Windows runner (*Windows package*), the
+  signed macOS app's on a Mac runner after `codesign --verify --deep --strict` (*macOS package*),
+  and the web game exported by the AppImage's editor in a headless Chrome (*Web game*), instead of
+  by hand. One script for all of them and for the AppImage in *Packages*,
+  `scripts/ci/package-smoke.sh`: the game's title screen and a map (`status`, a picture that is not
+  one colour, a clean exit), the editor's agent server drawing a map off screen, the editor's
+  window opening a map; every run has a time limit, so a window that hangs fails instead of
+  holding the runner. The three new jobs are advisory; the macOS app job no longer runs its own
+  informative check.
+- `scripts/perf/measure.sh PROJECT OUT.md` measures a project the same way each time (loading,
+  standing, walking, a fight's round, a map change with its autosave; three runs, the medians; a
+  build and a renderer of choice: the GPU, the integrated GPU, lavapipe in a container), and
+  `scripts/perf/stress.py WORK` makes a big game through the editor's agent server to measure (a
+  200 x 200 map, a thousand characters on schedules and patrols, two thousand props, five hundred
+  items, a fight of thirty). The numbers and where the time goes are in
+  `Documentation/architecture.md` (§8, *Measured baselines*); the smoke run fails when loading the
+  example takes clearly longer than kept there.
+
 ## 0.36.1-alpha.1 — 2026-11-30
 
 ### Editor

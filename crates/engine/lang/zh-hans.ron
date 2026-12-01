@@ -219,6 +219,8 @@
         "Character": "角色",
         "Container": "容器",
         "Double-click / {key:confirm}: use · Drag to slots · {key:drop}: drop ({key:run}+{key:drop}: one) · {key:take_all}: attune · {key:next_tab}: next tab · {key:cancel}: close": "双击 / {key:confirm}：使用或装备 · 拖到栏位 · {key:drop} / 拖出：丢弃（{key:run}+{key:drop}：一个） · {key:take_all}：同调 · {key:next_tab}：下一页 · {key:cancel}：关闭",
+        "Double-click / {key:confirm}: right hand · {key:run}+{key:confirm}: hold in the left hand · Drag to slots · {key:drop}: drop · {key:cancel}: close": "双击 / {key:confirm}：右手 · {key:run}+{key:confirm}：拿在左手 · 拖到栏位 · {key:drop}：丢弃 · {key:cancel}：关闭",
+        "The left hand takes only a light melee weapon": "左手只能拿轻型近战武器",
         "Click: take/store stack · Right-click: one · Drag: move · {key:take_all}: take all · {key:cancel}: close": "点击：拿取/放入整堆 · 右键：一个 · 拖动：移动 · {key:take_all}：全部拿取 · {key:cancel}：关闭",
         "It's locked.": "锁住了。",
         "{} is already equipped": "{} 已经装备了",

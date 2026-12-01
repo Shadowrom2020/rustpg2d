@@ -17,8 +17,20 @@
 // No console window of its own on Windows (`desktop::startup` attaches to the one it was started from).
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+// (In alphabetical order: two branches that each add a module meet only when their names are neighbours.)
 mod agentspage;
 mod animshop;
+mod artpage;
+mod artshop;
+mod buildtool;
+mod bulkbar;
+mod charshop;
+mod classlevels;
+mod cleanupwin;
+mod defwin;
+mod dialogpreview;
+mod dragref;
+mod findsetting;
 mod form;
 mod gallery;
 mod gamepages;
@@ -30,16 +42,6 @@ mod labels;
 mod langpage;
 mod layout;
 mod librarypage;
-mod artpage;
-mod artshop;
-mod buildtool;
-mod bulkbar;
-mod charshop;
-mod classlevels;
-mod cleanupwin;
-mod defwin;
-mod dialogpreview;
-mod dragref;
 mod mapview;
 mod modelshop;
 mod namespage;
@@ -49,14 +51,12 @@ mod packspage;
 mod pick;
 mod pictures;
 mod pixeledit;
-mod pluginspage;
-mod questshop;
 mod play;
+mod pluginspage;
 mod prefs;
 mod propshop;
 mod publish;
-mod titlepreview;
-mod findsetting;
+mod questshop;
 mod scene;
 mod scriptedit;
 mod setupwin;
@@ -66,9 +66,11 @@ mod spellshop;
 mod statblock;
 mod thumbs;
 mod timeline;
+mod titlepreview;
 mod toasts;
 mod tourpanel;
 mod windows;
+mod words;
 mod worldview;
 // The tests' kept pictures: compared (`golden`), the main screens (`snapshots`).
 #[cfg(test)]
@@ -188,7 +190,11 @@ impl Studio {
         // The engine draws with eframe's device: what it draws is a texture egui can show.
         let rs = cc.wgpu_render_state.as_ref().expect("eframe was started with the wgpu renderer");
         gfx::init(rs.device.clone(), rs.queue.clone(), 16, 16, &gfx::conf::Conf::default());
+        rustpg2d_engine::perf::say(&format!("editor window_ready ms={:.1}", rustpg2d_engine::perf::since_start_ms()));
+        let mut watch = rustpg2d_engine::perf::Watch::start();
         let mut shell = shell::Shell::open(project_dir, start);
+        watch.step("editor", "project_open", &format!("maps={} models={} items={}", shell.ws.maps.len(), shell.ws.project.db.models.len(), shell.ws.project.db.items.len()));
+        rustpg2d_engine::perf::memory("project_open");
         shell.ws.looking_at = "the overview".into();
         shell.started();
         let script = Script::from_env();
@@ -211,7 +217,12 @@ impl Studio {
                 self.script.cmds.push_front(cmd);
                 return;
             }
+            // (`RUSTPG2D_PERF`: what each line took, `[perf] editor word=WORD ms=N`.)
+            let (word, began) = (rustpg2d_engine::perf::on().then(|| cmd.iter().take(3).cloned().collect::<Vec<_>>().join("_")), std::time::Instant::now());
             self.word(ctx, cmd);
+            if let Some(word) = word {
+                rustpg2d_engine::perf::say(&format!("editor word={word} ms={:.1}", began.elapsed().as_secs_f64() * 1000.0));
+            }
         }
     }
 
@@ -220,6 +231,11 @@ impl Studio {
     /// (`every_script_word_survives_missing_words`).
     fn word(&mut self, ctx: &egui::Context, cmd: Vec<String>) {
         let arg = |i: usize| cmd.get(i).map(String::as_str).unwrap_or("");
+        // The pages' and workshops' words: a table of their own (`words.rs`).
+        if let Some(run) = words::find(arg(0)) {
+            println!("[{}] {}", arg(0), run(&mut self.shell, ctx, &cmd[1..]));
+            return;
+        }
         match arg(0) {
             "wait" => self.script.wait = arg(1).parse().unwrap_or(1.0),
             "status" => {
@@ -234,9 +250,9 @@ impl Studio {
                 if !map.is_empty() {
                     println!("[mapview] {map}");
                 }
-                println!("[names] {}", self.shell.names.status());
+                println!("[names] {}", self.shell.pages.names.status());
                 println!("[dialog] {}", dialogpreview::status());
-                println!("[publish] {}", self.shell.publish.status());
+                println!("[publish] {}", self.shell.pages.publish.status());
                 let script = self.shell.script_status();
                 if !script.is_empty() {
                     println!("[script] {script}");
@@ -297,70 +313,48 @@ impl Studio {
             // `library search TEXT|-`, `library only on|off`, `library tag KIND ID TAG [off]` (librarypage.rs `word`).
             "library" => match arg(1) {
                 "tick" if arg(2) == "all" => {
-                    let n = self.shell.library.tick_all(&mut self.shell.ws);
-                    println!("[library] ticked {n} more | {}", self.shell.library.status(&self.shell.ws));
+                    let n = self.shell.pages.library.tick_all(&mut self.shell.ws);
+                    println!("[library] ticked {n} more | {}", self.shell.pages.library.status(&self.shell.ws));
                 }
                 "tick" => match rustpg2d_engine::refactor::RefKind::parse(arg(2)) {
-                    Some(kind) if self.shell.library.tick(&mut self.shell.ws, kind, arg(3)) => {}
+                    Some(kind) if self.shell.pages.library.tick(&mut self.shell.ws, kind, arg(3)) => {}
                     _ => println!("[script] the library has no {} {}", arg(2), arg(3)),
                 },
                 "add" => {
-                    self.shell.library.add(&mut self.shell.ws);
-                    println!("[library] {}", self.shell.library.status(&self.shell.ws));
+                    self.shell.pages.library.add(&mut self.shell.ws);
+                    println!("[library] {}", self.shell.pages.library.status(&self.shell.ws));
                 }
                 // *Send to library* of a definition (`library send KIND ID`), and the answer of
                 // the window it may open (`library send replace|copy|cancel`).
                 "send" => {
                     let shell = &mut self.shell;
                     match (arg(2), rustpg2d_engine::refactor::RefKind::parse(arg(2))) {
-                        ("replace" | "copy" | "cancel", _) => shell.library.answer_send(&mut shell.ws, match arg(2) {
+                        ("replace" | "copy" | "cancel", _) => shell.pages.library.answer_send(&mut shell.ws, match arg(2) {
                             "replace" => Some(true),
                             "copy" => Some(false),
                             _ => None,
                         }),
-                        (_, Some(kind)) if shell.ws.project.db.has(kind, arg(3)) => shell.library.send(&mut shell.ws, vec![(kind, arg(3).to_string())]),
+                        (_, Some(kind)) if shell.ws.project.db.has(kind, arg(3)) => shell.pages.library.send(&mut shell.ws, vec![(kind, arg(3).to_string())]),
                         _ => println!("[script] library send KIND ID, or replace|copy|cancel: the project has no {} {}", arg(2), arg(3)),
                     }
-                    println!("[library] {} | {}", shell.library.status(&shell.ws), shell.ws.status.0);
+                    println!("[library] {} | {}", shell.pages.library.status(&shell.ws), shell.ws.status.0);
                 }
-                "" | "status" => println!("[library] {}", self.shell.library.status(&self.shell.ws)),
+                "" | "status" => println!("[library] {}", self.shell.pages.library.status(&self.shell.ws)),
                 _ => {
                     let shell = &mut self.shell;
-                    if let Err(e) = shell.library.word(&mut shell.ws, &cmd[1..]) {
+                    if let Err(e) = shell.pages.library.word(&mut shell.ws, &cmd[1..]) {
                         println!("[script] {e}");
                     }
-                    println!("[library] {}", shell.library.status(&shell.ws));
+                    println!("[library] {}", shell.pages.library.status(&shell.ws));
                 }
             },
-            // A cut-scene's timeline (its tab in front): `timeline time SECS`, `timeline cue TRACK CUE`,
-            // `timeline add TRACK ACTION…`, `timeline play`; alone it prints where everyone is.
-            "timeline" => println!("[timeline] {}", self.shell.timeline_word(&cmd[1..])),
             // A file dropped on the window: `dropfile PATH` opens *New…* with it, as a real drop does.
             "dropfile" => {
                 let path = PathBuf::from(cmd[1.min(cmd.len())..].join(" "));
                 self.shell.dropped(&path);
             }
-            // The packs of the Library tab: `packs file PATH` (a pack file looked at), `packs same keep|replace|copy`,
-            // `packs install`, `packs cancel`, `packs add ADDRESS` / `packs remove ADDRESS` (a source).
-            "packs" => println!("[packs] {}", self.shell.packs_word(&cmd[1..])),
             // What the next file dialog answers (a script never opens a real one): `pickanswer PATH`.
             "pickanswer" => pick::answer_next(PathBuf::from(cmd[1.min(cmd.len())..].join(" "))),
-            // A sound's tab in front: `sound play|loop|stop`; a sprite sheet's: `sheet cut ACROSS DOWN`, `sheet frame K`.
-            "sound" => println!("[sound] {}", self.shell.sound_word(&cmd[1..], ctx.input(|i| i.time))),
-            // A spell's tab in front: `spell` prints its area, `spell aim DX DY` / `spell aim -` aims it.
-            "spell" => println!("[spell] {}", self.shell.spell_word(&cmd[1..])),
-            "sheet" => println!("[sheet] {}", self.shell.sheet_word(&cmd[1..])),
-            // A character's workshop (its tab in front): `char model ID`, `char part SLOT ID|-|own`,
-            // `char color FEATURE RRGGBB|-`, `char random`, `char face front|left|back|right|turn`, `char anim walk|idle|attack|hurt`.
-            "char" => println!("[char] {}", self.shell.char_word(&cmd[1..])),
-            // (`itemshop`: `item` alone is a kind's name in other words.)
-            "itemshop" => println!("[itemshop] {}", self.shell.item_word(&cmd[1..])),
-            // The quest designer (a quest's tab in front): `quest` prints the quest in one line, `quest add JOURNAL…`,
-            // `quest up N`, `quest remove N` change its steps.
-            "quest" => println!("[quest] {}", self.shell.quest_word(&cmd[1..])),
-            // A script's find bar (its tab in front): `find open TEXT…`, `find next|prev`, `find case on|off`,
-            // `find all` (in all scripts), `find hit K` (goes there), `find close`; prints the tab's line.
-            "find" => println!("[find] {}", self.shell.find_word(&cmd[1..])),
             // A change of many, as a kind's table makes it: `bulk KIND ID,ID… FIELD set|add|percent|formula VALUE…`.
             "bulk" => {
                 let ids: Vec<String> = arg(2).split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
@@ -370,35 +364,10 @@ impl Studio {
                 };
                 println!("[bulk] {}", r.unwrap_or_else(|e| format!("failed: {e}")));
             }
-            // The test setup: `testsetup [open|close|level N|class ID|-|item ID N|flag NAME on|off|var NAME N|-|quest ID STAGE [done]|-|hour H|-|day N|party NAME on|off|clear]`.
-            "testsetup" => println!("[testsetup] {}", self.shell.testsetup_word(&cmd[1..])),
-            // The animation's tab in front: `anim [time SECS|play|pause|loop on|off]`.
-            "anim" => println!("[anim] {}", self.shell.anim_word(&cmd[1..])),
-            // A guided tour: `tour start first-map|talking-character|a-quest`, `tour skip`, `tour end`; `tour` prints
-            // `ID done/steps [x - .] now=STEP at=X,Y` (where the control it points at is).
-            "tour" => println!("[tour] {}", self.shell.tour_word(ctx, &cmd[1..])),
-            "agents" => println!("[agents] {}", self.shell.agents_word(ctx, &cmd[1..])),
-            "lang" => println!("[lang] {}", self.shell.lang_word(&cmd[1..])),
-            "plugins" => println!("[plugins] {}", self.shell.plugins_word(&cmd[1..])),
-            "factions" => println!("[factions] {}", gamepages::factions_word(&mut self.shell.ws, &cmd[1..])),
-            "hooks" => {
-                let unsaved = self.shell.unsaved_scripts();
-                println!("[hooks] {}", gamepages::hooks_word(&mut self.shell.ws, &cmd[1..], &unsaved));
-            }
-            "start" => println!("[start] {}", gamepages::start_word(&mut self.shell.ws, &cmd[1..])),
-            "cleanup" => println!("[cleanup] {}", self.shell.cleanup_word(&cmd[1..])),
-            // What another program changed in the project's files: `watch` prints `clean` or
-            // `changed:FILES` (waiting for an answer), `watch reload|keep` answers.
-            "watch" => println!("[watch] {}", self.shell.watch_word(&cmd[1..])),
-            // The Help tab: `help topic` (as F1: the manual for the tab in front), `help open FILE [ANCHOR]`,
-            // `help search TEXT…`, `help hit K`, `help back`.
-            "help" => println!("[help] {}", self.shell.help_word(&cmd[1..])),
-            // The title screen's preview on the Title & menus page: `shown|hidden|held|waiting WxH rebuilt=N ms=M`.
-            "titlepreview" => println!("[titlepreview] {}", self.shell.title_preview.status()),
             // *Find a setting*: `findsetting TEXT…` prints the hits (`K page pointer label`), `findsetting pick K`
             // goes to one; alone: `-` or `SITE:waiting|marked` (the setting gone to).
             "findsetting" if cmd.len() == 1 => println!("[findsetting] {}", findsetting::status()),
-            "findsetting" => match self.shell.find_setting.word(&cmd[1..]) {
+            "findsetting" => match self.shell.pages.find_setting.word(&cmd[1..]) {
                 Ok((said, hit)) => {
                     println!("[findsetting] {said}");
                     if let Some(h) = hit {
@@ -407,21 +376,6 @@ impl Studio {
                 }
                 Err(e) => println!("[findsetting] failed: {e}"),
             },
-            // Generate art: `art kind KIND`, `art id ID`, `art describe TEXT…`, `art for CHARACTER`, `art attack NAME`,
-            // `art extras A,B`, `art draw` (the cost confirmed), `art redo JOB PICTURE`, `art add JOB [ID]`.
-            "art" => println!("[art] {}", self.shell.art_word(&cmd[1..])),
-            // The pixel editor of the sprite sheet's tab in front: `pixels open|close|frame K|tool NAME|color RRGGBB [2]|dot X Y [2]|
-            // line|rect X1 Y1 X2 Y2 [2]|fill X Y [2]|undo|redo|copy|paste|flip|clear|nudge DX DY|replace FROM TO [all]|save`.
-            "pixels" => println!("[pixels] {}", self.shell.pixels_word(&cmd[1..])),
-            // A 3D model's workshop (its tab in front): `model play ANIM CLIP|-`, `model fps ANIM N`, `model guess`,
-            // `model rig TEMPLATE|- [TURN]`, `model face …`, `model anim NAME`, `model check`.
-            "model" => println!("[model] {}", self.shell.model_word(&cmd[1..])),
-            // A prop's workshop (its tab in front): `prop state NAME`, `prop turn`, `prop dark on|off`; prints
-            // where its handles are in the window (for `drag`).
-            "prop" => println!("[prop] {}", self.shell.prop_word(&cmd[1..])),
-            // A visual script's canvas (its tab in front): `nodes add KIND X Y`, `nodes link FROM OUT TO IN`,
-            // `nodes value NODE INPUT VALUE`, `nodes select N…`, `nodes delete|group|copy|paste [X Y]|code`.
-            "nodes" => println!("[nodes] {}", self.shell.nodes_word(&cmd[1..])),
             // The Publishing page: `publish name|out VALUE`, `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`,
             // `publish check` prints the pre-flight, `publish go` exports.
             "publish" => match arg(1) {
@@ -429,25 +383,25 @@ impl Studio {
                 // `publish wait` waits for it and prints what it wrote, `publish cancel` stops it before its next step.
                 "go" => {
                     self.shell.save_scripts();
-                    self.shell.publish.export(&mut self.shell.ws);
-                    match &self.shell.publish.result {
+                    self.shell.pages.publish.export(&mut self.shell.ws);
+                    match &self.shell.pages.publish.result {
                         Some(Err(e)) => println!("[publish] failed: {e}"),
                         _ => println!("[publish] started"),
                     }
                 }
                 "wait" => {
-                    self.shell.publish.wait(&mut self.shell.ws);
-                    match &self.shell.publish.result {
+                    self.shell.pages.publish.wait(&mut self.shell.ws);
+                    match &self.shell.pages.publish.result {
                         Some(Ok(m)) => m.lines().for_each(|l| println!("[publish] {l}")),
                         Some(Err(e)) => e.lines().for_each(|l| println!("[publish] failed: {l}")),
                         None => println!("[publish] nothing runs"),
                     }
                 }
-                "cancel" => println!("[publish] {}", if self.shell.publish.cancel() { "cancelling" } else { "nothing runs" }),
+                "cancel" => println!("[publish] {}", if self.shell.pages.publish.cancel() { "cancelling" } else { "nothing runs" }),
                 // `publish icon PATH|-`: the game's icon from a PNG (copied in as icon.png), or the hero's again.
-                "icon" => println!("[publish] {}", self.shell.publish.set_icon(&mut self.shell.ws, &cmd[2..].join(" ")).unwrap_or_else(|e| format!("failed: {e}"))),
+                "icon" => println!("[publish] {}", self.shell.pages.publish.set_icon(&mut self.shell.ws, &cmd[2..].join(" ")).unwrap_or_else(|e| format!("failed: {e}"))),
                 "check" => {
-                    let pre = self.shell.publish.preflight(&self.shell.ws).clone();
+                    let pre = self.shell.pages.publish.preflight(&self.shell.ws).clone();
                     pre.stops.iter().for_each(|s| println!("[publish] stop: {s}"));
                     pre.notes.iter().for_each(|s| println!("[publish] note: {s}"));
                     pre.writes.iter().for_each(|s| println!("[publish] writes: {s}"));
@@ -455,7 +409,7 @@ impl Studio {
                 // (Alone: what it takes.)
                 "" => println!("[publish] say what: name VALUE, out FOLDER, linux|windows|macos|web|zip|pack|appimage|flatpak on|off, icon PATH|-, check, go, wait, cancel"),
                 what => {
-                    if let Err(e) = self.shell.publish.set(&self.shell.ws, what, &cmd.get(2..).unwrap_or_default().join(" ")) {
+                    if let Err(e) = self.shell.pages.publish.set(&self.shell.ws, what, &cmd.get(2..).unwrap_or_default().join(" ")) {
                         println!("[script] {e}");
                     }
                 }
@@ -469,7 +423,7 @@ impl Studio {
                 };
                 match arg(1) {
                     "rename" => println!("[names] {}", self.shell.ws.rename_name(kind, arg(3), arg(4)).unwrap_or_else(|e| format!("not renamed: {e}"))),
-                    _ => self.shell.names.pick(&self.shell.ws, kind, arg(3)),
+                    _ => self.shell.pages.names.pick(&self.shell.ws, kind, arg(3)),
                 }
             }
             // A picture of tiles of the map being worked on, as agents get it:
@@ -835,15 +789,6 @@ impl Studio {
             }
             // The window's close button: asks first when something isn't saved.
             "closewindow" => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            // Leaving the project with unsaved changes: `leave` = what is asked, `leave
-            // save|discard|stay` answers.
-            "leave" => println!("[leave] {}", self.shell.leave_word(&cmd[1..])),
-            // The editor's own settings: `prefs theme dark|light|system`, `prefs scale N` (percent); alone it prints them.
-            "prefs" => println!("[prefs] {}", self.shell.prefs.word(&cmd[1..])),
-            // The shortcuts: `keys` = those changed, `keys set COMMAND SHORTCUT|-`, `keys reset [COMMAND]`.
-            "keys" => println!("[keys] {}", self.shell.keys_word(&cmd[1..])),
-            // The Delete / Rename window: `defask delete|rename KIND ID`, `defask cancel`; alone it prints what it asks.
-            "defask" => println!("[defask] {}", self.shell.defask_word(&cmd[1..])),
             // The toasts that show (`toasts`), the newest's Undo pressed (`toasts undo`).
             "toasts" => self.shell.toasts_word(&cmd[1..]).iter().for_each(|l| println!("[toasts] {l}")),
             // Windows torn off: `tearoff TAB [X Y W H]` (as *Move to a new window*), `tearback
@@ -853,12 +798,6 @@ impl Studio {
             // A picture of window K torn off: `windowshot K PATH` (through the system's X server:
             // ImageMagick's `import`, as eframe takes no pictures of windows drawn at once).
             "windowshot" => println!("[windowshot] {}", self.window_shot(arg(1), arg(2))),
-            // The layouts: `layout` = the presets and yours, `layout use NAME`, `layout save NAME`, `layout delete NAME`.
-            "layout" => println!("[layout] {}", self.shell.layout_word(&cmd[1..])),
-            // Where the document in front is: `crumbs` prints its breadcrumbs.
-            "crumbs" => println!("[crumbs] {}", self.shell.crumbs_status()),
-            // The menu bar: `menubar` prints the menus shown and those folded under More.
-            "menubar" => println!("[menubar] {}", self.shell.menubar_status()),
             // Back and forward among the documents looked at (as Alt+Left / Alt+Right).
             "back" | "forward" => println!("[nav] {}", self.shell.nav_word(&cmd[..1])),
             // Anything else is a command of the editor (`map.open village`, `edit.undo`…).
@@ -905,14 +844,22 @@ impl eframe::App for Studio {
             self.frames = 0;
             self.fps_time = 0.0;
         }
+        let began = std::time::Instant::now();
         self.run_script(&ctx, dt);
+        let script_ms = began.elapsed().as_secs_f64() * 1000.0;
         // Agents work between frames, like script commands.
         self.shell.ws.mcp_drain();
+        let agents_ms = began.elapsed().as_secs_f64() * 1000.0 - script_ms;
         // (A project an agent made and opened: the window shows it as if opened here.)
         if self.shell.ws.mcp.made.take().is_some() {
             self.shell.adopt_workspace();
         }
         self.shell.ui(ui, frame.wgpu_render_state(), self.fps);
+        // (`RUSTPG2D_PERF`: a frame over its budget says where its time went.)
+        let ms = began.elapsed().as_secs_f64() * 1000.0;
+        if ms > 1000.0 / 60.0 && rustpg2d_engine::perf::on() {
+            rustpg2d_engine::perf::say(&format!("editor frame slow ms={ms:.1} script_ms={script_ms:.1} agents_ms={agents_ms:.1} ui_ms={:.1} looking={}", ms - script_ms - agents_ms, self.shell.ws.looking_at.replace(' ', "_")));
+        }
         // (What the editor copies is what a script's Ctrl+V pastes.)
         if let Some(text) = ctx.output(|o| o.commands.iter().rev().find_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None })) {
             self.script.clipboard = text;
@@ -997,7 +944,10 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
             ws
         }
         Some(project) => match Workspace::open_path(project.clone(), gpu) {
-            Ok(ws) => ws,
+            Ok(ws) => {
+                rustpg2d_engine::perf::step("editor", "project_open", rustpg2d_engine::perf::since_start_ms(), "headless");
+                ws
+            }
             Err(e) => {
                 eprintln!("[studio] {}", editor_core::project_file::creator_words(&format!("{}: {e:#}", project.display())));
                 return std::process::ExitCode::FAILURE;
@@ -1041,6 +991,8 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
 }
 
 fn main() -> std::process::ExitCode {
+    // (`RUSTPG2D_PERF`: the report counts from here.)
+    rustpg2d_engine::perf::start();
     // (Windows: output to the console it was started from, a message box when it panics.)
     rustpg2d_engine::desktop::startup("The R(ust)PG2D editor");
     // Started in a checkout of R(ust)PG2D: the asset library is the starter library's folder.
@@ -1101,12 +1053,30 @@ fn window(args: &[String]) -> eframe::Result {
 mod tests {
     use super::*;
 
-    /// The words `Studio::word` matches, read from this file: every arm that starts a line
-    /// (the nested ones too: alone they are commands the editor doesn't have, which is fine).
+    /// The words of `word`'s first `match`, read from this file (the arms that start a line at
+    /// its depth, not the words inside them).
+    fn match_words() -> Vec<&'static str> {
+        let src = include_str!("main.rs");
+        let body = &src[src.find("    fn word(&mut self").expect("the word table")..src.find("impl eframe::App for Studio").expect("its end")];
+        let mut out = Vec::new();
+        for line in body.lines().filter(|l| l.starts_with("            \"") && l.contains("=>")) {
+            let arms = line.split("=>").next().unwrap_or_default().split(" if ").next().unwrap_or_default();
+            for w in arms.split('|').map(|w| w.trim().trim_matches('"')).filter(|w| !w.is_empty()) {
+                if !out.contains(&w) {
+                    out.push(w);
+                }
+            }
+        }
+        out
+    }
+
+    /// The words `Studio::word` takes: the pages' table (`words::WORDS`), then the words it
+    /// matches, read from this file: every arm that starts a line (the nested ones too: alone
+    /// they are commands the editor doesn't have, which is fine).
     fn script_words() -> Vec<String> {
         let src = include_str!("main.rs");
         let body = &src[src.find("    fn word(&mut self").expect("the word table")..src.find("impl eframe::App for Studio").expect("its end")];
-        let mut out: Vec<String> = Vec::new();
+        let mut out: Vec<String> = words::WORDS.iter().map(|(w, _)| w.to_string()).collect();
         for line in body.lines().map(str::trim).filter(|l| l.starts_with('"') && l.contains("=>")) {
             let arms = line.split("=>").next().unwrap_or_default().split(" if ").next().unwrap_or_default();
             for w in arms.split('|').map(|w| w.trim().trim_matches('"')) {
@@ -1116,6 +1086,34 @@ mod tests {
             }
         }
         out
+    }
+
+    /// Every word of the script (the pages' table and the arms of `word`'s first `match`, not
+    /// the words inside them) has its entry in the reference that sessions and people read,
+    /// `Documentation/dev/editor-script.md`: a line of a list that starts with it.
+    #[test]
+    fn every_script_word_is_in_the_reference() {
+        let doc = include_str!("../../../Documentation/dev/editor-script.md");
+        let mut missing = Vec::new();
+        for w in words::WORDS.iter().map(|(w, _)| *w).chain(match_words()) {
+            let entry = |sep: &str| doc.contains(&format!("\n- `{w}{sep}"));
+            if !entry(" ") && !entry("`") && !missing.contains(&w) {
+                missing.push(w);
+            }
+        }
+        assert!(missing.is_empty(), "Documentation/dev/editor-script.md has no entry (a line `- `WORD …` …`) for the script words {missing:?}");
+    }
+
+    /// The pages' words (`words::WORDS`) stay in alphabetical order, each once, and none is also
+    /// an arm of `word`'s `match` (the table is asked first: the arm would never run).
+    #[test]
+    fn the_word_table_is_in_order_and_alone() {
+        let table: Vec<&str> = words::WORDS.iter().map(|(w, _)| *w).collect();
+        for pair in table.windows(2) {
+            assert!(pair[0] < pair[1], "words.rs: {:?} before {:?}: the table is in alphabetical order, each word once", pair[0], pair[1]);
+        }
+        let both: Vec<&str> = match_words().into_iter().filter(|w| table.contains(w)).collect();
+        assert!(both.is_empty(), "words in the table and in word's match too (the arm never runs): {both:?}");
     }
 
     /// Every script word alone, and with one word of junk after it, on a project without a

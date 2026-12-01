@@ -89,7 +89,12 @@ impl Game {
         if let Some(b) = self.hero_form_block() {
             return b.speed_ft.max(b.speeds.fly);
         }
-        let base = self.player_race().map_or(30, |r| r.walk_feet()) + self.class_speed_ft(self.unarmored());
+        // (The game's creator's own walking speed for the hero, else the race's.)
+        let walk = match self.world.hero_own.walk_ft {
+            0 => self.player_race().map_or(30, |r| r.walk_feet()),
+            own => own,
+        };
+        let base = walk + self.class_speed_ft(self.unarmored());
         let base = if self.armor_too_heavy() { base.saturating_sub(10) } else { base };
         // (Fly: its flying speed when faster.)
         let fly = crate::srd::conditions::buffs(&self.world.effects).find_map(|b| if let crate::srd::conditions::Buff::Fly { feet } = b { Some(*feet) } else { None }).unwrap_or(0);
@@ -143,13 +148,22 @@ impl Game {
         s
     }
 
-    /// Whether the hero's weapons in both hands are light (two-weapon fighting).
-    pub(super) fn both_light(&self, who: super::turns::Who) -> bool {
-        if who != super::turns::Who::Player {
-            return true;
+    /// Whether the weapon in a hand of `who` is light (two-weapon fighting): the right hand's
+    /// (a character's own weapon when it holds none: `RtEntity::weapon`), or the `left` one's.
+    pub(super) fn hand_light(&self, who: super::turns::Who, left: bool) -> bool {
+        let (right, eq) = match who {
+            super::turns::Who::Player => (self.current_weapon(), &self.world.equipment),
+            super::turns::Who::Npc(_) => {
+                let Some(i) = self.who_index(who) else { return false };
+                let e = &self.loaded.entities[i];
+                (e.weapon.clone(), &e.equipment)
+            }
+        };
+        if left {
+            crate::hands::offhand_weapon(&self.project.db, eq).is_some_and(crate::hands::light)
+        } else {
+            right.is_some_and(|w| crate::hands::light(&w))
         }
-        let light = |s: EquipSlot| self.world.equipment.item(s).and_then(|id| self.project.db.item(id)?.weapon.as_ref()).is_some_and(|w| w.has(crate::defs::WeaponProperty::Light) || w.category.is_none());
-        light(EquipSlot::Weapon) && light(EquipSlot::Offhand)
     }
 
     /// Armor and shield worn: the flags checks read (untrained armor: disadvantage on STR and
@@ -181,8 +195,12 @@ impl Game {
         // The class's (Purity of Body: poison).
         let t = self.hero_traits();
         resistances.extend(t.iter().flat_map(|t| t.resistances.iter().cloned()));
-        let immunities = t.map(|t| t.immunities).unwrap_or_default();
-        crate::srd::Defenses { resistances, immunities, ..Default::default() }
+        let mut immunities = t.map(|t| t.immunities).unwrap_or_default();
+        // The game's creator's own for the hero (the player character's stat block).
+        let own = &self.world.hero_own;
+        resistances.extend(own.resistances.iter().cloned());
+        immunities.extend(own.immunities.iter().cloned());
+        crate::srd::Defenses { resistances, immunities, vulnerabilities: own.vulnerabilities.clone() }
     }
 
     /// Movement speed factor from armor (heavy armor slows down).
@@ -289,6 +307,16 @@ impl Game {
         if slot == EquipSlot::Ammo {
             return self.equip_ammo_from(i);
         }
+        // A weapon asked into the left hand: a light melee one (two-weapon fighting).
+        if slot == EquipSlot::Weapon && target == Some(EquipSlot::Offhand) {
+            let Some(d) = self.project.db.item(&stack.item) else { return false };
+            if let Some(why) = crate::hands::left_hand_refusal(d) {
+                let toast = why.replace("{}", &d.name);
+                self.ui.toast(toast);
+                return false;
+            }
+            slot = EquipSlot::Offhand;
+        }
         // A ring: the slot asked for, else the first free ring slot.
         if slot == EquipSlot::Ring {
             slot = match target {
@@ -310,7 +338,11 @@ impl Game {
             let why = if slot == EquipSlot::Weapon { format!("The {new} needs both hands") } else { format!("Both hands were on the {old}") };
             self.ui.toast(format!("{why}: {old} put away"));
         }
-        let one = self.world.inventory.take_from_slot(i, Some(1)).unwrap();
+        // (A stack of none, as a save or a script may leave one, has nothing to take.)
+        let Some(one) = self.world.inventory.take_from_slot(i, Some(1)) else {
+            eprintln!("[game] inventory slot {} holds no {} to put on (a stack of {})", i + 1, stack.item, stack.count);
+            return false;
+        };
         let old = self.world.equipment.slot_mut(slot).replace(one);
         if let Some(old) = old {
             let inv = &mut self.world.inventory;
@@ -347,7 +379,10 @@ impl Game {
                 self.world.inventory.take_from_slot(i, Some(n));
             }
             _ => {
-                let new = self.world.inventory.take_from_slot(i, None).unwrap();
+                let Some(new) = self.world.inventory.take_from_slot(i, None) else {
+                    eprintln!("[game] inventory slot {} holds no {} to put on (a stack of {})", i + 1, stack.item, stack.count);
+                    return false;
+                };
                 if let Some(old) = self.world.equipment.ammo.replace(new) {
                     self.world.inventory.slots[i] = Some(old);
                 }
@@ -411,26 +446,28 @@ impl Game {
         true
     }
 
-    /// The equipped slot that has to be emptied before `item` goes into `slot`: the left hand
-    /// for a two-handed weapon, a two-handed weapon for a left-hand item.
+    /// The equipped slot that has to be emptied before `item` goes into `slot`
+    /// ([`crate::hands::hand_conflict`]).
     fn hand_conflict(&self, item: &str, slot: EquipSlot) -> Option<EquipSlot> {
-        let two_handed = |id: &str| self.project.db.item(id).and_then(|d| d.weapon.as_ref()).is_some_and(|w| w.two_handed);
-        match slot {
-            EquipSlot::Weapon if two_handed(item) && self.world.equipment.offhand.is_some() => Some(EquipSlot::Offhand),
-            EquipSlot::Offhand if self.world.equipment.item(EquipSlot::Weapon).is_some_and(two_handed) => Some(EquipSlot::Weapon),
-            _ => None,
-        }
+        crate::hands::hand_conflict(&self.project.db, &self.world.equipment, item, slot)
     }
 
     /// Whether the equipped weapon needs both hands.
     pub(super) fn two_handed_equipped(&self) -> bool {
-        self.current_weapon().is_some_and(|w| w.two_handed)
+        self.current_weapon().is_some_and(|w| w.has(crate::defs::WeaponProperty::TwoHanded))
     }
 
     /// Equips the first inventory stack of `item`.
     pub(super) fn equip_item(&mut self, item: &str) -> bool {
+        self.equip_item_to(item, None)
+    }
+
+    /// Equips the first inventory stack of `item` into `slot` when given (a light weapon into
+    /// the left hand, a ring into the second ring slot; [`crate::hands::slot_takes`]), else
+    /// into its own slot.
+    pub(super) fn equip_item_to(&mut self, item: &str, slot: Option<EquipSlot>) -> bool {
         match self.world.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == item)) {
-            Some(i) => self.equip_from_slot(i),
+            Some(i) => self.equip_from_slot_to(i, slot),
             None => false,
         }
     }

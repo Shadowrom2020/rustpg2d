@@ -81,11 +81,24 @@ pub struct Scene<'a> {
     pub db: &'a Database,
     pub assets: &'a Assets,
     pub look: Look,
+    /// The hour shown (the view's light and darkness on): props with states by the hour show
+    /// the one it is in ([`rustpg2d_engine::defs::PropState::hours`]). `None`: as chosen.
+    pub hour: Option<f32>,
 }
 
 impl Scene<'_> {
     pub fn ts(&self) -> f32 {
         self.assets.tile_size
+    }
+
+    /// The state scenery `d` of prop `p` shows (at the hour shown, unless chosen).
+    fn decor_state(&self, p: &rustpg2d_engine::defs::PropDef, d: &rustpg2d_engine::decor::Decor) -> usize {
+        p.shown_state(d.state_index(), self.hour)
+    }
+
+    /// The state placed prop `e` of definition `p` shows (at the hour shown, unless chosen).
+    fn placed_state(&self, p: &rustpg2d_engine::defs::PropDef, e: &EntityInstance) -> usize {
+        p.shown_state(p.state_index(&e.state).unwrap_or(0), self.hour)
     }
 
     /// Runs `f` with the camera of something standing at `feet` (upright at its projected feet),
@@ -136,7 +149,7 @@ impl Scene<'_> {
         let ts = self.ts();
         let size = match e.kind {
             EntityKind::Prop => match self.db.prop(&e.def) {
-                Some(d) => return self.assets.prop_rect(d, d.state_index(&e.state).unwrap_or(0), e.facing, vec2(e.x, e.y), ts),
+                Some(d) => return self.assets.prop_rect(d, self.placed_state(d, e), e.facing, vec2(e.x, e.y), ts),
                 None => vec2(ts, ts),
             },
             EntityKind::Character => self.char_size(&e.def, Some(e)),
@@ -185,7 +198,7 @@ impl Scene<'_> {
         let ts = self.ts();
         let feet = vec2(d.x as f32, d.y as f32);
         match map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)) {
-            Some(p) => (self.assets.prop_rect(p, d.state_index(), d.facing(), feet, ts), p.flat || d.layer == rustpg2d_engine::decor::DecorLayer::Flat),
+            Some(p) => (self.assets.prop_rect(p, self.decor_state(p, d), d.facing(), feet, ts), p.flat || d.layer == rustpg2d_engine::decor::DecorLayer::Flat),
             None => (Rect::new(feet.x - 8.0, feet.y - 16.0, 16.0, 16.0), false),
         }
     }
@@ -210,14 +223,15 @@ impl Scene<'_> {
     /// things are hit by their picture. Big ones (a house, a wall: `hitbox` of more than a
     /// tile) are hit by their shape instead, the footprint raised to the picture's height, so
     /// that the empty corners of a big picture's frame don't catch clicks meant for what
-    /// stands beside it.
+    /// stands beside it; never above the frame (the frame's whole height reaches past the
+    /// footprint's far corner: a house four tiles south caught clicks over the houses before it).
     fn covers(&self, r: Rect, feet: Vec2, flat: bool, hitbox: Option<[f32; 2]>, at: Vec2) -> bool {
         let big = self.ts() * 1.25;
         match hitbox {
             Some([w, h]) if !flat && (w >= big || h >= big) => {
                 let print = Rect::new(feet.x - w / 2.0, feet.y - h, w, h);
                 let lift = r.h * self.look.iso().upright_scale();
-                (0..=12).any(|k| print.contains(self.look.to_world(at + vec2(0.0, lift * k as f32 / 12.0))))
+                self.screen_rect(r, feet, flat).contains(at) && (0..=12).any(|k| print.contains(self.look.to_world(at + vec2(0.0, lift * k as f32 / 12.0))))
             }
             _ => self.screen_rect(r, feet, flat).contains(at),
         }
@@ -238,14 +252,28 @@ impl Scene<'_> {
                 self.covers(r, vec2(d.x as f32, d.y as f32), flat, hitbox, at)
             })
             .collect();
-        // What stands in front first; what lies on the ground last.
-        hits.sort_by(|a, b| (a.layer == rustpg2d_engine::decor::DecorLayer::Flat).cmp(&(b.layer == rustpg2d_engine::decor::DecorLayer::Flat)).then((b.x + b.y).cmp(&(a.x + a.y))));
+        // What hangs above everyone first (it is drawn over all: a window's glow on a house),
+        // then what stands in front; what lies on the ground last.
+        use rustpg2d_engine::decor::DecorLayer::{Above, Flat};
+        hits.sort_by(|a, b| (b.layer == Above).cmp(&(a.layer == Above)).then((a.layer == Flat).cmp(&(b.layer == Flat))).then((b.x + b.y).cmp(&(a.x + a.y))));
         hits.into_iter().copied().collect()
+    }
+
+    /// How brightly `map`'s lived-in buildings' windows glow at the hour shown (none without it).
+    fn window_strength(&self, map: &Map) -> f32 {
+        self.hour.map_or(0.0, |h| render::lighting::window_light(map.lighting, h))
     }
 
     fn draw_decor(&self, map: &Map, i: usize, tint: Color) {
         let d = &map.decor[i];
-        let drawn = map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)).is_some_and(|p| self.assets.draw_prop(self.db, p, d.state_index(), d.facing(), 0, vec2(d.x as f32, d.y as f32), d.flip, tint));
+        let feet = vec2(d.x as f32, d.y as f32);
+        let drawn = map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)).is_some_and(|p| {
+            let ok = self.assets.draw_prop(self.db, p, self.decor_state(p, d), d.facing(), 0, feet, d.flip, tint);
+            if ok {
+                self.assets.draw_lit_windows(p, d.facing(), feet, d.flip, self.window_strength(map), tint.a);
+            }
+            ok
+        });
         if !drawn {
             draw_rectangle(d.x as f32 - 8.0, d.y as f32 - 16.0, 16.0, 16.0, Color::new(1.0, 0.0, 1.0, 0.6));
         }
@@ -327,7 +355,13 @@ impl Scene<'_> {
             let col = if e.active { tint } else { Color { a: tint.a * 0.4, ..tint } };
             let pos = vec2(e.x, e.y);
             let drawn = match e.kind {
-                EntityKind::Prop => db.prop(&e.def).is_some_and(|d| self.assets.draw_prop(db, d, d.state_index(&e.state).unwrap_or(0), e.facing, e.frame, pos, false, col)),
+                EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
+                    let ok = self.assets.draw_prop(db, d, self.placed_state(d, e), e.facing, e.frame, pos, false, col);
+                    if ok && e.active {
+                        self.assets.draw_lit_windows(d, e.facing, pos, false, self.window_strength(map), col.a);
+                    }
+                    ok
+                }),
                 EntityKind::Character => self.draw_char(&e.def, Some(e), e.facing, pos, col),
                 EntityKind::Item => db.item(&e.def).is_some_and(|d| self.assets.draw_item(db, d, e.facing, pos, 0.0, col)),
             };
@@ -346,7 +380,7 @@ impl Scene<'_> {
                 match what {
                     Drawn::Ent(e) if e.kind == EntityKind::Prop => {
                         if let Some(p) = db.prop(&e.def) {
-                            self.assets.draw_prop_contact(p, p.state_index(&e.state).unwrap_or(0), e.facing, *feet, tint.a);
+                            self.assets.draw_prop_contact(p, self.placed_state(p, e), e.facing, *feet, tint.a);
                         }
                     }
                     Drawn::Ent(e) if e.kind == EntityKind::Item => {
@@ -357,7 +391,7 @@ impl Scene<'_> {
                     Drawn::Decor(i) => {
                         let d = &map.decor[*i];
                         if let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) {
-                            self.assets.draw_prop_contact(p, d.state_index(), d.facing(), *feet, tint.a);
+                            self.assets.draw_prop_contact(p, self.decor_state(p, d), d.facing(), *feet, tint.a);
                         }
                     }
                     _ => {}
@@ -366,13 +400,13 @@ impl Scene<'_> {
             for (what, feet, _) in &items {
                 let (p, state, flip) = match what {
                     Drawn::Ent(e) if e.kind == EntityKind::Prop => match db.prop(&e.def) {
-                        Some(p) => (p, p.state_index(&e.state).unwrap_or(0), false),
+                        Some(p) => (p, self.placed_state(p, e), false),
                         None => continue,
                     },
                     Drawn::Decor(i) => {
                         let d = &map.decor[*i];
                         match map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) {
-                            Some(p) => (p, d.state_index(), d.flip),
+                            Some(p) => (p, self.decor_state(p, d), d.flip),
                             None => continue,
                         }
                     }
@@ -394,10 +428,10 @@ impl Scene<'_> {
         for k in order {
             let (what, feet, _) = &items[k];
             let blocked = match what {
-                Drawn::Ent(e) => e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(|d| block(d, d.state_index(&e.state).unwrap_or(0), e.facing, *feet)),
+                Drawn::Ent(e) => e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(|d| block(d, self.placed_state(d, e), e.facing, *feet)),
                 Drawn::Decor(i) => {
                     let d = &map.decor[*i];
-                    map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).is_some_and(|p| block(p, d.state_index(), if p.turns() { d.facing() } else { Facing::Down }, *feet))
+                    map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).is_some_and(|p| block(p, self.decor_state(p, d), if p.turns() { d.facing() } else { Facing::Down }, *feet))
                 }
             };
             if blocked {
@@ -426,8 +460,9 @@ impl Scene<'_> {
         let mut out = Vec::new();
         for d in map.decor.iter().filter(|d| !hide.scenery && !hide.slots.contains(&d.def)) {
             let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) else { continue };
-            if let Some(l) = p.state_light(d.state_index()) {
-                let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
+            let state = self.decor_state(p, d);
+            if let Some(l) = p.state_light(state) {
+                let lift = self.assets.sprite_size(p.state_look(state).0, ts).y * 0.65;
                 out.push(Light::of(vec2(d.x as f32, d.y as f32), lift, l));
             }
         }
@@ -435,7 +470,7 @@ impl Scene<'_> {
             let (spec, lift) = match e.kind {
                 EntityKind::Prop => {
                     let Some(d) = db.prop(&e.def) else { continue };
-                    let i = d.state_index(&e.state).unwrap_or(0);
+                    let i = self.placed_state(d, e);
                     let lift = self.assets.sprite_size(d.state_look(i).0, ts).y * 0.65;
                     (e.light.clone().or_else(|| d.state_light(i).cloned()), lift)
                 }
@@ -446,7 +481,39 @@ impl Scene<'_> {
                 out.push(Light::of(vec2(e.x, e.y), lift, &l));
             }
         }
+        let strength = self.window_strength(map);
+        if strength > 0.0 {
+            self.each_window(map, hide, |w, _| out.extend(w.map(|w| Light { spec: rustpg2d_engine::defs::LightSpec { intensity: w.spec.intensity * strength, ..w.spec.clone() }, ..w })));
+        }
         out
+    }
+
+    /// The panes of `map`'s lit windows the view shows at the hour shown, for the light pass (as
+    /// the game: [`rustpg2d_engine::building::glows`]).
+    pub fn window_panes(&self, map: &Map, hide: &Hide) -> Vec<render::lighting::LitPane> {
+        let mut out = Vec::new();
+        if self.window_strength(map) > 0.0 {
+            self.each_window(map, hide, |_, pane| out.extend(pane.and_then(|(corners, picture)| self.assets.lit_pane(corners, &picture))));
+        }
+        out
+    }
+
+    /// Every lit window of `map`'s buildings (scenery and placed props `hide` leaves in) at full
+    /// strength: its light and, on a wall the view shows, its pane.
+    fn each_window(&self, map: &Map, hide: &Hide, mut f: impl FnMut(Option<render::lighting::Light>, Option<([Vec2; 4], rustpg2d_engine::defs::SpriteRef)>)) {
+        use rustpg2d_engine::building::{glows, map_glows};
+        // (The scenery's as the game finds them when the map is entered.)
+        if !hide.scenery {
+            for (l, pane) in map_glows(map, self.db, |d| !hide.slots.contains(&d.def)) {
+                f(l, pane);
+            }
+        }
+        for e in map.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop && !hide.things && !hide.uids.contains(&e.uid)) {
+            let Some(p) = self.db.prop(&e.def).filter(|p| p.building.is_some()) else { continue };
+            for (l, pane) in glows(p, e.facing, vec2(e.x, e.y), false) {
+                f(l, pane);
+            }
+        }
     }
 }
 

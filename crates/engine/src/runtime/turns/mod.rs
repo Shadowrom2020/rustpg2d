@@ -120,6 +120,9 @@ pub(super) struct Turn {
     pub attacks_left: u32,
     /// It took the Attack action (the off-hand's bonus attack may follow).
     pub attacked: bool,
+    /// An attack of its Attack action was made with a light weapon in the right hand (the
+    /// off-hand's bonus attack may follow, also when that one was thrown).
+    pub light: bool,
     /// The AI walked already this turn.
     pub ai_walked: bool,
     /// The free object interaction is used (drawing or stowing a weapon): the next takes the
@@ -180,6 +183,9 @@ pub(super) struct AttackSpec {
     pub lance: bool,
     /// The animation its hits play on the target (a weapon's, an attack's; "" = none).
     pub anim: String,
+    /// The bonus attack with the weapon in the left hand (two-weapon fighting): a throw throws
+    /// that one.
+    pub offhand: bool,
 }
 
 /// A hit that would drop a foe to 0 HP, held while the player chooses: kill or knock out.
@@ -565,6 +571,9 @@ impl Game {
         let names: Vec<String> = first.iter().map(|(w, init)| format!("{} {init}", self.who_name(*w))).collect();
         c.log(names.join(", "));
         self.fight = Some(Box::new(c));
+        if crate::perf::on() {
+            self.perf.borrow_mut().round_began = crate::perf::since_start_ms();
+        }
         self.ui.toast(crate::lang::tr_ui("Fight!").into_owned());
         // Surprise (the SRD's): the hero's side struck first while sneaking, or monsters
         // started it out of the hero's sight.
@@ -1003,8 +1012,9 @@ impl Game {
             c.current = 0;
             c.round += 1;
             c.begun = false;
-            let r = c.round;
+            let (r, fighters) = (c.round, c.order.len());
             c.log(format!("{} {r}", crate::lang::tr_ui("Round")));
+            self.perf_round(r - 1, fighters);
             // Six seconds of the world's time: the clock goes on (it stands still meanwhile).
             self.round_passed();
             // Hostile characters near that noticed the party since join now (those without a
@@ -1525,6 +1535,67 @@ impl Game {
         self.weapon_spec(w, offhand, false)
     }
 
+    /// The bonus attacks with the weapon in `who`'s left hand (two-weapon fighting): a strike,
+    /// and a throw for a thrown weapon. Its damage has no ability modifier unless that is
+    /// negative; the fighting style *Two-Weapon Fighting* adds it. The weapon's own +N counts.
+    pub(super) fn offhand_specs(&self, who: Who) -> Vec<AttackSpec> {
+        let Some(w) = self.offhand_weapon(who) else { return Vec::new() };
+        let thrown = w.has(crate::defs::WeaponProperty::Thrown) && w.thrown_ft.is_some() && w.ranged.is_none();
+        let mut v = match who {
+            Who::Player => {
+                let mut v = vec![self.weapon_spec(&w, true, false)];
+                if thrown {
+                    v.push(self.weapon_spec(&w, true, true));
+                }
+                v
+            }
+            Who::Npc(_) => self.npc_offhand_specs(who, &w, thrown),
+        };
+        let name = self.offhand_item(who).and_then(|id| self.project.db.item(&id).map(|d| crate::lang::tr(&d.name))).unwrap_or_default();
+        for s in &mut v {
+            s.offhand = true;
+            s.name = name.clone();
+        }
+        v
+    }
+
+    /// A character's bonus attacks with weapon `w` in its left hand, from its stat block: the
+    /// better of STR and DEX for a finesse weapon (else STR), its proficiency bonus (a party
+    /// member's only with proficiency in the weapon), the weapon's +N.
+    fn npc_offhand_specs(&self, who: Who, w: &crate::defs::Weapon, thrown: bool) -> Vec<AttackSpec> {
+        use crate::classes::FightingStyle as F;
+        use crate::defs::WeaponProperty as P;
+        let Some(b) = self.who_block(who) else { return Vec::new() };
+        let Some(d) = self.offhand_item(who).and_then(|id| self.project.db.item(&id)) else { return Vec::new() };
+        let m = |a: Ability| b.abilities.modifier(a);
+        let ability = if w.has(P::Finesse) && m(Ability::Dex) > m(Ability::Str) { Ability::Dex } else { Ability::Str };
+        let classed = matches!(who, Who::Npc(uid) if self.member_class(uid).is_some());
+        let proficient = !classed || crate::srd::equipment::weapon_proficient(|p| b.proficiencies.iter().any(|x| crate::srd::abilities::proficiency_id(x) == p), w, &d.srd);
+        let prof = if proficient { crate::srd::abilities::proficiency_bonus(b.proficiency_level()) } else { 0 };
+        let t = self.who_traits(who);
+        let style = t.as_ref().is_some_and(|t| t.styles.contains(&F::TwoWeaponFighting));
+        let magic = self.item_bonus(who, &d.id);
+        let md = m(ability);
+        let dmg = crate::hands::offhand_damage_mod(md, style) + magic +t.as_ref().map_or(0, |t| t.bonus(crate::classes::BonusTo::Damage));
+        let bonus = md + prof + magic + t.as_ref().map_or(0, |t| t.bonus(crate::classes::BonusTo::Attack));
+        let dice = if dmg == 0 { w.damage_dice() } else { format!("{}{dmg:+}", w.damage_dice()) };
+        let hit = if d.magic.is_some() || b.features.iter().any(|f| f.name.eq_ignore_ascii_case("Magic Weapons")) {
+            crate::srd::HitKind::Magical
+        } else if d.silvered {
+            crate::srd::HitKind::Silvered
+        } else {
+            crate::srd::HitKind::Plain
+        };
+        let crit_on = (if w.crit >= 0.1 { 19 } else { 20 }).min(t.as_ref().map_or(20, |t| t.crit_from));
+        let strike = AttackSpec { bonus, dice, damage_type: w.damage_type, reach: w.reach_tiles(), crit_on, effect: w.effect.clone(), ability: Some(ability), finesse: w.has(P::Finesse), hit, anim: w.hit_anim.clone(), ..Default::default() };
+        let mut v = vec![strike.clone()];
+        if thrown {
+            let (n, l) = w.thrown_ft.unwrap_or((20, 60));
+            v.push(AttackSpec { ranged: true, reach: 0, range: (n / 5).max(1) as i32, long: (l / 5).max(1) as i32, projectile: Some(d.icon.clone()), thrown: true, effect: None, ..strike });
+        }
+        v
+    }
+
     /// The hero's attack with weapon `w` (`offhand`: no ability modifier on the damage; `thrown`:
     /// a thrown weapon's ranged attack) by the SRD: finesse (STR or DEX, the better), versatile
     /// (its larger die with the off-hand free), reach, heavy (disadvantage for the Small),
@@ -1545,7 +1616,8 @@ impl Game {
         };
         let mut m = self.world.abilities.modifier(ability);
         // Shillelagh: a melee weapon's new die, the spellcasting ability, magical hits.
-        let shillelagh = if ranged || unarmed { None } else { conditions::buffs(&self.world.effects).find_map(|b| if let conditions::Buff::WeaponDie { dice } = b { Some(dice.clone()) } else { None }) };
+        // (The right hand's weapon: the spell names one weapon.)
+        let shillelagh = if ranged || unarmed || offhand { None } else { conditions::buffs(&self.world.effects).find_map(|b| if let conditions::Buff::WeaponDie { dice } = b { Some(dice.clone()) } else { None }) };
         if shillelagh.is_some() {
             m = m.max(self.spell_mod(Who::Player));
         }
@@ -1566,7 +1638,7 @@ impl Game {
         let proficient = unarmed || crate::srd::equipment::weapon_proficient(|p| self.world.is_proficient(p), w, &srd);
         let prof = if proficient { crate::srd::abilities::proficiency_bonus(self.world.player_level()) } else { 0 };
         // The off-hand adds a positive modifier only with Two-Weapon Fighting.
-        let dmg_mod = if offhand && m > 0 && !t.styles.contains(&F::TwoWeaponFighting) { 0 } else { m };
+        let dmg_mod = if offhand { crate::hands::offhand_damage_mod(m, t.styles.contains(&F::TwoWeaponFighting)) } else { m };
         // Dueling: +2 with a one-handed melee weapon and no weapon in the other hand.
         let dueling = !ranged && !w.has(P::TwoHanded) && !unarmed && t.styles.contains(&F::Dueling) && self.offhand_weapon(Who::Player).is_none();
         // Magic: the weapon's +N (its ammunition's when shooting), the items' bonuses.
@@ -2396,7 +2468,7 @@ impl Game {
     }
 
     /// Autoplay `turn …`: plays the current turn from a script (`move X Y`, `attack NAME`,
-    /// `action dash|disengage|dodge|hide|ready|search`, `help|grapple|offhand NAME`,
+    /// `action dash|disengage|dodge|hide|ready|search`, `help|grapple NAME`, `offhand NAME [throw|strike]`,
     /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME]`, `use ITEM`, `end`, `log [N]`, `ai NAME on|off`,
     /// `fast [on|off]`, `start`). Returns what happened (or why not).
     pub fn turn_command(&mut self, line: &str) -> String {
@@ -2422,12 +2494,14 @@ impl Game {
         // The hero's attacks as a fight would roll them (also outside fights): name, bonus, dice,
         // melee reach or ranged range/long in tiles, finesse, disadvantage.
         if arg(0) == "specs" {
+            // (The left hand's bonus attacks too, marked `:offhand`.)
             return self
                 .attack_specs(Who::Player)
                 .iter()
+                .chain(&self.offhand_specs(Who::Player))
                 .map(|s| {
                     let how = if s.ranged { format!("ranged{}/{}", s.range, s.long) } else { format!("melee{}", s.reach) };
-                    format!("{}:{:+}:{}:{how}{}{}", s.name, s.bonus, s.dice, if s.finesse { ":finesse" } else { "" }, if s.disadvantage { ":dis" } else { "" })
+                    format!("{}:{:+}:{}:{how}{}{}{}", s.name, s.bonus, s.dice, if s.finesse { ":finesse" } else { "" }, if s.disadvantage { ":dis" } else { "" }, if s.offhand { ":offhand" } else { "" })
                 })
                 .collect::<Vec<_>>()
                 .join(" ");
@@ -2524,6 +2598,12 @@ impl Game {
                     };
                     if let Some(c) = &mut self.fight {
                         c.shove_push = arg(2) == "push";
+                        // (`offhand NAME throw|strike`: the left hand's weapon thrown or struck with.)
+                        c.attack_mode = match arg(2) {
+                            "throw" => Some(true),
+                            "strike" => Some(false),
+                            _ => None,
+                        };
                     }
                     done(self.act_on(&aim, t))
                 }

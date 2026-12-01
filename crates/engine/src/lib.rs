@@ -47,6 +47,7 @@ pub mod macsign;
 pub mod map;
 pub mod model;
 pub mod path;
+pub mod perf;
 pub mod pack;
 // Packs (zip): what the editor installs, shares and offers from sources; not in the web game.
 #[cfg(not(target_arch = "wasm32"))]

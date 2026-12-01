@@ -58,7 +58,21 @@ pub(super) struct WorldMap {
     /// texture was last made for them (`get_time`).
     picture_of: String,
     fog_at: f64,
+    /// A picture being drawn a few bands a frame (for a minimap, after a map change).
+    drawing: Option<PictureWork>,
 }
+
+/// A map's picture being drawn: the map, its render target and pixels per tile, the next band.
+pub(super) struct PictureWork {
+    map: String,
+    rt: RenderTarget,
+    ppt: f32,
+    step: u32,
+}
+
+/// Bands of the map's picture drawn a frame while it is made for a minimap: the Wilds (1,024 x
+/// 1,024 tiles) is 32 bands, drawn in one frame they took 40 to 55 ms.
+const PICTURE_BANDS_A_FRAME: u32 = 3;
 
 /// Buttons in the map screen's header.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -347,8 +361,16 @@ impl Game {
         true
     }
 
-    /// Renders the current map (tiles, props, roofs) into the picture texture.
+    /// Renders the current map (ground, props, decorations) into the picture texture, all at once
+    /// (the map screen).
     fn render_map_picture(&mut self) {
+        self.begin_map_picture();
+        while !self.map_picture_step(u32::MAX) {}
+    }
+
+    /// Starts a picture of the map: its render target, cleared to the map's background
+    /// ([`Game::map_picture_step`] draws it).
+    fn begin_map_picture(&mut self) {
         let ts = self.ts();
         let m = &self.loaded.map;
         let (mw, mh) = (m.width.max(1) as f32, m.height.max(1) as f32);
@@ -360,7 +382,8 @@ impl Game {
             ppt /= 2.0;
         }
         let (w, h) = ((mw * ppt) as u32, (mh * ppt) as u32);
-        let rt = match self.worldmap.picture.take() {
+        let old = self.worldmap.drawing.take().map(|d| (d.rt, d.ppt)).or_else(|| self.worldmap.picture.take());
+        let rt = match old {
             Some((rt, p)) if p == ppt && rt.texture.width() as u32 == w && rt.texture.height() as u32 == h => rt,
             _ => render_target(w, h),
         };
@@ -369,41 +392,99 @@ impl Game {
         set_camera(&cam);
         let bg = m.background;
         clear_background(Color::from_rgba(bg[0], bg[1], bg[2], 255));
-        let view = Rect::new(0.0, 0.0, world.x, world.y);
-        self.ground_draw.draw(m, &self.project.db, &self.assets, view, WHITE);
-        // Props and decorations belong to the map's picture (houses' signs, trees, wells);
-        // people and loose items don't.
+        set_default_camera();
+        self.worldmap.drawing = Some(PictureWork { map: m.name.clone(), rt, ppt, step: 0 });
+    }
+
+    /// Draws up to `steps` more bands of the picture begun ([`Game::begin_map_picture`]): a band
+    /// is a row of ground chunks, drawn in the order one picture of the whole map is (the ground
+    /// and flat decorations a band ahead, the props and sorted decorations by their feet, the
+    /// decorations above a band behind, so what reaches into the next band is drawn as it was).
+    /// True when the picture is done: it is the map's picture then.
+    fn map_picture_step(&mut self, steps: u32) -> bool {
+        let Some(mut work) = self.worldmap.drawing.take() else { return true };
+        if work.map != self.loaded.map.name {
+            return true;
+        }
+        let ts = self.ts();
+        let m = &self.loaded.map;
+        let world = vec2(m.width.max(1) as f32 * ts, m.height.max(1) as f32 * ts);
+        let cam = Camera2D { target: world / 2.0, zoom: vec2(2.0 / world.x, 2.0 / world.y), render_target: Some(work.rt.clone()), ..Default::default() };
+        set_camera(&cam);
+        let span = crate::map::CHUNK_SIZE as f32 * ts;
+        let rows = ((world.y / span).ceil() as u32).max(1);
+        let band = |k: u32| Rect::new(0.0, k as f32 * span, world.x, span);
+        // (What lies above or below the map belongs to its first or last band.)
+        let in_band = move |y: f32, k: u32| (k == 0 || y >= k as f32 * span) && (k + 1 >= rows || y < (k + 1) as f32 * span);
         use crate::decor::DecorLayer;
-        self.draw_decor_layer(DecorLayer::Flat, view);
-        let mut props: Vec<(f32, Option<&RtEntity>, usize)> = self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop).map(|e| (e.body.pos.y, Some(e), 0)).collect();
-        props.extend(m.decor.iter().enumerate().filter(|(_, d)| d.layer == DecorLayer::Sorted).map(|(i, d)| (d.y as f32, None, i)));
-        props.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, e, i) in props {
-            match e {
-                Some(e) => {
-                    if let Some(d) = self.project.db.prop(&e.def) {
-                        self.assets.draw_sprite(d.state_look(e.state).0, e.frame, e.body.pos, WHITE);
+        let flat_and_ground = |g: &mut Game, k: u32| {
+            g.ground_draw.draw(&g.loaded.map, &g.project.db, &g.assets, band(k), WHITE);
+            g.draw_decor_layer_where(DecorLayer::Flat, band(k), |y| in_band(y, k));
+        };
+        for _ in 0..steps {
+            let k = work.step;
+            if k > rows {
+                break;
+            }
+            if k == 0 {
+                flat_and_ground(self, 0);
+            }
+            if k + 1 < rows {
+                flat_and_ground(self, k + 1);
+            }
+            if k < rows {
+                // Props and decorations belong to the map's picture (houses' signs, trees,
+                // wells); people and loose items don't.
+                let m = &self.loaded.map;
+                let mut props: Vec<(f32, Option<&RtEntity>, usize)> = self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop && in_band(e.body.pos.y, k)).map(|e| (e.body.pos.y, Some(e), 0)).collect();
+                let r = band(k);
+                props.extend(self.loaded.decor_index.near(r.x, r.y, r.w, r.h, 0.0).map(|i| i as usize).filter(|&i| m.decor[i].layer == DecorLayer::Sorted && in_band(m.decor[i].y as f32, k)).map(|i| (m.decor[i].y as f32, None, i)));
+                // (The index lists them by chunk: in the order of the map's list, as one picture of all takes them.)
+                props.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.is_none().cmp(&b.1.is_none())).then(a.2.cmp(&b.2)));
+                for (_, e, i) in props {
+                    match e {
+                        Some(e) => {
+                            if let Some(d) = self.project.db.prop(&e.def) {
+                                self.assets.draw_sprite(d.state_look(e.state).0, e.frame, e.body.pos, WHITE);
+                            }
+                        }
+                        None => {
+                            self.draw_decor(i);
+                        }
                     }
                 }
-                None => self.draw_decor(i),
             }
+            if k >= 1 {
+                self.draw_decor_layer_where(DecorLayer::Above, band(k - 1), |y| in_band(y, k - 1));
+            }
+            work.step += 1;
         }
-        self.draw_decor_layer(DecorLayer::Above, view);
         set_default_camera();
-        self.worldmap.picture = Some((rt, ppt));
-        self.worldmap.picture_of = self.loaded.map.name.clone();
+        if work.step > rows {
+            self.worldmap.picture = Some((work.rt, work.ppt));
+            self.worldmap.picture_of = work.map;
+            true
+        } else {
+            self.worldmap.drawing = Some(work);
+            false
+        }
     }
 
     /// Before drawing (with no camera set): the picture and fog the HUD's minimaps need — the
-    /// picture once per map, the fog once a second.
+    /// picture once per map, a few bands a frame ([`PICTURE_BANDS_A_FRAME`]; the minimap shows
+    /// once it is whole), the fog once a second.
     pub(super) fn prepare_minimap(&mut self) {
         let mini = |e: &crate::script_ui::HudElement| matches!(e.kind, crate::script_ui::HudKind::Minimap { .. });
         if self.on_title() || !(self.world.hud.values().any(mini) || self.plugin_hud.values().any(mini)) || self.loaded.map.name.is_empty() {
             return;
         }
         if self.worldmap.picture.is_none() || self.worldmap.picture_of != self.loaded.map.name {
-            self.render_map_picture();
-            self.worldmap.fog_at = 0.0;
+            if self.worldmap.drawing.as_ref().is_none_or(|d| d.map != self.loaded.map.name) {
+                self.begin_map_picture();
+            }
+            if self.map_picture_step(PICTURE_BANDS_A_FRAME) {
+                self.worldmap.fog_at = 0.0;
+            }
         }
         if get_time() - self.worldmap.fog_at > 1.0 {
             self.refresh_fog();

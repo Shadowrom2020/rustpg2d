@@ -32,12 +32,13 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | Command | Does |
 |---|---|
 | `wait SECS` | Waits (dialog text types out over ~2.5 s; wait before reading it). |
-| `press KEY[+KEY]` | Presses keys for one frame: letters, `enter`, `escape`, `space`, `tab`, `up` `down` `left` `right`, `f1`…`f12`, `shift+g` (Shift held). `e` interacts / confirms (first press completes a dialog page's text, the second closes it), `escape` opens the pause menu, `c`/`i` the character window, `k` skills, `l` spells, `m` the map, `h` hides the HUD, `x` attacks, `f5` quick-saves, `f9` quick-loads, `q` swaps weapons. While the screen fades (the start, a map change) a press waits until it is over (at most a second), like `pad`, `click`, `rclick`, `clickenemy` and `talkto`: the frozen world would ignore it. |
+| `press KEY[+KEY]` | Presses keys for one frame: letters, `enter`, `escape`, `space`, `tab`, `up` `down` `left` `right`, `f1`…`f12`, `shift+g` (Shift held). `e` interacts / confirms (first press completes a dialog page's text, the second closes it), `escape` opens the pause menu, `c`/`i` the character window, `k` skills, `l` spells, `m` the map, `h` hides the HUD, `x` attacks, `f5` quick-saves, `f9` quick-loads, `q` swaps weapons. While the screen fades (the start, a map change) a press waits until it is over (at most a second), like `pad`, `click`, `rclick`, `clickenemy` and `talkto`: the frozen world would ignore it. `press KEY now` doesn't wait: what a player presses during the fade, e.g. `press f9; press f5 now` (a quick save while the loaded game fades in). |
 | `hold KEY SECS` | Holds keys (movement: `hold right 0.5` walks about one tile per 0.2 s). |
 | `keydown KEY[+KEY]` / `keyup [KEY]` | Holds keys while the next commands run (`keydown f; wait 0.3; shot …; keyup`); `keyup` without a key lets go of all. |
 | `pad BUTTON[+BUTTON]` / `padhold BUTTON SECS` | Gamepad: `a b x y lb rb lt rt select start ls rs up down left right`. |
 | `click X Y` / `rclick X Y` | Left / right click on tile (X, Y) of the map; right-click walks there. |
-| `hover X Y` | Moves the pointer over tile (X, Y) without a click; it rests there afterwards. `status` then says what it marks (`marked=`; within three seconds: a resting pointer marks nothing). |
+| `hover X Y` | Moves the pointer over tile (X, Y) without a click; it rests there afterwards. `status` then says what it marks (`marked=NAME#UID@X,Y` a thing, `door@X,Y` a building's door drawn there (its doorway), `tile@X,Y`; within three seconds: a resting pointer marks nothing). |
+| `hoverpx X Y` / `rclickpx X Y` | The pointer at screen point (X, Y), the pixels of a `shot`: rests there, or right-clicks there. For what is drawn upright at a place (a door on a wall), where `hover` and `rclick` take the ground's tile. |
 | `rhold X Y SECS` | Right-click tile (X, Y) and keep the button down for SECS seconds (*Hold to repeat* on a tree or a rock). |
 | `clickenemy` | Clicks the nearest enemy. |
 | `type TEXT` | Types text (the character creator's name field). |
@@ -59,7 +60,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `crit always\|never\|chance` | The hits of the player's side in fights: always critical, never, or by the dice again. |
 | `attune ITEM` / `unattune ITEM` | The hero attunes to a magic item they carry (an hour passes; outside fights, at most three) / ends it; prints `[autoplay] attune ITEM: ok` or why not. *(0.31)* |
 | `use ITEM` / `equip ITEM` | Uses an item from the bag as a double-click does (a potion's effect, a wand's spell: its Cast window in a fight; gear is put on) / puts a worn or held item on (a ring into a free ring slot); prints `ok` or why not. *(0.31)* |
-| `turn …` | Plays the current turn of a fight (prints `[turn] LINE: ok` or why not): `turn move X Y` (walk to a reachable tile), `turn attack NAME [strike|throw]` (attack, walking into reach first; `throw` throws a weapon that can be thrown, as *Attack › Throw*), `turn action cast|class|attack` (opens the choice window), `turn menu` (its rows: `cast[>0:Fire Bolt | 1:Fireball!No spell slot left]`, `>` selected, `!` greyed with why), `turn pick K` (picks row K), `turn action dash\|disengage\|dodge\|hide\|search`, `turn action ready` (the Ready window: the attack or a spell, then `turn pick K`), `turn help\|grapple\|offhand NAME` (`help` on a fallen ally: first aid; `grapple` on the one it holds: lets go), `turn release` (lets go of the creature it grapples), `turn shove NAME prone\|push`, `turn cast SPELL [NAME | X Y] [slot N]` (a spell at a fighter or a tile, at a slot level; without a target at the cursor's aim), `turn aim SPELL [slot N] [X Y]` (aims it and puts the cursor on the tile: the area shows, for screenshots), `turn class ACT [NAME]` (a class action by its id: `rage`, `second-wind`, `action-surge`, `flurry-of-blows`, `lay-on-hands finn`…; without NAME on the hero, the nearest foe or the most hurt ally it fits), `turn use ITEM`, `turn end`, `turn log [N]` (the fight log's last N lines, default 8), `turn specs` (the hero's attacks as a fight rolls them, also outside fights: `Longsword:+4:1d10+2:melee1`, `:finesse`, `:dis`, `ranged16/64`); `turn ai NAME on\|off` (who plays a companion's turns), `turn fast [off]` (the AI's turns without pauses), `turn start` (the *Start fight* action). NAME is what `combat=` prints (several of a name: the nearest to whose turn it is). |
+| `turn …` | Plays the current turn of a fight (prints `[turn] LINE: ok` or why not): `turn move X Y` (walk to a reachable tile), `turn attack NAME [strike|throw]` (attack, walking into reach first; `throw` throws a weapon that can be thrown, as *Attack › Throw*), `turn action cast|class|attack` (opens the choice window), `turn menu` (its rows: `cast[>0:Fire Bolt | 1:Fireball!No spell slot left]`, `>` selected, `!` greyed with why), `turn pick K` (picks row K), `turn action dash\|disengage\|dodge\|hide\|search`, `turn action ready` (the Ready window: the attack or a spell, then `turn pick K`), `turn help\|grapple NAME` (`help` on a fallen ally: first aid; `grapple` on the one it holds: lets go), `turn offhand NAME [strike\|throw]` (the bonus attack with the light weapon in the left hand after the Attack action: a strike next to NAME, else a throw of a thrown one; `strike` / `throw` choose), `turn release` (lets go of the creature it grapples), `turn shove NAME prone\|push`, `turn cast SPELL [NAME | X Y] [slot N]` (a spell at a fighter or a tile, at a slot level; without a target at the cursor's aim), `turn aim SPELL [slot N] [X Y]` (aims it and puts the cursor on the tile: the area shows, for screenshots), `turn class ACT [NAME]` (a class action by its id: `rage`, `second-wind`, `action-surge`, `flurry-of-blows`, `lay-on-hands finn`…; without NAME on the hero, the nearest foe or the most hurt ally it fits), `turn use ITEM`, `turn end`, `turn log [N]` (the fight log's last N lines, default 8), `turn specs` (the hero's attacks as a fight rolls them, also outside fights: `Longsword:+4:1d10+2:melee1`, `:finesse`, `:dis`, `ranged16/64`; the left hand's bonus attacks follow, marked `:offhand`: `Dagger:+4:1d4:melee1:finesse:offhand`); `turn ai NAME on\|off` (who plays a companion's turns), `turn fast [off]` (the AI's turns without pauses), `turn start` (the *Start fight* action). NAME is what `combat=` prints (several of a name: the nearest to whose turn it is). |
 | `levelup [FEATURE VALUE[,VALUE] …]` | Makes the choices of the first waiting level-up (the hero's or a party member's) and closes it (prints `[levelup] LINE: WHO:LEVEL {picks}`): `levelup subclass champion`, `levelup fighter-fighting-style fighter-fighting-style-defense`, `levelup rogue-expertise-1 stealth,thieves-tools`, `levelup fighter-ability-score-improvement-1 ability:str,ability:dex` (or `feat:grappler`). Alone it takes the first options; picks for features of another level or values not offered are left out (listed as *not offered*). The status field `levelup=` shows what waits. |
 | `spawners` | Prints the spawner zones' state. |
 | `close` | The open window's close button. |
@@ -74,7 +75,152 @@ begins on the chosen map and spawn, with the map's *Map enter* triggers and cut-
 
 ## The `status` line
 
-`[autoplay] dev=on|off fps=N frame_ms=avg/worst update_ms=N draw_ms=N gpu=CALLS/PASSES:MS astar=searches/nodes … menu=title|pause|options:TAB|…|- autosave=none|pending|saved cutscene=NAME|- ui_hidden=… battle=off|on:SECS[who in combat] music_fade=GAIN[>next][<old:GAIN] (`<old:GAIN` while a crossfade fades the old track out) music_effect=-|ID:SECS_LEFT@DUCK|-@DUCK (a fanfare playing and how loud the music is under it) captions=[text, <left, right> …] photo=off|on:ZOOMx:HHh[:hidden]@x,y [photo_last=PATH] window=closed|… npcs=[…] worldmap={…} skills={spells={..} slots=1:LEFT/MOST,2:… prepared=[…] concentration=SPELL:SECS|- dc=N spell_attack=+N …} xp=N level=N effects=[poisoned:11.2 exhaustion2 ongoing:1d4fire:5.0 …] npc_effects=[name:condition… …] ai=[def:hunting|fleeing|regroup|returning@x,y …] bestiary=[…] dialog_log=N pad=… time=HH:MM light=… weather=kind:intensity … companions=[…] player="Name|Sex|model" race=id(walkFEET,hp±N/level,sizeN)|- factions=playerfaction[faction:standing …]{name=faction[*] …}|- hooks=[hook:calls …]|- (how often each script hook ran its functions; `-` without hooks) plugins=[id …] (the plugins the game loaded, in order) creator="Name|race|Sex|figure colors{feature:RRGGBB …} parts{slot:piece …} rows Name/Race/…" quests=[id:stage …] achievements=[…] minigame=… climbing=true|false props=[def:state@x,y] crops=[…] doors=[name:open|closed[:locked]@x,y …] homes=[map …] furniture=[map:prop@x,y …] lang=CODE fonts=[role:font|builtin …] missing_glyphs=N (characters no font had, drawn as empty boxes) skin=default|ID[:contrast][!sheet:frame …] (the UI skin: `:contrast` while high contrast shows the built-in look instead, `!sheet:frame` per picture that wasn't found) menu_rows=[label …] (the open menu page's rows, the selected one starting with `>`) title_bg=map:NAME@X,Y|spawn:HOUR|-|picture:SHEET (the title screen's background) hud=[id:text:"…"|image:SHEET#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y …] (the HUD elements scripts set, plugins' as plugin/id) pictures=[layer:sheet@x,y:opacity[>] …] (picture layers; `>` while moving) screen=-|tint:r,g,b,a;flash:a;cover:a (screen tint, flash, fade) timers=[name:seconds[+shown] …] input=-|number:VAR=typed|text:VAR="typed" (the open Input number / Input text window; answer it with `type`, `press backspace`, `press enter`, `pad up` / `pad a`) texts={name: "value" …} (text variables) routes=[who:step/steps:summary[+repeat] …] (move routes) common=[parallel:ID autorun:ID …] (common events running by themselves: parallel ones with a running queue, autorun ones whose flag is set) camera=player|tile:X,Y|follow:NAME[@ZOOMx][>] (what the camera looks at; `>` while it moves) view=iso:ZOOM@X,Y walls=DRAWN/CUT (the isometric view: its zoom, screen pixels per projected pixel, and the tile in its middle; the props drawn as blocks last frame and how many were cut down in front of the hero) cover=N (props, trees and buildings see-through now because they cover the hero, a companion or a foe) on_top=-|PROP@X,Y>UNDER:stub|ALPHA,… (scenery standing on a counter or a stall that follows it now: drawn on the stub of a counter cut down in front of the hero, or as see-through as the stall under it; entries separated by `|`) scroll=-|ROLLED/TOTAL (Scroll text: pixels rolled of the whole way; `keydown e` speeds it up, `press escape` skips it) script_window=ID["line", "[sheet]", "<Button>", …]|- (the window a script opened; the selected button starts with `>`) map=NAME tile=(X,Y) hp=Some(N) vars={…} inv={item: count …} bag=used/slots flags={…} music=… dialog=true|false dialog_text="…" (the open dialog's text without message codes) busy=true|false enemies=N sounds=[…] foes=[name:hp/max@x,y …] device=Keys|Pad pad_style=xbox|playstation|nintendo combat=off|ROUND:WHO:MOVED/SPEED:A|-B|-[:ai][:aim=attack|cast:SPELL@SLOT|class:ACT|…][:menu=cast|class|attack|finish|ready:SEL/ROWS]@X,Y[+player:12/12 -goblin:7/7 -giant-rat:0/7 …] (a fight: the round, whose turn, its feet moved of its speed, whether its action (A) and bonus action (B) are still free, `:ai` when the AI plays it, the aimed action and the cursor's tile; then the turn order: `+` the player's side, `-` the enemies, `x` out of the fight, `!` down at 0 HP; after the name `~` surprised in round 1, `^attack` / `^SPELL` readied, `>NAME` grappling NAME, `[2x2]` a big creature's space, `#squeezed`, `$1:4,2:3` a casting monster's spell slots left per level) death_saves=[name:SUCCESSES/FAILURES[:stable] …] emotes=[who:emotion …] barks=[who:line …] ambience=[sound:loudness …] friends=[Name:points …] markers=[quest@x,y | quest>map@x,y …] (quest markers shown: at the target's tile, or at the exit to its map; empty when switched off) (variables friend_<name>, the journal's People page) (the ambience loops heard here, also when muted; footsteps show in sounds=) numbers=[3 6! -2 miss …] anims=[player:walk|idle|attackN|strike|hurt name:… (characters within 8 tiles; `>attack_thrust` etc. when their weapon or shield chose a weapon animation; a diagonal walker adds its direction: walk@se, @sw, @nw, @ne)] held=[who:item@R|L|B who:item@back …] (what the player and characters within 8 tiles hold, in which hand (a carried prop too); `@back` = a backpack worn, `@hip` = a one-handed weapon sheathed out of combat) parts=[who:style+style …] (the pieces the figures of the player and of characters within 8 tiles show: hair, outfit, headwear…, by style; worn equipment that is *Shown as* a style replaces the figure's own piece) models=poses/pages/most pages p/renders this frame r/renders in all/pages cleared e rolls=[persuasion:16/12:ok, dex:thieves-tools:9/12:fail:nat1, 2d6:7 …] abilities=STR15,DEX14,… prof=+2 profs=athletics,perception,… sheet=RACE|STR15,…|bg:BACKGROUND|lang:common,…|res:poison,…|dv:FEET|speed:FEET|choices:id=pick+pick;…|level:N|ac:N|hp:NOW/MAX|hd:LEFT/LEVEL|cond:poisoned:4.0+exhaustion2 statblocks=[name:template:hp/ac …] encounters=[zone:difficulty:budget[member …] …] class=-|CLASS[/SUBCLASS]:LEVEL[NAME=CLASS[/SUBCLASS]:LEVEL …] levelup=-|WHO:LEVEL …[(open)] rest=closed|short:LEFT/LEVEL[:long:HOURS] resources=WHO:ID:LEFT/MAX,… class_fx=WHO:rageN:frenzy:reckless:inspN:sacredN:tempN,… money=CP|- weapon=SRD:CATEGORY:PROPERTY+…:prof|noprof|- armor=BODY+SHIELD[:heavy][:untrained] attuned=ITEM,…|- charges=ITEM:LEFT/MAX,…|- ammo=-|ITEM:COUNT[>ITEM:LEFT(slot|bag)|>none] knocked_out=NAME@MAP,…|- sight=NAME:clear|dim:REASON|unseen:REASON,…|-` (3D characters: `RUSTPG2D_MODEL_DEBUG=1` shows the first atlas page of rendered poses; the most pages come from *Character pose memory*) (`numbers=`: the last six damage numbers, `!` = critical, `-` = the player or a companion hurt; the text a `damage_number` hook gave when it changed it) (`effects=`: the hero's conditions with the seconds left (none = until removed; `+1d4poison` = damage every round, `ongoing:` = only that); `rest=` the short rest's window, open with its hit dice, and the hours since the last long rest; `sheet=`: the hero's race, scores, background, languages, resistances, darkvision and speed in feet, the creator's choices, the level, armor class, hit points, hit dice and conditions; `statblocks=`: the characters within 8 tiles that have an SRD stat block, the definition id when unnamed and `-` for a block made by hand, `class-ranger` for a party member's block from its class; `class=`: the hero's class, subclass and level, then in brackets the party members on the map with a class; `resources=`: the class resources of the hero (`player`) and the party members on the map, their uses left of the most (`player:rage:2/3`); `class_fx=`: what class features keep going in a fight: rounds of rage left, a frenzy, Reckless Attack, a Bardic Inspiration die held, Sacred Weapon's rounds, temporary hit points; `money=`: the hero's purse in copper pieces (`-` without coins); `weapon=`: the weapon in hand, its SRD item, category, properties and whether the hero is proficient; `armor=`: the body armor's and the shield's category (`heavy-armor+shield`), `:heavy` when its Strength is missing (10 ft slower), `:untrained` without its proficiency; `attuned=`: the magic items the hero is attuned to; `charges=`: the hero's magic items with charges, the charges left on the fullest stack of the most; `ammo=`: the stack in the Ammunition slot (`-` = empty), then with a ranged weapon in hand what its next shot takes and how many are left there (`slot` or `bag`), `>none` when it has none; `sight=`: each foe in the fight as the hero sees it, with why when not clearly (`dark`, `dim`, `fog`, `foliage`, `invisible`, `blind`); `knocked_out=`: the characters fights knocked out instead of killing them (the name, else the definition id, and the map); `levelup=`: the level-ups waiting for their choices (`player:4`, a party member by name: `finn:3`), `(open)` while the window shows the first; `creator=` while the creator is open ends with `pN/PAGES STEP METHOD base … total … picks[…] bg:BACKGROUND class:CLASS(skills)[level-1 choices] spells[…] gold:LEFT/GOLD cart[item:n …] tab:TAB/ROWS` (the store's filter tab and how many rows it shows) and ` msg:…` while a line shows under the step (`STEP` = who, class, abilities, background, spells, store; gold in copper pieces)) (`rolls=`: the last six SRD rolls, oldest first: a check or saving throw as `what:total/DC:ok|fail` with `:nat20` / `:nat1` when the d20 showed it, a dice roll as `dice:total`; `abilities=` the hero's six scores, `prof=` the proficiency bonus, `profs=` the hero's proficiencies) (`factions=`: the player's faction and standing with every faction of the project, then in braces the characters on the map whose faction isn't their definition's (`*` = changed in play by *Set faction*), `-` without factions; `foes=` lists the characters hostile to the player)
+`[autoplay]
+dev=on|off
+fps=N
+frame_ms=avg/worst
+update_ms=N
+draw_ms=N
+gpu=CALLS/PASSES:MS
+astar=searches/nodes …
+menu=title|pause|options:TAB|…|-
+autosave=none|pending|saved
+cutscene=NAME|-
+ui_hidden=…
+battle=off|on:SECS[who in combat]
+music_fade=GAIN[>next][<old:GAIN] (`<old:GAIN` while a crossfade fades the old track out)
+music_effect=-|ID:SECS_LEFT@DUCK|-@DUCK (a fanfare playing and how loud the music is under it)
+captions=[text, <left, right> …]
+photo=off|on:ZOOMx:HHh[:hidden]@x,y [photo_last=PATH]
+window=closed|…
+npcs=[…]
+worldmap={…}
+skills={spells={..}
+slots=1:LEFT/MOST,2:…
+prepared=[…]
+concentration=SPELL:SECS|-
+dc=N
+spell_attack=+N …}
+xp=N
+level=N
+effects=[poisoned:11.2 exhaustion2 ongoing:1d4fire:5.0 …]
+npc_effects=[name:condition… …]
+ai=[def:hunting|fleeing|regroup|returning@x,y …]
+bestiary=[…]
+dialog_log=N
+pad=…
+time=HH:MM
+light=…
+weather=kind:intensity …
+companions=[…]
+player="Name|Sex|model"
+race=id(walkFEET,hp±N/level,sizeN)|-
+factions=playerfaction[faction:standing …]{name=faction[*] …}|-
+hooks=[hook:calls …]|- (how often each script hook ran its functions; `-` without hooks)
+plugins=[id …] (the plugins the game loaded, in order)
+creator="Name|race|Sex|figure colors{feature:RRGGBB …} parts{slot:piece …} rows Name/Race/…"
+quests=[id:stage …]
+achievements=[…]
+minigame=…
+climbing=true|false
+props=[def:state@x,y]
+crops=[…]
+doors=[name:open|closed[:locked]@x,y …]
+homes=[map …]
+furniture=[map:prop@x,y …]
+lang=CODE
+fonts=[role:font|builtin …]
+missing_glyphs=N (characters no font had, drawn as empty boxes)
+skin=default|ID[:contrast][!sheet:frame …] (the UI skin: `:contrast` while high contrast shows the built-in look instead, `!sheet:frame` per picture that wasn't found)
+menu_rows=[label …] (the open menu page's rows, the selected one starting with `>`)
+title_bg=map:NAME@X,Y|spawn:HOUR|-|picture:SHEET (the title screen's background)
+hud=[id:text:"…"|image:SHEET#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y …] (the HUD elements scripts set, plugins' as plugin/id)
+pictures=[layer:sheet@x,y:opacity[>] …] (picture layers; `>` while moving)
+screen=-|tint:r,g,b,a;flash:a;cover:a (screen tint, flash, fade)
+timers=[name:seconds[+shown] …]
+input=-|number:VAR=typed|text:VAR="typed" (the open Input number / Input text window; answer it with `type`, `press backspace`, `press enter`, `pad up` / `pad a`)
+texts={name: "value" …} (text variables)
+routes=[who:step/steps:summary[+repeat] …] (move routes)
+common=[parallel:ID autorun:ID …] (common events running by themselves: parallel ones with a running queue, autorun ones whose flag is set)
+camera=player|tile:X,Y|follow:NAME[@ZOOMx][>] (what the camera looks at; `>` while it moves)
+view=iso:ZOOM@X,Y
+walls=DRAWN/CUT (the isometric view: its zoom, screen pixels per projected pixel, and the tile in its middle; the props drawn as blocks last frame and how many were cut down in front of the hero)
+cover=N (props, trees and buildings see-through now because they cover the hero, a companion or a foe)
+on_top=-|PROP@X,Y>UNDER:stub|hidden|ALPHA,… (scenery standing on a counter or a stall that follows it now: drawn on the stub of a counter cut down in front of the hero, `hidden` for one on a wall's face (a window) gone with its cut wall, or as see-through as the stall under it; entries separated by `|`)
+scroll=-|ROLLED/TOTAL (Scroll text: pixels rolled of the whole way; `keydown e` speeds it up, `press escape` skips it)
+script_window=ID["line", "[sheet]", "<Button>", …]|- (the window a script opened; the selected button starts with `>`)
+map=NAME
+tile=(X,Y)
+hp=Some(N)
+vars={…}
+inv={item: count …}
+bag=used/slots
+flags={…}
+music=…
+dialog=true|false
+dialog_text="…" (the open dialog's text without message codes)
+busy=true|false
+enemies=N
+sounds=[…]
+foes=[name:hp/max@x,y …]
+device=Keys|Pad
+pad_style=xbox|playstation|nintendo
+combat=off|ROUND:WHO:MOVED/SPEED:A|-B|-[:ai][:aim=attack|cast:SPELL@SLOT|class:ACT|…][:menu=cast|class|attack|finish|ready:SEL/ROWS]@X,Y[+player:12/12 -goblin:7/7 -giant-rat:0/7 …] (a fight: the round, whose turn, its feet moved of its speed, whether its action (A) and bonus action (B) are still free, `:ai` when the AI plays it, the aimed action and the cursor's tile; then the turn order: `+` the player's side, `-` the enemies, `x` out of the fight, `!` down at 0 HP; after the name `~` surprised in round 1, `^attack` / `^SPELL` readied, `>NAME` grappling NAME, `[2x2]` a big creature's space, `#squeezed`, `$1:4,2:3` a casting monster's spell slots left per level)
+death_saves=[name:SUCCESSES/FAILURES[:stable] …]
+emotes=[who:emotion …]
+barks=[who:line …]
+ambience=[sound:loudness …]
+friends=[Name:points …]
+markers=[quest@x,y | quest>map@x,y …] (quest markers shown: at the target's tile, or at the exit to its map; empty when switched off) (variables friend_<name>, the journal's People page) (the ambience loops heard here, also when muted; footsteps show in
+sounds=)
+numbers=[3 6! -2 miss …]
+anims=[player:walk|idle|attackN|strike|hurt name:… (characters within 8 tiles; `>attack_thrust` etc. when their weapon or shield chose a weapon animation; a diagonal walker adds its direction: walk@se, @sw, @nw, @ne)]
+held=[who:item@R|L|B who:item@back …] (what the player and characters within 8 tiles hold, in which hand (a carried prop too); `@back` = a backpack worn, `@hip` = a one-handed weapon sheathed out of combat, `@hipL` = the left hand's second weapon sheathed at the other hip)
+parts=[who:style+style …] (the pieces the figures of the player and of characters within 8 tiles show: hair, outfit, headwear…, by style; worn equipment that is *Shown as* a style replaces the figure's own piece)
+models=poses/pages/most pages p/renders this frame r/renders in all/pages cleared e
+rolls=[persuasion:16/12:ok, dex:thieves-tools:9/12:fail:nat1, 2d6:7 …]
+abilities=STR15,DEX14,…
+prof=+2
+profs=athletics,perception,…
+sheet=RACE|STR15,…|bg:BACKGROUND|lang:common,…|res:poison,…|dv:FEET|speed:FEET|choices:id=pick+pick;…|level:N|ac:N|hp:NOW/MAX|hd:LEFT/LEVEL|cond:poisoned:4.0+exhaustion2
+statblocks=[name:template:hp/ac …]
+encounters=[zone:difficulty:budget[member …] …]
+class=-|CLASS[/SUBCLASS]:LEVEL[NAME=CLASS[/SUBCLASS]:LEVEL …]
+levelup=-|WHO:LEVEL …[(open)]
+rest=closed|short:LEFT/LEVEL[:long:HOURS]
+resources=WHO:ID:LEFT/MAX,…
+class_fx=WHO:rageN:frenzy:reckless:inspN:sacredN:tempN,…
+money=CP|-
+weapon=SRD:CATEGORY:PROPERTY+…:prof|noprof|-
+armor=BODY+SHIELD[:heavy][:untrained]
+attuned=ITEM,…|-
+charges=ITEM:LEFT/MAX,…|-
+ammo=-|ITEM:COUNT[>ITEM:LEFT(slot|bag)|>none]
+knocked_out=NAME@MAP,…|-
+sight=NAME:clear|dim:REASON|unseen:REASON,…|-`
+(3D characters: `RUSTPG2D_MODEL_DEBUG=1` shows the first atlas page of rendered poses; the most pages come from *Character pose memory*)
+(`numbers=`: the last six damage numbers, `!` = critical, `-` = the player or a companion hurt; the text a `damage_number` hook gave when it changed it)
+(`effects=`: the hero's conditions with the seconds left (none = until removed; `+1d4poison` = damage every round, `ongoing:` = only that);
+`rest=` the short rest's window, open with its hit dice, and the hours since the last long rest;
+`sheet=`: the hero's race, scores, background, languages, resistances, darkvision and speed in feet, the creator's choices, the level, armor class, hit points, hit dice and conditions;
+`statblocks=`: the characters within 8 tiles that have an SRD stat block, the definition id when unnamed and `-` for a block made by hand, `class-ranger` for a party member's block from its class;
+`class=`: the hero's class, subclass and level, then in brackets the party members on the map with a class;
+`resources=`: the class resources of the hero (`player`) and the party members on the map, their uses left of the most (`player:rage:2/3`);
+`class_fx=`: what class features keep going in a fight: rounds of rage left, a frenzy, Reckless Attack, a Bardic Inspiration die held, Sacred Weapon's rounds, temporary hit points;
+`money=`: the hero's purse in copper pieces (`-` without coins);
+`weapon=`: the weapon in hand, its SRD item, category, properties and whether the hero is proficient;
+`armor=`: the body armor's and the shield's category (`heavy-armor+shield`), `:heavy` when its Strength is missing (10 ft slower), `:untrained` without its proficiency;
+`attuned=`: the magic items the hero is attuned to;
+`charges=`: the hero's magic items with charges, the charges left on the fullest stack of the most;
+`ammo=`: the stack in the Ammunition slot (`-` = empty), then with a ranged weapon in hand what its next shot takes and how many are left there (`slot` or `bag`), `>none` when it has none;
+`sight=`: each foe in the fight as the hero sees it, with why when not clearly (`dark`, `dim`, `fog`, `foliage`, `invisible`, `blind`);
+`knocked_out=`: the characters fights knocked out instead of killing them (the name, else the definition id, and the map);
+`levelup=`: the level-ups waiting for their choices (`player:4`, a party member by name: `finn:3`), `(open)` while the window shows the first;
+`creator=` while the creator is open ends with `pN/PAGES STEP METHOD base … total … picks[…] bg:BACKGROUND class:CLASS(skills)[level-1 choices] spells[…] gold:LEFT/GOLD cart[item:n …] tab:TAB/ROWS` (the store's filter tab and how many rows it shows) and ` msg:…` while a line shows under the step (`STEP` = who, class, abilities, background, spells, store; gold in copper pieces))
+(`rolls=`: the last six SRD rolls, oldest first: a check or saving throw as `what:total/DC:ok|fail` with `:nat20` / `:nat1` when the d20 showed it, a dice roll as `dice:total`;
+`abilities=` the hero's six scores, `prof=` the proficiency bonus, `profs=` the hero's proficiencies)
+(`factions=`: the player's faction and standing with every faction of the project, then in braces the characters on the map whose faction isn't their definition's (`*` = changed in play by *Set faction*), `-` without factions;
+`foes=` lists the characters hostile to the player)
 
 The useful fields for checking content: `map` and `tile` (where the player is), `dialog` (a
 dialog is open), `clock` (the world's clock to the second, `DAY:HH:MM:SS` with the days passed; in a fight `+Ns`, the seconds the ended rounds gave the world outside the fight that it hasn't played out yet: the clock stands still in a fight and goes on six seconds a round), `toasts` (the toasts showing at the top middle and where each box starts, `["Achievement unlocked: Seasoned@16", "Game loaded@88", …]`: one stack below the shown timers, none over another), `talk` (what E reaches when nothing is right in front: `NAME@x,y:front|beside`, `-` = nobody), `marked` (what the pointer frames: `NAME#UID@x,y` for a thing a click does something with, its name else its definition; `tile@x,y` for plain ground or scenery and props without a use; `-` while the pointer rests or a window is open), `moves` (placed characters
@@ -99,7 +245,76 @@ searches and the nodes they expanded), all since the previous `status`, so `wait
 measures ten seconds. `RUSTPG2D_VSYNC=0` lets frames come as fast as they can, and
 `RUSTPG2D_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
 a scripted run draws the same frames every time (for comparing pictures). With
-`RUSTPG2D_PERF=1` the game also logs the same as a `[perf] … entities=N` line every second.
+`RUSTPG2D_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
+path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: new poses of 3D models drawn in that second)
+every second; it doesn't change what `status` measures. It also logs the script
+functions that took the most time as `[perf] scripts calls=N ms=T top: NAME:calls/total/worst ms …`
+(chapter 8, *Slow calls*).
+
+## Measuring loading and frames
+
+`RUSTPG2D_PERF=1` (in the web game: `index.html?perf=1&autoplay=…`, the lines in the browser's
+console) makes the game say what loading took and where a frame's time goes, as lines starting
+with `[perf]`, one fact a line in `key=value` words (on the terminal's error output). Nothing is
+measured or printed without it.
+
+| Line | What it says |
+|---|---|
+| `load step=NAME ms=N …` | a step of starting the game: `project_read`, `window_icon`, `plugins`, `map_read` (the first map is read first: what it shows is loaded first), `sheets`, `materials`, `models` (the 3D models and item models the first map shows, side by side: `first=` how many it needs, `later=` how many more are loaded beside the frame while the game plays), `buildings`, `assets` (the steps before together), `sounds` (decoded beside the pictures and models: `waited_ms=` how much longer than them they took), `fonts`, `scripts`, `setup`, `enter_map`, and `game_made` (all of making the game, `at_ms=` since the program started); the web game adds `web_pack` and `web_sounds`. The editor loads every model when it opens a project (side by side) and says `models` and `item_models` for all of them |
+| `load model id=ID ms=N` | the ten 3D models that took longest to load (of those loaded before the game started) |
+| `models needed=N loaded_now=N ms=N waiting=N` | a map is entered: how many models it shows, how many of them weren't loaded yet and were loaded now (side by side), how long that took, how many are still waiting to be loaded beside the frame |
+| `load window_ready ms=N`, `load loop_start ms=N` | since the program started: the window is there, the game starts running |
+| `load first_frame ms=N took_ms=N renders=N` | the first frame: when it was done, how long it took, how many poses of 3D models it drew |
+| `load frame=K work_ms=N present_ms=N` | the first five frames: the game's own work and the wait for the screen |
+| `load poses_settled ms=N frames=N renders=N` | when the first second began in which at most three new poses had to be drawn: everything in view is drawn (`never` when that doesn't happen within 20 seconds) |
+| `mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made, once the poses settled and on entering each map (`at=map:NAME`); `swap_mb=` what of it the system swapped out (a machine short of memory swaps what wasn't used lately: the resident size falls, the game holds it all the same) |
+| `held at=WHEN sheets=N sheets_mb=N materials_mb=N models=N items=N cpu_mb=N gpu_mb=N` | what the loaded pictures and 3D models hold (estimates): the sheets' pictures, the ground materials', the models and item models loaded now, their meshes, clips and pictures, the textures made from them |
+| `let_go map=NAME models=N items=N mb=N kept_mb=N ms=N` | entering a map let go of the 3D models and item models neither it nor the map before shows, because the loaded ones held more than 192 MB (`RUSTPG2D_MODELS_MB=N` sets that for a run): how many went, about how much they held, how much the rest holds; from then on nothing more is loaded beside the frame, a map's models are loaded when it is entered |
+| `atlas pages=N of=N solo=N page_px=N poses=N evictions=N` | the pictures of drawn poses: pages of 1024 x 1024 in use, how many are allowed, big poses with a page of their own; each pose keeps only the part of its frame it draws on, `evictions=` how often a full page was cleared for new poses |
+| `map step=read …`, `map step=enter ms=N map=NAME entities=N`, `map step=change ms=N map=NAME` | a map change: taking the map (read while the screen faded out: what was left to wait for), entering it, both together; `map step=enter_PART` its parts (`solid`: the walking grids, `entities`, `decor`, `decor_index`, `hours`, `placed`, `arrive`, `music`) |
+| `map first_second map=NAME frames=N worst_ms=N renders=N` | the first second on a map: its frames, the slowest of them, the poses drawn |
+| `save step=STEP ms=N slot=NAME` (`serialise`, `handed`, `screen_read`, `thumbnail_handed`) | saving (an autosave too), in the frame: the save game made and handed to the writer, then its picture read from the screen and handed over |
+| `save step=beside_KIND ms=N` (`file`, `thumbnail`, `photo`) | the writer beside the game: a save's file written, a thumbnail made small, encoded and written, a photo encoded and written (no frame waits for these) |
+| `load step=read_back ms=N` | making the game reads the screen back once, so the first save's thumbnail doesn't pay for setting that up |
+| `frame slow ms=N update_ms=N draw_ms=N map=NAME PART=MS …` | a frame over its sixtieth of a second: where its time went, the parts that took 1 ms or more |
+| `fight round=N fighters=N ms=N` | a fight's round is over: how long it took |
+| `systems frames=N NAME=MS/CALLS …` | once a second beside the frame line: how many milliseconds a frame each part of the game took, the largest first, and how often it ran in that second (a part inside another counts in both: `pose_render` inside `draw_standing`, `astar` inside `entities`) |
+
+The parts: `occupancy` (who stands where), `entities` (characters moving; inside it `schedule`,
+`patrol`, `chase`, `wander` and `astar`, the path searches), `clock` (the hour's events: who
+waits for them), `events`, `quests`, `player`,
+`combat`, `fight` (turns), `spawners`, `barks`, `fx`, `gather`, `sound`; drawing:
+`draw_minimap_picture` (a minimap's picture of the map, made a few bands a frame after a map
+change), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
+`draw_sort` (the depth order), `draw_cover` (what fades in front of the hero), `draw_standing`
+(characters, props, items; `pose_render` = new poses of 3D models), `draw_overlays`,
+`draw_lights`, `draw_weather`, `draw_hud`.
+
+The editor says `editor window_ready`, `editor step=project_open` (with the same `load step=`
+lines for the project's pictures and models), `editor first_map_tab` (the first map drawn in a
+tab) and, for the Play tab, `play step=project_read`, `play step=game_made` and its first frames
+(`play step=frame0` …). A frame of the window over its sixtieth of a second says `editor frame
+slow ms=N script_ms=N agents_ms=N ui_ms=N looking=TAB` (the script's words, the agents' tool
+calls, drawing), each line of an editor script `editor word=WORD ms=N`, and each write of an
+agent what came after the change: `editor step=after_write_save|after_write_refs|after_write_watch|after_write_check
+ms=N` (saving, the suggestions, the file watcher, the project check).
+
+Two scripts of the repository take the same numbers every time:
+
+- `scripts/perf/measure.sh PROJECT OUT.md` plays PROJECT (a copy) three times in each of five
+  ways (loading and standing on the start map, walking, a fight's round, a map change there and
+  back with its autosave) with `RUSTPG2D_PERF=1 RUSTPG2D_VSYNC=0 RUSTPG2D_MUTE=1` and writes the medians into
+  OUT.md (the least of the runs and each run's value beside them, the slowest models, the parts of a frame), the logs into
+  `OUT.md.d/`. `BIN=target/release` takes the release build; `RENDERER=igpu` the integrated
+  graphics and `RENDERER=lavapipe` the software renderer, both in a container
+  (`scripts/perf/measure.Dockerfile`; the integrated graphics present to a headless Weston,
+  `scripts/perf/in-weston.sh`, since the desktop shows only what the card driving it draws).
+- `scripts/perf/stress.py WORK` makes a big game through the editor's agent server: a 200 x 200
+  map with about a thousand characters on daily schedules, patrols or wandering, two thousand
+  props (lights, trees and veins to gather, soil plots), five hundred items on the ground, two
+  spawners, every asset of the starter library, a second map to change to and an arena where a
+  fight of thirty starts (`--seed` makes the same game again). `measure.sh WORK/game OUT.md` then
+  measures it.
 
 ## Tips for play-tests
 

@@ -590,7 +590,7 @@ Changes are saved with the game.
 
 | Function | Description |
 |---|---|
-| `equip(target, item)` | Puts an item into its slot (clothing, armor, weapon, left hand, backpack); what was worn there goes to the character's carried items. For `"player"` the item comes from the inventory (or is given). *(queued)* |
+| `equip(target, item)` / `equip(target, item, slot)` | Puts an item into its slot (clothing, armor, weapon, left hand, backpack); what was worn there goes to the character's carried items. For `"player"` the item comes from the inventory (or is given). With a slot, named as `unequip()` names them, it goes there: `"offhand"` (the left hand) takes a shield, a light, or a light melee weapon for fighting with two weapons, `"ring2"` the second ring. A slot that doesn't take the item puts nothing on, and the log says why (a two-handed or heavy weapon in the left hand). A two-handed weapon and what the left hand holds don't go together: the other goes to the carried items. *(queued; the slot since 0.36)* |
 | `unequip(target, slot)` | Takes off what is worn in `"clothing"`, `"head"`, `"body"`, `"weapon"`, `"offhand"`, `"tool"`, `"back"`, `"neck"`, `"cloak"`, `"belt"`, `"feet"`, `"hands"`, `"ring"`, `"ring2"` or `"ammo"` (the whole ammunition stack) (into the carried items; the player: the inventory; a backpack whose slots hold items that don't fit elsewhere stays on). *(queued)* |
 | `give_item_to(target, item, count)` | Adds items to what a character carries (the player: the inventory). *(queued)* |
 | `take_item_from(target, item, count)` | Takes items from what a character carries. *(queued)* |
@@ -598,6 +598,7 @@ Changes are saved with the game.
 ```rust
 fn guard_upgrade() {
     equip("guard", "axe");          // the spear goes to his carried items
+    equip("guard", "dagger", "offhand"); // a second weapon in the left hand
     unequip("guard", "head");       // so does the helmet
     give_item_to("guard", "coin", 5);
 }
@@ -1363,6 +1364,16 @@ strength, seconds)` (`apply_condition(target, condition, seconds, options)`: `"p
 - **Operation limit**: a single call may run about two million operations (a script hook about
   200,000). An endless loop is stopped with an error instead of freezing the game. Call depth is limited to 64 nested
   function calls.
+- **Slow calls** *(since 0.36.2)*: the game stands still while a script runs, and a frame has
+  16.6 ms for everything, so a function called often (a hook, a parallel common event, a timer's)
+  that takes long makes the whole game stutter. In a play-test (the Play tab, *Own window*, a game
+  started with `--dev`) every call is timed: when a third call of a function takes more than
+  4 ms, or one call a whole frame (16.6 ms), **Script errors** lists `calling NAME(): slow, 3 calls
+  took more than 4 ms, the longest N ms …` (once per function; a click opens its script; a single
+  slow call may be the computer's doing and is not listed). Do less in one call (fewer loops over characters, tiles or items, stop a
+  loop once it found what it looks for), or spread the work over several calls. With
+  `RUSTPG2D_PERF=1` the game also prints the functions that took the most time about once a
+  second: `[perf] scripts calls=N ms=T top: NAME:calls/total/worst ms …`.
 - **Errors never crash the game**. A script error (a typo in a function name, a wrong argument
   type, calling a function that doesn't exist) is printed on the game's console as
   `[script] error: …` and the call is skipped; the game goes on.

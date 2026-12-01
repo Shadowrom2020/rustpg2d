@@ -39,7 +39,10 @@ ground, and the props a click or E uses (a chest, a door, a bed or a seat, a sig
 to chop, a farm plot, a trap you noticed, a market stall someone keeps). Scenery and furniture
 without a use (a table, a barrel) get no frame: the pointer shows the tile under it instead, and a
 right-click there walks to that tile as on open ground. E in front of such a prop passes it by and
-talks to whoever is near.
+talks to whoever is near. The pointer finds what is drawn where it is, the thing in front first: a
+sign standing before a house is found where its picture is, the house's door where the door is
+drawn (the frame then shows its doorway, and a right-click, or a left one, walks in), and nothing
+behind a house is found through its walls.
 
 Characters behind a counter (one solid tile between, in a straight line) are talked to across it,
 with E or a right-click. The pointer on the counter in front of someone with something to say (a
@@ -60,7 +63,9 @@ in feet, half from standing.
 - **Character window**: arrows or a click select (on the character sheet the arrows move between
   the slots around the figure, right from the right column into the inventory); Enter, a
   double-click or a right-click uses or equips; drag items onto or off the equipment slots, or out of the window to
-  drop them; G drops the selected stack (Shift+G one item). A **backpack** in the *Backpack* slot
+  drop them; Shift with Enter, U, a double-click or a right-click (gamepad: LT with A) holds a
+  **light weapon in the left hand** (a dagger, a shortsword, a handaxe; dragging it onto *Left
+  hand* does too): one in each hand gives you the off-hand attack in fights; G drops the selected stack (Shift+G one item). A **backpack** in the *Backpack* slot
   gives you more inventory slots; to take it off, first make room for what lies in its slots.
   The row of small slots under the figure takes **rings, an amulet, a cloak, a belt, boots and
   gloves or bracers**. The **Ammo** slot under the left hand holds a whole stack of ammunition:
@@ -208,8 +213,10 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   you can give a potion to a companion right next to you (a fallen one gets back up). Items on
   the ground (loot, a thrown spear): right-click them, or E with the cursor on them, to pick them up
   (free; you walk up first when they lie farther away), or walk over them.
-  One **bonus action**: *Off-hand* attacks with a weapon in your left hand after you attacked (and
-  the class actions that are bonus actions). The
+  One **bonus action**: *Off-hand* attacks with the weapon in your left hand after you attacked
+  (both weapons must be light; its damage has no ability modifier unless you know the fighting
+  style *Two-Weapon Fighting*; a dagger or a handaxe can also be thrown with it), and the class
+  actions that are bonus actions. The
   line above the bar shows the movement left and whether the action, the bonus action and your
   **reaction** (an opportunity attack) are still free.
 - **End the turn** with Space or *End turn* (gamepad: select it with RB / LB and press X). B or a

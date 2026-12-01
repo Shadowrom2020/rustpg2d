@@ -545,7 +545,8 @@ impl Workspace {
     pub fn render_prop_pictures(&mut self, only: Option<&str>) -> Result<String, String> {
         if let Some(id) = only {
             let p = self.project.db.prop(id).ok_or_else(|| format!("there is no prop \"{id}\""))?;
-            if p.model.is_empty() && p.states.iter().all(|s| s.model.is_empty()) {
+            // (A building has no model file: its model is built from its measurements, `model_at`.)
+            if (0..=p.states.len()).all(|k| p.model_at(k).is_empty()) {
                 return Err(format!("{id} isn't drawn as a 3D model: it has no pictures to render from one"));
             }
         }
@@ -848,6 +849,24 @@ mod tests {
     use rustpg2d_engine::defs::{ItemDef, SheetDef, SpriteRef};
 
     /// *Render its icon* again draws into the frame it rendered into before, while nothing else shows it.
+    /// A building has no model file, yet it is drawn as a model (built from its measurements):
+    /// *Render its pictures* takes it, where a painted prop is refused.
+    #[test]
+    fn a_buildings_pictures_can_be_asked_for() {
+        use rustpg2d_engine::defs::PropDef;
+        let dir = std::env::temp_dir().join(format!("rustpg2d-render-building-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.project.db.props.push(PropDef { building: Some(Default::default()), ..PropDef::fresh("hut") });
+        ws.project.db.props.push(PropDef::fresh("sign"));
+        // (Without a graphics device that is as far as it gets: the refusal is the device's, not the prop's.)
+        assert_eq!(ws.render_prop_pictures(Some("hut")).unwrap_err(), "rendering needs a graphics device (the editor's window has one)");
+        assert_eq!(ws.render_prop_pictures(Some("sign")).unwrap_err(), "sign isn't drawn as a 3D model: it has no pictures to render from one");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn a_rendered_icon_is_rendered_again_into_its_own_frame() {
         let dir = std::env::temp_dir().join(format!("rustpg2d-icon-frame-{}", std::process::id()));

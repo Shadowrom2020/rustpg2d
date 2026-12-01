@@ -2,6 +2,12 @@
 //! dungeons) and adds soft circles of light around light sources. A light map (ambient color
 //! plus the lights) is drawn into a render target with the world camera, then multiplied over
 //! the screen.
+//!
+//! Lit windows ([`LitPane`]) are no light of the light map: the pane drawn over its window in the
+//! world ([`crate::render::Assets::draw_lit_windows`]) marks itself in the screen's alpha (0 where
+//! it shows at full strength; whatever is drawn later in front of it writes its own alpha back),
+//! and after the light map is multiplied in, the panes are drawn again where that mark says they
+//! show, so they keep their own colours at night and nothing in front of them lights up.
 
 use gfx::material::{BlendFactor, BlendState, BlendValue, Equation, PipelineParams};
 use gfx::prelude::*;
@@ -25,7 +31,9 @@ pub fn is_night(hour: f32) -> bool {
     daylight(hour) < 0.5
 }
 
-/// The color the unlit world is multiplied with; `None` = no darkness at all.
+/// The color the unlit world is multiplied with; `None` = no darkness at all. Everything that
+/// asks how dark a map is asks here (the light pass, the map view's preview, stealth's light at
+/// the hero), so they agree.
 pub fn ambient(l: MapLighting, hour: f32) -> Option<Color> {
     let darkness = l.darkness.clamp(0.0, 1.0);
     let (k, night, warm) = match l.mode {
@@ -33,7 +41,7 @@ pub fn ambient(l: MapLighting, hour: f32) -> Option<Color> {
         LightMode::Outdoor => {
             let d = daylight(hour);
             // A warm tint while the light changes at dawn and dusk.
-            (darkness * (1.0 - d), vec3(0.10, 0.13, 0.28), d * (1.0 - d) * 4.0 * darkness)
+            (darkness * (1.0 - d), Vec3::from(l.night_rgb()), d * (1.0 - d) * 4.0 * darkness)
         }
         LightMode::Dark => (darkness, vec3(0.0, 0.0, 0.0), 0.0),
     };
@@ -42,6 +50,78 @@ pub fn ambient(l: MapLighting, hour: f32) -> Option<Color> {
     }
     let c = vec3(1.0, 1.0, 1.0).lerp(night, k) * vec3(1.0, 1.0 - warm * 0.12, 1.0 - warm * 0.3);
     Some(Color::new(c.x, c.y, c.z, 1.0))
+}
+
+/// How brightly the windows of lived-in buildings glow from inside at `hour` on a map lit `l`
+/// ([`crate::defs::BuildingShape::lit_windows`]): 0 (by day, or on a map that never gets dark)
+/// to 1. They light up as the world darkens, by the same clock: on an *Outdoor* map with the
+/// dusk's ramp of [`daylight`] (fully lit from 21 on) until the house goes to bed: they fade
+/// from 23:30 and are dark from 0:30 until the next dusk. On a *Dark* map always.
+pub fn window_light(l: MapLighting, hour: f32) -> f32 {
+    if ambient(l, hour).is_none() {
+        return 0.0;
+    }
+    match l.mode {
+        LightMode::Bright => 0.0,
+        LightMode::Outdoor => {
+            let h = hour.rem_euclid(24.0);
+            // Awake: all evening, fading around midnight; the small hours and the dawn stay dark.
+            let awake = if h >= 12.0 { 1.0 - ((h - 23.5) / 1.0).clamp(0.0, 1.0) } else { 1.0 - ((h + 0.5) / 1.0).clamp(0.0, 1.0) };
+            (1.0 - daylight(hour)) * awake
+        }
+        LightMode::Dark => 1.0,
+    }
+}
+
+/// A window pane lit from inside ([`crate::building::SeenWindow::pane`]): its corners where the
+/// ground camera shows them (bottom left, bottom right, top right, top left as seen from outside),
+/// its lit picture ([`crate::building::lit_picture`]) and where in it the window is (texture
+/// coordinates: the top left corner and the size).
+#[derive(Clone, Debug)]
+pub struct LitPane {
+    pub corners: [Vec2; 4],
+    pub texture: Texture2D,
+    pub uv: Rect,
+}
+
+impl LitPane {
+    /// A pane's four corners `corners` (as [`LitPane::corners`], in the coordinates it is drawn
+    /// in) with their picture's corners in `uv`, in `color`.
+    pub fn vertices(corners: [Vec2; 4], uv: Rect, color: Color) -> [gfx::models::Vertex; 4] {
+        // (A hair inside the picture: nearest sampling on its edge could take the next one.)
+        let (u0, u1, v0, v1) = (uv.x + uv.w * 0.002, uv.x + uv.w * 0.998, uv.y + uv.h * 0.002, uv.y + uv.h * 0.998);
+        let uvs = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)];
+        let mut out = [gfx::models::Vertex::new(0.0, 0.0, 0.0, 0.0, 0.0, color); 4];
+        for (v, (p, (u, w))) in out.iter_mut().zip(corners.into_iter().zip(uvs)) {
+            *v = gfx::models::Vertex::new(p.x, p.y, 0.0, u, w, color);
+        }
+        out
+    }
+}
+
+/// The two triangles of a pane's four corners.
+pub const PANE_TRIANGLES: [u16; 6] = [0, 1, 2, 0, 2, 3];
+
+/// The material a lit pane is drawn with over its window in the world: blended as usual, and
+/// marking the screen's alpha as `1 - its opacity` (the strength, in the vertex colour's alpha),
+/// which whatever is drawn in front of it later writes back ([`LightPass::draw_with_panes`]).
+pub fn pane_mark() -> Option<Material> {
+    thread_local! {
+        static MARK: Option<Material> = load_material(
+            ShaderSource::Wgsl { source: DEFAULT_SHADER },
+            MaterialParams {
+                pipeline_params: PipelineParams {
+                    color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha))),
+                    alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::OneMinusValue(BlendValue::SourceAlpha))),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .map_err(|e| eprintln!("[render] lit window shader: {e}"))
+        .ok();
+    }
+    MARK.with(|m| m.clone())
 }
 
 /// The ambient light a hero with darkvision sees: dark places lifted towards a dim, cool grey
@@ -81,6 +161,8 @@ pub struct LightPass {
     rt: Option<(RenderTarget, u32, u32)>,
     glow: Texture2D,
     multiply: Option<Material>,
+    /// Draws lit panes where the screen's alpha says they show ([`pane_mark`]), and sets it back.
+    panes: Option<Material>,
 }
 
 impl Default for LightPass {
@@ -112,6 +194,8 @@ impl LightPass {
             MaterialParams {
                 pipeline_params: PipelineParams {
                     color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::DestinationColor), BlendFactor::Zero)),
+                    // (The screen's alpha stays: it marks the lit panes.)
+                    alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
                     ..Default::default()
                 },
                 ..Default::default()
@@ -119,12 +203,34 @@ impl LightPass {
         )
         .map_err(|e| eprintln!("[render] lighting shader: {e}"))
         .ok();
-        LightPass { rt: None, glow, multiply }
+        // A lit pane over the darkened screen: its own colour where the screen's alpha is 0 (it
+        // showed there), the screen's where it is 1 (something stood in front); the alpha back
+        // to 1 where the pane's picture is.
+        let panes = load_material(
+            ShaderSource::Wgsl { source: DEFAULT_SHADER },
+            MaterialParams {
+                pipeline_params: PipelineParams {
+                    color_blend: Some(BlendState::new(Equation::Add, BlendFactor::OneMinusValue(BlendValue::DestinationAlpha), BlendFactor::Value(BlendValue::DestinationAlpha))),
+                    alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::One)),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .map_err(|e| eprintln!("[render] lit window shader: {e}"))
+        .ok();
+        LightPass { rt: None, glow, multiply, panes }
     }
 
     /// Darkens what was drawn with `cam` by `ambient` and lights `lights` (call after the world,
     /// before the UI). `ts` = tile size in pixels (light radii are in tiles), `t` = time.
     pub fn draw(&mut self, cam: &Camera2D, ambient: Color, lights: &[Light], ts: f32, t: f64) {
+        self.draw_with_panes(cam, ambient, lights, &[], ts, t);
+    }
+
+    /// [`LightPass::draw`], then the window panes lit from inside where they show (drawn with the
+    /// world camera `cam` over the screen: see the module's notes).
+    pub fn draw_with_panes(&mut self, cam: &Camera2D, ambient: Color, lights: &[Light], panes: &[LitPane], ts: f32, t: f64) {
         // Half resolution: lights are soft anyway.
         let (w, h) = ((screen_width() / 2.0).max(1.0) as u32, (screen_height() / 2.0).max(1.0) as u32);
         if self.rt.as_ref().is_none_or(|r| (r.1, r.2) != (w, h)) {
@@ -169,6 +275,21 @@ impl LightPass {
             // Without the shader: a plain dark overlay (no light circles).
             None => draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.0, 0.0, 0.0, 1.0 - (ambient.r + ambient.g + ambient.b) / 3.0)),
         }
+        // The lit panes, where nothing stood in front of them.
+        if let (Some(m), false) = (&self.panes, panes.is_empty()) {
+            set_camera(cam);
+            gl_use_material(m);
+            for p in panes {
+                let c = p.corners;
+                let (lo, hi) = c.iter().fold((c[0], c[0]), |(lo, hi), q| (lo.min(*q), hi.max(*q)));
+                if hi.x < view.x || lo.x > view.right() || hi.y < view.y || lo.y > view.bottom() {
+                    continue;
+                }
+                gfx::models::draw_geometry(&LitPane::vertices(c, p.uv, WHITE), &PANE_TRIANGLES, Some(&p.texture));
+            }
+            gl_use_default_material();
+            set_default_camera();
+        }
     }
 }
 
@@ -183,20 +304,87 @@ mod tests {
         assert!(daylight(6.0) > 0.4 && daylight(6.0) < 0.6);
         assert!(daylight(19.5) > 0.4 && daylight(19.5) < 0.6);
         assert!(is_night(23.0) && !is_night(9.0));
-        let out = MapLighting { mode: LightMode::Outdoor, darkness: 0.7 };
+        let out = MapLighting { mode: LightMode::Outdoor, darkness: 0.7, ..Default::default() };
         assert!(ambient(out, 12.0).is_none());
         // Darkvision lifts the night but never darkens.
         let lit = darkvision(ambient(out, 0.0)).unwrap();
         let n = ambient(out, 0.0).unwrap();
         assert!(lit.r > n.r + 0.1 && lit.g >= n.g && lit.b >= n.b, "{lit:?} vs {n:?}");
         assert_eq!(darkvision(None), None);
-        let cave = darkvision(ambient(MapLighting { mode: LightMode::Dark, darkness: 1.0 }, 12.0)).unwrap();
+        let cave = darkvision(ambient(MapLighting { mode: LightMode::Dark, darkness: 1.0, ..Default::default() }, 12.0)).unwrap();
         assert!(cave.r > 0.25 && cave.r < 0.5, "a cave stays dim: {cave:?}");
         let night = ambient(out, 0.0).unwrap();
         assert!(night.r < 0.5 && night.b > night.r);
-        let dark = MapLighting { mode: LightMode::Dark, darkness: 1.0 };
+        let dark = MapLighting { mode: LightMode::Dark, darkness: 1.0, ..Default::default() };
         assert_eq!(ambient(dark, 12.0).map(|c| (c.r, c.g, c.b)), Some((0.0, 0.0, 0.0)));
         assert!(ambient(MapLighting::default(), 0.0).is_none());
+    }
+
+    #[test]
+    fn windows_light_up_as_the_world_darkens() {
+        let out = MapLighting { mode: LightMode::Outdoor, darkness: 0.7, ..Default::default() };
+        assert_eq!(window_light(out, 12.0), 0.0);
+        assert_eq!(window_light(out, 22.0), 1.0);
+        assert!((window_light(out, 19.5) - 0.5).abs() < 1e-4);
+        // The house goes to bed: fading around midnight, dark from half past until the next dusk.
+        assert_eq!(window_light(out, 23.5), 1.0);
+        assert!((window_light(out, 0.0) - 0.5).abs() < 1e-4);
+        for h in [0.5, 3.0, 6.0, 9.0] {
+            assert_eq!(window_light(out, h), 0.0, "{h}");
+        }
+        // A map that never gets dark: never; a dark one: always.
+        assert_eq!(window_light(MapLighting::default(), 23.0), 0.0);
+        assert_eq!(window_light(MapLighting { darkness: 0.0, ..out }, 23.0), 0.0);
+        assert_eq!(window_light(MapLighting { mode: LightMode::Dark, darkness: 0.8, ..Default::default() }, 12.0), 1.0);
+    }
+
+    /// The ambient light as maps had it before the night colour could be chosen.
+    fn before(darkness: f32, hour: f32) -> Option<(f32, f32, f32)> {
+        let d = daylight(hour);
+        let (k, warm) = (darkness * (1.0 - d), d * (1.0 - d) * 4.0 * darkness);
+        if k <= 0.002 && warm <= 0.002 {
+            return None;
+        }
+        let c = vec3(1.0, 1.0, 1.0).lerp(vec3(0.10, 0.13, 0.28), k) * vec3(1.0, 1.0 - warm * 0.12, 1.0 - warm * 0.3);
+        Some((c.x, c.y, c.z))
+    }
+
+    #[test]
+    fn the_night_colour_is_moonlight_unless_a_map_says_otherwise() {
+        let rgb = |c: Option<Color>| c.map(|c| (c.r, c.g, c.b));
+        // Not set: exactly the numbers of before, at every hour and darkness.
+        for darkness in [0.4, 0.7, 0.9, 1.0] {
+            let l = MapLighting { mode: LightMode::Outdoor, darkness, ..Default::default() };
+            assert_eq!(l.night_color, MapLighting::MOONLIGHT);
+            for hour in [0.0, 3.5, 5.5, 6.0, 9.0, 12.0, 18.5, 19.5, 20.5, 22.0, 23.0] {
+                assert_eq!(rgb(ambient(l, hour)), before(darkness, hour), "darkness {darkness} at {hour}");
+            }
+        }
+        // A colour of its own: reached at midnight with darkness 1, the day unchanged.
+        let room = MapLighting { mode: LightMode::Outdoor, darkness: 1.0, night_color: crate::skin::SkinColor::rgb(5, 5, 10) };
+        let (r, g, b) = rgb(ambient(room, 0.0)).unwrap();
+        assert!((r - 5.0 / 255.0).abs() < 1e-6 && (g - 5.0 / 255.0).abs() < 1e-6 && (b - 10.0 / 255.0).abs() < 1e-6, "{r} {g} {b}");
+        assert_eq!(ambient(room, 12.0), None);
+        // Less darkness stays between the day and it.
+        let dim = MapLighting { darkness: 0.5, ..room };
+        let (r, ..) = rgb(ambient(dim, 0.0)).unwrap();
+        assert!((r - (0.5 + 0.5 * 5.0 / 255.0)).abs() < 1e-5, "{r}");
+        // Black nights are darker than moonlit ones; always dark maps don't use the colour.
+        let moon = MapLighting { night_color: MapLighting::MOONLIGHT, ..room };
+        assert!(ambient(room, 23.0).unwrap().b < ambient(moon, 23.0).unwrap().b);
+        let cave = MapLighting { mode: LightMode::Dark, ..room };
+        assert_eq!(rgb(ambient(cave, 0.0)), Some((0.0, 0.0, 0.0)));
+    }
+
+    #[test]
+    fn a_map_without_a_night_colour_reads_moonlight_and_writes_nothing() {
+        let old: MapLighting = ron::from_str("(mode: Outdoor, darkness: 0.9)").unwrap();
+        assert_eq!(old.night_color, MapLighting::MOONLIGHT);
+        assert!(!ron::to_string(&old).unwrap().contains("night"), "a map of before is written as it was");
+        let room = MapLighting { night_color: crate::skin::SkinColor::rgb(5, 5, 10), ..old };
+        let text = ron::to_string(&room).unwrap();
+        assert!(text.contains("night_color:\"#05050a\""), "{text}");
+        assert_eq!(ron::from_str::<MapLighting>(&text).unwrap(), room);
     }
     #[test]
     fn a_light_sits_where_its_spec_says_else_by_the_rule() {

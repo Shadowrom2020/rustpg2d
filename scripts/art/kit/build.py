@@ -1,4 +1,4 @@
-"""build.py [--out DIR] [--check] [--voxel] [ID...]: builds the kit's models (all, or the named ones).
+"""build.py [--out DIR] [--check] [--full] [--voxel] [ID...]: builds the kit's models (all, or the named ones).
 
 The models are built from voxels, then smoothed by Blender (`smooth.py`, the painted figures'
 shapes; `blender` on the PATH or $BLENDER; `--voxel` leaves them as voxels, for trying things).
@@ -6,16 +6,28 @@ Writes DIR/models/<id>.glb, DIR/models/kit_clips.glb, DIR/kit.json (the figures'
 wares' model definitions) and DIR/gear.json (how each item model is held); the editor's `kit_build` tool
 takes all of it into a project. Building everything also writes manifest.json beside this script:
 the hash of the kit's sources and of every output, which the repository's test compares.
-`--check` builds into a temporary folder and fails when the outputs differ from the manifest.
-The same sources always give the same bytes."""
+`--check` builds into a temporary folder, everything smoothed again, and fails when the outputs
+differ from the manifest. The same sources always give the same bytes.
+
+Only the smoothing needs Blender (figures, pieces and creatures; the gear, the wares and the clips
+are voxels written by Python, about forty seconds for all of them), and it is nearly all of the
+time. So a build smooths only what changed: every smoothed file's manifest entry keeps
+`smoothed_from`, the hash of what its smoothing depends on (the voxel model's bytes, the mode, the
+plain head a piece is smoothed with, smooth.py and Blender's version). A model whose hash is the
+manifest's is taken from a file that has the manifest's bytes for it: DIR/.smoothed/ (every
+build keeps its results there) or the starter library (where apply.py put the last build).
+`--full` smooths everything again."""
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.normpath(f"{HERE}/../../..")
+STARTER = "assets/starter_library"
 sys.path.insert(0, HERE)
 import clips  # noqa: E402
 import gear  # noqa: E402
@@ -54,9 +66,23 @@ def glb_counts(path):
     return verts, tris
 
 
-def smooth(out, files, models):
-    """Smooths the built figures, pieces and creatures (not the gear) with Blender: smooth.py."""
+def blender_version(blender):
+    """Blender's version line (`Blender 5.3.0`): another Blender may smooth differently."""
+    done = subprocess.run([blender, "--version"], capture_output=True, text=True)
+    return next((line.strip() for line in done.stdout.splitlines() if line.startswith("Blender")), "unknown")
+
+
+def smooth(out, files, models, previous=None):
+    """Smooths the built figures, pieces and creatures (not the gear) with Blender: smooth.py.
+    `previous` = the manifest's files: what was smoothed from the same inputs is taken as it is."""
+    previous = previous or {}
     gear_files = {f"models/{g}.glb" for g in gear.GEAR} | {f"models/{w}.glb" for w in wares.WARES}
+    blender = os.environ.get("BLENDER", "blender")
+    version = blender_version(blender)
+    cache = f"{out}/.smoothed"
+    os.makedirs(cache, exist_ok=True)
+    smoother = sha(f"{HERE}/smooth.py")
+    reused = 0
     with tempfile.TemporaryDirectory() as tmp:
         # The plain heads hair and hats are smoothed with, as voxels.
         refs = {}
@@ -70,24 +96,41 @@ def smooth(out, files, models):
                 continue
             name = os.path.basename(f)
             piece = name.startswith(HEAD_PIECES)
-            jobs.append(dict(file=f"{out}/{f}", mode="head_piece" if piece else "body", head=refs["8" if name.endswith("_8.glb") else "10"] if piece else ""))
-        json.dump(jobs, open(f"{tmp}/jobs.json", "w"))
-        blender = os.environ.get("BLENDER", "blender")
-        done = subprocess.run([blender, "-b", "--factory-startup", "-P", f"{HERE}/smooth.py", "--", f"{tmp}/jobs.json"], capture_output=True, text=True)
+            job = dict(file=f"{out}/{f}", mode="head_piece" if piece else "body", head=refs["8" if name.endswith("_8.glb") else "10"] if piece else "")
+            key = hashlib.sha256(" ".join([sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version]).encode()).hexdigest()
+            files[f]["smoothed_from"] = key
+            was = previous.get(f, {})
+            if was.get("smoothed_from") == key:
+                # Smoothed from these very inputs before: a file with the bytes the manifest names.
+                for c in (f"{cache}/{key}.glb", f"{REPO}/{STARTER}/{f}"):
+                    if os.path.exists(c) and sha(c) == was["sha256"]:
+                        shutil.copyfile(c, job["file"])
+                        files[f].update(sha256=was["sha256"], vertices=was["vertices"], triangles=was["triangles"], shape=was["shape"])
+                        reused += 1
+                        break
+                else:
+                    jobs.append(job)
+            else:
+                jobs.append(job)
+        print(f"smoothing {len(jobs)} models with {version} ({reused} smoothed before from the same inputs)", flush=True)
         how = {}
-        for line in done.stdout.splitlines():
-            if line.startswith("SMOOTHED "):
-                _, path, mode, *_ = line.split()
-                how[path] = mode
-        if done.returncode != 0 or len(how) != len(jobs):
-            raise SystemExit(f"smoothing with Blender failed ({len(how)} of {len(jobs)} models):\n{done.stderr[-2000:]}")
+        if jobs:
+            json.dump(jobs, open(f"{tmp}/jobs.json", "w"))
+            done = subprocess.run([blender, "-b", "--factory-startup", "-P", f"{HERE}/smooth.py", "--", f"{tmp}/jobs.json"], capture_output=True, text=True)
+            for line in done.stdout.splitlines():
+                if line.startswith("SMOOTHED "):
+                    _, path, mode, *_ = line.split()
+                    how[path] = mode
+            if done.returncode != 0 or len(how) != len(jobs):
+                raise SystemExit(f"smoothing with Blender failed ({len(how)} of {len(jobs)} models):\n{done.stderr[-2000:]}")
     for job in jobs:
         f = os.path.relpath(job["file"], out)
         v, t = glb_counts(job["file"])
         files[f].update(sha256=sha(job["file"]), vertices=v, triangles=t, shape=how[job["file"]])
+        shutil.copyfile(job["file"], f"{cache}/{files[f]['smoothed_from']}.glb")
 
 
-def build(out, only=None, voxel=False):
+def build(out, only=None, voxel=False, previous=None):
     os.makedirs(f"{out}/models", exist_ok=True)
     models, fig = kit.everything()
     defs, files = [], {}
@@ -148,7 +191,7 @@ def build(out, only=None, voxel=False):
         files[f"models/{wid}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]))
         defs.append(d)
     if not voxel:
-        smooth(out, files, models)
+        smooth(out, files, models, previous)
     if not only:
         clips.write(f"{out}/{kit.CLIP_FILE}")
         files[kit.CLIP_FILE] = dict(sha256=sha(f"{out}/{kit.CLIP_FILE}"))
@@ -164,17 +207,24 @@ def main():
     only = [a for k, a in enumerate(args) if not a.startswith("--") and (k == 0 or args[k - 1] != "--out")]
     manifest = f"{HERE}/manifest.json"
     if check:
+        # (Everything built and smoothed again; what the smoothing was keyed by isn't compared,
+        # only what came out.)
         with tempfile.TemporaryDirectory() as tmp:
             _, files = build(tmp)
         old = json.load(open(manifest))
-        if old["sources"] != source_hash() or old["files"] != files:
-            diff = sorted(k for k in set(files) | set(old["files"]) if files.get(k) != old["files"].get(k))
+
+        def outputs(fs):
+            return {k: {a: b for a, b in v.items() if a != "smoothed_from"} for k, v in fs.items()}
+
+        if old["sources"] != source_hash() or outputs(old["files"]) != outputs(files):
+            diff = sorted(k for k in set(files) | set(old["files"]) if outputs(files).get(k) != outputs(old["files"]).get(k))
             raise SystemExit(f"the kit's outputs differ from manifest.json ({len(diff)} files: {', '.join(diff[:6])}…): run build.py and apply.py")
         print("the kit matches its manifest:", len(files), "files")
         return
     if not out:
         raise SystemExit(__doc__)
-    defs, files = build(out, only, voxel)
+    previous = None if "--full" in args or not os.path.exists(manifest) else json.load(open(manifest))["files"]
+    defs, files = build(out, only, voxel, previous)
     if not only and not voxel:
         json.dump(dict(sources=source_hash(), source_files=SOURCES, files=files), open(manifest, "w"), indent=1, sort_keys=True)
     size = sum(os.path.getsize(f"{out}/{f}") for f in files)

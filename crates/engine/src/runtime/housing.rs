@@ -78,6 +78,7 @@ impl Game {
         let inst = EntityInstance::new(uid, EntityKind::Prop, &prop, pos.x, pos.y);
         let rt = self.build_placed(&map, &inst);
         self.loaded.map.entities.push(inst);
+        self.loaded.index_placed();
         let name = self.project.db.prop(&prop).map_or(prop.clone(), |d| d.name.clone());
         self.loaded.entities.push(rt);
         let i = self.loaded.entities.len() - 1;
@@ -190,6 +191,7 @@ impl Game {
         }
         self.world.remove_furniture(&map, uid);
         self.loaded.map.entities.retain(|e| e.uid != uid);
+        self.loaded.index_placed();
         self.loaded.entities[i].active = false;
         self.item_given(&item, 1, 0);
     }

@@ -1,7 +1,8 @@
 //! Save game thumbnails: every save also writes `<slot>.png` next to `<slot>.ron`, a small
 //! picture of the world at that moment (without HUD, dialogs and menus), shown on the Load
 //! and Save pages. A save only asks for it ([`Game::request_thumbnail`]); the next frame's
-//! drawing grabs the screen right after the world is drawn.
+//! drawing grabs the screen right after the world is drawn, and the writer (`writer.rs`) makes
+//! the picture small, encodes and writes it beside the frame.
 
 use gfx::prelude::*;
 
@@ -26,12 +27,25 @@ impl Game {
     /// Called while drawing, after the world and before the HUD: writes the requested thumbnail.
     pub(super) fn capture_thumbnail(&mut self) {
         let Some(slot) = self.thumb_request.take() else { return };
+        let mut watch = crate::perf::Watch::start();
         let shot = get_screen_data();
-        let img = thumbnail(shot.width as u32, shot.height as u32, &shot.bytes);
+        watch.step("save", "screen_read", &format!("slot={slot} size={}x{}", shot.width, shot.height));
+        // (Made small, encoded and written beside the frame.)
         let path = self.project.saves_dir().join(format!("{slot}.png"));
-        if let Err(e) = img.encode().and_then(|png| crate::sys::write(&path, &png).map_err(Into::into)) {
-            eprintln!("[game] thumbnail {}: {e}", path.display());
+        self.writer.send(super::writer::Job::Thumbnail { path, w: shot.width as u32, h: shot.height as u32, bytes: shot.bytes });
+        watch.step("save", "thumbnail_handed", &format!("slot={slot}"));
+    }
+
+    /// Reads the screen back once while the game is made (no frame waits for it): the first
+    /// read-back of a program sets up the memory it is read into (10 ms of the first save's
+    /// frame, the later ones took 1.5 ms). Not on the web (`readPixels` sets up nothing).
+    pub(super) fn warm_read_back(&mut self) {
+        if std::mem::replace(&mut self.read_back_ready, true) || cfg!(target_arch = "wasm32") {
+            return;
         }
+        let watch = crate::perf::Watch::start();
+        let _ = get_screen_data();
+        crate::perf::step("load", "read_back", watch.total(), "");
     }
 
     /// Runs what waited for the thumbnail (once it is written).

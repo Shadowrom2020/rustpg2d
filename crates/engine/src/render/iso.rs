@@ -152,16 +152,101 @@ pub fn draw_block(v: &View, r: Rect, height: f32, tex: Option<(&Texture2D, Rect)
     }
 }
 
-/// Whether a block on footprint `r` stands between the viewer and `hero` (world pixels): not wholly
-/// west or north of the hero, near it on the screen (the room's south and east walls around it).
-pub fn hides(r: Rect, hero: Vec2) -> bool {
-    let near = 6.0 * 32.0;
-    if r.right() <= hero.x || r.bottom() <= hero.y {
+/// The figure a cut-away keeps in view: its width and height in world pixels of something
+/// upright, around and above its feet (as the see-through cover measures a body).
+pub const FIGURE: Vec2 = vec2(0.6 * 32.0, 1.3 * 32.0);
+
+/// Room kept clear around the figure (screen pixels at zoom 1, where a tile is a 64 × 32
+/// diamond): beside it half a tile's width, below the feet the tile it walks to next, a little
+/// above its head.
+pub const KEEP_SIDE: f32 = 32.0;
+pub const KEEP_BELOW: f32 = 24.0;
+pub const KEEP_ABOVE: f32 = 8.0;
+
+/// More room around the figure for a block that is cut already (screen pixels at zoom 1): it goes
+/// back up only once the figure is clearly out from behind it, so walking along a wall doesn't
+/// make its blocks flicker.
+pub const HOLD: f32 = 16.0;
+
+/// How many blocks on along a straight run of wall go down with a cut one ([`with_runs`]).
+pub const RUN: usize = 1;
+
+/// The outline on the screen (zoom 1, [`project`]ed world pixels) of a block on footprint `r`
+/// (world pixels) raised `height` world pixels, as [`draw_block`] draws it: its diamond with the
+/// top lifted, a hexagon clockwise on the screen (top, right, the right foot, bottom, the left
+/// foot, left).
+pub fn block_outline(r: Rect, height: f32) -> [Vec2; 6] {
+    let up = vec2(0.0, height.max(0.0) * HEIGHT * UPRIGHT);
+    let (t, rt, b, l) = (project(vec2(r.x, r.y)), project(vec2(r.right(), r.y)), project(vec2(r.right(), r.bottom())), project(vec2(r.x, r.bottom())));
+    [t - up, rt - up, rt, b, l, l - up]
+}
+
+/// Whether convex polygon `poly` and rectangle `r` overlap (more than touching): no axis
+/// separates them (the rectangle's two and the polygon's edges' normals).
+fn overlaps(poly: &[Vec2], r: Rect) -> bool {
+    let corners = [vec2(r.x, r.y), vec2(r.right(), r.y), vec2(r.right(), r.bottom()), vec2(r.x, r.bottom())];
+    let span = |pts: &[Vec2], a: Vec2| pts.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.dot(a)), hi.max(p.dot(a))));
+    let edges = (0..poly.len()).map(|k| (poly[(k + 1) % poly.len()] - poly[k]).perp()).filter(|a| a.length_squared() > 1e-6);
+    [vec2(1.0, 0.0), vec2(0.0, 1.0)].into_iter().chain(edges).all(|a| {
+        let ((p0, p1), (r0, r1)) = (span(poly, a), span(&corners, a));
+        p0 < r1 && r0 < p1
+    })
+}
+
+/// Whether a footprint `r` (world pixels) is drawn after a figure standing at `feet`, so it can
+/// cover it: it is not wholly west or wholly north of the feet (as [`order`] decides).
+pub fn in_front(r: Rect, feet: Vec2) -> bool {
+    r.right() > feet.x && r.bottom() > feet.y
+}
+
+/// Whether a block on footprint `r` (world pixels) raised `height` hides a figure standing at
+/// `feet`: it is drawn after the figure (not wholly west or north of the feet) and its drawn box
+/// ([`block_outline`]) covers the figure ([`FIGURE`]) or the room kept around it ([`KEEP_SIDE`],
+/// [`KEEP_BELOW`], [`KEEP_ABOVE`]). `held`: it was cut last frame, and the room is [`HOLD`]
+/// larger. No fixed radius: a wall two tiles beside the figure is left standing.
+pub fn hides(r: Rect, height: f32, feet: Vec2, held: bool) -> bool {
+    if !in_front(r, feet) {
         return false;
     }
-    let c = r.center();
-    let off = project(c - hero);
-    off.x.abs() < near && off.y < near * 0.75
+    let hold = if held { HOLD } else { 0.0 };
+    let s = project(feet);
+    let half = FIGURE.x * UPRIGHT / 2.0 + KEEP_SIDE + hold;
+    let top = FIGURE.y * UPRIGHT + KEEP_ABOVE + hold;
+    let keep = Rect::new(s.x - half, s.y - top, 2.0 * half, top + KEEP_BELOW + hold);
+    overlaps(&block_outline(r, height), keep)
+}
+
+/// Whether blocks `a` and `b` (footprints) are neighbours in one straight run of wall: in the
+/// same row (the same north and south edges) touching end to end, or in the same column.
+fn in_a_run(a: Rect, b: Rect) -> bool {
+    let near = |p: f32, q: f32| (p - q).abs() < 0.5;
+    (near(a.y, b.y) && near(a.h, b.h) && (near(a.right(), b.x) || near(b.right(), a.x))) || (near(a.x, b.x) && near(a.w, b.w) && (near(a.bottom(), b.y) || near(b.bottom(), a.y)))
+}
+
+/// `cut` (one flag per block of `blocks`, their footprints) with the neighbours of each cut block
+/// in its straight run cut too, up to `reach` blocks on: the cut ends a step beyond what covers
+/// the figure, and a block left alone between two cut ones goes down with them (no teeth). Only
+/// blocks that `may` go down are taken (those in front of the figure: a run never lowers the
+/// wall behind or beside it, which can't cover it).
+pub fn with_runs(blocks: &[Rect], cut: &[bool], may: &[bool], reach: usize) -> Vec<bool> {
+    let mut out = cut.to_vec();
+    if reach == 0 || !cut.iter().any(|c| *c) {
+        return out;
+    }
+    let mut front: Vec<usize> = (0..blocks.len()).filter(|&k| cut[k]).collect();
+    for _ in 0..reach {
+        let mut next = Vec::new();
+        for &k in &front {
+            for (j, b) in blocks.iter().enumerate() {
+                if !out[j] && may[j] && in_a_run(blocks[k], *b) {
+                    out[j] = true;
+                    next.push(j);
+                }
+            }
+        }
+        front = next;
+    }
+    out
 }
 
 /// How much of screen rectangle `body` (0 to 1) a thing standing over ground rectangle `ground`
@@ -311,6 +396,13 @@ fn before(a: &Footprint, b: &Footprint) -> Option<bool> {
     }
 }
 
+/// Whether `b` is drawn after (in front of) `a`, as [`order`] puts two of them: box to box where
+/// they share screen columns, else by depth. (What the pointer finds asks this: the one drawn in
+/// front is what is seen.)
+pub fn drawn_over(a: &Footprint, b: &Footprint) -> bool {
+    before(a, b).unwrap_or(a.depth <= b.depth)
+}
+
 /// The drawing order of `items` (indices): farther first. Only pairs with a footprint wider than
 /// `point` (pixels) are compared box to box; points among themselves go by depth.
 pub fn order(items: &[Footprint], point: f32) -> Vec<usize> {
@@ -384,6 +476,31 @@ pub fn order(items: &[Footprint], point: f32) -> Vec<usize> {
     out
 }
 
+/// `order` with each item that something holds (`held_by[i]`: wares on a counter, a window on a
+/// wall piece) moved to right after its holder, the held ones of a holder in the order they came;
+/// the others keep their order. (A window's feet are its wall piece's: their depths tie, and by
+/// their footprints alone either may come first.)
+pub fn after_holders(order: &[usize], held_by: &[Option<usize>]) -> Vec<usize> {
+    let mut out = Vec::with_capacity(order.len());
+    let mut held: Vec<Vec<usize>> = vec![Vec::new(); held_by.len()];
+    for &i in order {
+        match held_by.get(i).copied().flatten() {
+            Some(h) if h != i && h < held.len() => held[h].push(i),
+            _ => out.push(i),
+        }
+    }
+    let mut k = 0;
+    while k < out.len() {
+        let i = out[k];
+        let mine = std::mem::take(&mut held[i]);
+        out.splice(k + 1..k + 1, mine);
+        k += 1;
+    }
+    // (A holder not in `order`: what it holds goes at the end.)
+    out.extend(held.into_iter().flatten());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -393,16 +510,94 @@ mod tests {
     }
 
     #[test]
+    fn what_something_holds_is_drawn_right_after_it() {
+        // (0 the hero, 1 a wall piece, 2 its window, 3 a counter, 4 and 5 its wares, 6 a barrel.)
+        let held = [None, None, Some(1), None, Some(3), Some(3), None];
+        // The window came before its wall (their depths tie), the wares on both sides of the hero.
+        assert_eq!(after_holders(&[2, 1, 4, 0, 3, 6, 5], &held), vec![1, 2, 0, 3, 4, 5, 6]);
+        // Already right after: unchanged.
+        assert_eq!(after_holders(&[0, 1, 2, 3, 4, 5, 6], &held), vec![0, 1, 2, 3, 4, 5, 6]);
+        // Nothing held: unchanged.
+        assert_eq!(after_holders(&[6, 5, 4], &[None; 7]), vec![6, 5, 4]);
+    }
+
+    fn tile(x: f32, y: f32) -> Rect {
+        Rect::new(x * 32.0, y * 32.0, 32.0, 32.0)
+    }
+
+    /// The hero in the middle of tile 5, 5.
+    const HERO: Vec2 = vec2(176.0, 176.0);
+
+    #[test]
     fn only_blocks_in_front_of_the_hero_are_cut() {
-        let hero = vec2(160.0, 160.0);
-        let tile = |x: f32, y: f32| Rect::new(x * 32.0, y * 32.0, 32.0, 32.0);
-        // The wall south of the hero and the one east of them hide them; north and west don't.
-        assert!(hides(tile(5.0, 6.0), hero));
-        assert!(hides(tile(6.0, 5.0), hero));
-        assert!(!hides(tile(5.0, 3.0), hero));
-        assert!(!hides(tile(3.0, 5.0), hero));
+        // The wall right south of the hero and the one right east of them hide them.
+        assert!(hides(tile(5.0, 6.0), 48.0, HERO, false));
+        assert!(hides(tile(6.0, 5.0), 48.0, HERO, false));
+        // The walls behind (north, west, and north-west) never, however high and near.
+        for t in [tile(5.0, 4.0), tile(4.0, 5.0), tile(4.0, 4.0), tile(6.0, 4.0), tile(4.0, 6.0)] {
+            assert!(!hides(t, 200.0, HERO, false), "{t:?}");
+            assert!(!hides(t, 200.0, HERO, true), "{t:?}");
+        }
         // Far away in front: left standing.
-        assert!(!hides(tile(5.0, 20.0), hero));
+        assert!(!hides(tile(5.0, 20.0), 48.0, HERO, false));
+        assert!(!hides(tile(12.0, 12.0), 48.0, HERO, false));
+    }
+
+    #[test]
+    fn a_south_wall_is_cut_where_it_covers_the_hero_not_beside() {
+        // The wall the row south of the hero: on the screen it runs down to the right. The pieces
+        // whose boxes cover the figure or the room around its feet go down; three and more tiles
+        // east of the hero they are beside the figure and stay, as everything west of it does.
+        let row: Vec<bool> = (-3..=8).map(|k| hides(tile(5.0 + k as f32, 6.0), 48.0, HERO, false)).collect();
+        let cut: Vec<i32> = (-3..=8).zip(&row).filter(|(_, c)| **c).map(|(k, _)| k).collect();
+        assert_eq!(cut, vec![0, 1, 2, 3], "{row:?}");
+        // The same wall two rows further south: only what rises over the feet (the tiles
+        // south-east of them, straight below on the screen).
+        let cut: Vec<i32> = (-3..=8).filter(|&k| hides(tile(5.0 + k as f32, 8.0), 48.0, HERO, false)).collect();
+        assert!(!cut.is_empty() && cut.iter().all(|k| (1..=4).contains(k)), "{cut:?}");
+        // A low counter in front of the hero two rows south covers nothing: the same tiles, fewer.
+        let low: Vec<i32> = (-3..=8).filter(|&k| hides(tile(5.0 + k as f32, 8.0), 24.0, HERO, false)).collect();
+        assert!(low.len() < cut.len(), "{low:?} {cut:?}");
+        // An east wall is the same turned: the column east of the hero, down to three tiles south.
+        let cut: Vec<i32> = (-3..=8).filter(|&k| hides(tile(6.0, 5.0 + k as f32), 48.0, HERO, false)).collect();
+        assert_eq!(cut, vec![0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn a_cut_block_stays_cut_until_the_hero_is_clearly_out() {
+        // Walking west along a south wall, a piece east of the hero is cut while the room around
+        // the figure reaches it; once cut it stays down a little further: where it would just
+        // have been left standing it is still held down, and only clearly beyond it goes back up.
+        for (piece, step) in [(tile(8.0, 6.0), vec2(-1.0, 0.0)), (tile(7.0, 8.0), vec2(0.0, -1.0))] {
+            assert!(hides(piece, 48.0, HERO, false), "{piece:?}");
+            let free = (0..400).map(|d| HERO + step * d as f32).find(|feet| !hides(piece, 48.0, *feet, false)).expect("left standing further on");
+            assert!(hides(piece, 48.0, free, true), "held: still cut just past where it would go up ({piece:?})");
+            assert!(!hides(piece, 48.0, free + step * (HOLD * 2.0), true), "clearly out: back up ({piece:?})");
+        }
+        // Once wholly west or north of the feet it is behind the hero: never cut, held or not.
+        assert!(!hides(tile(5.0, 6.0), 48.0, HERO + vec2(17.0, 0.0), true));
+    }
+
+    #[test]
+    fn a_run_of_wall_goes_down_together() {
+        // A south wall of eight pieces; the hero covered by pieces 3 and 4: the run takes one more
+        // on each side, and a piece left standing between two cut ones goes down too.
+        let wall: Vec<Rect> = (0..8).map(|k| tile(k as f32, 6.0)).collect();
+        let all = [true; 8];
+        let bare = [false, false, false, true, true, false, false, false];
+        assert_eq!(with_runs(&wall, &bare, &all, 1), vec![false, false, true, true, true, true, false, false]);
+        assert_eq!(with_runs(&wall, &bare, &all, 0), bare.to_vec());
+        let gap = [false, true, false, true, false, false, false, false];
+        assert_eq!(with_runs(&wall, &gap, &all, 1), vec![true, true, true, true, true, false, false, false]);
+        // Only what may go down (in front of the hero): the piece behind them stays.
+        let may = [false, false, false, true, true, true, true, true];
+        assert_eq!(with_runs(&wall, &bare, &may, 1), vec![false, false, false, true, true, true, false, false]);
+        // Another row or a block not touching it is no part of the run.
+        let other = [tile(4.0, 7.0), tile(9.0, 6.0), tile(3.0, 6.0)];
+        assert_eq!(with_runs(&other, &[false, false, true], &[true; 3], 1), vec![false, false, true]);
+        // A thin wall's pieces (32 x 8) in a column join as well.
+        let column: Vec<Rect> = (0..4).map(|k| Rect::new(24.0, 64.0 + 32.0 * k as f32, 8.0, 32.0)).collect();
+        assert_eq!(with_runs(&column, &[false, false, true, false], &[true; 4], 1), vec![false, true, true, true]);
     }
 
     #[test]

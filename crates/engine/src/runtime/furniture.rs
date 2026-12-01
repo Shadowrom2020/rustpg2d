@@ -81,10 +81,11 @@ impl Game {
         }
     }
 
-    /// For `status()`: "sit#uid" (the furniture), "lie#uid", "stand#uid" or "-".
+    /// For `status()`: "sit#uid@x,y:facing" (the furniture, where the feet are in world pixels,
+    /// the way the user looks: a bed's head side), "lie#…", "stand#…" or "-".
     pub(super) fn pose_status(&self) -> String {
         match &self.seat {
-            Some(s) => format!("{}#{}", self.pose_name(), s.uid),
+            Some(s) => format!("{}#{}@{},{}:{}", self.pose_name(), s.uid, s.pos.x.round(), s.pos.y.round(), s.facing.label().to_lowercase()),
             None => "-".into(),
         }
     }
@@ -93,7 +94,7 @@ impl Game {
     /// else started (a dialog, an event, a container).
     pub(super) fn try_use_furniture(&mut self, i: usize) {
         let e = &self.loaded.entities[i];
-        let Some(spot) = self.project.db.prop(&e.def).and_then(|d| d.use_spot.clone()) else { return };
+        let Some((spot, turned)) = self.project.db.prop(&e.def).and_then(|d| Some((d.use_spot.clone()?, d.use_spot_facing(e.body.facing)?))) else { return };
         if self.runner.busy() || self.ui.dialog_open() || self.inventory_open() || self.seat.is_some() {
             return;
         }
@@ -129,18 +130,19 @@ impl Game {
             self.runner.push(&[ask, then], &ActionCtx { owner: Some(uid), ..Default::default() });
             return;
         }
-        self.take_seat(uid, &spot, feet);
+        self.take_seat(uid, &spot, turned, feet);
     }
 
-    /// Puts the player on furniture `uid` (feet at `prop_feet`).
-    fn take_seat(&mut self, uid: u32, spot: &crate::defs::UseSpot, prop_feet: Vec2) {
+    /// Puts the player on furniture `uid` (feet at `prop_feet`), at the spot's offset and facing
+    /// as the placed copy turns them (`PropDef::use_spot_facing`).
+    fn take_seat(&mut self, uid: u32, spot: &crate::defs::UseSpot, (offset, facing): ([f32; 2], Facing), prop_feet: Vec2) {
         let k = self.ts() / 32.0;
-        let pos = prop_feet + vec2(spot.offset[0], spot.offset[1]) * k;
-        self.seat = Some(Seat { uid, pose: spot.pose, pos, facing: spot.facing, back: self.player.pos, cover: spot.cover.clone(), prop_feet, regen: 0.0 });
+        let pos = prop_feet + vec2(offset[0], offset[1]) * k;
+        self.seat = Some(Seat { uid, pose: spot.pose, pos, facing, back: self.player.pos, cover: spot.cover.clone(), prop_feet, regen: 0.0 });
         self.order = None;
         self.player.move_target = None;
         self.player.pos = pos;
-        self.player.facing = spot.facing;
+        self.player.facing = facing;
         self.player.moving = false;
     }
 
@@ -204,9 +206,12 @@ impl Game {
             return false;
         }
         if let Some(uid) = bed {
-            let found = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| Some((self.project.db.prop(&e.def)?.use_spot.clone()?, e.body.pos)));
-            if let Some((spot, feet)) = found {
-                self.take_seat(uid, &spot, feet);
+            let found = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| {
+                let d = self.project.db.prop(&e.def)?;
+                Some((d.use_spot.clone()?, d.use_spot_facing(e.body.facing)?, e.body.pos))
+            });
+            if let Some((spot, turned, feet)) = found {
+                self.take_seat(uid, &spot, turned, feet);
             }
         }
         self.sleeping = Some(Sleeping { t: 0.0, hours: hours.clamp(0.0, 48.0), bed, applied: false });
@@ -324,11 +329,12 @@ impl Game {
         if self.furniture_taken(puid) {
             return false;
         }
-        let pos = feet + Vec2::from(spot.offset);
+        let (offset, facing) = self.project.db.prop(&self.loaded.entities[p].def).and_then(|d| d.use_spot_facing(self.loaded.entities[p].body.facing)).unwrap_or((spot.offset, spot.facing));
+        let pos = feet + Vec2::from(offset);
         let e = &mut self.loaded.entities[i];
-        e.npc_seat = Some(NpcSeat { uid: puid, pose: spot.pose, pos, facing: spot.facing, cover: spot.cover.clone(), prop_feet: feet, stand: e.body.pos });
+        e.npc_seat = Some(NpcSeat { uid: puid, pose: spot.pose, pos, facing, cover: spot.cover.clone(), prop_feet: feet, stand: e.body.pos });
         e.body.pos = pos;
-        e.body.facing = spot.facing;
+        e.body.facing = facing;
         e.body.moving = false;
         self.occupy(i);
         true

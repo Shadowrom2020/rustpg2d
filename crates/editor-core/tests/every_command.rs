@@ -241,7 +241,7 @@ fn places(ws: &Workspace) -> BTreeMap<&'static str, String> {
     p.insert("wall_thick", pick(&|p| build::is_wall(p) && !build::thin(p)));
     p.insert("house", pick(&build::is_house));
     p.insert("door", pick(&|p| p.door));
-    p.insert("window", pick(&build::is_window));
+    p.insert("window", pick(&build::hangs_on_wall));
     // Where a Build tool click shows the last piece of scenery and the last door (tiles).
     let in_tiles = |g: gfx::math::Vec2| format!("{} {}", g.x / ts - 0.5, g.y / ts - 0.5);
     if let Some((bp, r)) = map.decor.last().and_then(|d| ws.build_footprint(d)) {

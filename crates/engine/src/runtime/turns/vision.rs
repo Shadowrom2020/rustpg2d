@@ -86,7 +86,12 @@ impl Game {
         let wide = |feet: u32| if feet == 0 { u32::MAX } else { feet };
         let spells = conditions::buffs(self.who_conditions(who)).filter_map(|b| if let conditions::Buff::Sense { sense: s, feet } = b { (*s == sense).then(|| wide(*feet)) } else { None }).max().unwrap_or(0);
         let own = match who {
-            Who::Player if self.world.shape.is_none() => self.hero_traits().map_or(0, |t| t.senses.iter().filter(|(s, _)| *s == sense).map(|(_, f)| wide(*f)).max().unwrap_or(0)),
+            Who::Player if self.world.shape.is_none() => {
+                let traits = self.hero_traits().map_or(0, |t| t.senses.iter().filter(|(s, _)| *s == sense).map(|(_, f)| wide(*f)).max().unwrap_or(0));
+                // (And the game's creator's own for the hero, written as a stat block writes them.)
+                let own = &self.world.hero_own.senses;
+                traits.max(if sense == Sense::SeeInvisible { sense_ft(own, "see invisib") } else { sense_ft(own, sense.id()) })
+            }
             w if sense == Sense::SeeInvisible => self.who_block(w).map_or(0, |b| sense_ft(&b.senses, "see invisib")),
             w => self.who_block(w).map_or(0, |b| sense_ft(&b.senses, sense.id())),
         };

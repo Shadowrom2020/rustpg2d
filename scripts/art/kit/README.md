@@ -191,14 +191,21 @@ in `kit.py`.
 ```sh
 python3 scripts/art/kit/build.py --out DIR            # everything: DIR/models/*.glb, DIR/kit.json
 python3 scripts/art/kit/build.py --out DIR hero kit_hair_bun_10   # only these
-python3 scripts/art/kit/build.py --check              # do the outputs still match manifest.json?
+python3 scripts/art/kit/build.py --check              # do the outputs still match manifest.json? (all smoothed again)
+python3 scripts/art/kit/build.py --out DIR --full     # everything smoothed again, nothing taken as it was
 python3 scripts/art/kit/build.py --out DIR --voxel    # without the smoothing (quick tries)
 python3 scripts/art/kit/apply.py PORT [DIR]           # into the project open in an editor
 ```
 
 Needs `python3` with numpy and Blender (`blender` on the PATH, or `$BLENDER`; built with 5.x) for
-the smoothing: about four seconds a model, a quarter of an hour for everything. The same sources
-and the same Blender give the same bytes.
+the smoothing: about four seconds a model, half an hour for everything. The same sources and the
+same Blender give the same bytes, so a build smooths only the models whose smoothing would come
+out differently: each smoothed file's line in `manifest.json` keeps `smoothed_from`, the hash of
+its voxel model, its mode, the plain head a piece is smoothed with, `smooth.py` and Blender's
+version; one whose hash is unchanged is copied from `DIR/.smoothed/` (where each build keeps its
+results) or from the starter library (where `apply.py` put the last build), checked against the
+manifest's hash of it. Building the voxels takes about forty seconds; a change to the gear, the
+wares or one hair style then needs Blender for nothing, or for that style's two files.
 
 `apply.py` talks to an editor whose AI agent server listens on `PORT` (`mcp on PORT`). Without
 `DIR` it asks the editor to build the kit itself (`kit_build`: seconds; the editor must find these
@@ -210,8 +217,7 @@ more are deleted by hand afterwards. It also gives every item of `items.py` the 
 once for the example (the editor started in the repository root; add `--used-creatures --used-items`:
 the example keeps only the creatures and item models it uses) and once for the starter library
 (the editor opened on `assets/starter_library` with `RUSTPG2D_FOLDER_PROJECTS=1`). `--gear-only`
-builds only the gear (seconds: the figures and creatures are smoothed by Blender, a quarter of an
-hour), when only the gear changed.
+builds only the gear in the editor (`kit_build`: seconds, no Blender), when only the gear changed.
 
 Building everything also writes `manifest.json`: the hash of the sources and of every output. A
 test (`the_figure_kit_is_built_and_applied` in `crates/editor-core/tests/content.rs`) compares it with the files in the

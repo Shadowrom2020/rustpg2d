@@ -26,6 +26,10 @@ impl Game {
         if self.game_over.is_some() || spec.is_nothing() {
             return;
         }
+        // The game's creator made the hero immune (the player character's stat block).
+        if spec.condition.is_some_and(|c| self.world.hero_own.condition_immunities.iter().any(|i| i.trim().eq_ignore_ascii_case(c.id()))) {
+            return;
+        }
         // A class feature makes the hero immune (Purity of Body: poisoned; Aura of Courage).
         if let (Some(c), Some(t)) = (spec.condition, self.hero_traits()) {
             if t.condition_immunities.iter().any(|i| i == c.id()) || t.aura.as_ref().is_some_and(|a| a.2 == c.id()) {

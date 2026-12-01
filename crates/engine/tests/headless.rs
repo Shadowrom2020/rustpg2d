@@ -106,7 +106,8 @@ fn the_example_draws_without_a_window() {
     assert!(lit > 2000, "the view shows the room ({lit} bright pixels)");
 
     // A pose knows the part of its cell the figure covers (an editor's thumbnails show that
-    // part): a person stands in the middle of a roomy frame.
+    // part): a standing person, taller than wide; the cell is cut to what is drawn (the frame's
+    // clear room around a person isn't kept in the atlas), so the figure fills most of it.
     {
         use rustpg2d_engine::render::model::{Gear, PoseReq};
         let hero = game.project.db.character(&game.project.config.player).expect("the player's character").appearance.clone();
@@ -121,7 +122,7 @@ fn the_example_draws_without_a_window() {
         let (cw, ch) = (uv.w * page.width(), uv.h * page.height());
         let d = cell.drawn;
         assert!(d.x >= 0.0 && d.y >= 0.0 && d.x + d.w <= cw + 0.5 && d.y + d.h <= ch + 0.5, "{d:?} lies in the {cw}x{ch} cell");
-        assert!(d.w > 12.0 && d.w < cw * 0.7 && d.h > ch * 0.5, "{d:?} of {cw}x{ch}: a standing person");
+        assert!(d.w > 12.0 && d.h > d.w && d.h > ch * 0.8 && d.w > cw * 0.8, "{d:?} of {cw}x{ch}: a standing person filling the cell cut to it");
     }
     let _ = std::fs::remove_dir_all(&tmp);
 }

@@ -126,16 +126,19 @@ The order weighs how many creators each step unlocks against its size:
 5. **Reach:** editor comfort, then the editor rewritten on a new foundation (*The Studio*, the
    user's request of 2026-11-26), then what its testing by hand turned up (*Finishing touches*),
    then the project looked over for what can be easier, faster and less fragile (*Solid ground*,
-   0.36.2, the user's request of 2026-11-30), then a way in for new creators, then the platforms
+   0.36.2, the user's request of 2026-11-30), then a world to explore (corpses that are looted,
+   the map drawn as the world is, a world map with travel: 0.37.0, the user's request of
+   2026-12-01), then a way in for new creators, then the platforms
    (*Everywhere* moved to just before 1.0.0 on 2026-11-23, the user's decision).
 6. **1.0.0:** the formats freeze.
 
-Behind us: everything up to *Finishing touches*, the last three released as pre-releases
+Behind us: everything up to *Solid ground*, the last four released as pre-releases
 (`v0.35.0-alpha.1`, *A New View*: the isometric view and visual scripts; `v0.36.0-alpha.1`, *The
 Studio*: the new editor and platform layer; `v0.36.1-alpha.1`, *Finishing touches*: what testing
-the Studio by hand turned up). Their record is [CHANGELOG.md](CHANGELOG.md); how the result works and why, with
+the Studio by hand turned up; `v0.36.2-alpha.1`, *Solid ground*: loading, scaling, memory, the
+weak spots, dark rooms and lit windows). Their record is [CHANGELOG.md](CHANGELOG.md); how the result works and why, with
 what is still open (*Known gaps*), is [Documentation/architecture.md](Documentation/architecture.md).
-Next: *Solid ground* (0.36.2).
+Next: *A world to explore* (0.37.0).
 
 Each version has a theme, and items may move between versions.
 
@@ -172,7 +175,28 @@ worth it is struck with the reason. No item changes a file format.
   130 KB, most of it one paragraph of the editor's script words.
 - **Tools that trip:** see *Weak spots* below (three agents hit two of them on one day).
 
-- [ ] Measured first: a profile of loading and of a frame — `feature/perf-baseline`
+- [x] Measured first: a profile of loading and of a frame — `feature/perf-baseline`
+
+  **Done.** `RUSTPG2D_PERF=1` (`engine/src/perf.rs`; the web game `?perf=1&autoplay=…`) says each
+  loading step, the ten slowest models, the first frame, when the poses settle, memory and the
+  atlas, map changes, saves, fight rounds and once a second the frame's time by system;
+  `scripts/perf/measure.sh` and `stress.py` take the numbers, kept with the ranked list in
+  `Documentation/architecture.md` (§8, *Measured baselines*); the smoke run fails when loading the
+  example takes more than 6 x 4.1 s. The example's game is made in 1.8 to 2.6 s (3D models 62 %,
+  most of it reducing each texture to 32 colours; sounds 0.4 s, also when muted); the stress
+  project (3,508 entities) runs at 8 to 9 ms a frame in a release build, 6.5 ms of it updating:
+  patrols' collision scanning every entity (3.5 ms) and the clock's every-entity search (1.9 ms);
+  the pose atlas is full on both maps and never settles. Not measured: the test Mac (not
+  available), a browser with a GPU (the web game ran in headless Brave on SwiftShader only).
+
+  **Decided while building.** The integrated GPU stands in for weak graphics beside lavapipe: it
+  can't present on this desktop (the compositor won't take its buffers), so it draws for a
+  headless Weston in a container (`scripts/perf/in-weston.sh`). The machine is shared with other
+  builds, so `measure.sh` also gives the best of the runs. The loading check is a line of
+  `scripts/ci/smoke.sh`, not a test: a factor of 6 over this machine's lavapipe debug number,
+  since CI's machines are slower and vary by two. The stress project is made in blocks stamped as
+  structures because `place_entity` gets slower with every entity on the map (a finding for
+  *Easier*'s agent work).
 
   **Goal.** Numbers every later item is judged by, taken the same way each time, also on weak
   hardware.
@@ -196,7 +220,41 @@ worth it is struck with the reason. No item changes a file format.
 
   **Verify.** The report on the example and the stress project, debug and release, three machines.
 
-- [ ] Loading: only what is needed, and not one after the other — `feature/loading`
+- [x] Loading: only what is needed, and not one after the other — `feature/loading`
+
+  **Done (2026-12-01).** The game reads the models and item models its first map shows
+  (`runtime/needs.rs`) side by side on scoped threads before it starts, the rest beside the frame
+  (two threads; the web a few ms a frame), anything asked for earlier when it is asked
+  (`Models::get`: `OnceCell` slots, so every answer is the one of a model loaded at once);
+  entering a map reads its needs side by side (`Models::need`); sheets and materials are decoded
+  side by side, the sounds beside the models; the editor reads all models side by side; the
+  Play tab shares item models (`ItemCore`). Only the main thread makes textures (stated in gfx,
+  a test). The pose atlas: a pose keeps only what it draws. Numbers (release, NVIDIA, best of
+  three, load 2 to 5; `Documentation/architecture.md` §8):
+
+  | | before | after |
+  |---|---|---|
+  | example: game made / first frame since the start | 1.67 s / 1.96 s | 0.20 s / 0.46 s |
+  | of it: models / sounds / sheets | 1.08 / 0.38 / 0.10 s | 0.09 / 0.10 (beside) / 0.04 s |
+  | example, debug on lavapipe: game made | 2.72 s | 0.28 s |
+  | stress project: game made | 2.21 s | 0.30 s |
+  | editor (debug): project's models / Play tab's game | 2.15 s / 0.58 to 1.6 s | 0.85 s / 0.22 to 0.31 s |
+  | village, 20 s: atlas pages used, pages cleared, new poses a second at the end | 8 of 8, 5 to 6, 30 to 56 | 4 of 8, 0, 2 to 11 |
+  | stress map, 24 s: renders, pages cleared | 4,785, 45 | 2,918, 3 |
+
+  **Decided while building.** The atlas thrashed because the looping clips play on the clock at
+  their fps: the kit's idle is 10 s at 8 fps (80 frames per look and facing), sitting 85 to 128,
+  the axe idle of work 135, so one loop of the village needs about 950 poses where 8 pages held
+  about 580 in frames sized for the figure's whole reach; the pose keys repeat (whole frame
+  numbers). Cutting each pose to what it draws halves its room and fits the village without
+  changing a picture (big poses with their own texture and portraits keep their frame). No
+  stand-ins: what isn't loaded when it is needed is read then (a wait of milliseconds, rare after
+  the map's needs). `quantize` isn't repeated work: the textures it reduces are the 80 props'
+  Meshy JPEGs, never stored reduced; loaded on demand they cost 0.09 to 0.12 s, so no cache on
+  disk. Struck: *First poses* (rendering the visible ones behind the fade-in, GPU skinning): a
+  pose costs 0.22 to 0.58 ms (release), the first frame 21 to 66 ms with its 24; worth it only
+  with *Scaling*'s numbers. Sounds are still decoded when muted (side by side it is 0.1 s,
+  beside the models). Not measured: the test Mac, a browser with a GPU.
 
   **Goal.** A game starts in well under a second on the example and does not start slower
   because the project has a thousand assets its first map never shows.
@@ -232,7 +290,7 @@ worth it is struck with the reason. No item changes a file format.
   golden pictures unchanged; a game whose model file is missing or broken still starts and says
   so; the export with a data.pack; hot reload in a dev play-test.
 
-- [ ] Work beside the frame: what threads are for, and what not — `feature/background-work`
+- [x] Work beside the frame: what threads are for, and what not — `feature/background-work`
 
   **Goal.** Nothing a player or creator waits for blocks a frame, and the rules for threads are
   written down so they don't spread by accident.
@@ -263,7 +321,23 @@ worth it is struck with the reason. No item changes a file format.
   example); autoplay runs byte-equal in their status lines before and after (seeded); the web
   game.
 
-- [ ] Scaling: the loops that touch everything — `feature/scaling`
+  **Done** (2026-12-01). Measured first, the biggest first (release, NVIDIA, a quiet machine; the
+  numbers in `Documentation/architecture.md` §8, the rule and its reasons in §4 *Work beside the
+  frame*): a save's file and thumbnail and photo mode's PNG go to one writer thread
+  (`runtime/writer.rs`; a quick save's frame 15 -> 3 ms, a photo's 66 -> 2.2); the next map is read
+  and its tile grids made while the screen fades out (`runtime/mapread.rs`), the ground's blocked
+  tiles found a chunk at a time and its chunk textures copied by rows, a minimap's picture of the
+  map drawn three bands a frame (forest -> Wilds: the worst frame 149 -> 17.4 ms). The editor: the
+  project check an agent's write returns is memoised by what it reads (`projectcheck.rs`;
+  `place_entity` 18.4 -> 8.2 ms on an empty map, 26.5 -> 16.5 on 3,500 things), *Clean up unused
+  files* looks on a thread (41 to 54 ms -> 2). Seeded runs: the same status lines and save files
+  (what differs between two runs of the old runner differs alike). Not done, by the numbers: A*
+  (at most 0.036 ms a frame with 1,000 walkers), *Check the project*'s other checks (30 ms), the
+  first search's index (25 ms), *Find usages* (12 ms), the Library tab's first frame (55 to 70 ms,
+  its pictures: *Loading*'s), music decoding (*Loading*'s). The web game: built and linted, not
+  run.
+
+- [x] Scaling: the loops that touch everything — `feature/scaling`
 
   **Goal.** A map ten times the village still runs at 60 fps on integrated graphics.
 
@@ -282,7 +356,27 @@ worth it is struck with the reason. No item changes a file format.
   **Verify.** The stress project before and after; the example's golden pictures and autoplay
   status lines unchanged.
 
-- [ ] Easier: the ways in and the long ways round — `feature/easier`
+  **Done** (2026-12-01). The profile's two lines, the biggest first: collision's narrow phase asks
+  only who the occupancy lists near each block of 4 x 4 tiles (`patrol` 4.09 -> 0.43 ms a frame),
+  and the clock's question who waits for the hour finds placed entities by an index by uid
+  (`clock` 1.99 -> 0.13 ms). The stress project, release, same session (medians; `measure.sh`):
+
+  | | NVIDIA before | after | Intel iGPU before | after |
+  |---|---|---|---|---|
+  | standing: frame / update (ms) | 8.8 / 7.0 | 2.4 / 1.2 | 9.9 / 7.6 | 3.6 / 1.8 |
+  | walking: frame / update (ms) | 8.8 / 7.0 | 2.4 / 1.2 | 10.0 / 7.9 | 3.3 / 1.6 |
+
+  Three seeded runs of the example (a walk in the village, a fight with `seed 1`, a day with
+  `settime`, `RUSTPG2D_FIXED_STEP`) give the same status lines before and after. Not done, by the
+  profile: the occupancy rebuilt by what moved (0.27 ms a frame, 0.09 of it the new list of who
+  stands where), lists by what an entity has, a coarser step far from the hero, the sort and
+  `Database` lookups (each under 0.2 ms; `db.item` / `prop` / `character` / `sheet` have an
+  index already, `DefIndex`), the clock asked only when an Hour trigger's hour passed (0.13 ms).
+  Found outside the engine:
+  `place_entity` of the agent server saves, refreshes the references and checks the whole
+  project per call (11 ms on an empty 200 x 200 map, 52 ms with 3,500 entities): for *Easier*.
+
+- [x] Easier: the ways in and the long ways round — `feature/easier`
 
   **Goal.** The most common things a creator does take fewer steps and fewer words to know,
   found by doing them, before the tutorials write the long ways down.
@@ -310,11 +404,47 @@ worth it is struck with the reason. No item changes a file format.
   - **For us:** CLAUDE.md split (the script words' reference into a file of its own that is
     read when needed; the rules stay), so sessions and people find the rule in it.
 
-  **Engine.** None expected (`studio`, `editor-core`, the library's templates, the manual).
+  **Engine.** None (`studio`, `editor-core`, the starter library's *Merchant*, the manual).
 
   **Verify.** The ten tasks again, counted; UI tests for the recipes; the user's own pass.
 
-- [ ] Weak spots and pitfalls — `bugfix/weak-spots`
+  **Done** (2026-12-01, by an agent with the manual; the user's own pass is still to come). The
+  ten tasks in the window, scripted with real clicks and typing in a new game made with the
+  basics (clicks, besides typing and Ctrl+N / F5 / E; a dead end = a way the window offers that
+  doesn't lead there, or something one has to know that it doesn't say):
+
+  | # | Task | Before | After |
+  |---|---|---|---|
+  | 1 | A new game to a walking hero | 2 clicks, its name, F5, E | the same: short already |
+  | 2 | A second map joined by a door (transition zones) | 11; the other map's tool had to be picked again although the bar said it waited | 9 |
+  | 3 | A shopkeeper (*as one of the asset library*) | 17; dead end: the library's *Merchant* sold nothing; the shop's stock behind two folds (*Items*, the new entry) | 10 (*Merchant* trades); a shop by hand 5 instead of 7 |
+  | 4 | A locked chest, its key on another map | 22; dead end: the chest's own container started empty (no state to open to: its lid never opened, nothing said why) | 20, the lid opens |
+  | 5 | A quest of two steps | 9 to giver and steps (+6 in the form for step 1 *has the key*); the designer said "It Nothing starts it" beside "Given by Tilda" | 9 (+6); the designer says only what holds now |
+  | 6 | An enemy that drops loot (*Giant Rat*) | 16; a new loot line at 0 % never dropped | 13, the line drops |
+  | 7 | A spell on the hero | ~25; dead end: the hero's *Class* in its form is ignored for the player; the event's pickers offered no library class or spell before a Library trip | 15 (*When the map is entered*: *Set class*, *Learn spell*, both *From library*); the hero's tab says the way |
+  | 8 | A house built and furnished | dead end: *House* refused a new game ("make a prop with a Building shape first"); ~10 with a Library trip; furnishing a room ~20 (counted from its steps, not run to the end) | the house 4 (*Built like* offers the library's houses); furnishing not shortened |
+  | 9 | German added | 2 to the table, then each of 58 texts typed | the same |
+  | 10 | The game exported | 2 (*Publishing*, *Export*) | the same |
+
+  Mended: the house in a new game, the forms' folded lists (an empty list's *+ Add* on its row, a
+  new entry open, a loot line at 100 %), a placed thing's own starting as its definition's, the
+  other map's Zones tool readied for a transition, the hero's class said where one adds it, the
+  map Inspector's pickers offering the library, the quest designer's stale lines, the *Merchant*.
+  *For us*: CLAUDE.md 133 KB -> 47 KB, its reference in `Documentation/dev/` (`editor-script.md`
+  kept complete against `run_script` by a test, `workspace-map.md` against the source files,
+  `game-autoplay.md`). The order for *Learning*'s tutorials, the longest first: 8, 7, 4, 3, 6, 2,
+  5, 9, 10, 1. Struck, with the reason: *recipes* (*Make it a shopkeeper*, *a locked door*…): the
+  library's presets (merchants, *Locked Chest*, *Old Chest*) cover the starts, and the counts left
+  (a lock's key, a shop's stock, a step's *has an item*) are fields a recipe would still ask for;
+  *less to choose from*: the Map menu (48 entries) and the settings pages were never opened on
+  the ten tasks, so the evidence names nothing to move; *agents*: `mcp_build` with a model that
+  knows nothing of the project wasn't run (it needs such a model's session, not this one).
+  Still long and left for *Learning* or later: a step's *done when the player has an item* only
+  in the form; a house's inside (an interior map, its portals and furniture: not counted);
+  translating 58 texts one by one; the map Inspector's small panel (a container's fields need
+  scrolling there).
+
+- [x] Weak spots and pitfalls — `bugfix/weak-spots`
 
   **Goal.** The things that bit during 0.36.0 and 0.36.1, and the ones a reading found, mended
   or fenced.
@@ -324,6 +454,16 @@ worth it is struck with the reason. No item changes a file format.
     behaviour ones mended or kept there with the reason (the fifteen id fields renames don't
     follow, a turned bed's use spot, someone lying untinted, an undone library add leaving its
     pictures, full paths in the log and the Problems list, library assets without translations).
+    *Done (`bugfix/weak-spots-gaps`):* renames follow all fifteen fields (`Renamer::follow`: not
+    collected as dependencies; `NOT_FOLLOWED` empty); a turned prop's use spot and its user's
+    facing turn with it (`PropDef::use_spot_facing`, `tests/furniture.rs`); someone lying keeps
+    their tint (the same test: 1.7 % of the pixels round the bed differed invisible, 12 % now); an
+    undone library add takes the files it copied away (`history::Extra::Copied`); the Problems list
+    writes `~`; the Library tab turns a prop's model. Kept with the reason in §8: the carry
+    animation (art), sounds and buildings not shared with the Play tab (no numbers asking for it),
+    pictures in the Inspector's pickers (UI of its own), library assets' translations (a redesign:
+    bundles carrying `lang/`, the starter translated first), an item's model standing still in the
+    Library tab, the terminal's full paths (on purpose).
   - **Tools that trip (seen 2026-11-30):** the `starter_history` example reads every local
     branch (`git log --branches`) and writes other branches' unmerged work into the history:
     it takes the current branch and the tags only. Opening `assets/starter_library` as a
@@ -332,40 +472,88 @@ worth it is struck with the reason. No item changes a file format.
     only *Maintenance* under *Unreleased* fails `the_changelog_is_cut_into_releases_and_the_news_counted`:
     a release with nothing for creators is allowed. The figure kit's full build takes 20 to 30
     minutes for any change: built per file by what changed (hashes per output in the manifest).
+    *Done (`bugfix/weak-spots`):* `starter_history` reads `git log HEAD --tags=v*` (the file
+    unchanged on the branch); the starter's `project.ron` brought up to date once, as content
+    (test `the_starter_folder_saved_again_is_the_same`: project.ron and every defs file); *What's
+    new* leaves out a release with only *Engine* / *Maintenance* notes; the kit's build smooths
+    only what changed (`smoothed_from` per output; `--full`; `--check` unchanged): a gear change
+    rebuilt in 74 s instead of 72 minutes (a loaded machine), the outputs those of a full build.
   - **"The game never panics on bad data":** about 90 `unwrap` / `expect` / `panic!` in
     `runtime` and `render` outside tests: each read; those that bad data, a missing file or a
     script can reach become a logged error. A fuzz-like test: the example with random
     definitions' fields emptied, ids broken and files missing must start, enter each map and
-    play ten seconds.
+    play ten seconds. *Done:* 43 outside tests (58 in tests): 2 reachable by a save (a stack of
+    none put on, `equipment.rs`: now logged), 10 only by a mistake in the code (the companion
+    window's, the options' row, a patrol's walk, the model shaders'), 31 can't fail; `tests/bad_data.rs`
+    (two seeded rounds, 40 run once: no panic found beyond those two).
   - **Scripts:** a script may run 2,000,000 operations per call: a slow hook each frame is a
     slow game with no hint why. Time per function in `RUSTPG2D_PERF` and in the Play tab's
     Console; a warning in *Script errors* when one call takes more than a few milliseconds.
+    *Done:* `script.rs` times calls per function with `RUSTPG2D_PERF` and in dev games; over
+    4 ms once per function in *Script errors*; `[perf] scripts …` lines (not yet a Console
+    command of its own).
   - **Save games:** `WorldState` is one RON document with about 80 fields, each new one needing
     its serde default by hand; a test that every field of a 0.35 save and of a save from each
     release since loads exists for 0.35 only: a save of every release kept as a fixture, and a
-    round trip (save, load, save: equal) on the example after ten minutes of autoplay.
+    round trip (save, load, save: equal) on the example after ten minutes of autoplay. *Done:*
+    saves of 0.36.0 and 0.36.1 made by their own games (`saves_of_the_releases_since_0_35_load`);
+    `tests/save_round_trip.rs` after two minutes of play (it found a save during the load's fade
+    writing no map: delayed until the map is entered, *The hero's rules and a save while loading*).
   - **Memory:** every model, and the pictures of every sheet, stay loaded for the game's life;
     the atlas has a size limit (`model_atlas_mb`), the rest has none: measured on the stress
     project, with *Loading*'s on-demand as the cure and a way to let go of a left map's assets.
+    *Done (`bugfix/weak-spots-gaps`; debug, NVIDIA; `Documentation/architecture.md` §8 *Memory*):*
+    the memory only grew, to everything the definitions name once *Loading* had read all models
+    beside the frame (example 1,045 to 1,059 MB, stress project 1,264 to 1,283). A model's texture
+    is held once (it was twice), and above 192 MB of loaded models entering a map lets go of those
+    neither it nor the map before shows (`Models::let_go`, `malloc_trim` after it) and stops the
+    loading beside the frame: example 675 to 736 MB after the first map change, stress project 907
+    to 937; a map whose models were let go is entered in 5 to 170 ms (debug, at the black point).
+    `[perf] let_go`, `held`, `mem … swap_mb` lines; test
+    `models_only_a_left_map_needed_are_let_go_and_come_back` (no GPU), a scripted tour of the
+    example with `RUSTPG2D_MODELS_MB=0` (pictures on return looked at). Not done: the sheets'
+    pictures (131 MB on the example, 260 on the stress project: which a map needs isn't known from
+    its entities), a release build's map entry, the web game.
   - **Big files:** `Game`'s 150 fields and the 4,900 lines of `runtime/mod.rs`; `shell.rs`'s
     6,900: no rewrite, but the parts that every change touches and that conflict in merges (the
     `Shell` / `Viewer` field lists, `run_script`'s one `match`, `Game::status`) get a shape in
     which two branches can add a line without meeting (a table or a registration per module).
+    *Done (`bugfix/weak-spots-shape`):* the merges replayed (`git merge-tree`) named the spots:
+    `Game::status` is `runtime/status.rs`, a field a line (the manual's `17-testing.md` describes
+    it a field a line too); the pages and workshops are one `Pages` borrowed whole by `Viewer`,
+    `Shell { … }` / `Viewer { … }` a field a line; the pages' script words are the table
+    `crates/studio/src/words.rs`; the editor's `mod` lines sorted. Output unchanged byte for byte
+    (game and editor runs compared); two branches each adding a page, a word and a status field
+    merged without a conflict. Left alone with the reason in `Documentation/architecture.md` §8
+    (*Where branches meet*): `runtime/mod.rs` and `Game`'s fields (what a later split would be),
+    the `Tab` matches, the game's autoplay commands, CHANGELOG / ROADMAP conflicts.
   - **Tests that depend on the machine:** the golden pictures' tolerances, clock-timed UI tests
     (one flaked on CI in 0.36.0), tests that install the whole starter library: listed, timed,
-    and the timed ones made independent of the clock.
+    and the timed ones made independent of the clock. *Done:* listed and timed (912 tests);
+    the map history's merging of quick edits takes a moment handed in, the drops handed between
+    windows don't expire in tests; the slow ones (a game made per case in `on_top.rs`, the
+    starter pack built whole) are named in the report, not yet made cheaper.
   - **Dependencies:** wgpu, winit and egui move together by hand; what happens when egui moves
     to a wgpu the engine's shaders don't pass is written down as a procedure (a branch that
-    tries the next egui each release of it, as *Library updates* did for glam).
+    tries the next egui each release of it, as *Library updates* did for glam). *Done:* the
+    steps in `Documentation/architecture.md` §1.
   - **Platforms nobody runs daily:** Windows and macOS are checked at releases only, the web by
     one headless run: the smoke run on a release's Windows and macOS packages in CI (they start,
     a map draws, `status` prints) instead of by hand.
+    *Done (`bugfix/weak-spots-platforms`):* `scripts/ci/package-smoke.sh` (bash: Linux, macOS, Git
+    Bash on Windows; a time limit on every run, pictures checked for more than one colour) and
+    ci.yml's advisory jobs *Windows package* (the zip on `windows-latest`, WARP allowed with
+    `RUSTPG2D_ALLOW_SOFTWARE=1`), *macOS package* (the signed app's zip, `codesign --verify`, the
+    runner's Metal) and *Web game* (the AppImage's editor exports the example, headless Chrome with
+    SwiftShader plays it); *Packages* runs the same script on the AppImage. Run here on Linux
+    only (release binaries, a package made with `xtask dist`); the Windows and macOS jobs and
+    the web job first run on the next release pull request (or *Actions › CI › Run workflow*).
 
   **Engine.** Small and scattered (error handling, timing, tests, tools).
 
   **Verify.** Each bullet names its test or run; the fuzz-like test in `cargo test`.
 
-- [ ] Windows as something put on a wall — `feature/wall-windows`
+- [x] Windows as something put on a wall — `feature/wall-windows`
 
   **Goal.** A window is placed on a wall, whatever the wall is made of, instead of being a wall
   piece of its own with its own texture; by day it is dark glass or lets light in, at night it
@@ -399,14 +587,86 @@ worth it is struck with the reason. No item changes a file format.
     stay in the library for projects that use them, marked as old in their names, or are removed
     if nothing but the example used them (the clean-up's rule).
 
-  **Engine.** To be proposed after the reading: none if (a) works as content on 0.36.1's "stands
-  on what is under it"; else the smallest generic addition (asked before it is built).
+  **Decided while building (2026-11-30, `feature/wall-windows`, content only).**
+  - **Why the patches:** a wall piece draws one 64 × 64 picture of `painted_walls.png` on each of
+    its faces (`iso::draw_block`), and the window pieces' pictures paint their own wall round the
+    window: `plaster_window*` (frame 14) a rougher plaster with stones showing and a beam down the
+    left and along the top, where *Plaster panel* (12) has only the top beam and the tavern's
+    walls are *Timber frame* (21); `lit_window*` (18) and `stained_glass_window*` (19) a brown stone
+    beside the blue-grey *Grey stone wall* (11). No other texture or brightness is involved.
+  - **Shape (a) works as content for the back walls:** the windows are 3D props whose model lies
+    off the ground (`Models::in_the_air`), so `Game::supports` takes the wall piece under the
+    middle of their hitbox as what they stand on and the drawing order (`iso::order`: a point at
+    the wall's foot after the wall's box) draws them right after it, behind whoever walks in front.
+    Four looks (*Window*, *Leaded window*, *Stained-glass window*, *Shuttered window*) built by
+    `scripts/art/props/windows.py`, scenery, no states. Facing south: hitbox 32 × 12 (not 8: the
+    Build tool's `is_wall` would take a 3D prop 32 × ≤ 8 on the 32 grid for a wall piece), snap 32,
+    the model's back 6 px south of the hitbox's middle = on the face; its feet a point on the
+    wall's foot line, after the wall's box (nobody's feet come within 10 px of a wall, so a point
+    is enough for those in front). Facing east: a second prop *(on a west wall)*, snap 8, put on
+    the 8 px cell just east of the wall; its hitbox 4 × 40 lies wholly east of the wall pieces and
+    is ordered as a box (a point there was drawn over a hero standing in front of the window's
+    north half: points go by depth); so it stands on nothing (its middle isn't in the piece), which
+    only matters when a west wall is cut down. **R** can't serve: scenery snaps to the grid by its
+    feet, which a quarter turn doesn't move, so one prop can't reach both faces. Placing an *object* (an entity) puts its
+    feet 1 px north of the tile's edge (`grid::snap_feet`, `FEET_INSET`): it is then ordered before
+    the wall and hidden behind it, which is one more reason windows stay scenery for now.
+  - **The example:** all 29 window pieces of 14 interiors (also the mill, smithy, stone house,
+    chapel and the cottages) and the library's room structures (`room_bedroom`, `room_small`,
+    `room_tavern`, `room_bakery`, `room_chapel`) have the room's plain piece with a window on it.
+    The nine old window pieces stay in the example and the library, named *… wall piece (old…)*:
+    the Build tool's *doors: window* still puts them in (Rust), and the editor's tests pick one.
+  - **Not by content (waiting for the maintainer):** a window on a wall that is cut down in front
+    of the hero falls with the wall's height and is drawn on the floor below the stub (seen:
+    `on_top=window_plain@7,7>plaster_panel_thin:stub`); the hour (scenery has no uid and no events,
+    and an object window can't be placed on the face, see above); the Build tool placing these
+    windows. The dusk and night models are built by the script but not used.
+
+  **Done (2026-12-01, `feature/wall-windows-hours`, approved 2026-11-30).**
+  - **Prop states by the hour** (engine): `PropState.hours: Option<[f32; 2]>`; `PropDef::shown_state`
+    = the chosen state when it isn't the first, else the first state whose hours hold the clock.
+    The runtime looks once an in-game minute (`runtime/hours.rs`): placed props take it as their
+    state (`RtEntity::by_hour`; `set_prop_state` clears it and wins; a state the clock set isn't
+    saved), scenery in its state bits (put back before the map is cached), and only the scenery
+    whose shown state changed has its light taken again. `prop_acts` doesn't count such states (a
+    window stays scenery); the map view shows the hour's states while its light is on.
+  - **One prop per look, turned for a west wall:** the *on a west wall* forms are gone; the windows'
+    hitbox is 40 x 12 (ordered as a box both ways: facing east it lies 12 x 40 inside the wall, so
+    `supports` takes the piece it lies on, which the cut-wall rule below needs), and the editor puts
+    them on walls itself (`build::hangs_on_wall`, `Workspace::wall_mount`, `build::mount_on`): a
+    click on a wall piece's tile or on the floor tile in front of it, any form of wall; **R** picks
+    the wall at a corner and moves a selected window to the other wall of its corner; the agents'
+    `place_objects` does the same. No placed window in the example was a west-wall form.
+  - **By the hour (content):** *dusk* (18 to 21) and *night* (21 to 6) states with their models;
+    a soft warm daylight on the floor side by day, a weaker one at dusk, none at night. The
+    example's interiors with windows are *Outdoor* (darkness 0.5) instead of *Bright*; candle stands
+    added where a room had no light of its own; the chapel stays *Dark*. *Later (2026-12-01,
+    `feature/dark-rooms`, the maintainer: "the darkness in buildings should be near realistic"):*
+    all 14 interiors, the chapel too, are *Outdoor* at darkness 0.9, with candle stands by doors,
+    beds and tables and wall torches where people work (the wall torch hangs on walls now:
+    footprint 32 x 12 on the 32 px grid, its model moved onto the wall's face by
+    `scripts/art/props/wall_torch.py`, gone with a cut wall); none is windowless, so none is *Dark*.
+    *Outdoor*'s night is a moonlit blue even at 1.0 (`lighting::ambient`): a room's corners can't
+    be nearly black under it (an engine question: a night colour per map). *Done (2026-12-01,
+    `feature/night-colour`, approved: "a night color per map is a great idea"):* `MapLighting.night_color`
+    (moonlight `#1a2147` = the old numbers when not set, not written into map files); the 14
+    interiors are `#05050a` at darkness 0.9, a candle stand added before Tilda's counter (its front
+    had no light at all).
+  - **The Build tool's *Doors › A window*** puts the chosen window on the clicked piece's face;
+    right-click takes it off; one step each. The nine old window pieces are gone from the example
+    and the starter library (nothing used them; older projects keep their own definitions, so their
+    maps load as before).
+
+  **Left:** *things on a block's face go down with it* (in `Game::draw`'s `follow`: a thing whose
+  model reaches below the top of the block it stands on isn't drawn while the block is cut to its
+  stub, instead of being lowered; wares on a counter's top stay lowered), on the cut-away branch's
+  code. Turned windows now stand on their piece, so `supports` needs no change for them.
 
   **Verify.** Each interior before and after, by day, evening and night, with the hero behind a
   wall that is cut down (the window goes with it); a new room built with the Build tool and
   windows put on it; a 0.36.1 project with the old window walls still loads and looks as before.
 
-- [ ] Small things the village showed — `bugfix/village-small-things`
+- [x] Small things the village showed — `bugfix/village-small-things`
 
   **Goal.** Three faults seen while playing the example (the user, 2026-11-30), each found at its
   cause, since the same props and rules are in every creator's game.
@@ -430,17 +690,288 @@ worth it is struck with the reason. No item changes a file format.
     `hover` over the door's tiles printing `marked=`), then fix the rule, not the sign's place; a
     test with that door and sign.
 
+  **Decided while building.**
+  - *Windows:* the cause was each building's own numbers: 24 × 24 windows 36 px up on 64 px walls
+    end at 60, 16 px above the doors' tops and under the eaves (a 0.8 roof with 6 px overhang drops
+    them to 59.2), which hid the windows' tops. Now 20 px up, tops level with the doors' (the
+    chapel's tall windows 26 and 30 up); the editor's defaults for a building with nothing to copy
+    are one pair of constants (`build.rs` `DOOR_SIZE` 28 × 44, `WINDOW_SIZE`, `WINDOW_SILL` = 20;
+    they were 26 × 40 with windows 20 × 20 at 26 or 24 × 24 at 24). No village building with
+    windows is a Meshy model (the windmill, the watchtowers and the bell tower are, with no windows
+    to move); the library-only townhouse, brick shop and stone tower have taller walls and were left.
+  - *The brown line:* the white houses' door picture (`painted_openings` frame 0) had its top row
+    opaque brown edge to edge, over see-through corners; those pixels are see-through now. The
+    stone and purple doors have no such row; the atlas pads every picture with its own edge.
+  - *The pointer:* the cause was the rule, not the sign's box: the pointer looked at the ground
+    under the drawn door (inside the house), so a right-click walked beside the house, and the
+    walk's end used what stood in front of the hero, the sign when coming from the west. Now
+    `Game::pick`: what is drawn in front wins (`iso::drawn_over`, the drawing order), nothing behind
+    a building's walls and roof (`building::Placed::sight`), a prop by its rendered picture
+    (`prop_drawn_rect`), and a building's door drawn there is its doorway (`marked=door@X,Y`).
+
   **Engine.** The pointer's rule (small, `runtime/mouse.rs`); the buildings' defaults or atlas if
-  the cause is there; otherwise content.
+  the cause is there; otherwise content. Done: `mouse.rs` (`pick`, `building_under`, `under`,
+  `entity_print`), `building.rs` (`Placed`: doors seen and the sight line's hit), `iso::drawn_over`,
+  `build.rs`'s defaults; autoplay `hoverpx` / `rclickpx` for the sweeps.
 
   **Verify.** Pictures of the outdoor walls and doors before and after, enlarged; the sweep over
   Tilda's door giving the door at every place the door is drawn; the other doors with something
   in front of them (the tavern, the chapel) tried the same way.
 
-## 0.37.0 — Learning
+  **Done.** The test `crates/engine/tests/doors.rs` (fails on 0.36.1's rule): the pointer over 99
+  places of Tilda's drawn door marks the door or the sign drawn over its edge, never a tile; a
+  right-click from five places walks into the shop; the tavern's, bakery's, smithy's,
+  apothecary's and chapel's doors marked and walked into. Scripted sweeps before / after over
+  those six doors; right-clicks from beside the sign read it with the old rule (7 of 9) and enter
+  with the new (9 of 9).
+
+- [x] Two weapons: a light weapon in the left hand — `feature/dual-wielding`
+
+  **Goal.** The SRD's two-weapon fighting is in the rules (`TurnAct`'s off-hand attack asks
+  `Game::both_light`), but nobody can get there: the left hand (`EquipSlot::Offhand`) takes only
+  what is made for it, a shield or a light, and a weapon's slot is `Weapon` (the user, 2026-11-30).
+  A character can hold a weapon in each hand, and the bonus attack follows from it.
+
+  **Design.**
+  - **Equipping:** a one-handed melee weapon can go into the left hand: dragged onto the slot in
+    the character window, and from the item's menu as *Hold in the left hand*. Not a two-handed
+    one, and not while the right hand holds a two-handed one (the rule that already empties the
+    other hand). A shield and a second weapon exclude each other, as they share the slot. The
+    same for companions (their window) and for characters by definition (`CharacterDef`'s
+    equipment), so an enemy can fight with two daggers.
+  - **The rules as the SRD has them:** the bonus-action attack only when both weapons are light
+    (as today), no ability modifier on its damage unless negative, a thrown light weapon may be
+    thrown instead; drawing or stowing both. The fighting style *Two-Weapon Fighting* adds the
+    modifier (check whether the class data's `FeatureEffect` already says so and whether it is
+    read). The left hand's weapon gives no Armor Class, and a magic weapon's bonus counts for the
+    hand it is in.
+  - **Seen:** the left hand's weapon is drawn on the left hand bone (`hands.rs` already puts the
+    off-hand item there), sheathed with the other out of fights; the off-hand attack plays an
+    attack animation of its own side if the model has one, else the usual one. The fight's action
+    bar says why the bonus attack is greyed out (*Both weapons must be light*, as today).
+  - **The AI:** a character holding two light weapons uses the bonus attack (`turns/ai.rs`).
+  - **Content:** a pair for the example to try it with (two daggers or shortswords on a rogue-like
+    companion or a bandit), and the manual's fighting chapter.
+
+  **Engine.** Asked for by the user as a gap in the rules (2026-11-30): equipping a weapon into
+  `EquipSlot::Offhand` (`runtime/equipment.rs`, `inventory_ui.rs`, `companion_ui.rs`), the
+  off-hand attack's damage and style, the AI's use of it. No format change: the slot exists.
+
+  **Verify.** Autoplay: two daggers equipped (`slotdrag`), `status`'s `held=` showing both hands,
+  a fight with `turn attack` then the bonus attack, the roll log's damage without the modifier
+  and with the fighting style; a longsword refused for the left hand with its reason; a
+  two-handed weapon emptying the left hand; a shield replacing the second weapon; a 0.36.1 save
+  with a shield loading as before; pictures of the figure with both weapons.
+
+- [x] The cut-away: only the walls that really hide the hero — `bugfix/wall-cut-away`
+
+  **Goal.** Too many walls are lowered when the hero stands behind one (the user, 2026-11-30).
+  Today `render::iso::hides` cuts every block that is not wholly north or west of the hero and
+  within six tiles on the screen: half a room's walls drop when one stretch covers the figure.
+  Only what is in front of the hero, as the camera sees it, goes down.
+
+  **Design.**
+  - **Measure by what is drawn:** a block is cut when its drawn box (the prism over its
+    footprint, `iso::prism_cover`, which the see-through props already use) covers the hero's
+    figure, with a margin of about a tile around the figure so the hero and the tile they walk
+    to next stay in view. No fixed radius.
+  - **A run, not teeth:** a wall is a row of blocks: a cut that takes single blocks out of a row
+    looks broken, so neighbours of a cut block in the same straight run go down with it for a
+    tile or two, the cut ending in a step. Try both (the bare rule, and with the run) in pictures
+    and keep the one that reads better; say which.
+  - **Steady:** no flicker while walking along a wall: a block that was cut stays cut until the
+    hero is clearly out from behind it (a little hysteresis, or the margin larger for going back
+    up).
+  - **What stands on a wall** (0.36.1's rule: windows, shelves, torches) follows its own block as
+    it does now, and so do the windows of *Windows as something put on a wall*.
+  - **Also where it matters besides the hero:** in a fight the one whose turn it is; a click
+    target behind a wall stays reachable as today.
+
+  **Engine.** `render/iso.rs` (`hides`), `Game::block_cut`; small. The status's `walls=` keeps
+  counting drawn / cut blocks, which is the measure.
+
+  **Verify.** The example's interiors (the house, the tavern, the bakery, Tilda's shop) with the
+  hero at the same places before and after: pictures side by side and `walls=` counts, fewer cut
+  each time and the hero never covered; a walk along a south wall filmed in steps without
+  flicker; a fight behind a wall; the test `on_top.rs` still passing.
+
+- [x] The hero's rules and a save while loading — `feature/hero-rules`
+
+  **Done.** Four engine changes the maintainer approved (2026-12-01). *A save during the fade
+  after loading is delayed*: F5, the menu's saves, *Save and exit* and `Game::save_game` asked for
+  before the loaded (or new) game's map is entered wait for it (`Game.save_waiting`) and are
+  written as it is entered, instead of writing `current_map: ""` (test `save_while_loading.rs`).
+  *A slot for `equip()` and the Equip action*: `equip(target, item, slot)` and the action's
+  *Slot* (`Option<EquipSlot>`, `#[serde(default)]`) put a light melee weapon into the left hand
+  (`hands::slot_refusal` says why not in the log); the event sheet's sentence names the hand
+  (tests `equip_slot.rs`, `equip_takes_a_slot`, `a_slot_asked_for_says_why_it_refuses`). *The
+  hero from the player character with the creator off*: its class (subclass, picks; `cantrips` /
+  `spells` learned), level and stat block's scores, proficiencies and damage resistances, as
+  `recruit` does for a party member; hit points, armor class and speed stay derived (test
+  `hero_from_definition.rs`); the hero's tab, its *Rules* card and the *Hero & party* page say
+  which holds. *The smoke run's loading limit*: 600 ms kept (lavapipe debug 283 to 343 ms after
+  loading on demand), the factor 6 unchanged.
+
+  **Decided while building.** The class's starting equipment isn't given without the creator: the
+  player character's own equipment is. A slot the item doesn't go in puts nothing on (the old
+  behaviour for an item without a slot), logged as `[events] Equip: …`.
+
+  **Then: all of the hero's stats** — `feature/hero-all-stats` (the maintainer, 2026-12-01: "let
+  the game editor decide and set all the stats for a character, then treat it as a normal SRD
+  character"; the editor decides race, stat block and equipment). *Done.* Besides class, level,
+  scores and proficiencies: the race of the form (else of its look's body) with its traits, speed,
+  darkvision, languages and resistances; of the stat block the hit points as the starting maximum
+  (`WorldState.hero_own` = `HeroOwn`, serde default: the offset to what the rules give, so levels
+  add to it and saves keep it), the speed, darkvision and senses, the languages it names,
+  resistances, immunities, vulnerabilities and condition immunities. Ignored for the hero and said
+  so on its tab and *Rules* card: the stat block's AC (gear and class), attacks, multiattack, CR /
+  XP, actions, legendary actions, spellcasting, size and other speeds. The project check warns
+  when, with the creator off, the player character has no Class or no Stat block (tests
+  `hero_from_definition.rs`, `a_plain_hero_without_the_creator_is_said`, the chardoc test).
+
+## 0.37.0 — A world to explore
+
+More reasons to walk around, and a world larger than its maps (the user's request of 2026-12-01,
+put before *Learning*, so the tutorials teach it too).
+
+The defaults in the items below are agreed (the user, 2026-12-01): a corpse decays after 90
+minutes of game time or when its map is left, its left-behind loot a day later, quest items never;
+the map and the minimap in the isometric view (the ground turned, a diamond), from above only if
+pictures show the diamond reads badly; the minimap's key N; the world map as places and routes
+with the creator's encounter tables and events, vehicles later; the bestiary fitted by what a
+creature draws.
+
+- [ ] Corpses that are looted — `feature/lootable-corpses`
+
+  **Goal.** A defeated creature stays where it fell and holds its loot; nothing is scattered on
+  the ground at once.
+
+  **Design.**
+  - **The corpse:** a defeated character with loot (its loot table rolled once, the items it
+    carried and wore that drop) stays on its map lying down and works as a container: the pointer
+    frames it, E or a right-click opens the loot window (*Take all*, item by item), as a chest
+    does. An empty corpse isn't framed.
+  - **Decay:** a corpse disappears when the player leaves the map, or after a while in game time
+    (default 90 minutes; a project setting, 1 to 2 hours is the intent). What is still in it then
+    lies on the ground where it lay, as today's drops do.
+  - **Loot on the ground goes too:** such left-behind loot disappears a full game day later
+    (project setting), except quest items, which stay until taken. Items the player dropped or a
+    creator placed on a map are not touched.
+  - **Fights and companions:** a knocked-out creature is no corpse; a downed companion neither.
+    Summons and creatures marked as leaving nothing (`CharacterDef` loot empty, nothing carried)
+    leave no corpse to open, only the body for the decay time.
+  - **Saves:** corpses, what they hold and the time they have left are saved with the map's state
+    (`WorldState`, serde defaults: an old save has none). Returning to a map after the decay time
+    finds the loot on the ground, after a day more nothing but quest items.
+  - **Scripts and events:** a trigger *When looted* on a character's definition or a placed one,
+    and `corpses()` / `loot_left(uid)` for scripts, if content needs them (decide with the user
+    when the item starts).
+
+  **Engine.** Corpses as lootable containers in the runtime (`runtime/combat.rs` `drop_loot`,
+  `npc_items.rs`, the container window), decay by the world's clock, the ground loot's lifetime,
+  two project settings, `status` fields `corpses=` and `ground_loot=`.
+
+  **Example.** The forest's giant rats and the mine's creatures leave corpses; one quest item
+  dropped by a creature shows the exception.
+
+  **Verify.** Autoplay: a fight won, the corpse opened and half emptied, `settime +2` (the rest
+  on the ground), `settime +24` (gone, the quest item still there); leaving the map and coming
+  back; a save in between loaded. Pictures of a corpse framed and of its window.
+
+- [ ] The map and the minimap drawn as the world is — `feature/map-as-the-world`
+
+  **Goal.** The map screen and the minimap look like the place: today the ground is drawn from
+  straight above while buildings and props are drawn isometric on it, which looks wrong.
+
+  **Design.**
+  - **One view:** the map's picture is drawn in the game's isometric view, ground included (the
+    ground turned and squashed as `render/iso.rs` does for the game: the map becomes a diamond),
+    with buildings, props and scenery as they stand. The other way round (structures and props
+    from above) would need a second picture of every model, so it is the fallback only if the
+    diamond reads badly at the minimap's size: decide by pictures of both on the village, the
+    forest and an interior when the item starts.
+  - **What stays:** fog of war, quest markers, the player's mark, zoom and drag on the map screen
+    (M), the picture made over several frames when a map is entered (0.36.2).
+  - **The minimap hides on a key:** the minimap plugin (`plugins/minimap`) gets a key that hides
+    and shows it (default N, a plugin parameter; a gamepad button too), remembered in the save.
+    If a plugin can't bind a key today, the engine addition is a generic one: a plugin's own key
+    bindings (name, default key, script function), listed in Options › Controls.
+
+  **Engine.** `runtime/worldmap.rs` (`map_picture_step`, `draw_minimap`) drawing through the
+  isometric view; plugin key bindings if missing; `status` `minimap=shown|hidden`.
+
+  **Example.** The example and the starter library's minimap plugin updated; the manual's
+  pictures of the map screen retaken.
+
+  **Verify.** Pictures of the map screen and the minimap on the village, the forest, the mine and
+  a house, before and after; the player's mark on the right spot at four corners of a map;
+  autoplay `press n` twice with `status`; fog and markers still right.
+
+- [ ] A world map and travel — `feature/world-map`
+
+  **Goal.** Creators design a whole world: a world map with places on it, and journeys between
+  them on which things happen.
+
+  **Design.**
+  - **The world as a definition:** a world map is a picture (or a painted map) with *places* (a
+    name, a point, the game map and spawn it leads to, shown from the start or once discovered)
+    and *routes* between places (the days or hours a journey takes, the terrain, what it needs:
+    a flag, an item, a vehicle later). A project may have several (a continent, a region).
+  - **In play:** leaving a map by a *World exit* zone (or a script) opens the world map; the
+    player picks a place they know a route to and the journey plays: the party's mark moves along
+    the route, the clock advances by the route's time, survival rules apply (food, water, the
+    forced march, 0.32's rules).
+  - **Random encounters, by the creator:** a route (or its terrain) has an encounter table as
+    encounter zones have (`srd/encounter.rs`: entries, difficulty, the chance per day or per
+    stretch); a rolled encounter stops the journey on a small battle map of that terrain (a map
+    the creator names per terrain) and the journey goes on after it, or the party flees back.
+  - **Events on the way, by the creator:** a route can carry events at a point of the journey or
+    by chance (a common event or a script function: a merchant met, a storm, a choice), run with
+    the ordinary event system; they may change the journey (delay, turn back, a detour place
+    discovered).
+  - **The editor:** a world map is a document: the picture, places dragged onto it, routes drawn
+    between them, each with its form; the World view (every map and the ways between them) shows
+    world places beside transitions. The project check names places that lead nowhere and routes
+    with a missing map.
+  - **Vehicles** (a boat, an airship: *Backlog*) build on routes later and are not part of this
+    item.
+
+  **Engine.** A new definitions file for world maps (places, routes, encounter tables, events), a
+  zone kind and an action / script function to open the world map and to travel, the travel
+  screen in the runtime, `WorldState` (known places, the journey under way), the editor's
+  document. A large item: split into pull requests when it starts (data and play; encounters and
+  events; the editor's document), with a short plan for the user first.
+
+  **Example.** Emberbrook's region: the village, the forest, the mine and one new far place
+  reached only by travel, with an encounter table on the road and one event on the way.
+
+  **Verify.** Autoplay: a journey from the village to the far place (`status`: place, clock,
+  rations), one with a seeded encounter fought and the journey continued, one with the event's
+  choice; a save in the middle of a journey loaded; the editor's document driven by its script
+  words; pictures of the world map in play and in the editor.
+
+- [ ] The bestiary's pictures inside their frames — `bugfix/bestiary-pictures`
+
+  **Goal.** The journal's bestiary shows each creature whole, inside its picture frame; today
+  large and wide creatures stick out of it.
+
+  **Design.** The creature's pose is fitted to the frame by what it draws (its drawn bounds, as
+  poses are cut to since 0.36.2), scaled down when larger and never scaled up beyond the game's
+  size, centred on its feet line; wings, tails and held weapons count. Clipped to the frame as a
+  last resort.
+
+  **Engine.** `runtime/journal.rs` (the bestiary page's picture) and the pose's bounds from
+  `render/model.rs`; a fix.
+
+  **Verify.** Pictures of the bestiary page for a small, a tall, a wide and a winged creature
+  (giant rat, ogre, wolf, dragon) with nothing outside the frame; a test that the drawn rectangle
+  lies inside the frame for every creature of the starter library.
+
+## 0.38.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
-2026-11-23, and behind *The Studio* on 2026-11-26, so that they teach the new editor).
+2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, and behind
+*A world to explore* on 2026-12-01).
 
 - [ ] Tutorials — `feature/tutorials`
 
@@ -496,7 +1027,7 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.38.0 — Everywhere
+## 0.39.0 — Everywhere
 
 Touch screens, phones, Steam and signed downloads. The engine lines below name the platform layer
 of 0.36 (`crates/gfx`: winit, wgpu), which replaced macroquad.
@@ -707,8 +1238,8 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   is gone since 0.36: maps are painted ground now), the database mapped onto SRD
   definitions where it fits, events onto triggers; the RTP's files skipped (licensed for RPG
   Maker only). The full design block is in git history (ROADMAP.md, 0.32.0).
-- **Vehicles:** a boat, a ship, an airship over the world map; a world-map mode with a smaller
-  character and a different scale.
+- **Vehicles:** a boat, a ship, an airship over the world map (0.37.0's *A world map and travel*
+  has the routes they would use); a world-map mode with a smaller character and a different scale.
 - **Gamepad remapping in the editor's play panel** (the editor's own shortcut sheet with rebinding
   exists: `studio/src/keys.rs`).
 - **An assistant inside the editor** (left out of 0.36): a chat panel that works on the project

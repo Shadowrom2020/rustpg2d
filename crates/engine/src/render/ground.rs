@@ -460,8 +460,78 @@ impl GroundRenderer {
                 return c.texture.clone();
             }
         }
+        let bytes = cell_bytes(g, cx, cy);
+        let texture = Texture2D::from_rgba8(SIDE as u16, SIDE as u16, &bytes);
+        texture.set_filter(FilterMode::Nearest);
+        self.chunks.insert((cx, cy), Chunk { texture: texture.clone(), revs, used: frame });
+        texture
+    }
+}
+
+
+/// The cell texture of chunk (`cx`, `cy`): its cells and a border of one cell from its
+/// neighbours, a cell's value in red (alpha 255); past the map's edge the edge cells go on (no
+/// ragged border against the background). The chunk's own cells are copied a row at a time (a
+/// chunk of one value at once): the whole 1,024 x 1,024 Wilds is 1,024 chunks, which the map's
+/// picture for a minimap builds in the frame the map is entered.
+fn cell_bytes(g: &crate::ground::Ground, cx: u32, cy: u32) -> Vec<u8> {
+    use crate::ground::GroundChunk;
+    let (ox, oy) = ((cx * CHUNK_CELLS) as i32 - 1, (cy * CHUNK_CELLS) as i32 - 1);
+    let (gw, gh) = g.size();
+    let mut bytes = vec![0u8; (SIDE * SIDE * 4) as usize];
+    let at = |x: i32, y: i32| g.get((ox + x).clamp(0, gw as i32 - 1), (oy + y).clamp(0, gh as i32 - 1));
+    let mut put = |x: u32, y: u32, v: u8| {
+        let i = ((y * SIDE + x) * 4) as usize;
+        bytes[i] = v;
+        bytes[i + 3] = 255;
+    };
+    // The border (and past the map's edge, where cells are clamped).
+    for x in 0..SIDE {
+        put(x, 0, at(x as i32, 0));
+        put(x, SIDE - 1, at(x as i32, SIDE as i32 - 1));
+    }
+    for y in 1..SIDE - 1 {
+        put(0, y, at(0, y as i32));
+        put(SIDE - 1, y, at(SIDE as i32 - 1, y as i32));
+    }
+    // The chunk's own cells; a chunk at the map's right or bottom edge reaches past it (the
+    // grid is whole chunks) and takes the clamped cells one by one.
+    let inside = (cx + 1) * CHUNK_CELLS <= gw && (cy + 1) * CHUNK_CELLS <= gh;
+    match g.chunk(cx, cy).filter(|_| inside) {
+        Some(GroundChunk::Fill(v)) => {
+            for y in 1..SIDE - 1 {
+                for x in 1..SIDE - 1 {
+                    put(x, y, *v);
+                }
+            }
+        }
+        Some(GroundChunk::Cells(cells)) => {
+            let side = CHUNK_CELLS as usize;
+            for y in 0..side {
+                for (x, v) in cells[y * side..(y + 1) * side].iter().enumerate() {
+                    put(x as u32 + 1, y as u32 + 1, *v);
+                }
+            }
+        }
+        None => {
+            for y in 1..SIDE - 1 {
+                for x in 1..SIDE - 1 {
+                    put(x, y, at(x as i32, y as i32));
+                }
+            }
+        }
+    }
+    bytes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ground::Ground;
+
+    /// The cell texture of chunk (`cx`, `cy`), cell by cell: what [`cell_bytes`] makes faster.
+    fn cell_bytes_slowly(g: &Ground, cx: u32, cy: u32) -> Vec<u8> {
         let (ox, oy) = ((cx * CHUNK_CELLS) as i32 - 1, (cy * CHUNK_CELLS) as i32 - 1);
-        // Past the map's edge the edge cells go on (no ragged border against the background).
         let (gw, gh) = g.size();
         let mut bytes = vec![0u8; (SIDE * SIDE * 4) as usize];
         for y in 0..SIDE as i32 {
@@ -471,9 +541,29 @@ impl GroundRenderer {
                 bytes[i + 3] = 255;
             }
         }
-        let texture = Texture2D::from_rgba8(SIDE as u16, SIDE as u16, &bytes);
-        texture.set_filter(FilterMode::Nearest);
-        self.chunks.insert((cx, cy), Chunk { texture: texture.clone(), revs, used: frame });
-        texture
+        bytes
+    }
+
+    /// Every chunk's texture is the one made cell by cell: chunks of one value, painted ones,
+    /// their borders, the map's edges (a map not a whole number of chunks wide).
+    #[test]
+    fn chunk_textures_are_the_cells() {
+        let (w, h) = (crate::map::CHUNK_SIZE * 2 + 7, crate::map::CHUNK_SIZE + 5);
+        let mut g = Ground::new(w, h);
+        g.fill(1);
+        let span = (crate::map::CHUNK_SIZE * crate::project::TILE_SIZE) as f32;
+        g.paint_rect((span, 0.0), (span * 2.0 - 1.0, span - 1.0), 2);
+        let mut seed = 3u32;
+        for _ in 0..40 {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            let (x, y) = ((seed >> 8) % (w * 32), (seed >> 4) % (h * 32));
+            g.paint_circle((x as f32, y as f32), 8.0 + (seed % 50) as f32, 1 + (seed % 4) as u8);
+        }
+        let (cw, ch) = g.chunks_size();
+        for cy in 0..ch {
+            for cx in 0..cw {
+                assert!(cell_bytes(&g, cx, cy) == cell_bytes_slowly(&g, cx, cy), "chunk {cx},{cy}");
+            }
+        }
     }
 }

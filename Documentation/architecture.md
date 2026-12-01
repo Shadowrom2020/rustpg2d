@@ -82,6 +82,34 @@ minors (which break too) come as one pull request expected to need porting (glam
 the projections into `glam::camera`; `camera::tests::matrices_stay_the_same` pins the matrices as
 0.30 made them, bit for bit but for a perspective camera nothing draws with).
 
+**When egui moves to another wgpu** (Dependabot's `egui` group pull request, or by hand): wgpu,
+winit and glow follow egui-wgpu, and a new wgpu brings a new naga, whose WGSL validation may refuse
+a shader the engine has (`gfx::material`, the engine's `render/` materials: refused when the
+pipeline is made, so at the first frame that draws with it, not when compiling). The steps:
+
+1. A branch `feature/egui-X.Y` from `master` (or Dependabot's branch): egui, eframe, egui-wgpu,
+   egui_dock, egui_kittest at X.Y; wgpu, winit and glow at the versions `cargo tree -i wgpu`
+   (`-i winit`, `-i glow`) shows egui-wgpu X.Y uses, so `Cargo.lock` holds one of each.
+2. `cargo build --workspace`, then port what changed in `crates/gfx` (device, surface, pipeline
+   and texture descriptors) and in the studio's `egui_wgpu` calls (textures handed to egui:
+   `play.rs`, `mapview.rs`, `thumbs.rs`, the workshops; `snapshots.rs`' renderer).
+3. The shaders: `RUSTPG2D_GPU_TESTS=1 cargo test --workspace` on a graphics card and on lavapipe
+   (CLAUDE.md, *Checks that draw*): every material is made by the engine's headless test, the map
+   view's and the editor's kept pictures; a refused shader fails them with naga's message. Fix the
+   WGSL (usually a stricter rule: a type, an attribute, a uniform's layout), not the validation.
+   The kept pictures must still pass within their tolerances; never bless them to get a port
+   through.
+4. The other targets: clippy for `wasm32-unknown-unknown` (wgpu's `webgl`) and
+   `x86_64-pc-windows-gnu`, a web export opened headless (CLAUDE.md, *Web game*), and *Actions ›
+   CI › Run workflow* on the branch for the macOS and Windows jobs.
+5. **When a shader can't be made to pass** (a feature the new naga refuses that the engine needs,
+   or a wgpu bug): don't merge. Close the pull request, add an `ignore` for that egui version to
+   `.github/dependabot.yml` (the `egui` group's crates, `versions: ["X.Y.*"]`) with a comment
+   saying why, keep the branch, and try again with each later egui release (as glam 0.30 to 0.34
+   waited on the cameras' port), the `ignore` removed then. Write the state in §8 *Known gaps*
+   while it lasts.
+6. Merged: the versions in this section's stack list, the CHANGELOG's *Maintenance*.
+
 ## 2. Data model
 
 **Project** = a folder: `project.ron` (`ProjectConfig`: name, player, inventory size, magic, the
@@ -108,7 +136,13 @@ for props that turn: a 3D model, `PropDef.model`;
 drawn by `Assets::draw_prop`, which game and editor share, a model standing on its hitbox's middle; placed
 props turn by their `facing`, and `PropDef::hitbox_facing` / `DecorLook::rect_at` turn their hitboxes;
 props with `PropDef.block` are drawn as boxes in window pixels by `iso::draw_block`, ordered by their
-whole footprint and cut to `iso::STUB` when `iso::hides` says they stand in front of the hero). A
+whole footprint and cut to `iso::STUB` when they hide the hero: `Game::block_cuts` decides once a
+frame for every block, and the block, what stands on it and the status's `walls=` read that one
+answer. A block is cut when `iso::hides` finds its drawn box (`iso::block_outline`, the prism over
+its footprint) overlapping the hero's figure with `iso::KEEP_*` room around it (in a fight also the
+figure whose turn it is), measured on the screen with no fixed radius; one cut last frame gets
+`iso::HOLD` more room (no flicker along a wall); `iso::with_runs` then lowers the next piece of the
+same straight run in front of the figure (`iso::RUN`), so the cut ends in a step, not in teeth). A
 prop that isn't solid whose 3D model is in the air (`Models::in_the_air`: wares lying on a counter's
 top) *stands on* the block or the grounded 3D prop whose footprint holds the middle of its hitbox
 (`Game::supports`, worked out per frame from where things are, no field, so no format changed): it
@@ -116,12 +150,31 @@ is drawn that much lower while the block is cut down (onto the stub; lowered rat
 which left a bare stub and made the wares pop away) and takes the see-through cover of the prop
 under it (status `on_top=`). The middle of its hitbox picks the support, not its feet, which may
 lie on the edge between two counter tiles; a torch on a wall stands in front of the wall and isn't
-touched. A prop's picture can be moved off its place (`PropDef.picture_offset`: its shadow and
+touched. One whose model's lowest point (`Models::lowest`, kept from the model's bounds at load)
+lies more than 2 px (`ON_TOP_SLACK`) below its block's top lies on the block's *face*, not on its
+top (a window on a wall piece, its hitbox's middle inside the piece either way it is turned): it
+isn't drawn while the block is cut (`on_top=…:hidden`; the pointer skips it, its light stays, so a
+room's light doesn't jump as the hero walks along a wall). What stands on something is drawn right
+after it (`iso::after_holders` over the drawing order): a window's feet are its wall piece's, their
+depths tie, and by footprints alone either could come first (a window placed as a prop came before
+its wall and was hidden behind it). A prop's picture can be moved off its place (`PropDef.picture_offset`: its shadow and
 clicked area move with it) and its light put where it sits on the ground (`LightSpec.offset`;
 unset, the old rule: north of the prop by two thirds of its picture's height, which in the
 isometric view lies beside a lamp); neither turns with a prop turned a quarter, and neither does
 its use spot. A prop's 3D model is as tall as its `ModelDef.height`, not a size on the prop (one
-size for one thing: a model several props share changes for all of them). The runtime indexes decorations by chunk (`DecorIndex`), draws the
+size for one thing: a model several props share changes for all of them). **States by the clock**
+(`PropState.hours`, 0.36.2): `PropDef::shown_state(chosen, hour)` is the state shown, the chosen
+one when it isn't the first, else the first whose hours hold the clock. The runtime looks once an
+in-game minute (`runtime/hours.rs`, `Game::follow_the_hour`): placed props get it as their
+`state` with `RtEntity::by_hour` set (an event's or script's `set_prop_state` clears it and wins;
+`persist` saves the first state for a state the clock set, so saves hold nothing new), scenery
+in `Map.decor`'s state bits (the placed byte kept in `Loaded.hours` and put back before the map
+goes into the cache), and the lights of such scenery are kept apart from `tile_lights` and taken
+again only when a shown state changed. The editor's `Scene.hour` (the map view's hour while its
+light is on) shows the same; `Workspace::prop_acts` doesn't count states with hours, so a window
+stays scenery. Windows hang on walls by the editor's placing alone (`build::hangs_on_wall`,
+`Workspace::wall_mount`, `build::mount_on`): their feet on the piece's foot (facing south) or 6 px
+west of its east face (turned east), the hitbox 40 × 12 so it is ordered as a box either way. The runtime indexes decorations by chunk (`DecorIndex`), draws the
 Sorted ones in the depth-sorted list with characters, and marks the solid ones once per map in the
 occupancy grid's base (`Occupancy::keep_as_base`, `OCC_DECOR` for the collision's broad phase;
 tiles painted *walkable* are taken out again). The file (`map/io.rs`) is `MAGIC` + version + lz4 of
@@ -166,7 +219,8 @@ an editor before 0.36 filled (its `starter.stamp`) is recorded as having the sta
 New and changed starter assets arrive as the pack's update (`starter_update.rs`): it compares the library with the starter set using
 `assets/starter_history.ron` (fingerprints of every definition, file and script
 function any starter set shipped, written by `cargo run -p rustpg2d-editor-core --example
-starter_history` from git; a test keeps it current), replaces untouched assets, asks about edited
+starter_history` from git: the current branch's history and the release tags, never other
+branches' unmerged work; a test keeps it current), replaces untouched assets, asks about edited
 and retired ones, and backs the library folder up first. An item's own 3D model is one of the
 item's files (`starter_update::own_files`), and a file missing from a library counts as untouched,
 so the next update brings it back.
@@ -615,7 +669,7 @@ that the model over its ground can cover (`Assets::prop_ground`, `iso::prism_cov
 from the diamond it stands on up to the picture's top, sampled over the body): someone behind a
 stall's awning, which reaches past the stall's hitbox, fades the stall, and a building's picture
 box doesn't fade over someone beside it. Props drawn as pictures keep their rectangle. Walls and counters drawn as blocks are
-cut down to a stub in front of the hero instead (`iso::hides`); there is no see-through option
+cut down to a stub where they hide the hero instead (`iso::hides`, `Game::block_cuts`); there is no see-through option
 for them. Entities
 are picked on the screen (`entity_screen_rect`: the click rect standing at the feet). Keys and the
 stick move along the screen (`iso::screen_dir_to_world`: up = the map's north-west); click to walk
@@ -651,7 +705,51 @@ props and scenery that aren't low between the hero's feet and the target's hitbo
 right-click (`Game::walled_off`). Counters and fences are talked over: `Game::talked_across(from,
 tile)` (a solid tile, prop or decoration with a friendly character with something to say straight
 beyond it; a mute passer-by isn't turned) is asked by E and, through the free tile in front, by the
-pointer (`mouse::click_target`), so a counter's frame names its keeper.
+pointer (`mouse::pick`), so a counter's frame names its keeper. **What the pointer finds** is what
+is drawn there (`Game::under`): among the things whose picture is under it (a prop's rendered
+picture, `Assets::prop_drawn_rect`; an item's box of at least 0.75 of a tile; a tile for a
+character) the one drawn last in the isometric order (`iso::drawn_over`, the order the frame is drawn
+in, `Game::entity_print`), and none behind the building the line of sight meets first
+(`Game::building_under` over `building::Placed::sight`: its walls and roof from the game's angle;
+a building see-through now hides nothing). When nothing that does something is in front, a
+building's door drawn there (`Placed::doors`: openings without a sill on the walls the view shows)
+is the door: its doorway, the tile just inside it where the map's portal is (else the one in front),
+is marked (`marked=door@X,Y`) and walked into.
+
+### Work beside the frame
+
+**The rule:** the simulation is one thread and one order. `Game::update` (events, scripts, fights,
+the dice, the clock, every entity) runs on the thread that draws, in the order above, every frame:
+that is what makes autoplay runs and seeded dice repeat and a save game mean the same on every
+machine. A thread only takes work whose result is handed over whole, at a point of the frame the
+main thread chooses, and touches nothing of the `Game` meanwhile:
+
+| Work | Where | Handed over |
+|---|---|---|
+| Writing a save game (its RON serialised on the main thread), its thumbnail (the screen read back on the main thread, made small and encoded beside it), photo mode's PNG (encoded and written beside it) | `runtime/writer.rs`: one writer thread, made with the first job, doing the jobs in the order given; each file written whole (`sys::write`: beside it, then renamed) | what failed (a toast) and where a photo went, taken at the start of `update`; loading a save, listing and deleting saves, `status`'s `autosave=` and the end of the game (`Game::finish_writes`, the writer's `Drop`) wait for the jobs handed over, so a game closed right after a save has it whole, and one killed meanwhile has the old file or the new one; `Game::save_game` (the API, tests) returns once its file is written, the player's saves (`save_beside`) don't wait |
+| Reading the next map and making its tile grids (`ground::TileGrids`: the collision layer and the painted ground's blocked tiles) | `runtime/mapread.rs`: a thread started when the fade-out begins | at the black point (`Game::take_map`), waiting only for what is left |
+| Loading: pictures and the first map's models side by side, the other models beside the frame, sounds beside the models (*Rendering and assets*) | `render/loading.rs` (`Loader`, `THREADS_BESIDE`), `Audio::load` | whole pictures and models, taken by the main thread, which alone makes textures |
+| The editor: packing the project file, the export, packs, the clean-up's look through the project | `project_file.rs`, `exportjob.rs`, `packjob.rs`, `cleanup.rs` (`CleanupScan`: on copies of the settings and definitions) | polled by the window; a script or an agent waits |
+| The agent server | a tokio thread (`mcp/server.rs`) | tool calls run on the main thread between frames |
+
+**Spread over frames instead:** GPU work, which belongs to the thread that owns the device. The
+minimap's picture of a map is drawn three bands (rows of ground chunks) a frame after a map change,
+in the order one picture of the whole map would be drawn (`worldmap.rs`, `map_picture_step`), and
+shows once it is whole; the map screen (M) still draws it at once. The screen's read-back for a
+thumbnail stays on the main thread (the first read-back of a program, which sets up the memory
+it is read into, is done while the game is made, `warm_read_back`, where no frame waits for it).
+
+**Not done, and why:**
+- **A parallel entity update.** Entities read and change each other (collision, fights, the
+  occupancy, events they raise); any split by thread changes the order, and the order is what
+  makes runs repeatable.
+- **A render thread.** The device is wgpu's, and in the editor it is egui's (`gfx::init` takes
+  eframe's device and queue); gfx's draw list is a thread-local `Context`; WebGL has one thread.
+- **An async runtime in the engine.** The web game has no threads (wasm32 without atomics) and the
+  game loop is a future the window polls: whatever a thread does natively is done at once (or over
+  frames) on the web, so `writer.rs` and `mapread.rs` do their work in place there.
+- **A* on a thread or with a budget.** The stress project's 1,000 walkers spend under 0.03 ms a
+  frame in it (`astar` in `[perf] systems`): nothing to win.
 
 ### Maps, events, scripts
 
@@ -664,7 +762,23 @@ is made free, spawners and regrowth run, music starts, *Map enter* fires. `load_
 world and re-enters the save's map the same way, without *Map enter* (`adopt_world` brings an old
 save up to date; `StartOptions.load` = `--load FILE` does the same in `Game::new`, for the editor's
 *Play from here with the test setup*, whose save editor-core's `testsetup.rs` writes:
-`write_test_save`, `testplay.ron` in the editor's settings folder).
+`write_test_save`, `testplay.ron` in the editor's settings folder). Between `load_game` (or
+`reset_world` for a new game) and the map entered at the fade's black point, `loaded.map.name`
+is empty and the world's map and the hero's place are not yet the running game's: a save asked
+for then (F5, the menu, *Save and exit*, `Game::save_game`) waits in `Game.save_waiting` and is
+written right after `enter_map` (0.36.2; before, it wrote `current_map: ""`, which can't be
+loaded); `wants_quit` waits for it too.
+
+A new game with the character creator off makes the hero from the player character's definition
+(`begin_as_player_definition` in `runtime/races.rs`, from `prepare_world`, after `begin_as_race`
+with the form's race or its look's body's): the class (subclass and picks) and level as `recruit`
+does for a classed party member (the levels whose choices the definition doesn't make wait for the
+level-up window), the stat block's scores (final), proficiencies and languages into the world, and
+what the hero's rules don't derive into `WorldState.hero_own` (`HeroOwn`: the maximum hit points
+as an offset to `player_max_hp`'s rule, so levels add to the set value; the walking speed,
+darkvision and senses text, resistances / immunities / vulnerabilities and condition immunities,
+read by `hero_speed_ft`, `darkvision_ft`, `sense_of`, `player_defenses`, `apply_player_effect`).
+Armor class stays the gear's and class's.
 
 Events: `fire(event, source)` collects matching triggers (definition, instance, companion and
 visitor triggers), checks `once` keys in `world.fired` and the conditions, and pushes the actions
@@ -711,8 +825,23 @@ the *Quest* action: the old step's done actions, the new step's start actions, t
 decorations by chunk, `DecorIndex::near`). Characters are 3D models (below); figure sheets of 0.17
 load as plain sprites. `render/lighting.rs` renders the lights into a
 half-resolution target (ambient colour, one additive glow per light in view) and multiplies it
-over the scene. `Assets::load` loads every sheet and material texture up front (materials' average
-colours for overviews); a missing image becomes a checkerboard. In the editor's process
+over the scene. The ambient colour comes from one function, `lighting::ambient(MapLighting, hour)`
+(the light pass, the map view's *Light*, stealth's `light_level`): *Outdoor* goes from white
+towards the map's `night_color` (moonlight `MapLighting::MOONLIGHT` = the fixed numbers of before
+0.36.2, not written into map files) by darkness × (1 − daylight), with the warm dusk and dawn tint.
+Lit windows (0.36.2, `BuildingShape::lit_windows`) are worked out from a building's openings
+(`building::Placed::windows`): each casts a small light on the ground outside (left out where a
+building hides that ground on the screen, `building::map_glows`, so a far wall's window doesn't light
+its own roof), and its pane is drawn over the window in the world pass with its picture's glass lit
+(`Assets::draw_lit_windows`, `building::lit_picture`) while marking the screen's alpha (0 = the pane
+shows: `lighting::pane_mark`); whatever stands in front of it, drawn later, writes its alpha back.
+The multiply leaves the screen's alpha alone, and `LightPass::draw_with_panes` then draws the panes
+once more where the alpha says they show (and sets it back to 1), so they keep their colours at
+night exactly where they are seen, without a depth buffer. `Assets::load` loads every sheet and material texture up front (materials' average
+colours for overviews; the pictures decoded side by side, the textures made on the main thread); a
+missing image becomes a checkerboard. The editor (`Assets::load`) reads every 3D model too, side by
+side, since it lists every model's problems; the game (`Assets::load_for_game`) reads them on
+demand (*Loading and threads* below). In the editor's process
 (`render::shared::enable`, called by `Workspace` with a graphics device) loaded things are shared:
 a sheet's picture (`SheetTex` derefs to an `Arc<SheetPicture>`: texture and image) and a model's
 `Core` (`Loaded` derefs to an `Arc<Core>`: the mesh, clips, texture, fit; its own pose textures and
@@ -720,13 +849,41 @@ binds stay per owner) are kept in `shared::Cache`s by id with what they were mad
 definition, a rig template's, each file's modified time, length and path: `shared::Stamp`) as weak
 references. A later load (the Play tab's `Game::new`, the editor's own `reload_assets`) takes them
 when nothing changed and reads the rest; nothing is kept that no one holds. A model changed in the
-editor (`Models::set_def`) is copied first (`Arc::make_mut`). The editor's process also decodes the
-sounds on several threads (`Audio::load`); sounds, building models and items' meshes are not
-shared: each `Game` makes its own. Sharing took the time a play-test in the editor needs to make
-its game on the example from 2.0 s to 0.16 s (measured before every item had a 3D model; 0.78 s
-since). Code that writes a file the game loads calls
+editor (`Models::set_def`) is copied first (`Arc::make_mut`). Items' 3D models are shared the same
+way since 0.36.2 (`ItemMesh` derefs to an `Arc<ItemCore>` kept by file and stamp; its texture is
+per owner). Sounds and building models are not shared: each `Game` makes its own. Sharing took the
+time a play-test in the editor needs to make its game on the example from 2.0 s to 0.16 s (measured
+before every item had a 3D model; 0.78 s since, 0.22 to 0.31 s with 0.36.2's loading, most of it
+the sounds). Code that writes a file the game loads calls
 `shared::forget(path)` after the write (the stamp then counts it, so a rewrite of the same length
 with the old modified time is still read again). The game's own binary never enables it: it loads as before.
+
+**Loading and threads** (0.36.2). The simulation (`Game::update`) runs on one thread in one order;
+loading is done beside it, and its results are handed over whole. **Only the main thread makes
+textures**: gfx's context is a thread-local of the thread that opened the window (`get_context`
+panics anywhere else, a test in `gfx/src/texture.rs` keeps it so), so workers make CPU data only
+(`Image`s, a model's `Core`, an item's `ItemCore`, decoded sounds) and the main thread makes the
+textures from it (`texture_for`, `SheetTex`, an item's texture when first drawn). The pieces:
+`render/loading.rs` (`run_side_by_side` = scoped threads of the standard library over a list,
+`threads_now` = the cores less one, at most 8; `Loader` = a queue of things to make, worked off by
+background threads (`THREADS_BESIDE` = 2) natively and `WEB_LOADING_SECS` (4 ms) a frame on the
+web, which has no threads; a thing asked for is made once: still queued, the asker makes it; being
+made, the asker waits for that worker; a failure is handed over like a result and said once).
+`Game::new` reads the first map before the pictures, `runtime/needs.rs` lists what it shows (its
+characters' models with their pieces and held or worn items, its props in every state, the items
+on it, its scenery, the player), and `Assets::load_for_game` decodes the sheets and materials side
+by side and makes `Models::lazy`: the mannequin and the buildings at once, the first map's needs
+side by side, every other model and item model queued beside the frame (`Models::begin_frame`
+takes what arrived). Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
+goes through `Models::get`, which loads one not arrived yet there and then (`OnceCell` slots per
+id), so every answer is the one a model loaded at once gives, whatever the threads did; entering
+a map (`enter_map`) loads its needs side by side first (`Models::need`); once the loaded models
+hold more than `LET_GO_ABOVE_MB`, entering a map lets go of those neither it nor the map before
+shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*). The sounds are decoded on
+a scoped thread beside the pictures and models (`Audio::load`, itself side by side). The web game
+decodes its sounds before it starts (the browser's decoder is asynchronous) and loads the first
+map's models one after the other. `Pack` reads a data.pack's file by seek with its own file
+handle, so workers read packed games too.
 A sheet's `SheetTex` cuts frames in image pixels (`frame_w`, `src_rect`) but every draw function
 draws them at `world_size()` = image size / `SheetDef::scale`, so high-resolution (2x) sheets
 take the same place as 1x ones; code that needs a sprite's size in the world uses `world_size()`
@@ -957,10 +1114,12 @@ The shape is derived, not written, because a hand-written table per kind would r
 types and go stale with every engine change, while `schemars` reads the same serde attributes the
 files are written with; without the feature the engine is as before. Where `schemars` writes no
 default (a field read as `true` when left out), `LEFT_OUT_DEFAULTS` gives it, so a form shows what
-the game reads. Fifteen fields name a definition but aren't followed by the engine's renames (a
-quest in *Quest* actions and conditions, an achievement, spells in *Learn spell* and class
-features, a subrace's race, a route's sound, the camp item, a schedule's map…: `NOT_FOLLOWED`):
-they get pickers, but renaming those ids leaves them behind. Fields that *make* a name (a prop's
+the game reads. Every field that names a definition follows its renames (`NOT_FOLLOWED`, for a
+field that couldn't yet, is empty since 0.36.2): the fifteen that didn't (a quest in *Quest*
+actions and conditions, an achievement, spells in *Learn spell* and class features, a buff's
+skill, a subrace's race, a route's sound, the camp item, a schedule's map…) are renamed through
+`Renamer::follow`, which renames without listing them as what a library asset needs (what it
+carries is as it was). Fields that *make* a name (a prop's
 *First state*, `ItemDef.tool`, `ModelPart.style`) are typed with the names in use offered; fields
 that *use* one the project has (a state of that prop, a tool kind, a style: `CHOSEN_NAMES`) are
 choices. A hand-made editor is plugged into the form by type (`form::body`) or by field
@@ -1003,7 +1162,10 @@ Play, a settings page, everything of a kind, a definition, a map, the World view
 graph, a script, Flags and variables, Publishing, the Library, Generate art, Help or AI agents. The
 asset library is a tab of this program (`librarypage.rs`, packs in `packspage.rs`), not a second
 process. File dialogs (`pick.rs`, rfd) run beside the window, which keeps drawing; the answer is
-taken by a key in a later frame.
+taken by a key in a later frame. The pages' and workshops' state is one struct, `Pages`
+(`Shell::pages`), which `Viewer` borrows whole; their script words are a table of their own
+(`words.rs`). Both are shaped so that two branches adding a page each don't meet (§8, *Where
+branches meet*).
 
 **Maps in the editor.** A map's tab is a `MapView` (`mapview.rs`: its camera, tool and selection;
 two tabs of two maps each have their own); the map pressed on becomes the workspace's `doc`, the one
@@ -1256,9 +1418,12 @@ where their fields allow it, which is not promised. What the rules mean per form
 | `crates/studio/examples/mcp_smoke.rs` | a real MCP client against the agent server (`PORT`, or `PORT headless` against `--headless`): tools, resources, prompts, painting with undo, `write_asset`, `upsert_def`, `capture_structure`, `library_send`, `play_test` | the smoke script; by hand with a scratch library |
 | `crates/studio/examples/mcp_build.rs` | an agent's whole job through the agent server: an empty project (and a scratch library and home) it makes and starts `--headless` on itself, a small game built with the tools only (maps joined by a transition, library assets and packs, a prop with states, an item, a character with a dialog and choice, a two-step quest, a script on an event, a translation), the project check, map pictures, and `play_test` playing it through (read from `status`) | the smoke script; by hand (`mcp_build WORK [PORT]`) |
 | `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/compat.rs` loads files of earlier versions (`tests/fixtures/`); `crates/engine/tests/headless.rs` plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG2D_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG2D_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG2D_BLESS=1` writing them anew; `crates/editor-core/tests/workspace.rs` also opens 0.35's fixtures as a project, checks, saves and reads it again | CI on every pull request, with Vulkan's software renderer (`RUSTPG2D_GPU_TESTS=1`, `RUSTPG2D_ALLOW_SOFTWARE=1`) |
-| `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
+| `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight, loading within its kept time: `LOAD_KEPT_MS` x `LOAD_FACTOR`), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
+| `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly; `CHECKS=web`: the editor exports the example for the web and a headless Chrome plays it (`?autoplay=`, the console's status line and picture). A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *Windows package* (the zip, `windows-latest`, WARP), *macOS package* (the signed app, `macos-latest`, paravirtual Metal), *Web game* (Chrome + SwiftShader); locally on any build (bash, curl, Python 3) |
+| `RUSTPG2D_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the pose atlas), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, pose renders, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
+| `scripts/perf/measure.sh` + `stress.py` | a project played the same way each time (standing, walking, a fight's round, a map change there and back with its autosave; three runs, the medians) on the GPU, the integrated GPU (presenting to a headless Weston) or lavapipe, those two in a container (`scripts/perf/measure.Dockerfile`), debug or release; `stress.py` makes the big project through the agent server (a seed; not shipped) | by hand, for the numbers below (§8, *Measured baselines*) |
 | `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG2D_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
-| CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once, the web pair through `xtask web`), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app* on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
+| CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once, the web pair through `xtask web`), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app*, and the packages' smoke runs on their platforms (*Windows package*, *macOS package*, *Web game*: `package-smoke.sh`, advisory) on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
 | Release workflow | on a version without its tag (a merged release PR): publishes the packages of the merged PR's CI run (builds them only when they are gone), tags | pushes to master |
 
 **The kept pictures' tolerances** (`studio/src/golden.rs`) were measured, not guessed: a pixel
@@ -1399,16 +1564,25 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   an id index that verifies its hits and falls back to a scan, so an index left stale by an
   in-place edit is slower, never wrong; `Database::reindex` refreshes it.
 - Characters are 3D models drawn as pictures (`render/model.rs`):
-  - Every model of the project is read and parsed when the assets load (`Models::load`), before the
-    title screen; the example's models are about 34 MB of GLB. Start-up time and memory grow with
-    the cast (in 0.18.2 the example's models took 0.22 s and 38 MB natively, 0.45 s in a browser).
-    The web game downloads `data.pack` whole and uncompressed before it starts: the models are 29
-    of the example's 46 MB.
+  - The game reads a model when something first needs it (*Loading and threads*, §4): the first
+    map's before the game starts, side by side, the rest beside the frame while it plays; the
+    editor reads all of them when it opens a project, side by side. The example's models are about
+    34 MB of GLB in 398 definitions and 224 item models (the village needs 108 of them at the start); a project
+    with more assets doesn't start slower, it loads more beside the frame. The web game downloads
+    `data.pack` whole and uncompressed before it starts: the models are 29 of the example's 46 MB.
   - A pose (model, colours, gear, animation frame at the clip's fps, facing and `turn`) is skinned on the CPU
     and rendered off screen once, then kept in an atlas of 1024 x 1024 pages (4 MB each), as many
-    as `ProjectConfig::model_atlas_mb` allows (8 to 128 MB, default 32 = 8 pages). At most
-    `RENDERS_PER_FRAME` (24) poses render per frame; over that, a character shows another cached
-    frame of the same model and facing meanwhile.
+    as `ProjectConfig::model_atlas_mb` allows (8 to 128 MB, default 32 = 8 pages); a pose keeps only
+    the part of its frame it draws on (the figure, its outline and shadow, a pixel round them: a
+    person in the middle of a roomy frame takes about half the room; a portrait and a big pose with
+    a texture of its own keep their whole frame). At most `RENDERS_PER_FRAME` (24) poses render per
+    frame; over that, a character shows another cached frame of the same model and facing
+    meanwhile. Looping animations play on the clock at their clip's fps, so a character standing
+    in view asks for every frame of its idle clip in turn: the kit's idle is 10 s at 8 fps, 80 poses
+    per look and facing (sitting 85 to 128, the axe-holding idle of work 135); when what is in view
+    over one loop is more than the atlas holds, the page drawn from longest ago is cleared and its
+    poses come back a loop later, again and again (0.36.1 on the village: 50 to 90 renders a second
+    for good; cut to what they draw, the village's poses take 4 of the 8 pages).
   - Walkers on a diagonal are drawn turned an eighth from their four-way `Facing` (`PoseReq::turn`,
     from `Body::heading`, the last frame's step; `ProjectConfig::eight_facings`): their walk poses
     double, the facing itself (interaction, maps, saves) stays four-way.
@@ -1445,14 +1619,12 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   (the map view, the game in a tab, the workshops' pictures) is tested through editor script runs
   in the real window and the headless golden picture. The game, the editor's agent server and the
   editor's window run in CI (`scripts/ci/smoke.sh`).
-- **Measured baselines** (the numbers later work is judged against; this machine: an NVIDIA RTX
-  4060 on Linux with Vulkan, debug builds unless said; more in §3 to §5 and §7 beside what they
-  measure):
+- **Earlier measurements** (an NVIDIA RTX 4060 on Linux with Vulkan, debug builds unless said;
+  loading, frames and where they go are in *Measured baselines* below; more in §3 to §5 and §7
+  beside what they measure):
   - a frame of the forest map: 0.8 ms of CPU drawing and 1.5 ms sending 1,377 draw calls in 6
     passes (with macroquad, which flushed at every camera change, 4.7 ms); without vsync the forest
     runs at about 600 frames a second, the house at 4,000;
-  - the village in a release build without vsync: 0.8 to 0.9 ms a frame standing, 0.7 ms walking,
-    0.3 to 0.4 ms of it drawing;
   - fifty items on the village square: as icons 60 fps (16.7 ms a frame, the worst 20.6), drawing
     1.2 ms; as 3D models 59 fps (16.9, the worst 36.1), drawing 1.7 ms, 50 more poses in the atlas;
   - the editor's map view of the village (80 x 60 tiles, 130 things, 475 pieces of scenery) draws in
@@ -1471,32 +1643,290 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   `ENGINE_BUILD_TAG` in its bytes, so the exports check runners they can't run (web, other
   platforms) and refuse one built from another engine.
 
+### Measured baselines
+
+**After 0.36.2's loading** (*Loading and threads*, §4; taken 2026-12-01 on the same machine with
+`scripts/perf/measure.sh`, three runs each, the median and the best in brackets, load averages 2 to
+5 unless said; the before column is the 0.36.1 binary measured the same hour, the table further
+down is its first measuring):
+
+| | before | after |
+|---|---|---|
+| example release NVIDIA: game made (ms) | 1718 (1672) | 228 (199) |
+| of it: 3D models (ms) | 1125 (1080) | 115 (90): the village's 108 models and item models |
+| of it: sounds (ms) | 385 (378) | 107 (102), beside the models: 0 ms waited |
+| of it: sheets (ms) | 104 (95) | 40 (38) |
+| first frame, since the start (ms) | 1964 (1955) | 464 (457) |
+| resident memory when the game is made (MB) | 834 to 836 | 699 to 730 (the rest of the models arrive beside the frame: the same as before once all are read) |
+| example debug NVIDIA: game made / first frame (ms) | 2593 (2500) / 2852 (2764) | 319 (316) / 622 (576) |
+| example debug lavapipe: game made (ms) | 2833 (2719) | 343 (283) |
+| stress release NVIDIA: game made / first frame (ms) | 2226 (2208) / 2551 (2505) | 344 (296) / 613 (571) |
+| editor, debug, project opened: its models (ms; load 15 to 18) | 2153 | 854 (every model, side by side) |
+| editor's Play tab, debug: game made (ms; load 15 to 18) | 576 and 1603 (item models read again: 94 and 467) | 307 and 218 (shared; the sounds are the longest step) |
+| village, 20 s standing after loading (release; load 20 to 33): atlas | 8 of 8 pages, 5 and 6 cleared, 969 and 1040 renders | 4 of 8 pages, none cleared, 798 and 657 renders |
+| the same, new poses a second at the end / `pose_render` ms a frame | 30 to 56 / 0.15 | 2 to 11 / 0.005 |
+| stress map, 24 s (release): renders, pages cleared, poses held | 4785, 45, 696 | 2918, 3, 2077 |
+
+Frames, the map change (the wilds read and entered, 0.15 to 0.23 s in one frame) and the walk are
+unchanged, and so are the pictures but for single pixels: a pose drawn scaled (half size in the
+world) samples its page exactly on the edge between two of its pixels, and which one wins depends on
+where the pose lies in its page, which cutting it moves (3 pixels of a rat's tail on a 1280 x 720
+screenshot; the kept pictures: `screen_item` 0.019 % of its pixels, none by more than 24, the rest
+as on the commit before). Seeded autoplay runs (a village walk, a map change there and back) give
+the same `status` lines and, after a fixed wait, the same screenshot (the map change's but for that
+rat's 3 pixels); a fight's differ between two runs of 0.36.1 already. The poses still don't settle by `poses_settled`'s rule (at most three new ones in a
+second) within 20 s on either map: walkers keep turning to new directions. The web game (release,
+headless Brave on SwiftShader, one run): the example made in 1.15 s after its pack (0.34 s) and
+sounds (0.67 s), the first map's 108 models and item models 0.8 s one after the other, the rest 4
+ms a frame while it plays (before: 13 to 17 s on a machine loaded 30 to 55, its models 3.4 s).
+
+**Before 0.36.2's loading:** taken 2026-12-01 with `scripts/perf/measure.sh` (three runs each, medians; loading also the best
+of the three in brackets: other work on a shared machine only ever adds time) on a desktop with
+a 20-core Intel Core i7-14700T, an NVIDIA RTX 4060, the CPU's integrated Intel UHD 770 (Mesa,
+presenting to a headless Weston in a container) and lavapipe (Mesa 26.3, in a container), Linux,
+Vulkan, without vsync. The machine was shared with other builds: load averages of 2 to 13 on its
+28 threads during these runs (up to 110 in earlier passes, which are not used); loading varied up
+to two-fold between runs, frames within about 30 %. *Example* = `example_project` (start map the
+village, 80 x 60, 130 entities); *stress* = the project `scripts/perf/stress.py` makes (seed 1:
+the 200 x 200 start map with 3,508 entities: 1,000 characters (500 on schedules, 400 patrolling,
+100 wandering), 2,000 props (289 lights, 311 to gather, 100 soil plots), 500 items, two spawners;
+the whole starter library: 532 models, 704 items). Not measured: the test Mac (not available), a
+browser with a GPU.
+
+| | example debug NVIDIA | example release NVIDIA | example release Intel iGPU | example debug lavapipe | example release lavapipe | stress debug NVIDIA | stress release NVIDIA | stress release Intel iGPU |
+|---|---|---|---|---|---|---|---|---|
+| game made (ms) | 2597 (2500) | 3246 (1800) | 1934 (1838) | 2132 (2116) | 2933 (1784) | 2853 (2786) | 2143 (1895) | 1887 (1878) |
+| of it: 3D models | 1809 (1760) | 2015 (1125) | 1260 (1213) | 1499 (1483) | 1957 (1162) | 2015 (1941) | 1410 (1228) | 1244 (1238) |
+| of it: sounds | 484 (456) | 731 (450) | 410 (392) | 385 (382) | 582 (407) | 470 (456) | 422 (384) | 356 (356) |
+| of it: sheets | 129 (119) | 268 (95) | 128 (121) | 108 (106) | 223 (101) | 192 (187) | 177 (163) | 167 (166) |
+| of it: item models | 85 (82) | 117 (56) | 56 (54) | 73 (72) | 83 (55) | 100 (100) | 65 (57) | 59 (58) |
+| of it: map read + entered | 2 + 41 | 2 + 66 | 1 + 30 | 1 + 33 | 1 + 43 | 14 + 26 | 11 + 22 | 10 + 19 |
+| first frame, since the start (ms) | 2915 (2768) | 3914 (2132) | 2058 (1927) | 2256 (2234) | 3169 (1885) | 3179 (3084) | 2434 (2178) | 2006 (1998) |
+| first second: worst frame (ms) | 24 | 65 | 91 | 666 | 1083 | 29 | 22 | 90 |
+| standing: frame avg / worst (ms) | 1.5 / 10.9 | 2.4 / 15.9 | 1.2 / 5.9 | 11.3 / 41.6 | 13.4 / 45.8 | 12.1 / 19.8 | 8.9 / 21.2 | 7.9 / 14.3 |
+| standing: update / draw (ms) | 0.1 / 0.8 | 0.1 / 1.2 | 0.0 / 0.5 | 0.1 / 1.0 | 0.1 / 1.0 | 9.7 / 1.6 | 6.5 / 1.2 | 6.2 / 1.1 |
+| walking: frame avg / worst (ms) | 2.6 / 15.2 | 1.0 / 15.8 | 1.2 / 5.4 | - | - | 12.0 / 23.2 | 12.6 / 27.6 | 8.0 / 14.2 |
+| a fight: fighters, the first round (ms) | 4, 1867 | 4, 1851 | - | - | - | 30, 2401 | 30, 2570 | - |
+| map change there: worst frame (ms) | 514 | 560 | - | - | - | 15 | 23 | - |
+| map change back: worst frame (ms) | 7 | 22 | - | - | - | 50 | 37 | - |
+
+The table is from before 0.36.2's *Scaling*. After it (`feature/scaling`, taken 2026-12-01 the
+same way, release builds, three runs, medians, the best in brackets; load averages 1 to 2 on the
+NVIDIA runs, 3 to 12 on the integrated GPU's), the stress project's start map, before and after
+side by side in the same session:
+
+| stress, release | NVIDIA before | NVIDIA after | Intel iGPU before | Intel iGPU after |
+|---|---|---|---|---|
+| standing: frame avg / worst (ms) | 8.8 (8.2) / 17.7 | 2.4 (2.4) / 10.7 | 9.9 (9.1) / 17.9 | 3.6 (2.5) / 11.5 |
+| standing: update (ms) | 7.0 (6.4) | 1.2 (1.2) | 7.6 (7.1) | 1.8 (1.3) |
+| walking: frame avg / worst (ms) | 8.8 (8.1) / 15.8 | 2.4 (2.4) / 10.1 | 10.0 (9.1) / 17.1 | 3.3 (3.3) / 12.1 |
+| walking: update (ms) | 7.0 (6.3) | 1.2 (1.2) | 7.9 (7.0) | 1.6 (1.6) |
+| `patrol` / `clock` / `occupancy` standing (ms a frame) | 4.09 / 1.99 / 0.18 | 0.43 / 0.13 / 0.27 | - | - |
+| a fight of 30: the first round (ms) | 2367 | 2250 | - | - |
+
+The example's map change goes from the forest to the wilds (1,024 x 1,024: read 62 to 104 ms,
+entered 169 to 195 ms) and back; the stress project's from its start map to a 40 x 40 one and back.
+Each autosave after it costs 25 to 30 ms in one frame (the screen read back 19 to 22 ms, the
+thumbnail 6 ms, the save's RON and its writing under 4 ms). Lavapipe draws the stress project at
+57 to 60 ms a frame (debug; update 13, drawing 6: the rest is rasterising), and its first frames
+take 0.5 to 1.1 s. The web game (release, headless Brave on SwiftShader, a machine loaded 30 to
+55): the example made in 13 to 17 s (the pack fetched in 1.1 to 1.9 s, its sounds decoded in
+1.3 s, models 3.4 s), drawn at 2 to 6 frames a second: a smoke number only, a software GL in a
+headless browser. Memory (resident, Linux): 830 to 850 MB after loading the example, 1.0 GB the
+stress project (0.36.2: see *Memory* below); the pose atlas is full (8 of 8 pages of 1024 x 1024 at the default
+`model_atlas_mb`) on both within 20 s. The editor (example, release and debug alike): its window
+in 0.22 s, the project opened in 1.7 to 2.0 s (models 1.4 to 1.65 s; 620 to 660 MB), a map tab drawn
+in 29 to 45 ms (710 to 750 MB), the Play tab's game made in 0.23 to 0.33 s (models shared: 1 ms;
+item models read again: 53 to 79 ms; sounds decoded side by side: 0.1 s; 1.1 GB), its first frame
+in 35 to 57 ms.
+
+After 0.36.2's *Work beside the frame* (`feature/background-work`, taken 2026-12-01, release, NVIDIA,
+the old and the new runner one after the other, three times each, load averages 1 to 4; the
+example; the stress project for the editor):
+
+| | before (best / median) | after (best / median) |
+|---|---|---|
+| forest -> Wilds: the worst frame of the change (ms) | 139 / 149 | 17.4 / 17.4 |
+| that frame's parts (ms) | read 25 to 30, grids 50, entering 15, the minimap's picture 40 to 55 | the map taken 0 (read while fading out), entering 7; the minimap's picture 3 a frame over 11 frames |
+| a quick save's frame, the program's first / a later one (ms) | 14.3 / 15.3, 5.4 | 3.0 / 3.0, 2.6 |
+| a photo's frame, the first / a later one (ms) | 63.7 / 66.0, 54.4 / 55.2 | 2.2, 2.2 |
+| editor: an agent's `place_entity`, empty 200 x 200 map / start map with 3,500 things (ms a call, median of 500) | 18.4 / 26.5 (of it the project check 11.6) | 8.2 / 16.5 (1.5) |
+| editor: *Check the project*, the first / a second time (ms) | 42 / 42 | 43 / 32 |
+| editor: *Clean up unused files* opened (ms in one frame) | 41 to 54 | 2 (the look runs beside the window) |
+
+Beside the frame (the writer thread): a save's file 0.1 to 0.3 ms, its thumbnail made and encoded
+2.7 to 4.2 ms, a photo (1280 x 720) encoded and written 55 to 62 ms. A* stays on the main thread: the stress
+project's 1,000 walkers spend at most 0.036 ms a frame in it (the second their schedules start),
+0.002 ms otherwise. Still in one frame on the stress project, and not threaded: *Check the
+project*'s other checks (30 ms), the first *Go to anything* search building its index (25 to
+27 ms), *Find usages* (12 to 13 ms), the Library tab's first frame (55 to 70 ms: its pictures).
+
+**Memory** (0.36.2's *Weak spots*, taken 2026-12-01; debug build, NVIDIA, this machine shared with
+other builds: `[perf] mem` says `swap_mb` beside `rss_mb`, since a machine short of memory swaps
+the game's cold pages and its resident size falls while it holds them all the same). The example
+toured through its 19 maps by the console's `teleport` (3 s each, the forest first) and back; the
+stress project a minute on its start map (every model loaded beside the frame meanwhile), then the
+outskirts, the arena, the start map, the outskirts. `held` is the estimate of `Assets::held`:
+
+| | before | after |
+|---|---|---|
+| example: resident when the game is made (MB) | 824 | 806 |
+| example: resident once every model is loaded beside the frame (MB) | 1045 to 1059, to the end | peak 1025, then 675 to 736 after the first map change |
+| example: models and item models held (MB) | 301 (409 + 224 loaded; 267 with the texture held once) | 30 to 97 (48 to 169 + 17 to 42) |
+| example: entering a map whose models are loaded / were let go (ms) | 0.7 to 1.2 / - | 0.3 to 1 / 5 to 170 (its needs read at the black point) |
+| example, `RUSTPG2D_MODELS_MB=0` (every change lets go): resident, peak (MB) | - | 736, 783; two maps' models 22 to 67 MB, each let go in 1 to 8 ms |
+| stress project: resident when made / once everything is loaded (MB) | 934 / 1264 to 1283 | 906 / peak 1227, then 907 to 937 |
+| stress project: models held (MB) | 332 (559 + 667; 296 with the texture held once) | 98 (153 + 345: what the start map shows) |
+
+Why: every model and item model stayed loaded for the game's life, and *Loading* reads all of them
+beside the frame, so a game's memory was bounded only by its definitions: the example's 409 models
+and 224 item models held about 300 MB besides the pictures, the whole library's 330 MB. Two cures,
+the smallest that do it: a model's texture was held twice (the mesh's and the core's copy: 11 % of
+the models' memory), and `Models::let_go` (`runtime/needs.rs` `let_go_of_left_maps`, after a map
+is entered) lets go of every model and item model neither the map entered nor the one before shows,
+once the loaded ones hold more than `LET_GO_ABOVE_MB` (192 MB; `RUSTPG2D_MODELS_MB` for a run), and
+stops the loading beside the frame: from then on a map's models are read side by side when it is
+entered (`Models::need`), anything else when asked for. The map before keeps its models (a step
+back through a door costs nothing), and below the budget nothing goes, so a game of a few maps
+never reads a model twice. glibc keeps what the loading threads freed in their arenas; `malloc_trim`
+after a let-go (`sys::give_back_memory`) is what makes the resident size fall (without it the tour
+ended at 1,026 MB with 128 MB held). What a pose drew stays in the atlas (bounded by
+`model_atlas_mb`) until its room is needed. Not let go: the sheets' pictures (131 MB on the example,
+260 on the stress project, as image and texture: the UI, icons and effects draw from any of them,
+and which a map needs isn't known from its entities) and the ground materials (2 to 3 MB). Not
+measured: a release build's map entry after a let-go (the debug numbers above), the web game.
+
+**Where the time goes** (what *Loading*, *Work beside the frame* and *Scaling* start from):
+
+- **A frame of the stress project** (release, NVIDIA, standing: 8.9 ms = update 6.5 + drawing 1.2
+  + handing over; `RUSTPG2D_PERF`'s `systems` line, ms a frame; gdb samples of the debug build):
+  1. `patrol` 3.5 ms (debug 6.2) for 400 patrolling characters: nearly all of it in `try_move` ->
+     `rect_blocked_by`, whose narrow phase scans every entity (`entities.iter().any`) whenever the
+     occupancy grid says something solid is near, so every moving character pays for all 3,508
+     entities (30 of 48 samples in a frame). *Scaling*: the grid's cells know only *that*
+     something stands there, not *who*. **Since 0.36.2** the occupancy also lists who stands near
+     each block of 4 x 4 tiles (every entity, solid or not, a tile larger on every side, at the
+     rebuild and when `occupy` is told); the narrow phase asks those, the entities added to the
+     list since, and every entity only when the list was cut since the rebuild: 0.43 ms.
+  2. `clock` 1.9 ms (debug 2.1): `check_clock` asks every entity every frame whether it waits for
+     the hour (`listens`), and each asking finds its placed instance in `map.entities` by a linear
+     search of the uid: 3,508 squared comparisons a frame for a map without a single Hour trigger
+     (11 of 48 samples). *Scaling*: only when the hour changed, and an index by uid (`listens` is
+     used elsewhere too). **Since 0.36.2** an index by uid (`Loaded::placed`, made again when the
+     map's placed entities change): 0.13 ms, still once per entity a frame (asking only when the
+     hour changed would need every Hour trigger's hour, companions' and visitors' included: not
+     worth it at this size).
+  3. New poses: `pose_render` 0.4 ms standing, several ms walking (24 a frame at most); the atlas
+     is full and evicts, so poses are drawn again and again: 5,000 renders in 20 s on the stress
+     map (48 pages cleared), 874 to 926 in the village, 50 to 90 a second while people walk, and
+     the renders never stop climbing (`poses_settled ms=never` within 20 s on both maps). *Loading*
+     (*First poses*): the atlas's size and the pose keys (each animation frame, facing and turn of
+     the walk is a pose). 0.36.2: the keys repeat (whole frame numbers of the clip); the atlas was
+     too small for one loop of the looping clips (the kit's idle is 80 frames, sitting up to 128,
+     per look and facing) with every pose in a frame of the figure's whole reach; poses now keep
+     only what they draw (the table above).
+  4. The rest is small: drawing standing things without new poses 0.2 ms, overlays 0.24, the
+     occupancy rebuild 0.18, 289 lights 0.14, shadows 0.05, cover 0.04, the depth sort 0.03 ms
+     (culling before the sort works); `wander` 0.15, `chase` 0.16, `schedule` 0.09, A* under
+     0.03 ms (searches are budgeted). A fight of 30: 2.4 to 2.6 s for the AI's 29 turns without
+     pauses, frames under 7 ms. The budget of 16.6 ms on integrated graphics holds for the stress
+     project (7.9 ms standing, the worst 14.3), but its update grows with every entity of the
+     map, not with what is in view.
+- **Loading the example** (release, best of three: 1.8 s to the game, 2.1 s to the first frame,
+  0.24 to 0.3 s of it the window):
+  1. 3D models 1.1 to 1.2 s (62 %): in the debug build's samples 36 of 60 were in
+     `model::read_image`, 34 of them in `quantize`, each model's texture reduced to 32 colours by
+     median cut on every start; the slowest are `windmill_3d` and `watchtower_3d` (30 to 50 ms).
+     *Loading*: in parallel and only what is needed, or kept reduced. 0.36.2: the textures reduced
+     are the 80 props' Meshy JPEGs (512 or 1024 pixels, 20,000 to 180,000 colours each; the kit's
+     figures have none, their colours are materials), which aren't stored reduced, so nothing is
+     reduced twice; loaded on demand and side by side the first map's take 0.09 to 0.12 s, so the
+     cache on disk the item allowed wasn't made.
+  2. Sounds 0.39 to 0.45 s for 53, decoded one after the other also with `RUSTPG2D_MUTE=1` (the
+     editor's Play decodes them side by side: 0.1 s). 0.36.2: side by side in the game too, beside
+     the models.
+  3. Sheets 0.1 s (306 pictures), item models 0.05 s, buildings 0.02 s, the map 0.03 to 0.07 s.
+     In the editor's Play the item models are read again while the models are shared (0.36.2:
+     shared).
+  4. A map change to a big map stalls a frame for 0.5 s (reading, entering, the first frame) and
+     the autosave adds 25 to 30 ms to one frame: *Work beside the frame*. 0.36.2: the map is read
+     while the screen fades out, the minimap's picture drawn over frames, the save written beside
+     the frame: 17 ms and 3 ms (the table above).
+- **Making the stress project through the agent server** (`stress.py`, debug editor): 93 s.
+  `place_entity` took 11 ms a call on the empty 200 x 200 map and 52 ms with 3,500 entities on it,
+  because every write saves, refreshes the references and runs the project check, which loads the
+  start map: a script placing thousands one by one is quadratic. The script places each 40 x 40
+  block on a small staging map and stamps it as a structure (its calls still went from 16 to 36 ms
+  as the big map filled). 0.36.2: the check is asked again only when what it reads changed
+  (`projectcheck.rs`): 8.2 and 16.5 ms a call in a release editor (18.4 and 26.5 before).
+
+### Where branches meet
+
+Several branches are often worked on at once (by agents too) and merged one after another, so
+the places every change touches decide how often a merge stops. Replaying the merges up to
+0.36.2 (`git merge-tree` on each merge's two parents) showed them: `Game::status` (one `format!`
+string of 149 parts and its arguments: every new field changed the same line; 35 of the 92
+commits on `runtime/mod.rs` since 0.27), the one-line `Shell { … }` and `Viewer { … }` literals
+and the field lists before them (49 and 37 of the 121 commits on `shell.rs` since 0.35), the arms
+of `run_script`'s `match` (69 of the 91 commits on the editor's `main.rs`) and its `mod` lines,
+appended where the last one was. They now have a shape in which an addition is a line of its own,
+in a place that depends on what is added, not at the end of a list:
+
+- `Game::status` is `runtime/status.rs`: a field a line, a new one beside the fields it belongs
+  with; the manual's description of the line (`17-testing.md`) is a field a line too (a
+  paragraph's lines are joined by a space, so it reads the same).
+- The editor's pages and workshops are `Pages` (one field each, alphabetical, `Default`), borrowed
+  whole by `Viewer`; `Shell { … }` and `Viewer { … }` are written a field a line.
+- The pages' script words are `words.rs`'s table (alphabetical; a new page's adapter lives in the
+  page's own file); `run_script`'s `match` keeps the window's own words.
+- The editor's `mod` lines are in alphabetical order.
+
+What still meets: two additions beside the same neighbour (two status fields after `clock=`, two
+pages whose names sort together), `Shell`'s and `Game`'s own field lists, the `Tab` enum's
+matches (`title`, `name`, `tab_named`, `help_topic`: new tabs are rare), the game's autoplay
+commands (`crates/game/src/main.rs`: 2 of its 11 commits since 0.35 added one, no conflict seen),
+and the documents everyone writes into: `CHANGELOG.md` (the most frequent conflict: two entries
+added at the end of the same section) and `ROADMAP.md` (*Done* notes and status marks). For those
+the cure would cost more than the conflicts do: `merge=union` in `.gitattributes` keeps both sides'
+lines, right for two added entries but silently wrong for two edits of the same entry (it keeps
+both versions; one of the replayed CHANGELOG conflicts was such an edit), and changelog fragments
+collected at the release are a step every release would need. Resolve them by keeping both sides.
+
+`runtime/mod.rs` (5,400 lines) and `Game`'s 137 fields were left as they are. A later split would
+move out the blocks a new feature edits, as `status.rs` was: `execute` (the actions, 630 lines),
+the map change (`enter_map`) and `update`'s systems, each into its system's file; and `Game`'s
+fields would become the systems' own state structs (a fight's, the UI's, the clock's), each owned
+by its module, so that a new system adds one field of its own type instead of several.
+
 ### Known gaps
 
 What is known not to work, or was never checked, as of 0.36.1. Behaviour (each still so in the code
-on 2026-11-30):
-- Fifteen id fields aren't followed by renames (`schema::NOT_FOLLOWED`, §5): renaming such an id
-  leaves them pointing at the old one.
-- A placed prop turned a quarter doesn't turn its use spot (offset and facing are the
-  definition's, `runtime/furniture.rs`): a turned bed is lain on as if it weren't.
-- Someone lying on furniture is drawn untinted when their model has no *sleep* clip
-  (`Assets::draw_on_furniture` lays the standing pose down in white).
-- A carried prop has no carry animation (§4); sounds, building models and items' meshes are made
-  again by every game, not shared with the editor (§4).
+on 2026-12-01; 0.36.2's *Weak spots* mended the others: renames follow every id field, a turned
+bed's use spot turns, someone lying keeps their tint, an undone library add takes its files
+away, the Problems list writes `~`, the Library tab turns a prop's model):
+- A carried prop has no carry animation (§4): the figure kit's rig has no carrying clip, and one is
+  art (a clip made and retargeted onto the kit's rig), not code.
+- Sounds and building models are made again by every game, not shared with the editor (§4): the
+  Play tab's game is made in 0.22 to 0.31 s with the sounds as its longest step (0.1 s beside the
+  models); sharing them is worth it only with numbers that say so.
 - The map Inspector's reference pickers list library assets by name only (no pictures); figure
-  pictures in a picker's library list were never looked at.
-- An undone *Add to project* from the library leaves the pictures it copied in the project's
-  folders (*Clean up unused files* finds them).
-- Messages that never reach the status line or a toast (the log, the Problems list) still print
-  full paths, not `~`.
+  pictures in a picker's library list were never looked at. Pictures there need the library's
+  own workspace drawn beside the project's, as the Library tab does (`LibPictures`): a piece of UI
+  of its own, not a fault.
 - Library assets bring no translations (the starter library has no `lang/`), so a translated game
-  keeps warnings for them.
-- The Library tab's asset detail turns characters, models and races; other kinds' models stand
-  still.
+  keeps warnings for them. Mending it is a redesign: a library asset would carry its texts'
+  translations (a bundle's `lang/` part, merged into the project's language files as scripts are
+  into `library.rhai`), and the starter library's ~700 assets would need their German first.
+- The Library tab's asset detail turns characters, models, races and props with a 3D model; an
+  item's model stands still (it is drawn by the icon renderer, not as a pose).
+- The editor's terminal lines (`[editor] …`, `[models] …`) print full paths on purpose: they go
+  into bug reports, where the real path tells. (The window's *log*, `Shell::log`, is kept but
+  shown nowhere.)
 
 Never checked (not checked since 0.36.0 unless said):
-- a real Windows machine (DirectX 12): the game and the editor ran under Wine and in CI's build
-  and test jobs only; no kept picture was compared on DirectX 12 or Metal (those CI jobs have no
+- a real Windows machine with a graphics card (DirectX 12): the game and the editor ran under
+  Wine, in CI's build and test jobs, and (from 0.36.2's release pull request on) as packaged on
+  a Windows runner's WARP and a Mac runner's paravirtual Metal (`package-smoke.sh`); no kept picture was compared on DirectX 12 or Metal (those CI jobs have no
   adapter that may draw and skip them); exports for Windows and macOS from the Publishing page, an
   exported `.app` run on a Mac, the Windows message boxes (a refused project, a missing graphics
   driver), file dialogs, `create_project`'s paths and the CJK font search on Windows and macOS;

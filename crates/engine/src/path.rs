@@ -88,6 +88,7 @@ pub fn find_path_ex(
     max_nodes: usize,
 ) -> Search {
     CALLS.with(|c| c.set(c.get() + 1));
+    let _t = crate::perf::span("astar");
     if is_goal(start) {
         return Search::Found(Vec::new());
     }

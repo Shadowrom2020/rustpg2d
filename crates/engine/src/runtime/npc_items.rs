@@ -56,11 +56,33 @@ impl Game {
     }
 
     /// Puts `item` into its slot on NPC `i`; what it wore there goes to its carried items.
-    pub(super) fn npc_equip(&mut self, i: usize, item: &str) -> bool {
-        let Some(slot) = self.project.db.item(item).and_then(|d| d.equip_slot()) else {
-            eprintln!("[game] equip: '{item}' can't be worn or held");
-            return false;
+    /// Into `slot` when given (a light weapon into the left hand, a ring into the second ring
+    /// slot), else its own; a two-handed weapon and something in the left hand don't go
+    /// together: the other one goes to its carried items.
+    pub(super) fn npc_equip_to(&mut self, i: usize, item: &str, slot: Option<EquipSlot>) -> bool {
+        let db = &self.project.db;
+        let slot = match slot {
+            Some(s) => match crate::hands::slot_refusal(db, s, item) {
+                None => s,
+                Some(why) => {
+                    eprintln!("[game] equip: {why}");
+                    return false;
+                }
+            },
+            None => match db.item(item).and_then(|d| d.equip_slot()) {
+                Some(s) => s,
+                None => {
+                    eprintln!("[game] equip: '{item}' can't be worn or held");
+                    return false;
+                }
+            },
         };
+        if let Some(other) = crate::hands::hand_conflict(db, &self.loaded.entities[i].equipment, item, slot) {
+            let e = &mut self.loaded.entities[i];
+            if let Some(old) = e.equipment.slot_mut(other).take() {
+                add(&mut e.inventory, &old.item, old.count);
+            }
+        }
         let e = &mut self.loaded.entities[i];
         // Take it from what the NPC carries if it has one.
         remove(&mut e.inventory, item, 1);

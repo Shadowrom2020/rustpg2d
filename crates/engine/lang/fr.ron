@@ -218,6 +218,8 @@
         "Character": "Personnage",
         "Container": "Contenant",
         "Double-click / {key:confirm}: use · Drag to slots · {key:drop}: drop ({key:run}+{key:drop}: one) · {key:take_all}: attune · {key:next_tab}: next tab · {key:cancel}: close": "Double-clic / {key:confirm} : utiliser ou équiper · Glisser vers les emplacements · {key:drop} / glisser dehors : jeter ({key:run}+{key:drop} : un) · {key:take_all} : lier · {key:next_tab} : onglet suivant · {key:cancel} : fermer",
+        "Double-click / {key:confirm}: right hand · {key:run}+{key:confirm}: hold in the left hand · Drag to slots · {key:drop}: drop · {key:cancel}: close": "Double-clic / {key:confirm} : main droite · {key:run}+{key:confirm} : tenir dans la main gauche · Glisser vers les emplacements · {key:drop} : jeter · {key:cancel} : fermer",
+        "The left hand takes only a light melee weapon": "La main gauche ne prend qu'une arme de corps à corps légère",
         "Click: take/store stack · Right-click: one · Drag: move · {key:take_all}: take all · {key:cancel}: close": "Clic : prendre/ranger la pile · Clic droit : un · Glisser : déplacer · {key:take_all} : tout prendre · {key:cancel} : fermer",
         "It's locked.": "C'est verrouillé.",
         "{} is already equipped": "{} est déjà équipé",

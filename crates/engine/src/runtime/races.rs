@@ -98,6 +98,80 @@ impl Game {
         self.refresh_hostility();
     }
 
+    /// A new game without the character creator: the player character's definition makes the
+    /// hero (its race was taken before: `prepare_world`), then the hero is an ordinary SRD
+    /// character. Its stat block's ability scores are the hero's (as written: the race's bonuses
+    /// aren't added again); its proficiencies, the languages it names, its damage resistances,
+    /// immunities, vulnerabilities and condition immunities are added; its speed, darkvision and
+    /// senses are the hero's own (`HeroOwn`), and its hit points the hero's maximum at the start
+    /// (kept as the difference to what the rules give, so levels add the hit die and CON to it).
+    /// Its class (subclass and choices: ability score improvements raise the scores, `cantrips` /
+    /// `spells` are learned) at its level, with the experience of that level; the levels whose
+    /// choices it doesn't make wait for the level-up window. Armor class follows the worn gear
+    /// and the class as for any hero; the stat block's AC, attacks, challenge, actions and
+    /// spellcasting are a monster's and stay unused.
+    pub(super) fn begin_as_player_definition(&mut self) {
+        let Some(d) = self.project.db.character(&self.project.config.player).cloned() else { return };
+        if d.stats.is_none() && d.class.is_none() {
+            return;
+        }
+        if let Some(b) = &d.stats {
+            *self.world.base_abilities_mut() = b.abilities;
+            for p in &b.proficiencies {
+                self.world.set_proficient(p, true);
+            }
+            // (The plain damage types also where scripts ask: `has_resistance`.)
+            self.world.resistances.extend(b.resistances.iter().filter_map(|r| crate::srd::DamageType::parse(r)).map(|t| t.id().to_string()));
+            // The languages it names ("Common, Elvish").
+            let said = b.languages.to_ascii_lowercase();
+            self.world.languages.extend(crate::backgrounds::LANGUAGES.iter().filter(|(_, name)| said.contains(&name.to_ascii_lowercase())).map(|(id, _)| id.to_string()));
+            self.world.hero_own = crate::state::HeroOwn {
+                max_hp: 0,
+                walk_ft: b.speed_ft,
+                darkvision_ft: b.darkvision_ft.max(super::turns::vision::sense_ft(&b.senses, "darkvision")),
+                senses: b.senses.clone(),
+                resistances: b.resistances.clone(),
+                immunities: b.immunities.clone(),
+                vulnerabilities: b.vulnerabilities.clone(),
+                condition_immunities: b.condition_immunities.clone(),
+            };
+        }
+        if let Some(hc) = d.class.as_ref().filter(|hc| !hc.class.is_empty()) {
+            let Some(c) = self.project.db.class(&hc.class).cloned() else {
+                eprintln!("[classes] the player character's class '{}' doesn't exist", hc.class);
+                return self.finish_defined_hero(d.stats.as_ref().map(|b| b.hp));
+            };
+            let level = d.level.max(1);
+            self.world.level = level;
+            self.world.xp = self.world.xp.max(self.project.config.progression.xp_for_level(level));
+            self.world.class = Some(crate::classes::HeroClass { class: hc.class.clone(), subclass: hc.subclass.clone(), ..Default::default() });
+            // The choices it makes (subclass, features, ability scores, spells), then the levels
+            // still asking for some.
+            self.apply_level_picks("player", hc.picks.clone());
+            let spells_given = hc.picks.contains_key("cantrips") || hc.picks.contains_key("spells");
+            for l in 1..=level {
+                let open = Self::level_choices(&c, l).iter().any(|(f, _)| if f == "subclass" { hc.subclass.is_empty() } else { !hc.picks.contains_key(f) });
+                if open || (!spells_given && Self::spell_gains(&c, l) != (0, 0)) {
+                    self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: l });
+                }
+            }
+        }
+        self.finish_defined_hero(d.stats.as_ref().map(|b| b.hp));
+    }
+
+    /// After the hero's class, level or scores changed at the start: training, the maximum hit
+    /// points the stat block set (`hp`), full hit points.
+    fn finish_defined_hero(&mut self, hp: Option<i32>) {
+        self.refresh_training();
+        self.init_skills(false);
+        // (A game without combat has no hit points to set.)
+        if let Some(hp) = hp.filter(|hp| *hp > 0 && self.combat.max_hp > 0) {
+            self.world.hero_own.max_hp = 0;
+            self.world.hero_own.max_hp = hp - self.player_max_hp();
+        }
+        self.world.player_hp = Some(self.player_max_hp());
+    }
+
     /// The hero's darkvision in feet (0 = none).
     pub(super) fn darkvision_ft(&self) -> u32 {
         // (Or from an item: Goggles of Night; or a spell: Darkvision.)
@@ -106,7 +180,8 @@ impl Game {
             .filter_map(|b| if let crate::srd::conditions::Buff::Sense { sense: crate::srd::conditions::Sense::Darkvision, feet } = b { Some(*feet) } else { None })
             .max()
             .unwrap_or(0);
-        self.player_race().map_or(0, |r| r.darkvision_ft).max(items).max(spell)
+        // (And the game's creator's own for the hero.)
+        self.player_race().map_or(0, |r| r.darkvision_ft).max(items).max(spell).max(self.world.hero_own.darkvision_ft)
     }
 
     /// The player's hitbox at their body's size (the player character's hitbox × the size of the
@@ -139,7 +214,7 @@ impl Game {
             if w.player_background.is_empty() { "-" } else { &w.player_background },
             join(&w.languages),
             join(&w.resistances),
-            race.as_ref().map_or(0, |r| r.darkvision_ft),
+            race.as_ref().map_or(0, |r| r.darkvision_ft).max(w.hero_own.darkvision_ft),
             self.hero_speed_ft(),
             choices.join(";"),
             w.player_level(),

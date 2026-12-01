@@ -547,6 +547,342 @@ fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef
     (b.mesh, atlas.image, height, shadowless)
 }
 
+/// A building standing on the map as the game draws it: its shape, its footprint unturned (the
+/// prop's hitbox), where it stands (the middle of its footprint's south edge as placed: the feet
+/// of props) and how it is turned. What the pointer finds on it ([`Placed::sight`]).
+pub struct Placed<'a> {
+    pub shape: &'a BuildingShape,
+    pub hitbox: [f32; 2],
+    pub feet: Vec2,
+    pub facing: crate::entity::Facing,
+}
+
+/// A door of a building the view shows ([`Placed::doors`]): the middle of its foot on the wall
+/// (world pixels), the way out through it (a step south or east), its width and height.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SeenDoor {
+    pub at: Vec2,
+    pub out: Vec2,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// Where a line of sight meets a building ([`Placed::sight`]): how high (world pixels) and the
+/// door drawn there, if it is one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SightHit {
+    pub z: f32,
+    pub door: Option<SeenDoor>,
+}
+
+/// A window of a building on the map ([`Placed::windows`]): the middle of its foot on the wall's
+/// foot line (world pixels), the way out through it (a step south, east, north or west), the
+/// wall's way from the window's left edge to its right as seen from outside, its width, how high
+/// its bottom is and its height, and its picture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SeenWindow<'a> {
+    pub foot: Vec2,
+    pub out: Vec2,
+    pub along: Vec2,
+    pub width: f32,
+    pub sill: f32,
+    pub height: f32,
+    pub picture: &'a SpriteRef,
+}
+
+/// The warm light a lit window casts on the ground outside ([`SeenWindow::light`]): a pool as
+/// wide as a small lamp's, weaker, so a house doesn't light its street.
+pub const WINDOW_LIGHT: crate::defs::LightSpec = crate::defs::LightSpec { radius: 2.0, color: [255, 196, 120], intensity: 1.0, flicker: false, offset: None };
+
+/// How far out from the wall's foot the light of a window lies at least (world pixels): added to
+/// it the height of the window's middle ([`SeenWindow::light_out`]), as light through a higher
+/// window falls further out. Far enough that the pool lies on the ground and only its edge
+/// reaches the wall the window is in.
+pub const WINDOW_LIGHT_OUT: f32 = 14.0;
+
+impl SeenWindow<'_> {
+    /// Whether the view shows its face (it is on a wall facing south or east).
+    pub fn faces_view(&self) -> bool {
+        self.out.x > 0.5 || self.out.y > 0.5
+    }
+
+    /// Point `across` (0 = its left edge, 1 = its right one, seen from outside) `up` (0 = its
+    /// bottom, 1 = its top) of the window where the view shows it: the ground point the camera
+    /// shows there ([`LIFT`]).
+    pub fn seen_at(&self, across: f32, up: f32) -> Vec2 {
+        let z = self.sill + up * self.height;
+        self.foot + self.along * ((across - 0.5) * self.width) - vec2(z, z) * LIFT
+    }
+
+    /// Its pane's corners where the view shows them ([`Self::seen_at`]): bottom left, bottom
+    /// right, top right, top left as seen from outside.
+    pub fn pane(&self) -> [Vec2; 4] {
+        [self.seen_at(0.0, 0.0), self.seen_at(1.0, 0.0), self.seen_at(1.0, 1.0), self.seen_at(0.0, 1.0)]
+    }
+
+    /// How far out from the wall's foot its light lies on the ground: [`WINDOW_LIGHT_OUT`] and
+    /// the height of its middle, at most two tiles.
+    pub fn light_out(&self) -> f32 {
+        (WINDOW_LIGHT_OUT + self.sill + self.height / 2.0).min(64.0)
+    }
+
+    /// The light it casts at `strength` (0..1, [`crate::render::lighting::window_light`]): on
+    /// the ground in front of the wall, out from under it ([`Self::light_out`]).
+    pub fn light(&self, strength: f32) -> crate::render::lighting::Light {
+        let spec = crate::defs::LightSpec { intensity: WINDOW_LIGHT.intensity * strength.clamp(0.0, 1.0), ..WINDOW_LIGHT };
+        crate::render::lighting::Light::new(self.foot + self.out * self.light_out(), &spec)
+    }
+
+    /// The window of a building drawn mirrored (a picture flipped left to right) about `feet`:
+    /// the screen's mirror is the map's x and y swapped around the feet (its picture mirrored
+    /// with it: `along` then runs from its right edge to its left).
+    pub fn mirrored(self, feet: Vec2) -> Self {
+        let swap = |v: Vec2| vec2(v.y, v.x);
+        SeenWindow { foot: feet + swap(self.foot - feet), out: swap(self.out), along: swap(self.along), ..self }
+    }
+}
+
+/// The windows of building prop `p` standing at `feet` turned `facing` (mirrored when `flip`),
+/// lit from inside: for each on a wall the view shows, its light on the ground at full strength
+/// ([`SeenWindow::light`]) and its pane where the view shows it ([`SeenWindow::pane`]) with its
+/// picture; a far wall's window gives neither (its pool would lie behind the house, where the
+/// view shows the house's own roof, and light that). None when it isn't a building or its windows stay
+/// dark.
+pub fn glows(p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2, flip: bool) -> impl Iterator<Item = Glow> + '_ {
+    let middle = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
+    p.building.iter().flat_map(move |shape| {
+        Placed { shape, hitbox: p.hitbox, feet, facing }.windows().map(|w| if flip { w.mirrored(middle) } else { w }).map(|w| (w.faces_view().then(|| w.light(1.0)), w.faces_view().then(|| (w.pane(), w.picture.clone())))).collect::<Vec<_>>()
+    })
+}
+
+/// A lit window ([`glows`]): its light at full strength (none where the view can't see the
+/// ground it falls on: [`map_glows`]) and, when the view shows the window, its pane's corners
+/// and picture.
+pub type Glow = (Option<crate::render::lighting::Light>, Option<([Vec2; 4], SpriteRef)>);
+
+/// The buildings standing on `map` as scenery (those `keep` keeps).
+pub fn map_buildings<'a>(map: &crate::map::Map, db: &'a Database, keep: impl Fn(&crate::decor::Decor) -> bool) -> Vec<Placed<'a>> {
+    map.decor
+        .iter()
+        .filter(|d| keep(d))
+        .filter_map(|d| {
+            let p = db.prop(map.decor_defs.get(d.def as usize)?)?;
+            Some(Placed { shape: p.building.as_ref()?, hitbox: p.hitbox, feet: vec2(d.x as f32, d.y as f32), facing: d.facing() })
+        })
+        .collect()
+}
+
+/// The lit windows of the buildings standing on `map` as scenery ([`glows`]), a window's light
+/// left out where the ground it falls on is hidden behind a building as the view shows it (behind
+/// its own roof, for the windows of the far walls, or behind the house in front): it would light
+/// that roof instead. Only the scenery `keep` keeps.
+pub fn map_glows(map: &crate::map::Map, db: &Database, keep: impl Fn(&crate::decor::Decor) -> bool) -> Vec<Glow> {
+    let mut out: Vec<Glow> = map
+        .decor
+        .iter()
+        .filter(|d| keep(d))
+        .filter_map(|d| Some((d, db.prop(map.decor_defs.get(d.def as usize)?)?)))
+        .filter(|(_, p)| p.building.is_some())
+        .flat_map(|(d, p)| glows(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip))
+        .collect();
+    let buildings = map_buildings(map, db, &keep);
+    for (light, _) in &mut out {
+        if light.as_ref().is_some_and(|l| buildings.iter().any(|b| b.hides(l.pos))) {
+            *light = None;
+        }
+    }
+    out
+}
+
+/// A picture as a window in it looks lit from inside at night (drawn over lit windows): clear
+/// glass (bluish or pale pixels) glowing warm with its shades kept as the glow's, coloured glass
+/// (strong colours: a stained-glass window) glowing in its own colours, everything else (frame,
+/// bars, sill, the stones around) dimmed, as seen against the light.
+pub fn lit_picture(image: &Image) -> Image {
+    let mut out = image.clone();
+    let ramp = |x: f32, from: f32, width: f32| ((x - from) / width).clamp(0.0, 1.0);
+    for px in out.bytes.as_chunks_mut::<4>().0 {
+        let [r, g, b] = [px[0], px[1], px[2]].map(|c| c as f32 / 255.0);
+        let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
+        // Coloured glass: strongly coloured and not dark (a brown frame is neither).
+        let stained = ramp((hi - lo) / hi.max(1e-3), 0.45, 0.15) * ramp(hi, 0.35, 0.15);
+        // Clear glass: blue over red, or nearly white (a reflection).
+        let clear = ramp(b - r, 0.04, 0.16).max(ramp(lo, 0.66, 0.2)) * (1.0 - stained);
+        let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        let warm = [1.0, 0.62 + 0.35 * lum, 0.30 + 0.30 * lum];
+        // (Coloured glass at full brightness, a little warmed by the lamp behind it.)
+        let own = [r, g, b].map(|c| c / hi.max(1e-3));
+        let dim = [r, g, b].map(|c| c * 0.4);
+        for (k, c) in px[..3].iter_mut().enumerate() {
+            let tinted = own[k] * 0.75 + warm[k] * 0.25;
+            let v = dim[k] * (1.0 - clear - stained) + warm[k].min(1.0) * clear + tinted.min(1.0) * stained;
+            *c = (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+        }
+    }
+    out
+}
+
+/// A screen lift of one world pixel up: a point `z` world pixels up is seen where ground point
+/// `p - (z, z) * LIFT` is (the figure renderer's camera from 30° above, over the isometric
+/// ground; the editor's Build tool picks walls with the same).
+pub const LIFT: f32 = crate::render::iso::HEIGHT * crate::render::iso::UPRIGHT;
+
+impl Placed<'_> {
+    /// The footprint as placed (width and depth swapped when it is turned a quarter).
+    fn size(&self) -> Vec2 {
+        use crate::entity::Facing;
+        match self.facing {
+            Facing::Left | Facing::Right => vec2(self.hitbox[1], self.hitbox[0]),
+            _ => vec2(self.hitbox[0], self.hitbox[1]),
+        }
+    }
+
+    /// The middle of the footprint as placed.
+    fn middle(&self) -> Vec2 {
+        self.feet - vec2(0.0, self.size().y / 2.0)
+    }
+
+    /// A point of the building's own frame (x east, z south from its middle, unturned) on the
+    /// map, turned as the model is ([`crate::render::model`]: a quarter turn about the vertical).
+    fn to_map(&self, local: Vec2) -> Vec2 {
+        use crate::entity::Facing;
+        let (x, z) = (local.x, local.y);
+        self.middle()
+            + match self.facing {
+                Facing::Down => vec2(x, z),
+                Facing::Left => vec2(-z, x),
+                Facing::Right => vec2(z, -x),
+                Facing::Up => vec2(-x, -z),
+            }
+    }
+
+    /// [`Self::to_map`] the other way.
+    fn to_local(&self, p: Vec2) -> Vec2 {
+        use crate::entity::Facing;
+        let d = p - self.middle();
+        match self.facing {
+            Facing::Down => d,
+            Facing::Left => vec2(d.y, -d.x),
+            Facing::Right => vec2(-d.y, d.x),
+            Facing::Up => -d,
+        }
+    }
+
+    /// The doors (openings without a sill) on the walls the view shows, the south and east ones
+    /// as the building stands turned.
+    pub fn doors(&self) -> Vec<SeenDoor> {
+        if !self.shape.walls {
+            return Vec::new();
+        }
+        let (hw, hd) = (self.hitbox[0] / 2.0, self.hitbox[1] / 2.0);
+        self.shape
+            .openings
+            .iter()
+            .filter(|o| o.sill <= 0.0)
+            .filter_map(|o| {
+                // (Its middle along the wall and the way out, in the building's own frame: `at`
+                // from the west end of the south and north walls, from the north end of the
+                // east and west ones.)
+                let (mid, out) = match o.side {
+                    WallSide::South => (vec2(o.at - hw, hd), vec2(0.0, 1.0)),
+                    WallSide::North => (vec2(o.at - hw, -hd), vec2(0.0, -1.0)),
+                    WallSide::East => (vec2(hw, o.at - hd), vec2(1.0, 0.0)),
+                    WallSide::West => (vec2(-hw, o.at - hd), vec2(-1.0, 0.0)),
+                };
+                let at = self.to_map(mid);
+                let out = (self.to_map(mid + out) - at).round();
+                // (The view shows the walls facing south and east.)
+                (out.x > 0.5 || out.y > 0.5).then_some(SeenDoor { at, out, width: o.size[0].max(1.0), height: o.size[1].max(1.0) })
+            })
+            .collect()
+    }
+
+    /// Its windows (openings with a sill), wherever they are: on the walls the view shows and on
+    /// the far ones. None for a roof alone, nor for a building whose windows stay dark
+    /// ([`BuildingShape::lit_windows`]).
+    pub fn windows(&self) -> impl Iterator<Item = SeenWindow<'_>> + '_ {
+        let (hw, hd) = (self.hitbox[0] / 2.0, self.hitbox[1] / 2.0);
+        let lit = self.shape.walls && self.shape.lit_windows;
+        self.shape.openings.iter().filter(move |o| lit && o.sill > 0.0).map(move |o| {
+            // (In the building's own frame, as `doors`: the middle of its foot and the way out.)
+            let (mid, out) = match o.side {
+                WallSide::South => (vec2(o.at - hw, hd), vec2(0.0, 1.0)),
+                WallSide::North => (vec2(o.at - hw, -hd), vec2(0.0, -1.0)),
+                WallSide::East => (vec2(hw, o.at - hd), vec2(1.0, 0.0)),
+                WallSide::West => (vec2(-hw, o.at - hd), vec2(-1.0, 0.0)),
+            };
+            let foot = self.to_map(mid);
+            let out = (self.to_map(mid + out) - foot).round();
+            // (Seen from outside, the wall runs from left to right a quarter turn from the way out.)
+            SeenWindow { foot, out, along: vec2(out.y, -out.x), width: o.size[0].max(1.0), sill: o.sill, height: o.size[1].max(1.0), picture: &o.picture }
+        })
+    }
+
+    /// What of the building stands over map point `p`: from how high to how high (world
+    /// pixels). Its walls rise from the ground to the roof over its footprint (a roof alone
+    /// from the walls' height); past the walls the roof's eaves reach out as far as its overhang.
+    /// Chimneys and the roof running on into a joined building are left out.
+    fn span_at(&self, p: Vec2) -> Option<(f32, f32)> {
+        let s = self.shape;
+        let q = self.to_local(p);
+        let (w, d) = (self.hitbox[0], self.hitbox[1]);
+        let o = s.overhang.max(0.0);
+        if q.x.abs() > w / 2.0 + o || q.y.abs() > d / 2.0 + o {
+            return None;
+        }
+        let r = Roof { kind: s.roof, along_x: ridge_along_x(s, w, d), w: w / U, d: d / U, h: s.height.max(8.0) / U, k: s.pitch.max(0.0) };
+        let top = roof_y(&r, q.x / U, q.y / U) * U;
+        let inside = q.x.abs() <= w / 2.0 && q.y.abs() <= d / 2.0;
+        match (inside, s.walls) {
+            (true, true) => Some((0.0, top)),
+            (true, false) => Some((s.height.max(8.0), top)),
+            // (The eaves: a board's thickness under the roof.)
+            (false, _) => Some((top - BOARD * U * 2.0, top)),
+        }
+    }
+
+    /// Whether the building stands in front of ground point `g` as the view shows it: what is
+    /// drawn there is the building, not the ground.
+    pub fn hides(&self, g: Vec2) -> bool {
+        let s = self.shape;
+        let size = self.size();
+        let reach = (s.height.max(8.0) + s.pitch.max(0.0) * size.x.max(size.y) / 2.0 + 2.0) * LIFT;
+        let (lo, hi) = (self.middle() - size / 2.0 - s.overhang.max(0.0), self.middle() + size / 2.0 + s.overhang.max(0.0));
+        // (The line of sight runs from `g` up towards the viewer, south and east.)
+        if g.x + reach < lo.x || g.y + reach < lo.y || g.x > hi.x || g.y > hi.y {
+            return false;
+        }
+        self.sight(g).is_some()
+    }
+
+    /// Where the line of sight through ground point `g` (what the pointer shows on the ground)
+    /// first meets the building as drawn, and the door it meets there: its walls and roof, seen
+    /// from above at the game's angle.
+    pub fn sight(&self, g: Vec2) -> Option<SightHit> {
+        let s = self.shape;
+        let size = self.size();
+        let highest = s.height.max(8.0) + s.pitch.max(0.0) * size.x.max(size.y) / 2.0 + 2.0;
+        // From the top down (the viewer's side first), a world pixel at a time.
+        let mut z = highest;
+        while z >= 0.0 {
+            let p = g + vec2(z, z) * LIFT;
+            if let Some((lo, hi)) = self.span_at(p) {
+                if (lo..=hi).contains(&z) {
+                    // A door: the point is on its wall, within its width and under its top.
+                    let door = self.doors().into_iter().find(|dr| {
+                        let along = vec2(dr.out.y, dr.out.x);
+                        let off = p - dr.at;
+                        off.dot(dr.out).abs() <= LIFT * 1.5 && off.dot(along).abs() <= dr.width / 2.0 && z <= dr.height
+                    });
+                    return Some(SightHit { z, door });
+                }
+            }
+            z -= 1.0;
+        }
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -656,5 +992,140 @@ mod tests {
         let xs: Vec<f32> = door.iter().map(|v| v.pos.x * 32.0 + 80.0).collect();
         assert!(xs.iter().all(|x| (*x - 20.0).abs() < 0.01 || (*x - 44.0).abs() < 0.01), "{xs:?}");
         assert!(door.iter().all(|v| (v.pos.z - (2.0 + PROUD)).abs() < 1e-4 && v.normal.z > 0.99));
+    }
+
+    /// A house 160 x 128 with a window on each wall (each at another place along it) and a door.
+    fn windowed() -> BuildingShape {
+        let win = |side, at| Opening { side, at, picture: SpriteRef::new("win", 1), size: [20.0, 24.0], sill: 22.0 };
+        let mut s = shape(RoofKind::Gable);
+        s.openings = vec![win(WallSide::South, 40.0), win(WallSide::East, 30.0), win(WallSide::North, 100.0), win(WallSide::West, 90.0), Opening { side: WallSide::South, at: 110.0, picture: SpriteRef::new("door", 0), size: [24.0, 50.0], sill: 0.0 }];
+        s
+    }
+
+    #[test]
+    fn a_window_lights_where_its_opening_is_drawn_on_every_side_and_turn() {
+        use crate::entity::Facing;
+        let s = windowed();
+        let hitbox = [160.0, 128.0];
+        let model = build(&s, hitbox, &plain).model;
+        // Each window's quad in the model (units: x east, y up, z south), by the wall it faces.
+        let quad = |n: Vec3| -> Vec<Vec3> {
+            let half = if n.x.abs() > 0.5 { hitbox[0] / 2.0 } else { hitbox[1] / 2.0 } / U;
+            model.vertices.iter().filter(|v| v.normal.dot(n) > 0.99 && (v.pos.dot(n) - (half + PROUD)).abs() < 1e-4 && (0.6..1.45).contains(&v.pos.y)).map(|v| v.pos).collect()
+        };
+        let normals = [vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), vec3(-1.0, 0.0, 0.0)];
+        for facing in [Facing::Down, Facing::Left, Facing::Right, Facing::Up] {
+            let placed = Placed { shape: &s, hitbox, feet: vec2(400.0, 300.0), facing };
+            let windows: Vec<SeenWindow> = placed.windows().collect();
+            // The door is no window.
+            assert_eq!(windows.len(), 4, "{facing:?}");
+            let mut shown = 0;
+            for (w, n) in windows.iter().zip(normals) {
+                // The opening's corners as the model has them, on the map as the building stands
+                // and where the view shows them (less the little it stands out of the wall).
+                let mut drawn: Vec<Vec2> = quad(n).iter().map(|p| placed.to_map(vec2(p.x, p.z) * U) - Vec2::splat(p.y * U) * LIFT - w.out * PROUD * U).collect();
+                assert_eq!(drawn.len(), 4, "{facing:?} {n}");
+                for c in w.pane() {
+                    let k = drawn.iter().position(|d| (*d - c).length() < 0.01).unwrap_or_else(|| panic!("{facing:?} {n}: pane corner {c} isn't one of {drawn:?}"));
+                    drawn.remove(k);
+                }
+                // Its foot on the wall's foot line, the way out away from the middle, its light
+                // on the ground outside in front of it.
+                let middle = placed.middle();
+                assert!((w.foot - middle).dot(w.out) > 60.0 && w.out.length() == 1.0, "{facing:?} {n}: {w:?}");
+                let light = w.light(1.0);
+                assert!(((light.pos - w.foot).dot(w.out) - w.light_out()).abs() < 1e-3 && w.light_out() > WINDOW_LIGHT_OUT + w.sill);
+                let q = placed.to_local(light.pos);
+                assert!(q.x.abs() > hitbox[0] / 2.0 || q.y.abs() > hitbox[1] / 2.0, "{facing:?} {n}: the light lies outside the walls");
+                shown += w.faces_view() as usize;
+            }
+            // Two walls of four face the view whichever way it is turned.
+            assert_eq!(shown, 2, "{facing:?}");
+        }
+        // Turned a quarter (Right: its south wall faces east), the south window lights its own wall:
+        // its foot east of the middle, the way out east.
+        let placed = Placed { shape: &s, hitbox, feet: vec2(400.0, 300.0), facing: Facing::Right };
+        let south = placed.windows().next().unwrap();
+        assert_eq!(south.out, vec2(1.0, 0.0));
+        assert!((south.foot.x - (placed.middle().x + 64.0)).abs() < 1e-3, "{south:?}");
+    }
+
+    #[test]
+    fn a_window_lights_only_ground_the_view_shows() {
+        use crate::decor::{Decor, DecorLayer};
+        let mut db = Database::default();
+        db.props.push(crate::defs::PropDef { building: Some(windowed()), hitbox: [160.0, 128.0], ..crate::defs::PropDef::fresh("house") });
+        db.reindex();
+        let mut map = crate::map::Map::new("m", 40, 40);
+        let house = Decor { def: map.decor_slot("house"), x: 400, y: 600, flip: false, state: 0, layer: DecorLayer::Sorted };
+        map.decor.push(house);
+        // South, east, north, west: the far walls' windows would light the house's own roof.
+        let seen = |map: &crate::map::Map| map_glows(map, &db, |_| true).iter().map(|(l, p)| (l.is_some(), p.is_some())).collect::<Vec<_>>();
+        assert_eq!(seen(&map), vec![(true, true), (true, true), (false, false), (false, false)]);
+        // A second house just south of it hides the ground under its south window (its roof
+        // would light up); the pane itself is still drawn, the house in front covers it as drawn.
+        map.decor.push(Decor { y: 600 + 168, ..house });
+        assert_eq!(seen(&map)[..2], [(false, true), (true, true)]);
+        // Scenery left out (hidden in the editor's Outliner) neither glows nor hides.
+        let first = map_glows(&map, &db, |d| d.y == 600);
+        assert_eq!(first.iter().map(|(l, _)| l.is_some()).collect::<Vec<_>>(), vec![true, true, false, false]);
+    }
+
+    #[test]
+    fn dark_windows_and_roofs_alone_light_nothing() {
+        let s = windowed();
+        let count = |s: &BuildingShape| Placed { shape: s, hitbox: [160.0, 128.0], feet: vec2(0.0, 0.0), facing: crate::entity::Facing::Down }.windows().count();
+        assert_eq!(count(&s), 4);
+        assert_eq!(count(&BuildingShape { lit_windows: false, ..s.clone() }), 0);
+        assert_eq!(count(&BuildingShape { walls: false, ..s.clone() }), 0);
+        // The field: on unless a definition says otherwise, written only when off.
+        assert!(BuildingShape::default().lit_windows);
+        let old: BuildingShape = ron::from_str("(height: 64.0)").unwrap();
+        assert!(old.lit_windows);
+        assert!(!ron::to_string(&old).unwrap().contains("lit_windows"));
+        let dark = BuildingShape { lit_windows: false, ..old };
+        let text = ron::to_string(&dark).unwrap();
+        assert!(text.contains("lit_windows:false"), "{text}");
+        assert_eq!(ron::from_str::<BuildingShape>(&text).unwrap(), dark);
+    }
+
+    #[test]
+    fn a_mirrored_building_has_its_windows_mirrored() {
+        let s = windowed();
+        let placed = Placed { shape: &s, hitbox: [160.0, 128.0], feet: vec2(400.0, 300.0), facing: crate::entity::Facing::Down };
+        let middle = placed.middle();
+        let plain = placed.windows().next().unwrap();
+        let w = plain.mirrored(middle);
+        // The south window of a mirrored house is seen on its east wall.
+        assert_eq!(w.out, vec2(1.0, 0.0));
+        assert!(w.faces_view());
+        assert!((w.foot - (middle + vec2(64.0, -40.0))).length() < 1e-3, "{w:?}");
+        // On the screen where the unmirrored one is, mirrored about the middle.
+        let (a, b) = (crate::render::iso::project(w.seen_at(0.3, 0.6) - middle), crate::render::iso::project(plain.seen_at(0.3, 0.6) - middle));
+        assert!((a - vec2(-b.x, b.y)).length() < 1e-3, "{a} {b}");
+    }
+
+    #[test]
+    fn a_lit_window_glows_warm_in_its_glass_and_its_frame_goes_dim() {
+        let glass = Color::from_rgba(128, 166, 192, 255);
+        let frame = Color::from_rgba(84, 68, 52, 255);
+        let mut img = Image::gen_image_color(2, 1, glass);
+        img.set_pixel(1, 0, frame);
+        let lit = lit_picture(&img);
+        let (g, f) = (lit.get_pixel(0, 0), lit.get_pixel(1, 0));
+        // The glass: warm (red over green over blue) and brighter than it was; the frame darker.
+        assert!(g.r > 0.95 && g.r > g.g && g.g > g.b + 0.2, "{g:?}");
+        assert!(g.r + g.g + g.b > glass.r + glass.g + glass.b, "{g:?}");
+        assert!(f.r < frame.r && f.r > f.b && f.a == 1.0, "{f:?}");
+        // Stained glass keeps its colours, at full brightness; the stones around go dark.
+        let (blue, red, stone) = (Color::from_rgba(40, 80, 200, 255), Color::from_rgba(190, 40, 40, 255), Color::from_rgba(130, 115, 95, 255));
+        let mut img = Image::gen_image_color(3, 1, blue);
+        img.set_pixel(1, 0, red);
+        img.set_pixel(2, 0, stone);
+        let lit = lit_picture(&img);
+        let (b, r, s) = (lit.get_pixel(0, 0), lit.get_pixel(1, 0), lit.get_pixel(2, 0));
+        assert!(b.b > 0.8 && b.b > b.r + 0.3 && b.b > b.g + 0.2, "{b:?}");
+        assert!(r.r > 0.95 && r.r > r.g + 0.3 && r.r > r.b + 0.3, "{r:?}");
+        assert!(s.r < stone.r * 0.5, "{s:?}");
     }
 }

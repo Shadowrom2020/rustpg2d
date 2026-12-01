@@ -474,7 +474,9 @@ click **+ Add** beside **Shop** (it says *none* until then). The shop has:
   dialog choice, or `open_shop(target)`).
 
 A placed character can have its own stock and prices, or become a merchant on its own (*Shop* in
-the Inspector's *Their own, instead of the definition's*). In the game, talking to a merchant runs its *Interact* triggers (a greeting) and then
+the Inspector's *Their own, instead of the definition's*). The starter library's merchants trade
+already: *Merchant*, *Merchant (female)*, the *Dwarf Trader*, the blacksmith and the innkeeper; a
+new character made *as one of the asset library* from one of them only needs placing. In the game, talking to a merchant runs its *Interact* triggers (a greeting) and then
 opens the trade window. Items the player sells join the stock, and every merchant's stock is kept
 in save games. Prices can change with the *buy* and *sell* [script hooks](08-scripting.md#script-hooks)
 (the example's friends' prices), and an *Ability check* (Persuasion) in a dialog makes a haggle.
@@ -544,7 +546,41 @@ portraits off.
 ## The player character and the character creator
 
 The player is a character too: *Player character* on the *Hero & party* page names the definition, and
-its look and equipment are what a new game starts with.
+its look and equipment are what a new game starts with. Where the hero's class, level and scores
+come from depends on the character creator (*Hero & party*):
+
+- **The creator on**: the creator gives them (below); the player character's *Class*, *Level* and
+  *Stat block* aren't used for the player.
+- **The creator off** *(since 0.36.2)*: the game editor decides. A new game makes the hero from
+  the player character's form, and from then on the hero is an ordinary SRD character (levels by
+  its class, rests, conditions, spells, armor class from the gear) exactly as one made in the
+  creator. Taken for the hero:
+  - its **Race** (or, when the form names none, the race its look's body belongs to), with what the
+    race gives: traits, speed, darkvision, languages, resistances, proficiencies; its sex and body
+    are the form's look;
+  - its **Class** with *Subclass* and *Picks* (the choices of its levels; the picks `cantrips` and
+    `spells` are spells the hero knows, a wizard's spellbook) and its **Level** (with that level's
+    experience); a level whose choices the form doesn't make (a subclass not picked, spells not
+    listed) waits for the level-up window;
+  - of its **Stat block**: the **ability scores** as written (final: the race's increases aren't
+    added on top), the **hit points** as the maximum at the start (later levels add the hit die's
+    roll and CON to it, as for any hero; kept in the save), the **speed** (instead of the race's),
+    **darkvision** and **senses** (blindsight, tremorsense, truesight as a stat block writes them),
+    the **proficiencies**, the **languages** it names ("Common, Elvish"), damage **resistances**,
+    **immunities** and **vulnerabilities**, and **condition immunities**;
+  - its **equipment** and **carried items**; the class's starting equipment is not given.
+
+  Not used for the hero (a monster's numbers): the stat block's armor class (the worn gear and the
+  class give it), attacks, multiattack, challenge and XP, actions, legendary actions, spellcasting,
+  size and its other speeds (flying, swimming, climbing). The hero's tab and its *Rules* card list
+  this, and the project check warns when the player character has no Class or no Stat block (the
+  hero then starts as a plain level 1 character without a class, or with the *Rules* page's
+  scores).
+
+Either way a **Set class** action on the player (an event of the first map, *When the map is
+entered* with *Only once*, then **Learn spell** for a spell the class lists) gives or changes the
+class in play. The hero's tab says which holds, under its empty *Class* and on its *Rules* card,
+and the *Hero & party* page leads to it (*Open the player's character*).
 
 The **character creator** (*Character creator* on the *Hero & party* page)
 lets players create their hero after *New game*, step by step in the order of an SRD 5.1 hero.

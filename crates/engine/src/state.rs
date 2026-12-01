@@ -359,6 +359,10 @@ pub struct WorldState {
     /// the die's average): `progression::max_hp` adds CON to them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hp_rolls: Vec<i32>,
+    /// What the game's creator set for the hero in the player character's stat block (a new
+    /// game without the character creator) that the hero's rules don't derive (empty = nothing).
+    #[serde(default, skip_serializing_if = "HeroOwn::is_empty")]
+    pub hero_own: HeroOwn,
     /// Hit dice left to spend on short rests (None = all of them: the level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hit_dice: Option<u32>,
@@ -521,6 +525,48 @@ pub struct Companion {
     /// Dead since this game hour (`DownRule::Dead`; revival spells bring it back).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dead_at: Option<f64>,
+}
+
+/// The hero's own numbers from the player character's stat block, kept with the game (a new game
+/// without the character creator: `Game::begin_as_player_definition`). The rest of the hero
+/// follows the SRD as for any hero: these are added to what the race, class, level and gear give.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct HeroOwn {
+    /// Added to the maximum hit points the hit die, level and CON give: the stat block's hit
+    /// points at the start minus what the rules gave then, so later levels add to the set value.
+    #[serde(skip_serializing_if = "is_zero_i32")]
+    pub max_hp: i32,
+    /// The walking speed in feet instead of the race's (0 = the race's).
+    #[serde(skip_serializing_if = "is_zero_u32_ref")]
+    pub walk_ft: u32,
+    /// Darkvision in feet (the best of this, the race's and items').
+    #[serde(skip_serializing_if = "is_zero_u32_ref")]
+    pub darkvision_ft: u32,
+    /// Special senses as a stat block writes them ("blindsight 10 ft., tremorsense 30 ft.").
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub senses: String,
+    /// Damage resistances, immunities and vulnerabilities as a stat block writes them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub resistances: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub immunities: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub vulnerabilities: Vec<String>,
+    /// Conditions the hero can't get (`poisoned`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub condition_immunities: Vec<String>,
+}
+
+impl HeroOwn {
+    pub fn is_empty(&self) -> bool {
+        *self == HeroOwn::default()
+    }
+}
+
+fn is_zero_i32(n: &i32) -> bool {
+    *n == 0
 }
 
 fn slots_unspent(s: &[u32; 9]) -> bool {

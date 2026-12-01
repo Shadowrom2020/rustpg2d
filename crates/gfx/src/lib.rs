@@ -92,9 +92,14 @@ thread_local! {
 }
 
 /// The thread's context. Panics when nothing was set up ([`init`], [`init_headless`], the window).
+///
+/// The context lives on the thread that opened the window (the main thread), and only that thread
+/// makes textures and draws: work on other threads (loading, decoding) hands finished [`texture::Image`]s
+/// to it, which makes the textures ([`texture::Texture2D::from_image`]). Asked on another thread this
+/// panics, by design: a texture made beside the window would race the frame for the device.
 pub(crate) fn get_context() -> &'static mut Context {
     let p = CONTEXT.with(|c| c.get());
-    assert!(!p.is_null(), "gfx: no graphics context on this thread (the window isn't open yet)");
+    assert!(!p.is_null(), "gfx: no graphics context on this thread (the window isn't open yet, or this is a worker thread: only the main thread makes textures, from finished images)");
     // Safety: the pointer is a leaked Box owned by this thread; the functions of this crate take the
     // reference for the length of one call and never keep it.
     unsafe { &mut *p }

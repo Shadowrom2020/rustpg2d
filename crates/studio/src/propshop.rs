@@ -609,7 +609,7 @@ impl PropStage {
                 while names.iter().any(|s| *s == format!("state{n}")) {
                     n += 1;
                 }
-                def.states.push(PropState { name: format!("state{n}"), sprite: def.sprite.clone(), solid: def.solid, light: None, model: String::new() });
+                def.states.push(PropState { name: format!("state{n}"), sprite: def.sprite.clone(), solid: def.solid, light: None, model: String::new(), hours: None });
                 self.state = def.states.len();
             }
             ui.separator();
@@ -979,7 +979,7 @@ impl PropStage {
         e.state = if self.state == 0 { String::new() } else { def.state_names()[self.state].clone() };
         e.facing = self.facing;
         map.entities.push(e);
-        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look };
+        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None };
         let mut screen = self.screen.take().unwrap_or_else(|| gfx::Screen::new(size.0, size.1, 1.0));
         screen.resize(size.0, size.1, 1.0);
         let mut input = std::mem::take(&mut self.input);
@@ -1006,7 +1006,7 @@ impl PropStage {
                 waiting = !scene.standing(*pos, || ws.assets.draw_on_furniture(&ws.project.db, &a, (*pose, *pos, *facing), (cover, at), get_time() as f32, WHITE));
             }
             if dark {
-                if let Some(ambient) = render::lighting::ambient(MapLighting { mode: LightMode::Dark, darkness: 0.85 }, 0.0) {
+                if let Some(ambient) = render::lighting::ambient(MapLighting { mode: LightMode::Dark, darkness: 0.85, ..Default::default() }, 0.0) {
                     light_pass.get_or_insert_with(LightPass::new).draw(&cam, ambient, &scene.lights(&map, &Default::default()), ts, get_time());
                     set_camera(&cam);
                 }

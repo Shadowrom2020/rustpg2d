@@ -2864,4 +2864,32 @@
         frame_h: 53,
         scale: 2,
     ),
+    (
+        id: "window_plain_picture",
+        image: "sprites/prop_pictures/window_plain.png",
+        frame_w: 62,
+        frame_h: 71,
+        scale: 2,
+    ),
+    (
+        id: "window_leaded_picture",
+        image: "sprites/prop_pictures/window_leaded.png",
+        frame_w: 58,
+        frame_h: 76,
+        scale: 2,
+    ),
+    (
+        id: "window_stained_glass_picture",
+        image: "sprites/prop_pictures/window_stained_glass.png",
+        frame_w: 60,
+        frame_h: 77,
+        scale: 2,
+    ),
+    (
+        id: "window_shuttered_picture",
+        image: "sprites/prop_pictures/window_shuttered.png",
+        frame_w: 66,
+        frame_h: 69,
+        scale: 2,
+    ),
 ]

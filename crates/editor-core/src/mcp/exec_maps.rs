@@ -253,6 +253,13 @@ impl Workspace {
             None => DecorLayer::Sorted,
         };
         let ts = self.ts();
+        // (A window that hangs on walls goes onto the wall piece at its point, turned to its face.)
+        let mounts: Vec<Option<(gfx::prelude::Vec2, u8)>> = p
+            .points
+            .iter()
+            .flatten()
+            .map(|q| crate::build::hangs_on_wall(&def).then(|| self.wall_mount(&def, vec2(q[0] * ts, q[1] * ts - 0.5), 0).map(|(f, t, _)| (f, t))).flatten())
+            .collect();
         let db = &self.project.db;
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let (mut added, mut removed) = (Vec::new(), Vec::new());
@@ -260,11 +267,13 @@ impl Workspace {
             (added, removed) = crate::mapops::wall_line(&mut doc.map, db, &p.prop, vec2(l[0] * ts, l[1] * ts), vec2(l[2] * ts, l[3] * ts), layer);
         }
         let slot = doc.map.decor_slot(&p.prop);
-        for q in p.points.iter().flatten() {
+        for (q, mount) in p.points.iter().flatten().zip(mounts) {
             let at = vec2(q[0] * ts, q[1] * ts);
             // (Points are feet, on a cell's bottom edge: the cell they stand in is the one above.)
             let at = if def.snap > 0 { crate::mapops::snap_point(at - vec2(0.0, 0.5), def.snap as f32) } else { at.round() };
-            let d = Decor { def: slot, x: at.x as i32, y: at.y as i32, flip: p.flip.unwrap_or(false), state: 0, layer };
+            let (at, turn) = mount.unwrap_or((at, 0));
+            let mut d = Decor { def: slot, x: at.x.round() as i32, y: at.y.round() as i32, flip: p.flip.unwrap_or(false), state: 0, layer };
+            d.set_turn(turn);
             doc.map.decor.push(d);
             added.push(d);
         }

@@ -179,28 +179,40 @@ impl LibPictures {
         l.1.of(&l.0, rs, kind, id)
     }
 
-    /// The large picture: a figure turns (a facing a second, idling), anything else as in the list.
+    /// The large picture: a figure or a prop's 3D model turns (a facing a second, idling),
+    /// anything else as in the list.
     fn large(&mut self, main: &Workspace, rs: &RenderState, kind: RefKind, id: &str, time: f32) -> Option<crate::thumbs::Thumb> {
         use rustpg2d_engine::entity::Facing;
-        if !matches!(kind, RefKind::Character | RefKind::Model | RefKind::Race) {
+        let turns = main.lib.lib.as_ref().and_then(|l| turning_look(&l.db, kind, id)).is_some();
+        if !turns {
             return self.of(main, rs, kind, id);
         }
         let l = self.look(main, kind, id)?;
-        let db = &l.0.project.db;
-        let look = match kind {
-            RefKind::Character => db.character(id)?.appearance.clone(),
-            RefKind::Model => rustpg2d_engine::defs::Appearance { model: id.to_string(), ..Default::default() },
-            _ => {
-                let r = db.race(id)?;
-                rustpg2d_engine::defs::Appearance { model: r.bodies_male.first().or(r.bodies_female.first())?.clone(), ..Default::default() }
-            }
-        };
+        let look = turning_look(&l.0.project.db, kind, id)?;
         let look = l.0.assets.models.look_of(&look);
         let facing = [Facing::Down, Facing::Right, Facing::Up, Facing::Left][(time as usize) % 4];
         let gear = rustpg2d_engine::render::model::Gear::default();
         let req = rustpg2d_engine::render::model::PoseReq { look: &look, gear: &gear, anim: "idle", time, once: false, facing, turn: 0, bust: false };
         l.1.pose(&l.0, rs, &req).map(|p| p.thumb)
     }
+}
+
+/// The look the Library tab's large picture turns for library asset `kind` `id`: a character's,
+/// a 3D model, a race's first body, a prop's 3D model (its first state's); None for what stands
+/// still (pictures, items, sounds…).
+fn turning_look(db: &rustpg2d_engine::defs::Database, kind: RefKind, id: &str) -> Option<rustpg2d_engine::defs::Appearance> {
+    use rustpg2d_engine::defs::Appearance;
+    let model = match kind {
+        RefKind::Character => return Some(db.character(id)?.appearance.clone()),
+        RefKind::Model => id.to_string(),
+        RefKind::Race => {
+            let r = db.race(id)?;
+            r.bodies_male.first().or(r.bodies_female.first())?.clone()
+        }
+        RefKind::Prop => db.prop(id)?.model_at(0).to_string(),
+        _ => return None,
+    };
+    (!model.is_empty()).then(|| Appearance { model, ..Default::default() })
 }
 
 /// *Send to library* asked first.
@@ -889,6 +901,30 @@ mod ui_tests {
     use super::*;
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
+
+    /// What the detail's large picture turns: figures, models, races, and props with a 3D model
+    /// (a building's made one too); a picture prop, an item, a sound stand still. (The turning
+    /// itself needs the models loaded: looked at in the window.)
+    #[test]
+    fn a_props_model_turns_in_the_detail_as_figures_do() {
+        use rustpg2d_engine::defs::{CharacterDef, Database, ItemDef, ModelDef, PropDef};
+        let mut db = Database::default();
+        db.props.push(PropDef { model: "chest_3d".into(), ..PropDef::fresh("chest") });
+        db.props.push(PropDef::fresh("sign"));
+        db.props.push(PropDef { building: Some(Default::default()), ..PropDef::fresh("hut") });
+        db.items.push(ItemDef::fresh("sword"));
+        db.models.push(ModelDef::new("body", "models/body.glb"));
+        let mut hero = CharacterDef::fresh("hero");
+        hero.appearance.model = "body".into();
+        db.characters.push(hero);
+        db.reindex();
+        let model = |k, id| turning_look(&db, k, id).map(|a| a.model);
+        assert_eq!(model(RefKind::Prop, "chest").as_deref(), Some("chest_3d"));
+        assert_eq!(model(RefKind::Prop, "hut"), Some(rustpg2d_engine::building::model_id("hut")));
+        assert_eq!(model(RefKind::Character, "hero").as_deref(), Some("body"));
+        assert_eq!(model(RefKind::Model, "body").as_deref(), Some("body"));
+        assert_eq!((model(RefKind::Prop, "sign"), model(RefKind::Item, "sword"), model(RefKind::Sound, "x")), (None, None, None));
+    }
 
     struct State {
         ws: Workspace,

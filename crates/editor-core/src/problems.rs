@@ -252,6 +252,8 @@ pub struct Problems {
     factions_read: f64,
     /// The kinds ([`Problem::kind`]) shown in full though there are many of them.
     pub unfolded: BTreeSet<String>,
+    /// The export's project check, asked again only when what it reads changed (`projectcheck.rs`).
+    pub check_memo: crate::projectcheck::CheckMemo,
 }
 
 /// A group of the Problems panel: (severity, area, the entries shown, the kinds folded with how
@@ -646,7 +648,8 @@ impl Workspace {
         self.script_problems(&mut out);
         self.visual_script_problems(&mut out);
         self.translation_problems(&mut out);
-        self.project_problems(&mut out);
+        let check = self.project_check();
+        self.project_problems(&mut out, check);
         out.sort_by(|a, b| a.severity.cmp(&b.severity).then(a.area.cmp(&b.area)).then(a.place.cmp(&b.place)));
         self.problems.list = out;
         self.problems.stale = false;
@@ -786,6 +789,20 @@ impl Workspace {
                 let factions = &self.project.config.factions;
                 if let Some(f) = faction.filter(|f| !f.is_empty() && !factions.is_empty() && factions.get(f).is_none()) {
                     out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("belongs to the faction \"{f}\", which isn't among the factions of the World page (it has no faction until it is added there)"), target: target.clone() });
+                }
+                // Without the character creator the player character makes the hero: one without a
+                // class or a stat block is a plain hero (said, not an error: it may be meant).
+                if let Some(c) = db.character(&id).filter(|_| k == RefKind::Character && self.project.config.player == id && !self.project.config.creation.enabled) {
+                    let class = c.class.as_ref().is_some_and(|hc| !hc.class.is_empty());
+                    let text = match (class, c.stats.is_some()) {
+                        (false, false) => Some("the character creator is off and the player's character has no Class and no Stat block: the hero starts as a plain level 1 character without a class, with the Rules page's ability scores"),
+                        (false, true) => Some("the character creator is off and the player's character has no Class: the hero starts as a plain level 1 character without a class"),
+                        (true, false) => Some("the character creator is off and the player's character has no Stat block: the hero starts with the Rules page's ability scores (and the race's increases)"),
+                        (true, true) => None,
+                    };
+                    if let Some(text) = text {
+                        out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: text.into(), target: target.clone() });
+                    }
                 }
                 if let Some(q) = db.quest(&id).filter(|_| k == RefKind::Quest) {
                     // What the quest's tab worries about (its giver, its steps, its markers, its
@@ -1154,7 +1171,7 @@ impl Workspace {
         }
     }
 
-    fn project_problems(&self, out: &mut Vec<Problem>) {
+    fn project_problems(&self, out: &mut Vec<Problem>, check: rustpg2d_engine::release::Check) {
         // SRD content wants its attribution in the credits (the licence, CC BY 4.0).
         if !self.project.config.srd {
             let srd = rustpg2d_engine::srd::rules::srd_content(&self.project.db);
@@ -1169,7 +1186,6 @@ impl Workspace {
                 });
             }
         }
-        let (_, check) = rustpg2d_engine::release::check(&self.project);
         // (Missing art and sound files are listed per definition.)
         let skip = |m: &String| m.contains("' has no file (");
         for e in check.errors.iter().filter(|m| !skip(m)) {
@@ -1279,16 +1295,45 @@ mod tests {
         ws.start_with_basics("First").unwrap();
         ws.refresh_refs();
         ws.refresh_problems();
-        assert_eq!(ws.problems.counts(), (0, 0), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
+        // (Made without the character creator: the hero it takes from the player character, which
+        // has no class here, is said once as a warning.)
+        let hero: Vec<String> = ws.problems.list.iter().map(|p| p.line()).collect();
+        assert_eq!(ws.problems.counts(), (0, 1), "{hero:?}");
+        assert!(hero[0].contains("the character creator is off") && hero[0].contains("plain level 1 character"), "{hero:?}");
         // A piece of its own for a body it doesn't have: that one can't be worn.
         let mut value = ws.def_value(RefKind::Model, "kit_hair_short_10").or_else(|| ws.project.db.models.iter().find(|m| m.part.as_ref().is_some_and(|p| p.slot == "hair")).and_then(|m| ws.def_value(RefKind::Model, &m.id))).expect("a hair piece");
         let id = value["id"].as_str().unwrap().to_string();
         value["part"]["fits"] = serde_json::json!(["elf", "tiefling"]);
         ws.set_def_value(RefKind::Model, &id, value).unwrap();
         ws.refresh_problems();
-        let lines: Vec<String> = ws.problems.list.iter().map(|p| p.line()).collect();
+        let lines: Vec<String> = ws.problems.list.iter().map(|p| p.line()).filter(|l| *l != hero[0]).collect();
         assert_eq!(lines, [format!("warning [definitions] model {id}: fits elf, tiefling, none of which is a figure of this project (nobody can wear it)")]);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Without the character creator a hero without a class or a stat block is said; with the
+    /// creator, or with both, nothing is.
+    #[test]
+    fn a_plain_hero_without_the_creator_is_said() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        // (Changed in memory only: nothing is saved.)
+        let mut ws = Workspace::new(root.join("example_project"), crate::Gpu::No).unwrap();
+        let player = ws.project.config.player.clone();
+        let said = |ws: &mut Workspace| {
+            ws.refresh_problems();
+            ws.problems.list.iter().filter(|p| p.place == format!("character {player}")).map(|p| p.text.clone()).collect::<Vec<_>>()
+        };
+        // The example's creator is on: nothing.
+        assert!(said(&mut ws).is_empty());
+        ws.project.config.creation.enabled = false;
+        let none = said(&mut ws);
+        assert!(none.len() == 1 && none[0].contains("no Class and no Stat block"), "{none:?}");
+        let hero = ws.project.db.characters.iter_mut().find(|c| c.id == player).unwrap();
+        hero.class = Some(rustpg2d_engine::classes::HeroClass { class: "wizard".into(), ..Default::default() });
+        let no_block = said(&mut ws);
+        assert!(no_block.len() == 1 && no_block[0].contains("no Stat block"), "{no_block:?}");
+        ws.project.db.characters.iter_mut().find(|c| c.id == player).unwrap().stats = Some(Default::default());
+        assert!(said(&mut ws).is_empty());
     }
 
     #[test]

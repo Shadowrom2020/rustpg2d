@@ -218,6 +218,8 @@
         "Character": "Personaggio",
         "Container": "Contenitore",
         "Double-click / {key:confirm}: use · Drag to slots · {key:drop}: drop ({key:run}+{key:drop}: one) · {key:take_all}: attune · {key:next_tab}: next tab · {key:cancel}: close": "Doppio clic / {key:confirm}: usa o equipaggia · Trascina negli slot · {key:drop} / trascina fuori: getta ({key:run}+{key:drop}: uno) · {key:take_all}: sintonia · {key:next_tab}: scheda successiva · {key:cancel}: chiudi",
+        "Double-click / {key:confirm}: right hand · {key:run}+{key:confirm}: hold in the left hand · Drag to slots · {key:drop}: drop · {key:cancel}: close": "Doppio clic / {key:confirm}: mano destra · {key:run}+{key:confirm}: tieni nella mano sinistra · Trascina negli slot · {key:drop}: getta · {key:cancel}: chiudi",
+        "The left hand takes only a light melee weapon": "La mano sinistra accetta solo un'arma da mischia leggera",
         "Click: take/store stack · Right-click: one · Drag: move · {key:take_all}: take all · {key:cancel}: close": "Clic: prendi/riponi la pila · Clic destro: uno · Trascina: sposta · {key:take_all}: prendi tutto · {key:cancel}: chiudi",
         "It's locked.": "È chiuso a chiave.",
         "{} is already equipped": "{} è già equipaggiato",

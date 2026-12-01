@@ -3,10 +3,11 @@
 # required status checks of master's ruleset (AGENTS.md): Branch policy, Build, lint, test,
 # Version, Packages (a skipped job counts as passed).
 # Version, Windows, macOS, the release builds (builds.yml: every platform at once), Packages
-# (assembles them) and the macOS app (macos-app.yml) only run for release/X.Y.Z pull requests and
-# when started by hand (Actions > CI > Run workflow, any branch: all of them, to try platform or
-# packaging changes before a release). Merging a release pull request publishes its packages
-# (release.yml) instead of building them again.
+# (assembles them), the macOS app (macos-app.yml) and the smoke runs of the packages on their own
+# platforms (Windows package, macOS package, Web game: scripts/ci/package-smoke.sh; advisory) only
+# run for release/X.Y.Z pull requests and when started by hand (Actions > CI > Run workflow, any
+# branch: all of them, to try platform or packaging changes before a release). Merging a release
+# pull request publishes its packages (release.yml) instead of building them again.
 # Runtime smoke (scripts/ci/smoke.sh: the game and the editor, rustpg2d-editor, running under Xvfb)
 # runs for every pull request on the binaries Build, lint, test made; it is advisory until it has
 # proven itself stable.
@@ -239,6 +240,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/packages
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: linux-package-smoke
+          path: ${{ runner.temp }}/rustpg2d-package-smoke/*.*
+          retention-days: 7
       # Kept for the release: the Release workflow publishes these files when this pull request
       # is merged.
       - uses: actions/upload-artifact@v7
@@ -256,3 +263,100 @@ jobs:
     name: macOS app
     needs: packages
     uses: ./.github/workflows/macos-app.yml
+
+  # The release's packages run where their players are (scripts/ci/package-smoke.sh: the game's
+  # title and a map with its picture, the editor's agent server with a map drawn off screen, the
+  # editor's window opening a map; every run with a time limit). Advisory (not required by
+  # master's ruleset): a failure is seen on the release pull request without blocking it.
+  windows-package:
+    name: Windows package
+    needs: packages
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: rustpg2d-packages
+          path: dist
+      - name: Unpack the Windows zip
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist -Filter 'rustpg2d-*-windows-x86_64.zip' | Select-Object -First 1
+          Expand-Archive -Path $zip.FullName -DestinationPath "$env:RUNNER_TEMP\windows-zip"
+          Get-ChildItem "$env:RUNNER_TEMP\windows-zip\*"
+      # GitHub's Windows runners have no graphics card: wgpu finds only WARP (the Microsoft Basic
+      # Render Driver, DirectX 12), a software adapter that players are refused; allowed here.
+      - name: Smoke run (game and editor from the zip)
+        shell: bash
+        env:
+          RUSTPG2D_ALLOW_SOFTWARE: "1"
+        run: |
+          top=$(ls -d "$(cygpath -u "$RUNNER_TEMP")"/windows-zip/rustpg2d-*/ | head -1)
+          top=${top%/}
+          GAME="$top/rustpg2d-game.exe" EDITOR="$top/rustpg2d-editor.exe" EXAMPLE="$top/example_project" \
+            WORK="$(cygpath -u "$RUNNER_TEMP")/rustpg2d-package-smoke" bash scripts/ci/package-smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-package-smoke
+          path: ${{ runner.temp }}/rustpg2d-package-smoke/*.*
+          retention-days: 7
+
+  macos-package:
+    name: macOS package
+    needs: macos-app
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: rustpg2d-macos-app
+          path: signed
+      # The download as users get it: unzipped (ditto keeps the signature), the signature checked,
+      # then its game and editor run (a paravirtual Metal device: no software renderer needed).
+      - name: Smoke run (game and editor from the signed app)
+        run: |
+          ditto -xk signed/rustpg2d-*-macos.zip "$RUNNER_TEMP/app"
+          app="$RUNNER_TEMP/app/R(ust)PG2D.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          GAME="$app/Contents/MacOS/rustpg2d-game" EDITOR="$app/Contents/MacOS/rustpg2d-editor" EXAMPLE="$app/Contents/Resources/example_project" \
+            WORK="$RUNNER_TEMP/rustpg2d-package-smoke" bash scripts/ci/package-smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-package-smoke
+          path: ${{ runner.temp }}/rustpg2d-package-smoke/*.*
+          retention-days: 7
+
+  # The web game as a creator exports it: the editor out of the AppImage exports the example for
+  # the web (its Publishing page), a headless Chrome (SwiftShader's WebGL) plays it from a local
+  # server with ?autoplay=, its status line and picture read from the browser console. Advisory:
+  # the runner image's Chrome and SwiftShader change under it.
+  web-game:
+    name: Web game
+    needs: packages
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2 libudev1 xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
+      - uses: actions/download-artifact@v8
+        with:
+          name: rustpg2d-packages
+          path: dist
+      - name: Export and play the web game
+        run: |
+          cd "$RUNNER_TEMP"
+          chmod +x "$GITHUB_WORKSPACE"/dist/rustpg2d-*-x86_64.AppImage   # an artifact keeps no file modes
+          "$GITHUB_WORKSPACE"/dist/rustpg2d-*-x86_64.AppImage --appimage-extract > /dev/null
+          google-chrome --version
+          CHECKS=web EDITOR="$RUNNER_TEMP/squashfs-root/AppRun" EXAMPLE="$RUNNER_TEMP/squashfs-root/usr/share/rustpg2d/example_project" BROWSER="$(command -v google-chrome)" \
+            WORK="$RUNNER_TEMP/rustpg2d-package-smoke" bash "$GITHUB_WORKSPACE/scripts/ci/package-smoke.sh"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: web-game-smoke
+          path: ${{ runner.temp }}/rustpg2d-package-smoke/*.*
+          retention-days: 7

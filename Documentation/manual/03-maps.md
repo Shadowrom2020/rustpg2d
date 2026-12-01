@@ -140,7 +140,10 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   further one 48 px higher, with windows of its own). A new building prop is made in that look, as
   big as the rectangle (its door in the middle of the front, windows along the walls, a chimney
   when the look has one) and placed there; the prop's form changes its doors, windows and roof
-  ([Definitions › Props](05-database.md#props)). **Drag a house against another one** (or
+  ([Definitions › Props](05-database.md#props)). A project without a building of its own (a new
+  game) lists the **asset library's houses** under *Built like* (and *Roofed like*) instead
+  (since 0.36.2): a click takes one into the project, with what it needs, as the look (one step
+  of the history), and the drag builds at once. **Drag a house against another one** (or
   start the drag inside it) and it becomes a **wing** of that one: as high and in its look, the two
   props are *joined* (*Joined to* in their forms), and where a ridge points into the other house its
   roof runs on until it meets that one's: an L- or T-shaped house under one roof. Each is still a
@@ -156,11 +159,15 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   so their roofs run into each other in valleys. It doesn't block the way; in play it fades out
   like anything else in front of the hero, so the hero stays visible inside.
 - **Doors**: click a **house's wall** to put a door or window there (the house's own door and
-  window pictures; a window clicked high on the wall sits that high: an upper floor's), or click a
-  **wall piece** to put a *Door* (a door prop placed as an entity, so it opens in play), a *Window*
-  piece (one of the wall props with a window) or a *Gap* (a doorway) in its place.
-  **Right-click** a house's door or window, or a door put into a wall, to take it away (the wall
-  piece comes back).
+  window pictures and heights, else a window's top level with a door's; a window clicked high on
+  the wall sits that high: an upper floor's), or click a
+  **wall piece** to put a *Door* in its place (a door prop placed as an entity, so it opens in
+  play), a *Gap* (a doorway, the piece taken away) or a *Window* on it: the window chosen in the
+  panel (*Window*, *Leaded window*… see *Windows* below) goes on the face of the piece the pointer
+  is on, in its middle, turned to face east on a west wall; the piece stays. (A wall piece with a
+  window painted in, where a project has one, takes the piece's place instead.)
+  **Right-click** a house's door or window, a door put into a wall (the wall piece comes back) or a
+  window on a wall piece to take it away.
 
 Each wall, floor, house, roof and door is one step of the history, the building props it made or
 changed included. To keep what you built as a piece to place again, select it (a box with the Select
@@ -170,14 +177,39 @@ tool, or **Alt+drag** a region) and use **Save as structure** in the Inspector. 
 [PROP] | make | clear`, then `mapdrag X1 Y1 X2 Y2` or `mapclick X Y [right]` (tiles).
 
 **Rooms** are drawn open to the viewer: a thin wall along the north and west sides of the floor,
-nothing in front. The starter library's thin walls (*Grey stone wall (thin)*, *Plaster window
-(thin)*… and their *thin, north to south* versions) stand on a tile's edge: the north wall's pieces
-on the bottom edge of the tiles above the floor (a row along them), the west wall's on the right
-edge of the tiles left of it (they snap to 8 px: place them at the tile's right edge). Fill the
-tiles behind them with *Black void* (flat, solid). The example's interiors are built this way.
-**Torches** hang on any wall: place *Wall Torch* as scenery on the floor tile in front of the
-wall, close to it (it hangs at wall height with its back to the wall); **R** turns it to face east
-for a west wall. It gives light, doesn't block the floor, and its *out* state is burnt out.
+nothing in front. The starter library's thin walls (*Grey stone wall (thin)*, *Plaster panel
+(thin)*, *Timber frame (thin)*… and their *thin, north to south* versions) stand on a tile's edge:
+the north wall's pieces on the bottom edge of the tiles above the floor (a row along them), the
+west wall's on the right edge of the tiles left of it (they snap to 8 px: place them at the tile's
+right edge). Fill the tiles behind them with *Black void* (flat, solid). The example's interiors
+are built this way.
+**Windows** are put on a wall, whatever it is made of: the starter library's *Window* (four panes,
+a sill with flowers), *Leaded window* (small diamond panes), *Stained-glass window* (coloured glass
+under a round arch, taller, for a chapel or a hall) and *Shuttered window* (green shutters open on
+both sides) are 3D props without a wall of their own, so the wall piece they hang on shows all
+round them. Place one as scenery with one click on a **wall piece's tile, or on the floor tile in
+front of it** (south of a north wall, east of a west wall): it goes on the wall's face in the middle
+of that piece, its sill 14 px above the floor (the stained glass 8 px), facing south on a north wall
+and turned to face east on a west wall; the ghost shows where it goes. Where a click could mean
+both (a room's corner) **R** (or *Turn*) picks the wall: facing south the north wall, facing east
+the west wall; **R** with a placed window selected moves it to the other wall of its corner (else
+it turns where it stands). It works on whole-tile wall blocks too, and the Build tool's *Doors*
+mode puts them on the walls it builds (above). A window is drawn right after the wall it lies on,
+behind whoever walks in front of it, and blocks nothing. **By the hour** its glass changes: clear
+by day, deep blue at dusk (18:00 to 21:00), dark at night (21:00 to 6:00; states by the clock,
+[Definitions › Props](05-database.md#props)); by day and at dusk a soft light falls into the room
+in front of it (seen where the map isn't *Always bright*), at night none. The example's interiors
+with windows (the chapel too) are lit *Outdoor* for that, at a *Night darkness* of 90 %: their
+hearths, ovens, the forge, candle stands and wall torches light them at night. On
+a wall that is **cut down** in front of the hero (an inner wall between the hero and the viewer) a
+window goes down with it: it isn't drawn while its piece is a stub (its light stays) and is back
+once the hero steps out from behind the wall.
+**Torches** hang on walls the way windows do (since 0.36.2): place *Wall Torch* as scenery with
+one click on a wall piece's tile or on the floor tile in front of it, and it goes on the wall's face
+in the middle of that piece, facing south on a north wall and turned to face east on a west wall
+(**R** picks the wall at a corner). It gives light a little in front of the wall, doesn't block the
+floor, its *out* state is burnt out, and like a window it goes down with a wall that is cut down in
+front of the hero (its light stays).
 **Fences** work the same: *Fence section* runs east to west on a tile's bottom edge, and north to
 south it is the same section turned a quarter (**R**, or what the **Build** tool's *Walls* lay along
 a north-south edge). Every section carries a post at both ends, shared with its neighbour: runs end
@@ -197,7 +229,9 @@ market stall's height: place them with **Shift** (off the grid) on the stall's f
 whose 3D model is raised off the ground (wares, things on a table) **stands on** the counter or
 the 3D prop under the middle of its hitbox and follows it: when the hero stands behind a counter
 and it is cut down to a stub, its wares lie on the stub; when a stall turns see-through over the
-hero, its wares fade with it. Nothing needs setting for this.
+hero, its wares fade with it. What reaches below a block's top (a window on a wall's face) lies on
+its face, not on its top: it goes with the block while the block is cut down. Nothing needs
+setting for this.
 
 AI agents place them with `place_objects`, `scatter` and `erase_objects` ([chapter 13](13-ai-agents.md)).
 
@@ -289,8 +323,8 @@ The example has 35 structures (pieces of nature and the buildings of the village
 library adds town houses, a brick shop, a watchtower, city walls, fences, hedges, a plaza, a market,
 a canal, a campsite and dungeon rooms, corridors and a prison cell. Their buildings are building
 props (*Stone house*, *Thatched cottage*, *Timber-framed hall*, *Chapel*, the library's *Town house
-(blue roof)*, *Brick shop* and *Stone watchtower*, with an invisible *Window glow* light behind each
-lit window), the lookout tower the *Watchtower* model, the dungeon rooms standing walls with torches
+(blue roof)*, *Brick shop* and *Stone watchtower*, whose windows light up at night by themselves:
+[Lighting](#lighting)), the lookout tower the *Watchtower* model, the dungeon rooms standing walls with torches
 hung on them, their trees the painted tree props.
 
 ## Map settings
@@ -302,7 +336,7 @@ Select nothing (Esc) and the Inspector shows the map's settings.
 | Setting | Effect |
 |---|---|
 | **Always bright** | The default: no darkness. |
-| **Outdoor (day & night)** | Bright by day, darker at night by the map's *Night darkness*, with warm dusk and dawn. The game shows the time of day. |
+| **Outdoor (day & night)** | Bright by day, darker at night by the map's *Night darkness*, with warm dusk and dawn, towards its *Night colour*. The game shows the time of day. |
 | **Dark (dungeon, cave)** | Constant darkness; at 100 % only light sources show anything. |
 
 Light comes from props (per state, so a lamp can be lit or off; as scenery too), characters, items (a lantern in the hand, a torch on the ground), any placed entity, and
@@ -310,8 +344,34 @@ the player's equipped light. Each light has a radius in tiles, a colour, a stren
 flicker. A light lies on the ground around a point: by default north of a prop by two thirds of its
 picture's height, a little north of a character's feet; *Its place (east, south)* (since 0.36) puts
 it elsewhere, in pixels from the place of what carries it (a lantern on a post's arm, the hearth
-at the back of a range). **Light** in the map's bar (with the hour beside it) shows darkness and
-lights in the editor.
+at the back of a range). A prop's states can follow the clock (*By the clock* in its states,
+[Definitions › Props](05-database.md#props)): the windows' glass and their light change at dusk
+and at night by themselves. **Lit windows** (since 0.36.2): the windows of buildings (props
+*Built from walls and a roof*, their openings with a sill) glow warm from inside as the world
+darkens, from dusk on and fully from 21:00 until the house goes to bed (they fade from 23:30 and
+are dark from 0:30 until the next dusk) on an *Outdoor* map, always on a *Dark* one,
+never on an *Always bright* one: the pane shows its clear glass turned to lamplight (stained
+glass glows in its own colours) with its frame dark against it, untouched by the darkness where
+it is seen (a person or a roof in front of it covers it), and a pool of warm light falls on the
+ground in front of it, out from the wall by the height of the window (left out where a building hides that ground in the view, so a window
+on a far wall doesn't light its own roof). Nothing is
+placed for it: where each window is comes from its opening (wall, place, size, sill) and from how
+the building stands and is turned, so it moves with the window. A house nobody lives in stays
+dark: untick *Windows lit at night* in its *Building* section ([Definitions ›
+Props](05-database.md#props)). The *Window glow* prop (an invisible light placed by hand beside a
+window, which older projects use) is still in the library; on a building with lit windows it
+would glow twice. An interior lit *Outdoor* is light by day and gets darker at night
+like the world outside (the example's houses, at a *Night darkness* of 90 %: a room is dark at
+night where no light reaches, with a candle stand by the door, the beds and the tables, a wall
+torch where people work, the hearth or the oven). The *Night colour* (since 0.36.2, a colour well
+beside *Night darkness*) is what an *Outdoor* map's unlit places turn to at midnight with the
+darkness at 100 % (less darkness stays between it and the day): moonlight, a deep blue, unless
+the map says otherwise, which keeps a village readable at night; nearly black suits rooms, where
+no moon shines in (the example's interiors: `#05050a`, a room is nearly black at night where no
+lamp reaches, the faintest cool tint left so the lit area's edge isn't cut hard). A room without
+windows (a cellar, a crypt) is *Dark*, dark by day too; *Dark* and *Always bright* maps don't use
+the night colour. **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
+editor, and the states props show at that hour.
 
 ![The village with Light on at 22:00](../images/editor-lighting.webp)
 

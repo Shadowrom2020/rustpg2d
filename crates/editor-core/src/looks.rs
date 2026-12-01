@@ -107,11 +107,13 @@ pub fn random_colors(a: &mut Appearance, db: &Database, seed: u64) {
     }
 }
 
-/// The items that can be worn or held in `slot`: (id, name), by name. A second ring is a ring.
+/// The items that can be worn or held in `slot`: (id, name), by name. A second ring is a ring;
+/// the left hand takes a light melee weapon too (a second weapon: `hands::left_hand_refusal`).
 pub fn items_for(db: &Database, slot: rustpg2d_engine::defs::EquipSlot) -> Vec<(String, String)> {
     use rustpg2d_engine::defs::EquipSlot;
     let fits = if slot == EquipSlot::Ring2 { EquipSlot::Ring } else { slot };
-    let mut v: Vec<(String, String)> = db.items.iter().filter(|d| d.equip_slot() == Some(fits)).map(|d| (d.id.clone(), if d.name.is_empty() { d.id.clone() } else { d.name.clone() })).collect();
+    let second = |d: &rustpg2d_engine::defs::ItemDef| slot == EquipSlot::Offhand && d.equip_slot() == Some(EquipSlot::Weapon) && rustpg2d_engine::hands::left_hand_refusal(d).is_none();
+    let mut v: Vec<(String, String)> = db.items.iter().filter(|d| d.equip_slot() == Some(fits) || second(d)).map(|d| (d.id.clone(), if d.name.is_empty() { d.id.clone() } else { d.name.clone() })).collect();
     v.sort_by_key(|a| a.1.to_lowercase());
     v
 }
@@ -186,6 +188,10 @@ mod tests {
         assert!(weapons.windows(2).all(|w| w[0].1.to_lowercase() <= w[1].1.to_lowercase()), "by name");
         assert!(items_for(&db, EquipSlot::Head).iter().all(|(id, _)| db.item(id).unwrap().equip_slot() == Some(EquipSlot::Head)));
         assert_eq!(items_for(&db, EquipSlot::Ring2), items_for(&db, EquipSlot::Ring));
+        // The left hand: shields and lights, and a second weapon when it is a light melee one.
+        let left = items_for(&db, EquipSlot::Offhand);
+        assert!(left.iter().any(|(id, _)| id == "wooden_shield") && left.iter().any(|(id, _)| id == "dagger"));
+        assert!(!left.iter().any(|(id, _)| id == "iron_sword" || id == "greataxe" || id == "bow"));
         let mut eq = rustpg2d_engine::state::Equipment::default();
         wear(&mut eq, EquipSlot::Weapon, Some(&weapons[0].0));
         assert_eq!(eq.item(EquipSlot::Weapon), Some(weapons[0].0.as_str()));

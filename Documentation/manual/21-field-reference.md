@@ -80,9 +80,9 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Portrait** `portrait` | Look | a SpriteRef | A drawn portrait for dialogs and the HUD (empty = the head and shoulders of its model). |
 | **Moods** `moods` | Look | named entries of a SpriteRef | Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood. |
 | **Experience** `xp` | Rules | a whole number | Experience the player gains for defeating the character (with experience and levels on). |
-| **Stat block** `stats` | Rules | a StatBlock or null | Its SRD stat block (abilities, armor class, hit points, attacks, challenge; None = none): fights use it; scripts read it. |
-| **Class** `class` | Rules | a HeroClass or null | A party member's class (with its subclass and choices): as a companion it levels with the hero and fights with its class features (None = none, its stat block alone). |
-| **Level** `level` | Rules | a whole number, 0 to 20 | The level it joins at (with a class; 0 = 1). |
+| **Stat block** `stats` | Rules | a StatBlock or null | Its SRD stat block (abilities, armor class, hit points, attacks, challenge; None = none): fights use it; scripts read it. The player's character with the character creator off: at a new game its ability scores (final), hit points (the starting maximum), speed, darkvision and senses, proficiencies, languages and defenses are the hero's; its armor class, attacks, challenge, actions and spellcasting are not used (gear and class decide). |
+| **Class** `class` | Rules | a HeroClass or null | A party member's class (with its subclass and choices): as a companion it levels with the hero and fights with its class features (None = none, its stat block alone). The player's character with the character creator off: the hero's class at a new game (the choices cantrips and spells are spells it knows). |
+| **Level** `level` | Rules | a whole number, 0 to 20 | The level it joins at (with a class; 0 = 1); the player's character's with the character creator off: the hero's level at a new game. |
 | **Shop** `shop` | Gear | a ShopSpec or null | Makes the character a merchant (placed instances can override it). |
 | **Loot** `loot` | Gear | a list of LootEntry | What the character can drop when defeated (placed instances and spawners can override it). |
 | **Equipment** `equipment` | Gear | an Equipment | What the character wears and holds (players: what a new game starts with). |

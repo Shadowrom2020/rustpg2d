@@ -153,11 +153,15 @@ impl MapDoc {
     /// Records a change to entities/zones/edges/triggers. Consecutive edits with the
     /// same tag within a second are merged (e.g. typing into a text field).
     pub fn record_objects(&mut self, before: Objects, tag: &'static str) {
+        self.record_objects_at(before, tag, Instant::now());
+    }
+
+    /// [`MapDoc::record_objects`] at the moment `now` (tests hand in their own clock).
+    fn record_objects_at(&mut self, before: Objects, tag: &'static str, now: Instant) {
         let after = Objects::of(&self.map);
         if after == before {
             return;
         }
-        let now = Instant::now();
         let at_saved = self.saved == Some(self.position());
         if let Some((_, Edit::Objects { after: last_after, tag: last_tag, time, .. })) = self.undo.last_mut() {
             // Not into the saved entry: undo must still be able to get back to the saved state.
@@ -397,12 +401,16 @@ mod tests {
         let uid = d.map.alloc_uid();
         d.map.entities.push(EntityInstance::new(uid, EntityKind::Prop, "chest", 8.0, 15.0));
         d.record_objects(before, "place");
-        // Two quick inspector edits merge into one undo step.
-        for name in ["a", "ab"] {
+        // Two quick inspector edits merge into one undo step; one two seconds later is a step of
+        // its own. (The moments are handed in: a slow machine doesn't change what is merged.)
+        let t0 = Instant::now();
+        for (name, at) in [("a", 0.0), ("ab", 0.4), ("abc", 2.4)] {
             let before = Objects::of(&d.map);
             d.map.entities[0].name = name.into();
-            d.record_objects(before, "inspector");
+            d.record_objects_at(before, "inspector", t0 + std::time::Duration::from_secs_f32(at));
         }
+        d.undo(&a);
+        assert_eq!(d.map.entities[0].name, "ab");
         d.undo(&a);
         assert_eq!(d.map.entities[0].name, "");
         d.undo(&a);

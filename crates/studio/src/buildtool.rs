@@ -45,7 +45,7 @@ impl BuildMode {
             BuildMode::Room => "Drag the room's floor. Its back walls (north and west) are built, or all four with a doorway in the south wall; with a roof, it gets one over it.",
             BuildMode::House => "Drag the house's footprint: a new building in the chosen look, its door in the middle of the front, windows along the walls. Dragged against another house it becomes a wing of that one: an L-shaped house under one roof.",
             BuildMode::Roof => "A roof alone over walls you built, in the look of the chosen building, as high as the walls under it. Drag a rectangle, or mark its tiles (paint them, or click inside a room of walls) and Build roof: any shape, joined into one roof. In play it fades out in front of the hero like anything else.",
-            BuildMode::Doors => "Click a house's wall: a door or window there. Click a wall piece: a door (it opens in play), a window piece or a gap. Right-click a house's door or window, or a door in a wall, to take it away.",
+            BuildMode::Doors => "Click a house's wall: a door or window there. Click a wall piece: a door in its place (it opens in play), a window on its face, or a gap. Right-click a house's door or window, a door in a wall or a window on one to take it away.",
         }
     }
 
@@ -112,9 +112,41 @@ fn offered_wall(p: &PropDef) -> bool {
     build::is_wall(p) && !p.id.ends_with("_side")
 }
 
+/// Windows to put on wall pieces: those that hang on a wall's face first, then wall pieces with
+/// a window in them (they take the piece's place).
+fn offered_window(p: &PropDef) -> bool {
+    build::hangs_on_wall(p) || (build::is_window(p) && !p.id.ends_with("_side"))
+}
+
 /// Buildings to build like (those built here are copies of them).
 fn offered_look(p: &PropDef) -> bool {
     build::is_house(p) && !p.id.contains("_built_")
+}
+
+/// While the project has no building to build or roof like (a new game): the asset library's
+/// houses, a click taking one into the project (with what it needs, one step) as the look.
+fn library_looks(ui: &mut egui::Ui, p: &mut Parts, chosen: &mut String) {
+    let offered = p.ws.library_house_looks();
+    if offered.is_empty() {
+        ui.weak("Nor has the asset library: a prop's tab makes one (Measurements…, a building).");
+        return;
+    }
+    ui.weak("The asset library has these: a click takes one into the project as the look.");
+    egui::ScrollArea::vertical().id_salt("library looks").auto_shrink([false, true]).max_height(240.0).show(ui, |ui| {
+        for (id, name) in offered {
+            let r = ui.add(egui::Button::new(name.as_str()).truncate()).on_hover_text(format!("{id}, from the asset library with what it needs: one step to undo"));
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Take {name} from the asset library")));
+            if r.clicked() {
+                match p.ws.bring_from_library(RefKind::Prop, &id, &format!("Took {name} from the asset library")) {
+                    Ok(_) => {
+                        *chosen = id.clone();
+                        p.ws.set_status(format!("{name} is in the project now: drag on the map to build like it"));
+                    }
+                    Err(e) => p.ws.set_status(e),
+                }
+            }
+        }
+    });
 }
 
 impl BuildTool {
@@ -128,7 +160,10 @@ impl BuildTool {
         first(&mut self.wall, &build::is_wall);
         first(&mut self.style, &build::is_house);
         first(&mut self.door, &|p| p.door);
-        first(&mut self.window, &build::is_window);
+        if !db.prop(&self.window).is_some_and(offered_window) {
+            // (A window that hangs on walls first.)
+            self.window = db.props.iter().find(|p| build::hangs_on_wall(p)).or_else(|| db.props.iter().find(|p| offered_window(p))).map(|p| p.id.clone()).unwrap_or_default();
+        }
     }
 
     /// `mode:wall:…` for the script's `status`.
@@ -330,9 +365,15 @@ impl BuildTool {
                         ui.selectable_value(&mut self.storeys, n, n.to_string());
                     }
                 });
+                let looks = rows(p, &offered_look);
+                if looks.is_empty() {
+                    // (Nothing to build like yet: what to take comes first, saving a house later.)
+                    list(ui, p, "Built like", &looks, &mut self.style, false);
+                    library_looks(ui, p, &mut self.style);
+                    return;
+                }
                 self.save_house(ui, p);
                 ui.separator();
-                let looks = rows(p, &offered_look);
                 list(ui, p, "Built like", &looks, &mut self.style, true);
             }
             BuildMode::Roof => {
@@ -361,6 +402,9 @@ impl BuildTool {
                 });
                 let looks = rows(p, &offered_look);
                 list(ui, p, "Roofed like", &looks, &mut self.style, false);
+                if looks.is_empty() {
+                    library_looks(ui, p, &mut self.style);
+                }
                 let walls = rows(p, &|d| offered_wall(d) && d.block > 0.0);
                 list(ui, p, "As high as (where no wall stands under it)", &walls, &mut self.wall, true);
             }
@@ -378,8 +422,10 @@ impl BuildTool {
                         list(ui, p, "Door for wall pieces (houses take their own)", &doors, &mut self.door, false);
                     }
                     Put::Window => {
-                        let windows = rows(p, &|d| build::is_window(d) && !d.id.ends_with("_side"));
-                        list(ui, p, "Window piece for walls (houses take their own)", &windows, &mut self.window, false);
+                        let mut windows = rows(p, &build::hangs_on_wall);
+                        windows.extend(rows(p, &|d| offered_window(d) && !build::hangs_on_wall(d)));
+                        list(ui, p, "Window for wall pieces (houses take their own)", &windows, &mut self.window, false);
+                        ui.weak("A window is put on the face of the wall piece clicked (a west wall's: turned to face east); a wall piece with a window in it takes the piece's place. Right-click a window to take it off.");
                     }
                     Put::Gap => {
                         ui.weak("A click takes the wall piece away: a doorway.");
@@ -389,5 +435,59 @@ impl BuildTool {
                 list(ui, p, "Wall that comes back when a door is taken away", &walls, &mut self.wall, true);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+    use crate::thumbs::Thumbs;
+    use editor_core::Workspace;
+    use egui_kittest::kittest::Queryable;
+    use egui_kittest::Harness;
+
+    struct State {
+        ws: Workspace,
+        tool: BuildTool,
+        thumbs: Thumbs,
+        link: Option<(String, String)>,
+    }
+
+    /// A new game has no building to build like: the House panel offers the asset library's,
+    /// and a click takes one into the project as the look (one step), so the drag builds at once.
+    #[test]
+    fn a_new_game_takes_a_house_look_from_the_library_in_the_panel() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-build-looks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        assert!(!ws.project.db.props.iter().any(build::is_house));
+        ws.open_map("start");
+        assert!(ws.build_house(gfx::prelude::Rect::new(64.0, 64.0, 96.0, 96.0), "", 1).unwrap_err().contains("Built like"), "the refusal says where to pick one");
+        let tool = BuildTool { mode: BuildMode::House, ..Default::default() };
+        let mut h = Harness::builder().with_size(egui::vec2(320.0, 900.0)).build_ui_state(
+            |ui, s: &mut State| {
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &[], thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, asks: Vec::new() };
+                s.tool.panel(ui, &mut parts);
+                s.ws.history_frame(None);
+            },
+            State { ws, tool, thumbs: Thumbs::default(), link: None },
+        );
+        h.run();
+        h.get_by_label("This project has none yet.");
+        h.get_by_label("Take Small stone house from the asset library").click();
+        h.run();
+        let s = h.state();
+        assert_eq!(s.tool.style, "house_stone_small");
+        assert!(s.ws.project.db.prop("house_stone_small").is_some_and(build::is_house));
+        assert_eq!(s.ws.timeline.done.last().unwrap().label, "Took Small stone house from the asset library");
+        // The project has a look now: the panel lists it as its own, the library's offer is gone.
+        h.run();
+        assert!(h.query_all_by_label("This project has none yet.").next().is_none());
+        assert!(h.query_all_by_label("Take Stone house from the asset library").next().is_none());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -387,8 +387,10 @@ const FADE_PATIENCE: f32 = 1.0;
 
 /// Commands that press a key or click once: lost while the screen fades (the frozen world ignores
 /// them), so they wait for the fade.
+/// (`press KEY now` doesn't wait: what a player does during the fade, e.g. F5 right after F9.)
 fn taps(cmd: &[String]) -> bool {
-    matches!(cmd.first().map(String::as_str), Some("press" | "pad" | "click" | "rclick" | "rclickpx" | "clickenemy" | "talkto"))
+    let now = cmd.first().is_some_and(|c| c == "press") && cmd.get(2).is_some_and(|w| w == "now");
+    !now && matches!(cmd.first().map(String::as_str), Some("press" | "pad" | "click" | "rclick" | "rclickpx" | "clickenemy" | "talkto"))
 }
 
 /// Whether a tap waits another frame: while the game `fading`, up to [`FADE_PATIENCE`] of its time
@@ -790,5 +792,7 @@ mod tests {
         assert!((20..=21).contains(&frames), "{frames}");
         assert!(taps(&["press".into(), "e".into()]) && taps(&["talkto".into(), "Mira".into()]));
         assert!(!taps(&["wait".into(), "1".into()]) && !taps(&["hold".into(), "right".into()]));
+        // `press KEY now` goes during the fade.
+        assert!(!taps(&["press".into(), "f5".into(), "now".into()]));
     }
 }

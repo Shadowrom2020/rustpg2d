@@ -450,8 +450,15 @@ impl Game {
 
     /// Equips the first inventory stack of `item`.
     pub(super) fn equip_item(&mut self, item: &str) -> bool {
+        self.equip_item_to(item, None)
+    }
+
+    /// Equips the first inventory stack of `item` into `slot` when given (a light weapon into
+    /// the left hand, a ring into the second ring slot; [`crate::hands::slot_takes`]), else
+    /// into its own slot.
+    pub(super) fn equip_item_to(&mut self, item: &str, slot: Option<EquipSlot>) -> bool {
         match self.world.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == item)) {
-            Some(i) => self.equip_from_slot(i),
+            Some(i) => self.equip_from_slot_to(i, slot),
             None => false,
         }
     }

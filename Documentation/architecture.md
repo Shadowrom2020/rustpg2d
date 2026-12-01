@@ -762,7 +762,18 @@ is made free, spawners and regrowth run, music starts, *Map enter* fires. `load_
 world and re-enters the save's map the same way, without *Map enter* (`adopt_world` brings an old
 save up to date; `StartOptions.load` = `--load FILE` does the same in `Game::new`, for the editor's
 *Play from here with the test setup*, whose save editor-core's `testsetup.rs` writes:
-`write_test_save`, `testplay.ron` in the editor's settings folder).
+`write_test_save`, `testplay.ron` in the editor's settings folder). Between `load_game` (or
+`reset_world` for a new game) and the map entered at the fade's black point, `loaded.map.name`
+is empty and the world's map and the hero's place are not yet the running game's: a save asked
+for then (F5, the menu, *Save and exit*, `Game::save_game`) waits in `Game.save_waiting` and is
+written right after `enter_map` (0.36.2; before, it wrote `current_map: ""`, which can't be
+loaded); `wants_quit` waits for it too.
+
+A new game with the character creator off takes the hero's class (subclass and picks), level and
+stat block's scores, proficiencies and damage resistances from the player character's definition
+(`begin_as_player_definition` in `runtime/races.rs`, from `prepare_world`, as `recruit` does for a
+classed party member: the levels whose choices the definition doesn't make wait for the level-up
+window); hit points stay derived from the hit die, level and CON.
 
 Events: `fire(event, source)` collects matching triggers (definition, instance, companion and
 visitor triggers), checks `once` keys in `world.fired` and the conditions, and pushes the actions
@@ -1809,11 +1820,6 @@ on 2026-11-30):
   full paths, not `~`.
 - Library assets bring no translations (the starter library has no `lang/`), so a translated game
   keeps warnings for them.
-- A save made while the screen fades after loading a save (F9, then F5 at once, before the save's
-  map is entered) writes no map (`current_map: ""`, `sync_world` takes the name of the map being
-  left, cleared by `load_game`): that save can't be loaded. Found by `tests/save_round_trip.rs`
-  (0.36.2), which saves after the fade; refusing to save until the map is entered is a change
-  players see, so it waits for a decision.
 - The Library tab's asset detail turns characters, models and races; other kinds' models stand
   still.
 

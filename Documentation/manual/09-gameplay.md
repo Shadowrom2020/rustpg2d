@@ -305,7 +305,10 @@ proficiencies, skills to choose, starting equipment and their features from leve
 character creator offers them on its *Class* step (with level 1's choices and spells, and the
 starter store's gear instead of the starting equipment when the project has one); the hero then is
 a class at their level, and
-*Set class* / `set_class()` give or change one in play.
+*Set class* / `set_class()` give or change one in play. With the creator off, a new game takes the
+hero's class (subclass and choices), level and the stat block's scores and proficiencies from the
+player character's form *(since 0.36.2;
+[Characters › The player character](06-characters.md#the-player-character-and-the-character-creator))*.
 
 - **Starting**: the class's saving throws and armor, weapon and tool proficiencies, the skills
   picked in the creator and its starting equipment in the inventory (the SRD's first options,
@@ -1478,7 +1481,9 @@ each, *Reset achievements*).
 
 - **Autosave** after every map change (once the new map's events are done), plus the *Autosave*
   action and `autosave()`.
-- **Quick save / load**: F5 / F9.
+- **Quick save / load**: F5 / F9. A save asked for while a loaded game fades in (or a new game
+  fades to its first map) waits for the map and is written as it is entered *(since 0.36.2;
+  before, it named no map and could not be loaded)*; *Save and exit* then quits once it is written.
 - **Named saves** from the pause menu, each with a picture of the world, the map, the play time and
   its age.
 - Save games keep the world: flags, variables, inventories, quests, every entity's state, containers,

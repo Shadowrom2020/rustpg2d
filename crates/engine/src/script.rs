@@ -1075,7 +1075,11 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         amount: num(&n).round() as i32
     })));
     // Equipment and carried items of characters ("player", "self" or an entity name).
-    engine.register_fn("equip", with!(ctx, |c, t: &str, item: &str| c.actions.push(Action::Equip { target: t.into(), item: item.into() })));
+    engine.register_fn("equip", with!(ctx, |c, t: &str, item: &str| c.actions.push(Action::Equip { target: t.into(), item: item.into(), slot: None })));
+    engine.register_fn("equip", with!(ctx, |c, t: &str, item: &str, slot: &str| match crate::defs::EquipSlot::parse(slot) {
+        Some(slot) => c.actions.push(Action::Equip { target: t.into(), item: item.into(), slot: Some(slot) }),
+        None => eprintln!("[script] equip: unknown slot '{slot}' (weapon, offhand, clothing, head, body, ring, ring2…)"),
+    }));
     engine.register_fn("unequip", with!(ctx, |c, t: &str, slot: &str| match crate::defs::EquipSlot::parse(slot) {
         Some(slot) => c.actions.push(Action::Unequip { target: t.into(), slot }),
         None => eprintln!("[script] unequip: unknown slot '{slot}' (clothing, head, body, weapon, offhand)"),
@@ -1691,6 +1695,29 @@ mod tests {
                 Action::SetLocked { target: "door".into(), locked: false }
             ]
         );
+    }
+
+    #[test]
+    fn equip_takes_a_slot() {
+        use crate::defs::EquipSlot;
+        let mut host = ScriptHost::new();
+        host.load_source(r#"fn arm() { equip("player", "sword"); equip("guard", "dagger", "offhand"); equip("player", "ring", "Ring2"); equip("player", "dagger", "pocket"); }"#).unwrap();
+        let mut w = WorldState::default();
+        // Its own slot, the left hand, the second ring (as files write it); an unknown slot puts nothing on.
+        assert_eq!(
+            host.call(&mut w, "arm", None),
+            vec![
+                Action::Equip { target: "player".into(), item: "sword".into(), slot: None },
+                Action::Equip { target: "guard".into(), item: "dagger".into(), slot: Some(EquipSlot::Offhand) },
+                Action::Equip { target: "player".into(), item: "ring".into(), slot: Some(EquipSlot::Ring2) },
+            ]
+        );
+        // The action's file: without a slot as before (an old file reads as its own slot).
+        let old: Action = ron::from_str(r#"Equip(target: "player", item: "sword")"#).unwrap();
+        assert_eq!(old, Action::Equip { target: "player".into(), item: "sword".into(), slot: None });
+        assert_eq!(ron::to_string(&old).unwrap(), r#"Equip(target:"player",item:"sword")"#);
+        let left = Action::Equip { target: "player".into(), item: "dagger".into(), slot: Some(EquipSlot::Offhand) };
+        assert_eq!(ron::from_str::<Action>(&ron::to_string(&left).unwrap()).unwrap(), left);
     }
 
     #[test]

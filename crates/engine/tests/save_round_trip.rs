@@ -89,7 +89,7 @@ fn a_save_loaded_and_saved_again_is_the_same() {
     let one = std::fs::read_to_string(saves.join("round1.ron")).unwrap();
     game.load_game("round1").expect("the save loads");
     // Loading fades out and in, the save's map entered when the screen is black: saved once that
-    // is over. (A save during the fade writes no map: the world waits for it. Not mended here.)
+    // is over. (A save asked for during the fade waits for the map: `save_while_loading.rs`.)
     for _ in 0..60 {
         gfx::begin_frame();
         game.step(1.0 / 20.0);

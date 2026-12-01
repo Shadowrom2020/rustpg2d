@@ -163,8 +163,15 @@ struct FolderDrag(String);
 /// they are (items by category, characters by creature type).
 const SCREENFUL: usize = 24;
 
-/// Under the player's character's empty *Class*: where the player's class comes from instead.
-const PLAYER_CLASS: &str = "The player's class doesn't come from here: the character creator gives one, or a Set class action on the player (an event, e.g. When the map is entered).";
+/// Under the player's character's empty *Class*: where the player's class comes from, with the
+/// character creator on (`creator`) or off.
+fn player_class_note(creator: bool) -> &'static str {
+    if creator {
+        "The character creator is on (Hero & party): it gives the player's class and scores, so this Class, Level and Stat block aren't used for the player. Turned off, a new game takes them from here."
+    } else {
+        "The character creator is off (Hero & party): a new game takes the player's class (with its subclass and choices), Level and Stat block's scores from here. Without a class the hero has none until a Set class action."
+    }
+}
 
 /// The categories among `rows` in their order, with how many rows each has.
 fn categories_of(cats: Option<&std::collections::HashMap<String, (u32, String)>>, rows: &[(String, String)]) -> Vec<(u32, String, usize)> {
@@ -4854,9 +4861,10 @@ impl Viewer<'_> {
         // (A prop's or a character's events are tried for a placed one of it: *Try it*.)
         let tryable = matches!(kind, RefKind::Prop | RefKind::Character);
         crate::sheet::set_tryable(ui.ctx(), tryable);
-        // (The player's class isn't taken from the hero's form: said where one would add it.)
+        // (Whether the player's class is taken from the hero's form: said where one would add it.)
         let player = kind == RefKind::Character && self.ws.project.config.player == id;
-        crate::form::set_field_note(ui.ctx(), player.then(|| crate::form::FieldNote { key: "class", text: PLAYER_CLASS.into() }));
+        let note = player_class_note(self.ws.project.config.creation.enabled);
+        crate::form::set_field_note(ui.ctx(), player.then(|| crate::form::FieldNote { key: "class", text: note.into() }));
         let changed = match editor_core::schema::of_kind(kind) {
             Some(node) => crate::form::definition_ui(ui, &mut cx, node, &mut value),
             None => crate::form::value_ui(ui, kind.label(), &mut value),
@@ -5041,6 +5049,21 @@ impl Viewer<'_> {
         // World: the factions as a table of how they stand to each other.
         if page == "World" {
             crate::gamepages::factions(ui, self.ws);
+        }
+        // Hero & party: where the hero's class, level and scores come from, and the way there.
+        if page == "Hero & party" {
+            let player = self.ws.project.config.player.clone();
+            ui.horizontal_wrapped(|ui| {
+                ui.weak(if self.ws.project.config.creation.enabled {
+                    "The character creator gives the hero's class and scores. Turned off, a new game takes them (class, level, stat block) from the player's character."
+                } else {
+                    "The character creator is off: a new game takes the hero's class, level and stat block from the player's character."
+                });
+                if self.ws.project.db.character(&player).is_some() && ui.button("Open the player's character").clicked() {
+                    self.asks.push(Ask::Open(Tab::Def(RefKind::Character, player.clone())));
+                }
+            });
+            ui.separator();
         }
         let mut value = self.ws.config_value();
         let pass = ui.ctx().cumulative_pass_nr();

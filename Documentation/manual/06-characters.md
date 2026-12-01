@@ -546,11 +546,26 @@ portraits off.
 ## The player character and the character creator
 
 The player is a character too: *Player character* on the *Hero & party* page names the definition, and
-its look and equipment are what a new game starts with. Its **Class** in the form is not the
-player's: the player gets a class from the character creator (below), or from a **Set class**
-action on the player (an event of the first map, *When the map is entered* with *Only once*, then
-**Learn spell** for a spell the class lists). The hero's tab says so, under its empty *Class* and on
-its *Rules* card (since 0.36.2).
+its look and equipment are what a new game starts with. Where the hero's class, level and scores
+come from depends on the character creator (*Hero & party*):
+
+- **The creator on**: the creator gives them (below); the player character's *Class*, *Level* and
+  *Stat block* aren't used for the player.
+- **The creator off** *(since 0.36.2)*: a new game takes them from the player character's form, as
+  a party member's class does: its **Class** with *Subclass* and *Picks* (the choices of its
+  levels; the picks `cantrips` and `spells` are spells the hero knows, a wizard's spellbook), its
+  **Level** (with that level's experience), and its **Stat block**'s ability scores (as written:
+  the race's increases aren't added again), proficiencies and damage resistances. Hit points, armor
+  class and speed aren't taken from the stat block: they follow from the class's hit die, the level
+  and CON, the worn gear and the race, as the hero's always do; its attacks, challenge, actions and
+  languages are a monster's and stay out of it. A level whose choices the form doesn't make (a
+  subclass not picked, spells not listed) waits for the level-up window. The class's starting
+  equipment isn't given: the player character's own equipment and carried items are.
+
+Either way a **Set class** action on the player (an event of the first map, *When the map is
+entered* with *Only once*, then **Learn spell** for a spell the class lists) gives or changes the
+class in play. The hero's tab says which holds, under its empty *Class* and on its *Rules* card,
+and the *Hero & party* page leads to it (*Open the player's character*).
 
 The **character creator** (*Character creator* on the *Hero & party* page)
 lets players create their hero after *New game*, step by step in the order of an SRD 5.1 hero.

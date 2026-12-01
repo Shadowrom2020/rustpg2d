@@ -2114,14 +2114,19 @@ pub struct CharacterDef {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub moods: std::collections::BTreeMap<String, SpriteRef>,
     /// Its SRD stat block (abilities, armor class, hit points, attacks, challenge; `None` = none):
-    /// fights use it; scripts read it.
+    /// fights use it; scripts read it. The player's character with the character creator off:
+    /// its ability scores and proficiencies are the hero's at a new game (hit points, armor
+    /// class and speed follow from the class, level, gear and race).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stats: Option<crate::srd::StatBlock>,
     /// A party member's class (with its subclass and choices): as a companion it levels with the
-    /// hero and fights with its class features (`None` = none, its stat block alone).
+    /// hero and fights with its class features (`None` = none, its stat block alone). The
+    /// player's character with the character creator off: the hero's class at a new game (the
+    /// choices `cantrips` and `spells` are spells it knows).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
-    /// The level it joins at (with a class; 0 = 1).
+    /// The level it joins at (with a class; 0 = 1); the player's character's with the character
+    /// creator off: the hero's level at a new game.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub level: u32,
 }

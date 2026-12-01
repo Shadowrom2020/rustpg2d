@@ -591,6 +591,7 @@ Changes are saved with the game.
 | Function | Description |
 |---|---|
 | `equip(target, item)` | Puts an item into its slot (clothing, armor, weapon, left hand, backpack); what was worn there goes to the character's carried items. For `"player"` the item comes from the inventory (or is given). *(queued)* |
+| `equip(target, item, slot)` | The same into a slot named as `unequip()` names them: `"offhand"` (the left hand) takes a shield, a light, or a light melee weapon for fighting with two weapons, `"ring2"` the second ring. A slot that doesn't take the item puts nothing on, and the log says why (a two-handed or heavy weapon in the left hand). A two-handed weapon and what the left hand holds don't go together: the other goes to the carried items. *(queued; since 0.36)* |
 | `unequip(target, slot)` | Takes off what is worn in `"clothing"`, `"head"`, `"body"`, `"weapon"`, `"offhand"`, `"tool"`, `"back"`, `"neck"`, `"cloak"`, `"belt"`, `"feet"`, `"hands"`, `"ring"`, `"ring2"` or `"ammo"` (the whole ammunition stack) (into the carried items; the player: the inventory; a backpack whose slots hold items that don't fit elsewhere stays on). *(queued)* |
 | `give_item_to(target, item, count)` | Adds items to what a character carries (the player: the inventory). *(queued)* |
 | `take_item_from(target, item, count)` | Takes items from what a character carries. *(queued)* |
@@ -598,6 +599,7 @@ Changes are saved with the game.
 ```rust
 fn guard_upgrade() {
     equip("guard", "axe");          // the spear goes to his carried items
+    equip("guard", "dagger", "offhand"); // a second weapon in the left hand
     unequip("guard", "head");       // so does the helmet
     give_item_to("guard", "coin", 5);
 }

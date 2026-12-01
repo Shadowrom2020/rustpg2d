@@ -41,6 +41,24 @@ pub fn slot_takes(db: &Database, slot: EquipSlot, id: &str) -> bool {
     }
 }
 
+/// Why item `id` can't go into equipment slot `slot` (`None`: it can, [`slot_takes`]), as the
+/// log says it: the Equip action and `equip(target, item, slot)`.
+pub fn slot_refusal(db: &Database, slot: EquipSlot, id: &str) -> Option<String> {
+    if slot_takes(db, slot, id) {
+        return None;
+    }
+    let Some(d) = db.item(id) else { return Some(format!("no item '{id}'")) };
+    if slot == EquipSlot::Offhand && db.slot_of(id) == Some(EquipSlot::Weapon) {
+        if let Some(why) = left_hand_refusal(d) {
+            return Some(if why.contains("{}") { why.replace("{}", &d.name) } else { format!("{why}, not the {}", d.name) });
+        }
+    }
+    Some(match db.slot_of(id) {
+        Some(own) => format!("the {} goes in the {own:?} slot, not in the {slot:?} slot", d.name),
+        None => format!("the {} can't be worn or held", d.name),
+    })
+}
+
 /// The equipped slot of `eq` that has to be emptied before `item` goes into `slot`: the left
 /// hand for a two-handed weapon, a two-handed weapon for anything in the left hand.
 pub fn hand_conflict(db: &Database, eq: &Equipment, item: &str, slot: EquipSlot) -> Option<EquipSlot> {
@@ -211,6 +229,22 @@ mod tests {
         // Light: the property, or a character's own weapon without an SRD category that isn't long.
         assert!(light(db.item("shortsword").unwrap().weapon.as_ref().unwrap()) && !light(db.item("longsword").unwrap().weapon.as_ref().unwrap()));
         assert!(light(&Weapon::melee(2, 0.4)) && !light(&Weapon { reach: 1.9, ..Weapon::melee(2, 0.4) }));
+    }
+
+    #[test]
+    fn a_slot_asked_for_says_why_it_refuses() {
+        let db = srd_db();
+        // What the slot takes: no reason.
+        assert_eq!(slot_refusal(&db, EquipSlot::Offhand, "dagger"), None);
+        assert_eq!(slot_refusal(&db, EquipSlot::Weapon, "dagger"), None);
+        assert_eq!(slot_refusal(&db, EquipSlot::Offhand, "wooden_shield"), None);
+        // The left hand: the weapon's reason, naming it.
+        assert_eq!(slot_refusal(&db, EquipSlot::Offhand, "greataxe").as_deref(), Some("The greataxe needs both hands"));
+        assert_eq!(slot_refusal(&db, EquipSlot::Offhand, "longsword").as_deref(), Some("The left hand takes only a light melee weapon, not the longsword"));
+        // Another slot, an unknown item.
+        assert_eq!(slot_refusal(&db, EquipSlot::Head, "dagger").as_deref(), Some("the dagger goes in the Weapon slot, not in the Head slot"));
+        assert_eq!(slot_refusal(&db, EquipSlot::Weapon, "wooden_shield").as_deref(), Some("the Shield goes in the Offhand slot, not in the Weapon slot"));
+        assert_eq!(slot_refusal(&db, EquipSlot::Weapon, "nothing").as_deref(), Some("no item 'nothing'"));
     }
 
     #[test]

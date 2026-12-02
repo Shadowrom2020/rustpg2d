@@ -44,9 +44,28 @@ pub struct Built {
 
 /// Reads the pictures sprites show from the project's sheets (files through `read`), each sheet
 /// decoded once.
-pub fn picture_reader<'a>(db: &'a Database, read: &'a dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> impl Fn(&SpriteRef) -> Option<Picture> + 'a {
-    let sheets: RefCell<HashMap<String, Option<Image>>> = RefCell::new(HashMap::new());
+pub fn picture_reader<'a>(db: &'a Database, read: &'a (dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sync)) -> impl Fn(&SpriteRef) -> Option<Picture> + 'a {
+    // The buildings' sheets decoded side by side first (painted walls and roofs are large files).
+    let mut files: Vec<String> = Vec::new();
+    for shape in db.props.iter().filter_map(|p| p.building.as_ref()) {
+        let pictures = [&shape.wall, &shape.roof_picture, &shape.gable, &shape.base, &shape.trim].into_iter().chain(shape.openings.iter().map(|o| &o.picture)).chain(shape.chimneys.iter().map(|c| &c.picture));
+        for sp in pictures.filter(|sp| !sp.is_empty()) {
+            if let Some(def) = db.sheets.iter().find(|d| d.id == sp.sheet).filter(|d| !files.contains(&d.image)) {
+                files.push(def.image.clone());
+            }
+        }
+    }
+    let decoded = crate::render::loading::run_side_by_side(&files, crate::render::loading::threads_now(), &|f: &String| read(f).ok().and_then(|b| Image::from_file_with_format(&b, None).ok()));
+    let sheets: RefCell<HashMap<String, Option<Image>>> = RefCell::new(files.into_iter().zip(decoded).collect());
+    // Each picture cut out and brought to the atlas's density once, for all the buildings showing it.
+    type Cut = HashMap<(String, u32, u32, u32), Option<Picture>>;
+    let cut: RefCell<Cut> = RefCell::new(HashMap::new());
     move |sp: &SpriteRef| {
+        let key = (sp.sheet.clone(), sp.frame, sp.w, sp.h);
+        if let Some(p) = cut.borrow().get(&key) {
+            return p.clone();
+        }
+        let p = (|| {
         let def = db.sheets.iter().find(|s| s.id == sp.sheet)?;
         let mut cache = sheets.borrow_mut();
         let img = cache.entry(def.image.clone()).or_insert_with(|| read(&def.image).ok().and_then(|b| Image::from_file_with_format(&b, None).ok())).as_ref()?;
@@ -58,15 +77,28 @@ pub fn picture_reader<'a>(db: &'a Database, read: &'a dyn Fn(&str) -> std::io::R
         if x0 + w > img.width as u32 || y0 + h > img.height as u32 {
             return None;
         }
-        let mut out = Image::gen_image_color(w as u16, h as u16, Color::new(0.0, 0.0, 0.0, 0.0));
-        for y in 0..h {
-            for x in 0..w {
-                out.set_pixel(x, y, img.get_pixel(x0 + x, y0 + y));
-            }
+        // (Row by row: the painted pictures are large.)
+        let (iw, w4) = (img.width as usize, w as usize * 4);
+        let mut bytes = Vec::with_capacity(w4 * h as usize);
+        for y in y0 as usize..(y0 + h) as usize {
+            let at = (y * iw + x0 as usize) * 4;
+            bytes.extend_from_slice(&img.bytes[at..at + w4]);
         }
+        let out = Image { bytes, width: w as u16, height: h as u16 };
         let scale = def.scale.max(1) as f32;
-        Some((out, vec2(w as f32 / scale, h as f32 / scale)))
+        Some(at_density((out, vec2(w as f32 / scale, h as f32 / scale))))
+        })();
+        cut.borrow_mut().insert(key, p.clone());
+        p
     }
+}
+
+/// `picture` with at most [`DENSITY`] pixels a world pixel: a finer one halved until it has.
+fn at_density((mut img, size): Picture) -> Picture {
+    while img.width as f32 >= size.x * DENSITY * 2.0 && img.height as f32 >= size.y * DENSITY * 2.0 && img.width >= 2 && img.height >= 2 {
+        img = img.half();
+    }
+    (img, size)
 }
 
 /// The pictures a building uses, packed into one texture.
@@ -79,6 +111,12 @@ struct Atlas {
 /// The border around each picture in a building's atlas (pixels): filtered drawing, supersampled
 /// and with mipmaps, reads a few pixels around the one it draws.
 const PAD: i32 = 4;
+/// The most picture pixels a world pixel of a building keeps in its atlas: what the closest view
+/// on a large screen draws ([`crate::render::model::pose_px`]). A finer picture (the painted
+/// buildings come at 8) is halved on the way in: nothing drawn shows the difference, and an atlas
+/// four times the size is as much more to pack, to mipmap and to keep on the graphics card for
+/// every building.
+const DENSITY: f32 = 4.0;
 
 impl Atlas {
     /// Packs `pics` (each a picture or a plain colour) in rows, each with a border of [`PAD`]
@@ -89,10 +127,10 @@ impl Atlas {
         let imgs: Vec<(Image, Vec2)> = pics
             .iter()
             .map(|(p, fallback, darken)| {
-                let (mut img, size) = p.clone().unwrap_or_else(|| {
+                let (mut img, size) = at_density(p.clone().unwrap_or_else(|| {
                     let c = Color::from_rgba(fallback[0], fallback[1], fallback[2], fallback[3]);
                     (Image::gen_image_color(4, 4, c), vec2(U, U))
-                });
+                }));
                 if *darken < 1.0 {
                     for px in img.bytes.as_chunks_mut::<4>().0 {
                         for c in &mut px[..3] {
@@ -116,16 +154,28 @@ impl Atlas {
             x += w;
             row = row.max(h);
         }
-        let height = (y + row).max(4).next_power_of_two();
+        // (As tall as its rows, to a step every mipmap level halves evenly: clear rows below them
+        // would only be more to bleed, to mipmap and to keep.)
+        let height = (y + row).max(4).next_multiple_of(64);
         let mut image = Image::gen_image_color(width as u16, height as u16, Color::new(0.0, 0.0, 0.0, 0.0));
         let mut cells = Vec::new();
         for (k, ((img, size), (px, py))) in imgs.iter().zip(places).enumerate() {
             let (w, h) = (img.width as i32, img.height as i32);
             let at = |v: i32, n: i32| if k < tiled { v.rem_euclid(n) } else { v.clamp(0, n - 1) };
+            // (The picture's rows copied whole, the border pixel by pixel.)
+            let (aw, w4) = (width as usize, w as usize * 4);
             for yy in -PAD..h + PAD {
-                for xx in -PAD..w + PAD {
-                    let c = img.get_pixel(at(xx, w) as u32, at(yy, h) as u32);
-                    image.set_pixel((px as i32 + PAD + xx) as u32, (py as i32 + PAD + yy) as u32, c);
+                let from = at(yy, h) as usize * w as usize * 4;
+                let to = ((py as i32 + PAD + yy) as usize * aw + px as usize) * 4;
+                for xx in -PAD..0 {
+                    let (f, t) = (from + at(xx, w) as usize * 4, to + (PAD + xx) as usize * 4);
+                    image.bytes[t..t + 4].copy_from_slice(&img.bytes[f..f + 4]);
+                }
+                let t = to + PAD as usize * 4;
+                image.bytes[t..t + w4].copy_from_slice(&img.bytes[from..from + w4]);
+                for xx in w..w + PAD {
+                    let (f, t) = (from + at(xx, w) as usize * 4, to + (PAD + xx) as usize * 4);
+                    image.bytes[t..t + 4].copy_from_slice(&img.bytes[f..f + 4]);
                 }
             }
             cells.push((gfx::math::Rect::new(px as f32 + PAD as f32, py as f32 + PAD as f32, w as f32, h as f32), *size));

@@ -915,8 +915,8 @@ fn snap_v(v: Vec3) -> [f32; 3] {
 }
 
 /// Every animation a model can map a clip to, in the editor's order: the four every character
-/// uses, furniture, then the activities.
-pub const ANIMS: [&str; 13] = ["walk", "idle", "attack", "hurt", "sit", "sleep", "fish", "farm", "craft", "chop", "mine", "sweep", "read"];
+/// uses, falling when defeated, furniture, then the activities.
+pub const ANIMS: [&str; 14] = ["walk", "idle", "attack", "hurt", "die", "sit", "sleep", "fish", "farm", "craft", "chop", "mine", "sweep", "read"];
 
 /// Every animation name the editor offers: [`ANIMS`], sneaking and the weapon animations items
 /// name ([`crate::defs::STANDARD_ANIMS`]).
@@ -933,11 +933,13 @@ pub fn has_hit(anim: &str) -> bool {
 /// attack…): a model imported from Meshy, Mixamo or Blender plays something at once. Each
 /// animation takes the first clip whose name has one of its words; the creator corrects them.
 pub fn guess_clips(names: &[String]) -> Vec<crate::defs::ClipMap> {
-    const WORDS: [(&str, &[&str]); 13] = [
+    const WORDS: [(&str, &[&str]); 14] = [
         ("walk", &["walk"]),
         ("idle", &["idle", "stand", "breath"]),
         ("attack", &["attack", "slash", "strike", "swing", "punch", "stab", "thrust", "shoot", "spell", "cast", "axe_chop", "smash"]),
         ("hurt", &["hit", "hurt", "damage", "react"]),
+        // ("die" alone as a word of the name: not the one in "soldier".)
+        ("die", &["dying", "death", "dead", "|die|", "_die", "die_"]),
         ("sit", &["sit"]),
         ("sleep", &["sleep", "lying", "lie"]),
         ("fish", &["fish"]),
@@ -952,7 +954,7 @@ pub fn guess_clips(names: &[String]) -> Vec<crate::defs::ClipMap> {
     for (anim, words) in WORDS {
         // A plain "walk" beats "walk backward"; the shortest matching name wins.
         let best = names.iter().filter(|n| {
-            let l = n.to_lowercase();
+            let l = format!("|{}|", n.to_lowercase());
             words.iter().any(|w| l.contains(w)) && !(anim == "walk" && (l.contains("back") || l.contains("run")))
         });
         if let Some(clip) = best.min_by_key(|n| n.len()) {
@@ -1680,6 +1682,10 @@ mod tests {
         assert_eq!(g.iter().find(|c| c.anim == "attack").map(|c| c.clip.as_str()), Some("Draw_and_Shoot_from_Back"));
         let g = guess_clips(&["Charged_Axe_Chop".to_string()]);
         assert_eq!(g.iter().filter(|c| c.clip == "Charged_Axe_Chop").map(|c| c.anim.as_str()).collect::<Vec<_>>(), vec!["attack", "chop"]);
+        // Falling when defeated: Meshy's names, a plain "Die"; not a soldier's walk.
+        for (clip, die) in [("Armature|dying_backwards|baselayer", true), ("Armature|Dead|baselayer", true), ("Die", true), ("Death_01", true), ("Soldier_Walk", false), ("Idle_02", false)] {
+            assert_eq!(guess_clips(&[clip.to_string()]).iter().any(|c| c.anim == "die"), die, "{clip}");
+        }
     }
 
     #[test]

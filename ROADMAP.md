@@ -1115,7 +1115,11 @@ rest as placeholders:
   documentation names them as the look the placeholders will be replaced by.
 
   **Engine.** None expected beyond the smooth renderer; if outfit pieces bound to a model id
-  draw on a replaced body (seen in the study), the pieces are taken off these characters.
+  draw on a replaced body (seen in the study), the pieces are taken off these characters. The
+  death clips play since `feature/death-animation` (2026-12-02): map `die` (the guess on import
+  takes `dying_backwards` / `Dead`) and a defeated figure falls in it, a downed or knocked-out one
+  lies in its last frame (`runtime/bodies.rs`); tried with the guard and the troll on a scratch
+  copy, under today's renderer.
 
   **Verify.** Contact sheets of the four in every facing and animation; the village, a forest
   fight with rats and the troll's place in pictures; a fight won and lost against each (hurt and
@@ -1214,6 +1218,16 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   - **Scripts and events:** a trigger *When looted* on a character's definition or a placed one,
     and `corpses()` / `loot_left(uid)` for scripts, if content needs them (decide with the user
     when the item starts).
+
+  **The lying state exists** (`feature/death-animation`, 2026-12-02; `runtime/bodies.rs`): a
+  defeated character is inactive at once (out of fights, targets, occupancy) and keeps a
+  `RtEntity.fall` (`Fall { t, stays }`): drawn in its model's `die` clip, then in its last frame;
+  without `stays` it fades and goes after the clip (`BODY_FADE`), with `stays` it lies on for as
+  long as the runtime keeps it. A corpse sets `stays` (in `Game::body_falls`, called from
+  `defeat_how`) and clears it at decay; it needs saving of its own (the fall isn't saved: a body
+  is not restored on loading or entering a map today), and a model without a `die` clip gets no
+  body (the white burst): the corpse of such a figure needs a look of its own (the turned idle of
+  `draw_lying`).
 
   **Engine.** Corpses as lootable containers in the runtime (`runtime/combat.rs` `drop_loot`,
   `npc_items.rs`, the container window), decay by the world's clock, the ground loot's lifetime,

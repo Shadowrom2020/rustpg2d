@@ -769,7 +769,7 @@ it sideways.
 | `hud_image(id, x, y, sheet, frame, options)` | Options `#{ anchor: "bottom_left", scale: 3 }`. *(immediately)* |
 | `hud_bar(id, x, y, width, value, max, color)` | A bar filled to `value` of `max`, each a variable name, a number, `"hp:NAME"` (a character's HP on this map; `"hp:player"`) or `"max_hp:NAME"`. *(immediately)* |
 | `hud_bar(id, x, y, width, value, max, color, options)` | Options `#{ anchor: "top", label: "Grumbold" }` (a name over the bar). *(immediately)* |
-| `hud_minimap(id, x, y, size)` | A small map around the player in a square of `size` pixels, like the map screen (M) shows it: the map's picture, the fog of war, quest pins and the player's marker, 24 tiles across. *(immediately, since 0.27)* |
+| `hud_minimap(id, x, y, size)` | A small map around the player in a square of `size` pixels, drawn like the map screen (M): in ink on parchment, with the fog of war, the quests' flags and the player's pin, 24 tiles across (a smaller map whole, as large as it fits; since 0.37). N hides and shows it. *(immediately, since 0.27)* |
 | `hud_minimap(id, x, y, size, options)` | Options `#{ anchor: "bottom_right", tiles: 32 }` (how many tiles across). *(immediately, since 0.27)* |
 | `hud_remove(id)` | Takes an element away. *(immediately)* |
 | `hud_clear()` | Takes every element away. *(immediately)* |

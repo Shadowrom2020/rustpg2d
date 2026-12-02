@@ -26,6 +26,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | Tab | Next tab of the open window |
 | J | Journal: *Quests*, *Bestiary*, *Dialogs*, *People* (the villagers you made friends with, in hearts), *Rolls* (your last checks and dice rolls) |
 | M | The map screen |
+| N | Hide or show the minimap |
 | G | Companion orders (with companions along; also the action bar's *Party*) |
 | H | Hide or show the interface |
 | P | Photo mode (see below) |
@@ -85,7 +86,7 @@ in feet, half from standing.
 - **Loot window**: click a stack to take it (right-click: one), click your own to store it; T takes
   everything; Tab switches side.
 - **Crafting window**: *Make* (or Enter / E) makes one, Shift up to ten.
-- **Map screen**: arrows, dragging or the wheel scroll; + / − zoom; Space centres on you.
+- **Map screen**: arrows or dragging scroll; the wheel and + / − zoom; Space centres on you.
 - **Journal**: Tab or Left / Right switch tabs; the *Dialogs* and *Rolls* tabs scroll with Up / Down,
   PgUp / PgDn, Home / End.
 - **Level-up window** (opens by itself when a level brings choices or new features, for the hero and

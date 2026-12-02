@@ -716,6 +716,8 @@ fn key_of(key: egui::Key) -> Option<KeyCode> {
         E::PageDown => K::PageDown,
         E::Minus => K::Minus,
         E::Equals => K::Equal,
+        // (egui's own key for + : the numeric pad's and the layouts' on which + needs no Shift.)
+        E::Plus => K::Equal,
         E::Comma => K::Comma,
         E::Period => K::Period,
         E::Slash => K::Slash,

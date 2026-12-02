@@ -6,8 +6,9 @@
 //! (`lang::tr`) and drawn with [`draw_plain`] / [`measure_plain`], which skip that lookup.
 //!
 //! Fonts: [`install`] sets the project's fonts (`ProjectConfig::fonts`, `defs/fonts.ron`). The
-//! [`role`] of what is drawn picks the font (dialog boxes, the HUD, the title screen, else the
-//! windows' font). A string is split into runs by the first font of the role's chain with a glyph
+//! [`role`] of what is drawn picks the font (dialog boxes, the HUD, the title screen, the maps'
+//! lettering, else the windows' font). The maps' lettering has a font built in
+//! ([`LETTERING_FONT`]) after the project's own for it. A string is split into runs by the first font of the role's chain with a glyph
 //! for each character (the role's font, the fallbacks, then the built-in font), so a Japanese
 //! word in a German line takes the CJK fallback for its characters only. Without project fonts
 //! everything goes straight to macroquad's built-in font, as before.
@@ -34,9 +35,11 @@ struct Face {
 struct FontSet {
     faces: Vec<Face>,
     /// Per role (`Role::ALL` order): the faces tried in order; the built-in font comes after.
-    chains: [Vec<usize>; 4],
+    chains: [Vec<usize>; 5],
     /// Characters no font had (for `status`; drawn with the built-in font's empty box).
     missing: BTreeSet<char>,
+    /// The built-in map lettering is the last face.
+    lettering: bool,
 }
 
 thread_local! {
@@ -74,7 +77,35 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
     for (k, r) in Role::ALL.iter().enumerate() {
         set.chains[k] = roles.chain(*r).into_iter().filter_map(|id| set.faces.iter().position(|f| f.def.id == id)).collect();
     }
+    // The map's lettering: the project's font for it, else the one built in, then the rest.
+    if let Some(face) = lettering() {
+        set.faces.push(face);
+        let builtin = set.faces.len() - 1;
+        let m = role_index(Role::Map);
+        let own = set.chains[m].first().copied().filter(|_| !roles.map.is_empty());
+        let at = usize::from(own.is_some());
+        set.chains[m].insert(at, builtin);
+        set.lettering = true;
+    }
     SET.with(|s| *s.borrow_mut() = set);
+}
+
+/// The lettering of maps built into the engine: IM FELL English Italic by Igino Marini (SIL Open
+/// Font License 1.1, `engine/fonts/OFL.txt`; exported games carry the licence in
+/// `rustpg2d-LICENSE.txt`).
+pub const LETTERING_FONT: &[u8] = include_bytes!("../../fonts/IMFeENit28P.ttf");
+/// The id the built-in lettering has in `status` (`fonts=`).
+pub const LETTERING_ID: &str = "lettering";
+
+fn lettering() -> Option<Face> {
+    let cover = Coverage::of(LETTERING_FONT)?;
+    match gfx::text::load_ttf_font_from_bytes(LETTERING_FONT) {
+        Ok(font) => Some(Face { font: Some(font), def: FontDef { id: LETTERING_ID.into(), name: "IM FELL English Italic".into(), ..Default::default() }, cover }),
+        Err(e) => {
+            eprintln!("[game] the built-in map lettering can't be loaded: {e:?}");
+            None
+        }
+    }
 }
 
 /// Loads and installs the fonts `project` uses (the files through `sys`, so packed and web
@@ -170,7 +201,12 @@ fn params<'a>(set: &'a FontSet, face: Option<usize>, size: f32, color: Color) ->
 
 /// Whether there are project fonts to pick from (else everything is the built-in font).
 fn has_fonts() -> bool {
-    SET.with(|s| !s.borrow().faces.is_empty())
+    // (The built-in lettering counts only for the map's lettering: other text without project
+    // fonts is laid out as it always was.)
+    SET.with(|s| {
+        let s = s.borrow();
+        s.faces.len() > usize::from(s.lettering) || (s.lettering && ROLE.with(Cell::get) == Role::Map)
+    })
 }
 
 /// Draws a runtime text in the current language.
@@ -367,7 +403,7 @@ mod tests {
     fn set_with(covers: &[&str]) -> FontSet {
         let faces = covers.iter().enumerate().map(|(k, c)| Face { font: None, def: FontDef::fresh(&format!("f{k}")), cover: Coverage::from_chars(c.chars()) }).collect();
         let chain: Vec<usize> = (0..covers.len()).collect();
-        FontSet { faces, chains: [chain.clone(), chain.clone(), chain.clone(), chain], missing: BTreeSet::new() }
+        FontSet { faces, chains: [chain.clone(), chain.clone(), chain.clone(), chain.clone(), chain], missing: BTreeSet::new(), lettering: false }
     }
 
     #[test]

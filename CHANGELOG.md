@@ -3,6 +3,72 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Game
+- **Maps drawn in ink on parchment:** the map screen (M) and the minimap are a drawing made from
+  what the map holds, north up and seen from straight above, instead of the game's own picture
+  (whose isometric buildings stood on a top-down ground). The ground by its kind: water with an
+  inked shore, lines following it and wave strokes, its lines running on under a bridge's planks;
+  roads between two lines; paving dotted; fields ruled; floors, rugs, sand and rock; the darkness
+  round a room or a chasm left blank with its edge drawn as a wall. The props as symbols:
+  buildings outlined with the roof hatched along the ridge, walls, fences, doors with their swing,
+  furniture, and trees, conifers, bushes, rocks, wells, signs, landmarks, graves, towers, windmills,
+  campfires, stalls and caves; a dense wood is thinned. Shores and roads follow the painted ground's
+  cells, so they curve as painted. The map screen has the map's title in a cartouche, a compass
+  rose, the player as a red pin, the active quests as red flags with their titles, the doors and
+  ways out named after where they lead ("The Copper Kettle" under its house, "to Whisperwood" with
+  an arrow at the edge), placed so they don't cover each other (one without room shows under the
+  pointer); the mouse wheel zooms at the pointer (it scrolled before; dragging and the arrow keys
+  scroll); the + key zooms in on every keyboard layout and in the editor's Play tab (only = and the
+  numeric pad's + did); the map opens whole and as large as it fits, its names small (they grow with the zoom) and kept off the roofs. The fog of war is blank parchment with a soft, smoky
+  inked edge. Zoom, drag, Center and the keys are as before (zoom goes up to 48 px a tile).
+- **The minimap** is the same drawing, simplified for its size, in a frame of paper; a small map
+  (a room) fills it instead of sitting small in its middle. **N hides and shows it** (the
+  *Minimap* action of Options › Controls; kept in the save). `status` prints `minimap=shown|hidden|none`.
+- **The journal on parchment:** the journal (J) is a sheet of the same parchment, written in the same
+  inks and lettering: its title and its pages' names along the top (the open one in red ink,
+  underlined; a click on a name switches), no buttons. The **bestiary** shows each creature as an
+  **ink sketch** in a frame, drawn by the game from its own 3D model the first time its page opens
+  (its pose rendered larger, an animal from its side with its wings and tail in view, an upright
+  figure three quarters from the front, then outlined, its overlapping parts lined and its shadows
+  hatched, in ink only), beside a ruled table of its numbers (armour class, hit points, speed,
+  challenge, size, defeated), its abilities in a ruled row, its attacks with their damage types,
+  traits and drops below. The creature is **whole inside its frame**, wings, tails and held weapons
+  too (a giant rat used to be drawn far outside it, over the numbers), fitted by what its pose draws
+  and never more than five times the size the game draws it. *Quests* (objectives in ruled boxes,
+  ticked or crossed), *Dialogs* (the player's answers in red ink), *People* (each friend's portrait
+  framed, the hearts in red ink) and *Rolls* (ruled lines, failures in red) take the same paper; the
+  keys, the mouse, scrolling and the hint line are as before. The window is a little larger
+  (840 x 540). `status` prints `journal=` (the open page and what it shows).
+- **Map lettering:** the names on maps are lettered in a font of their own (the *Map lettering*
+  role of the project's fonts); without one, in **IM FELL English Italic** by Igino Marini (SIL
+  Open Font License 1.1), built into the game. Exported games carry its licence in
+  `rustpg2d-LICENSE.txt`.
+
+### Editor and content
+- **What things are on the map:** a prop's **On the map** (tree, conifer, bush, rock, well, sign,
+  landmark, grave, tower, windmill, campfire, stall, cave, building, wall, fence, furniture, door,
+  bridge or none) and a ground material's **On the map** (plain, water, road, paving, field, floor,
+  rug, sand, rock, void, bridge). Both start as *Auto*, which decides from what the definition
+  already says (a building, a door, a wall block, a fence piece, something cut with an axe or
+  mined, a bush, furniture; water that moves, ground that can't be walked, a floor along the
+  cells), so a project of before draws a sensible map without edits. The starter library's and the
+  example's props and materials say what they are where *Auto* can't know.
+- **The UI skin's map look** (*Maps on parchment*): the paper (a seamless picture, or plain paper
+  of a colour), the ink, the red ink and the map symbols (a sprite sheet's frames in a fixed order);
+  every part left empty is the game's own. The starter library's *Wood* and *Stone* skins bring a
+  parchment (`map_paper`) and a sheet of drawn symbols (`map_symbols`); the example uses them.
+- The *Minimap* plugin (1.1) says so in its description.
+
+### Breaking
+- **The game's picture of the map is gone:** every project's map screen and minimap are drawn on
+  parchment now, with the game's own paper, inks, symbols and lettering where its skin has none.
+  The journal too: its old look (the skin's panel, buttons and window text colours) is gone.
+  There is no setting to keep the old look (the user's choice for 0.37: compatibility is not kept
+  where it costs design or time). Projects, maps and save games of 0.36 still load unchanged: the
+  new fields have defaults (*Auto*, empty), the minimap's hidden state is new in the save.
+
 ## 0.36.2-alpha.1 — 2026-12-01
 
 ### Editor

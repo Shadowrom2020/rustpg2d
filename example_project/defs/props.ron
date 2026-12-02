@@ -70,6 +70,7 @@
         low: true,
         model: "sign_3d",
         interactive: true,
+        map_symbol: Sign,
     ),
     (
         id: "gate",
@@ -171,6 +172,7 @@
         container: None,
         lock: None,
         model: "shrine_3d",
+        map_symbol: Landmark,
     ),
     (
         id: "well",
@@ -199,6 +201,7 @@
         lock: None,
         low: true,
         model: "well_3d",
+        map_symbol: Well,
     ),
     (
         id: "chair",
@@ -826,6 +829,7 @@
             hours: 4.0,
         )),
         low: true,
+        map_symbol: Campfire,
     ),
     (
         id: "soil_plot",
@@ -872,6 +876,7 @@
         lock: None,
         low: true,
         model: "anvil_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "smelter",
@@ -906,6 +911,7 @@
             flicker: true,
         )),
         model: "smelter_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "alchemy_table",
@@ -935,6 +941,7 @@
         lock: None,
         low: true,
         model: "alchemy_table_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "double_gate",
@@ -1062,6 +1069,7 @@
             to: "default",
             hours: 96.0,
         )),
+        map_symbol: Conifer,
     ),
     (
         id: "boulder",
@@ -1077,6 +1085,7 @@
         triggers: [],
         container: None,
         lock: None,
+        map_symbol: Rock,
     ),
     (
         id: "statue",
@@ -1093,6 +1102,7 @@
         container: None,
         lock: None,
         model: "statue_3d",
+        map_symbol: Landmark,
     ),
     (
         id: "vgate",
@@ -1248,6 +1258,7 @@
         container: None,
         lock: None,
         low: true,
+        map_symbol: Sign,
     ),
     (
         id: "tombstone",
@@ -1264,6 +1275,7 @@
         container: None,
         lock: None,
         low: true,
+        map_symbol: Grave,
     ),
     (
         id: "lever",
@@ -1392,6 +1404,7 @@
             flicker: false,
         )),
         low: true,
+        map_symbol: Rock,
     ),
     (
         id: "sack",
@@ -1423,6 +1436,7 @@
         triggers: [],
         container: None,
         lock: None,
+        map_symbol: Bush,
     ),
     (
         id: "palm_tree",
@@ -1438,6 +1452,7 @@
         triggers: [],
         container: None,
         lock: None,
+        map_symbol: Tree,
     ),
     (
         id: "market_stall",
@@ -1467,6 +1482,7 @@
         lock: None,
         model: "market_stall_3d",
         counter: true,
+        map_symbol: Stall,
     ),
     (
         id: "fountain",
@@ -1495,6 +1511,7 @@
         lock: None,
         low: true,
         model: "fountain_3d",
+        map_symbol: Landmark,
     ),
     (
         id: "tent",
@@ -1511,6 +1528,7 @@
         container: None,
         lock: None,
         model: "tent_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "cart",
@@ -1528,6 +1546,7 @@
         lock: None,
         low: true,
         model: "cart_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "stall_produce",
@@ -1557,6 +1576,7 @@
         lock: None,
         model: "stall_produce_3d",
         counter: true,
+        map_symbol: Stall,
     ),
     (
         id: "stall_fish",
@@ -1586,6 +1606,7 @@
         lock: None,
         model: "stall_fish_3d",
         counter: true,
+        map_symbol: Stall,
     ),
     (
         id: "stall_bread",
@@ -1615,6 +1636,7 @@
         lock: None,
         model: "stall_bread_3d",
         counter: true,
+        map_symbol: Stall,
     ),
     (
         id: "windmill",
@@ -1631,6 +1653,7 @@
         container: None,
         lock: None,
         model: "windmill_3d",
+        map_symbol: Windmill,
     ),
     (
         id: "watchtower",
@@ -1647,6 +1670,7 @@
         container: None,
         lock: None,
         model: "watchtower_3d",
+        map_symbol: Tower,
     ),
     (
         id: "apple_tree",
@@ -1689,6 +1713,7 @@
             to: "default",
             hours: 24.0,
         )),
+        map_symbol: Tree,
     ),
     (
         id: "bell_tower",
@@ -1719,6 +1744,7 @@
         container: None,
         lock: None,
         model: "bell_tower_3d",
+        map_symbol: Tower,
     ),
     (
         id: "oven",
@@ -1811,6 +1837,7 @@
             intensity: 0.9,
             flicker: true,
         )),
+        map_symbol: Furniture,
     ),
     (
         id: "hearth",
@@ -1906,6 +1933,7 @@
             offset: Some((0.0, -20.0)),
         )),
         model: "hearth_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "fireplace",
@@ -1990,6 +2018,7 @@
             offset: Some((0.0, -10.0)),
         )),
         model: "fireplace_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "forge",
@@ -2049,6 +2078,7 @@
             intensity: 0.9,
             flicker: true,
         )),
+        map_symbol: Furniture,
     ),
     (
         id: "brazier",
@@ -2157,6 +2187,7 @@
         container: None,
         lock: None,
         model: "millstone_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "bread_shelf",
@@ -2173,6 +2204,7 @@
         container: None,
         lock: None,
         model: "bread_shelf_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "potion_shelf",
@@ -2189,6 +2221,7 @@
         container: None,
         lock: None,
         model: "potion_shelf_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "tool_rack",
@@ -2205,6 +2238,7 @@
         container: None,
         lock: None,
         model: "tool_rack_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "weapon_rack",
@@ -2221,6 +2255,7 @@
         container: None,
         lock: None,
         model: "weapon_rack_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "herb_rack",
@@ -2237,6 +2272,7 @@
         container: None,
         lock: None,
         model: "herb_rack_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "keg_rack",
@@ -2254,6 +2290,7 @@
         lock: None,
         low: true,
         model: "keg_rack_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "keg",
@@ -2287,6 +2324,7 @@
         lock: None,
         low: true,
         model: "tavern_table_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "dough_table",
@@ -2304,6 +2342,7 @@
         lock: None,
         low: true,
         model: "dough_table_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "stool",
@@ -2456,6 +2495,7 @@
         lock: None,
         low: true,
         model: "altar_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "bell_rope",
@@ -2536,6 +2576,7 @@
         lock: None,
         low: true,
         model: "cauldron_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "flour_sacks",
@@ -2616,6 +2657,7 @@
         container: None,
         lock: None,
         model: "chicken_coop_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "trough",
@@ -2633,6 +2675,7 @@
         lock: None,
         low: true,
         model: "trough_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "hay_bale",
@@ -2743,6 +2786,7 @@
         lock: None,
         low: true,
         model: "broken_cart_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "laundry",
@@ -2787,6 +2831,7 @@
         lock: None,
         model: "notice_board_3d",
         interactive: true,
+        map_symbol: Sign,
     ),
     (
         id: "fish_rack",
@@ -2843,6 +2888,7 @@
         lock: None,
         low: true,
         model: "boat_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "sign_tavern",
@@ -2925,6 +2971,7 @@
         container: None,
         lock: None,
         low: true,
+        map_symbol: Grave,
     ),
     (
         id: "moonpetal",
@@ -3205,6 +3252,7 @@
             to: "default",
             hours: 72.0,
         )),
+        map_symbol: Conifer,
     ),
     (
         id: "sawhorse",
@@ -3355,6 +3403,7 @@
         lock: None,
         snap: 32,
         shadow: false,
+        map_symbol: Door,
     ),
     (
         id: "grey_stone_wall",
@@ -3407,6 +3456,7 @@
         low: true,
         snap: 32,
         model: "small_table_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "bookshelf",
@@ -3424,6 +3474,7 @@
         lock: None,
         snap: 32,
         model: "bookshelf_3d",
+        map_symbol: Furniture,
     ),
     (
         id: "timber_frame",
@@ -3458,6 +3509,7 @@
         lock: None,
         low: true,
         snap: 32,
+        map_symbol: Bush,
     ),
     (
         id: "stone_chimney",
@@ -3527,6 +3579,7 @@
         lock: None,
         low: true,
         snap: 32,
+        map_symbol: Rock,
     ),
     (
         id: "blue_door",
@@ -3544,6 +3597,7 @@
         lock: None,
         snap: 32,
         shadow: false,
+        map_symbol: Door,
     ),
     (
         id: "cottage_red_small",
@@ -4574,6 +4628,7 @@
         lock: None,
         snap: 32,
         shadow: false,
+        map_symbol: Door,
     ),
     (
         id: "dungeon_wall",
@@ -4624,6 +4679,7 @@
         lock: None,
         snap: 32,
         shadow: false,
+        map_symbol: Cave,
     ),
     (
         id: "dark_stone_wall",
@@ -4641,6 +4697,7 @@
         lock: None,
         snap: 32,
         model: "rock_cliff_3d",
+        map_symbol: Wall,
     ),
     (
         id: "small_pine",
@@ -4657,6 +4714,7 @@
         container: None,
         lock: None,
         snap: 32,
+        map_symbol: Conifer,
     ),
     (
         id: "hedge",
@@ -4674,6 +4732,7 @@
         lock: None,
         snap: 32,
         block: 24.0,
+        map_symbol: Fence,
     ),
     (
         id: "fence_end_left",
@@ -4727,6 +4786,7 @@
         lock: None,
         snap: 32,
         shadow: false,
+        map_symbol: Door,
     ),
     (
         id: "carpet_runner",
@@ -4743,6 +4803,7 @@
         container: None,
         lock: None,
         flat: true,
+        map_symbol: Furniture,
     ),
     (
         id: "carpet_runner_long",
@@ -4759,6 +4820,7 @@
         container: None,
         lock: None,
         flat: true,
+        map_symbol: Furniture,
     ),
     (
         id: "rug_small",
@@ -4775,6 +4837,7 @@
         container: None,
         lock: None,
         flat: true,
+        map_symbol: Furniture,
     ),
     (
         id: "rug_patterned",
@@ -4791,6 +4854,7 @@
         container: None,
         lock: None,
         flat: true,
+        map_symbol: Furniture,
     ),
     (
         id: "rug_wide",
@@ -4807,6 +4871,7 @@
         container: None,
         lock: None,
         flat: true,
+        map_symbol: Furniture,
     ),
     (
         id: "stairs_up",
@@ -4824,6 +4889,7 @@
         lock: None,
         model: "stairs_up_3d",
         interactive: true,
+        map_symbol: Furniture,
     ),
     (
         id: "stairs_down",
@@ -4841,6 +4907,7 @@
         lock: None,
         model: "stairs_down_3d",
         interactive: true,
+        map_symbol: Furniture,
     ),
     (
         id: "room_door",
@@ -5082,6 +5149,7 @@
         container: None,
         lock: None,
         model: "dart_statue_3d",
+        map_symbol: Landmark,
     ),
     (
         id: "stalagmite",
@@ -5097,6 +5165,7 @@
         triggers: [],
         container: None,
         lock: None,
+        map_symbol: Rock,
     ),
     (
         id: "stalagmite_small",
@@ -5113,6 +5182,7 @@
         container: None,
         lock: None,
         low: true,
+        map_symbol: Rock,
     ),
     (
         id: "glow_mushrooms",
@@ -5150,6 +5220,7 @@
         container: None,
         lock: None,
         low: true,
+        map_symbol: Rock,
     ),
     (
         id: "blue_crystal",
@@ -5172,6 +5243,7 @@
             flicker: false,
         )),
         low: true,
+        map_symbol: Rock,
     ),
     (
         id: "plaster_panel_thin",

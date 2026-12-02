@@ -162,9 +162,10 @@ crates/engine/src/      library: everything shared by game and editor
                         draws them (codes become private-use marks that survive wrapping)
   fog.rs                fog of war: Explored (tiles per map, saved as a compact string), REVEAL_RADIUS
   fonts.rs              project fonts: FontDef (defs/fonts.ron: TTF / OTF, pixel grid, scale, licence),
-                        FontRoles (ProjectConfig.fonts: ui / dialog / hud / title + fallbacks), Coverage
+                        FontRoles (ProjectConfig.fonts: ui / dialog / hud / title / map + fallbacks), Coverage
                         (ttf-parser cmap), builtin_covers (ProggyClean = Latin-1 + €); runtime/text.rs
-                        draws with them (text::role guards, runs split per character by font)
+                        draws with them (text::role guards, runs split per character by font; the maps'
+                        lettering built in: engine/fonts/IMFeENit28P.ttf with its OFL.txt, text::LETTERING_FONT)
   menus.rs              the title screen and pause menu: TitleScreen (ProjectConfig.title: background map
                         at a tile / hour or a picture, logo, music, darkening, entries, align, panel),
                         PauseMenu (ProjectConfig.menu), MenuEntry (built-in + Custom = a script function),
@@ -188,7 +189,7 @@ crates/engine/src/      library: everything shared by game and editor
                         draws shown ones, queues their end; Cond::Timer
   screen_fx.rs          Tint screen / Fade out / Fade in: Overlay (a colour changing over seconds), ScreenFx
                         (WorldState.screen, saved); runtime/juice.rs draws them (+ the unsaved flash)
-  script_ui.rs          script UI data: HudElement / HudKind (text, image, bar, minimap: runtime/worldmap.rs draw_minimap from the map screen's picture) / Anchor (WorldState.hud, saved),
+  script_ui.rs          script UI data: HudElement / HudKind (text, image, bar, minimap: runtime/worldmap.rs draw_minimap, drawn by runtime/parchment.rs) / Anchor (WorldState.hud, saved),
                         Source (a bar's value: variable, number, hp:NAME, max_hp:NAME), ScriptWindow /
                         WindowRow / WindowRequest (WorldState.window_request, not saved); runtime/script_hud.rs
                         draws the HUD elements and the modal script window
@@ -201,6 +202,16 @@ crates/engine/src/      library: everything shared by game and editor
   map/                  Map (painted ground, decorations, collision, objects), zones (spawn, portal,
                         trigger, spawner, encounter, transition), io.rs = map file format (postcard ground /
                         decor + RON `Meta`; versions 1 / 2 (tile maps) are refused)
+  mapdraw.rs            maps drawn in ink on parchment, the parts without a GPU: masks (the ground's kinds,
+                        MaterialDef::map_kind, as soft masks per band with the depth into water and void),
+                        things (props by PropDef::map_symbol, woods thinned), open_edges (wall pieces outlined
+                        as one), place_labels (greedy, leader lines, dropped when crowded), minimap_view (a
+                        small map fitted); runtime/parchment.rs draws them
+  render/sketch.rs      the bestiary's ink sketches: make (a pose rendered whole and larger by render/model.rs
+                        Models::still: colours, normals, depth; sketch_yaw: animals from the side), ink (the CPU
+                        filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
+                        (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
+                        parchment with them; crates/engine/tests/bestiary.rs fits every starter creature (GPU)
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API
   unused.rs             unused assets: models / sheets / sounds / materials / fonts nothing names (other defs, config,
@@ -222,7 +233,9 @@ crates/engine/src/      library: everything shared by game and editor
                         inventory_ui, shop_ui, crafting_ui (Open crafting window; quality steps roll a check), achievements (checks, toasts), minigame (fishing; locks are DEX checks in locks.rs), furniture (sitting, sleeping: PropDef.use_spot), gather (gathering props with a tool, regrowing prop states), farm (farm plots: planting seeds, crops growing, harvest), activities (characters seen fishing / hammering / reading at their spot), crafting_ui also checks RecipeDef.station_state against the station prop (cooking fires), orders (companion orders menu, G / pad LB: AI fights / I command, stay, follow, gear), companion_ui (a companion's window: gear, bag, the player's inventory), npc_use (characters use the items they carry: potions when critical, cures, buffs; companion ammo), healing ("heal whom?" choice for heal spells / items with ItemDef.use_on, companions' HUD rows, Action::HealCharacter), journal, creator, patrol (routes; walk_to_tile = A* walking shared with schedule = daily routines, stops on other maps = visitors, furniture), companions (follow, carried across maps via WorldState.companions, Companion.ai = the AI plays their turns), lights (light sources,
                         clock), skills (skill bonuses, spells, aiming, K screen), fx (Fly /
                         Effect actions: scripted flying sprites and one-shot animations), menu (title/pause/options),
-                        worldmap (M map screen), paperdoll (drawing characters: Game::look, model poses), needs (what a map shows, loaded before its first frame),
+                        worldmap (M map screen, the minimap's key N, fog of war), parchment (the map screen's and the minimap's
+                        picture drawn in ink: ink and fog shaders, symbols (the skin's or made), names, pin, flags, cartouche,
+                        compass; RUSTPG2D_MAP_PICTURES writes the pictures), paperdoll (drawing characters: Game::look, model poses), needs (what a map shows, loaded before its first frame),
                         npc_items (NPC equipment / carried items: combat, drops, saved changes), mouse,
                         spawner (spawner and encounter zones: groups, SpawnerRt.group, encounter_group = the budget pick;
                         status encounters=), ui (dialogs, toasts), input (+ injection for autoplay), barks (speech

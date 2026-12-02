@@ -2121,4 +2121,16 @@
         frame_h: 69,
         scale: 2,
     ),
+    (
+        id: "map_paper",
+        image: "sprites/map_paper.png",
+        frame_w: 512,
+        frame_h: 512,
+    ),
+    (
+        id: "map_symbols",
+        image: "sprites/map_symbols.png",
+        frame_w: 128,
+        frame_h: 128,
+    ),
 ]

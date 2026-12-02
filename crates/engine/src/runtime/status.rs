@@ -57,9 +57,11 @@ impl Game {
         out.put("ui_hidden", self.ui_hidden);
         out.put("photo", self.photo_status());
         out.put("window", self.window_status());
+        out.put("journal", self.journal_status());
         out.debug("npcs", self.npc_items_status());
         out.debug("fx", self.fx_status());
         out.put("worldmap", format_args!("{{{}}}", self.world_map_status()));
+        out.put("minimap", self.minimap_status());
         out.put("skills", format_args!("{{{}}}", self.skills_status()));
         out.part(self.progression_status());
         out.part(self.effects_status());

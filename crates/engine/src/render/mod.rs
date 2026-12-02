@@ -13,6 +13,7 @@ pub mod loading;
 pub mod model;
 pub mod recolor;
 pub mod shared;
+pub mod sketch;
 pub mod parallax;
 pub mod weather;
 

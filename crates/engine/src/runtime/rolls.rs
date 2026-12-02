@@ -3,12 +3,13 @@
 
 use gfx::prelude::*;
 
-use super::text::{draw_text, measure_text};
-use super::{skin, Game};
+use super::parchment::Inks;
+use super::text::{draw_plain, draw_text, fit_plain, measure_plain};
+use super::Game;
 use crate::srd::abilities::{self, Ability};
 use crate::srd::RollRecord;
 
-const PAD: f32 = 16.0;
+/// The roll log's row height.
 const ROW: f32 = 26.0;
 
 /// A roll's name in the current language: skills and abilities translated, a saving throw as
@@ -86,46 +87,59 @@ impl Game {
         r[r.len().saturating_sub(6)..].iter().map(|r| r.status()).collect::<Vec<_>>().join(",")
     }
 
-    /// The journal's *Rolls* page: the roll log, newest at the bottom, scrolled with the
-    /// journal's log scroll.
-    pub(super) fn draw_roll_log(&self, r: Rect, scroll: usize) -> usize {
+    /// The journal's *Rolls* page on its parchment (`r`: the sheet): the roll log as ruled lines,
+    /// newest at the bottom, scrolled with the journal's log scroll; failures in red ink.
+    pub(super) fn draw_roll_log(&self, r: Rect, scroll: usize, inks: Inks) -> usize {
         let log = &self.world.rolls;
+        let ink = |a: f32| Color::new(inks.ink.r, inks.ink.g, inks.ink.b, inks.ink.a * a);
+        let x = r.x + 38.0;
+        let right = r.right() - 34.0;
         if log.is_empty() {
-            draw_text("No rolls yet. Ability checks, saving throws and dice rolls are kept here.", r.x + PAD, r.y + 80.0, 22.0, skin::dim());
+            let t = crate::lang::tr_ui("No rolls yet. Ability checks, saving throws and dice rolls are kept here.");
+            for (k, line) in super::text::wrap(&t, 20.0, right - x).iter().enumerate() {
+                draw_plain(line, x, r.y + 110.0 + k as f32 * 26.0, 20.0, ink(0.85));
+            }
             return 0;
         }
-        let (top, bottom) = (r.y + 64.0, r.y + r.h - 44.0);
+        let (head, top, bottom) = (r.y + 96.0, r.y + 104.0, r.bottom() - 48.0);
         let rows = (((bottom - top) / ROW).floor() as usize).max(1);
         let max_scroll = log.len().saturating_sub(rows);
         let scroll = scroll.min(max_scroll);
         let end = log.len() - scroll;
         let start = end.saturating_sub(rows);
-        let x = r.x + PAD + 8.0;
-        let cols = [x, x + 260.0, x + 420.0, x + 480.0, x + 560.0];
+        let w = right - x;
+        let cols = [x, x + w * 0.40, x + w * 0.62, x + w * 0.72, x + w * 0.80];
         for (k, h) in ["Roll", "Dice", "Total", "DC", "Result"].iter().enumerate() {
-            draw_text(h, cols[k], r.y + 58.0, 16.0, skin::disabled());
+            draw_text(h, cols[k], head, 15.0, ink(0.75));
         }
+        let rule = |y: f32, width: f32, a: f32| draw_line(x - 4.0, y.round() + 0.5, right, y.round() + 0.5, width, ink(a));
+        rule(top - 1.0, 1.4, 1.0);
         for (row, rec) in log[start..end].iter().enumerate() {
             let y = top + 18.0 + row as f32 * ROW;
-            let label = roll_label(rec);
-            let mut l = label.clone();
-            while l.chars().count() > 3 && measure_text(&l, None, 19, 1.0).width > 250.0 {
-                l.pop();
-            }
-            draw_text(&l, cols[0], y, 19.0, skin::normal());
+            let label = fit_plain(&roll_label(rec), 17.0, cols[1] - cols[0] - 12.0);
+            let failed = rec.success == Some(false);
+            let col = if failed { inks.red } else { inks.ink };
+            draw_plain(&label, cols[0], y, 17.0, col);
             let dice = if rec.modifier != 0 { format!("{} {}", rec.dice, abilities::signed(rec.modifier)) } else { rec.dice.clone() };
-            draw_text(&dice, cols[1], y, 18.0, skin::dim());
-            draw_text(format!("{}", rec.total), cols[2], y, 19.0, skin::highlight());
+            draw_plain(&fit_plain(&dice, 16.0, cols[2] - cols[1] - 10.0), cols[1], y, 16.0, ink(0.8));
+            draw_plain(&rec.total.to_string(), cols[2], y, 17.0, inks.ink);
             if let Some(ok) = rec.success {
-                draw_text(format!("{}", rec.dc), cols[3], y, 18.0, skin::dim());
-                let (word, col) = match (ok, rec.natural) {
-                    (true, 20) => ("natural 20", skin::text(skin::Text::Positive, Color::new(0.7, 0.95, 0.7, 1.0))),
-                    (false, 1) => ("natural 1", skin::text(skin::Text::Negative, Color::new(1.0, 0.55, 0.5, 1.0))),
-                    (true, _) => ("success", skin::text(skin::Text::Positive, Color::new(0.7, 0.95, 0.7, 1.0))),
-                    (false, _) => ("failure", skin::text(skin::Text::Negative, Color::new(1.0, 0.55, 0.5, 1.0))),
+                draw_plain(&rec.dc.to_string(), cols[3], y, 16.0, ink(0.8));
+                let word = match (ok, rec.natural) {
+                    (true, 20) => "natural 20",
+                    (false, 1) => "natural 1",
+                    (true, _) => "success",
+                    (false, _) => "failure",
                 };
-                draw_text(word, cols[4], y, 18.0, col);
+                let word = crate::lang::tr_ui(word);
+                draw_plain(&fit_plain(&word, 16.0, right - cols[4]), cols[4], y, 16.0, col);
+                if rec.natural == 20 || rec.natural == 1 {
+                    // (A natural 20 or 1 underlined.)
+                    let ww = measure_plain(&word, 16.0).width.min(right - cols[4]);
+                    draw_line(cols[4], y + 3.5, cols[4] + ww, y + 3.5, 0.8, col);
+                }
             }
+            rule(top + (row + 1) as f32 * ROW, 0.6, 0.3);
         }
         max_scroll
     }

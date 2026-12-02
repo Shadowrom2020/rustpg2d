@@ -1,34 +1,33 @@
-//! The map screen (M or the map button in the HUD): a picture of the current map with the
-//! player and the exits to other maps. It pauses the game while open. Scroll with the arrow keys
-//! or WASD, by dragging the map or the scrollbars, or with the mouse wheel (Shift: sideways);
-//! the + and - keys zoom, Space centers on the player, M or Esc close. On maps with fog of war
-//! only the explored tiles (`WorldState::explored`) are shown.
+//! The map screen (M or the map button in the HUD): the current map drawn in ink on parchment
+//! (`parchment.rs`) with the player and the ways to other maps. It pauses the game while open.
+//! Scroll with the arrow keys or WASD, by dragging the map or the scrollbars, or with the mouse
+//! (the wheel zooms at the pointer); the + and - keys zoom, Space centers on the player, M or Esc close.
+//! On maps with fog of war only the explored tiles (`WorldState::explored`) are shown. The HUD's
+//! minimaps are drawn the same way (N hides and shows them).
 
 use gfx::prelude::*;
 
 use super::skin;
 
 use super::input::{self, Act};
-use super::{ui::panel, Game, RtEntity};
-use crate::entity::EntityKind;
+use super::{ui::panel, Game};
 use crate::map::{Edge, ZoneKind};
-use super::text::{draw_text, measure_text};
+use super::text::draw_text;
 
 /// Zoom levels in screen pixels per tile.
-const ZOOMS: [f32; 7] = [4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0];
-/// The map opens at the largest zoom that shows all of it, but not smaller than this (larger
-/// maps scroll instead of turning into a few pixels per tile).
-const MIN_OPEN_ZOOM: f32 = 8.0;
-const MAX_OPEN_ZOOM: f32 = 24.0;
-/// The rendered picture is at most this many pixels wide / high.
-const MAX_TEXTURE: f32 = 4096.0;
+const ZOOMS: [f32; 8] = [4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0];
+/// The map opens whole, as large as it fits (in quarter pixels a tile), between these (a map
+/// too large even at the least scrolls).
+const MIN_OPEN_ZOOM: f32 = 4.0;
+const MAX_OPEN_ZOOM: f32 = 48.0;
 /// Keyboard scroll speed in screen pixels per second.
 const KEY_SPEED: f32 = 700.0;
-const WHEEL_STEP: f32 = 80.0;
 const MARGIN: f32 = 24.0;
 const HEAD: f32 = 52.0;
 const FOOT: f32 = 34.0;
 const BAR: f32 = 10.0;
+/// The paper round the map when the map screen opens (screen pixels a side).
+const INK_MARGIN: f32 = 12.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Drag {
@@ -41,38 +40,30 @@ enum Drag {
 #[derive(Default)]
 pub(super) struct WorldMap {
     open: bool,
-    /// Rendered picture of the map and its pixels per tile; rebuilt every time the map opens.
-    picture: Option<(RenderTarget, f32)>,
-    redraw: bool,
+    /// The map screen's picture is made again (it opened).
+    pub(super) redraw: bool,
     /// Screen pixels per tile.
-    zoom: f32,
+    pub(super) zoom: f32,
     /// Map position (in tiles) shown in the middle of the view.
     center: Vec2,
     drag: Option<Drag>,
     /// Fog of war: one pixel per tile, opaque where unexplored (`None` on maps without fog).
-    fog: Option<Texture2D>,
+    pub(super) fog: Option<Texture2D>,
     /// What the fog texture shows: the map (name, size) and its explored tiles then. The
     /// texture is made again only when they differ.
     fog_of: Option<(String, u32, u32, Option<crate::fog::Explored>)>,
-    /// The map the picture shows (minimaps render it again on another map) and when the fog
-    /// texture was last made for them (`get_time`).
-    picture_of: String,
-    fog_at: f64,
-    /// A picture being drawn a few bands a frame (for a minimap, after a map change).
-    drawing: Option<PictureWork>,
+    /// When the fog texture was last made for the minimap (`get_time`).
+    pub(super) fog_at: f64,
+    /// The map drawn on parchment (`parchment.rs`): the map screen's picture, the minimap's, and
+    /// the minimap's being drawn a few bands a frame.
+    pub(super) ink_screen: Option<super::parchment::InkPicture>,
+    pub(super) ink_mini: Option<super::parchment::InkPicture>,
+    pub(super) ink_drawing: Option<super::parchment::InkPicture>,
 }
 
-/// A map's picture being drawn: the map, its render target and pixels per tile, the next band.
-pub(super) struct PictureWork {
-    map: String,
-    rt: RenderTarget,
-    ppt: f32,
-    step: u32,
-}
-
-/// Bands of the map's picture drawn a frame while it is made for a minimap: the Wilds (1,024 x
-/// 1,024 tiles) is 32 bands, drawn in one frame they took 40 to 55 ms.
-const PICTURE_BANDS_A_FRAME: u32 = 3;
+/// Bands of the map's picture drawn a frame while it is made for a minimap (the Wilds, 1,024 x
+/// 1,024 tiles, has 32 bands).
+pub(super) const PICTURE_BANDS_A_FRAME: u32 = 3;
 
 /// Buttons in the map screen's header.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -104,8 +95,8 @@ fn button_rect(b: Button) -> Rect {
     Rect::new(right - w, p.y + 12.0, w, 30.0)
 }
 
-/// A map's fog of war as a picture, one pixel per tile: opaque where unexplored (slightly
-/// mottled, like clouds on a map), clear where explored.
+/// A map's fog of war as a picture, one pixel per tile: opaque where unexplored, clear where
+/// explored (the fog shader of `parchment.rs` draws the paper by its opacity).
 fn fog_image(width: u32, height: u32, explored: Option<&crate::fog::Explored>) -> Image {
     let mut bytes = vec![0u8; width as usize * height as usize * 4];
     for y in 0..height {
@@ -139,9 +130,9 @@ impl Game {
     pub(super) fn open_world_map(&mut self) {
         let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
         let v = view_rect();
-        let fit = (v.w / mw).min(v.h / mh);
-        // Exactly fitting (+ / - then step through the zoom levels).
-        let zoom = fit.floor().clamp(MIN_OPEN_ZOOM, MAX_OPEN_ZOOM);
+        // The whole map as large as it fits, a little paper round its rule (+ / - then step
+        // through the zoom levels; the cartouche and the compass may lie over blank corners).
+        let zoom = crate::mapdraw::opening_zoom(mw, mh, v.w, v.h, INK_MARGIN, MIN_OPEN_ZOOM, MAX_OPEN_ZOOM);
         self.reveal_fog();
         let center = self.player.pos / self.ts();
         let wm = &mut self.worldmap;
@@ -171,7 +162,7 @@ impl Game {
 
     /// Middle (in tiles) of the explored part of `r` (in tiles); `None` if none of it is
     /// explored. On maps without fog of war: the middle of `r`.
-    fn explored_center(&self, r: Rect) -> Option<Vec2> {
+    pub(super) fn explored_center(&self, r: Rect) -> Option<Vec2> {
         if !self.loaded.map.fog {
             return Some(r.center());
         }
@@ -193,7 +184,7 @@ impl Game {
     /// Brings the fog texture of the current map up to date (none without fog of war). Painting
     /// a big map's fog takes milliseconds, so it happens only when the explored tiles changed,
     /// into the texture there is.
-    fn refresh_fog(&mut self) {
+    pub(super) fn refresh_fog(&mut self) {
         let m = &self.loaded.map;
         if !m.fog {
             (self.worldmap.fog, self.worldmap.fog_of) = (None, None);
@@ -245,7 +236,7 @@ impl Game {
     }
 
     /// Screen position of a map tile in the map screen.
-    fn map_to_screen(&self, tile: Vec2) -> Vec2 {
+    pub(super) fn map_to_screen(&self, tile: Vec2) -> Vec2 {
         let v = view_rect();
         v.center() + (tile - self.worldmap.center) * self.worldmap.zoom
     }
@@ -322,15 +313,15 @@ impl Game {
         }
         let zoom = self.worldmap.zoom;
         self.worldmap.center += dir * KEY_SPEED * dt / zoom;
-        // Mouse wheel: up / down, with Shift sideways.
+        // Mouse wheel: zooms a step, the spot under the pointer staying under it.
         let wheel = input::wheel();
         if wheel != 0.0 {
-            let step = -wheel.signum() * WHEEL_STEP / zoom;
-            if input::act_down(Act::Run) {
-                self.worldmap.center.x += step;
-            } else {
-                self.worldmap.center.y += step;
-            }
+            let v = view_rect();
+            let at = if v.contains(m) { m } else { v.center() };
+            let spot = self.worldmap.center + (at - v.center()) / zoom;
+            self.zoom_map(if wheel > 0.0 { 1 } else { -1 });
+            self.worldmap.center = spot - (at - v.center()) / self.worldmap.zoom;
+            self.clamp_map_center();
         }
         // Dragging the map or a scrollbar.
         let (th, tv) = bar_tracks();
@@ -361,131 +352,15 @@ impl Game {
         true
     }
 
-    /// Renders the current map (ground, props, decorations) into the picture texture, all at once
-    /// (the map screen).
-    fn render_map_picture(&mut self) {
-        self.begin_map_picture();
-        while !self.map_picture_step(u32::MAX) {}
-    }
-
-    /// Starts a picture of the map: its render target, cleared to the map's background
-    /// ([`Game::map_picture_step`] draws it).
-    fn begin_map_picture(&mut self) {
-        let ts = self.ts();
-        let m = &self.loaded.map;
-        let (mw, mh) = (m.width.max(1) as f32, m.height.max(1) as f32);
-        // Pixels per tile: the tile size, halved until the picture fits. Only exact halvings
-        // keep the samples inside each tile (other ratios pick up the neighbouring tile of the
-        // tileset at tile edges: thin lines between rows).
-        let mut ppt = ts;
-        while ppt > 1.0 && mw.max(mh) * ppt > MAX_TEXTURE {
-            ppt /= 2.0;
-        }
-        let (w, h) = ((mw * ppt) as u32, (mh * ppt) as u32);
-        let old = self.worldmap.drawing.take().map(|d| (d.rt, d.ppt)).or_else(|| self.worldmap.picture.take());
-        let rt = match old {
-            Some((rt, p)) if p == ppt && rt.texture.width() as u32 == w && rt.texture.height() as u32 == h => rt,
-            _ => render_target(w, h),
-        };
-        let world = vec2(mw * ts, mh * ts);
-        let cam = Camera2D { target: world / 2.0, zoom: vec2(2.0 / world.x, 2.0 / world.y), render_target: Some(rt.clone()), ..Default::default() };
-        set_camera(&cam);
-        let bg = m.background;
-        clear_background(Color::from_rgba(bg[0], bg[1], bg[2], 255));
-        set_default_camera();
-        self.worldmap.drawing = Some(PictureWork { map: m.name.clone(), rt, ppt, step: 0 });
-    }
-
-    /// Draws up to `steps` more bands of the picture begun ([`Game::begin_map_picture`]): a band
-    /// is a row of ground chunks, drawn in the order one picture of the whole map is (the ground
-    /// and flat decorations a band ahead, the props and sorted decorations by their feet, the
-    /// decorations above a band behind, so what reaches into the next band is drawn as it was).
-    /// True when the picture is done: it is the map's picture then.
-    fn map_picture_step(&mut self, steps: u32) -> bool {
-        let Some(mut work) = self.worldmap.drawing.take() else { return true };
-        if work.map != self.loaded.map.name {
-            return true;
-        }
-        let ts = self.ts();
-        let m = &self.loaded.map;
-        let world = vec2(m.width.max(1) as f32 * ts, m.height.max(1) as f32 * ts);
-        let cam = Camera2D { target: world / 2.0, zoom: vec2(2.0 / world.x, 2.0 / world.y), render_target: Some(work.rt.clone()), ..Default::default() };
-        set_camera(&cam);
-        let span = crate::map::CHUNK_SIZE as f32 * ts;
-        let rows = ((world.y / span).ceil() as u32).max(1);
-        let band = |k: u32| Rect::new(0.0, k as f32 * span, world.x, span);
-        // (What lies above or below the map belongs to its first or last band.)
-        let in_band = move |y: f32, k: u32| (k == 0 || y >= k as f32 * span) && (k + 1 >= rows || y < (k + 1) as f32 * span);
-        use crate::decor::DecorLayer;
-        let flat_and_ground = |g: &mut Game, k: u32| {
-            g.ground_draw.draw(&g.loaded.map, &g.project.db, &g.assets, band(k), WHITE);
-            g.draw_decor_layer_where(DecorLayer::Flat, band(k), |y| in_band(y, k));
-        };
-        for _ in 0..steps {
-            let k = work.step;
-            if k > rows {
-                break;
-            }
-            if k == 0 {
-                flat_and_ground(self, 0);
-            }
-            if k + 1 < rows {
-                flat_and_ground(self, k + 1);
-            }
-            if k < rows {
-                // Props and decorations belong to the map's picture (houses' signs, trees,
-                // wells); people and loose items don't.
-                let m = &self.loaded.map;
-                let mut props: Vec<(f32, Option<&RtEntity>, usize)> = self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop && in_band(e.body.pos.y, k)).map(|e| (e.body.pos.y, Some(e), 0)).collect();
-                let r = band(k);
-                props.extend(self.loaded.decor_index.near(r.x, r.y, r.w, r.h, 0.0).map(|i| i as usize).filter(|&i| m.decor[i].layer == DecorLayer::Sorted && in_band(m.decor[i].y as f32, k)).map(|i| (m.decor[i].y as f32, None, i)));
-                // (The index lists them by chunk: in the order of the map's list, as one picture of all takes them.)
-                props.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.is_none().cmp(&b.1.is_none())).then(a.2.cmp(&b.2)));
-                for (_, e, i) in props {
-                    match e {
-                        Some(e) => {
-                            if let Some(d) = self.project.db.prop(&e.def) {
-                                self.assets.draw_sprite(d.state_look(e.state).0, e.frame, e.body.pos, WHITE);
-                            }
-                        }
-                        None => {
-                            self.draw_decor(i);
-                        }
-                    }
-                }
-            }
-            if k >= 1 {
-                self.draw_decor_layer_where(DecorLayer::Above, band(k - 1), |y| in_band(y, k - 1));
-            }
-            work.step += 1;
-        }
-        set_default_camera();
-        if work.step > rows {
-            self.worldmap.picture = Some((work.rt, work.ppt));
-            self.worldmap.picture_of = work.map;
-            true
-        } else {
-            self.worldmap.drawing = Some(work);
-            false
-        }
-    }
-
     /// Before drawing (with no camera set): the picture and fog the HUD's minimaps need — the
     /// picture once per map, a few bands a frame ([`PICTURE_BANDS_A_FRAME`]; the minimap shows
     /// once it is whole), the fog once a second.
     pub(super) fn prepare_minimap(&mut self) {
-        let mini = |e: &crate::script_ui::HudElement| matches!(e.kind, crate::script_ui::HudKind::Minimap { .. });
-        if self.on_title() || !(self.world.hud.values().any(mini) || self.plugin_hud.values().any(mini)) || self.loaded.map.name.is_empty() {
+        if self.on_title() || self.minimap_element().is_none() || self.loaded.map.name.is_empty() || self.world.minimap_hidden {
             return;
         }
-        if self.worldmap.picture.is_none() || self.worldmap.picture_of != self.loaded.map.name {
-            if self.worldmap.drawing.as_ref().is_none_or(|d| d.map != self.loaded.map.name) {
-                self.begin_map_picture();
-            }
-            if self.map_picture_step(PICTURE_BANDS_A_FRAME) {
-                self.worldmap.fog_at = 0.0;
-            }
-        }
+        let look = super::parchment::look();
+        self.prepare_ink_minimap(&look);
         if get_time() - self.worldmap.fog_at > 1.0 {
             self.refresh_fog();
             self.worldmap.fog_at = get_time();
@@ -493,43 +368,17 @@ impl Game {
     }
 
     /// A minimap HUD element: `r` on the screen showing `tiles` tiles across around the player
-    /// (kept inside the map), with the fog of war, quest pins and the player's marker.
+    /// (kept inside the map; a small map whole), with the fog of war, the quests' flags and the
+    /// player's pin. Hidden with its key (N).
     pub(super) fn draw_minimap(&self, r: Rect, tiles: f32) {
-        let Some((rt, ppt)) = &self.worldmap.picture else { return };
-        if self.worldmap.picture_of != self.loaded.map.name {
+        if self.world.minimap_hidden {
             return;
         }
-        let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
-        let across = if tiles > 0.0 { tiles } else { 24.0 };
-        let zoom = r.w / across;
-        let (vw, vh) = (r.w / zoom, r.h / zoom);
-        let player = self.player.pos / self.ts();
-        // The view's top left in tiles, inside the map (a small map is centred instead).
-        let axis = |p: f32, view: f32, size: f32| if size <= view { (size - view) / 2.0 } else { (p - view / 2.0).clamp(0.0, size - view) };
-        let (ox, oy) = (axis(player.x, vw, mw), axis(player.y, vh, mh));
-        let to_screen = |t: Vec2| vec2(r.x + (t.x - ox) * zoom, r.y + (t.y - oy) * zoom);
-        draw_rectangle(r.x - 3.0, r.y - 3.0, r.w + 6.0, r.h + 6.0, Color::new(0.0, 0.0, 0.0, 0.55));
-        let full = Rect::new(to_screen(Vec2::ZERO).x, to_screen(Vec2::ZERO).y, mw * zoom, mh * zoom);
-        if let Some(vis) = full.intersect(r) {
-            rt.texture.set_filter(if zoom >= *ppt { FilterMode::Nearest } else { FilterMode::Linear });
-            let at = |p: Vec2| vec2((p.x - full.x) / zoom, (p.y - full.y) / zoom);
-            let (a, b) = (at(vis.point()), at(vis.point() + vis.size()));
-            draw_texture_ex(&rt.texture, vis.x, vis.y, WHITE, DrawTextureParams { dest_size: Some(vis.size()), source: Some(Rect::new(a.x * ppt, a.y * ppt, (b.x - a.x) * ppt, (b.y - a.y) * ppt)), ..Default::default() });
-            if let Some(fog) = &self.worldmap.fog {
-                draw_texture_ex(fog, vis.x, vis.y, WHITE, DrawTextureParams { dest_size: Some(vis.size()), source: Some(Rect::new(a.x, a.y, b.x - a.x, b.y - a.y)), ..Default::default() });
-            }
-        }
-        self.draw_quest_pins(r, to_screen);
-        let p = to_screen(player - vec2(0.0, 0.3));
-        if r.contains(p) {
-            draw_circle(p.x, p.y, 4.5, Color::new(0.95, 0.2, 0.15, 1.0));
-            draw_circle_lines(p.x, p.y, 4.5, 1.5, WHITE);
-        }
-        draw_rectangle_lines(r.x - 1.0, r.y - 1.0, r.w + 2.0, r.h + 2.0, 2.0, skin::line(0.8));
+        self.draw_ink_minimap(&super::parchment::look(), r, tiles);
     }
 
     /// Exits to other maps: (rect in tiles, target map).
-    fn map_exits(&self) -> Vec<(Rect, String)> {
+    pub(super) fn map_exits(&self) -> Vec<(Rect, String)> {
         let m = &self.loaded.map;
         let mut out: Vec<(Rect, String)> = m
             .zones
@@ -551,11 +400,8 @@ impl Game {
         if !self.worldmap.open {
             return;
         }
-        if self.worldmap.redraw || self.worldmap.picture.is_none() {
-            self.render_map_picture();
-            self.refresh_fog();
-            self.worldmap.redraw = false;
-        }
+        let look = super::parchment::look();
+        self.prepare_ink_screen(&look);
         let (sw, sh) = (screen_width(), screen_height());
         draw_rectangle(0.0, 0.0, sw, sh, Color::new(0.0, 0.0, 0.0, 0.6));
         let p = panel_rect();
@@ -563,86 +409,11 @@ impl Game {
         let title = format!("Map - {}", self.map_title(&self.loaded.map.name));
         draw_text(&title, p.x + 16.0, p.y + 36.0, 30.0, skin::highlight());
         let mouse = input::mouse_pos();
-
-        // The visible part of the picture.
-        let v = view_rect();
-        draw_rectangle(v.x, v.y, v.w, v.h, Color::new(0.0, 0.0, 0.0, 0.5));
-        let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
-        let zoom = self.worldmap.zoom;
-        let origin = self.map_to_screen(Vec2::ZERO);
-        let full = Rect::new(origin.x, origin.y, mw * zoom, mh * zoom);
-        if let (Some((rt, ppt)), Some(vis)) = (&self.worldmap.picture, full.intersect(v)) {
-            // Pixel art stays crisp when enlarged and smooth when shrunk.
-            rt.texture.set_filter(if zoom >= *ppt { FilterMode::Nearest } else { FilterMode::Linear });
-            let src = Rect::new((vis.x - origin.x) / zoom * ppt, (vis.y - origin.y) / zoom * ppt, vis.w / zoom * ppt, vis.h / zoom * ppt);
-            draw_texture_ex(&rt.texture, vis.x, vis.y, WHITE, DrawTextureParams { dest_size: Some(vis.size()), source: Some(src), ..Default::default() });
-            // Exits to other maps (under the fog: only their explored part shows).
-            let exits: Vec<(Rect, String, Vec2)> = self.map_exits().into_iter().filter_map(|(r, t)| Some((r, t, self.explored_center(r)?))).collect();
-            for (r, _, _) in &exits {
-                let a = self.map_to_screen(vec2(r.x, r.y));
-                let sr = Rect::new(a.x, a.y, (r.w * zoom).max(4.0), (r.h * zoom).max(4.0));
-                if let Some(on) = sr.intersect(v) {
-                    draw_rectangle(on.x, on.y, on.w, on.h, Color::new(1.0, 0.85, 0.3, 0.3));
-                    draw_rectangle_lines(on.x, on.y, on.w, on.h, 2.0, skin::highlight());
-                }
-            }
-            if let Some(fog) = &self.worldmap.fog {
-                let src = Rect::new((vis.x - origin.x) / zoom, (vis.y - origin.y) / zoom, vis.w / zoom, vis.h / zoom);
-                draw_texture_ex(fog, vis.x, vis.y, WHITE, DrawTextureParams { dest_size: Some(vis.size()), source: Some(src), ..Default::default() });
-            }
-            draw_rectangle_lines(vis.x, vis.y, vis.w, vis.h, 1.0, skin::line(0.5));
-            // Their labels: the map they lead to, at the explored part; a label that would cover
-            // another one moves down below it (doors side by side).
-            let mut placed: Vec<Rect> = Vec::new();
-            for (_, target, c) in exits {
-                let c = self.map_to_screen(c);
-                if !v.contains(c) {
-                    continue;
-                }
-                let label = format!("to {}", self.map_title(&target));
-                let tw = measure_text(&label, None, 18, 1.0).width;
-                let lx = (c.x - tw / 2.0).clamp(v.x + 2.0, v.right() - tw - 2.0);
-                let mut ly = (c.y + 6.0).clamp(v.y + 16.0, v.bottom() - 4.0);
-                for _ in 0..8 {
-                    match placed.iter().find(|p| p.overlaps(&Rect::new(lx - 4.0, ly - 15.0, tw + 8.0, 20.0))) {
-                        Some(p) => ly = p.bottom() + 15.0 + 1.0,
-                        None => break,
-                    }
-                }
-                placed.push(Rect::new(lx - 4.0, ly - 15.0, tw + 8.0, 20.0));
-                draw_rectangle(lx - 4.0, ly - 15.0, tw + 8.0, 20.0, Color::new(0.0, 0.0, 0.0, 0.7));
-                draw_text(&label, lx, ly, 18.0, skin::normal());
-            }
-        }
-
-        // Where the active quests lead.
-        self.draw_quest_pins(v, |t| self.map_to_screen(t));
-
-        // The player: a pulsing marker with an arrow pointing where they face.
-        let pp = self.map_to_screen(self.player.pos / self.ts() - vec2(0.0, 0.3));
-        if v.contains(pp) {
-            let pulse = 1.0 + 0.25 * ((get_time() * 4.0).sin() as f32);
-            draw_circle(pp.x, pp.y, 11.0 * pulse, Color::new(1.0, 0.3, 0.2, 0.35));
-            draw_circle(pp.x, pp.y, 7.0, Color::new(0.95, 0.2, 0.15, 1.0));
-            draw_circle_lines(pp.x, pp.y, 7.0, 2.0, WHITE);
-            let d = match self.player.facing {
-                crate::entity::Facing::Up => vec2(0.0, -1.0),
-                crate::entity::Facing::Down => vec2(0.0, 1.0),
-                crate::entity::Facing::Left => vec2(-1.0, 0.0),
-                crate::entity::Facing::Right => vec2(1.0, 0.0),
-            };
-            let n = vec2(-d.y, d.x);
-            draw_triangle(pp + d * 17.0, pp + d * 9.0 + n * 5.0, pp + d * 9.0 - n * 5.0, WHITE);
-        } else {
-            // Off screen: an arrow at the edge of the view pointing to the player.
-            let c = v.center();
-            let dir = (pp - c).normalize_or_zero();
-            let t = ((v.w / 2.0 - 14.0) / dir.x.abs().max(1e-3)).min((v.h / 2.0 - 14.0) / dir.y.abs().max(1e-3));
-            let tip = c + dir * t;
-            let n = vec2(-dir.y, dir.x);
-            draw_triangle(tip, tip - dir * 14.0 + n * 8.0, tip - dir * 14.0 - n * 8.0, Color::new(0.95, 0.2, 0.15, 1.0));
-        }
-
+        self.draw_ink_view(&look, view_rect(), mouse);
+        self.draw_map_chrome(p, mouse);
+    }
+    /// The map screen's scrollbars, header buttons and help line.
+    fn draw_map_chrome(&self, p: Rect, mouse: Vec2) {
         // Scrollbars.
         let (th, tv) = bar_tracks();
         let (hor, ver) = self.bar_thumbs();
@@ -683,7 +454,7 @@ impl Game {
             }
         }
         super::glyphs::draw_hint_in(
-            "Arrows / WASD, drag or wheel ({key:run}: sideways): scroll   {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close",
+            "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close",
             p.x + 16.0,
             skin::hint_baseline(p.bottom()),
             16.0,

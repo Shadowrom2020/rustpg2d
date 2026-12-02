@@ -54,6 +54,7 @@ mod image;
 mod orders;
 mod captions;
 mod battle;
+mod parchment;
 mod photo;
 mod writer;
 mod mapread;
@@ -2766,6 +2767,10 @@ impl Game {
             if self.ui_hidden {
                 self.ui.toast("Interface hidden - press H to show it".into());
             }
+        }
+        // N hides / shows the minimap (kept in the save).
+        if allow_windows && !input.consumed && !shop_key && !hide_key && input::act_pressed(Act::Minimap) && self.minimap_element().is_some() {
+            self.world.minimap_hidden = !self.world.minimap_hidden;
         }
         // P: photo mode (from the next frame on).
         if allow_windows && !input.consumed && !shop_key && !hide_key && input::act_pressed(Act::Photo) && !self.modal() && self.can_photo() {

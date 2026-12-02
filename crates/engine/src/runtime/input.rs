@@ -557,12 +557,14 @@ pub enum Act {
     Photo,
     /// Focuses the action bar outside fights (`actionbar.rs`).
     Actions,
+    /// Hides and shows the minimap (`worldmap.rs`).
+    Minimap,
 }
 
 impl Act {
     pub const QUICK: [Act; 8] = [Act::Quick1, Act::Quick2, Act::Quick3, Act::Quick4, Act::Quick5, Act::Quick6, Act::Quick7, Act::Quick8];
 
-    pub const ALL: [Act; 40] = [
+    pub const ALL: [Act; 41] = [
         Act::Up,
         Act::Down,
         Act::Left,
@@ -579,6 +581,7 @@ impl Act {
         Act::NextTab,
         Act::PrevTab,
         Act::Map,
+        Act::Minimap,
         Act::Journal,
         Act::HideUi,
         Act::Photo,
@@ -648,6 +651,7 @@ impl Act {
             Act::Command => "command",
             Act::EndTurn => "end_turn",
             Act::Sneak => "sneak",
+            Act::Minimap => "minimap",
         }
     }
 
@@ -698,6 +702,7 @@ impl Act {
             Act::Command => "Companion orders",
             Act::EndTurn => "End turn (in a fight)",
             Act::Sneak => "Sneak (on / off)",
+            Act::Minimap => "Minimap (show / hide)",
         }
     }
 
@@ -746,6 +751,7 @@ impl Act {
             Act::NextTab => &[K::Tab],
             Act::PrevTab => &[],
             Act::Map => &[K::M],
+            Act::Minimap => &[K::N],
             Act::Journal => &[K::J],
             Act::HideUi => &[K::H],
             Act::Photo => &[K::P],
@@ -773,7 +779,8 @@ impl Act {
 
     /// Players can change its gamepad button (movement stays on the stick and d-pad).
     pub fn pad_rebindable(self) -> bool {
-        self.rebindable() && !matches!(self, Act::Up | Act::Down | Act::Left | Act::Right)
+        // (The minimap's key is a keyboard key only: controllers are on their way out.)
+        self.rebindable() && !matches!(self, Act::Up | Act::Down | Act::Left | Act::Right | Act::Minimap)
     }
 
     /// The gamepad buttons it has unless the player changed them.
@@ -1016,6 +1023,10 @@ mod tests {
         // Sneaking: Left Ctrl / V and the left stick (which no longer hides the interface).
         assert_eq!((Act::Sneak.default_keys(), Act::Sneak.default_pad()), (&[KeyCode::LeftControl, KeyCode::V][..], &[Pad::LStick][..]));
         assert!(Act::HideUi.default_pad().is_empty() && Act::from_id("sneak") == Some(Act::Sneak));
+        // N hides the minimap: a keyboard key only, clashing with nothing in play.
+        assert_eq!((Act::Minimap.default_keys(), Act::from_id("minimap")), (&[KeyCode::N][..], Some(Act::Minimap)));
+        assert!(Act::Minimap.default_pad().is_empty() && !Act::Minimap.pad_rebindable() && Act::Minimap.rebindable());
+        assert!(conflicts(Act::Minimap, KeyCode::N).is_empty());
         // The gamepad's defaults don't clash either (B as Back only cancels aiming in play).
         for a in Act::ALL.into_iter().filter(|a| a.pad_rebindable()) {
             for p in a.default_pad() {

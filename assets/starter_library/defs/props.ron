@@ -6757,4 +6757,21 @@
         model: "window_shuttered_3d",
         shadow: false,
     ),
+    (
+        id: "jetty_wooden",
+        name: "Wooden jetty",
+        sprite: (
+            sheet: "jetty_wooden_painted",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        flat: true,
+        map_symbol: Bridge,
+    ),
 ]

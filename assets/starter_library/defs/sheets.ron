@@ -2904,4 +2904,11 @@
         frame_w: 128,
         frame_h: 128,
     ),
+    (
+        id: "jetty_wooden_painted",
+        image: "sprites/painted/jetty_wooden.png",
+        frame_w: 512,
+        frame_h: 1664,
+        scale: 8,
+    ),
 ]

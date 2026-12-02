@@ -1093,7 +1093,8 @@ rest as placeholders:
   magnified (placeholders until the art comes); plain plaster walls still read as boxes (the
   art's painted walls); loading takes 80 to 150 ms more (bleeding and mipmaps on the CPU); colour
   features need textures of few colours now that nothing reduces them; the light map stays at half
-  the screen's resolution (it is soft); the web game was not run.
+  the screen's resolution (it is soft); the web game was run only to its title screen (headless
+  Brave, SwiftShader: drawn smooth and graded).
 
 - [ ] The world's art: nature, ground, buildings, interiors — `feature/new-art-world`
 

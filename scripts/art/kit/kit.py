@@ -1,6 +1,7 @@
 """What the kit builds: the builds (proportions), the heads of the races, the pieces that fit
 them, and the figures of the library's cast, each with the model definition the library gets
 (`defs/models.ron`)."""
+import clips
 import creatures as C
 import figure as F
 
@@ -204,7 +205,8 @@ ITEM_WEAR = dict(guard_uniform="tabard", outfit_guard="tabard", baker_whites="ap
 # lycanthropes' hybrid forms and their figures went in 0.35 (two forms: human and animal).
 RETIRED = ["hero_realistic", "elf_realistic", "elf_f_realistic", "werewolf-hybrid", "wererat-hybrid", "werebear-hybrid", "wereboar-hybrid", "weretiger-hybrid",
            "werewolf", "wererat", "werebear", "wereboar", "weretiger"]
-# The animations of every figure: (animation, clip of rig/human.glb or made by clips.py, frames per second).
+# The animations of every figure: (animation, clip of rig/human.glb or made by clips.py, frames per second);
+# besides, `sweep` plays its build's own clip (`clips.sweep_name`).
 CLIPS = [("walk", "Walking", 12), ("idle", "Idle_3", 8), ("hurt", "Hit_Reaction", 12), ("sit", "Chair_Sit_Idle_M", 8), ("attack", "Right_Hand_Sword_Slash", 12), ("sneak", "Sneaky_Walk", 12),
          ("craft", "Heavy_Hammer_Swing", 12), ("chop", "Axe_Breathe_and_Look_Around", 12), ("attack_1h", "Right_Hand_Sword_Slash", 12), ("attack_2h", "Heavy_Hammer_Swing", 12),
          ("attack_thrust", "Thrust_Slash", 12), ("attack_bow", "Draw_and_Shoot_from_Back", 12), ("attack_cast", "Right_Jab_from_Guard", 12), ("attack_unarmed", "Right_Jab_from_Guard", 12),
@@ -429,7 +431,7 @@ def everything():
             parts += [f"kit_{f['headwear']}_{n}"] if f["headwear"] else []
         parts += [f"kit_{'cloak' if f['cloak'] is True else f['cloak']}_{t}"] if f["cloak"] else []
         colors = f["colors"]
-        d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS], parts=parts,
+        d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS + [("sweep", clips.sweep_name(build, female), clips.SWEEP_FPS)]], parts=parts,
                  _features=[("skin", [F.SKIN, F.MOUTH, F.BELLY], f["skins"] if f["base"] == fid else None, colors.get("skin", f["skin"])), ("hair", [], None, colors.get("hair")),
                             ("clothing", [], None, colors.get("clothing")), ("wings", [], None, colors.get("wings"))],
                  _stand=(build, female), _scale=f.get("scale", 1.0) / size_class(fid), _head=(build, female, f["race"]))

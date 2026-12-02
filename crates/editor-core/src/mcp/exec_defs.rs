@@ -291,7 +291,7 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         ),
         RefKind::Material => (
             val(&rustpg2d_engine::ground::MaterialDef::fresh(id)),
-            "texture: a seamless PNG under the project (up to 256 x 256 px, sizes in steps of 8), repeated over the painted ground; edge: Crisp (hard pixel-art edge, ragged by edge_noise px, steps of edge_pixel px) | Soft (a fade); priority 0..255: the higher material is drawn over the lower where they meet; rim: null | {color: [r,g,b], width: px} a fringe outside its edge; walk: Walk | Solid (blocks walking, shots, sight) | Low (blocks walking only: water); step: footstep sound id; scroll: [x, y] px per second (flowing water).",
+            "texture: a seamless PNG under the project (up to 1024 x 1024 px, sizes in steps of 8), repeated over the painted ground; texels: its pixels per world pixel (1 = a 128 px texture over 4 tiles; the new look's painted ground 4); edge: Soft (a wide fade, ragged by edge_noise px) | Straight (along the 8 px cells: floors, carpets); priority 0..255: the higher material is drawn over the lower where they meet; rim: null | {color: [r,g,b], width: px} a fringe outside its edge; walk: Walk | Solid (blocks walking, shots, sight) | Low (blocks walking only: water); step: footstep sound id; scroll: [x, y] px per second (flowing water).",
         ),
         RefKind::Scatter => (
             val(&rustpg2d_engine::decor::ScatterDef::fresh(id)),

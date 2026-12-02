@@ -191,7 +191,8 @@ cargo test --workspace
   format change comes with a migration. `crates/engine/tests/fixtures/`
   holds files that the tests load; they are changed or removed only with the maintainer's word. Projects older than 0.35 are refused with a message (0.35 converts them); the
   fixtures are 0.35's files and an old `project.ron` for that refusal.
-- Tiles are always 32 px (`project::TILE_SIZE`).
+- A tile is always 32 world pixels (`project::TILE_SIZE`); the screen shows it at the view's scale, which follows
+  the window's size (0.37: no longer a fixed number of screen pixels).
 - Features are verified end to end with scripted runs: `RUSTPG2D_AUTOPLAY` for the game and
   `RUSTPG2D_STUDIO_SCRIPT` for the editor (see `crates/game/src/main.rs` and
   `crates/studio/src/main.rs` for the commands), plus screenshots. Run destructive tests on a

@@ -132,7 +132,9 @@
 
         // ---- options
         "Fullscreen": "Plein écran",
-        "Zoom": "Zoom",
+        "View size": "Champ de vue",
+        "Closer": "Plus près",
+        "Wider": "Plus large",
         "Show FPS": "Afficher les IPS",
         "Master volume": "Volume général",
         "Music volume": "Volume de la musique",

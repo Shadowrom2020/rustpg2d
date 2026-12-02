@@ -6,7 +6,7 @@ use gfx::prelude::*;
 
 use super::input::{self, Act, Pad};
 use super::{skin, ui::panel, Arrival, Fade, Game, FADE_TIME};
-use crate::settings::{Settings, TEXT_SIZES, TEXT_SPEEDS, ZOOMS};
+use crate::settings::{Settings, ViewSize, TEXT_SIZES, TEXT_SPEEDS};
 use super::text::{draw_text, measure_text};
 
 const W: f32 = 520.0;
@@ -50,7 +50,7 @@ enum Page {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Opt {
     Fullscreen,
-    Zoom,
+    ViewSize,
     ShowFps,
     Master,
     Music,
@@ -82,7 +82,7 @@ enum Opt {
 
 /// The tabs of the Options page: name and rows (every tab ends with Reset and Back).
 const TABS: [(&str, &[Opt]); 4] = [
-    ("Graphics", &[Opt::Fullscreen, Opt::Zoom, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
+    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
     ("Sound", &[Opt::Master, Opt::Music, Opt::Effects, Opt::Ambience, Opt::Reset, Opt::Back]),
     ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::Language, Opt::ButtonStyle, Opt::Controls, Opt::Reset, Opt::Back]),
     ("Accessibility", &[Opt::TextSize, Opt::Captions, Opt::HighContrast, Opt::HoldRepeat, Opt::Reset, Opt::Back]),
@@ -102,7 +102,7 @@ impl Opt {
     fn reset(self, s: &mut Settings, d: &Settings) {
         match self {
             Opt::Fullscreen => s.fullscreen = d.fullscreen,
-            Opt::Zoom => s.zoom = d.zoom,
+            Opt::ViewSize => s.view_size = d.view_size,
             Opt::ShowFps => s.show_fps = d.show_fps,
             Opt::Master => s.master_volume = d.master_volume,
             Opt::Music => s.music_volume = d.music_volume,
@@ -745,7 +745,7 @@ impl Game {
     fn opt_label(o: Opt) -> &'static str {
         match o {
             Opt::Fullscreen => "Fullscreen",
-            Opt::Zoom => "Zoom",
+            Opt::ViewSize => "View size",
             Opt::ShowFps => "Show FPS",
             Opt::Master => "Master volume",
             Opt::Music => "Music volume",
@@ -774,7 +774,7 @@ impl Game {
         let pct = |v: f32| format!("{:.0}%", v * 100.0);
         match o {
             Opt::Fullscreen => on(s.fullscreen),
-            Opt::Zoom => pct(s.zoom),
+            Opt::ViewSize => s.view_size.name().to_string(),
             Opt::ShowFps => on(s.show_fps),
             Opt::ScreenEffects => on(s.screen_effects),
             Opt::DamageNumbers => on(s.damage_numbers),
@@ -817,7 +817,12 @@ impl Game {
             Opt::ScreenEffects => s.screen_effects = !s.screen_effects,
             Opt::DamageNumbers => s.damage_numbers = !s.damage_numbers,
             Opt::QuestMarkers => s.quest_markers = !s.quest_markers,
-            Opt::Zoom => s.zoom = step(&ZOOMS, s.zoom),
+            Opt::ViewSize => {
+                let all = ViewSize::ALL;
+                let i = all.iter().position(|v| *v == s.view_size).unwrap_or(1) as i32;
+                let j = if wrap { (i + dir).rem_euclid(all.len() as i32) } else { (i + dir).clamp(0, all.len() as i32 - 1) };
+                s.view_size = all[j as usize];
+            }
             Opt::Master => s.master_volume = step(&VOLUMES, s.master_volume),
             Opt::Music => s.music_volume = step(&VOLUMES, s.music_volume),
             Opt::Effects => s.effects_volume = step(&VOLUMES, s.effects_volume),
@@ -941,9 +946,11 @@ impl Game {
         }
     }
 
-    /// World pixels to screen pixels: the project's pixel scale times the player's zoom.
+    /// The view's scale (screen pixels per projected world pixel): as the window's size asks
+    /// (`render::iso::normal_scale`, in the screen's own pixels), times the player's view size.
     pub(super) fn view_scale(&self) -> f32 {
-        (self.project.config.scale.max(1.0) * self.settings.zoom.clamp(0.25, 4.0)).max(0.5)
+        let dpi = dpi_scale().max(0.1);
+        crate::render::iso::normal_scale(screen_width() * dpi, screen_height() * dpi) / dpi * self.settings.view_size.factor()
     }
 
     /// FPS counter (top right, under the clock) if the player turned it on.

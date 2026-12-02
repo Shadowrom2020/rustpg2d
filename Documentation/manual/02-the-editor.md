@@ -381,7 +381,7 @@ open the editor works on a copy of its files, laid out like this. You rarely nee
 within two seconds.
 
 ```
-project.ron           the game's name, start map and spawn, pixel scale, player character and settings
+project.ron           the game's name, start map and spawn, player character and settings
 defs/                 the definitions: items, props, characters, materials, scatter sets, sprite
                       sheets, sounds, fonts, quests, spells, recipes, achievements,
                       structures (text files)

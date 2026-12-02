@@ -3557,10 +3557,10 @@ impl MapView {
             for (who, t, _) in &scrub.actors {
                 tag(self.to_points(look.to_screen(vec2((t.x + 0.5) * ts, (t.y + 0.5) * ts))) - egui::vec2(0.0, 16.0), who, egui::Color32::from_rgb(255, 150, 220), back);
             }
-            // What the camera frames: the game's window (1280 x 720 at scale 1) around its
-            // middle, as big here as this view shows the world.
+            // What the camera frames: the game's window (1280 x 720 at the normal view size)
+            // around its middle, as big here as this view shows the world.
             if let Some((c, zoom)) = scrub.camera {
-                let game = p.ws.project.config.scale.max(0.5) * zoom.max(0.1);
+                let game = render::iso::normal_scale(1280.0, 720.0) * render::iso::UPRIGHT * zoom.max(0.1);
                 let size = egui::vec2(1280.0, 720.0) * (look.zoom / game) / self.ppp;
                 let mid = self.to_points(look.to_screen(vec2((c.x + 0.5) * ts, (c.y + 0.5) * ts)));
                 let frame = egui::Rect::from_center_size(mid, size);

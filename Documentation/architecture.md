@@ -640,11 +640,19 @@ waypoint), one tile at a time through `try_move`, with re-planning when blocked 
 after a few seconds. The player moves through `try_move` too: solid tiles, solid entities and the
 player block; ladders block characters and are climbed by the player (vertical only, slower).
 
-The view is isometric (`render/iso.rs`): the world stays a square grid of 32 px tiles (maps,
-collision, pathfinding, the fight grid and saves know nothing of the view), and a world point
-lands at (x − y, (x + y) / 2) on the screen, a tile being a 64 × 32 diamond at zoom 1. `Game::view`
-(an `iso::View`: target, zoom, window size; kept for the frame in `frame_view`, so mouse picking
-between frames sees what is on the screen) gives two kinds of camera:
+The view is isometric (`render/iso.rs`): the world stays a square grid of tiles of 32 world pixels
+(maps, collision, pathfinding, the fight grid and saves know nothing of the view), and a world point
+lands at (x − y, (x + y) / 2) on the screen, a tile being a 64 × 32 diamond at zoom 1. The zoom
+(`View::scale`, screen pixels per projected world pixel) follows the window (0.37, the user's rule
+of 2026-12-01: `iso::normal_scale`): the height over `VIEW_HEIGHT` (480: a tile 96 × 48 at 720,
+144 × 72 at 1080) up to `DETAIL_HEIGHT` (1440, the art's detail), then constant while a taller window
+shows more of the world up to `MORE_WORLD` (1.5 times: at 2160), then growing again; a window
+narrower than 16:9 is measured by its width. `Game::view_scale` takes it in the screen's physical
+pixels and multiplies the player's `Settings::view_size` (closer 1.25, normal, wider 0.8); a
+camera action's zoom and photo mode's multiply that. A world pixel is therefore no screen pixel:
+everything drawn in the world is filtered (no pixel grid). `Game::view` (an `iso::View`: target,
+zoom, window size; kept for the frame in `frame_view`, so mouse picking between frames sees what
+is on the screen) gives two kinds of camera:
 
 - the ground camera (`Game::camera`): a `Camera2D` turned 45° and squashed to half height. All
   that lies flat is drawn through it in world coordinates (ground, flat decorations and flat props,
@@ -823,6 +831,30 @@ the *Quest* action: the old step's done actions, the new step's start actions, t
 
 ### Rendering and assets
 
+**The smooth renderer** (0.37, the look study's variant A with variant C's shadows and grade): no
+texture of the world is sampled nearest any more. Poses (below) are rendered at the view's density,
+supersampled and premultiplied; sprites' and pictures' textures are linear (`render::texture`),
+their clear pixels given the colour beside them when decoded (`Image::bleed`, so filtering draws no
+fringe), sheets of 2x and more with three mipmap levels (`sheet_texture`; `SheetDef::scale` up to
+`SHEET_SCALE_MAX` 8). The ground (`render/ground.rs`) packs each material's frames into a slot of
+its own size (a power of two up to 1024, `slot_for` / `pack`, halving the largest pictures until the
+atlas fits the device's largest texture) with four mipmap levels; the shader samples a material at
+`MaterialDef::texels` texels per world pixel, filtered by hand (four fetches of the level the
+screen's footprint asks for, wrapping inside the frame), breaks its repetition on soft materials (a
+shifted, mirrored copy blended in by noise 90 world pixels across, brightness varying by noise 230
+across), and shapes edges from the 4 × 4 cells around the pixel (cubic B-spline weights per
+material, so a soft edge fades over about half a tile, wobbled by noise only between none and all,
+which keeps it continuous where the cells are all one material and the shader takes its short way);
+*Straight* materials keep the cell under the pixel; a soft material with a rim gets a firmer edge, a
+band of the rim's colour and lighter shallows (the look study's water rim). The cell textures carry
+two cells of the neighbours' border (132 × 132). Ground shadows are stronger and soft: still models'
+at 0.8 blurred in the atlas, pictures' (`Assets::draw_prop_shadow`) four copies 1.5 px apart summing
+to 0.65, figures' blobs 0.55, 3D props' contact patches 0.45. After the light pass and the weather,
+`render/grade.rs` copies the screen (`gfx::screen_copy`: a texture-to-texture copy into one texture
+kept the screen's size) and draws it back through a grade (a gentle S-curve, warmer lights, cooler
+shadows, 6 % more colour, a vignette of 20 % at the corners), before saves' thumbnails, photos and
+the HUD; the editor's map view is not graded.
+
 **Maps on parchment** (0.37, `runtime/parchment.rs` over `mapdraw.rs`): the map screen and the
 minimap are no picture of the game's drawing any more but a drawing made from the map's data, north
 up, from straight above, into a render target at twice the pixels per tile it is shown at (lines
@@ -981,21 +1013,36 @@ matrices and removes the root's horizontal motion; `skin` deforms the mesh on th
 list uploads its vertices at every flush anyway). `render::model::Models` renders a pose
 (`PoseReq`: look, `Gear`, animation, time, facing) once: the mesh turned to the facing plus the
 clip's alignment (`facing_of`: square to the hips and shoulders), into a scratch render target with
-depth through an orthographic `Camera3D` 30° above (busts: 20°), turned `ISO_TURN`, with the cel shader (WGSL: light bands, a
-colour step; `Vertex::normal` carries the normals); held items are quads at the hand bones (the
-grip axis is the hand bone's thumb-side axis, found in the rest pose) laid out by `hands::held_with`;
-then the picture is copied with a 1-pixel dark outline into an atlas page (1024², shelf-packed, the
-oldest of 8 pages reused) and its `Cell` cached by (model, colours, gear, animation, frame, facing).
+depth through an orthographic `Camera3D` 30° above (busts: 20°), turned `ISO_TURN`, with the model
+shader (WGSL `FRAGMENT`: a warm key light from the north-west over a sky-and-ground ambient, the
+ambient darker within `GROUND_SHADE_PX` of the ground for models standing on it; `Vertex::normal`
+carries the normals); held items are their models at the hand bones (the grip axis is the hand
+bone's thumb-side axis, found in the rest pose) laid out by `hands::held_with`. **Since 0.37 (the
+smooth renderer)** a pose is rendered at the density the view draws it at: the game calls
+`Models::set_detail(view.upright_scale())` every frame (the editor's map view with its zoom), and
+`pose_px` picks the step of `PX_STEPS` (2 to 11.3, steps of √2) at or just under it; the model's
+standard frame (`layout`, at `PX` = 2) is scaled by `px / PX` (lowered for a pose bigger than
+`RENDER_MAX`, 4096 px). The scratch target is twice the cell's size each way and the picture is
+copied down filtered (2 x 2 supersampling) into an atlas page (2048², shelf-packed, the oldest of
+8 pages reused at the default 128 MB), premultiplied by its alpha: the copy blends with
+`PREMULTIPLIED` (one, one minus source alpha), the ground shadow first, blurred by `FRAGMENT_SOFT`
+at `SHADOW_ALPHA` 0.8, and `Models::draw*` draw pages with the same blending and the tint
+premultiplied (`premul`) unless another material is in use (the hit flash's white silhouette reads
+only the alpha). No outline. Its `Cell` (with its density, `Cell::px`) is cached by (model,
+colours, gear, animation, frame, facing, density); over the frame's budget the same pose at another
+density stands in.
 At most 24 new poses render per frame; `push_camera_state` lets this happen in the middle of the
 world pass (the draw list records each call's target, so the pose's render pass and the world's
 alternate). The world, windows and portraits draw cells like sprites (`draw`, `draw_in`,
 `draw_part`, `draw_rotated`); busts are their own 64 x 64 close-ups of the head bone. A model is one
 mesh drawn in one call: gfx takes up to 65,535 vertices per mesh, and models are checked against
 the engine's own `DRAW_VERTICES` / `DRAW_INDICES` (32,768 / 98,304, the sizes 0.35's windows asked
-macroquad for; `oversize` warns above them). Model textures are reduced to 32 colours when loaded (`model::quantize`), so colour
-features pick exact shades of it (`recolor.rs`: each shade by its brightness relative to the
-feature's middle shade); models without textures get a palette texel per
-material; models 96 px and taller (big props) keep 512 px and 48 colours (`model::BIG_MODEL`).
+macroquad for; `oversize` warns above them). Model textures load in full colour, downsized to
+`model::TEXTURE_MAX` (1024; 0.36 reduced them to 32 colours), and go to the GPU with mipmaps and
+their clear texels bled (`model_texture`); colour features pick exact shades of them
+(`recolor.rs`: each shade by its brightness relative to the feature's middle shade), so a model
+with features keeps a texture of few colours (the figure kit's); models without textures get a
+palette texel per material.
 **Buildings** (`building.rs`) are props with a `BuildingShape`: `building::build` makes a still
 `Model` (`Model::still`: one joint, no clips; units are tiles, x east, y up, z south, the origin in
 the footprint's middle) from the hitbox, walls, roof planes, door and window quads and chimney
@@ -1010,9 +1057,10 @@ building on until it meets that one's roof (`roof_ends`), no wider than the othe
 puts the other's shape into `Model::occluder`: triangles the pose renderer draws into the depth
 buffer only, before the model. Whichever of the two sprites is drawn later is then transparent
 where the other is nearer the camera, so the pair composes like one model in any order; their
-ground shadows are depth-tested against the same geometry, the faces inside the other building
-(`Model::shadowless`, the last indices) cast none, and joined buildings skip the dark outline
-(it would draw a seam across shared walls). Items' 3D models (`ItemDef.model`) load with the character models and are drawn in the
+ground shadows are depth-tested against the same geometry, and the faces inside the other building
+(`Model::shadowless`, the last indices) cast none. A building's atlas (`building::Atlas::pack`)
+gives each picture a border of `PAD` (4) pixels, the tiled pictures' (walls, roofs, gables, bases,
+trim) continuing from their other side, so filtered drawing shows no seams. Items' 3D models (`ItemDef.model`) load with the character models and are drawn in the
 pose's scene, turned so their handle lies on the hand's grip axis. Unrigged models with a rig
 template (`ModelDef.rig`) are fitted when they load (`Model::fit_rig`): the mesh is turned, the
 template's joints are stretched from the template mesh's bounds over the model's (per axis) plus
@@ -1689,6 +1737,32 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   platforms) and refuse one built from another engine.
 
 ### Measured baselines
+
+**The smooth renderer** (0.37, taken 2026-12-02 with `scripts/perf/measure.sh`, three runs each, the
+medians; debug builds on the RTX 4060, load averages about 3; *before* = master's binary of the same
+day, *after* = the branch's; both windows 1280 x 720, where the view's density is the old one, 2 image
+pixels per world pixel; then the branch alone at 1920 x 1011, the tallest window the desktop gave):
+
+| | example before | after | stress before | after |
+|---|---|---|---|---|
+| load: sheets (ms; their clear pixels bled, mipmaps from 2x) | 40 | 119 | 72 | 225 |
+| load: models (ms; no 32-colour reduction any more) | 143 | 35 | 214 | 61 |
+| load: first frame itself (ms; ground atlas with mipmaps, poses) | 27 | 102 | 21 | 62 |
+| idle: frame avg / worst (ms) | 0.9 / 4.2 | 1.0 / 6.2 | 3.1 / 11.6 | 3.3 / 12.1 |
+| walking: draw (ms) | 0.5 | 0.9 | 1.1 | 1.4 |
+| fight: frame avg (ms) | 1.7 | 2.0 | 0.3 | 0.5 |
+| resident memory on the start map (MB) | 725 | 710 | 798 | 883 |
+| pose atlas (textures in use, big poses' own counted; poses) | 11 of 1024 (487) | 2 of 2048 (493) | 7 of 1024 (1,625) | 2 of 2048 (1,619) |
+
+At 1920 x 1011 (density 2.83: twice the image pixels of 0.36's poses) the forest of the example runs
+at 1.2 to 1.3 ms a frame (draw 0.9), the stress project's 200 x 200 map at 3.1 to 3.4 ms (draw 1.4 to
+1.6) with 2,400 poses on 5 of the 8 pages (80 of 128 MB) and no page cleared, resident memory about
+1,020 MB when the game is made (930 before at 720p). The look study's prototype (all poses at 6 image
+pixels per world pixel, 2 x 2 supersampled, 8 pages of 2048) had found about double the memory and 5.3
+to 6.6 ms a frame on the stress project: rendering at the view's density instead keeps the atlas at
+a quarter to a half of that and the frame within 0.3 ms of 0.36's. What grew is loading: bleeding
+sheets' clear pixels and making mipmaps (CPU, at load) cost the example 80 ms and the stress project
+150 ms; the 32-colour reduction that went saves about as much on the models.
 
 **After 0.36.2's loading** (*Loading and threads*, §4; taken 2026-12-01 on the same machine with
 `scripts/perf/measure.sh`, three runs each, the median and the best in brackets, load averages 2 to

@@ -213,12 +213,12 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 |---|---|---|---|
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text |  |
-| **Texture** `texture` | Basics | a file of the project | Seamless picture repeated over the ground (path relative to the project; width and height up to 256 px). |
+| **Texture** `texture` | Basics | a file of the project | Seamless picture repeated over the ground (path relative to the project; width and height up to 1024 px, sizes in steps of 8). |
+| **Texture pixels per world pixel** `texels` | Basics | a number in per px, 0.25 to 8 | How many of the texture's pixels make one world pixel along a side (1 = a 128 px texture covers four tiles; the new look's painted ground has 4: a 1024 px texture over eight). Default: 1.0. |
 | **Priority** `priority` | Basics | a whole number | Where two materials meet, the higher one is drawn over the lower one. Default: 50. |
 | **On the map** `map_kind` | Basics | one of Auto, Plain, Water, Road, Paving, Field, Floor, Rug, Sand, Rock, Void, Bridge | How the ground is drawn on a map drawn in ink (the map screen and the minimap, when the UI skin has a map look): water with wave lines, a road between two lines, paving dotted… *Auto* guesses from the material: water that moves, ground that is a hole or a wall (nothing drawn), a floor laid along the cells; everything else is plain paper. |
-| **Edge** `edge` | Edges | one of Crisp, Soft, Straight | How a material's edge meets the materials under it. Default: "Crisp". |
+| **Edge** `edge` | Edges | one of Soft, Straight | How a material's edge meets the materials under it. Default: "Soft". |
 | **Edge noise** `edge_noise` | Edges | a number in px, 0 to 4 | How ragged the edge is: how far noise moves it, in pixels (0..4). Default: 3.0. |
-| **Edge pixel** `edge_pixel` | Edges | a whole number in px, 1 to 4 | The edge's step size in pixels (the art's pixel size: 1, 2, 4). Default: 2. |
 | **Rim** `rim` | Edges | a Rim or null | A fringe outside the edge. |
 | **Walk** `walk` | Walking | one of Walk, Solid, Low | What a material does to things moving over it. Default: "Walk". |
 | **Step** `step` | Walking | the id of a sound | Footstep sound (sound id; "" = the tiles' or none). |
@@ -379,7 +379,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Image** `image` | Picture | a file of the project |  |
 | **Frame width** `frame_w` | Picture | a whole number in px, at least 1 | Frame size in image pixels. |
 | **Frame height** `frame_h` | Picture | a whole number in px, at least 1 |  |
-| **Scale** `scale` | Picture | a whole number | Image pixels per world pixel (1 = as before; 2 = high resolution: 64 x 96 frames fill a 32 x 48 place). Positions, hitboxes and tiles stay in world pixels. Default: 1. |
+| **Scale** `scale` | Picture | a whole number | Image pixels per world pixel (1 to 8: 1 = a pixel per world pixel; 8 = the painted pictures of the new look, a tile's 32 world pixels painted 256 pixels wide). Positions, hitboxes and tiles stay in world pixels. Default: 1. |
 | **Kind** `kind` | Use | one of Sprite, Emotions | What the sheet is for (emotion icons over heads, or anything else). |
 | **Tags** `tags` | Use *(advanced)* | a list of SheetTag | Named frame ranges (animations, e.g. a walk's frames): offered by the *Effect* / *Fly* actions and the tag option of effect() / fly(). |
 
@@ -501,8 +501,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **Tile size** `tile_size` | Game *(advanced)* | a whole number | Always TILE_SIZE. Projects saved with another size are of versions before 0.35 and refused (made_before_035). Default: 32. |
 | **It starts on** `start_map` | Game *(advanced)* | the id of a map |  |
 | **At the spawn point** `start_spawn` | Game *(advanced)* | a text |  |
-| **Zoom** `scale` | Game | a number | Pixel scale used by the game window. Default: 1.5. |
-| **Memory for drawn figures (MB)** `model_atlas_mb` | Game *(advanced)* | a whole number in MB, 8 to 128 | GPU memory for the rendered poses of 3D characters, in MB (the pose atlas: pages of 4 MB; 8 to 128, see render::model::atlas_pages). Big casts on screen at once need more. Default: 32. |
+| **Memory for drawn figures (MB)** `model_atlas_mb` | Game *(advanced)* | a whole number in MB, 32 to 512 | GPU memory for the rendered poses of 3D characters, in MB (the pose atlas: pages of 16 MB; 32 to 512, see render::model::atlas_pages). Big casts on screen at once need more. Default: 128. |
 | **Credits** `credits` | Game | a text | The text of the Credits page (menus with a Credits entry); translated like dialogs. |
 | **The player's character** `player` | Hero & party | the id of a character | Player character definition id. |
 | **Bag slots** `inventory_size` | Hero & party | a whole number in slots, at least 1 | Number of player inventory slots. Default: 24. |

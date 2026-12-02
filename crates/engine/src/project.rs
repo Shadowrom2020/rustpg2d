@@ -18,9 +18,6 @@ pub struct ProjectConfig {
     pub tile_size: u32,
     pub start_map: String,
     pub start_spawn: String,
-    /// Pixel scale used by the game window.
-    #[serde(default = "default_scale")]
-    pub scale: f32,
     /// Player character definition id.
     pub player: String,
     /// Music while the player fights (a sound id; "" = none): enemies hunting the player or a
@@ -90,8 +87,8 @@ pub struct ProjectConfig {
     /// without one shows its name with spaces.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub map_titles: std::collections::BTreeMap<String, String>,
-    /// GPU memory for the rendered poses of 3D characters, in MB (the pose atlas: pages of 4 MB;
-    /// 8 to 128, see `render::model::atlas_pages`). Big casts on screen at once need more.
+    /// GPU memory for the rendered poses of 3D characters, in MB (the pose atlas: pages of 16 MB;
+    /// 32 to 512, see `render::model::atlas_pages`). Big casts on screen at once need more.
     #[serde(default = "default_atlas_mb", skip_serializing_if = "is_default_atlas_mb")]
     pub model_atlas_mb: u32,
     /// Characters walking diagonally are drawn turned diagonally (on by default; off: the four
@@ -307,7 +304,6 @@ impl ProjectConfig {
             tile_size: TILE_SIZE,
             start_map: "start".into(),
             start_spawn: "start".into(),
-            scale: default_scale(),
             player: String::new(),
             battle_music: String::new(),
             sfx: GameSfx::default(),
@@ -395,10 +391,6 @@ impl GameSfx {
             ("victory (fanfare)", &mut self.victory),
         ]
     }
-}
-
-fn default_scale() -> f32 {
-    1.5
 }
 
 static SAVES_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();

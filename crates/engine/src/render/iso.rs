@@ -18,6 +18,33 @@ use gfx::prelude::*;
 /// screen, and figures, props and pictures keep their size against it.
 pub const UPRIGHT: f32 = std::f32::consts::SQRT_2;
 
+/// How much of the world the normal view shows from top to bottom: projected world pixels (at
+/// zoom 1 a tile's diamond is 32 of them high), so 15 tiles' diamonds.
+pub const VIEW_HEIGHT: f32 = 480.0;
+/// The window height (pixels) up to which the view only grows with the window: the art's own
+/// detail (a tile 192 x 96 pixels). Above it the view shows more of the world instead.
+pub const DETAIL_HEIGHT: f32 = 1440.0;
+/// How much more of the world a window taller than [`DETAIL_HEIGHT`] shows at most, before the
+/// view grows with the window again.
+pub const MORE_WORLD: f32 = 1.5;
+
+/// The view's scale (screen pixels per projected world pixel, [`View::scale`]) for a window of
+/// `w` x `h` pixels, as the user decided (2026-12-01): the picture grows with the window (a tile
+/// 96 x 48 pixels at 720 high, 144 x 72 at 1080) up to [`DETAIL_HEIGHT`]; taller windows show
+/// more of the world at that scale, up to [`MORE_WORLD`] times as much, and only then does the
+/// picture grow again. The height decides, so a wide window shows more at its sides; a window
+/// narrower than 16:9 is measured by its width (it shows as much across as a 16:9 one).
+pub fn normal_scale(w: f32, h: f32) -> f32 {
+    let m = h.min(w * 9.0 / 16.0).max(1.0);
+    if m <= DETAIL_HEIGHT {
+        m / VIEW_HEIGHT
+    } else if m <= DETAIL_HEIGHT * MORE_WORLD {
+        DETAIL_HEIGHT / VIEW_HEIGHT
+    } else {
+        m / (VIEW_HEIGHT * MORE_WORLD)
+    }
+}
+
 /// Screen offset (zoom 1) of world point `p`: (x − y, (x + y) / 2).
 pub fn project(p: Vec2) -> Vec2 {
     vec2(p.x - p.y, (p.x + p.y) * 0.5)
@@ -507,6 +534,23 @@ mod tests {
 
     fn view() -> View {
         View { target: vec2(320.0, 240.0), scale: 2.0, screen: vec2(1280.0, 720.0) }
+    }
+
+    /// The view follows the window as decided: a tile 96 x 48 at 720 high, 144 x 72 at 1080, the
+    /// art's detail at 1440; up to half again as much world above that; then it grows again. A
+    /// wide window shows more at its sides; a narrow one as much across as a 16:9 one.
+    #[test]
+    fn the_view_follows_the_windows_size() {
+        let tile = |w: f32, h: f32| 64.0 * normal_scale(w, h);
+        assert_eq!(tile(1280.0, 720.0), 96.0);
+        assert_eq!(tile(1920.0, 1080.0), 144.0);
+        assert_eq!(tile(2560.0, 1440.0), 192.0);
+        assert_eq!(tile(3840.0, 2160.0), 192.0, "4K: the same detail, half again as much of the world");
+        assert_eq!(tile(7680.0, 4320.0), 384.0, "past half again as much: grows again");
+        assert_eq!(tile(3440.0, 1440.0), 192.0, "ultrawide: by the height, more at the sides");
+        assert_eq!(tile(1024.0, 768.0), tile(1024.0, 576.0), "4:3: as much across as 16:9");
+        // Between the steps it changes smoothly with the height.
+        assert!(tile(1600.0, 900.0) > 96.0 && tile(1600.0, 900.0) < 144.0);
     }
 
     #[test]

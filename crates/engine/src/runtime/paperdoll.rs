@@ -82,7 +82,7 @@ impl Game {
     pub(super) fn held_tip(&self, a: &Appearance, feet: Vec2, gear: &Gear, pose: (Facing, Anim), item: &str) -> Option<Vec2> {
         let cell = self.model_cell(a, gear, pose)?;
         let size = self.look_size(a);
-        cell.tips.iter().find(|(id, _)| id == item).map(|(_, p)| feet + (*p - cell.feet) / crate::render::model::PX * size)
+        cell.tips.iter().find(|(id, _)| id == item).map(|(_, p)| feet + (*p - cell.feet) / cell.px * size)
     }
 
     /// Whether a character swings its own attack (its model has an attack clip) instead of the

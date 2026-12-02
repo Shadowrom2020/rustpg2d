@@ -7,6 +7,7 @@
 pub mod iso;
 pub mod character;
 pub mod fish;
+pub mod grade;
 pub mod ground;
 pub mod lighting;
 pub mod loading;
@@ -105,7 +106,7 @@ fn sheet_from(project: &Project, def: &crate::defs::SheetDef, decoded: Result<st
                 errors.push(e);
                 placeholder(64, 64)
             });
-            let p = std::sync::Arc::new(SheetPicture { texture: texture(&image), image });
+            let p = std::sync::Arc::new(SheetPicture { texture: sheet_texture(&image, def.scale), image });
             // (A file that didn't load is read again: its error is said each time.)
             if let (Some(st), true) = (shared::stamp(&path), ok) {
                 PICTURES.put(&path.to_string_lossy(), st, &p);
@@ -116,7 +117,7 @@ fn sheet_from(project: &Project, def: &crate::defs::SheetDef, decoded: Result<st
     let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
     let columns = (picture.image.width as u32 / fw).max(1);
     let rows = (picture.image.height as u32 / fh).max(1);
-    SheetTex { picture, frame_w: fw as f32, frame_h: fh as f32, columns, count: columns * rows, scale: def.scale.clamp(1, 4) as f32 }
+    SheetTex { picture, frame_w: fw as f32, frame_h: fh as f32, columns, count: columns * rows, scale: def.scale.clamp(1, crate::defs::SHEET_SCALE_MAX) as f32 }
 }
 
 pub struct Assets {
@@ -165,19 +166,36 @@ fn load_image(project: &Project, rel: &str, errors: &mut Vec<String>) -> Image {
     })
 }
 
-/// A project picture read and decoded (any thread); the error names the file.
+/// A project picture read and decoded (any thread); the error names the file. Its clear pixels
+/// take the colour beside them ([`Image::bleed`]): pictures are drawn filtered.
 fn decode_image(project: &Project, rel: &str) -> Result<Image, String> {
     let path = project.path(rel);
     crate::sys::read(&path)
         .map_err(|e| e.to_string())
         .and_then(|b| Image::from_file_with_format(&b, None).map_err(|e| e.to_string()))
+        .map(|mut img| {
+            img.bleed(2);
+            img
+        })
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// A picture on the graphics card, filtered linearly (drawn at any size without a pixel grid).
 fn texture(img: &Image) -> Texture2D {
     let t = Texture2D::from_image(img);
-    t.set_filter(FilterMode::Nearest);
+    t.set_filter(FilterMode::Linear);
     t
+}
+
+/// A sheet's picture on the graphics card: [`texture`], with a few mipmaps when it is drawn smaller
+/// than it is (`scale`: image pixels per world pixel, the high-resolution pictures; few, so frames
+/// side by side don't run into each other).
+fn sheet_texture(img: &Image, scale: u32) -> Texture2D {
+    if scale >= 2 {
+        Texture2D::from_image_mipmapped(img, 3)
+    } else {
+        texture(img)
+    }
 }
 
 fn average_color(img: &Image, r: Rect) -> Color {
@@ -203,10 +221,13 @@ fn average_color(img: &Image, r: Rect) -> Color {
     }
 }
 
-/// How dark a picture's ground shadow is (black, this clear).
-const PICTURE_SHADOW: f32 = 0.5;
+/// How dark a picture's ground shadow is (black, this clear): as strong as the 3D props' (the look
+/// study's variant C), and soft at its edges ([`SHADOW_SOFT`]).
+const PICTURE_SHADOW: f32 = 0.65;
+/// How far a picture's ground shadow is spread to soften its edges (world pixels).
+const SHADOW_SOFT: f32 = 1.5;
 /// How dark the contact shadow under a 3D prop is.
-const CONTACT_SHADOW: f32 = 0.35;
+const CONTACT_SHADOW: f32 = 0.45;
 /// An item lying on the ground is pointed at in a box at least this many tiles wide (three
 /// quarters of that high) around its middle, however small it is.
 pub const ITEM_HIT: f32 = 0.75;
@@ -632,14 +653,18 @@ impl Assets {
         let (w, h) = (size.x, size.y);
         let feet = Vec2::from(p.picture_feet(feet.into(), flip)) - vec2(0.0, (w * 0.25).min(h * 0.35));
         let top = feet + vec2(model::SHADOW_SHEAR.x * h, model::SHADOW_SHEAR.y * h);
-        let c = Color::new(0.0, 0.0, 0.0, alpha * PICTURE_SHADOW);
-        let v = |pos: Vec2, u: f32, vv: f32| Vertex::new(pos.x, pos.y, 0.0, u, vv, c);
-        let mesh = Mesh {
-            vertices: vec![v(feet + vec2(-w / 2.0, 0.0), u0, v1), v(feet + vec2(w / 2.0, 0.0), u1, v1), v(top + vec2(w / 2.0, 0.0), u1, v0), v(top + vec2(-w / 2.0, 0.0), u0, v0)],
-            indices: vec![0, 1, 2, 0, 2, 3],
-            texture: Some(s.texture.clone()),
-        };
-        draw_mesh(&mesh);
+        // Four copies a little apart, each so clear that together they are as dark as one: the
+        // middle keeps its strength, the edges fade.
+        let c = Color::new(0.0, 0.0, 0.0, 1.0 - (1.0 - alpha * PICTURE_SHADOW).max(0.0).powf(0.25));
+        for d in [vec2(-SHADOW_SOFT, 0.0), vec2(SHADOW_SOFT, 0.0), vec2(0.0, -SHADOW_SOFT), vec2(0.0, SHADOW_SOFT)] {
+            let v = |pos: Vec2, u: f32, vv: f32| Vertex::new(pos.x + d.x, pos.y + d.y, 0.0, u, vv, c);
+            let mesh = Mesh {
+                vertices: vec![v(feet + vec2(-w / 2.0, 0.0), u0, v1), v(feet + vec2(w / 2.0, 0.0), u1, v1), v(top + vec2(w / 2.0, 0.0), u1, v0), v(top + vec2(-w / 2.0, 0.0), u0, v0)],
+                indices: vec![0, 1, 2, 0, 2, 3],
+                texture: Some(s.texture.clone()),
+            };
+            draw_mesh(&mesh);
+        }
     }
 
     /// Draws prop `p` (state `state`, facing `facing`) standing at `feet` as a block `height`
@@ -779,14 +804,23 @@ fn draw_at_feet(tex: &Texture2D, s: &SheetTex, src: Rect, feet: Vec2, tint: Colo
     draw_texture_ex(tex, pos.x, pos.y, tint, DrawTextureParams { source: Some(inset(src)), dest_size: Some(size), ..Default::default() });
 }
 
-/// A source rectangle shrunk by a sliver of a texel on every side, for drawing. With nearest
-/// filtering at fractional scales (the web game, zoom levels) a screen pixel can fall exactly on
-/// a frame's or tile's border in its sheet and pick the neighbour's texel: thin lines of other
-/// tiles along edges. 1/64 texel is invisible, but keeps every sample inside the frame. (Callers
-/// keep the drawn size: `dest_size` is the original rectangle's.)
+/// A source rectangle shrunk by half a texel on every side, for drawing. Filtered linearly, a
+/// screen pixel at a frame's or tile's border in its sheet would mix in the neighbour's texel:
+/// thin lines of other tiles along edges (seams between wall blocks). Half a texel keeps every
+/// sample inside the frame. (Callers keep the drawn size: `dest_size` is the original
+/// rectangle's.)
 pub fn inset(r: Rect) -> Rect {
-    const E: f32 = 1.0 / 64.0;
-    Rect::new(r.x + E, r.y + E, (r.w - 2.0 * E).max(0.0), (r.h - 2.0 * E).max(0.0))
+    inset_by(r, 0.5)
+}
+
+/// [`inset`] for texture `t`: by half a texel when it is filtered linearly, by a sliver (1/64) when
+/// it is sampled nearest (the UI skin's pixel-art parts: half a texel would narrow their edges).
+pub fn inset_for(t: &Texture2D, r: Rect) -> Rect {
+    inset_by(r, if t.filter() == FilterMode::Nearest { 1.0 / 64.0 } else { 0.5 })
+}
+
+fn inset_by(r: Rect, e: f32) -> Rect {
+    Rect::new(r.x + e, r.y + e, (r.w - 2.0 * e).max(0.0), (r.h - 2.0 * e).max(0.0))
 }
 
 /// Draws the frame `src` of `tex` stretched over `dest` as a nine-slice: corners of `corner`
@@ -796,7 +830,7 @@ pub fn draw_nine_slice(tex: &Texture2D, src: Rect, dest: Rect, corner: f32, scal
     let dest = Rect::new(dest.x.round(), dest.y.round(), dest.w.round(), dest.h.round());
     let scale = scale.max(1.0);
     let piece = |s: [f32; 4], d: [f32; 4]| {
-        draw_texture_ex(tex, d[0], d[1], tint, DrawTextureParams { source: Some(inset(Rect::new(s[0], s[1], s[2], s[3]))), dest_size: Some(vec2(d[2], d[3])), ..Default::default() });
+        draw_texture_ex(tex, d[0], d[1], tint, DrawTextureParams { source: Some(inset_for(tex, Rect::new(s[0], s[1], s[2], s[3]))), dest_size: Some(vec2(d[2], d[3])), ..Default::default() });
     };
     for (s, d) in crate::skin::nine_parts([src.x, src.y, src.w, src.h], [dest.x, dest.y, dest.w, dest.h], corner, scale) {
         // Repeat along a side that is longer on screen than the piece at its scale.
@@ -1009,8 +1043,8 @@ mod tests {
     fn inset_keeps_samples_inside_the_frame() {
         let r = inset(Rect::new(32.0, 64.0, 32.0, 48.0));
         assert!(r.x > 32.0 && r.right() < 64.0 && r.y > 64.0 && r.bottom() < 112.0);
-        // By far less than a texel: nothing visibly shrinks.
-        assert!(r.w > 31.9 && r.h > 47.9);
+        // Half a texel each side: the filter's reach stays in the frame.
+        assert_eq!((r.w, r.h), (31.0, 47.0));
         assert_eq!(inset(Rect::new(0.0, 0.0, 0.0, 0.0)).w, 0.0);
     }
 }

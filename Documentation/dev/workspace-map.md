@@ -8,9 +8,9 @@ runtime's frame, the data model, formats and compatibility rules, caveats: keep 
 the architecture changes, and this map when a module is added, moved or removed.) The modules:
 
 ```
-crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / end frame, with_screen), batch.rs
+crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / end frame, with_screen, screen_copy), batch.rs
                         (the draw list: draw calls with their projection, one render pass per run into the same
-                        picture), texture.rs (Image, Texture2D, RenderTarget, Screen, read-backs), material.rs
+                        picture), texture.rs (Image with bleed / half, Texture2D with from_image_mipmapped, RenderTarget, Screen, read-backs), material.rs
                         (WGSL materials, declarations generated), camera.rs, shapes.rs, text.rs (+ atlas; macroquad's
                         code), input.rs (Input: fed by the window or an embedder), window.rs (winit: desktop and
                         the web's canvas), audio.rs (kira), web.rs (the browser's services), time.rs, gpu.rs
@@ -125,14 +125,18 @@ crates/engine/src/      library: everything shared by game and editor
   model.rs              3D character models: Model::load (gltf crate: skinned mesh, nodes, skin, clips,
                         texture downsized), add_clips (more files of the same rig), pose (root motion
                         removed), skin (CPU), facing_of (clip alignment); render/model.rs renders poses
-                        off screen (cel shader, outline, held items on quads at the hand bones, busts)
-                        into cached atlas pages (Models in Assets; PoseReq / Cell / Gear); ModelDef in
+                        off screen (key light, ambient shade near the ground, held items at the hand bones,
+                        busts) at the view's density (`Models::set_detail`, `pose_px`: steps of √2,
+                        `Cell::px`), supersampled, premultiplied into cached atlas pages (Models in
+                        Assets; PoseReq / Cell / Gear); ModelDef in
                         defs/models.ron, Appearance.model
   ground.rs             painted ground: MaterialDef (defs/materials.ron), Ground = chunked 8 px cells (a
                         map material slot + 1), brushes (paint_circle / line / flood_fill), MaterialTable
                         (walking per cell, tiles blocked when half their cells are, footsteps);
-                        render/ground.rs draws it with a GLSL ES 100 shader (cell textures, atlas,
-                        material table texture, crisp / soft edges, rims, flow)
+                        render/ground.rs draws it with a WGSL shader (cell textures with two cells of
+                        border, an atlas of slots sized per material with mipmaps, the material table
+                        texture, MaterialDef::texels, filtered wrap sampling, anti-tiling, wide soft
+                        edges over 4 x 4 cells, straight edges, rims, flow)
   building.rs           buildings from measurements: PropDef.building (BuildingShape: walls on the hitbox, Gable / Hip /
                         Shed / Flat roof, ridge, pitch, overhang, tiled pictures in one atlas, Opening doors / windows by
                         WallSide, chimneys) -> build() = a still Model (units = tiles, x east, y up, z south), registered as
@@ -285,7 +289,11 @@ crates/engine/src/      library: everything shared by game and editor
                         strength by the hour), LitPane + pane_mark (lit panes marked in the screen's alpha, lit again
                         after the multiply: LightPass::draw_with_panes; Assets::draw_lit_windows / lit_pane);
                         parallax.rs = Map.parallax image layers behind / over the map;
-                        iso.rs = the isometric view: project (x − y, (x + y) / 2), View (ground camera turned 45°
+                        grade.rs = the last pass over the world (a colour grade and a vignette: Grade::apply
+                        over gfx::screen_copy), before the HUD;
+                        iso.rs = the isometric view: normal_scale (the view's scale by the window's size:
+                        VIEW_HEIGHT, DETAIL_HEIGHT, MORE_WORLD; Game::view_scale times Settings::view_size),
+                        project (x − y, (x + y) / 2), View (ground camera turned 45°
                         and squashed, upright cameras at feet, above() for screen overlays), order (depth by
                         feet, big footprints box to box), border_fade; Game::view / camera / upright; model.rs
                         ELEVATION 30° + ISO_TURN; keys move along the screen (screen_dir_to_world); draw_block = PropDef.block

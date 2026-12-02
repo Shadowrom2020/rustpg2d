@@ -133,7 +133,9 @@
 
         // ---- options
         "Fullscreen": "フルスクリーン",
-        "Zoom": "ズーム",
+        "View size": "表示範囲",
+        "Closer": "近く",
+        "Wider": "広く",
         "Show FPS": "FPS表示",
         "Master volume": "全体の音量",
         "Music volume": "音楽の音量",

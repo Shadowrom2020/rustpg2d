@@ -210,8 +210,10 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
   - `crates/engine/tests/fixtures/` holds 0.35's files (the example's defs and village at v0.35.0-alpha.1, a 0.35 quick save)
     and an older `project.ron` for the refusal; `cargo test -p rustpg2d-engine --test compat` must keep loading them. When a format
     changes, add the previous release's file as a fixture (its README says how); never edit one.
-- Tiles are always 32 px; sizes in code are in pixels at that size (`Game::u()` = ts/16 scales
-  effects). Rhai reserves `var`, hence `get_var` / `set_var`.
+- A tile is always 32 world pixels; sizes in code are in world pixels (`Game::u()` = ts/16 scales
+  effects), which are no screen pixels: the view's scale follows the window (`render::iso::normal_scale`,
+  the player's *View size*) and poses are rendered at its density (`render::model::pose_px`). Rhai
+  reserves `var`, hence `get_var` / `set_var`.
 - Game UI (the built-in font, ProggyClean) has Latin-1 only (ä, ö, ü, ß, é, · work): no `∞`, `▲`, `✔`, `–`, `“` in `draw_text`.
   New runtime texts: draw them with the runtime's `draw_text` (`runtime/text.rs`, already imported in
   the runtime files) and add a line to every built-in language file, `engine/lang/de.ron` and the eight others (whole

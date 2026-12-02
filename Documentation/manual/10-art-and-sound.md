@@ -20,11 +20,14 @@
 A sprite sheet can carry more detail than its place in the world: its **Scale** (in the sheet's
 form) says how many image pixels make one world pixel. At **2×** a character frame is
 drawn 64 × 64 pixels in the image and fills the same 32 × 32 place as a 1× sprite, with twice
-the detail; item icons are 64 × 64, and so on (3× and 4× work the same way). Positions, hitboxes
-and tiles stay in world pixels, and material textures are always 1×.
+the detail; item icons are 64 × 64, and so on, up to **8×** (the new look's painted pictures: a
+tile's 32 world pixels painted 256 pixels wide). Positions, hitboxes and tiles stay in world
+pixels; a ground material says its own density (*Texture pixels per world pixel*).
 
-The game draws the world magnified (the project's *Scale* times the player's *Zoom*), so a 2× sheet
-shows all its detail at a magnification of 2 or more; at less it is sampled down. The frame size
+The game draws the world smoothly at the size the window asks for (a world pixel of something
+standing is about 2 screen pixels in a window 720 high, 3 at 1080, 4¼ from 1440 on; the player's
+*View size* a quarter more or a fifth less): a sheet shows all its detail when its scale is at
+least that, and is filtered down (with mipmaps from 2× on) when it is more. The frame size
 on the form is in image pixels; the form shows the size in the world below it. The pixel editor
 works on the image's own pixels, and the sheet and frame pickers show 2× frames at the same size
 as 1× ones.

@@ -413,3 +413,9 @@ pub fn gl_use_material(material: &Material) {
 pub fn gl_use_default_material() {
     get_context().gl.pipeline(None);
 }
+
+/// The material drawn with now (None: plain drawing): code that switches to a material of its own
+/// for a moment puts this one back after it.
+pub fn gl_current_material() -> Option<Material> {
+    get_context().gl.current_pipeline()
+}

@@ -336,7 +336,7 @@ one. *Reset tab to defaults* at the bottom of each tab resets only that tab's op
 | Tab | Option | Choices |
 |---|---|---|
 | Graphics | Fullscreen | On / off |
-| | Zoom | 75–250 % on top of the game's own pixel scale |
+| | View size | *Closer*, *Normal* or *Wider*: how much of the world the view shows (a quarter larger, or a fifth smaller, than normal). The view itself follows the window's size: a tile is 96 × 48 pixels in a window 720 pixels high and 144 × 72 at 1080; from 1440 on a taller window shows more of the world (up to half again as much at 2160), and a wide window shows more at its sides |
 | | Shake & flash | The screen shake and red flash when hurt, shakes from explosions, and the short pause when a blow lands |
 | | Show FPS | On / off |
 | Sound | Master, Music, Effects, Ambience volume | In 10 % steps (ambience = the rain and the sounds of places: birds, rivers, a tavern's murmur) |

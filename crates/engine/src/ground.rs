@@ -25,10 +25,10 @@ pub const MAX_MATERIALS: usize = 64;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Edge {
-    /// A hard edge at the art's pixel size, made ragged by noise (pixel art).
+    /// A wide, soft fade into the neighbour, wandering with noise (natural ground). (0.36's
+    /// *Crisp*, a hard edge at the art's pixel size, is read as this.)
     #[default]
-    Crisp,
-    /// A soft fade into the neighbour.
+    #[serde(alias = "Crisp")]
     Soft,
     /// Exactly along the 8 px cells: straight lines and square corners (floors, carpets, plazas,
     /// tiles); a rim is a border just outside them.
@@ -78,13 +78,15 @@ pub struct MaterialDef {
     pub id: String,
     pub name: String,
     /// Seamless picture repeated over the ground (path relative to the project; width and
-    /// height up to 256 px).
+    /// height up to 1024 px, sizes in steps of 8).
     pub texture: String,
+    /// How many of the texture's pixels make one world pixel along a side (1 = a 128 px texture
+    /// covers four tiles; the new look's painted ground has 4: a 1024 px texture over eight).
+    #[serde(skip_serializing_if = "is_one_f")]
+    pub texels: f32,
     pub edge: Edge,
     /// How ragged the edge is: how far noise moves it, in pixels (0..4).
     pub edge_noise: f32,
-    /// The edge's step size in pixels (the art's pixel size: 1, 2, 4).
-    pub edge_pixel: u8,
     /// A fringe outside the edge.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rim: Option<Rim>,
@@ -209,15 +211,19 @@ fn is_zero(n: &f32) -> bool {
     *n == 0.0
 }
 
+fn is_one_f(n: &f32) -> bool {
+    *n == 1.0
+}
+
 impl Default for MaterialDef {
     fn default() -> Self {
         MaterialDef {
             id: String::new(),
             name: String::new(),
             texture: String::new(),
-            edge: Edge::Crisp,
+            texels: 1.0,
+            edge: Edge::Soft,
             edge_noise: 3.0,
-            edge_pixel: 2,
             rim: None,
             priority: 50,
             walk: Walk::Walk,

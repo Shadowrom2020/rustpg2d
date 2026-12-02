@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub struct Settings {
     pub fullscreen: bool,
-    /// Zoom on top of the project's pixel scale (1 = as designed).
-    pub zoom: f32,
+    /// How much of the world the view shows: closer (larger), normal, or wider (more of it).
+    pub view_size: ViewSize,
     pub show_fps: bool,
     /// Volumes 0..1.
     pub master_volume: f32,
@@ -60,7 +60,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { fullscreen: false, zoom: 1.0, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), pad: Default::default(), pad_style: "auto".into(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
+        Settings { fullscreen: false, view_size: ViewSize::Normal, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), pad: Default::default(), pad_style: "auto".into(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
     }
 }
 
@@ -68,8 +68,39 @@ fn is_auto(s: &String) -> bool {
     s.is_empty() || s == "auto"
 }
 
-/// Zoom levels the Options menu cycles through.
-pub const ZOOMS: [f32; 6] = [0.75, 1.0, 1.25, 1.5, 2.0, 2.5];
+/// How large the world is drawn ([`Settings::view_size`]): on top of the view's scale, which
+/// follows the window's size (`render::iso::normal_scale`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ViewSize {
+    /// A quarter larger: less of the world.
+    Closer,
+    #[default]
+    Normal,
+    /// A fifth smaller: more of the world.
+    Wider,
+}
+
+impl ViewSize {
+    pub const ALL: [ViewSize; 3] = [ViewSize::Closer, ViewSize::Normal, ViewSize::Wider];
+
+    /// The scale it multiplies the view's with.
+    pub fn factor(self) -> f32 {
+        match self {
+            ViewSize::Closer => 1.25,
+            ViewSize::Normal => 1.0,
+            ViewSize::Wider => 0.8,
+        }
+    }
+
+    /// Its name in the Options menu.
+    pub fn name(self) -> &'static str {
+        match self {
+            ViewSize::Closer => "Closer",
+            ViewSize::Normal => "Normal",
+            ViewSize::Wider => "Wider",
+        }
+    }
+}
 /// Text sizes (Options › Accessibility): the scale and its name.
 pub const TEXT_SIZES: [(f32, &str); 3] = [(1.0, "Normal"), (1.25, "Large"), (1.5, "Larger")];
 
@@ -135,6 +166,8 @@ mod tests {
     fn accessibility_options_are_off_in_older_files() {
         // A settings file from before the Accessibility page: everything off, normal text.
         let old: Settings = ron::from_str("(zoom: 1.5, text_speed: 2.0)").unwrap();
+        // (The zoom of 0.36 is gone: such a file shows the normal view.)
+        assert_eq!(old.view_size, ViewSize::Normal);
         assert_eq!((old.text_size, old.captions, old.high_contrast, old.hold_repeat), (0, false, false, false));
         assert_eq!(old.text_scale(), 1.0);
         let larger = Settings { text_size: 2, captions: true, ..old };
@@ -149,13 +182,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rustpg2d_settings_{}", std::process::id()));
         std::env::set_var("RUSTPG2D_SETTINGS_DIR", &dir);
         assert_eq!(Settings::load("My Game"), Settings::default());
-        let s = Settings { fullscreen: true, zoom: 2.0, music_volume: 0.3, ..Default::default() };
+        let s = Settings { fullscreen: true, view_size: ViewSize::Wider, music_volume: 0.3, ..Default::default() };
         let path = s.save("My Game").unwrap();
         assert!(path.ends_with("my-game/settings.ron"));
         assert_eq!(Settings::load("My Game"), s);
         // Partial / older files fill in defaults.
-        std::fs::write(&path, "(zoom: 1.5)").unwrap();
-        assert_eq!(Settings::load("My Game"), Settings { zoom: 1.5, ..Default::default() });
+        std::fs::write(&path, "(view_size: Closer)").unwrap();
+        assert_eq!(Settings::load("My Game"), Settings { view_size: ViewSize::Closer, ..Default::default() });
         assert!((s.music() - 0.3).abs() < 1e-6);
         // Files from before the ambience volume get its default.
         std::fs::write(&path, "(effects_volume: 0.5)").unwrap();

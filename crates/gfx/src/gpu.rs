@@ -22,6 +22,8 @@ pub struct Gpu {
 
 impl Gpu {
     pub fn new(device: Arc<wgpu::Device>, queue: Arc<wgpu::Queue>) -> Gpu {
+        // (Textures with mipmaps, `Texture2D::from_image_mipmapped`, blend between their levels
+        // when filtered linearly; the rest have one level.)
         let sampler = |filter| {
             device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some("gfx sampler"),
@@ -30,6 +32,7 @@ impl Gpu {
                 address_mode_w: wgpu::AddressMode::ClampToEdge,
                 mag_filter: filter,
                 min_filter: filter,
+                mipmap_filter: if filter == wgpu::FilterMode::Linear { wgpu::MipmapFilterMode::Linear } else { wgpu::MipmapFilterMode::Nearest },
                 ..Default::default()
             })
         };

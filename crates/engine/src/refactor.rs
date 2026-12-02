@@ -1307,7 +1307,6 @@ mod tests {
             tile_size: 32,
             start_map: "village".into(),
             start_spawn: "s".into(),
-            scale: 3.0,
             player: "hero".into(),
             battle_music: String::new(),
             sfx: Default::default(),

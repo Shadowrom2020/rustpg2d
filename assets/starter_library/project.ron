@@ -3,7 +3,6 @@
     tile_size: 32,
     start_map: "start",
     start_spawn: "start",
-    scale: 1.5,
     player: "",
     sfx: (
         pickup: "",

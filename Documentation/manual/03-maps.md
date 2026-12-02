@@ -43,9 +43,9 @@ dirt, sand, water, cobblestone, snow… The game draws it with a shader that sha
 materials meet, so painted roads, shores and meadows have natural, uneven edges instead of tile
 edges:
 
-- **Crisp** materials (dirt, water, cobblestone) get a hard edge in steps of the art's pixels,
-  made ragged by noise (*Raggedness*, *Edge pixel*);
-- **Soft** materials (sand, snow, forest floor) fade into their neighbour;
+- **Soft** materials (grass, dirt, sand, water, snow, forest floor) fade into their neighbour over
+  about half a tile, the edge wandering with noise (*Raggedness*: how ragged it is close up);
+  since 0.37 every natural material is soft (0.36's *Crisp* pixel edges are drawn soft);
 - **Straight** materials (wooden floor, stone tiles, carpet, rug) follow the 8 px cells exactly,
   with straight lines and square corners; their rim is a border (the gold edge of the carpet);
 - the material with the higher **priority** is drawn over the other where they meet (water over

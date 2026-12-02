@@ -276,6 +276,11 @@ impl Batch {
         self.state.pipeline = pipeline;
     }
 
+    /// The material drawn with now (None: plain drawing).
+    pub fn current_pipeline(&self) -> Option<Material> {
+        self.state.pipeline.clone()
+    }
+
     /// A material's uniform or texture changed: the next geometry starts a new draw call.
     pub fn material_changed(&mut self) {
         self.state.break_batching = true;

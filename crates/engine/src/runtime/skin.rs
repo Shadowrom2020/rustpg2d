@@ -101,7 +101,12 @@ pub fn install(def: Option<&SkinDef>, pic: &dyn Fn(&NineSlice) -> Option<(Textur
     let mut load = |n: &Option<NineSlice>| {
         let n = n.as_ref()?;
         match pic(n) {
-            Some((tex, src)) => Some(Pic { tex, src, corner: n.corner as f32, scale: n.scale.max(1) as f32, tile: n.tile }),
+            Some((tex, src)) => {
+                // The window chrome stays crisp pixel art (drawn at whole multiples) until the
+                // interface's new look (0.37's interface item); the world is drawn smoothly.
+                tex.set_filter(FilterMode::Nearest);
+                Some(Pic { tex, src, corner: n.corner as f32, scale: n.scale.max(1) as f32, tile: n.tile })
+            }
             None => {
                 missing.push(format!("{}:{}", n.sheet, n.frame));
                 None

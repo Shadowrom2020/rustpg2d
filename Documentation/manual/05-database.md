@@ -349,16 +349,16 @@ Ground materials painted on maps ([Maps › Painted ground](03-maps.md#painted-g
 
 | Setting | Meaning |
 |---|---|
-| **Texture** | A seamless picture under the project (up to 256 × 256 px, sizes in steps of 8), repeated over the ground |
-| **Edge** | *Crisp*: a hard edge in steps of the art's pixels; *Soft*: a fade into the neighbour; *Straight*: exactly along the 8 px cells, square corners (floors, carpets, plazas; the converted tile materials) |
-| **Raggedness** | How far noise moves the edge, 0–4 px (0 = smooth curves along the painted cells) |
-| **Edge pixel** | The step size of a crisp edge (the texture's pixel size in world pixels: 1, 2 or 4) |
+| **Texture** | A seamless picture under the project (up to 1024 × 1024 px, sizes in steps of 8), repeated over the ground. It is drawn smoothly at any size, and its repetition is broken up on soft materials (a second, shifted copy blended in by large-scale noise, and its brightness varying slowly) |
+| **Texture pixels per world pixel** | How dense the texture is laid (since 0.37): 1 = a 128 px texture covers four tiles (the starter library's); the painted ground of the new look has 4 (a 1024 px texture over eight tiles, 128 texture pixels a tile edge) |
+| **Edge** | *Soft*: a wide fade into the neighbour, wandering with noise (natural ground; 0.36's *Crisp* reads as this); *Straight*: exactly along the 8 px cells, square corners (floors, carpets, plazas; the converted tile materials) |
+| **Raggedness** | How ragged a soft edge is close up, 0–4 px (0 = smooth curves) |
 | **Priority** | Where two materials meet, the higher one is drawn over the other |
-| **Rim** | A fringe of a colour and width drawn just outside the edge (sand round water); on a *Straight* material a border up to 4 px (the carpet's gold edge) |
+| **Rim** | A fringe of a colour and width drawn just outside the edge (the shore round water: on a soft material the edge is firmer, the rim a band just outside it and the material a little lighter just inside, as shallow water); on a *Straight* material a border up to 4 px (the carpet's gold edge) |
 | **Walking** | *Walkable*; *Solid* (blocks walking, shots and sight: cliffs, a void); *Low* (blocks walking only: water, a chasm) |
 | **Footsteps** | The sound of each step on it |
 | **Flow** | The texture drifts this many pixels per second (flowing water) |
-| **Animation** | How many **frames** the texture holds side by side (each one seamless; together up to 256 × 256 px) and how many are shown **per second**: rippling water, bubbling lava. Works together with *Flow* |
+| **Animation** | How many **frames** the texture holds side by side (each one seamless; laid in rows of a square of up to 1024 × 1024 px) and how many are shown **per second**: rippling water, bubbling lava. Works together with *Flow* |
 | **On the map** | How the ground is drawn on the map screen and the minimap (since 0.37, [Maps › Map screen](03-maps.md#map-screen-and-fog-of-war)): *Plain* (nothing: grass, meadows, snow), *Water* (shore, lines following it, waves), *Road* (between two lines), *Paving* (two lines, dotted), *Field* (ruled), *Floor* (faint boards), *Rug* (hatched), *Sand* (dots), *Rock* (short hatching), *Void* (blank, its edge drawn as a wall: the darkness round a room, a chasm) or *Bridge* (planks; the water's lines run on under it). *Auto* (the default) guesses: water that moves and can't be walked is *Water*, ground that can't be walked otherwise is *Void*, a floor laid along the cells (*Straight* edge) is *Floor*, the rest *Plain*. The starter library's materials say what they are |
 
 **Painting the texture**: a material's tab has the pixel editor at its top (*Paint*), with the
@@ -394,7 +394,7 @@ portraits and parallax images all come from sprite sheets.
 | Setting | Meaning |
 |---|---|
 | **Image**, **Frame size** | The picture and the size of one frame (in image pixels) |
-| **Scale** | 1× normally; 2× (3×, 4×) for high-resolution art: the frames are drawn at half (a third, a quarter) of their pixel size, so 64 × 96 frames fill a 32 × 48 place ([Art and sound › High-resolution sprites](10-art-and-sound.md#high-resolution-sprites)) |
+| **Scale** | 1× for a picture with a pixel per world pixel; 2× to 8× for high-resolution art: the frames are drawn at half (an eighth) of their pixel size, so 64 × 96 frames fill a 32 × 48 place at 2×; the new look's painted pictures have 8× ([Art and sound › High-resolution sprites](10-art-and-sound.md#high-resolution-sprites)) |
 | **Kind** | *Emotions* (every animation is an emotion shown over heads, [Events › Emotions over heads](07-events.md#emotions-over-heads)) or plain *Sprite* (characters are 3D models) |
 | **Animations** | Named frame ranges (*+ Animation from this frame* at the top of the sheet's tab, or made here) for the *Effect* and *Fly* actions |
 | **Used by** | Which items, props and characters use the sheet |
@@ -736,7 +736,7 @@ story: they aren't sent to the asset library.
 ## The game's settings
 
 The game's own settings are pages under *Game* in the Project browser, each a tab: **Game** (its
-name, where it starts, pixel scale, credits), **Hero & party** (the player's character and
+name, where it starts, credits), **Hero & party** (the player's character and
 portrait, the character creator, the bag, companions, levels), **Rules** (the SRD's options,
 magic), **World** (the day's length, the hour new games start at, factions, the maps' titles),
 **Look & feel** (the UI skin, fonts, dialog portraits, emotions, facings), **Title & menus** (the
@@ -766,12 +766,12 @@ Shape*), after the settings that fit as well (see *Working with definitions*). W
 
 | Setting | |
 |---|---|
-| **Project** | Name; start map and start spawn; pixel scale; inventory slots; the clock's **day length** (real minutes per in-game day, default 24; 0 = time stands still) and the hour **new games start at** |
+| **Project** | Name; start map and start spawn; inventory slots; the clock's **day length** (real minutes per in-game day, default 24; 0 = time stands still) and the hour **new games start at** |
 | **Player character** | The character definition the player is, and the **player portrait** |
 | **Character creator** | Whether it's shown at a new game, the player character's sex (*Player chooses*, *Always male*, *Always female*), the default name, the playable models and the default model per sex (the colour rows come from the models' colour features), the **ability score** methods (standard array, point buy, 4d6) and the **starter store** (a character whose shop stock a new hero buys gear from with the class's starting gold; the example's *Outfitter*) ([Characters › The player](06-characters.md#the-player-character-and-the-character-creator)) |
 | **Dialog portraits** | Show the speaker's portrait in dialogs (on by default) |
 | **Eight facings** | Characters walking diagonally are drawn turned diagonally (on by default); off, they show the four facings only (fewer poses to render) |
-| **Character pose memory** | GPU memory for the rendered poses of 3D characters, 8 to 128 MB (default 32). When it is full, the poses drawn longest ago are rendered again when needed: raise it for many different characters on screen at once, lower it for small GPUs |
+| **Character pose memory** | GPU memory for the rendered poses of 3D characters, props and buildings, 32 to 512 MB (default 128: they are rendered at the view's density, about four times the room of 0.36's at 1080p). When it is full, the poses drawn longest ago are rendered again when needed: raise it for many different characters on screen at once, lower it for small GPUs |
 | **Companions at 0 HP** | Knocked down until healed (default), get up after some seconds, go home, or **dead**: fallen in a fight they stay dead, healing doesn't help, only Revivify (within a minute), Raise Dead (ten days) or Resurrection brings them back ([Companions](06-characters.md#companions)) |
 | **Rules (SRD 5.1)** | The ability scores and proficiencies a new hero starts with (until the character creator sets them; *Standard array* = 15 14 13 12 10 8), and whether checks show a line on screen ([Gameplay › Rules](09-gameplay.md#rules-srd-51)); *Survival and travel*: *Food and water*, *Forced march* (both off by default) and *Carrying* (the carrying capacity or the variant encumbrance; [Gameplay › Survival and travel](09-gameplay.md#survival-and-travel)); *Camp item*: what *Make camp* needs in the bag (`bedroll`; empty = nothing) |
 | **Magic** | *Spells tab for every hero* (else only casters and heroes who know spells see it); spells use slots since 0.30 |

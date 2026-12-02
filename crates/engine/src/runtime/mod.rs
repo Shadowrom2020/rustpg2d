@@ -155,6 +155,9 @@ impl Mover {
     }
 }
 const FADE_TIME: f32 = 0.25;
+
+/// How dark the soft shadow under a figure is at its middle (the look study's stronger shadows).
+const FIGURE_SHADOW: f32 = 0.55;
 /// Save slot of the autosaves (after map changes and the `Autosave` action).
 pub(super) const AUTOSAVE: &str = "autosave";
 
@@ -831,6 +834,8 @@ pub struct Game {
     runner: ActionRunner,
     /// Darkness and light renderer (created on first use).
     light_pass: Option<render::lighting::LightPass>,
+    /// The colour grade over the world's picture.
+    grade: render::grade::Grade,
     /// Draws the painted ground (shader, atlas, chunk textures).
     ground_draw: render::ground::GroundRenderer,
     /// Rain / snow / fog particles.
@@ -989,6 +994,7 @@ impl Game {
             lang_code: project.config.language.clone(),
             languages,
             light_pass: None,
+            grade: render::grade::Grade::new(),
             ground_draw: render::ground::GroundRenderer::new(),
             weather_fx: Default::default(),
             skills: Default::default(),
@@ -4093,6 +4099,8 @@ impl Game {
         self.frame_view.set(None);
         self.frame_view.set(Some(self.view()));
         self.assets.models.begin_frame();
+        // Poses are rendered at the density the view draws them at.
+        self.assets.models.set_detail(self.view().upright_scale());
         // (Renders into a texture: before any camera is set.)
         let t = crate::perf::span("draw_minimap_picture");
         self.prepare_minimap();
@@ -4209,7 +4217,7 @@ impl Game {
             };
             // (A body fading away takes its shadow with it.)
             let alpha = if let Drawn::Entity(i) = *drawn { self.body_shadow(&self.loaded.entities[i]) } else { 1.0 };
-            render::iso::blob_shadow(pos - vec2(0.0, hitbox.y * 0.45), hitbox.x.max(ts * 0.5) * 0.8, 0.4 * alpha);
+            render::iso::blob_shadow(pos - vec2(0.0, hitbox.y * 0.45), hitbox.x.max(ts * 0.5) * 0.85, FIGURE_SHADOW * alpha);
         }
         // The ground shadows of props: under 3D ones a soft patch where they stand, then those of
         // props drawn as pictures (trees, lamps), under everything standing.
@@ -4408,6 +4416,11 @@ impl Game {
         let t = crate::perf::span("draw_weather");
         // Rain, snow, fog over the lit scene (and in save thumbnails).
         self.draw_weather(view, scene_light);
+        drop(t);
+        // The colour grade and the vignette over the world (saves' thumbnails and photos too).
+        let t = crate::perf::span("draw_grade");
+        self.grade.apply();
+        set_camera(&cam);
         drop(t);
         // A save's thumbnail: the world as it is now, before overlays, HUD and menus.
         self.capture_thumbnail();

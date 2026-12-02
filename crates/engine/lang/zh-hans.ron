@@ -133,7 +133,9 @@
 
         // ---- options
         "Fullscreen": "全屏",
-        "Zoom": "缩放",
+        "View size": "视野",
+        "Closer": "近",
+        "Wider": "宽",
         "Show FPS": "显示帧率",
         "Master volume": "总音量",
         "Music volume": "音乐音量",

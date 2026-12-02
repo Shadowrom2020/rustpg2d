@@ -18622,7 +18622,7 @@
         triggers: [],
         shop: None,
         appearance: (
-            model: "giant_rat",
+            model: "demo_rat",
             size: 75,
         ),
         stats: Some((
@@ -18694,7 +18694,7 @@
         triggers: [],
         shop: None,
         appearance: (
-            model: "giant_rat",
+            model: "demo_rat",
             size: 75,
         ),
         stats: Some((

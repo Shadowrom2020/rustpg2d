@@ -25,6 +25,11 @@
                 clip: "Hurt",
                 fps: 12.0,
             ),
+            (
+                anim: "die",
+                clip: "Die",
+                fps: 12.0,
+            ),
         ],
     ),
     (
@@ -44997,5 +45002,268 @@
         file: "models/window_shuttered_night_3d.glb",
         height: 48.0,
         stand: 96.0,
+    ),
+    (
+        id: "demo_guard",
+        name: "Guard (demo figure)",
+        file: "models/demo_guard.glb",
+        clip_files: [
+            "models/demo_guard_clips.glb",
+        ],
+        height: 41.5,
+        clips: [
+            (
+                anim: "walk",
+                clip: "walking_2",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle_3",
+                fps: 8.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hit_Reaction",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Right_Hand_Sword_Slash",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_1h",
+                clip: "Right_Hand_Sword_Slash",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_thrust",
+                clip: "Thrust_Slash",
+                fps: 12.0,
+                hit: Some(0.29),
+            ),
+            (
+                anim: "idle_spear",
+                clip: "Combat_Stance",
+                fps: 8.0,
+            ),
+            (
+                anim: "die",
+                clip: "dying_backwards",
+                fps: 12.0,
+            ),
+        ],
+    ),
+    (
+        id: "demo_villager",
+        name: "Villager (demo figure)",
+        file: "models/demo_villager.glb",
+        clip_files: [
+            "models/demo_villager_clips.glb",
+        ],
+        height: 38.5,
+        clips: [
+            (
+                anim: "walk",
+                clip: "walking_2",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle_6",
+                fps: 8.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hit_Reaction",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Right_Jab_from_Guard",
+                fps: 12.0,
+                hit: Some(0.33),
+            ),
+            (
+                anim: "attack_unarmed",
+                clip: "Right_Jab_from_Guard",
+                fps: 12.0,
+                hit: Some(0.33),
+            ),
+            (
+                anim: "sit",
+                clip: "Chair_Sit_Idle_F",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep_Normally",
+                fps: 8.0,
+            ),
+            (
+                anim: "die",
+                clip: "dying_backwards",
+                fps: 12.0,
+            ),
+        ],
+    ),
+    (
+        id: "demo_troll",
+        name: "Troll (demo figure)",
+        file: "models/demo_troll.glb",
+        clip_files: [
+            "models/demo_troll_clips.glb",
+        ],
+        height: 41.0,
+        clips: [
+            (
+                anim: "walk",
+                clip: "walking_2",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle",
+                fps: 8.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hit_Reaction",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Attack",
+                fps: 12.0,
+                hit: Some(0.33),
+            ),
+            (
+                anim: "attack_unarmed",
+                clip: "Attack",
+                fps: 12.0,
+                hit: Some(0.33),
+            ),
+            (
+                anim: "roar",
+                clip: "Zombie_Scream",
+                fps: 12.0,
+            ),
+            (
+                anim: "die",
+                clip: "Dead",
+                fps: 12.0,
+            ),
+        ],
+    ),
+    (
+        id: "demo_rat",
+        name: "Giant rat (demo figure)",
+        file: "models/demo_rat.glb",
+        height: 24.0,
+        clips: [
+            (
+                anim: "walk",
+                clip: "Walk",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle",
+                fps: 8.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Attack",
+                fps: 12.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hurt",
+                fps: 12.0,
+            ),
+            (
+                anim: "die",
+                clip: "Die",
+                fps: 12.0,
+            ),
+        ],
+        rig: Some((
+            template: "rig_quadruped",
+            joints: [
+                (
+                    joint: "Hips",
+                    offset: (0.0, -0.12, 0.23),
+                ),
+                (
+                    joint: "Spine",
+                    offset: (0.0, -0.1, 0.18),
+                ),
+                (
+                    joint: "Neck",
+                    offset: (0.0, -0.07, 0.17),
+                ),
+                (
+                    joint: "Head",
+                    offset: (0.0, -0.15, 0.11),
+                ),
+                (
+                    joint: "Tail",
+                    offset: (0.0, -0.24, 0.04),
+                ),
+                (
+                    joint: "TailTip",
+                    offset: (0.0, -0.59, 0.06),
+                ),
+                (
+                    joint: "BackLeg_L",
+                    offset: (-0.025, -0.15, 0.38),
+                ),
+                (
+                    joint: "BackLeg_R",
+                    offset: (0.025, -0.15, 0.38),
+                ),
+                (
+                    joint: "BackShin_L",
+                    offset: (-0.025, -0.12, 0.43),
+                ),
+                (
+                    joint: "BackShin_R",
+                    offset: (0.025, -0.12, 0.43),
+                ),
+                (
+                    joint: "BackPaw_L",
+                    offset: (-0.04, -0.01, 0.35),
+                ),
+                (
+                    joint: "BackPaw_R",
+                    offset: (0.04, -0.01, 0.35),
+                ),
+                (
+                    joint: "FrontLeg_L",
+                    offset: (-0.05, -0.15, 0.13),
+                ),
+                (
+                    joint: "FrontLeg_R",
+                    offset: (0.05, -0.15, 0.13),
+                ),
+                (
+                    joint: "FrontShin_L",
+                    offset: (-0.05, -0.12, 0.14),
+                ),
+                (
+                    joint: "FrontShin_R",
+                    offset: (0.05, -0.12, 0.14),
+                ),
+                (
+                    joint: "FrontPaw_L",
+                    offset: (-0.06, -0.01, 0.15),
+                ),
+                (
+                    joint: "FrontPaw_R",
+                    offset: (0.06, -0.01, 0.15),
+                ),
+            ],
+        )),
     ),
 ]

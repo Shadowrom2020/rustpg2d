@@ -69,7 +69,9 @@ clips already there keep theirs (a new clip only adds to the file).
   to the ground in front and a little to the right, the back leans into it. A stroke carries the
   broom's head across the ground from the right to the middle, the shoulders and a little of the
   hips turning with it, and the way back lifts it a little; the loop is 0.9 seconds, the engine's
-  sweeping stroke (`stroke` in `runtime/activities.rs`), and starts at the stroke's end. Each
+  sweeping stroke (`stroke` in `runtime/activities.rs`), and starts at the stroke's end: the
+  engine plays activity clips on the worker's stroke clock (`work_clock`), so the dust comes off
+  there. Each
   build has its own because the broom is as long on a dwarf as on a man: the clip is solved on
   that build's skeleton (`bodies`), and `held_broom` works out where the engine draws the broom so
   the head's lower corner stays on the ground. The numbers to change it by are the `SWEEP_*` at

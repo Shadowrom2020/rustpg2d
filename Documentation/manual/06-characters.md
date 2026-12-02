@@ -463,7 +463,10 @@ sweeping* or *reading*, at a schedule stop or all day where they're placed (the 
 with an optional tool in the hand. They stay at their spot, work in place with small effects (the
 fishing line and bobber, soil specks, sparks on the anvil, wood chips, an open book whose pages
 turn), and turn to the player for a few seconds when talked to. Activities are only for the look:
-nothing is produced.
+nothing is produced. Each worker keeps its own beat (neighbours don't strike together), and a 3D
+model plays its activity's clip on that beat: a clip as long as the activity's stroke (hoeing 1.5
+seconds, hammering 1.1, chopping 1.5, mining 1.5, sweeping 0.9) starts each time the stroke's
+particles are thrown, so make the clip's first frame the blow.
 
 A reader whose activity has a **book with a 3D model as its tool** holds that book in the hands
 instead of the drawn one: the starter library's **Open book** (an open book of the figure kit,
@@ -477,7 +480,7 @@ A sweeper with the starter library's **Broom** as the tool sweeps with it: the k
 a `sweep` clip (one for each build, fitted to its arms and height) that holds the broom in both
 hands, slanted down to the ground in front and a little to the right, the body leaning into it,
 and carries its head across the ground from the right to the middle and back a little above the
-ground, a stroke every 0.9 seconds, the rhythm of the dust it throws up. The example's miller sweeps by the mill
+ground, a stroke every 0.9 seconds: the dust comes off where the stroke ends. The example's miller sweeps by the mill
 and Ida in front of her house in the morning.
 
 ## Merchants

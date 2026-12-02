@@ -4697,11 +4697,12 @@ impl Game {
                 true
             }
             (None, Some((act, _))) => {
-                // Models play the activity's clip ("fish", "farm"…), figures swing their arms.
+                // Models play the activity's clip ("fish", "farm"…) on its stroke clock, so a clip as
+                // long as the stroke meets its effects; figures swing their arms.
                 let col = self.activity_frame(i).unwrap_or(0);
                 let pose = (e.body.facing, paperdoll::Anim::Extra(act.kind.id(), col));
                 let gear = self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref());
-                self.draw_character(&e.appearance, &gear, pose, e.body.pos, tint)
+                self.draw_character_at(&e.appearance, &gear, pose, self.work_clock(i), e.body.pos, tint)
             }
             (None, None) => {
                 self.project.db.character(&e.def).is_some() && {

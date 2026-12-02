@@ -358,7 +358,7 @@ impl Game {
         let tool = self.player_tool_in_use();
         let pose = (self.player.facing, self.player_anim());
         let gear = self.player_gear();
-        let tip = self.player_appearance().zip(tool.as_deref()).and_then(|(a, t)| self.held_tip(&a, self.player.pos, &gear, pose, t));
+        let tip = self.player_appearance().zip(tool.as_deref()).and_then(|(a, t)| self.held_tip(&a, self.player.pos, &gear, (pose, gfx::time::get_time() as f32), t));
         tip.unwrap_or_else(|| super::activities::rod_tip(self.player.pos, self.player.facing, self.ts() / 32.0))
     }
 }

@@ -29,7 +29,7 @@ under *Known gaps* (§8).
 | `crates/packaging` | ~500 | AppImage and Flatpak bundles from an `AppSpec` |
 | `crates/xtask` | ~800 | `cargo xtask check-version / check-branch / release-notes`, `cargo xtask-dist`, `cargo xtask-web` |
 
-Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.99), clippy with
+Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100), clippy with
 `-D warnings`. The stack, as `Cargo.toml` and `Cargo.lock` have it:
 
 - **Platform layer** (`crates/gfx`): **wgpu 30** (feature `webgl`: WebGL 2 in browsers; the

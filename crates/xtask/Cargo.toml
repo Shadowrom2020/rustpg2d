@@ -26,3 +26,8 @@ wasm-bindgen-cli-support = { version = "=0.2.130", optional = true }
 # Only the tests: the official source's index that `dist` writes is read the way the editor reads a
 # source (`editor_core::packs::read_index`). `cargo xtask` itself stays without the engine.
 editor-core.workspace = true
+
+[lints.cargo]
+# `editor-core` is used only by the tests of `dist.rs`, which exist with the feature `dist`: without
+# it cargo (1.100 on) calls the dev-dependency unused.
+unused_dependencies = "allow"

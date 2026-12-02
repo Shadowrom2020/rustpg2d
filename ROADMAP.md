@@ -1095,6 +1095,11 @@ rest as placeholders:
   **Verify.** The study's pictures; contact sheets of every kit figure (`model_sheet`); the
   stress project's numbers.
 
+  **A death clip for the kit's figures** (the maintainer's word of 2026-12-02): when the kit is
+  rebuilt for the finer figures its script gives every figure a `die` clip (a fall to the ground),
+  so the voxel people fall as the demo figures do (`runtime/bodies.rs`) instead of vanishing. Until
+  then a figure without the clip is gone at once.
+
 - [ ] Four demo figures in the example — `feature/demo-figures`
 
   **Decided (the user, 2026-12-01).** The look study's Meshy figures are used in the example to

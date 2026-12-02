@@ -30,10 +30,11 @@ pub const PX: f32 = 2.0;
 pub const PX_STEPS: [f32; 6] = [2.0, 2.828_427, 4.0, 5.656_854, 8.0, 11.313_708];
 
 /// The density poses are rendered at for a view that draws a world pixel of something upright as
-/// `scale` screen pixels ([`super::iso::View::upright_scale`]): the step at or above it (at most
+/// `scale` screen pixels ([`super::iso::View::upright_scale`]): the step at or above nine tenths of
+/// it (drawn at most a ninth larger than rendered, which doesn't show; at most
 /// the last).
 pub fn pose_px(scale: f32) -> f32 {
-    PX_STEPS.iter().copied().find(|p| *p >= scale * 0.97).unwrap_or(PX_STEPS[PX_STEPS.len() - 1])
+    PX_STEPS.iter().copied().find(|p| *p >= scale * 0.9).unwrap_or(PX_STEPS[PX_STEPS.len() - 1])
 }
 
 /// The largest side of a picture a pose is rendered into (supersampled, it is twice its cell's):
@@ -3207,11 +3208,24 @@ mod tests {
         assert_eq!(pick_page(&[90, 12, 40]), 1);
         assert_eq!(pick_page(&[7, 7, 9]), 0);
         assert_eq!(pick_page(&[]), 0);
-        // Sizes: 4 MB pages, clamped to 8..=128 MB.
+        // Sizes: 16 MB pages, clamped to 32..=512 MB.
         assert_eq!(atlas_pages(DEFAULT_ATLAS_MB), 8);
         assert_eq!(atlas_pages(1), 2);
         assert_eq!(atlas_pages(10_000), 32);
         assert_eq!(page_cap(&Cache::default()), 8);
+    }
+
+    /// Poses are rendered at the step of density at or a little under what the view draws them
+    /// at: 720p (2.1 screen pixels a world pixel: 2), 1080p (3.2: 4) and from 1440p on (4.2: 4).
+    #[test]
+    fn poses_follow_the_views_density() {
+        let upright = |h: f32| crate::render::iso::normal_scale(h * 16.0 / 9.0, h) * crate::render::iso::UPRIGHT;
+        assert_eq!(pose_px(upright(720.0)), PX);
+        assert_eq!(pose_px(upright(1080.0)), 4.0);
+        assert_eq!(pose_px(upright(1440.0)), 4.0);
+        assert_eq!(pose_px(upright(2160.0)), 4.0);
+        assert_eq!(pose_px(0.5), PX, "never under the standard frame's");
+        assert_eq!(pose_px(100.0), PX_STEPS[PX_STEPS.len() - 1], "nor over the last step");
     }
 
     #[test]

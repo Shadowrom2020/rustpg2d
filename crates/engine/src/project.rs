@@ -87,8 +87,8 @@ pub struct ProjectConfig {
     /// without one shows its name with spaces.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub map_titles: std::collections::BTreeMap<String, String>,
-    /// GPU memory for the rendered poses of 3D characters, in MB (the pose atlas: pages of 4 MB;
-    /// 8 to 128, see `render::model::atlas_pages`). Big casts on screen at once need more.
+    /// GPU memory for the rendered poses of 3D characters, in MB (the pose atlas: pages of 16 MB;
+    /// 32 to 512, see `render::model::atlas_pages`). Big casts on screen at once need more.
     #[serde(default = "default_atlas_mb", skip_serializing_if = "is_default_atlas_mb")]
     pub model_atlas_mb: u32,
     /// Characters walking diagonally are drawn turned diagonally (on by default; off: the four

@@ -45,8 +45,9 @@ modelled with Meshy from hand-drawn pictures of earlier versions.
   clothing. In the model workshop **Colours on the model** (since 0.36) lists its texture's colours,
   the top of the model first: a click marks the height it sits at on the skeleton's picture, then
   *Part of …* adds it to a feature, *Make it a feature* starts a new one by the name typed, *No
-  feature* takes it out. A feature is made of the shades of its texture (reduced to 32 colours when it loads)
-  that belong to that part; a character that chooses a colour for it gets those shades replaced by
+  feature* takes it out. A feature is made of the exact shades of its texture that belong to that
+  part (since 0.37 textures load in full colour: a model meant for colour features has a texture
+  of few colours, as the figure kit's 32; the model check warns when one with features has more than 64); a character that chooses a colour for it gets those shades replaced by
   the chosen colour, each as much darker or lighter as it was, so light and shadow stay. Each
   feature lists the colours it offers: the character creator's swatches. A **default colour**
   (*Set* beside *Default colour*) is the colour the part takes when a character chose none, and

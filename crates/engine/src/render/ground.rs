@@ -250,6 +250,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         if (bv != 0.0) {
             tex = texel(bv, world, fw);
         }
+        // (Mixed premultiplied: a clear texture's colour doesn't show at its edge.)
+        tex = vec4<f32>(tex.rgb * tex.a, tex.a);
         if (first) {
             col = tex;
             first = false;
@@ -295,7 +297,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                 let band = smoothstep(0.5 - rw, 0.5 - rw * 0.25, ww) * (1.0 - a);
                 col = mix(col, vec4<f32>(rim.rgb, 1.0), band * 0.8);
                 let shallow = (1.0 - smoothstep(0.52, 0.95, ww)) * 0.5;
-                tex = vec4<f32>(mix(tex.rgb, tex.rgb * 0.8 + vec3<f32>(0.10, 0.13, 0.11), shallow), tex.a);
+                tex = vec4<f32>(mix(tex.rgb, tex.rgb * 0.8 + vec3<f32>(0.10, 0.13, 0.11) * tex.a, shallow), tex.a);
             }
         }
         col = mix(col, tex, a);
@@ -303,7 +305,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (col.a < 0.01) {
         discard;
     }
-    return col * in.color;
+    return vec4<f32>(col.rgb / col.a, col.a) * in.color;
 }"#;
 
 /// The ground shader, the material atlas and table of the map being drawn, and the chunks'

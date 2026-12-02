@@ -804,14 +804,23 @@ fn draw_at_feet(tex: &Texture2D, s: &SheetTex, src: Rect, feet: Vec2, tint: Colo
     draw_texture_ex(tex, pos.x, pos.y, tint, DrawTextureParams { source: Some(inset(src)), dest_size: Some(size), ..Default::default() });
 }
 
-/// A source rectangle shrunk by a sliver of a texel on every side, for drawing. With nearest
-/// filtering at fractional scales (the web game, zoom levels) a screen pixel can fall exactly on
-/// a frame's or tile's border in its sheet and pick the neighbour's texel: thin lines of other
-/// tiles along edges. 1/64 texel is invisible, but keeps every sample inside the frame. (Callers
-/// keep the drawn size: `dest_size` is the original rectangle's.)
+/// A source rectangle shrunk by half a texel on every side, for drawing. Filtered linearly, a
+/// screen pixel at a frame's or tile's border in its sheet would mix in the neighbour's texel:
+/// thin lines of other tiles along edges (seams between wall blocks). Half a texel keeps every
+/// sample inside the frame. (Callers keep the drawn size: `dest_size` is the original
+/// rectangle's.)
 pub fn inset(r: Rect) -> Rect {
-    const E: f32 = 1.0 / 64.0;
-    Rect::new(r.x + E, r.y + E, (r.w - 2.0 * E).max(0.0), (r.h - 2.0 * E).max(0.0))
+    inset_by(r, 0.5)
+}
+
+/// [`inset`] for texture `t`: by half a texel when it is filtered linearly, by a sliver (1/64) when
+/// it is sampled nearest (the UI skin's pixel-art parts: half a texel would narrow their edges).
+pub fn inset_for(t: &Texture2D, r: Rect) -> Rect {
+    inset_by(r, if t.filter() == FilterMode::Nearest { 1.0 / 64.0 } else { 0.5 })
+}
+
+fn inset_by(r: Rect, e: f32) -> Rect {
+    Rect::new(r.x + e, r.y + e, (r.w - 2.0 * e).max(0.0), (r.h - 2.0 * e).max(0.0))
 }
 
 /// Draws the frame `src` of `tex` stretched over `dest` as a nine-slice: corners of `corner`
@@ -821,7 +830,7 @@ pub fn draw_nine_slice(tex: &Texture2D, src: Rect, dest: Rect, corner: f32, scal
     let dest = Rect::new(dest.x.round(), dest.y.round(), dest.w.round(), dest.h.round());
     let scale = scale.max(1.0);
     let piece = |s: [f32; 4], d: [f32; 4]| {
-        draw_texture_ex(tex, d[0], d[1], tint, DrawTextureParams { source: Some(inset(Rect::new(s[0], s[1], s[2], s[3]))), dest_size: Some(vec2(d[2], d[3])), ..Default::default() });
+        draw_texture_ex(tex, d[0], d[1], tint, DrawTextureParams { source: Some(inset_for(tex, Rect::new(s[0], s[1], s[2], s[3]))), dest_size: Some(vec2(d[2], d[3])), ..Default::default() });
     };
     for (s, d) in crate::skin::nine_parts([src.x, src.y, src.w, src.h], [dest.x, dest.y, dest.w, dest.h], corner, scale) {
         // Repeat along a side that is longer on screen than the piece at its scale.
@@ -1034,8 +1043,8 @@ mod tests {
     fn inset_keeps_samples_inside_the_frame() {
         let r = inset(Rect::new(32.0, 64.0, 32.0, 48.0));
         assert!(r.x > 32.0 && r.right() < 64.0 && r.y > 64.0 && r.bottom() < 112.0);
-        // By far less than a texel: nothing visibly shrinks.
-        assert!(r.w > 31.9 && r.h > 47.9);
+        // Half a texel each side: the filter's reach stays in the frame.
+        assert_eq!((r.w, r.h), (31.0, 47.0));
         assert_eq!(inset(Rect::new(0.0, 0.0, 0.0, 0.0)).w, 0.0);
     }
 }

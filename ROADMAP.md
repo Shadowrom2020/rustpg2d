@@ -1034,6 +1034,32 @@ rest as placeholders:
   - Compatibility is not kept (*Compatibility until 1.0.0*): maps and definitions are converted
     once by a script in the repository, older projects are not opened.
 
+  **Decided while building (2026-12-02).**
+  - **World units: the world pixel stays the unit, 32 to a tile.** Positions, hitboxes, building
+    measures, light offsets and the script API keep counting in world pixels (`project::TILE_SIZE`
+    stays as *world pixels per tile*); what goes is that a world pixel is a screen pixel: the view's
+    scale follows the window and nothing is drawn on a pixel grid. Converting every stored number
+    to tiles or feet would change every map, definition and save, and 0.35's files in
+    `crates/engine/tests/fixtures/` (which the tests must keep loading, and which are changed only
+    with the user's word) would then load with wrong sizes: that conversion, with its script,
+    needs the user's decision on the fixtures and is left as a proposal.
+  - The view's rule as decided, with the numbers: `iso::normal_scale` (480 projected world pixels
+    high, the art's detail at 1440, at most 1.5 times more world, measured by the width below 16:9);
+    the view size option *Closer* (1.25) / *Normal* / *Wider* (0.8) replaces the zoom and the
+    project's pixel scale. The interface scale is the interface item's (not built here).
+  - Pose density in steps of √2 (2 to 11.3), at or a ninth under the view's: 2 at 720p, 4 from
+    1080p on; the atlas's default 128 MB (8 pages of 2048).
+  - The ground: a material's density is its own field (`MaterialDef::texels`, 1 for today's
+    128 px textures, 4 for the new art), not one number for all; *Crisp* edges and `edge_pixel`
+    went (read as *Soft*). Wide soft edges by cubic B-spline weights over 4 x 4 cells (continuous,
+    about half a tile wide), anti-tiling by a shifted, mirrored copy blended by noise and a slow
+    brightness variation, the water rim of `study/new-art-2` for every soft material with a rim.
+  - Shadows: still models' 0.8 blurred, pictures' 0.65 in four soft copies, figures' blobs 0.55,
+    contact patches 0.45; the grade: a gentle S-curve, warm lights, cool shadows, 6 % more colour,
+    a 20 % vignette; the editor's map view is not graded.
+  - The 32-colour reduction of model textures went for every model (load and import); colour
+    features keep working on textures of few colours (the kit's).
+
   **Engine.** `render/model.rs`, `render/ground.rs`, `render/lighting.rs`, `model.rs`, `gfx`'s
   filtering and a post pass, `project::TILE_SIZE` and what counts in pixels, the camera. The
   study's prototype (`study/new-look`, `render/smooth.rs`, switched by environment variables) is

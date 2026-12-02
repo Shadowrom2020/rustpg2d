@@ -1127,7 +1127,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("SpellDef.level", "", 0.0, 9.0), ("StatSpell.level", "", 0.0, 9.0), ("ItemSpell.slot", "", 0.0, 9.0), ("ItemSpell.upcast_to", "", 0.0, 9.0),
     ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0),
     // The rest.
-    ("ProjectConfig.model_atlas_mb", "MB", 8.0, 128.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
+    ("ProjectConfig.model_atlas_mb", "MB", 32.0, 512.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
     ("ItemDef.bag_slots", "slots", 0.0, f64::NAN), ("ContainerSpec.size", "slots", 0.0, f64::NAN),
     ("ScatterDef.density", "per tile", 0.0, f64::NAN),
 ];

@@ -14,6 +14,10 @@ use rustpg2d_engine::entity::Facing;
 use rustpg2d_engine::refactor::RefKind;
 use rustpg2d_engine::render::model::{Gear, PoseReq};
 
+/// The density large previews of poses are rendered at ([`Thumbs::pose`]: the character's and
+/// item's workshops), screen pixels per world pixel.
+const PREVIEW_DETAIL: f32 = 5.0;
+
 /// A picture: part of a texture egui can draw.
 #[derive(Clone, Copy)]
 pub struct Thumb {
@@ -173,6 +177,8 @@ impl Thumbs {
     /// held items and swung limbs reach beyond the figure, the feet keep their place.
     pub fn pose(&mut self, ws: &Workspace, rs: &RenderState, req: &PoseReq) -> Option<Pose> {
         let models = &ws.assets.models;
+        // (Shown a few times larger than in the game at 1080p: rendered finer.)
+        models.set_detail(PREVIEW_DETAIL);
         let cell = models.pose(&ws.project.db, req)?;
         let (texture, uv, _) = models.cell_texture(&cell)?;
         let (pw, ph) = (texture.width(), texture.height());

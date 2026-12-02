@@ -182,13 +182,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rustpg2d_settings_{}", std::process::id()));
         std::env::set_var("RUSTPG2D_SETTINGS_DIR", &dir);
         assert_eq!(Settings::load("My Game"), Settings::default());
-        let s = Settings { fullscreen: true, zoom: 2.0, music_volume: 0.3, ..Default::default() };
+        let s = Settings { fullscreen: true, view_size: ViewSize::Wider, music_volume: 0.3, ..Default::default() };
         let path = s.save("My Game").unwrap();
         assert!(path.ends_with("my-game/settings.ron"));
         assert_eq!(Settings::load("My Game"), s);
         // Partial / older files fill in defaults.
-        std::fs::write(&path, "(zoom: 1.5)").unwrap();
-        assert_eq!(Settings::load("My Game"), Settings { zoom: 1.5, ..Default::default() });
+        std::fs::write(&path, "(view_size: Closer)").unwrap();
+        assert_eq!(Settings::load("My Game"), Settings { view_size: ViewSize::Closer, ..Default::default() });
         assert!((s.music() - 0.3).abs() < 1e-6);
         // Files from before the ambience volume get its default.
         std::fs::write(&path, "(effects_volume: 0.5)").unwrap();

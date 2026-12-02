@@ -153,7 +153,7 @@ structures in your own games.
 | **The first map** | Its size in tiles, across and down: 40 x 30 at first, 8 to 1024 each way. The hero starts in its middle. |
 
 **Make it** makes the project and opens it, ready to play with **F5**: a hero on grass. All of
-these can be changed later, with the rest of what a game is (the pixel scale, the inventory's
+these can be changed later, with the rest of what a game is (the inventory's
 size): the *Game* and *Hero & party* pages, and the map's *Size* in its Inspector.
 
 ## Your first ten minutes

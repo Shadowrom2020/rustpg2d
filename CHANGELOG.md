@@ -46,6 +46,26 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   Open Font License 1.1), built into the game. Exported games carry its licence in
   `rustpg2d-LICENSE.txt`.
 
+- **The smooth renderer:** the world is drawn as the look study's variant A, without a pixel grid at
+  any size. Figures, props, buildings and items on the ground are rendered at the density the view
+  draws them at (in steps of the square root of two), twice as fine each way and filtered down,
+  without the dark outline, lit by a warm key light from the north-west over a sky and ground
+  ambient and darker where they meet the ground; their textures load in full colour, with
+  mipmaps. Sprites, pictures and the ground are filtered smoothly; ground shadows are stronger and
+  soft at their edges (still models, trees drawn as pictures, the figures' own); a light colour
+  grade and a slight vignette go over the world before the HUD. The voxel figures, props, icons
+  and effects are drawn as what they are, smoothly scaled (placeholders until their art comes).
+- **The ground** in the new look: each material at its own density (*Texture pixels per world
+  pixel*: the new painted ground has 4), textures of up to 1024 x 1024, sampled filtered with
+  mipmaps; its repetition broken up (a shifted, mirrored copy blended in by large-scale noise and a
+  slow change of brightness); wide soft edges where materials meet, about half a tile, wandering
+  with noise; water and other materials with a rim get a firmer edge, a band of the rim's colour
+  outside it and shallows inside; floors with straight edges keep them.
+- **The view follows the window:** a tile is 96 x 48 pixels in a window 720 high and 144 x 72 at
+  1080, growing with the window up to 1440 (the art's detail); taller windows show more of the
+  world, up to half again as much at 2160, before the picture grows again; wide windows show more
+  at their sides. Options › Graphics › **View size** (*Closer*, *Normal*, *Wider*) replaces the zoom.
+
 ### Editor and content
 - **What things are on the map:** a prop's **On the map** (tree, conifer, bush, rock, well, sign,
   landmark, grave, tower, windmill, campfire, stall, cave, building, wall, fence, furniture, door,
@@ -61,7 +81,26 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   parchment (`map_paper`) and a sheet of drawn symbols (`map_symbols`); the example uses them.
 - The *Minimap* plugin (1.1) says so in its description.
 
+- Buildings' wall, roof and opening pictures are packed with a border of four pixels (the tiled
+  ones continue from their other side), so walls show no seams when filtered. Sprite sheets'
+  **Scale** goes up to 8x (the new look's painted pictures). The editor's map view renders poses at
+  its zoom's density too.
+- Autoplay: `window W H` asks for a window of that size; `status` `view=` adds `view_size=` (the
+  player's view size and the screen in pixels) and `pose_px=` (the poses' density).
+
 ### Breaking
+- **The pixel look is gone** (the user's decision for 0.37): there is no setting or switch to draw
+  the world as before. The project's pixel **scale** (`project.ron`'s `scale`) is gone: the view's
+  scale follows the window; an older `project.ron` still loads (the field is ignored). The
+  player's **zoom** (`settings.ron`'s `zoom`) is replaced by the view size: an older settings file
+  loads with the normal view.
+- **Ground materials:** the *Crisp* edge and its **edge pixel** are gone; *Crisp* in an older
+  definition is read as *Soft* (now a wide fade), `edge_pixel` is ignored. Every material draws its
+  edges soft unless it is *Straight*.
+- **Model textures** are no longer reduced to 32 colours when they load or are imported: colour
+  features match exact shades, so a model with colour features needs a texture of few colours
+  (the figure kit's are); the model check warns when it has more than 64. The pose atlas is 128 MB
+  by default (pages of 2048), and a project's `model_atlas_mb` is taken between 32 and 512.
 - **The game's picture of the map is gone:** every project's map screen and minimap are drawn on
   parchment now, with the game's own paper, inks, symbols and lettering where its skin has none.
   The journal too: its old look (the skin's panel, buttons and window text colours) is gone.

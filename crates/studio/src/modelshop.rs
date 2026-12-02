@@ -134,6 +134,7 @@ fn anim_help(anim: &str) -> &'static str {
         "idle" => "Standing still: every figure needs it",
         "attack" => "A blow, a shot, a spell: every figure needs it",
         "hurt" => "Just hit: every figure needs it",
+        "die" => "Defeated: played once as it falls, its last frame held while it lies (knocked out, downed). Without it a defeated figure vanishes in a flash and one lying down is its standing pose on its side",
         "sit" => "On a chair or a bench",
         "sleep" => "Lying in a bed",
         "fish" | "farm" | "craft" | "chop" | "mine" | "sweep" | "read" => "At work: characters seen doing it at their spot, the player gathering",
@@ -904,6 +905,23 @@ mod ui_tests {
         h.get_by_label("Nothing is missing.");
         // Each of these was a step of its own.
         assert!(h.state().ws.timeline.done.iter().any(|c| c.label.contains("hurt plays Running")), "{:?}", h.state().ws.timeline.done.iter().map(|c| &c.label).collect::<Vec<_>>());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Falling when defeated (`die`) is offered like the other animations: added from the list,
+    /// it gets a clip (the first of its files) and is shown played.
+    #[test]
+    fn the_die_animation_is_offered_and_added_like_the_others() {
+        let (mut h, dir) = harness("die", "hero", &["hero"]);
+        h.run();
+        assert!(h.state().ws.project.db.model("hero").unwrap().clip_of("die").is_none(), "the kit's hero has no die clip");
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Add an animation").click();
+        h.run();
+        h.get_by_label("Die").click();
+        h.run();
+        h.run();
+        assert!(h.state().ws.project.db.model("hero").unwrap().clip_of("die").is_some(), "die plays a clip now");
+        assert_eq!(h.state().stage.anim, "die", "and is shown played");
         let _ = std::fs::remove_dir_all(dir);
     }
 

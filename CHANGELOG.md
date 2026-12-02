@@ -6,6 +6,19 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 ## Unreleased
 
 ### Game
+- **Death animations:** a defeated character whose 3D model has a **die** clip falls in it, in
+  the way it faced, then its body fades away; it is out of the fight, the foes and the tiles it
+  stood on from the moment it is defeated (nobody targets a falling body), and a fight waits for
+  the fall before its next AI move or its end, at most 1.5 seconds (a longer clip plays on while
+  the fight goes on; not with autoplay's `turn fast`). Knocked-out, unconscious, prone and downed
+  figures, and monsters down at 0 HP (a troll regenerating), fall the same way and lie in the
+  clip's last frame until they get up. A defeated hero falls before the game-over screen (at most
+  2.5 seconds). Trees in front of a falling body turn see-through as for the living. A model
+  without a die clip is as before: the white burst, lying as its standing pose on its side (the
+  figure kit's figures have none yet). A save made while a body falls loads it as defeated.
+  `status` prints `bodies=` (who falls or lies). The editor offers **Die** among a 3D model's
+  animations (*+ Animation*, the character workshop's preview, `char anim die`) and matches clips
+  named `dying…`, `death`, `dead` or `die` on import.
 - **Maps drawn in ink on parchment:** the map screen (M) and the minimap are a drawing made from
   what the map holds, north up and seen from straight above, instead of the game's own picture
   (whose isometric buildings stood on a top-down ground). The ground by its kind: water with an

@@ -150,6 +150,7 @@ impl Game {
         out.put("pad_style", glyphs::style().id());
         out.put("combat", self.combat_status());
         out.debug("death_saves", self.death_saves_status());
+        out.put("bodies", self.bodies_status());
         out.put("sneak", self.sneak_status());
         out.put("battle", self.battle_status());
         out.put("music_fade", self.audio.music_fade_status());

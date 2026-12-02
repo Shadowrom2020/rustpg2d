@@ -223,7 +223,9 @@ crates/engine/src/      library: everything shared by game and editor
                         renames (rename_in_script) and the editor's script check
   runtime/              Game: mod.rs (loop, actions, drawing), status.rs (`Game::status`: the status line written a field a line), writer.rs (save games, thumbnails and photos encoded and written by one thread, in order; `Game::finish_writes`), mapread.rs (the next map read and its `ground::TileGrids` made on a thread while the screen fades out), charwin (the tabbed character window:
                         Character = inventory_ui, Sheet (SRD character sheet) / Spells = skills; C/I, K, L, Tab), cutscene (Play
-                        cutscene: HUD off, bars, walk_to / approach / place), combat (HP, damage outside fights, defeat, HUD), turns/ (SRD
+                        cutscene: HUD off, bars, walk_to / approach / place), combat (HP, damage outside fights, defeat, HUD), bodies (falling
+                        and lying: the model's `die` clip played once and held, RtEntity.fall / Game.player_fall, a defeated body
+                        fading after it, the fight's and the game over's wait; status bodies=), turns/ (SRD
                         turn-based fights: Game.fight = Combat (not saved), start / join / end, initiative, the walk with
                         opportunity attacks, attacks, combat_damage, death saves; actions.rs = TurnAct + the SRD's actions;
                         ai.rs; ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions

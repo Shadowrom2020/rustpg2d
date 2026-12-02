@@ -1096,6 +1096,22 @@ rest as placeholders:
   the screen's resolution (it is soft); the web game was run only to its title screen (headless
   Brave, SwiftShader: drawn smooth and graded).
 
+- [ ] egui 0.38 — `feature/egui-0.38`
+
+  **Goal.** The editor moves to eframe / egui 0.38, egui_dock 0.23 and egui_kittest 0.38 (wgpu and
+  glow move with them: the engine draws on egui-wgpu's device). Compatibility with older files is
+  not kept (*Compatibility until 1.0.0*).
+
+  **Order.** After the smooth renderer (the maintainer's word of 2026-12-02): both rework the same
+  drawing code, so they are not done at once.
+
+  **Touch points.** The workspace's versions, `crates/gfx` (the wgpu version), the studio's kept
+  screens (`crates/studio/tests/golden/screen_*.png`: looked at one by one before they are kept
+  anew), Dependabot's egui group.
+
+  **Verify.** The gate, the smoke run, the kept screens on the card and on lavapipe, the editor in
+  the window by a script, the web and Windows clippy.
+
 - [ ] The world's art: nature, ground, buildings, interiors — `feature/new-art-world`
 
   **Goal.** The ground materials, the buildings, the interiors' walls and floors and the nature

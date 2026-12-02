@@ -49,8 +49,8 @@ edges:
 - **Straight** materials (wooden floor, stone tiles, carpet, rug) follow the 8 px cells exactly,
   with straight lines and square corners; their rim is a border (the gold edge of the carpet);
 - the material with the higher **priority** is drawn over the other where they meet (water over
-  sand over grass), and a **rim** draws a fringe just outside a material's edge (the sandy band
-  round the starter library's water);
+  sand over grass), and a **rim** draws a fringe just outside a material's edge (the band of wet
+  earth round the starter library's water);
 - **moving** materials flow (*Flow*: the texture drifts, a river) or play **animation frames**
   (*Animation*: the example's rippling water, the starter library's lava, swamp water and
   waterfall pool), in the editor as in the game.
@@ -64,7 +64,13 @@ Footsteps play the material's sound.
 The starter library brings materials for grass, meadow, forest floor, dirt, farmland, sand, snow,
 cobblestone, flagstones, stone tiles, wooden floor, carpet, rug, water, earth, cave floor and the
 void, the animated **lava**, **swamp water** and **waterfall pool**, **mud**, natural **cave rock**,
-**sandstone tiles**, and those its converted tile structures needed. A map uses at most 64 materials.
+**sandstone tiles**, and those its converted tile structures needed. Since 0.37 they are the new
+look's painted ground (library content): textures of 1024 x 1024 at 4 texture pixels a world pixel
+(eight tiles a repeat; the plaza, carpet and rug smaller patterns), the liquids (water, swamp
+water, waterfall pool, lava, the canal and the dungeon's water) four animated frames of 512 x 512,
+plus **leaf litter** (the brown forest floor under trees and beside paths, which blends into the
+green *Forest floor*) and **forge flagstones** (a dark, sooty indoor floor for a smithy). A map
+uses at most 64 materials.
 
 ### The Terrain tool
 
@@ -183,11 +189,12 @@ the north wall's pieces on the bottom edge of the tiles above the floor (a row a
 west wall's on the right edge of the tiles left of it (they snap to 8 px: place them at the tile's
 right edge). Fill the tiles behind them with *Black void* (flat, solid). The example's interiors
 are built this way.
-**Windows** are put on a wall, whatever it is made of: the starter library's *Window* (four panes,
-a sill with flowers), *Leaded window* (small diamond panes), *Stained-glass window* (coloured glass
-under a round arch, taller, for a chapel or a hall) and *Shuttered window* (green shutters open on
-both sides) are 3D props without a wall of their own, so the wall piece they hang on shows all
-round them. Place one as scenery with one click on a **wall piece's tile, or on the floor tile in
+**Windows** are put on a wall, whatever it is made of: the starter library's *Window* (four panes
+in a wooden frame with a sill), *Leaded window* (small diamond panes), *Stained-glass window* (leaded
+glass under a round arch in a stone frame, taller, for a chapel or a hall) and *Shuttered window*
+(green shutters open on both sides) are 3D props without a wall of their own, so the wall piece they
+hang on shows all round them (since 0.37 each is a painted picture of the new look on a thin board, a picture for day, dusk
+and night: library content). Place one as scenery with one click on a **wall piece's tile, or on the floor tile in
 front of it** (south of a north wall, east of a west wall): it goes on the wall's face in the middle
 of that piece, its sill 14 px above the floor (the stained glass 8 px), facing south on a north wall
 and turned to face east on a west wall; the ghost shows where it goes. Where a click could mean
@@ -196,7 +203,7 @@ the west wall; **R** with a placed window selected moves it to the other wall of
 it turns where it stands). It works on whole-tile wall blocks too, and the Build tool's *Doors*
 mode puts them on the walls it builds (above). A window is drawn right after the wall it lies on,
 behind whoever walks in front of it, and blocks nothing. **By the hour** its glass changes: clear
-by day, deep blue at dusk (18:00 to 21:00), dark at night (21:00 to 6:00; states by the clock,
+by day, glowing with the evening sky at dusk (18:00 to 21:00), dark at night (21:00 to 6:00; states by the clock,
 [Definitions › Props](05-database.md#props)); by day and at dusk a soft light falls into the room
 in front of it (seen where the map isn't *Always bright*), at night none. The example's interiors
 with windows (the chapel too) are lit *Outdoor* for that, at a *Night darkness* of 90 %: their

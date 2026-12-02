@@ -54,6 +54,7 @@ mod image;
 mod orders;
 mod captions;
 mod battle;
+mod bodies;
 mod parchment;
 mod photo;
 mod writer;
@@ -395,6 +396,9 @@ struct RtEntity {
     /// Knocked out in a fight: lies unconscious until the hero leaves the map, saved as
     /// defeated.
     knocked_out: bool,
+    /// Fallen: defeated (its body, while `active` is false), knocked out, downed, prone or
+    /// unconscious; drawn in its model's `die` clip (`bodies.rs`; not saved).
+    fall: Option<bodies::Fall>,
 }
 
 struct Loaded {
@@ -678,8 +682,11 @@ pub struct Game {
     /// The screen was read back once (`thumbs.rs`, [`Game::warm_read_back`]).
     read_back_ready: bool,
     after_thumb: Option<thumbs::AfterThumb>,
-    /// Seconds since the player was defeated.
+    /// Seconds since the player was defeated (negative: the hero's fall still plays before the
+    /// game-over screen, `bodies.rs`).
     game_over: Option<f32>,
+    /// The hero fell: prone, unconscious or defeated (`bodies.rs`; not saved).
+    player_fall: Option<bodies::Fall>,
     /// Short-lived visual effects: (position, age).
     effects: Vec<(Vec2, f32)>,
     projectiles: Vec<Projectile>,
@@ -1008,6 +1015,7 @@ impl Game {
             audio,
             combat,
             game_over: None,
+            player_fall: None,
             effects: Vec::new(),
             projectiles: Vec::new(),
             fight: None,
@@ -1301,6 +1309,7 @@ impl Game {
             effects: Vec::new(),
             ai: ai::Ai::default(),
             knocked_out: false,
+            fall: None,
         };
         npc_items::apply_gear(&self.project.db, &mut rt);
         rt
@@ -1628,6 +1637,8 @@ impl Game {
             let name = self.loaded.map.name.clone();
             self.hook("map_enter", crate::hooks::map([("map", name.into()), ("from", from.into())]));
         }
+        // Who lies here lies already (a downed companion, a hero loaded lying down).
+        self.settle_bodies();
     }
 
     /// Starts a fade-out; the map switches when the screen is black.
@@ -2684,6 +2695,7 @@ impl Game {
             return;
         }
         self.world.play_time += dt as f64;
+        self.update_bodies(dt);
         self.update_achievements(dt);
         // (In a fight the clock stands still: each round's end moves it on, `round_passed`.)
         if !self.on_title() && self.project.config.day_minutes > 0.0 && self.fight.is_none() {
@@ -4135,7 +4147,8 @@ impl Game {
         let mut flats: Vec<(f32, usize)> = Vec::new();
         // (What, where its upright camera stands, its footprint.)
         let mut items: Vec<(Drawn, Vec2, render::iso::Footprint)> = Vec::new();
-        for (i, e) in self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active) {
+        // (A defeated character's body too, while it is drawn: `bodies.rs`.)
+        for (i, e) in self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active || e.fall.is_some()) {
             let p = e.body.pos;
             if !near.contains(p) {
                 continue;
@@ -4194,7 +4207,9 @@ impl Game {
                 Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.hitbox),
                 _ => continue,
             };
-            render::iso::blob_shadow(pos - vec2(0.0, hitbox.y * 0.45), hitbox.x.max(ts * 0.5) * 0.8, 0.4);
+            // (A body fading away takes its shadow with it.)
+            let alpha = if let Drawn::Entity(i) = *drawn { self.body_shadow(&self.loaded.entities[i]) } else { 1.0 };
+            render::iso::blob_shadow(pos - vec2(0.0, hitbox.y * 0.45), hitbox.x.max(ts * 0.5) * 0.8, 0.4 * alpha);
         }
         // The ground shadows of props: under 3D ones a soft patch where they stand, then those of
         // props drawn as pictures (trees, lamps), under everything standing.
@@ -4321,16 +4336,19 @@ impl Game {
             match idx {
                 None if self.on_title() => {}
                 None => {
-                    // Blink while invulnerable after being hit.
-                    if self.combat.invuln > 0.0 && (self.combat.invuln * 12.0) as i32 % 2 == 0 {
+                    // Blink while invulnerable after being hit (not falling).
+                    if self.combat.invuln > 0.0 && (self.combat.invuln * 12.0) as i32 % 2 == 0 && self.player_fall.is_none() {
                         continue;
                     }
                     let anim = self.player_anim();
                     let mut tint = Self::effect_tint(&self.world.effects).unwrap_or(WHITE);
                     tint.a *= Self::effect_alpha(&self.world.effects);
                     let gear = self.player_gear();
+                    // Fallen: its `die` clip, else (prone or unconscious) on its side; defeated
+                    // without the clip it stands as before.
                     let lying = !self.world.effects.is_empty() && crate::srd::conditions::rules(&self.world.effects).lying;
-                    let drawn = self.draw_seated_player(tint) || (lying && self.player_appearance().is_some_and(|a| self.draw_lying(&a, self.player.pos, tint))) || self.player_appearance().is_some_and(|a| self.draw_character_turned(&a, &gear, (self.player.facing, anim), self.walk_turn(&self.player, anim), self.player.pos, tint));
+                    let fallen = |a: &crate::defs::Appearance| self.player_fall.is_some_and(|f| self.draw_fallen(a, gear.clone(), self.player.facing, f.t, self.player.pos, tint, lying));
+                    let drawn = self.draw_seated_player(tint) || self.player_appearance().is_some_and(|a| fallen(&a)) || self.player_appearance().is_some_and(|a| self.draw_character_turned(&a, &gear, (self.player.facing, anim), self.walk_turn(&self.player, anim), self.player.pos, tint));
                     if !drawn {
                         let r = self.player.rect();
                         draw_rectangle(r.x, r.y - ts * 0.5, r.w, r.h + ts * 0.5, YELLOW);
@@ -4532,7 +4550,9 @@ impl Game {
                 Drawn::Player if !self.on_title() => Some((k, body(*at))),
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
-                    let shown = e.kind == EntityKind::Character && (e.companion.is_some() || (e.hostile && e.hp > 0 && e.body.pos.distance(hero) < near) || self.fighting(e.uid));
+                    // (A body falling near the hero too: its fall is seen through the trees.)
+                    let falling = !e.active && e.fall.is_some() && e.body.pos.distance(hero) < near;
+                    let shown = e.kind == EntityKind::Character && (e.companion.is_some() || (e.hostile && e.hp > 0 && e.body.pos.distance(hero) < near) || self.fighting(e.uid) || falling);
                     shown.then(|| (k, body(e.body.pos)))
                 }
                 _ => None,
@@ -4601,7 +4621,7 @@ impl Game {
         let mut tint = Self::effect_tint(&e.effects).unwrap_or(WHITE);
         tint.a *= Self::effect_alpha(&e.effects);
         // A foe the hero can't see in a fight (darkness, fog): drawn faded.
-        if self.fight.is_some() && e.kind == EntityKind::Character && self.unseen_foe(e.uid) {
+        if self.fight.is_some() && e.kind == EntityKind::Character && e.active && self.unseen_foe(e.uid) {
             tint.a *= 0.35;
         }
         let lying = !e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).lying;
@@ -4616,8 +4636,15 @@ impl Game {
                 }
                 ok
             }),
+            // A defeated character's body (`bodies.rs`).
+            EntityKind::Character if !e.active => self.draw_body(e, tint),
             EntityKind::Character if e.companion.as_ref().is_some_and(|l| l.down.is_some()) => self.draw_downed(e),
-            EntityKind::Character if lying => self.draw_lying(&e.appearance, e.body.pos, tint),
+            // Lying (prone, unconscious) or down at 0 HP in a fight (a troll regenerating): its
+            // `die` clip, else (lying) its standing pose on its side.
+            EntityKind::Character if lying || (e.fall.is_some() && self.die_len(&e.appearance).is_some()) => {
+                let gear = self.character_gear(&e.equipment, &e.carrying, None);
+                self.draw_fallen(&e.appearance, gear, e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
+            }
             EntityKind::Character => {
                 let ok = self.draw_character_entity(i, tint);
                 // Just hit: the white flash over it.

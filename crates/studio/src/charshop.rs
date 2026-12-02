@@ -18,7 +18,7 @@ use rustpg2d_engine::render::model::{anim_req, Gear, PoseReq};
 
 /// The preview's height.
 pub const PREVIEW: egui::Vec2 = egui::vec2(220.0, 250.0);
-const ANIMS: [(&str, &str); 4] = [("Walk", "The walk cycle"), ("Idle", "Standing still"), ("Attack", "Wind-up, swing, follow-through, recover"), ("Hurt", "Just hit")];
+const ANIMS: [(&str, &str); 5] = [("Walk", "The walk cycle"), ("Idle", "Standing still"), ("Attack", "Wind-up, swing, follow-through, recover"), ("Hurt", "Just hit"), ("Die", "Defeated: falls, then lies (its model's die clip; without one it stands)")];
 pub const SIDES: [(Facing, &str); 4] = [(Facing::Down, "Front"), (Facing::Left, "Left"), (Facing::Up, "Back"), (Facing::Right, "Right")];
 
 /// The slots whose items show on the figure, and the others (worn magic items, a tool, ammunition).
@@ -128,6 +128,8 @@ fn preview_anim(anim: u8, t: f64) -> Anim {
             }
         }
         3 => Anim::Hurt,
+        // Falls in 2.5 s, lies a moment, gets up for the next fall.
+        4 => Anim::Die(((t % 3.5 / 2.5).min(1.0) * 1000.0) as u16),
         _ => Anim::Walk((t * 7.0) as u32 % LAYOUT_FRAMES),
     }
 }
@@ -215,12 +217,12 @@ impl CharStage {
         let colors: Vec<String> = a.colors.iter().map(|(f, c)| format!("{f}:{:02x}{:02x}{:02x}", c[0], c[1], c[2])).collect();
         let side = if self.turning { "turning".to_string() } else { format!("{:?}", self.facing) };
         let wears: Vec<String> = EquipSlot::ALL.iter().filter_map(|slot| c.equipment.item(*slot).map(|i| format!("{}:{i}", slot.label().to_lowercase().replace(' ', "_")))).collect();
-        format!("{id} model={} facing={side} anim={} parts=[{}] colors=[{}] wears=[{}] slots={} features={} libpictures={}", if a.model.is_empty() { "-" } else { &a.model }, ANIMS[self.anim.min(3) as usize].0.to_lowercase(), parts.join(" "), colors.join(" "), wears.join(" "), looks::piece_slots(&ws.project.db, &a.model).len(), looks::look_features(&ws.project.db, a).len(), self.lib_pictures.len())
+        format!("{id} model={} facing={side} anim={} parts=[{}] colors=[{}] wears=[{}] slots={} features={} libpictures={}", if a.model.is_empty() { "-" } else { &a.model }, ANIMS[(self.anim as usize).min(ANIMS.len() - 1)].0.to_lowercase(), parts.join(" "), colors.join(" "), wears.join(" "), looks::piece_slots(&ws.project.db, &a.model).len(), looks::look_features(&ws.project.db, a).len(), self.lib_pictures.len())
     }
 
     /// The script's words: `model ID`, `part SLOT ID|-|own`, `color FEATURE RRGGBB|-`, `random`,
     /// `from CHARACTER` (its look: model, pieces, colours), `wear SLOT ITEM|-`,
-    /// `face front|left|back|right|turn`, `anim walk|idle|attack|hurt`.
+    /// `face front|left|back|right|turn`, `anim walk|idle|attack|hurt|die`.
     /// Returns why not, if not.
     pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) -> Result<(), String> {
         let arg = |k: usize| args.get(k).map(String::as_str).unwrap_or("");
@@ -245,7 +247,7 @@ impl CharStage {
                 return Ok(());
             }
             "anim" => {
-                self.anim = ANIMS.iter().position(|(l, _)| l.eq_ignore_ascii_case(arg(1))).ok_or("anim walk|idle|attack|hurt")? as u8;
+                self.anim = ANIMS.iter().position(|(l, _)| l.eq_ignore_ascii_case(arg(1))).ok_or("anim walk|idle|attack|hurt|die")? as u8;
                 return Ok(());
             }
             "model" => {

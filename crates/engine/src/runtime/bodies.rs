@@ -1,0 +1,267 @@
+//! Bodies: a figure that falls (defeated, knocked out, a companion downed, lying prone or
+//! unconscious) plays its model's `die` clip once, in the way it faced, and then lies in the
+//! clip's last frame for as long as it lies ([`Fall`]). This is drawing only: a defeated character
+//! is out of everything (the occupancy grid, targets, the turn order, the HUD) from the moment it
+//! is defeated, and what is drawn of it afterwards is its body, which goes once the clip is over
+//! and it has faded ([`BODY_FADE`]), unless it stays ([`Fall::stays`]). Nothing of it is saved: a
+//! save made while a clip plays loads as defeated (gone), a figure lying when a map is entered or
+//! a save is loaded lies from the start ([`Game::settle_bodies`]).
+//!
+//! A model without a `die` clip behaves as before: a defeated figure vanishes in a white burst at
+//! once, one lying down is its standing pose turned on its side (`effects.rs` `draw_lying`).
+
+use gfx::prelude::*;
+
+use super::paperdoll::{Anim, Gear};
+use super::{Game, RtEntity};
+use crate::defs::Appearance;
+use crate::entity::{EntityKind, Facing};
+
+/// The longest a fight waits for a falling figure's clip before the next turn, or its end
+/// (seconds): a longer clip plays on while the fight goes on.
+pub(super) const FIGHT_WAIT: f32 = 1.5;
+/// The longest the hero's own fall plays before the game-over screen comes up (seconds).
+pub(super) const GAME_OVER_WAIT: f32 = 2.5;
+/// How long a body that goes fades out after its clip (seconds).
+pub(super) const BODY_FADE: f32 = 0.8;
+/// The time of a fall that happened before the map was entered: it lies already.
+const LONG_AGO: f32 = 1.0e6;
+
+/// A figure that fell: seconds since, and whether its body stays.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Fall {
+    pub t: f32,
+    /// A defeated figure's body stays where it fell, lying in the clip's last frame, instead of
+    /// fading away once the clip is over. (Nothing sets it yet: lootable corpses will.)
+    pub stays: bool,
+}
+
+impl Fall {
+    /// Lying since before now (no clip to play).
+    pub(super) fn lying() -> Fall {
+        Fall { t: LONG_AGO, stays: false }
+    }
+}
+
+/// The pose `t` seconds into a fall whose clip lasts `len` seconds (its last frame from then on).
+pub(super) fn die_pose(t: f32, len: f32) -> Anim {
+    Anim::Die(((t / len.max(1e-3)).clamp(0.0, 1.0) * 1000.0) as u16)
+}
+
+/// How much longer a wait for a fall `t` seconds old lasts: up to the end of its clip (`len`, None
+/// without one: no wait), at most `cap` seconds from its start.
+pub(super) fn wait_left(t: f32, len: Option<f32>, cap: f32) -> f32 {
+    len.map_or(0.0, |l| (l.min(cap) - t).max(0.0))
+}
+
+/// How opaque the body of a defeated figure is `t` seconds after it fell (clip `len` seconds): whole
+/// while the clip plays, then fading out over [`BODY_FADE`]; 0 = gone. A body that stays stays whole.
+pub(super) fn body_alpha(t: f32, len: f32, stays: bool) -> f32 {
+    if stays {
+        1.0
+    } else {
+        (1.0 - (t - len) / BODY_FADE).clamp(0.0, 1.0)
+    }
+}
+
+/// Whether a placed character lies on the ground now (still in the game, not defeated): a downed
+/// companion, prone or unconscious ([`laid`]), or down at 0 hit points in a fight (a troll
+/// regenerating, a character rolling death saves).
+fn down(e: &RtEntity) -> bool {
+    e.active && e.kind == EntityKind::Character && (laid(e) || (e.max_hp > 0 && e.hp <= 0))
+}
+
+/// Whether a character lies on the ground whatever its model: a downed companion, prone or
+/// unconscious (without a `die` clip: its standing pose on its side; one only down at 0 HP stands).
+fn laid(e: &RtEntity) -> bool {
+    e.companion.as_ref().is_some_and(|l| l.down.is_some()) || (!e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).lying)
+}
+
+/// What a fallen figure has on: what it wears, nothing in its hands (its weapon fell with it).
+fn body_gear(g: Gear) -> Gear {
+    Gear { worn: g.worn, back: g.back, ..Gear::default() }
+}
+
+impl Game {
+    /// How long a look's `die` clip lasts (seconds), None when its model has none.
+    pub(super) fn die_len(&self, a: &Appearance) -> Option<f32> {
+        self.assets.models.cycle_seconds(&self.look(a).model, "die")
+    }
+
+    /// Whether the hero lies on the ground now: prone or unconscious, or defeated.
+    fn player_down(&self) -> bool {
+        self.game_over.is_some() || (!self.world.effects.is_empty() && crate::srd::conditions::rules(&self.world.effects).lying)
+    }
+
+    /// A figure defeated just now: its body plays the `die` clip (true), or, without one, it is
+    /// gone at once (false: the caller makes the white burst). One lying already (down at 0 HP,
+    /// unconscious) goes on lying where its fall left it.
+    pub(super) fn body_falls(&mut self, i: usize) -> bool {
+        let e = &self.loaded.entities[i];
+        let Some(len) = self.die_len(&e.appearance).filter(|_| e.kind == EntityKind::Character) else { return false };
+        // (Lying already: its fade starts now.)
+        let e = &mut self.loaded.entities[i];
+        e.fall = Some(e.fall.map_or_else(Fall::default, |f| Fall { t: f.t.min(len), ..f }));
+        true
+    }
+
+    /// The falls go on: a figure that lies down starts falling, one that got up stands again, a
+    /// defeated one's body goes once its clip is over and it has faded.
+    pub(super) fn update_bodies(&mut self, dt: f32) {
+        for i in 0..self.loaded.entities.len() {
+            let e = &self.loaded.entities[i];
+            let fall = match (e.fall, e.active, down(e)) {
+                (None, true, true) => Some(Fall::default()),
+                (Some(_), true, false) => None,
+                (Some(f), true, true) => Some(Fall { t: f.t + dt, ..f }),
+                (Some(f), false, _) => {
+                    let t = f.t + dt;
+                    let len = self.die_len(&e.appearance);
+                    (f.stays || len.is_some_and(|l| body_alpha(t, l, false) > 0.0)).then_some(Fall { t, ..f })
+                }
+                (f, ..) => f,
+            };
+            self.loaded.entities[i].fall = fall;
+        }
+        self.player_fall = match (self.player_fall, self.player_down()) {
+            (None, true) => Some(Fall::default()),
+            (Some(f), true) => Some(Fall { t: f.t + dt, ..f }),
+            (_, false) => None,
+        };
+    }
+
+    /// Who lies on the ground when a map is entered or a save loaded lies already (no fall
+    /// played again).
+    pub(super) fn settle_bodies(&mut self) {
+        for e in &mut self.loaded.entities {
+            e.fall = down(e).then(Fall::lying);
+        }
+        self.player_fall = self.player_down().then(Fall::lying);
+    }
+
+    /// How long the fight still waits for the clips of figures that fell (at most
+    /// [`FIGHT_WAIT`] from each one's start; 0: none).
+    pub(super) fn fight_wait(&self) -> f32 {
+        let entities = self.loaded.entities.iter().filter_map(|e| e.fall.map(|f| (f.t, self.die_len(&e.appearance))));
+        entities.map(|(t, len)| wait_left(t, len, FIGHT_WAIT)).fold(0.0, f32::max)
+    }
+
+    /// The hero defeated: the game-over screen waits for the rest of the hero's fall, at most
+    /// [`GAME_OVER_WAIT`] from its start (seconds; 0 without a `die` clip or lying already).
+    pub(super) fn game_over_wait(&mut self) -> f32 {
+        let fall = *self.player_fall.get_or_insert_with(Fall::default);
+        wait_left(fall.t, self.player_appearance().and_then(|a| self.die_len(&a)), GAME_OVER_WAIT)
+    }
+
+    /// Draws a figure that fell `t` seconds ago facing `facing` (in `gear`): in its `die` clip, or
+    /// without one (`laid`) its standing pose on its side. False when nothing was drawn (no clip
+    /// and not `laid`: it is drawn as it stands; or not rendered yet).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn draw_fallen(&self, a: &Appearance, gear: Gear, facing: Facing, t: f32, feet: Vec2, tint: Color, laid: bool) -> bool {
+        match self.die_len(a) {
+            Some(len) => self.draw_character(a, &body_gear(gear), (facing, die_pose(t, len)), feet, tint),
+            None if laid => self.draw_lying(a, feet, tint),
+            None => false,
+        }
+    }
+
+    /// Draws the body of defeated character `e` (its fall, then fading out). Always true: a body
+    /// whose pose isn't rendered yet is left out for a frame, never drawn as the missing box.
+    pub(super) fn draw_body(&self, e: &RtEntity, tint: Color) -> bool {
+        let (Some(f), Some(len)) = (e.fall, self.die_len(&e.appearance)) else { return true };
+        let alpha = body_alpha(f.t, len, f.stays);
+        if alpha > 0.0 {
+            let gear = self.character_gear(&e.equipment, &e.carrying, None);
+            self.draw_fallen(&e.appearance, gear, e.body.facing, f.t, e.body.pos, Color { a: tint.a * alpha, ..tint }, false);
+        }
+        true
+    }
+
+    /// How opaque the shadow under character `e` is drawn (1 = as anyone's): a body fades with it.
+    pub(super) fn body_shadow(&self, e: &RtEntity) -> f32 {
+        match e.fall.filter(|_| !e.active) {
+            Some(f) => self.die_len(&e.appearance).map_or(0.0, |len| body_alpha(f.t, len, f.stays)),
+            None => 1.0,
+        }
+    }
+
+    /// `bodies=`: who lies or falls on this map, as `who:state` (`dying@P`: defeated, P per cent
+    /// through its `die` clip; `body`: defeated, the clip over, lying until it has faded or for good;
+    /// `falling@P`: knocked out, downed, prone, unconscious or down at 0 HP, the clip playing;
+    /// `lying`: its last frame held; `laid`: lying without a `die` clip, its standing pose on its
+    /// side; `down`: down at 0 HP without a `die` clip, standing); the hero as `player`; `-` for none.
+    pub(super) fn bodies_status(&self) -> String {
+        let state = |f: Fall, len: Option<f32>, defeated: bool, laid: bool| -> String {
+            let p = len.map(|l| (f.t / l.max(1e-3) * 100.0).min(100.0) as u32);
+            match (p, defeated) {
+                (Some(p), true) if p < 100 => format!("dying@{p}"),
+                (Some(_), true) => "body".into(),
+                (Some(p), false) if p < 100 => format!("falling@{p}"),
+                (Some(_), false) => "lying".into(),
+                (None, _) if laid => "laid".into(),
+                (None, _) => "down".into(),
+            }
+        };
+        let mut out: Vec<String> = Vec::new();
+        if let (Some(f), Some(a)) = (self.player_fall, self.player_appearance()) {
+            let lying = !self.world.effects.is_empty() && crate::srd::conditions::rules(&self.world.effects).lying;
+            out.push(format!("player:{}", state(f, self.die_len(&a), self.game_over.is_some(), lying)));
+        }
+        for e in self.loaded.entities.iter() {
+            if let Some(f) = e.fall {
+                let who = if e.name.is_empty() { &e.def } else { &e.name };
+                out.push(format!("{who}:{}", state(f, self.die_len(&e.appearance), !e.active, laid(e))));
+            }
+        }
+        if out.is_empty() {
+            "-".into()
+        } else {
+            out.join(",")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fall_plays_the_clip_once_and_lies_in_its_last_frame() {
+        let len = 2.4;
+        assert_eq!(die_pose(0.0, len), Anim::Die(0));
+        assert_eq!(die_pose(1.2, len), Anim::Die(500));
+        // Its end and long after: the last frame (where the body lies).
+        assert_eq!(die_pose(len, len), Anim::Die(1000));
+        assert_eq!(die_pose(LONG_AGO, len), Anim::Die(1000));
+        assert_eq!(die_pose(Fall::lying().t, len), Anim::Die(1000));
+        // The model's clip: Die(1000) is its last frame, Die(0) its first.
+        let (anim, time, once) = crate::render::model::anim_req(Anim::Die(1000), 7.0);
+        assert_eq!((anim, time, once), ("die", 1.0, true));
+        assert_eq!(Anim::Die(300).name(), "die");
+    }
+
+    #[test]
+    fn the_fight_waits_for_a_short_clip_and_not_for_a_long_one_beyond_its_cap() {
+        // No clip: no wait (the burst, as before).
+        assert_eq!(wait_left(0.0, None, FIGHT_WAIT), 0.0);
+        // A short clip: its whole length.
+        assert_eq!(wait_left(0.0, Some(0.9), FIGHT_WAIT), 0.9);
+        assert!((wait_left(0.5, Some(0.9), FIGHT_WAIT) - 0.4).abs() < 1e-6);
+        // A long one (Meshy's 2.2 to 3.0 s): at most the cap from the fall's start, then it plays on.
+        assert_eq!(wait_left(0.0, Some(3.0), FIGHT_WAIT), FIGHT_WAIT);
+        assert_eq!(wait_left(1.6, Some(3.0), FIGHT_WAIT), 0.0);
+        // Lying already (a map entered, a save loaded): nothing to wait for.
+        assert_eq!(wait_left(Fall::lying().t, Some(2.2), FIGHT_WAIT), 0.0);
+    }
+
+    #[test]
+    fn a_body_that_goes_fades_after_its_clip_and_one_that_stays_stays() {
+        let len = 2.2;
+        assert_eq!(body_alpha(0.0, len, false), 1.0);
+        assert_eq!(body_alpha(len, len, false), 1.0);
+        assert!((body_alpha(len + BODY_FADE / 2.0, len, false) - 0.5).abs() < 1e-5);
+        assert!(body_alpha(len + BODY_FADE, len, false) < 1e-4);
+        assert_eq!(body_alpha(len + BODY_FADE + 0.01, len, false), 0.0);
+        assert_eq!(body_alpha(len + 100.0, len, true), 1.0);
+    }
+}

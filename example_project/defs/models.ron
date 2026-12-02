@@ -27045,6 +27045,9 @@
         clip_files: [
             "models/demo_villager_clips.glb",
         ],
+        shared_clips: [
+            "models/demo_guard_clips.glb",
+        ],
         height: 38.5,
         clips: [
             (
@@ -27080,14 +27083,20 @@
                 fps: 8.0,
             ),
             (
-                anim: "sleep",
-                clip: "Sleep_Normally",
-                fps: 8.0,
-            ),
-            (
                 anim: "die",
                 clip: "dying_backwards",
                 fps: 12.0,
+            ),
+            (
+                anim: "attack_thrust",
+                clip: "Thrust_Slash",
+                fps: 12.0,
+                hit: Some(0.29),
+            ),
+            (
+                anim: "idle_spear",
+                clip: "Combat_Stance",
+                fps: 8.0,
             ),
         ],
     ),
@@ -27098,7 +27107,7 @@
         clip_files: [
             "models/demo_troll_clips.glb",
         ],
-        height: 41.0,
+        height: 54.0,
         clips: [
             (
                 anim: "walk",

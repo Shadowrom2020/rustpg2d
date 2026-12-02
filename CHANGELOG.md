@@ -129,13 +129,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
     build), and the first sight of the village's buildings costs a frame of more than a second.
 - **Four demo figures** (starter library and example): the look study's Meshy figures as demo
   assets, the look the voxel placeholders will be replaced by. `demo_guard` (walk, idle, attack,
-  `attack_thrust`, `idle_spear`, hurt, die), `demo_villager` (walk, idle, a jab, hurt, die, sit,
-  sleep), `demo_troll` (walk, idle, a smash, hurt, `roar`, die) and `demo_rat` (unrigged, on the
-  four-legged rig template, its joints fitted to the rat). Each person is its figure (texture at
+  `attack_thrust`, `idle_spear`, hurt, die), `demo_villager` (walk, idle, a jab, hurt, die, sit; the
+  guard's spear thrust and stance shared from his clips), `demo_troll` (walk, idle, a smash, hurt,
+  `roar`, die; twice a person's height) and `demo_rat` (unrigged, on the four-legged rig template,
+  its joints fitted to the rat). Each person is its figure (texture at
   1024 px, JPEG; about 1.1 MB) and a file of its clips only (about 180 KB: the 4 MB of every Meshy
   clip file was the figure again), made by `scripts/art/meshy_figures.py`. In the example the Town
-  Guard (with his spear), Ida and Grumbold, the cave troll of the old mine, are placed with them
-  (each a look of its own on the map: their definitions stay the kit's), and every giant rat is the
+  Guard (with his spear), Dagny the night watch and Grumbold, the cave troll of the old mine, are
+  placed with them (each a look of its own on the map: their definitions stay the kit's), and every giant rat is the
   rat. Worn equipment doesn't show on them and they have no colour features.
 - The **four-legged rig template** (`rig_quadruped`) has a **Die** clip: the legs give and the
   animal rolls onto its side (`scripts/art/rigs/templates.py`); the template maps it, the library's

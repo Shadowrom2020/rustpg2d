@@ -133,13 +133,13 @@ impl Image {
                             continue;
                         }
                         let k = (ny as usize * w + nx as usize) * 4;
-                        for c in 0..3 {
-                            sum[c] += self.bytes[k + c] as u32;
+                        for (s, b) in sum.iter_mut().zip(&self.bytes[k..k + 3]) {
+                            *s += *b as u32;
                         }
                         n += 1;
                     }
-                    if n > 0 {
-                        add.push((y * w + x, [(sum[0] / n) as u8, (sum[1] / n) as u8, (sum[2] / n) as u8]));
+                    if let Some(c) = [0, 1, 2].map(|c| sum[c].checked_div(n)).into_iter().collect::<Option<Vec<u32>>>() {
+                        add.push((y * w + x, [c[0] as u8, c[1] as u8, c[2] as u8]));
                     }
                 }
             }
@@ -175,7 +175,7 @@ impl Image {
                 }
                 let o = (y * hw + x) * 4;
                 for c in 0..3 {
-                    bytes[o + c] = if a > 0 { (rgb[c] / a) as u8 } else { (plain[c] / n) as u8 };
+                    bytes[o + c] = rgb[c].checked_div(a).unwrap_or(plain[c] / n) as u8;
                 }
                 bytes[o + 3] = (a / n) as u8;
             }

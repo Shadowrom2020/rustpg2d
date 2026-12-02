@@ -1737,6 +1737,32 @@ Known properties of the current implementation (see the CHANGELOG for what each 
 
 ### Measured baselines
 
+**The smooth renderer** (0.37, taken 2026-12-02 with `scripts/perf/measure.sh`, three runs each, the
+medians; debug builds on the RTX 4060, load averages about 3; *before* = master's binary of the same
+day, *after* = the branch's; both windows 1280 x 720, where the view's density is the old one, 2 image
+pixels per world pixel; then the branch alone at 1920 x 1011, the tallest window the desktop gave):
+
+| | example before | after | stress before | after |
+|---|---|---|---|---|
+| load: sheets (ms; their clear pixels bled, mipmaps from 2x) | 40 | 119 | 72 | 225 |
+| load: models (ms; no 32-colour reduction any more) | 143 | 35 | 214 | 61 |
+| load: first frame itself (ms; ground atlas with mipmaps, poses) | 27 | 102 | 21 | 62 |
+| idle: frame avg / worst (ms) | 0.9 / 4.2 | 1.0 / 6.2 | 3.1 / 11.6 | 3.3 / 12.1 |
+| walking: draw (ms) | 0.5 | 0.9 | 1.1 | 1.4 |
+| fight: frame avg (ms) | 1.7 | 2.0 | 0.3 | 0.5 |
+| resident memory on the start map (MB) | 725 | 710 | 798 | 883 |
+| pose atlas (textures in use, big poses' own counted; poses) | 11 of 1024 (487) | 2 of 2048 (493) | 7 of 1024 (1,625) | 2 of 2048 (1,619) |
+
+At 1920 x 1011 (density 2.83: twice the image pixels of 0.36's poses) the forest of the example runs
+at 1.2 to 1.3 ms a frame (draw 0.9), the stress project's 200 x 200 map at 3.1 to 3.4 ms (draw 1.4 to
+1.6) with 2,400 poses on 5 of the 8 pages (80 of 128 MB) and no page cleared, resident memory about
+1,020 MB when the game is made (930 before at 720p). The look study's prototype (all poses at 6 image
+pixels per world pixel, 2 x 2 supersampled, 8 pages of 2048) had found about double the memory and 5.3
+to 6.6 ms a frame on the stress project: rendering at the view's density instead keeps the atlas at
+a quarter to a half of that and the frame within 0.3 ms of 0.36's. What grew is loading: bleeding
+sheets' clear pixels and making mipmaps (CPU, at load) cost the example 80 ms and the stress project
+150 ms; the 32-colour reduction that went saves about as much on the models.
+
 **After 0.36.2's loading** (*Loading and threads*, §4; taken 2026-12-01 on the same machine with
 `scripts/perf/measure.sh`, three runs each, the median and the best in brackets, load averages 2 to
 5 unless said; the before column is the 0.36.1 binary measured the same hour, the table further

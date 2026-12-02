@@ -1003,7 +1003,7 @@ rest as placeholders:
     opening pictures have no originals and are painted anew.
   - Meshy's prices: a model 30 credits, a picture 6, a rig 5, a clip 3.
 
-- [~] feature/smooth-render The smooth renderer — `feature/smooth-render`
+- [x] The smooth renderer — `feature/smooth-render`
 
   **Goal.** The engine draws the world as the study's variant A with stronger shadows and a light
   grade: no pixel grid, at any zoom.
@@ -1069,6 +1069,31 @@ rest as placeholders:
   shadows; the perf baseline retaken on the example and the stress project (memory and the pose
   atlas within budgets that are written down); every kept picture retaken after looking; the
   web game and the software renderer run it.
+
+  **Done (2026-12-02).** The world is drawn as variant A with C's shadows and a grade, no pixel
+  grid at any size, no switch back: poses at the view's density (`render::model::pose_px`, steps of
+  √2), supersampled 2 x 2, premultiplied, without the outline, under a key light with a sky and
+  ground ambient and an ambient shade near the ground; model textures in full colour with mipmaps;
+  sprites linear with their clear pixels bled, sheets up to 8x; the ground at each material's
+  density with mipmaps, anti-tiling, wide soft edges and the water rim; buildings' atlas cells
+  padded; stronger, softer ground shadows; a colour grade and a vignette (`render/grade.rs`); the
+  view follows the window as decided, with the view size option. Checked: unit tests (the view's
+  rule, the pose densities, settings, the atlas), the kept pictures retaken after looking
+  (`house.png`, `map_house.png`, `screen_item.png`, `screen_map.png`), the game at 1280 x 720,
+  1920 x 1011 and 3760 x 1011 on the GPU and at 2560 x 1440 and 3840 x 2160 on lavapipe in a
+  container (the village by day, at dusk and at night, the shop, the forest, a fight, the map
+  screen and the journal: parchment unchanged pixel for pixel, the title, the pause menu), the
+  three view sizes and the option in the menu, the editor's map tabs, a prop's and a character's
+  tab and the Play tab; numbers in the architecture's *Measured baselines*.
+  **Weak spots:** world units stay world pixels (see *Decided while building*: the conversion
+  needs the user's word on the fixtures); the HUD and windows don't scale with the window (tiny at
+  4K: the interface item's scale); real windows taller than 1011 pixels couldn't be made on the
+  1080-high desktop here, so 1440p and 2160p were seen on the software renderer only; the editor's
+  map view isn't graded; today's 128 px ground textures, pixel-art sprites and icons look soft
+  magnified (placeholders until the art comes); plain plaster walls still read as boxes (the
+  art's painted walls); loading takes 80 to 150 ms more (bleeding and mipmaps on the CPU); colour
+  features need textures of few colours now that nothing reduces them; the light map stays at half
+  the screen's resolution (it is soft); the web game was not run.
 
 - [ ] The world's art: nature, ground, buildings, interiors — `feature/new-art-world`
 

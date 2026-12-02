@@ -5,6 +5,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
+### Editor
+- **Generate art talks to Meshy's API v2** (Meshy's v1 stops working on 2027-03-15): the same
+  pictures, models, rigs and animations for the same credits; textures are painted by Meshy 7, and
+  a refused request says Meshy's own reason (too many tasks at once, a parameter it doesn't know).
+
 ### Game
 - **Death animations:** a defeated character whose 3D model has a **die** clip falls in it, in
   the way it faced, then its body fades away; it is out of the fight, the foes and the tiles it

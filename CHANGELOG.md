@@ -127,6 +127,19 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
     library grows from 122 to 174 MB (it would have grown to 238 MB) and the example from 87 to
     123 MB. The example takes about 0.85 s longer to start and some 750 MB more memory (a debug
     build), and the first sight of the village's buildings costs a frame of more than a second.
+- **Four demo figures** (starter library and example): the look study's Meshy figures as demo
+  assets, the look the voxel placeholders will be replaced by. `demo_guard` (walk, idle, attack,
+  `attack_thrust`, `idle_spear`, hurt, die), `demo_villager` (walk, idle, a jab, hurt, die, sit,
+  sleep), `demo_troll` (walk, idle, a smash, hurt, `roar`, die) and `demo_rat` (unrigged, on the
+  four-legged rig template, its joints fitted to the rat). Each person is its figure (texture at
+  1024 px, JPEG; about 1.1 MB) and a file of its clips only (about 180 KB: the 4 MB of every Meshy
+  clip file was the figure again), made by `scripts/art/meshy_figures.py`. In the example the Town
+  Guard (with his spear), Ida and Grumbold, the cave troll of the old mine, are placed with them
+  (each a look of its own on the map: their definitions stay the kit's), and every giant rat is the
+  rat. Worn equipment doesn't show on them and they have no colour features.
+- The **four-legged rig template** (`rig_quadruped`) has a **Die** clip: the legs give and the
+  animal rolls onto its side (`scripts/art/rigs/templates.py`); the template maps it, the library's
+  animals don't yet (only the demo rat falls).
 
 - Buildings' wall, roof and opening pictures are packed with a border of four pixels (the tiled
   ones continue from their other side), so walls show no seams when filtered. Sprite sheets'
@@ -163,6 +176,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   1024 x 1024 (`texels: 4`); `canal` and `dungeon_water` have four frames. The windows' twelve
   models (`window_*_3d`) are other files. A project's own copies stay as they are; taking the
   library's update brings the new ones.
+- **The starter library's giant rats** (*Giant Rat*, *Giant Rat (Diseased)*) use the demo model
+  `demo_rat` instead of the kit's `giant_rat` (which stays, for the badger, the weasel and the
+  wererat); a project that took them keeps its own until it takes the library's update.
 
 ## 0.36.2-alpha.1 — 2026-12-01
 

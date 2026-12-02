@@ -51,6 +51,10 @@ originals) are pictures at 8 pixels a world pixel, as large in the world as befo
 **Wooden jetty** lies flat over water. The figures and creatures, the items held and worn, the 3D
 props (furniture, lamps, the market stalls…) and the pixel-art props, icons and effects are
 placeholders kept as they were until their art comes; a project replaces any of them with its own.
+Four **demo figures** show the look the figures will be replaced by: realistic Meshy models of a
+guard, a village woman, a troll and a giant rat (`demo_guard`, `demo_villager`, `demo_troll`,
+`demo_rat`; the library's giant rats use the rat), with their clips down to a fall when defeated
+([Characters › Demo figures](06-characters.md#demo-figures)).
 
 Nothing comes into the library by itself afterwards: a newer editor's starter library brings its
 new and changed assets (more assets, redrawn art, new animations, better values) only as an update

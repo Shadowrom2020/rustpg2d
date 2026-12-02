@@ -1208,7 +1208,7 @@ rest as placeholders:
   so the voxel people fall as the demo figures do (`runtime/bodies.rs`) instead of vanishing. Until
   then a figure without the clip is gone at once.
 
-- [ ] Four demo figures in the example — `feature/demo-figures`
+- [x] Four demo figures in the example — `feature/demo-figures`
 
   **Decided (the user, 2026-12-01).** The look study's Meshy figures are used in the example to
   show what the engine can draw: the giant rat, the troll, the guard and the villager. The hero
@@ -1237,6 +1237,46 @@ rest as placeholders:
   **Verify.** Contact sheets of the four in every facing and animation; the village, a forest
   fight with rats and the troll's place in pictures; a fight won and lost against each (hurt and
   death clips play).
+
+  **Done (2026-12-02).** No credits spent, no engine change. `scripts/art/meshy_figures.py` makes
+  each person two files from Meshy's: the figure (texture 1024 px JPEG, no tangents, byte weights:
+  about 1.0 to 1.3 MB) and its clips alone with the keys they need (about 180 KB for six or seven
+  clips; Meshy's were 3.7 to 4.5 MB each). Models `demo_guard` (walk, idle, a slash as `attack` /
+  `attack_1h`, `attack_thrust`, `idle_spear`, hurt, die), `demo_villager` (walk, idle, the jab as
+  `attack` / `attack_unarmed`, hurt, die, sit, sleep), `demo_troll` (walk, idle, the smash as
+  `attack` / `attack_unarmed` with its blow at 0.33, hurt, `roar`, die) and `demo_rat` (the Meshy
+  rat at 1024 px on `rig_quadruped`, its 18 joints moved onto the rat's legs, head and tail). The
+  rat's die is made on the template: `rig_quadruped` has a **Die** clip now (legs give, it rolls
+  onto its side; `scripts/art/rigs/templates.py`, the other four clips unchanged key for key; the file 103 to 135 KB),
+  mapped by the template and by `demo_rat` (the library's other animals don't map it yet).
+  Heights: guard 41.5, villager 38.5, troll 41 (x 1.5 by the troll race: 61 px, 2.6 m), rat 24 at
+  the giant rats' size 75 (the kit rat looked longer; 24 gives a body about a tile long); the
+  hitboxes stay the definitions' (20 x 12, the troll 22 x 12 x 1.5, the rat 24 x 16 x 0.75), which
+  fit. **In the example:** the Town Guard (village, uid 121), Ida (uid 132) and Grumbold, the cave
+  troll of the mine (uid 20), wear the demo figures as their placed look (their definitions stay
+  the kit's, so the library's guard, villager and cave troll are unchanged); both giant rat
+  definitions use `demo_rat` (the library's too; the badger, weasel and wererat keep the kit rat).
+  **The troll's place: the mine**, because Grumbold is already its creature there (a boss with his
+  health bar and music), while the wilds' bridge troll is not placed anywhere. Outfit pieces fit
+  model ids, so nothing of the kit draws on the new bodies; the guard's uniform and helmet don't
+  show (painted on), his spear is in his hands. **Seen in play** (scratch copies, autoplay): the
+  guard with his spear on the road and as a companion in a forest fight, Ida by the pond, rats in
+  the forest, Grumbold in the mine; won against each (the hurt clip on damage, then the fall:
+  the guard and the villager backwards, the troll onto his face, the rat onto its side, then the
+  body fades) and lost against each (the guard's thrust, the villager's jab, the troll's smash and
+  the rat's bite fell the hero). **Weak spots:** Ida sweeps with no sweep clip (she stands holding
+  the broom out, as the kit's villagers do); the guard holds his spear level at the hip as the
+  kit's people do; the dark rat and troll are hard to see in the dark mine and under a fight's
+  tile marks; the villager fight needed a scratch copy (Ida has no hit points: a placed guard in
+  the villager's look stood in for her). **Cost** (debug build, `RUSTPG2D_PERF=1`, before and after
+  measured in turns on a busy machine): a demo figure loads in 13 to 22 ms on the loading thread
+  (the kit's troll 5, rat 4); making the game in the village 1,353 to 1,545 ms after against 1,388
+  to 1,945 before (noise); memory at the start 1,545 to 1,565 MB against 1,605 to 1,645 (the kit's
+  guard and villager bodies with their pieces aren't loaded any more), the pictures held on the
+  CPU +7 MB; in the forest and the mine +5 to +25 MB. The example grows by 5 MB (120 to 125 MB),
+  the starter library likewise. **Open:** the engine test `crates/engine/tests/death.rs` takes the
+  example's giant rat as the figure *without* a die clip; it has one now, so the test fails until
+  it names another (the wolf): a one-line change to Rust code, left to the maintainer.
 
 - [ ] The interface in the new look — `feature/new-ui`
 

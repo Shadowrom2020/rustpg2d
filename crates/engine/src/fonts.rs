@@ -88,10 +88,12 @@ pub enum Role {
     Hud,
     /// The game's name on the title screen.
     Title,
+    /// The lettering of maps drawn on parchment (names of places, the map's title).
+    Map,
 }
 
 impl Role {
-    pub const ALL: [Role; 4] = [Role::Ui, Role::Dialog, Role::Hud, Role::Title];
+    pub const ALL: [Role; 5] = [Role::Ui, Role::Dialog, Role::Hud, Role::Title, Role::Map];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -99,6 +101,7 @@ impl Role {
             Role::Dialog => "dialog",
             Role::Hud => "hud",
             Role::Title => "title",
+            Role::Map => "map",
         }
     }
 }
@@ -120,6 +123,11 @@ pub struct FontRoles {
     /// the built-in font comes last.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fallback: Vec<String>,
+    /// The lettering of maps drawn on parchment (the UI skin's map look): names of places and
+    /// the map's title, and the journal's pages. Letters it lacks come from the windows' font
+    /// (`ui`), then the fallbacks.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub map: String,
 }
 
 impl FontRoles {
@@ -134,6 +142,7 @@ impl FontRoles {
             Role::Dialog => &self.dialog,
             Role::Hud => &self.hud,
             Role::Title => &self.title,
+            Role::Map => &self.map,
         }
     }
 
@@ -143,6 +152,7 @@ impl FontRoles {
             Role::Dialog => &mut self.dialog,
             Role::Hud => &mut self.hud,
             Role::Title => &mut self.title,
+            Role::Map => &mut self.map,
         }
     }
 
@@ -156,10 +166,12 @@ impl FontRoles {
         }
     }
 
-    /// The fonts a role tries in order (ids, without the built-in font at the end).
+    /// The fonts a role tries in order (ids, without the built-in font at the end). The map's
+    /// lettering tries the windows' font after its own (a lettering font may have no Cyrillic).
     pub fn chain(&self, role: Role) -> Vec<&str> {
         let mut out: Vec<&str> = Vec::new();
-        for id in std::iter::once(self.resolve(role)).chain(self.fallback.iter().map(String::as_str)) {
+        let ui = (role == Role::Map).then_some(self.ui.as_str());
+        for id in std::iter::once(self.resolve(role)).chain(ui).chain(self.fallback.iter().map(String::as_str)) {
             if !id.is_empty() && !out.contains(&id) {
                 out.push(id);
             }
@@ -169,7 +181,7 @@ impl FontRoles {
 
     /// Every font id used.
     pub fn ids(&self) -> impl Iterator<Item = &String> {
-        [&self.ui, &self.dialog, &self.hud, &self.title].into_iter().chain(self.fallback.iter()).filter(|s| !s.is_empty())
+        [&self.ui, &self.dialog, &self.hud, &self.title, &self.map].into_iter().chain(self.fallback.iter()).filter(|s| !s.is_empty())
     }
 }
 
@@ -247,6 +259,10 @@ mod tests {
         assert_eq!(r.chain(Role::Dialog), vec!["mono", "cjk"]);
         assert_eq!(r.chain(Role::Title), vec!["big", "cjk", "mono"]);
         assert!(FontRoles::default().chain(Role::Hud).is_empty());
+        // The map's lettering: its own font, then the windows' font, then the fallbacks.
+        let m = FontRoles { map: "fell".into(), ..r.clone() };
+        assert_eq!(m.chain(Role::Map), vec!["fell", "mono", "cjk"]);
+        assert_eq!(r.chain(Role::Map), vec!["mono", "cjk"]);
         assert!(FontRoles::default().is_empty());
     }
 

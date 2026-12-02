@@ -140,27 +140,6 @@ impl Game {
         }
     }
 
-    /// The pins on the world map (`to_screen`: map tiles to screen pixels; `view`: the map's
-    /// visible rectangle).
-    pub(super) fn draw_quest_pins(&self, view: Rect, to_screen: impl Fn(Vec2) -> Vec2) {
-        if !self.settings.quest_markers {
-            return;
-        }
-        let ts = self.ts();
-        for mk in self.quest_markers() {
-            let p = to_screen(mk.pos / ts);
-            if !view.contains(p) {
-                continue;
-            }
-            diamond(p - vec2(0.0, 8.0), 8.0, GOLD_MARK);
-            // The quest's title above the pin (exit labels sit below their exits).
-            let label: String = mk.title.chars().take(28).collect();
-            let w = super::text::measure_text(&label, None, 16, 1.0).width;
-            draw_rectangle(p.x - w / 2.0 - 4.0, p.y - 40.0, w + 8.0, 18.0, Color::new(0.0, 0.0, 0.0, 0.6));
-            super::text::draw_text(&label, p.x - w / 2.0, p.y - 27.0, 16.0, GOLD_MARK);
-        }
-    }
-
     /// `markers=` for `status`: quest@x,y (tiles) or quest>map@x,y (at the exit to that map).
     pub(super) fn markers_status(&self) -> Vec<String> {
         if !self.settings.quest_markers {

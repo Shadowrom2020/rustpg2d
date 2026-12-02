@@ -495,6 +495,7 @@ struct Cache {
     material: Option<Material>,
     depth_material: Option<Material>,
     shadow_material: Option<Material>,
+    still_materials: Option<[Material; 3]>,
     frame: u64,
     renders: u32,
     renders_total: u64,
@@ -1294,6 +1295,88 @@ impl Models {
         Some(out)
     }
 
+    /// A pose rendered whole at a size of its own, outside the atlas, as the pictures a sketch is
+    /// made from ([`Still`]): `req`'s pose turned a further `yaw(size)` degrees (`size`: what
+    /// the pose covers across, up and from front to back, in its own units; positive turns its
+    /// front from the viewer toward the right), seen `elevation` degrees from above, scaled to fit
+    /// `fit` image pixels (`pad` pixels of clear room on every side included) by what it draws,
+    /// what it holds and wears counted, at most `max_scale` image pixels per world pixel (the
+    /// game draws it at one, times its look's size). Rendered now and read back from the GPU:
+    /// make it once and keep what is made from it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn still(&self, db: &Database, req: &PoseReq, yaw: &dyn Fn(Vec3) -> f32, elevation: f32, fit: Vec2, max_scale: f32, pad: u32) -> Option<Still> {
+        let look = self.look_of(req.look);
+        let req = &PoseReq { look: &look, ..*req };
+        let l = self.get(&req.look.model)?;
+        let (clip_name, _, time) = clip_frame(l, req);
+        let part_ids = parts_of(db, &req.look.model, req.look, req.gear);
+        let parts: Vec<&Loaded> = part_ids.iter().filter_map(|id| self.get(id)).collect();
+        let carried = crate::hands::carried_model(db, &req.gear.carrying).and_then(|id| self.get(&id));
+        let mut p = posed(l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time);
+        let own = p.turn.inverse();
+        let (lo0, hi0) = p.points().map(|q| own.transform_point3(q)).fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), q| (lo.min(q), hi.max(q)));
+        p.turn_by(yaw((hi0 - lo0).max(Vec3::ZERO)).to_radians());
+        let (right, down, back) = view_axes(elevation.to_radians());
+        // Its drawn bounds on the screen and its depth, in model units.
+        let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+        for q in p.points() {
+            let s = vec3(q.dot(right), q.dot(down), q.dot(back));
+            (lo, hi) = (lo.min(s), hi.max(s));
+        }
+        if lo.x > hi.x {
+            return None;
+        }
+        let size = (hi - lo).truncate().max(Vec2::splat(1e-4));
+        let room = fit - Vec2::splat(2.0 * pad as f32 + 1.0);
+        // Image pixels per model unit: fitted, and no more than `max_scale` per world pixel.
+        let k = (room.x / size.x).min(room.y / size.y).min(max_scale * l.ppu / PX).max(1e-3);
+        let (w, h) = ((size.x * k).ceil() as u32 + 2 * pad, (size.y * k).ceil() as u32 + 2 * pad);
+        // The camera looks at the middle of the bounds, from just in front of the nearest point.
+        let mid = (lo + hi) / 2.0;
+        let target = right * mid.x + down * mid.y + back * hi.z;
+        let depth = (hi.z - lo.z).max(1e-3);
+        let cam = |rt: &RenderTarget| Camera3D {
+            position: target + back * 1.0,
+            target,
+            up: Vec3::Y,
+            fovy: h as f32 / k,
+            aspect: Some(w as f32 / h as f32),
+            projection: Projection::Orthographics,
+            render_target: Some(rt.clone()),
+            viewport: None,
+            z_near: 0.5,
+            z_far: 1.5 + depth,
+        };
+        let mut c = self.cache.borrow_mut();
+        let mats = still_materials(&mut c);
+        let body = Mesh { vertices: p.vertices.clone(), indices: l.model.indices.clone(), texture: texture_for(l, req.look, None) };
+        let meshes: Vec<&Mesh> = std::iter::once(&body).chain(&p.pieces).chain(p.held.iter().map(|(m, ..)| m)).collect();
+        push_camera_state();
+        let mut pictures = Vec::new();
+        for mat in &mats {
+            let rt = render_target_ex(w, h, RenderTargetParams { sample_count: 1, depth: true });
+            set_camera(&cam(&rt));
+            clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
+            gl_use_material(mat);
+            for m in &meshes {
+                draw_mesh(m);
+            }
+            gl_use_default_material();
+            pictures.push(rt);
+        }
+        pop_camera_state();
+        drop(c);
+        // (Render targets drawn with a 3D camera come back bottom row first.)
+        let read = |rt: &RenderTarget| {
+            let img = rt.texture.get_texture_data();
+            let row = img.width as usize * 4;
+            let bytes = img.bytes.chunks(row).rev().flatten().copied().collect();
+            Image { bytes, ..img }
+        };
+        let feet = vec2((0.0 - mid.x) * k + w as f32 / 2.0, (0.0 - mid.y) * k + h as f32 / 2.0);
+        Some(Still { albedo: read(&pictures[0]), normal: read(&pictures[1]), depth: read(&pictures[2]), feet, scale: k * PX / l.ppu, z_px: k * (1.0 + depth) })
+    }
+
     /// A contact sheet of `look` as the game draws it: a row per animation, `moments` moments of
     /// it per facing, on `ground` (image pixels, [`PX`] per world pixel; cells of `cell` pixels
     /// with the feet at the same place in each: the middle, three quarters down). Rendered now, whatever the frame's budget.
@@ -2031,6 +2114,65 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 "#;
 
+/// A pose rendered for a still picture ([`Models::still`]): its colours without light (alpha:
+/// what it covers), its normals (`rgb` = normal * 0.5 + 0.5, turned as seen) and its depth (`r`
+/// coarse, `g` fine: 0 nearest), all of the same size, top row first.
+pub struct Still {
+    pub albedo: Image,
+    pub normal: Image,
+    pub depth: Image,
+    /// Where its feet are in the pictures (pixels from the top left).
+    pub feet: Vec2,
+    /// Picture pixels per world pixel.
+    pub scale: f32,
+    /// Picture pixels of distance per unit of the depth picture's value.
+    pub z_px: f32,
+}
+
+const FRAGMENT_ALBEDO: &str = r#"
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let c = textureSample(Texture, TextureSampler, in.uv) * in.color;
+    if (c.a < 0.5) {
+        discard;
+    }
+    return vec4<f32>(c.rgb, 1.0);
+}
+"#;
+
+const FRAGMENT_NORMAL: &str = r#"
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let c = textureSample(Texture, TextureSampler, in.uv) * in.color;
+    if (c.a < 0.5) {
+        discard;
+    }
+    return vec4<f32>(normalize(in.n) * 0.5 + vec3<f32>(0.5), 1.0);
+}
+"#;
+
+const FRAGMENT_Z: &str = r#"
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let c = textureSample(Texture, TextureSampler, in.uv) * in.color;
+    if (c.a < 0.5) {
+        discard;
+    }
+    let z = clamp(in.position.z, 0.0, 1.0);
+    return vec4<f32>(z, fract(z * 255.0), 0.0, 1.0);
+}
+"#;
+
+/// The shaders of [`Models::still`]: colours, normals, depth.
+fn still_materials(c: &mut Cache) -> [Material; 3] {
+    if c.still_materials.is_none() {
+        let pipeline = PipelineParams { depth_write: true, depth_test: Comparison::LessOrEqual, ..Default::default() };
+        let make = |f: &str| load_material(ShaderSource::Wgsl { source: &format!("{VERTEX}{f}") }, MaterialParams { pipeline_params: pipeline, uniforms: vec![], textures: vec![] }).expect("still shader");
+        c.still_materials = Some([make(FRAGMENT_ALBEDO), make(FRAGMENT_NORMAL), make(FRAGMENT_Z)]);
+    }
+    c.still_materials.clone().unwrap()
+}
+
 fn material(c: &mut Cache) -> Material {
     if c.material.is_none() {
         let pipeline = PipelineParams {
@@ -2162,11 +2304,50 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     Some(t)
 }
 
-/// Renders one pose into the atlas. `carried`: the model of the prop the figure carries
-/// ([`crate::hands::carried_model`]).
+/// A pose put together for drawing: the body's vertices turned to its facing, the pieces it
+/// wears, what it holds or carries (mesh, item id, its far tip), the ground shadow of a still
+/// model, the turn, the bones' places and where a camera looks (model units).
+struct Posed {
+    vertices: Vec<Vertex>,
+    shadow: Vec<Vertex>,
+    pieces: Vec<Mesh>,
+    held: Vec<(Mesh, String, Vec3)>,
+    turn: Mat4,
+    world: Vec<Mat4>,
+    target: Vec3,
+}
+
+impl Posed {
+    /// Turns everything drawn a further `yaw` radians about the vertical.
+    fn turn_by(&mut self, yaw: f32) {
+        let m = Mat4::from_rotation_y(yaw);
+        let turn = |vs: &mut Vec<Vertex>| {
+            for v in vs {
+                v.position = m.transform_point3(v.position);
+                let n = m.transform_vector3(v.normal.truncate());
+                v.normal = vec4(n.x, n.y, n.z, 0.0);
+            }
+        };
+        turn(&mut self.vertices);
+        turn(&mut self.shadow);
+        for mesh in self.pieces.iter_mut().chain(self.held.iter_mut().map(|(m, ..)| m)) {
+            turn(&mut mesh.vertices);
+        }
+        for (_, _, tip) in &mut self.held {
+            *tip = m.transform_point3(*tip);
+        }
+        self.turn = m * self.turn;
+    }
+
+    /// Every point drawn (without the shadow).
+    fn points(&self) -> impl Iterator<Item = Vec3> + '_ {
+        self.vertices.iter().map(|v| v.position).chain(self.pieces.iter().flat_map(|m| m.vertices.iter().map(|v| v.position))).chain(self.held.iter().flat_map(|(m, ..)| m.vertices.iter().map(|v| v.position)))
+    }
+}
+
+/// Puts a pose together ([`Posed`]) for [`render`] and [`Models::still`].
 #[allow(clippy::too_many_arguments)]
-fn render<'a>(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Cell {
-    let (w, h) = if req.bust { (BUST, BUST) } else { l.frame };
+fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Posed {
     let clip_ref = clip.and_then(|n| l.model.clip(n));
     let world = l.model.pose(clip_ref, time);
     let mut skinned = Vec::new();
@@ -2208,7 +2389,6 @@ fn render<'a>(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loa
             Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, req.look, Some(&l.def)) }
         })
         .collect();
-    let e = if req.bust { BUST_ELEVATION } else { ELEVATION }.to_radians();
     // A bust looks at the head (its bone is at the head's base); a pose at the whole figure.
     let head_bone = l.model.node("head").map(|n| turn.transform_point3(world[n].w_axis.truncate()));
     let target = match (req.bust, head_bone) {
@@ -2216,35 +2396,6 @@ fn render<'a>(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loa
         (true, None) => vec3(0.0, l.height * 0.85, 0.0),
         _ => vec3(0.0, l.target_y, 0.0),
     };
-    let back = vec3(0.0, e.sin(), e.cos());
-    let screen_right = Vec3::X;
-    let screen_down = -vec3(0.0, e.cos(), -e.sin());
-    // The camera for a frame of `fw` x `fh` pixels whose middle is `shift` pixels off the
-    // standard frame's: model point -> frame pixel (y down).
-    let camera = |fw: u32, fh: u32, shift: Vec2| {
-        let target = target + screen_right * (shift.x / l.ppu) + screen_down * (shift.y / l.ppu);
-        let span = if req.bust { l.height * 0.42 } else { fh as f32 / l.ppu };
-        Camera3D {
-            position: target + back * 50.0,
-            target,
-            up: Vec3::Y,
-            fovy: span,
-            aspect: Some(fw as f32 / fh as f32),
-            projection: Projection::Orthographics,
-            render_target: None,
-            viewport: None,
-            z_near: 0.1,
-            z_far: 100.0,
-        }
-    };
-    let projector = |cam: &Camera3D, fw: u32, fh: u32| {
-        let view = cam.matrix();
-        move |p: Vec3| {
-            let q = view.project_point3(p);
-            vec2((q.x + 1.0) / 2.0 * fw as f32, (1.0 - q.y) / 2.0 * fh as f32)
-        }
-    };
-    let to_px0 = projector(&camera(w, h, Vec2::ZERO), w, h);
     // The hands: grip point (a little past the wrist), grip axis and the forearm's direction
     // (where the knuckles point), in model space after the turn.
     let hand = |hb: &Option<HandBone>| -> Option<(Vec3, Vec3, Vec3)> {
@@ -2348,6 +2499,49 @@ fn render<'a>(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loa
         let (mesh, middle) = carried_prop(p, l, &vertices, &hands3, face);
         held.push((mesh, req.gear.carrying.clone(), middle));
     }
+    Posed { vertices, shadow, pieces, held, turn, world, target }
+}
+
+/// The screen's right, its down and the direction back toward the camera, for a view `e`
+/// radians from above (model units).
+fn view_axes(e: f32) -> (Vec3, Vec3, Vec3) {
+    (Vec3::X, -vec3(0.0, e.cos(), -e.sin()), vec3(0.0, e.sin(), e.cos()))
+}
+
+/// Renders one pose into the atlas. `carried`: the model of the prop the figure carries
+/// ([`crate::hands::carried_model`]).
+#[allow(clippy::too_many_arguments)]
+fn render<'a>(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Cell {
+    let (w, h) = if req.bust { (BUST, BUST) } else { l.frame };
+    let Posed { vertices, shadow, pieces, held, turn, world, target } = posed(l, parts, carried, items, db, req, clip, time);
+    let e = if req.bust { BUST_ELEVATION } else { ELEVATION }.to_radians();
+    let (screen_right, screen_down, back) = view_axes(e);
+    // The camera for a frame of `fw` x `fh` pixels whose middle is `shift` pixels off the
+    // standard frame's: model point -> frame pixel (y down).
+    let camera = |fw: u32, fh: u32, shift: Vec2| {
+        let target = target + screen_right * (shift.x / l.ppu) + screen_down * (shift.y / l.ppu);
+        let span = if req.bust { l.height * 0.42 } else { fh as f32 / l.ppu };
+        Camera3D {
+            position: target + back * 50.0,
+            target,
+            up: Vec3::Y,
+            fovy: span,
+            aspect: Some(fw as f32 / fh as f32),
+            projection: Projection::Orthographics,
+            render_target: None,
+            viewport: None,
+            z_near: 0.1,
+            z_far: 100.0,
+        }
+    };
+    let projector = |cam: &Camera3D, fw: u32, fh: u32| {
+        let view = cam.matrix();
+        move |p: Vec3| {
+            let q = view.project_point3(p);
+            vec2((q.x + 1.0) / 2.0 * fw as f32, (1.0 - q.y) / 2.0 * fh as f32)
+        }
+    };
+    let to_px0 = projector(&camera(w, h, Vec2::ZERO), w, h);
     // The frame: the standard one, grown by whatever sticks out of it (a spear, a swung arm),
     // in steps of 8 pixels and at most one and a half figures each way.
     // What the figure itself covers (without its shadow), in the standard frame's pixels.

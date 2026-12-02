@@ -874,7 +874,9 @@ rest as placeholders:
   the stylised ones are a different look or (Quaternius' licence of 2026-08-28) may not be passed
   on inside a library of assets.
 
-- [ ] Maps and the bestiary drawn on parchment — `feature/parchment-maps`
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+- [x] Maps and the bestiary drawn on parchment — `feature/parchment-maps`, `feature/parchment-journal`
 
   **Goal.** The map screen, the minimap and the bestiary look like something from the game's
   world: drawn in ink on parchment. Today the map's ground is drawn from straight above while
@@ -894,9 +896,9 @@ rest as placeholders:
     frames when a map is entered (0.36.2) too.
   - **The minimap** is the same drawing, small, in a parchment frame (the user, 2026-12-01), and
     **hides on a key:** the minimap plugin (`plugins/minimap`) gets a key that hides and shows it
-    (default N, a plugin parameter; a gamepad button too), remembered in the save. If a plugin
-    can't bind a key today, the engine addition is a generic one: a plugin's own key bindings
-    (name, default key, script function), listed in Options › Controls.
+    (default N, a plugin parameter), remembered in the save. If a plugin can't bind a key today,
+    the engine addition is a generic one: a plugin's own key bindings (name, default key, script
+    function), listed in Options › Controls.
   - **The bestiary:** a parchment page per creature: the creature as a tinted sketch (its pose
     drawn in ink tones with a wash of its colours), its name and text in the script font, its
     numbers as a ruled table; the journal's other pages take the same paper.
@@ -904,9 +906,21 @@ rest as placeholders:
     are parts of the UI skin (`runtime/skin.rs`, a project's fonts), so a project swaps them (a
     star chart, a blueprint); the starter library ships one fantasy set. A project without them
     keeps today's look.
-  - **A look study first:** the village, the forest and a house as drawn maps, the minimap at its
-    size and two bestiary pages (a small and a winged creature), as pictures for the user before
-    the rest is built.
+
+  **Decided (the user, 2026-12-01, after the look study of three variants).** *Variant B, ink
+  only*: the map is drawn in ink on parchment without colour washes, terrain told by line work
+  (water as fine wave lines inside an inked shore, roads as double lines, paving and squares as
+  stipple, fields as ruled lines, forest as tree symbols, walls and fences as lines, buildings as
+  outlined footprints with roof hatching), labels in an italic script, a title cartouche with the
+  map's name, a compass rose, a key only if it doesn't crowd; one dark sepia ink and a red ink for
+  the player's mark, the quests' marks and their labels. The minimap gets the same look and zooms
+  to fit small maps (an interior fills the minimap instead of sitting small in its middle). Fog of
+  war is blank parchment with a soft edge. The bestiary will be variant B too. Also decided that
+  day: the parchment map replaces the game's picture of the map for every project, without a
+  setting to keep the old look (the release's compatibility rule above); the props' map symbol
+  and the materials' map kind with their *Auto* guesses as proposed; fonts under an open licence
+  only (IM FELL English, SIL OFL); the minimap's key is a keyboard key only (controllers leave in
+  0.38.0).
 
   **Engine.** `runtime/worldmap.rs` (`map_picture_step`, `draw_minimap`) drawing the map from its
   data with symbols; `runtime/journal.rs` (the bestiary's page, a sketch shader or a tinted
@@ -918,8 +932,42 @@ rest as placeholders:
 
   **Verify.** Pictures of the map screen and the minimap on the village, the forest, the mine and
   a house, and of bestiary pages, before and after; the player's mark on the right spot at four
-  corners of a map; autoplay `press n` twice with `status`; fog and markers still right; a
-  project without the skin parts looks as before.
+  corners of a map; autoplay `press n` twice with `status`; fog and markers still right.
+
+  **Done (part 1, 2026-12-01: the map screen and the minimap).** `runtime/parchment.rs` over
+  `mapdraw.rs` draws every map in ink on parchment (variant B) from its data: the ground by
+  `MaterialDef::map_kind` through an ink shader (soft masks per band from the ground cells, so
+  shores and roads curve; water-lining from a depth field that runs on under bridges), the props
+  by `PropDef::map_symbol` (both with *Auto* guesses, set on the library's and the example's
+  definitions), names placed greedily with leader lines (a dropped one shows under the pointer),
+  red pin and flags, cartouche, compass, fog as paper with a smoky edge. The skin's `map` (paper,
+  inks, symbols) and the font role `map` (IM FELL English Italic built in, its OFL in the
+  runner's licence file) are the shared parts the journal's pages can use next; the starter's
+  *Wood* and *Stone* skins carry a parchment and a drawn symbol sheet. The minimap fits small maps;
+  N hides and shows it (the engine's *Minimap* action rather than a plugin key: plugins can't
+  bind keys, and a plugin key binding system was more than this needed), kept in the save,
+  `status` `minimap=`. Not built: a key (legend) on the map screen. **Remains (part 2):** the
+  bestiary and the journal's pages on parchment (the creature as a tinted sketch, the script
+  font, numbers as a ruled table), with their pictures before and after.
+
+  **Done (part 2, 2026-12-01: the journal and the bestiary).** The journal (`runtime/journal.rs`,
+  the roll log in `runtime/rolls.rs`) is drawn on the skin's paper in its inks and the map
+  lettering: title and pages' names as lettering, the open one red and underlined; the bestiary in
+  variant B as the user chose it (no colour): the list with counts, the name, the description, a
+  framed **ink sketch** beside a ruled table (armour class, hit points, speed, challenge, size,
+  defeated), the abilities in a ruled row, attacks, traits and drops; Quests, Dialogs, People
+  (portraits framed, tinted toward the paper) and Rolls on the same paper, their keys, mouse and
+  scrolling unchanged. The sketch (`render/sketch.rs`) is made from the creature's 3D model, not
+  from its small picture: `Models::still` renders the idle pose whole at twice the page's size
+  (colours, normals, depth), an animal from its side (head left, wings and tail in view), an upright
+  figure three quarters from the front; a CPU filter outlines it (smoothed silhouette, wider away
+  from the light), lines depth steps and colour areas, hatches the shadows; made once per creature
+  and kept. Fitted by its drawn bounds (at most five times the game's size), so every creature is
+  whole in its frame (*The bestiary's pictures inside their frames*, 0.38.0, done here). The
+  window grew to 840 x 540; `status` `journal=`. Weak spots: the figure kit's humans are smooth,
+  featureless shapes in ink (their faces are texture detail the filter barely lines); tiny
+  creatures (a snake, a sprite) stay small in the frame by the size limit; a texture with strong
+  stripes (the cow) gets stripes of colour lines.
 
 - [x] The look study — `study/new-look` (a scratch branch, never merged)
 
@@ -1046,6 +1094,32 @@ rest as placeholders:
 
   **Verify.** The study's pictures; contact sheets of every kit figure (`model_sheet`); the
   stress project's numbers.
+
+- [ ] Four demo figures in the example — `feature/demo-figures`
+
+  **Decided (the user, 2026-12-01).** The look study's Meshy figures are used in the example to
+  show what the engine can draw: the giant rat, the troll, the guard and the villager. The hero
+  stays the voxel figure (worn equipment and the creator's choices don't show on a Meshy body).
+  The missing animation clips were bought the same day while the study's rigs were alive (up to
+  100 credits; the files in `~/Documents/Meshy/look-study-2026-12-01/demo-clips`).
+
+  **Goal.** Four realistic, animated figures in the example beside the voxel placeholders.
+
+  **Design.** After the smooth renderer: the four models imported in full quality (clips reduced
+  to their animation: Meshy's clip files each carry the whole mesh), their clips mapped to the
+  game's animations, held items in their hands (the guard's spear), sizes and hitboxes checked.
+  The giant rat replaces the model of every giant rat (forest fights), the troll becomes one
+  creature of the example (a place for it: the mine or the wilds), the guard and one villager
+  replace their voxel figures. The rat has no Meshy rig (it uses a rig template): what its
+  animations lack is made on the template. They go to the starter library as demo assets; the
+  documentation names them as the look the placeholders will be replaced by.
+
+  **Engine.** None expected beyond the smooth renderer; if outfit pieces bound to a model id
+  draw on a replaced body (seen in the study), the pieces are taken off these characters.
+
+  **Verify.** Contact sheets of the four in every facing and animation; the village, a forest
+  fight with rats and the troll's place in pictures; a fight won and lost against each (hurt and
+  death clips play).
 
 - [ ] The interface in the new look — `feature/new-ui`
 
@@ -1215,7 +1289,14 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   loaded; the editor's document driven by its script
   words; pictures of the world map in play and in the editor.
 
-- [ ] The bestiary's pictures inside their frames — `bugfix/bestiary-pictures`
+- [x] The bestiary's pictures inside their frames — `bugfix/bestiary-pictures`
+
+  **Done in 0.37.0** with *Maps and the bestiary drawn on parchment* (part 2,
+  `feature/parchment-journal`): the bestiary's picture is an ink sketch rendered from the pose's
+  drawn bounds (wings, tails, what it holds and wears counted), as large as the frame allows and at
+  most five times the game's size, standing on the frame's ground line; the test
+  `every_creature_of_the_starter_library_fits_its_frame` (`crates/engine/tests/bestiary.rs`)
+  renders every starter creature and checks the drawing lies inside the frame.
 
   **Goal.** The journal's bestiary shows each creature whole, inside its picture frame; today
   large and wide creatures stick out of it.
@@ -1248,6 +1329,40 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   **Verify.** A picture at night of the hero in the shop's doorway (the house faded, its panes
   with it) beside one of the hero in front of it; a test that a pane's strength follows its
   building's fade.
+
+- [ ] Plugins bind their own keys — `feature/plugin-keys`
+
+  **Goal.** A plugin can have keys of its own, so it can add things a player switches or opens
+  (the user's request of 2026-12-01; the minimap's N key had to become an engine action in 0.37.0
+  because plugins can't bind keys).
+
+  **Design.**
+  - **Declared by the plugin:** a plugin lists its key bindings beside its parameters: a name
+    the player reads (translated like other plugin texts), a default key (with modifiers), and
+    the script function it calls; optionally when it counts (exploring only, also in a fight,
+    also while a window is open) and whether it fires once per press or while held.
+  - **For the player:** the bindings appear in Options › Controls under the plugin's name and are
+    rebound and reset like the engine's keys; clashes with engine keys and other plugins are
+    shown there; the player's choices are saved with the other controls.
+  - **For the creator:** the editor's plugin page shows a plugin's keys with their defaults, the
+    project can change a default or turn a binding off, and the project check names clashes of
+    defaults. A plugin's script can ask whether its key is down and what it is called now (for a
+    hint such as "Press N").
+  - **Keyboard only** (mouse and keyboard only since 2026-12-01: no pad buttons).
+  - **The minimap's key moves back** into the minimap plugin as its first user, and the engine's
+    own action for it goes.
+
+  **Engine.** `plugins.rs` (the bindings in a plugin's definition), `runtime/input.rs` and the
+  controls page (`settings.rs`, the Options menu), two script functions (`plugin_key_down(name)`,
+  `plugin_key_label(name)`; the `API` table and the manual's `08-scripting.md`), the editor's
+  plugin page, the project check; autoplay presses them like any key.
+
+  **Example.** The minimap plugin's N; one more small plugin in the starter library that shows
+  the idea (a quick-look at the quest log on a key).
+
+  **Verify.** Autoplay: the plugin's key pressed with `status`, rebound in Options and pressed
+  again, a clash shown; a save and the settings loaded again; the editor's plugin page driven by
+  its script words; a UI test of the controls page with a plugin's rows.
 
 - [ ] Round ground: lakes, clearings, plazas — `feature/round-ground`
 

@@ -107,12 +107,93 @@ pub struct MaterialDef {
     /// shallow water, rubble).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub difficult: bool,
+    /// How the ground is drawn on a map drawn in ink (the map screen and the minimap, when the
+    /// UI skin has a map look): water with wave lines, a road between two lines, paving dotted…
+    /// *Auto* guesses from the material: water that moves, ground that is a hole or a wall
+    /// (nothing drawn), a floor laid along the cells; everything else is plain paper.
+    #[serde(skip_serializing_if = "MapKind::is_auto")]
+    pub map_kind: MapKind,
+}
+
+/// What a ground material is on a map drawn in ink ([`MaterialDef::map_kind`]). New kinds go at the end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum MapKind {
+    /// Guessed from the material (see [`MaterialDef::map_kind`]).
+    #[default]
+    Auto,
+    /// Nothing drawn: grass, meadows, forest floor, snow.
+    Plain,
+    /// Inked shore, lines following it and fine wave strokes.
+    Water,
+    /// A way between two lines (dirt roads, paths).
+    Road,
+    /// A paved way or square: two lines and a dotted fill.
+    Paving,
+    /// Ploughed land: ruled lines.
+    Field,
+    /// A floor inside: faint boards.
+    Floor,
+    /// A rug or carpet: hatched.
+    Rug,
+    /// Sand, gravel, mud: fine dots.
+    Sand,
+    /// Rough rock underfoot: short hatching.
+    Rock,
+    /// No ground at all (darkness around a room, a chasm): left blank, its edge drawn as a wall.
+    Void,
+    /// A deck over water (a bridge's planks): the water's lines run on under it.
+    Bridge,
+}
+
+impl MapKind {
+    pub const ALL: [MapKind; 12] =
+        [MapKind::Auto, MapKind::Plain, MapKind::Water, MapKind::Road, MapKind::Paving, MapKind::Field, MapKind::Floor, MapKind::Rug, MapKind::Sand, MapKind::Rock, MapKind::Void, MapKind::Bridge];
+
+    pub fn is_auto(&self) -> bool {
+        *self == MapKind::Auto
+    }
+
+    /// Lower-case name (`status`, tests).
+    pub fn name(self) -> &'static str {
+        match self {
+            MapKind::Auto => "auto",
+            MapKind::Plain => "plain",
+            MapKind::Water => "water",
+            MapKind::Road => "road",
+            MapKind::Paving => "paving",
+            MapKind::Field => "field",
+            MapKind::Floor => "floor",
+            MapKind::Rug => "rug",
+            MapKind::Sand => "sand",
+            MapKind::Rock => "rock",
+            MapKind::Void => "void",
+            MapKind::Bridge => "bridge",
+        }
+    }
 }
 
 impl MaterialDef {
     /// The size of one animation frame of a texture `w` x `h` pixels (frames side by side).
     pub fn frame_size(&self, w: u32, h: u32) -> (u32, u32) {
         (w / self.frames.max(1) as u32, h)
+    }
+
+    /// What it is on a map drawn in ink: [`MaterialDef::map_kind`], or for *Auto* a guess from
+    /// what the material does. Water that moves (frames, flowing) and can't be walked is water;
+    /// solid ground or a hole that can't be walked is nothing (void); a floor laid exactly along the
+    /// cells (straight edges) is a floor; anything else is plain paper.
+    pub fn map_kind(&self) -> MapKind {
+        if self.map_kind != MapKind::Auto {
+            return self.map_kind;
+        }
+        let moves = self.frames > 1 || self.fps > 0.0 || self.scroll != [0.0, 0.0];
+        match self.walk {
+            Walk::Low if moves => MapKind::Water,
+            Walk::Solid | Walk::Low => MapKind::Void,
+            Walk::Walk if self.edge == Edge::Straight => MapKind::Floor,
+            Walk::Walk => MapKind::Plain,
+        }
     }
 }
 
@@ -145,6 +226,7 @@ impl Default for MaterialDef {
             frames: 1,
             fps: 0.0,
             difficult: false,
+            map_kind: MapKind::Auto,
         }
     }
 }

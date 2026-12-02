@@ -611,6 +611,8 @@ fn fs_main(in: Out) -> @location(0) vec4<f32> {
                         '/' => K::Slash,
                         ';' => K::Semicolon,
                         '=' => K::Equal,
+                        // (The key that types + without Shift on German and other layouts: the same action as =.)
+                        '+' => K::Equal,
                         '[' => K::LeftBracket,
                         '\\' => K::Backslash,
                         ']' => K::RightBracket,

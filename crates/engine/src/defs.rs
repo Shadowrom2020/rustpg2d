@@ -1543,6 +1543,143 @@ pub struct PropDef {
     /// spot to sit on are objects anyway.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interactive: bool,
+    /// What it is on a map drawn in ink (the map screen and the minimap, when the UI skin has a
+    /// map look): a tree, a rock, a well… or nothing. *Auto* decides from the prop: a building,
+    /// a door, a wall or fence piece, something cut with an axe (a tree) or mined (a rock), a
+    /// bush, furniture; anything else is left off the map.
+    #[serde(default, skip_serializing_if = "MapSymbol::is_auto")]
+    pub map_symbol: MapSymbol,
+}
+
+/// What a prop is on a map drawn in ink ([`PropDef::map_symbol`]). The symbols drawn from the
+/// skin's symbol picture come in its frame order ([`MapSymbol::PICTURES`]). New symbols go at
+/// the end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum MapSymbol {
+    /// Decided from the prop (see [`PropDef::map_symbol`]).
+    #[default]
+    Auto,
+    /// Left off the map (small things: pots, candles, lamps).
+    None,
+    /// A broad-leaved tree: a round crown.
+    Tree,
+    /// A pine or fir.
+    Conifer,
+    /// A bush or a shrub.
+    Bush,
+    /// A rock, a boulder, an ore vein, a stalagmite.
+    Rock,
+    /// A building: its footprint outlined, the roof hatched along its ridge.
+    Building,
+    /// A piece of wall: a thick line along it.
+    Wall,
+    /// A piece of fence or hedge: a thin line with posts.
+    Fence,
+    /// Furniture, a chest, a counter: its outline from above.
+    Furniture,
+    /// A well.
+    Well,
+    /// A signpost or notice board.
+    Sign,
+    /// Something to find the way by: a statue, a shrine, a fountain.
+    Landmark,
+    /// A grave or tombstone.
+    Grave,
+    /// A tower (a watchtower, a bell tower).
+    Tower,
+    /// A windmill: its sails.
+    Windmill,
+    /// A campfire: a ring of stones.
+    Campfire,
+    /// A market stall.
+    Stall,
+    /// A cave's mouth.
+    Cave,
+    /// A door: a gap in the wall with its swing.
+    Door,
+    /// A bridge or jetty: planks across.
+    Bridge,
+}
+
+impl MapSymbol {
+    pub const ALL: [MapSymbol; 21] = [
+        MapSymbol::Auto,
+        MapSymbol::None,
+        MapSymbol::Tree,
+        MapSymbol::Conifer,
+        MapSymbol::Bush,
+        MapSymbol::Rock,
+        MapSymbol::Building,
+        MapSymbol::Wall,
+        MapSymbol::Fence,
+        MapSymbol::Furniture,
+        MapSymbol::Well,
+        MapSymbol::Sign,
+        MapSymbol::Landmark,
+        MapSymbol::Grave,
+        MapSymbol::Tower,
+        MapSymbol::Windmill,
+        MapSymbol::Campfire,
+        MapSymbol::Stall,
+        MapSymbol::Cave,
+        MapSymbol::Door,
+        MapSymbol::Bridge,
+    ];
+
+    /// The symbols drawn as pictures, in the order of the symbol picture's frames.
+    pub const PICTURES: [MapSymbol; 13] = [
+        MapSymbol::Tree,
+        MapSymbol::Conifer,
+        MapSymbol::Bush,
+        MapSymbol::Rock,
+        MapSymbol::Well,
+        MapSymbol::Sign,
+        MapSymbol::Landmark,
+        MapSymbol::Grave,
+        MapSymbol::Tower,
+        MapSymbol::Windmill,
+        MapSymbol::Campfire,
+        MapSymbol::Stall,
+        MapSymbol::Cave,
+    ];
+
+    pub fn is_auto(&self) -> bool {
+        *self == MapSymbol::Auto
+    }
+
+    /// Its frame in the symbol picture (counted from the first symbol's), `None` for the
+    /// symbols drawn from the prop's shape (buildings, walls, fences, furniture, doors, bridges).
+    pub fn frame(self) -> Option<u32> {
+        MapSymbol::PICTURES.iter().position(|s| *s == self).map(|k| k as u32)
+    }
+
+    /// Lower-case name (`status`, tests).
+    pub fn name(self) -> &'static str {
+        match self {
+            MapSymbol::Auto => "auto",
+            MapSymbol::None => "none",
+            MapSymbol::Tree => "tree",
+            MapSymbol::Conifer => "conifer",
+            MapSymbol::Bush => "bush",
+            MapSymbol::Rock => "rock",
+            MapSymbol::Building => "building",
+            MapSymbol::Wall => "wall",
+            MapSymbol::Fence => "fence",
+            MapSymbol::Furniture => "furniture",
+            MapSymbol::Well => "well",
+            MapSymbol::Sign => "sign",
+            MapSymbol::Landmark => "landmark",
+            MapSymbol::Grave => "grave",
+            MapSymbol::Tower => "tower",
+            MapSymbol::Windmill => "windmill",
+            MapSymbol::Campfire => "campfire",
+            MapSymbol::Stall => "stall",
+            MapSymbol::Cave => "cave",
+            MapSymbol::Door => "door",
+            MapSymbol::Bridge => "bridge",
+        }
+    }
 }
 
 /// A building's shape ([`PropDef::building`]): its footprint is the prop's hitbox (width east to
@@ -1754,6 +1891,7 @@ impl Default for PropDef {
             counter: false,
             interactive: false,
             picture_offset: [0.0, 0.0],
+            map_symbol: MapSymbol::Auto,
         }
     }
 }
@@ -1948,6 +2086,39 @@ impl PropDef {
             Some(s) => std::borrow::Cow::Borrowed(&s.model),
             None if self.model.is_empty() && self.building.is_some() => std::borrow::Cow::Owned(crate::building::model_id(&self.id)),
             None => std::borrow::Cow::Borrowed(&self.model),
+        }
+    }
+
+    /// What it is on a map drawn in ink: [`PropDef::map_symbol`], or for *Auto* what the prop
+    /// says of itself: a building; a door; a block that isn't low (a wall piece); a thin, low,
+    /// solid piece placed on the grid (a fence piece); something gathered with an axe (a tree) or
+    /// a pickaxe (a rock); something that hides who stands in it (a bush); furniture, a counter,
+    /// a container, a farm plot or a low block (a counter); else nothing.
+    pub fn map_symbol(&self) -> MapSymbol {
+        if self.map_symbol != MapSymbol::Auto {
+            return self.map_symbol;
+        }
+        let tool = self.gather.as_ref().map(|g| g.tool.to_ascii_lowercase());
+        let [w, h] = self.hitbox;
+        let thin = w.min(h) <= 8.0 && w.max(h) >= 2.0 * w.min(h);
+        if self.building.is_some() {
+            MapSymbol::Building
+        } else if self.door {
+            MapSymbol::Door
+        } else if self.block > 0.0 && !self.low {
+            MapSymbol::Wall
+        } else if self.snap > 0 && self.low && self.solid && thin {
+            MapSymbol::Fence
+        } else if tool.as_deref() == Some("axe") {
+            MapSymbol::Tree
+        } else if tool.as_deref() == Some("pickaxe") {
+            MapSymbol::Rock
+        } else if self.obscures {
+            MapSymbol::Bush
+        } else if self.use_spot.is_some() || self.counter || self.container.is_some() || self.plot || self.block > 0.0 {
+            MapSymbol::Furniture
+        } else {
+            MapSymbol::None
         }
     }
 

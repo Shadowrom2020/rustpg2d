@@ -39,8 +39,19 @@ struct Active {
     hp: Option<Pic>,
     mana: Option<Pic>,
     xp: Option<Pic>,
+    /// The map look's pictures (`SkinDef::map`).
+    map: Rc<MapPics>,
     /// Pictures that could not be found (sheet:frame), for `status`.
     missing: Vec<String>,
+}
+
+/// A skin's map look ready to draw: the look, the paper picture and the symbols' frames (one per
+/// `MapSymbol::PICTURES`); `None` where the game makes its own.
+#[derive(Default)]
+pub struct MapPics {
+    pub look: crate::skin::MapLook,
+    pub paper: Option<(Texture2D, Rect)>,
+    pub symbols: Option<(Texture2D, Vec<Rect>)>,
 }
 
 thread_local! {
@@ -62,6 +73,31 @@ fn cur() -> Rc<Active> {
 pub fn install(def: Option<&SkinDef>, pic: &dyn Fn(&NineSlice) -> Option<(Texture2D, Rect)>) {
     let def = def.cloned().unwrap_or_default();
     let mut missing = Vec::new();
+    let map = {
+        let look = &def.map;
+        let mut sprite = |s: &crate::defs::SpriteRef, k: u32| {
+            if s.is_empty() {
+                return None;
+            }
+            let n = NineSlice { frame: s.frame + k, ..NineSlice::new(&s.sheet) };
+            let got = pic(&n);
+            match &got {
+                // (Drawn smaller and larger than they are: smoothly.)
+                Some((t, _)) => t.set_filter(FilterMode::Linear),
+                None => missing.push(format!("{}:{}", n.sheet, n.frame)),
+            }
+            got
+        };
+        let paper = sprite(&look.paper, 0);
+        let symbols = (!look.symbols.is_empty())
+            .then(|| {
+                let frames: Vec<Option<(Texture2D, Rect)>> = (0..crate::defs::MapSymbol::PICTURES.len() as u32).map(|k| sprite(&look.symbols, k)).collect();
+                let tex = frames.iter().flatten().next()?.0.clone();
+                Some((tex, frames.into_iter().map(|f| f.map_or(Rect::new(0.0, 0.0, 0.0, 0.0), |(_, r)| r)).collect()))
+            })
+            .flatten();
+        Rc::new(MapPics { look: look.clone(), paper, symbols })
+    };
     let mut load = |n: &Option<NineSlice>| {
         let n = n.as_ref()?;
         match pic(n) {
@@ -73,6 +109,7 @@ pub fn install(def: Option<&SkinDef>, pic: &dyn Fn(&NineSlice) -> Option<(Textur
         }
     };
     let a = Active {
+        map,
         frame: load(&def.frame),
         dialog: load(&def.dialog),
         name_box: load(&def.name_box),
@@ -92,6 +129,12 @@ pub fn install(def: Option<&SkinDef>, pic: &dyn Fn(&NineSlice) -> Option<(Textur
     }
     crate::dialog_codes::set_skin_colors(a.def.colors.iter().map(|(n, c)| (n.clone(), c.rgb3())).collect());
     ACTIVE.with(|s| *s.borrow_mut() = Rc::new(a));
+}
+
+/// The skin's map look (the game's own parts where it has none). Also with high contrast: ink on
+/// paper is as legible as a map gets.
+pub fn map_look() -> Rc<MapPics> {
+    ACTIVE.with(|a| a.borrow().map.clone())
 }
 
 /// For `Game::status()`: `default`, the skin's id, `:contrast` while high contrast overrides

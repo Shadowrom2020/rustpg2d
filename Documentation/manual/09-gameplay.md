@@ -1435,16 +1435,37 @@ scripts use `used_item()`, `self_name()` and `is_consumable(item)`
 
 ## Quests, journal, bestiary and dialog log
 
-The **journal** (J) has four tabs:
+The **journal** (J) is a sheet of parchment written in ink, like the map screen (since 0.37): the
+paper, the inks and the lettering are the UI skin's map look and the *Map lettering* font
+([Definitions › UI skins](05-database.md#ui-skins); without them the game's own parchment, sepia and
+red inks and IM FELL English Italic). Its pages are named along its top, the open one in red ink and
+underlined; a click on a name, Tab or Left / Right switch them:
 
-- **Quests**: active quests (newest first) and finished ones, with who gave them, the description,
-  the rewards and the objectives reached so far ([Definitions › Quests](05-database.md#quests)).
-- **Bestiary**: every kind of character the player has defeated, how many, a portrait, the
-  definition's *Description*, its numbers and drops. The *Defeated count* condition and
+![The journal's bestiary page: the wolf drawn in ink in its frame, its numbers in a ruled table](../images/journal-bestiary.webp)
+
+- **Quests**: active quests (newest first) and finished ones (faded; failed ones in red ink), with
+  who gave them, the description, the rewards and the objectives reached so far, each with a ruled
+  box (ticked when done, crossed when failed) ([Definitions › Quests](05-database.md#quests)).
+- **Bestiary**: every kind of character the player has defeated and how many; the chosen one's page
+  has its name, the definition's *Description*, an **ink sketch** of it in a frame, its numbers in a
+  ruled table beside it (armour class, hit points, speed, challenge, size, defeated; for a
+  character without an SRD stat block its health, damage, defence and experience), its six
+  abilities in a ruled row, and its attacks, traits and drops. The sketch is drawn by the game
+  from the character's own 3D model the first time its page is shown: its idle pose rendered
+  larger than the game draws it, an animal from its side (head to the left, wings and tail in
+  view), an upright figure three quarters from the front, with what it holds and wears; then an
+  outline, lines where one part stands in front of another and between its colour areas, and
+  hatching in its shadows, in ink only. It is fitted to the frame by what it draws (shrunk when
+  larger, at most five times the size the game draws it, so a rat stays smaller than a dragon),
+  standing on a dashed ground line. The *Defeated count* condition and
   `defeated_count("giant-rat")` make "defeat ten giant rats" quests without a script.
-- **Dialogs**: the last 1000 lines of every conversation, with the options the player picked, so
-  nothing said is lost.
-- **People**: the characters the player is friends with ([Friendship and gifts](#friendship-and-gifts)).
+- **Dialogs**: the last 1000 lines of every conversation, with the options the player picked (in
+  red ink), so nothing said is lost.
+- **People**: the characters the player is friends with, each with their portrait in a small frame
+  (tinted like an old drawing; found on the current map, else on the project's other maps by their
+  name there; nobody found: the name's first letter) and ten hearts in red ink
+  ([Friendship and gifts](#friendship-and-gifts)).
+- **Rolls**: the last checks, saving throws and dice rolls as ruled lines (failures in red ink).
 
 ### Quest markers
 
@@ -1500,9 +1521,18 @@ or on the title screen.
 
 ## The map screen
 
-M (or the map button) shows the current map from above with the player's marker and the exits
-labelled with the titles of the maps they lead to (map settings, [Maps](03-maps.md)); labels of
-doors side by side stack instead of covering each other. The game pauses meanwhile. Large maps scroll and zoom. On maps
-with **fog of war** only the explored parts show ([Maps › Fog of war](03-maps.md#map-screen-and-fog-of-war)).
+M (or the map button) shows the current map drawn in ink on parchment (since 0.37): the ground,
+buildings, walls and symbols for trees, rocks and the like, the player as a red pin, the active
+quests as red flags with their titles, the doors and ways out named after the maps they lead to
+(map settings, [Maps](03-maps.md)), the map's title in a cartouche and a compass rose. Names keep
+off each other; one without room shows under the pointer. The game pauses meanwhile. Large maps
+scroll and zoom; the map opens whole and as large as it fits on the sheet (a room large, a very large map at the smallest zoom, scrolling), its names small and kept off each other and off the roofs. On maps with **fog of war** only the explored
+parts show, the rest is blank parchment ([Maps › Map screen and fog of
+war](03-maps.md#map-screen-and-fog-of-war)).
+
+The **minimap** (the starter library's *Minimap* plugin, or a script's `hud_minimap`) is the same
+drawing, simplified for its size (thicker lines, no dotting, small things left out) in a frame of
+paper: the map around the player, or a small map whole and as large as it fits. **N** hides and
+shows it (Options › Controls; kept in the save).
 
 ![The map screen](../images/game-map.webp)

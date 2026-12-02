@@ -473,6 +473,13 @@ model, the drawn open book shows as before. The example's elder reads this way i
 the morning; walking and talking he carries his closed *Book* in his right hand, which the open
 book takes the place of while he reads.
 
+A sweeper with the starter library's **Broom** as the tool sweeps with it: the kit's figures have
+a `sweep` clip (one for each build, fitted to its arms and height) that holds the broom in both
+hands, slanted down to the ground in front and a little to the right, the body leaning into it,
+and carries its head across the ground from the right to the middle and back a little above the
+ground, a stroke every 0.9 seconds, the rhythm of the dust it throws up. The example's miller sweeps by the mill
+and Ida in front of her house in the morning.
+
 ## Merchants
 
 To make every copy of a character a trader, open its tab and, in the form's *Gear* section,

@@ -6,6 +6,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 ## Unreleased
 
 ### Game
+- **Sweeping with the broom:** characters at the activity *Sweep* no longer stand idle with the
+  broom in hand. The figure kit's people have a `sweep` clip: both hands on the shaft, the broom
+  slanted to the ground in front and a little to the side, the body leaning into it, strokes that
+  carry the broom's head across the ground and back every 0.9 seconds (the rhythm of the dust).
+  It is built for each build (medium, dwarf, small, large; men and women), so the broom's head
+  stays on the ground for a halfling as for a half-orc. In the example the miller and Ida sweep
+  in the village in the morning. (Library content: `models/kit_clips.glb` and the figures' 3D
+  models in the starter library and the example.)
 - **Death animations:** a defeated character whose 3D model has a **die** clip falls in it, in
   the way it faced, then its body fades away; it is out of the fight, the foes and the tiles it
   stood on from the moment it is defeated (nobody targets a falling body), and a fight waits for

@@ -132,7 +132,9 @@
 
         // ---- options
         "Fullscreen": "Vollbild",
-        "Zoom": "Zoom",
+        "View size": "Sichtfeld",
+        "Closer": "Näher",
+        "Wider": "Weiter",
         "Show FPS": "FPS anzeigen",
         "Master volume": "Gesamtlautstärke",
         "Music volume": "Musiklautstärke",

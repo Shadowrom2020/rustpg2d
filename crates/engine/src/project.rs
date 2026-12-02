@@ -18,9 +18,6 @@ pub struct ProjectConfig {
     pub tile_size: u32,
     pub start_map: String,
     pub start_spawn: String,
-    /// Pixel scale used by the game window.
-    #[serde(default = "default_scale")]
-    pub scale: f32,
     /// Player character definition id.
     pub player: String,
     /// Music while the player fights (a sound id; "" = none): enemies hunting the player or a
@@ -307,7 +304,6 @@ impl ProjectConfig {
             tile_size: TILE_SIZE,
             start_map: "start".into(),
             start_spawn: "start".into(),
-            scale: default_scale(),
             player: String::new(),
             battle_music: String::new(),
             sfx: GameSfx::default(),
@@ -395,10 +391,6 @@ impl GameSfx {
             ("victory (fanfare)", &mut self.victory),
         ]
     }
-}
-
-fn default_scale() -> f32 {
-    1.5
 }
 
 static SAVES_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();

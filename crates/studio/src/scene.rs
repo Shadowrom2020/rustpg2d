@@ -123,6 +123,7 @@ impl Scene<'_> {
     pub fn draw_char(&self, def: &str, inst: Option<&EntityInstance>, facing: Facing, feet: Vec2, tint: Color) -> bool {
         let Some((a, gear)) = self.char_look(def, inst) else { return false };
         let req = PoseReq { look: &a, gear: &gear, anim: "idle", time: 0.0, once: true, facing, turn: 0, bust: false };
+        self.assets.models.set_detail(self.look.zoom);
         let Some(cell) = self.assets.models.pose(self.db, &req) else { return false };
         // (The race's size times the definition's own.)
         let own = self.db.character(def).map_or(1.0, |d| d.appearance.scale());
@@ -285,6 +286,8 @@ impl Scene<'_> {
     /// `hide`: what is left out (layers switched off, things hidden in the Outliner).
     pub fn draw_objects(&self, map: &Map, view: Rect, overview: bool, tint: Color, faint: bool, hide: &Hide) {
         let ts = self.ts();
+        // Poses at the density this view draws them at.
+        self.assets.models.set_detail(self.look.zoom);
         use rustpg2d_engine::decor::DecorLayer;
         let reach = rustpg2d_engine::decor::REACH;
         let near_view = |x: f32, y: f32| x > view.x - reach && x < view.x + view.w + reach && y > view.y - reach && y < view.y + view.h + reach;

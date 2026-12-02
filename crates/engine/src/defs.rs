@@ -124,6 +124,9 @@ fn full_volume() -> f32 {
     1.0
 }
 
+/// The largest [`SheetDef::scale`]: pictures at 8 image pixels per world pixel (the look study).
+pub const SHEET_SCALE_MAX: u32 = 8;
+
 /// A sprite sheet: an image cut into equally sized frames.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -133,8 +136,9 @@ pub struct SheetDef {
     /// Frame size in image pixels.
     pub frame_w: u32,
     pub frame_h: u32,
-    /// Image pixels per world pixel (1 = as before; 2 = high resolution: 64 x 96 frames fill a
-    /// 32 x 48 place). Positions, hitboxes and tiles stay in world pixels.
+    /// Image pixels per world pixel (1 to 8: 1 = a pixel per world pixel; 8 = the painted
+    /// pictures of the new look, a tile's 32 world pixels painted 256 pixels wide). Positions,
+    /// hitboxes and tiles stay in world pixels.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub scale: u32,
     /// What the sheet is for (emotion icons over heads, or anything else).

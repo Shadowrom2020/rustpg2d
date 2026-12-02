@@ -132,7 +132,9 @@
 
         // ---- options
         "Fullscreen": "Pantalla completa",
-        "Zoom": "Zoom",
+        "View size": "Vista",
+        "Closer": "Más cerca",
+        "Wider": "Más amplia",
         "Show FPS": "Mostrar FPS",
         "Master volume": "Volumen general",
         "Music volume": "Volumen de la música",

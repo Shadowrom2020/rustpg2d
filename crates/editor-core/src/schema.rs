@@ -85,6 +85,7 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("PauseMenu", "align", Defaulted::Str("Center")),
     ("StatBlock", "size", Defaulted::Str("Medium")),
     ("MaterialDef", "frames", Defaulted::Int(1)),
+    ("MaterialDef", "texels", Defaulted::Float(1.0)),
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -580,6 +581,7 @@ const LABELS: &[(&str, &str)] = &[
     ("PropDef.sprite", "Picture"),
     ("PropDef.map_symbol", "On the map"),
     ("MaterialDef.map_kind", "On the map"),
+    ("MaterialDef.texels", "Texture pixels per world pixel"),
     ("SkinDef.map", "Maps on parchment"),
     ("FontRoles.map", "Map lettering"),
     ("MapLook.symbols", "Map symbols"),
@@ -623,7 +625,6 @@ const LABELS: &[(&str, &str)] = &[
     ("ProjectConfig.name", "The game's name"),
     ("ProjectConfig.start_map", "It starts on"),
     ("ProjectConfig.start_spawn", "At the spawn point"),
-    ("ProjectConfig.scale", "Zoom"),
     ("ProjectConfig.player", "The player's character"),
     ("ProjectConfig.player_portrait", "The player's portrait"),
     ("ProjectConfig.creation", "Character creator"),
@@ -779,7 +780,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ),
     (
         "MaterialDef",
-        &[("Basics", "id name texture priority map_kind"), ("Edges", "edge edge_noise edge_pixel rim"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps")],
+        &[("Basics", "id name texture texels priority map_kind"), ("Edges", "edge edge_noise rim"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps")],
     ),
     ("ScatterDef", &[("Scatter set", "id name props density spacing flip layer")]),
     ("FontDef", &[("Font", "id name file pixel scale offset_y"), ("Licence", "license credit")]),
@@ -824,7 +825,7 @@ const SECTIONS: &[(&str, Sections)] = &[
 /// is on it, fields)`, the fields of the project's settings (`ProjectConfig`) separated by
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
-    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn scale credits ~tile_size ~model_atlas_mb"),
+    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~model_atlas_mb"),
     ("Hero & party", "The player's character, the character creator, the bag, companions, levels.", "player player_portrait creation inventory_size companion_down progression"),
     ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd ~rules_version"),
     ("World", "The day, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour ~factions map_titles"),
@@ -1106,7 +1107,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("Opening.at", "px", 0.0, f64::NAN), ("Opening.size", "px", 0.0, f64::NAN), ("Opening.sill", "px", 0.0, f64::NAN),
     ("Chimney.at", "px", f64::NAN, f64::NAN), ("Chimney.size", "px", 0.0, f64::NAN), ("Chimney.rise", "px", 0.0, f64::NAN), ("Join.at", "px", f64::NAN, f64::NAN),
     ("ModelDef.height", "px", 0.0, f64::NAN), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),
-    ("MaterialDef.edge_noise", "px", 0.0, 4.0), ("MaterialDef.edge_pixel", "px", 1.0, 4.0), ("Rim.width", "px", 1.0, 8.0),
+    ("MaterialDef.edge_noise", "px", 0.0, 4.0), ("MaterialDef.texels", "per px", 0.25, 8.0), ("Rim.width", "px", 1.0, 8.0),
     ("EntityInstance.x", "px", f64::NAN, f64::NAN), ("EntityInstance.y", "px", f64::NAN, f64::NAN), ("Decor.x", "px", f64::NAN, f64::NAN), ("Decor.y", "px", f64::NAN, f64::NAN),
     ("LightSpec.offset", "px", f64::NAN, f64::NAN), ("PropState.hours", "h", 0.0, 24.0), ("ParallaxLayer.offset", "px", f64::NAN, f64::NAN), ("Emitter.size", "px", 0.0, f64::NAN), ("Emitter.size_end", "px", 0.0, f64::NAN),
     ("NineSlice.corner", "px", 0.0, f64::NAN),

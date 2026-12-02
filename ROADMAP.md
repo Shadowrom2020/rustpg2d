@@ -1003,7 +1003,7 @@ rest as placeholders:
     opening pictures have no originals and are painted anew.
   - Meshy's prices: a model 30 credits, a picture 6, a rig 5, a clip 3.
 
-- [ ] The smooth renderer — `feature/smooth-render`
+- [~] feature/smooth-render The smooth renderer — `feature/smooth-render`
 
   **Goal.** The engine draws the world as the study's variant A with stronger shadows and a light
   grade: no pixel grid, at any zoom.

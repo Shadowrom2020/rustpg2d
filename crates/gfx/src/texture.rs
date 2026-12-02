@@ -109,6 +109,80 @@ impl Image {
         Image { width: width as u16, height: height as u16, bytes }
     }
 
+    /// Gives clear pixels next to coloured ones the colour around them (their alpha stays 0), `passes`
+    /// pixels deep: filtered drawing mixes a clear pixel's colour into the edge, which would otherwise
+    /// draw a dark (or any other colour's) fringe around a picture's shapes.
+    pub fn bleed(&mut self, passes: u32) {
+        let (w, h) = (self.width as usize, self.height as usize);
+        if w == 0 || h == 0 {
+            return;
+        }
+        // (Clear pixels with colour already given count as coloured in the next pass.)
+        let mut solid: Vec<bool> = self.bytes.as_chunks::<4>().0.iter().map(|p| p[3] > 0).collect();
+        for _ in 0..passes {
+            let mut add = Vec::new();
+            for y in 0..h {
+                for x in 0..w {
+                    if solid[y * w + x] {
+                        continue;
+                    }
+                    let (mut sum, mut n) = ([0u32; 3], 0u32);
+                    for (dx, dy) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)] {
+                        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                        if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 || !solid[ny as usize * w + nx as usize] {
+                            continue;
+                        }
+                        let k = (ny as usize * w + nx as usize) * 4;
+                        for c in 0..3 {
+                            sum[c] += self.bytes[k + c] as u32;
+                        }
+                        n += 1;
+                    }
+                    if n > 0 {
+                        add.push((y * w + x, [(sum[0] / n) as u8, (sum[1] / n) as u8, (sum[2] / n) as u8]));
+                    }
+                }
+            }
+            if add.is_empty() {
+                break;
+            }
+            for (i, c) in add {
+                self.bytes[i * 4..i * 4 + 3].copy_from_slice(&c);
+                solid[i] = true;
+            }
+        }
+    }
+
+    /// The picture at half its size (rounded down, as a texture's next mipmap level), each pixel
+    /// the mean of the two by two it covers, colours weighed by their alpha (a clear pixel's
+    /// colour doesn't darken its neighbours).
+    pub fn half(&self) -> Image {
+        let (w, h) = (self.width as usize, self.height as usize);
+        let (hw, hh) = ((w / 2).max(1), (h / 2).max(1));
+        let mut bytes = vec![0u8; hw * hh * 4];
+        for y in 0..hh {
+            for x in 0..hw {
+                let (mut rgb, mut a, mut plain, mut n) = ([0u32; 3], 0u32, [0u32; 3], 0u32);
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let (sx, sy) = ((x * 2 + dx).min(w - 1), (y * 2 + dy).min(h - 1));
+                    let p = &self.bytes[(sy * w + sx) * 4..(sy * w + sx) * 4 + 4];
+                    for c in 0..3 {
+                        rgb[c] += p[c] as u32 * p[3] as u32;
+                        plain[c] += p[c] as u32;
+                    }
+                    a += p[3] as u32;
+                    n += 1;
+                }
+                let o = (y * hw + x) * 4;
+                for c in 0..3 {
+                    bytes[o + c] = if a > 0 { (rgb[c] / a) as u8 } else { (plain[c] / n) as u8 };
+                }
+                bytes[o + 3] = (a / n) as u8;
+            }
+        }
+        Image { bytes, width: hw as u16, height: hh as u16 }
+    }
+
     /// Writes the picture as a PNG file, **bottom row first**: right for [`get_screen_data`], whose
     /// rows come bottom-up (as macroquad's did); a picture with its top row first is flipped.
     pub fn export_png(&self, path: &str) {
@@ -155,6 +229,10 @@ impl std::fmt::Debug for Texture2D {
 
 impl Texture2D {
     pub(crate) fn create(gpu: &Gpu, width: u32, height: u32, target: bool, filter: FilterMode) -> Texture2D {
+        Texture2D::create_with(gpu, width, height, target, filter, 1)
+    }
+
+    fn create_with(gpu: &Gpu, width: u32, height: u32, target: bool, filter: FilterMode, mips: u32) -> Texture2D {
         let mut usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC;
         if target {
             usage |= wgpu::TextureUsages::RENDER_ATTACHMENT;
@@ -162,7 +240,7 @@ impl Texture2D {
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("gfx texture"),
             size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
-            mip_level_count: 1,
+            mip_level_count: mips.max(1),
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: COLOR_FORMAT,
@@ -182,11 +260,16 @@ impl Texture2D {
     }
 
     pub(crate) fn write(&self, gpu: &Gpu, x: u32, y: u32, width: u32, height: u32, bytes: &[u8]) {
+        self.write_level(gpu, 0, x, y, width, height, bytes);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_level(&self, gpu: &Gpu, level: u32, x: u32, y: u32, width: u32, height: u32, bytes: &[u8]) {
         if width == 0 || height == 0 || bytes.len() < (width * height * 4) as usize {
             return;
         }
         gpu.queue.write_texture(
-            wgpu::TexelCopyTextureInfo { texture: &self.0.texture, mip_level: 0, origin: wgpu::Origin3d { x, y, z: 0 }, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyTextureInfo { texture: &self.0.texture, mip_level: level, origin: wgpu::Origin3d { x, y, z: 0 }, aspect: wgpu::TextureAspect::All },
             &bytes[..(width * height * 4) as usize],
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * 4), rows_per_image: Some(height) },
             wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
@@ -214,6 +297,30 @@ impl Texture2D {
         let t = Texture2D::create(&ctx.gpu, width as u32, height as u32, false, ctx.default_filter_mode);
         t.write(&ctx.gpu, 0, 0, width as u32, height as u32, bytes);
         t
+    }
+
+    /// A texture of `image` with its mipmaps (each level half the one before, [`Image::half`]), at
+    /// most `levels` of them (the picture itself included): drawn smaller than it is, a linearly
+    /// filtered texture then blends the levels nearest the size it is drawn at instead of skipping
+    /// pixels (no shimmer). A third more memory; [`Texture2D::update`] only changes the first level.
+    pub fn from_image_mipmapped(image: &Image, levels: u32) -> Texture2D {
+        let ctx = get_context();
+        let (w, h) = (image.width as u32, image.height as u32);
+        let most = 32 - w.max(h).max(1).leading_zeros();
+        let n = levels.clamp(1, most);
+        let t = Texture2D::create_with(&ctx.gpu, w, h, false, FilterMode::Linear, n);
+        t.write_level(&ctx.gpu, 0, 0, 0, w, h, &image.bytes);
+        let mut level = image.clone();
+        for k in 1..n {
+            level = level.half();
+            t.write_level(&ctx.gpu, k, 0, 0, level.width as u32, level.height as u32, &level.bytes);
+        }
+        t
+    }
+
+    /// How many levels the texture has (1 without mipmaps).
+    pub fn levels(&self) -> u32 {
+        self.0.texture.mip_level_count()
     }
 
     /// Replaces the whole picture (same size).

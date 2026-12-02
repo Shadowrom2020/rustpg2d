@@ -76,10 +76,16 @@ struct Atlas {
     image: Image,
 }
 
+/// The border around each picture in a building's atlas (pixels): filtered drawing, supersampled
+/// and with mipmaps, reads a few pixels around the one it draws.
+const PAD: i32 = 4;
+
 impl Atlas {
-    /// Packs `pics` (each a picture or a plain colour) in rows, each with a border of its own
-    /// edge pixels so tiles don't bleed.
-    fn pack(pics: &[(Option<Picture>, [u8; 4], f32)]) -> Atlas {
+    /// Packs `pics` (each a picture or a plain colour) in rows, each with a border of [`PAD`]
+    /// pixels so tiles don't bleed: the first `tiled` pictures repeat over walls and roofs, so
+    /// their border continues them from the other side (no seam where two copies meet); the rest
+    /// (doors, windows) are stretched once and repeat their own edge.
+    fn pack(pics: &[(Option<Picture>, [u8; 4], f32)], tiled: usize) -> Atlas {
         let imgs: Vec<(Image, Vec2)> = pics
             .iter()
             .map(|(p, fallback, darken)| {
@@ -97,11 +103,12 @@ impl Atlas {
                 (img, size / U)
             })
             .collect();
-        let width = imgs.iter().map(|(i, _)| i.width as u32 + 2).max().unwrap_or(4).max(256).next_power_of_two();
+        let p2 = 2 * PAD as u32;
+        let width = imgs.iter().map(|(i, _)| i.width as u32 + p2).max().unwrap_or(4).max(256).next_power_of_two();
         let (mut x, mut y, mut row) = (0u32, 0u32, 0u32);
         let mut places = Vec::new();
         for (img, _) in &imgs {
-            let (w, h) = (img.width as u32 + 2, img.height as u32 + 2);
+            let (w, h) = (img.width as u32 + p2, img.height as u32 + p2);
             if x + w > width {
                 (x, y, row) = (0, y + row, 0);
             }
@@ -112,15 +119,16 @@ impl Atlas {
         let height = (y + row).max(4).next_power_of_two();
         let mut image = Image::gen_image_color(width as u16, height as u16, Color::new(0.0, 0.0, 0.0, 0.0));
         let mut cells = Vec::new();
-        for ((img, size), (px, py)) in imgs.iter().zip(places) {
+        for (k, ((img, size), (px, py))) in imgs.iter().zip(places).enumerate() {
             let (w, h) = (img.width as i32, img.height as i32);
-            for yy in -1..=h {
-                for xx in -1..=w {
-                    let c = img.get_pixel(xx.clamp(0, w - 1) as u32, yy.clamp(0, h - 1) as u32);
-                    image.set_pixel((px as i32 + 1 + xx) as u32, (py as i32 + 1 + yy) as u32, c);
+            let at = |v: i32, n: i32| if k < tiled { v.rem_euclid(n) } else { v.clamp(0, n - 1) };
+            for yy in -PAD..h + PAD {
+                for xx in -PAD..w + PAD {
+                    let c = img.get_pixel(at(xx, w) as u32, at(yy, h) as u32);
+                    image.set_pixel((px as i32 + PAD + xx) as u32, (py as i32 + PAD + yy) as u32, c);
                 }
             }
-            cells.push((gfx::math::Rect::new(px as f32 + 1.0, py as f32 + 1.0, w as f32, h as f32), *size));
+            cells.push((gfx::math::Rect::new(px as f32 + PAD as f32, py as f32 + PAD as f32, w as f32, h as f32), *size));
         }
         Atlas { cells, image }
     }
@@ -129,8 +137,8 @@ impl Atlas {
     fn uv(&self, cell: usize, f: Vec2) -> Vec2 {
         let (r, _) = self.cells[cell];
         let (aw, ah) = (self.image.width as f32, self.image.height as f32);
-        // (A hair inside the cell: nearest sampling right on its edge could pick the border.)
-        let f = f.clamp(Vec2::splat(0.002), Vec2::splat(0.998));
+        // (The cell's own edge: its border continues it.)
+        let f = f.clamp(Vec2::ZERO, Vec2::ONE);
         vec2((r.x + f.x * r.w) / aw, (r.y + (1.0 - f.y) * r.h) / ah)
     }
 }
@@ -371,7 +379,8 @@ fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef
     pics.extend(shape.openings.iter().map(|o| (get(&o.picture), [72, 52, 36, 255], 1.0)));
     let first_chimney = pics.len();
     pics.extend(shape.chimneys.iter().map(|c| (get(&c.picture), [140, 130, 122, 255], 1.0)));
-    let atlas = Atlas::pack(&pics);
+    // (Wall, roof, gable, base and trim tile the faces.)
+    let atlas = Atlas::pack(&pics, 5);
     let mut b = Builder { mesh: Mesh::default(), atlas: &atlas, late: Vec::new() };
 
     let (w, d) = (hitbox[0].max(8.0) / U, hitbox[1].max(8.0) / U);

@@ -80,14 +80,9 @@ pub struct Model {
     pub shadowless: usize,
 }
 
-/// Textures are downsized to this: figures are drawn a few dozen pixels tall.
-pub const TEXTURE_MAX: u16 = 256;
-
-/// Models drawn at least this many world pixels tall (buildings, big props) keep textures of up
-/// to [`BIG_TEXTURE_MAX`] pixels and [`BIG_TEXTURE_COLORS`] colours.
-pub const BIG_MODEL: f32 = 96.0;
-pub const BIG_TEXTURE_MAX: u16 = 512;
-pub const BIG_TEXTURE_COLORS: usize = 48;
+/// Textures are downsized to this (in full colour): a person is drawn up to a few hundred pixels
+/// tall (the look study: 1024 for people and creatures; props need no more).
+pub const TEXTURE_MAX: u16 = 1024;
 
 impl Model {
     /// About how many bytes it holds: its mesh, nodes, clips and texture (`RUSTPG2D_PERF`'s
@@ -113,12 +108,11 @@ impl Model {
     /// Reads a `.glb` (one skinned mesh; several primitives are merged, the first textured
     /// material gives the texture).
     pub fn load(glb: &[u8]) -> Result<Model> {
-        Self::load_with(glb, TEXTURE_MAX, TEXTURE_COLORS)
+        Self::load_with(glb, TEXTURE_MAX)
     }
 
-    /// [`Model::load`] with its texture downsized to `texture_max` pixels and `colors` colours
-    /// (big props, a chapel, need more than a figure).
-    pub fn load_with(glb: &[u8], texture_max: u16, colors: usize) -> Result<Model> {
+    /// [`Model::load`] with its texture downsized to `texture_max` pixels.
+    pub fn load_with(glb: &[u8], texture_max: u16) -> Result<Model> {
         let g = gltf::Gltf::from_slice(glb).context("not a glTF binary")?;
         let blob = g.blob.as_deref();
         let buf = |b: gltf::Buffer| match b.source() {
@@ -166,7 +160,7 @@ impl Model {
             }
             if texture.is_none() {
                 if let Some(t) = p.material().pbr_metallic_roughness().base_color_texture() {
-                    texture = read_image(&t.texture().source(), blob, texture_max, colors).ok();
+                    texture = read_image(&t.texture().source(), blob, texture_max).ok();
                 }
             }
         }
@@ -1060,16 +1054,14 @@ fn sample(tr: &Track, t: f32) -> [f32; 4] {
     }
 }
 
-/// A texture image of the file (PNG or JPEG), downsized to `max` pixels and `colors` colours.
-fn read_image(img: &gltf::Image, blob: Option<&[u8]>, max: u16, colors: usize) -> Result<Image> {
+/// A texture image of the file (PNG or JPEG), downsized to `max` pixels, in full colour.
+fn read_image(img: &gltf::Image, blob: Option<&[u8]>, max: u16) -> Result<Image> {
     let gltf::image::Source::View { view, mime_type } = img.source() else { bail!("textures in separate files aren't supported") };
     let data = blob.ok_or_else(|| anyhow!("no binary chunk"))?;
     let bytes = data.get(view.offset()..view.offset() + view.length()).ok_or_else(|| anyhow!("texture outside the file"))?;
     let format = if mime_type.contains("jpeg") || mime_type.contains("jpg") { gfx::prelude::ImageFormat::Jpeg } else { gfx::prelude::ImageFormat::Png };
     let im = Image::from_file_with_format(bytes, Some(format)).map_err(|e| anyhow!("texture: {e}"))?;
-    let mut im = downsize(&im, max);
-    quantize(&mut im, colors);
-    Ok(im)
+    Ok(downsize(&im, max))
 }
 
 /// The names of a `.glb`'s animation clips (also of a file with clips only).
@@ -1078,8 +1070,8 @@ pub fn clip_names(glb: &[u8]) -> Result<Vec<String>> {
     Ok(g.document.animations().enumerate().map(|(k, a)| a.name().map_or_else(|| format!("clip{k}"), str::to_string)).collect())
 }
 
-/// A smaller copy of a model file: textures downsized to [`TEXTURE_MAX`] and reduced to
-/// [`TEXTURE_COLORS`] colours (as they are when loaded), stored as PNG; without `keep_mesh` (a
+/// A smaller copy of a model file: textures downsized to [`TEXTURE_MAX`] (as they are when
+/// loaded, in full colour), stored as PNG; without `keep_mesh` (a
 /// file used only for its clips) also without meshes, skins and materials. Data nothing uses any
 /// more leaves the binary chunk. Meshy writes 2048-pixel textures and repeats the mesh in every
 /// animation file: a figure's two files shrink from about 7 MB to well under 1 MB.
@@ -1188,8 +1180,7 @@ pub fn compact(glb: &[u8], keep_mesh: bool) -> Result<Vec<u8>> {
         };
         let bytes = view_bytes(&root.buffer_views[v.value()])?;
         let small = Image::from_file_with_format(&bytes, None).map_err(|e| anyhow!("texture: {e}")).map(|i| {
-            let mut i = downsize(&i, TEXTURE_MAX);
-            quantize(&mut i, TEXTURE_COLORS);
+            let i = downsize(&i, TEXTURE_MAX);
             crate::imageio::Rgba { w: i.width as u32, h: i.height as u32, px: i.bytes }.encode()
         });
         let png = small.and_then(|r| r).unwrap_or(bytes);
@@ -1334,59 +1325,6 @@ pub fn stand_on_ground(glb: &[u8]) -> Result<(Vec<u8>, Vec3)> {
         None => root.scenes.push(gltf::json::Scene { nodes: vec![top], name: None, extensions: Default::default(), extras: Default::default() }),
     }
     Ok((write_glb(&root, blob)?, hi - lo))
-}
-
-/// Colours a model's texture is reduced to: the pixel look, and colour features can be picked as
-/// exact shades.
-pub const TEXTURE_COLORS: usize = 32;
-
-/// Reduces an image to at most `n` colours (median cut over the opaque pixels; each pixel takes
-/// the average colour of its box).
-pub fn quantize(im: &mut Image, n: usize) {
-    let px: Vec<[u8; 3]> = im.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect();
-    if px.is_empty() {
-        return;
-    }
-    let mut boxes: Vec<Vec<[u8; 3]>> = vec![px];
-    while boxes.len() < n {
-        // Split the box with the widest channel range at its median.
-        let (k, ch, range) = boxes
-            .iter()
-            .enumerate()
-            .map(|(k, b)| {
-                let r = (0..3).map(|c| (c, b.iter().map(|p| p[c]).max().unwrap() - b.iter().map(|p| p[c]).min().unwrap())).max_by_key(|x| x.1).unwrap();
-                (k, r.0, r.1)
-            })
-            .max_by_key(|x| x.2)
-            .unwrap();
-        if range == 0 {
-            break;
-        }
-        let mut b = boxes.swap_remove(k);
-        b.sort_unstable_by_key(|p| p[ch]);
-        let tail = b.split_off(b.len() / 2);
-        boxes.push(b);
-        boxes.push(tail);
-    }
-    let palette: Vec<[u8; 3]> = boxes
-        .iter()
-        .map(|b| {
-            let s = b.iter().fold([0u32; 3], |a, p| [a[0] + p[0] as u32, a[1] + p[1] as u32, a[2] + p[2] as u32]);
-            let n = b.len() as u32;
-            [(s[0] / n) as u8, (s[1] / n) as u8, (s[2] / n) as u8]
-        })
-        .collect();
-    let mut cache = std::collections::HashMap::new();
-    for p in im.bytes.as_chunks_mut::<4>().0 {
-        if p[3] == 0 {
-            continue;
-        }
-        let c = [p[0], p[1], p[2]];
-        let q = *cache.entry(c).or_insert_with(|| {
-            *palette.iter().min_by_key(|q| (0..3).map(|i| (q[i] as i32 - c[i] as i32).pow(2)).sum::<i32>()).unwrap()
-        });
-        p[..3].copy_from_slice(&q);
-    }
 }
 
 /// Box-filters an image down so its longer side is at most `max`.
@@ -1726,15 +1664,6 @@ mod tests {
         let d = downsize(&im, 256);
         assert_eq!((d.width, d.height), (256, 150));
         assert_eq!(&d.bytes[..4], &[255, 0, 0, 255]);
-        // A gradient of 256 greys reduced to 8 colours, still dark to light.
-        let mut g = Image::gen_image_color(256, 1, gfx::color::BLANK);
-        for x in 0..256u32 {
-            g.set_pixel(x, 0, gfx::color::Color::from_rgba(x as u8, x as u8, x as u8, 255));
-        }
-        quantize(&mut g, 8);
-        let colors: std::collections::BTreeSet<u8> = g.bytes.chunks(4).map(|p| p[0]).collect();
-        assert_eq!(colors.len(), 8);
-        assert!(g.bytes[0] < 32 && g.bytes[255 * 4] > 224);
         assert!(Model::load(b"not a model").is_err());
     }
 }

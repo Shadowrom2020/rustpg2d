@@ -133,7 +133,9 @@
 
         // ---- options
         "Fullscreen": "Полный экран",
-        "Zoom": "Масштаб",
+        "View size": "Обзор",
+        "Closer": "Ближе",
+        "Wider": "Шире",
         "Show FPS": "Показывать FPS",
         "Master volume": "Общая громкость",
         "Music volume": "Громкость музыки",

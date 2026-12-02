@@ -85,6 +85,8 @@ pub(crate) struct Context {
     pub clock: time::Clock,
     /// Set by the window; functions of [`window`] leave their wishes here.
     pub wishes: window::Wishes,
+    /// [`screen_copy`]'s texture.
+    pub screen_copy: Option<texture::Texture2D>,
 }
 
 thread_local! {
@@ -143,6 +145,7 @@ pub(crate) fn install(gpu: gpu::Gpu, width: u32, height: u32, conf: &conf::Conf)
         default_filter_mode: conf.default_filter_mode,
         clock: time::Clock::new(),
         wishes: window::Wishes::default(),
+        screen_copy: None,
     };
     let old = CONTEXT.with(|c| c.replace(Box::into_raw(Box::new(ctx))));
     if !old.is_null() {
@@ -195,6 +198,30 @@ pub fn with_screen<R>(screen: &mut Screen, input: &mut input::Input, f: impl FnO
     ctx.gl.reset();
     ctx.gl.screen_size = ctx.screen.logical_size();
     r
+}
+
+/// What is on the screen now, as a texture of its own (the screen's size, top row first): for a
+/// pass that draws the picture again through a shader of its own (a colour grade). Everything
+/// drawn so far is sent to the GPU first; the texture is the same one each time (its size follows
+/// the screen), so it holds only the last copy.
+pub fn screen_copy() -> texture::Texture2D {
+    flush();
+    let ctx = get_context();
+    let src = ctx.screen.texture().clone();
+    let (w, h) = (src.0.width, src.0.height);
+    let fits = ctx.screen_copy.as_ref().is_some_and(|t| t.0.width == w && t.0.height == h);
+    if !fits {
+        ctx.screen_copy = Some(texture::Texture2D::create(&ctx.gpu, w, h, false, texture::FilterMode::Linear));
+    }
+    let dst = ctx.screen_copy.clone().expect("made above");
+    let mut enc = ctx.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("gfx screen copy") });
+    enc.copy_texture_to_texture(
+        wgpu::TexelCopyTextureInfo { texture: &src.0.texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        wgpu::TexelCopyTextureInfo { texture: &dst.0.texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+    );
+    ctx.gpu.queue.submit([enc.finish()]);
+    dst
 }
 
 /// The device and queue drawing goes to (for code that shows a [`Screen`] itself).

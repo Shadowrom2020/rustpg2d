@@ -3,7 +3,6 @@
     tile_size: 32,
     start_map: "village",
     start_spawn: "start",
-    scale: 1.5,
     player: "hero",
     battle_music: "music_battle",
     sfx: (

@@ -5872,8 +5872,8 @@
         id: "lily_pads",
         name: "Lily Pads",
         sprite: (
-            sheet: "biomes",
-            frame: 27,
+            sheet: "lily_pads_painted",
+            frame: 0,
         ),
         solid: false,
         default_state: "default",

@@ -172,6 +172,7 @@ device=Keys|Pad
 pad_style=xbox|playstation|nintendo
 combat=off|ROUND:WHO:MOVED/SPEED:A|-B|-[:ai][:aim=attack|cast:SPELL@SLOT|class:ACT|…][:menu=cast|class|attack|finish|ready:SEL/ROWS]@X,Y[+player:12/12 -goblin:7/7 -giant-rat:0/7 …] (a fight: the round, whose turn, its feet moved of its speed, whether its action (A) and bonus action (B) are still free, `:ai` when the AI plays it, the aimed action and the cursor's tile; then the turn order: `+` the player's side, `-` the enemies, `x` out of the fight, `!` down at 0 HP; after the name `~` surprised in round 1, `^attack` / `^SPELL` readied, `>NAME` grappling NAME, `[2x2]` a big creature's space, `#squeezed`, `$1:4,2:3` a casting monster's spell slots left per level)
 death_saves=[name:SUCCESSES/FAILURES[:stable] …]
+bodies=-|who:dying@P|body|falling@P|lying|laid|down,… (who falls or lies: `dying@P` defeated, P per cent through its model's `die` clip; `body` defeated, the clip over, lying until it has faded; `falling@P` knocked out, a companion downed, prone, unconscious or down at 0 HP, the clip playing; `lying` its last frame held; `laid` lying without a `die` clip, its standing pose on its side; `down` at 0 HP without a `die` clip, standing; the hero as `player`)
 emotes=[who:emotion …]
 barks=[who:line …]
 ambience=[sound:loudness …]
@@ -240,7 +241,8 @@ height and damage, `20ft:7`, `-` without one; `:jump` while the hero is in the a
 whether a shot hit), `device` (the device used last: hints show keys or pad buttons; `pad a`
 switches to the pad, `press` or a click back), `pad_style` (how buttons are drawn), `combat` (the fight going on: whose turn, the movement and
 action left, the turn order with hit points) and `death_saves` (who is down at 0 HP and how their
-death saving throws stand), `emotes` (emotions shown over heads now; `player:joy`), `ground` (the painted material under the
+death saving throws stand), `bodies` (who falls in its `die` clip or lies on the ground: a defeated
+figure is out of the fight, the foes and the occupied tiles at once, its body only drawn), `emotes` (emotions shown over heads now; `player:joy`), `ground` (the painted material under the
 player's feet and how many materials the map uses: `sand/9`, `-/0` without painted ground).
 
 For performance checks: `fps`, `frame_ms` (average / worst frame), `update_ms` and `draw_ms`

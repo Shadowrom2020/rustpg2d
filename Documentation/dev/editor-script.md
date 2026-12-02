@@ -385,7 +385,7 @@ Each of these works while its tab is in front.
   `char model ID`, `char part SLOT ID|-|own`, `char color FEATURE RRGGBB|-`, `char random`,
   `char from CHARACTER` (*Start from…*: its model, pieces and colours), `char wear SLOT ITEM|-`
   (status adds `wears=[slot:item …]`), `char face front|left|back|right|turn`,
-  `char anim walk|idle|attack|hurt`, `char library ID` (*Start from…* a library character, with
+  `char anim walk|idle|attack|hurt|die`, `char library ID` (*Start from…* a library character, with
   what it needs), `char doc` (the whole character: rules, talk, shop, loot, placed ones),
   `char goto K` (the K-th placed one, from 0, on its map); status adds `libpictures=N`.
 - `nodes` a visual script's canvas (`def:visual_script:ID`): prints

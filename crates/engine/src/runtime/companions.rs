@@ -707,11 +707,16 @@ impl Game {
         if !e.appearance.has_look() {
             return false;
         }
+        let grey = Color::new(0.62, 0.62, 0.7, 1.0);
+        // Its `die` clip played as it fell, then its last frame (`bodies.rs`).
+        if self.die_len(&e.appearance).is_some() {
+            let gear = self.character_gear(&e.equipment, &e.carrying, None);
+            return self.draw_fallen(&e.appearance, gear, e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, grey, false);
+        }
         let (_, fh) = self.character_frame_size(&e.appearance);
         let u = self.u();
         draw_ellipse(e.body.pos.x, e.body.pos.y - 2.0 * u, fh * 0.45, 4.0 * u, 0.0, Color::new(0.0, 0.0, 0.0, 0.3));
         let center = e.body.pos - vec2(0.0, 6.0 * u);
-        let grey = Color::new(0.62, 0.62, 0.7, 1.0);
         match self.model_cell(&e.appearance, &super::paperdoll::Gear::default(), (Facing::Down, super::paperdoll::Anim::Idle(0))) {
             Some(cell) => {
                 self.assets.models.draw_rotated(&cell, center, -std::f32::consts::FRAC_PI_2, self.look_size(&e.appearance), grey);

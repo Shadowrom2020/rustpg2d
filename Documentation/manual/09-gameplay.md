@@ -156,10 +156,12 @@ round ([Time of day](#time-of-day)).
   shows the reachable tiles that would leave a foe's reach in red, and the path in red when it
   provokes.
 - **0 hit points:** characters die (their *Defeated* triggers run, they drop their loot and
-  gear). **Knocking out:** when a melee hit of the hero (or of a companion the player plays) would
+  gear): a figure whose model has a *die* clip falls in it and its body fades away, one without
+  vanishes in a white burst ([Characters › How characters look](06-characters.md#how-characters-look));
+  the fight waits for the fall, at most 1.5 seconds. **Knocking out:** when a melee hit of the hero (or of a companion the player plays) would
   drop a foe to 0 HP, the game asks **Kill or knock out?**. A knocked-out foe counts as defeated
-  (experience, loot, *Defeated* triggers) but lies unconscious where it fell until the hero leaves
-  the map, and stays gone like a defeated one; the condition *Was knocked out* and the script
+  (experience, loot, *Defeated* triggers) but lies unconscious where it fell (in its *die* clip's
+  last frame, as the hero and companions down) until the hero leaves the map, and stays gone like a defeated one; the condition *Was knocked out* and the script
   function `knocked_out(name)` tell it apart (a bandit to bring in alive). The hero and companions
   fall **unconscious** and roll a **death saving throw** on each of
   their turns: 10 or more is a success, three successes and they are stable, three failures and
@@ -258,7 +260,7 @@ round ([Time of day](#time-of-day)).
   character's own when it fights: a boss's words), the *Start fight* action, `start_combat()`,
   `in_combat()`, `combat_round()` ([Scripting](08-scripting.md)). `status` prints `combat=` and
   `death_saves=` ([Testing](17-testing.md)).
-- A defeated **player** gets a menu: *Continue from last save* (the newest, autosave included),
+- A defeated **player** falls (the hero's *die* clip, at most 2.5 seconds), then gets a menu: *Continue from last save* (the newest, autosave included),
   *Start over* (a new game as the same hero) or *Quit to main menu*.
 
 ## Experience and levels

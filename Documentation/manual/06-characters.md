@@ -10,10 +10,23 @@ The game renders it with what it holds in the pixel look (a few light bands, a d
 draws it into the world as a picture, facing down, left, right or up; while it walks along a
 diagonal it is drawn turned halfway between two of them (*Eight facings* on the *Look & feel*
 page, on by default). It plays its clips by itself:
-**walk**, **idle** (standing), its **attack**, **hurt** (when hit), **sit** and **sleep** on
+**walk**, **idle** (standing), its **attack**, **hurt** (when hit), **die** (defeated: see below), **sit** and **sleep** on
 furniture, the activities (`fish`, `farm`, `craft`, `chop`, `mine`, `sweep`, `read`) and **sneak**
 (the player sneaking; without it the walk, slowed); a model without a clip for one of them plays idle (sitting and lying without a clip show the standing pose,
-cropped or laid down). Dialog portraits show its head close up. A character without a model of its
+cropped or laid down).
+
+**Falling and lying (`die`):** a defeated character plays its model's **die** clip once,
+in the way it faced, then its body fades away (it is out of the fight from the moment it is
+defeated: nobody targets it, it blocks no tile); a fight waits for the clip before the next turn
+of its characters, at most 1.5 seconds (a longer clip plays on while the fight goes on). One that
+lies down alive (knocked out, a companion downed, prone or unconscious) falls the same way and
+lies in the clip's last frame until it gets up, when it stands again. A defeated hero falls
+before the game-over screen comes up (at most 2.5 seconds). A model **without** a die clip: a
+defeated figure vanishes at once in a white burst, and one lying down is its standing pose laid on
+its side. The figure kit's people and creatures have no die clip yet; a rigged model from Meshy
+or Mixamo has one by a name with `dying`, `death`, `dead` or `die` in it (matched on import, or
+picked under *Animations*, *+ Animation* › *Die*). Its frames a second (12 by default) only
+step the picture: the clip plays at its own length. Dialog portraits show its head close up. A character without a model of its
 own shows as the **mannequin** (a plain wooden figure; the engine has one built in).
 
 The starter library's and the example's **people** are figures built by script (sculpted in
@@ -208,7 +221,7 @@ itself isn't drawn (since 0.36: it was a picture in the hands).
 
 A character's tab has the **character workshop** above its form. On the left the figure as the game
 draws it, with what it wears and holds: seen from the *Front*, *Left*, *Back* or *Right*, or
-*Turning*, and *Walk*, *Idle*, *Attack* or *Hurt*. On the right:
+*Turning*, and *Walk*, *Idle*, *Attack*, *Hurt* or *Die* (its fall, then lying; a model without a die clip stands). On the right:
 
 - **Model**: its name, and *Change…* for cards of the project's figures (searched); another model
   has other colours and pieces, so the ones chosen for the old one go;

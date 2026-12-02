@@ -1072,13 +1072,21 @@ impl Game {
                 self.pick_up_at(me, t);
             }
         }
+        // A figure falling in its `die` clip: the fight's end and the next AI move wait for it, at
+        // most `bodies::FIGHT_WAIT` from its fall (not `turn fast`); the hero may go on.
+        let wait = !self.fight.as_ref().is_some_and(|c| c.fast) && self.fight_wait() > 0.0;
         let over = self.fight.as_ref().is_some_and(|c| c.over);
         if over {
-            self.end_combat();
+            if !wait {
+                self.end_combat();
+            }
             return;
         }
         let ai = self.fight.as_ref().is_some_and(|c| c.current().ai);
         if ai {
+            if wait {
+                return;
+            }
             let Some(c) = self.fight.as_mut() else { return };
             c.ai_t -= dt;
             if c.ai_t > 0.0 {

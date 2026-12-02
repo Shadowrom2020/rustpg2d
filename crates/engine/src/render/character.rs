@@ -32,6 +32,9 @@ pub enum Anim {
     Strike(u16),
     /// Raising a shield or a parry: thousandths of the way to the clip's hit point, where it holds.
     Block(u16),
+    /// Falling: thousandths of the way through the model's `die` clip, played once; 1000 is its
+    /// last frame, where a body lies (`runtime/bodies.rs`).
+    Die(u16),
 }
 
 impl From<u32> for Anim {
@@ -53,6 +56,7 @@ impl Anim {
             Anim::Swing(_) => "swing".into(),
             Anim::Strike(_) => "strike".into(),
             Anim::Block(_) => "block".into(),
+            Anim::Die(_) => "die".into(),
         }
     }
 }

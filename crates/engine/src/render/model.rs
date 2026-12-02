@@ -193,6 +193,8 @@ pub fn anim_req(anim: super::character::Anim, now: f32) -> (&'static str, f32, b
         Anim::Swing(p) => ("attack", DEFAULT_HIT + (1.0 - DEFAULT_HIT) * p as f32 / 1000.0, true),
         Anim::Strike(p) => ("attack", strike_time(DEFAULT_HIT, p), true),
         Anim::Block(p) => ("block", DEFAULT_HIT * p as f32 / 1000.0, true),
+        // (1000: the clip's last frame, where the body lies.)
+        Anim::Die(p) => ("die", p.min(1000) as f32 / 1000.0, true),
     }
 }
 
@@ -3245,6 +3247,34 @@ mod tests {
         assert_eq!(clip_frame(&l, &req("sit", 0.0, false)).0.as_deref(), Some("bend"));
         // No hands in this model: nothing to hold things with.
         assert!(l.hands.iter().all(Option::is_none));
+    }
+
+    /// A fall plays the `die` clip once from its first frame and then holds its last; a model
+    /// without a `die` clip has none to play (the runtime keeps the burst and the turned idle).
+    #[test]
+    fn a_fall_plays_the_die_clip_once_and_holds_its_last_frame() {
+        use super::super::character::Anim;
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut db = Database::default();
+        let walk = ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None };
+        db.models.push(ModelDef { clips: vec![walk.clone(), ClipMap { anim: "die".into(), ..walk.clone() }], ..ModelDef::new("dies", "models/m.glb") });
+        db.models.push(ModelDef { clips: vec![walk], ..ModelDef::new("stands", "models/m.glb") });
+        db.reindex();
+        let models = Models::load(&db, &|_| Ok(glb.clone()));
+        // The clip is 1 s at 10 frames a second.
+        assert!(models.has_anim("dies", "die") && !models.has_anim("stands", "die"));
+        assert_eq!(models.cycle_seconds("dies", "die"), Some(1.0));
+        assert_eq!(models.cycle_seconds("stands", "die"), None);
+        let l = models.get("dies").unwrap();
+        let look = Appearance { model: "dies".into(), ..Default::default() };
+        let gear = Gear::default();
+        let frame = |anim: Anim| {
+            let (name, time, once) = models.clip_req(&db, &look, &gear, anim, 123.0);
+            assert_eq!((name.as_str(), once), ("die", true));
+            clip_frame(l, &PoseReq { look: &look, gear: &gear, anim: &name, time, once, facing: Facing::Left, turn: 0, bust: false }).1
+        };
+        // Its first frame as it falls, then through it, its last frame from the end on (lying).
+        assert_eq!([frame(Anim::Die(0)), frame(Anim::Die(500)), frame(Anim::Die(999)), frame(Anim::Die(1000))], [0, 5, 9, 9]);
     }
 
     #[test]

@@ -26,7 +26,7 @@ pub const WORDS: &[(&str, Run)] = &[
     // `art extras A,B`, `art draw` (the cost confirmed), `art redo JOB PICTURE`, `art add JOB [ID]`.
     ("art", |s, _, a| s.art_word(a)),
     // A character's workshop (its tab in front): `char model ID`, `char part SLOT ID|-|own`,
-    // `char color FEATURE RRGGBB|-`, `char random`, `char face front|left|back|right|turn`, `char anim walk|idle|attack|hurt`.
+    // `char color FEATURE RRGGBB|-`, `char random`, `char face front|left|back|right|turn`, `char anim walk|idle|attack|hurt|die`.
     ("char", |s, _, a| s.char_word(a)),
     ("cleanup", |s, _, a| s.cleanup_word(a)),
     // Where the document in front is: `crumbs` prints its breadcrumbs.

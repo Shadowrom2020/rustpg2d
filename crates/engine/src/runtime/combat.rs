@@ -667,7 +667,9 @@ impl Game {
         }
         let (uid, pos, spawned_by) = (e.uid, e.body.pos - vec2(0.0, e.body.hitbox.y), e.spawned_by);
         let (feet, loot) = (e.body.pos, e.loot.clone());
-        if !knocked {
+        // Its body falls in its model's `die` clip, else it is gone in a white burst
+        // (`bodies.rs`).
+        if !knocked && !self.body_falls(i) {
             self.effects.push((pos, 0.0));
         }
         self.persist(i);
@@ -745,7 +747,8 @@ impl Game {
     /// The player's HP reached 0: the game-over screen, then the defeat menu.
     pub(super) fn player_defeated(&mut self) {
         self.fight = None;
-        self.game_over = Some(0.0);
+        // (The hero's fall plays first: `bodies.rs`.)
+        self.game_over = Some(-self.game_over_wait());
         self.runner.clear();
         self.audio.stop_music();
     }
@@ -1047,7 +1050,8 @@ impl Game {
     }
 
     pub(super) fn draw_game_over(&self) {
-        let Some(t) = self.game_over else { return };
+        // (Not while the hero still falls.)
+        let Some(t) = self.game_over.filter(|t| *t >= 0.0) else { return };
         let (w, h) = (screen_width(), screen_height());
         draw_rectangle(0.0, 0.0, w, h, Color::new(0.25, 0.0, 0.0, (t / 0.8).min(0.75)));
         // The defeat menu shows the message once it is open.

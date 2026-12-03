@@ -215,7 +215,7 @@ mod tests {
         assert_eq!(auto.interface_scale(2560.0, 1080.0), 1.5);
         assert_eq!(auto.interface_scale(1024.0, 768.0), 0.8);
         assert_eq!(auto.interface_scale(800.0, 450.0), 0.6);
-        let chosen = Settings { interface_size: 1.25, ..auto };
+        let chosen = Settings { interface_size: 1.25, ..auto.clone() };
         assert_eq!(chosen.interface_scale(3840.0, 2160.0), 1.25);
         let back: Settings = ron::from_str("(interface_size: 2.0)").unwrap();
         assert_eq!(back.interface_scale(3840.0, 2160.0), 2.0);

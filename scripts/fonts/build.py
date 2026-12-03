@@ -62,6 +62,8 @@ def cut(src, dst, unicodes, wght=None):
         unicodes = subset.parse_unicodes(unicodes)
     s.populate(unicodes=unicodes)
     s.subset(font)
+    # (The source's dates kept: the same sources make the same files, byte for byte.)
+    font.recalcTimestamp = False
     font.save(dst)
     print(f"{os.path.relpath(dst, ROOT)}: {len(font.getBestCmap())} characters, {os.path.getsize(dst) // 1024} KiB")
 

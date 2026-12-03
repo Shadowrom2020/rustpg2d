@@ -1605,7 +1605,7 @@ mod tests {
                 seen.push(*o);
             }
         }
-        assert_eq!(seen.len(), 19, "every option has a tab");
+        assert_eq!(seen.len(), 20, "every option has a tab");
         // Resetting a tab touches its own options only.
         let mut s = Settings { music_volume: 0.2, text_size: 2, ..Settings::default() };
         for o in TABS[1].1 {

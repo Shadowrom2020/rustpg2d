@@ -6,7 +6,10 @@ A creature is an unrigged model: the engine fits one of the rig templates to it 
 each joint moved to where the sculpt says its own shoulder, knee or wing root is) and it plays the
 template's walk, idle, attack and hurt.
 
-Creatures face +Z, stand on y = 0 and are symmetric in x."""
+Creatures face +Z, stand on y = 0 and are symmetric in x. A sculpt's sizes are in those voxels; it
+is sampled `GRAIN` times finer on each axis (the finer figures' grain), so shapes come out rounder
+and the smoothing (at the first grain's scale) has more to work with, while every measure, a
+creature's height and its rig fit stay as they were."""
 import math
 import os
 
@@ -16,6 +19,8 @@ from kitlib import HERE, StaticMesh, accessor, qmat, read_glb, rgb
 
 LIBRARY = os.path.normpath(f"{HERE}/../../../assets/starter_library/models")
 EYE, WHITE, NOSE = "#221c26", "#efe8d0", "#2a2228"
+# Samples per voxel on each axis (the figures' R / R0).
+GRAIN = 2
 
 
 def shade(h, k):
@@ -23,15 +28,17 @@ def shade(h, k):
 
 
 class Sculpt:
-    """A block of voxels to sculpt in: x in [-nx/2, nx/2), y in [0, ny), z in [-nz/2, nz/2)."""
+    """A block of voxels to sculpt in: x in [-nx/2, nx/2), y in [0, ny), z in [-nz/2, nz/2), in
+    voxels; its cells are `GRAIN` to a voxel on each axis (`X`, `Y`, `Z`: their centres)."""
 
     def __init__(self, nx, ny, nz):
         nx, nz = nx + nx % 2, nz + nz % 2
-        self.n = (nx, ny, nz)
-        self.g = np.zeros((nx, ny, nz), np.int16)
+        self.size = (nx, ny, nz)
+        self.n = (nx * GRAIN, ny * GRAIN, nz * GRAIN)
+        self.g = np.zeros(self.n, np.int16)
         self.pal = [None]
-        i, j, k = np.indices((nx, ny, nz))
-        self.X, self.Y, self.Z = i + .5 - nx / 2, j + .5, k + .5 - nz / 2
+        i, j, k = np.indices(self.n)
+        self.X, self.Y, self.Z = (i + .5) / GRAIN - nx / 2, (j + .5) / GRAIN, (k + .5) / GRAIN - nz / 2
 
     def col(self, c):
         if c not in self.pal:
@@ -76,12 +83,13 @@ class Sculpt:
 
     def bounds(self):
         s = self.g > 0
-        return (np.array([self.X[s].min() - .5, self.Y[s].min() - .5, self.Z[s].min() - .5]), np.array([self.X[s].max() + .5, self.Y[s].max() + .5, self.Z[s].max() + .5]))
+        h = .5 / GRAIN
+        return (np.array([self.X[s].min() - h, self.Y[s].min() - h, self.Z[s].min() - h]), np.array([self.X[s].max() + h, self.Y[s].max() + h, self.Z[s].max() + h]))
 
     def mesh(self):
         """The faces between a voxel and nothing, those of one colour in one plane merged."""
         m = StaticMesh()
-        nx, ny, nz = self.n
+        nx, ny, nz = self.size
         off = np.array([-nx / 2, 0.0, -nz / 2])
         solid = self.g > 0
         for u in range(3):
@@ -114,7 +122,7 @@ class Sculpt:
                         for da, db in ((0, 0), (w, 0), (w, h), (0, h)):
                             q = [0.0, 0.0, 0.0]
                             q[u], q[a], q[b] = p + (1 if sign > 0 else 0), i + da, j + db
-                            corners.append(np.array(q) + off)
+                            corners.append(np.array(q) / GRAIN + off)
                         m.quad(self.pal[c], *corners, None, normal)
         return m
 

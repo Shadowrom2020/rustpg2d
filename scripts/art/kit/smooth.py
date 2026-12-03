@@ -1,6 +1,8 @@
-"""blender -b -P smooth.py -- JOBS.json: smooths built kit models in place (the painted figures' shapes).
+"""blender -b -P smooth.py -- JOBS.json: smooths built kit models in place (the painted figures' shapes)
+and bakes their shade into vertex colours.
 
-JOBS.json is a list of {"file": PATH, "mode": "body"|"head_piece", "head": PATH}: build.py writes it.
+JOBS.json is a list of {"file": PATH, "mode": "body"|"head_piece", "head": PATH, "scale": K,
+"faces": N, "context": [PATHS]}: build.py writes it.
 - body: heads, outfits (the bodies), cloaks, wings and creatures: remeshed and smoothed strongly,
   so blocks become round limbs, heads and muzzles;
 - head_piece: hair, beards and hats, smoothed together with a plain head of their size (`head`),
@@ -9,16 +11,37 @@ Every model is checked against its voxels: where the smoothing melted a thin par
 wing, a tail tip) it is done again gently, and failing that the voxel model is kept.
 The bones and their weights are carried over from the voxels; every face keeps the exact plain
 colour of the nearest voxel face, so the engine's palette and colour features work unchanged.
+
+- **The scale:** Blender's Laplacian smoothing gives no weight to faces under a fixed area, so a
+  model finer than the kit's first grain is smoothed scaled up by `scale` (its voxel then as large
+  as that grain's) and scaled back afterwards: every grain is smoothed as the first one was.
+- **No thorns:** after the Laplacian, rounds of plain averaging take out the single vertices it
+  pulls far out where the remesh left thin triangles; the shape stays.
+- **At most `faces` faces** (decimated), so a piece stays well under the engine's limit.
+- **The shade:** ambient occlusion in the rest pose, as a grey per vertex (`COLOR_0`, which the
+  engine multiplies in): each vertex looks out over the hemisphere of its normal (the sky counts
+  more than the ground) and what it sees of the model and of the `context` models (the pieces it
+  is worn with, as voxels) within `REACH` darkens it; smoothed over its neighbours; a vertex
+  facing down loses a little more. The colours themselves stay the plain kit colours (a model left
+  as voxels gets no shade).
+
 Prints one `SMOOTHED file mode vertices triangles` line per model (mode: strong, gentle, voxel)."""
 import json
+import math
 import os
 import sys
 
 import bmesh
 import bpy
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 FACES = 2500
+# The shade: how far a vertex looks (model units of the first grain's figures: about a hand; a
+# creature's are voxels), how strongly what it sees darkens it, how much darker a vertex facing
+# straight down is, and the darkest it gets.
+REACH, STRENGTH, UNDER, DARKEST = 0.16, 1.25, 0.12, 0.62
+RAYS = 96
 
 
 def weld(me):
@@ -83,8 +106,9 @@ def apply(o, kind, **kw):
     bpy.ops.object.modifier_apply(modifier=md.name)
 
 
-def load(path):
-    """The armature and the mesh of a kit file (the importer's bone shapes removed)."""
+def load(path, scale=1.0):
+    """The armature and the mesh of a kit file (the importer's bone shapes removed), the mesh scaled
+    by `scale` about its own origin."""
     before = set(bpy.context.scene.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.context.scene.objects if o not in before]
@@ -93,10 +117,12 @@ def load(path):
         bpy.data.objects.remove(o, do_unlink=True)
     arm = next((o for o in new if o.type == "ARMATURE"), None)
     mesh = next(o for o in new if o.type == "MESH")
+    if scale != 1.0:
+        mesh.data.transform(Matrix.Scale(scale, 4))
     return arm, mesh
 
 
-def shape(m, head, vox, strength):
+def shape(m, head, vox, strength, faces):
     """A smoothed copy of mesh object `m` (with `head` for head pieces) at `strength` 1 (strong) or 0
     (gentle); None when nothing is left."""
     s = m.copy()
@@ -119,12 +145,15 @@ def shape(m, head, vox, strength):
     if strength == 1 and head is not None:
         apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.49)
         apply(s, "LAPLACIANSMOOTH", lambda_factor=1.5, iterations=50, use_volume_preserve=True, use_normalized=True)
+        apply(s, "SMOOTH", factor=1.0, iterations=20)
     elif strength == 1:
         apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.36)
         apply(s, "LAPLACIANSMOOTH", lambda_factor=1.5, iterations=30, use_volume_preserve=True, use_normalized=True)
+        apply(s, "SMOOTH", factor=1.0, iterations=20)
     else:
         apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.2)
         apply(s, "LAPLACIANSMOOTH", lambda_factor=0.6, iterations=10, use_volume_preserve=True, use_normalized=True)
+        apply(s, "SMOOTH", factor=0.5, iterations=10)
     if head is not None:
         # Only the part over the piece, lifted a little off the head.
         th, tm = tree(head.data), tree(m.data)
@@ -139,7 +168,7 @@ def shape(m, head, vox, strength):
     if len(s.data.polygons) == 0:
         bpy.data.objects.remove(s, do_unlink=True)
         return None
-    apply(s, "DECIMATE", ratio=min(1.0, FACES / max(1, len(s.data.polygons))))
+    apply(s, "DECIMATE", ratio=min(1.0, faces / max(1, len(s.data.polygons))))
     return s
 
 
@@ -185,15 +214,72 @@ def finish(m, s, arm):
         am.object = arm
 
 
+def directions(n=RAYS):
+    """Fixed directions over the sphere (a Fibonacci spiral): the same rays for every vertex."""
+    g = math.pi * (3 - math.sqrt(5))
+    out = []
+    for i in range(n):
+        z = 1 - 2 * (i + .5) / n
+        r = math.sqrt(1 - z * z)
+        out.append(Vector((math.cos(g * i) * r, math.sin(g * i) * r, z)))
+    return out
+
+
+def shade(s, others, reach):
+    """The baked shade of `s` (rest pose) against itself and `others`: a colour attribute, grey."""
+    verts, polys = [], []
+    for o in [s] + others:
+        mw = o.matrix_world
+        base = len(verts)
+        verts += [mw @ v.co for v in o.data.vertices]
+        polys += [[base + i for i in p.vertices] for p in o.data.polygons]
+    bvh = BVHTree.FromPolygons(verts, polys)
+    me = s.data
+    mw = s.matrix_world
+    nmat = mw.to_3x3().inverted().transposed()
+    dirs = directions()
+    occl, downs = [], []
+    for v in me.vertices:
+        nrm = (nmat @ v.normal).normalized()
+        o = mw @ v.co + nrm * reach * .025
+        tot = hit = 0.0
+        for d in dirs:
+            cos = d.dot(nrm)
+            if cos <= .05:
+                continue
+            w = cos * (.6 + .4 * d.z)          # (Blender's up is +Z: the sky counts more)
+            tot += w
+            loc, _, _, dist = bvh.ray_cast(o, d, reach)
+            if loc is not None:
+                hit += w * (1 - dist / reach) ** .5
+        occl.append(hit / max(tot, 1e-6))
+        downs.append(max(0.0, -nrm.z))
+    # Smoothed over the neighbours (twice): no speckles.
+    nb = [[i] for i in range(len(me.vertices))]
+    for e in me.edges:
+        a, b = e.vertices
+        nb[a].append(b)
+        nb[b].append(a)
+    for _ in range(2):
+        occl = [sum(occl[q] for q in nb[i]) / len(nb[i]) for i in range(len(occl))]
+    attr = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+    for i, (oc, dn) in enumerate(zip(occl, downs)):
+        f = max(DARKEST, min(1.0, 1 - STRENGTH * oc - UNDER * dn))
+        attr.data[i].color = (f, f, f, 1.0)
+    me.color_attributes.active_color = attr
+
+
 def smooth(job):
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    k = job.get("scale", 1.0)
+    faces = job.get("faces", FACES)
     head = None
     if job["mode"] == "head_piece":
-        _, head = load(job["head"])
+        _, head = load(job["head"], k)
         bpy.data.objects.remove(_, do_unlink=True) if _ else None
         for md in list(head.modifiers):
             head.modifiers.remove(md)
-    arm, m = load(job["file"])
+    arm, m = load(job["file"], k)
     names = {mt.name: mt.name.split(".")[0] for mt in m.data.materials}
     vox = voxel_size(m.data)
     if head is not None:
@@ -201,7 +287,7 @@ def smooth(job):
         head.parent = None
     got, how = None, "voxel"
     for strength, label in ((1, "strong"), (0, "gentle")):
-        s = shape(m, head, vox, strength)
+        s = shape(m, head, vox, strength, faces)
         if s is not None and strays(m, s, vox) < 0.02:
             got, how = s, label
             break
@@ -209,9 +295,22 @@ def smooth(job):
             bpy.data.objects.remove(s, do_unlink=True)
     if got is None:
         return "voxel", len(m.data.vertices), sum(len(p.vertices) - 2 for p in m.data.polygons)
-    if head is not None:
-        bpy.data.objects.remove(head, do_unlink=True)
     finish(m, got, arm)
+    # The shade, against the pieces it is worn with (the head of a head piece).
+    others = [head] if head is not None else []
+    for c in job.get("context", []):
+        a2, m2 = load(c, k)
+        for md in list(m2.modifiers):
+            m2.modifiers.remove(md)
+        m2.parent = None
+        others.append(m2)
+        if a2 is not None:
+            bpy.data.objects.remove(a2, do_unlink=True)
+    shade(got, others, job.get("reach", REACH) * k)
+    for o in others:
+        bpy.data.objects.remove(o, do_unlink=True)
+    if k != 1.0:
+        got.data.transform(Matrix.Scale(1 / k, 4))
     bpy.data.objects.remove(m, do_unlink=True)
     got.name = os.path.splitext(os.path.basename(job["file"]))[0]
     for mt in got.data.materials:
@@ -220,7 +319,8 @@ def smooth(job):
     got.select_set(True)
     if arm is not None:
         arm.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=job["file"], export_format="GLB", use_selection=True, export_animations=False, export_yup=True, export_apply=False)
+    bpy.ops.export_scene.gltf(filepath=job["file"], export_format="GLB", use_selection=True, export_animations=False, export_yup=True, export_apply=False,
+                              export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_texcoords=False, export_tangents=False)
     return how, len(got.data.vertices), sum(len(p.vertices) - 2 for p in got.data.polygons)
 
 

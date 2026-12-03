@@ -55,6 +55,23 @@ SWEEP_TWIST = (-14.0, 4.0)
 SWEEP_HIPS = (-6.0, 2.0)
 SWEEP_BOW = (5.0, 8.0)
 
+# The fall (`Die_<build>_<m|f>`, the animation `die`: played once, its last frame held while the
+# figure lies): its length (seconds) and keys a second; the part of it in which the body tips over
+# (from, to); how far the hips and knees bend as the legs give (degrees, at their most) and how bent
+# they stay; the legs apart at the end; the arms (flung out while falling, out beside the body at
+# the end, the forearms bent); the slump of the spine (Spine, Spine01, Spine02); the head (bowed
+# as the knees give, laid back at the end, turned aside); the body turned a little as it lands.
+DIE_LEN = 1.2
+DIE_FPS = 12
+DIE_TIP = (0.18, 0.85)
+DIE_KNEES = (38.0, 62.0)
+DIE_REST_BEND = 0.15
+DIE_LEGS_APART = 7.0
+DIE_ARMS = (40.0, 22.0, 10.0)
+DIE_SLUMP = (6.0, 5.0, 4.0)
+DIE_HEAD = (12.0, 8.0, 25.0)
+DIE_TWIST = 12.0
+
 
 def quat(m):
     """A rotation matrix as a quaternion (x, y, z, w)."""
@@ -355,6 +372,115 @@ def sweep_clip(doc, data, body, stand, out):
     return channels, samplers
 
 
+def ground_points(build, female):
+    """The voxel corners of a build's plain figure (its head and its clothes) with their bones:
+    (points, joint indices, weights, the joints' inverse bind matrices) for finding where a pose
+    touches the ground."""
+    import figure
+    import kit
+    fig = figure.Figure(kit.build_of(build, female))
+    pts, js, ws = [], [], []
+    for mesh in (fig.body(), fig.outfit("clothes")):
+        for quads in mesh.prims.values():
+            for corners, _, w in quads:
+                jj = [j for j, _ in w] + [0] * (4 - len(w))
+                ww = [v for _, v in w] + [0.0] * (4 - len(w))
+                for p in corners:
+                    pts.append(p)
+                    js.append(jj)
+                    ws.append(ww)
+    world = fig.rig.world()
+    ib = np.array([np.linalg.inv(world[n]) for n in fig.rig.joints])
+    return np.array(pts), np.array(js), np.array(ws), ib
+
+
+def lowest(pose, joints, ground):
+    """The lowest point (y) of the figure in `pose`: its voxel corners skinned."""
+    pts, js, ws, ib = ground
+    mats = np.array([pose.world(n) for n in joints]) @ ib
+    hom = np.hstack([pts, np.ones((len(pts), 1))])
+    y = np.zeros(len(pts))
+    for s in range(4):
+        y += ws[:, s] * np.einsum("nj,nj->n", mats[js[:, s], 1, :], hom)
+    return float(y.min())
+
+
+def die_shape(ground, joints, root):
+    """The fall's `shape`: the knees give, the body tips over backwards and lies on its back, the
+    arms thrown out, the head turned aside; every key lowered or raised so the figure's lowest
+    point is on the ground (it neither floats nor sinks). Records the root's place by key."""
+    keys = round(DIE_LEN * DIE_FPS)
+    left, up = np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])
+    placed = []
+
+    def bump(t, at, width):
+        return float(np.exp(-((t - at) / width) ** 2))
+
+    def shape(pose, k):
+        t = min(k, keys) / keys
+        fall = smooth((t - DIE_TIP[0]) / (DIE_TIP[1] - DIE_TIP[0]))
+        give = bump(t, .3, .2) + DIE_REST_BEND * smooth(t / .9)
+        for side, sx in (("Left", 1), ("Right", -1)):
+            pose.turn_world(f"{side}UpLeg", left, -DIE_KNEES[0] * give)
+            pose.turn_world(f"{side}UpLeg", np.array([0.0, 0.0, 1.0]), sx * DIE_LEGS_APART * fall)
+            pose.turn_world(f"{side}Leg", left, DIE_KNEES[1] * give)
+            # The arms: flung up and out while falling, lying out beside the body at the end.
+            out_deg = DIE_ARMS[0] * bump(t, .55, .22) + DIE_ARMS[1] * fall
+            pose.turn_world(f"{side}Arm", np.array([0.0, 0.0, 1.0]), sx * out_deg)
+            pose.turn_world(f"{side}ForeArm", left, -DIE_ARMS[2] * fall)
+        for bone, deg in zip(("Spine", "Spine01", "Spine02"), DIE_SLUMP):
+            pose.turn_world(bone, left, deg * (bump(t, .25, .2) - .3 * fall))
+        pose.turn_world("neck", left, DIE_HEAD[0] * bump(t, .3, .2) - DIE_HEAD[1] * fall)
+        pose.turn_world("Head", up, DIE_HEAD[2] * fall)
+        # Over backwards about the figure's side axis, turned a little as it lands.
+        pose.turn_world("Hips", left, -90.0 * fall)
+        pose.turn_world("Hips", up, DIE_TWIST * fall)
+        i = pose.i("Hips")
+        pose.t[i] = pose.t[i].copy()
+        pose.t[i][1] -= lowest(pose, joints, ground)
+        placed.append(pose.t[i].copy())
+
+    return shape, keys, placed
+
+
+DIE_CHANGED = ["Hips", "Spine", "Spine01", "Spine02", "neck", "Head", "LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "LeftUpLeg", "LeftLeg", "RightUpLeg", "RightLeg"]
+
+
+def die_clip(doc, data, body, build, female, out):
+    """A `Die` clip for a body (its skeleton's node translations): the idle's first frame shaped by
+    `die_shape`, a key every 1 / DIE_FPS seconds, the hips' place too (written so the engine, which
+    fits the hips' moves to a body's hip height, puts them where they were solved). The bones it
+    doesn't move keep the idle's first frame. Its keys go into `out`; returns (channels, samplers)."""
+    tracks = idle_tracks(doc, data)
+    joints = doc["skins"][0]["joints"]
+    root = joints[0]
+    ground = ground_points(build, female)
+    shape, keys, placed = die_shape(ground, joints, root)
+    rots = posed_keys(doc, tracks, [0] * (keys + 1), shape, DIE_CHANGED, body)
+    # The engine places the root at dt + (v - st) * |dt| / |st| (`add_clips_retargeted`).
+    st, dt = np.array(doc["nodes"][root]["translation"], float), np.array(body[root], float)
+    k = np.linalg.norm(dt) / np.linalg.norm(st)
+    hips = np.array([st + (p - dt) / k for p in placed], np.float32)
+    times = out.add(np.arange(keys + 1, dtype=np.float32) / DIE_FPS, "SCALAR", 5126, minmax=True)
+    still = out.add(np.array([0.0, keys / DIE_FPS], np.float32), "SCALAR", 5126, minmax=True)
+    channels, samplers = [], []
+    for (node, path), (_, _, values) in tracks.items():
+        name = doc["nodes"][node].get("name", "")
+        if name in rots and path == "rotation":
+            samplers.append((times, out.add(np.array(rots[name], np.float32), "VEC4", 5126)))
+        elif node == root and path == "translation":
+            samplers.append((times, out.add(hips, "VEC3", 5126)))
+        else:
+            samplers.append((still, out.add(np.array([values[0], values[0]], np.float32), "VEC4" if path == "rotation" else "VEC3", 5126)))
+        channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
+    return channels, samplers
+
+
+def die_name(build, female):
+    """The fall of a build's figures (`kit.py` maps their animation `die` to it)."""
+    return f"Die_{build}_{'f' if female else 'm'}"
+
+
 def bodies():
     """The kit's skeletons: clip name -> (node translations, standing height), a sweep per build
     and sex (`kit.py`'s BUILDS)."""
@@ -389,5 +515,12 @@ def write(path):
     for name, (body, stand) in bodies().items():
         channels, samplers = sweep_clip(doc, data, body, stand, out)
         doc["animations"].append({"name": name, "channels": channels, "samplers": [{"input": i, "output": o, "interpolation": "LINEAR"} for i, o in samplers]})
+    import kit
+    for build in kit.BUILDS:
+        for female in (False, True):
+            b = kit.build_of(build, female)
+            body = [n["t"] for n in Rig().proportions(**b.get("rig", {})).nodes]
+            channels, samplers = die_clip(doc, data, body, build, female, out)
+            doc["animations"].append({"name": die_name(build, female), "channels": channels, "samplers": [{"input": i, "output": o, "interpolation": "LINEAR"} for i, o in samplers]})
     doc["buffers"] = [{"byteLength": len(out.data)}]
     write_glb(path, doc, out.data)

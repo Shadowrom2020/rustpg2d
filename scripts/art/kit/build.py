@@ -15,7 +15,8 @@ time. So a build smooths only what changed: every smoothed file's manifest entry
 `smoothed_from`, the hash of what its smoothing depends on (the voxel model's bytes, the mode, the
 plain head a piece is smoothed with, smooth.py and Blender's version). A model whose hash is the
 manifest's is taken from a file that has the manifest's bytes for it: DIR/.smoothed/ (every
-build keeps its results there) or the starter library (where apply.py put the last build).
+build keeps its results there), $KIT_SMOOTHED (another build's .smoothed/: an editor's `kit_build`
+builds into a folder of its own) or the starter library (where apply.py put the last build).
 `--full` smooths everything again."""
 import hashlib
 import json
@@ -30,8 +31,11 @@ REPO = os.path.normpath(f"{HERE}/../../..")
 STARTER = "assets/starter_library"
 sys.path.insert(0, HERE)
 import clips  # noqa: E402
+import creatures as C  # noqa: E402
+import figure as F  # noqa: E402
 import gear  # noqa: E402
 import kit  # noqa: E402
+import kitlib  # noqa: E402
 import wares  # noqa: E402
 
 SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "build.py", "smooth.py", "rig/human.glb"]
@@ -39,6 +43,14 @@ SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
 REFERENCE_HEADS = {"10": "hero", "8": "halfling"}
+# The plain head of each build and sex (no race's ears, horns or tusks where there is one), that
+# its outfits, cloaks and wings are shaded against.
+PLAIN_HEADS = dict(medium_m="hero", medium_f="heroine", dwarf_m="dwarf", dwarf_f="dwarf_f", small_m="halfling", small_f="halfling_f", large_m="giant", large_f="orc_f")
+# How many faces each kind of smoothed model keeps, and a creature's; how far a creature's vertex
+# looks for its shade (its voxels; a figure's is smooth.REACH).
+FACES = dict(head=6000, outfit=8000, head_piece=5000, cloak=5000)
+CREATURE_FACES = 8000
+CREATURE_REACH = 7.0
 
 
 def sha(path):
@@ -66,15 +78,85 @@ def glb_counts(path):
     return verts, tris
 
 
+def template_clips(name):
+    """The clip names of a rig template of the starter library (`models/<name>.glb`)."""
+    j, _ = kitlib.read_glb(f"{REPO}/{STARTER}/models/{name}.glb")
+    return [a.get("name", "") for a in j.get("animations", [])]
+
+
 def blender_version(blender):
     """Blender's version line (`Blender 5.3.0`): another Blender may smooth differently."""
     done = subprocess.run([blender, "--version"], capture_output=True, text=True)
     return next((line.strip() for line in done.stdout.splitlines() if line.startswith("Blender")), "unknown")
 
 
+def faces_of(name, creature):
+    """How many faces a smoothed model keeps (`smooth.py` decimates to it): what it needs for its
+    size at the kit's grain, the files' size and the engine's limit in mind."""
+    if creature:
+        return CREATURE_FACES
+    if name.startswith(HEAD_PIECES):
+        return FACES["head_piece"]
+    if name in kit.HEADS:
+        return FACES["head"]
+    if name.startswith(("kit_cloak_", "kit_wings_")):
+        return FACES["cloak"]
+    return FACES["outfit"]
+
+
+def tag_of(name):
+    """A piece's build and sex from its name (`kit_dress_medium_f` -> medium_f), or None."""
+    for build in kit.BUILDS:
+        for s in ("m", "f"):
+            if name.endswith(f"_{build}_{s}"):
+                return f"{build}_{s}"
+    return None
+
+
+def context_of(name):
+    """The models a piece is worn with, for its shade (as voxels, rest pose): a head with its
+    outfit, an outfit with its build's plain head, a cloak or wings with both. Model ids."""
+    if name in kit.HEADS:
+        h = kit.HEADS[name]
+        return [f"kit_{h['outfit']}_{kit.tag(h['build'], h['female'])}"]
+    t = tag_of(name)
+    if t is None or name.startswith(HEAD_PIECES):
+        return []
+    if name.startswith(("kit_cloak_", "kit_wings_")):
+        return [PLAIN_HEADS[t], f"kit_clothes_{t}"]
+    return [PLAIN_HEADS[t]]
+
+
+def run_blender(blender, jobs, tmp, n):
+    """Runs smooth.py on `jobs` in `n` Blender processes side by side (each a share of the jobs).
+    Returns {file: mode}."""
+    shares = [jobs[k::n] for k in range(n)]
+    procs = []
+    for k, share in enumerate(s for s in shares if s):
+        path = f"{tmp}/jobs{k}.json"
+        json.dump(share, open(path, "w"))
+        procs.append((share, subprocess.Popen([blender, "-b", "--factory-startup", "-P", f"{HERE}/smooth.py", "--", path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)))
+    how, errors = {}, []
+    for share, p in procs:
+        stdout, stderr = p.communicate()
+        done = {}
+        for line in stdout.splitlines():
+            if line.startswith("SMOOTHED "):
+                _, path, mode, *_ = line.split()
+                done[path] = mode
+        if p.returncode != 0 or len(done) != len(share):
+            errors.append(f"{len(done)} of {len(share)} models:\n{stderr[-2000:]}")
+        how.update(done)
+    if errors:
+        raise SystemExit("smoothing with Blender failed: " + "\n".join(errors))
+    return how
+
+
 def smooth(out, files, models, previous=None):
-    """Smooths the built figures, pieces and creatures (not the gear) with Blender: smooth.py.
-    `previous` = the manifest's files: what was smoothed from the same inputs is taken as it is."""
+    """Smooths the built figures, pieces and creatures (not the gear) with Blender (`smooth.py`,
+    several Blender processes side by side), bakes their shade and packs the files
+    (`kitlib.pack`). `previous` = the manifest's files: what was smoothed from the same inputs is
+    taken as it is."""
     previous = previous or {}
     gear_files = {f"models/{g}.glb" for g in gear.GEAR} | {f"models/{w}.glb" for w in wares.WARES}
     blender = os.environ.get("BLENDER", "blender")
@@ -82,27 +164,37 @@ def smooth(out, files, models, previous=None):
     cache = f"{out}/.smoothed"
     os.makedirs(cache, exist_ok=True)
     smoother = sha(f"{HERE}/smooth.py")
+    makers = {mid: make for mid, make, _ in models if make}
     reused = 0
     with tempfile.TemporaryDirectory() as tmp:
-        # The plain heads hair and hats are smoothed with, as voxels.
-        refs = {}
-        for size, mid in REFERENCE_HEADS.items():
-            make = next(m for i, m, _ in models if i == mid)
-            refs[size] = f"{tmp}/head_{size}.glb"
-            make().export(refs[size])
+        # Every model a smoothing reads besides its own, as voxels: the plain heads hair and hats
+        # are smoothed with, and the pieces each is shaded against.
+        os.makedirs(f"{tmp}/vox")
+
+        def voxels(mid):
+            path = f"{tmp}/vox/{mid}.glb"
+            if not os.path.exists(path):
+                makers[mid]().export(path, check=False)
+            return path
         jobs = []
         for f in sorted(files):
             if f in gear_files or f == kit.CLIP_FILE:
                 continue
-            name = os.path.basename(f)
+            name = os.path.basename(f)[:-4]
             piece = name.startswith(HEAD_PIECES)
-            job = dict(file=f"{out}/{f}", mode="head_piece" if piece else "body", head=refs["8" if name.endswith("_8.glb") else "10"] if piece else "")
-            key = hashlib.sha256(" ".join([sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version]).encode()).hexdigest()
+            creature = bool(files[f].get("creature"))
+            job = dict(file=f"{out}/{f}", mode="head_piece" if piece else "body", head=voxels(REFERENCE_HEADS["8" if name.endswith("_8") else "10"]) if piece else "",
+                       scale=float(C.GRAIN if creature else F.R / F.R0), faces=faces_of(name, creature), context=[voxels(c) for c in context_of(name)],
+                       reach=CREATURE_REACH if creature else None)
+            if job["reach"] is None:
+                del job["reach"]
+            inputs = [sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version, json.dumps({k: job[k] for k in ("scale", "faces")} | {"reach": job.get("reach")}, sort_keys=True)]
+            key = hashlib.sha256(" ".join(inputs + [sha(c) for c in job["context"]]).encode()).hexdigest()
             files[f]["smoothed_from"] = key
             was = previous.get(f, {})
             if was.get("smoothed_from") == key:
                 # Smoothed from these very inputs before: a file with the bytes the manifest names.
-                for c in (f"{cache}/{key}.glb", f"{REPO}/{STARTER}/{f}"):
+                for c in (f"{cache}/{key}.glb", f"{os.environ.get('KIT_SMOOTHED', cache)}/{key}.glb", f"{REPO}/{STARTER}/{f}"):
                     if os.path.exists(c) and sha(c) == was["sha256"]:
                         shutil.copyfile(c, job["file"])
                         files[f].update(sha256=was["sha256"], vertices=was["vertices"], triangles=was["triangles"], shape=was["shape"])
@@ -112,27 +204,36 @@ def smooth(out, files, models, previous=None):
                     jobs.append(job)
             else:
                 jobs.append(job)
-        print(f"smoothing {len(jobs)} models with {version} ({reused} smoothed before from the same inputs)", flush=True)
-        how = {}
-        if jobs:
-            json.dump(jobs, open(f"{tmp}/jobs.json", "w"))
-            done = subprocess.run([blender, "-b", "--factory-startup", "-P", f"{HERE}/smooth.py", "--", f"{tmp}/jobs.json"], capture_output=True, text=True)
-            for line in done.stdout.splitlines():
-                if line.startswith("SMOOTHED "):
-                    _, path, mode, *_ = line.split()
-                    how[path] = mode
-            if done.returncode != 0 or len(how) != len(jobs):
-                raise SystemExit(f"smoothing with Blender failed ({len(how)} of {len(jobs)} models):\n{done.stderr[-2000:]}")
+        n = max(1, min(int(os.environ.get("KIT_JOBS", 0)) or (os.cpu_count() or 2) // 2, 16, len(jobs)))
+        print(f"smoothing {len(jobs)} models with {version} in {n} processes ({reused} smoothed before from the same inputs)", flush=True)
+        # (The biggest first, so the processes end together.)
+        jobs.sort(key=lambda j: -os.path.getsize(j["file"]))
+        how = run_blender(blender, jobs, tmp, n) if jobs else {}
     for job in jobs:
         f = os.path.relpath(job["file"], out)
-        v, t = glb_counts(job["file"])
+        v, t = kitlib.pack(job["file"]) if how[job["file"]] != "voxel" else glb_counts(job["file"])
+        if v > kitlib.MAX_VERTICES or t > kitlib.MAX_TRIANGLES:
+            raise SystemExit(f"{f}: {v} vertices and {t} triangles ({how[job['file']]}), more than the engine draws in one piece")
         files[f].update(sha256=sha(job["file"]), vertices=v, triangles=t, shape=how[job["file"]])
         shutil.copyfile(job["file"], f"{cache}/{files[f]['smoothed_from']}.glb")
+
+
+def sculpt_all(only=None):
+    """Sculpts the creatures' files side by side (each takes seconds at the kit's grain), into
+    kit.sculpt's cache: the ones `only` names, or all."""
+    import multiprocessing
+    wanted = sorted({c["file"] for cid, c in kit.CREATURE_MODELS.items() if not only or cid in only} - set(kit._SCULPTS))
+    if len(wanted) < 2:
+        return
+    with multiprocessing.get_context("fork").Pool(min(len(wanted), os.cpu_count() or 2)) as pool:
+        for file, made in zip(wanted, pool.map(C.build, wanted)):
+            kit._SCULPTS[file] = made
 
 
 def build(out, only=None, voxel=False, previous=None):
     os.makedirs(f"{out}/models", exist_ok=True)
     models, fig = kit.everything()
+    sculpt_all(only)
     defs, files = [], {}
     for mid, make, d in models:
         if only and mid not in only:
@@ -144,7 +245,7 @@ def build(out, only=None, voxel=False, previous=None):
         if make:
             # (A creature's file is named after its sculpt, which the first model that uses it builds.)
             path = f"{out}/models/{base}.glb"
-            st = make().export(path)
+            st = make().export(path, check=voxel)
             used = st["colors"]
             files[f"models/{base}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(used), **({"creature": True} if beast else {}))
         elif head:
@@ -155,7 +256,9 @@ def build(out, only=None, voxel=False, previous=None):
             # A creature: its sculpt's rig fit, its size, and its colour as the feature's default.
             file, size, colors = beast
             _, fit, px, feat = kit.sculpt(file)
-            d.update(height=round(px * size * 2) / 2, rig=fit, features=[], clips=[dict(anim=a, clip=a.capitalize(), fps=8.0 if a == "idle" else 12.0) for a in ("walk", "idle", "attack", "hurt")])
+            # (The template's clips: a `die` where it has one, so the creature falls when defeated.)
+            anims = ("walk", "idle", "attack", "hurt") + (("die",) if "Die" in template_clips(fit["template"]) else ())
+            d.update(height=round(px * size * 2) / 2, rig=fit, features=[], clips=[dict(anim=a, clip=a.capitalize(), fps=8.0 if a == "idle" else 12.0) for a in anims])
             if feat:
                 f = {"name": feat[0], "shades": [list(kit.F.rgb(c)) for c in dict.fromkeys(feat[1])]}
                 if colors.get(feat[0]):

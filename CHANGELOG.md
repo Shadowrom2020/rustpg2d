@@ -5,6 +5,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
+### Engine
+- **3D models' vertex colours are drawn:** a model's glTF vertex colours (`COLOR_0`) are read and
+  multiplied into its colours wherever it is drawn (characters and the pieces they wear, held,
+  carried and lying items, item icons, the editor's pictures of models). A shade baked into the
+  vertices in Blender, or a model painted by its vertices, now shows in the game; a model without
+  them looks as before (none in the starter library or the example had any), and colour features
+  still swap the texture's colours under them.
+
 ### Editor
 - **Generate art talks to Meshy's API v2** (Meshy's v1 stops working on 2027-03-15): the same
   pictures, models, rigs and animations for the same credits; textures are painted by Meshy 7, and
@@ -14,6 +22,22 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   parent resting another way than the model's now moves the figure as the file has it.
 
 ### Game
+- **The figure kit's people and creatures, finer:** every voxel figure, piece and creature of the
+  starter library and the example is built at twice the grain (two voxels to each of the old ones,
+  at the same size on screen) and smoothed, with round limbs and heads, hands with a thumb, hems,
+  raised belts and framed buckles, and faces with eyes set in their whites, brows, a nose and a
+  mouth; hats sit on the round head (the straw hat's brim, the baker's band and top, the wizard's
+  cone), the helmet is a shell with an eye slit. The shade of folds and hollows (under the arms,
+  between the legs, under a hat's brim) is baked into the models' vertex colours, under the flat
+  colours, so colour features and worn equipment work as before; the brows take the hair colour.
+  The signatures stay large enough to read: the goblin's big yellow eyes and long ears, the
+  half-orc's tusks, a dragonborn's snout and horns. Every figure of the kit now **falls when
+  defeated** (`die`): the knees give and it falls on its back, made for each build so it lies on the
+  ground; a figure with a tail (tiefling, dragonborn, kobold, fiend, imp) falls onto its face, as
+  the tail has no bones; the four-legged creatures fall onto their side. A hero, villager or goblin
+  costs about 2.5 times the vertices of before (the hero with clothes and hair 20,015 instead of
+  7,826). (Library content: the kit's models in the starter library and the example; the files
+  grew from 44 to 86 MB in the library and from 34 to 65 MB in the example.)
 - **Sweeping with the broom:** characters at the activity *Sweep* no longer stand idle with the
   broom in hand. The figure kit's people have a `sweep` clip: both hands on the shaft, the broom
   slanted to the ground in front and a little to the side, the body leaning into it, strokes that
@@ -36,8 +60,7 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   figures, and monsters down at 0 HP (a troll regenerating), fall the same way and lie in the
   clip's last frame until they get up. A defeated hero falls before the game-over screen (at most
   2.5 seconds). Trees in front of a falling body turn see-through as for the living. A model
-  without a die clip is as before: the white burst, lying as its standing pose on its side (the
-  figure kit's figures have none yet). A save made while a body falls loads it as defeated.
+  without a die clip is as before: the white burst, lying as its standing pose on its side. A save made while a body falls loads it as defeated.
   `status` prints `bodies=` (who falls or lies). The editor offers **Die** among a 3D model's
   animations (*+ Animation*, the character workshop's preview, `char anim die`) and matches clips
   named `dying…`, `death`, `dead` or `die` on import.

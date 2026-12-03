@@ -212,7 +212,8 @@ def main():
         for entry in re.split(r"(?m)^(?=    \(\n        id: )", open(chars).read())[1:]:
             ident = re.search(r'id: "([^"]+)"', entry).group(1)
             has = re.search(r'appearance: \(\s*model: "([^"]*)"', entry)
-            if ident in wanted and not (has and has.group(1) == wanted[ident]):
+            # (A character on one of the demo figures, Meshy's models beside the kit, keeps it.)
+            if ident in wanted and not (has and (has.group(1) == wanted[ident] or has.group(1).startswith("demo_"))):
                 ed.call("upsert_def", kind="characters", merge=True, **{"def": {"id": ident, "appearance": {"model": wanted[ident]}}})
                 n += 1
         print(f"{n} monsters and animals got their model")

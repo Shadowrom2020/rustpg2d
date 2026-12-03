@@ -233,7 +233,7 @@ walking or attacking with the item's animations) and correct it:
 
 The form's *3D model* fields hold the values behind the buttons in the model's own coordinates: the
 hold point, the direction from it toward the far end, and the front (`0 0 0`: the wider side
-across the handle). Models made of plain-coloured materials without textures work too.
+across the handle). Models made of plain-coloured materials without textures work too, and a model's vertex colours (glTF `COLOR_0`, since 0.37) are multiplied into its colours.
 
 A hand's **grip axis** is the line a handle runs through the closed fist. Two-handed things run
 along the line through both fists.

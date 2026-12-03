@@ -3,7 +3,7 @@
 //! pointer, the tile it stood on; the fight's end waits for the fall; a figure without the clip is
 //! gone at once as before; a save made while a body falls loads it as defeated. On a scratch copy
 //! of the example with a test room: the hero, two foes and a friend whose model (the two-bone test
-//! model) has a `die` clip of one second, and a wolf of the starter kit (no `die` clip).
+//! model) has a `die` clip of one second, and a foe in the same model mapped without one.
 
 use std::path::Path;
 
@@ -34,13 +34,13 @@ fn feet(x: i32, y: i32) -> (f32, f32) {
 }
 
 /// The test room `deathtest` (16 x 12 tiles of grass): two foes at 7,5 and 9,3, the friend at 3,9,
-/// a wolf (hostile, no `die` clip) at 11,2. Returns it and the friend's uid.
+/// a foe whose model has no `die` clip at 11,2. Returns it and the friend's uid.
 fn test_room() -> (Map, u32) {
     let mut m = Map::new("deathtest", 16, 12);
     let grass = m.material_value("grass").unwrap();
     m.ground.paint_rect((0.0, 0.0), (16.0 * 32.0, 12.0 * 32.0), grass);
     let mut friend = 0;
-    for (def, name, x, y) in [("faller_foe", "FoeA", 7, 5), ("faller_foe", "FoeB", 9, 3), ("faller_friend", "Friend", 3, 9), ("wolf", "Wolf", 11, 2)] {
+    for (def, name, x, y) in [("faller_foe", "FoeA", 7, 5), ("faller_foe", "FoeB", 9, 3), ("faller_friend", "Friend", 3, 9), ("stiff_foe", "Stiff", 11, 2)] {
         let uid = m.alloc_uid();
         if name == "Friend" {
             friend = uid;
@@ -70,10 +70,12 @@ fn a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once() {
     let text = format!("(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"deathtest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, hour: 12.0)");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
 
-    // The model: its one clip "bend" (1 s) is its walk, its idle and its die.
+    // The model: its one clip "bend" (1 s) is its walk, its idle and its die; the same file
+    // without a die (every figure of the starter kit has one since 0.37).
     let mut project = Project::load(&root).expect("the example loads");
     let bend = |anim: &str| ClipMap { anim: anim.into(), clip: "bend".into(), fps: 10.0, hit: None };
     project.db.models.push(ModelDef { clips: vec![bend("walk"), bend("idle"), bend("die")], ..ModelDef::new("faller", "models/faller.glb") });
+    project.db.models.push(ModelDef { clips: vec![bend("walk"), bend("idle")], ..ModelDef::new("stiff", "models/faller.glb") });
     // Foes and a friend made from the example's guard (its stat block), in that model.
     let guard = project.db.character("guard").expect("the example's guard").clone();
     let mut foe = guard.clone();
@@ -82,7 +84,10 @@ fn a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once() {
     foe.triggers.clear();
     let mut friend = foe.clone();
     (friend.id, friend.hostile, friend.faction) = ("faller_friend".into(), false, String::new());
-    project.db.characters.extend([foe, friend]);
+    let mut stiff = foe.clone();
+    (stiff.id, stiff.name) = ("stiff_foe".into(), "Stiff".into());
+    stiff.appearance.model = "stiff".into();
+    project.db.characters.extend([foe, friend, stiff]);
     project.db.reindex();
     let start = StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() };
     let mut game = Game::new(project, start).expect("the game starts");
@@ -144,18 +149,18 @@ fn a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once() {
     }
     assert_eq!(field(&game, "tile"), format!("({fx},{fy})"), "the hero walks onto the fallen foe's tile ({said})");
 
-    // The wolf, without a die clip: gone at once (the burst), no body.
+    // The foe without a die clip: gone at once (the burst), no body.
     // (`foes=` whole: it holds spaces.)
     let foes = |game: &Game| {
         let status = game.status();
         let at = status.find(" foes=[").expect("foes=");
         status[at..at + status[at..].find(']').unwrap_or(status.len() - at)].to_string()
     };
-    assert!(foes(&game).contains("\"Wolf:"), "the wolf is there to defeat: {}", foes(&game));
-    game.console_command("heal_character(\"Wolf\", -100)");
+    assert!(foes(&game).contains("\"Stiff:"), "the foe without a die clip is there to defeat: {}", foes(&game));
+    game.console_command("heal_character(\"Stiff\", -100)");
     frames(&mut game, 2);
-    assert!(!foes(&game).contains("\"Wolf:"), "the wolf is defeated: {}", foes(&game));
-    assert!(!field(&game, "bodies").contains("Wolf"), "bodies={}", field(&game, "bodies"));
+    assert!(!foes(&game).contains("\"Stiff:"), "it is defeated: {}", foes(&game));
+    assert!(!field(&game, "bodies").contains("Stiff"), "bodies={}", field(&game, "bodies"));
 
     // The last foe: the fight's end waits for its fall (1 s), not longer than that.
     game.console_command("heal_character(\"FoeB\", -100)");

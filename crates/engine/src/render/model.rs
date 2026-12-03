@@ -553,6 +553,8 @@ impl Cache {
 struct ItemCore {
     points: Vec<(Vec3, Vec3)>,
     uvs: Vec<Vec2>,
+    /// Its vertex colours (white without any in the file).
+    colors: Vec<[u8; 4]>,
     indices: Vec<u16>,
     image: Option<Image>,
     /// The longest side of its bounds (model units).
@@ -1175,7 +1177,7 @@ impl Models {
         let placed: Vec<(Vec3, Vec3)> = mesh.points.iter().map(|(p, n)| (rot * (*p * k), rot * *n)).collect();
         let (lo, hi) = placed.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
         let shift = vec3(-(lo.x + hi.x) / 2.0, -lo.y, -(lo.z + hi.z) / 2.0);
-        let vertices = placed.iter().zip(&mesh.uvs).map(|((p, n), uv)| crate::model::SkinVertex { pos: *p + shift, normal: *n, uv: *uv, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0] }).collect();
+        let vertices = placed.iter().zip(&mesh.uvs).zip(&mesh.colors).map(|(((p, n), uv), color)| crate::model::SkinVertex { pos: *p + shift, normal: *n, uv: *uv, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0], color: *color }).collect();
         // (At least 4 pixels high: a frame's smallest; the drawing grows the frame to fit.)
         let height = (hi.y - lo.y).max(4.0);
         let def = ModelDef { name: item.to_string(), height, stand: height, ..ModelDef::new(id, "") };
@@ -1208,7 +1210,7 @@ impl Models {
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
         let center = (lo + hi) / 2.0;
         let span = (hi.x - lo.x).max(hi.y - lo.y) * 1.12;
-        let vertices: Vec<Vertex> = pts.iter().zip(&mesh.uvs).map(|((p, n), uv)| Vertex { position: *p - center, uv: *uv, color: [255; 4], normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
+        let vertices: Vec<Vertex> = pts.iter().zip(&mesh.uvs).zip(&mesh.colors).map(|(((p, n), uv), color)| Vertex { position: *p - center, uv: *uv, color: *color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
         let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref())).clone();
         let mut c = self.cache.borrow_mut();
         let mat = material(&mut c);
@@ -1998,8 +2000,9 @@ fn load_item(file: &str, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp:
     let (lo, hi) = points.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
     let len = (hi - lo).max_element().max(1e-4);
     let uvs = model.vertices.iter().map(|v| v.uv).collect();
+    let colors = model.vertices.iter().map(|v| v.color).collect();
     let cov = crate::model::spread(&points.iter().map(|p| p.0).collect::<Vec<_>>()).1;
-    let core = std::sync::Arc::new(ItemCore { points, uvs, indices: model.indices, image: model.texture, len, cov });
+    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, len, cov });
     if let Some(st) = st {
         SHARED_ITEMS.put(file, st, &core);
     }
@@ -2503,7 +2506,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         .zip(&l.model.vertices)
         .map(|((p, n), v)| {
             let n = turn.transform_vector3(*n);
-            Vertex { position: turn.transform_point3(*p), uv: v.uv, color: [255; 4], normal: vec4(n.x, n.y, n.z, 0.0) }
+            Vertex { position: turn.transform_point3(*p), uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
     // A still model (a building, a cart: no clips, no bones) standing on the ground casts a shadow
@@ -2526,7 +2529,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
                 .zip(&p.model.vertices)
                 .map(|((q, n), v)| {
                     let n = turn.transform_vector3(*n);
-                    Vertex { position: turn.transform_point3(*q), uv: v.uv, color: [255; 4], normal: vec4(n.x, n.y, n.z, 0.0) }
+                    Vertex { position: turn.transform_point3(*q), uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }
                 })
                 .collect();
             Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, req.look, Some(&l.def)) }
@@ -2895,7 +2898,7 @@ fn carried_prop(p: &Loaded, l: &Loaded, body: &[Vertex], hands: &[Option<(Vec3, 
         .zip(&p.model.vertices)
         .map(|((q, n), v)| {
             let n = face.transform_vector3(*n);
-            Vertex { position: place(*q), uv: v.uv, color: [255; 4], normal: vec4(n.x, n.y, n.z, 0.0) }
+            Vertex { position: place(*q), uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
     (Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, &Appearance::default(), None) }, centre)
@@ -2912,9 +2915,10 @@ fn placed_item(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, to_
         .points
         .iter()
         .zip(&mesh.uvs)
-        .map(|((p, n), uv)| {
+        .zip(&mesh.colors)
+        .map(|(((p, n), uv), color)| {
             let n = rot * *n;
-            Vertex { position: place(*p), uv: *uv, color: [255; 4], normal: vec4(n.x, n.y, n.z, 0.0) }
+            Vertex { position: place(*p), uv: *uv, color: *color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
     let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref())).clone();

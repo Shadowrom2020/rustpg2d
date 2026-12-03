@@ -181,8 +181,8 @@ type WindowShot = (editor_core::mcp::ShotRequest, std::sync::Arc<egui::ColorImag
 
 /// The window's picture as the engine's image.
 fn rgba_of(img: &egui::ColorImage) -> rustpg2d_engine::imageio::Rgba {
-    let px: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
-    rustpg2d_engine::imageio::Rgba { w: img.size[0] as u32, h: img.size[1] as u32, px }
+    let px: Vec<u8> = img.pixels().iter().flat_map(|c| c.to_array()).collect();
+    rustpg2d_engine::imageio::Rgba { w: img.width() as u32, h: img.height() as u32, px }
 }
 
 impl Studio {

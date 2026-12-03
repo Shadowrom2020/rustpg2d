@@ -187,7 +187,7 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
 - Errors: `anyhow::Result` with `.context(...)` in IO code; the game never panics on bad
   data — log with `eprintln!` (prefix like `[game]`, `[events]`) and carry on.
 - Don't add dependencies without a good reason. The stack: wgpu 30 (the version egui-wgpu uses:
-  the editor hands its device to `gfx`), egui / eframe 0.37 (the editor), winit 0.30, kira 0.12 (without its default
+  the editor hands its device to `gfx`), egui / eframe 0.38 (the editor), egui_dock 0.23, egui_kittest 0.38, winit 0.30, kira 0.12 (without its default
   features), fontdue 0.9, glam 0.34 (`scalar-math`: the vertex layout needs unaligned `Vec4`; projections and views
   come from `glam::camera`, a test in `gfx/src/camera.rs` pins their matrices),
   image 0.25 (PNG, JPEG), wasm-bindgen (xtask's `wasm-bindgen-cli-support` must be the same

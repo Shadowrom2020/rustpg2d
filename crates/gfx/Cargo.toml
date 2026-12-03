@@ -7,7 +7,7 @@ license.workspace = true
 description = "R(ust)PG2D's platform layer: window, drawing (wgpu), text, input. Its drawing API keeps the names of macroquad, which the engine was written against."
 
 [dependencies]
-# The same wgpu as egui-wgpu / eframe 0.37 uses: the editor hands its device to this crate.
+# The same wgpu as egui-wgpu / eframe 0.38 uses: the editor hands its device to this crate.
 wgpu = { version = "30", features = ["webgl", "fragile-send-sync-non-atomic-wasm"] }
 glam = { version = "0.34", features = ["scalar-math", "bytemuck"] }
 bytemuck = { version = "1", features = ["derive"] }

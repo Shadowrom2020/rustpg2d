@@ -441,7 +441,7 @@ fn fake_dir() -> Option<std::path::PathBuf> {
 }
 
 /// Draws one picture: starts the task, waits for it, downloads it.
-fn draw(job: &Arc<Mutex<Job>>, k: usize, key: &str, model: &str, req: meshy::Request, i2i: bool) -> Result<()> {
+fn draw(job: &Arc<Mutex<Job>>, k: usize, key: &str, model: &str, req: meshy::Request) -> Result<()> {
     let set = |f: &dyn Fn(&mut Picture)| {
         let mut j = job.locked();
         f(&mut j.pictures[k]);
@@ -467,7 +467,7 @@ fn draw(job: &Arc<Mutex<Job>>, k: usize, key: &str, model: &str, req: meshy::Req
     });
     loop {
         std::thread::sleep(std::time::Duration::from_secs(4));
-        let t = meshy::task(key, i2i, &task)?;
+        let t = meshy::task(key, &task)?;
         set(&|p| {
             p.status = t.status.clone();
             p.progress = t.progress;
@@ -546,12 +546,12 @@ fn step3d(job: &Arc<Mutex<Job>>, k: usize, key: &str, req: &ArtRequest, refs: &R
             } else {
                 refs.views.clone()
             };
-            ("multi-image-to-3d", serde_json::json!({ "image_urls": views, "should_texture": true, "should_remesh": true, "target_polycount": 6000, "pose_mode": "a-pose" }))
+            ("multi-image-to-3d", serde_json::json!({ "image_urls": views, "should_texture": true, "texture_model": meshy::TEXTURE_MODEL, "should_remesh": true, "target_polycount": 6000, "pose_mode": "a-pose" }))
         }
-        ("model", ArtKind::Creature3d) if !req.from.is_empty() => ("multi-image-to-3d", serde_json::json!({ "image_urls": refs.views, "should_texture": true, "should_remesh": true, "target_polycount": 5000 })),
+        ("model", ArtKind::Creature3d) if !req.from.is_empty() => ("multi-image-to-3d", serde_json::json!({ "image_urls": refs.views, "should_texture": true, "texture_model": meshy::TEXTURE_MODEL, "should_remesh": true, "target_polycount": 5000 })),
         ("model", ArtKind::Creature3d) => {
             let png = job.locked().pictures.iter().find(|p| p.name == "views").and_then(|p| p.png.clone()).ok_or_else(|| anyhow!("the picture is missing"))?;
-            ("image-to-3d", serde_json::json!({ "image_url": meshy::data_uri(&png), "should_texture": true, "should_remesh": true, "target_polycount": 6000 }))
+            ("image-to-3d", serde_json::json!({ "image_url": meshy::data_uri(&png), "should_texture": true, "texture_model": meshy::TEXTURE_MODEL, "should_remesh": true, "target_polycount": 6000 }))
         }
         ("model", _) => {
             // From the picture drawn first, else from the icon.
@@ -559,11 +559,11 @@ fn step3d(job: &Arc<Mutex<Job>>, k: usize, key: &str, req: &ArtRequest, refs: &R
             match drawn {
                 Some(png) => {
                     let polycount = if req.kind == ArtKind::Prop3d { 6000 } else { 4000 };
-                    ("image-to-3d", serde_json::json!({ "image_url": meshy::data_uri(&png), "should_texture": true, "should_remesh": true, "target_polycount": polycount, "texture_prompt": req.description.trim() }))
+                    ("image-to-3d", serde_json::json!({ "image_url": meshy::data_uri(&png), "should_texture": true, "texture_model": meshy::TEXTURE_MODEL, "should_remesh": true, "target_polycount": polycount, "texture_prompt": req.description.trim() }))
                 }
                 None => {
                     let icon = refs.icon.clone().ok_or_else(|| anyhow!("the item has no icon to model it from"))?;
-                    ("image-to-3d", serde_json::json!({ "image_url": icon, "should_texture": true, "should_remesh": true, "target_polycount": 1500, "texture_prompt": req.description.trim() }))
+                    ("image-to-3d", serde_json::json!({ "image_url": icon, "should_texture": true, "texture_model": meshy::TEXTURE_MODEL, "should_remesh": true, "target_polycount": 1500, "texture_prompt": req.description.trim() }))
                 }
             }
         }
@@ -593,7 +593,7 @@ fn step3d(job: &Arc<Mutex<Job>>, k: usize, key: &str, req: &ArtRequest, refs: &R
     });
     loop {
         std::thread::sleep(std::time::Duration::from_secs(6));
-        let t = meshy::task3d(key, path, &task)?;
+        let t = meshy::task3d(key, &task)?;
         set(&|p| {
             p.status = t.status.clone();
             p.progress = t.progress;
@@ -777,8 +777,7 @@ fn run(job: Arc<Mutex<Job>>, key: String, refs: References, only: Option<Vec<&'s
             step3d(&job, k, &key, &req, &refs)
         } else {
             let r = req.request(&refs);
-            let i2i = matches!(r, meshy::Request::FromImages { .. });
-            draw(&job, k, &key, &model, r, i2i)
+            draw(&job, k, &key, &model, r)
         };
         if let Err(e) = result {
             let mut j = job.locked();

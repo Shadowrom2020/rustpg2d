@@ -133,6 +133,7 @@
         // ---- options
         "Fullscreen": "Tela cheia",
         "View size": "Campo de visão",
+        "Interface size": "Tamanho da interface",
         "Closer": "Mais perto",
         "Wider": "Mais amplo",
         "Show FPS": "Mostrar FPS",

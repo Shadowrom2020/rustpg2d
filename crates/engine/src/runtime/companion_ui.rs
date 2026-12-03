@@ -518,10 +518,24 @@ impl Game {
         }
         let wpn = e.weapon.as_ref().map_or("none".to_string(), |w| w.damage_dice());
         let ac = self.who_ac(super::turns::Who::Npc(e.uid));
-        let stats = [format!("Health  {} / {}", e.hp, e.max_hp), format!("Armor class {}", ac), format!("Weapon  {wpn}")];
+        let stats = [(format!("Health  {} / {}", e.hp, e.max_hp), e.hp.to_string()), (format!("Armor class {}", ac), ac.to_string()), (format!("Weapon  {wpn}"), wpn.clone())];
         let sy = l.gear.iter().map(|r| r.bottom()).fold(pr.bottom(), f32::max) + 24.0;
-        for (n, t) in stats.iter().enumerate() {
-            draw_text(t, l.panels[0].x + PAD, sy + n as f32 * 20.0, 18.0, skin::normal());
+        // (Labels and values in two columns.)
+        let texts: Vec<String> = stats.iter().map(|(t, _)| crate::lang::tr_ui(t).into_owned()).collect();
+        let split: Vec<Option<(&str, &str)>> = texts.iter().zip(&stats).map(|(t, (_, v))| super::text::split_label(t, v)).collect();
+        let col = split.iter().flatten().map(|(l, _)| super::text::measure_plain(l, 18.0).width).fold(0.0, f32::max) + 12.0;
+        let x = l.panels[0].x + PAD;
+        for (n, (t, sp)) in texts.iter().zip(&split).enumerate() {
+            let y = sy + n as f32 * 20.0;
+            match sp {
+                Some((label, value)) => {
+                    super::text::draw_plain(label, x, y, 18.0, skin::dim());
+                    super::text::draw_plain(value, x + col, y, 18.0, skin::normal());
+                }
+                None => {
+                    super::text::draw_plain(t, x, y, 18.0, skin::normal());
+                }
+            }
         }
         if locked {
             draw_text("Can't wear gear", l.panels[0].x + PAD, sy + stats.len() as f32 * 20.0 + 4.0, 16.0, skin::disabled());

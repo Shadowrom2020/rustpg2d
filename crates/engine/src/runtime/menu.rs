@@ -10,7 +10,7 @@ use crate::settings::{Settings, ViewSize, INTERFACE_SIZES, TEXT_SIZES, TEXT_SPEE
 use super::text::{draw_text, measure_text};
 
 const W: f32 = 520.0;
-const ROW_H: f32 = 40.0;
+const ROW_H: f32 = 44.0;
 const MAX_ROWS: usize = 12;
 const MAX_NAME: usize = 32;
 /// The Credits page's line height.
@@ -467,10 +467,12 @@ impl Game {
 
     /// How many rows the page shows at once (more scroll).
     fn max_rows(&self) -> usize {
+        // (Fewer in a low window: the panel, its heading and hint stay on screen.)
+        let fit = ((screen_height() - 190.0) / self.row_h()).floor().max(3.0) as usize;
         if self.save_page() {
-            SAVE_ROWS
+            SAVE_ROWS.min(fit)
         } else {
-            MAX_ROWS
+            MAX_ROWS.min(fit)
         }
     }
 
@@ -780,6 +782,8 @@ impl Game {
             Opt::Fullscreen => on(s.fullscreen),
             Opt::ViewSize => s.view_size.name().to_string(),
             // (Auto says the size it chose: the value is drawn as it is, "Auto" translated here.)
+            // (Larger than fits the window: drawn at the largest that does, said beside it.)
+            Opt::InterfaceSize if s.interface_size > 0.0 && (self.interface_scale() - s.interface_size).abs() > 0.001 => format!("{} ({})", pct(s.interface_size), pct(self.interface_scale())),
             Opt::InterfaceSize if s.interface_size > 0.0 => pct(s.interface_size),
             Opt::InterfaceSize => format!("{} ({})", crate::lang::tr_ui("Auto"), pct(self.interface_scale())),
             Opt::ShowFps => on(s.show_fps),
@@ -1517,8 +1521,8 @@ impl Game {
                 // Centered in the row (the Save page's rows are taller).
                 draw_text(label, r.x + 14.0, r.y + r.h / 2.0 + 8.0, 26.0, c);
             } else {
-                draw_text(label, r.x + 14.0, r.y + 17.0, 22.0, c);
-                draw_text(detail, r.x + 14.0, r.y + 33.0, 16.0, skin::dim());
+                draw_text(label, r.x + 14.0, r.y + 19.0, 22.0, c);
+                draw_text(detail, r.x + 14.0, r.y + 36.0, 15.0, skin::dim());
             }
         }
         // How far the list is scrolled: at the bottom right, beside the hint (the title can be wide).

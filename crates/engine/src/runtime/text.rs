@@ -292,6 +292,18 @@ pub fn fit_ui(text: &str, font_size: f32, width: f32) -> String {
     fit_plain(&crate::lang::tr_ui(text), font_size, width)
 }
 
+/// A translated line of a label and its values ("Health      12 / 20", once padded with spaces for a
+/// fixed-width font) split for two columns: the label, and the rest from the first value `first`
+/// on (found after a space). `None` when it isn't there.
+pub fn split_label<'a>(line: &'a str, first: &str) -> Option<(&'a str, &'a str)> {
+    if first.is_empty() {
+        return None;
+    }
+    let at = line.match_indices(first).map(|(i, _)| i).find(|&i| line[..i].ends_with(char::is_whitespace))?;
+    let label = line[..at].trim_end();
+    (!label.is_empty()).then_some((label, &line[at..]))
+}
+
 /// Whether `c` is written without spaces between words (Chinese, Japanese): a line may break
 /// before and after it. Korean, which puts spaces between words, wraps at its spaces.
 pub fn breaks_anywhere(c: char) -> bool {

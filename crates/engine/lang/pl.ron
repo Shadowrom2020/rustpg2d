@@ -134,6 +134,7 @@
         // ---- options
         "Fullscreen": "Pełny ekran",
         "View size": "Pole widzenia",
+        "Interface size": "Rozmiar interfejsu",
         "Closer": "Bliżej",
         "Wider": "Szerzej",
         "Show FPS": "Pokaż FPS",

@@ -10,7 +10,8 @@ copies in the maintainer's Meshy folder):
 OUT gets
   ui_leather.png        the window frame, 1024 x 1024 (panels, the dialog box, the HUD)
   ui_leather_parts.png  512 x 256 cells: 0 button, 1 button under the pointer, 2 the selection
-                        marker, 3 a bar's frame, 4 a plate (the speaker's name, toasts)
+                        marker, 3 a bar's frame, 4 a plate (the speaker's name, toasts),
+                        5 a section (a panel inside a window: a bronze edge on shaded leather)
 Each picture is cut to its frame; the background left beside the button's bevelled corners is made
 see-through.
 """
@@ -123,13 +124,22 @@ def plate(btn):
     return out
 
 
+def section(btn):
+    """A panel inside a window: the button's bronze edge around a see-through shade, so the
+    window's leather shows through a little darker."""
+    w, h = CELL
+    shade = Image.new("RGBA", CELL, (0, 0, 0, 0))
+    ImageDraw.Draw(shade).rounded_rectangle((30, 26, w - 31, h - 27), radius=10, fill=(12, 8, 4, 96))
+    return Image.alpha_composite(shade, bar_frame(btn))
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     src, out = sys.argv[1], sys.argv[2]
     frame(f"{src}/frame.png").save(f"{out}/ui_leather.png", optimize=True)
     btn = button(f"{src}/button.png")
-    parts = [btn, hover(btn), marker(), bar_frame(btn), plate(btn)]
+    parts = [btn, hover(btn), marker(), bar_frame(btn), plate(btn), section(btn)]
     sheet = Image.new("RGBA", (CELL[0], CELL[1] * len(parts)), (0, 0, 0, 0))
     for k, p in enumerate(parts):
         sheet.paste(p, (0, k * CELL[1]))

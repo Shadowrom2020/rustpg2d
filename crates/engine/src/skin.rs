@@ -163,6 +163,11 @@ pub struct SkinDef {
     /// The frame of every window and menu panel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame: Option<NineSlice>,
+    /// A panel inside a window: the inventory's sides beside each other in the character window
+    /// (empty = `frame`). A lighter frame than the window's own keeps nested panels from looking
+    /// heavy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<NineSlice>,
     /// A panel's fill when it has no frame picture.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<SkinColor>,

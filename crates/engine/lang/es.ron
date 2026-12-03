@@ -133,6 +133,7 @@
         // ---- options
         "Fullscreen": "Pantalla completa",
         "View size": "Vista",
+        "Interface size": "Tamaño de la interfaz",
         "Closer": "Más cerca",
         "Wider": "Más amplia",
         "Show FPS": "Mostrar FPS",

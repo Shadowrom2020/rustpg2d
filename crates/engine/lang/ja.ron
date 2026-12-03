@@ -134,6 +134,7 @@
         // ---- options
         "Fullscreen": "フルスクリーン",
         "View size": "表示範囲",
+        "Interface size": "UIの大きさ",
         "Closer": "近く",
         "Wider": "広く",
         "Show FPS": "FPS表示",

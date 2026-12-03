@@ -788,7 +788,7 @@ const SECTIONS: &[(&str, Sections)] = &[
         "SkinDef",
         &[
             ("Basics", "id name"),
-            ("Windows", "frame background border dialog name_box hud"),
+            ("Windows", "frame section background border dialog name_box hud"),
             ("Buttons", "button button_hover button_fill button_hover_fill cursor cursor_fill"),
             ("Toasts", "toast toast_fill toast_text"),
             ("Text and bars", "text hp mana xp colors"),

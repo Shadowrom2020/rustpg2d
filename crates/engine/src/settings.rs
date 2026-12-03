@@ -115,6 +115,13 @@ pub fn auto_interface_scale(w: f32, h: f32) -> f32 {
     (s * 20.0).floor() / 20.0
 }
 
+/// The largest interface scale at which the game's largest windows (the character creator, about
+/// 960 x 640 points) still fit a window of `w` × `h` points: a chosen size larger than that is drawn
+/// at this one. In steps of 0.05, at least 0.5.
+pub fn largest_interface_scale(w: f32, h: f32) -> f32 {
+    ((w / 960.0).min(h / 640.0) * 20.0).floor().max(10.0) / 20.0
+}
+
 /// Text sizes (Options › Accessibility): the scale and its name.
 pub const TEXT_SIZES: [(f32, &str); 3] = [(1.0, "Normal"), (1.25, "Large"), (1.5, "Larger")];
 
@@ -124,11 +131,8 @@ pub const TEXT_SPEEDS: [(f32, &str); 4] = [(0.5, "Slow"), (1.0, "Normal"), (2.0,
 impl Settings {
     /// The interface's scale in a window of `w` × `h` points ([`Settings::interface_size`]).
     pub fn interface_scale(&self, w: f32, h: f32) -> f32 {
-        if self.interface_size > 0.0 {
-            self.interface_size.clamp(0.5, 4.0)
-        } else {
-            auto_interface_scale(w, h)
-        }
+        let s = if self.interface_size > 0.0 { self.interface_size.clamp(0.5, 4.0) } else { auto_interface_scale(w, h) };
+        s.min(largest_interface_scale(w, h))
     }
 
     /// The scale of what players read ([`Settings::text_size`]).
@@ -210,11 +214,15 @@ mod tests {
         // By the narrower side, never below 0.6, in steps of 0.05.
         assert_eq!(auto.interface_scale(2560.0, 1080.0), 1.5);
         assert_eq!(auto.interface_scale(1024.0, 768.0), 0.8);
-        assert_eq!(auto.interface_scale(640.0, 360.0), 0.6);
+        assert_eq!(auto.interface_scale(800.0, 450.0), 0.6);
         let chosen = Settings { interface_size: 1.25, ..auto };
         assert_eq!(chosen.interface_scale(3840.0, 2160.0), 1.25);
         let back: Settings = ron::from_str("(interface_size: 2.0)").unwrap();
-        assert_eq!(back.interface_scale(640.0, 360.0), 2.0);
+        assert_eq!(back.interface_scale(3840.0, 2160.0), 2.0);
+        // Never larger than the largest windows fit: a 960 x 640 creator.
+        assert_eq!(chosen.interface_scale(1280.0, 720.0), 1.1);
+        assert_eq!(back.interface_scale(640.0, 360.0), 0.55);
+        assert_eq!(auto.interface_scale(640.0, 360.0), 0.55);
     }
 
     #[test]

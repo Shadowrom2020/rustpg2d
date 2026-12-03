@@ -44,7 +44,7 @@ use crate::srd::Abilities;
 use crate::state::Sex;
 
 const W: f32 = 860.0;
-const H: f32 = 600.0;
+const H: f32 = 640.0;
 const MAX_NAME: usize = 16;
 const ROW_H: f32 = 54.0;
 /// The other pages' rows.
@@ -1147,7 +1147,7 @@ impl Game {
 
     /// How many list rows (spells, the store) show at once.
     fn creator_list_shown(page: Page) -> usize {
-        let n = ((H - 110.0 - 90.0) / LIST_H).floor() as usize;
+        let n = ((H - 110.0 - 100.0) / LIST_H).floor() as usize;
         // (The store's filter tabs take a row.)
         if page == Page::Store { n - 1 } else { n }
     }
@@ -1204,8 +1204,9 @@ impl Game {
             panel: p,
             rows: rects,
             preview: Rect::new(p.x + p.w - 300.0, top, 260.0, 300.0),
-            start: Rect::new(p.x + 30.0, p.y + H - 70.0, 260.0, 42.0),
-            back: Rect::new(p.x + 302.0, p.y + H - 70.0, 140.0, 42.0),
+            // (Above the hint line, clear of the frame.)
+            start: Rect::new(p.x + 30.0, skin::hint_baseline(p.bottom()) - 16.0 - 8.0 - 42.0, 260.0, 42.0),
+            back: Rect::new(p.x + 302.0, skin::hint_baseline(p.bottom()) - 16.0 - 8.0 - 42.0, 140.0, 42.0),
         }
     }
 

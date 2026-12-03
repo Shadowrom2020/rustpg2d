@@ -29,6 +29,7 @@ struct Pic {
 struct Active {
     def: SkinDef,
     frame: Option<Pic>,
+    section: Option<Pic>,
     dialog: Option<Pic>,
     name_box: Option<Pic>,
     hud: Option<Pic>,
@@ -116,6 +117,7 @@ pub fn install(def: Option<&SkinDef>, pic: &dyn Fn(&NineSlice) -> Option<(Textur
     let a = Active {
         map,
         frame: load(&def.frame),
+        section: load(&def.section),
         dialog: load(&def.dialog),
         name_box: load(&def.name_box),
         hud: load(&def.hud),
@@ -245,6 +247,16 @@ pub fn panel(x: f32, y: f32, w: f32, h: f32) {
     }
     draw_rectangle(x, y, w, h, over(a.def.background, Color::new(0.06, 0.06, 0.12, 0.92)));
     draw_rectangle_lines(x, y, w, h, 3.0, over(a.def.border, Color::new(0.85, 0.8, 0.6, 1.0)));
+}
+
+/// A panel inside a window (the inventory's sides in the character window): the skin's section
+/// picture, else a panel.
+pub fn section(x: f32, y: f32, w: f32, h: f32) {
+    let a = cur();
+    match &a.section {
+        Some(p) if !super::ui::contrast() => draw_pic(p, Rect::new(x, y, w, h), WHITE),
+        _ => panel(x, y, w, h),
+    }
 }
 
 /// How far a panel's frame reaches into it (screen pixels): text inside a panel keeps this far

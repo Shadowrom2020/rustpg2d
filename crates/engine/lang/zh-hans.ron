@@ -134,6 +134,7 @@
         // ---- options
         "Fullscreen": "全屏",
         "View size": "视野",
+        "Interface size": "界面大小",
         "Closer": "近",
         "Wider": "宽",
         "Show FPS": "显示帧率",

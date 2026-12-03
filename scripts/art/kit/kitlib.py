@@ -61,6 +61,13 @@ class Bin:
         self.accs.append(acc)
         return len(self.accs) - 1
 
+    def indices(self, idx, count):
+        """Triangle indices: 16 bits, or 32 for a primitive of more vertices (a finer model's voxels
+        before their smoothing)."""
+        if count > 65535:
+            return self.add(np.array(idx, np.uint32), "SCALAR", 5125, 34963)
+        return self.add(np.array(idx, np.uint16), "SCALAR", 5123, 34963)
+
 
 def write_glb(path, j, data):
     js = json.dumps(j, separators=(",", ":"), sort_keys=True).encode()
@@ -209,7 +216,9 @@ class Mesh:
         pts = np.array([p for quads in self.prims.values() for q, _, _ in quads for p in q])
         return pts.min(0), pts.max(0)
 
-    def export(self, path):
+    def export(self, path, check=True):
+        """Writes the mesh as a `.glb`. `check`: refuse more than the engine draws in one piece (a
+        model that is smoothed afterwards is checked after its smoothing instead)."""
         rig = self.rig
         world = rig.world()
         out = Bin()
@@ -234,11 +243,11 @@ class Mesh:
                 idx += [ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]]
             attrs = {"POSITION": out.add(np.array(pos, np.float32), "VEC3", 5126, 34962, True), "NORMAL": out.add(np.array(nor, np.float32), "VEC3", 5126, 34962),
                      "JOINTS_0": out.add(np.array(jn, np.uint16), "VEC4", 5123, 34962), "WEIGHTS_0": out.add(np.array(wt, np.float32), "VEC4", 5126, 34962)}
-            prims.append({"attributes": attrs, "indices": out.add(np.array(idx, np.uint16), "SCALAR", 5123, 34963), "material": len(mats)})
+            prims.append({"attributes": attrs, "indices": out.indices(idx, len(pos)), "material": len(mats)})
             mats.append({"name": "#%02x%02x%02x" % color, "pbrMetallicRoughness": {"baseColorFactor": [round(c / 255, 6) for c in color] + [1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0}})
             nv += len(pos)
             nt += len(idx) // 3
-        if nv > MAX_VERTICES or nt > MAX_TRIANGLES:
+        if check and (nv > MAX_VERTICES or nt > MAX_TRIANGLES):
             raise SystemExit(f"{path}: {nv} vertices and {nt} triangles, more than the engine draws in one piece ({MAX_VERTICES} / {MAX_TRIANGLES})")
         nodes = rig.json_nodes()
         nodes[rig.mesh_node].update(mesh=0, skin=0)
@@ -260,7 +269,7 @@ class StaticMesh(Mesh):
     def w(self, spec):
         return ()
 
-    def export(self, path):
+    def export(self, path, check=True):
         out = Bin()
         prims, mats = [], []
         nv = nt = 0
@@ -278,11 +287,11 @@ class StaticMesh(Mesh):
                     ids.append(i)
                 idx += [ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]]
             attrs = {"POSITION": out.add(np.array(pos, np.float32), "VEC3", 5126, 34962, True), "NORMAL": out.add(np.array(nor, np.float32), "VEC3", 5126, 34962)}
-            prims.append({"attributes": attrs, "indices": out.add(np.array(idx, np.uint16), "SCALAR", 5123, 34963), "material": len(mats)})
+            prims.append({"attributes": attrs, "indices": out.indices(idx, len(pos)), "material": len(mats)})
             mats.append({"name": "#%02x%02x%02x" % color, "pbrMetallicRoughness": {"baseColorFactor": [round(c / 255, 6) for c in color] + [1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0}})
             nv += len(pos)
             nt += len(idx) // 3
-        if nv > MAX_VERTICES or nt > MAX_TRIANGLES:
+        if check and (nv > MAX_VERTICES or nt > MAX_TRIANGLES):
             raise SystemExit(f"{path}: {nv} vertices and {nt} triangles, more than the engine draws in one piece ({MAX_VERTICES} / {MAX_TRIANGLES})")
         doc = {"asset": {"version": "2.0", "generator": GENERATOR}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "item", "mesh": 0}], "meshes": [{"primitives": prims}],
                "materials": mats, "buffers": [{"byteLength": len(out.data)}], "bufferViews": out.views, "accessors": out.accs}
@@ -355,3 +364,60 @@ class Vox:
                     q[u], q[a], q[b] = plane, a0 + da, b0 + db
                     c.append(self.at(*q))
                 mesh.quad(color, c[0], c[1], c[2], c[3], self.bone, axes[u] * d[u])
+
+
+def pack(path):
+    """Rewrites a `.glb` that Blender wrote (a smoothed kit model) compactly and the same way each
+    time: skin weights and vertex colours (`COLOR_0`, the baked shade) as normalized bytes, joints as
+    bytes, 16-bit indices where they fit, nothing the engine doesn't read (tangents, texture
+    coordinates of untextured models, unused data). Returns (vertices, triangles)."""
+    j, b = read_glb(path)
+
+    def read(i, normalized_to_float=False):
+        a = j["accessors"][i]
+        arr = accessor(j, b, i)
+        if normalized_to_float and a.get("normalized"):
+            arr = arr.astype(np.float64) / np.iinfo(arr.dtype).max
+        return arr
+    out = Bin()
+    nv = nt = 0
+    for m in j["meshes"]:
+        for p in m["primitives"]:
+            at = p["attributes"]
+            pos = read(at["POSITION"]).astype(np.float32)
+            attrs = {"POSITION": out.add(pos, "VEC3", 5126, 34962, True)}
+            if "NORMAL" in at:
+                attrs["NORMAL"] = out.add(read(at["NORMAL"]).astype(np.float32), "VEC3", 5126, 34962)
+            if "JOINTS_0" in at:
+                jn = read(at["JOINTS_0"])
+                small = int(jn.max()) < 256
+                attrs["JOINTS_0"] = out.add(jn.astype(np.uint8 if small else np.uint16), "VEC4", 5121 if small else 5123, 34962)
+            if "WEIGHTS_0" in at:
+                w = read(at["WEIGHTS_0"], True).astype(np.float64)
+                w = w / np.maximum(w.sum(1, keepdims=True), 1e-9)
+                q = np.round(w * 255).astype(np.int32)
+                q[np.arange(len(q)), q.argmax(1)] += 255 - q.sum(1)
+                acc = out.add(q.clip(0, 255).astype(np.uint8), "VEC4", 5121, 34962)
+                out.accs[acc]["normalized"] = True
+                attrs["WEIGHTS_0"] = acc
+            if "COLOR_0" in at:
+                c = read(at["COLOR_0"], True).astype(np.float64)
+                if c.shape[1] == 3:
+                    c = np.hstack([c, np.ones((len(c), 1))])
+                c[:, 3] = 1.0
+                acc = out.add(np.round(c.clip(0, 1) * 255).astype(np.uint8), "VEC4", 5121, 34962)
+                out.accs[acc]["normalized"] = True
+                attrs["COLOR_0"] = acc
+            idx = read(p["indices"]).reshape(-1) if "indices" in p else np.arange(len(pos))
+            p["attributes"] = attrs
+            p["indices"] = out.indices(idx.tolist(), len(pos))
+            nv += len(pos)
+            nt += len(idx) // 3
+    for s in j.get("skins", []):
+        if "inverseBindMatrices" in s:
+            s["inverseBindMatrices"] = out.add(read(s["inverseBindMatrices"]).astype(np.float32), "MAT4", 5126)
+    j["accessors"], j["bufferViews"] = out.accs, out.views
+    j["buffers"] = [{"byteLength": len(out.data)}]
+    j.pop("animations", None)
+    write_glb(path, j, out.data)
+    return nv, nt

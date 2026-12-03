@@ -387,7 +387,9 @@ def feature(name, shades, used, colors=None, default=None):
 
 
 def head_size(build):
-    return F.rnd(5 * BUILDS[build].get("head", 1.0) * F.R)
+    """A head's size as head pieces are named by it: in the voxels of the kit's first grain
+    (`figure.R0`), so `kit_hair_short_10` keeps its name at any grain."""
+    return F.rnd(5 * BUILDS[build].get("head", 1.0) * F.R0)
 
 
 def tag(build, female):
@@ -431,8 +433,8 @@ def everything():
             parts += [f"kit_{f['headwear']}_{n}"] if f["headwear"] else []
         parts += [f"kit_{'cloak' if f['cloak'] is True else f['cloak']}_{t}"] if f["cloak"] else []
         colors = f["colors"]
-        d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS + [("sweep", clips.sweep_name(build, female), clips.SWEEP_FPS)]], parts=parts,
-                 _features=[("skin", [F.SKIN, F.MOUTH, F.BELLY], f["skins"] if f["base"] == fid else None, colors.get("skin", f["skin"])), ("hair", [], None, colors.get("hair")),
+        d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS + [("sweep", clips.sweep_name(build, female), clips.SWEEP_FPS), ("die", clips.die_name(build, female, bool(f["race"].get("tail"))), clips.DIE_FPS)]], parts=parts,
+                 _features=[("skin", [F.SKIN, F.MOUTH, F.BELLY], f["skins"] if f["base"] == fid else None, colors.get("skin", f["skin"])), ("hair", [F.HAIR], None, colors.get("hair")),
                             ("clothing", [], None, colors.get("clothing")), ("wings", [], None, colors.get("wings"))],
                  _stand=(build, female), _scale=f.get("scale", 1.0) / size_class(fid), _head=(build, female, f["race"]))
         if f["playable"]:

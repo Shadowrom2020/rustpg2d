@@ -387,7 +387,10 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
                         icons other things share onto icons_<family> sheets, `sync PORT LIBRARY` = the example takes them; test
                         different_things_have_different_icons), creatures.py
                         (animals and monsters sculpted in voxels with the joints of their rig template; kit.py CREATURE_MODELS =
-                        models over those files by size and colour, MONSTERS / MONSTER_CAST = the library characters that use them), build.py (--out DIR, --check; writes
+                        models over those files by size and colour, MONSTERS / MONSTER_CAST = the library characters that use them), clips.py (the kit's own
+                        clips on rig/human.glb: Read, Sweep_<build>_<m|f>, Die_<build>_<m|f>[_front]), smooth.py (Blender: remesh,
+                        smooth, decimate, the occlusion baked into vertex colours; build.py runs it in $KIT_JOBS processes with a
+                        cache by hash), look.py (close renders of kit files in Blender, for judging a look), build.py (--out DIR, --check; writes
                         manifest.json, compared by the test the_figure_kit_is_built_and_applied in crates/editor-core/tests/content.rs), apply.py PORT
                         (through an editor's agent server: files, model defs, items' wear, every item's model by items.py, race bodies, the
                         monsters' models; `--used-creatures --used-items` for the example, `--gear-only` = kit_build of the gear alone). After a change:

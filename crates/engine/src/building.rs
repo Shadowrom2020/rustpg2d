@@ -207,7 +207,7 @@ impl Mesh {
         }
         let base = self.vertices.len() as u16;
         for (p, uv) in pts {
-            self.vertices.push(SkinVertex { pos: *p, normal: n, uv: *uv, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0] });
+            self.vertices.push(SkinVertex { pos: *p, normal: n, uv: *uv, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0], color: crate::model::WHITE });
         }
         for k in 1..pts.len() as u16 - 1 {
             self.indices.extend([base, base + k, base + k + 1]);

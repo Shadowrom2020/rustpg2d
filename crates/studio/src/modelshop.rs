@@ -913,8 +913,10 @@ mod ui_tests {
     #[test]
     fn the_die_animation_is_offered_and_added_like_the_others() {
         let (mut h, dir) = harness("die", "hero", &["hero"]);
+        // The kit's hero comes with a die clip: taken away, it is a model that lacks one.
+        h.state_mut().ws.project.db.models.iter_mut().find(|m| m.id == "hero").unwrap().clips.retain(|c| c.anim != "die");
         h.run();
-        assert!(h.state().ws.project.db.model("hero").unwrap().clip_of("die").is_none(), "the kit's hero has no die clip");
+        assert!(h.state().ws.project.db.model("hero").unwrap().clip_of("die").is_none(), "the hero has no die clip");
         h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Add an animation").click();
         h.run();
         h.get_by_label("Die").click();

@@ -31,10 +31,18 @@ else
   X=()
 fi
 failed=0
-# game SCRIPT ARGS... : runs the game with an autoplay script; prints its last [autoplay] line.
+# game SCRIPT ARGS... : runs the game with an autoplay script; prints its last [autoplay] line
+# (its exit code in $WORK/exit, its output in $WORK/run.log).
 game() {
   local script=$1; shift
-  RUSTPG2D_AUTOPLAY="$script" timeout 120 "${X[@]}" "$BIN/rustpg2d-game" "$WORK/proj" "$@" 2>&1 | tee -a "$WORK/game.log" | grep '^\[autoplay\]' | tail -1
+  RUSTPG2D_AUTOPLAY="$script" timeout 120 "${X[@]}" "$BIN/rustpg2d-game" "$WORK/proj" "$@" > "$WORK/run.log" 2>&1
+  echo $? > "$WORK/exit"
+  cat "$WORK/run.log" >> "$WORK/game.log"
+  grep '^\[autoplay\]' "$WORK/run.log" | tail -1
+}
+# status N : the Nth [autoplay] line of the last run.
+status() {
+  grep '^\[autoplay\]' "$WORK/run.log" | sed -n "$1p"
 }
 # expect NAME LINE PATTERN... : every pattern must occur in the line.
 expect() {
@@ -49,20 +57,22 @@ expect() {
   echo "PASS $name"
 }
 
+# The title screen; quitting there ends the game with exit code 0 (a crash while closing, e.g.
+# freeing fonts after the graphics context, would show here as 139).
 line=$(game "wait 2; status; quit")
 expect "title screen" "$line" "menu=title"
-
-# Quitting ends the game with exit code 0 (a crash while closing, e.g. freeing fonts after the
-# graphics context, would show here as 139).
-if RUSTPG2D_AUTOPLAY="wait 1; quit" timeout 120 "${X[@]}" "$BIN/rustpg2d-game" "$WORK/proj" >> "$WORK/game.log" 2>&1; then
+if [ "$(cat "$WORK/exit")" = 0 ]; then
   echo "PASS the game quits cleanly"
 else
-  echo "FAIL the game quits cleanly: exit code $?"
+  echo "FAIL the game quits cleanly: exit code $(cat "$WORK/exit")"
   failed=$((failed + 1))
 fi
 
-line=$(game "wait 2; status; quit" --no-title --map house --spawn start)
-expect "a map with the player" "$line" "map=house" "hp=Some(" "fps="
+# A map with the player; a new game starts on day 0 at 08:00, twenty hours later it is 04:00 of
+# day 1.
+line=$(game "wait 2; status; settime +20; wait 1; status; quit" --no-title --map house --spawn start)
+expect "a map with the player" "$(status 1)" "map=house" "hp=Some(" "fps="
+expect "the clock advances a day" "$line" "day=1" "time=04:0"
 
 # Loading the example (RUSTPG2D_PERF's `load step=game_made`: everything the game reads and makes
 # before its first frame) stays within LOAD_LIMIT_MS. The limit is LOAD_FACTOR times what a debug
@@ -79,10 +89,6 @@ else
   echo "FAIL loading the example: ${load:-no load report} ms, more than ${LOAD_LIMIT_MS} ms (${LOAD_FACTOR} x the kept ${LOAD_KEPT_MS} ms)"
   failed=$((failed + 1))
 fi
-
-# A new game starts on day 0 at 08:00; twenty hours later it is 04:00 of day 1.
-line=$(game "wait 1; settime +20; wait 1; status; quit" --no-title --map house --spawn start)
-expect "the clock advances a day" "$line" "day=1" "time=04:0"
 
 # The fixture save (written by the 0.35 game) loads; quick-saving (F5) writes it again.
 mkdir -p "$WORK/proj/saves"

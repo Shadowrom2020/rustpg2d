@@ -1485,7 +1485,7 @@ rest as placeholders:
     wrong (`every_command`), a test given another test's name or a name of none (`play`'s
     harness), the joined smoke runs on the wrong map and clock.
 
-- [ ] Placeholders said plainly — `feature/placeholders-documented`
+- [~] Placeholders said plainly — `feature/placeholders-documented`
 
   **Goal.** Nobody takes the voxel and pixel art for the engine's final look.
 

@@ -1516,7 +1516,7 @@ rest as placeholders:
   **Done (2026-12-03).** The texts (README, the manual's chapters 01, 05, 06, 11, 14), the mark
   (test `the_starter_carries_its_folders_asset_tags`, the Library tab's UI test; in the window:
   the starter installed as a pack into a fresh library, every level 3 spell and Fireball's close
-  look marked), the game's 25 pictures and the editor's taken again, and the kept pictures'
+  look marked), the game's 24 pictures and the editor's taken again, and the kept pictures'
   tolerances tightened (the house by parts; the stale pictures of the house and of an item's tab
   now fail on the card).
 

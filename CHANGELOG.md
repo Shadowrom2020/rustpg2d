@@ -249,7 +249,7 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   the licences of art put into a game must allow. Texts that still spoke of the pixel look, of
   realistic figures beside a chibi cast or of a 40 MB library are gone.
 - **The pictures in the new look:** the README's banner (now in the game's own fonts), the game's
-  25 pictures and the editor's taken again with the shot scripts (`scripts/studio/manual-shots`);
+  24 pictures and the editor's 27 taken again with the shot scripts (`scripts/studio/manual-shots`);
   the bestiary's picture has a script of its own, and `game.sh`'s `#set` adds a field a save lacks.
 
 ### Fixes

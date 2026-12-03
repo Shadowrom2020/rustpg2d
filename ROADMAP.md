@@ -1096,11 +1096,23 @@ rest as placeholders:
   the screen's resolution (it is soft); the web game was run only to its title screen (headless
   Brave, SwiftShader: drawn smooth and graded).
 
-- [~] egui 0.38 — `feature/egui-0.38`
+- [x] egui 0.38 — `feature/egui-0.38`
 
   **Goal.** The editor moves to eframe / egui 0.38, egui_dock 0.23 and egui_kittest 0.38 (wgpu and
   glow move with them: the engine draws on egui-wgpu's device). Compatibility with older files is
   not kept (*Compatibility until 1.0.0*).
+
+  **Decided while building.** egui-wgpu 0.38 still uses wgpu 30, winit 0.30 and glow 0.17, so
+  `crates/gfx`, the engine and the game did not change. egui 0.38's default row spacing is 4
+  pixels (was 3): lists and forms are a little taller; kept as egui has it. The manual's inline
+  code uses egui's own code look (`RichText::code`: rounded and padded) now that
+  `Visuals::code_bg_color` is gone.
+
+  **Done (2026-12-03).** The editor's port: `ColorImage`'s pixels and size through its methods,
+  textures' `resolution`, the manual's inline code; one UI test scrolls to a button the taller
+  rows moved below its list. The eleven kept main screens were looked at and taken anew (rows
+  taller, nothing else); the map canvas stayed pixel for pixel, the engine's house passed as kept.
+  The new set passes on the NVIDIA card and on lavapipe (an Arch container).
 
   **Order.** After the smooth renderer (the maintainer's word of 2026-12-02): both rework the same
   drawing code, so they are not done at once.

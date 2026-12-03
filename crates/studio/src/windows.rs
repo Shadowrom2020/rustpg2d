@@ -8,7 +8,7 @@
 //! a window of the system at once (`Windows::take_floating`), where it was dropped. A window's
 //! tabs go back with *Back into the main window* in a tab's menu, or all of them when it is
 //! closed. egui_dock's drag and drop works inside one dock, and each window has its own
-//! (egui_dock 0.22 has no windows of the system): a tab dragged out of its window and let go
+//! (egui_dock 0.23 has no windows of the system): a tab dragged out of its window and let go
 //! over another goes into the group under the pointer there (`put_at`, from the shell's
 //! `dropped_tab`). An asset dragged from the Project browser or the Library tab and let go over
 //! another window is handed to it (`dragref::carry`): the system gives the release to the window

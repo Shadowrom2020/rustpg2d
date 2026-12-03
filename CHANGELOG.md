@@ -172,6 +172,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   models (`window_*_3d`) are other files. A project's own copies stay as they are; taking the
   library's update brings the new ones.
 
+### Maintenance
+- **egui 0.38:** the editor runs on eframe / egui 0.38 (was 0.37), egui_dock 0.23 (was 0.22) and
+  egui_kittest 0.38 (was 0.37). wgpu (30), winit (0.30) and glow (0.17) stay: egui-wgpu 0.38 uses
+  the same ones, so the engine's drawing and the game are unchanged. egui's new default spacing
+  between rows (4 pixels instead of 3) makes the editor's lists and forms a little taller; its
+  kept screens were taken anew. Code in the Help tab's manual has egui's new code look (rounded,
+  with room beside it).
+
 ## 0.36.2-alpha.1 — 2026-12-01
 
 ### Editor

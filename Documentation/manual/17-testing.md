@@ -53,7 +53,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `waitturn [SECS]` | Waits (at most SECS, default 30) until it is the hero's turn in a fight, ready to act: nothing walking on screen, no Kill / Knock out question open. Fast AI turns (`turn fast on`) take varying time; this keeps a script in step. |
 | `craft K` | The Make button of recipe row K in the open crafting window. |
 | `mapbtn close\|zoomin\|zoomout\|center` | Buttons of the map screen. |
-| `drag X1 Y1 X2 Y2` / `wheel DY` | Mouse drag / wheel in screen pixels (the map screen). |
+| `drag X1 Y1 X2 Y2` / `wheel DY` | Mouse drag / wheel in screen pixels (the map screen; a drag from a point to itself is a click there). Pixels of a `shot`, whatever the interface size. |
 | `console LINE` | A developer console line (the game runs with `--dev` in play-tests): `call FN`, `give ITEM N`, `take ITEM N`, `money CP`, `pay CP` (*Give money* / *Take money* in copper pieces), `charges ITEM N` (a magic item's charges left), `flag NAME on\|off`, `var NAME V`, `settime H`, `teleport MAP SPAWN`, `hp N`, `xp N`, `reload`, or any Rhai expression. |
 | `settime H` / `settime +H` | Sets the clock / lets H hours pass (days pass, props regrow). |
 | `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG2D_SEED=N`; automated runs start with seed 1, the web game's `?autoplay=` too), learn / cast a spell, call a script function. |
@@ -132,7 +132,7 @@ doors=[name:open|closed[:locked]@x,y …]
 homes=[map …]
 furniture=[map:prop@x,y …]
 lang=CODE
-fonts=[role:font|builtin …] (the roles `ui`, `dialog`, `hud`, `title` and `map`, the maps' lettering: `map:lettering` = the font built in for it)
+fonts=[role:font …] (the roles `ui`, `dialog`, `hud`, `title`, `map`, the maps' lettering, and `number`, numbers in windows and the HUD: the project's font of the role, else the one built into the game, `sans`, `serif`, `sans_medium`, `title`, `lettering` or `numbers`; `builtin` = none of them, ProggyClean)
 missing_glyphs=N (characters no font had, drawn as empty boxes)
 skin=default|ID[:contrast][!sheet:frame …] (the UI skin: `:contrast` while high contrast shows the built-in look instead, `!sheet:frame` per picture that wasn't found)
 menu_rows=[label …] (the open menu page's rows, the selected one starting with `>`)
@@ -148,6 +148,7 @@ common=[parallel:ID autorun:ID …] (common events running by themselves: parall
 camera=player|tile:X,Y|follow:NAME[@ZOOMx][>] (what the camera looks at; `>` while it moves)
 view=iso:ZOOM@X,Y
 view_size=closer|normal|wider:WxH (the player's view size, Options › Graphics, and the screen in pixels: the view's zoom follows the screen's size, `render::iso::normal_scale`)
+interface=auto|chosen:SCALE:WxH (the interface size, Options › Graphics: *Auto* or a chosen one, the scale the windows, menus and HUD are drawn at, and the screen in the interface's points, what their layouts have; at most what keeps the largest windows on screen)
 pose_px=N (the density figures, props and buildings are rendered at: image pixels per world pixel, in steps of √2 from 2 to 11.3, the step at or above what the view draws them at)
 walls=DRAWN/CUT (the isometric view: its zoom, screen pixels per projected pixel, and the tile in its middle; the props drawn as blocks last frame and how many were cut down in front of the hero)
 cover=N (props, trees and buildings see-through now because they cover the hero, a companion or a foe)
@@ -251,7 +252,9 @@ passes, and the milliseconds it took to hand them to the graphics card) and `ast
 searches and the nodes they expanded), all since the previous `status`, so `wait 10; status`
 measures ten seconds. `RUSTPG2D_VSYNC=0` lets frames come as fast as they can, and
 `RUSTPG2D_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
-a scripted run draws the same frames every time (for comparing pictures). With
+a scripted run draws the same frames every time (for comparing pictures). `RUSTPG2D_OFFSCREEN=WxH`
+draws the game off screen at exactly W x H pixels, without a window (pictures of a window size the
+desktop can't open: `shot` works as usual; since 0.37). With
 `RUSTPG2D_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
 path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: new poses of 3D models drawn in that second)
 every second; it doesn't change what `status` measures. It also logs the script

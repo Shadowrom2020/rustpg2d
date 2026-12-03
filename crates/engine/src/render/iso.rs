@@ -92,6 +92,15 @@ impl View {
         Self { target, scale, screen: vec2(screen_width(), screen_height()) }
     }
 
+    /// The same view in points `k` times smaller (the interface's scale changed from `s` to `s / k`:
+    /// screen positions are counted in other points, the picture stays).
+    pub fn rescaled(self, k: f32) -> View {
+        if k == 1.0 {
+            return self;
+        }
+        View { target: self.target, scale: self.scale * k, screen: self.screen * k }
+    }
+
     /// The camera for everything lying on the ground.
     pub fn ground(&self) -> Camera2D {
         let k = 2.0 * self.scale * UPRIGHT;

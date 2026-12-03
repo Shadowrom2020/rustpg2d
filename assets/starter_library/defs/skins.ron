@@ -5,38 +5,38 @@
         frame: Some((
             sheet: "ui_wood",
             corner: 8,
-            scale: 2,
+            scale: 2.0,
         )),
         border: Some("#a97644"),
         name_box: Some((
             sheet: "ui_wood",
             frame: 4,
             corner: 6,
-            scale: 2,
+            scale: 2.0,
         )),
         button: Some((
             sheet: "ui_wood",
             frame: 1,
             corner: 3,
-            scale: 2,
+            scale: 2.0,
         )),
         button_hover: Some((
             sheet: "ui_wood",
             frame: 2,
             corner: 3,
-            scale: 2,
+            scale: 2.0,
         )),
         cursor: Some((
             sheet: "ui_wood",
             frame: 3,
             corner: 3,
-            scale: 2,
+            scale: 2.0,
         )),
         toast: Some((
             sheet: "ui_wood",
             frame: 5,
             corner: 3,
-            scale: 2,
+            scale: 2.0,
         )),
         text: (
             normal: Some("#f3e6c8"),
@@ -52,7 +52,7 @@
                 sheet: "ui_wood",
                 frame: 7,
                 corner: 3,
-                scale: 2,
+                scale: 2.0,
             )),
         ),
         mana: (
@@ -60,7 +60,7 @@
                 sheet: "ui_wood",
                 frame: 6,
                 corner: 3,
-                scale: 1,
+                scale: 1.0,
             )),
         ),
         xp: (
@@ -68,7 +68,7 @@
                 sheet: "ui_wood",
                 frame: 6,
                 corner: 3,
-                scale: 1,
+                scale: 1.0,
             )),
         ),
         colors: [
@@ -95,38 +95,38 @@
         frame: Some((
             sheet: "ui_stone",
             corner: 8,
-            scale: 2,
+            scale: 2.0,
         )),
         border: Some("#9a9ba2"),
         name_box: Some((
             sheet: "ui_stone",
             frame: 4,
             corner: 6,
-            scale: 2,
+            scale: 2.0,
         )),
         button: Some((
             sheet: "ui_stone",
             frame: 1,
             corner: 3,
-            scale: 2,
+            scale: 2.0,
         )),
         button_hover: Some((
             sheet: "ui_stone",
             frame: 2,
             corner: 3,
-            scale: 2,
+            scale: 2.0,
         )),
         cursor: Some((
             sheet: "ui_stone",
             frame: 3,
             corner: 3,
-            scale: 2,
+            scale: 2.0,
         )),
         toast: Some((
             sheet: "ui_stone",
             frame: 5,
             corner: 3,
-            scale: 2,
+            scale: 2.0,
         )),
         text: (
             normal: Some("#eef2f6"),
@@ -142,7 +142,7 @@
                 sheet: "ui_stone",
                 frame: 7,
                 corner: 3,
-                scale: 2,
+                scale: 2.0,
             )),
         ),
         mana: (
@@ -150,7 +150,7 @@
                 sheet: "ui_stone",
                 frame: 6,
                 corner: 3,
-                scale: 1,
+                scale: 1.0,
             )),
         ),
         xp: (
@@ -158,7 +158,7 @@
                 sheet: "ui_stone",
                 frame: 6,
                 corner: 3,
-                scale: 1,
+                scale: 1.0,
             )),
         ),
         colors: [
@@ -181,5 +181,110 @@
     (
         id: "classic",
         name: "Classic",
+    ),
+    (
+        id: "leather",
+        name: "Leather",
+        frame: Some((
+            sheet: "ui_leather",
+            corner: 112,
+            scale: 0.2,
+        )),
+        section: Some((
+            sheet: "ui_leather_parts",
+            frame: 5,
+            corner: 64,
+            scale: 0.2,
+        )),
+        border: Some("#8c6a3c"),
+        dialog: Some((
+            sheet: "ui_leather",
+            corner: 112,
+            scale: 0.2,
+        )),
+        name_box: Some((
+            sheet: "ui_leather_parts",
+            frame: 4,
+            corner: 64,
+            scale: 0.2,
+        )),
+        hud: Some((
+            sheet: "ui_leather",
+            corner: 112,
+            scale: 0.2,
+        )),
+        button: Some((
+            sheet: "ui_leather_parts",
+            corner: 64,
+            scale: 0.2,
+        )),
+        button_hover: Some((
+            sheet: "ui_leather_parts",
+            frame: 1,
+            corner: 64,
+            scale: 0.2,
+        )),
+        cursor: Some((
+            sheet: "ui_leather_parts",
+            frame: 2,
+            corner: 48,
+            scale: 0.2,
+        )),
+        toast: Some((
+            sheet: "ui_leather_parts",
+            frame: 4,
+            corner: 64,
+            scale: 0.2,
+        )),
+        text: (
+            normal: Some("#efe3c8"),
+            dim: Some("#c2ac8a"),
+            highlight: Some("#f3c86c"),
+            disabled: Some("#86776a"),
+            title: Some("#e8c27c"),
+            positive: Some("#a8dc8c"),
+            negative: Some("#f0907a"),
+        ),
+        hp: (
+            frame: Some((
+                sheet: "ui_leather_parts",
+                frame: 3,
+                corner: 64,
+                scale: 0.1,
+            )),
+        ),
+        mana: (
+            frame: Some((
+                sheet: "ui_leather_parts",
+                frame: 3,
+                corner: 64,
+                scale: 0.1,
+            )),
+        ),
+        xp: (
+            frame: Some((
+                sheet: "ui_leather_parts",
+                frame: 3,
+                corner: 64,
+                scale: 0.1,
+            )),
+        ),
+        colors: [
+            ("ember", "#ff8a3d"),
+            ("parchment", "#e2cfab"),
+        ],
+        map: (
+            paper: (
+                sheet: "map_paper",
+                frame: 0,
+            ),
+            paper_color: Some("#eadfc1"),
+            ink: Some("#342418"),
+            red_ink: Some("#8c2418"),
+            symbols: (
+                sheet: "map_symbols",
+                frame: 0,
+            ),
+        ),
     ),
 ]

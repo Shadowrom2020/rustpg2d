@@ -166,10 +166,12 @@ crates/engine/src/      library: everything shared by game and editor
                         draws them (codes become private-use marks that survive wrapping)
   fog.rs                fog of war: Explored (tiles per map, saved as a compact string), REVEAL_RADIUS
   fonts.rs              project fonts: FontDef (defs/fonts.ron: TTF / OTF, pixel grid, scale, licence),
-                        FontRoles (ProjectConfig.fonts: ui / dialog / hud / title / map + fallbacks), Coverage
-                        (ttf-parser cmap), builtin_covers (ProggyClean = Latin-1 + €); runtime/text.rs
-                        draws with them (text::role guards, runs split per character by font; the maps'
-                        lettering built in: engine/fonts/IMFeENit28P.ttf with its OFL.txt, text::LETTERING_FONT)
+                        FontRoles (ProjectConfig.fonts: ui / dialog / hud / title / map / number + fallbacks), Coverage
+                        (ttf-parser cmap), BUILTIN + builtin_chain (the fonts built into the game, engine/fonts/,
+                        each beside its OFL licence: Alegreya Sans, Alegreya, Cinzel, EB Garamond, IM FELL,
+                        Noto Serif CJK JP / SC cut to the runtime's texts), builtin_covers / proggy_covers;
+                        runtime/text.rs draws with them (text::role guards, runs split per character by font:
+                        the role's project chain, then its built-in chain, then ProggyClean; split_label)
   menus.rs              the title screen and pause menu: TitleScreen (ProjectConfig.title: background map
                         at a tile / hour or a picture, logo, music, darkening, entries, align, panel),
                         PauseMenu (ProjectConfig.menu), MenuEntry (built-in + Custom = a script function),
@@ -366,6 +368,9 @@ assets/starter_library/ the editor's starter asset library: a library folder (pr
                         or *Download it* from the release, checked against its SHA256SUMS)
 example_project/        the example game, plain project files (edit them through the editor / its
                         AI agent server, see *Example content*)
+scripts/fonts/build.py  the built-in fonts (engine/fonts/) and the starter's Noto Serif CJK from the
+                        official downloads: static instances, cut to the scripts and characters needed
+scripts/art/ui/leather_skin.py  the Leather skin's pictures (ui_leather, ui_leather_parts) from two painted originals
 scripts/art/rigs/       templates.py: the rig templates (Blender: skeleton, stand-in mesh, Walk / Idle /
                         Attack / Hurt, four legs also Die) -> models/rig_*.glb of the example and the starter library
 scripts/art/meshy_figures.py  a rigged Meshy figure and its bought clip files -> the figure (texture at 1024 px,

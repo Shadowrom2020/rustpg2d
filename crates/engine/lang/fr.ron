@@ -133,6 +133,8 @@
         // ---- options
         "Fullscreen": "Plein écran",
         "View size": "Champ de vue",
+        "Interface size": "Taille de l'interface",
+        "in stock": "en stock",
         "Closer": "Plus près",
         "Wider": "Plus large",
         "Show FPS": "Afficher les IPS",

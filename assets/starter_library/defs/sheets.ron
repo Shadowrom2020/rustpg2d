@@ -3234,4 +3234,18 @@
         frame_h: 384,
         scale: 8,
     ),
+    (
+        id: "ui_leather",
+        image: "sprites/ui_leather.png",
+        frame_w: 1024,
+        frame_h: 1024,
+        scale: 4,
+    ),
+    (
+        id: "ui_leather_parts",
+        image: "sprites/ui_leather_parts.png",
+        frame_w: 512,
+        frame_h: 256,
+        scale: 4,
+    ),
 ]

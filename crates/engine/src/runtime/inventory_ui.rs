@@ -772,7 +772,12 @@ impl Game {
         let dragging = self.inv.drag.dragging();
         for g in &layout.grids {
             let p = g.panel;
-            panel(p.x, p.y, p.w, p.h);
+            // (Inside the character window its sides are sections of it; loot stands alone.)
+            if self.inv.loot.is_none() {
+                skin::section(p.x, p.y, p.w, p.h);
+            } else {
+                panel(p.x, p.y, p.w, p.h);
+            }
             draw_text(&g.title, p.x + PAD, p.y + 28.0, 26.0, skin::title());
             if g.side == Side::Equip {
                 self.draw_sheet(g, hover, dragging);
@@ -894,22 +899,25 @@ impl Game {
         }
         let st = self.stats();
         let hp = self.hp();
-        let reach = if st.ranged { format!("Range       {:.0} tiles", st.reach) } else { format!("Reach       {:.1} tiles", st.reach) };
+        // (Each line with its first value: label and values go into two columns.)
+        let reach = if st.ranged { (format!("Range       {:.0} tiles", st.reach), format!("{:.0}", st.reach)) } else { (format!("Reach       {:.1} tiles", st.reach), format!("{:.1}", st.reach)) };
         let mut lines = vec![
-            format!("Health      {} / {}", hp, self.player_max_hp()),
-            format!("Attack      {}", st.attack),
-            format!("Armor class {}", self.armor_class()),
-            format!("Speed       {:.0}", st.speed),
-            format!("Attack time {:.2}s", st.cooldown),
+            (format!("Health      {} / {}", hp, self.player_max_hp()), hp.to_string()),
+            (format!("Attack      {}", st.attack), st.attack.to_string()),
+            (format!("Armor class {}", self.armor_class()), self.armor_class().to_string()),
+            (format!("Speed       {:.0}", st.speed), format!("{:.0}", st.speed)),
+            (format!("Attack time {:.2}s", st.cooldown), format!("{:.2}", st.cooldown)),
             reach,
         ];
         // The purse: every coin by its worth.
         if !self.world.coins.is_empty() {
-            lines.push(format!("Money       {}", Self::format_cp(self.money_cp())));
+            let money = Self::format_cp(self.money_cp());
+            lines.push((format!("Money       {money}"), money));
         }
         if self.progression_on() {
             let (have, need) = self.xp_progress();
-            lines.insert(0, format!("Level       {}  (XP {have} / {need})", self.world.player_level()));
+            let level = self.world.player_level();
+            lines.insert(0, (format!("Level       {level}  (XP {have} / {need})"), level.to_string()));
         }
         let y0 = p.y + WORN_TOP + WORN_SLOT + 28.0;
         draw_line(p.x + PAD, y0 - 12.0, p.x + p.w - PAD, y0 - 12.0, 1.0, skin::line(0.4));
@@ -921,11 +929,31 @@ impl Game {
         let step = (room / (lines.len().max(2) - 1) as f32).clamp(16.0, 22.0);
         let size = (step - 3.0).min(19.0);
         let mut y = first;
-        for l in &lines {
-            let t = crate::lang::tr_ui(l);
-            let s = super::text::fit_size(&t, size, p.w - 2.0 * PAD, 12.0);
-            super::text::draw_plain(&t, p.x + PAD, y, s, skin::normal());
-            y += super::text::line_step(&t, s, step);
+        let texts: Vec<String> = lines.iter().map(|(l, _)| crate::lang::tr_ui(l).into_owned()).collect();
+        let split: Vec<Option<(&str, &str)>> = texts.iter().zip(&lines).map(|(t, (_, v))| super::text::split_label(t, v)).collect();
+        // The values' column: after the widest label (the text smaller when a line would overflow).
+        let room = p.w - 2.0 * PAD;
+        let mut s = size;
+        let col = loop {
+            let label_w = split.iter().flatten().map(|(l, _)| super::text::measure_plain(l, s).width).fold(0.0, f32::max);
+            let col = (label_w + s * 0.7).ceil();
+            let widest = texts.iter().zip(&split).map(|(t, sp)| sp.map_or(super::text::measure_plain(t, s).width, |(_, v)| col + super::text::measure_plain(v, s).width)).fold(0.0, f32::max);
+            if widest <= room || s <= 12.0 {
+                break col;
+            }
+            s -= 1.0;
+        };
+        for (t, sp) in texts.iter().zip(&split) {
+            match sp {
+                Some((label, value)) => {
+                    super::text::draw_plain(label, p.x + PAD, y, s, skin::dim());
+                    super::text::draw_plain(value, p.x + PAD + col, y, s, skin::normal());
+                }
+                None => {
+                    super::text::draw_plain(&super::text::fit_plain(t, s, room), p.x + PAD, y, s, skin::normal());
+                }
+            }
+            y += super::text::line_step(t, s, step);
         }
     }
 }

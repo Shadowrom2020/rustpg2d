@@ -580,6 +580,8 @@ pub(crate) fn make_target(gpu: &Gpu, width: u32, height: u32, depth: bool, flip:
 pub struct Screen {
     pub(crate) target: RenderTarget,
     dpi: f32,
+    /// The interface's scale on top of `dpi` ([`crate::window::set_ui_scale`]).
+    pub(crate) ui: f32,
 }
 
 impl Screen {
@@ -589,7 +591,7 @@ impl Screen {
     }
 
     pub(crate) fn new_with(gpu: &Gpu, width: u32, height: u32, dpi_scale: f32) -> Screen {
-        Screen { target: make_target(gpu, width, height, true, false), dpi: if dpi_scale > 0.0 { dpi_scale } else { 1.0 } }
+        Screen { target: make_target(gpu, width, height, true, false), dpi: if dpi_scale > 0.0 { dpi_scale } else { 1.0 }, ui: 1.0 }
     }
 
     /// Changes the size (a new, empty picture) when it differs.
@@ -613,13 +615,20 @@ impl Screen {
         (self.target.texture.0.width, self.target.texture.0.height)
     }
 
+    /// Pixels per point: the screen's own scale times the interface's ([`Screen::ui_scale`]).
     pub fn dpi_scale(&self) -> f32 {
-        self.dpi
+        self.dpi * self.ui
+    }
+
+    /// The interface's scale (1 = none): what [`crate::window::set_ui_scale`] set.
+    pub fn ui_scale(&self) -> f32 {
+        self.ui
     }
 
     /// Size in points: what `screen_width()` / `screen_height()` answer.
     pub fn logical_size(&self) -> (f32, f32) {
-        (self.target.texture.0.width as f32 / self.dpi, self.target.texture.0.height as f32 / self.dpi)
+        let k = self.dpi_scale();
+        (self.target.texture.0.width as f32 / k, self.target.texture.0.height as f32 / k)
     }
 }
 

@@ -54,9 +54,9 @@ R(ust)PG2D's menus, windows, HUD and messages come translated for **German** (`d
 translates its own content. All but German are drafts made with AI help: corrections from native
 speakers are welcome (the files are `crates/engine/lang/<code>.ron` in the repository).
 
-Polish, Russian, Japanese and Chinese need a project font with their letters (below): monogram,
-the example's font, covers Polish and Russian; the starter library's Fusion Pixel fonts cover
-Japanese and Chinese. The project check (Problems) checks the built-in texts of each language the project
+The game's built-in fonts draw these texts in all nine languages (since 0.37). A project's own
+texts in Japanese or Chinese need a font with their characters (below): the starter library's
+Noto Serif CJK fonts have them. The project check (Problems) checks the built-in texts of each language the project
 offers along with its own.
 
 A project's `lang/<code>.ron` can add or replace the engine's texts in a `ui` section, where `{}`
@@ -70,13 +70,15 @@ ui: {
 
 ## Fonts for other scripts
 
-The built-in font covers Latin-1 (ä, ö, ü, ß, é, ñ…), not other scripts. For Russian, Greek,
-Japanese, Chinese, Korean and the like, add a font that has them ([Definitions › Fonts](05-database.md#fonts))
-and choose it on the *Look & feel* page, as the font of a role or as a **fallback**: each
-character comes from the first font that has it (the role's font, then the fallbacks, then the
-built-in font), so one line can mix a pixel font's Latin letters with a CJK font's characters.
-The project check lists the characters of each language that no font covers. Fusion Pixel Font,
-Ark Pixel Font (both SIL Open Font License) and the Noto fonts cover Chinese, Japanese and Korean.
+The built-in fonts ([Definitions › Fonts](05-database.md#fonts)) have Latin with every accent,
+Greek and Cyrillic, and the Japanese and Chinese characters of the game's own texts. For a game's
+own Japanese, Chinese or Korean texts, and other scripts, add a font that has them and choose it
+on the *Look & feel* page, as the font of a role or as a **fallback**: each character comes from
+the first font that has it (the role's font, then the fallbacks, then the built-in fonts), so one
+line can mix one font's Latin letters with a CJK font's characters. The project check lists the
+characters of each language that no font covers. The starter library has **Noto Serif CJK** for
+Japanese and Simplified Chinese and **Fusion Pixel** (a pixel font) for Korean and Traditional
+Chinese; the Noto fonts cover them all.
 
 Lines wrap at spaces and, in Chinese and Japanese, between characters, following the usual rules
 (*kinsoku*): a line never starts with a closing mark (、。」！？ ー, small kana) and never ends

@@ -716,13 +716,13 @@ pub(super) fn tab_rects(tabs: &[StoreTab], row: Rect) -> Vec<(StoreTab, Rect)> {
     let gap = 4.0;
     let widths: Vec<f32> = tabs.iter().map(|t| super::text::measure_plain(&crate::lang::tr_ui(t.label()), TAB_FONT).width + 16.0).collect();
     let total: f32 = widths.iter().sum::<f32>() + gap * (tabs.len() - 1) as f32;
-    // (Too wide: every tab gets the same share.)
-    let share = (row.w - gap * (tabs.len() - 1) as f32) / tabs.len() as f32;
+    // (Too wide: each narrower by the same part, its label smaller to fit: `draw_tabs`.)
+    let k = if total > row.w { (row.w - gap * (tabs.len() - 1) as f32) / (total - gap * (tabs.len() - 1) as f32) } else { 1.0 };
     let mut x = row.x;
     tabs.iter()
         .zip(widths)
         .map(|(t, w)| {
-            let w = if total > row.w { share } else { w };
+            let w = (w * k).floor();
             let r = Rect::new(x, row.y, w, row.h);
             x += w + gap;
             (*t, r)
@@ -743,9 +743,11 @@ pub(super) fn draw_tabs(tabs: &[(StoreTab, Rect)], on: StoreTab, m: Vec2) {
             draw_rectangle(r.x, r.y, r.w, r.h, skin::button_fill(hot, if lit { Color::new(0.45, 0.35, 0.12, 1.0) } else { Color::new(0.12, 0.12, 0.2, 0.9) }));
             draw_rectangle_lines(r.x, r.y, r.w, r.h, if lit { 2.0 } else { 1.0 }, if lit { skin::highlight() } else { skin::line(0.6) });
         }
-        let label = super::text::fit_plain(&crate::lang::tr_ui(t.label()), TAB_FONT, r.w - 6.0);
-        let tw = super::text::measure_plain(&label, TAB_FONT).width;
-        super::text::draw_plain(&label, r.x + (r.w - tw) / 2.0, r.y + r.h / 2.0 + TAB_FONT / 3.0, TAB_FONT, if lit { skin::highlight() } else { skin::normal() });
+        let label = crate::lang::tr_ui(t.label());
+        let size = super::text::fit_size(&label, TAB_FONT, r.w - 6.0, 11.0);
+        let label = super::text::fit_plain(&label, size, r.w - 6.0);
+        let tw = super::text::measure_plain(&label, size).width;
+        super::text::draw_plain(&label, r.x + (r.w - tw) / 2.0, r.y + r.h / 2.0 + size / 3.0, size, if lit { skin::highlight() } else { skin::normal() });
     }
 }
 

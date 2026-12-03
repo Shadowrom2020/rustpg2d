@@ -214,7 +214,7 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
   effects), which are no screen pixels: the view's scale follows the window (`render::iso::normal_scale`,
   the player's *View size*) and poses are rendered at its density (`render::model::pose_px`). Rhai
   reserves `var`, hence `get_var` / `set_var`.
-- Game UI (the built-in font, ProggyClean) has Latin-1 only (ä, ö, ü, ß, é, · work): no `∞`, `▲`, `✔`, `–`, `“` in `draw_text`.
+- Game UI draws with the fonts built into the engine (`fonts::BUILTIN`, 0.37: Latin with every accent, Greek, Cyrillic, general punctuation, the CJK of the runtime's own texts); no emoji and no `∞` / `✔` in `draw_text`. A new Japanese or Chinese runtime text needs `scripts/fonts/build.py` run again (test `the_builtin_fonts_cover_the_runtime_texts`).
   New runtime texts: draw them with the runtime's `draw_text` (`runtime/text.rs`, already imported in
   the runtime files) and add a line to every built-in language file, `engine/lang/de.ron` and the eight others (whole
   English string, `{}` for values; a test fails until each file has it).
@@ -223,8 +223,9 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
   drawing function starts with `let _font = text::role(Role::Hud | Role::Dialog);`. Window chrome
   (panels, buttons, tabs, selection, toasts, HUD frame and bars) and window text colours go through
   `runtime/skin.rs` (`skin::panel`, `skin::button_picture` / `button_fill`, `skin::cursor`,
-  `skin::normal()` / `dim()` / `highlight()` / `text(kind, builtin)`), never colour literals of their own. Projects without fonts
-  still draw everything in ProggyClean, so runtime texts stay Latin-1. The editor draws with
+  `skin::normal()` / `dim()` / `highlight()` / `text(kind, builtin)`), never colour literals of their own. ProggyClean is only
+  the last resort for a character no font has. Layouts are measured (`measure_plain`, `fit_size`, `fit_plain`): never pad
+  with spaces for columns (`text::split_label` splits an old padded line). The editor draws with
   egui's default fonts and no icon font: its controls are words (pictures of assets come from
   `thumbs.rs`). No emoji and no arrows (`→`, `▲`, `✔`) in any string the editor draws: the font
   lacks them and a UI test stops at a missing glyph; text from the manual or the changelog goes

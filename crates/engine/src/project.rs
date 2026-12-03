@@ -95,8 +95,9 @@ pub struct ProjectConfig {
     /// facings only).
     #[serde(default = "yes", skip_serializing_if = "is_yes")]
     pub eight_facings: bool,
-    /// The fonts the game draws its texts with (font ids per role, fallbacks); empty = the
-    /// built-in font, which has Latin-1 only.
+    /// The fonts the game draws its texts with (font ids per role, fallbacks); empty = the fonts
+    /// built into the game (Latin with every accent, Greek, Cyrillic and the game's own texts in
+    /// Japanese and Chinese).
     #[serde(default, skip_serializing_if = "crate::fonts::FontRoles::is_empty")]
     pub fonts: crate::fonts::FontRoles,
     /// The UI skin the game uses (`defs/skins.ron`); empty = the built-in look.

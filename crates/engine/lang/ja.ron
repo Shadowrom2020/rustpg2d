@@ -1,7 +1,7 @@
 // Japanese texts of the R(ust)PG2D runtime (menus, windows, HUD, messages): English → Japanese.
 // A draft made with AI help: corrections by native speakers are welcome. `{}` stands for a value
 // (in order), `{0}`, `{1}` pick one. Keys are the exact English texts the game draws (see de.ron).
-// Needs a project font with Japanese (e.g. the starter library's Fusion Pixel): the built-in font has Latin-1 only.
+// The built-in fonts draw it (Noto Serif CJK JP, cut to these texts: scripts/fonts/build.py makes it again when they gain characters).
 (
     name: "日本語",
     ui: {
@@ -134,6 +134,8 @@
         // ---- options
         "Fullscreen": "フルスクリーン",
         "View size": "表示範囲",
+        "Interface size": "UIの大きさ",
+        "in stock": "在庫あり",
         "Closer": "近く",
         "Wider": "広く",
         "Show FPS": "FPS表示",

@@ -182,6 +182,15 @@ async fn web_failed(e: anyhow::Error) {
 
 fn main() {
     let conf = window_conf();
+    // `RUSTPG2D_OFFSCREEN=WxH`: no window, the game drawn off screen at exactly that size (scripted
+    // runs that need a screen of a given size whatever the desktop is: `shot` at 3840 x 2160).
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some((w, h)) = std::env::var("RUSTPG2D_OFFSCREEN").ok().and_then(|v| v.split_once('x').and_then(|(w, h)| Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?)))) {
+        if let Err(e) = gfx::window::run_headless(w.max(1), h.max(1), game_main()) {
+            rustpg2d_engine::desktop::fatal("The game", &format!("{e}"));
+        }
+        return;
+    }
     // No graphics adapter (or only a software renderer): a message instead of a window.
     if let Err(e) = gfx::window::run(conf, game_main()) {
         rustpg2d_engine::desktop::fatal("The game", &format!("{e}"));
@@ -393,6 +402,12 @@ fn taps(cmd: &[String]) -> bool {
     !now && matches!(cmd.first().map(String::as_str), Some("press" | "pad" | "click" | "rclick" | "rclickpx" | "clickenemy" | "talkto"))
 }
 
+/// A point given in screen pixels (a `shot`'s) as the game's pointer has it: in the interface's
+/// points (Options › Graphics › Interface size).
+fn px(x: f32, y: f32) -> Vec2 {
+    vec2(x, y) / ui_scale()
+}
+
 /// Whether a tap waits another frame: while the game `fading`, up to [`FADE_PATIENCE`] of its time
 /// (`dt` counted as the game counts it: at most a twentieth of a second a frame). The run starts
 /// with a fade-in whose first frames take long (loading), so `press e` or `wait 0.3; press e` at
@@ -556,11 +571,11 @@ impl Autoplay {
                 // `shot`), without a click or with a right-click: for what is drawn upright there
                 // (a door on a wall) rather than the ground's tile
                 "hoverpx" => {
-                    self.mouse_frames.push_back(MouseInject { pos: vec2(secs(1), secs(2)), ..Default::default() });
+                    self.mouse_frames.push_back(MouseInject { pos: px(secs(1), secs(2)), ..Default::default() });
                     return true;
                 }
                 "rclickpx" => {
-                    click(&mut self.mouse_frames, vec2(secs(1), secs(2)), MouseButton::Right);
+                    click(&mut self.mouse_frames, px(secs(1), secs(2)), MouseButton::Right);
                     return true;
                 }
                 // rhold X Y SECS: press the right mouse button on a tile and keep it down for SECS
@@ -657,7 +672,7 @@ impl Autoplay {
                 }
                 // drag X1 Y1 X2 Y2: left-button drag in screen pixels
                 "drag" => {
-                    let (a, b) = (vec2(secs(1), secs(2)), vec2(secs(3), secs(4)));
+                    let (a, b) = (px(secs(1), secs(2)), px(secs(3), secs(4)));
                     let l = MouseButton::Left;
                     self.mouse_frames.push_back(MouseInject { pos: a, pressed: vec![l], down: vec![l], ..Default::default() });
                     for k in 1..=8 {

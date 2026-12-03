@@ -22,6 +22,31 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   parent resting another way than the model's now moves the figure as the file has it.
 
 ### Game
+- **The interface in the new look:** the game draws its texts with smooth fonts built into it, all
+  under the SIL Open Font License 1.1 (their licences in exported games' `rustpg2d-LICENSE.txt`):
+  **Alegreya Sans** for windows and menus (its Medium weight for the HUD), **Alegreya** for
+  dialogs, **Cinzel** for the title, **EB Garamond** for numbers (the HUD's hit points, damage
+  numbers: a new font role, *Numbers*), **IM FELL English Italic** for the maps' lettering as
+  before, and **Noto Serif CJK** JP and SC cut to the game's own texts. They draw the game's own
+  texts in all nine of its languages without a project font (Polish, Russian, Japanese and Chinese
+  needed one), each sharp at any size. A project's fonts come first, as before; ProggyClean, the
+  pixel font, is the last resort. `scripts/fonts/build.py` makes them from the official downloads.
+- **Interface size** (Options › Graphics): the windows, menus, dialog box and HUD are drawn at a
+  scale of their own, apart from the world's view. *Auto* (the default) follows the window: 100 %
+  at 1280 x 720, 150 % at 1920 x 1080, 300 % at 3840 x 2160, down to 60 % in a small window, so
+  the interface keeps its size against the world; or 75 % to 400 %, at most what keeps the
+  character window on screen (Options show both then). Texts stay sharp at every size (they are
+  rasterized at the size they are drawn). `status` prints `interface=`.
+- **The Leather skin**, the example's: windows of dark tooled leather in iron with brass rivets,
+  bronze-framed buttons, a warm selection glow, a plate for the speaker's name, a lighter section
+  frame for the inventory's two sides; the parchment of maps and journal as its paper. Painted with
+  Meshy (two pictures, 12 credits) and cut into its parts by `scripts/art/ui/leather_skin.py`.
+  (Library content: the skin `leather`, the sheets `ui_leather` and `ui_leather_parts`.)
+- **Layouts for the new fonts:** stat lines (the character window, a companion's) in two columns,
+  label and value, in every language; menu rows taller, with room for the line under a label, and
+  fewer of them in a low window; the character creator's buttons above its hint line; shop filter
+  tabs as wide as their labels; labels, option values and the fight's turn order get smaller before
+  they are cut.
 - **The figure kit's people and creatures, finer:** every voxel figure, piece and creature of the
   starter library and the example is built at twice the grain (two voxels to each of the old ones,
   at the same size on screen) and smoothed, with round limbs and heads, hands with a thumb, hems,
@@ -125,6 +150,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   at their sides. Options › Graphics › **View size** (*Closer*, *Normal*, *Wider*) replaces the zoom.
 
 ### Editor and content
+- **Skins:** a **Section** picture (a panel inside a window: the inventory's two sides in the
+  character window; empty = the window frame), and a picture's **Pixel size** may be a fraction
+  (0.2 draws a painted 1024 px frame small and smooth; whole numbers stay crisp for pixel art).
+- **Fonts:** the role **Numbers** on the *Look & feel* page (empty = the HUD's font when the project
+  has one, else the built-in EB Garamond). The starter library's Japanese and Simplified Chinese
+  fonts are **Noto Serif CJK** (smooth, cut to JIS X 0208 and GB 2312: 2.1 MB each) instead of
+  Fusion Pixel's (5.1 MB each); Fusion Pixel's Korean and Traditional Chinese forms stay. The
+  example no longer has the monogram font (the built-in fonts draw it).
 - **What things are on the map:** a prop's **On the map** (tree, conifer, bush, rock, well, sign,
   landmark, grave, tower, windmill, campfire, stall, cave, building, wall, fence, furniture, door,
   bridge or none) and a ground material's **On the map** (plain, water, road, paving, field, floor,
@@ -212,6 +245,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   press of the close button was never forgotten).
 
 ### Breaking
+- **The built-in font** is no longer ProggyClean for a project without fonts: its texts are drawn in
+  the new built-in fonts (other widths: a custom layout of a script's window may need room), and
+  the example's monogram font is gone. A skin picture's `scale` is a number with a fraction now
+  (older files load: `2` reads as 2.0). The starter library's `fusion_pixel_ja` and
+  `fusion_pixel_zh_hans` fonts are gone (`noto_serif_cjk_jp` and `noto_serif_cjk_sc` replace
+  them); a project's own copies stay.
 - **The pixel look is gone** (the user's decision for 0.37): there is no setting or switch to draw
   the world as before. The project's pixel **scale** (`project.ron`'s `scale`) is gone: the view's
   scale follows the window; an older `project.ron` still loads (the field is ignored). The

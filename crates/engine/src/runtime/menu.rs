@@ -6,11 +6,11 @@ use gfx::prelude::*;
 
 use super::input::{self, Act, Pad};
 use super::{skin, ui::panel, Arrival, Fade, Game, FADE_TIME};
-use crate::settings::{Settings, ViewSize, TEXT_SIZES, TEXT_SPEEDS};
+use crate::settings::{Settings, ViewSize, INTERFACE_SIZES, TEXT_SIZES, TEXT_SPEEDS};
 use super::text::{draw_text, measure_text};
 
 const W: f32 = 520.0;
-const ROW_H: f32 = 40.0;
+const ROW_H: f32 = 44.0;
 const MAX_ROWS: usize = 12;
 const MAX_NAME: usize = 32;
 /// The Credits page's line height.
@@ -51,6 +51,8 @@ enum Page {
 enum Opt {
     Fullscreen,
     ViewSize,
+    /// The windows' and the HUD's size (Auto = by the window's size).
+    InterfaceSize,
     ShowFps,
     Master,
     Music,
@@ -82,7 +84,7 @@ enum Opt {
 
 /// The tabs of the Options page: name and rows (every tab ends with Reset and Back).
 const TABS: [(&str, &[Opt]); 4] = [
-    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
+    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
     ("Sound", &[Opt::Master, Opt::Music, Opt::Effects, Opt::Ambience, Opt::Reset, Opt::Back]),
     ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::Language, Opt::ButtonStyle, Opt::Controls, Opt::Reset, Opt::Back]),
     ("Accessibility", &[Opt::TextSize, Opt::Captions, Opt::HighContrast, Opt::HoldRepeat, Opt::Reset, Opt::Back]),
@@ -103,6 +105,7 @@ impl Opt {
         match self {
             Opt::Fullscreen => s.fullscreen = d.fullscreen,
             Opt::ViewSize => s.view_size = d.view_size,
+            Opt::InterfaceSize => s.interface_size = d.interface_size,
             Opt::ShowFps => s.show_fps = d.show_fps,
             Opt::Master => s.master_volume = d.master_volume,
             Opt::Music => s.music_volume = d.music_volume,
@@ -464,10 +467,12 @@ impl Game {
 
     /// How many rows the page shows at once (more scroll).
     fn max_rows(&self) -> usize {
+        // (Fewer in a low window: the panel, its heading and hint stay on screen.)
+        let fit = ((screen_height() - 190.0) / self.row_h()).floor().max(3.0) as usize;
         if self.save_page() {
-            SAVE_ROWS
+            SAVE_ROWS.min(fit)
         } else {
-            MAX_ROWS
+            MAX_ROWS.min(fit)
         }
     }
 
@@ -746,6 +751,7 @@ impl Game {
         match o {
             Opt::Fullscreen => "Fullscreen",
             Opt::ViewSize => "View size",
+            Opt::InterfaceSize => "Interface size",
             Opt::ShowFps => "Show FPS",
             Opt::Master => "Master volume",
             Opt::Music => "Music volume",
@@ -775,6 +781,11 @@ impl Game {
         match o {
             Opt::Fullscreen => on(s.fullscreen),
             Opt::ViewSize => s.view_size.name().to_string(),
+            // (Auto says the size it chose: the value is drawn as it is, "Auto" translated here.)
+            // (Larger than fits the window: drawn at the largest that does, said beside it.)
+            Opt::InterfaceSize if s.interface_size > 0.0 && (self.interface_scale() - s.interface_size).abs() > 0.001 => format!("{} ({})", pct(s.interface_size), pct(self.interface_scale())),
+            Opt::InterfaceSize if s.interface_size > 0.0 => pct(s.interface_size),
+            Opt::InterfaceSize => format!("{} ({})", crate::lang::tr_ui("Auto"), pct(self.interface_scale())),
             Opt::ShowFps => on(s.show_fps),
             Opt::ScreenEffects => on(s.screen_effects),
             Opt::DamageNumbers => on(s.damage_numbers),
@@ -823,6 +834,7 @@ impl Game {
                 let j = if wrap { (i + dir).rem_euclid(all.len() as i32) } else { (i + dir).clamp(0, all.len() as i32 - 1) };
                 s.view_size = all[j as usize];
             }
+            Opt::InterfaceSize => s.interface_size = step(&INTERFACE_SIZES, s.interface_size),
             Opt::Master => s.master_volume = step(&VOLUMES, s.master_volume),
             Opt::Music => s.music_volume = step(&VOLUMES, s.music_volume),
             Opt::Effects => s.effects_volume = step(&VOLUMES, s.effects_volume),
@@ -951,6 +963,27 @@ impl Game {
     pub(super) fn view_scale(&self) -> f32 {
         let dpi = dpi_scale().max(0.1);
         crate::render::iso::normal_scale(screen_width() * dpi, screen_height() * dpi) / dpi * self.settings.view_size.factor()
+    }
+
+    /// The interface's scale (Options › Graphics › Interface size): the player's choice, else by
+    /// the window's size in the screen's own points (`settings::auto_interface_scale`).
+    pub(super) fn interface_scale(&self) -> f32 {
+        let k = ui_scale();
+        self.settings.interface_scale(screen_width() * k, screen_height() * k)
+    }
+
+    /// `interface=` for `status`: `auto|chosen:SCALE:WxH`, the interface's scale (Options ›
+    /// Graphics › Interface size) and the screen in its points (what the windows are laid out in).
+    pub(super) fn interface_status(&self) -> String {
+        let s = self.interface_scale();
+        let k = ui_scale();
+        let (w, h) = (screen_width() * k / s, screen_height() * k / s);
+        format!("{}:{s:.2}:{:.0}x{:.0}", if self.settings.interface_size > 0.0 { "chosen" } else { "auto" }, w, h)
+    }
+
+    /// Draws and handles what follows at the interface's scale ([`Game::interface_scale`]).
+    pub(super) fn interface_on(&self) {
+        set_ui_scale(self.interface_scale());
     }
 
     /// FPS counter (top right, under the clock) if the player turned it on.
@@ -1413,7 +1446,9 @@ impl Game {
             if self.page_opts().is_some() {
                 let (prev, next) = opt_arrows(*r);
                 let label_room = if detail.is_empty() { r.w - 28.0 } else { prev.x - r.x - 20.0 };
-                super::text::draw_plain(&super::text::fit_ui(label, 24.0, label_room), r.x + 14.0, r.y + 26.0, 24.0, c);
+                let label = crate::lang::tr_ui(label);
+                let size = super::text::fit_size(&label, 24.0, label_room, 18.0);
+                super::text::draw_plain(&super::text::fit_plain(&label, size, label_room), r.x + 14.0, r.y + 26.0, size, c);
                 if !detail.is_empty() {
                     let base = if selected { skin::normal() } else { skin::dim() };
                     for (a, txt) in [(prev, "<"), (next, ">")] {
@@ -1425,9 +1460,13 @@ impl Game {
                         draw_text(txt, a.x + (a.w - aw) / 2.0, r.y + 26.0, 24.0, if hot { skin::highlight() } else { base });
                     }
                     // The value centered between the arrows.
-                    let value = super::text::fit_ui(detail, 22.0, next.x - prev.right() - 4.0);
-                    let vw = super::text::measure_plain(&value, 22.0).width;
-                    super::text::draw_plain(&value, (prev.right() + next.x - vw) / 2.0, r.y + 25.0, 22.0, base);
+                    // (Smaller, then cut, when wider than its room.)
+                    let room = next.x - prev.right() - 4.0;
+                    let value = crate::lang::tr_ui(detail);
+                    let size = super::text::fit_size(&value, 22.0, room, 15.0);
+                    let value = super::text::fit_plain(&value, size, room);
+                    let vw = super::text::measure_plain(&value, size).width;
+                    super::text::draw_plain(&value, (prev.right() + next.x - vw) / 2.0, r.y + 25.0, size, base);
                 }
             } else if self.menu.page == Page::Controls && !detail.is_empty() {
                 // Action left, keys right (orange where they clash with another action).
@@ -1488,8 +1527,8 @@ impl Game {
                 // Centered in the row (the Save page's rows are taller).
                 draw_text(label, r.x + 14.0, r.y + r.h / 2.0 + 8.0, 26.0, c);
             } else {
-                draw_text(label, r.x + 14.0, r.y + 17.0, 22.0, c);
-                draw_text(detail, r.x + 14.0, r.y + 33.0, 16.0, skin::dim());
+                draw_text(label, r.x + 14.0, r.y + 19.0, 22.0, c);
+                draw_text(detail, r.x + 14.0, r.y + 36.0, 15.0, skin::dim());
             }
         }
         // How far the list is scrolled: at the bottom right, beside the hint (the title can be wide).
@@ -1566,7 +1605,7 @@ mod tests {
                 seen.push(*o);
             }
         }
-        assert_eq!(seen.len(), 19, "every option has a tab");
+        assert_eq!(seen.len(), 20, "every option has a tab");
         // Resetting a tab touches its own options only.
         let mut s = Settings { music_volume: 0.2, text_size: 2, ..Settings::default() };
         for o in TABS[1].1 {

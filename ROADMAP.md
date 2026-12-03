@@ -1340,12 +1340,35 @@ rest as placeholders:
   giant rat as the figure *without* a die clip; it takes the wolf now (the user's word), and checks
   it is a foe before and gone after.
 
-- [ ] The interface in the new look — `feature/new-ui`
+- [x] The interface in the new look — `feature/new-ui`
 
   **Decided (the user, 2026-12-01).** The interface is redone in this release too (it was set
   aside with the placeholders for a moment), with a painted window skin. The current item, spell
   and status icons are reused in it and named as placeholders with the rest (*Placeholders said
   plainly*).
+
+  **Decided while building (2026-12-03, `feature/new-ui`).** The fonts are built into the engine
+  (`fonts::BUILTIN`, about 1.2 MB of every game binary), not starter content: a game without fonts
+  of its own gets them, after its own fonts and before ProggyClean. They are made from the official
+  downloads by `scripts/fonts/build.py`: static instances (Cinzel SemiBold, Alegreya, Alegreya Sans
+  Regular and Medium, EB Garamond Medium) cut to Latin, Greek and Cyrillic; Noto Serif CJK JP and SC
+  cut to the characters of the engine's own language files (290 and 370 KB), so the runtime's texts
+  need no project font in any of the nine languages. A game's own Japanese and Chinese texts take
+  the starter's Noto Serif CJK, cut to JIS X 0208 and GB 2312 (2.1 MB each), which replace Fusion
+  Pixel's Japanese and Simplified Chinese forms (5.1 MB each); Korean and Traditional Chinese keep
+  Fusion Pixel. A sixth font role, *Numbers* (EB Garamond: the HUD's hit points, damage numbers).
+  The skin was painted with Meshy (text to image, Nano Banana 2, two pictures: 12 of the 200
+  credits): a window frame and a button, cut by `scripts/art/ui/leather_skin.py` into the frame and
+  six parts (button, hover, the selection marker, a bar's frame, the name plate, a section).
+  `NineSlice.scale` became a fraction (0.2: the 1024 px painting drawn small and smooth, from its
+  sheet's mipmaps); a skin part `section` for panels inside a window (the inventory's sides) keeps
+  them from showing a second heavy frame. The interface scale is gfx's `set_ui_scale` (the screen's
+  points divided again; text rasterized at the drawn size): *Auto* = the window against 1280 x 720,
+  at most what keeps the 960 x 700 character window on screen. Layouts: no more columns padded with
+  spaces (`text::split_label`), labels shrink before they are cut, menu rows 44 px, the creator
+  640 px tall with its buttons above the hint. The example's title logo (a pixel sign) and the
+  pixel icons stay as placeholders. `RUSTPG2D_OFFSCREEN=WxH` draws the game off screen at an exact
+  size for the pictures (the desktop here is 3840 x 1080).
 
   **Goal.** Windows and text that belong to the smooth world.
 

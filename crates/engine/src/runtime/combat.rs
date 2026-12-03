@@ -992,9 +992,12 @@ impl Game {
 
         // HP: a bar with "34 / 44" on it (the SRD's hit points outgrew hearts).
         super::skin::bar(super::skin::Bar::Hp, tx, y + 1.0, hp_w, HEART, hp as f32 / max_hp as f32);
-        let tw = measure_text(&hp_text, None, 16, 1.0).width;
-        draw_text(&hp_text, tx + (hp_w - tw) / 2.0 + 1.0, y + HEART - 1.0, 16.0, Color::new(0.0, 0.0, 0.0, 0.8));
-        draw_text(&hp_text, tx + (hp_w - tw) / 2.0, y + HEART - 2.0, 16.0, WHITE);
+        {
+            let _numbers = super::text::role(super::text::Role::Number);
+            let tw = measure_text(&hp_text, None, 16, 1.0).width;
+            draw_text(&hp_text, tx + (hp_w - tw) / 2.0 + 1.0, y + HEART - 1.0, 16.0, Color::new(0.0, 0.0, 0.0, 0.8));
+            draw_text(&hp_text, tx + (hp_w - tw) / 2.0, y + HEART - 2.0, 16.0, WHITE);
+        }
         y += HEART + 6.0;
 
         // Status effects: a badge each, with the seconds left.

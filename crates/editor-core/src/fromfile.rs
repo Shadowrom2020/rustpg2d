@@ -313,7 +313,7 @@ mod tests {
         ws.history_frame(None);
         // A font from outside the project: copied into fonts/, the definition names it.
         let font = dir.join("Old Hand.ttf");
-        std::fs::copy(root.join("example_project/fonts/monogram.ttf"), &font).unwrap();
+        std::fs::copy(root.join("assets/starter_library/fonts/monogram.ttf"), &font).unwrap();
         let id = ws.make_from_file(RefKind::Font, &font, &name_from_file(&font)).unwrap();
         ws.history_frame(None);
         let def = ws.project.db.font(&id).unwrap().clone();

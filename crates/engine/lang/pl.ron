@@ -1,7 +1,7 @@
 // Polish texts of the R(ust)PG2D runtime (menus, windows, HUD, messages): English → Polish.
 // A draft made with AI help: corrections by native speakers are welcome. `{}` stands for a value
 // (in order), `{0}`, `{1}` pick one. Keys are the exact English texts the game draws (see de.ron).
-// Needs a project font with Polish letters (ą, ę, ł…): the built-in font has Latin-1 only.
+// The built-in fonts have the Polish letters.
 (
     name: "Polski",
     ui: {
@@ -134,6 +134,8 @@
         // ---- options
         "Fullscreen": "Pełny ekran",
         "View size": "Pole widzenia",
+        "Interface size": "Rozmiar interfejsu",
+        "in stock": "w magazynie",
         "Closer": "Bliżej",
         "Wider": "Szerzej",
         "Show FPS": "Pokaż FPS",

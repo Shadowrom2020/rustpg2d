@@ -1,8 +1,9 @@
 //! Project fonts: [`FontDef`] (`defs/fonts.ron`: a TTF / OTF file under `fonts/` with its
 //! pixel size and licence) and [`FontRoles`] (`ProjectConfig::fonts`: which font the dialogs,
-//! windows, HUD and title screen use, and the fallbacks tried per character). Without fonts the
-//! game draws with the built-in ProggyClean (`gfx`'s, as macroquad's was), which has Latin-1 only
-//! ([`builtin_covers`]).
+//! windows, HUD, title screen and numbers use, and the fallbacks tried per character). After a
+//! project's own fonts the game draws with the fonts built into it ([`BUILTIN`], all under the SIL
+//! Open Font License: Alegreya Sans, Alegreya, Cinzel, EB Garamond, IM FELL English Italic and
+//! Noto Serif CJK cut to the runtime's texts; [`builtin_covers`]), then with `gfx`'s ProggyClean.
 //! `runtime/text.rs` draws with them; the editor's problem check asks [`Coverage`].
 
 use std::collections::BTreeSet;
@@ -90,10 +91,12 @@ pub enum Role {
     Title,
     /// The lettering of maps drawn on parchment (names of places, the map's title).
     Map,
+    /// Numbers that stand alone: hit points, damage over heads, prices, money, a sheet's scores.
+    Number,
 }
 
 impl Role {
-    pub const ALL: [Role; 5] = [Role::Ui, Role::Dialog, Role::Hud, Role::Title, Role::Map];
+    pub const ALL: [Role; 6] = [Role::Ui, Role::Dialog, Role::Hud, Role::Title, Role::Map, Role::Number];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -102,6 +105,7 @@ impl Role {
             Role::Hud => "hud",
             Role::Title => "title",
             Role::Map => "map",
+            Role::Number => "number",
         }
     }
 }
@@ -128,6 +132,11 @@ pub struct FontRoles {
     /// (`ui`), then the fallbacks.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub map: String,
+    /// Numbers that stand alone: hit points, damage over heads, prices, money, a sheet's scores
+    /// (empty = the HUD's font when the project sets one, else the windows' font, else the
+    /// built-in EB Garamond).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub number: String,
 }
 
 impl FontRoles {
@@ -143,6 +152,7 @@ impl FontRoles {
             Role::Hud => &self.hud,
             Role::Title => &self.title,
             Role::Map => &self.map,
+            Role::Number => &self.number,
         }
     }
 
@@ -153,16 +163,20 @@ impl FontRoles {
             Role::Hud => &mut self.hud,
             Role::Title => &mut self.title,
             Role::Map => &mut self.map,
+            Role::Number => &mut self.number,
         }
     }
 
-    /// The font a role draws with first: its own, else `ui`'s (empty = the built-in font).
+    /// The font a role draws with first: its own, else `ui`'s (numbers: the HUD's, then `ui`'s;
+    /// empty = the built-in fonts).
     pub fn resolve(&self, role: Role) -> &str {
         let own = self.get(role);
-        if own.is_empty() {
-            &self.ui
-        } else {
+        if !own.is_empty() {
             own
+        } else if role == Role::Number && !self.hud.is_empty() {
+            &self.hud
+        } else {
+            &self.ui
         }
     }
 
@@ -181,12 +195,90 @@ impl FontRoles {
 
     /// Every font id used.
     pub fn ids(&self) -> impl Iterator<Item = &String> {
-        [&self.ui, &self.dialog, &self.hud, &self.title, &self.map].into_iter().chain(self.fallback.iter()).filter(|s| !s.is_empty())
+        [&self.ui, &self.dialog, &self.hud, &self.title, &self.map, &self.number].into_iter().chain(self.fallback.iter()).filter(|s| !s.is_empty())
     }
 }
 
-/// Whether the built-in font (ProggyClean) has a glyph for `c`: Latin-1 and the euro sign.
+/// A font built into the game: what a role draws with when the project sets no font for it, and
+/// what every role tries after the project's fonts.
+pub struct Builtin {
+    /// Its id in `status` (`fonts=`).
+    pub id: &'static str,
+    pub name: &'static str,
+    pub bytes: &'static [u8],
+    /// Size against the size asked for (as [`FontDef::scale`]): the layouts were made for the
+    /// pixel font the game had before, whose letters are larger at a size.
+    pub scale: f32,
+    /// A CJK font: which glyph forms it has (the Japanese ones are tried first unless the language
+    /// is Chinese).
+    pub cjk: Option<Cjk>,
+}
+
+/// The glyph forms of a CJK font.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cjk {
+    Japanese,
+    Chinese,
+}
+
+/// The fonts built into the game, all under the SIL Open Font License 1.1 (each licence beside
+/// its file in `crates/engine/fonts/`, all of them in exported games' `rustpg2d-LICENSE.txt`:
+/// [`crate::release::ENGINE_LICENSE`]). Made by `scripts/fonts/build.py`.
+pub const BUILTIN: [Builtin; 8] = [
+    Builtin { id: "sans", name: "Alegreya Sans", bytes: include_bytes!("../fonts/AlegreyaSans-Regular.ttf"), scale: 1.0, cjk: None },
+    Builtin { id: "sans_medium", name: "Alegreya Sans Medium", bytes: include_bytes!("../fonts/AlegreyaSans-Medium.ttf"), scale: 1.0, cjk: None },
+    Builtin { id: "serif", name: "Alegreya", bytes: include_bytes!("../fonts/Alegreya-Regular.ttf"), scale: 1.0, cjk: None },
+    Builtin { id: "title", name: "Cinzel SemiBold", bytes: include_bytes!("../fonts/Cinzel-SemiBold.ttf"), scale: 0.9, cjk: None },
+    Builtin { id: "numbers", name: "EB Garamond Medium", bytes: include_bytes!("../fonts/EBGaramond-Medium.ttf"), scale: 1.0, cjk: None },
+    Builtin { id: "lettering", name: "IM FELL English Italic", bytes: include_bytes!("../fonts/IMFeENit28P.ttf"), scale: 1.0, cjk: None },
+    Builtin { id: "cjk_ja", name: "Noto Serif CJK JP", bytes: include_bytes!("../fonts/NotoSerifCJKjp-Runtime.otf"), scale: 1.0, cjk: Some(Cjk::Japanese) },
+    Builtin { id: "cjk_zh", name: "Noto Serif CJK SC", bytes: include_bytes!("../fonts/NotoSerifCJKsc-Runtime.otf"), scale: 1.0, cjk: Some(Cjk::Chinese) },
+];
+
+/// The built-in fonts a role tries in order (ids of [`BUILTIN`]), after the project's own.
+pub fn builtin_chain(role: Role) -> &'static [&'static str] {
+    match role {
+        Role::Ui => &["sans", "numbers", "cjk_ja", "cjk_zh"],
+        Role::Dialog => &["serif", "numbers", "cjk_ja", "cjk_zh"],
+        Role::Hud => &["sans_medium", "numbers", "cjk_ja", "cjk_zh"],
+        Role::Title => &["title", "numbers", "cjk_ja", "cjk_zh"],
+        Role::Map => &["lettering", "serif", "numbers", "cjk_ja", "cjk_zh"],
+        Role::Number => &["numbers", "sans_medium", "cjk_ja", "cjk_zh"],
+    }
+}
+
+/// The id of the built-in lettering of maps (IM FELL English Italic) in `status` (`fonts=`).
+pub const LETTERING_ID: &str = "lettering";
+
+/// The built-in font `id` ([`BUILTIN`]).
+pub fn builtin(id: &str) -> Option<&'static Builtin> {
+    BUILTIN.iter().find(|b| b.id == id)
+}
+
+/// What the built-in fonts cover together (read once).
+fn builtin_coverage() -> &'static Coverage {
+    static COVER: std::sync::OnceLock<Coverage> = std::sync::OnceLock::new();
+    COVER.get_or_init(|| {
+        let mut all = Coverage::default();
+        for b in &BUILTIN {
+            if let Some(c) = Coverage::of(b.bytes) {
+                all.chars.extend(c.chars);
+            }
+        }
+        all
+    })
+}
+
+/// Whether the game draws `c` without a project font: the built-in fonts ([`BUILTIN`]: Latin with
+/// its extensions, Greek, Cyrillic, the characters of the runtime's Japanese and Chinese texts with
+/// the kana) or `gfx`'s ProggyClean (Latin-1 and the euro sign).
 pub fn builtin_covers(c: char) -> bool {
+    proggy_covers(c) || builtin_coverage().has(c)
+}
+
+/// Whether `gfx`'s own font (ProggyClean, what is drawn when no font has a character) has `c`:
+/// Latin-1 and the euro sign.
+pub fn proggy_covers(c: char) -> bool {
     matches!(c as u32, 0x20..=0x7e | 0xa0..=0xff | 0x20ac)
 }
 
@@ -257,6 +349,10 @@ mod tests {
     fn roles_fall_back_to_ui_and_the_fallbacks() {
         let r = FontRoles { ui: "mono".into(), title: "big".into(), fallback: vec!["cjk".into(), "mono".into()], ..Default::default() };
         assert_eq!(r.chain(Role::Dialog), vec!["mono", "cjk"]);
+        // Numbers: their own, else the HUD's, else the windows' font.
+        assert_eq!(r.chain(Role::Number), vec!["mono", "cjk"]);
+        let h = FontRoles { hud: "hud".into(), ..r.clone() };
+        assert_eq!(h.chain(Role::Number), vec!["hud", "cjk", "mono"]);
         assert_eq!(r.chain(Role::Title), vec!["big", "cjk", "mono"]);
         assert!(FontRoles::default().chain(Role::Hud).is_empty());
         // The map's lettering: its own font, then the windows' font, then the fallbacks.
@@ -267,10 +363,33 @@ mod tests {
     }
 
     #[test]
-    fn the_builtin_font_has_latin_1() {
+    fn the_builtin_fonts_cover_more_than_latin_1() {
         assert!("Grüße, Señor! 5 €".chars().all(builtin_covers));
-        assert!(!builtin_covers('ж'));
-        assert!(!builtin_covers('日'));
+        assert!("Zażółć gęślą jaźń, съешь же ещё".chars().all(builtin_covers));
+        assert!("ようこそ".chars().all(builtin_covers));
+        assert!(!builtin_covers('\u{10380}'), "Ugaritic is no script of the game's");
+    }
+
+    /// Every character of the engine's own language files (the runtime's texts) is in a built-in
+    /// font: else `scripts/fonts/build.py` has to cut the CJK fonts again.
+    #[test]
+    fn the_builtin_fonts_cover_the_runtime_texts() {
+        for code in crate::lang::builtin_codes() {
+            let ui = crate::lang::builtin_ui(code);
+            let missing: BTreeSet<char> = ui.values().flat_map(|t| t.chars()).filter(|&c| !invisible(c) && !builtin_covers(c)).collect();
+            assert!(missing.is_empty(), "{code}: no built-in font has {missing:?}: run scripts/fonts/build.py");
+        }
+    }
+
+    #[test]
+    fn every_role_has_builtin_fonts_that_exist() {
+        for r in Role::ALL {
+            assert!(!builtin_chain(r).is_empty());
+            for id in builtin_chain(r) {
+                let b = builtin(id).unwrap_or_else(|| panic!("{id}"));
+                assert!(Coverage::of(b.bytes).is_some_and(|c| c.len() > 300), "{id} is a font");
+            }
+        }
     }
 
     #[test]

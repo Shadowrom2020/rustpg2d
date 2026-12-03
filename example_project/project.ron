@@ -220,10 +220,7 @@
         "village": "Emberbrook",
         "wilds": "The Wilds",
     },
-    fonts: (
-        ui: "monogram",
-    ),
-    skin: "wood",
+    skin: "leather",
     title: (
         background: Map(
             at: Some((34.0, 25.0)),

@@ -1562,13 +1562,17 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   pixel per tile (the ground's colour, the colour of the decorations standing on the tile,
   refreshed when they change). Entities outside the view (with a margin for tall sprites) are
   skipped.
-- Text uses gfx's built-in font (ProggyClean, Latin-1 glyphs only) unless the project has fonts, measured
-  per draw. The runtime's `draw_text` / `measure_text` (`runtime/text.rs`) look every string up in
+- Text uses the fonts built into the engine (`fonts::BUILTIN`, since 0.37: Alegreya Sans, Alegreya,
+  Cinzel, EB Garamond, IM FELL, Noto Serif CJK cut to the runtime's texts; about 1.2 MB of the game
+  binary) after the project's own, and gfx's ProggyClean last, measured per draw. The game draws
+  its windows at an interface scale of their own (gfx's `set_ui_scale`: the screen's points
+  divided again; `Game::interface_on` before the HUD, 1 for the world; text is rasterized at the
+  drawn size, so it stays sharp). The runtime's `draw_text` / `measure_text` (`runtime/text.rs`) look every string up in
   the language's runtime texts first (`lang::tr_ui`, a hash lookup; English copies nothing);
   `draw_plain` / `measure_plain` draw content that is translated already. With project fonts
   (`ProjectConfig.fonts`, `defs/fonts.ron`) a string is split into runs: each character goes to the
-  first font of the current role's chain (`text::role`: ui, dialog, hud, title; then the
-  fallbacks; then the built-in font) whose character map (`fonts::Coverage`, read with ttf-parser
+  first font of the current role's chain (`text::role`: ui, dialog, hud, title, map, number; then the
+  fallbacks; then the role's built-in fonts, `fonts::builtin_chain`; then ProggyClean) whose character map (`fonts::Coverage`, read with ttf-parser
   once at start) has it, and each run is drawn with `draw_text_ex`. Pixel fonts are drawn at whole
   multiples of their grid (`FontDef::draw_size`) with Nearest filtering. Without project fonts the
   calls go straight to gfx. Wrapping is `text::wrap` / `wrap_counted` (lines and
@@ -1648,7 +1652,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   shows it while the timeline (`studio/src/timeline.rs`) is in view, and *Play from here* plays the
   cut-scene in the Play tab from the playhead.
 - UI skins (`skin.rs`: `SkinDef` in `defs/skins.ron`, `ProjectConfig.skin` = the game's) are drawn
-  by `runtime/skin.rs`, the one place window chrome comes from: `panel`, `dialog_box`, `name_box`,
+  by `runtime/skin.rs`, the one place window chrome comes from: `panel`, `section` (a panel inside a window), `dialog_box`, `name_box`,
   `hud_frame`, `button_picture` / `button_fill`, `cursor`, `toast_box`, `bar` (HP, spell slots, XP) and
   `text(kind, builtin)` for window texts. Every function takes the colour its place always used and
   returns it unchanged unless the skin sets that part, so the built-in look stays pixel for pixel

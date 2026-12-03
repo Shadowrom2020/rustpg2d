@@ -1178,7 +1178,7 @@ rest as placeholders:
   props (furniture, lamps, stalls, crates…), pixel-art props without new art (other doors, prison
   bars, torches, crops, the campfire…), icons and effects.
 
-- [ ] The voxel figures, finer — `feature/finer-figures`
+- [~] The voxel figures, finer — `feature/finer-figures`
 
   **Goal.** The placeholder figures sit better in the smooth world: faces, hands and gear that
   read, and shading that gives them form.

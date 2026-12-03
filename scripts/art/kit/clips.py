@@ -14,6 +14,10 @@ that the rig has no clip for, each built from the rig's idle.
   seconds: the engine's stroke (`stroke(ActivityKind::Sweep)` in `runtime/activities.rs`), the
   stroke's end at the clip's start. Built for each body's own bone lengths, because the broom is as
   long on a dwarf as on a man and its head must stay on the ground.
+- `Die_<build>_<m|f>` (one per build and sex, `die_clip`): the animation `die`. The knees give,
+  the figure tips backwards and lies on its back, arms out a little, head turned; the engine plays
+  it once and holds its last frame. Built for each body, so the lowest point of its voxels
+  (`lowest`: the rig's skinning of the build's own figure) ends on the ground, not under it.
 
 `write(path)` writes the rig with these clips added (the figures' `models/kit_clips.glb`). Arms are
 placed by a two-bone solve (`two_bones`); `posed_keys` turns the idle's frames into a clip's keys,

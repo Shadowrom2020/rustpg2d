@@ -197,6 +197,11 @@ The engine fits a **rig template** to it (`rig_quadruped`, `rig_bird`, `rig_flye
 `rig_floating`), and the sculpt says where each joint of the template belongs (`want`: its hips,
 knees, wing roots), which the build turns into the model definition's rig fit.
 
+- **The grain.** A sculpt is measured in voxels of the figures' first grain, and filled at `GRAIN`
+  (2) cells a voxel on each axis: the same sizes as before, finer surfaces. The voxels are then
+  smoothed and shaded like the figures (to `CREATURE_FACES` faces in `build.py`, occlusion
+  reaching further, as the units are larger). Building all sculpts takes a few seconds each; the
+  build sculpts them side by side (`sculpt_all`).
 - **Body plans share the templates.** Spiders, crabs and scorpions walk on the quadruped's legs
   (the first and last pair are bound, the others follow the body). Snakes, worms, plants, the
   mimic and the octopus squash like the blob. Fish, trees, ghosts and the flying sword sway like
@@ -219,6 +224,8 @@ knees, wing roots), which the build turns into the model definition's rig fit.
   (`scripts/art/rigs/templates.py`, whose `DRAGON_JOINTS` are where the sculpt has its joints):
   the wings beat in idle and walk and flare in the attack. The drake keeps the old four-legged
   `dragon`.
+- **Dying.** A creature on a template with a `Die` clip (the quadruped's) maps it to `die`; the
+  others have none and vanish at once when defeated, as before.
 - **A game carries what it shows.** `apply.py PORT --used-creatures` removes the creature models
   no character of the project uses (the example); the library keeps them all.
 

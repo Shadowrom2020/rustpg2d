@@ -23,15 +23,17 @@ lies down alive (knocked out, a companion downed, prone or unconscious) falls th
 lies in the clip's last frame until it gets up, when it stands again. A defeated hero falls
 before the game-over screen comes up (at most 2.5 seconds). A model **without** a die clip: a
 defeated figure vanishes at once in a white burst, and one lying down is its standing pose laid on
-its side. The figure kit's people and creatures have no die clip yet (the four demo figures and
-the four-legged rig template have one, [below](#demo-figures)); a rigged model from Meshy
+its side. Every figure of the figure kit has one since 0.37 (the knees give and it falls on its
+back, made for each build), and the kit's four-legged creatures play the four-legged rig template's
+(the four demo figures have their own, [below](#demo-figures)); a rigged model from Meshy
 or Mixamo has one by a name with `dying`, `death`, `dead` or `die` in it (matched on import, or
 picked under *Animations*, *+ Animation* › *Die*). Its frames a second (12 by default) only
 step the picture: the clip plays at its own length. Dialog portraits show its head close up. A character without a model of its
 own shows as the **mannequin** (a plain wooden figure; the engine has one built in).
 
 The starter library's and the example's **people** are figures built by script (sculpted in
-voxels, then smoothed into soft shapes; since 0.35), the
+voxels, then smoothed into soft shapes; since 0.35, and since 0.37 at a finer grain with round
+limbs, hands and faces and their shade baked into the model's vertex colours), the
 **figure kit** ([below](#pieces-hair-outfits-and-shown-equipment)): the playable races, the
 townspeople, guards, bandits, goblins, the troll and skeletons. The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were

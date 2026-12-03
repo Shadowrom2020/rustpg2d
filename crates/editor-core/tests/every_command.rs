@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use gfx::math::vec2;
 use rustpg2d_editor_core::build;
@@ -154,7 +154,7 @@ fn read(p: &Path) -> Arc<Vec<u8>> {
     /// Size, change and modification times (seconds, nanoseconds).
     type Stamp = (u64, i64, i64, i64, i64);
     type Kept = BTreeMap<PathBuf, (Stamp, Arc<Vec<u8>>)>;
-    static READ: Mutex<Kept> = Mutex::new(BTreeMap::new());
+    static READ: std::sync::Mutex<Kept> = std::sync::Mutex::new(BTreeMap::new());
     let m = std::fs::metadata(p).unwrap();
     let stamp = (m.len(), m.mtime(), m.mtime_nsec(), m.ctime(), m.ctime_nsec());
     let mut read = READ.lock().unwrap_or_else(|e| e.into_inner());

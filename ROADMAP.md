@@ -1376,6 +1376,67 @@ rest as placeholders:
   **Verify.** Every window of the game in pictures at 1280 x 720, 1920 x 1080 and 3840 x 2160;
   the texts of all nine languages fit; the interface scale at three values.
 
+- [x] No pointer highlight during a cut-scene — `bugfix/cutscene-pointer`
+
+  **Seen (the user, 2026-12-03).** In the example's opening cut-scene the camera travels across
+  the village and the resting pointer frames every tile and prop it passes over.
+
+  **Goal.** While a cut-scene plays nothing is framed under the pointer; it comes back by itself
+  when the scene ends, with nothing for the content to switch on again.
+
+  **Engine (agreed, 2026-12-03).** `Game::pointer_mark` (`runtime/mouse.rs`) marks nothing while
+  `cutscene_active()`, as it does while the mouse rests or a window is open; the planned path's
+  dots and the click ring drawn beside it (`draw_mouse_world`) likewise. Whether clicks are
+  ignored during a cut-scene is checked in the same pass and said. With the interface hidden by H
+  the highlight stays (cut-scenes only, unless the user says otherwise).
+
+  **Verify.** A test (`marked=` is `-` during a cut-scene and a tile again after it); the
+  village's opening in pictures with the pointer over the square; a click during the scene.
+
+  **Done (2026-12-03).** As agreed: `pointer_mark` marks nothing and `draw_mouse_world` draws
+  nothing while a cut-scene plays. Clicks were already ignored (the game takes none while the
+  event runner is busy), which is also why the mark never went away by itself: the pointer's
+  three seconds of rest are only counted where clicks are handled. Test
+  `crates/engine/tests/cutscene_pointer.rs` (it fails without the fix).
+
+- [x] Cancel after the window's close button — `bugfix/close-cancel`
+
+  **Seen (the user, 2026-12-03).** Closing the game's window by its button asks *Exit the
+  game?* (save and exit, exit without saving, cancel); *Cancel* did nothing.
+
+  **Engine (agreed, 2026-12-03).** `crates/gfx/src/window.rs`: the close button's press
+  (`Wishes::quit_requested`) was kept from frame to frame, so the game was asked to close again
+  every frame and the question opened again the moment *Cancel* closed it. It is told for one
+  frame now (`Wishes::kept`).
+
+  **Done (2026-12-03).** Test `a_close_request_is_said_once`; in the window: the close button
+  pressed by a WM_DELETE_WINDOW message, `menu=confirmclose`, *Cancel* chosen, `menu=-` and
+  still so a second later.
+
+- [ ] Tests and the smoke run, tightened — `feature/test-cleanup`
+
+  **Asked (the user, 2026-12-03).** The test suite and the smoke run grew with every release and
+  take long: see whether they can be tightened, by combining tests or by removing what is
+  deprecated.
+
+  **Goal.** The same things checked in less time, locally and in CI's *Build, lint, test* and
+  *Runtime smoke*.
+
+  **Design.**
+  - **Measured first:** the time of every test binary and of the slowest tests (compile and run
+    apart), of every step of `scripts/ci/smoke.sh`, and of CI's jobs by step; the list of what is
+    checked twice (a unit test and a smoke step, two tests that load the example for one
+    assertion each) and of what tests something that is gone.
+  - **Then, by what the numbers say:** tests that each start a game or load the example for one
+    check share a start; integration tests that are each a binary of their own are put into
+    fewer binaries where linking is the cost; smoke steps that repeat a test or each other are
+    joined; tests of removed features go. Nothing that is the only check of a behaviour is
+    removed: every removal is listed with what still covers it.
+  - The fixtures (`crates/engine/tests/fixtures/`) are not touched without the user's word.
+
+  **Verify.** Before and after: the times above, the number of tests, and the list of removed
+  or joined tests with their cover; the gate; CI's times on the pull request.
+
 - [ ] Placeholders said plainly — `feature/placeholders-documented`
 
   **Goal.** Nobody takes the voxel and pixel art for the engine's final look.

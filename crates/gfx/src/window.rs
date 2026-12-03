@@ -21,6 +21,16 @@ pub(crate) struct Wishes {
     pub quit_requested: bool,
 }
 
+impl Wishes {
+    /// What stays for the next frame once this frame's wishes are carried out: that the close
+    /// button only asks. That it was pressed is said for one frame only: kept, the program would
+    /// be asked to close again every frame, and an answer of "no" (the game's *Cancel*) would
+    /// never hold.
+    fn kept(&self) -> Wishes {
+        Wishes { prevent_quit: self.prevent_quit, ..Default::default() }
+    }
+}
+
 /// The screen's width in points.
 pub fn screen_width() -> f32 {
     get_context().screen.logical_size().0
@@ -269,9 +279,8 @@ mod app {
             }
             let ctx = get_context();
             // What the program asked for.
-            let w = std::mem::take(&mut ctx.wishes);
-            ctx.wishes.prevent_quit = w.prevent_quit;
-            ctx.wishes.quit_requested = w.quit_requested;
+            let kept = ctx.wishes.kept();
+            let w = std::mem::replace(&mut ctx.wishes, kept);
             if let Some(f) = w.fullscreen {
                 shown.window.set_fullscreen(f.then_some(Fullscreen::Borderless(None)));
             }
@@ -660,5 +669,21 @@ fn fs_main(in: Out) -> @location(0) vec4<f32> {
             }
             _ => K::Unknown,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Wishes;
+
+    /// The close button's press is told for one frame: a game that answers *Cancel* is not asked
+    /// again the next frame (it was, every frame, and *Cancel* did nothing).
+    #[test]
+    fn a_close_request_is_said_once() {
+        let pressed = Wishes { prevent_quit: true, quit_requested: true, fullscreen: Some(true), ..Default::default() };
+        let next = pressed.kept();
+        assert!(next.prevent_quit, "the close button still only asks");
+        assert!(!next.quit_requested, "the press is not told again");
+        assert!(next.fullscreen.is_none() && next.show_mouse.is_none() && next.grab.is_none() && next.size.is_none());
     }
 }

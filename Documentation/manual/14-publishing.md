@@ -156,6 +156,20 @@ release downloads keep them; the pre-flight names the folder. It refuses a runne
 engine version than the editor before anything is written, and names the command that rebuilds it,
 because such a game could fail to read the project.
 
+## Placeholder art in your game
+
+Much of the starter library's art is a **placeholder** for now: the voxel figures of characters,
+creatures and people, the items they hold and wear, many props, the item, spell and status icons,
+the effects, and the example's pixel title logo
+([The asset library › Placeholders](11-asset-library.md#placeholders)). A game may ship them as
+they are (they are under the MIT licence like the rest of the starter library), but they are not
+the engine's final look: a later release replaces them. A game you export keeps the art it was
+exported with; the new art reaches your project only when you take the library's update into it.
+Before you publish, look through what your game shows: the Library tab marks every placeholder
+(the word *Placeholder*, the tag filter *placeholder*), and anything of it can be replaced in the
+project by your own models and pictures, by *Generate art*, or by a pack whose licence allows it
+to be shipped in a game (and sold, if you sell yours), with its credit line in your credits.
+
 ## Your game, your license
 
 Games made with R(ust)PG2D are licensed however you decide; R(ust)PG2D sets no terms for your maps,

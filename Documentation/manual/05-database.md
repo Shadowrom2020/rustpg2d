@@ -158,6 +158,14 @@ pixel by pixel ([Art and sound › The pixel editor](10-art-and-sound.md#the-pix
 | **Animations** | Weapons and left-hand items: the animations characters play attacking, standing, walking and blocking with it (`attack_2h`, `idle_bow`, `block_shield`…); empty = estimated from its kind, shown beside the field with how many models have each ([Characters › Weapon animations](06-characters.md#weapon-animations)). *Estimate animations* empties them again |
 | **On use** | Triggers that run when the player uses the item: heal, give something, run a script ([Events](07-events.md)) |
 
+**The starter library's items are placeholders in their look:** their icons (pixel art, 32 x 32)
+and their 3D models (voxels, held, worn and lying) stay until their art comes in a later release;
+only the look is a stand-in. The Library tab marks them *Placeholder*. A game gives an item its
+own look today: another *Icon* (a sheet of your own, or one made by *Generate art*), another 3D
+model (*Another file…* in the item workshop, or *Generate art*'s *Item 3D model*)
+([The asset library › Placeholders](11-asset-library.md#placeholders)). The same holds for the
+spells' icons and effects and for most props (the 3D ones and the small painted ones).
+
 **Equipment kinds:**
 
 - **Weapon**: melee (damage, cooldown, reach, swing arc, knockback) or ranged (projectile sprite,

@@ -169,6 +169,14 @@ pub struct LibAsset {
     pub facets: crate::libfilter::Facets,
 }
 
+impl LibAsset {
+    /// Its look is a stand-in, replaced in a later release: it has the tag
+    /// [`rustpg2d_engine::packs::PLACEHOLDER_TAG`] (the starter's marks, or the creator's own).
+    pub fn placeholder(&self) -> bool {
+        self.tags.iter().any(|t| t.eq_ignore_ascii_case(rustpg2d_engine::packs::PLACEHOLDER_TAG))
+    }
+}
+
 /// An asset of the library looked at closely: where it is from, under which licence, what
 /// comes along when it is added.
 #[derive(Clone, Debug, PartialEq)]
@@ -236,6 +244,7 @@ impl Workspace {
                     Some(_) => crate::packs::owner_of(&installed, &lib.db, &lib.root, &(kind, id.clone())),
                 };
                 let mut tags: Vec<String> = pack.map(|p| p.manifest.tags.clone()).unwrap_or_default();
+                tags.extend(pack.and_then(|p| p.manifest.asset_tags.get(&crate::meta::Meta::key(kind, &id))).cloned().unwrap_or_default());
                 tags.extend(meta.of(kind, &id).map(|m| m.tags.clone()).unwrap_or_default());
                 tags.sort_by_key(|t| t.to_lowercase());
                 tags.dedup_by(|a, b| a.eq_ignore_ascii_case(b));

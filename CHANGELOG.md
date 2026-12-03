@@ -14,6 +14,15 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   still swap the texture's colours under them.
 
 ### Editor
+- **Placeholders said plainly:** the Library tab shows the word *Placeholder* beside every starter
+  asset whose look is a stand-in until a later release (the voxel figures, their pieces and the
+  races' bodies, held and worn items, the 3D and the small painted props, the item, spell and
+  status icons, the portraits, the effects and the example's pixel title logo: 2,246 of its 2,808
+  assets), and in an asset's close look; *Tag* › *placeholder* lists them. The marks are the
+  starter pack's tag `placeholder`: a pack's manifest can carry tags of single assets now
+  (`asset_tags`), which the starter pack takes from its folder's `editor/meta.ron` (the Library
+  tab's tags, given in repository mode). The starter pack's description says the same. A library
+  filled by an earlier editor shows the marks once it takes the starter library's update.
 - **Generate art talks to Meshy's API v2** (Meshy's v1 stops working on 2027-03-15): the same
   pictures, models, rigs and animations for the same credits; textures are painted by Meshy 7, and
   a refused request says Meshy's own reason (too many tasks at once, a parameter it doesn't know).

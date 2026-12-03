@@ -3,6 +3,36 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Game
+- **Corpses that are looted:** a defeated character stays where it fell, lying in its *die*
+  clip's last frame (a figure without one: its standing pose on its side), and holds its loot (its
+  loot table rolled once, everything it wore and carried) instead of scattering it on the ground.
+  The pointer frames a corpse that still holds something; E or a right-click opens its loot window
+  (*Take all*, item by item, as a chest's), and what it still wears shows on it. A corpse goes when
+  the player leaves its map or after 90 minutes of game time; what it still holds then lies on the
+  ground, and such left-behind loot goes a day of game time later, except quest items. Items the
+  player dropped or a creator placed stay as before. Corpses, their contents and the time they have
+  left are saved. A knocked-out foe, a downed companion and a summoned creature leave none.
+- **Project settings** *Corpses lie for* (minutes, 90; 0 = no corpses: the loot falls to the ground
+  at once) and *Loot on the ground lasts* (hours, 24; 0 = it stays) on the *World* page; an item's
+  *Quest item* keeps it on the ground until taken.
+- **Events and scripts:** a character's trigger *Looted* (its definition's or the placed one's)
+  runs when the hero closes its corpse's loot window having taken something; `corpses()` lists the
+  corpses on the map (uids) and `loot_left(uid)` says what one still holds (script API 0.38).
+- **Testing:** `status` prints `corpses=` (name, uid, tile, items held, minutes left, `:open`) and
+  `ground_loot=` (left-behind loot with the hours it has left, `stays` for quest items).
+- **Example and starter library:** giant rats may hold cheese or a coin, the wolf spider of the
+  mine's depths coins, rope and silver ore; the wolf pelt (the elven herbalist's quest) is a quest
+  item.
+
+### Breaking
+- **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its
+  corpse, and loot left on the ground (also a knocked-out foe's, and all loot of a project with
+  *Corpses lie for* 0) goes after a day of game time unless *Loot on the ground lasts* is 0.
+  Older saves load (they hold no corpses; piles already on the ground stay).
+
 ## 0.37.0-alpha.1 — 2026-12-03
 
 ### Engine

@@ -321,6 +321,7 @@ pub fn trigger_summary(on: &Value, names: Names) -> String {
         "Search" => "the hero searches here".into(),
         "TrapSprung" => "its trap springs".into(),
         "TrapDisarmed" => "its trap is disarmed".into(),
+        "Looted" => "its corpse is looted".into(),
         other => {
             static LABELS: std::sync::OnceLock<std::collections::HashMap<String, &'static str>> = std::sync::OnceLock::new();
             LABELS.get_or_init(|| labels(TriggerOn::templates(), |t| t.label())).get(other).map_or_else(|| crate::schema::variant_label(other), |l| l.to_string())
@@ -627,7 +628,7 @@ mod tests {
         let elder = json!({"uid": 1, "kind": "Character", "def": "elder", "x": 0.0, "y": 0.0});
         assert_eq!(
             offered(TriggerPlace::of_value("EntityInstance", &elder, None)),
-            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched"]
+            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched", "Looted"]
         );
         assert_eq!(offered(TriggerPlace::of_value("CharacterDef", &json!({}), None)), offered(TriggerPlace::of_value("EntityInstance", &elder, None)));
         // A plain prop: no lock, no bed, no trap, nothing that breaks.

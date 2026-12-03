@@ -19,6 +19,7 @@ mod common;
 
 mod bad_data;
 mod bestiary;
+mod corpses;
 mod counters;
 mod cover;
 mod cutscene_pointer;

@@ -1320,6 +1320,8 @@ mod tests {
         dialog_portraits: true,
         auto_emotions: true,
         companion_down: Default::default(),
+        corpse_minutes: 90,
+        ground_loot_hours: 24,
         factions: Default::default(),
         hooks: Vec::new(),
         plugins: Vec::new(),

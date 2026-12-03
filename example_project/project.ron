@@ -195,6 +195,8 @@
     dialog_portraits: true,
     auto_emotions: true,
     companion_down: StaysDown,
+    corpse_minutes: 90,
+    ground_loot_hours: 24,
     language: "en",
     languages: [
         "de",

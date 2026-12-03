@@ -1536,7 +1536,7 @@ isometric map picture planned first; the minimap too); mounts and vehicles for t
 world map only, owned or as paid passage, ships for rivers and the sea; round ground (lakes,
 clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 0.37.0).
 
-- [ ] Corpses that are looted — `feature/lootable-corpses`
+- [x] Corpses that are looted — `feature/lootable-corpses`
 
   **Goal.** A defeated creature stays where it fell and holds its loot; nothing is scattered on
   the ground at once.
@@ -1579,9 +1579,36 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   **Example.** The forest's giant rats and the mine's creatures leave corpses; one quest item
   dropped by a creature shows the exception.
 
+  **Decided while building (2026-12-03, `feature/lootable-corpses`).** The user said yes to the
+  trigger *When looted* and to `corpses()` / `loot_left(uid)` when the item started.
+  - A corpse is an entity of its own (`runtime/corpses.rs`; `WorldState.corpses` per map, uids
+    from `state::CORPSE_UID_BASE`), not the defeated character kept: spawned characters are
+    removed once inactive and their uids repeat after loading. Its contents are a container
+    (`WorldState.containers`), so the loot window, *Take all* and saving are the chest's. What it
+    still wears is drawn on it until taken (`corpse_worn`).
+  - *Quest item* is a new field `ItemDef.quest` (the form's *Basics*): the engine had no mark
+    for quest items.
+  - *When looted* (`TriggerOn::Looted`) fires when the hero closes the corpse's window having
+    taken something (once per opening), with the corpse as its source; a placed character's own
+    triggers are looked up through `Corpse.of`.
+  - Left-behind loot is a dropped pile with `DroppedItem.loot_at` (the hour it was left);
+    `ground_loot_hours` counts from then. A knocked-out foe's loot and all loot with
+    `corpse_minutes` 0 are left-behind loot too (they used to stay for ever); `ground_loot_hours`
+    0 keeps them.
+  - An emptied corpse, or one of a creature that had nothing, still lies as a body for its time
+    (`corpses=` lists it with 0 items) but isn't framed or opened.
+  - The script API's version went to 0.38 (`script_api::API_VERSION`), as the new functions are
+    `[since "0.38"]`.
+
   **Verify.** Autoplay: a fight won, the corpse opened and half emptied, `settime +2` (the rest
   on the ground), `settime +24` (gone, the quest item still there); leaving the map and coming
   back; a save in between loaded. Pictures of a corpse framed and of its window.
+  Checked 2026-12-03 on a scratch copy of the example: the wolf spider in the mine's depths
+  (with a wolf pelt added to its loot in the copy) fought and won, framed, opened, the coins
+  taken, closed (*When looted* set a flag), `corpses()` / `loot_left` answering; `settime +2` and
+  `+24`; the quick save loaded with the corpse, its four items and its minutes; the map left and
+  entered again; the mine's bats (no `die` clip) lying `laid`; a diseased rat knocked out and the
+  guard downed as a companion, neither a corpse. The game test `corpses::a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays`.
 
 - [ ] A world map and travel — `feature/world-map`
 

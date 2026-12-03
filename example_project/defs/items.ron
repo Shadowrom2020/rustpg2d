@@ -3192,6 +3192,7 @@
             front: (0.0, 0.0, 1.0),
         )),
         cost_cp: 120,
+        quest: true,
     ),
     (
         id: "small_backpack",

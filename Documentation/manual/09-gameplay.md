@@ -155,9 +155,10 @@ round ([Time of day](#time-of-day)).
   foe's melee reach: two tiles for a glaive or a reach monster. The move overlay
   shows the reachable tiles that would leave a foe's reach in red, and the path in red when it
   provokes.
-- **0 hit points:** characters die (their *Defeated* triggers run, they drop their loot and
-  gear): a figure whose model has a *die* clip falls in it and its body fades away, one without
-  vanishes in a white burst ([Characters › How characters look](06-characters.md#how-characters-look));
+- **0 hit points:** characters die (their *Defeated* triggers run) and stay where they fell as a
+  [corpse](#corpses-and-loot) holding their loot and gear: a figure whose model has a *die* clip
+  falls in it and lies in its last frame, one without vanishes in a white burst and lies as its
+  standing pose on its side ([Characters › How characters look](06-characters.md#how-characters-look));
   the fight waits for the fall, at most 1.5 seconds. **Knocking out:** when a melee hit of the hero (or of a companion the player plays) would
   drop a foe to 0 HP, the game asks **Kill or knock out?**. A knocked-out foe counts as defeated
   (experience, loot, *Defeated* triggers) but lies unconscious where it fell (in its *die* clip's
@@ -961,6 +962,37 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   the frame under the pointer shows on it, a click or E picks it up.
 - **Containers** (chests, barrels: *Lootable container* props) open a window next to the inventory:
   take what you want, or store things. Their contents are saved.
+
+## Corpses and loot
+
+A defeated character stays where it fell and holds its loot; nothing is scattered on the ground
+at once (since 0.38).
+
+- **The corpse** holds what the character drops: its loot table rolled once, and everything it
+  wore and carried. It lies on (in its *die* clip's last frame, or as its standing pose on its side)
+  and works as a container: the pointer frames it, E or a right-click opens its loot window (*Take
+  all* or item by item, as a chest's), and what it still wears shows on it until taken. An emptied
+  corpse isn't framed any more; one of a creature that had nothing (no loot table, nothing carried)
+  is only its body.
+- **It goes** when the player leaves its map, or after a while of game time: *Corpses lie for* on
+  the *World* page of the game's settings (90 minutes by default; 0 = no corpses, the loot falls to
+  the ground at once as before 0.38). What it still holds then lies on the ground where it lay.
+- **Loot left on the ground goes too**, a day of game time later (*Loot on the ground lasts*, 24
+  hours; 0 = it stays), except **quest items** (*Quest item* on the item's form), which stay until
+  taken. Items the player dropped or a creator placed on a map are never touched. A knocked-out
+  foe is no corpse: its loot falls to the ground beside it, left behind as a corpse's is.
+- **Not corpses:** a knocked-out creature, a downed companion, a summoned creature (it vanishes).
+- **Saved** with the map: corpses, what they hold and the time they have left. A player who comes
+  back after the time finds the loot on the ground, a day later only the quest items.
+- **Events and scripts:** a character's *Looted* trigger (its definition's or the placed one's)
+  runs when the hero closes its corpse's window having taken something
+  ([Events](07-events.md#the-events)); `corpses()` and `loot_left(uid)` tell scripts which
+  corpses lie on the map and what each still holds ([Scripting](08-scripting.md#maps-and-entities)).
+- **In the example** the forest's and the mine's giant rats (and the mine's diseased ones) may hold
+  a piece of cheese or a coin or two, the wolf spider in the mine's depths the coins, rope and
+  silver ore of those it caught, the cave troll its hoard. The **wolf pelt** the Wilds' wolves drop
+  is a quest item (the elven herbalist's *two pelts*): left on the ground, it stays there. These
+  creature definitions come with the starter library.
 
 ![Things lying on the market square: a sword, a potion, a helmet, bread, a lantern, a book, a bedroll, cheese](../images/game-items.webp)
 

@@ -32,7 +32,7 @@ const LONG_AGO: f32 = 1.0e6;
 pub(super) struct Fall {
     pub t: f32,
     /// A defeated figure's body stays where it fell, lying in the clip's last frame, instead of
-    /// fading away once the clip is over. (Nothing sets it yet: lootable corpses will.)
+    /// fading away once the clip is over: a corpse's (`corpses.rs`).
     pub stays: bool,
 }
 
@@ -134,7 +134,7 @@ impl Game {
     /// played again).
     pub(super) fn settle_bodies(&mut self) {
         for e in &mut self.loaded.entities {
-            e.fall = down(e).then(Fall::lying);
+            e.fall = if e.corpse.is_some() { Some(Fall { stays: true, ..Fall::lying() }) } else { down(e).then(Fall::lying) };
         }
         self.player_fall = self.player_down().then(Fall::lying);
     }
@@ -168,10 +168,19 @@ impl Game {
     /// Draws the body of defeated character `e` (its fall, then fading out). Always true: a body
     /// whose pose isn't rendered yet is left out for a frame, never drawn as the missing box.
     pub(super) fn draw_body(&self, e: &RtEntity, tint: Color) -> bool {
-        let (Some(f), Some(len)) = (e.fall, self.die_len(&e.appearance)) else { return true };
+        let Some(f) = e.fall else { return true };
+        // (A corpse wears what it still holds.)
+        let worn = if e.corpse.is_some() { self.corpse_worn(e) } else { e.equipment.clone() };
+        let Some(len) = self.die_len(&e.appearance) else {
+            // A corpse of a figure without a `die` clip: its standing pose on its side.
+            if e.corpse.is_some() {
+                self.draw_lying(&e.appearance, e.body.pos, tint);
+            }
+            return true;
+        };
         let alpha = body_alpha(f.t, len, f.stays);
         if alpha > 0.0 {
-            let gear = self.character_gear(&e.equipment, &e.carrying, None);
+            let gear = self.character_gear(&worn, &e.carrying, None);
             self.draw_fallen(&e.appearance, gear, e.body.facing, f.t, e.body.pos, Color { a: tint.a * alpha, ..tint }, false);
         }
         true
@@ -180,7 +189,7 @@ impl Game {
     /// How opaque the shadow under character `e` is drawn (1 = as anyone's): a body fades with it.
     pub(super) fn body_shadow(&self, e: &RtEntity) -> f32 {
         match e.fall.filter(|_| !e.active) {
-            Some(f) => self.die_len(&e.appearance).map_or(0.0, |len| body_alpha(f.t, len, f.stays)),
+            Some(f) => self.die_len(&e.appearance).map_or(if e.corpse.is_some() { 1.0 } else { 0.0 }, |len| body_alpha(f.t, len, f.stays)),
             None => 1.0,
         }
     }
@@ -210,7 +219,7 @@ impl Game {
         for e in self.loaded.entities.iter() {
             if let Some(f) = e.fall {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
-                out.push(format!("{who}:{}", state(f, self.die_len(&e.appearance), !e.active, laid(e))));
+                out.push(format!("{who}:{}", state(f, self.die_len(&e.appearance), !e.active, laid(e) || e.corpse.is_some())));
             }
         }
         if out.is_empty() {

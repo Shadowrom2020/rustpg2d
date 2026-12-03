@@ -72,6 +72,16 @@ pub struct ProjectConfig {
     /// What happens to a companion at 0 HP.
     #[serde(default)]
     pub companion_down: DownRule,
+    /// How long a defeated character's corpse lies where it fell, holding its loot, in minutes of
+    /// game time (it also goes when the hero leaves the map). What it still holds
+    /// then lies on the ground. 0 = no corpses: the loot falls to the ground at once.
+    #[serde(default = "default_corpse_minutes")]
+    pub corpse_minutes: u32,
+    /// How long loot left behind on the ground (by a corpse that went, a knocked-out character)
+    /// lies there before it goes, in hours of game time. Quest items stay
+    /// until taken; what the player dropped or a creator placed stays too. 0 = it never goes.
+    #[serde(default = "default_ground_loot_hours")]
+    pub ground_loot_hours: u32,
     /// The player's portrait in dialogs (empty = the player character's, else the head and
     /// shoulders of the player's model).
     #[serde(default, skip_serializing_if = "crate::defs::SpriteRef::is_empty")]
@@ -172,6 +182,14 @@ fn yes() -> bool {
 
 fn default_day_minutes() -> f32 {
     24.0
+}
+
+fn default_corpse_minutes() -> u32 {
+    90
+}
+
+fn default_ground_loot_hours() -> u32 {
+    24
 }
 pub fn default_start_hour() -> f32 {
     8.0
@@ -322,6 +340,8 @@ impl ProjectConfig {
             dialog_portraits: true,
             auto_emotions: true,
             companion_down: Default::default(),
+            corpse_minutes: default_corpse_minutes(),
+            ground_loot_hours: default_ground_loot_hours(),
             player_portrait: Default::default(),
             language: default_language(),
             languages: Vec::new(),

@@ -81,6 +81,7 @@ impl Game {
             let here = self.loaded.entities.iter().filter(|e| e.active && e.uid >= crate::state::DROPPED_UID_BASE);
             here.map(|e| format!("{}x{}@{},{}", e.def, e.count, (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor())).collect::<Vec<_>>()
         });
+        out.put("ground_loot", self.ground_loot_status());
         out.debug("player", format!("{}|{:?}|{}", self.world.player_name, self.world.player_sex, self.player_appearance().map_or("-".to_string(), |a| a.model)));
         out.put("race", self.race_status());
         out.put("factions", self.factions_status());
@@ -152,6 +153,7 @@ impl Game {
         out.put("combat", self.combat_status());
         out.debug("death_saves", self.death_saves_status());
         out.put("bodies", self.bodies_status());
+        out.put("corpses", self.corpses_status());
         out.put("sneak", self.sneak_status());
         out.put("battle", self.battle_status());
         out.put("music_fade", self.audio.music_fade_status());

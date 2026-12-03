@@ -119,6 +119,8 @@ impl Game {
                 Some(d) => return self.assets.prop_drawn_rect(db, d, e.state, e.body.facing, e.body.pos, false, ts),
                 None => None,
             },
+            // (A corpse lies: wider than it is high.)
+            EntityKind::Character if e.corpse.is_some() => Some(vec2(ts * 1.25, ts * 0.75)),
             EntityKind::Character => None,
             EntityKind::Item => match db.item(&e.def) {
                 Some(d) => return self.assets.item_rect(db, d, e.body.facing, e.body.pos, ts),
@@ -249,7 +251,7 @@ impl Game {
             .iter()
             .enumerate()
             // (What stands far off isn't drawn here: its picture isn't worked out.)
-            .filter(|(_, e)| e.active && e.body.pos.distance(p) < ts * NEAR_TILES)
+            .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.pos.distance(p) < ts * NEAR_TILES)
             .filter(|(i, e)| self.entity_screen_rect(e).contains(s) && take(*i) && !self.gone_with_walls.borrow().contains(i))
             .map(|(i, _)| (i, self.entity_print(i)))
             .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
@@ -266,7 +268,8 @@ impl Game {
     }
 
     pub(super) fn uid_index(&self, uid: u32) -> Option<usize> {
-        self.loaded.entities.iter().position(|e| e.uid == uid && e.active)
+        // (A corpse too: it is walked to and opened.)
+        self.loaded.entities.iter().position(|e| e.uid == uid && (e.active || e.corpse.is_some()))
     }
 
     /// Close enough to talk to / hit an entity (also from a diagonally adjacent tile).

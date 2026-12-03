@@ -578,6 +578,7 @@ const LABELS: &[(&str, &str)] = &[
     ("ItemDef.model", "3D model in the hand"),
     ("ItemDef.anims", "Animations"),
     ("ItemDef.bag_slots", "Extra bag slots"),
+    ("ItemDef.quest", "Quest item"),
     ("PropDef.sprite", "Picture"),
     ("PropDef.map_symbol", "On the map"),
     ("MaterialDef.map_kind", "On the map"),
@@ -637,6 +638,8 @@ const LABELS: &[(&str, &str)] = &[
     ("ProjectConfig.srd", "The SRD's content in the game"),
     ("ProjectConfig.day_minutes", "A day lasts (minutes)"),
     ("ProjectConfig.start_hour", "The game starts at (hour)"),
+    ("ProjectConfig.corpse_minutes", "Corpses lie for (minutes)"),
+    ("ProjectConfig.ground_loot_hours", "Loot on the ground lasts (hours)"),
     ("ProjectConfig.map_titles", "Maps' titles"),
     ("ProjectConfig.skin", "UI skin"),
     ("ProjectConfig.fonts", "Fonts"),
@@ -708,7 +711,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "ItemDef",
         &[
-            ("Basics", "id name description icon max_stack value"),
+            ("Basics", "id name description icon max_stack value quest"),
             ("Using it", "consumable on_use use_on use_anim uses teaches food"),
             ("Equipment", "weapon armor tool bag_slots light wear"),
             ("In the hand", "model anims"),
@@ -829,7 +832,7 @@ pub const PAGES: &[(&str, &str, &str)] = &[
     ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~model_atlas_mb"),
     ("Hero & party", "The player's character, the character creator, the bag, companions, levels.", "player player_portrait creation inventory_size companion_down progression"),
     ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd ~rules_version"),
-    ("World", "The day, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour ~factions map_titles"),
+    ("World", "The day, how long corpses and the loot left on the ground last, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions map_titles"),
     ("Look & feel", "The UI's skin and fonts, portraits and emotions in dialogs, how characters face.", "skin fonts dialog_portraits auto_emotions eight_facings"),
     ("Title & menus", "The title screen, the pause menu, the action bar.", "title menu action_bar"),
     ("Sound", "The sounds the game itself plays, and the music of fights.", "sfx battle_music"),
@@ -1093,6 +1096,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("*.hour", "h", 0.0, 24.0), ("ProjectConfig.start_hour", "h", 0.0, 24.0), ("UseSpot.sleep_until", "h", 0.0, 24.0),
     ("Cond.TimeBetween.from", "h", 0.0, 24.0), ("Cond.TimeBetween.to", "h", 0.0, 24.0),
     ("ProjectConfig.day_minutes", "min", 0.0, f64::NAN), ("PoisonDef.minutes", "min", 0.0, f64::NAN),
+    ("ProjectConfig.corpse_minutes", "min", 0.0, 1440.0), ("ProjectConfig.ground_loot_hours", "h", 0.0, f64::NAN),
     ("*.rounds", "rounds", 0.0, f64::NAN), ("SpellDef.duration_rounds", "rounds", 0.0, f64::NAN),
     ("*.fps", "per s", 0.0, f64::NAN),
     // Tiles.

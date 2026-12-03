@@ -76,6 +76,9 @@ pub(super) struct InvUi {
     loot: Option<u32>,
     /// Container to open once the current event sequence has finished.
     pub pending_loot: Option<u32>,
+    /// The corpse whose loot window is open (or about to open), and how many items it held when
+    /// opened: its *When looted* triggers fire when the window closes with fewer (`corpses.rs`).
+    pub corpse: Option<(u32, u32)>,
     sel: Option<(Side, usize)>,
     drag: DragState<Side>,
 }
@@ -83,6 +86,10 @@ pub(super) struct InvUi {
 impl InvUi {
     pub fn is_open(&self) -> bool {
         self.open || self.loot.is_some()
+    }
+    /// The uid of the container being looted.
+    pub fn looting_uid(&self) -> Option<u32> {
+        self.loot
     }
     pub fn close(&mut self) {
         self.open = false;
@@ -260,6 +267,9 @@ impl Game {
     }
 
     fn container_name(&self, uid: u32) -> String {
+        if let Some(name) = self.corpse_name(uid) {
+            return name;
+        }
         let def = self.loaded.map.entity(uid).map(|e| e.def.clone()).unwrap_or_default();
         self.project.db.prop(&def).map_or("Container".into(), |d| d.name.clone())
     }
@@ -983,10 +993,17 @@ impl Game {
 
     /// [`Self::place_drop`] for a stack with used charges (`spent`; a pile of its own).
     pub(super) fn place_drop_spent(&mut self, item: &str, n: u32, spent: u32, pos: Vec2) -> u32 {
+        self.place_pile(ItemStack { spent, ..ItemStack::new(item, n) }, pos, None)
+    }
+
+    /// [`Self::place_drop_spent`] for a whole stack; `loot_at`: loot left behind at that game
+    /// hour (it goes a while later, `corpses.rs`), None: the player's (it stays).
+    pub(super) fn place_pile(&mut self, stack: ItemStack, pos: Vec2, loot_at: Option<f64>) -> u32 {
         let map = self.loaded.map.name.clone();
-        let (uid, new) = self.world.add_dropped_spent(&map, item, n, spent, pos.x, pos.y, self.ts() * 0.5);
+        let (item, n) = (stack.item.clone(), stack.count);
+        let (uid, new) = self.world.add_dropped_at(&map, stack, (pos.x, pos.y), self.ts() * 0.5, loot_at);
         if new {
-            let mut rt = self.new_rt_entity(crate::entity::EntityKind::Item, item, uid, "", pos, crate::entity::Facing::Down, true, 0);
+            let mut rt = self.new_rt_entity(crate::entity::EntityKind::Item, &item, uid, "", pos, crate::entity::Facing::Down, true, 0);
             rt.count = n;
             self.loaded.entities.push(rt);
         } else if let Some(e) = self.loaded.entities.iter_mut().find(|e| e.uid == uid) {

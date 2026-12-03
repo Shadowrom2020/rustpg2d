@@ -36,7 +36,7 @@ for how to use it all.
   </tr>
   <tr>
     <td align="center"><em>Equipment, stats and inventory</em></td>
-    <td align="center"><em>3D characters in the pixel look, in the colours you pick</em></td>
+    <td align="center"><em>3D characters in the colours you pick (the voxel figures are placeholders)</em></td>
   </tr>
   <tr>
     <td><img src="Documentation/images/game-fishing.webp" alt="The fisher on the jetty with his rod and line, the hero with sword and shield on the shore"></td>
@@ -75,7 +75,7 @@ for how to use it all.
 - A Problems list of everything broken in the project (unknown ids, missing files, broken portals, script errors, untranslated texts), each a click away.
 
 **Characters**
-- Characters are 3D models drawn in the pixel look: they walk, strike, flinch, sit, sleep and work, and hold what they carry in their hands.
+- Characters are 3D models drawn smoothly in the world's light: they walk, strike, flinch, sit, sleep and work, fall when defeated, and hold what they carry in their hands.
 - New characters imported (Meshy, Blender, Mixamo) or generated with AI from a description; animals and monsters animated with rig templates; colour features (skin, hair, clothing) that NPCs and the player's character creator recolour.
 - Villagers with daily schedules who sit on benches, sleep in their beds, visit other maps and work at their spot.
 - Enemies that notice you, fight by their SRD stat block, flee when hurt and give up when lured too far.
@@ -109,15 +109,37 @@ a village that lives by the clock: the baker kneads at dawn and has an ale in th
 the smith hammers at his anvil, the night watch walks her rounds, and everyone goes home to bed.
 Nine quests lead through the village, the haunted Whisperwood with its shrine and an old mine, and
 a cave opens onto the vast Wilds. Its art, sounds and three music tracks were made for R(ust)PG2D, and every asset is
-also in the editor's asset library for your own games.
+also in the editor's asset library for your own games (part of the art is a placeholder: see
+[The look, and its placeholders](#the-look-and-its-placeholders)).
 
 <table>
   <tr>
-    <td><img src="Documentation/images/game-combat.webp" alt="The hero fights goblin archers in Whisperwood: the turn order, the cursor on a goblin, the action bar"></td>
+    <td><img src="Documentation/images/game-combat.webp" alt="The hero fights a goblin poisoner and an archer in Whisperwood: the turn order, the cursor on the poisoner with the chance to hit, the action bar"></td>
     <td><img src="Documentation/images/game-shop.webp" alt="Tilda's shop window with her wares and the player's items"></td>
     <td><img src="Documentation/images/game-map.webp" alt="The map screen: the village drawn in ink on parchment, its houses and ways named"></td>
   </tr>
 </table>
+
+## The look, and its placeholders
+
+Since 0.37 R(ust)PG2D draws a painted, realistic world in the manner of the classic isometric
+role-playing games, smooth at any size. The **ground, buildings, interiors and nature** of the
+starter library and of Emberbrook are painted for it. The rest is **not the engine's final look**
+yet: these parts are **placeholders**, kept until their art comes in a later release:
+
+- characters, creatures and people (the voxel figures, their pieces and the pixel dialog portraits),
+- the items they hold and wear,
+- many props (furniture, lamps, the market stalls, crates, doors, torches…),
+- the item, spell and status icons,
+- the effects of spells and blows,
+- and Emberbrook's pixel title logo.
+
+Four **demo figures** in the example (the town guard, the cave troll Grumbold, Mother Sorrel the
+herb woman and the giant rats) show the look the figures will get. The editor's Library tab marks
+every placeholder with the word *Placeholder*. Your game doesn't have to wait: import your own 3D
+models and pictures, make them with *Generate art*, or take them from packs whose licence lets you
+ship them in a game. The [asset library chapter](Documentation/manual/11-asset-library.md#placeholders)
+of the manual says how.
 
 ## Download
 

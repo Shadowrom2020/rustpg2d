@@ -1,4 +1,4 @@
-# The creator's starter store: a fighter's starting equipment already in the cart (cropped: 880 x 620 at 200, 50)
+# The creator's starter store: a fighter's starting equipment already in the cart (cropped: 880 x 660 at 200, 30)
 wait 3
 press e
 wait 2

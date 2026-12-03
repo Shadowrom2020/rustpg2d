@@ -1485,7 +1485,7 @@ rest as placeholders:
     wrong (`every_command`), a test given another test's name or a name of none (`play`'s
     harness), the joined smoke runs on the wrong map and clock.
 
-- [ ] Placeholders said plainly — `feature/placeholders-documented`
+- [x] Placeholders said plainly — `feature/placeholders-documented`
 
   **Goal.** Nobody takes the voxel and pixel art for the engine's final look.
 
@@ -1500,6 +1500,25 @@ rest as placeholders:
 
   **Verify.** The texts read through; the Library tab's mark in a picture; a search for claims
   that contradict it.
+
+  **Decided while building.** The mark is the tag `placeholder` on single assets, carried by the
+  starter pack's manifest (`PackManifest::asset_tags`, by `kind:id`, read from the starter folder's
+  `editor/meta.ron`, which the Library tab writes in repository mode); the Library tab shows the
+  word beside a tagged asset and in its close look (`LibAsset::placeholder`), so a library gets
+  the marks with the starter pack's update and a creator's own tag `placeholder` marks their
+  assets the same way. Marked: every 3D model but the demo figures (`demo_*`), the rigs and the 3D
+  windows; the characters and races on those models; every item, spell and animation (their icons,
+  models and visuals are stand-ins); props with a placeholder model or a small painted picture;
+  the icon, portrait, effect and title-logo sheets (2,246 of 2,808 assets). The example project
+  keeps no tags of its own (its assets show the mark in the library they came from). No release
+  is named for the replacements: the texts say *a later release*.
+
+  **Done (2026-12-03).** The texts (README, the manual's chapters 01, 05, 06, 11, 14), the mark
+  (test `the_starter_carries_its_folders_asset_tags`, the Library tab's UI test; in the window:
+  the starter installed as a pack into a fresh library, every level 3 spell and Fireball's close
+  look marked), the game's 24 pictures and the editor's taken again, and the kept pictures'
+  tolerances tightened (the house by parts; the stale pictures of the house and of an item's tab
+  now fail on the card).
 
 ## 0.38.0 — A world to explore
 

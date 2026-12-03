@@ -1,4 +1,4 @@
-# The README's banner: the market square without the HUD (banner.py crops it at 0, 20 to
+# The README's banner: the market square without the HUD (banner.py crops it at 0, 40 to
 # 1280 x 400 and puts the title over it)
 #args --no-title
 #save fighter.ron

@@ -91,6 +91,14 @@ fn label_of(a: &LibAsset) -> String {
     }
 }
 
+/// The word beside an asset whose look is a stand-in (its tag `placeholder`).
+fn placeholder_mark(ui: &mut egui::Ui) {
+    let word = egui::RichText::new("Placeholder").small().color(ui.visuals().warn_fg_color);
+    ui.add(egui::Label::new(word).selectable(false)).on_hover_text(
+        "A stand-in: its look (a voxel figure, a held or worn item, a prop, an icon or an effect) is replaced in a later release. Your own art can replace it in your project today: the manual's chapter on the asset library says how.",
+    );
+}
+
 /// Pictures of the library's assets, made only for what is on screen: the library as a
 /// workspace of its own whose sheets and ground are read when one is first shown; a figure
 /// (characters, models, races) and a structure each from a small workspace of its own
@@ -567,6 +575,9 @@ impl LibraryPage {
                             if let Some((_, title)) = &a.pack {
                                 ui.weak(format!("· {title}"));
                             }
+                            if a.placeholder() {
+                                placeholder_mark(ui);
+                            }
                             if ws.project.db.has(a.kind, &a.id) && ui.link("in the project").on_hover_text("Open the project's one. Adding it leaves the project's as it is.").clicked() {
                                 open = Some((a.kind, a.id.clone()));
                             }
@@ -798,7 +809,12 @@ impl LibraryPage {
                 self.detail = None;
             }
         });
-        ui.weak(format!("{} {}", kind.label(), d.asset.id));
+        ui.horizontal(|ui| {
+            ui.weak(format!("{} {}", kind.label(), d.asset.id));
+            if d.asset.placeholder() {
+                placeholder_mark(ui);
+            }
+        });
         // Large: a figure turns, a sound plays (what has no picture shows none).
         let side = ui.available_width().clamp(120.0, 260.0);
         let (rect, r) = ui.allocate_exact_size(if crate::thumbs::has_pictures(kind) { egui::vec2(side, side) } else { egui::vec2(side, 0.0) }, egui::Sense::click_and_drag());
@@ -1368,7 +1384,9 @@ mod ui_tests {
         ws.history_frame(None);
         ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&dir.join("library")).unwrap());
         // A pack with the chest (a licence, a credit line, a tag), and the barrel sent from the project: the creator's own.
-        let manifest = PackManifest { author: "Anna".into(), licence: "CC BY 4.0".into(), attribution: "Chests by Anna".into(), tags: vec!["market".into()], ..PackManifest::new("Market things") };
+        // The chest is marked as a placeholder by the pack (the starter's marks travel so).
+        let asset_tags = [("prop:chest".to_string(), vec!["placeholder".to_string()])].into_iter().collect();
+        let manifest = PackManifest { author: "Anna".into(), licence: "CC BY 4.0".into(), attribution: "Chests by Anna".into(), tags: vec!["market".into()], asset_tags, ..PackManifest::new("Market things") };
         let pack = ws.make_pack(&manifest, &[(RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap();
         ws.install_pack_of(&pack, editor_core::packs::SameId::Keep, "").unwrap();
         ws.project_to_library(&[(RefKind::Prop, "barrel".into())], false, false).unwrap();
@@ -1384,6 +1402,8 @@ mod ui_tests {
         h.run();
         let shown = |h: &Harness<'_, State>, label: &str| h.query_all_by_label(label).next().is_some();
         assert!(shown(&h, "Chest  (chest)") && shown(&h, "Barrel  (barrel)"));
+        // The word beside the placeholder: the chest's row has it, the barrel's not.
+        assert_eq!(h.query_all_by_label("Placeholder").count(), 1);
         // The pack's: only the chest. The creator's own: only the barrel. A tag; a licence.
         let filter = |h: &mut Harness<'_, State>, words: &[&str]| {
             let s = h.state_mut();
@@ -1396,6 +1416,8 @@ mod ui_tests {
         assert!(!shown(&h, "Chest  (chest)") && shown(&h, "Barrel  (barrel)"));
         filter(&mut h, &["filter", "pack", "-"]);
         filter(&mut h, &["filter", "tag", "market"]);
+        assert!(shown(&h, "Chest  (chest)") && !shown(&h, "Barrel  (barrel)"));
+        filter(&mut h, &["filter", "tag", "placeholder"]);
         assert!(shown(&h, "Chest  (chest)") && !shown(&h, "Barrel  (barrel)"));
         filter(&mut h, &["filter", "tag", "-"]);
         filter(&mut h, &["filter", "licence", "CC", "BY", "4.0"]);
@@ -1413,6 +1435,8 @@ mod ui_tests {
         h.get_by_label("Licence: CC BY 4.0");
         h.get_by_label("Credit line: Chests by Anna");
         h.get_by_label("market");
+        h.get_by_label("placeholder");
+        assert_eq!(h.query_all_by_label("Placeholder").count(), 2, "the row's word and the detail's");
         assert!(h.query_all_by_label_contains("Comes with what it needs").next().is_some());
         h.get_by_label("In the project: open it").click();
         h.run();

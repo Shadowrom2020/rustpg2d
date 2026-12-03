@@ -5,7 +5,7 @@
 #   (then H/cfg/recent.ron lists the project by its full path: write it as "~/rustpg2d/Emberbrook",
 #   as the picture should not show the folders of the machine it was taken on)
 #   HOMEDIR='~' PROJECT=- LIB='~/.local/share/rustpg2d/library' run.sh H home
-# (cropped: 940 x 432 at 322, 78)
+# (cropped: 940 x 442 at 322, 80)
 size 1600 900
 wait 3
 hover 1000 880

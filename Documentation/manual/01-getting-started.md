@@ -31,8 +31,11 @@ R(ust)PG2D yourself instead, see *Building from source* in the [README](../../RE
 
 The ready-made assets (ground materials, props, characters with their 3D models, items, sounds,
 music, structures and fonts: everything the example game is made of, and more) are a download of
-their own, the pack `rustpg2d-starter-library-X.Y.Z.r2dpack` on the same releases page, about 40 MB
-(0.35 published it as a `.r2dlib` file, which is read too). The
+their own, the pack `rustpg2d-starter-library-X.Y.Z.r2dpack` on the same releases page
+(0.35 published it as a `.r2dlib` file, which is read too). Its ground, buildings, interiors and
+nature are in the new look; its figures, held and worn items, many props, icons and effects are
+placeholders until a later release
+([The asset library › Placeholders](11-asset-library.md#placeholders)). The
 editor installs it as a [pack](11-asset-library.md#packs): the Library tab's *Packs and sources*
 offers **Download it** (it fetches the file of the editor's own version, checks it against the
 release's `SHA256SUMS` and shows what it brings before installing) or **Take the one this editor

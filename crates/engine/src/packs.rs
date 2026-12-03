@@ -51,6 +51,35 @@ pub const INDEX_FILE: &str = "index.ron";
 pub const STARTER_TAG: &str = "starter";
 /// The tag of a pack that is one plugin (what a plugin file of 0.35 was).
 pub const PLUGIN_TAG: &str = "plugin";
+/// The tag of a starter asset whose look is a stand-in, replaced in a later release (the
+/// Library tab marks it).
+pub const PLACEHOLDER_TAG: &str = "placeholder";
+/// The file of a library folder whose assets' tags the starter pack carries
+/// ([`PackManifest::asset_tags`]): the editor's own notes on the folder's assets, written by the
+/// Library tab's tags in repository mode.
+pub const ASSET_TAGS_FILE: &str = "editor/meta.ron";
+
+/// The tags of single assets in a library folder's [`ASSET_TAGS_FILE`] (`kind:id` to its tags;
+/// what else the file holds is the editor's and left out). Nothing when it can't be read.
+fn asset_tags_of(text: &str) -> BTreeMap<String, Vec<String>> {
+    #[derive(Deserialize)]
+    struct Notes {
+        #[serde(default)]
+        assets: BTreeMap<String, Note>,
+    }
+    #[derive(Deserialize)]
+    struct Note {
+        #[serde(default)]
+        tags: Vec<String>,
+    }
+    match ron::from_str::<Notes>(text) {
+        Ok(n) => n.assets.into_iter().filter(|(_, n)| !n.tags.is_empty()).map(|(k, n)| (k, n.tags)).collect(),
+        Err(e) => {
+            eprintln!("[packs] {ASSET_TAGS_FILE} of the starter library unread: {e}");
+            BTreeMap::new()
+        }
+    }
+}
 
 /// The starter library's file of R(ust)PG2D `version`, as the release publishes it.
 pub fn starter_file_name(version: &str) -> String {
@@ -102,6 +131,10 @@ pub struct PackManifest {
     pub description: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// Tags of single assets beside the pack's own, by `kind:id` (`item:sword`): the starter's
+    /// `placeholder` marks, taken from its folder's `editor/meta.ron` ([`ASSET_TAGS_FILE`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub asset_tags: BTreeMap<String, Vec<String>>,
     /// The oldest R(ust)PG2D that can use it ("0.36"; "" = any).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub engine: String,
@@ -379,8 +412,9 @@ impl Pack {
             author: "R(ust)PG2D".into(),
             version: version.to_string(),
             licence: "MIT".into(),
-            description: "Characters, props, items, ground, sounds and music to start from: the assets that come with R(ust)PG2D.".into(),
+            description: "Characters, props, items, ground, sounds and music to start from: the assets that come with R(ust)PG2D. The ground, buildings, interiors and nature are drawn in the new look; the characters, creatures and people, held and worn items, many props, the item, spell and status icons and the effects are placeholders (tagged placeholder), replaced in a later release.".into(),
             tags: vec![STARTER_TAG.into()],
+            asset_tags: files.iter().find(|(p, _)| p == ASSET_TAGS_FILE).map(|(_, b)| asset_tags_of(&String::from_utf8_lossy(b))).unwrap_or_default(),
             legacy,
             ..Default::default()
         };
@@ -653,6 +687,22 @@ mod tests {
         assert!(back.assets.db == old.assets.db && back.assets.files == old.assets.files && back.assets.scripts == old.assets.scripts);
         assert_eq!((back.plugins, back.history), (old.plugins, old.history));
         assert_eq!(starter_file_name("0.36.0"), "rustpg2d-starter-library-0.36.0.r2dpack");
+    }
+
+    #[test]
+    fn the_starter_carries_its_folders_asset_tags() {
+        // The editor's notes on a folder's assets: only the tags are taken, what else they hold stays out.
+        let notes = r#"(assets: {"character:hero": (tags: ["placeholder"], folder: "People", card: Some((1.0, 2.0))), "prop:oak": (notes: "new art")})"#;
+        let tags = asset_tags_of(notes);
+        assert_eq!(tags.into_iter().collect::<Vec<_>>(), [("character:hero".to_string(), vec![PLACEHOLDER_TAG.to_string()])]);
+        assert!(asset_tags_of("not ron at all").is_empty());
+        // The starter library's own: its figures are marked, the demo figures and the new art are not.
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let pack = starter_from_dir(&root.join("starter_library"), &root.join("starter_history.ron"), "0.37.0").unwrap();
+        let m = Pack::manifest_of(&pack.to_bytes().unwrap()).unwrap();
+        let marked = |key: &str| m.asset_tags.get(key).is_some_and(|t| t.iter().any(|t| t == PLACEHOLDER_TAG));
+        assert!(marked("character:hero") && marked("item:potion") && marked("model:hero") && marked("prop:chest"));
+        assert!(!marked("model:demo_guard") && !marked("material:grass") && !marked("prop:oak_tree") && !marked("prop:house_red"));
     }
 
     #[test]

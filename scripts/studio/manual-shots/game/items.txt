@@ -1,5 +1,5 @@
 # Things lying on the market square: a sword, a potion, a helmet, bread, a lantern, a book, coins…
-# each drawn from its 3D model (09-gameplay.md, Inventory; cropped to 320, 140, 640 x 360)
+# each drawn from its 3D model (09-gameplay.md, Inventory; cropped to 300, 160, 640 x 360)
 #args --no-title
 #save items.ron
 wait 1

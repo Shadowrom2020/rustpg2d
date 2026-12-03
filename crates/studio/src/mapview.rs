@@ -4193,8 +4193,9 @@ mod ui_tests {
         let shot = MapView::shot(&mut ws, &spec).expect("the house is drawn");
         assert!(shot.w > 200 && shot.h > 100, "{}x{}", shot.w, shot.h);
         // (Graphics cards round edges differently, and the software renderer filters a little
-        // differently: a few percent of pixels may be off; a broken drawing is not.)
-        let kept = crate::golden::compare("map_house", &shot, crate::golden::Tolerance { channel: 24, percent: 3.0 });
+        // differently: a little may be off; a broken drawing is not. Measured on 2026-12-03: the
+        // card that wrote it byte for byte, lavapipe 0.035 %.)
+        let kept = crate::golden::compare("map_house", &shot, crate::golden::Tolerance { channel: 24, percent: 0.5 });
         let _ = std::fs::remove_dir_all(dir);
         kept.unwrap();
     }

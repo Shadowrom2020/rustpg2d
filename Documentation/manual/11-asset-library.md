@@ -18,8 +18,7 @@ sexes, goods, recipes, sounds and music, structures, its ground materials and sc
 water, hardpan, frozen lake, canal and plaza; walls, pillars and furniture as props), more characters (hero, elder, wizard
 and sorceress, nomads, nobles, bandits, skeletons, elves, dwarves, orcs (and their chief), a troll, a dwarf
 trader and an elven herbalist, a wolf, a bat and a ghost; the six races of the example; every humanoid in a male and a
-female version), three **realistic** figures in another style than the example's chibi cast (*Hero
-(realistic)*, *Elf (realistic)*, *Elf woman (realistic)*, drawn at 115 %) and more structures (town
+female version) and more structures (town
 houses, city walls, dungeon rooms). **Five landscapes** each have their props, ground, scatter sets
 and structures: **snow** (snowy pines, snow-capped rocks, ice, frozen bushes, a snowman), the
 **desert** (cacti, sandstone rocks and broken pillars, tumbleweed, a skull, dune grass, sandstone
@@ -49,10 +48,8 @@ rubble, rock, hedge, the window blocks), the doors, rugs and carpet runners and 
 walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
 pictures of props such as barrels, signs, ore veins and graves, now from their full-quality
 originals) are pictures at 8 pixels a world pixel, as large in the world as before; and a
-**Wooden jetty** lies flat over water. The figures and creatures, the items held and worn, the 3D
-props (furniture, lamps, the market stalls…) and the pixel-art props, icons and effects are
-placeholders kept as they were until their art comes; a project replaces any of them with its own.
-The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
+**Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are
+**placeholders** ([below](#placeholders)). The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
 shade of folds and hollows baked into the models, a fall when defeated), at the same size on
 screen; their files take 77 MB of the library (33 MB before).
 Four **demo figures** show the look the figures will be replaced by: realistic Meshy models of a
@@ -103,9 +100,62 @@ macOS: `~/Library/Application Support/rustpg2d/library`). `RUSTPG2D_LIBRARY` mov
 starter library file is `starter/starter-library.r2dpack` beside it (0.35's
 `starter/starter-library.r2dlib` is read too).
 
+## Placeholders
+
+Since 0.37 R(ust)PG2D draws a painted, realistic world in the manner of the classic isometric
+role-playing games, and the starter library's **ground, buildings, interiors and nature** are
+painted for it. The rest of the starter library is not in that look yet. These assets are
+**placeholders**, stand-ins kept as they were until their art comes **in a later release**:
+
+- **characters, creatures and people**: the voxel figures of the figure kit, their pieces (hair,
+  outfits) and the races' bodies, and the pixel dialog portraits;
+- **held and worn items**: the item models in the hands and on the body;
+- **props**: the 3D props (furniture, lamps, the market stalls and their wares, crates, chests,
+  gates…) and the small painted props of the first batch (doors, torches, lanterns, the campfire,
+  the counter…);
+- **item, spell and status icons**;
+- **effects**: the spells' and blows' pictures and animations;
+- and in the example, its pixel title logo.
+
+The Library tab marks the starter library's placeholders with the word **Placeholder** beside the
+name (and in an asset's close look): the 3D models, sprite sheets, characters, races, items, props,
+spells and animations whose look is a stand-in. The tag `placeholder` behind the word is the
+starter pack's, so **Tag** › *placeholder* lists them all. A library filled by an editor before 0.37 gets the marks with the starter library's update to
+0.37. The four **demo figures** ([above](#whats-in-it)) are not placeholders: they show the look the
+figures will be replaced by. A placeholder works in every way (it can be placed, held, worn, cast
+and exported); only its look will change. When a later release brings its art, the library offers
+it as an update ([Updating the library](#updating-the-library)), and a project keeps what it has
+until you take the new version into it.
+
+**Replacing a placeholder in your game today.** Your project doesn't have to wait: everything in it
+is yours to change, and nothing in the library changes with it.
+
+- **Your own 3D models**: *New…* › *3D model* › *from a file* takes a `.glb` (Blender, Mixamo,
+  Meshy…) as a character's figure, a prop's model or an item's model; then point the character's
+  *Model*, the prop's *3D model* or the item's model (*Another file…* in the item workshop) at it
+  ([Characters › How characters look](06-characters.md#how-characters-look)).
+- **Your own pictures**: icons, portraits and props' pictures are sprite sheets; give the sheet
+  another *Image* (*Browse…*), paint over it (*Paint*), or point an item's or spell's *Icon* at a
+  sheet of your own ([Art and sound](10-art-and-sound.md#new-assets)). A file replaced under its
+  own name is used by everything that uses it.
+- **Generate art** with your own Meshy account: 3D characters and creatures, item and prop
+  models, item icons and portraits ([Art and sound › Generate art](10-art-and-sound.md#generate-art-with-meshy)).
+  What you may do with what Meshy makes is set by Meshy's terms for your account.
+- **Packs** of other creators ([Packs](#packs)), or your own: the Library tab shows each pack's
+  licence and credit line before you take anything from it.
+
+Whatever its source, the art's **licence** must allow what a game does with it: be shipped inside
+your game for anyone to download (packed into its data file, its files made smaller on import), be
+changed (recoloured, cut, scaled), and, if you sell the game, be used commercially; when it asks for
+credit, the credit line goes into your game's credits (the Publishing page's *Packs in this game*
+offers the packs' lines). To pass the art on to other creators in a pack of your own, its licence
+must also allow handing it on as assets: some licences allow art in finished games only, not in a
+collection of assets. The starter library itself is under the MIT licence, placeholders included:
+your game may ship them.
+
 ## Taking assets into a project
 
-![The Library tab: the starter library's spells filtered to level 3, all the project lacks ticked with Tick all shown, Fireball looked at closely](../images/editor-library.webp)
+![The Library tab: the starter library's spells filtered to level 3, all the project lacks ticked with Tick all shown, Fireball looked at closely, each marked Placeholder](../images/editor-library.webp)
 
 The **Library tab** opens from **Assets › Asset library** (**Ctrl+L**), from **From the library…**
 at the top of the Project browser, from **Add from the library…** on a kind's page (*Show all*:

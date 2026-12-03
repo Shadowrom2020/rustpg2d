@@ -6,7 +6,7 @@ Villagers, merchants, guards, enemies, animals and the player are all **characte
 ## How characters look
 
 Every character is a **3D model** (*Art & sound › 3D models*): a rigged model with its animation clips.
-The game renders it with what it holds in the pixel look (a few light bands, a dark outline) and
+The game renders it with what it holds, smoothly and under the world's light, and
 draws it into the world as a picture, facing down, left, right or up; while it walks along a
 diagonal it is drawn turned halfway between two of them (*Eight facings* on the *Look & feel*
 page, on by default). It plays its clips by itself:
@@ -37,8 +37,13 @@ limbs, hands and faces and their shade baked into the model's vertex colours), t
 **figure kit** ([below](#pieces-hair-outfits-and-shown-equipment)): the playable races, the
 townspeople, guards, bandits, goblins, the troll and skeletons. The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were
-modelled with Meshy from hand-drawn pictures of earlier versions. The kit's voxel figures are
-**placeholders**: the look they will be replaced by is that of the four **demo figures** below.
+modelled with Meshy from hand-drawn pictures of earlier versions. The kit's voxel figures, their
+pieces, the item models they hold and wear and the pixel dialog portraits are **placeholders**,
+replaced in a later release: the look the figures will be replaced by is that of the four **demo
+figures** below, and the Library tab marks every placeholder with the word *Placeholder*. A game
+replaces them with its own today: a figure imported (*New…* › *3D model* › *from a file*, below) or
+made with *Generate art*, set as the character's *Model*; what the art's licence must allow is in
+[The asset library › Placeholders](11-asset-library.md#placeholders).
 
 ### Demo figures
 

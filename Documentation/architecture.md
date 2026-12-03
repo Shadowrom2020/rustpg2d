@@ -1527,10 +1527,16 @@ where their fields allow it, which is not promised. What the rules mean per form
 **The kept pictures' tolerances** (`studio/src/golden.rs`) were measured, not guessed: a pixel
 differs when a channel is off by more than the tolerance, a picture fails above a share of such
 pixels: the editor's own screens 16 per channel / 0.05 %, screens with the engine's drawing in them
-24 / 1.5 %, the map canvas alone 24 / 3 %. On the NVIDIA card that wrote them the pictures come back
-byte for byte; on lavapipe (Arch's Mesa with LLVM 23 and Ubuntu 22.04's, CI's) the worst was
-0.71 % (`screen_items`: the nearest-filtered item icons' edges) and 0 % of the editor's own
-screens. They are rendered with `egui_kittest`'s `wgpu` feature on gfx's device
+24 / 0.1 %, the items' cards (nearest-filtered icons) 24 / 1.0 %, the map canvas alone 24 / 0.5 %
+(tightened on 2026-12-03 from 1.5 % and 3 %, which let a stale `screen_item.png`, 0.21 % off, pass).
+On the NVIDIA card that wrote them the pictures come back byte for byte; on lavapipe (measured
+2026-12-03 in Arch's and Ubuntu 24.04's containers, which agree) `screen_items` is 0.58 % off (the
+icons' edges; Ubuntu 22.04's, CI's, was 0.71 % on 2026-11-30), `screen_item` 0.005 %, the canvas
+0.04 %, everything else 0 %. The game's `house.png` (`engine/tests/play/headless.rs`) is compared
+by parts with the same channel tolerance of 24: the whole picture, the hero's panel, the clock, the
+action buttons and the corner buttons 0.5 % each, the hero 1 %, the minimap 5 % (lavapipe: 0.08 %
+whole, 2.3 % on the minimap, 0 % elsewhere; the card: byte for byte; the stale picture of
+`3e6ac1fe` fails with 2.9 % whole and 22 to 45 % on the HUD's parts). They are rendered with `egui_kittest`'s `wgpu` feature on gfx's device
 (`gfx::gpu::headless_parts`), not its `snapshot` feature, which would have brought three crates and
 a second bless variable. Nothing in them may change between runs: paths through named places,
 fps said as 60, the version masked, gfx's clock on a fixed step.

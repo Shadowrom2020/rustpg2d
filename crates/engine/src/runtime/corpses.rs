@@ -201,9 +201,9 @@ impl Game {
         }
     }
 
-    /// `corpses=`: the corpses on this map, `NAME#UID@X,Y:ITEMS:MIN` (its name, else its
-    /// definition; its tile; how many items it still holds; whole minutes of game time left);
-    /// `-` for none.
+    /// `corpses=`: the corpses on this map, `NAME#UID@X,Y:ITEMS:MIN[:open]` (its name, else its
+    /// definition; its tile; how many items it still holds; whole minutes of game time left;
+    /// `:open` while its loot window is); `-` for none.
     pub(super) fn corpses_status(&self) -> String {
         let (ts, map, now, hours) = (self.ts(), &self.loaded.map.name, self.world.total_hours(), self.corpse_hours());
         let list: Vec<String> = self
@@ -215,7 +215,8 @@ impl Game {
             .map(|c| {
                 let who = if c.name.is_empty() { &c.def } else { &c.name };
                 let left = ((c.at + hours - now) * 60.0).max(0.0).floor();
-                format!("{who}#{}@{},{}:{}:{left}", c.uid, (c.x / ts).floor(), ((c.y - 1.0) / ts).floor(), self.world.corpse_items(map, c.uid).unwrap_or(0))
+                let open = if self.inv.looting_uid() == Some(c.uid) { ":open" } else { "" };
+                format!("{who}#{}@{},{}:{}:{left}{open}", c.uid, (c.x / ts).floor(), ((c.y - 1.0) / ts).floor(), self.world.corpse_items(map, c.uid).unwrap_or(0))
             })
             .collect();
         if list.is_empty() {

@@ -182,6 +182,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Icon** `icon` | Basics | a SpriteRef | A sprite: a block of w × h frames (cells) of a sheet, starting at frame (its top-left cell). Multi-cell sprites make props bigger than one frame. |
 | **Stack size** `max_stack` | Basics | a whole number | How many fit in one inventory slot. Default: 99. |
 | **Value** `value` | Basics | a whole number | Base trade value (merchants without their own price use it; 0 = worthless). Default: 0. |
+| **Quest item** `quest` | Basics | true or false | A quest item: left behind on the ground (in a corpse that went) it stays until taken, where other loot goes a day later (the project's *Loot on the ground lasts*). |
 | **Consumable** `consumable` | Using it | true or false | Removed from the inventory when used (only if an on_use trigger ran). Default: false. |
 | **When used** `on_use` | Using it | a list of Trigger | Triggers (event UseItem) run when the item is used without a target. |
 | **Teaches** `teaches` | Using it | the id of a spell | Using the item teaches this spell (scrolls, spell books); "" = none. |
@@ -517,6 +518,8 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **A day lasts (minutes)** `day_minutes` | World | a number in min | Real minutes one in-game day lasts (day / night on outdoor maps). Default: 24.0. |
 | **The game starts at (hour)** `start_hour` | World | a number in h, 0 to 24 | Time of day a new game starts at (hours, 0..24). Default: 8.0. |
 | **Factions** `factions` | World *(advanced)* | a Factions | Factions and their attitudes (who fights whom); empty = only hostile decides. |
+| **Corpses lie for (minutes)** `corpse_minutes` | World | a whole number in min, 0 to 1440 | How long a defeated character's corpse lies where it fell, holding its loot, in minutes of game time (it also goes when the hero leaves the map). What it still holds then lies on the ground. 0 = no corpses: the loot falls to the ground at once. Default: 90. |
+| **Loot on the ground lasts (hours)** `ground_loot_hours` | World | a whole number in h | How long loot left behind on the ground (by a corpse that went, a knocked-out character) lies there before it goes, in hours of game time. Quest items stay until taken; what the player dropped or a creator placed stays too. 0 = it never goes. Default: 24. |
 | **Maps' titles** `map_titles` | World | named entries of a text | Maps' names as players read them (map name -> title, e.g. "home_mira" -> "Mira's Home"): the map screen, its exits and the save list (translated like other content). A map without one shows its name with spaces. |
 | **Portraits in dialogs** `dialog_portraits` | Look & feel | true or false | Dialog boxes show the speaker's portrait (on by default). Default: true. |
 | **Emotions by themselves** `auto_emotions` | Look & feel | true or false | Characters show emotions by themselves (on by default): enemies noticing the player (surprise), losing them (confused), fleeing (fear); sleepers (sleepy); companions learning a spell (joy). Needs those emotions in an *Emotions* sprite sheet. Default: true. |

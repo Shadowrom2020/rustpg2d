@@ -73,6 +73,8 @@ fn a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once() {
     // The model: its one clip "bend" (1 s) is its walk, its idle and its die; the same file
     // without a die (every figure of the starter kit has one since 0.37).
     let mut project = Project::load(&root).expect("the example loads");
+    // (Bodies that go, as in a project without corpses: the corpses that stay are `corpses.rs`'s.)
+    project.config.corpse_minutes = 0;
     let bend = |anim: &str| ClipMap { anim: anim.into(), clip: "bend".into(), fps: 10.0, hit: None };
     project.db.models.push(ModelDef { clips: vec![bend("walk"), bend("idle"), bend("die")], ..ModelDef::new("faller", "models/faller.glb") });
     project.db.models.push(ModelDef { clips: vec![bend("walk"), bend("idle")], ..ModelDef::new("stiff", "models/faller.glb") });

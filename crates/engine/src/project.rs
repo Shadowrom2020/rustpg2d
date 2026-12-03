@@ -73,12 +73,12 @@ pub struct ProjectConfig {
     #[serde(default)]
     pub companion_down: DownRule,
     /// How long a defeated character's corpse lies where it fell, holding its loot, in minutes of
-    /// game time (90 by default; it also goes when the hero leaves the map). What it still holds
+    /// game time (it also goes when the hero leaves the map). What it still holds
     /// then lies on the ground. 0 = no corpses: the loot falls to the ground at once.
     #[serde(default = "default_corpse_minutes")]
     pub corpse_minutes: u32,
     /// How long loot left behind on the ground (by a corpse that went, a knocked-out character)
-    /// lies there before it goes, in hours of game time (a day by default). Quest items stay
+    /// lies there before it goes, in hours of game time. Quest items stay
     /// until taken; what the player dropped or a creator placed stays too. 0 = it never goes.
     #[serde(default = "default_ground_loot_hours")]
     pub ground_loot_hours: u32,

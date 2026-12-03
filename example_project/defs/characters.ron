@@ -4074,6 +4074,20 @@
             ),
         ],
         shop: None,
+        loot: [
+            (
+                item: "cheese",
+                chance: 30.0,
+                min: 1,
+                max: 1,
+            ),
+            (
+                item: "coin",
+                chance: 20.0,
+                min: 1,
+                max: 2,
+            ),
+        ],
         appearance: (
             model: "demo_rat",
             size: 75,
@@ -4412,6 +4426,20 @@
             ),
         ],
         shop: None,
+        loot: [
+            (
+                item: "cheese",
+                chance: 20.0,
+                min: 1,
+                max: 1,
+            ),
+            (
+                item: "coin",
+                chance: 30.0,
+                min: 1,
+                max: 3,
+            ),
+        ],
         appearance: (
             model: "demo_rat",
             size: 75,
@@ -5158,6 +5186,26 @@
         description: "Medium beast, challenge 1/4 (50 XP), unaligned.",
         triggers: [],
         shop: None,
+        loot: [
+            (
+                item: "coin",
+                chance: 100.0,
+                min: 6,
+                max: 15,
+            ),
+            (
+                item: "rope-hempen-50-feet",
+                chance: 50.0,
+                min: 1,
+                max: 1,
+            ),
+            (
+                item: "silver_ore",
+                chance: 50.0,
+                min: 1,
+                max: 2,
+            ),
+        ],
         appearance: (
             model: "wolf_spider",
         ),

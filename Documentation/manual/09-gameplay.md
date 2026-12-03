@@ -988,8 +988,11 @@ at once (since 0.38).
   runs when the hero closes its corpse's window having taken something
   ([Events](07-events.md#the-events)); `corpses()` and `loot_left(uid)` tell scripts which
   corpses lie on the map and what each still holds ([Scripting](08-scripting.md#maps-and-entities)).
-- **In the example** the forest's giant rats and the mine's creatures leave corpses (a rat's tail,
-  a spider's silk); the *Pest control* quest... 
+- **In the example** the forest's and the mine's giant rats (and the mine's diseased ones) may hold
+  a piece of cheese or a coin or two, the wolf spider in the mine's depths the coins, rope and
+  silver ore of those it caught, the cave troll its hoard. The **wolf pelt** the Wilds' wolves drop
+  is a quest item (the elven herbalist's *two pelts*): left on the ground, it stays there. These
+  creature definitions come with the starter library.
 
 ![Things lying on the market square: a sword, a potion, a helmet, bread, a lantern, a book, a bedroll, cheese](../images/game-items.webp)
 

@@ -387,12 +387,12 @@ impl Game {
             if cur {
                 skin::cursor(r, Color::new(1.0, 0.86, 0.45, 1.0));
             }
-            let mut name = self.who_name(f.who);
-            while name.chars().count() > 3 && measure_plain(&name, 15.0).width > w - 8.0 {
-                name.pop();
-            }
+            // (Smaller, then cut, when wider than its box.)
+            let name = self.who_name(f.who);
+            let size = text::fit_size(&name, 15.0, w - 8.0, 11.0);
+            let name = text::fit_plain(&name, size, w - 8.0);
             let color = if f.side == Side::Party { skin::normal() } else { Color::new(1.0, 0.6, 0.55, 1.0) };
-            draw_plain(&name, r.x + 4.0, r.y + 15.0, 15.0, color);
+            draw_plain(&name, r.x + 4.0, r.y + 15.0, size, color);
             let (hp, max) = self.who_hp(f.who);
             skin::color_bar(r.x + 4.0, r.y + 22.0, w - 8.0, 6.0, if max > 0 { hp.max(0) as f32 / max as f32 } else { 0.0 }, Some(if f.side == Side::Party { Color::new(0.3, 0.8, 0.35, 1.0) } else { Color::new(0.85, 0.25, 0.2, 1.0) }));
             let mark = if f.down { format!("{} {}/{}", crate::lang::tr_ui("down"), f.saves.successes, f.saves.failures) } else { format!("{}", f.init) };

@@ -115,11 +115,11 @@ pub fn auto_interface_scale(w: f32, h: f32) -> f32 {
     (s * 20.0).floor() / 20.0
 }
 
-/// The largest interface scale at which the game's largest windows (the character creator, about
-/// 960 x 640 points) still fit a window of `w` × `h` points: a chosen size larger than that is drawn
-/// at this one. In steps of 0.05, at least 0.5.
+/// The largest interface scale at which the game's largest windows (the character window, about
+/// 960 x 700 points with its tabs) still fit a window of `w` × `h` points: a chosen size larger than
+/// that is drawn at this one. In steps of 0.05, at least 0.5.
 pub fn largest_interface_scale(w: f32, h: f32) -> f32 {
-    ((w / 960.0).min(h / 640.0) * 20.0).floor().max(10.0) / 20.0
+    ((w / 960.0).min(h / 700.0) * 20.0).floor().max(10.0) / 20.0
 }
 
 /// Text sizes (Options › Accessibility): the scale and its name.
@@ -219,10 +219,11 @@ mod tests {
         assert_eq!(chosen.interface_scale(3840.0, 2160.0), 1.25);
         let back: Settings = ron::from_str("(interface_size: 2.0)").unwrap();
         assert_eq!(back.interface_scale(3840.0, 2160.0), 2.0);
-        // Never larger than the largest windows fit: a 960 x 640 creator.
-        assert_eq!(chosen.interface_scale(1280.0, 720.0), 1.1);
-        assert_eq!(back.interface_scale(640.0, 360.0), 0.55);
-        assert_eq!(auto.interface_scale(640.0, 360.0), 0.55);
+        // Never larger than the largest windows fit: the character window, 960 x 700.
+        assert_eq!(chosen.interface_scale(1280.0, 720.0), 1.0);
+        assert_eq!(chosen.interface_scale(1920.0, 1080.0), 1.25);
+        assert_eq!(back.interface_scale(640.0, 360.0), 0.5);
+        assert_eq!(auto.interface_scale(640.0, 360.0), 0.5);
     }
 
     #[test]

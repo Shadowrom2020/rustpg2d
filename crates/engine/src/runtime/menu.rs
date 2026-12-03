@@ -1446,7 +1446,9 @@ impl Game {
             if self.page_opts().is_some() {
                 let (prev, next) = opt_arrows(*r);
                 let label_room = if detail.is_empty() { r.w - 28.0 } else { prev.x - r.x - 20.0 };
-                super::text::draw_plain(&super::text::fit_ui(label, 24.0, label_room), r.x + 14.0, r.y + 26.0, 24.0, c);
+                let label = crate::lang::tr_ui(label);
+                let size = super::text::fit_size(&label, 24.0, label_room, 18.0);
+                super::text::draw_plain(&super::text::fit_plain(&label, size, label_room), r.x + 14.0, r.y + 26.0, size, c);
                 if !detail.is_empty() {
                     let base = if selected { skin::normal() } else { skin::dim() };
                     for (a, txt) in [(prev, "<"), (next, ">")] {
@@ -1458,9 +1460,13 @@ impl Game {
                         draw_text(txt, a.x + (a.w - aw) / 2.0, r.y + 26.0, 24.0, if hot { skin::highlight() } else { base });
                     }
                     // The value centered between the arrows.
-                    let value = super::text::fit_ui(detail, 22.0, next.x - prev.right() - 4.0);
-                    let vw = super::text::measure_plain(&value, 22.0).width;
-                    super::text::draw_plain(&value, (prev.right() + next.x - vw) / 2.0, r.y + 25.0, 22.0, base);
+                    // (Smaller, then cut, when wider than its room.)
+                    let room = next.x - prev.right() - 4.0;
+                    let value = crate::lang::tr_ui(detail);
+                    let size = super::text::fit_size(&value, 22.0, room, 15.0);
+                    let value = super::text::fit_plain(&value, size, room);
+                    let vw = super::text::measure_plain(&value, size).width;
+                    super::text::draw_plain(&value, (prev.right() + next.x - vw) / 2.0, r.y + 25.0, size, base);
                 }
             } else if self.menu.page == Page::Controls && !detail.is_empty() {
                 // Action left, keys right (orange where they clash with another action).

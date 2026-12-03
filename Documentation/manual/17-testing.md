@@ -132,7 +132,7 @@ doors=[name:open|closed[:locked]@x,y …]
 homes=[map …]
 furniture=[map:prop@x,y …]
 lang=CODE
-fonts=[role:font|builtin …] (the roles `ui`, `dialog`, `hud`, `title` and `map`, the maps' lettering: `map:lettering` = the font built in for it)
+fonts=[role:font …] (the roles `ui`, `dialog`, `hud`, `title`, `map`, the maps' lettering, and `number`, numbers in windows and the HUD: the project's font of the role, else the one built into the game, `sans`, `serif`, `sans_medium`, `title`, `lettering` or `numbers`; `builtin` = none of them, ProggyClean)
 missing_glyphs=N (characters no font had, drawn as empty boxes)
 skin=default|ID[:contrast][!sheet:frame …] (the UI skin: `:contrast` while high contrast shows the built-in look instead, `!sheet:frame` per picture that wasn't found)
 menu_rows=[label …] (the open menu page's rows, the selected one starting with `>`)
@@ -148,6 +148,7 @@ common=[parallel:ID autorun:ID …] (common events running by themselves: parall
 camera=player|tile:X,Y|follow:NAME[@ZOOMx][>] (what the camera looks at; `>` while it moves)
 view=iso:ZOOM@X,Y
 view_size=closer|normal|wider:WxH (the player's view size, Options › Graphics, and the screen in pixels: the view's zoom follows the screen's size, `render::iso::normal_scale`)
+interface=auto|chosen:SCALE:WxH (the interface size, Options › Graphics: *Auto* or a chosen one, the scale the windows, menus and HUD are drawn at, and the screen in the interface's points, what their layouts have; at most what keeps the largest windows on screen)
 pose_px=N (the density figures, props and buildings are rendered at: image pixels per world pixel, in steps of √2 from 2 to 11.3, the step at or above what the view draws them at)
 walls=DRAWN/CUT (the isometric view: its zoom, screen pixels per projected pixel, and the tile in its middle; the props drawn as blocks last frame and how many were cut down in front of the hero)
 cover=N (props, trees and buildings see-through now because they cover the hero, a companion or a foe)

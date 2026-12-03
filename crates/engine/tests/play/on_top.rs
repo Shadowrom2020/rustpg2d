@@ -10,53 +10,16 @@
 //! a north wall, a placed prop), an east wall with the same window turned to face east (as on a
 //! west wall, scenery), a shelf against the south wall's face outside and wares put down beside
 //! the east wall's face (raised off the ground, but on neither wall): those two stay.
-//!
-//! Needs a graphics adapter (the models must be loaded). Without one the test is skipped, unless
-//! `RUSTPG2D_GPU_TESTS=1` asks for it.
-
-use std::path::{Path, PathBuf};
 
 use rustpg2d_engine::decor::{Decor, DecorLayer};
 use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::gfx;
 use rustpg2d_engine::gfx::prelude::*;
 use rustpg2d_engine::map::Map;
 use rustpg2d_engine::project::Project;
 use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
 use rustpg2d_engine::runtime::{Game, StartOptions};
 
-/// A scratch copy of the example project (without save games).
-fn example_copy(to: &Path) {
-    fn copy(from: &Path, to: &Path) {
-        std::fs::create_dir_all(to).unwrap();
-        for e in std::fs::read_dir(from).unwrap().flatten() {
-            let (src, dst) = (e.path(), to.join(e.file_name()));
-            if src.is_dir() {
-                if e.file_name() != "saves" {
-                    copy(&src, &dst);
-                }
-            } else {
-                std::fs::copy(&src, &dst).unwrap();
-            }
-        }
-    }
-    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), to);
-}
-
-/// One field of the game's status line.
-fn field(game: &Game, name: &str) -> String {
-    let status = game.status();
-    let at = status.find(&format!(" {name}=")).unwrap_or_else(|| panic!("no {name}= in the status"));
-    status[at + name.len() + 2..].split(' ').next().unwrap_or_default().to_string()
-}
-
-fn frames(game: &mut Game, n: usize) {
-    for _ in 0..n {
-        gfx::begin_frame();
-        game.frame();
-        gfx::end_frame();
-    }
-}
+use crate::common::{example_copy, field, frames, Scratch};
 
 /// `on_top=` as its entries.
 fn on_top(game: &Game) -> Vec<String> {
@@ -107,19 +70,11 @@ fn test_room() -> Map {
 
 #[test]
 fn wares_follow_the_counter_and_the_stall_they_lie_on() {
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
-    if let Err(e) = gfx::init_headless(1280, 720) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
-        eprintln!("skipped (no graphics adapter): {e}");
+    if !crate::common::start("on_top::wares_follow_the_counter_and_the_stall_they_lie_on", 640, 360, 1.0 / 60.0) {
         return;
     }
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg2d-on-top-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let tmp = Scratch::new("on-top");
     example_copy(&tmp.join("proj"));
-    // (This test is the only one of its binary: the environment is its own.)
-    std::env::set_var("RUSTPG2D_MUTE", "1");
-    std::env::set_var("RUSTPG2D_SETTINGS_DIR", tmp.join("settings"));
-    gfx::time::set_fixed_step(Some(1.0 / 60.0));
     let root = tmp.join("proj");
     rustpg2d_engine::map::io::save(&test_room(), &root.join("maps").join("walltest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
@@ -210,5 +165,4 @@ fn wares_follow_the_counter_and_the_stall_they_lie_on() {
     let states: Vec<bool> = seen.iter().map(|(g, _)| *g).collect();
     assert_eq!(states, [false, true, false], "the window goes once and comes back once: {seen:?}");
     assert!(field(game, "tile").starts_with("(12,"), "walked to the room's east end: {}", field(game, "tile"));
-    let _ = std::fs::remove_dir_all(&tmp);
 }

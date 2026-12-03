@@ -1,34 +1,14 @@
 //! The game without a window: the example project's house is loaded, played for a second and a
 //! half and drawn off screen, and the picture is compared with a kept one (the painted ground, the
 //! 3D figures, text and the UI's skin in one picture).
-//!
-//! Needs a graphics adapter. Without one the test is skipped, unless `RUSTPG2D_GPU_TESTS=1` asks
-//! for it (CI does, with Vulkan's software renderer: `RUSTPG2D_ALLOW_SOFTWARE=1`).
-//! `RUSTPG2D_BLESS=1` writes the kept picture anew (look at it before committing it).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rustpg2d_engine::gfx;
 use rustpg2d_engine::project::Project;
 use rustpg2d_engine::runtime::{Game, StartOptions};
 
-/// A scratch copy of the example project (without save games).
-fn example_copy(to: &Path) {
-    fn copy(from: &Path, to: &Path) {
-        std::fs::create_dir_all(to).unwrap();
-        for e in std::fs::read_dir(from).unwrap().flatten() {
-            let (src, dst) = (e.path(), to.join(e.file_name()));
-            if src.is_dir() {
-                if e.file_name() != "saves" {
-                    copy(&src, &dst);
-                }
-            } else {
-                std::fs::copy(&src, &dst).unwrap();
-            }
-        }
-    }
-    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), to);
-}
+use crate::common::{example_copy, Scratch};
 
 /// Share of pixels (in percent) of which a channel differs by more than `tolerance`.
 fn differing(a: &[u8], b: &[u8], tolerance: u8) -> f32 {
@@ -39,21 +19,13 @@ fn differing(a: &[u8], b: &[u8], tolerance: u8) -> f32 {
 
 #[test]
 fn the_example_draws_without_a_window() {
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
-    if let Err(e) = gfx::init_headless(1280, 720) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
-        eprintln!("skipped (no graphics adapter): {e}");
+    if !crate::common::start("headless::the_example_draws_without_a_window", 1280, 720, 1.0 / 60.0) {
         return;
     }
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg2d-headless-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let tmp = Scratch::new("headless");
     example_copy(&tmp.join("proj"));
-    // (This test is the only one of its binary: the environment is its own.)
-    std::env::set_var("RUSTPG2D_MUTE", "1");
-    std::env::set_var("RUSTPG2D_SETTINGS_DIR", tmp.join("settings"));
 
     let project = Project::load(&tmp.join("proj")).expect("the example project loads");
-    gfx::time::set_fixed_step(Some(1.0 / 60.0));
     rustpg2d_engine::srd::dice::seed(1);
     let start = StartOptions { map: Some("house".into()), spawn: Some("start".into()), title: false, ..Default::default() };
     let mut game = Game::new(project, start).expect("the game starts");
@@ -85,7 +57,7 @@ fn the_example_draws_without_a_window() {
     // differently: a few percent of pixels may be off, a broken shader or a flipped target is not.
     let off = differing(&kept.px, &rgba, 24);
     if off > 3.0 {
-        let actual = std::env::temp_dir().join("rustpg2d-headless-house.png");
+        let actual = tmp.join("house.png");
         if let Ok(png) = (rustpg2d_engine::imageio::Rgba { w: w as u32, h: h as u32, px: rgba }).encode() {
             let _ = std::fs::write(&actual, png);
         }
@@ -124,5 +96,4 @@ fn the_example_draws_without_a_window() {
         assert!(d.x >= 0.0 && d.y >= 0.0 && d.x + d.w <= cw + 0.5 && d.y + d.h <= ch + 0.5, "{d:?} lies in the {cw}x{ch} cell");
         assert!(d.w > 12.0 && d.h > d.w && d.h > ch * 0.8 && d.w > cw * 0.8, "{d:?} of {cw}x{ch}: a standing person filling the cell cut to it");
     }
-    let _ = std::fs::remove_dir_all(&tmp);
 }

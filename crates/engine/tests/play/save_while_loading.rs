@@ -1,30 +1,15 @@
 //! A save asked for right after a load, while the screen fades and the save's map isn't entered
 //! yet, waits for the map and is written as it is entered: before 0.36.2 it was written at once
 //! with no map (`current_map: ""`), a save that could not be loaded.
-//!
-//! Needs a graphics adapter (the game loads its pictures and models). Without one the test is
-//! skipped, unless `RUSTPG2D_GPU_TESTS=1` asks for it (CI does, with Vulkan's software renderer).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rustpg2d_engine::gfx;
 use rustpg2d_engine::project::Project;
 use rustpg2d_engine::runtime::{Game, StartOptions};
 use rustpg2d_engine::state::WorldState;
 
-fn copy(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for e in std::fs::read_dir(from).unwrap().flatten() {
-        let (src, dst) = (e.path(), to.join(e.file_name()));
-        if src.is_dir() {
-            if e.file_name() != "saves" {
-                copy(&src, &dst);
-            }
-        } else {
-            std::fs::copy(&src, &dst).unwrap();
-        }
-    }
-}
+use crate::common::{copy, Scratch};
 
 fn frames(game: &mut Game, n: usize) {
     for _ in 0..n {
@@ -40,19 +25,11 @@ fn said<'a>(status: &'a str, key: &str) -> &'a str {
 
 #[test]
 fn a_save_during_the_fade_after_loading_waits_for_the_map() {
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
-    if let Err(e) = gfx::init_headless(640, 360) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
-        eprintln!("skipped (no graphics adapter): {e}");
+    if !crate::common::start("save_while_loading::a_save_during_the_fade_after_loading_waits_for_the_map", 640, 360, 1.0 / 20.0) {
         return;
     }
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg2d-save-while-loading-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let tmp = Scratch::new("save-while-loading");
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &tmp.join("proj"));
-    // (This test is the only one of its binary: the environment is its own.)
-    std::env::set_var("RUSTPG2D_MUTE", "1");
-    std::env::set_var("RUSTPG2D_SETTINGS_DIR", tmp.join("settings"));
-    gfx::time::set_fixed_step(Some(1.0 / 20.0));
     let project = Project::load(&tmp.join("proj")).expect("the example project loads");
     // (The house: no story starts there, so nothing runs that a save would wait for.)
     let mut game = Game::new(project, StartOptions { title: false, map: Some("house".into()), spawn: Some("start".into()), ..Default::default() }).expect("the game starts");
@@ -104,5 +81,4 @@ fn a_save_during_the_fade_after_loading_waits_for_the_map() {
     let status = game.status();
     assert_eq!(said(&status, "map="), map, "{status}");
     assert_eq!(said(&status, "tile="), tile, "{status}");
-    let _ = std::fs::remove_dir_all(&tmp);
 }

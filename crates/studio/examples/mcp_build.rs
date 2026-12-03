@@ -279,7 +279,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // ------------------------------------------------------------ played through
-    let script = "wait 1; talkto Warden Elm; wait 3; status; press e; wait 2.5; press e; wait 2.5; status; press e; wait 1; \
+    let script = "window 640 360; wait 1; talkto Warden Elm; wait 3; status; press e; wait 2.5; press e; wait 2.5; status; press e; wait 1; \
                   rclick 16 15; wait 6; status; press e; wait 1; rclick 31 10; wait 10; status; press e; wait 1.5; status; shot end";
     let r = call(&client, "play_test", json!({"from_start": true, "script": script, "timeout_secs": 300})).await?;
     let lines = statuses(&text(&r));
@@ -295,7 +295,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::fs::write(work.join("play-end.png"), png)?;
     }
     c.check("the game's picture at the end", shot.as_deref().map_or(0, colours) > 200, work.join("play-end.png").display().to_string());
-    let r = call(&client, "play_test", json!({"from_start": true, "lang": "de", "script": "wait 1; talkto Warden Elm; wait 3; status", "timeout_secs": 120})).await?;
+    let r = call(&client, "play_test", json!({"from_start": true, "lang": "de", "script": "window 640 360; wait 1; talkto Warden Elm; wait 3; status", "timeout_secs": 120})).await?;
     let lines = statuses(&text(&r));
     let line = lines.first().cloned().unwrap_or_default();
     c.check("in German", field(&line, "lang") == "de" && field(&line, "dialog_text").contains("Willkommen im Tal"), format!("lang={} dialog_text={}", field(&line, "lang"), field(&line, "dialog_text")));

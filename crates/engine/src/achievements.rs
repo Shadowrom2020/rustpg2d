@@ -109,5 +109,6 @@ mod tests {
         assert_eq!(back.unlocked.get("first_blood"), Some(&100));
         let d: AchievementDef = ron::from_str("(id: \"a\", name: \"A\")").unwrap();
         assert!(!d.hidden && d.conditions.is_empty());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }

@@ -1,7 +1,7 @@
 // Simplified Chinese texts of the R(ust)PG2D runtime (menus, windows, HUD, messages).
 // A draft made with AI help: corrections by native speakers are welcome. `{}` stands for a value
 // (in order), `{0}`, `{1}` pick one. Keys are the exact English texts the game draws (see de.ron).
-// Needs a project font with Chinese (e.g. the starter library's Fusion Pixel): the built-in font has Latin-1 only.
+// The built-in fonts draw it (Noto Serif CJK SC, cut to these texts: scripts/fonts/build.py makes it again when they gain characters).
 (
     name: "简体中文",
     ui: {

@@ -3104,6 +3104,32 @@
                 ],
             },
         ),
+        "font:noto_serif_cjk_jp": (
+            defs: [
+                14691292354866085368,
+            ],
+            files: {
+                "fonts/noto_serif_cjk_jp.otf": [
+                    15440918969676524921,
+                ],
+                "fonts/noto_serif_cjk_licence.txt": [
+                    9467984011090538723,
+                ],
+            },
+        ),
+        "font:noto_serif_cjk_sc": (
+            defs: [
+                2344651927272699685,
+            ],
+            files: {
+                "fonts/noto_serif_cjk_licence.txt": [
+                    9467984011090538723,
+                ],
+                "fonts/noto_serif_cjk_sc.otf": [
+                    12494898887338197068,
+                ],
+            },
+        ),
         "item:abacus": (
             defs: [
                 8996194623707303370,
@@ -32810,6 +32836,26 @@
                 ],
             },
         ),
+        "sheet:ui_leather": (
+            defs: [
+                11335619683831308511,
+            ],
+            files: {
+                "sprites/ui_leather.png": [
+                    9103627533409831439,
+                ],
+            },
+        ),
+        "sheet:ui_leather_parts": (
+            defs: [
+                6520466497908713540,
+            ],
+            files: {
+                "sprites/ui_leather_parts.png": [
+                    3640745388583457218,
+                ],
+            },
+        ),
         "sheet:ui_stone": (
             defs: [
                 1085617907780740777,
@@ -33480,16 +33526,25 @@
                 1341667966520508528,
             ],
         ),
+        "skin:leather": (
+            defs: [
+                16405578959994579716,
+            ],
+        ),
         "skin:stone": (
             defs: [
                 1726883673595198286,
+                2317299933677368149,
+                8879896187827473404,
                 10838359826225710803,
             ],
         ),
         "skin:wood": (
             defs: [
+                2761311806480388468,
                 3527683895434694527,
                 6236904138594767794,
+                15967084680024436941,
             ],
         ),
         "sound:amb_birds": (

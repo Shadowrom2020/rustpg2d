@@ -3,7 +3,7 @@
 //! whole (`lang::tr_ui`), then every token is drawn as the action's first key ("Esc") or, while
 //! the player uses a gamepad ([`input::device`]), as a picture of its button in the pad's style
 //! (Xbox, also for the Steam Deck; PlayStation; Nintendo), detected from the pad's name or chosen
-//! in the Options. The pictures are drawn from shapes and letters (the game font is Latin-1 only).
+//! in the Options. The pictures are drawn from shapes and letters (drawn the same with every font).
 //! Content texts use the same tokens as plain text (`WorldState::expand_text`, [`key_text`]).
 
 use std::cell::Cell;

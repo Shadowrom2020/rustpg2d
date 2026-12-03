@@ -9,14 +9,6 @@
         credit: "monogram by Vinícius Menézio (datagoblin), CC0",
     ),
     (
-        id: "fusion_pixel_ja",
-        name: "Fusion Pixel (Japanese)",
-        file: "fonts/fusion_pixel_ja.otf",
-        pixel: 12,
-        license: "fonts/fusion_pixel_licence.txt",
-        credit: "Fusion Pixel Font 12 px, Japanese glyph forms (2026.11.10), by TakWolf: SIL Open Font License 1.1",
-    ),
-    (
         id: "fusion_pixel_ko",
         name: "Fusion Pixel (Korean)",
         file: "fonts/fusion_pixel_ko.otf",
@@ -25,19 +17,25 @@
         credit: "Fusion Pixel Font 12 px, Korean glyph forms (2026.11.10), by TakWolf: SIL Open Font License 1.1",
     ),
     (
-        id: "fusion_pixel_zh_hans",
-        name: "Fusion Pixel (Simplified Chinese)",
-        file: "fonts/fusion_pixel_zh_hans.otf",
-        pixel: 12,
-        license: "fonts/fusion_pixel_licence.txt",
-        credit: "Fusion Pixel Font 12 px, Simplified Chinese glyph forms (2026.11.10), by TakWolf: SIL Open Font License 1.1",
-    ),
-    (
         id: "fusion_pixel_zh_hant",
         name: "Fusion Pixel (Traditional Chinese)",
         file: "fonts/fusion_pixel_zh_hant.otf",
         pixel: 12,
         license: "fonts/fusion_pixel_licence.txt",
         credit: "Fusion Pixel Font 12 px, Traditional Chinese glyph forms (2026.11.10), by TakWolf: SIL Open Font License 1.1",
+    ),
+    (
+        id: "noto_serif_cjk_jp",
+        name: "Noto Serif CJK (Japanese)",
+        file: "fonts/noto_serif_cjk_jp.otf",
+        license: "fonts/noto_serif_cjk_licence.txt",
+        credit: "Noto Serif CJK JP 2.003 by Adobe (c) 2017-2024 Adobe, SIL Open Font License 1.1; cut to JIS X 0208 with the kana and punctuation",
+    ),
+    (
+        id: "noto_serif_cjk_sc",
+        name: "Noto Serif CJK (Simplified Chinese)",
+        file: "fonts/noto_serif_cjk_sc.otf",
+        license: "fonts/noto_serif_cjk_licence.txt",
+        credit: "Noto Serif CJK SC 2.003 by Adobe (c) 2017-2024 Adobe, SIL Open Font License 1.1; cut to GB 2312 with the punctuation",
     ),
 ]

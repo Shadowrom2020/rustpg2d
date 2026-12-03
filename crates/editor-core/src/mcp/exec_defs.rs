@@ -299,7 +299,7 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         ),
         RefKind::Font => (
             val(&rustpg2d_engine::fonts::FontDef { file: "fonts/<file>.ttf".into(), ..rustpg2d_engine::fonts::FontDef::fresh(id) }),
-            "file: a TTF / OTF under the project (write_asset it into fonts/); pixel: a pixel font's grid size (texts are drawn at whole multiples of it), 0 = a smooth font; scale: size against the built-in font (1 = as big); offset_y: baseline shift as a part of the size (+ = down); license: its licence text file (exported with it); credit. The project's `fonts` (in project.ron: ui, dialog, hud, title = font ids, fallback = font ids tried per character) chooses what the game draws with; empty = the built-in font (Latin-1 only).",
+            "file: a TTF / OTF under the project (write_asset it into fonts/); pixel: a pixel font's grid size (texts are drawn at whole multiples of it), 0 = a smooth font; scale: size against the built-in font (1 = as big); offset_y: baseline shift as a part of the size (+ = down); license: its licence text file (exported with it); credit. The project's `fonts` (in project.ron: ui, dialog, hud, title, map, number = font ids, fallback = font ids tried per character) chooses what the game draws with; empty = the fonts built into the game (Latin with every accent, Greek, Cyrillic, and the Japanese and Chinese of the game's own texts: a game's own Japanese or Chinese texts need a font, e.g. the library's noto_serif_cjk_jp / _sc).",
         ),
         RefKind::Skin => (
             val(&rustpg2d_engine::skin::SkinDef { frame: Some(rustpg2d_engine::skin::NineSlice::new("<sheet>")), ..rustpg2d_engine::skin::SkinDef::fresh(id) }),

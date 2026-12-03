@@ -252,7 +252,9 @@ passes, and the milliseconds it took to hand them to the graphics card) and `ast
 searches and the nodes they expanded), all since the previous `status`, so `wait 10; status`
 measures ten seconds. `RUSTPG2D_VSYNC=0` lets frames come as fast as they can, and
 `RUSTPG2D_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
-a scripted run draws the same frames every time (for comparing pictures). With
+a scripted run draws the same frames every time (for comparing pictures). `RUSTPG2D_OFFSCREEN=WxH`
+draws the game off screen at exactly W x H pixels, without a window (pictures of a window size the
+desktop can't open: `shot` works as usual; since 0.37). With
 `RUSTPG2D_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
 path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: new poses of 3D models drawn in that second)
 every second; it doesn't change what `status` measures. It also logs the script

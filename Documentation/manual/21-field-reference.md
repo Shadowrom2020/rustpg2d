@@ -407,6 +407,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text | Name shown in the editor. |
 | **Frame** `frame` | Windows | a NineSlice or null | The frame of every window and menu panel. |
+| **Section** `section` | Windows | a NineSlice or null | A panel inside a window: the inventory's sides beside each other in the character window (empty = frame). A lighter frame than the window's own keeps nested panels from looking heavy. |
 | **Background** `background` | Windows | a colour (#rrggbb) or null | A panel's fill when it has no frame picture. |
 | **Border** `border` | Windows | a colour (#rrggbb) or null | A panel's border when it has no frame picture (also tab and slot outlines). |
 | **Dialog** `dialog` | Windows | a NineSlice or null | The dialog and choice box (empty = frame). |
@@ -520,7 +521,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **Portraits in dialogs** `dialog_portraits` | Look & feel | true or false | Dialog boxes show the speaker's portrait (on by default). Default: true. |
 | **Emotions by themselves** `auto_emotions` | Look & feel | true or false | Characters show emotions by themselves (on by default): enemies noticing the player (surprise), losing them (confused), fleeing (fear); sleepers (sleepy); companions learning a spell (joy). Needs those emotions in an *Emotions* sprite sheet. Default: true. |
 | **Characters face eight ways** `eight_facings` | Look & feel | true or false | Characters walking diagonally are drawn turned diagonally (on by default; off: the four facings only). Default: true. |
-| **Fonts** `fonts` | Look & feel | a FontRoles | The fonts the game draws its texts with (font ids per role, fallbacks); empty = the built-in font, which has Latin-1 only. |
+| **Fonts** `fonts` | Look & feel | a FontRoles | The fonts the game draws its texts with (font ids per role, fallbacks); empty = the fonts built into the game (Latin with every accent, Greek, Cyrillic and the game's own texts in Japanese and Chinese). |
 | **UI skin** `skin` | Look & feel | the id of a skin | The UI skin the game uses (defs/skins.ron); empty = the built-in look. |
 | **Title screen** `title` | Title & menus | a TitleScreen | The title screen: background, logo, music, entries; empty = the built-in one. |
 | **Pause menu** `menu` | Title & menus | a PauseMenu | The pause menu's entries; empty = the built-in ones. |

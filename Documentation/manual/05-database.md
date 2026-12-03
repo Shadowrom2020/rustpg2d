@@ -418,16 +418,26 @@ music, the game's built-in sounds (the *Sound* page) and scripts. See
 
 ## Fonts
 
-Fonts the game can draw its texts with (TTF or OTF, copied into `fonts/` by *Browse…*). Without
-one, the game uses its built-in pixel font, which has only Latin letters (with accents and
-umlauts, Latin-1); a font of your own brings every script it has glyphs for: Cyrillic, Greek,
-Japanese, Chinese, Korean. Choose which texts use which font on the *Look & feel* page.
-**Map lettering** (since 0.37) is the font of the names on the map screen and of the map's title
-there, and of the journal's pages ([Gameplay › Quests, journal, bestiary](09-gameplay.md#quests-journal-bestiary-and-dialog-log)); without one the game letters its maps in **IM FELL English Italic** (by Igino Marini, under
-the SIL Open Font License 1.1, built into the game: exported games carry its licence in
-`rustpg2d-LICENSE.txt`). It has Latin letters with the accents of German, French, Spanish,
-Italian, Portuguese and Polish; letters it lacks (Cyrillic, Japanese, Chinese) come from the
-windows' font, then the fallbacks.
+Fonts the game can draw its texts with (TTF or OTF, copied into `fonts/` by *Browse…*). Choose
+which texts use which font on the *Look & feel* page. Without fonts of its own a game draws with
+the **fonts built into it** (since 0.37), smooth fonts under the SIL Open Font License 1.1 whose
+licences exported games carry in `rustpg2d-LICENSE.txt`:
+
+| Built-in font | For |
+|---|---|
+| **Alegreya Sans** (Juan Pablo del Peral, Huerta Tipográfica) | Windows and menus; its *Medium* weight for the HUD |
+| **Alegreya** (the same) | Dialogs, speech bubbles and captions |
+| **Cinzel** (Natanael Gama) | The game's name on the title screen |
+| **EB Garamond** (Georg Duffner, Octavio Pardo) | Numbers, and the letters the others lack |
+| **IM FELL English Italic** (Igino Marini) | The **map lettering**: the names on the map screen, the map's title there and the journal's pages ([Gameplay › Quests, journal, bestiary](09-gameplay.md#quests-journal-bestiary-and-dialog-log)) |
+| **Noto Serif CJK** JP and SC (Adobe) | Japanese and Chinese, cut to the characters of the game's own texts (menus, windows, messages) |
+
+Together they draw the game's own texts in all nine of its languages, Latin with every accent,
+Greek and Cyrillic. A game's own texts in Japanese or Chinese need a font that has their
+characters: the starter library's **Noto Serif CJK** (Japanese and Simplified Chinese) has the
+common ones (JIS X 0208, GB 2312). A role's own font comes first, then the fallbacks, then the
+built-in fonts of the role, then ProggyClean (the old pixel font, as a last resort). In a Chinese
+translation a character both CJK fonts have takes its Chinese form.
 
 | Field | Meaning |
 |---|---|
@@ -447,8 +457,9 @@ its translations has characters no font of the project covers (players would see
 
 A UI skin restyles the game's windows and menus, the dialog box, the HUD and the toasts without
 code. Pick the one the game uses on the *Look & feel* page; without one the game has its
-built-in dark blue look. The example uses the **Wood** skin, and the starter library adds **Stone**
-and **Classic** (the built-in look as a skin, to copy and change).
+built-in dark blue look. The example uses the **Leather** skin (since 0.37: dark tooled leather
+in iron and bronze, painted), and the starter library adds **Wood**, **Stone** and **Classic** (the
+built-in look as a skin, to copy and change).
 
 Every part of a skin is optional: a part left empty keeps the built-in look, so a skin can change
 just the text colours, or just the frames. **High contrast** (the players' *Options ›
@@ -458,11 +469,14 @@ Accessibility*) always shows the built-in high-contrast look instead.
 the edges and the middle stretch between them (or repeat, with *Repeat*), so one small picture
 frames a window of any size. Each picture has a **Corner** (the corners' size in the picture's
 pixels) and a **Pixel size** (screen pixels per picture pixel; whole numbers keep pixel art crisp,
-2 = as the game's 16 px art is drawn).
+2 = as the game's 16 px art is drawn). A painted picture is drawn smaller than it is (since 0.37:
+a fraction such as 0.2 draws a 1024 px frame's 112 px corners 22 px wide), smoothly; give its
+sprite sheet a *Scale* of 2 or more so it gets its smaller copies (mipmaps) and stays clean.
 
 | Picture | Where |
 |---|---|
 | **Window frame** | Every window and menu panel: inventory, character, skills, journal, shop, crafting, map, pause menu, options, minigames |
+| **Section** | A panel inside a window: the inventory's two sides in the character window (empty: the window frame; since 0.37) |
 | **Dialog box** | The dialog and choice box (empty: the window frame) |
 | **Name box** | A box for the speaker's name on the dialog box's top edge (empty: the name stays inside the box, as built in) |
 | **HUD panel** | The panel with the hero's portrait and bars (empty: the window frame, or the built-in gold frame) |
@@ -784,4 +798,4 @@ Shape*), after the settings that fit as well (see *Working with definitions*). W
 | **Action bar** | The action bar's entries outside fights, in order (built in: Use, Cast, Class, Rest, Sneak, Party; custom entries run a script function; [Gameplay › The action bar](09-gameplay.md#the-action-bar)) |
 | **Credits** | The text of the Credits page |
 | **Look** | The **UI skin** of the game's windows, menus, dialog box and HUD; *Built in* = the dark blue look ([UI skins](#ui-skins)) |
-| **Fonts** | Which font the **windows and menus**, the **dialogs** (and speech bubbles, captions), the **HUD** (bars, the action bar, toasts, clock, damage numbers) and the **title** (the game's name on the title screen) use; empty = the built-in font for windows, the windows' font for the others. **Fallbacks**: fonts tried in order for a character the role's font lacks, before the built-in font (a Japanese font for a Japanese translation) ([Fonts](#fonts)) |
+| **Fonts** | Which font the **windows and menus**, the **dialogs** (and speech bubbles, captions), the **HUD** (bars, the action bar, toasts, clock, damage numbers), the **title** (the game's name on the title screen), the **map lettering** and the **numbers** use; empty = the built-in fonts of the role ([Fonts](#fonts)); numbers without a font of their own use the HUD's. **Fallbacks**: fonts tried in order for a character the role's font lacks, before the built-in font (a Japanese font for a Japanese translation) ([Fonts](#fonts)) |

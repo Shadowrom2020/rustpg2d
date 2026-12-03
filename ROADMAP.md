@@ -1190,7 +1190,7 @@ rest as placeholders:
   props (furniture, lamps, stalls, crates…), pixel-art props without new art (other doors, prison
   bars, torches, crops, the campfire…), icons and effects.
 
-- [~] The voxel figures, finer — `feature/finer-figures`
+- [x] The voxel figures, finer — `feature/finer-figures`
 
   **Goal.** The placeholder figures sit better in the smooth world: faces, hands and gear that
   read, and shading that gives them form.
@@ -1219,6 +1219,39 @@ rest as placeholders:
   rebuilt for the finer figures its script gives every figure a `die` clip (a fall to the ground),
   so the voxel people fall as the demo figures do (`runtime/bodies.rs`) instead of vanishing. Until
   then a figure without the clip is gone at once.
+
+  **Decided (the user, 2026-12-03).** Variant D of the look study: the finer grain (B: two voxels to
+  each of the first kit's, round shapes, faces, hands, hems) with the occlusion baked in (C); one
+  engine change approved for it: glTF vertex colours (`COLOR_0`) read and multiplied in.
+
+  **Done (2026-12-03).** The engine draws vertex colours (every draw path: figures and pieces, held,
+  carried and lying items, icons; a test builds a painted model and loads, compacts and fits it).
+  The kit's scripts build look D: `figure.py` at `R` = 4 (names of head pieces keep the first grain's
+  head size, `R0`), `smooth.py` smooths at the first grain's scale and back, takes out spikes and
+  bakes the occlusion into `COLOR_0`, `build.py` smooths in four Blender processes with a cache by
+  hash, `creatures.py` sculpts at `GRAIN` 2, `clips.py` makes `Die_<build>_<m|f>` (and `_front`).
+  Everything rebuilt into the starter library and the example. Costs: a hero with clothes and hair
+  7,826 -> 20,015 vertices, a goblin 5,246 -> 14,489, the wolf 2,789 -> 8,498; the kit's files in
+  the library 44 -> 86 MB, in the example 34 -> 65 MB; a full build 23 minutes (four Blender
+  processes); the example's models load in 45 ms instead of 32, the game takes 108 MB more at
+  start, its frames are as fast as before.
+
+  **Decided while building.**
+  - The gear and the wares stay voxels at the first grain (they are small in the hands and on
+    counters; smoothing them costs build time and size for nothing seen).
+  - The shade is ambient occlusion per vertex in the rest pose, against the pieces a piece is worn
+    with, multiplied under the flat colours: colour features still swap exact texture colours.
+  - The brows are hair-coloured, so the bodies have a *hair* feature of their own.
+  - Creatures are remeshed at their sculpts' grain (`coarse` 2): the same shapes after decimating,
+    in a quarter of the Blender time; some (spiders, crabs, deer, goat, shark...) come out of the
+    gentle smoothing, whose thin legs survive.
+  - The goblin's ears are thick enough everywhere that the smoothing keeps them.
+  - A figure with a tail falls onto its face (`_front`): the tail has no bones, and under a back it
+    stuck into the ground.
+  - Quadruped creatures take their template's `Die`; the other templates have none, and those
+    creatures still vanish when defeated.
+  - `apply.py` leaves a character on a demo figure (the giant rats keep `demo_rat`); the example's
+    unused `giant_rat` model and `rat.glb` went with `--used-creatures`.
 
 - [x] Four demo figures in the example — `feature/demo-figures`
 

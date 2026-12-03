@@ -51,6 +51,9 @@ originals) are pictures at 8 pixels a world pixel, as large in the world as befo
 **Wooden jetty** lies flat over water. The figures and creatures, the items held and worn, the 3D
 props (furniture, lamps, the market stalls…) and the pixel-art props, icons and effects are
 placeholders kept as they were until their art comes; a project replaces any of them with its own.
+The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
+shade of folds and hollows baked into the models, a fall when defeated), at the same size on
+screen; their files take 77 MB of the library (33 MB before).
 Four **demo figures** show the look the figures will be replaced by: realistic Meshy models of a
 guard, a village woman, a troll and a giant rat (`demo_guard`, `demo_villager`, `demo_troll`,
 `demo_rat`; the library's giant rats use the rat, its *Herb Woman* the village woman), with their clips down to a fall when defeated

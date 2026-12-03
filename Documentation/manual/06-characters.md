@@ -145,7 +145,7 @@ the creator's *Hair style* and *Beard*), and its **equipment**: an item whose fo
 a style puts that style's piece on the figure while it is worn in the clothing, body armour, feet,
 hands, cloak or head slot. So a hero who puts on plate armour and a helmet looks it.
 
-Colour features work across figure and pieces by name: *Hair* colours the hair and the beard,
+Colour features work across figure and pieces by name: *Hair* colours the hair, the beard and the figure kit's brows,
 *Clothing* the outfit and the hood. A piece takes the figure's default for a feature (an orc's
 green skin on the hands of its clothes).
 
@@ -153,7 +153,9 @@ The 3D models' own tab (*Show all* in the Project browser) sorts them into playa
 pieces and rig templates.
 
 **The figure kit.** The starter library's people are built this way, sculpted in voxels and
-smoothed:
+smoothed (since 0.37 at two voxels to each of the first kit's, so faces, hands, hems and buckles
+have room; the shade of their folds and hollows is baked into the models' vertex colours, under the
+flat colours that colour features change):
 
 - **Heads** of the races (human, elf, dwarf, halfling, half-orc, tiefling, dragonborn, goblin,
   troll, skeleton; men and women where it matters): 19 files.
@@ -170,13 +172,14 @@ smoothed:
   ([Database › Items](05-database.md#items)).
 
 The 53 figures of the cast are definitions over these: a baker is the human head with an apron,
-a baker's hat, a short beard and pale clothing. Together 141 files in 14 MB that share one file of
-animations. Their sources are scripts in the R(ust)PG2D repository (`scripts/art/kit`, with a
+a baker's hat, a short beard and pale clothing. Together 161 files in 58 MB that share one file of
+animations (with a fall for `die`: backwards, or onto the face for the figures with a tail). Their sources are scripts in the R(ust)PG2D repository (`scripts/art/kit`, with a
 style guide), not generated art: a new outfit, hat or townsperson is a change there and a rebuild.
 
 **Creatures.** The library's animals and monsters come from the same kit:
 
-- **Sculpted creatures** (58 files): farm animals, wolves, bears, big cats, horses, deer,
+- **Sculpted creatures** (58 files, 19 MB; the four-legged ones fall onto their side when
+  defeated): farm animals, wolves, bears, big cats, horses, deer,
   elephants, crocodiles, dragons, griffons, spiders, scorpions, snakes, worms, sharks, bats, birds,
   slimes, ghosts, elementals, walking trees, mimics and more. They are unrigged models animated by
   the rig templates (see *How characters look* above).

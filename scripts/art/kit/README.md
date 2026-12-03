@@ -101,8 +101,11 @@ clips already there keep theirs (a new clip only adds to the file).
   lowered or raised so the figure's lowest point (its voxels, skinned in that pose: `lowest`) is on
   the ground, so a body neither floats nor sinks on any build; the hips' place is written as the
   engine fits a shared clip's hip moves to a body's hip height. The numbers are the `DIE_*` at the
-  top of `clips.py`. The creatures on the four-legged template map `die` to its `Die` (a fall onto
-  the side); the other templates have none yet.
+  top of `clips.py`. A figure with a tail (tiefling, dragonborn, kobold, fiend, imp and the cast
+  on them) plays **`Die_<build>_<m|f>_front`** instead: the same fall forwards onto its face. The
+  tail has no bones of its own, so under a back it would stick into the ground; on a face-down body
+  it rises from the back. The creatures on the four-legged template map `die` to its `Die` (a fall
+  onto the side); the other templates have none yet.
 
 ## Gear
 

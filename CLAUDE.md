@@ -532,7 +532,7 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   delete or rename them; nothing reads them any more. Test runs still set
   `RUSTPG2D_SETTINGS_DIR`, `RUSTPG2D_LIBRARY`, `RUSTPG2D_EDITOR_CONFIG` (and `HOME` for the
   example copy), or they read and write the user's real settings and library.
-- `rustpg2d_engine::paths::under_test()`: a cargo test binary (an executable in a `deps` folder)
+- `rustpg2d_engine::paths::under_test()`: a cargo test binary (an executable in a `deps` folder, or from cargo 1.100 on in `build/PACKAGE/HASH/out`: `paths::is_test_binary`, with a test that fails when cargo moves them again)
   gets a home of its own under the temp folder (`rustpg2d-under-test-<pid>`) and ignores `HOME`,
   the XDG variables, `APPDATA` and the like, so tests of any crate never reach the real per-user
   folders (the `RUSTPG2D_*` variables a test sets still count). Scripted runs of the built

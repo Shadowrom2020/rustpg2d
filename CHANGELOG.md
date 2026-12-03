@@ -5,6 +5,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
+### Engine
+- **3D models' vertex colours are drawn:** a model's glTF vertex colours (`COLOR_0`) are read and
+  multiplied into its colours wherever it is drawn (characters and the pieces they wear, held,
+  carried and lying items, item icons, the editor's pictures of models). A shade baked into the
+  vertices in Blender, or a model painted by its vertices, now shows in the game; a model without
+  them looks as before (none in the starter library or the example had any), and colour features
+  still swap the texture's colours under them.
+
 ### Editor
 - **Generate art talks to Meshy's API v2** (Meshy's v1 stops working on 2027-03-15): the same
   pictures, models, rigs and animations for the same credits; textures are painted by Meshy 7, and

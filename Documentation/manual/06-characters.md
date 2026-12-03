@@ -64,7 +64,10 @@ imported in the model workshop.
 - *New…* › *3D model* › *from a file* (or a `.glb` dropped on the window) takes a rigged `.glb`
   (Meshy, Blender, Mixamo…): it is copied into `models/` (made smaller: textures as the game uses
   them) and its clips are matched to the animations by their names; its tab opens on what is
-  missing.
+  missing. **Vertex colours** (glTF `COLOR_0`, since 0.37) are drawn: multiplied into the
+  texture's colour, so a shade baked into the vertices in Blender, or a model painted by its
+  vertices, shows in the game as it does there (a model without them looks as before; colour
+  features still swap the texture's colours, the vertex colours stay over them).
 - A 3D model's tab has the **model workshop** at the top: the model as the game draws it, turning
   or seen from one side, playing the animation clicked; beside it what the check found (its size
   against what one draw takes, colour features that match no colour, a missing clip for one of the

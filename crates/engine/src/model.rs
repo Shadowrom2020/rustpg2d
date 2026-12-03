@@ -1,5 +1,5 @@
 //! 3D character models: rigged glTF binaries (`.glb` under `models/`) as Meshy, Blender and most
-//! tools write them. A [`Model`] keeps the skinned mesh (positions, normals, UVs, four joints and
+//! tools write them. A [`Model`] keeps the skinned mesh (positions, normals, UVs, vertex colours, four joints and
 //! weights per vertex), the node tree with the skin's joints, the animation clips (more can come
 //! from other files of the same rig: [`Model::add_clips`]) and the base-colour texture, downsized
 //! for the pixel look. [`Model::pose`] samples a clip into node transforms (root motion removed),
@@ -17,7 +17,13 @@ pub struct SkinVertex {
     pub uv: Vec2,
     pub joints: [u16; 4],
     pub weights: [f32; 4],
+    /// The vertex colour (`COLOR_0`), multiplied into the texture's colour when drawn: a baked
+    /// shade, or a model painted by its vertices. White where the file has none.
+    pub color: [u8; 4],
 }
+
+/// The colour of a vertex without one of its own: multiplying by it changes nothing.
+pub const WHITE: [u8; 4] = [255; 4];
 
 /// A node of the model's tree (bones are nodes) with its rest transform.
 #[derive(Clone, Debug, PartialEq)]
@@ -145,6 +151,7 @@ impl Model {
             };
             let joints: Vec<[u16; 4]> = r.read_joints(0).map(|i| i.into_u16().collect()).unwrap_or_else(|| vec![[0; 4]; n]);
             let weights: Vec<[f32; 4]> = r.read_weights(0).map(|i| i.into_f32().collect()).unwrap_or_else(|| vec![[1.0, 0.0, 0.0, 0.0]; n]);
+            let colors: Vec<[u8; 4]> = r.read_colors(0).map(|i| i.into_rgba_u8().collect()).unwrap_or_else(|| vec![WHITE; n]);
             let base = vertices.len() as u32;
             if base as usize + n > u16::MAX as usize {
                 bail!("the model has more than {} vertices: reduce it to about 5000 triangles", u16::MAX);
@@ -152,7 +159,7 @@ impl Model {
             for k in 0..n {
                 let w = weights[k];
                 let sum = (w[0] + w[1] + w[2] + w[3]).max(1e-6);
-                vertices.push(SkinVertex { pos: pos[k].into(), normal: normals[k].into(), uv: uvs[k].into(), joints: joints[k], weights: w.map(|x| x / sum) });
+                vertices.push(SkinVertex { pos: pos[k].into(), normal: normals[k].into(), uv: uvs[k].into(), joints: joints[k], weights: w.map(|x| x / sum), color: colors.get(k).copied().unwrap_or(WHITE) });
             }
             match r.read_indices() {
                 Some(ix) => indices.extend(ix.into_u32().map(|i| (i + base) as u16)),
@@ -541,7 +548,7 @@ impl Model {
                     weights[s] = 1.0 / (d[k] + near).powi(4);
                 }
                 let sum: f32 = weights.iter().sum();
-                SkinVertex { pos: *p, normal: *n, uv: v.uv, joints, weights: weights.map(|w| w / sum) }
+                SkinVertex { pos: *p, normal: *n, uv: v.uv, joints, weights: weights.map(|w| w / sum), color: v.color }
             })
             .collect();
         // Clips: moves of joints are relative to the template's rest, scaled with the height.
@@ -1505,7 +1512,7 @@ mod tests {
 
     /// An unrigged column of points from y = 0 to 4 (one joint: its own node).
     fn column() -> Model {
-        let vertices: Vec<SkinVertex> = (0..=8).map(|i| SkinVertex { pos: Vec3::new(if i % 2 == 0 { 0.5 } else { -0.5 }, i as f32 * 0.5, 0.0), normal: Vec3::Z, uv: Vec2::ZERO, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0] }).collect();
+        let vertices: Vec<SkinVertex> = (0..=8).map(|i| SkinVertex { pos: Vec3::new(if i % 2 == 0 { 0.5 } else { -0.5 }, i as f32 * 0.5, 0.0), normal: Vec3::Z, uv: Vec2::ZERO, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0], color: WHITE }).collect();
         let nodes = vec![Node { name: "Column".into(), parent: None, t: Vec3::ZERO, r: Quat::IDENTITY, s: Vec3::ONE }];
         Model { vertices, indices: vec![0, 1, 2], nodes, order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture: None, occluder: Vec::new(), shadowless: 0 }
     }
@@ -1572,6 +1579,47 @@ mod tests {
         c.skin(&c.pose(c.clip("bend"), 0.5), &mut out);
         let s = std::f32::consts::FRAC_1_SQRT_2;
         assert!((out[2].0 - Vec3::new(-s, 1.0 + s, 0.0)).length() < 1e-3, "{:?}", out[2]);
+    }
+
+    /// A `.glb` of two plain-coloured triangles: the first with vertex colours (`COLOR_0`, bytes:
+    /// grey, dark, white), the second without.
+    fn painted_triangles() -> Vec<u8> {
+        let mut bin = Vec::new();
+        for p in [[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [2.0, 0.0, 0.0], [3.0, 0.0, 0.0], [2.0, 1.0, 0.0]] {
+            p.iter().for_each(|v| bin.extend_from_slice(&v.to_le_bytes()));
+        }
+        bin.extend_from_slice(&[128, 128, 128, 255, 40, 50, 60, 255, 255, 255, 255, 255]);
+        let json = r##"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0,"COLOR_0":2},"material":0},{"attributes":{"POSITION":1},"material":1}]}],
+            "materials":[{"name":"#c08040","pbrMetallicRoughness":{"baseColorFactor":[0.75,0.5,0.25,1]}},{"name":"#4080c0","pbrMetallicRoughness":{"baseColorFactor":[0.25,0.5,0.75,1]}}],
+            "buffers":[{"byteLength":84}],
+            "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":12}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},
+                {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3","min":[2,0,0],"max":[3,1,0]},
+                {"bufferView":2,"componentType":5121,"normalized":true,"count":3,"type":"VEC4"}]}"##;
+        let root: gltf::json::Root = gltf::json::deserialize::from_str(json).unwrap();
+        write_glb(&root, bin).unwrap()
+    }
+
+    #[test]
+    fn vertex_colours_are_read_and_kept() {
+        let glb = painted_triangles();
+        let m = Model::load(&glb).unwrap();
+        let colors: Vec<[u8; 4]> = m.vertices.iter().map(|v| v.color).collect();
+        // The first part's own colours; the second, which has none, white (drawn as before).
+        assert_eq!(colors, vec![[128, 128, 128, 255], [40, 50, 60, 255], [255, 255, 255, 255], WHITE, WHITE, WHITE]);
+        // The palette texture still has each part's material colour (colour features match it).
+        assert_eq!(m.texture.as_ref().map(|t| t.bytes.clone()), Some(vec![191, 128, 64, 255, 64, 128, 191, 255]));
+        // Compacting keeps them, and so does a still model made of the vertices.
+        let small = Model::load(&compact(&glb, true).unwrap()).unwrap();
+        assert_eq!(small.vertices, m.vertices);
+        let still = Model::still(m.vertices.clone(), m.indices.clone(), m.texture.clone());
+        assert_eq!(still.vertices.iter().map(|v| v.color).collect::<Vec<_>>(), colors);
+        // A rig template fitted to it carries them to the fitted model's vertices.
+        let fitted = m.fit_rig(&Model::load(&fixture()).unwrap(), 0.0, &[]).unwrap();
+        assert_eq!(fitted.vertices.iter().map(|v| v.color).collect::<Vec<_>>(), colors);
+        // A model without any: every vertex white.
+        assert!(Model::load(&fixture()).unwrap().vertices.iter().all(|v| v.color == WHITE));
     }
 
     #[test]

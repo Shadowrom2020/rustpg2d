@@ -93,6 +93,40 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   every part left empty is the game's own. The starter library's *Wood* and *Stone* skins bring a
   parchment (`map_paper`) and a sheet of drawn symbols (`map_symbols`); the example uses them.
 - The *Minimap* plugin (1.1) says so in its description.
+- **The world's art in the new look** (starter library and example): the painted art made for
+  0.37 (954 Meshy credits in three passes) replaces the old pictures.
+  - **Ground:** every material of the starter library is a seamless painted texture of 1024 x 1024
+    at 4 texture pixels a world pixel (`texels: 4`; the plaza, carpet and rug smaller patterns);
+    water, swamp water, waterfall pool, lava, the canal and the dungeon's water are four animated
+    frames of 512 x 512 (the canal and the dungeon's water were still pictures). Water's rim is a
+    band of wet earth (the swamp's and the waterfall pool's their own) instead of a pale sand line.
+    New materials **Leaf litter** (the brown forest floor, for under trees and beside paths: the
+    example's forest has it in 9,788 cells by the look study's rule) and **Forge flagstones** (a
+    dark, sooty indoor floor: the example's smithy).
+  - **Buildings:** painted wall, roof, base course, chimney, door and window pictures at 8 pixels a
+    world pixel, a sheet each in `sprites/buildings/` (plaster, fieldstone, ashlar, brick, blue
+    plaster, timber frame; clay tiles, slate, thatch; plank, arched and violet doors; casement,
+    stone, stained, shop, oval and flower-box windows); unused yet and there for buildings of your
+    own: a shingle roof, a brick chimney, barn and double doors, a leaded window. Every building of
+    the library without a base gets a stone base course 9 px high, but the brick ones. Their
+    pictures in the editor's lists are rendered anew.
+  - **Interiors:** the wall blocks (plaster panel, plaster, timber frame with its crosses and
+    braces, grey and light ashlar, stone, brick, dungeon, rough rock, pillar, chained wall, hedge,
+    the shop, oval and flower-box window blocks) as painted faces at 8 pixels a world pixel in
+    `sprites/interiors/`; the room and front doors, the rugs and carpet runners painted; the four
+    windows put on walls (day, dusk and night) are painted pictures on a thin board instead of voxel
+    models. A **Wooden jetty** (flat) stands in the village pond, its cells of planks under it.
+  - **Nature:** trees, bushes, rocks and plants (39 props, 36 of them painted anew) at 8 pixels a
+    world pixel, as tall (trees) or as large on the ground (rocks, plants) as before; the lily pads
+    a picture of their own. The other pictures of the earlier Meshy batch (ore veins and their mined
+    states, rubble, pillars, bones and skulls, barrels, sacks, signs, graves, the scarecrow, the
+    snowman, the treasure…: 33 props) come from their full-quality originals at 8 pixels a world
+    pixel instead of 2, the same pictures, sharper.
+  - The new pictures are 256-colour PNGs where that keeps them within 38 dB of the painted file
+    (libimagequant with dithering; four textures that would lose more stay lossless): the starter
+    library grows from 122 to 174 MB (it would have grown to 238 MB) and the example from 87 to
+    123 MB. The example takes about 0.85 s longer to start and some 750 MB more memory (a debug
+    build), and the first sight of the village's buildings costs a frame of more than a second.
 
 - Buildings' wall, roof and opening pictures are packed with a border of four pixels (the tiled
   ones continue from their other side), so walls show no seams when filtered. Sprite sheets'
@@ -120,6 +154,15 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   There is no setting to keep the old look (the user's choice for 0.37: compatibility is not kept
   where it costs design or time). Projects, maps and save games of 0.36 still load unchanged: the
   new fields have defaults (*Auto*, empty), the minimap's hidden state is new in the save.
+- **The starter library's world art** (and the example's): the sheets `painted_walls`,
+  `painted_openings`, `painted_large` (the old wall, roof and opening pictures) and `biomes` are
+  gone with their files; buildings and wall blocks name the new sheets (`wall_*`, `roof_*`,
+  `door_*`, `window_*`, `base_stone`, `chimney_stone`, `block_*`). Sheets that kept their ids have
+  other sizes: the nature and earlier Meshy pictures (`<prop>_painted`: frames and *Scale* 8 instead
+  of 2), `doors`, `front_door` (8), the rugs and carpet runners (4). Every material's texture is
+  1024 x 1024 (`texels: 4`); `canal` and `dungeon_water` have four frames. The windows' twelve
+  models (`window_*_3d`) are other files. A project's own copies stay as they are; taking the
+  library's update brings the new ones.
 
 ## 0.36.2-alpha.1 — 2026-12-01
 

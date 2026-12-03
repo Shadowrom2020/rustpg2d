@@ -3287,8 +3287,8 @@
         id: "stone_wall",
         name: "Stone wall",
         sprite: (
-            sheet: "painted_walls",
-            frame: 22,
+            sheet: "block_stone_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3304,8 +3304,8 @@
         id: "plaster_wall",
         name: "Plaster wall",
         sprite: (
-            sheet: "painted_walls",
-            frame: 23,
+            sheet: "block_plaster_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3339,8 +3339,8 @@
         id: "red_brick_wall",
         name: "Red brick wall",
         sprite: (
-            sheet: "painted_walls",
-            frame: 13,
+            sheet: "block_red_brick_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3356,8 +3356,8 @@
         id: "plaster_panel",
         name: "Plaster panel",
         sprite: (
-            sheet: "painted_walls",
-            frame: 12,
+            sheet: "block_plaster_panel_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3391,8 +3391,8 @@
         id: "grey_stone_wall",
         name: "Grey stone wall",
         sprite: (
-            sheet: "painted_walls",
-            frame: 11,
+            sheet: "block_grey_stone_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3584,8 +3584,8 @@
         id: "timber_frame",
         name: "Timber frame",
         sprite: (
-            sheet: "painted_walls",
-            frame: 21,
+            sheet: "block_timber_frame_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3601,8 +3601,8 @@
         id: "light_stone_wall",
         name: "Light stone wall",
         sprite: (
-            sheet: "painted_walls",
-            frame: 17,
+            sheet: "block_light_stone_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3654,8 +3654,8 @@
         id: "stone_chimney",
         name: "Stone chimney",
         sprite: (
-            sheet: "painted_walls",
-            frame: 25,
+            sheet: "chimney_stone",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3688,8 +3688,8 @@
         id: "pale_plaster_wall",
         name: "Pale plaster wall",
         sprite: (
-            sheet: "painted_walls",
-            frame: 1,
+            sheet: "block_pale_plaster_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3705,8 +3705,8 @@
         id: "flower_box_window",
         name: "Window with flower box",
         sprite: (
-            sheet: "painted_walls",
-            frame: 5,
+            sheet: "block_flower_box_window",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3722,8 +3722,8 @@
         id: "oval_window",
         name: "Oval window",
         sprite: (
-            sheet: "painted_walls",
-            frame: 4,
+            sheet: "block_oval_window",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3780,7 +3780,7 @@
         id: "city_brick_wall",
         name: "City brick wall",
         sprite: (
-            sheet: "painted_walls",
+            sheet: "block_city_brick_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -3797,8 +3797,8 @@
         id: "shop_window",
         name: "Shop window",
         sprite: (
-            sheet: "painted_walls",
-            frame: 3,
+            sheet: "block_shop_window",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3814,8 +3814,8 @@
         id: "stone_block_wall",
         name: "Stone block wall",
         sprite: (
-            sheet: "painted_walls",
-            frame: 2,
+            sheet: "block_stone_block_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3882,8 +3882,8 @@
         id: "dungeon_wall",
         name: "Dungeon wall",
         sprite: (
-            sheet: "painted_walls",
-            frame: 7,
+            sheet: "block_dungeon_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3958,8 +3958,8 @@
         id: "stone_pillar",
         name: "Stone pillar",
         sprite: (
-            sheet: "painted_walls",
-            frame: 10,
+            sheet: "block_stone_pillar_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -3992,8 +3992,8 @@
         id: "dark_dungeon_wall",
         name: "Dark dungeon wall",
         sprite: (
-            sheet: "painted_walls",
-            frame: 8,
+            sheet: "block_dark_dungeon_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -4009,8 +4009,8 @@
         id: "chained_wall",
         name: "Wall with chains",
         sprite: (
-            sheet: "painted_walls",
-            frame: 9,
+            sheet: "block_chained_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -4115,8 +4115,8 @@
         id: "hedge",
         name: "Hedge",
         sprite: (
-            sheet: "painted_walls",
-            frame: 16,
+            sheet: "block_hedge_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -4150,19 +4150,24 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 23,
+                sheet: "wall_plaster_cream",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_large",
-                frame: 1,
+                sheet: "roof_clay",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_openings",
+                        sheet: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4171,8 +4176,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4181,8 +4186,8 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4191,8 +4196,8 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4221,19 +4226,24 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 23,
+                sheet: "wall_plaster_cream",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_large",
-                frame: 1,
+                sheet: "roof_clay",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_openings",
+                        sheet: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4242,8 +4252,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4252,8 +4262,8 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4262,8 +4272,8 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4292,19 +4302,24 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "painted_large",
+                sheet: "wall_timber_frame",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_walls",
-                frame: 28,
+                sheet: "roof_slate",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "painted_openings",
+                        sheet: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4313,8 +4328,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4323,8 +4338,8 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4333,8 +4348,8 @@
                     side: South,
                     at: 240.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4343,8 +4358,8 @@
                     side: South,
                     at: 304.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4353,8 +4368,8 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4364,8 +4379,8 @@
                 (
                     at: (304.0, 76.0),
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 25,
+                        sheet: "chimney_stone",
+                        frame: 0,
                     ),
                     size: (14.0, 14.0),
                     rise: 16.0,
@@ -4394,19 +4409,24 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 23,
+                sheet: "wall_plaster_cream",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_large",
-                frame: 1,
+                sheet: "roof_clay",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_openings",
+                        sheet: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4415,8 +4435,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4425,8 +4445,8 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4435,8 +4455,8 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4445,8 +4465,8 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4456,8 +4476,8 @@
                 (
                     at: (176.0, 76.0),
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 25,
+                        sheet: "chimney_stone",
+                        frame: 0,
                     ),
                     size: (14.0, 14.0),
                     rise: 16.0,
@@ -4486,20 +4506,25 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 11,
+                sheet: "wall_fieldstone",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_walls",
-                frame: 28,
+                sheet: "roof_slate",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 26,
+                        sheet: "door_arched",
+                        frame: 0,
                     ),
                     size: (30.0, 46.0),
                 ),
@@ -4507,8 +4532,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 18,
+                        sheet: "window_stone",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4517,8 +4542,8 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 18,
+                        sheet: "window_stone",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4527,8 +4552,8 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 18,
+                        sheet: "window_stone",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4537,8 +4562,8 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 18,
+                        sheet: "window_stone",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4548,8 +4573,8 @@
                 (
                     at: (176.0, 76.0),
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 25,
+                        sheet: "chimney_stone",
+                        frame: 0,
                     ),
                     size: (14.0, 14.0),
                     rise: 16.0,
@@ -4578,16 +4603,16 @@
             pitch: 0.9,
             overhang: 8.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 17,
+                sheet: "wall_ashlar_light",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_walls",
-                frame: 28,
+                sheet: "roof_slate",
+                frame: 0,
             ),
             base: (
-                sheet: "painted_walls",
-                frame: 15,
+                sheet: "base_stone",
+                frame: 0,
             ),
             base_height: 12.0,
             openings: [
@@ -4595,8 +4620,8 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 26,
+                        sheet: "door_arched",
+                        frame: 0,
                     ),
                     size: (36.0, 54.0),
                 ),
@@ -4604,8 +4629,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 19,
+                        sheet: "window_stained",
+                        frame: 0,
                     ),
                     size: (20.0, 40.0),
                     sill: 26.0,
@@ -4614,8 +4639,8 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 19,
+                        sheet: "window_stained",
+                        frame: 0,
                     ),
                     size: (20.0, 40.0),
                     sill: 26.0,
@@ -4624,8 +4649,8 @@
                     side: South,
                     at: 192.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 19,
+                        sheet: "window_stained",
+                        frame: 0,
                     ),
                     size: (20.0, 40.0),
                     sill: 26.0,
@@ -4634,8 +4659,8 @@
                     side: South,
                     at: 240.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 19,
+                        sheet: "window_stained",
+                        frame: 0,
                     ),
                     size: (20.0, 40.0),
                     sill: 26.0,
@@ -4644,8 +4669,8 @@
                     side: East,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 19,
+                        sheet: "window_stained",
+                        frame: 0,
                     ),
                     size: (28.0, 48.0),
                     sill: 30.0,
@@ -4654,8 +4679,8 @@
                     side: East,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 19,
+                        sheet: "window_stained",
+                        frame: 0,
                     ),
                     size: (16.0, 24.0),
                     sill: 104.0,
@@ -4664,8 +4689,8 @@
                     side: West,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 19,
+                        sheet: "window_stained",
+                        frame: 0,
                     ),
                     size: (28.0, 48.0),
                     sill: 30.0,
@@ -4674,8 +4699,8 @@
                     side: North,
                     at: 96.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 19,
+                        sheet: "window_stained",
+                        frame: 0,
                     ),
                     size: (20.0, 40.0),
                     sill: 26.0,
@@ -4684,8 +4709,8 @@
                     side: North,
                     at: 192.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 19,
+                        sheet: "window_stained",
+                        frame: 0,
                     ),
                     size: (20.0, 40.0),
                     sill: 26.0,
@@ -4714,19 +4739,24 @@
             pitch: 1.0,
             overhang: 10.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 23,
+                sheet: "wall_plaster_cream",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_walls",
-                frame: 29,
+                sheet: "roof_thatch",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_openings",
+                        sheet: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4735,8 +4765,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4745,8 +4775,8 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4755,8 +4785,8 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4765,8 +4795,8 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4795,20 +4825,25 @@
             pitch: 1.0,
             overhang: 10.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 11,
+                sheet: "wall_fieldstone",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_walls",
-                frame: 29,
+                sheet: "roof_thatch",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 26,
+                        sheet: "door_arched",
+                        frame: 0,
                     ),
                     size: (30.0, 46.0),
                 ),
@@ -4816,8 +4851,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 18,
+                        sheet: "window_stone",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4826,8 +4861,8 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 18,
+                        sheet: "window_stone",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4836,8 +4871,8 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 18,
+                        sheet: "window_stone",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4866,19 +4901,24 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 23,
+                sheet: "wall_plaster_cream",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_large",
-                frame: 1,
+                sheet: "roof_clay",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "painted_openings",
+                        sheet: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4887,8 +4927,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4897,8 +4937,8 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4907,8 +4947,8 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4918,8 +4958,8 @@
                 (
                     at: (144.0, 76.0),
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 25,
+                        sheet: "chimney_stone",
+                        frame: 0,
                     ),
                     size: (14.0, 14.0),
                     rise: 16.0,
@@ -4948,19 +4988,24 @@
             pitch: 1.0,
             overhang: 10.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 23,
+                sheet: "wall_plaster_cream",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_walls",
-                frame: 29,
+                sheet: "roof_thatch",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_openings",
+                        sheet: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4969,8 +5014,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4979,8 +5024,8 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -4989,8 +5034,8 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_openings",
-                        frame: 1,
+                        sheet: "window_casement",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -5019,20 +5064,25 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 11,
+                sheet: "wall_fieldstone",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_walls",
-                frame: 28,
+                sheet: "roof_slate",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 26,
+                        sheet: "door_arched",
+                        frame: 0,
                     ),
                     size: (30.0, 46.0),
                 ),
@@ -5040,8 +5090,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 18,
+                        sheet: "window_stone",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -5050,8 +5100,8 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 18,
+                        sheet: "window_stone",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -5060,8 +5110,8 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 18,
+                        sheet: "window_stone",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
@@ -5071,8 +5121,8 @@
                 (
                     at: (112.0, 76.0),
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 25,
+                        sheet: "chimney_stone",
+                        frame: 0,
                     ),
                     size: (14.0, 14.0),
                     rise: 16.0,
@@ -5351,8 +5401,8 @@
         id: "rough_rock_wall",
         name: "Rough rock wall",
         sprite: (
-            sheet: "painted_walls",
-            frame: 6,
+            sheet: "block_rough_rock_wall_1",
+            frame: 0,
         ),
         solid: false,
         default_state: "default",
@@ -5822,8 +5872,8 @@
         id: "lily_pads",
         name: "Lily Pads",
         sprite: (
-            sheet: "biomes",
-            frame: 27,
+            sheet: "lily_pads_painted",
+            frame: 0,
         ),
         solid: false,
         default_state: "default",
@@ -5934,8 +5984,8 @@
         id: "plaster_panel_thin",
         name: "Plaster panel (thin)",
         sprite: (
-            sheet: "painted_walls",
-            frame: 12,
+            sheet: "block_plaster_panel_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -5951,8 +6001,8 @@
         id: "plaster_panel_thin_side",
         name: "Plaster panel (thin, north to south)",
         sprite: (
-            sheet: "painted_walls",
-            frame: 12,
+            sheet: "block_plaster_panel_2",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -5968,8 +6018,8 @@
         id: "grey_stone_wall_thin",
         name: "Grey stone wall (thin)",
         sprite: (
-            sheet: "painted_walls",
-            frame: 11,
+            sheet: "block_grey_stone_wall_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -5985,8 +6035,8 @@
         id: "grey_stone_wall_thin_side",
         name: "Grey stone wall (thin, north to south)",
         sprite: (
-            sheet: "painted_walls",
-            frame: 11,
+            sheet: "block_grey_stone_wall_2",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -6002,8 +6052,8 @@
         id: "timber_frame_thin",
         name: "Timber frame (thin)",
         sprite: (
-            sheet: "painted_walls",
-            frame: 21,
+            sheet: "block_timber_frame_1",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -6019,8 +6069,8 @@
         id: "timber_frame_thin_side",
         name: "Timber frame (thin, north to south)",
         sprite: (
-            sheet: "painted_walls",
-            frame: 21,
+            sheet: "block_timber_frame_3",
+            frame: 0,
         ),
         solid: true,
         default_state: "default",
@@ -6071,19 +6121,24 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 1,
+                sheet: "wall_plaster_blue",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_walls",
-                frame: 28,
+                sheet: "roof_slate",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 80.0,
                     picture: (
-                        sheet: "purple_arched_door_painted",
+                        sheet: "door_arched_violet",
                         frame: 0,
                     ),
                     size: (28.0, 42.0),
@@ -6092,8 +6147,8 @@
                     side: South,
                     at: 32.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 5,
+                        sheet: "window_flowerbox",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 30.0,
@@ -6102,8 +6157,8 @@
                     side: South,
                     at: 128.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 5,
+                        sheet: "window_flowerbox",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 30.0,
@@ -6112,8 +6167,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 4,
+                        sheet: "window_oval",
+                        frame: 0,
                     ),
                     size: (18.0, 22.0),
                     sill: 60.0,
@@ -6122,8 +6177,8 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 4,
+                        sheet: "window_oval",
+                        frame: 0,
                     ),
                     size: (18.0, 22.0),
                     sill: 60.0,
@@ -6132,8 +6187,8 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 5,
+                        sheet: "window_flowerbox",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 30.0,
@@ -6142,8 +6197,8 @@
                     side: East,
                     at: 128.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 4,
+                        sheet: "window_oval",
+                        frame: 0,
                     ),
                     size: (18.0, 22.0),
                     sill: 60.0,
@@ -6172,19 +6227,19 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "painted_walls",
+                sheet: "wall_brick",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_large",
-                frame: 1,
+                sheet: "roof_clay",
+                frame: 0,
             ),
             openings: [
                 (
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "purple_arched_door_painted",
+                        sheet: "door_arched_violet",
                         frame: 0,
                     ),
                     size: (28.0, 42.0),
@@ -6193,8 +6248,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 3,
+                        sheet: "window_shop",
+                        frame: 0,
                     ),
                     size: (44.0, 30.0),
                     sill: 10.0,
@@ -6203,8 +6258,8 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 3,
+                        sheet: "window_shop",
+                        frame: 0,
                     ),
                     size: (44.0, 30.0),
                     sill: 10.0,
@@ -6213,8 +6268,8 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 5,
+                        sheet: "window_flowerbox",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 56.0,
@@ -6223,8 +6278,8 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 5,
+                        sheet: "window_flowerbox",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 56.0,
@@ -6233,8 +6288,8 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 5,
+                        sheet: "window_flowerbox",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 56.0,
@@ -6243,8 +6298,8 @@
                     side: East,
                     at: 96.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 5,
+                        sheet: "window_flowerbox",
+                        frame: 0,
                     ),
                     size: (24.0, 24.0),
                     sill: 56.0,
@@ -6273,19 +6328,24 @@
             pitch: 1.1,
             overhang: 6.0,
             wall: (
-                sheet: "painted_walls",
-                frame: 2,
+                sheet: "wall_ashlar_grey",
+                frame: 0,
             ),
             roof_picture: (
-                sheet: "painted_walls",
-                frame: 28,
+                sheet: "roof_slate",
+                frame: 0,
             ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
             openings: [
                 (
                     side: South,
                     at: 64.0,
                     picture: (
-                        sheet: "purple_arched_door_painted",
+                        sheet: "door_arched_violet",
                         frame: 0,
                     ),
                     size: (28.0, 42.0),
@@ -6294,8 +6354,8 @@
                     side: South,
                     at: 64.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 4,
+                        sheet: "window_oval",
+                        frame: 0,
                     ),
                     size: (14.0, 22.0),
                     sill: 96.0,
@@ -6304,8 +6364,8 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "painted_walls",
-                        frame: 4,
+                        sheet: "window_oval",
+                        frame: 0,
                     ),
                     size: (14.0, 22.0),
                     sill: 96.0,
@@ -6756,5 +6816,22 @@
         snap: 32,
         model: "window_shuttered_3d",
         shadow: false,
+    ),
+    (
+        id: "jetty_wooden",
+        name: "Wooden jetty",
+        sprite: (
+            sheet: "jetty_wooden_painted",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        flat: true,
+        map_symbol: Bridge,
     ),
 ]

@@ -3,7 +3,7 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
-## Unreleased
+## 0.37.0-alpha.1 — 2026-12-03
 
 ### Engine
 - **3D models' vertex colours are drawn:** a model's glTF vertex colours (`COLOR_0`) are read and

@@ -1,4 +1,4 @@
-# The creator's class step: a cleric picking the Life domain (cropped to the window: 880 x 620 at 200, 50)
+# The creator's class step: a cleric picking the Life domain (cropped to the window: 880 x 660 at 200, 30)
 wait 3
 press e
 wait 2

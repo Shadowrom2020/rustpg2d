@@ -114,7 +114,7 @@ also in the editor's asset library for your own games (part of the art is a plac
 
 <table>
   <tr>
-    <td><img src="Documentation/images/game-combat.webp" alt="The hero fights goblin archers in Whisperwood: the turn order, the cursor on a goblin, the action bar"></td>
+    <td><img src="Documentation/images/game-combat.webp" alt="The hero fights a goblin poisoner and an archer in Whisperwood: the turn order, the cursor on the poisoner with the chance to hit, the action bar"></td>
     <td><img src="Documentation/images/game-shop.webp" alt="Tilda's shop window with her wares and the player's items"></td>
     <td><img src="Documentation/images/game-map.webp" alt="The map screen: the village drawn in ink on parchment, its houses and ways named"></td>
   </tr>

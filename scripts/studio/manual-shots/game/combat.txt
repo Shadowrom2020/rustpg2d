@@ -1,5 +1,5 @@
 # A fight in Whisperwood: the turn order at the top, the reachable tiles, the cursor on a goblin
-# archer with the chance to hit, the action bar
+# poisoner beside the hero with the chance to hit, the action bar
 #args --no-title
 #save fighter.ron
 #set current_map "forest"
@@ -10,6 +10,9 @@ wait 1
 press f9
 wait 2
 waitturn 10
+# (a step to the poisoner first: from the start it is out of reach)
+turn move 38 32
+wait 1.5
 press 1
 wait 1.5
 status

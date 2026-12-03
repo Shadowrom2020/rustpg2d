@@ -5,7 +5,8 @@
 #set hour 10.25
 wait 1
 press f9
-wait 2
+# (the achievement's toast of level 5 gone first)
+wait 8
 press k
 wait 2
 status

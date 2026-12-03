@@ -23,9 +23,14 @@ for n in "$@"; do
   if [ -n "$save" ]; then
     mkdir -p "$S/game/saves"; cp "$HERE/game/$save" "$S/game/saves/quick.ron"
     # "#set FIELD VALUE" changes a top-level field of the save, e.g. "#set current_map "forest"",
-    # "#set player_pos (1104.0, 816.0)" (pixels: tile * 32 + 16), "#set hour 21.5", "#set player_hp Some(30)"
+    # "#set player_pos (1104.0, 816.0)" (pixels: tile * 32 + 16), "#set hour 21.5", "#set player_hp Some(30)";
+    # a field the save lacks is added (one line: "#set bestiary {"wolf": 4}")
     grep '^#set ' "$f" | while read -r _ k v; do
-      sed -i "s/^    $k: .*/    $k: $v,/" "$S/game/saves/quick.ron"
+      if grep -q "^    $k: " "$S/game/saves/quick.ron"; then
+        sed -i "s/^    $k: .*/    $k: $v,/" "$S/game/saves/quick.ron"
+      else
+        sed -i "\$ i\\    $k: $v," "$S/game/saves/quick.ron"
+      fi
     done
   fi
   script=$(grep -v '^#' "$f" | grep -v '^\s*$' | sed "s#\$S#$S#g" | paste -sd';')

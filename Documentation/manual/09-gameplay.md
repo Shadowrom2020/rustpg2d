@@ -835,7 +835,7 @@ Items](05-database.md#items)).
   lists filter by); a list whose items all fall under one tab has none. Condition: *Has money*; actions: *Give money*, *Take money*; scripts:
   `money()`, `give_money`, `take_money`, `format_money`; developer console: `money CP`, `pay CP`.
 
-![Tilda's shop: prices in gold, silver and copper, thieves' tools selected, the purse at the bottom right](../images/game-shop-coins.webp)
+![Tilda's shop: prices in gold, silver and copper, a mortar and pestle selected, the purse at the bottom right](../images/game-shop-coins.webp)
 
 In the example the **coin is the gold piece** (its id stays `coin`, so quests and saves keep their
 gold), and the copper, silver, electrum and platinum pieces are new; everyday goods cost silver

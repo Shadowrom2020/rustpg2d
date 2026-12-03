@@ -48,6 +48,12 @@ impl Game {
         }
     }
 
+    /// The clock character `i` works by (seconds): the game's, shifted by its uid so neighbours
+    /// don't strike together. Its strokes, their effects and its model's activity clip run on it.
+    pub(super) fn work_clock(&self, i: usize) -> f32 {
+        get_time() as f32 + (self.loaded.entities[i].uid % 1024) as f32 * 0.37
+    }
+
     /// Keeps character `i` at work: still, facing its way; the stroke sounds near the player.
     /// Returns true if it is busy with an activity (nothing else moves it).
     pub(super) fn activity_step(&mut self, i: usize, dt: f32) -> bool {
@@ -61,12 +67,13 @@ impl Game {
         }
         let Some((a, facing)) = self.current_activity(i) else { return false };
         let ts = self.ts();
+        let clock = self.work_clock(i);
         let e = &mut self.loaded.entities[i];
         e.body.facing = facing;
         e.body.moving = false;
         let period = stroke(a.kind);
         if period > 0.0 {
-            let cycle = ((get_time() as f32 + (e.uid % 1024) as f32 * 0.37) / period) as u32;
+            let cycle = (clock / period) as u32;
             let near = e.body.pos.distance(self.player.pos) < ts * 4.0;
             if cycle != e.act_cycle {
                 e.act_cycle = cycle;
@@ -91,14 +98,13 @@ impl Game {
         if period <= 0.0 {
             return Some(0);
         }
-        let e = &self.loaded.entities[i];
-        let u = ((get_time() as f32 + (e.uid % 1024) as f32 * 0.37) / period).fract();
+        let u = (self.work_clock(i) / period).fract();
         Some(if u < 0.25 { 1 } else if u < 0.5 { 2 } else { 0 })
     }
 
     /// The effects of the characters at work (world space, after the entities).
     pub(super) fn draw_activities(&self) {
-        let (ts, t) = (self.ts(), get_time() as f32);
+        let ts = self.ts();
         let k = ts / 32.0;
         for i in 0..self.loaded.entities.len() {
             let Some((a, facing)) = self.current_activity(i) else { continue };
@@ -106,7 +112,7 @@ impl Game {
             // (Standing at its feet; directions as the screen shows them: `render::iso`.)
             set_camera(&self.view().upright(e.body.pos));
             let dir = crate::render::iso::lay(Vec2::from(facing.dir()));
-            let seed = (e.uid % 1024) as f32 * 0.37;
+            let clock = self.work_clock(i);
             // Where the strokes land: in front, or (facing up, the body in the way) beyond the head.
             let front = if facing == Facing::Up && a.kind == ActivityKind::Craft { e.body.pos - vec2(0.0, 50.0 * k) } else { e.body.pos + dir * ts * 0.75 - vec2(0.0, 4.0 * k) };
             match a.kind {
@@ -114,13 +120,13 @@ impl Game {
                     let tool = self.activity_tool(i);
                     let gear = self.character_gear(&e.equipment, &e.carrying, tool.as_deref());
                     let pose = (facing, super::paperdoll::Anim::Extra(a.kind.id(), self.activity_frame(i).unwrap_or(0)));
-                    let tip = tool.as_deref().and_then(|t| self.held_tip(&e.appearance, e.body.pos, &gear, pose, t)).unwrap_or_else(|| rod_tip(e.body.pos, facing, k));
-                    let bob = e.body.pos + dir * ts * 1.7 + vec2(0.0, (t * 2.5 + seed).sin() * 1.5 * k);
+                    let tip = tool.as_deref().and_then(|t| self.held_tip(&e.appearance, e.body.pos, &gear, (pose, clock), t)).unwrap_or_else(|| rod_tip(e.body.pos, facing, k));
+                    let bob = e.body.pos + dir * ts * 1.7 + vec2(0.0, (clock * 2.5).sin() * 1.5 * k);
                     draw_line(tip.x, tip.y, bob.x, bob.y, 1.0 * k, Color::new(0.9, 0.9, 0.9, 0.8));
                     draw_circle(bob.x, bob.y, 3.0 * k, Color::new(0.9, 0.15, 0.1, 1.0));
                     draw_circle(bob.x, bob.y - 1.5 * k, 1.8 * k, WHITE);
                     // Now and then a ring on the water.
-                    let u = ((t + seed) / 6.0).fract();
+                    let u = (clock / 6.0).fract();
                     if u < 0.3 {
                         draw_circle_lines(bob.x, bob.y + 2.0 * k, (4.0 + u * 30.0) * k, 1.0 * k, Color::new(0.85, 0.95, 1.0, 0.7 * (1.0 - u / 0.3)));
                     }
@@ -139,7 +145,7 @@ impl Game {
                             draw_line(c.x - 5.5 * k, y, c.x - 1.5 * k, y, 0.6 * k, Color::new(0.4, 0.4, 0.45, 0.8));
                             draw_line(c.x + 1.5 * k, y, c.x + 5.5 * k, y, 0.6 * k, Color::new(0.4, 0.4, 0.45, 0.8));
                         }
-                        let u = ((t + seed) / 7.0).fract();
+                        let u = (clock / 7.0).fract();
                         if u < 0.08 {
                             let w = 6.0 * k * (1.0 - u / 0.04).abs();
                             draw_rectangle(c.x, c.y - 4.5 * k, w, 7.0 * k, Color::new(1.0, 0.98, 0.92, 1.0));
@@ -149,7 +155,7 @@ impl Game {
                 kind => {
                     // Particles thrown up at each stroke's impact in front.
                     let period = stroke(kind).max(0.1);
-                    let u = ((t + seed) / period).fract();
+                    let u = (clock / period).fract();
                     if u > 0.45 {
                         continue;
                     }

@@ -32,8 +32,14 @@ impl Game {
 
     /// [`Self::model_cell`] turned a further eighth (`turn`: -1, 0, 1; see `diagonal_turn`).
     pub(super) fn model_cell_turned(&self, a: &Appearance, gear: &Gear, pose: (Facing, Anim), turn: i8) -> Option<Cell> {
+        self.model_cell_at(a, gear, pose, turn, gfx::time::get_time() as f32)
+    }
+
+    /// [`Self::model_cell_turned`] with looping clips at `now` seconds of their clock (a character
+    /// at work: its stroke clock, `Game::work_clock`).
+    pub(super) fn model_cell_at(&self, a: &Appearance, gear: &Gear, pose: (Facing, Anim), turn: i8, now: f32) -> Option<Cell> {
         let a = &self.look(a);
-        let (anim, time, once) = self.assets.models.clip_req(&self.project.db, a, gear, pose.1, gfx::time::get_time() as f32);
+        let (anim, time, once) = self.assets.models.clip_req(&self.project.db, a, gear, pose.1, now);
         let req = PoseReq { look: a, gear, anim: &anim, time, once, facing: pose.0, turn, bust: false };
         self.assets.models.pose(&self.project.db, &req)
     }
@@ -72,15 +78,22 @@ impl Game {
         true
     }
 
+    /// [`Self::draw_character`] with looping clips at `now` seconds of their clock ([`Self::model_cell_at`]).
+    pub(super) fn draw_character_at(&self, a: &Appearance, gear: &Gear, pose: (Facing, Anim), now: f32, feet: Vec2, tint: Color) -> bool {
+        let Some(cell) = self.model_cell_at(a, gear, pose, 0, now) else { return false };
+        self.assets.models.draw(&cell, feet, self.look_size(a), tint);
+        true
+    }
+
     /// What a character holds: its weapon (or the tool it uses), its left-hand item, a carried prop.
     pub(super) fn character_gear(&self, eq: &Equipment, carrying: &str, tool: Option<&str>) -> Gear {
         Gear::of(eq, carrying, tool)
     }
 
     /// The far end of held item `item` (the tip of a fishing rod) of a character standing at
-    /// `feet`, in the world.
-    pub(super) fn held_tip(&self, a: &Appearance, feet: Vec2, gear: &Gear, pose: (Facing, Anim), item: &str) -> Option<Vec2> {
-        let cell = self.model_cell(a, gear, pose)?;
+    /// `feet`, in the world; looping clips at `now` seconds of their clock ([`Self::model_cell_at`]).
+    pub(super) fn held_tip(&self, a: &Appearance, feet: Vec2, gear: &Gear, (pose, now): ((Facing, Anim), f32), item: &str) -> Option<Vec2> {
+        let cell = self.model_cell_at(a, gear, pose, 0, now)?;
         let size = self.look_size(a);
         cell.tips.iter().find(|(id, _)| id == item).map(|(_, p)| feet + (*p - cell.feet) / cell.px * size)
     }

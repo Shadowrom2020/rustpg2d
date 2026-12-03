@@ -14,6 +14,20 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   parent resting another way than the model's now moves the figure as the file has it.
 
 ### Game
+- **Sweeping with the broom:** characters at the activity *Sweep* no longer stand idle with the
+  broom in hand. The figure kit's people have a `sweep` clip: both hands on the shaft, the broom
+  slanted to the ground in front and a little to the side, the body leaning into it, strokes that
+  carry the broom's head across the ground and back every 0.9 seconds, the dust coming off where
+  the stroke ends.
+  It is built for each build (medium, dwarf, small, large; men and women), so the broom's head
+  stays on the ground for a halfling as for a half-orc. In the example the miller and Ida sweep
+  in the village in the morning. (Library content: `models/kit_clips.glb` and the figures' 3D
+  models in the starter library and the example.)
+- **Activity clips keep the beat of their effects:** a character's 3D model plays its activity's
+  clip on the same clock as the activity's strokes, sounds and particles (each worker's own beat,
+  so neighbours still don't strike together). A clip as long as the stroke (sweeping 0.9 s,
+  hammering 1.1 s, hoeing, chopping and mining 1.5 s) starts when the particles are thrown; other
+  clips only start at another moment than before.
 - **Death animations:** a defeated character whose 3D model has a **die** clip falls in it, in
   the way it faced, then its body fades away; it is out of the fight, the foes and the tiles it
   stood on from the moment it is defeated (nobody targets a falling body), and a fight waits for
@@ -135,6 +149,23 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
     library grows from 122 to 174 MB (it would have grown to 238 MB) and the example from 87 to
     123 MB. The example takes about 0.85 s longer to start and some 750 MB more memory (a debug
     build), and the first sight of the village's buildings costs a frame of more than a second.
+- **Four demo figures** (starter library and example): the look study's Meshy figures as demo
+  assets, the look the voxel placeholders will be replaced by. `demo_guard` (walk, idle, attack,
+  `attack_thrust`, `idle_spear`, hurt, die), `demo_villager` (walk, idle, a jab, hurt, die, sit),
+  `demo_troll` (walk, idle, a smash, hurt,
+  `roar`, die; twice a person's height) and `demo_rat` (unrigged, on the four-legged rig template,
+  its joints fitted to the rat). Each person is its figure (texture at
+  1024 px, JPEG; about 1.1 MB) and a file of its clips only (about 180 KB: the 4 MB of every Meshy
+  clip file was the figure again), made by `scripts/art/meshy_figures.py`. In the example the Town
+  Guard (with his spear) and Grumbold, the cave troll of the old mine, are placed with them (each a
+  look of its own on the map: their definitions stay the kit's), every giant rat is the rat, and the
+  village woman is a new character: **Mother Sorrel**, an old herb woman who picks toadstools by
+  the mine path in Whisperwood and gives a stranger one Herbal Remedy (the library's *Herb Woman*,
+  `herb_woman`; her words are on the placed character). Worn equipment doesn't show on them and
+  they have no colour features.
+- The **four-legged rig template** (`rig_quadruped`) has a **Die** clip: the legs give and the
+  animal rolls onto its side (`scripts/art/rigs/templates.py`); the template maps it, the library's
+  animals don't yet (only the demo rat falls).
 
 - Buildings' wall, roof and opening pictures are packed with a border of four pixels (the tiled
   ones continue from their other side), so walls show no seams when filtered. Sprite sheets'
@@ -171,6 +202,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   1024 x 1024 (`texels: 4`); `canal` and `dungeon_water` have four frames. The windows' twelve
   models (`window_*_3d`) are other files. A project's own copies stay as they are; taking the
   library's update brings the new ones.
+- **The starter library's giant rats** (*Giant Rat*, *Giant Rat (Diseased)*) use the demo model
+  `demo_rat` instead of the kit's `giant_rat` (which stays, for the badger, the weasel and the
+  wererat); a project that took them keeps its own until it takes the library's update.
 
 ### Maintenance
 - **egui 0.38:** the editor runs on eframe / egui 0.38 (was 0.37), egui_dock 0.23 (was 0.22) and

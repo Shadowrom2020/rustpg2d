@@ -30,7 +30,7 @@ agent server serves it as `rustpg2d://docs/figure-kit`).
 
 | What | Where it comes from | Engine |
 |---|---|---|
-| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
+| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
 | A **build**: proportions | `BUILDS` in `kit.py` (medium, dwarf, small, large; each for men and women) | bone lengths of the body and of its outfits |
 | A **head**: head, neck and what the race adds (ears, tusks, a dragon's head, horns, a tail, a skull) | `HEADS` in `kit.py`, `Figure.body` | a 3D model that is a figure, with its own pieces (`parts`); the playable ones are the races' bodies |
 | A **figure of the cast**: a head's file, what it wears, its colours | `CAST` in `kit.py` | a 3D model definition without a file of its own: it names the head's file, its pieces and default colours |
@@ -51,6 +51,31 @@ body and its pieces in one pose and recolours them together.
   of the hat, in the hair colour, so it is recoloured like any hair.
 - **Not every outfit is built for every build** (`OUTFIT_ONLY` in `kit.py`): dresses for women,
   loincloths for the medium and large builds, bones for the medium build.
+
+### The kit's own clips
+
+`clips.py` adds clips for activities the rig has none for. They are built from the rig's idle by
+a two-bone arm solve (`Pose.reach`) and written with the bought ones into `kit_clips.glb`;
+`posed_keys` turns idle frames into a clip's keys, so a new clip is a `shape` function (what it
+turns, frame by frame) and its line in `write`. The same sources give the same bytes, and the
+clips already there keep theirs (a new clip only adds to the file).
+
+- **`Read`** (the activity *Read*): the idle's own keys, so the figure breathes, with both hands
+  holding a book in front of the chest and the head bowed over it (`gear.py` `open_book`).
+- **`Sweep_<build>_<m|f>`** (the activity *Sweep*, one per build and sex; `kit.py` maps each
+  figure's `sweep` to its own, at 20 frames a second): the broom (`gear.py` `broom`, held at a
+  quarter of its length) in both hands, the right one low on the shaft, where the engine puts the
+  broom along the hand's thumb axis, and the left one higher up on the same line; the broom slants
+  to the ground in front and a little to the right, the back leans into it. A stroke carries the
+  broom's head across the ground from the right to the middle, the shoulders and a little of the
+  hips turning with it, and the way back lifts it a little; the loop is 0.9 seconds, the engine's
+  sweeping stroke (`stroke` in `runtime/activities.rs`), and starts at the stroke's end: the
+  engine plays activity clips on the worker's stroke clock (`work_clock`), so the dust comes off
+  there. Each
+  build has its own because the broom is as long on a dwarf as on a man: the clip is solved on
+  that build's skeleton (`bodies`), and `held_broom` works out where the engine draws the broom so
+  the head's lower corner stays on the ground. The numbers to change it by are the `SWEEP_*` at
+  the top of `clips.py`.
 
 ## Gear
 

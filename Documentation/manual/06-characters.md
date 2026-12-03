@@ -23,7 +23,8 @@ lies down alive (knocked out, a companion downed, prone or unconscious) falls th
 lies in the clip's last frame until it gets up, when it stands again. A defeated hero falls
 before the game-over screen comes up (at most 2.5 seconds). A model **without** a die clip: a
 defeated figure vanishes at once in a white burst, and one lying down is its standing pose laid on
-its side. The figure kit's people and creatures have no die clip yet; a rigged model from Meshy
+its side. The figure kit's people and creatures have no die clip yet (the four demo figures and
+the four-legged rig template have one, [below](#demo-figures)); a rigged model from Meshy
 or Mixamo has one by a name with `dying`, `death`, `dead` or `die` in it (matched on import, or
 picked under *Animations*, *+ Animation* › *Die*). Its frames a second (12 by default) only
 step the picture: the clip plays at its own length. Dialog portraits show its head close up. A character without a model of its
@@ -34,7 +35,31 @@ voxels, then smoothed into soft shapes; since 0.35), the
 **figure kit** ([below](#pieces-hair-outfits-and-shown-equipment)): the playable races, the
 townspeople, guards, bandits, goblins, the troll and skeletons. The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were
-modelled with Meshy from hand-drawn pictures of earlier versions.
+modelled with Meshy from hand-drawn pictures of earlier versions. The kit's voxel figures are
+**placeholders**: the look they will be replaced by is that of the four **demo figures** below.
+
+### Demo figures
+
+Since 0.37 the starter library has four realistic figures made with Meshy (a modelled, textured
+and rigged figure each, with motion-captured clips), as **demo assets**: they show what the engine
+draws and the look the voxel placeholders will be replaced by in a later release.
+
+| Model | What it is | Its animations | In the example |
+|---|---|---|---|
+| `demo_guard` (*Guard (demo figure)*) | a town guard in a helmet and tabard, 1.8 m | walk, idle, attack (a sword slash; also `attack_1h`), `attack_thrust` (spears), `idle_spear` (a crouched stance in fights), hurt, die (falls backwards) | the Town Guard by the village road, with his spear |
+| `demo_villager` (*Villager (demo figure)*) | a village woman in a dress and apron, 1.65 m | walk, idle, attack and `attack_unarmed` (a jab), hurt, die, sit; asleep she is laid down like the kit's figures (Meshy's sleep clip lies beside a bed, not in it) | Mother Sorrel, an old herb woman by the mine path in Whisperwood (the library's *Herb Woman*, `herb_woman`, wears it): she offers a stranger one Herbal Remedy |
+| `demo_troll` (*Troll (demo figure)*) | a hunched cave troll, drawn about twice a person's height (the model 54 px, times the troll race's size 1.5) | walk, idle, attack and `attack_unarmed` (a two-handed smash), hurt, `roar` (for a move route's *Animation* step), die (falls on its face) | Grumbold, the cave troll of the old mine |
+| `demo_rat` (*Giant rat (demo figure)*) | a giant rat, unrigged, on the four-legged rig template | walk, idle, attack, hurt, die (the template's fall onto the side) | every giant rat (the library's *Giant Rat* and *Giant Rat (Diseased)* use it) |
+
+What they can't do yet, as Meshy figures are one mesh with the clothes painted on: **worn
+equipment doesn't show** on them (the guard's uniform and helmet are part of his body; outfit
+pieces of the kit fit the kit's bodies only), the character creator doesn't offer them, and they
+have **no colour features** (a full-colour texture has no few shades to swap). Items **held** in
+the hands show (the guard's spear). Each is two files: the figure (its texture at 1024 pixels, the
+size the game loads) and a file with its clips only (about 180 KB; Meshy writes the whole figure
+into every clip file). `scripts/art/meshy_figures.py` in the R(ust)PG2D repository made them from
+Meshy's files; any rigged Meshy figure and its bought clips can be made ready the same way, or
+imported in the model workshop.
 
 - *New…* › *3D model* › *from a file* (or a `.glb` dropped on the window) takes a rigged `.glb`
   (Meshy, Blender, Mixamo…): it is copied into `models/` (made smaller: textures as the game uses
@@ -70,7 +95,8 @@ modelled with Meshy from hand-drawn pictures of earlier versions.
 - **Animals and creatures** without a skeleton of their own (Meshy rigs only people; a 3D creature
   from *Generate art* is unrigged) get a **rig template** in the model workshop: *Skeleton* picks a
   rigged model whose skeleton is stretched over this one and whose walk, idle, attack and hurt it
-  plays. The starter library has six, made for it: **four legs** (wolves, dogs, boars, deer),
+  plays. The starter library has six, made for it: **four legs** (wolves, dogs, boars, deer; since
+  0.37 it also has a *Die* clip, a fall onto the side, which a model plays once it maps `die` to it),
   **dragon** (four legs, a long neck and tail, wings that beat), **bird** (standing birds), **flyer** (bats, birds in flight), **blob** (oozes) and **floating**
   (ghosts, wisps). *Turn it* makes the model face the front first (the front view shows its face).
   The model keeps its own file; the fit is worked out when it loads. When a joint sits wrong (a
@@ -463,7 +489,10 @@ sweeping* or *reading*, at a schedule stop or all day where they're placed (the 
 with an optional tool in the hand. They stay at their spot, work in place with small effects (the
 fishing line and bobber, soil specks, sparks on the anvil, wood chips, an open book whose pages
 turn), and turn to the player for a few seconds when talked to. Activities are only for the look:
-nothing is produced.
+nothing is produced. Each worker keeps its own beat (neighbours don't strike together), and a 3D
+model plays its activity's clip on that beat: a clip as long as the activity's stroke (hoeing 1.5
+seconds, hammering 1.1, chopping 1.5, mining 1.5, sweeping 0.9) starts each time the stroke's
+particles are thrown, so make the clip's first frame the blow.
 
 A reader whose activity has a **book with a 3D model as its tool** holds that book in the hands
 instead of the drawn one: the starter library's **Open book** (an open book of the figure kit,
@@ -472,6 +501,13 @@ front of the chest with the head bowed over it. Without a tool, or with an item 
 model, the drawn open book shows as before. The example's elder reads this way in the square in
 the morning; walking and talking he carries his closed *Book* in his right hand, which the open
 book takes the place of while he reads.
+
+A sweeper with the starter library's **Broom** as the tool sweeps with it: the kit's figures have
+a `sweep` clip (one for each build, fitted to its arms and height) that holds the broom in both
+hands, slanted down to the ground in front and a little to the right, the body leaning into it,
+and carries its head across the ground from the right to the middle and back a little above the
+ground, a stroke every 0.9 seconds: the dust comes off where the stroke ends. The example's miller sweeps by the mill
+and Ida in front of her house in the morning.
 
 ## Merchants
 

@@ -121,7 +121,8 @@ What you'll find in it:
   smithy, an apothecary, a chapel with a bell tower and a graveyard, a windmill and a mill, fields,
   an orchard, animals and two watchtowers you can climb. Every house can be entered; about twenty
   villagers follow daily routines and go to bed in their own homes at night.
-- **Whisperwood**, a forest with giant rats, goblin archers, a bandit camp and a shrine at its heart;
+- **Whisperwood**, a forest with giant rats, goblin archers, a bandit camp, a shrine at its heart and
+  Mother Sorrel, an old herb woman who picks toadstools by the mine path;
   an **old mine** with ore veins, a pitch-dark treasure room and a dwarf trader, and below it **The
   Deep Caves**, lit only by glowing mushrooms, with an underground lake and a giant wolf spider's lair;
   and **The Wilds**,

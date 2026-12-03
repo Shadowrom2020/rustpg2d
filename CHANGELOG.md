@@ -198,6 +198,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   player's view size and the screen in pixels) and `pose_px=` (the poses' density).
 
 ### Fixes
+- **The tests keep to their own folders again:** with cargo 1.100 (the toolchain since
+  2026-12-02) `cargo test` wrote the editor's settings, working copies and an asset library into
+  the real per-user folders of whoever ran it: the engine told a test binary by its `deps` folder,
+  where cargo no longer puts them. It is told by cargo's new place too, and a test fails when
+  cargo moves them again. Games and the editor were never affected.
 - **No pointer highlight during a cut-scene:** while a cut-scene plays, the tile or thing under
   the pointer is no longer framed (the example's opening framed every tile and prop its camera
   passed over), and neither are a planned path's dots or the click's ring. It comes back when

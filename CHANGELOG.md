@@ -23,6 +23,15 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   corpses on the map (uids) and `loot_left(uid)` says what one still holds (script API 0.38).
 - **Testing:** `status` prints `corpses=` (name, uid, tile, items held, minutes left, `:open`) and
   `ground_loot=` (left-behind loot with the hours it has left, `stays` for quest items).
+- **Example and starter library:** giant rats may hold cheese or a coin, the wolf spider of the
+  mine's depths coins, rope and silver ore; the wolf pelt (the elven herbalist's quest) is a quest
+  item.
+
+### Breaking
+- **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its
+  corpse, and loot left on the ground (also a knocked-out foe's, and all loot of a project with
+  *Corpses lie for* 0) goes after a day of game time unless *Loot on the ground lasts* is 0.
+  Older saves load (they hold no corpses; piles already on the ground stay).
 
 ### Engine
 - **3D models' vertex colours are drawn:** a model's glTF vertex colours (`COLOR_0`) are read and

@@ -2,50 +2,13 @@
 //! counters are decorations (scenery, no props). The pointer on the counter's tile in front of
 //! the keeper marks the keeper, a right-click there walks to the tile in front and talks to them,
 //! and E from that tile reaches them across it: one rule (`Game::talked_across`).
-//!
-//! Needs a graphics adapter (the game loads its pictures and models). Without one the test is
-//! skipped, unless `RUSTPG2D_GPU_TESTS=1` asks for it.
 
-use std::path::{Path, PathBuf};
-
-use rustpg2d_engine::gfx;
 use rustpg2d_engine::gfx::prelude::*;
 use rustpg2d_engine::project::Project;
 use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
 use rustpg2d_engine::runtime::{Arrival, Game, StartOptions};
 
-/// A scratch copy of the example project (without save games).
-fn example_copy(to: &Path) {
-    fn copy(from: &Path, to: &Path) {
-        std::fs::create_dir_all(to).unwrap();
-        for e in std::fs::read_dir(from).unwrap().flatten() {
-            let (src, dst) = (e.path(), to.join(e.file_name()));
-            if src.is_dir() {
-                if e.file_name() != "saves" {
-                    copy(&src, &dst);
-                }
-            } else {
-                std::fs::copy(&src, &dst).unwrap();
-            }
-        }
-    }
-    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), to);
-}
-
-/// One field of the game's status line (`marked`, `tile`, `dialog`…).
-fn field(game: &Game, name: &str) -> String {
-    let status = game.status();
-    let at = status.find(&format!(" {name}=")).unwrap_or_else(|| panic!("no {name}= in the status"));
-    status[at + name.len() + 2..].split(' ').next().unwrap_or_default().to_string()
-}
-
-fn frames(game: &mut Game, n: usize) {
-    for _ in 0..n {
-        gfx::begin_frame();
-        game.frame();
-        gfx::end_frame();
-    }
-}
+use crate::common::{example_copy, field, frames, until, Scratch};
 
 /// The pointer on tile (x, y) for a frame, with the right button pressed or not.
 fn pointer(game: &mut Game, x: f32, y: f32, right: bool) {
@@ -87,19 +50,11 @@ fn end_talk(game: &mut Game) {
 
 #[test]
 fn a_counter_someone_keeps_by_mouse_and_by_key() {
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
-    if let Err(e) = gfx::init_headless(1280, 720) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
-        eprintln!("skipped (no graphics adapter): {e}");
+    if !crate::common::start("counters::a_counter_someone_keeps_by_mouse_and_by_key", 640, 360, 1.0 / 60.0) {
         return;
     }
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg2d-counters-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let tmp = Scratch::new("counters");
     example_copy(&tmp.join("proj"));
-    // (This test is the only one of its binary: the environment is its own.)
-    std::env::set_var("RUSTPG2D_MUTE", "1");
-    std::env::set_var("RUSTPG2D_SETTINGS_DIR", tmp.join("settings"));
-    gfx::time::set_fixed_step(Some(1.0 / 60.0));
     let root = tmp.join("proj");
 
     // (Keeper, map, the counter's tile in front of the keeper, the tile in front of it.) One game
@@ -126,9 +81,10 @@ fn a_counter_someone_keeps_by_mouse_and_by_key() {
         // A counter's tile with no one behind it is a tile.
         pointer(&mut game, counter.0 as f32 + 2.0, counter.1 as f32, false);
         assert_eq!(field(&game, "marked"), format!("tile@{},{}", counter.0 + 2, counter.1), "{map}: nobody keeps that part");
-        // A right-click on it walks to the tile in front and talks to the keeper across it.
+        // A right-click on it walks to the tile in front and talks to the keeper across it (within
+        // 300 frames).
         pointer(&mut game, counter.0 as f32, counter.1 as f32, true);
-        frames(&mut game, 300);
+        until(&mut game, 300, talking);
         assert_eq!(field(&game, "tile"), format!("({},{})", front.0, front.1), "{map}: in front of the counter");
         assert!(talking(&game), "{map}: {keeper} talks: {}", &game.status()[..300]);
         inject_mouse(None);
@@ -157,5 +113,4 @@ fn a_counter_someone_keeps_by_mouse_and_by_key() {
         assert!(talking(&game), "{map}: E reaches {keeper} across the counter: {}", ["tile", "talk", "shop", "busy", "dialog", "marked", "player"].map(|f| format!("{f}={}", field(&game, f))).join(" "));
         end_talk(&mut game);
     }
-    let _ = std::fs::remove_dir_all(&tmp);
 }

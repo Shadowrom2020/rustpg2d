@@ -1,9 +1,5 @@
 //! The bestiary's sketches: every creature of the starter library is drawn whole inside the
 //! journal's picture frame (wings, tails and held weapons too), by what its pose draws.
-//!
-//! Needs a graphics adapter. Without one the test is skipped, unless `RUSTPG2D_GPU_TESTS=1` asks
-//! for it (CI does, with Vulkan's software renderer: `RUSTPG2D_ALLOW_SOFTWARE=1`).
-//! `RUSTPG2D_SKETCHES=DIR` writes each sketch as `DIR/<model>.png` on parchment (to look at).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -16,10 +12,7 @@ use rustpg2d_engine::render::sketch;
 
 #[test]
 fn every_creature_of_the_starter_library_fits_its_frame() {
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
-    if let Err(e) = gfx::init_headless(640, 360) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
-        eprintln!("skipped (no graphics adapter): {e}");
+    if !crate::common::start("bestiary::every_creature_of_the_starter_library_fits_its_frame", 640, 360, 1.0 / 60.0) {
         return;
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library");

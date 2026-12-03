@@ -215,7 +215,7 @@ crates/engine/src/      library: everything shared by game and editor
                         Models::still: colours, normals, depth; sketch_yaw: animals from the side), ink (the CPU
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
                         (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
-                        parchment with them; crates/engine/tests/bestiary.rs fits every starter creature (GPU)
+                        parchment with them; crates/engine/tests/play/bestiary.rs fits every starter creature (GPU)
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API
   unused.rs             unused assets: models / sheets / sounds / materials / fonts nothing names (other defs, config,

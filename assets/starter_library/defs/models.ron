@@ -355,6 +355,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -489,6 +494,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -626,6 +636,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -761,6 +776,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -899,6 +919,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_dwarf_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -1034,6 +1059,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_dwarf_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -1171,6 +1201,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -1304,6 +1339,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -1440,6 +1480,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -1574,6 +1619,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -1707,6 +1757,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -1832,6 +1887,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -1964,6 +2024,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -2095,6 +2160,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -2234,6 +2304,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -2369,6 +2444,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -2506,6 +2586,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -2635,6 +2720,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -2772,6 +2862,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -2903,6 +2998,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -3040,6 +3140,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -3176,6 +3281,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -3307,6 +3417,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -3444,6 +3559,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -3572,6 +3692,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -3709,6 +3834,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -3845,6 +3975,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -3979,6 +4114,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -4115,6 +4255,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -4250,6 +4395,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -4388,6 +4538,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -4517,6 +4672,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -4768,6 +4928,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_dwarf_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -5132,6 +5297,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -5727,6 +5897,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -5862,6 +6037,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -6000,6 +6180,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -6136,6 +6321,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -6274,6 +6464,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -6404,6 +6599,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -6542,6 +6742,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -6672,6 +6877,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -6809,6 +7019,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -6944,6 +7159,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -7081,6 +7301,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -7204,6 +7429,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -7411,6 +7641,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -7535,6 +7770,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -7661,6 +7901,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -11675,6 +11920,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -11808,6 +12058,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -11944,6 +12199,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -12078,6 +12338,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -15299,6 +15564,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -15433,6 +15703,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -15557,6 +15832,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -15683,6 +15963,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -15807,6 +16092,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -15945,6 +16235,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -16075,6 +16370,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -16212,6 +16512,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -16342,6 +16647,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -16480,6 +16790,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -16611,6 +16926,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -16741,6 +17061,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -16879,6 +17204,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -17011,6 +17341,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -17142,6 +17477,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -17271,6 +17611,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -17403,6 +17748,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -17533,6 +17883,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -17662,6 +18017,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -17800,6 +18160,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -17931,6 +18296,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -18069,6 +18439,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -18200,6 +18575,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -18338,6 +18718,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -18475,6 +18860,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -18611,6 +19001,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -18736,6 +19131,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -18868,6 +19268,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -19006,6 +19411,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -19150,6 +19560,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -19282,6 +19697,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -19411,6 +19831,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -19548,6 +19973,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -19672,6 +20102,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -19804,6 +20239,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -19928,6 +20368,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -20060,6 +20505,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -20190,6 +20640,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -20333,6 +20788,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -20457,6 +20917,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -20589,6 +21054,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -20713,6 +21183,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -20844,6 +21319,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -20968,6 +21448,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -21100,6 +21585,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -21224,6 +21714,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -21356,6 +21851,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -21487,6 +21987,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -21612,6 +22117,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -21736,6 +22246,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -21867,6 +22382,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_f",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -22000,6 +22520,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -22130,6 +22655,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -22262,6 +22792,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -22386,6 +22921,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -22519,6 +23059,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -22650,6 +23195,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -22787,6 +23337,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -22919,6 +23474,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -23050,6 +23610,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -23174,6 +23739,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -23300,6 +23870,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -23425,6 +24000,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -23549,6 +24129,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -23676,6 +24261,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -23802,6 +24392,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -23927,6 +24522,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -24059,6 +24659,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -24190,6 +24795,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -24314,6 +24924,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -24440,6 +25055,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -24565,6 +25185,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -24689,6 +25314,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -24821,6 +25451,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -24946,6 +25581,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -25070,6 +25710,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_medium_m",
+                fps: 20.0,
             ),
         ],
         features: [
@@ -25202,6 +25847,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_dwarf_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -25333,6 +25983,11 @@
                 clip: "Read",
                 fps: 8.0,
             ),
+            (
+                anim: "sweep",
+                clip: "Sweep_small_m",
+                fps: 20.0,
+            ),
         ],
         features: [
             (
@@ -25457,6 +26112,11 @@
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_dwarf_m",
+                fps: 20.0,
             ),
         ],
         features: [

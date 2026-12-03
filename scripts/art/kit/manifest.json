@@ -5163,7 +5163,7 @@
    "vertices": 2609
   },
   "models/kit_clips.glb": {
-   "sha256": "d93dd2f80b87c45d0fd43edca0309e78b070e3c5bfddf095519744197d7951ea"
+   "sha256": "2dfda13fc91da0d28ab4881652261313e369c92c2aef8e1d1ff5c6c2db393f37"
   },
   "models/kit_cloak_dwarf_f.glb": {
    "colors": 1,
@@ -6532,5 +6532,5 @@
   "smooth.py",
   "rig/human.glb"
  ],
- "sources": "7974ee66a5668531e662026fefd2ac468bdb0b914e5eb6f136b23251e98c8beb"
+ "sources": "23f121578bbb94d83f588ff82a4b3ad66a105d09477de4df9282610bb916298d"
 }

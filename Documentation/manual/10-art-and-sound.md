@@ -123,8 +123,8 @@ The 3D kinds (characters are 3D models; see [Characters › How characters look]
   spell cast), a hit reaction and sitting on a chair (*a woman* picks the women's sitting clip).
   **Extra animations** add clips for work (3 credits each): *craft* (hammering at an anvil),
   *farm* (bending to pick crops), *chop* and *sleep*; fishing, sweeping and reading have no clip in
-  Meshy's library and play idle with the tool in hand (the figure kit's people have a `read` clip
-  of their own). About 50 credits; each step takes one to three minutes. *Add to project* writes `models/<id>.glb`
+  Meshy's library and play idle with the tool in hand (the figure kit's people have `read` and
+  `sweep` clips of their own). About 50 credits; each step takes one to three minutes. *Add to project* writes `models/<id>.glb`
   and `models/<id>_clips.glb`, adds the 3D model with its clips mapped to the animations and a
   character using it. Mark its colour features in the 3D model's form afterwards.
 - **Model it from** (3D characters and creatures, since 0.36): a figure sheet of the project

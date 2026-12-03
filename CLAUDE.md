@@ -425,7 +425,7 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   copy of the example project and checks `status` fields (the editor: its agent server without a
   window, a game built from an empty project through it and played (`mcp_build`), and the window
   opening a map); CI runs it under Xvfb on every pull
-  request (*Runtime smoke*, on the binaries *Build, lint, test* built with the repository's dev profile and no debug info:
+  request (*Runtime smoke*, on the binaries *Build, lint* built with the repository's dev profile and no debug info:
   `CARGO_PROFILE_DEV_DEBUG=0 cargo build --workspace --bins --examples` makes the same ones). `WORK=<dir>` keeps its logs, `PORT=` picks the agent server's port.
 - **Game:** `RUSTPG2D_AUTOPLAY="wait 1; press e; hold right 0.5; status; shot /path/a.png; quit" target/debug/rustpg2d-game <project> [--no-title] [--map M --spawn S | --pos X,Y]`
   (`--pos` is in pixels: tile × 32 + 16). Every command and `status` field: the manual's

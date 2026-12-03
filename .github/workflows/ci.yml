@@ -1,7 +1,9 @@
 # Checks for every pull request into master (GitHub Flow: feature/*, bugfix/*, dependabot/* and
 # release/X.Y.Z branches all merge into master) and for pushes to master. The job names are the
-# required status checks of master's ruleset (AGENTS.md): Branch policy, Build, lint, test,
-# Version, Packages (a skipped job counts as passed).
+# required status checks of master's ruleset (AGENTS.md): Branch policy, Build, lint, Tests,
+# Version, Packages (a skipped job counts as passed). Build, lint and Tests run side by side, each
+# compiling for itself from the shared cache of the dependencies: Runtime smoke starts when the
+# binaries are built and doesn't wait for the tests.
 # Version, Windows, macOS, the release builds (builds.yml: every platform at once), Packages
 # (assembles them), the macOS app (macos-app.yml) and the smoke runs of the packages on their own
 # platforms (Windows package, macOS package, Web game: scripts/ci/package-smoke.sh; advisory) only
@@ -9,7 +11,7 @@
 # branch: all of them, to try platform or packaging changes before a release). Merging a release
 # pull request publishes its packages (release.yml) instead of building them again.
 # Runtime smoke (scripts/ci/smoke.sh: the game and the editor, rustpg2d-editor, running under Xvfb)
-# runs for every pull request on the binaries Build, lint, test made; it is advisory until it has
+# runs for every pull request on the binaries Build, lint made; it is advisory until it has
 # proven itself stable.
 # A push to master whose tree is the merged pull request's (always: master must be up to date
 # before a merge) only reports the checks; the pull request ran them on that very tree. It fills
@@ -56,17 +58,15 @@ jobs:
         run: echo "push to ${{ github.ref_name }}"
 
   build:
-    name: Build, lint, test
+    name: Build, lint
     runs-on: ubuntu-22.04
     outputs:
       # The binaries the Runtime smoke job runs were uploaded.
       binaries: ${{ steps.binaries.outcome == 'success' }}
     env:
       # The repository's dev profile (Cargo.toml: the workspace at opt-level 1, the dependencies at
-      # 2, these from the cache): the tests run in about three minutes, most of it the drawing
-      # tests on the software renderer (unoptimized they took far longer), and the binaries are
-      # fast enough for the timed steps of the Runtime smoke job, which runs them. No debug info: a
-      # smaller cache, quicker links.
+      # 2, these from the cache): the binaries are fast enough for the timed steps of the Runtime
+      # smoke job, which runs them. No debug info: a smaller cache, quicker links.
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v7
@@ -113,8 +113,7 @@ jobs:
       # dev-dependencies as `cargo test` does), so the tests compile only their own harnesses.
       - if: steps.go.outputs.compile == 'true'
         run: cargo build --workspace --locked --bins --examples
-      # The game, the editor and the agent clients for the Runtime smoke job (before the tests:
-      # it runs even when a test fails).
+      # The game, the editor and the agent clients for the Runtime smoke job.
       - id: binaries
         if: steps.need.outputs.run == 'true'
         uses: actions/upload-artifact@v7
@@ -126,12 +125,7 @@ jobs:
             target/debug/examples/mcp_smoke
             target/debug/examples/mcp_build
           retention-days: 1
-      # The tests that draw (off screen) must run here, on the software renderer.
-      - if: steps.need.outputs.run == 'true'
-        run: cargo test --workspace --locked
-        env:
-          RUSTPG2D_GPU_TESTS: 1
-          RUSTPG2D_ALLOW_SOFTWARE: 1
+      # (Filling master's cache: the tests' own dependencies too.)
       - if: steps.need.outputs.run != 'true' && steps.go.outputs.compile == 'true'
         run: cargo test --workspace --locked --no-run
       # The game also builds for the web (wasm32; no browser needed to check it compiles).
@@ -143,10 +137,53 @@ jobs:
       - if: steps.go.outputs.compile == 'true'
         run: cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg2d-game -- -D warnings
 
+  test:
+    name: Tests
+    # Beside Build, lint: the same profile and the same cache of the dependencies (read only: the
+    # build job writes it), the workspace compiled here for the tests.
+    runs-on: ubuntu-22.04
+    env:
+      # The tests run in about six minutes, most of it the drawing tests on the software renderer
+      # (unoptimized they took far longer).
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      # Nothing to test: see the build job (scripts/ci/needed.sh).
+      - name: What to do
+        id: need
+        run: scripts/ci/needed.sh
+        env:
+          EVENT: ${{ github.event_name }}
+      - if: steps.need.outputs.run == 'true'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - if: steps.need.outputs.run == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci
+          save-if: false
+      - if: steps.need.outputs.run == 'true'
+        # (mesa-vulkan-drivers: Vulkan's software renderer, for the tests that draw.)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2-dev libudev-dev mesa-vulkan-drivers libvulkan1
+      # The game and the editor first: the editor's tests of the play-test and the export look for
+      # the game beside them.
+      - if: steps.need.outputs.run == 'true'
+        run: cargo build --workspace --locked --bins
+      # The tests that draw (off screen) must run here, on the software renderer.
+      - if: steps.need.outputs.run == 'true'
+        run: cargo test --workspace --locked
+        env:
+          RUSTPG2D_GPU_TESTS: 1
+          RUSTPG2D_ALLOW_SOFTWARE: 1
+
   smoke:
     name: Runtime smoke
     # The binaries the build job made (the same dev profile developers and the editor's play-test
-    # run), nothing compiled here. Skipped (= passed) when the build job had nothing to check.
+    # run), nothing compiled here; it doesn't wait for the tests. Skipped (= passed) when the build
+    # job had nothing to check.
     needs: build
     if: ${{ !cancelled() && needs.build.outputs.binaries == 'true' }}
     runs-on: ubuntu-22.04

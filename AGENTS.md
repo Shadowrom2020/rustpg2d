@@ -99,7 +99,7 @@ gh pr merge --merge                          # after CI: the Release workflow ta
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request into `master` and on pushes to `master`
-(Ubuntu 22.04, so the binaries need only glibc ≤ 2.35). *Build, lint, test* and *Runtime smoke*
+(Ubuntu 22.04, so the binaries need only glibc ≤ 2.35). *Build, lint*, *Tests* and *Runtime smoke*
 only report success, without running, on a push to `master` whose tree is the merged pull
 request's (that pull request tested it) and on a pull request that changes only documents no check
 reads (`ROADMAP.md`, `AGENTS.md`, `CLAUDE.md`, the root `README.md`,
@@ -117,8 +117,9 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | Check | What it does | Runs for |
 |---|---|---|
 | *Branch policy* | `cargo xtask check-branch HEAD BASE` (seconds: xtask without the engine) | every PR (required) |
-| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, the binaries and examples (`cargo build --workspace --bins --examples`, uploaded for *Runtime smoke*), `cargo test` (workspace, `--locked`; the repository's dev profile without debug info: the dependencies, optimized, come from the cache; the tests that start a game are one binary, `play`, each test in a process of its own, and the tests run in about three minutes), and clippy of the game for the web (`--target wasm32-unknown-unknown -p rustpg2d-game`) and for Windows (`--target x86_64-pc-windows-gnu -p rustpg2d-game`, no linking) | every PR (required) |
-| *Runtime smoke* | `scripts/ci/smoke.sh` on the binaries *Build, lint, test* built (it compiles nothing; it runs after that job, also when a test there failed): the game and the editor on a copy of the example project under Xvfb (title, a map, the clock, an old save, quick save, a map change + autosave, a fight, the editor's agent server without a window with the MCP smoke client, a game built by an agent client, the editor in a window opening a map) | every PR (advisory) |
+| *Build, lint* | `cargo clippy --all-targets --all-features -D warnings`, the binaries and examples (`cargo build --workspace --bins --examples`, uploaded for *Runtime smoke*; the repository's dev profile without debug info: the dependencies, optimized, come from the cache), and clippy of the game for the web (`--target wasm32-unknown-unknown -p rustpg2d-game`) and for Windows (`--target x86_64-pc-windows-gnu -p rustpg2d-game`, no linking) | every PR (required) |
+| *Tests* | `cargo test` (workspace, `--locked`, the same profile and cache), beside *Build, lint* in a job of its own, so the smoke run doesn't wait for it; the tests that start a game are one binary, `play`, each test in a process of its own | every PR (required) |
+| *Runtime smoke* | `scripts/ci/smoke.sh` on the binaries *Build, lint* built (it compiles nothing; it runs as soon as they are there, without waiting for *Tests*): the game and the editor on a copy of the example project under Xvfb (title, a map, the clock, an old save, quick save, a map change + autosave, a fight, the editor's agent server without a window with the MCP smoke client, a game built by an agent client, the editor in a window opening a map) | every PR (advisory) |
 | *Version* | `cargo xtask check-version BRANCH` | release PRs (required) |
 | *Release builds* | `builds.yml`, all at the same time: macOS editor + game per architecture (two `macos-latest` jobs), Linux editor + game + the packaging tool (`xtask` with `dist`), the web game, Windows editor + game (MinGW-w64) | release PRs, manual runs |
 | *Packages* | assembles the release builds without compiling: universal macOS binaries (`llvm-lipo`), `xtask dist` (AppImage, Flatpak, Windows zip, unsigned macOS app), the smoke run of the AppImage's game and editor under Xvfb (`scripts/ci/package-smoke.sh`, as on Windows and macOS below; plus the editor's home screen, the starter pack and the downloads' contents), downloads as artifact (kept 30 days: the release publishes them) | release PRs (required) |
@@ -129,8 +130,8 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | *macOS package* | the signed app's zip unpacked on `macos-latest`, `codesign --verify --deep --strict`, then the same smoke run on its game and editor (the runner's paravirtual Metal device) | release PRs, manual runs (advisory) |
 | *Web game* | the AppImage's editor exports the example for the web (Publishing page), a headless Chrome with SwiftShader's WebGL plays it from a local server with `?autoplay=` (title screen, its picture from the browser console) | release PRs, manual runs (advisory) |
 
-A feature or fix pull request therefore costs one compile-and-test job (about 8 to 14 minutes with a warm
-cache, as fast as the runner is) and the smoke run on its binaries (2 minutes more); the platform and package
+A feature or fix pull request therefore costs two jobs side by side, the build with its lints and the tests
+(CIBUILD and CITEST with a warm cache, as fast as the runner is), and the smoke run on the build's binaries (CISMOKE more); the platform and package
 builds happen when a release branch asks to enter `master`, and with them the smoke runs of the
 packages where their players are (*Windows package*, *macOS package*, *Web game*: advisory, not in
 the ruleset, so a runner's hiccup is seen without blocking the release; `scripts/ci/package-smoke.sh`

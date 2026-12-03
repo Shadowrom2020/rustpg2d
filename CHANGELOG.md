@@ -239,6 +239,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   wererat); a project that took them keeps its own until it takes the library's update.
 
 ### Maintenance
+- **CI: the tests in a job of their own.** *Build, lint, test* is now *Build, lint* and *Tests*,
+  side by side (both required): the smoke run starts when the binaries are built instead of after
+  the tests, and a pull request has its answer CIWALL instead of about 17 minutes after the push.
 - **egui 0.38:** the editor runs on eframe / egui 0.38 (was 0.37), egui_dock 0.23 (was 0.22) and
   egui_kittest 0.38 (was 0.37). wgpu (30), winit (0.30) and glow (0.17) stay: egui-wgpu 0.38 uses
   the same ones, so the engine's drawing and the game are unchanged. egui's new default spacing

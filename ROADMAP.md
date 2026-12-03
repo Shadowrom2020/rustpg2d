@@ -1112,7 +1112,7 @@ rest as placeholders:
   **Verify.** The gate, the smoke run, the kept screens on the card and on lavapipe, the editor in
   the window by a script, the web and Windows clippy.
 
-- [ ] The world's art: nature, ground, buildings, interiors — `feature/new-art-world`
+- [x] The world's art: nature, ground, buildings, interiors — `feature/new-art-world`
 
   **Goal.** The ground materials, the buildings, the interiors' walls and floors and the nature
   of the starter library and the example in the new look.
@@ -1137,6 +1137,46 @@ rest as placeholders:
 
   **Verify.** Per part: contact sheets, the village, forest, mine and interiors before and
   after, by day and at night; the starter library and the example identical; the library's size.
+
+  **Done (2026-12-02).** The art painted in three passes (`~/Documents/Meshy/new-look/finished`,
+  `finished-pass2`, `finished-pass3`; later passes win; 816 + 96 + 42 = **954 credits** of the
+  1,350, balance 1,297; nothing spent by the import) is in the starter library and the example,
+  put in with the editor's agent server in repository mode, no engine change. *Ground and water:*
+  every material at `texels: 4` (1024 x 1024; the liquids four frames of 512 x 512, the canal and
+  the dungeon's water animated now), water's rim wet earth (86, 72, 50), new `leaf_litter` (9,788
+  forest cells by the study's rule) and `forge_flagstones` (the smithy, *Straight*), the pond's
+  `jetty_wooden` (flat) over `plank_deck`. *Buildings:* a sheet per wall, roof, base, chimney,
+  door and window picture (`sprites/buildings/`, scale 8), a stone base course (9 px) on every
+  building that had none but the brick ones, their editor pictures rendered anew. *Interiors:*
+  one variant per wall block (`sprites/interiors/`), doors, rugs and runners, the four windows put
+  on walls as their painted pictures on a thin board (twelve models made by a script). *Nature:*
+  the 39 painted props and the lily pads, and the 33 other pictures of the earlier Meshy batch
+  (veins, rubble, barrels, signs, graves…) from their full-quality originals at 8x. The old
+  `painted_walls`, `painted_openings`, `painted_large` and `biomes` are gone. The pictures are
+  256-colour PNGs (libimagequant, dithered) where they keep 38 dB: the library grew from 122 to 174
+  MB instead of 238, the example from 87 to 123 MB. Sheets before and after (village, pond, river,
+  square, forest, mine, the depths and all fourteen interiors, day and night, 720p and 1080p) were
+  looked at; the manual's screenshots are redone by a later item.
+  **Weak spots:** the `_b` anti-tiling variants and the water's ripple maps are not used (no
+  material field takes a second texture or a detail map); the three variants of each wall block
+  are one per prop (a prop has one picture); the stained-glass window's glass is dark and barely
+  lights at night (`building::lit_picture` finds 1 % of it coloured enough), so the chapel's
+  windows lost their colour; the new oaks are slimmer and the forest reads thinner; the forest's
+  plank bridge is close in tone to the new dark path; open water is dark and calm, nearly black in
+  the mine's depths; the water rim's shallows tint teal; plank floors are busier than before; the
+  cost (debug build, 1280 x 720, `RUSTPG2D_PERF=1`): making the game 235 ms before, 1,075 ms after
+  (sheets 121 to 271 ms, materials 3 to 44 ms, buildings 25 to 675 ms), memory at the start 891 to
+  1,640 MB (sheets 134 to 259 MB, materials 2 to 113 MB, other CPU-side pictures 86 to 426 MB), the
+  steady frame unchanged (16.7 ms with vsync, about 1 ms of drawing), but **the first sight of the
+  village's buildings stutters**: their poses take 1.2 to 1.5 s to render once (a frame of 1,663 ms
+  on entering, one of 1,160 ms soon after; 94 ms before), each building's atlas of 8x pictures being
+  large (an engine proposal, not made: build buildings' atlases at the poses' density, at most 4
+  pixels a world pixel, or their mipmaps beside the frame). For that stall the smoke run's *map
+  change with its autosave* (a step east 1.5 s after loading a save in the village) fails: the step
+  falls into the long frame (with 5 s it passes; master passes with 1.5 s). **Not in the new look
+  yet** (placeholders, as decided): the voxel figures and creatures, held and worn items, the 3D
+  props (furniture, lamps, stalls, crates…), pixel-art props without new art (other doors, prison
+  bars, torches, crops, the campfire…), icons and effects.
 
 - [ ] The voxel figures, finer — `feature/finer-figures`
 

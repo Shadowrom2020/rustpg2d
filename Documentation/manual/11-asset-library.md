@@ -35,6 +35,23 @@ Korean; the forms differ in how some characters are drawn), and three UI skins: 
 example's), **Stone** and **Classic** (the built-in look, to copy) ([Definitions › UI
 skins](05-database.md#ui-skins)).
 
+**The new look's art (since 0.37).** The world's ground, buildings, interiors and nature are
+painted for the smooth renderer: every **ground material** is a seamless texture of 1024 x 1024
+at 4 texture pixels a world pixel (the liquids four animated frames of 512 x 512); the
+**buildings** take wall, roof, base course, chimney, door and window pictures at 8 pixels a world
+pixel from the sheets named after them (`wall_plaster_cream`, `wall_fieldstone`, `wall_brick`,
+`wall_timber_frame`, `roof_clay`, `roof_slate`, `roof_thatch`, `base_stone`, `door_plank`,
+`window_casement`…; also `roof_shingle`, `chimney_brick`, `door_barn`, `door_double` and
+`window_leaded` for buildings of your own), and every building has a stone base course but the
+brick ones; the **wall blocks** of rooms and dungeons (plaster, timber frame, ashlar, brick,
+rubble, rock, hedge, the window blocks), the doors, rugs and carpet runners and the windows put on
+walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
+pictures of props such as barrels, signs, ore veins and graves, now from their full-quality
+originals) are pictures at 8 pixels a world pixel, as large in the world as before; and a
+**Wooden jetty** lies flat over water. The figures and creatures, the items held and worn, the 3D
+props (furniture, lamps, the market stalls…) and the pixel-art props, icons and effects are
+placeholders kept as they were until their art comes; a project replaces any of them with its own.
+
 Nothing comes into the library by itself afterwards: a newer editor's starter library brings its
 new and changed assets (more assets, redrawn art, new animations, better values) only as an update
 you look at first.

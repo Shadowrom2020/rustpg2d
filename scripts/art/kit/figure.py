@@ -433,8 +433,10 @@ class Figure:
             for i0, d in ((lo - 1, -1), (hi + 1, 1)):
                 steps = u(2.5)
                 for step in range(steps):
-                    tall = max(1, rnd(u(1.25) * (1 - step / steps)))      # tapering to the tip
-                    deep = max(1, rnd(u(.75) * (1 - step / steps * .6)))
+                    # (Tapering to the tip, but thick enough everywhere that the smoothing keeps
+                    # it: read at the game's size, the ears are what makes a goblin.)
+                    tall = max(u(.5), rnd(u(1.75) * (1 - step / steps * .8)))
+                    deep = max(u(.5), rnd(u(1) * (1 - step / steps * .6)))
                     for kk in range(deep):
                         for jj in range(tall):
                             v.set(i0 + d * step, e + step // 3 + jj - tall // 2, n // 2 - step // 2 - kk, SKIN)
@@ -444,7 +446,7 @@ class Figure:
             for i0, d in ((lo - 1, -1), (hi + 1, 1)):
                 steps = u(1.75)
                 for step in range(steps):
-                    deep = max(1, rnd(u(.9) * (1 - step / steps * .5)))
+                    deep = max(u(.5), rnd(u(.9) * (1 - step / steps * .5)))
                     for kk in range(deep):
                         for w in range(max(1, u(.5))):
                             v.set(i0 + d * (step // 2) + d * w * 0, e - u(.25) + step, n // 2 - step // 2 - kk + w, SKIN)

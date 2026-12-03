@@ -409,9 +409,10 @@ def lowest(pose, joints, ground):
     return float(y.min())
 
 
-def die_shape(ground, joints, root):
-    """The fall's `shape`: the knees give, the body tips over backwards and lies on its back, the
-    arms thrown out, the head turned aside; every key lowered or raised so the figure's lowest
+def die_shape(ground, joints, root, front=False):
+    """The fall's `shape`: the knees give, the body tips over backwards and lies on its back (with
+    `front`, forwards onto its face: a figure with a tail, which has no bones of its own and would
+    stick into the ground under a back), the arms thrown out, the head turned aside; every key lowered or raised so the figure's lowest
     point is on the ground (it neither floats nor sinks). Records the root's place by key."""
     keys = round(DIE_LEN * DIE_FPS)
     left, up = np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])
@@ -437,7 +438,7 @@ def die_shape(ground, joints, root):
         pose.turn_world("neck", left, DIE_HEAD[0] * bump(t, .3, .2) - DIE_HEAD[1] * fall)
         pose.turn_world("Head", up, DIE_HEAD[2] * fall)
         # Over backwards about the figure's side axis, turned a little as it lands.
-        pose.turn_world("Hips", left, -90.0 * fall)
+        pose.turn_world("Hips", left, (90.0 if front else -90.0) * fall)
         pose.turn_world("Hips", up, DIE_TWIST * fall)
         i = pose.i("Hips")
         pose.t[i] = pose.t[i].copy()
@@ -450,7 +451,7 @@ def die_shape(ground, joints, root):
 DIE_CHANGED = ["Hips", "Spine", "Spine01", "Spine02", "neck", "Head", "LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "LeftUpLeg", "LeftLeg", "RightUpLeg", "RightLeg"]
 
 
-def die_clip(doc, data, body, build, female, out):
+def die_clip(doc, data, body, build, female, out, front=False):
     """A `Die` clip for a body (its skeleton's node translations): the idle's first frame shaped by
     `die_shape`, a key every 1 / DIE_FPS seconds, the hips' place too (written so the engine, which
     fits the hips' moves to a body's hip height, puts them where they were solved). The bones it
@@ -459,7 +460,7 @@ def die_clip(doc, data, body, build, female, out):
     joints = doc["skins"][0]["joints"]
     root = joints[0]
     ground = ground_points(build, female)
-    shape, keys, placed = die_shape(ground, joints, root)
+    shape, keys, placed = die_shape(ground, joints, root, front)
     rots = posed_keys(doc, tracks, [0] * (keys + 1), shape, DIE_CHANGED, body)
     # The engine places the root at dt + (v - st) * |dt| / |st| (`add_clips_retargeted`).
     st, dt = np.array(doc["nodes"][root]["translation"], float), np.array(body[root], float)
@@ -480,9 +481,10 @@ def die_clip(doc, data, body, build, female, out):
     return channels, samplers
 
 
-def die_name(build, female):
-    """The fall of a build's figures (`kit.py` maps their animation `die` to it)."""
-    return f"Die_{build}_{'f' if female else 'm'}"
+def die_name(build, female, front=False):
+    """The fall of a build's figures (`kit.py` maps their animation `die` to it): forwards for
+    the figures with a tail."""
+    return f"Die_{build}_{'f' if female else 'm'}" + ("_front" if front else "")
 
 
 def bodies():
@@ -524,7 +526,8 @@ def write(path):
         for female in (False, True):
             b = kit.build_of(build, female)
             body = [n["t"] for n in Rig().proportions(**b.get("rig", {})).nodes]
-            channels, samplers = die_clip(doc, data, body, build, female, out)
-            doc["animations"].append({"name": die_name(build, female), "channels": channels, "samplers": [{"input": i, "output": o, "interpolation": "LINEAR"} for i, o in samplers]})
+            for front in (False, True):
+                channels, samplers = die_clip(doc, data, body, build, female, out, front)
+                doc["animations"].append({"name": die_name(build, female, front), "channels": channels, "samplers": [{"input": i, "output": o, "interpolation": "LINEAR"} for i, o in samplers]})
     doc["buffers"] = [{"byteLength": len(out.data)}]
     write_glb(path, doc, out.data)

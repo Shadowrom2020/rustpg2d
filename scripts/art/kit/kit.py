@@ -433,7 +433,7 @@ def everything():
             parts += [f"kit_{f['headwear']}_{n}"] if f["headwear"] else []
         parts += [f"kit_{'cloak' if f['cloak'] is True else f['cloak']}_{t}"] if f["cloak"] else []
         colors = f["colors"]
-        d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS + [("sweep", clips.sweep_name(build, female), clips.SWEEP_FPS), ("die", clips.die_name(build, female), clips.DIE_FPS)]], parts=parts,
+        d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS + [("sweep", clips.sweep_name(build, female), clips.SWEEP_FPS), ("die", clips.die_name(build, female, bool(f["race"].get("tail"))), clips.DIE_FPS)]], parts=parts,
                  _features=[("skin", [F.SKIN, F.MOUTH, F.BELLY], f["skins"] if f["base"] == fid else None, colors.get("skin", f["skin"])), ("hair", [F.HAIR], None, colors.get("hair")),
                             ("clothing", [], None, colors.get("clothing")), ("wings", [], None, colors.get("wings"))],
                  _stand=(build, female), _scale=f.get("scale", 1.0) / size_class(fid), _head=(build, female, f["race"]))

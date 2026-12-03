@@ -1343,6 +1343,29 @@ rest as placeholders:
   **Verify.** Every window of the game in pictures at 1280 x 720, 1920 x 1080 and 3840 x 2160;
   the texts of all nine languages fit; the interface scale at three values.
 
+- [x] No pointer highlight during a cut-scene — `bugfix/cutscene-pointer`
+
+  **Seen (the user, 2026-12-03).** In the example's opening cut-scene the camera travels across
+  the village and the resting pointer frames every tile and prop it passes over.
+
+  **Goal.** While a cut-scene plays nothing is framed under the pointer; it comes back by itself
+  when the scene ends, with nothing for the content to switch on again.
+
+  **Engine (agreed, 2026-12-03).** `Game::pointer_mark` (`runtime/mouse.rs`) marks nothing while
+  `cutscene_active()`, as it does while the mouse rests or a window is open; the planned path's
+  dots and the click ring drawn beside it (`draw_mouse_world`) likewise. Whether clicks are
+  ignored during a cut-scene is checked in the same pass and said. With the interface hidden by H
+  the highlight stays (cut-scenes only, unless the user says otherwise).
+
+  **Verify.** A test (`marked=` is `-` during a cut-scene and a tile again after it); the
+  village's opening in pictures with the pointer over the square; a click during the scene.
+
+  **Done (2026-12-03).** As agreed: `pointer_mark` marks nothing and `draw_mouse_world` draws
+  nothing while a cut-scene plays. Clicks were already ignored (the game takes none while the
+  event runner is busy), which is also why the mark never went away by itself: the pointer's
+  three seconds of rest are only counted where clicks are handled. Test
+  `crates/engine/tests/cutscene_pointer.rs` (it fails without the fix).
+
 - [ ] Placeholders said plainly — `feature/placeholders-documented`
 
   **Goal.** Nobody takes the voxel and pixel art for the engine's final look.

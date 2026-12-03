@@ -649,6 +649,10 @@ impl Game {
 
     /// Hover highlight, planned path and click marker (world space).
     pub(super) fn draw_mouse_world(&self) {
+        // (A cut-scene shows the world without the pointer's marks.)
+        if self.cutscene_active() {
+            return;
+        }
         let (ts, u) = (self.ts(), self.u());
         if let Some(o) = &self.order {
             for p in &o.path {
@@ -679,9 +683,10 @@ impl Game {
 
     /// What the pointer marks now: a thing a click does something with (framed: [`Game::reacts`],
     /// so scenery and furniture without a use are never framed), else the tile under it; nothing
-    /// while the mouse rests (three seconds) or a window is open.
+    /// while the mouse rests (three seconds), a window is open or a cut-scene plays (its camera
+    /// travels under a pointer that rests, and clicks wait for it anyway).
     fn pointer_mark(&self) -> Option<Mark> {
-        if self.mouse.idle > 3.0 || self.modal() {
+        if self.mouse.idle > 3.0 || self.modal() || self.cutscene_active() {
             return None;
         }
         let (w, ts) = (self.mouse_world(), self.ts());
@@ -696,7 +701,7 @@ impl Game {
 
     /// `marked=`: what the pointer marks, `NAME#UID@X,Y` (a thing: its name, else its
     /// definition; its tile), `door@X,Y` (a building's door: its doorway), `tile@X,Y`, or `-`
-    /// (nothing: the mouse rests, a window is open).
+    /// (nothing: the mouse rests, a window is open, a cut-scene plays).
     pub(super) fn marked_status(&self) -> String {
         let ts = self.ts();
         match self.pointer_mark() {

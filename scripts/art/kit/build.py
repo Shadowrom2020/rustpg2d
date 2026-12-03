@@ -192,9 +192,10 @@ def smooth(out, files, models, previous=None):
             key = hashlib.sha256(" ".join(inputs + [sha(c) for c in job["context"]]).encode()).hexdigest()
             files[f]["smoothed_from"] = key
             was = previous.get(f, {})
+            caches = (cache, os.environ.get("KIT_SMOOTHED", cache))
             if was.get("smoothed_from") == key:
                 # Smoothed from these very inputs before: a file with the bytes the manifest names.
-                for c in (f"{cache}/{key}.glb", f"{os.environ.get('KIT_SMOOTHED', cache)}/{key}.glb", f"{REPO}/{STARTER}/{f}"):
+                for c in [f"{d}/{key}.glb" for d in caches] + [f"{REPO}/{STARTER}/{f}"]:
                     if os.path.exists(c) and sha(c) == was["sha256"]:
                         shutil.copyfile(c, job["file"])
                         files[f].update(sha256=was["sha256"], vertices=was["vertices"], triangles=was["triangles"], shape=was["shape"])
@@ -203,7 +204,16 @@ def smooth(out, files, models, previous=None):
                 else:
                     jobs.append(job)
             else:
-                jobs.append(job)
+                # Not in the manifest: a cache's file from these inputs (an earlier build's, with
+                # what it counted beside it) is taken as it is.
+                for d in caches:
+                    if os.path.exists(f"{d}/{key}.glb") and os.path.exists(f"{d}/{key}.json"):
+                        shutil.copyfile(f"{d}/{key}.glb", job["file"])
+                        files[f].update(sha256=sha(job["file"]), **json.load(open(f"{d}/{key}.json")))
+                        reused += 1
+                        break
+                else:
+                    jobs.append(job)
         n = max(1, min(int(os.environ.get("KIT_JOBS", 0)) or (os.cpu_count() or 2) // 2, 16, len(jobs)))
         print(f"smoothing {len(jobs)} models with {version} in {n} processes ({reused} smoothed before from the same inputs)", flush=True)
         # (The biggest first, so the processes end together.)
@@ -216,6 +226,7 @@ def smooth(out, files, models, previous=None):
             raise SystemExit(f"{f}: {v} vertices and {t} triangles ({how[job['file']]}), more than the engine draws in one piece")
         files[f].update(sha256=sha(job["file"]), vertices=v, triangles=t, shape=how[job["file"]])
         shutil.copyfile(job["file"], f"{cache}/{files[f]['smoothed_from']}.glb")
+        json.dump(dict(vertices=v, triangles=t, shape=how[job["file"]]), open(f"{cache}/{files[f]['smoothed_from']}.json", "w"))
 
 
 def sculpt_all(only=None):

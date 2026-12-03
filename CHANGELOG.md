@@ -231,6 +231,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   player's view size and the screen in pixels) and `pose_px=` (the poses' density).
 
 ### Fixes
+- **The tests keep to their own folders again:** with cargo 1.100 (the toolchain since
+  2026-12-02) `cargo test` wrote the editor's settings, working copies and an asset library into
+  the real per-user folders of whoever ran it: the engine told a test binary by its `deps` folder,
+  where cargo no longer puts them. It is told by cargo's new place too, and a test fails when
+  cargo moves them again. Games and the editor were never affected.
 - **No pointer highlight during a cut-scene:** while a cut-scene plays, the tile or thing under
   the pointer is no longer framed (the example's opening framed every tile and prop its camera
   passed over), and neither are a planned path's dots or the click's ring. It comes back when
@@ -278,6 +283,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   wererat); a project that took them keeps its own until it takes the library's update.
 
 ### Maintenance
+- **A thread that drew gives its graphics device back:** gfx kept a thread's context for good;
+  now the context of a thread that has ended is freed by the next thread that sets up drawing (not
+  while the thread ends: wgpu's own per-thread state may be gone by then), the main thread's stays
+  as it was. For the tests: the editor's unit tests peak at 5.1 GB instead of 5.4 GB with four at
+  once; most of that is the example's models, which a few tests load at the same time.
 - **egui 0.38:** the editor runs on eframe / egui 0.38 (was 0.37), egui_dock 0.23 (was 0.22) and
   egui_kittest 0.38 (was 0.37). wgpu (30), winit (0.30) and glow (0.17) stay: egui-wgpu 0.38 uses
   the same ones, so the engine's drawing and the game are unchanged. egui's new default spacing

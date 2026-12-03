@@ -101,7 +101,7 @@ if [ "$WORK/proj/saves/quick.ron" -nt "$FIXTURES/saves/save-0.35.0.ron" ] && gre
 # The fixture save moved to the village's east edge: load it, step over the edge, autosave.
 sed -e 's/current_map: "house"/current_map: "village"/' -e 's/player_pos: ([^)]*)/player_pos: (2556.0, 1008.0)/' "$FIXTURES/saves/save-0.35.0.ron" > "$WORK/proj/saves/quick.ron"
 rm -f "$WORK/proj/saves/autosave.ron"
-line=$(game "wait 1; press f9; wait 1.5; hold right 0.12; wait 3; status; quit" --no-title --map house --spawn start)
+line=$(game "wait 1; press f9; wait 1.5; hold right 0.6; wait 3; status; quit" --no-title --map house --spawn start)
 expect "a map change with its autosave" "$line" "map=forest" "autosave=saved"
 if grep -q 'current_map: "forest"' "$WORK/proj/saves/autosave.ron" 2>/dev/null; then echo "PASS autosave file"; else echo "FAIL autosave file: saves/autosave.ron missing or not on the forest"; failed=$((failed + 1)); fi
 

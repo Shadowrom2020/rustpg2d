@@ -90,7 +90,52 @@ pub(crate) struct Context {
 }
 
 thread_local! {
-    static CONTEXT: Cell<*mut Context> = const { Cell::new(std::ptr::null_mut()) };
+    static CONTEXT: Kept = const { Kept(Cell::new(std::ptr::null_mut())) };
+}
+
+/// The thread's context, given back when its thread ends: a test's thread that drew gives up its
+/// graphics device and everything made on it (a test binary's threads each kept theirs until the
+/// binary ended, some gigabytes in all, and a graphics card's memory with them). The device can't
+/// be freed while the thread ends (wgpu asks thread-local state of its own, which may be gone by
+/// then), so the context is handed to [`ENDED`], and the next thread that sets up drawing frees
+/// it ([`free_ended`]). The main thread's stays until the process ends, as it always did: the
+/// window and the driver close in an order of their own there.
+struct Kept(Cell<*mut Context>);
+
+impl std::ops::Deref for Kept {
+    type Target = Cell<*mut Context>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Drop for Kept {
+    fn drop(&mut self) {
+        let p = self.0.replace(std::ptr::null_mut());
+        if !p.is_null() && std::thread::current().name() != Some("main") {
+            if let Ok(mut ended) = ENDED.lock() {
+                ended.push(Ended(p));
+            }
+        }
+    }
+}
+
+/// A context whose thread is gone.
+struct Ended(*mut Context);
+
+// Safety: the thread that owned the context has ended and nothing else knows the pointer; what a
+// context holds (the device's objects, pictures, numbers) may be freed on any thread.
+unsafe impl Send for Ended {}
+
+static ENDED: std::sync::Mutex<Vec<Ended>> = std::sync::Mutex::new(Vec::new());
+
+/// Frees the contexts of threads that have ended.
+pub(crate) fn free_ended() {
+    let ended = ENDED.lock().map(|mut e| std::mem::take(&mut *e)).unwrap_or_default();
+    for Ended(p) in ended {
+        // Safety: made by Box::into_raw in `install`; its thread handed it over when it ended.
+        drop(unsafe { Box::from_raw(p) });
+    }
 }
 
 /// The thread's context. Panics when nothing was set up ([`init`], [`init_headless`], the window).
@@ -131,6 +176,7 @@ pub fn init_headless(width: u32, height: u32) -> Result<(), Error> {
 }
 
 pub(crate) fn install(gpu: gpu::Gpu, width: u32, height: u32, conf: &conf::Conf) {
+    free_ended();
     let screen = Screen::new_with(&gpu, width.max(1), height.max(1), 1.0);
     let mut gl = batch::Batch::new(&gpu);
     gl.screen_size = screen.logical_size();
@@ -228,4 +274,39 @@ pub fn screen_copy() -> texture::Texture2D {
 pub fn device() -> (Arc<wgpu::Device>, Arc<wgpu::Queue>) {
     let ctx = get_context();
     (ctx.gpu.device.clone(), ctx.gpu.queue.clone())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    /// A thread that drew gives its graphics device back once it has ended (a test's thread: the tests
+    /// of a binary each kept theirs until the binary ended). Skipped without a graphics adapter, unless
+    /// `RUSTPG2D_GPU_TESTS=1` asks for it.
+    #[test]
+    fn a_threads_context_goes_with_its_thread() {
+        let made = std::thread::Builder::new()
+            .name("drawing".into())
+            .spawn(|| {
+                crate::init_headless(64, 64).map(|()| {
+                    // (A texture and a frame, so the context holds what a test's would.)
+                    crate::begin_frame();
+                    crate::end_frame();
+                    std::sync::Arc::downgrade(&crate::get_context().gpu.device)
+                })
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        match made {
+            Ok(device) => {
+                // (What the next thread that sets up drawing does.)
+                assert!(device.upgrade().is_some(), "a thread's context waits for the next one");
+                crate::free_ended();
+                assert!(device.upgrade().is_none(), "the thread ended, its device is still held");
+            }
+            Err(e) => {
+                assert!(!std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+            }
+        }
+    }
 }

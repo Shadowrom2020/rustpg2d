@@ -1,0 +1,174 @@
+//! What the tests of this binary share: each test in a process of its own, at most a few at once;
+//! a graphics device; scratch folders that go away; a copy of the example project; the game's
+//! frames and its status fields.
+//!
+//! Each test runs in a process of its own ([`start`] starts this binary again for the one test),
+//! as when every test was a binary of its own: the environment (`RUSTPG2D_MUTE`, the settings
+//! folder), gfx's context with its graphics device (it lives as long as its thread, and its
+//! memory with it), the injected input, the dice and the engine's other per-thread state are the
+//! test's own. The binary is linked once and its tests run side by side.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex};
+
+use rustpg2d_engine::gfx;
+use rustpg2d_engine::runtime::Game;
+
+/// The variable that tells the binary started for one test which test it is.
+const OWN_PROCESS: &str = "RUSTPG2D_PLAY_TEST";
+
+/// The games running at once at most (each holds the example's models and pictures, and on a
+/// software renderer each draws on every core): `RUSTPG2D_PLAY_TESTS=N` changes it.
+fn turns() -> usize {
+    std::env::var("RUSTPG2D_PLAY_TESTS").ok().and_then(|v| v.parse().ok()).unwrap_or(4).max(1)
+}
+
+static RUNNING: Mutex<usize> = Mutex::new(0);
+static FREED: Condvar = Condvar::new();
+
+/// A test's turn: while it is held, the test is one of the [`turns`] running.
+struct Turn(());
+
+impl Turn {
+    fn take() -> Turn {
+        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        while *running >= turns() {
+            running = FREED.wait(running).unwrap_or_else(|e| e.into_inner());
+        }
+        *running += 1;
+        Turn(())
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        *RUNNING.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
+        FREED.notify_one();
+    }
+}
+
+/// The start of every test here; `name` is the test's path in this binary
+/// (`doors::a_door_drawn_under_the_pointer_is_the_door`). Whether the test goes on in this
+/// process:
+/// - run by the test harness, the test waits for its turn, runs this binary again for itself
+///   alone (muted, its settings in a scratch folder), passes its output on and fails when that
+///   process failed: `false`, the test returns;
+/// - in that process: a graphics device of `width` x `height`, the clock in fixed steps of `step`
+///   seconds, `true`. Without a graphics adapter `false`: the test is skipped, unless
+///   `RUSTPG2D_GPU_TESTS=1` asks for it (CI does, with Vulkan's software renderer:
+///   `RUSTPG2D_ALLOW_SOFTWARE=1`), which fails it.
+pub fn start(name: &str, width: u32, height: u32, step: f32) -> bool {
+    if std::env::var(OWN_PROCESS).ok().as_deref() != Some(name) {
+        // (The harness runs a test on a thread named as the test: a name copied from another test
+        // would run that one instead.)
+        if let Some(thread) = std::thread::current().name().filter(|t| t.contains("::")) {
+            assert_eq!(thread, name, "start() is given another test's name");
+        }
+        let _turn = Turn::take();
+        let settings = Path::new(env!("CARGO_TARGET_TMPDIR")).join("play-settings").join(name);
+        let _ = std::fs::remove_dir_all(&settings);
+        let began = std::time::Instant::now();
+        let out = std::process::Command::new(std::env::current_exe().expect("this test binary"))
+            .args([name, "--exact", "--nocapture", "--test-threads", "1"])
+            .env(OWN_PROCESS, name)
+            .env("RUSTPG2D_MUTE", "1")
+            .env("RUSTPG2D_SETTINGS_DIR", &settings)
+            .output()
+            .expect("the test's own process starts");
+        let _ = std::fs::remove_dir_all(&settings);
+        let said = String::from_utf8_lossy(&out.stdout);
+        // (Kept by the harness with the test's output: shown when it fails, or with --nocapture.)
+        eprint!("{said}{}", String::from_utf8_lossy(&out.stderr));
+        eprintln!("[play] {name}: {:.1} s in its own process", began.elapsed().as_secs_f32());
+        assert!(out.status.success(), "{name} failed in its own process ({}): its output is above", out.status);
+        assert!(said.contains("test result: ok. 1 passed"), "{name} is not the name of a test of this binary: it ran none");
+        return false;
+    }
+    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
+    if let Err(e) = gfx::init_headless(width, height) {
+        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+        eprintln!("skipped (no graphics adapter): {e}");
+        return false;
+    }
+    gfx::time::set_fixed_step(Some(step));
+    true
+}
+
+/// A folder of a test's own under cargo's scratch folder for tests (`target/tmp`, on disk: the
+/// example's copies are big), emptied when it is made and removed when it is dropped; a failed
+/// test's is kept to look at (the next run empties it).
+pub struct Scratch(PathBuf);
+
+impl Scratch {
+    pub fn new(name: &str) -> Scratch {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("play-{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        Scratch(dir)
+    }
+
+    pub fn join(&self, path: impl AsRef<Path>) -> PathBuf {
+        self.0.join(path)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+}
+
+/// The example project in the repository.
+pub fn example() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project")
+}
+
+/// Copies the folder `from` to `to`, without save games.
+pub fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        if src.is_dir() {
+            if e.file_name() != "saves" {
+                copy(&src, &dst);
+            }
+        } else {
+            std::fs::copy(&src, &dst).unwrap();
+        }
+    }
+}
+
+/// A scratch copy of the example project (without save games) at `to`.
+pub fn example_copy(to: &Path) {
+    copy(&example(), to);
+}
+
+/// One field of the game's status line (`marked`, `map`, `tile`…).
+pub fn field(game: &Game, name: &str) -> String {
+    let status = game.status();
+    let at = status.find(&format!(" {name}=")).unwrap_or_else(|| panic!("no {name}= in the status"));
+    status[at + name.len() + 2..].split(' ').next().unwrap_or_default().to_string()
+}
+
+/// `n` frames of the game.
+pub fn frames(game: &mut Game, n: usize) {
+    for _ in 0..n {
+        gfx::begin_frame();
+        game.frame();
+        gfx::end_frame();
+    }
+}
+
+/// Frames until `done` says so, at most `n`: whether it did (what was waited for happened within
+/// the frames a fixed wait would have given it).
+pub fn until(game: &mut Game, n: usize, done: impl Fn(&Game) -> bool) -> bool {
+    for _ in 0..n {
+        if done(game) {
+            return true;
+        }
+        frames(game, 1);
+    }
+    done(game)
+}

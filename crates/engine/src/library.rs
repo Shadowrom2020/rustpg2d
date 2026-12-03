@@ -1038,6 +1038,7 @@ mod tests {
         let b = Bundle::collect_for_library(&db, &root, 32, "", &[(RefKind::Character, "greeter".into())], false).unwrap();
         assert!(b.db.visual_scripts.iter().any(|v| v.id == "greet"), "the visual script comes along");
         assert!(b.scripts.contains_key("helper") && !b.scripts.contains_key("greet"), "its text function, not its Rhai: {:?}", b.scripts.keys().collect::<Vec<_>>());
+        let _ = std::fs::remove_dir_all(root);
     }
 
     /// A source project: an "arrows" item, a "bow" using them, both on sheet "items".
@@ -1188,6 +1189,7 @@ mod tests {
         let mut cfg = ProjectConfig::new("p");
         assert_eq!(refactor::rename_in_db(&mut db, &mut cfg, RefKind::Item, "bow", "longbow"), 1, "only the recipe ingredient refers to the bow");
         assert_eq!(db.recipe("fletch").unwrap().ingredients[0].item, "longbow");
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

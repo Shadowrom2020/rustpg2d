@@ -1,0 +1,34 @@
+//! The game played without a window: the tests that start a game (most on a scratch copy of the
+//! example project) or draw with the engine's renderer. Until 0.37 each was a test binary of its
+//! own, linked on its own and run by cargo after the one before; here they are linked once, and
+//! each test runs in a process of its own beside the others (`common::start`: at most four at
+//! once, `RUSTPG2D_PLAY_TESTS=N` changes that).
+//!
+//! They need a graphics adapter (the game loads its pictures and models). Without one they are
+//! skipped, unless `RUSTPG2D_GPU_TESTS=1` asks for them (CI does, with Vulkan's software
+//! renderer: `RUSTPG2D_ALLOW_SOFTWARE=1`). One of them alone: `cargo test -p rustpg2d-engine
+//! --test play doors`.
+//!
+//! On a software renderer (CI) a frame's time is mostly its pixels: a test draws at 640 x 360
+//! unless what it checks is a picture of a size of its own (`headless`, `furniture`); what it
+//! points at, it finds through `Game::tile_to_screen`, whatever the size. A test plays one game
+//! where it can, loading a save for each place (`Game::load_game`), and waits for what it
+//! waits for (`common::until`) instead of a fixed number of frames.
+
+mod common;
+
+mod bad_data;
+mod bestiary;
+mod counters;
+mod cover;
+mod cutscene_pointer;
+mod death;
+mod doors;
+mod equip_slot;
+mod furniture;
+mod headless;
+mod hero_from_definition;
+mod on_top;
+mod save_round_trip;
+mod save_while_loading;
+mod scaling;

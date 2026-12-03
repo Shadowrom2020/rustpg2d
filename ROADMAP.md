@@ -1366,6 +1366,20 @@ rest as placeholders:
   three seconds of rest are only counted where clicks are handled. Test
   `crates/engine/tests/cutscene_pointer.rs` (it fails without the fix).
 
+- [x] Cancel after the window's close button — `bugfix/close-cancel`
+
+  **Seen (the user, 2026-12-03).** Closing the game's window by its button asks *Exit the
+  game?* (save and exit, exit without saving, cancel); *Cancel* did nothing.
+
+  **Engine (agreed, 2026-12-03).** `crates/gfx/src/window.rs`: the close button's press
+  (`Wishes::quit_requested`) was kept from frame to frame, so the game was asked to close again
+  every frame and the question opened again the moment *Cancel* closed it. It is told for one
+  frame now (`Wishes::kept`).
+
+  **Done (2026-12-03).** Test `a_close_request_is_said_once`; in the window: the close button
+  pressed by a WM_DELETE_WINDOW message, `menu=confirmclose`, *Cancel* chosen, `menu=-` and
+  still so a second later.
+
 - [ ] Placeholders said plainly — `feature/placeholders-documented`
 
   **Goal.** Nobody takes the voxel and pixel art for the engine's final look.

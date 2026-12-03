@@ -1,6 +1,6 @@
 """Rig templates for unrigged 3D models (animals and creatures; Meshy rigs only people): one
 `.glb` per body plan with a skeleton, a plain stand-in mesh bound to it and the clips Walk, Idle,
-Attack and Hurt. The editor fits a template's skeleton to a model (*Database > 3D models > Rig
+Attack and Hurt (four legs also Die: a fall onto the side, for the demo rat). The editor fits a template's skeleton to a model (*Database > 3D models > Rig
 template*, `Model::fit_rig`), so the stand-in only gives the proportions the fit stretches from.
 
 usage: blender -b -P templates.py -- OUT_DIR [NAME...]
@@ -152,7 +152,22 @@ def quadruped(out_dir):
         a = curve(t, [(0, 0), (0.2, 1), (1, 0)])
         return P(Hips=((0, 0, 0), (0, -0.07 * a, 0)), Spine=((-6 * a, 0, 0),), Neck=((20 * a, 0, 0),), Head=((0, 0, 12 * a),), Tail=((-20 * a, 0, 0),))
 
-    build("quadruped", bones, parts, [("Walk", 0.8, walk), ("Idle", 2.0, idle), ("Attack", 0.8, attack), ("Hurt", 0.5, hurt)], (0.55, 0.5, 0.45, 1), out_dir)
+    def die(t):
+        # The legs give, it rolls onto its side and lies still (the game holds the last frame):
+        # head and tail limp, the legs drawn in a little. The roll is about the hips' bone (it runs
+        # forward), the drop brings a body of a rat's or a wolf's build down onto the ground.
+        give = curve(t, [(0, 0), (0.3, 1), (1, 1)])
+        roll = curve(t, [(0, 0), (0.2, 0.08), (0.62, 1.0), (0.72, 0.93), (0.82, 1.0), (1, 1)])
+        p = P(Hips=((0, 86 * roll, 0), (0, 0, -0.1 * give - 0.28 * roll)), Spine=((4 * roll, 0, 0),), Neck=((16 * roll, 0, 6 * roll),), Head=((12 * roll, 0, 0),),
+              Tail=((10 * roll, 0, 12 * roll),), TailTip=((8 * roll, 0, 10 * roll),))
+        for side in ("L", "R"):
+            p[f"FrontLeg_{side}"] = ((-14 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+            p[f"FrontShin_{side}"] = ((30 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+            p[f"BackLeg_{side}"] = ((16 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+            p[f"BackShin_{side}"] = ((-24 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+        return p
+
+    build("quadruped", bones, parts, [("Walk", 0.8, walk), ("Idle", 2.0, idle), ("Attack", 0.8, attack), ("Hurt", 0.5, hurt), ("Die", 1.2, die)], (0.55, 0.5, 0.45, 1), out_dir)
 
 
 # ------------------------------------------------------------------ dragon (four legs, a long neck and tail, wings)

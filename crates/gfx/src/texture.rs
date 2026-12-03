@@ -119,36 +119,63 @@ impl Image {
         }
         // (Clear pixels with colour already given count as coloured in the next pass.)
         let mut solid: Vec<bool> = self.bytes.as_chunks::<4>().0.iter().map(|p| p[3] > 0).collect();
-        for _ in 0..passes {
-            let mut add = Vec::new();
-            for y in 0..h {
-                for x in 0..w {
-                    if solid[y * w + x] {
+        const AROUND: [(i32, i32); 8] = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)];
+        // The clear pixels a pass looks at: at first all of them, then only those beside the ones
+        // the last pass coloured (no other can have gained a coloured neighbour), so a big picture
+        // with wide clear parts (a building's atlas) is walked once, not once a pass.
+        let mut ask: Option<Vec<usize>> = None;
+        let mut asked = vec![false; if passes > 1 { w * h } else { 0 }];
+        for pass in 0..passes {
+            let mut add: Vec<(usize, [u8; 3])> = Vec::new();
+            let mut look = |i: usize| {
+                let (x, y) = ((i % w) as i32, (i / w) as i32);
+                let (mut sum, mut n) = ([0u32; 3], 0u32);
+                for (dx, dy) in AROUND {
+                    let (nx, ny) = (x + dx, y + dy);
+                    if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 || !solid[ny as usize * w + nx as usize] {
                         continue;
                     }
-                    let (mut sum, mut n) = ([0u32; 3], 0u32);
-                    for (dx, dy) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)] {
-                        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                        if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 || !solid[ny as usize * w + nx as usize] {
-                            continue;
-                        }
-                        let k = (ny as usize * w + nx as usize) * 4;
-                        for (s, b) in sum.iter_mut().zip(&self.bytes[k..k + 3]) {
-                            *s += *b as u32;
-                        }
-                        n += 1;
+                    let k = (ny as usize * w + nx as usize) * 4;
+                    for (s, b) in sum.iter_mut().zip(&self.bytes[k..k + 3]) {
+                        *s += *b as u32;
                     }
-                    if let Some(c) = [0, 1, 2].map(|c| sum[c].checked_div(n)).into_iter().collect::<Option<Vec<u32>>>() {
-                        add.push((y * w + x, [c[0] as u8, c[1] as u8, c[2] as u8]));
-                    }
+                    n += 1;
                 }
+                if let (Some(r), Some(g), Some(b)) = (sum[0].checked_div(n), sum[1].checked_div(n), sum[2].checked_div(n)) {
+                    add.push((i, [r as u8, g as u8, b as u8]));
+                }
+            };
+            match &ask {
+                None => (0..w * h).filter(|i| !solid[*i]).for_each(&mut look),
+                Some(list) => list.iter().copied().for_each(&mut look),
             }
             if add.is_empty() {
                 break;
             }
-            for (i, c) in add {
-                self.bytes[i * 4..i * 4 + 3].copy_from_slice(&c);
-                solid[i] = true;
+            for (i, c) in &add {
+                self.bytes[i * 4..i * 4 + 3].copy_from_slice(c);
+                solid[*i] = true;
+            }
+            if pass + 1 < passes {
+                let mut next = Vec::new();
+                for (i, _) in &add {
+                    let (x, y) = ((i % w) as i32, (i / w) as i32);
+                    for (dx, dy) in AROUND {
+                        let (nx, ny) = (x + dx, y + dy);
+                        if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+                            continue;
+                        }
+                        let j = ny as usize * w + nx as usize;
+                        if !solid[j] && !asked[j] {
+                            asked[j] = true;
+                            next.push(j);
+                        }
+                    }
+                }
+                for j in &next {
+                    asked[*j] = false;
+                }
+                ask = Some(next);
             }
         }
     }
@@ -676,6 +703,71 @@ pub fn set_default_filter_mode(filter: FilterMode) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Bleeding as it is defined: every pass walks the whole picture, and a clear pixel beside
+    /// coloured ones takes their mean.
+    fn bleed_plainly(img: &mut Image, passes: u32) {
+        let (w, h) = (img.width as usize, img.height as usize);
+        let mut solid: Vec<bool> = img.bytes.as_chunks::<4>().0.iter().map(|p| p[3] > 0).collect();
+        for _ in 0..passes {
+            let mut add = Vec::new();
+            for y in 0..h {
+                for x in 0..w {
+                    if solid[y * w + x] {
+                        continue;
+                    }
+                    let (mut sum, mut n) = ([0u32; 3], 0u32);
+                    for (dx, dy) in [(-1i32, 0i32), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)] {
+                        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                        if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 || !solid[ny as usize * w + nx as usize] {
+                            continue;
+                        }
+                        let k = (ny as usize * w + nx as usize) * 4;
+                        for c in 0..3 {
+                            sum[c] += img.bytes[k + c] as u32;
+                        }
+                        n += 1;
+                    }
+                    if let (Some(r), Some(g), Some(b)) = (sum[0].checked_div(n), sum[1].checked_div(n), sum[2].checked_div(n)) {
+                        add.push((y * w + x, [r as u8, g as u8, b as u8]));
+                    }
+                }
+            }
+            for (i, c) in add {
+                img.bytes[i * 4..i * 4 + 3].copy_from_slice(&c);
+                solid[i] = true;
+            }
+        }
+    }
+
+    /// The quick bleed (only the pixels beside the last pass's) gives the plain one's picture,
+    /// byte for byte: scattered shapes, wide clear parts, the picture's edges.
+    #[test]
+    fn bleeding_walks_less_and_gives_the_same_picture() {
+        let (w, h) = (61usize, 47usize);
+        let mut seed = 12345u32;
+        let mut next = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 16) as u8
+        };
+        let mut bytes = vec![0u8; w * h * 4];
+        for (i, p) in bytes.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let (x, y) = (i % w, i / w);
+            // Blobs on a clear ground, one of them at the corner; clear pixels keep a colour too.
+            let solid = (x / 9 + y / 7) % 4 == 0 && next() > 40;
+            p.copy_from_slice(&[next(), next(), next(), if solid { next().max(1) } else { 0 }]);
+        }
+        for passes in [0, 1, 2, 4, 9] {
+            let mut quick = Image { bytes: bytes.clone(), width: w as u16, height: h as u16 };
+            let mut plain = quick.clone();
+            quick.bleed(passes);
+            bleed_plainly(&mut plain, passes);
+            assert!(quick.bytes == plain.bytes, "{passes} passes differ");
+        }
+        let mut clear = Image { bytes: [7u8, 7, 7, 0].repeat(12), width: 4, height: 3 };
+        clear.bleed(3);
+        assert_eq!(clear.bytes, [7u8, 7, 7, 0].repeat(12));
+    }
 
     /// Images are made anywhere (loading decodes them on worker threads), textures only where the
     /// graphics context is: a worker that tries is stopped, never racing the frame for the device.

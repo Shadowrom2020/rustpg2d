@@ -1112,7 +1112,7 @@ rest as placeholders:
   **Verify.** The gate, the smoke run, the kept screens on the card and on lavapipe, the editor in
   the window by a script, the web and Windows clippy.
 
-- [ ] The world's art: nature, ground, buildings, interiors — `feature/new-art-world`
+- [x] The world's art: nature, ground, buildings, interiors — `feature/new-art-world`
 
   **Goal.** The ground materials, the buildings, the interiors' walls and floors and the nature
   of the starter library and the example in the new look.
@@ -1137,6 +1137,46 @@ rest as placeholders:
 
   **Verify.** Per part: contact sheets, the village, forest, mine and interiors before and
   after, by day and at night; the starter library and the example identical; the library's size.
+
+  **Done (2026-12-02).** The art painted in three passes (`~/Documents/Meshy/new-look/finished`,
+  `finished-pass2`, `finished-pass3`; later passes win; 816 + 96 + 42 = **954 credits** of the
+  1,350, balance 1,297; nothing spent by the import) is in the starter library and the example,
+  put in with the editor's agent server in repository mode, no engine change. *Ground and water:*
+  every material at `texels: 4` (1024 x 1024; the liquids four frames of 512 x 512, the canal and
+  the dungeon's water animated now), water's rim wet earth (86, 72, 50), new `leaf_litter` (9,788
+  forest cells by the study's rule) and `forge_flagstones` (the smithy, *Straight*), the pond's
+  `jetty_wooden` (flat) over `plank_deck`. *Buildings:* a sheet per wall, roof, base, chimney,
+  door and window picture (`sprites/buildings/`, scale 8), a stone base course (9 px) on every
+  building that had none but the brick ones, their editor pictures rendered anew. *Interiors:*
+  one variant per wall block (`sprites/interiors/`), doors, rugs and runners, the four windows put
+  on walls as their painted pictures on a thin board (twelve models made by a script). *Nature:*
+  the 39 painted props and the lily pads, and the 33 other pictures of the earlier Meshy batch
+  (veins, rubble, barrels, signs, graves…) from their full-quality originals at 8x. The old
+  `painted_walls`, `painted_openings`, `painted_large` and `biomes` are gone. The pictures are
+  256-colour PNGs (libimagequant, dithered) where they keep 38 dB: the library grew from 122 to 174
+  MB instead of 238, the example from 87 to 123 MB. Sheets before and after (village, pond, river,
+  square, forest, mine, the depths and all fourteen interiors, day and night, 720p and 1080p) were
+  looked at; the manual's screenshots are redone by a later item.
+  **Weak spots:** the `_b` anti-tiling variants and the water's ripple maps are not used (no
+  material field takes a second texture or a detail map); the three variants of each wall block
+  are one per prop (a prop has one picture); the stained-glass window's glass is dark and barely
+  lights at night (`building::lit_picture` finds 1 % of it coloured enough), so the chapel's
+  windows lost their colour; the new oaks are slimmer and the forest reads thinner; the forest's
+  plank bridge is close in tone to the new dark path; open water is dark and calm, nearly black in
+  the mine's depths; the water rim's shallows tint teal; plank floors are busier than before; the
+  cost (debug build, 1280 x 720, `RUSTPG2D_PERF=1`): making the game 235 ms before, 1,075 ms after
+  (sheets 121 to 271 ms, materials 3 to 44 ms, buildings 25 to 675 ms), memory at the start 891 to
+  1,640 MB (sheets 134 to 259 MB, materials 2 to 113 MB, other CPU-side pictures 86 to 426 MB), the
+  steady frame unchanged (16.7 ms with vsync, about 1 ms of drawing), but **the first sight of the
+  village's buildings stutters**: their poses take 1.2 to 1.5 s to render once (a frame of 1,663 ms
+  on entering, one of 1,160 ms soon after; 94 ms before), each building's atlas of 8x pictures being
+  large (an engine proposal, not made: build buildings' atlases at the poses' density, at most 4
+  pixels a world pixel, or their mipmaps beside the frame). For that stall the smoke run's *map
+  change with its autosave* (a step east 1.5 s after loading a save in the village) fails: the step
+  falls into the long frame (with 5 s it passes; master passes with 1.5 s). **Not in the new look
+  yet** (placeholders, as decided): the voxel figures and creatures, held and worn items, the 3D
+  props (furniture, lamps, stalls, crates…), pixel-art props without new art (other doors, prison
+  bars, torches, crops, the campfire…), icons and effects.
 
 - [ ] The voxel figures, finer — `feature/finer-figures`
 
@@ -1168,7 +1208,7 @@ rest as placeholders:
   so the voxel people fall as the demo figures do (`runtime/bodies.rs`) instead of vanishing. Until
   then a figure without the clip is gone at once.
 
-- [ ] Four demo figures in the example — `feature/demo-figures`
+- [x] Four demo figures in the example — `feature/demo-figures`
 
   **Decided (the user, 2026-12-01).** The look study's Meshy figures are used in the example to
   show what the engine can draw: the giant rat, the troll, the guard and the villager. The hero
@@ -1197,6 +1237,63 @@ rest as placeholders:
   **Verify.** Contact sheets of the four in every facing and animation; the village, a forest
   fight with rats and the troll's place in pictures; a fight won and lost against each (hurt and
   death clips play).
+
+  **Done (2026-12-02).** No credits spent, no engine change. `scripts/art/meshy_figures.py` makes
+  each person two files from Meshy's: the figure (texture 1024 px JPEG, no tangents, byte weights:
+  about 1.0 to 1.3 MB) and its clips alone with the keys they need (about 180 KB for six or seven
+  clips; Meshy's were 3.7 to 4.5 MB each). Models `demo_guard` (walk, idle, a slash as `attack` /
+  `attack_1h`, `attack_thrust`, `idle_spear`, hurt, die), `demo_villager` (walk, idle, the jab as
+  `attack` / `attack_unarmed`, hurt, die, sit; Meshy's sleep clip lies beside a bed, so it is not
+  mapped and she is laid down as the kit's figures are), `demo_troll` (walk, idle, the smash as
+  `attack` / `attack_unarmed` with its blow at 0.33, hurt, `roar`, die) and `demo_rat` (the Meshy
+  rat at 1024 px on `rig_quadruped`, its 18 joints moved onto the rat's legs, head and tail). The
+  rat's die is made on the template: `rig_quadruped` has a **Die** clip now (legs give, it rolls
+  onto its side; `scripts/art/rigs/templates.py`, the other four clips unchanged key for key; the file 103 to 135 KB),
+  mapped by the template and by `demo_rat` (the library's other animals don't map it yet).
+  Heights: guard 41.5, villager 38.5, troll 54 (x 1.5 by the troll race: 81 px, about twice a
+  person; set on `demo_troll`, not the race, so no other troll changes; first 41, which read barely
+  taller than the hero in the mine), rat 24 at
+  the giant rats' size 75 (the kit rat looked longer; 24 gives a body about a tile long); the
+  hitboxes stay the definitions' (20 x 12, the troll 22 x 12 x 1.5, the rat 24 x 16 x 0.75), which
+  fit. **In the example:** the Town Guard (village, uid 121) and Grumbold, the cave troll of the
+  mine (uid 20), wear the demo figures as their placed look (their definitions stay the kit's, so
+  the library's guard, villager and cave troll are unchanged); the village woman is a character of
+  her own, **Mother Sorrel** (forest, uid 65, tile 55,13; definition `herb_woman`, *Herb Woman*,
+  in the library too, with no triggers); both giant rat
+  definitions use `demo_rat` (the library's too; the badger, weasel and wererat keep the kit rat).
+  **The troll's place: the mine**, because Grumbold is already its creature there (a boss with his
+  health bar and music), while the wilds' bridge troll is not placed anywhere. Outfit pieces fit
+  model ids, so nothing of the kit draws on the new bodies; the guard's uniform and helmet don't
+  show (painted on), his spear is in his hands. **Seen in play** (scratch copies, autoplay): the
+  guard with his spear on the road and as a companion in a forest fight, the villager figure on a
+  night round and asleep in a bed at the tavern (on Dagny, before Mother Sorrel), rats in
+  the forest, Grumbold in the mine; won against each (the hurt clip on damage, then the fall:
+  the guard and the villager backwards, the troll onto his face, the rat onto its side, then the
+  body fades) and lost against each (the guard's thrust, the villager's jab, the troll's smash and
+  the rat's bite fell the hero). **The villager is Mother Sorrel**: first Ida wore it, then Dagny
+  (the user's word of 2026-12-02: Ida went back to her kit figure, she sweeps and a sweep clip for
+  the kit comes on another branch); a night-watch guard who looked like a peasant woman was wrong,
+  so Dagny went back to her kit figure too (2026-12-03) and the village woman became a new
+  character: an old herb woman who lives alone in Whisperwood, standing among the toadstools beside
+  the mine path (west of it, out of the goblins' and rats' sight: her first spot by the bridge path
+  started a goblin fight when talked to). Her dialog is on the placed character (story logic stays
+  off the definition): two lines, then a choice; *Take it, with thanks* gives one Herbal Remedy and
+  sets the flag `sorrel_remedy`, after which she only says her rule; *I have no need* leaves the
+  offer open. The guard's `attack_thrust` / `idle_spear` she borrowed for Dagny's spear are no
+  longer mapped on `demo_villager`. **Weak spots:** the guard holds his spear level at the hip as the
+  kit's people do; the dark rat and troll are hard to see in the dark mine and under a fight's
+  tile marks and at night; the villager's clean win and loss were played with a placed guard in the
+  villager's look on a scratch copy. Grumbold's hitbox stays the cave troll's (22 x 12 x 1.5): the larger figure is only
+  drawn larger, so where he stands and walks in the mine is as before; his fights were played again. **Cost** (debug build, `RUSTPG2D_PERF=1`, before and after
+  measured in turns on a busy machine): a demo figure loads in 13 to 22 ms on the loading thread
+  (the kit's troll 5, rat 4); making the game in the village 1,353 to 1,545 ms after against 1,388
+  to 1,945 before (noise); memory at the start 1,545 to 1,565 MB against 1,605 to 1,645 (the kit's
+  guard and villager bodies with their pieces weren't loaded then; Ida and Dagny are on the kit's
+  villager and guard again since, so the village loads the kit's woman's body again), the pictures held on the
+  CPU +7 MB; in the forest and the mine +5 to +25 MB. The example grows by 5 MB (120 to 125 MB),
+  the starter library likewise. The engine test `crates/engine/tests/death.rs` took the example's
+  giant rat as the figure *without* a die clip; it takes the wolf now (the user's word), and checks
+  it is a foe before and gone after.
 
 - [ ] The interface in the new look — `feature/new-ui`
 

@@ -350,7 +350,7 @@ Ground materials painted on maps ([Maps › Painted ground](03-maps.md#painted-g
 | Setting | Meaning |
 |---|---|
 | **Texture** | A seamless picture under the project (up to 1024 × 1024 px, sizes in steps of 8), repeated over the ground. It is drawn smoothly at any size, and its repetition is broken up on soft materials (a second, shifted copy blended in by large-scale noise, and its brightness varying slowly) |
-| **Texture pixels per world pixel** | How dense the texture is laid (since 0.37): 1 = a 128 px texture covers four tiles (the starter library's); the painted ground of the new look has 4 (a 1024 px texture over eight tiles, 128 texture pixels a tile edge) |
+| **Texture pixels per world pixel** | How dense the texture is laid (since 0.37): 1 = a 128 px texture covers four tiles (0.36's textures); the new look's painted ground in the starter library has 4 (a 1024 px texture over eight tiles, 128 texture pixels a tile edge) |
 | **Edge** | *Soft*: a wide fade into the neighbour, wandering with noise (natural ground; 0.36's *Crisp* reads as this); *Straight*: exactly along the 8 px cells, square corners (floors, carpets, plazas; the converted tile materials) |
 | **Raggedness** | How ragged a soft edge is close up, 0–4 px (0 = smooth curves) |
 | **Priority** | Where two materials meet, the higher one is drawn over the other |

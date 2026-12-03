@@ -1536,7 +1536,7 @@ isometric map picture planned first; the minimap too); mounts and vehicles for t
 world map only, owned or as paid passage, ships for rivers and the sea; round ground (lakes,
 clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 0.37.0).
 
-- [ ] Corpses that are looted — `feature/lootable-corpses`
+- [~] Corpses that are looted — `feature/lootable-corpses`
 
   **Goal.** A defeated creature stays where it fell and holds its loot; nothing is scattered on
   the ground at once.

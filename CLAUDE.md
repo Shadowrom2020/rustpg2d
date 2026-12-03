@@ -98,9 +98,11 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   picture); each is skipped without a graphics adapter unless `RUSTPG2D_GPU_TESTS=1`. The studio's
   pictures go through `studio/src/golden.rs`: a pixel differs when a channel is off by more than the
   tolerance, a picture fails above a share of such pixels (the editor's own screens 16 / 0.05 %, with
-  the engine's drawing in them 24 / 1.5 %, the canvas alone 24 / 3 %: one set passes on NVIDIA and
-  on lavapipe, measured 2026-11-30: byte for byte on the card that wrote them, at most 0.71 % on
-  lavapipe (the item icons' nearest-filtered edges), 0 % of the editor's own screens); every
+  the engine's drawing in them 24 / 0.1 %, the items' cards 24 / 1.0 %, the canvas alone 24 / 0.5 %:
+  one set passes on NVIDIA and on lavapipe, measured 2026-12-03: byte for byte on the card that wrote
+  them, at most 0.58 % on lavapipe (the item icons' nearest-filtered edges; 0.71 % on CI's Ubuntu
+  22.04 on 2026-11-30), 0 % of the editor's own screens); the game's `house.png` is compared by parts
+  (`engine/tests/play/headless.rs` `PARTS`: the HUD's parts 0.5 %, the hero 1 %, the minimap 5 %); every
   comparison prints `[golden] NAME: …` (`--nocapture`); a failure writes `NAME.new.png` and
   `NAME.diff.png` (red = differs) beside the kept one (git-ignored) and names them;
   `RUSTPG2D_BLESS=1` rewrites them all (look at each before committing). Nothing in them may change

@@ -33,8 +33,15 @@ const SIZE: (f32, f32) = (1280.0, 800.0);
 const UI: Tolerance = Tolerance { channel: 16, percent: 0.05 };
 
 /// Screens with pictures the engine draws (a map's canvas, a figure, assets' pictures): these may
-/// differ more between graphics cards and the software renderer, as `map_house.png` does.
-const DRAWN: Tolerance = Tolerance { channel: 24, percent: 1.5 };
+/// differ more between graphics cards and the software renderer, as `map_house.png` does. Measured
+/// on 2026-12-03: the NVIDIA card that wrote them byte for byte, lavapipe (an Arch container) at
+/// most 0.005 % (`item`); an item's tab kept from before the new interface differed by 0.21 % and
+/// passed the 1.5 % allowed until then.
+const DRAWN: Tolerance = Tolerance { channel: 24, percent: 0.1 };
+
+/// The items' cards: a page of small icons, filtered down, whose edges the software renderer rounds
+/// otherwise (lavapipe 0.58 %, measured with [`DRAWN`]'s).
+const ICONS: Tolerance = Tolerance { channel: 24, percent: 1.0 };
 
 /// The graphics device of a test: made as the engine makes one (`gfx::gpu::headless_parts`), given
 /// to `gfx` on this thread and to each harness's egui renderer.
@@ -209,7 +216,7 @@ fn the_main_screens_look_as_kept() {
 
     h.state_mut().shell.show_tab(Tab::Kind(RefKind::Item));
     settle(&mut h);
-    compare(&mut h, "items", DRAWN, &mut failed);
+    compare(&mut h, "items", ICONS, &mut failed);
 
     h.state_mut().shell.show_tab(Tab::Settings("Rules"));
     settle(&mut h);

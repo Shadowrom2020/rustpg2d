@@ -198,10 +198,10 @@ def smooth(out, files, models, previous=None, full=False):
             creature = bool(files[f].get("creature"))
             job = dict(file=f"{out}/{f}", mode="head_piece" if piece else "body", head=voxels(REFERENCE_HEADS["8" if name.endswith("_8") else "10"]) if piece else "",
                        scale=float(C.GRAIN if creature else F.R / F.R0), faces=faces_of(name, creature), context=[voxels(c) for c in context_of(name)],
-                       reach=CREATURE_REACH if creature else None)
+                       reach=CREATURE_REACH if creature else None, coarse=float(C.GRAIN) if creature else 1.0)
             if job["reach"] is None:
                 del job["reach"]
-            inputs = [sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version, json.dumps({k: job[k] for k in ("scale", "faces")} | {"reach": job.get("reach")}, sort_keys=True)]
+            inputs = [sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version, json.dumps({k: job[k] for k in ("scale", "faces", "coarse")} | {"reach": job.get("reach")}, sort_keys=True)]
             key = hashlib.sha256(" ".join(inputs + [sha(c) for c in job["context"]]).encode()).hexdigest()
             files[f]["smoothed_from"] = key
             was = previous.get(f, {})

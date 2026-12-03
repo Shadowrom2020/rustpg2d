@@ -257,14 +257,18 @@ python3 scripts/art/kit/apply.py PORT [DIR]           # into the project open in
 ```
 
 Needs `python3` with numpy and Blender (`blender` on the PATH, or `$BLENDER`; built with 5.x) for
-the smoothing: about four seconds a model, half an hour for everything. The same sources and the
+the smoothing, which runs in `$KIT_JOBS` Blender processes side by side (4 by default: at the
+kit's grain each takes a few GB). The same sources and the
 same Blender give the same bytes, so a build smooths only the models whose smoothing would come
 out differently: each smoothed file's line in `manifest.json` keeps `smoothed_from`, the hash of
 its voxel model, its mode, the plain head a piece is smoothed with, `smooth.py` and Blender's
 version; one whose hash is unchanged is copied from `DIR/.smoothed/` (where each build keeps its
 results) or from the starter library (where `apply.py` put the last build), checked against the
-manifest's hash of it. Building the voxels takes about forty seconds; a change to the gear, the
-wares or one hair style then needs Blender for nothing, or for that style's two files.
+manifest's hash of it. Each smoothed model goes into `DIR/.smoothed/` as it comes out, with its
+counts beside it, and is taken from there by its hash even when the manifest doesn't know it yet:
+a build cut short goes on where it stopped, and trying a change twice smooths once. Building the
+voxels (the creatures' sculpts side by side) takes a few minutes; a change to the gear, the wares
+or one hair style then needs Blender for nothing, or for that style's two files.
 
 `apply.py` talks to an editor whose AI agent server listens on `PORT` (`mcp on PORT`). Without
 `DIR` it asks the editor to build the kit itself (`kit_build`: seconds; the editor must find these

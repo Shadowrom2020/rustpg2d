@@ -2,7 +2,7 @@
 and bakes their shade into vertex colours.
 
 JOBS.json is a list of {"file": PATH, "mode": "body"|"head_piece", "head": PATH, "scale": K,
-"faces": N, "context": [PATHS]}: build.py writes it.
+"faces": N, "context": [PATHS], "reach": R, "coarse": C}: build.py writes it.
 - body: heads, outfits (the bodies), cloaks, wings and creatures: remeshed and smoothed strongly,
   so blocks become round limbs, heads and muzzles;
 - head_piece: hair, beards and hats, smoothed together with a plain head of their size (`head`),
@@ -17,6 +17,9 @@ colour of the nearest voxel face, so the engine's palette and colour features wo
   as that grain's) and scaled back afterwards: every grain is smoothed as the first one was.
 - **No thorns:** after the Laplacian, rounds of plain averaging take out the single vertices it
   pulls far out where the remesh left thin triangles; the shape stays.
+- **`coarse`:** the remesh's cell as a share of its default (1). The creatures take 2, their
+  sculpts' grain: remeshed as finely as at the first grain, the Laplacian (nearly all of the time)
+  works on a quarter of the faces, and the shape after decimating is the same.
 - **At most `faces` faces** (decimated), so a piece stays well under the engine's limit.
 - **The shade:** ambient occlusion in the rest pose, as a grey per vertex (`COLOR_0`, which the
   engine multiplies in): each vertex looks out over the hemisphere of its normal (the sky counts
@@ -122,7 +125,7 @@ def load(path, scale=1.0):
     return arm, mesh
 
 
-def shape(m, head, vox, strength, faces):
+def shape(m, head, vox, strength, faces, coarse=1.0):
     """A smoothed copy of mesh object `m` (with `head` for head pieces) at `strength` 1 (strong) or 0
     (gentle); None when nothing is left."""
     s = m.copy()
@@ -143,15 +146,15 @@ def shape(m, head, vox, strength, faces):
     bpy.ops.object.select_all(action="DESELECT")
     s.select_set(True)
     if strength == 1 and head is not None:
-        apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.49)
+        apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.49 * coarse)
         apply(s, "LAPLACIANSMOOTH", lambda_factor=1.5, iterations=50, use_volume_preserve=True, use_normalized=True)
         apply(s, "SMOOTH", factor=1.0, iterations=20)
     elif strength == 1:
-        apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.36)
+        apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.36 * coarse)
         apply(s, "LAPLACIANSMOOTH", lambda_factor=1.5, iterations=30, use_volume_preserve=True, use_normalized=True)
         apply(s, "SMOOTH", factor=1.0, iterations=20)
     else:
-        apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.2)
+        apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.2 * coarse)
         apply(s, "LAPLACIANSMOOTH", lambda_factor=0.6, iterations=10, use_volume_preserve=True, use_normalized=True)
         apply(s, "SMOOTH", factor=0.5, iterations=10)
     if head is not None:
@@ -287,7 +290,7 @@ def smooth(job):
         head.parent = None
     got, how = None, "voxel"
     for strength, label in ((1, "strong"), (0, "gentle")):
-        s = shape(m, head, vox, strength, faces)
+        s = shape(m, head, vox, strength, faces, job.get("coarse", 1.0))
         if s is not None and strays(m, s, vox) < 0.02:
             got, how = s, label
             break

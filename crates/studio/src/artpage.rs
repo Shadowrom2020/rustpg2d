@@ -235,7 +235,7 @@ impl ArtPage {
                 }
                 ui.horizontal_top(|ui| {
                     if let Some(t) = j.result.as_ref().and_then(|png| self.preview(ui.ctx(), j, png)) {
-                        let size = t.size_vec2();
+                        let size = t.resolution_vec2();
                         let k = (220.0 / size.y).min(420.0 / size.x).min(4.0);
                         ui.add(egui::Image::new((t.id(), size * k))).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("The result of job {}", j.id)));
                     }
@@ -530,7 +530,7 @@ impl ArtPage {
                         }
                         match self.from_views.as_ref().and_then(|v| v.1.clone()) {
                             Some(t) => {
-                                let size = t.size_vec2();
+                                let size = t.resolution_vec2();
                                 let k = (96.0 / size.y).min(300.0 / size.x);
                                 ui.add(egui::Image::new((t.id(), size * k))).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The views it is modelled from"));
                             }

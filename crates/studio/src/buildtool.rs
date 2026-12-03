@@ -478,6 +478,9 @@ mod ui_tests {
         );
         h.run();
         h.get_by_label("This project has none yet.");
+        // The list scrolls: the house may be below what it shows.
+        h.get_by_label("Take Small stone house from the asset library").scroll_to_me();
+        h.run();
         h.get_by_label("Take Small stone house from the asset library").click();
         h.run();
         let s = h.state();

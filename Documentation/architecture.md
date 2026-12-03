@@ -33,7 +33,7 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100),
 `-D warnings`. The stack, as `Cargo.toml` and `Cargo.lock` have it:
 
 - **Platform layer** (`crates/gfx`): **wgpu 30** (feature `webgl`: WebGL 2 in browsers; the
-  version egui-wgpu 0.37 uses, so the editor can hand its device to the engine), **winit 0.30**,
+  version egui-wgpu 0.38 uses, so the editor can hand its device to the engine), **winit 0.30**,
   **fontdue 0.9** (the rasteriser macroquad used, so glyphs keep their pixels), **glam 0.34**
   (`scalar-math`: the vertex layout needs unaligned `Vec4`), **bytemuck**, **image 0.25** (PNG and
   JPEG decoding), **quad-rand 0.2** (re-exported as `gfx::rand`: the same numbers for the same seed
@@ -56,10 +56,10 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100),
 - **Editor core:** **rmcp 3** + **tokio** + **axum 0.8** + **schemars** + **serde_json** (the agent
   server), **ureq 3** with rustls (the starter library's download, Generate art with Meshy),
   **rustpg2d-packaging**.
-- **Editor window** (`crates/studio`): **eframe 0.37** (egui 0.37, its wgpu renderer, X11 and
-  Wayland), **egui_dock 0.22** (panels and tabs), **rfd 0.18** (file dialogs through the desktop
+- **Editor window** (`crates/studio`): **eframe 0.38** (egui 0.38, its wgpu renderer, X11 and
+  Wayland), **egui_dock 0.23** (panels and tabs), **rfd 0.18** (file dialogs through the desktop
   portal on Linux), **winit 0.30** (only to ask eframe's event loop for X11). Tests:
-  **egui_kittest 0.37**, and an rmcp client for `examples/mcp_smoke.rs`.
+  **egui_kittest 0.38**, and an rmcp client for `examples/mcp_smoke.rs`.
 - **xtask:** **wasm-bindgen-cli-support =0.2.130** (feature `web`; must be the version of the
   `wasm-bindgen` crate the game is built with), **zip** and the packaging crate (feature `dist`).
   **packaging:** **backhand 0.25** (the AppImage's squashfs).

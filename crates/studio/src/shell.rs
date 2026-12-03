@@ -5768,7 +5768,7 @@ impl Viewer<'_> {
                     ui.painter().rect_filled(rect, 4.0, ui.visuals().faint_bg_color);
                     let card = match h.pictures.of(ui.ctx(), &p) {
                         Some(t) => {
-                            let s = t.size_vec2();
+                            let s = t.resolution_vec2();
                             let fit = (size.x / s.x).min(size.y / s.y);
                             egui::Image::new(&t).paint_at(ui, egui::Rect::from_center_size(rect.center(), s * fit));
                             card.on_hover_text(format!("Open {name}"))

@@ -91,7 +91,7 @@ pub fn start(ui: &mut egui::Ui, ws: &mut Workspace, show_map: &mut Option<String
     said(ui, "start", r);
     // The map's picture (a pixel a tile), the spawn points framed, the start's filled.
     let Some(tex) = picture(ui, ws, &map) else { return };
-    let size = tex.size_vec2();
+    let size = tex.resolution_vec2();
     let scale = (360.0 / size.x.max(size.y)).clamp(1.0, 8.0);
     let (rect, resp) = ui.allocate_exact_size(size * scale, egui::Sense::hover());
     let painter = ui.painter_at(rect);

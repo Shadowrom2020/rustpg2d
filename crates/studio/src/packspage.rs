@@ -147,7 +147,7 @@ fn picture_row(ui: &mut egui::Ui, pictures: &[egui::TextureHandle], side: f32, t
         let (rect, resp) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::hover());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("Picture {} of {title}", k + 1)));
         ui.painter().rect_filled(rect, 4.0, egui::Color32::from_rgb(38, 40, 46));
-        let size = t.size_vec2();
+        let size = t.resolution_vec2();
         let scale = ((side - 6.0) / size.x).min((side - 6.0) / size.y);
         ui.painter().image(t.id(), egui::Rect::from_center_size(rect.center(), size * scale), egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
     }

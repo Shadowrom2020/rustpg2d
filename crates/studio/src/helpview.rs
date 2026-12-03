@@ -188,12 +188,12 @@ impl HelpView {
         let screen = ctx.content_rect().size();
         let shown = egui::Modal::new(egui::Id::unique("help picture")).show(ctx, |ui| {
             // (A size that stays: a modal whose size changes is measured again and takes no clicks.)
-            let view = t.size_vec2().min(egui::vec2(screen.x * 0.9, screen.y * 0.8));
+            let view = t.resolution_vec2().min(egui::vec2(screen.x * 0.9, screen.y * 0.8));
             egui::ScrollArea::both().max_width(view.x).max_height(view.y).min_scrolled_width(view.x).min_scrolled_height(view.y).show(ui, |ui| {
-                ui.add(egui::Image::new((t.id(), t.size_vec2()))).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("At full size: {alt}")));
+                ui.add(egui::Image::new((t.id(), t.resolution_vec2()))).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("At full size: {alt}")));
             });
             ui.horizontal(|ui| {
-                ui.weak(format!("{alt} ({}x{})", t.size()[0], t.size()[1]));
+                ui.weak(format!("{alt} ({}x{})", t.resolution()[0], t.resolution()[1]));
                 let r = ui.button("Close");
                 r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Close the picture"));
                 r.clicked()
@@ -484,7 +484,7 @@ fn line(ui: &mut egui::Ui, spans: &[Span], follow: &mut Option<String>) {
                     ui.label(RichText::new(t).italics());
                 }
                 Span::Code(t) => {
-                    ui.label(RichText::new(t).monospace().background_color(ui.visuals().code_bg_color));
+                    ui.label(RichText::new(t).code());
                 }
                 Span::Link(text, target) => {
                     let leads = !target.starts_with("../");

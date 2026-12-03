@@ -174,6 +174,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - Autoplay: `window W H` asks for a window of that size; `status` `view=` adds `view_size=` (the
   player's view size and the screen in pixels) and `pose_px=` (the poses' density).
 
+### Fixes
+- **No pointer highlight during a cut-scene:** while a cut-scene plays, the tile or thing under
+  the pointer is no longer framed (the example's opening framed every tile and prop its camera
+  passed over), and neither are a planned path's dots or the click's ring. It comes back when
+  the scene ends.
+
 ### Breaking
 - **The pixel look is gone** (the user's decision for 0.37): there is no setting or switch to draw
   the world as before. The project's pixel **scale** (`project.ron`'s `scale`) is gone: the view's

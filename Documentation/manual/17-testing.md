@@ -37,7 +37,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `keydown KEY[+KEY]` / `keyup [KEY]` | Holds keys while the next commands run (`keydown f; wait 0.3; shot …; keyup`); `keyup` without a key lets go of all. |
 | `pad BUTTON[+BUTTON]` / `padhold BUTTON SECS` | Gamepad: `a b x y lb rb lt rt select start ls rs up down left right`. |
 | `click X Y` / `rclick X Y` | Left / right click on tile (X, Y) of the map; right-click walks there. |
-| `hover X Y` | Moves the pointer over tile (X, Y) without a click; it rests there afterwards. `status` then says what it marks (`marked=NAME#UID@X,Y` a thing, `door@X,Y` a building's door drawn there (its doorway), `tile@X,Y`; within three seconds: a resting pointer marks nothing). |
+| `hover X Y` | Moves the pointer over tile (X, Y) without a click; it rests there afterwards. `status` then says what it marks (`marked=NAME#UID@X,Y` a thing, `door@X,Y` a building's door drawn there (its doorway), `tile@X,Y`; within three seconds: a resting pointer marks nothing, and nothing is marked while a window is open or a cut-scene plays). |
 | `hoverpx X Y` / `rclickpx X Y` | The pointer at screen point (X, Y), the pixels of a `shot`: rests there, or right-clicks there. For what is drawn upright at a place (a door on a wall), where `hover` and `rclick` take the ground's tile. |
 | `rhold X Y SECS` | Right-click tile (X, Y) and keep the button down for SECS seconds (*Hold to repeat* on a tree or a rock). |
 | `clickenemy` | Clicks the nearest enemy. |

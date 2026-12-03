@@ -1343,7 +1343,7 @@ rest as placeholders:
   **Verify.** Every window of the game in pictures at 1280 x 720, 1920 x 1080 and 3840 x 2160;
   the texts of all nine languages fit; the interface scale at three values.
 
-- [ ] No pointer highlight during a cut-scene — `bugfix/cutscene-pointer`
+- [x] No pointer highlight during a cut-scene — `bugfix/cutscene-pointer`
 
   **Seen (the user, 2026-12-03).** In the example's opening cut-scene the camera travels across
   the village and the resting pointer frames every tile and prop it passes over.
@@ -1359,6 +1359,12 @@ rest as placeholders:
 
   **Verify.** A test (`marked=` is `-` during a cut-scene and a tile again after it); the
   village's opening in pictures with the pointer over the square; a click during the scene.
+
+  **Done (2026-12-03).** As agreed: `pointer_mark` marks nothing and `draw_mouse_world` draws
+  nothing while a cut-scene plays. Clicks were already ignored (the game takes none while the
+  event runner is busy), which is also why the mark never went away by itself: the pointer's
+  three seconds of rest are only counted where clicks are handled. Test
+  `crates/engine/tests/cutscene_pointer.rs` (it fails without the fix).
 
 - [ ] Placeholders said plainly — `feature/placeholders-documented`
 

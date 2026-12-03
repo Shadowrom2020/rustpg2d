@@ -195,13 +195,78 @@ impl Model {
         let g = gltf::Gltf::from_slice(glb).context("not a glTF binary")?;
         let names: Vec<String> = g.document.nodes().map(|n| n.name().unwrap_or("").to_string()).collect();
         let map = |i: usize| self.nodes.iter().position(|n| !n.name.is_empty() && n.name == names[i]);
-        let clips = read_clips(&g.document, g.blob.as_deref(), &map);
+        let mut clips = read_clips(&g.document, g.blob.as_deref(), &map);
+        self.move_to_own_frames(&g.document, &map, &mut clips);
         let n = clips.len();
         for c in clips {
             self.clips.retain(|o| o.name != c.name);
             self.clips.push(c);
         }
         Ok(n)
+    }
+
+    /// Brings `clips` read from file `doc` of this rig into this model's own frames: a file may
+    /// hold the same skeleton under a parent that rests another way (Meshy's animation files from
+    /// its API v2 on stand the armature up by a quarter turn and lay the hips back by one, where
+    /// the rigged model's file has neither), and its keys are written in that parent's frame.
+    /// The keys of every animated node whose parent the clip leaves alone are moved from the
+    /// file's parent frame into this model's, so the figure moves in the world as the file has
+    /// it; where the frames agree (the usual case) nothing changes.
+    fn move_to_own_frames(&self, doc: &gltf::Document, map: &dyn Fn(usize) -> Option<usize>, clips: &mut [Clip]) {
+        // The file's nodes at rest in the world, and each one's parent.
+        let count = doc.nodes().count();
+        let mut parent: Vec<Option<usize>> = vec![None; count];
+        for n in doc.nodes() {
+            for c in n.children() {
+                parent[c.index()] = Some(n.index());
+            }
+        }
+        let local: Vec<Mat4> = doc.nodes().map(|n| Mat4::from_cols_array_2d(&n.transform().matrix())).collect();
+        let world_there = |mut i: usize| {
+            let mut m = local[i];
+            while let Some(p) = parent[i] {
+                m = local[p] * m;
+                i = p;
+            }
+            m
+        };
+        let here = self.pose(None, 0.0);
+        // Per node of this model: the turn from the file's parent frame into its own (None: the same).
+        let mut fix: Vec<Option<Mat4>> = vec![None; self.nodes.len()];
+        for (i, above) in parent.iter().enumerate() {
+            let Some(j) = map(i) else { continue };
+            let there = above.map_or(Mat4::IDENTITY, world_there);
+            let own = self.nodes[j].parent.map_or(Mat4::IDENTITY, |p| here[p]);
+            let d = own.inverse() * there;
+            if !d.abs_diff_eq(Mat4::IDENTITY, 1e-4) && d.is_finite() {
+                fix[j] = Some(d);
+            }
+        }
+        for c in clips {
+            let animated: Vec<usize> = c.tracks.iter().map(|t| t.node).collect();
+            for tr in &mut c.tracks {
+                let Some(d) = fix[tr.node] else { continue };
+                if self.nodes[tr.node].parent.is_some_and(|p| animated.contains(&p)) {
+                    continue;
+                }
+                let turn = Quat::from_mat4(&d).normalize();
+                match tr.path {
+                    Path::Rotation => {
+                        for v in &mut tr.values {
+                            let q = (turn * Quat::from_xyzw(v[0], v[1], v[2], v[3])).normalize();
+                            *v = [q.x, q.y, q.z, q.w];
+                        }
+                    }
+                    Path::Translation => {
+                        for v in &mut tr.values {
+                            let p = d.transform_point3(Vec3::new(v[0], v[1], v[2]));
+                            *v = [p.x, p.y, p.z, 0.0];
+                        }
+                    }
+                    Path::Scale => {}
+                }
+            }
+        }
     }
 
     /// Adds the clips of a `.glb` rigged on another model with the same bone names, fitted to this
@@ -1658,6 +1723,41 @@ mod tests {
         own.nodes[upper].name = "arm".into();
         let (hit, of) = own.bones_matched(&glb).unwrap();
         assert!(hit < of, "{hit} of {of}");
+    }
+
+    /// A clip file whose skeleton hangs under a parent resting another way than this model's
+    /// (Meshy's API v2: the animation files' armature is turned, the rigged model's is not) moves
+    /// the figure in the world as the file has it.
+    #[test]
+    fn clips_of_a_file_with_another_parent_frame_keep_their_world_pose() {
+        let glb = fixture();
+        let src = Model::load(&glb).unwrap();
+        let (root, upper) = (src.node("root").unwrap(), src.node("upper").unwrap());
+        let above = src.nodes[root].parent.expect("the root bone hangs under the armature");
+        let clip = src.clip("bend").unwrap();
+        assert!(clip.tracks.iter().any(|t| t.node == root) && clip.tracks.iter().all(|t| t.node != above), "the test needs an animated bone under a parent the clip leaves alone");
+        // This model: the armature turned a quarter and moved, the root bone turned back under it,
+        // so at rest everything is where the file has it.
+        let mut m = Model::load(&glb).unwrap();
+        m.clips.clear();
+        let trs = |n: &Node| Mat4::from_scale_rotation_translation(n.s, n.r, n.t);
+        m.nodes[above].r = src.nodes[above].r * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+        m.nodes[above].t = src.nodes[above].t + Vec3::new(0.3, 0.0, 0.1);
+        let (_, r, t) = (trs(&m.nodes[above]).inverse() * trs(&src.nodes[above]) * trs(&src.nodes[root])).to_scale_rotation_translation();
+        (m.nodes[root].r, m.nodes[root].t) = (r, t);
+        assert!(m.pose(None, 0.0)[upper].abs_diff_eq(src.pose(None, 0.0)[upper], 1e-4));
+        assert_eq!(m.add_clips(&glb).unwrap(), 1);
+        for at in [0.0, 0.25, 0.5, 0.8] {
+            for bone in [root, upper] {
+                let (mine, theirs) = (m.pose(m.clip("bend"), at)[bone], src.pose(src.clip("bend"), at)[bone]);
+                assert!(mine.abs_diff_eq(theirs, 1e-3), "at {at}: {mine:?} is not {theirs:?}");
+            }
+        }
+        // The same frames: the keys are the file's own.
+        let mut same = Model::load(&glb).unwrap();
+        same.clips.clear();
+        same.add_clips(&glb).unwrap();
+        assert_eq!(same.clip("bend"), src.clip("bend"));
     }
 
     #[test]

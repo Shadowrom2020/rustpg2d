@@ -20,17 +20,24 @@ fn var(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
-/// A folder of this run's own when the program is a test binary of cargo (it lies in a `deps`
-/// folder): tests of any crate then never read or write the settings, library or saves of whoever
-/// runs them, also when a test forgets to name scratch folders. `None` in every other program.
+/// A folder of this run's own when the program is a test binary of cargo ([`is_test_binary`]):
+/// tests of any crate then never read or write the settings, library or saves of whoever runs
+/// them, also when a test forgets to name scratch folders. `None` in every other program.
 pub fn under_test() -> Option<PathBuf> {
     static DIR: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
     DIR.get_or_init(|| {
         let exe = std::env::current_exe().ok()?;
-        let in_deps = exe.parent().and_then(|d| d.file_name()).is_some_and(|n| n == "deps");
-        in_deps.then(|| std::env::temp_dir().join(format!("rustpg2d-under-test-{}", std::process::id())))
+        is_test_binary(&exe).then(|| std::env::temp_dir().join(format!("rustpg2d-under-test-{}", std::process::id())))
     })
     .clone()
+}
+
+/// Whether `exe` lies where cargo puts a test binary: in a `deps` folder (`target/debug/deps/NAME-HASH`,
+/// cargo up to 1.99), or in a unit's own folder (`target/debug/build/PACKAGE/HASH/out/NAME-HASH`, cargo
+/// from 1.100 on). The game, the editor and the examples lie in neither.
+fn is_test_binary(exe: &std::path::Path) -> bool {
+    let above = |n: usize| exe.ancestors().nth(n).and_then(|d| d.file_name());
+    above(1).is_some_and(|n| n == "deps") || (above(1).is_some_and(|n| n == "out") && above(4).is_some_and(|n| n == "build"))
 }
 
 /// The user's home folder.
@@ -121,6 +128,28 @@ pub fn cache_base() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// This test is a test binary itself: when cargo moves its test binaries again (1.100 did, and
+    /// for a day the tests wrote the real settings and library), this fails instead.
+    #[test]
+    fn a_test_binary_has_a_home_of_its_own() {
+        let exe = std::env::current_exe().unwrap();
+        assert!(is_test_binary(&exe), "cargo's test binaries are no longer where `is_test_binary` looks: {}", exe.display());
+        let own = under_test().expect("a test binary is under test");
+        assert_eq!(home(), Some(own.join("home")));
+        assert!(config_base().is_some_and(|c| c.starts_with(&own)) && data_base().is_some_and(|d| d.starts_with(&own)));
+    }
+
+    #[test]
+    fn test_binaries_are_told_by_their_folder() {
+        use std::path::Path;
+        assert!(is_test_binary(Path::new("/w/target/debug/deps/rustpg2d_engine-0a9e")));
+        assert!(is_test_binary(Path::new("/w/target/debug/build/rustpg2d-engine/445d/out/play-445d")));
+        assert!(is_test_binary(Path::new("/w/target/x86_64-pc-windows-msvc/release/deps/compat-11aa.exe")));
+        for other in ["/w/target/debug/rustpg2d-game", "/w/target/debug/examples/mcp_smoke", "/usr/bin/rustpg2d-editor", "/games/out/my-game", "/home/me/build/a/b/c/game"] {
+            assert!(!is_test_binary(Path::new(other)), "{other}");
+        }
+    }
 
     #[test]
     fn folders_follow_the_platform_conventions() {

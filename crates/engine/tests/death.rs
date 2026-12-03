@@ -3,7 +3,7 @@
 //! pointer, the tile it stood on; the fight's end waits for the fall; a figure without the clip is
 //! gone at once as before; a save made while a body falls loads it as defeated. On a scratch copy
 //! of the example with a test room: the hero, two foes and a friend whose model (the two-bone test
-//! model) has a `die` clip of one second, and a giant rat of the starter kit (no `die` clip).
+//! model) has a `die` clip of one second, and a wolf of the starter kit (no `die` clip).
 //!
 //! Needs a graphics adapter (the game loads its pictures and models). Without one the test is
 //! skipped, unless `RUSTPG2D_GPU_TESTS=1` asks for it.
@@ -69,13 +69,13 @@ fn feet(x: i32, y: i32) -> (f32, f32) {
 }
 
 /// The test room `deathtest` (16 x 12 tiles of grass): two foes at 7,5 and 9,3, the friend at 3,9,
-/// a giant rat (hostile, no `die` clip) at 11,2. Returns it and the friend's uid.
+/// a wolf (hostile, no `die` clip) at 11,2. Returns it and the friend's uid.
 fn test_room() -> (Map, u32) {
     let mut m = Map::new("deathtest", 16, 12);
     let grass = m.material_value("grass").unwrap();
     m.ground.paint_rect((0.0, 0.0), (16.0 * 32.0, 12.0 * 32.0), grass);
     let mut friend = 0;
-    for (def, name, x, y) in [("faller_foe", "FoeA", 7, 5), ("faller_foe", "FoeB", 9, 3), ("faller_friend", "Friend", 3, 9), ("giant-rat", "Rat", 11, 2)] {
+    for (def, name, x, y) in [("faller_foe", "FoeA", 7, 5), ("faller_foe", "FoeB", 9, 3), ("faller_friend", "Friend", 3, 9), ("wolf", "Wolf", 11, 2)] {
         let uid = m.alloc_uid();
         if name == "Friend" {
             friend = uid;
@@ -187,10 +187,18 @@ fn a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once() {
     }
     assert_eq!(field(&game, "tile"), format!("({fx},{fy})"), "the hero walks onto the fallen foe's tile ({said})");
 
-    // The rat, without a die clip: gone at once (the burst), no body.
-    game.console_command("heal_character(\"Rat\", -100)");
+    // The wolf, without a die clip: gone at once (the burst), no body.
+    // (`foes=` whole: it holds spaces.)
+    let foes = |game: &Game| {
+        let status = game.status();
+        let at = status.find(" foes=[").expect("foes=");
+        status[at..at + status[at..].find(']').unwrap_or(status.len() - at)].to_string()
+    };
+    assert!(foes(&game).contains("\"Wolf:"), "the wolf is there to defeat: {}", foes(&game));
+    game.console_command("heal_character(\"Wolf\", -100)");
     frames(&mut game, 2);
-    assert!(!field(&game, "bodies").contains("Rat"), "bodies={}", field(&game, "bodies"));
+    assert!(!foes(&game).contains("\"Wolf:"), "the wolf is defeated: {}", foes(&game));
+    assert!(!field(&game, "bodies").contains("Wolf"), "bodies={}", field(&game, "bodies"));
 
     // The last foe: the fight's end waits for its fall (1 s), not longer than that.
     game.console_command("heal_character(\"FoeB\", -100)");

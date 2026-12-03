@@ -367,7 +367,9 @@ assets/starter_library/ the editor's starter asset library: a library folder (pr
 example_project/        the example game, plain project files (edit them through the editor / its
                         AI agent server, see *Example content*)
 scripts/art/rigs/       templates.py: the rig templates (Blender: skeleton, stand-in mesh, Walk / Idle /
-                        Attack / Hurt) -> models/rig_*.glb of the example and the starter library
+                        Attack / Hurt, four legs also Die) -> models/rig_*.glb of the example and the starter library
+scripts/art/meshy_figures.py  a rigged Meshy figure and its bought clip files -> the figure (texture at 1024 px,
+                        JPEG) and one file of its clips only (keys it doesn't need dropped): the demo figures
 scripts/art/kit/        the figure kit: the starter library's voxel people built by script (README.md = style
                         guide, served as the agent resource rustpg2d://docs/figure-kit): kitlib.py (skeleton from
                         rig/human.glb, voxel blocks with merged faces, the .glb writer), figure.py (a build's body,

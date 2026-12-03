@@ -53,7 +53,7 @@ props (furniture, lamps, the market stalls…) and the pixel-art props, icons an
 placeholders kept as they were until their art comes; a project replaces any of them with its own.
 Four **demo figures** show the look the figures will be replaced by: realistic Meshy models of a
 guard, a village woman, a troll and a giant rat (`demo_guard`, `demo_villager`, `demo_troll`,
-`demo_rat`; the library's giant rats use the rat), with their clips down to a fall when defeated
+`demo_rat`; the library's giant rats use the rat, its *Herb Woman* the village woman), with their clips down to a fall when defeated
 ([Characters › Demo figures](06-characters.md#demo-figures)).
 
 Nothing comes into the library by itself afterwards: a newer editor's starter library brings its

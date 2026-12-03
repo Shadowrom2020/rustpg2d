@@ -1243,9 +1243,8 @@ rest as placeholders:
   about 1.0 to 1.3 MB) and its clips alone with the keys they need (about 180 KB for six or seven
   clips; Meshy's were 3.7 to 4.5 MB each). Models `demo_guard` (walk, idle, a slash as `attack` /
   `attack_1h`, `attack_thrust`, `idle_spear`, hurt, die), `demo_villager` (walk, idle, the jab as
-  `attack` / `attack_unarmed`, hurt, die, sit, and the guard's `attack_thrust` / `idle_spear` shared
-  from his clips; Meshy's sleep clip lies beside a bed, so it is not mapped and she is laid down as
-  the kit's figures are), `demo_troll` (walk, idle, the smash as
+  `attack` / `attack_unarmed`, hurt, die, sit; Meshy's sleep clip lies beside a bed, so it is not
+  mapped and she is laid down as the kit's figures are), `demo_troll` (walk, idle, the smash as
   `attack` / `attack_unarmed` with its blow at 0.33, hurt, `roar`, die) and `demo_rat` (the Meshy
   rat at 1024 px on `rig_quadruped`, its 18 joints moved onto the rat's legs, head and tail). The
   rat's die is made on the template: `rig_quadruped` has a **Die** clip now (legs give, it rolls
@@ -1256,33 +1255,41 @@ rest as placeholders:
   taller than the hero in the mine), rat 24 at
   the giant rats' size 75 (the kit rat looked longer; 24 gives a body about a tile long); the
   hitboxes stay the definitions' (20 x 12, the troll 22 x 12 x 1.5, the rat 24 x 16 x 0.75), which
-  fit. **In the example:** the Town Guard (village, uid 121), Dagny (uid 122) and Grumbold, the cave
-  troll of the mine (uid 20), wear the demo figures as their placed look (their definitions stay
-  the kit's, so the library's guard, villager and cave troll are unchanged); both giant rat
+  fit. **In the example:** the Town Guard (village, uid 121) and Grumbold, the cave troll of the
+  mine (uid 20), wear the demo figures as their placed look (their definitions stay the kit's, so
+  the library's guard, villager and cave troll are unchanged); the village woman is a character of
+  her own, **Mother Sorrel** (forest, uid 65, tile 55,13; definition `herb_woman`, *Herb Woman*,
+  in the library too, with no triggers); both giant rat
   definitions use `demo_rat` (the library's too; the badger, weasel and wererat keep the kit rat).
   **The troll's place: the mine**, because Grumbold is already its creature there (a boss with his
   health bar and music), while the wilds' bridge troll is not placed anywhere. Outfit pieces fit
   model ids, so nothing of the kit draws on the new bodies; the guard's uniform and helmet don't
   show (painted on), his spear is in his hands. **Seen in play** (scratch copies, autoplay): the
-  guard with his spear on the road and as a companion in a forest fight, Dagny on her night round
-  and asleep in her bed at the tavern, rats in
+  guard with his spear on the road and as a companion in a forest fight, the villager figure on a
+  night round and asleep in a bed at the tavern (on Dagny, before Mother Sorrel), rats in
   the forest, Grumbold in the mine; won against each (the hurt clip on damage, then the fall:
   the guard and the villager backwards, the troll onto his face, the rat onto its side, then the
   body fades) and lost against each (the guard's thrust, the villager's jab, the troll's smash and
-  the rat's bite fell the hero). **The villager is Dagny** (the user's word of 2026-12-02: Ida went
-  back to her kit figure, she sweeps and a sweep clip for the kit comes on another branch): the
-  only grown woman of the village with no activity the model has no clip for (Beth and Wren farm,
-  Ida sweeps; Oswin, the other one without, is a man); a night-watch guard, her uniform and helmet
-  don't show on the village woman's figure, her spear does. **Weak spots:** the guard holds his spear level at the hip as the
+  the rat's bite fell the hero). **The villager is Mother Sorrel**: first Ida wore it, then Dagny
+  (the user's word of 2026-12-02: Ida went back to her kit figure, she sweeps and a sweep clip for
+  the kit comes on another branch); a night-watch guard who looked like a peasant woman was wrong,
+  so Dagny went back to her kit figure too (2026-12-03) and the village woman became a new
+  character: an old herb woman who lives alone in Whisperwood, standing among the toadstools beside
+  the mine path (west of it, out of the goblins' and rats' sight: her first spot by the bridge path
+  started a goblin fight when talked to). Her dialog is on the placed character (story logic stays
+  off the definition): two lines, then a choice; *Take it, with thanks* gives one Herbal Remedy and
+  sets the flag `sorrel_remedy`, after which she only says her rule; *I have no need* leaves the
+  offer open. The guard's `attack_thrust` / `idle_spear` she borrowed for Dagny's spear are no
+  longer mapped on `demo_villager`. **Weak spots:** the guard holds his spear level at the hip as the
   kit's people do; the dark rat and troll are hard to see in the dark mine and under a fight's
   tile marks and at night; the villager's clean win and loss were played with a placed guard in the
-  villager's look on a scratch copy (Dagny's own fight at night was won by Rufus the dog, who
-  joined it). Grumbold's hitbox stays the cave troll's (22 x 12 x 1.5): the larger figure is only
+  villager's look on a scratch copy. Grumbold's hitbox stays the cave troll's (22 x 12 x 1.5): the larger figure is only
   drawn larger, so where he stands and walks in the mine is as before; his fights were played again. **Cost** (debug build, `RUSTPG2D_PERF=1`, before and after
   measured in turns on a busy machine): a demo figure loads in 13 to 22 ms on the loading thread
   (the kit's troll 5, rat 4); making the game in the village 1,353 to 1,545 ms after against 1,388
   to 1,945 before (noise); memory at the start 1,545 to 1,565 MB against 1,605 to 1,645 (the kit's
-  guard and villager bodies with their pieces aren't loaded any more), the pictures held on the
+  guard and villager bodies with their pieces weren't loaded then; Ida and Dagny are on the kit's
+  villager and guard again since, so the village loads the kit's woman's body again), the pictures held on the
   CPU +7 MB; in the forest and the mine +5 to +25 MB. The example grows by 5 MB (120 to 125 MB),
   the starter library likewise. The engine test `crates/engine/tests/death.rs` took the example's
   giant rat as the figure *without* a die clip; it takes the wolf now (the user's word), and checks

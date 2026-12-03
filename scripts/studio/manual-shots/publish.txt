@@ -1,4 +1,7 @@
 #head headc.txt
+# (cropped: 1278 x 450 at 322, 75)
+# (taken with HOMEDIR='~' (a folder "~" under SCRATCH), so the paths read ~/Games/...; and before
+# nodes_build.txt, whose texts the Publishing page would name as not translated)
 check.problems
 wait 1
 tab publish

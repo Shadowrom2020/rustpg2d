@@ -239,6 +239,19 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - Autoplay: `window W H` asks for a window of that size; `status` `view=` adds `view_size=` (the
   player's view size and the screen in pixels) and `pose_px=` (the poses' density).
 
+### Documentation
+- **What is a placeholder, said plainly:** the README (a section *The look, and its placeholders*)
+  and the manual (the asset library's new section *Placeholders*, and the chapters on characters,
+  the database and publishing) say which of the starter library's assets are stand-ins (the
+  characters, creatures and people, held and worn items, many props, the item, spell and status
+  icons, the effects and the example's pixel title logo), that a later release replaces them, how
+  a creator replaces them today (their own 3D models and pictures, *Generate art*, packs) and what
+  the licences of art put into a game must allow. Texts that still spoke of the pixel look, of
+  realistic figures beside a chibi cast or of a 40 MB library are gone.
+- **The pictures in the new look:** the README's banner (now in the game's own fonts), the game's
+  25 pictures and the editor's taken again with the shot scripts (`scripts/studio/manual-shots`);
+  the bestiary's picture has a script of its own, and `game.sh`'s `#set` adds a field a save lacks.
+
 ### Fixes
 - **The tests keep to their own folders again:** with cargo 1.100 (the toolchain since
   2026-12-02) `cargo test` wrote the editor's settings, working copies and an asset library into
@@ -316,6 +329,14 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   and clean exit; map and clock): 159 to 89 s. The tests no longer leave a folder per run in the
   temporary folder (the project file tests reuse one, `rustpg2d_pf_work`), and the game tests'
   scratch copies of the example are under cargo's `target/tmp` (on disk, not in memory).
+- **Kept pictures compared closely:** the game's `house.png` allowed 3 % of its pixels to differ,
+  which let a picture from before the HUD's new look pass; it is compared by parts now (the whole
+  picture, the hero's panel, the clock, the action and corner buttons 0.5 % each, the hero 1 %, the
+  minimap 5 %), and that old picture fails (2.9 % whole, 22 to 45 % on the HUD's parts). The
+  editor's screens with the engine's drawing allow 0.1 % (was 1.5 %; a stale item tab, 0.21 % off,
+  passed), the items' cards 1.0 %, the map canvas 0.5 % (was 3 %). Measured on the NVIDIA card
+  (byte for byte) and on lavapipe in Arch's and Ubuntu 24.04's containers (at most 0.58 % on the
+  items' cards, 2.3 % on the house's minimap, 0.08 % on the house as a whole).
 
 ## 0.36.2-alpha.1 — 2026-12-01
 

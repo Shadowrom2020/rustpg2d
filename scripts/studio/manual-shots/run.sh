@@ -4,7 +4,8 @@
 # SCRATCH gets a copy of the example (game/), scratch settings and the shots (out/NAME.png).
 # A script's first line "#head FILE" names its header (default head.txt: the Problems divider
 # dragged down; headc.txt closes the bottom panel). nodes.txt runs on what nodes_prepare.txt and
-# nodes_build.txt made (a visual script the example doesn't have). Convert the shots to lossless
+# nodes_build.txt made (a visual script the example doesn't have; run those three last or on a
+# SCRATCH of their own: their texts aren't translated, which later pictures would show). Convert the shots to lossless
 # WebP (PIL: save(path, 'WEBP', lossless=True, method=6)); some are cropped: compare with the
 # picture in Documentation/images. TAILN=N shows the last N lines of each run (5).
 # LIB=DIR is the asset library (default SCRATCH/lib): the Library tab shows its folder, so the

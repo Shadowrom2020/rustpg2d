@@ -1,4 +1,5 @@
 #head headc.txt
+# (cropped: 1278 x 640 at 322, 77)
 tab kind:item
 wait 2
 # Table view; Columns: Description off, Cost (copper) and Weight on

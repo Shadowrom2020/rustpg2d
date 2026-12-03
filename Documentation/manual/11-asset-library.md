@@ -155,7 +155,7 @@ your game may ship them.
 
 ## Taking assets into a project
 
-![The Library tab: the starter library's spells filtered to level 3, all the project lacks ticked with Tick all shown, Fireball looked at closely](../images/editor-library.webp)
+![The Library tab: the starter library's spells filtered to level 3, all the project lacks ticked with Tick all shown, Fireball looked at closely, each marked Placeholder](../images/editor-library.webp)
 
 The **Library tab** opens from **Assets › Asset library** (**Ctrl+L**), from **From the library…**
 at the top of the Project browser, from **Add from the library…** on a kind's page (*Show all*:

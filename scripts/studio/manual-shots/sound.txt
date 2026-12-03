@@ -1,5 +1,5 @@
 #head headc.txt
-# (cropped below the Listen row, which says that sound is off for this run: 600 x 255 at 322, 203)
+# (cropped below the Listen row, which says that sound is off for this run: 600 x 255 at 322, 209)
 tab def:sound:music_village
 wait 1
 # a loop that leaves out the first bars: the lighter part of the waveform

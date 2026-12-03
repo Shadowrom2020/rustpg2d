@@ -1,4 +1,5 @@
 #head headc.txt
+# (cropped: 1000 x 540 at 322, 75)
 tab def:animation:fire
 wait 1
 anim time 0.45

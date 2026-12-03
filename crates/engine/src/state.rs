@@ -309,6 +309,11 @@ pub struct WorldState {
     /// Counter for the uids of dropped items (see [`DROPPED_UID_BASE`]).
     #[serde(default)]
     pub next_drop: u32,
+    /// map -> the corpses lying there (what each holds is in `containers` under its uid). A
+    /// corpse goes when the hero leaves its map or its time is up, and what it still holds then
+    /// lies on the ground (`dropped`, as left-behind loot).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub corpses: BTreeMap<String, Vec<Corpse>>,
     /// Maps the player owns (`set_home`): furniture can be placed there.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub homes: BTreeSet<String>,
@@ -686,7 +691,13 @@ pub struct PlacedFurniture {
     pub y: f32,
 }
 
-/// An item stack the player dropped on a map.
+/// Uids of corpses start here: above placed furniture, below dropped items (a corpse's uid is
+/// its own, not the character's: a spawned character's uid comes back after loading).
+pub const CORPSE_UID_BASE: u32 = 0x5E00_0000;
+const _: () = assert!(FURNITURE_UID_BASE < CORPSE_UID_BASE && CORPSE_UID_BASE < DROPPED_UID_BASE);
+
+/// An item stack lying on a map: one the player dropped, or loot a defeated character left
+/// behind (`loot_at`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct DroppedItem {
@@ -699,6 +710,37 @@ pub struct DroppedItem {
     /// Feet position in pixels.
     pub x: f32,
     pub y: f32,
+    /// Loot left behind (a corpse's contents when it went, a knocked-out character's): when it
+    /// came to lie here (game hours, [`WorldState::total_hours`]). It goes the project's
+    /// `ground_loot_hours` later, unless it is a quest item. None = dropped by the player or
+    /// placed by an action: it stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loot_at: Option<f64>,
+}
+
+/// A defeated character's body lying where it fell, holding its loot (`WorldState::corpses`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct Corpse {
+    /// Its own uid ([`CORPSE_UID_BASE`] and up): its contents in `containers`.
+    pub uid: u32,
+    /// The character's uid on the map (a placed one's: its look and events).
+    pub of: u32,
+    /// The character's definition and name ("" = unnamed).
+    pub def: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// Feet position in pixels, and the way it faced when it fell.
+    pub x: f32,
+    pub y: f32,
+    pub facing: Facing,
+    /// When it fell (game hours, [`WorldState::total_hours`]): it goes the project's
+    /// `corpse_minutes` later.
+    pub at: f64,
+    /// What it wore when it fell (drawn on it while the corpse still holds it).
+    #[serde(skip_serializing_if = "Equipment::is_empty")]
+    pub worn: Equipment,
 }
 
 /// The player character's sex (for dialogs, conditions and scripts).
@@ -1114,15 +1156,74 @@ impl WorldState {
     /// [`WorldState::add_dropped`] for a stack with `spent` used charges (never joined).
     #[allow(clippy::too_many_arguments)]
     pub fn add_dropped_spent(&mut self, map: &str, item: &str, count: u32, spent: u32, x: f32, y: f32, merge: f32) -> (u32, bool) {
+        self.add_dropped_at(map, ItemStack { spent, ..ItemStack::new(item, count) }, (x, y), merge, None)
+    }
+
+    /// [`WorldState::add_dropped_spent`] for a stack at `pos`; `loot_at`: loot left behind then
+    /// (game hours), which joins only other left-behind loot (the later time kept), as the
+    /// player's piles join only the player's.
+    pub fn add_dropped_at(&mut self, map: &str, stack: ItemStack, pos: (f32, f32), merge: f32, loot_at: Option<f64>) -> (u32, bool) {
+        let ((x, y), spent) = (pos, stack.spent);
         let piles = self.dropped.entry(map.to_string()).or_default();
-        if let Some(p) = piles.iter_mut().find(|p| spent == 0 && p.spent == 0 && p.item == item && (p.x - x).hypot(p.y - y) <= merge) {
-            p.count += count;
+        if let Some(p) = piles.iter_mut().find(|p| spent == 0 && p.spent == 0 && p.item == stack.item && p.loot_at.is_some() == loot_at.is_some() && (p.x - x).hypot(p.y - y) <= merge) {
+            p.count += stack.count;
+            p.loot_at = match (p.loot_at, loot_at) {
+                (Some(a), Some(b)) => Some(a.max(b)),
+                (a, b) => a.or(b),
+            };
             return (p.uid, false);
         }
         let uid = DROPPED_UID_BASE + self.next_drop;
         self.next_drop += 1;
-        piles.push(DroppedItem { uid, item: item.to_string(), count, spent, x, y });
+        piles.push(DroppedItem { uid, item: stack.item, count: stack.count, spent, x, y, loot_at });
         (uid, true)
+    }
+
+    /// The uid a new corpse on `map` gets: the first after the corpses lying there.
+    pub fn next_corpse_uid(&self, map: &str) -> u32 {
+        self.corpses.get(map).into_iter().flatten().map(|c| c.uid + 1).max().unwrap_or(CORPSE_UID_BASE).max(CORPSE_UID_BASE)
+    }
+
+    /// Takes corpse `uid` of `map` away with its contents (what it still held, in slot order).
+    pub fn remove_corpse(&mut self, map: &str, uid: u32) -> Option<(Corpse, Vec<ItemStack>)> {
+        let list = self.corpses.get_mut(map)?;
+        let k = list.iter().position(|c| c.uid == uid)?;
+        let c = list.remove(k);
+        if list.is_empty() {
+            self.corpses.remove(map);
+        }
+        let held = self.containers.get_mut(map).and_then(|m| m.remove(&uid)).map(|inv| inv.slots.into_iter().flatten().collect()).unwrap_or_default();
+        if self.containers.get(map).is_some_and(|m| m.is_empty()) {
+            self.containers.remove(map);
+        }
+        Some((c, held))
+    }
+
+    /// How many items corpse `uid` of `map` still holds (None: no such corpse).
+    pub fn corpse_items(&self, map: &str, uid: u32) -> Option<u32> {
+        self.corpses.get(map)?.iter().find(|c| c.uid == uid)?;
+        Some(self.containers.get(map).and_then(|m| m.get(&uid)).map_or(0, |inv| inv.slots.iter().flatten().map(|s| s.count).sum()))
+    }
+
+    /// Left-behind loot whose time is up goes (`hours` after it came to lie there; 0 = never),
+    /// on every map, except what `stays` (quest items). Returns the uids of the piles gone from
+    /// `map` (the map being played: their entities go too).
+    pub fn decay_ground_loot(&mut self, now: f64, hours: f64, stays: impl Fn(&str) -> bool, map: &str) -> Vec<u32> {
+        let mut gone = Vec::new();
+        if hours <= 0.0 {
+            return gone;
+        }
+        for (m, piles) in self.dropped.iter_mut() {
+            piles.retain(|p| {
+                let keep = p.loot_at.is_none_or(|t| t + hours > now) || stays(&p.item);
+                if !keep && m == map {
+                    gone.push(p.uid);
+                }
+                keep
+            });
+        }
+        self.dropped.retain(|_, piles| !piles.is_empty());
+        gone
     }
 
     /// The used charges of dropped pile `uid` on `map` (0 = none, or no such pile).
@@ -1363,7 +1464,7 @@ mod tests {
         assert!(!w.dropped.contains_key("village"));
         // Piles of old saves move out of the spawned characters' uid range.
         let mut old = WorldState::default();
-        old.dropped.insert("m".into(), vec![DroppedItem { uid: 0x4000_0000, item: "coin".into(), count: 1, spent: 0, x: 0.0, y: 0.0 }]);
+        old.dropped.insert("m".into(), vec![DroppedItem { uid: 0x4000_0000, item: "coin".into(), count: 1, spent: 0, x: 0.0, y: 0.0, loot_at: None }]);
         old.renumber_old_drops();
         assert_eq!((old.dropped["m"][0].uid, old.next_drop), (DROPPED_UID_BASE, 1));
         // Piles survive a save / load round trip.
@@ -1371,6 +1472,54 @@ mod tests {
         let back: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
         assert_eq!(back.dropped["forest"][0].count, 7);
         assert_eq!(back.next_drop, w.next_drop);
+    }
+
+    #[test]
+    fn left_behind_loot_goes_a_day_later_and_quest_items_stay() {
+        let mut w = WorldState::default();
+        let mine = w.add_dropped("forest", "coin", 2, 100.0, 100.0, 16.0).0;
+        // Loot joins loot (the later time kept), never the player's pile beside it.
+        let loot = w.add_dropped_at("forest", ItemStack::new("coin", 3), (104.0, 100.0), 16.0, Some(10.0)).0;
+        assert_ne!(mine, loot);
+        assert_eq!(w.add_dropped_at("forest", ItemStack::new("coin", 1), (100.0, 104.0), 16.0, Some(11.0)), (loot, false));
+        let note = w.add_dropped_at("forest", ItemStack::new("note", 1), (90.0, 100.0), 16.0, Some(10.0)).0;
+        let far = w.add_dropped_at("village", ItemStack::new("bone", 1), (0.0, 0.0), 16.0, Some(10.0)).0;
+        // A day after the later time: the loot goes on every map, the quest item and the
+        // player's coins stay; only the map being played says which of its piles went.
+        assert!(w.decay_ground_loot(34.9, 24.0, |i| i == "note", "forest").is_empty());
+        assert_eq!(w.decay_ground_loot(35.0, 24.0, |i| i == "note", "forest"), vec![loot]);
+        let left: Vec<u32> = w.dropped["forest"].iter().map(|p| p.uid).collect();
+        assert_eq!(left, vec![mine, note]);
+        assert!(!w.dropped.contains_key("village"), "{far} went too");
+        // 0 hours: left-behind loot never goes.
+        w.add_dropped_at("forest", ItemStack::new("bone", 1), (0.0, 0.0), 16.0, Some(0.0));
+        assert!(w.decay_ground_loot(1000.0, 0.0, |_| false, "forest").is_empty());
+        // Saved and loaded with its time; a pile of an older save has none (it stays).
+        let back: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
+        assert_eq!(back.dropped["forest"].last().unwrap().loot_at, Some(0.0));
+        let old: WorldState = ron::from_str("(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"forest\", player_pos: (0.0, 0.0), player_facing: Down, dropped: {\"forest\": [(uid: 1610612736, item: \"coin\", count: 1, x: 0.0, y: 0.0)]})").unwrap();
+        assert_eq!(old.dropped["forest"][0].loot_at, None);
+        assert!(old.corpses.is_empty());
+    }
+
+    #[test]
+    fn corpses_keep_their_contents_until_taken_away() {
+        let mut w = WorldState::default();
+        assert_eq!(w.next_corpse_uid("forest"), CORPSE_UID_BASE);
+        let c = Corpse { uid: w.next_corpse_uid("forest"), of: 12, def: "giant-rat".into(), x: 48.0, y: 80.0, at: 7.5, ..Default::default() };
+        w.corpses.entry("forest".into()).or_default().push(c.clone());
+        w.containers.entry("forest".into()).or_default().insert(c.uid, Inventory::with_stacks(4, &[ItemStack::new("coin", 3), ItemStack::new("rat_tail", 1)], Default::default()));
+        assert_eq!(w.next_corpse_uid("forest"), CORPSE_UID_BASE + 1);
+        assert_eq!(w.corpse_items("forest", c.uid), Some(4));
+        assert_eq!(w.corpse_items("forest", c.uid + 1), None);
+        // Saved and loaded: the corpse, its time and what it holds.
+        let back: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
+        assert_eq!(back.corpses["forest"], vec![c.clone()]);
+        assert_eq!(back.corpse_items("forest", c.uid), Some(4));
+        // Taken away with what it held; nothing of it is left.
+        let (gone, held) = w.remove_corpse("forest", c.uid).unwrap();
+        assert_eq!((gone, held), (c, vec![ItemStack::new("coin", 3), ItemStack::new("rat_tail", 1)]));
+        assert!(w.corpses.is_empty() && w.containers.is_empty());
     }
 
     #[test]

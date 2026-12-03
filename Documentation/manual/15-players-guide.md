@@ -37,7 +37,8 @@ These are the default keys; players change them in *Options › Gameplay › Con
 
 A **yellow frame** under the pointer means "this does something": characters, items on the
 ground, and the props a click or E uses (a chest, a door, a bed or a seat, a sign, a lever, a tree
-to chop, a farm plot, a trap you noticed, a market stall someone keeps). Scenery and furniture
+to chop, a farm plot, a trap you noticed, a market stall someone keeps, a fallen foe's corpse
+that still holds something). Scenery and furniture
 without a use (a table, a barrel) get no frame: the pointer shows the tile under it instead, and a
 right-click there walks to that tile as on open ground. E in front of such a prop passes it by and
 talks to whoever is near. The pointer finds what is drawn where it is, the thing in front first: a
@@ -84,7 +85,9 @@ in feet, half from standing.
   character sheet (*Money* on the Character and the Sheet tab), and coins you pick up or are given
   go straight into it. The shop's bottom right shows it too.
 - **Loot window**: click a stack to take it (right-click: one), click your own to store it; T takes
-  everything; Tab switches side.
+  everything; Tab switches side. A defeated foe's **corpse** opens it too (E, or a right-click on
+  it): it holds the foe's loot and gear until you leave the map or a while of game time has
+  passed; then what is left lies on the ground, for about a day (quest items stay).
 - **Crafting window**: *Make* (or Enter / E) makes one, Shift up to ten.
 - **Map screen**: arrows or dragging scroll; the wheel and + / − zoom; Space centres on you.
 - **Journal**: Tab or Left / Right switch tabs; the *Dialogs* and *Rolls* tabs scroll with Up / Down,

@@ -55,6 +55,7 @@ mod orders;
 mod captions;
 mod battle;
 mod bodies;
+mod corpses;
 mod parchment;
 mod photo;
 mod writer;
@@ -402,6 +403,9 @@ struct RtEntity {
     /// Fallen: defeated (its body, while `active` is false), knocked out, downed, prone or
     /// unconscious; drawn in its model's `die` clip (`bodies.rs`; not saved).
     fall: Option<bodies::Fall>,
+    /// A corpse (`corpses.rs`): the uid of the character it was (its body lies here, inactive,
+    /// holding the loot in `WorldState::containers` under this entity's own uid).
+    corpse: Option<u32>,
 }
 
 struct Loaded {
@@ -1317,6 +1321,7 @@ impl Game {
             ai: ai::Ai::default(),
             knocked_out: false,
             fall: None,
+            corpse: None,
         };
         npc_items::apply_gear(&self.project.db, &mut rt);
         rt
@@ -1346,7 +1351,8 @@ impl Game {
         let mut out = self.build_map_entities(map);
         out.extend(self.build_companions());
         out.extend(self.build_visitors(&map.name));
-        // Items the player dropped here earlier.
+        out.extend(self.build_corpses(map));
+        // Items the player dropped here earlier (and loot left behind).
         for p in self.world.dropped.get(&map.name).into_iter().flatten() {
             let mut rt = self.new_rt_entity(EntityKind::Item, &p.item, p.uid, "", vec2(p.x, p.y), Facing::Down, true, 0);
             rt.count = p.count;
@@ -1480,6 +1486,10 @@ impl Game {
         self.wind_down();
         // (For the map_enter hook: "" after loading or a new game, which clear it.)
         let from = self.loaded.map.name.clone();
+        // The corpses of the map left go, their loot left on its ground (`corpses.rs`).
+        if !from.is_empty() && from != map.name {
+            self.corpses_left_behind(&from);
+        }
         self.clear_routes();
         self.reset_camera();
         // Doors characters opened on the old map close behind them.
@@ -2240,12 +2250,21 @@ impl Game {
                     format!("{}/def:{}", v.map, v.uid)
                 } else if let Some(z) = e.spawned_by {
                     format!("{}/spawn:{}/def:{}", map.name, z, e.def)
+                } else if let Some(of) = e.corpse {
+                    // A corpse: the placed character it was, else (spawned) its definition's on the map.
+                    if map.entities.iter().any(|p| p.uid == of) {
+                        format!("{}/def:{}", map.name, of)
+                    } else {
+                        format!("{}/corpse/def:{}", map.name, e.def)
+                    }
                 } else {
                     format!("{}/def:{}", map.name, e.uid)
                 };
                 add(key, db.def_triggers(e.kind, &e.def), Some(uid));
             }
-            if let Some(e) = map.entities.iter().find(|e| e.uid == uid) {
+            // (A corpse has the triggers of the placed character it was.)
+            let placed = rt.iter().find(|e| e.uid == uid).and_then(|e| e.corpse).unwrap_or(uid);
+            if let Some(e) = map.entities.iter().find(|e| e.uid == placed) {
                 add(format!("{}/e:{}", map.name, e.uid), &e.triggers, Some(uid));
             }
             // A companion's own triggers come along from where it is placed; so do a visitor's.
@@ -2416,6 +2435,7 @@ impl Game {
             T::Search => GameEvent::Search,
             T::TrapSprung => GameEvent::TrapSprung,
             T::TrapDisarmed => GameEvent::TrapDisarmed,
+            T::Looted => GameEvent::Looted,
         }
     }
 
@@ -2492,8 +2512,8 @@ impl Game {
             return; // between maps (the fade-out of a loaded game): nothing to save it under
         }
         let e = &self.loaded.entities[idx];
-        if e.spawned_by.is_some() || e.companion.is_some() || e.visitor.is_some() {
-            return; // spawner characters are not saved individually, companions in `companions`, visitors follow their schedule
+        if e.spawned_by.is_some() || e.companion.is_some() || e.visitor.is_some() || e.corpse.is_some() {
+            return; // spawner characters are not saved individually, companions in `companions`, visitors follow their schedule, corpses in `corpses`
         }
         if e.uid >= crate::state::DROPPED_UID_BASE {
             // Dropped items live in the world state's list of piles.
@@ -2715,6 +2735,8 @@ impl Game {
         }
         let t = crate::perf::span("clock");
         self.check_clock();
+        // Corpses and left-behind loot go by the clock.
+        self.update_corpses();
         drop(t);
         self.update_survival();
         // Once a second the hero's passive Perception looks for traps nearby.
@@ -3261,7 +3283,7 @@ impl Game {
             .entities
             .iter()
             .enumerate()
-            .filter(|(_, e)| e.active && e.body.rect().overlaps(&probe))
+            .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.rect().overlaps(&probe))
             // (Not someone on the other side of a thin wall.)
             .filter(|(i, e)| e.kind != EntityKind::Character || !self.walled_off(*i))
             .min_by(|(_, a), (_, b)| {
@@ -3395,6 +3417,11 @@ impl Game {
     }
 
     fn interact_entity(&mut self, i: usize) {
+        // A corpse: its loot window (`corpses.rs`).
+        if self.loaded.entities[i].corpse.is_some() {
+            self.open_corpse(i);
+            return;
+        }
         if self.loaded.entities[i].knocked_out {
             let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
             self.ui.toast(crate::lang::tr_ui("{} is knocked out").replacen("{}", &name, 1));

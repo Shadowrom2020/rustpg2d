@@ -119,7 +119,8 @@ impl Game {
         }
     }
 
-    /// A defeated NPC drops everything it wore and carried (next to its loot).
+    /// A defeated NPC without a corpse (knocked out, or a project without corpses) drops
+    /// everything it wore and carried (next to its loot).
     pub(super) fn drop_npc_items(&mut self, i: usize) {
         let e = &mut self.loaded.entities[i];
         let feet = e.body.pos;
@@ -130,11 +131,10 @@ impl Game {
             return;
         }
         self.persist_npc_items(i);
-        let u = self.u();
+        let (u, now) = (self.u(), self.world.total_hours());
         for (k, s) in stacks.into_iter().enumerate() {
-            // Spread out in a ring outside the loot table's spots.
-            let a = k as f32 * 2.4 + 0.6;
-            self.place_drop(&s.item, s.count, feet + vec2(a.cos() * 14.0, a.sin() * 8.0 + 4.0) * u);
+            // Spread out in a ring outside the loot table's spots; left behind (`corpses.rs`).
+            self.place_pile(s, feet + super::corpses::loot_spot(k + 6) * u, Some(now));
         }
     }
 

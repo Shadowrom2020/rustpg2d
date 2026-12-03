@@ -1093,6 +1093,10 @@ pub struct ItemDef {
     /// ingested and inhaled ones are given by *Expose to poison*.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub poison: Option<crate::srd::poisons::PoisonDef>,
+    /// A quest item: left behind on the ground (in a corpse that went) it stays until taken,
+    /// where other loot goes a day later (the project's *Loot on the ground lasts*).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quest: bool,
 }
 
 /// Animation names of an item (`ItemDef::anims`); "" = by its kind ([`ItemAnims::estimate`]),
@@ -1199,6 +1203,7 @@ impl Default for ItemDef {
             uses: 0,
             silvered: false,
             poison: None,
+            quest: false,
         }
     }
 }

@@ -673,8 +673,12 @@ impl Game {
             self.effects.push((pos, 0.0));
         }
         self.persist(i);
-        self.drop_loot(&loot, feet);
-        self.drop_npc_items(i);
+        // It stays where it fell holding its loot (`corpses.rs`); knocked out (or a project
+        // without corpses) its loot falls to the ground, left behind.
+        if knocked || !self.leave_corpse(i, &loot) {
+            self.drop_loot(&loot, feet);
+            self.drop_npc_items(i);
+        }
         if let Some(zone) = spawned_by {
             self.spawned_defeated(zone);
         }
@@ -684,15 +688,13 @@ impl Game {
     }
 
     /// Rolls a defeated character's loot table and puts what drops on the ground around
-    /// `feet` (saved like items the player dropped).
+    /// `feet`, as loot left behind (saved; it goes a while later, `corpses.rs`).
     fn drop_loot(&mut self, loot: &[crate::defs::LootEntry], feet: Vec2) {
         let drops = crate::defs::roll_loot(loot, || rand::gen_range(0.0, 1.0), |lo, hi| rand::gen_range(lo, hi + 1));
-        let u = self.u();
+        let (u, now) = (self.u(), self.world.total_hours());
         // Several different items fan out a little so each can be seen and picked up.
-        const SPOTS: [(f32, f32); 6] = [(0.0, 0.0), (10.0, 4.0), (-10.0, 4.0), (0.0, 9.0), (10.0, -5.0), (-10.0, -5.0)];
         for (k, (item, count)) in drops.into_iter().enumerate() {
-            let (dx, dy) = SPOTS[k % SPOTS.len()];
-            self.place_drop(&item, count, feet + vec2(dx, dy) * u);
+            self.place_pile(crate::inventory::ItemStack::new(&item, count), feet + super::corpses::loot_spot(k % 6) * u, Some(now));
         }
     }
 

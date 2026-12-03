@@ -526,6 +526,8 @@ fn shrine_blessing() {
 | `stock_of(target, item)` | How many of an item a merchant on the map has (`999` for unlimited, `0` if none or no merchant). |
 | `defeated_count(character)` | How many characters of a definition the player has defeated (the bestiary's count), e.g. `defeated_count("giant-rat")`. |
 | `hp_of(target)` | A character's HP right now: `"player"`, `"self"` (or `SELF`) or the name of a character on this map; `-1` if there is none (or it can't be hurt). |
+| `corpses()` | The [corpses](09-gameplay.md#corpses-and-loot) lying on this map (defeated characters holding their loot), as an array of uids, the oldest first. *(since 0.38)* |
+| `loot_left(corpse)` | How many items a corpse on this map still holds (`0` = emptied), by its uid from `corpses()` or `SELF` in its *Looted* trigger; `-1` when there is no such corpse (it went, or it lies on another map). *(since 0.38)* |
 
 A character's *HP below %* trigger runs when its HP falls below that share of its max HP and it
 survives the hit, e.g. a boss calling for help at half its HP. It runs again if the character
@@ -535,6 +537,18 @@ is healed above the threshold and falls below it once more; tick *once* to preve
 fn ogre_hurt() {                      // the ogre's "HP below 30 %" trigger runs this
     say(SELF, "You will pay for that!");
     if hp_of(SELF) < 3 { apply_condition("self", "frightened", 10); }   // and runs off
+}
+```
+
+A character's *Looted* trigger runs when the hero closes its corpse's loot window having taken
+something from it; `SELF` is then the corpse, so `loot_left(SELF)` says what is still in it:
+
+```rust
+fn chief_looted() {                   // the bandit chief's "Looted" trigger runs this
+    if loot_left(SELF) == 0 { set_flag("chief_stripped", true); }
+    let left = 0;
+    for c in corpses() { left += loot_left(c); }
+    if left > 0 { say("", "There is more to take here."); }
 }
 ```
 

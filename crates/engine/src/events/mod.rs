@@ -47,6 +47,9 @@ pub enum GameEvent {
     /// A trap sprang on the hero / was disarmed (its zone's or prop's triggers).
     TrapSprung,
     TrapDisarmed,
+    /// The hero closed a corpse's loot window having taken something from it (its character's
+    /// triggers: the definition's and the placed one's).
+    Looted,
 }
 
 /// Which events a trigger reacts to.
@@ -85,6 +88,9 @@ pub enum TriggerOn {
     TrapSprung,
     /// The zone's or prop's trap was disarmed.
     TrapDisarmed,
+    /// The owning character's corpse was looted: the hero closed its loot window having taken
+    /// something from it (each time; *Once* for the first time only). Since 0.38.
+    Looted,
 }
 
 /// Where a trigger lives. The game only sends some events to each kind of owner (see
@@ -114,7 +120,7 @@ impl TriggerOwner {
             (O::Map | O::Zone | O::Character | O::Prop | O::Pickup, T::Custom { .. }) => true,
             (O::Map, T::MapEnter | T::Sleep | T::Hour { .. } | T::CombatStart | T::CombatEnd) => true,
             (O::Zone, T::Enter | T::Leave | T::Interact | T::Search | T::TrapSprung | T::TrapDisarmed) => true,
-            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. }) => true,
+            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted) => true,
             (O::Prop, T::Interact | T::UseItem { .. } | T::Unlock | T::Lock | T::Sleep | T::Search | T::Defeat | T::TrapSprung | T::TrapDisarmed) => true,
             (O::Pickup, T::Interact | T::UseItem { .. }) => true,
             (O::ItemUse, T::UseItem { .. }) => true,
@@ -175,7 +181,8 @@ impl TriggerOn {
             | (TriggerOn::CombatEnd, GameEvent::CombatEnd)
             | (TriggerOn::Search, GameEvent::Search)
             | (TriggerOn::TrapSprung, GameEvent::TrapSprung)
-            | (TriggerOn::TrapDisarmed, GameEvent::TrapDisarmed) => true,
+            | (TriggerOn::TrapDisarmed, GameEvent::TrapDisarmed)
+            | (TriggerOn::Looted, GameEvent::Looted) => true,
             (TriggerOn::UseItem { item: want }, GameEvent::UseItem { item }) => {
                 want.is_empty() || want == item
             }
@@ -217,6 +224,7 @@ impl TriggerOn {
             TriggerOn::Search => "Searched",
             TriggerOn::TrapSprung => "Trap sprung",
             TriggerOn::TrapDisarmed => "Trap disarmed",
+            TriggerOn::Looted => "Looted",
         }
     }
 
@@ -239,6 +247,7 @@ impl TriggerOn {
             TriggerOn::Search,
             TriggerOn::TrapSprung,
             TriggerOn::TrapDisarmed,
+            TriggerOn::Looted,
         ]
     }
 }

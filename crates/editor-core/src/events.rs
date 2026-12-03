@@ -321,6 +321,7 @@ pub fn trigger_summary(on: &Value, names: Names) -> String {
         "Search" => "the hero searches here".into(),
         "TrapSprung" => "its trap springs".into(),
         "TrapDisarmed" => "its trap is disarmed".into(),
+        "Looted" => "its corpse is looted".into(),
         other => {
             static LABELS: std::sync::OnceLock<std::collections::HashMap<String, &'static str>> = std::sync::OnceLock::new();
             LABELS.get_or_init(|| labels(TriggerOn::templates(), |t| t.label())).get(other).map_or_else(|| crate::schema::variant_label(other), |l| l.to_string())

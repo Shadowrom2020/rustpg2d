@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.36";
+pub const API_VERSION: &str = "0.38";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -338,6 +338,8 @@ pub const API: &[ApiFn] = api! {
     "weather"() -> Text "The current map's weather: \"none\", \"rain\", \"snow\" or \"fog\"";
     "weather_intensity"() -> Num "The current weather's strength (0 to 1)";
     "hp_of"(target: Target) -> Num "A character's HP right now: \"player\", \"self\" (also SELF), or a name on this map; -1 if there is no such character";
+    [since "0.38"] "corpses"() -> List "The corpses lying on this map (defeated characters holding their loot), as uids, the oldest first: for c in corpses() { if loot_left(c) > 0 { ... } }";
+    [since "0.38"] "loot_left"(corpse: Num) -> Num "How many items a corpse on this map still holds (0 = emptied), by its uid from corpses() or SELF in its *Looted* trigger; -1 when there is no such corpse (gone, or not on this map)";
     [deprecated "has_condition(condition)"] "has_effect"(effect: Effect) -> Bool "Deprecated: use has_condition. Whether the hero has a condition, e.g. has_effect(\"poison\") (= poisoned)";
     "give_xp"(amount: Num) "Gives experience; enough of it raises the level (negative takes it away, the level never drops) (queued)";
     "damage_around"(damage: Num, radius: Num) "Damages every character within radius tiles of the player (queued)";

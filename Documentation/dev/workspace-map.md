@@ -231,7 +231,10 @@ crates/engine/src/      library: everything shared by game and editor
                         Character = inventory_ui, Sheet (SRD character sheet) / Spells = skills; C/I, K, L, Tab), cutscene (Play
                         cutscene: HUD off, bars, walk_to / approach / place), combat (HP, damage outside fights, defeat, HUD), bodies (falling
                         and lying: the model's `die` clip played once and held, RtEntity.fall / Game.player_fall, a defeated body
-                        fading after it, the fight's and the game over's wait; status bodies=), turns/ (SRD
+                        fading after it, the fight's and the game over's wait; status bodies=), corpses (a defeated character's corpse:
+                        Game::leave_corpse from defeat_how, its loot in WorldState.containers under its own uid, WorldState.corpses;
+                        decay by the clock and on leaving the map, left-behind loot's DroppedItem.loot_at; the *Looted*
+                        trigger; status corpses= / ground_loot=), turns/ (SRD
                         turn-based fights: Game.fight = Combat (not saved), start / join / end, initiative, the walk with
                         opportunity attacks, attacks, combat_damage, death saves; actions.rs = TurnAct + the SRD's actions;
                         ai.rs; ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions

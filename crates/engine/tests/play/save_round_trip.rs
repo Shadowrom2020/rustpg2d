@@ -2,46 +2,23 @@
 //! (walking about, talking, opening what is in reach, a few days' hours passing) is saved, the save
 //! loaded into the running game and saved again. A field `WorldState` writes but doesn't read back
 //! (or reads into something else) shows up as a difference here.
-//!
-//! Needs a graphics adapter (the game loads its pictures and models). Without one the test is
-//! skipped, unless `RUSTPG2D_GPU_TESTS=1` asks for it (CI does, with Vulkan's software renderer).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rustpg2d_engine::gfx;
 use rustpg2d_engine::gfx::prelude::KeyCode;
 use rustpg2d_engine::project::Project;
 use rustpg2d_engine::runtime::{input, Game, StartOptions};
 
-fn copy(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for e in std::fs::read_dir(from).unwrap().flatten() {
-        let (src, dst) = (e.path(), to.join(e.file_name()));
-        if src.is_dir() {
-            if e.file_name() != "saves" {
-                copy(&src, &dst);
-            }
-        } else {
-            std::fs::copy(&src, &dst).unwrap();
-        }
-    }
-}
+use crate::common::{copy, Scratch};
 
 #[test]
 fn a_save_loaded_and_saved_again_is_the_same() {
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
-    if let Err(e) = gfx::init_headless(640, 360) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
-        eprintln!("skipped (no graphics adapter): {e}");
+    if !crate::common::start("save_round_trip::a_save_loaded_and_saved_again_is_the_same", 640, 360, 1.0 / 20.0) {
         return;
     }
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg2d-save-round-trip-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let tmp = Scratch::new("save-round-trip");
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &tmp.join("proj"));
-    // (This test is the only one of its binary: the environment is its own.)
-    std::env::set_var("RUSTPG2D_MUTE", "1");
-    std::env::set_var("RUSTPG2D_SETTINGS_DIR", tmp.join("settings"));
-    gfx::time::set_fixed_step(Some(1.0 / 20.0));
     rustpg2d_engine::srd::dice::seed(3);
     let project = Project::load(&tmp.join("proj")).expect("the example project loads");
     let mut game = Game::new(project, StartOptions { title: false, ..Default::default() }).expect("the game starts");
@@ -108,5 +85,4 @@ fn a_save_loaded_and_saved_again_is_the_same() {
         let differ: Vec<String> = one.lines().zip(two.lines()).enumerate().filter(|(_, (a, b))| a != b).take(12).map(|(k, (a, b))| format!("line {}: {a} | {b}", k + 1)).collect();
         panic!("the save written again differs ({} and {} lines):\n{}", one.lines().count(), two.lines().count(), differ.join("\n"));
     }
-    let _ = std::fs::remove_dir_all(&tmp);
 }

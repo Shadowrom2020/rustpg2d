@@ -250,6 +250,19 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   between rows (4 pixels instead of 3) makes the editor's lists and forms a little taller; its
   kept screens were taken anew. Code in the Help tab's manual has egui's new code look (rounded,
   with room beside it).
+- **Tests and the smoke run, tightened:** the same 1,002 tests and the same smoke checks in about a
+  third of the time. The fifteen engine tests that start a game (doors, counters, cover, the
+  bestiary, bad data…) are one test binary, `play` (`cargo test -p rustpg2d-engine --test play
+  doors` runs one), linked once; each still runs in a process of its own, four at a time. On
+  Vulkan's software renderer, as in CI, they took 478 s and take 149 s: they draw at 640 x 360
+  where no picture of a size of their own is compared, the door, cover and wares tests play one
+  game and load a save for each place, and they wait for what they wait for instead of a fixed
+  number of frames. The command test (`every_command`) reads each file of its snapshots once
+  while it is unchanged (8.7 to 3.7 s). The smoke run's game built by an agent plays in a window
+  of 640 x 360 (93 to 31 s on the software renderer) and two of its game runs are joined (title
+  and clean exit; map and clock): 159 to 89 s. The tests no longer leave a folder per run in the
+  temporary folder (the project file tests reuse one, `rustpg2d_pf_work`), and the game tests'
+  scratch copies of the example are under cargo's `target/tmp` (on disk, not in memory).
 
 ## 0.36.2-alpha.1 — 2026-12-01
 

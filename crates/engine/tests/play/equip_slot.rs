@@ -1,29 +1,14 @@
 //! The Equip action and `equip(target, item, slot)` put an item into the slot asked for: a light
 //! melee weapon into the left hand (fighting with two weapons); a slot that doesn't take the
 //! item puts nothing on.
-//!
-//! Needs a graphics adapter (the game loads its pictures and models). Without one the test is
-//! skipped, unless `RUSTPG2D_GPU_TESTS=1` asks for it (CI does, with Vulkan's software renderer).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rustpg2d_engine::gfx;
 use rustpg2d_engine::project::Project;
 use rustpg2d_engine::runtime::{Game, StartOptions};
 
-fn copy(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for e in std::fs::read_dir(from).unwrap().flatten() {
-        let (src, dst) = (e.path(), to.join(e.file_name()));
-        if src.is_dir() {
-            if e.file_name() != "saves" {
-                copy(&src, &dst);
-            }
-        } else {
-            std::fs::copy(&src, &dst).unwrap();
-        }
-    }
-}
+use crate::common::{copy, Scratch};
 
 fn frames(game: &mut Game, n: usize) {
     for _ in 0..n {
@@ -45,19 +30,11 @@ fn hands(game: &Game) -> (String, String) {
 
 #[test]
 fn equip_puts_a_light_weapon_into_the_left_hand() {
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
-    if let Err(e) = gfx::init_headless(640, 360) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
-        eprintln!("skipped (no graphics adapter): {e}");
+    if !crate::common::start("equip_slot::equip_puts_a_light_weapon_into_the_left_hand", 640, 360, 1.0 / 20.0) {
         return;
     }
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg2d-equip-slot-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let tmp = Scratch::new("equip-slot");
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &tmp.join("proj"));
-    // (This test is the only one of its binary: the environment is its own.)
-    std::env::set_var("RUSTPG2D_MUTE", "1");
-    std::env::set_var("RUSTPG2D_SETTINGS_DIR", tmp.join("settings"));
-    gfx::time::set_fixed_step(Some(1.0 / 20.0));
     let project = Project::load(&tmp.join("proj")).expect("the example project loads");
     // (The developer console runs script lines; the house starts no story.)
     let mut game = Game::new(project, StartOptions { title: false, dev: true, map: Some("house".into()), spawn: Some("start".into()), ..Default::default() }).expect("the game starts");
@@ -80,5 +57,4 @@ fn equip_puts_a_light_weapon_into_the_left_hand() {
     eprintln!("[equip] {axe:?}");
     assert_eq!(axe, held("greataxe", "-"));
     assert!(game.status().contains("\"dagger\""), "the dagger is in the bag");
-    let _ = std::fs::remove_dir_all(&tmp);
 }

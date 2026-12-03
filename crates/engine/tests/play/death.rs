@@ -4,45 +4,18 @@
 //! gone at once as before; a save made while a body falls loads it as defeated. On a scratch copy
 //! of the example with a test room: the hero, two foes and a friend whose model (the two-bone test
 //! model) has a `die` clip of one second, and a foe in the same model mapped without one.
-//!
-//! Needs a graphics adapter (the game loads its pictures and models). Without one the test is
-//! skipped, unless `RUSTPG2D_GPU_TESTS=1` asks for it.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rustpg2d_engine::defs::{ClipMap, ModelDef};
 use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::gfx;
 use rustpg2d_engine::gfx::prelude::*;
 use rustpg2d_engine::map::Map;
 use rustpg2d_engine::project::Project;
 use rustpg2d_engine::runtime::input::{inject_mouse, MouseInject};
 use rustpg2d_engine::runtime::{Game, StartOptions};
 
-/// A scratch copy of the example project (without save games).
-fn example_copy(to: &Path) {
-    fn copy(from: &Path, to: &Path) {
-        std::fs::create_dir_all(to).unwrap();
-        for e in std::fs::read_dir(from).unwrap().flatten() {
-            let (src, dst) = (e.path(), to.join(e.file_name()));
-            if src.is_dir() {
-                if e.file_name() != "saves" {
-                    copy(&src, &dst);
-                }
-            } else {
-                std::fs::copy(&src, &dst).unwrap();
-            }
-        }
-    }
-    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), to);
-}
-
-/// One field of the game's status line.
-fn field(game: &Game, name: &str) -> String {
-    let status = game.status();
-    let at = status.find(&format!(" {name}=")).unwrap_or_else(|| panic!("no {name}= in the status"));
-    status[at + name.len() + 2..].split(' ').next().unwrap_or_default().to_string()
-}
+use crate::common::{example_copy, field, frames, Scratch};
 
 /// The `combat=` field whole (it holds spaces: `R:WHO:…[+player:12/12 -Foe:7/7 …]`).
 fn combat(game: &Game) -> String {
@@ -53,14 +26,6 @@ fn combat(game: &Game) -> String {
         return "off".into();
     }
     rest[..rest.find(']').map_or(rest.len(), |k| k + 1)].to_string()
-}
-
-fn frames(game: &mut Game, n: usize) {
-    for _ in 0..n {
-        gfx::begin_frame();
-        game.frame();
-        gfx::end_frame();
-    }
 }
 
 /// Feet of a character on tile (x, y), in world pixels.
@@ -90,19 +55,11 @@ fn test_room() -> (Map, u32) {
 
 #[test]
 fn a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once() {
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
-    if let Err(e) = gfx::init_headless(1280, 720) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
-        eprintln!("skipped (no graphics adapter): {e}");
+    if !crate::common::start("death::a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once", 640, 360, 1.0 / 60.0) {
         return;
     }
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg2d-death-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let tmp = Scratch::new("death");
     example_copy(&tmp.join("proj"));
-    // (This test is the only one of its binary: the environment is its own.)
-    std::env::set_var("RUSTPG2D_MUTE", "1");
-    std::env::set_var("RUSTPG2D_SETTINGS_DIR", tmp.join("settings"));
-    gfx::time::set_fixed_step(Some(1.0 / 60.0));
     rustpg2d_engine::srd::dice::seed(3);
     let root = tmp.join("proj");
     std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/model_two_bones.glb"), root.join("models/faller.glb")).unwrap();
@@ -230,5 +187,4 @@ fn a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once() {
     frames(&mut game, 60);
     assert_eq!(field(&game, "bodies"), "-", "nothing falls after loading");
     assert!(!game.status().contains("Friend:"), "the friend is gone");
-    let _ = std::fs::remove_dir_all(&tmp);
 }

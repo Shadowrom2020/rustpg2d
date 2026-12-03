@@ -86,7 +86,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   what is still open, is in `Documentation/architecture.md` (§5, *Known gaps* in §8); the part by
   part notes are in git history (`ROADMAP.md` before its clean-up of 2026-11-30). Its recipes are
   in the *Coding guide* below.
-- **Checks that draw:** `cargo test` runs `crates/engine/tests/headless.rs` (the example's house
+- **Checks that draw:** `cargo test` runs `crates/engine/tests/play/headless.rs` (the example's house
   off screen against `tests/golden/house.png`; `RUSTPG2D_BLESS=1` rewrites the picture, look at
   it first), the map view's picture of the house against `crates/studio/tests/golden/map_house.png`
   (`mapview::ui_tests::the_canvas_draws_the_house_as_the_kept_picture`), the editor's main screens

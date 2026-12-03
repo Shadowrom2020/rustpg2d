@@ -513,9 +513,15 @@ mod tests {
     }
 
     /// Working copies in a temporary folder, not the user's (one for all tests: the
-    /// environment is shared by the tests running at the same time).
+    /// environment is shared by the tests running at the same time). It can't be removed after the
+    /// last of them, so it has a fixed name and is emptied by the first: one is left, not one a run.
     fn work_in(_base: &Path) {
-        std::env::set_var("RUSTPG2D_PROJECT_WORK", std::env::temp_dir().join(format!("rustpg2d_pf_work_{}", std::process::id())));
+        static FIRST: std::sync::Once = std::sync::Once::new();
+        let work = std::env::temp_dir().join("rustpg2d_pf_work");
+        FIRST.call_once(|| {
+            let _ = std::fs::remove_dir_all(&work);
+        });
+        std::env::set_var("RUSTPG2D_PROJECT_WORK", work);
     }
 
     #[test]

@@ -4,12 +4,9 @@
 //! ordinary SRD character (a level-up adds the hit die and CON to the set hit points; a save keeps
 //! them). With the character creator on, the definition's class, level and stat block stay out
 //! of it: the creator decides.
-//!
-//! Needs a graphics adapter (the game loads its pictures and models). Without one the test is
-//! skipped, unless `RUSTPG2D_GPU_TESTS=1` asks for it (CI does, with Vulkan's software renderer).
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rustpg2d_engine::classes::HeroClass;
 use rustpg2d_engine::gfx;
@@ -18,19 +15,7 @@ use rustpg2d_engine::runtime::{Game, StartOptions};
 use rustpg2d_engine::srd::{Abilities, StatBlock};
 use rustpg2d_engine::state::WorldState;
 
-fn copy(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for e in std::fs::read_dir(from).unwrap().flatten() {
-        let (src, dst) = (e.path(), to.join(e.file_name()));
-        if src.is_dir() {
-            if e.file_name() != "saves" {
-                copy(&src, &dst);
-            }
-        } else {
-            std::fs::copy(&src, &dst).unwrap();
-        }
-    }
-}
+use crate::common::{copy, Scratch};
 
 fn said<'a>(status: &'a str, key: &str) -> &'a str {
     status.split_whitespace().find(|w| w.starts_with(key)).unwrap_or_default()
@@ -81,19 +66,11 @@ fn game(root: &Path, creator: bool) -> Game {
 
 #[test]
 fn the_hero_is_made_from_its_definition_without_the_creator() {
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
-    if let Err(e) = gfx::init_headless(640, 360) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
-        eprintln!("skipped (no graphics adapter): {e}");
+    if !crate::common::start("hero_from_definition::the_hero_is_made_from_its_definition_without_the_creator", 640, 360, 1.0 / 20.0) {
         return;
     }
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg2d-hero-from-definition-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let tmp = Scratch::new("hero-from-definition");
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &tmp.join("proj"));
-    // (This test is the only one of its binary: the environment is its own.)
-    std::env::set_var("RUSTPG2D_MUTE", "1");
-    std::env::set_var("RUSTPG2D_SETTINGS_DIR", tmp.join("settings"));
-    gfx::time::set_fixed_step(Some(1.0 / 20.0));
 
     // The creator off: the definition decides.
     let mut game_off = game(&tmp.join("proj"), false);
@@ -175,5 +152,4 @@ fn the_hero_is_made_from_its_definition_without_the_creator() {
     assert_ne!(said(&status, "abilities="), "abilities=STR8,DEX14,CON14,INT16,WIS12,CHA10", "{status}");
     assert!(!status.contains("\"fire-bolt\""), "{status}");
     assert_ne!(sheet(&status, "speed:"), "speed:35", "{status}");
-    let _ = std::fs::remove_dir_all(&tmp);
 }

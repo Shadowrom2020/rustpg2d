@@ -396,6 +396,7 @@ mod tests {
         std::fs::write(root.join("art/x/hero.png"), b"h").unwrap();
         assert_eq!(import_asset(&root, &root.join("art/x/hero.png"), "sprites").unwrap(), "art/x/hero.png");
         assert_eq!(std::fs::read(root.join("tilesets/grass.png")).unwrap(), b"one");
+        let _ = (std::fs::remove_dir_all(root), std::fs::remove_dir_all(outside));
     }
 
     #[test]
@@ -406,6 +407,7 @@ mod tests {
         assert_eq!(p.list_maps(), vec!["start".to_string()]);
         assert!(p.load_map("start").unwrap().spawn_point("start").is_some());
         assert!(create_project(&dir).is_err(), "must not overwrite an existing project");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// The home screen's *The example game* (script `project example`): the bundled example
@@ -425,5 +427,6 @@ mod tests {
         // (The tests' program has no example beside it.)
         assert!(bundled_example().is_none());
         assert!(example_copy().unwrap_err().to_string().contains("no bundled example game"));
+        let _ = (std::fs::remove_dir_all(src), std::fs::remove_dir_all(home));
     }
 }

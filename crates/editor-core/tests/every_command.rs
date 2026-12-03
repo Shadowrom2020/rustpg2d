@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use gfx::math::vec2;
 use rustpg2d_editor_core::build;
@@ -140,10 +141,42 @@ fn example_copy(name: &str) -> PathBuf {
     to
 }
 
+/// The files of a snapshot with their bytes.
+type Files = BTreeMap<PathBuf, Arc<Vec<u8>>>;
+
+/// A file's bytes as last read, while its size and its times say it wasn't written since (the
+/// change time can't be set back: any write moves it). The example's models and pictures are
+/// read once, not at every one of the hundreds of snapshots. (Without change times, on Windows,
+/// every file is read every time.)
+#[cfg(unix)]
+fn read(p: &Path) -> Arc<Vec<u8>> {
+    use std::os::unix::fs::MetadataExt;
+    /// Size, change and modification times (seconds, nanoseconds).
+    type Stamp = (u64, i64, i64, i64, i64);
+    type Kept = BTreeMap<PathBuf, (Stamp, Arc<Vec<u8>>)>;
+    static READ: std::sync::Mutex<Kept> = std::sync::Mutex::new(BTreeMap::new());
+    let m = std::fs::metadata(p).unwrap();
+    let stamp = (m.len(), m.mtime(), m.mtime_nsec(), m.ctime(), m.ctime_nsec());
+    let mut read = READ.lock().unwrap_or_else(|e| e.into_inner());
+    match read.get(p) {
+        Some((s, bytes)) if *s == stamp => bytes.clone(),
+        _ => {
+            let bytes = Arc::new(std::fs::read(p).unwrap());
+            read.insert(p.to_path_buf(), (stamp, bytes.clone()));
+            bytes
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn read(p: &Path) -> Arc<Vec<u8>> {
+    Arc::new(std::fs::read(p).unwrap())
+}
+
 /// Every file below `dir` with its bytes (but the copies `editor/backup/` keeps of what was
 /// deleted or replaced: they outlast an undo by design).
-fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
-    fn walk(dir: &Path, root: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
+fn snapshot(dir: &Path) -> Files {
+    fn walk(dir: &Path, root: &Path, out: &mut Files) {
         for e in std::fs::read_dir(dir).unwrap().flatten() {
             let p = e.path();
             if p == root.join("editor").join("backup") {
@@ -152,7 +185,7 @@ fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
             if p.is_dir() {
                 walk(&p, root, out);
             } else {
-                out.insert(p.strip_prefix(root).unwrap().to_path_buf(), std::fs::read(&p).unwrap());
+                out.insert(p.strip_prefix(root).unwrap().to_path_buf(), read(&p));
             }
         }
     }
@@ -162,7 +195,7 @@ fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 }
 
 /// What differs between two snapshots (file names).
-fn differs(a: &BTreeMap<PathBuf, Vec<u8>>, b: &BTreeMap<PathBuf, Vec<u8>>) -> Vec<String> {
+fn differs(a: &Files, b: &Files) -> Vec<String> {
     // (A text file says its first line that differs.)
     let first_line = |x: &[u8], y: &[u8]| {
         let (x, y) = (String::from_utf8_lossy(x), String::from_utf8_lossy(y));

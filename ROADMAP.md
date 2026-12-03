@@ -1096,7 +1096,7 @@ rest as placeholders:
   the screen's resolution (it is soft); the web game was run only to its title screen (headless
   Brave, SwiftShader: drawn smooth and graded).
 
-- [ ] egui 0.38 — `feature/egui-0.38`
+- [~] egui 0.38 — `feature/egui-0.38`
 
   **Goal.** The editor moves to eframe / egui 0.38, egui_dock 0.23 and egui_kittest 0.38 (wgpu and
   glow move with them: the engine draws on egui-wgpu's device). Compatibility with older files is

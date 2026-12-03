@@ -9,28 +9,45 @@ agent server serves it as `rustpg2d://docs/figure-kit`).
 
 ## The look
 
-- **Sculpted in voxels, one per pixel, then smoothed.** The game draws a person 80 image pixels
-  tall (40 world pixels, two image pixels each). A kit voxel is 0.0225 model units at a height of
-  1.7, which is exactly one of those pixels. Finer detail would not show. The built voxels are then
-  smoothed by Blender (`smooth.py`, the painted figures' shapes): heads, bodies, cloaks and
-  creatures round off strongly; hair, beards and hats are smoothed together with a plain head of
-  their size, so a cap follows a round skull. A part that would melt away (a hat's brim, a thin
-  wing) is smoothed gently instead, and failing that left as voxels; the manifest says which
-  (`shape`: strong, gentle, voxel). The gear stays voxels.
+- **Sculpted in voxels, two per pixel, then smoothed.** The game draws a person 80 image pixels
+  tall at its usual size (40 world pixels, two image pixels each), more on large screens and in
+  photo mode. A kit voxel is 0.01125 model units at a height of 1.7 (`figure.R` = 4: twice the
+  first kit's grain, `R0` = 2, on each axis), half such a pixel, so a face, a hand's thumb, a hem
+  and a buckle have room. The built voxels are then smoothed by Blender (`smooth.py`): heads,
+  bodies, cloaks and creatures round off strongly; hair, beards and hats are smoothed together with
+  a plain head of their size, so a cap follows a round skull. A part that would melt away (a hat's
+  brim, a thin wing) is smoothed gently instead, and failing that left as voxels; the manifest says
+  which (`shape`: strong, gentle, voxel). The smoothing works on a model scaled up to the first
+  grain (Blender's Laplacian smoothing ignores faces below a fixed size) and scaled back, and its
+  thorns (single vertices pulled far out) are averaged away. The gear stays voxels at the first
+  grain.
+- **Round shapes, a face, hands.** Limbs, the neck and the torso's rows are circles and ellipses
+  of unrounded widths, the head a rounded box (a superellipse) with a dome and a narrower jaw. The
+  face has brows (in the hair colour), eyes set in with their whites, a nose, a mouth and ears; a
+  hand is a flat palm with a thumb and two grooves between the fingers. Where a garment ends there
+  is a raised hem in its dark shade, boots have tops and soles, a belt stands out with a framed
+  buckle. Hair, beards and hats are shells grown from the round head (`Figure.cap`).
+- **Shaded in the vertices.** After the smoothing, `smooth.py` bakes ambient occlusion in the rest
+  pose into the vertices' colours (`COLOR_0`, a grey the engine multiplies in): under the chin,
+  inside the arms and legs, under a hat's brim and the hair, along hems and belts it is darker. A
+  piece is shaded against what it is worn with (an outfit with its build's plain head, a head with
+  its outfit, hair with the head). The engine's key light and ambient do the rest.
 - **Realistic proportions.** About seven and a half heads tall. No big heads.
 - **Flat colours.** Each piece uses a handful of plain colours from `figure.py`. No textures, no
-  gradients, no dithering: the engine's soft light adds the light and dark. The smoothing keeps
-  them: every smoothed face takes the exact colour of the nearest voxel face.
+  painted gradients, no dithering: the baked shade and the engine's soft light add the light and
+  dark. The smoothing keeps them: every smoothed face takes the exact colour of the nearest voxel
+  face, so colour features (which swap exact colours) work under the shade.
 - **A silhouette that tells who it is.** Ears, tusks, horns, a tail, a beard, a helmet's crest:
-  what sets a figure apart must change its outline, because a face is ten pixels wide.
-- **Edges one voxel soft.** Limbs, torso and head lose their corner voxels, so a figure reads as
-  round at game size.
+  what sets a figure apart must change its outline, because a face is ten pixels wide. A race's or
+  a creature's signature stays large enough to read at the game's size whatever the grain: the
+  goblin's big yellow eyes, its long ears, a creature's eyes (their sizes are in model units, not
+  voxels).
 
 ## How a figure is put together
 
 | What | Where it comes from | Engine |
 |---|---|---|
-| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
+| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom; `Die_<build>_<m\|f>`: the fall, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
 | A **build**: proportions | `BUILDS` in `kit.py` (medium, dwarf, small, large; each for men and women) | bone lengths of the body and of its outfits |
 | A **head**: head, neck and what the race adds (ears, tusks, a dragon's head, horns, a tail, a skull) | `HEADS` in `kit.py`, `Figure.body` | a 3D model that is a figure, with its own pieces (`parts`); the playable ones are the races' bodies |
 | A **figure of the cast**: a head's file, what it wears, its colours | `CAST` in `kit.py` | a 3D model definition without a file of its own: it names the head's file, its pieces and default colours |
@@ -40,8 +57,9 @@ A piece is bound to the same bones as the body, so it moves with every clip. The
 body and its pieces in one pose and recolours them together.
 
 - **Outfits fit one build** (they follow its bone lengths), so there is one per build and sex.
-- **Head pieces fit a head size.** Heads are 10 voxels, the small build's 8, so hair, beards and
-  headwear come in two sizes and fit every body with that head.
+- **Head pieces fit a head size.** Heads are 22 voxels, the small build's 18, so hair, beards and
+  headwear come in two sizes and fit every body with that head. They are named by the first
+  grain's head size (`kit_hair_short_10`, `_8`), which saves and projects refer to.
 - **Slots:** `outfit`, `hair`, `beard`, `headwear`, `cloak`. A figure wears one piece per slot.
 - **Styles** name a piece across bodies: `clothes`, `leather_armor`, `chain_mail`, `plate_armor`,
   `robe`, `apron`, `smith_apron`, `dress`, `tabard`, `doublet`, `rags`, `loincloth`, `bones`,
@@ -76,6 +94,18 @@ clips already there keep theirs (a new clip only adds to the file).
   that build's skeleton (`bodies`), and `held_broom` works out where the engine draws the broom so
   the head's lower corner stays on the ground. The numbers to change it by are the `SWEEP_*` at
   the top of `clips.py`.
+- **`Die_<build>_<m|f>`** (the animation `die`, one per build and sex, 1.2 seconds at 12 frames a
+  second): the knees give, the body tips over backwards, the arms are flung out, and it lies on its
+  back, the head turned aside. The engine plays it once when a figure is defeated, knocked out or
+  downed and holds its last frame while the figure lies (`runtime/bodies.rs`). Every key is
+  lowered or raised so the figure's lowest point (its voxels, skinned in that pose: `lowest`) is on
+  the ground, so a body neither floats nor sinks on any build; the hips' place is written as the
+  engine fits a shared clip's hip moves to a body's hip height. The numbers are the `DIE_*` at the
+  top of `clips.py`. A figure with a tail (tiefling, dragonborn, kobold, fiend, imp and the cast
+  on them) plays **`Die_<build>_<m|f>_front`** instead: the same fall forwards onto its face. The
+  tail has no bones of its own, so under a back it would stick into the ground; on a face-down body
+  it rises from the back. The creatures on the four-legged template map `die` to its `Die` (a fall
+  onto the side); the other templates have none yet.
 
 ## Gear
 
@@ -170,6 +200,11 @@ The engine fits a **rig template** to it (`rig_quadruped`, `rig_bird`, `rig_flye
 `rig_floating`), and the sculpt says where each joint of the template belongs (`want`: its hips,
 knees, wing roots), which the build turns into the model definition's rig fit.
 
+- **The grain.** A sculpt is measured in voxels of the figures' first grain, and filled at `GRAIN`
+  (2) cells a voxel on each axis: the same sizes as before, finer surfaces. The voxels are then
+  smoothed and shaded like the figures (to `CREATURE_FACES` faces in `build.py`, occlusion
+  reaching further, as the units are larger). Building all sculpts takes a few seconds each; the
+  build sculpts them side by side (`sculpt_all`).
 - **Body plans share the templates.** Spiders, crabs and scorpions walk on the quadruped's legs
   (the first and last pair are bound, the others follow the body). Snakes, worms, plants, the
   mimic and the octopus squash like the blob. Fish, trees, ghosts and the flying sword sway like
@@ -192,6 +227,8 @@ knees, wing roots), which the build turns into the model definition's rig fit.
   (`scripts/art/rigs/templates.py`, whose `DRAGON_JOINTS` are where the sculpt has its joints):
   the wings beat in idle and walk and flare in the attack. The drake keeps the old four-legged
   `dragon`.
+- **Dying.** A creature on a template with a `Die` clip (the quadruped's) maps it to `die`; the
+  others have none and vanish at once when defeated, as before.
 - **A game carries what it shows.** `apply.py PORT --used-creatures` removes the creature models
   no character of the project uses (the example); the library keeps them all.
 
@@ -223,14 +260,18 @@ python3 scripts/art/kit/apply.py PORT [DIR]           # into the project open in
 ```
 
 Needs `python3` with numpy and Blender (`blender` on the PATH, or `$BLENDER`; built with 5.x) for
-the smoothing: about four seconds a model, half an hour for everything. The same sources and the
+the smoothing, which runs in `$KIT_JOBS` Blender processes side by side (4 by default: at the
+kit's grain each takes a few GB). The same sources and the
 same Blender give the same bytes, so a build smooths only the models whose smoothing would come
 out differently: each smoothed file's line in `manifest.json` keeps `smoothed_from`, the hash of
 its voxel model, its mode, the plain head a piece is smoothed with, `smooth.py` and Blender's
 version; one whose hash is unchanged is copied from `DIR/.smoothed/` (where each build keeps its
 results) or from the starter library (where `apply.py` put the last build), checked against the
-manifest's hash of it. Building the voxels takes about forty seconds; a change to the gear, the
-wares or one hair style then needs Blender for nothing, or for that style's two files.
+manifest's hash of it. Each smoothed model goes into `DIR/.smoothed/` as it comes out, with its
+counts beside it, and is taken from there by its hash even when the manifest doesn't know it yet:
+a build cut short goes on where it stopped, and trying a change twice smooths once. Building the
+voxels (the creatures' sculpts side by side) takes a few minutes; a change to the gear, the wares
+or one hair style then needs Blender for nothing, or for that style's two files.
 
 `apply.py` talks to an editor whose AI agent server listens on `PORT` (`mcp on PORT`). Without
 `DIR` it asks the editor to build the kit itself (`kit_build`: seconds; the editor must find these

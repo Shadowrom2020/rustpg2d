@@ -23,15 +23,17 @@ lies down alive (knocked out, a companion downed, prone or unconscious) falls th
 lies in the clip's last frame until it gets up, when it stands again. A defeated hero falls
 before the game-over screen comes up (at most 2.5 seconds). A model **without** a die clip: a
 defeated figure vanishes at once in a white burst, and one lying down is its standing pose laid on
-its side. The figure kit's people and creatures have no die clip yet (the four demo figures and
-the four-legged rig template have one, [below](#demo-figures)); a rigged model from Meshy
+its side. Every figure of the figure kit has one since 0.37 (the knees give and it falls on its
+back, made for each build), and the kit's four-legged creatures play the four-legged rig template's
+(the four demo figures have their own, [below](#demo-figures)); a rigged model from Meshy
 or Mixamo has one by a name with `dying`, `death`, `dead` or `die` in it (matched on import, or
 picked under *Animations*, *+ Animation* › *Die*). Its frames a second (12 by default) only
 step the picture: the clip plays at its own length. Dialog portraits show its head close up. A character without a model of its
 own shows as the **mannequin** (a plain wooden figure; the engine has one built in).
 
 The starter library's and the example's **people** are figures built by script (sculpted in
-voxels, then smoothed into soft shapes; since 0.35), the
+voxels, then smoothed into soft shapes; since 0.35, and since 0.37 at a finer grain with round
+limbs, hands and faces and their shade baked into the model's vertex colours), the
 **figure kit** ([below](#pieces-hair-outfits-and-shown-equipment)): the playable races, the
 townspeople, guards, bandits, goblins, the troll and skeletons. The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were
@@ -64,7 +66,10 @@ imported in the model workshop.
 - *New…* › *3D model* › *from a file* (or a `.glb` dropped on the window) takes a rigged `.glb`
   (Meshy, Blender, Mixamo…): it is copied into `models/` (made smaller: textures as the game uses
   them) and its clips are matched to the animations by their names; its tab opens on what is
-  missing.
+  missing. **Vertex colours** (glTF `COLOR_0`, since 0.37) are drawn: multiplied into the
+  texture's colour, so a shade baked into the vertices in Blender, or a model painted by its
+  vertices, shows in the game as it does there (a model without them looks as before; colour
+  features still swap the texture's colours, the vertex colours stay over them).
 - A 3D model's tab has the **model workshop** at the top: the model as the game draws it, turning
   or seen from one side, playing the animation clicked; beside it what the check found (its size
   against what one draw takes, colour features that match no colour, a missing clip for one of the
@@ -140,7 +145,7 @@ the creator's *Hair style* and *Beard*), and its **equipment**: an item whose fo
 a style puts that style's piece on the figure while it is worn in the clothing, body armour, feet,
 hands, cloak or head slot. So a hero who puts on plate armour and a helmet looks it.
 
-Colour features work across figure and pieces by name: *Hair* colours the hair and the beard,
+Colour features work across figure and pieces by name: *Hair* colours the hair, the beard and the figure kit's brows,
 *Clothing* the outfit and the hood. A piece takes the figure's default for a feature (an orc's
 green skin on the hands of its clothes).
 
@@ -148,7 +153,9 @@ The 3D models' own tab (*Show all* in the Project browser) sorts them into playa
 pieces and rig templates.
 
 **The figure kit.** The starter library's people are built this way, sculpted in voxels and
-smoothed:
+smoothed (since 0.37 at two voxels to each of the first kit's, so faces, hands, hems and buckles
+have room; the shade of their folds and hollows is baked into the models' vertex colours, under the
+flat colours that colour features change):
 
 - **Heads** of the races (human, elf, dwarf, halfling, half-orc, tiefling, dragonborn, goblin,
   troll, skeleton; men and women where it matters): 19 files.
@@ -165,13 +172,14 @@ smoothed:
   ([Database › Items](05-database.md#items)).
 
 The 53 figures of the cast are definitions over these: a baker is the human head with an apron,
-a baker's hat, a short beard and pale clothing. Together 141 files in 14 MB that share one file of
-animations. Their sources are scripts in the R(ust)PG2D repository (`scripts/art/kit`, with a
+a baker's hat, a short beard and pale clothing. Together 161 files in 58 MB that share one file of
+animations (with a fall for `die`: backwards, or onto the face for the figures with a tail). Their sources are scripts in the R(ust)PG2D repository (`scripts/art/kit`, with a
 style guide), not generated art: a new outfit, hat or townsperson is a change there and a rebuild.
 
 **Creatures.** The library's animals and monsters come from the same kit:
 
-- **Sculpted creatures** (58 files): farm animals, wolves, bears, big cats, horses, deer,
+- **Sculpted creatures** (58 files, 19 MB; the four-legged ones fall onto their side when
+  defeated): farm animals, wolves, bears, big cats, horses, deer,
   elephants, crocodiles, dragons, griffons, spiders, scorpions, snakes, worms, sharks, bats, birds,
   slimes, ghosts, elementals, walking trees, mimics and more. They are unrigged models animated by
   the rig templates (see *How characters look* above).

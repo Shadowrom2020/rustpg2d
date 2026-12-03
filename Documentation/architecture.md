@@ -1016,7 +1016,12 @@ clip's alignment (`facing_of`: square to the hips and shoulders), into a scratch
 depth through an orthographic `Camera3D` 30° above (busts: 20°), turned `ISO_TURN`, with the model
 shader (WGSL `FRAGMENT`: a warm key light from the north-west over a sky-and-ground ambient, the
 ambient darker within `GROUND_SHADE_PX` of the ground for models standing on it; `Vertex::normal`
-carries the normals); held items are their models at the hand bones (the grip axis is the hand
+carries the normals, `Vertex::color` the model's vertex colours: since 0.37 `Model::load` reads a
+primitive's `COLOR_0` into `SkinVertex::color`, white where it has none, and every path that makes
+draw vertices of a model passes it on (a pose's body and pieces, carried props, held and lying
+items through `ItemCore::colors`, item icons, rig fits, still models), so the shader's texture ×
+vertex colour shows a shade baked into the vertices, the figure kit's ambient occlusion, while
+colour features still recolour the texture's exact colours); held items are their models at the hand bones (the grip axis is the hand
 bone's thumb-side axis, found in the rest pose) laid out by `hands::held_with`. **Since 0.37 (the
 smooth renderer)** a pose is rendered at the density the view draws it at: the game calls
 `Models::set_detail(view.upright_scale())` every frame (the editor's map view with its zoom), and

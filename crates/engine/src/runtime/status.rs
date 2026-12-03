@@ -123,6 +123,7 @@ impl Game {
         out.debug("common", self.common_status());
         out.put("camera", self.camera_status());
         out.put("view", self.view_status());
+        out.put("interface", self.interface_status());
         out.part(self.cover_status());
         out.put("scroll", self.scroll_status());
         out.put("aim", self.heal_pick_status());

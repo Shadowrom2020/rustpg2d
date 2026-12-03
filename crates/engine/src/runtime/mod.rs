@@ -752,8 +752,9 @@ pub struct Game {
     /// stood, the hour and the light.
     light_here: std::cell::Cell<Option<((Vec2, f32), f32)>>,
     /// The isometric view of the frame being drawn (set while drawing, so overlays and the
-    /// upright cameras agree with the world; `None` between frames).
-    frame_view: std::cell::Cell<Option<render::iso::View>>,
+    /// upright cameras agree with the world; `None` between frames), with the interface's scale
+    /// it was made at (the view is the same in either: `View::rescaled`).
+    frame_view: std::cell::Cell<Option<(render::iso::View, f32)>>,
     /// Blocks (walls, counters) drawn this frame and how many of them were cut down because they
     /// hide the hero (`status view=`, [`Game::block_cuts`]).
     blocks_drawn: std::cell::Cell<(u32, u32)>,
@@ -2588,6 +2589,9 @@ impl Game {
     }
 
     pub fn update(&mut self, dt: f32) {
+        // The windows, the HUD and the pointer count in points of the interface's size (the
+        // world's view is the same in any: `render::iso::View::rescaled`).
+        self.interface_on();
         // What the writer finished: a failed save is said, a photo says where it went.
         self.writer_news();
         // Summoned creatures that vanished last frame leave the list here, where nothing holds
@@ -4049,8 +4053,8 @@ impl Game {
     /// The isometric view of the world: follows the player, its middle kept over the map
     /// (`render::iso`).
     pub(super) fn view(&self) -> render::iso::View {
-        if let Some(v) = self.frame_view.get() {
-            return v;
+        if let Some((v, at)) = self.frame_view.get() {
+            return v.rescaled(at / ui_scale());
         }
         let ts = self.ts();
         let m = &self.loaded.map;
@@ -4093,11 +4097,14 @@ impl Game {
     }
 
     pub fn draw(&mut self) {
+        // The world is drawn in the screen's own points (its passes' pictures at the screen's
+        // resolution), the HUD and the windows after it at the interface's size.
+        set_ui_scale(1.0);
         self.light_here.set(None);
         // The view of this frame (kept until the next one: mouse picking and autoplay clicks
         // between frames see what is on the screen).
         self.frame_view.set(None);
-        self.frame_view.set(Some(self.view()));
+        self.frame_view.set(Some((self.view(), ui_scale())));
         self.assets.models.begin_frame();
         // Poses are rendered at the density the view draws them at.
         self.assets.models.set_detail(self.view().upright_scale());
@@ -4427,6 +4434,7 @@ impl Game {
         if self.photo_on() {
             // Photo mode: the picture is the world alone; only the hint bar goes over it.
             self.capture_photo();
+            self.interface_on();
             set_default_camera();
             self.draw_photo_hint();
             return;
@@ -4436,6 +4444,7 @@ impl Game {
             self.draw_debug(view);
         }
 
+        self.interface_on();
         set_default_camera();
         let _hud = crate::perf::span("draw_hud");
         if !self.on_title() {

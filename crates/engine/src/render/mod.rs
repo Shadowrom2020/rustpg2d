@@ -828,7 +828,7 @@ fn inset_by(r: Rect, e: f32) -> Rect {
 /// `tile`). Positions snap to whole pixels (UI skins, `runtime/skin.rs`).
 pub fn draw_nine_slice(tex: &Texture2D, src: Rect, dest: Rect, corner: f32, scale: f32, tile: bool, tint: Color) {
     let dest = Rect::new(dest.x.round(), dest.y.round(), dest.w.round(), dest.h.round());
-    let scale = scale.max(1.0);
+    let scale = scale.max(0.01);
     let piece = |s: [f32; 4], d: [f32; 4]| {
         draw_texture_ex(tex, d[0], d[1], tint, DrawTextureParams { source: Some(inset_for(tex, Rect::new(s[0], s[1], s[2], s[3]))), dest_size: Some(vec2(d[2], d[3])), ..Default::default() });
     };

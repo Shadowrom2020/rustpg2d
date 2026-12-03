@@ -41,9 +41,27 @@ pub fn screen_height() -> f32 {
     get_context().screen.logical_size().1
 }
 
-/// Pixels per point of the screen.
+/// Pixels per point of the screen (the interface's scale included).
 pub fn dpi_scale() -> f32 {
     get_context().screen.dpi_scale()
+}
+
+/// Sets the interface's scale: from now on a point is `scale` times larger, in `screen_width()` /
+/// `screen_height()`, the pointer's position, the screen's own camera and the size text is
+/// rasterized at (so it stays sharp). A game draws its world at 1 and its windows and HUD at
+/// the player's interface size; what is already drawn keeps its size.
+pub fn set_ui_scale(scale: f32) {
+    let ctx = get_context();
+    let s = if scale.is_finite() { scale.clamp(0.25, 8.0) } else { 1.0 };
+    if ctx.screen.ui != s {
+        ctx.screen.ui = s;
+        ctx.gl.screen_size = ctx.screen.logical_size();
+    }
+}
+
+/// The interface's scale now ([`set_ui_scale`]; 1 = none).
+pub fn ui_scale() -> f32 {
+    get_context().screen.ui_scale()
 }
 
 /// Clears what is drawn into now (the screen, or the camera's render target).

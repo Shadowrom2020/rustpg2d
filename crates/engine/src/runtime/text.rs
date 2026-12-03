@@ -1,17 +1,17 @@
 //! The runtime's text drawing, in the current language and the project's fonts.
 //!
-//! `draw_text` / `measure_text` (used instead of macroquad's by the runtime's windows, menus
+//! `draw_text` / `measure_text` (used instead of gfx's by the runtime's windows, menus
 //! and HUD) look the whole string up in the language's runtime texts first (`lang::tr_ui`), so a
 //! text and its measured width always agree. Content (dialog lines, names) is translated earlier
 //! (`lang::tr`) and drawn with [`draw_plain`] / [`measure_plain`], which skip that lookup.
 //!
-//! Fonts: [`install`] sets the project's fonts (`ProjectConfig::fonts`, `defs/fonts.ron`). The
-//! [`role`] of what is drawn picks the font (dialog boxes, the HUD, the title screen, the maps'
-//! lettering, else the windows' font). The maps' lettering has a font built in
-//! ([`LETTERING_FONT`]) after the project's own for it. A string is split into runs by the first font of the role's chain with a glyph
-//! for each character (the role's font, the fallbacks, then the built-in font), so a Japanese
-//! word in a German line takes the CJK fallback for its characters only. Without project fonts
-//! everything goes straight to macroquad's built-in font, as before.
+//! Fonts: [`install`] sets the project's fonts (`ProjectConfig::fonts`, `defs/fonts.ron`) and the
+//! fonts built into the game (`fonts::BUILTIN`). The [`role`] of what is drawn picks the font
+//! (dialog boxes, the HUD, the title screen, the maps' lettering, numbers, else the windows'
+//! font). A string is split into runs by the first font of the role's chain with a glyph for each
+//! character (the project's font for the role, its fallbacks, then the built-in fonts of the role,
+//! `fonts::builtin_chain`, and `gfx`'s ProggyClean last), so a Japanese word in a German line takes
+//! a CJK font for its characters only.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -20,26 +20,26 @@ use gfx::prelude::{Color, TextDimensions};
 use gfx::text::{Font, TextParams};
 
 pub use crate::fonts::Role;
-use crate::fonts::{builtin_covers, invisible, Coverage, FontDef, FontRoles};
+use crate::fonts::{invisible, proggy_covers, Cjk, Coverage, FontDef, FontRoles};
 
-/// A loaded project font.
+/// A loaded font.
 struct Face {
-    /// (`None` only in tests, which have no macroquad context to load fonts.)
+    /// (`None` only in tests, which have no graphics context to load fonts.)
     font: Option<Font>,
     def: FontDef,
     cover: Coverage,
+    /// A built-in CJK font: its glyph forms.
+    cjk: Option<Cjk>,
 }
 
 /// The fonts the game draws with.
 #[derive(Default)]
 struct FontSet {
     faces: Vec<Face>,
-    /// Per role (`Role::ALL` order): the faces tried in order; the built-in font comes after.
-    chains: [Vec<usize>; 5],
-    /// Characters no font had (for `status`; drawn with the built-in font's empty box).
+    /// Per role (`Role::ALL` order): the faces tried in order; `gfx`'s ProggyClean comes after.
+    chains: [Vec<usize>; 6],
+    /// Characters no font had (for `status`; drawn with ProggyClean's empty box).
     missing: BTreeSet<char>,
-    /// The built-in map lettering is the last face.
-    lettering: bool,
 }
 
 thread_local! {
@@ -54,14 +54,14 @@ fn role_index(r: Role) -> usize {
     Role::ALL.iter().position(|x| *x == r).unwrap_or(0)
 }
 
-/// Sets the fonts the game draws with: `fonts` = the definitions with their files' bytes (those
-/// that fail to load are left out and logged), `roles` = which font each role uses. Empty =
-/// the built-in font everywhere.
+/// Sets the fonts the game draws with: `fonts` = the project's definitions with their files'
+/// bytes (those that fail to load are left out and logged), `roles` = which font each role uses,
+/// then the built-in fonts (`fonts::BUILTIN`) by role.
 pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
     let mut set = FontSet::default();
     for (def, bytes) in fonts {
         let Some(cover) = Coverage::of(&bytes) else {
-            eprintln!("[game] font '{}' ({}) is no TTF / OTF font; the built-in font is used instead", def.id, def.file);
+            eprintln!("[game] font '{}' ({}) is no TTF / OTF font; the built-in fonts are used instead", def.id, def.file);
             continue;
         };
         match gfx::text::load_ttf_font_from_bytes(&bytes) {
@@ -69,44 +69,45 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
                 if def.pixel > 0 {
                     font.set_filter(gfx::texture::FilterMode::Nearest);
                 }
-                set.faces.push(Face { font: Some(font), def, cover });
+                set.faces.push(Face { font: Some(font), def, cover, cjk: None });
             }
             Err(e) => eprintln!("[game] font '{}' ({}) can't be loaded: {e:?}", def.id, def.file),
         }
     }
-    for (k, r) in Role::ALL.iter().enumerate() {
-        set.chains[k] = roles.chain(*r).into_iter().filter_map(|id| set.faces.iter().position(|f| f.def.id == id)).collect();
+    let own = set.faces.len();
+    for b in &crate::fonts::BUILTIN {
+        let Some(cover) = Coverage::of(b.bytes) else { continue };
+        match gfx::text::load_ttf_font_from_bytes(b.bytes) {
+            Ok(font) => set.faces.push(Face { font: Some(font), def: FontDef { id: b.id.into(), name: b.name.into(), scale: b.scale, ..Default::default() }, cover, cjk: b.cjk }),
+            Err(e) => eprintln!("[game] the built-in font {} can't be loaded: {e:?}", b.name),
+        }
     }
-    // The map's lettering: the project's font for it, else the one built in, then the rest.
-    if let Some(face) = lettering() {
-        set.faces.push(face);
-        let builtin = set.faces.len() - 1;
-        let m = role_index(Role::Map);
-        let own = set.chains[m].first().copied().filter(|_| !roles.map.is_empty());
-        let at = usize::from(own.is_some());
-        set.chains[m].insert(at, builtin);
-        set.lettering = true;
+    let builtin = |set: &FontSet, id: &str| set.faces[own..].iter().position(|f| f.def.id == id).map(|k| own + k);
+    for (k, r) in Role::ALL.iter().enumerate() {
+        let mut chain: Vec<usize> = roles.chain(*r).into_iter().filter_map(|id| set.faces[..own].iter().position(|f| f.def.id == id)).collect();
+        let mut tail: Vec<usize> = crate::fonts::builtin_chain(*r).iter().filter_map(|id| builtin(&set, id)).collect();
+        if *r == Role::Map {
+            // The map's lettering: the project's font for it, else the one built in, then the
+            // windows' fonts.
+            let at = usize::from(!roles.map.is_empty() && !chain.is_empty());
+            if let Some(l) = builtin(&set, crate::fonts::LETTERING_ID) {
+                chain.insert(at, l);
+                tail.retain(|&f| f != l);
+            }
+        }
+        for f in tail {
+            if !chain.contains(&f) {
+                chain.push(f);
+            }
+        }
+        set.chains[k] = chain;
     }
     SET.with(|s| *s.borrow_mut() = set);
 }
 
 /// The lettering of maps built into the engine: IM FELL English Italic by Igino Marini (SIL Open
-/// Font License 1.1, `engine/fonts/OFL.txt`; exported games carry the licence in
-/// `rustpg2d-LICENSE.txt`).
+/// Font License 1.1; exported games carry the licence in `rustpg2d-LICENSE.txt`).
 pub const LETTERING_FONT: &[u8] = include_bytes!("../../fonts/IMFeENit28P.ttf");
-/// The id the built-in lettering has in `status` (`fonts=`).
-pub const LETTERING_ID: &str = "lettering";
-
-fn lettering() -> Option<Face> {
-    let cover = Coverage::of(LETTERING_FONT)?;
-    match gfx::text::load_ttf_font_from_bytes(LETTERING_FONT) {
-        Ok(font) => Some(Face { font: Some(font), def: FontDef { id: LETTERING_ID.into(), name: "IM FELL English Italic".into(), ..Default::default() }, cover }),
-        Err(e) => {
-            eprintln!("[game] the built-in map lettering can't be loaded: {e:?}");
-            None
-        }
-    }
-}
 
 /// Loads and installs the fonts `project` uses (the files through `sys`, so packed and web
 /// games find them too).
@@ -115,7 +116,7 @@ pub fn install_project(project: &crate::project::Project) {
     let mut fonts = Vec::new();
     for id in roles.ids().collect::<BTreeSet<_>>() {
         let Some(def) = project.db.font(id) else {
-            eprintln!("[game] the project uses the font '{id}', which isn't defined; the built-in font is used instead");
+            eprintln!("[game] the project uses the font '{id}', which isn't defined; the built-in fonts are used instead");
             continue;
         };
         match crate::sys::read(&project.root.join(&def.file)) {
@@ -141,7 +142,7 @@ impl Drop for RoleGuard {
     }
 }
 
-/// For `status()`: the role fonts as role:id (`builtin` without one) and how many characters no
+/// For `status()`: the role fonts as role:id (`builtin`: ProggyClean, only without fonts) and how many characters no
 /// font had.
 pub fn status() -> (Vec<String>, usize) {
     SET.with(|s| {
@@ -151,13 +152,15 @@ pub fn status() -> (Vec<String>, usize) {
     })
 }
 
-/// A run of `text` and the face it is drawn with (`None` = the built-in font).
+/// A run of `text` and the face it is drawn with (`None` = gfx's ProggyClean).
 type Run<'a> = (&'a str, Option<usize>);
 
 /// Splits `text` by font: each character goes to the first face of the role's chain that has
 /// it; spaces and marks stay with the run they are in.
 fn runs<'a>(set: &mut FontSet, text: &'a str) -> Vec<Run<'a>> {
     let chain = &set.chains[role_index(ROLE.with(Cell::get))];
+    // (Chinese text takes the Chinese glyph forms of a character both CJK fonts have.)
+    let chinese = crate::lang::current().is_some_and(|l| l.starts_with("zh"));
     let mut out: Vec<Run<'a>> = Vec::new();
     let mut start = 0;
     let mut cur: Option<Option<usize>> = None;
@@ -166,8 +169,11 @@ fn runs<'a>(set: &mut FontSet, text: &'a str) -> Vec<Run<'a>> {
         let face = if neutral {
             cur.unwrap_or_else(|| chain.first().copied())
         } else {
-            let f = chain.iter().copied().find(|&f| set.faces[f].cover.has(c));
-            if f.is_none() && !builtin_covers(c) {
+            let mut f = chain.iter().copied().find(|&f| set.faces[f].cover.has(c));
+            if chinese && f.is_some_and(|f| set.faces[f].cjk == Some(Cjk::Japanese)) {
+                f = chain.iter().copied().find(|&g| set.faces[g].cjk == Some(Cjk::Chinese) && set.faces[g].cover.has(c)).or(f);
+            }
+            if f.is_none() && !proggy_covers(c) {
                 set.missing.insert(c);
             }
             f
@@ -187,7 +193,7 @@ fn runs<'a>(set: &mut FontSet, text: &'a str) -> Vec<Run<'a>> {
     out
 }
 
-/// The macroquad parameters a run is drawn with: its font, size and baseline shift.
+/// The gfx parameters a run is drawn with: its font, size and baseline shift.
 fn params<'a>(set: &'a FontSet, face: Option<usize>, size: f32, color: Color) -> (TextParams<'a>, f32) {
     match face {
         Some(f) => {
@@ -199,14 +205,10 @@ fn params<'a>(set: &'a FontSet, face: Option<usize>, size: f32, color: Color) ->
     }
 }
 
-/// Whether there are project fonts to pick from (else everything is the built-in font).
+/// Whether fonts are installed (else everything is `gfx`'s ProggyClean: tools and tests that draw
+/// without a game).
 fn has_fonts() -> bool {
-    // (The built-in lettering counts only for the map's lettering: other text without project
-    // fonts is laid out as it always was.)
-    SET.with(|s| {
-        let s = s.borrow();
-        s.faces.len() > usize::from(s.lettering) || (s.lettering && ROLE.with(Cell::get) == Role::Map)
-    })
+    SET.with(|s| !s.borrow().faces.is_empty())
 }
 
 /// Draws a runtime text in the current language.
@@ -387,12 +389,12 @@ pub(crate) fn wrap_with(text: &str, max_w: f32, measure: impl Fn(&str) -> f32) -
     out
 }
 
-/// Without project fonts: remembers characters the built-in font lacks (for `status`).
+/// Without fonts installed: remembers characters ProggyClean lacks (for `status`).
 fn note_missing(text: &str) {
-    if text.chars().all(|c| builtin_covers(c) || invisible(c)) {
+    if text.chars().all(|c| proggy_covers(c) || invisible(c)) {
         return;
     }
-    SET.with(|s| s.borrow_mut().missing.extend(text.chars().filter(|&c| !builtin_covers(c) && !invisible(c))));
+    SET.with(|s| s.borrow_mut().missing.extend(text.chars().filter(|&c| !proggy_covers(c) && !invisible(c))));
 }
 
 #[cfg(test)]
@@ -401,9 +403,9 @@ mod tests {
 
     /// Faces with the given characters, the first as every role's font, the rest as fallbacks.
     fn set_with(covers: &[&str]) -> FontSet {
-        let faces = covers.iter().enumerate().map(|(k, c)| Face { font: None, def: FontDef::fresh(&format!("f{k}")), cover: Coverage::from_chars(c.chars()) }).collect();
+        let faces = covers.iter().enumerate().map(|(k, c)| Face { font: None, def: FontDef::fresh(&format!("f{k}")), cover: Coverage::from_chars(c.chars()), cjk: None }).collect();
         let chain: Vec<usize> = (0..covers.len()).collect();
-        FontSet { faces, chains: [chain.clone(), chain.clone(), chain.clone(), chain.clone(), chain], missing: BTreeSet::new(), lettering: false }
+        FontSet { faces, chains: std::array::from_fn(|_| chain.clone()), missing: BTreeSet::new() }
     }
 
     #[test]
@@ -456,9 +458,9 @@ mod tests {
     #[test]
     fn text_is_split_by_the_first_font_with_the_glyph() {
         let mut set = set_with(&["Hilo ж", "日本語"]);
-        // Spaces stay with the run they are in; a character no font has goes to the built-in font.
+        // Spaces stay with the run they are in; a character no font has goes to ProggyClean.
         assert_eq!(runs(&mut set, "Hi 日本 ж!"), vec![("Hi ", Some(0)), ("日本 ", Some(1)), ("ж", Some(0)), ("!", None)]);
-        assert!(set.missing.is_empty(), "the built-in font has '!'");
+        assert!(set.missing.is_empty(), "ProggyClean has '!'");
         assert_eq!(runs(&mut set, "語€"), vec![("語", Some(1)), ("€", None)]);
         runs(&mut set, "ω");
         assert_eq!(set.missing.iter().collect::<Vec<_>>(), vec![&'ω']);

@@ -6,7 +6,7 @@ use gfx::prelude::*;
 
 use super::input::{self, Act, Pad};
 use super::{skin, ui::panel, Arrival, Fade, Game, FADE_TIME};
-use crate::settings::{Settings, ViewSize, TEXT_SIZES, TEXT_SPEEDS};
+use crate::settings::{Settings, ViewSize, INTERFACE_SIZES, TEXT_SIZES, TEXT_SPEEDS};
 use super::text::{draw_text, measure_text};
 
 const W: f32 = 520.0;
@@ -51,6 +51,8 @@ enum Page {
 enum Opt {
     Fullscreen,
     ViewSize,
+    /// The windows' and the HUD's size (Auto = by the window's size).
+    InterfaceSize,
     ShowFps,
     Master,
     Music,
@@ -82,7 +84,7 @@ enum Opt {
 
 /// The tabs of the Options page: name and rows (every tab ends with Reset and Back).
 const TABS: [(&str, &[Opt]); 4] = [
-    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
+    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
     ("Sound", &[Opt::Master, Opt::Music, Opt::Effects, Opt::Ambience, Opt::Reset, Opt::Back]),
     ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::Language, Opt::ButtonStyle, Opt::Controls, Opt::Reset, Opt::Back]),
     ("Accessibility", &[Opt::TextSize, Opt::Captions, Opt::HighContrast, Opt::HoldRepeat, Opt::Reset, Opt::Back]),
@@ -103,6 +105,7 @@ impl Opt {
         match self {
             Opt::Fullscreen => s.fullscreen = d.fullscreen,
             Opt::ViewSize => s.view_size = d.view_size,
+            Opt::InterfaceSize => s.interface_size = d.interface_size,
             Opt::ShowFps => s.show_fps = d.show_fps,
             Opt::Master => s.master_volume = d.master_volume,
             Opt::Music => s.music_volume = d.music_volume,
@@ -746,6 +749,7 @@ impl Game {
         match o {
             Opt::Fullscreen => "Fullscreen",
             Opt::ViewSize => "View size",
+            Opt::InterfaceSize => "Interface size",
             Opt::ShowFps => "Show FPS",
             Opt::Master => "Master volume",
             Opt::Music => "Music volume",
@@ -775,6 +779,9 @@ impl Game {
         match o {
             Opt::Fullscreen => on(s.fullscreen),
             Opt::ViewSize => s.view_size.name().to_string(),
+            // (Auto says the size it chose: the value is drawn as it is, "Auto" translated here.)
+            Opt::InterfaceSize if s.interface_size > 0.0 => pct(s.interface_size),
+            Opt::InterfaceSize => format!("{} ({})", crate::lang::tr_ui("Auto"), pct(self.interface_scale())),
             Opt::ShowFps => on(s.show_fps),
             Opt::ScreenEffects => on(s.screen_effects),
             Opt::DamageNumbers => on(s.damage_numbers),
@@ -823,6 +830,7 @@ impl Game {
                 let j = if wrap { (i + dir).rem_euclid(all.len() as i32) } else { (i + dir).clamp(0, all.len() as i32 - 1) };
                 s.view_size = all[j as usize];
             }
+            Opt::InterfaceSize => s.interface_size = step(&INTERFACE_SIZES, s.interface_size),
             Opt::Master => s.master_volume = step(&VOLUMES, s.master_volume),
             Opt::Music => s.music_volume = step(&VOLUMES, s.music_volume),
             Opt::Effects => s.effects_volume = step(&VOLUMES, s.effects_volume),
@@ -951,6 +959,27 @@ impl Game {
     pub(super) fn view_scale(&self) -> f32 {
         let dpi = dpi_scale().max(0.1);
         crate::render::iso::normal_scale(screen_width() * dpi, screen_height() * dpi) / dpi * self.settings.view_size.factor()
+    }
+
+    /// The interface's scale (Options › Graphics › Interface size): the player's choice, else by
+    /// the window's size in the screen's own points (`settings::auto_interface_scale`).
+    pub(super) fn interface_scale(&self) -> f32 {
+        let k = ui_scale();
+        self.settings.interface_scale(screen_width() * k, screen_height() * k)
+    }
+
+    /// `interface=` for `status`: `auto|chosen:SCALE:WxH`, the interface's scale (Options ›
+    /// Graphics › Interface size) and the screen in its points (what the windows are laid out in).
+    pub(super) fn interface_status(&self) -> String {
+        let s = self.interface_scale();
+        let k = ui_scale();
+        let (w, h) = (screen_width() * k / s, screen_height() * k / s);
+        format!("{}:{s:.2}:{:.0}x{:.0}", if self.settings.interface_size > 0.0 { "chosen" } else { "auto" }, w, h)
+    }
+
+    /// Draws and handles what follows at the interface's scale ([`Game::interface_scale`]).
+    pub(super) fn interface_on(&self) {
+        set_ui_scale(self.interface_scale());
     }
 
     /// FPS counter (top right, under the clock) if the player turned it on.

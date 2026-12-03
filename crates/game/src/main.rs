@@ -182,6 +182,15 @@ async fn web_failed(e: anyhow::Error) {
 
 fn main() {
     let conf = window_conf();
+    // `RUSTPG2D_OFFSCREEN=WxH`: no window, the game drawn off screen at exactly that size (scripted
+    // runs that need a screen of a given size whatever the desktop is: `shot` at 3840 x 2160).
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some((w, h)) = std::env::var("RUSTPG2D_OFFSCREEN").ok().and_then(|v| v.split_once('x').and_then(|(w, h)| Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?)))) {
+        if let Err(e) = gfx::window::run_headless(w.max(1), h.max(1), game_main()) {
+            rustpg2d_engine::desktop::fatal("The game", &format!("{e}"));
+        }
+        return;
+    }
     // No graphics adapter (or only a software renderer): a message instead of a window.
     if let Err(e) = gfx::window::run(conf, game_main()) {
         rustpg2d_engine::desktop::fatal("The game", &format!("{e}"));

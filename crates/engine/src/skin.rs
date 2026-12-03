@@ -66,9 +66,11 @@ pub struct NineSlice {
     /// Corner size in the picture's pixels.
     #[serde(default = "four")]
     pub corner: u32,
-    /// Screen pixels per picture pixel: whole numbers keep pixel art crisp.
+    /// Screen points per picture pixel (the interface's size comes on top). Whole numbers keep
+    /// pixel art crisp; a painted picture is drawn smaller than it is (e.g. 0.25 for a picture
+    /// painted at four times its size on screen) and then smoothly.
     #[serde(default = "two")]
-    pub scale: u32,
+    pub scale: f32,
     /// Repeat the edges and the middle instead of stretching them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tile: bool,
@@ -76,15 +78,26 @@ pub struct NineSlice {
 
 impl NineSlice {
     pub fn new(sheet: &str) -> Self {
-        NineSlice { sheet: sheet.to_string(), frame: 0, corner: 4, scale: 2, tile: false }
+        NineSlice { sheet: sheet.to_string(), frame: 0, corner: 4, scale: 2.0, tile: false }
+    }
+
+    /// Whether it is pixel art (drawn crisp, at whole multiples) rather than a painted picture
+    /// (drawn smoothly at any size): a whole scale of 1 or more.
+    pub fn crisp(&self) -> bool {
+        self.scale >= 1.0 && self.scale.fract() == 0.0
+    }
+
+    /// The scale it is drawn at (at least a hundredth).
+    pub fn draw_scale(&self) -> f32 {
+        if self.scale.is_finite() { self.scale.max(0.01) } else { 1.0 }
     }
 }
 
 fn four() -> u32 {
     4
 }
-fn two() -> u32 {
-    2
+fn two() -> f32 {
+    2.0
 }
 fn is_zero(v: &u32) -> bool {
     *v == 0
@@ -324,7 +337,7 @@ pub fn nine_parts(src: [f32; 4], dest: [f32; 4], corner: f32, scale: f32) -> Vec
     let [dx, dy, dw, dh] = dest;
     let c = corner.min(sw / 2.0).min(sh / 2.0).max(0.0);
     // The corner on screen, never more than half the place.
-    let dc = (c * scale.max(1.0)).min(dw / 2.0).min(dh / 2.0).floor();
+    let dc = (c * scale.max(0.01)).min(dw / 2.0).min(dh / 2.0).floor();
     let cols = [(sx, c, dx, dc), (sx + c, sw - 2.0 * c, dx + dc, dw - 2.0 * dc), (sx + sw - c, c, dx + dw - dc, dc)];
     let rows = [(sy, c, dy, dc), (sy + c, sh - 2.0 * c, dy + dc, dh - 2.0 * dc), (sy + sh - c, c, dy + dh - dc, dc)];
     let mut out = Vec::with_capacity(9);
@@ -342,7 +355,7 @@ pub fn nine_parts(src: [f32; 4], dest: [f32; 4], corner: f32, scale: f32) -> Vec
 /// picture pixels long drawn `scale` times as big; the last copy is cut short. Returns
 /// (length in picture pixels, screen offset, screen length) per copy.
 pub fn repeats(piece: f32, len: f32, scale: f32) -> Vec<(f32, f32, f32)> {
-    let step = piece * scale.max(1.0);
+    let step = piece * scale.max(0.01);
     if step <= 0.0 || len <= 0.0 {
         return Vec::new();
     }
@@ -350,7 +363,7 @@ pub fn repeats(piece: f32, len: f32, scale: f32) -> Vec<(f32, f32, f32)> {
     let mut at = 0.0;
     while at < len - 0.001 {
         let l = step.min(len - at);
-        out.push((l / scale.max(1.0), at, l));
+        out.push((l / scale.max(0.01), at, l));
         at += step;
     }
     out

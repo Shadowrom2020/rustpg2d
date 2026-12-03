@@ -14,5 +14,5 @@ pub use crate::shapes::*;
 pub use crate::text::*;
 pub use crate::texture::*;
 pub use crate::time::*;
-pub use crate::window::{clear_background, dpi_scale, next_frame, request_new_screen_size, screen_height, screen_width, set_fullscreen};
+pub use crate::window::{clear_background, dpi_scale, next_frame, request_new_screen_size, screen_height, screen_width, set_fullscreen, set_ui_scale, ui_scale};
 pub use glam;

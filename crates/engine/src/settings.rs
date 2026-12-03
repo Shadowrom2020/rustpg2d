@@ -12,6 +12,9 @@ pub struct Settings {
     pub fullscreen: bool,
     /// How much of the world the view shows: closer (larger), normal, or wider (more of it).
     pub view_size: ViewSize,
+    /// The size of the windows, the HUD and their texts against the world, as a scale (0 = by the
+    /// window's size, [`auto_interface_scale`]; else one of [`INTERFACE_SIZES`]).
+    pub interface_size: f32,
     pub show_fps: bool,
     /// Volumes 0..1.
     pub master_volume: f32,
@@ -60,7 +63,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { fullscreen: false, view_size: ViewSize::Normal, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), pad: Default::default(), pad_style: "auto".into(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
+        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), pad: Default::default(), pad_style: "auto".into(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
     }
 }
 
@@ -101,6 +104,17 @@ impl ViewSize {
         }
     }
 }
+/// The interface sizes offered (Options › Graphics): 0 = by the window's size, then scales.
+pub const INTERFACE_SIZES: [f32; 10] = [0.0, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0];
+
+/// The interface's scale by the window's size (`w` × `h` points, without the interface's scale):
+/// the layouts were made for 1280 x 720, so a window of that size is 1, 1920 x 1080 is 1.5 and
+/// 3840 x 2160 is 3; smaller windows go down to 0.6 so the windows still fit. In steps of 0.05.
+pub fn auto_interface_scale(w: f32, h: f32) -> f32 {
+    let s = (w / 1280.0).min(h / 720.0).clamp(0.6, 4.0);
+    (s * 20.0).floor() / 20.0
+}
+
 /// Text sizes (Options › Accessibility): the scale and its name.
 pub const TEXT_SIZES: [(f32, &str); 3] = [(1.0, "Normal"), (1.25, "Large"), (1.5, "Larger")];
 
@@ -108,6 +122,15 @@ pub const TEXT_SIZES: [(f32, &str); 3] = [(1.0, "Normal"), (1.25, "Large"), (1.5
 pub const TEXT_SPEEDS: [(f32, &str); 4] = [(0.5, "Slow"), (1.0, "Normal"), (2.0, "Fast"), (0.0, "Instant")];
 
 impl Settings {
+    /// The interface's scale in a window of `w` × `h` points ([`Settings::interface_size`]).
+    pub fn interface_scale(&self, w: f32, h: f32) -> f32 {
+        if self.interface_size > 0.0 {
+            self.interface_size.clamp(0.5, 4.0)
+        } else {
+            auto_interface_scale(w, h)
+        }
+    }
+
     /// The scale of what players read ([`Settings::text_size`]).
     pub fn text_scale(&self) -> f32 {
         TEXT_SIZES.get(self.text_size as usize).map_or(1.0, |t| t.0)
@@ -175,6 +198,23 @@ mod tests {
         assert_eq!((back.text_scale(), back.captions), (1.5, true));
         // Out of range: normal.
         assert_eq!(Settings { text_size: 9, ..Settings::default() }.text_scale(), 1.0);
+    }
+
+    #[test]
+    fn the_interface_follows_the_window_unless_chosen() {
+        let auto = Settings::default();
+        assert_eq!(auto.interface_size, 0.0);
+        assert_eq!(auto.interface_scale(1280.0, 720.0), 1.0);
+        assert_eq!(auto.interface_scale(1920.0, 1080.0), 1.5);
+        assert_eq!(auto.interface_scale(3840.0, 2160.0), 3.0);
+        // By the narrower side, never below 0.6, in steps of 0.05.
+        assert_eq!(auto.interface_scale(2560.0, 1080.0), 1.5);
+        assert_eq!(auto.interface_scale(1024.0, 768.0), 0.8);
+        assert_eq!(auto.interface_scale(640.0, 360.0), 0.6);
+        let chosen = Settings { interface_size: 1.25, ..auto };
+        assert_eq!(chosen.interface_scale(3840.0, 2160.0), 1.25);
+        let back: Settings = ron::from_str("(interface_size: 2.0)").unwrap();
+        assert_eq!(back.interface_scale(640.0, 360.0), 2.0);
     }
 
     #[test]

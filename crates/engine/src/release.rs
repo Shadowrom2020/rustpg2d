@@ -30,11 +30,22 @@ use crate::project::Project;
 pub const DATA_DIR: &str = "data";
 
 /// R(ust)PG2D's license (the repository's LICENSE file), shipped with every exported game for the
-/// engine inside it, followed by the licence of the font built into it (the maps' lettering).
+/// engine inside it, followed by the licences of the fonts built into it (`fonts::BUILTIN`).
 pub const ENGINE_LICENSE: &str = concat!(
     include_str!("../../../LICENSE"),
-    "\n\n---\n\nThe game runner has a font built in for the names on its maps: IM FELL English Italic by Igino Marini, under the SIL Open Font License 1.1:\n\n",
-    include_str!("../fonts/OFL.txt")
+    "\n\n---\n\nThe game runner has fonts built in, each under the SIL Open Font License 1.1: Alegreya Sans and Alegreya (by Juan Pablo del Peral, Huerta Tipográfica), Cinzel (by Natanael Gama), EB Garamond (by Georg Duffner and Octavio Pardo), IM FELL English Italic (by Igino Marini) and Noto Serif CJK (© 2017-2024 Adobe), the CJK fonts cut to the characters the runner's texts use. Their licences follow.\n\n",
+    "--- Alegreya Sans ---\n\n",
+    include_str!("../fonts/AlegreyaSans-OFL.txt"),
+    "\n\n--- Alegreya ---\n\n",
+    include_str!("../fonts/Alegreya-OFL.txt"),
+    "\n\n--- Cinzel ---\n\n",
+    include_str!("../fonts/Cinzel-OFL.txt"),
+    "\n\n--- EB Garamond ---\n\n",
+    include_str!("../fonts/EBGaramond-OFL.txt"),
+    "\n\n--- IM FELL English Italic ---\n\n",
+    include_str!("../fonts/OFL.txt"),
+    "\n\n--- Noto Serif CJK ---\n\n",
+    include_str!("../fonts/NotoSerifCJK-OFL.txt")
 );
 /// Its file name in exports and game packages.
 pub const ENGINE_LICENSE_FILE: &str = "rustpg2d-LICENSE.txt";

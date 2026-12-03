@@ -1366,6 +1366,44 @@ rest as placeholders:
   three seconds of rest are only counted where clicks are handled. Test
   `crates/engine/tests/cutscene_pointer.rs` (it fails without the fix).
 
+- [x] Cancel after the window's close button — `bugfix/close-cancel`
+
+  **Seen (the user, 2026-12-03).** Closing the game's window by its button asks *Exit the
+  game?* (save and exit, exit without saving, cancel); *Cancel* did nothing.
+
+  **Engine (agreed, 2026-12-03).** `crates/gfx/src/window.rs`: the close button's press
+  (`Wishes::quit_requested`) was kept from frame to frame, so the game was asked to close again
+  every frame and the question opened again the moment *Cancel* closed it. It is told for one
+  frame now (`Wishes::kept`).
+
+  **Done (2026-12-03).** Test `a_close_request_is_said_once`; in the window: the close button
+  pressed by a WM_DELETE_WINDOW message, `menu=confirmclose`, *Cancel* chosen, `menu=-` and
+  still so a second later.
+
+- [ ] Tests and the smoke run, tightened — `feature/test-cleanup`
+
+  **Asked (the user, 2026-12-03).** The test suite and the smoke run grew with every release and
+  take long: see whether they can be tightened, by combining tests or by removing what is
+  deprecated.
+
+  **Goal.** The same things checked in less time, locally and in CI's *Build, lint, test* and
+  *Runtime smoke*.
+
+  **Design.**
+  - **Measured first:** the time of every test binary and of the slowest tests (compile and run
+    apart), of every step of `scripts/ci/smoke.sh`, and of CI's jobs by step; the list of what is
+    checked twice (a unit test and a smoke step, two tests that load the example for one
+    assertion each) and of what tests something that is gone.
+  - **Then, by what the numbers say:** tests that each start a game or load the example for one
+    check share a start; integration tests that are each a binary of their own are put into
+    fewer binaries where linking is the cost; smoke steps that repeat a test or each other are
+    joined; tests of removed features go. Nothing that is the only check of a behaviour is
+    removed: every removal is listed with what still covers it.
+  - The fixtures (`crates/engine/tests/fixtures/`) are not touched without the user's word.
+
+  **Verify.** Before and after: the times above, the number of tests, and the list of removed
+  or joined tests with their cover; the gate; CI's times on the pull request.
+
 - [ ] Placeholders said plainly — `feature/placeholders-documented`
 
   **Goal.** Nobody takes the voxel and pixel art for the engine's final look.

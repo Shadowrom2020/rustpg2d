@@ -1307,7 +1307,7 @@ rest as placeholders:
   giant rat as the figure *without* a die clip; it takes the wolf now (the user's word), and checks
   it is a foe before and gone after.
 
-- [ ] The interface in the new look — `feature/new-ui`
+- [~] The interface in the new look — `feature/new-ui`
 
   **Decided (the user, 2026-12-01).** The interface is redone in this release too (it was set
   aside with the placeholders for a moment), with a painted window skin. The current item, spell

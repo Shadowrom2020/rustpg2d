@@ -3,7 +3,7 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
-## 0.37.0-alpha.1 — 2026-12-03
+## Unreleased
 
 ### Game
 - **Corpses that are looted:** a defeated character stays where it fell, lying in its *die*
@@ -32,6 +32,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   corpse, and loot left on the ground (also a knocked-out foe's, and all loot of a project with
   *Corpses lie for* 0) goes after a day of game time unless *Loot on the ground lasts* is 0.
   Older saves load (they hold no corpses; piles already on the ground stay).
+
+## 0.37.0-alpha.1 — 2026-12-03
 
 ### Engine
 - **3D models' vertex colours are drawn:** a model's glTF vertex colours (`COLOR_0`) are read and

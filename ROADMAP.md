@@ -1380,7 +1380,7 @@ rest as placeholders:
   pressed by a WM_DELETE_WINDOW message, `menu=confirmclose`, *Cancel* chosen, `menu=-` and
   still so a second later.
 
-- [ ] Tests and the smoke run, tightened — `feature/test-cleanup`
+- [~] Tests and the smoke run, tightened — `feature/test-cleanup`
 
   **Asked (the user, 2026-12-03).** The test suite and the smoke run grew with every release and
   take long: see whether they can be tightened, by combining tests or by removing what is

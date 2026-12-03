@@ -63,9 +63,10 @@ jobs:
       binaries: ${{ steps.binaries.outcome == 'success' }}
     env:
       # The repository's dev profile (Cargo.toml: the workspace at opt-level 1, the dependencies at
-      # 2, these from the cache): the tests run in about a minute (unoptimized, the editor's and
-      # the drawing tests took six), and the binaries are fast enough for the timed steps of the
-      # Runtime smoke job, which runs them. No debug info: a smaller cache, quicker links.
+      # 2, these from the cache): the tests run in about three minutes, most of it the drawing
+      # tests on the software renderer (unoptimized they took far longer), and the binaries are
+      # fast enough for the timed steps of the Runtime smoke job, which runs them. No debug info: a
+      # smaller cache, quicker links.
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v7

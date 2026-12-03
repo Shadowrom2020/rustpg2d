@@ -460,7 +460,7 @@ worth it is struck with the reason. No item changes a file format.
     pictures, full paths in the log and the Problems list, library assets without translations).
     *Done (`bugfix/weak-spots-gaps`):* renames follow all fifteen fields (`Renamer::follow`: not
     collected as dependencies; `NOT_FOLLOWED` empty); a turned prop's use spot and its user's
-    facing turn with it (`PropDef::use_spot_facing`, `tests/furniture.rs`); someone lying keeps
+    facing turn with it (`PropDef::use_spot_facing`, `tests/play/furniture.rs`); someone lying keeps
     their tint (the same test: 1.7 % of the pixels round the bed differed invisible, 12 % now); an
     undone library add takes the files it copied away (`history::Extra::Copied`); the Problems list
     writes `~`; the Library tab turns a prop's model. Kept with the reason in §8: the carry
@@ -488,7 +488,7 @@ worth it is struck with the reason. No item changes a file format.
     definitions' fields emptied, ids broken and files missing must start, enter each map and
     play ten seconds. *Done:* 43 outside tests (58 in tests): 2 reachable by a save (a stack of
     none put on, `equipment.rs`: now logged), 10 only by a mistake in the code (the companion
-    window's, the options' row, a patrol's walk, the model shaders'), 31 can't fail; `tests/bad_data.rs`
+    window's, the options' row, a patrol's walk, the model shaders'), 31 can't fail; `tests/play/bad_data.rs`
     (two seeded rounds, 40 run once: no panic found beyond those two).
   - **Scripts:** a script may run 2,000,000 operations per call: a slow hook each frame is a
     slow game with no hint why. Time per function in `RUSTPG2D_PERF` and in the Play tab's
@@ -501,7 +501,7 @@ worth it is struck with the reason. No item changes a file format.
     release since loads exists for 0.35 only: a save of every release kept as a fixture, and a
     round trip (save, load, save: equal) on the example after ten minutes of autoplay. *Done:*
     saves of 0.36.0 and 0.36.1 made by their own games (`saves_of_the_releases_since_0_35_load`);
-    `tests/save_round_trip.rs` after two minutes of play (it found a save during the load's fade
+    `tests/play/save_round_trip.rs` after two minutes of play (it found a save during the load's fade
     writing no map: delayed until the map is entered, *The hero's rules and a save while loading*).
   - **Memory:** every model, and the pictures of every sheet, stay loaded for the game's life;
     the atlas has a size limit (`model_atlas_mb`), the rest has none: measured on the stress
@@ -722,7 +722,7 @@ worth it is struck with the reason. No item changes a file format.
   Tilda's door giving the door at every place the door is drawn; the other doors with something
   in front of them (the tavern, the chapel) tried the same way.
 
-  **Done.** The test `crates/engine/tests/doors.rs` (fails on 0.36.1's rule): the pointer over 99
+  **Done.** The test `crates/engine/tests/play/doors.rs` (fails on 0.36.1's rule): the pointer over 99
   places of Tilda's drawn door marks the door or the sign drawn over its edge, never a tile; a
   right-click from five places walks into the shop; the tavern's, bakery's, smithy's,
   apothecary's and chapel's doors marked and walked into. Scripted sweeps before / after over
@@ -804,7 +804,7 @@ worth it is struck with the reason. No item changes a file format.
   **Done.** Four engine changes the maintainer approved (2026-12-01). *A save during the fade
   after loading is delayed*: F5, the menu's saves, *Save and exit* and `Game::save_game` asked for
   before the loaded (or new) game's map is entered wait for it (`Game.save_waiting`) and are
-  written as it is entered, instead of writing `current_map: ""` (test `save_while_loading.rs`).
+  written as it is entered, instead of writing `current_map: ""` (test `play/save_while_loading.rs`).
   *A slot for `equip()` and the Equip action*: `equip(target, item, slot)` and the action's
   *Slot* (`Option<EquipSlot>`, `#[serde(default)]`) put a light melee weapon into the left hand
   (`hands::slot_refusal` says why not in the log); the event sheet's sentence names the hand
@@ -1303,7 +1303,7 @@ rest as placeholders:
   guard and villager bodies with their pieces weren't loaded then; Ida and Dagny are on the kit's
   villager and guard again since, so the village loads the kit's woman's body again), the pictures held on the
   CPU +7 MB; in the forest and the mine +5 to +25 MB. The example grows by 5 MB (120 to 125 MB),
-  the starter library likewise. The engine test `crates/engine/tests/death.rs` took the example's
+  the starter library likewise. The engine test `crates/engine/tests/play/death.rs` took the example's
   giant rat as the figure *without* a die clip; it takes the wolf now (the user's word), and checks
   it is a foe before and gone after.
 
@@ -1364,7 +1364,7 @@ rest as placeholders:
   nothing while a cut-scene plays. Clicks were already ignored (the game takes none while the
   event runner is busy), which is also why the mark never went away by itself: the pointer's
   three seconds of rest are only counted where clicks are handled. Test
-  `crates/engine/tests/cutscene_pointer.rs` (it fails without the fix).
+  `crates/engine/tests/play/cutscene_pointer.rs` (it fails without the fix).
 
 - [x] Cancel after the window's close button — `bugfix/close-cancel`
 
@@ -1380,7 +1380,7 @@ rest as placeholders:
   pressed by a WM_DELETE_WINDOW message, `menu=confirmclose`, *Cancel* chosen, `menu=-` and
   still so a second later.
 
-- [~] Tests and the smoke run, tightened — `feature/test-cleanup`
+- [x] Tests and the smoke run, tightened — `feature/test-cleanup`
 
   **Asked (the user, 2026-12-03).** The test suite and the smoke run grew with every release and
   take long: see whether they can be tightened, by combining tests or by removing what is
@@ -1403,6 +1403,31 @@ rest as placeholders:
 
   **Verify.** Before and after: the times above, the number of tests, and the list of removed
   or joined tests with their cover; the gate; CI's times on the pull request.
+
+  **Done (2026-12-03).** Measured on CI (five pull requests: *Build, lint, test* 829 to 1,442 s,
+  its `cargo test` 558 to 1,010 s, of it the fifteen game tests about 525 s, doors alone 250 s;
+  *Runtime smoke* 188 to 237 s, of it the agent's game 145 to 161 s), locally (NVIDIA) and in a
+  container of four cores with lavapipe and Xvfb as CI has. Nothing was removed (no test checks
+  something that is gone; nothing is `#[ignore]`d); 1,002 tests before and after.
+  - The fifteen engine tests that start a game are one binary, `crates/engine/tests/play/`
+    (`main.rs`, `common.rs`: each test in a process of its own, four at a time, its settings
+    and scratch copy under `target/tmp`); `compat` and `editor_play` stay apart. Every test
+    keeps its name under its file's module (`doors::a_door_drawn_under_the_pointer_is_the_door`).
+    Links: fifteen (39 s of compile jobs) to one (13 s). They draw at 640 x 360 but `headless`
+    (its kept picture) and `furniture` (pixels of the screen); `doors` and `cover` play one game
+    and load a save per place, `doors` and `counters` wait for what they wait for. Lavapipe, four
+    cores: 478 to 149 s (doors 232 to 32 s alone); NVIDIA: 56 to 18 s.
+  - `every_command` keeps what it read while a file's size and times stay: 8.7 to 3.7 s.
+  - Smoke: `mcp_build` plays in a window of 640 x 360 (in the container 93 to 31 s); the title
+    run also checks the clean exit, the map run also the clock. In the container 159 to 89 s,
+    locally 71 to 67 s.
+  - Tests that left folders in the temporary folder remove them.
+  - The whole suite in the container: about 175 s of test runs (CI before: about 600 s); the
+    CI times of the pull request are still to be seen.
+  - Broken on purpose and caught: a door's walk stopped short (doors, after a loaded save and
+    `until`), the cover always on (cover, its third place, loaded), an undo writing a byte
+    wrong (`every_command`), a test given another test's name or a name of none (`play`'s
+    harness), the joined smoke runs on the wrong map and clock.
 
 - [ ] Placeholders said plainly — `feature/placeholders-documented`
 
@@ -1552,7 +1577,7 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   `feature/parchment-journal`): the bestiary's picture is an ink sketch rendered from the pose's
   drawn bounds (wings, tails, what it holds and wears counted), as large as the frame allows and at
   most five times the game's size, standing on the frame's ground line; the test
-  `every_creature_of_the_starter_library_fits_its_frame` (`crates/engine/tests/bestiary.rs`)
+  `every_creature_of_the_starter_library_fits_its_frame` (`crates/engine/tests/play/bestiary.rs`)
   renders every starter creature and checks the drawing lies inside the frame.
 
   **Goal.** The journal's bestiary shows each creature whole, inside its picture frame; today

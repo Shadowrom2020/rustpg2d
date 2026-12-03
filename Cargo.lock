@@ -3814,7 +3814,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg2d-editor"
-version = "0.36.2-alpha.1"
+version = "0.37.0-alpha.1"
 dependencies = [
  "anyhow",
  "eframe",
@@ -3832,7 +3832,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg2d-editor-core"
-version = "0.36.2-alpha.1"
+version = "0.37.0-alpha.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -3852,7 +3852,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg2d-engine"
-version = "0.36.2-alpha.1"
+version = "0.37.0-alpha.1"
 dependencies = [
  "anyhow",
  "gilrs",
@@ -3874,7 +3874,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg2d-game"
-version = "0.36.2-alpha.1"
+version = "0.37.0-alpha.1"
 dependencies = [
  "anyhow",
  "ron",
@@ -3884,7 +3884,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg2d-gfx"
-version = "0.36.2-alpha.1"
+version = "0.37.0-alpha.1"
 dependencies = [
  "bytemuck",
  "fontdue",
@@ -3904,7 +3904,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg2d-packaging"
-version = "0.36.2-alpha.1"
+version = "0.37.0-alpha.1"
 dependencies = [
  "anyhow",
  "backhand",
@@ -5839,7 +5839,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.36.2-alpha.1"
+version = "0.37.0-alpha.1"
 dependencies = [
  "anyhow",
  "rustpg2d-editor-core",

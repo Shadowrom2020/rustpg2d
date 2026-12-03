@@ -17,7 +17,10 @@ plain head a piece is smoothed with, smooth.py and Blender's version). A model w
 manifest's is taken from a file that has the manifest's bytes for it: DIR/.smoothed/ (every
 build keeps its results there), $KIT_SMOOTHED (another build's .smoothed/: an editor's `kit_build`
 builds into a folder of its own) or the starter library (where apply.py put the last build).
-`--full` smooths everything again."""
+A model the manifest doesn't know is taken from those folders too when one holds its hash (each
+smoothed model goes there as it comes out, with its counts beside it), so a build cut short goes
+on where it stopped. `--full` smooths everything again. Blender runs in $KIT_JOBS processes side
+by side (4 by default: each takes a few GB at the kit's grain), the sculpts in as many."""
 import hashlib
 import json
 import os
@@ -127,32 +130,42 @@ def context_of(name):
     return [PLAIN_HEADS[t]]
 
 
-def run_blender(blender, jobs, tmp, n):
-    """Runs smooth.py on `jobs` in `n` Blender processes side by side (each a share of the jobs).
-    Returns {file: mode}."""
+def run_blender(blender, jobs, tmp, n, done_one):
+    """Runs smooth.py on `jobs` in `n` Blender processes side by side (each a share of the jobs),
+    calling `done_one(file, mode)` as each model comes out (so a build cut short keeps what was
+    smoothed). Returns {file: mode}."""
+    import threading
     shares = [jobs[k::n] for k in range(n)]
-    procs = []
-    for k, share in enumerate(s for s in shares if s):
+    how, errors, lock = {}, [], threading.Lock()
+
+    def run(k, share):
         path = f"{tmp}/jobs{k}.json"
         json.dump(share, open(path, "w"))
-        procs.append((share, subprocess.Popen([blender, "-b", "--factory-startup", "-P", f"{HERE}/smooth.py", "--", path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)))
-    how, errors = {}, []
-    for share, p in procs:
-        stdout, stderr = p.communicate()
-        done = {}
-        for line in stdout.splitlines():
-            if line.startswith("SMOOTHED "):
-                _, path, mode, *_ = line.split()
-                done[path] = mode
-        if p.returncode != 0 or len(done) != len(share):
-            errors.append(f"{len(done)} of {len(share)} models:\n{stderr[-2000:]}")
-        how.update(done)
+        with open(f"{tmp}/err{k}.txt", "w") as err:
+            p = subprocess.Popen([blender, "-b", "--factory-startup", "-P", f"{HERE}/smooth.py", "--", path], stdout=subprocess.PIPE, stderr=err, text=True)
+            done = 0
+            for line in p.stdout:
+                if line.startswith("SMOOTHED "):
+                    _, file, mode, *_ = line.split()
+                    with lock:
+                        how[file] = mode
+                        done_one(file, mode)
+                        done += 1
+            p.wait()
+        if p.returncode != 0 or done != len(share):
+            with lock:
+                errors.append(f"{done} of {len(share)} models:\n{open(f'{tmp}/err{k}.txt').read()[-2000:]}")
+    threads = [threading.Thread(target=run, args=(k, s)) for k, s in enumerate(s for s in shares if s)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
     if errors:
         raise SystemExit("smoothing with Blender failed: " + "\n".join(errors))
     return how
 
 
-def smooth(out, files, models, previous=None):
+def smooth(out, files, models, previous=None, full=False):
     """Smooths the built figures, pieces and creatures (not the gear) with Blender (`smooth.py`,
     several Blender processes side by side), bakes their shade and packs the files
     (`kitlib.pack`). `previous` = the manifest's files: what was smoothed from the same inputs is
@@ -206,7 +219,7 @@ def smooth(out, files, models, previous=None):
             else:
                 # Not in the manifest: a cache's file from these inputs (an earlier build's, with
                 # what it counted beside it) is taken as it is.
-                for d in caches:
+                for d in () if full else caches:
                     if os.path.exists(f"{d}/{key}.glb") and os.path.exists(f"{d}/{key}.json"):
                         shutil.copyfile(f"{d}/{key}.glb", job["file"])
                         files[f].update(sha256=sha(job["file"]), **json.load(open(f"{d}/{key}.json")))
@@ -214,19 +227,27 @@ def smooth(out, files, models, previous=None):
                         break
                 else:
                     jobs.append(job)
-        n = max(1, min(int(os.environ.get("KIT_JOBS", 0)) or (os.cpu_count() or 2) // 2, 16, len(jobs)))
+        # (A Blender process smoothing the finer models takes some GB: four at most by default.)
+        n = max(1, min(int(os.environ.get("KIT_JOBS", 0)) or 4, 16, len(jobs)))
         print(f"smoothing {len(jobs)} models with {version} in {n} processes ({reused} smoothed before from the same inputs)", flush=True)
         # (The biggest first, so the processes end together.)
         jobs.sort(key=lambda j: -os.path.getsize(j["file"]))
-        how = run_blender(blender, jobs, tmp, n) if jobs else {}
-    for job in jobs:
-        f = os.path.relpath(job["file"], out)
-        v, t = kitlib.pack(job["file"]) if how[job["file"]] != "voxel" else glb_counts(job["file"])
-        if v > kitlib.MAX_VERTICES or t > kitlib.MAX_TRIANGLES:
-            raise SystemExit(f"{f}: {v} vertices and {t} triangles ({how[job['file']]}), more than the engine draws in one piece")
-        files[f].update(sha256=sha(job["file"]), vertices=v, triangles=t, shape=how[job["file"]])
-        shutil.copyfile(job["file"], f"{cache}/{files[f]['smoothed_from']}.glb")
-        json.dump(dict(vertices=v, triangles=t, shape=how[job["file"]]), open(f"{cache}/{files[f]['smoothed_from']}.json", "w"))
+        too_big = []
+
+        def done_one(file, mode):
+            f = os.path.relpath(file, out)
+            v, t = kitlib.pack(file) if mode != "voxel" else glb_counts(file)
+            if v > kitlib.MAX_VERTICES or t > kitlib.MAX_TRIANGLES:
+                too_big.append(f"{f}: {v} vertices and {t} triangles ({mode}), more than the engine draws in one piece")
+                return
+            files[f].update(sha256=sha(file), vertices=v, triangles=t, shape=mode)
+            shutil.copyfile(file, f"{cache}/{files[f]['smoothed_from']}.glb")
+            json.dump(dict(vertices=v, triangles=t, shape=mode), open(f"{cache}/{files[f]['smoothed_from']}.json", "w"))
+            print(f"  {f}: {mode}, {v} vertices, {os.path.getsize(file) // 1024} KB", flush=True)
+        if jobs:
+            run_blender(blender, jobs, tmp, n, done_one)
+        if too_big:
+            raise SystemExit("\n".join(too_big))
 
 
 def sculpt_all(only=None):
@@ -236,12 +257,12 @@ def sculpt_all(only=None):
     wanted = sorted({c["file"] for cid, c in kit.CREATURE_MODELS.items() if not only or cid in only} - set(kit._SCULPTS))
     if len(wanted) < 2:
         return
-    with multiprocessing.get_context("fork").Pool(min(len(wanted), os.cpu_count() or 2)) as pool:
+    with multiprocessing.get_context("fork").Pool(min(len(wanted), int(os.environ.get("KIT_JOBS", 0)) or 4)) as pool:
         for file, made in zip(wanted, pool.map(C.build, wanted)):
             kit._SCULPTS[file] = made
 
 
-def build(out, only=None, voxel=False, previous=None):
+def build(out, only=None, voxel=False, previous=None, full=False):
     os.makedirs(f"{out}/models", exist_ok=True)
     models, fig = kit.everything()
     sculpt_all(only)
@@ -305,7 +326,7 @@ def build(out, only=None, voxel=False, previous=None):
         files[f"models/{wid}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]))
         defs.append(d)
     if not voxel:
-        smooth(out, files, models, previous)
+        smooth(out, files, models, previous, full)
     if not only:
         clips.write(f"{out}/{kit.CLIP_FILE}")
         files[kit.CLIP_FILE] = dict(sha256=sha(f"{out}/{kit.CLIP_FILE}"))
@@ -324,7 +345,7 @@ def main():
         # (Everything built and smoothed again; what the smoothing was keyed by isn't compared,
         # only what came out.)
         with tempfile.TemporaryDirectory() as tmp:
-            _, files = build(tmp)
+            _, files = build(tmp, full=True)
         old = json.load(open(manifest))
 
         def outputs(fs):
@@ -338,7 +359,7 @@ def main():
     if not out:
         raise SystemExit(__doc__)
     previous = None if "--full" in args or not os.path.exists(manifest) else json.load(open(manifest))["files"]
-    defs, files = build(out, only, voxel, previous)
+    defs, files = build(out, only, voxel, previous, "--full" in args)
     if not only and not voxel:
         json.dump(dict(sources=source_hash(), source_files=SOURCES, files=files), open(manifest, "w"), indent=1, sort_keys=True)
     size = sum(os.path.getsize(f"{out}/{f}") for f in files)

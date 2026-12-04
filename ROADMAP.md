@@ -1610,10 +1610,32 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   entered again; the mine's bats (no `die` clip) lying `laid`; a diseased rat knocked out and the
   guard downed as a companion, neither a corpse. The game test `corpses::a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays`.
 
-- [ ] A world map and travel — `feature/world-map`
+- [~] A world map and travel — `feature/world-map` (part 1 of 4)
 
   **Goal.** Creators design a whole world: a world map with places on it, and journeys between
   them on which things happen.
+
+  **Plan (2026-12-04, the maintainer agreed; the engine changes of this block are approved).**
+  Four pull requests, each playable on its own:
+  1. **Data and play** (`feature/world-map`): `defs/world_maps.ron` (`worldmaps::WorldMapDef`:
+     the picture, places, routes as lines through points with their time, terrain and needs: a
+     flag and / or an item), the zone kind *World exit*, the action *Open world map* and the
+     script functions, the travel screen on parchment (the journey plays by itself, a key skips
+     it, nothing stops it yet; the clock and the survival rules run over its hours),
+     `WorldState` (known places, the place the party is at, the journey under way: saved), the
+     editor's ordinary form and project check, the example's region with a harbour reached only by
+     travel.
+  2. **Encounters and events on the way** (`feature/world-encounters`): a route's encounter table
+     and its battle maps per terrain, events at a point of the journey or by chance; the journey
+     stops for them and goes on.
+  3. **Mounts and vehicles** (`feature/world-vehicles`): `defs/vehicles.ron`, the kinds a route
+     allows, passage sold by a place, owned vehicles where they were left, upkeep; the example's
+     horse, boat, ship and island.
+  4. **The editor's document** (`feature/world-document`): the picture with places dragged onto it
+     and routes drawn, each with its form; world places in the World view.
+  Part 1's shapes are the ones the later parts add fields to: `Route` gets `encounters`,
+  `events` and `vehicles`, `Place` gets `passage`, `Journey` gets `vehicle` (all with serde
+  defaults), so nothing of part 1 changes shape.
 
   **Design.**
   - **The world as a definition:** a world map is a picture (or a painted map) with *places* (a

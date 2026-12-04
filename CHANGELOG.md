@@ -81,6 +81,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Editor: a new zone's step in the History** is named after its kind: *Add a trigger zone* (was
   *Add a zone zone*), *Add an ambience zone*, *Add an encounter zone*, *Add a map transition
   zone*, *Add a fishing spot*.
+- **Ground textures up to 1024 px:** a ground material made from a picture file (*New from a
+  file*, `defs.make material file:…`) refused pictures over 256 × 256 px, though the game draws
+  textures up to 1024 × 1024 (the example's painted ground is 1024 px); it takes them now, and
+  the manual says 1024.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

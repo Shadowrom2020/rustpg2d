@@ -133,7 +133,7 @@ The order weighs how many creators each step unlocks against its size:
    travel by mount and ship, round ground: 0.38.0), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun: 0.39.0, the user's request of 2026-12-04), then finer
-   shapes (round buildings, and controllers leaving: 0.40.0), then a way in for new creators,
+   shapes (round buildings, more builds for the figures, and controllers leaving: 0.40.0), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -2150,8 +2150,8 @@ formats, what WebGL2 lacks): the session's knowledge of it is not to be trusted.
 
 ## 0.40.0 — Finer shapes
 
-Round buildings, and the engine becomes mouse and keyboard only (the user's requests of
-2026-12-01). *Finer figures and better shading*, planned here first, is part of *A new look*
+Round buildings, more builds for the kit's figures (the user's request of 2026-12-04), and the
+engine becomes mouse and keyboard only (the user's requests of 2026-12-01). *Finer figures and better shading*, planned here first, is part of *A new look*
 (0.37.0).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
@@ -2189,6 +2189,54 @@ Round buildings, and the engine becomes mouse and keyboard only (the user's requ
   **Verify.** Pictures of the tower from outside by day and night and of both floors inside with
   the hero in front of and behind the wall; collision walked around the tower by autoplay; the
   kept pictures of box buildings unchanged.
+
+- [ ] Body types: more builds for the kit's figures — `feature/body-types`
+
+  **Decided (the user, 2026-12-04).** "The current body is a bit slim for paladins, fighters,
+  and other martial classes. We should introduce additional body types for the player to choose."
+
+  **Goal.** In the character creator the player picks a build for the hero beside race and sex,
+  and a fighter or a paladin can look like one: broad shoulders, a deep chest, strong arms and
+  legs. Creators give their villagers, guards and smiths a build the same way.
+
+  **Design.**
+  - **A look study first:** the human hero and heroine in three builds (the one of today, an
+    athletic one, a broad heavy one) in plain clothes and in plate, standing in the village and
+    in a fight beside each other, with a dwarf and an elf as the extremes; the user picks the
+    builds and their names before the kit is rebuilt. Proposed: *slender* (today's), *athletic*,
+    *broad*; a fourth (*stout*: a round belly, for innkeepers and merchants) if the study shows
+    it reads at 80 pixels.
+  - **Builds are the kit's, not a stretched model:** `scripts/art/kit` builds each race and sex
+    in each build (`figure.py`: widths of the shoulders, chest, waist, hips, limbs and neck by
+    build; height stays the race's), on the same skeleton with the shared clips fitted as today
+    (`shared_clips`). Decide after *In three dimensions* (0.39.0) whether a build may instead be
+    the same mesh with scaled bones once figures are skinned on the card: cheaper, and gear fits
+    by itself, but the kit's sculpted shapes are lost; the study shows both for one figure.
+  - **Gear fits every build:** outfits, armour, cloaks, belts and backpacks are built per build
+    (`gear.py`; a piece's `fits` already names its bodies), hair, beards and hats stay one per
+    head. The number of built pieces is counted before the rebuild (races x sexes x builds x
+    outfits) and the library's size said; the build runs with at most four Blender workers
+    (the machine's rule).
+  - **The creator:** the look step offers the builds of the chosen race and sex by name (a
+    race's `bodies` per sex hold several today already; a build needs a name the player reads,
+    translated) and suggests one for the chosen class (a class may name its usual build; the
+    player is free to change it). A saved hero keeps its body; today's saves keep today's.
+  - **Rules:** a build is a look only: no ability scores, size or speed follow from it.
+  - **Creators:** a character's form offers the builds its model's race has; the character
+    workshop's presets come in each build.
+
+  **Engine.** Content first (the kit's scripts, the starter library's models, the races'
+  `bodies`). Likely additions, to confirm when the item starts: a name for a body shown to the
+  player (`ModelDef` or the race's list), a class's suggested build (`ClassDef`), and the
+  creator's row for it; new fields with defaults.
+
+  **Example.** The example's guards and the smith in the broad build, the innkeeper stout if that
+  build is made; the hero's default stays today's.
+
+  **Verify.** Contact sheets of every race, sex and build in plain clothes and in the heaviest
+  armour (no body showing through gear, hands on weapons, the shared clips without stretched
+  limbs); the creator walked through by autoplay for each build with its picture; a fight with
+  mixed builds; a 0.38 save loads with its hero unchanged; the library's size before and after.
 
 - [ ] Mouse and keyboard only: controllers leave — `feature/no-controllers`
 

@@ -3,7 +3,7 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
-## Unreleased
+## 0.38.0-alpha.1 — 2026-12-04
 
 ### Game
 - **Corpses that are looted:** a defeated character stays where it fell, lying in its *die*

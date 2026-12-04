@@ -73,6 +73,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   their light, bright squares on a house one could see through. A pane is now lit as strongly as
   its house is drawn (the windows' glow times the house's fade); the pool of light on the ground in
   front of it stays, as the light is still on inside.
+- **A lit window is drawn once:** its pane was painted in the world and again over the night's
+  light map, so where the night wasn't black (dusk, moonlight) its light counted twice and a
+  half-lit or faded pane came out brighter than meant. The world now only marks where the pane is,
+  and the light pass alone draws it: lit windows at dusk look slightly dimmer, at full night and
+  on a whole house they are as before.
 - **A shop's item description stays above its help line:** with a skin whose frame is thicker
   than the plain panel's (the example's leather), the second line of a selected item's
   description ran over the help line at the window's bottom. The footer is as much taller as the

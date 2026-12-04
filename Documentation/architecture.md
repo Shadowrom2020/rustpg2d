@@ -923,15 +923,19 @@ towards the map's `night_color` (moonlight `MapLighting::MOONLIGHT` = the fixed 
 Lit windows (0.36.2, `BuildingShape::lit_windows`) are worked out from a building's openings
 (`building::Placed::windows`): each casts a small light on the ground outside (left out where a
 building hides that ground on the screen, `building::map_glows`, so a far wall's window doesn't light
-its own roof), and its pane is drawn over the window in the world pass with its picture's glass lit
-(`Assets::draw_lit_windows`, `building::lit_picture`) while marking the screen's alpha (0 = the pane
-shows: `lighting::pane_mark`, by `LitPane::draw_marked`, at its strength: the windows' glow times how
-see-through its building is drawn, faded over the hero; the alpha under it is set to 1 first,
-`lighting::pane_base`, since a faded building drawn there left less and the pane would be lit brighter
-than its house); whatever stands in front of it, drawn later, writes its alpha back.
-The multiply leaves the screen's alpha alone, and `LightPass::draw_with_panes` then draws the panes
-once more where the alpha says they show (and sets it back to 1), so they keep their colours at
-night exactly where they are seen, without a depth buffer. `Assets::load` loads every sheet and material texture up front (materials' average
+its own roof), and its pane is only marked over the window in the world pass, in the screen's alpha
+and no colour (`Assets::draw_lit_windows`; 0 = the pane shows: `lighting::pane_mark`, by
+`LitPane::draw_marked`, at its strength: the windows' glow times how see-through its building is
+drawn, faded over the hero; the alpha under it is set to 1 first, `lighting::pane_base`, since a faded
+building drawn there left less and the pane would be lit brighter than its house); whatever stands in
+front of it, drawn later, writes its alpha back. The multiply leaves the screen's alpha alone, and
+`LightPass::draw_with_panes` then draws the panes, their picture's glass lit
+(`building::lit_picture`), where the alpha says they show (and sets it back to 1), so they keep their
+colours at night exactly where they are seen, without a depth buffer. A pane is drawn once (until
+2026-12-04 the world pass painted its colour too, which the light map darkened but not to nothing,
+so a half-lit or faded pane counted twice). Windows glow only on a map with darkness
+(`window_light` is 0 where `ambient` is `None`), and the game and the map view's *Light* run the
+light pass whenever there is darkness, so no marked pane goes undrawn. `Assets::load` loads every sheet and material texture up front (materials' average
 colours for overviews; the pictures decoded side by side, the textures made on the main thread); a
 missing image becomes a checkerboard. The editor (`Assets::load`) reads every 3D model too, side by
 side, since it lists every model's problems; the game (`Assets::load_for_game`) reads them on

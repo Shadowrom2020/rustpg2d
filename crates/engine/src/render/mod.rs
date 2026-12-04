@@ -508,12 +508,12 @@ impl Assets {
         }
     }
 
-    /// Draws the windows of building prop `p` standing at `feet` (as [`Assets::draw_prop`] drew
-    /// it, through the same upright camera) lit from inside at `strength` (0..1,
-    /// [`lighting::window_light`]; nothing at 0): each pane on a wall the view shows in its
-    /// picture's lit colours ([`crate::building::lit_picture`]), `alpha` as see-through as the
-    /// building, marked in the screen's alpha for the light pass to light it again where nothing
-    /// stands in front of it ([`lighting::pane_mark`], [`Assets::lit_pane`]).
+    /// Marks the windows of building prop `p` standing at `feet` (as [`Assets::draw_prop`] drew
+    /// it, through the same upright camera) as lit from inside at `strength` (0..1,
+    /// [`lighting::window_light`]; nothing at 0): each pane on a wall the view shows, `alpha` as
+    /// see-through as the building, in the screen's alpha only, for the light pass to draw it in
+    /// its picture's lit colours ([`crate::building::lit_picture`]) where nothing stands in front
+    /// of it ([`lighting::pane_mark`], [`Assets::lit_pane`]).
     pub fn draw_lit_windows(&self, p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2, flip: bool, strength: f32, alpha: f32) {
         if strength <= 0.0 || alpha <= 0.0 {
             return;

@@ -8,7 +8,7 @@
 use rustpg2d_engine::gfx::prelude::*;
 use rustpg2d_engine::project::Project;
 use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg2d_engine::runtime::{Game, RoadEncounters, StartOptions};
 use rustpg2d_engine::state::WorldState;
 
 use crate::common::{example_copy, frames, until, Scratch};
@@ -64,8 +64,12 @@ fn a_journey_to_the_harbour_takes_its_hours_and_survives_a_save() {
     hill.needs.text = "The hill gate is shut.".into();
     w.places.iter_mut().for_each(|p| p.known = true);
     let road = w.route_between("village", "harbour").expect("a road to the harbour").hours();
+    // (The road's storm on the way is `roadside`'s part: left out here.)
+    w.routes.iter_mut().for_each(|r| r.events.clear());
     // (Without the village's intro: a cut-scene of nothing instead of its Map enter events.)
     let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("travel_quiet".into()), ..Default::default() }).expect("the game starts");
+    // (Nor are monsters met on the way: also `roadside`'s.)
+    game.set_road_encounters(RoadEncounters::Never);
     settled(&mut game);
     assert_eq!(said(&game, "world_place"), format!("{WORLD}/village"), "the village is a place of the region");
 
@@ -147,7 +151,10 @@ fn a_road_of_days_camps_each_night_with_a_long_rest() {
     let road = w.routes.iter_mut().find(|r| r.id == "coast_road").expect("the coast road");
     road.time = 3.0;
     road.unit = rustpg2d_engine::worldmaps::TimeUnit::Days;
+    // (Nothing on the way: the storm and the monsters are `roadside`'s part.)
+    road.events.clear();
     let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("travel_quiet".into()), ..Default::default() }).expect("the game starts");
+    game.set_road_encounters(RoadEncounters::Never);
     settled(&mut game);
     // (Enough to eat and drink: a waterskin is half a day's water.)
     game.world.give_item("rations-1-day", 4);

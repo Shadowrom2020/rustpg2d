@@ -63,6 +63,27 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   `know_place(world, place)`, `knows_place(world, place)`, `world_place()` (script API 0.38).
 - **Testing:** `status` prints `travel=`, `journey=`, `world_place=` and `places=`; the autoplay
   command `travelclick PLACE|travel|close`.
+- **Encounters and events on the way** (world maps, part 2 of 4): a route (or its terrain) has an
+  **encounter table** like an encounter zone's (monsters, how many, a difficulty) and a chance per
+  so many hours of the way (per day, per six hours…), rolled stretch by stretch with the game's
+  seeded dice. An encounter stops the journey and puts the party on the terrain's **battle map**
+  (named on the world map per terrain, with an empty one for every other terrain) with the monsters
+  in its foes zone, and the fight starts. Won, the bodies can be looted and the battle map's **World
+  exit** zone takes the journey on from where it stopped (the clock on by the hours walked and the
+  fight's time); stepping into it while monsters stand, or getting away in the fight, **flees** back
+  to the place the journey started from, the hours walked counted again. The arrival on the battle
+  map is autosaved before the fight: loaded, the fight starts again and the journey can be
+  finished. A route's **events** happen at a share of the way, after so many hours or by chance,
+  run a common event or a script function (with conditions, once or every journey); the journey
+  waits on the travel screen while their dialogs and questions are open (no saving meanwhile).
+- **Scripts:** `journey_to()`, `journey_delay(hours)`, `journey_turn_back()`,
+  `journey_detour(place)` / `journey_detour(place, hours)` (script API 0.38): an event on the way
+  delays the journey (the travel screen says "Delayed: 3 hours"), turns it back or ends it at
+  another place, which becomes known.
+- **Testing:** `journey=` says `delay=`, `back`, what stopped it (`stop=event:ID`, `stop=encounter
+  fight=MAP:difficulty:budget[monsters]`, `clear` once won), the chances rolled (`rolls=`) and the
+  events that ran (`ran=`); `road_encounters=` and the autoplay command `encounters
+  always|never|rolled` force or forbid encounters.
 
 ### Editor and content
 - **Round ground:** the Terrain tool paints **circles** (dragged from the middle) and **ellipses**
@@ -97,6 +118,20 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   parchment): the village, the Whisperwood, the old mine (known once the party has been there) and
   the new **harbour of Saltmere**, reached only by the six-hour coast road; a road sign at the
   village's edge and one on the harbour's road open it.
+- **World maps' encounters and events** in the form (*Encounters* and *Events* on a route, the
+  section *Terrains and their battle maps*), followed by renames; the project check says a terrain
+  without a battle map, a battle map without the party's spawn point or the monsters' zone (a
+  warning when it is small, far from the spawn point or has no World exit), a route with monsters
+  and nowhere to fight them, an event that runs nothing or a script function the project lacks. A
+  battle map's World exit names no world map (`add_zone` takes `{"WorldExit": {"world": "",
+  "place": ""}}`). The World view draws a way from a world exit to the battle map of a route that
+  meets monsters.
+- **Example:** the coast road to Saltmere meets outlaws, wolves or giant rats (25 % a day, *Easy*
+  for the party), fought on the new battle map **The Wayside** (a stretch of road between a meadow
+  and the beach, a way out at each end); halfway down the road a **storm** comes in from the sea
+  (`scripts/roads.rhai`, once a game): waiting it out costs three hours, the trail inland ends in
+  **the Wilds**, a new place of the world map (unknown until then, with a forest track from the
+  village).
 
 ### Fixes
 - **Lit windows fade with their house:** at night, when the hero stood in a doorway (or behind a

@@ -90,7 +90,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   the **World exit** zone, the event sheet the action *Open world map*. The project check says
   places on maps or spawn points that don't exist, routes to places the world map doesn't have,
   world exits to world maps or places that don't exist and a world map nothing opens; a map reached
-  only by travel is no longer said to be unreachable. Agents: `fields`, `def_template` and
+  only by travel is no longer said to be unreachable. The World view draws a world exit's routes
+  as ways of their own (red, *world exit*). Agents: `fields`, `def_template` and
   `upsert_def` with the kind `world_map`, `add_zone` with `world_exit`.
 - **Example:** the **Emberbrook region** (a world map drawn by `scripts/art/world_map.py` in ink on
   parchment): the village, the Whisperwood, the old mine (known once the party has been there) and

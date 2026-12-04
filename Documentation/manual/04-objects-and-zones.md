@@ -134,8 +134,8 @@ There are four ways to connect maps:
 
 The two are linked: each leads to the other. Entering one moves the player one tile inside the
 other end (away from the map edge, so they don't bounce back). **Link…** in a transition's Inspector
-starts the same for one that exists. The **World view** draws every way between maps and shows the
-ones that lead nowhere in red. Drag a card to move it: one let go on another is pushed to the nearest
+starts the same for one that exists. The **World view** draws every way between maps (a world exit as
+a way for each route of its travel screen) and shows the ones that lead nowhere in red. Drag a card to move it: one let go on another is pushed to the nearest
 free place. Click a way to see which it is; double-click it to open its map at its zone.
 
 **Portals** are one-way: they send the player to a named spawn point. Doors into buildings are

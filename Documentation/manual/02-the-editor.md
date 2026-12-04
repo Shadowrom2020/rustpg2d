@@ -268,7 +268,7 @@ in the tab or on the Overview) lists what is broken in the project, grouped by w
   missing maps, spawns or zones, spawners of unknown characters; unknown ids and compile errors
   in scripts; entries a map or definitions file had to leave out when it was loaded (they are lost
   when the file is saved again);
-- **warnings** (probably not what you meant): maps no portal, transition, map edge, event or
+- **warnings** (probably not what you meant): maps no portal, transition, map edge, world map, event or
   script leads to from the start map, quests without stages, script functions defined twice,
   untranslated texts and leftover translations per language, and what *Publishing* checks before
   an export (the start spawn, the player character, languages without a file).

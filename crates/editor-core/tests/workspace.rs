@@ -430,6 +430,8 @@ fn the_world_is_surveyed_and_two_maps_are_linked() {
     let village = world.iter().find(|m| m.name == "village").unwrap();
     assert_eq!(village.distance, Some(0));
     assert!(village.links.iter().any(|l| l.way == Way::Portal && l.to_map == "house" && l.to.is_some()));
+    // (The road out of the west gate: the travel screen's coast road to the harbour, which only it reaches.)
+    assert!(village.links.iter().any(|l| l.way == Way::Travel && l.to_map == "harbour" && l.to_zone == "arrive" && l.to.is_some()), "{:?}", village.links.iter().filter(|l| l.way == Way::Travel).collect::<Vec<_>>());
     assert_eq!(village.picture.len(), (village.width * village.height * 4) as usize);
     let wrong: Vec<String> = world.iter().flat_map(|m| m.links.iter().filter(|l| !l.problem.is_empty()).map(move |l| format!("{}:{} {}", m.name, l.zone, l.problem))).collect();
     assert!(wrong.is_empty(), "{wrong:?}");

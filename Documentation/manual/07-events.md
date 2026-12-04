@@ -191,6 +191,12 @@ across map changes and in save games.
   route needs (a ferry paid for, a cart ride): the clock moves on by the route's time and the
   place's map is entered; without a route the party is simply there
   ([Gameplay › World maps and travel](09-gameplay.md#world-maps-and-travel)). *Since 0.38*
+  A route of a world map has **events on the way** of its own (not triggers: its *Events* list in
+  the world map's form): each runs a *Common event* (its actions as here) or a script function when
+  the journey gets to its point or by chance, with *Conditions* like a trigger's and *Once* like a
+  trigger's *Once*. The journey waits while they run; to delay it, turn it back or end it elsewhere
+  their *Run script* calls `journey_delay`, `journey_turn_back` or `journey_detour`
+  ([Gameplay › Encounters and events on the way](09-gameplay.md#encounters-and-events-on-the-way)).
 - **Equip item**, **Unequip slot**, **Give item to character**, **Take item from character**.
   *Equip item*'s *Slot* puts it somewhere else than its own slot: a light melee weapon into the
   *Offhand* (the left hand: fighting with two weapons), a ring into *Ring2*; a slot that doesn't

@@ -80,14 +80,24 @@ impl Workspace {
                     let (way, to_map, to_zone) = match &z.kind {
                         ZoneKind::Portal { target_map, target_spawn } => (Way::Portal, target_map, target_spawn),
                         ZoneKind::Transition { target_map, target_zone } => (Way::Transition, target_map, target_zone),
+                        // (A battle map's way back to the road names no world map: the journey's.)
+                        ZoneKind::WorldExit { world, .. } if world.is_empty() && self.project.db.world_maps.iter().any(|w| w.battle_maps().any(|b| b == map.name)) => continue,
                         ZoneKind::WorldExit { world, place } => {
-                            // (A way for each route from the zone's place; what is wrong with the
-                            // world map itself the project check says.)
+                            // (A way for each route from the zone's place, and to the battle map of
+                            // a route that meets monsters; what is wrong with the world map itself
+                            // the project check says.)
                             let Some(w) = self.project.db.world_map(world) else {
                                 links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: String::new(), to_zone: String::new(), to: None, problem: format!("there is no world map \"{world}\"") });
                                 continue;
                             };
                             for r in w.routes.iter().filter(|r| r.from == *place || r.to == *place) {
+                                if let Some(t) = w.terrain(&r.terrain).filter(|t| !t.battle_map.is_empty() && w.encounters_of(r).is_some()) {
+                                    if !links.iter().any(|l: &Link| l.zone_uid == z.uid && l.to_map == t.battle_map) {
+                                        let there = find(&t.battle_map).and_then(|o| o.zones.iter().find(|x| x.kind == ZoneKind::Spawn && (t.spawn.is_empty() || x.name == t.spawn)));
+                                        let problem = if find(&t.battle_map).is_none() { format!("there is no map \"{}\"", t.battle_map) } else { String::new() };
+                                        links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: t.battle_map.clone(), to_zone: t.spawn.clone(), to: there.map(middle), problem });
+                                    }
+                                }
                                 let other = if r.from == *place { &r.to } else { &r.from };
                                 let Some(p) = w.place(other).filter(|p| !p.map.is_empty()) else { continue };
                                 let there = find(&p.map).and_then(|o| o.zones.iter().find(|x| x.name == p.spawn));

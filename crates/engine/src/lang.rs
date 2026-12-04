@@ -376,6 +376,10 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
             t(&mut r.terrain);
             t(&mut r.needs.text);
         }
+        // (The terrains' names as the routes': they are matched in the game's language.)
+        for te in &mut w.terrains {
+            t(&mut te.terrain);
+        }
     }
     for s in &mut d.sounds {
         t(&mut s.caption);

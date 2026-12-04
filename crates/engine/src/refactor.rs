@@ -918,17 +918,32 @@ pub fn refs_of_visual_script(d: &crate::visual::VisualScript) -> Vec<(RefKind, S
     r.found.unwrap_or_default()
 }
 
-/// The maps a world map's places lead to and the items its routes need.
+/// The maps a world map's places lead to, the items its routes need, the monsters of their
+/// encounter tables and what their events run; its terrains' battle maps and monsters.
 fn world_map_refs(r: &mut Renamer, d: &mut crate::worldmaps::WorldMapDef) {
     for p in &mut d.places {
         r.fix(RefKind::Map, &mut p.map);
     }
     for route in &mut d.routes {
         r.fix(RefKind::Item, &mut route.needs.item);
+        for m in &mut route.encounters.monsters {
+            r.fix(RefKind::Character, &mut m.character);
+        }
+        for e in &mut route.events {
+            r.fix(RefKind::CommonEvent, &mut e.common);
+            r.conditions(&mut e.conditions);
+        }
+    }
+    for t in &mut d.terrains {
+        r.fix(RefKind::Map, &mut t.battle_map);
+        for m in &mut t.encounters.monsters {
+            r.fix(RefKind::Character, &mut m.character);
+        }
     }
 }
 
-/// What a world map needs: the maps its places lead to, the items its routes need.
+/// What a world map needs: the maps its places lead to and its battle maps, the items its routes
+/// need, the monsters it can meet, the common events its routes run.
 pub fn refs_of_world_map(d: &crate::worldmaps::WorldMapDef) -> Vec<(RefKind, String)> {
     let mut r = collector();
     world_map_refs(&mut r, &mut d.clone());

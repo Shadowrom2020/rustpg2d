@@ -658,6 +658,19 @@ const LABELS: &[(&str, &str)] = &[
     ("Trigger.conditions", "If"),
     ("Trigger.actions", "Do"),
     ("Trigger.once", "Only once"),
+    // World maps: what happens on the way.
+    ("WorldMapDef.terrains", "Terrains"),
+    ("Terrain.terrain", "Terrain (empty: every other)"),
+    ("Terrain.spawn", "Party's spawn point"),
+    ("Terrain.foes", "Monsters' zone"),
+    ("Encounters.every", "A stretch, in hours"),
+    ("Encounters.chance", "Chance per stretch"),
+    ("When.Chance.every", "A stretch, in hours"),
+    ("When.Chance.chance", "Chance per stretch"),
+    ("When.Share.share", "Share of the way"),
+    ("RouteEvent.common", "Common event"),
+    ("RouteEvent.function", "Script function"),
+    ("RouteEvent.once", "Once in a game"),
 ];
 
 /// The sections of a definition's form: `(title, fields)`, the fields separated by spaces, one
@@ -823,7 +836,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ("CutsceneDef", &[("Basics", "id name map"), ("Timeline", "tracks")]),
     ("AnimationDef", &[("Basics", "id name"), ("Parts", "cels emitters flashes sounds")]),
     ("VisualScript", &[("Basics", "id name description params returns"), ("Graph (edited in the node editor)", "~nodes ~links")]),
-    ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes")]),
+    ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes"), ("Terrains and their battle maps", "terrains")]),
 ];
 
 /// The pages of the game's settings (the *Game* group of the Project browser): `(title, what
@@ -993,6 +1006,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("RecipeDef.skill", &[Skill]),
         ("RewardItem.item", &[Item]),
         ("RigFit.template", &[Model]),
+        ("RouteEvent.common", &[CommonEvent]),
         ("RouteStep.Sound.sound", &[Sound]),
         ("RulesSettings.camp_item", &[Item]),
         ("ScatterDef.props.0", &[Prop]),
@@ -1009,6 +1023,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("StepGoal.Talk.character", &[Character]),
         ("StructureDef.decor_defs", &[Prop]),
         ("StructureDef.materials", &[Material]),
+        ("Terrain.battle_map", &[Map]),
         ("TitleBackground.Map.map", &[Map]),
         ("TitleBackground.Picture.sheet", &[Sheet]),
         ("TitleLogo.sheet", &[Sheet]),
@@ -1145,6 +1160,8 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("WorldMapDef.width", "pt", 1.0, f64::NAN), ("WorldMapDef.height", "pt", 1.0, f64::NAN),
     ("Place.x", "pt", f64::NAN, f64::NAN), ("Place.y", "pt", f64::NAN, f64::NAN), ("Point.x", "pt", f64::NAN, f64::NAN), ("Point.y", "pt", f64::NAN, f64::NAN),
     ("Route.time", "", 0.0, f64::NAN),
+    ("Encounters.chance", "%", 0.0, 100.0), ("Encounters.every", "h", 0.1, f64::NAN),
+    ("When.Chance.chance", "%", 0.0, 100.0), ("When.Chance.every", "h", 0.1, f64::NAN), ("When.Share.share", "", 0.0, 1.0),
 ];
 
 /// The unit of the number field at `site`, and its range (`None` where it has no bound).

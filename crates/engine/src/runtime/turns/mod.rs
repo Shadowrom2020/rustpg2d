@@ -1022,6 +1022,8 @@ impl Game {
             self.join_fight(true);
             // The party got away, or its foes can't get at it: the fight is over.
             if let Some(why) = self.got_away() {
+                // (On an encounter's battle map getting away is a flight: `roadside.rs`.)
+                self.roadside.got_away = why == "You got away.";
                 self.fight_log(crate::lang::tr_ui(why).into_owned());
                 self.ui.toast(crate::lang::tr_ui(why).into_owned());
                 self.end_combat();
@@ -1408,6 +1410,13 @@ impl Game {
         self.readied_spells(who, side, next);
         // Into a lasting area: Spirit Guardians, Spike Growth, a Moonbeam act.
         self.areas_step(who, next);
+        // The hero onto an encounter's way off the battle map: a flight (`roadside.rs`).
+        if who == Who::Player && self.road_way_out_at(next) {
+            self.roadside.stepped_out = true;
+            if let Some(c) = &mut self.fight {
+                c.walking.clear();
+            }
+        }
         true
     }
 

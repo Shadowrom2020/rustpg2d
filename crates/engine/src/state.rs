@@ -1409,7 +1409,7 @@ mod tests {
         let mut w = WorldState::default();
         assert!(w.know_place("region", "harbour") && !w.know_place("region", "harbour"));
         w.world_place = Some(crate::worldmaps::WorldPlace { world: "region".into(), place: "village".into() });
-        w.journey = Some(crate::worldmaps::Journey { world: "region".into(), route: "coast_road".into(), from: "village".into(), to: "harbour".into(), hours: 6.0, done: 2.5 });
+        w.journey = Some(crate::worldmaps::Journey { world: "region".into(), route: "coast_road".into(), from: "village".into(), to: "harbour".into(), hours: 6.0, done: 2.5, ..Default::default() });
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!((back.known_places, back.world_place, back.journey), (w.known_places.clone(), w.world_place.clone(), w.journey.clone()));
         let def = crate::worldmaps::WorldMapDef { id: "region".into(), places: vec![crate::worldmaps::Place { id: "harbour".into(), known: false, ..Default::default() }, crate::worldmaps::Place { id: "mine".into(), known: false, ..Default::default() }], ..Default::default() };

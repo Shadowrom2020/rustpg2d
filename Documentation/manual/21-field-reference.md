@@ -453,6 +453,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Height** `height` | Picture | a number in pt, at least 1 | The world's height in points. Default: 768.0. |
 | **Places** `places` | Places | a list of Place | The places on it. |
 | **Routes** `routes` | Routes | a list of Route | The routes between the places. |
+| **Terrains** `terrains` | Terrains and their battle maps | a list of Terrain | The kinds of land its routes cross: the battle map encounters on each are fought on and its encounter table (one with no terrain named: every other terrain's). |
 
 ## Placed things
 

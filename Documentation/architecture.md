@@ -812,9 +812,38 @@ fade is over, and the journey goes on. Arriving is a plain `transition` to the p
 spawn; leaving the screen without travelling puts the hero beside the exit zone (`beside_point`)
 and takes the zones he stands in as entered, so the exit doesn't fire again. Places, routes and
 exits are checked by editor-core's `problems.rs` (`world_map_problems`; a world map leads to its
-places' maps in the reachability of maps). Part 1 of 4 (ROADMAP 0.38.0): random encounters and
-events on routes, vehicles and the world map's own document come later as fields of `Route`,
-`Place` and `Journey`.
+places' maps in the reachability of maps).
+
+**Encounters and events on the way** (0.38, part 2; `runtime/roadside.rs`) hang off the journey's
+steps: `journey_step` ends its steps at `road_next_point` (a point event's hour, a stretch to roll,
+an hour something rolled happens at) and calls `road_points`, which runs what is due and stops the
+journey for it. The chances are `Journey.rolls` (`Roll { what, next, at }`: `what` empty for the
+encounters, else a chance event's id), rolled lazily one stretch of `every` hours at a time with
+`srd::dice` (`roll_stretch`: the stretch's share of a chance per `every` hours, `1 − (1 − p)^(len /
+every)`; the hour it happens at is rolled inside the stretch), so a save between stretches keeps
+what was rolled and a seeded game rolls the same. The table is the route's `Encounters`, else its
+terrain's (`WorldMapDef::encounters_of`); `RoadEncounters` (not saved: tests and autoplay) forces
+or forbids it. An encounter picks its group as an encounter zone does (`encounter_group_seeded`,
+seeded from the dice) and stores it in `Journey.fight` (`RoadFight`: battle map, spawn, foes zone,
+the group still standing, `clear`); the party goes to the battle map by a plain `transition`, and
+`road_map_entered` (from `enter_map_now`) places the monsters as entities `spawned_by` the
+reserved `ROAD_FOES` (never saved one by one: `road_sync` writes who still stands into the fight
+before a save) on tiles of the foes zone within reach of the hero (`JOIN_TILES`). The fight starts
+in `update_roadside` once the fade is over, after the arrival's autosave, so loading that save
+starts it again. A won fight sets `clear`; the battle map's *World exit* zone (`road_exit_entered`,
+asked before `open_travel`) then takes the road on (`fight` cleared: `update_travel` opens the
+screen again as for a loaded journey), and with foes standing it is a flight, like getting away in
+the fight (`turns::next_turn` sets `roadside.got_away`) or a step onto it during the fight
+(`update_walk`): `Journey::turn_back` reverses the walked part of the line, `back` stops all
+further rolls and events. Leaving the battle map any other way ends the journey. Events
+(`RouteEvent`: `When::Share` / `After` / `Chance`, a common event and / or a script function,
+conditions, `once` keyed `world:WORLD/ROUTE/ID` in `WorldState.fired`) are pushed to the action
+runner; `roadside.event` holds the journey (and refuses saves: it isn't saved) until the runner,
+dialogs and windows are done. Their functions change the journey through `Journey::delay_by` (a
+`delay` waited before walking on), `turn_back` and `detour` (the walked line plus a straight leg to
+the new place: `line`, `leg_share`, `leg_from` keep the mark's way drawn and the share of the way
+the point events count in). No new `Action` was needed: the event sheet runs the functions with
+*Run script*. Parts 3 (vehicles) and 4 (the world map's own document in the editor) come later.
 
 Events: `fire(event, source)` collects matching triggers (definition, instance, companion and
 visitor triggers), checks `once` keys in `world.fired` and the conditions, and pushes the actions

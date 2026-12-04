@@ -115,6 +115,11 @@ impl Game {
     /// within the XP budget of the party here (the hero and the companions on the map) at the
     /// hero's level; the same for a map and zone every time. Returns the group and the budget.
     pub(super) fn encounter_group(&self, map: &str, zone: u32, monsters: &[crate::srd::encounter::EncounterEntry], difficulty: crate::srd::encounter::Difficulty) -> (Vec<String>, u32) {
+        self.encounter_group_seeded(monsters, difficulty, crate::srd::encounter::seed_of(map, zone))
+    }
+
+    /// [`Game::encounter_group`] picked with `seed` (an encounter on the way: the dice's).
+    pub(super) fn encounter_group_seeded(&self, monsters: &[crate::srd::encounter::EncounterEntry], difficulty: crate::srd::encounter::Difficulty, seed: u64) -> (Vec<String>, u32) {
         use crate::srd::encounter;
         if difficulty == encounter::Difficulty::Fixed {
             return (monsters.iter().flat_map(|m| std::iter::repeat_n(m.character.clone(), m.count as usize)).collect(), 0);
@@ -126,7 +131,7 @@ impl Game {
             .filter(|m| self.project.db.character(&m.character).is_some())
             .map(|m| (m.character.clone(), self.character_xp(&m.character), m.count.max(1)))
             .collect();
-        (encounter::pick(&pool, budget, encounter::seed_of(map, zone)), budget)
+        (encounter::pick(&pool, budget, seed), budget)
     }
 
     /// What defeating a character of definition `id` is worth: its XP, else its stat block's.

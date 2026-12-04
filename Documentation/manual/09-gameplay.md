@@ -1509,6 +1509,74 @@ corner, beyond the stables, opens the **Emberbrook region**: the village, the Wh
 mine (known once the party has been there) and the **harbour of Saltmere**, six hours down the
 coast road, reached only by travel.
 
+### Encounters and events on the way
+
+Since 0.38 a journey can be stopped on the way: by monsters (an **encounter**, fought on a battle
+map) or by something that happens (an **event**, a common event or a script function).
+
+**Encounters.** A route's *Encounters* list the monsters that may be met there (each a character
+and how many of it at most, the same table as an [encounter zone's](04-objects-and-zones.md#zones),
+and a *Difficulty*: *Fixed* takes the counts as they are, *Easy* to *Deadly* pick a group within
+the SRD's budget for the party's level and size), how likely they are (*Chance*, in
+percent) and per how many hours of the way (*Every*: 24 = a chance per day, 6 = per six hours; a
+shorter road rolls its share of it, so a 25 % chance per day is about a 7 % chance on a six-hour
+road). A route without monsters of its own takes those of its terrain (below). The dice are rolled
+per stretch as the party walks, seeded like every other roll of the game.
+
+**Terrains and their battle maps.** The world map's *Terrains and their battle maps* name, per
+terrain (the routes' *Terrain*, e.g. "road"; an empty one is for every terrain without its own),
+the **battle map** an encounter there is fought on, the *Spawn* point the party stands at (empty:
+the map's first), the zone the monsters stand in (*Foes zone*, "foes" when empty) and the terrain's
+own *Encounters*. A battle map is an ordinary map, small and open; give it a **World exit** zone
+(its *World* may stay empty there): it is the party's way on and its way out.
+
+When an encounter comes up, the journey stops ("An encounter on the way!"), the party is put on
+the battle map with the monsters in their zone and the fight starts as an encounter zone's would.
+
+- **Won:** the corpses can be looted first ("The way is clear: leave the battlefield to travel
+  on."); walking into the World exit zone brings back the travel screen and the journey goes on
+  from where it stopped, the clock on by the hours walked and the fight's time. A battle map
+  without a World exit zone goes on at once.
+- **Fled:** getting away in the fight, or stepping into the World exit zone while monsters still
+  stand, takes the party back the way it came to the place it started from ("You flee back the way
+  you came."), taking the hours it had walked. Nothing more happens on the way back.
+- **Lost:** the party dies as in any fight.
+
+A game is saved on the battle map when the party arrives (the autosave), before the fight starts: loaded, the fight starts
+again with the monsters still standing and the journey can be finished. During a fight saving is
+refused as always.
+
+**Events on the way.** A route's *Events* happen on a journey along it, each with an id, *When* it
+happens, what it runs (a *Common event* or a script *Function*, or both), its *Conditions* (as an
+event's: a flag, a variable, an item…) and *Once* (only once in a game; otherwise once per
+journey). *When* is one of:
+
+- *At a share of the way*: `0.5` is halfway, whichever way the route is travelled.
+- *After hours*: so many hours after setting out.
+- *By chance*: a *Chance* in percent per *Every* hours, rolled as encounters are.
+
+While the event runs the journey waits on the travel screen: its dialogs, questions and shops are
+shown over it, and the journey goes on when they are closed (saving is refused meanwhile, as in any
+running event). What the event changes takes effect then: script functions can delay the journey
+(`journey_delay(hours)`: a storm, a broken wheel; the travel screen says "Delayed: 3 hours"), turn it
+back (`journey_turn_back()`), make a place known (`know_place`) or end the journey at another place
+(`journey_detour(place)`: the party goes there from where it stands, and the place becomes known);
+`journey_to()` names where the journey ends ([Scripting](08-scripting.md#world-maps-and-travel)).
+
+The project check says what is missing: a terrain without a battle map, a battle map without the
+party's spawn point or the monsters' zone (a warning when it is small or has no World exit), a route
+with monsters but no battle map, an event that runs nothing or names a function the scripts lack.
+
+`status` adds to `journey=` what stopped it (`stop=encounter fight=MAP:difficulty:budget[monsters]`,
+`clear` once won; `stop=event:ID`), `delay=`, `back` and the chances rolled (`rolls=`), and prints
+`road_encounters=` (`rolled`; autoplay `encounters always|never` forces or forbids them,
+[Testing](17-testing.md)).
+
+In the example the coast road to Saltmere has wolves and giant rats on it (a chance per day, easy
+for the party's levels), fought on the battle map **The Wayside**, a stretch of road between
+fields; halfway down the road a storm comes in from the sea: the party waits it out (three hours
+later) or takes the trail inland and ends in **the Wilds**, which then shows on the world map.
+
 ## Friendship and gifts
 
 Villagers like the player more for a chat each day and for gifts. Friendship is the variable

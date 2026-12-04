@@ -316,6 +316,12 @@ async fn game_main() {
                 match cmd.as_str() {
                     "seed" => rustpg2d_engine::srd::dice::seed(id.trim().parse().unwrap_or(1)),
                     "call" => game.run_script(&id),
+                    // encounters always|never|rolled: encounters on the way of a world map's journeys
+                    "encounters" => game.set_road_encounters(match id.as_str() {
+                        "always" => rustpg2d_engine::runtime::RoadEncounters::Always,
+                        "never" => rustpg2d_engine::runtime::RoadEncounters::Never,
+                        _ => rustpg2d_engine::runtime::RoadEncounters::Rolled,
+                    }),
                     "crit" => game.set_crit_mode(match id.as_str() {
                         "always" => Some(true),
                         "never" => Some(false),
@@ -763,7 +769,7 @@ impl Autoplay {
                 // attune ITEM / unattune ITEM: the hero attunes to a magic item / ends it
                 // use ITEM: uses an item from the bag (a potion, a wand: its spell; equips gear)
                 // equip ITEM: puts an item from the bag on (a ring into a free ring slot)
-                "seed" | "cast" | "learn" | "call" | "crit" | "attune" | "unattune" | "use" | "equip" | "bar" | "barpick" => self.skill_cmds.push((arg(0).to_string(), arg(1).to_string())),
+                "seed" | "cast" | "learn" | "call" | "crit" | "encounters" | "attune" | "unattune" | "use" | "equip" | "bar" | "barpick" => self.skill_cmds.push((arg(0).to_string(), arg(1).to_string())),
                 "quit" => return false,
                 // close: as if the window's close button was clicked
                 "close" => {

@@ -436,6 +436,11 @@ pub const API: &[ApiFn] = api! {
     [since "0.38"] "know_place"(world: WorldMap, place: Text) "Makes a place of a world map known: it shows on the travel screen with its routes (immediately, saved)";
     [since "0.38"] "knows_place"(world: WorldMap, place: Text) -> Bool "Whether the party knows a place of a world map (known from the start, or discovered)";
     [since "0.38"] "world_place"() -> Text "The id of the place the party is at on a world map (where it last travelled to, or the place whose map it entered); \"\" for none";
+    [since "0.38"] "journey_to"() -> Text "The id of the place the journey under way ends at; \"\" when the party isn't travelling";
+    [since "0.38"] "journey_delay"(hours: Num) "Delays the journey under way: the party waits so many hours (on the clock) before it walks on (an event on the way: a storm, a broken wheel) (immediately, saved)";
+    [since "0.38"] "journey_turn_back"() "Turns the journey under way back: the party walks back to the place it started from, taking the hours it took to get here; nothing more happens on the way (immediately, saved)";
+    [since "0.38"] "journey_detour"(place: Text) -> Bool "Ends the journey under way at another place of its world map (a detour): the party goes straight there from where it is, in the hours that were left; the place becomes known; false without a journey or such a place (immediately, saved)";
+    [since "0.38"] "journey_detour"(place: Text, hours: Num) -> Bool "The same, the way there taking so many hours (immediately, saved)";
     "set_active"(target: Target, active: Bool) "Shows / hides an entity (queued)";
     "set_state"(target: Target, state: State) "Switches a prop to one of its states (queued)";
     "set_frame"(target: Target, frame: Num) "Old: sets a prop's frame offset (queued)";

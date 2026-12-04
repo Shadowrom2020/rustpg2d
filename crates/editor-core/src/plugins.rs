@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use rustpg2d_engine::plugins::{self, ParamValue, PluginDef};
+use rustpg2d_engine::runtime::input;
 
 use crate::workspace::Workspace;
 
@@ -20,6 +21,27 @@ pub struct PluginRow {
     pub too_new: bool,
     /// The parameters the project set (the others hold their defaults).
     pub values: std::collections::BTreeMap<String, ParamValue>,
+}
+
+/// A key of a plugin of the project ([`Workspace::plugin_keys`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PluginKeyRow {
+    pub def: plugins::KeyDef,
+    /// The project's default (`off`: turned off, "": none); `None` = the plugin's.
+    pub set: Option<String>,
+    /// What its default clashes with in this game (the engine's actions' and other plugins' keys).
+    pub clashes: Vec<String>,
+}
+
+impl PluginKeyRow {
+    /// The key in this game (`off`, "" = none, else a key with its modifiers).
+    pub fn now(&self) -> String {
+        self.set.clone().unwrap_or_else(|| input::Chord::parse(&self.def.key).map_or(self.def.key.trim().to_ascii_lowercase(), |c| c.name()))
+    }
+
+    pub fn off(&self) -> bool {
+        self.set.as_deref() == Some(plugins::KEY_OFF)
+    }
 }
 
 /// A plugin the asset library has.
@@ -205,6 +227,88 @@ impl Workspace {
         Ok(())
     }
 
+    /// The keys of a plugin as this game has them: each with the plugin's default, the project's
+    /// own (`None`: the plugin's), and what it clashes with (the plugin on: against the engine's
+    /// keys and the other enabled plugins' defaults).
+    pub fn plugin_keys(&self, id: &str) -> Vec<PluginKeyRow> {
+        let Some(r) = self.project.config.plugins.iter().find(|r| r.id == id) else { return Vec::new() };
+        let Ok(def) = plugins::read_def(&self.project.root, id) else { return Vec::new() };
+        let game = plugins::game_keys(&self.project);
+        let (clashes, _) = input::default_clashes(&game);
+        def.keys
+            .iter()
+            .map(|k| {
+                let kid = format!("{id}/{}", k.name);
+                let clashes = clashes.iter().find(|(c, _)| *c == kid).map_or(Vec::new(), |(_, found)| {
+                    found
+                        .iter()
+                        .map(|c| match c {
+                            input::Clash::Act(a) => a.label().to_string(),
+                            input::Clash::Plugin(other) => game.iter().find(|g| g.id() == *other).map_or(other.clone(), |g| format!("{}: {}", g.plugin_name, g.def.shown_label())),
+                        })
+                        .collect()
+                });
+                PluginKeyRow { def: k.clone(), set: r.keys.get(&k.name).cloned(), clashes }
+            })
+            .collect()
+    }
+
+    /// Gives a plugin's key another default in this game: a key with its modifiers (`m`,
+    /// `alt+q`), "" = none (the player may bind one), `off` = turned off; `None` = back to the
+    /// plugin's own. Says what was done ("" when nothing changed).
+    pub fn set_plugin_key(&mut self, id: &str, name: &str, value: Option<&str>) -> Result<String, String> {
+        let def = plugins::read_def(&self.project.root, id).map_err(|e| format!("{e:#}"))?;
+        let key = def.keys.iter().find(|k| k.name == name).cloned().ok_or_else(|| format!("{} has no key \"{name}\" (it has: {})", def.name, def.keys.iter().map(|k| k.name.as_str()).collect::<Vec<_>>().join(", ")))?;
+        let value = value.map(|v| v.trim().to_ascii_lowercase());
+        let value = match value {
+            Some(v) if !v.is_empty() && v != plugins::KEY_OFF => match input::Chord::parse(&v) {
+                // (Written as the game reads it back.)
+                Some(c) => Some(c.name()),
+                None => return Err(format!("\"{v}\" is no key: a key's name with ctrl, shift or alt before it (n, f6, alt+q, ctrl+shift+m)")),
+            },
+            other => other,
+        };
+        // (The plugin's own key isn't kept as the project's: the plugin's next version may change it.)
+        let own = input::Chord::parse(&key.key).map_or(key.key.trim().to_ascii_lowercase(), |c| c.name());
+        let value = value.filter(|v| *v != own);
+        if self.plugin_ref(id)?.keys.get(&key.name) == value.as_ref() {
+            return Ok(String::new());
+        }
+        let said = match value.as_deref() {
+            None => format!("{} has the plugin's key again ({})", key.shown_label(), if own.is_empty() { "none" } else { own.as_str() }),
+            Some(plugins::KEY_OFF) => format!("{} is turned off: players don't see it", key.shown_label()),
+            Some("") => format!("{} has no key: players may bind one", key.shown_label()),
+            Some(k) => format!("{} is {k} in this game", key.shown_label()),
+        };
+        self.begin_unnamed(&format!("Change the key {} of the plugin {id}", key.shown_label()));
+        let r = self.plugin_ref(id)?;
+        match value {
+            Some(v) => {
+                r.keys.insert(key.name.clone(), v);
+            }
+            None => {
+                r.keys.remove(&key.name);
+            }
+        }
+        self.defs_dirty = true;
+        self.problems.stale = true;
+        Ok(said)
+    }
+
+    /// `[minimap/toggle:n quest_glance/glance:off …]`: the enabled plugins' keys as the game has
+    /// them (the project's defaults applied; `-` = none), a clash added as `!what`, for scripts.
+    pub fn plugin_keys_status(&self) -> String {
+        let mut rows = Vec::new();
+        for r in self.project.config.plugins.iter().filter(|r| r.enabled) {
+            for k in self.plugin_keys(&r.id) {
+                let now = k.now();
+                let clashes: String = k.clashes.iter().map(|c| format!("!{}", c.replace(' ', "_"))).collect();
+                rows.push(format!("{}/{}:{}{clashes}", r.id, k.def.name, if now.is_empty() { "-" } else { now.as_str() }));
+            }
+        }
+        format!("[{}]", rows.join(" "))
+    }
+
     /// `[calendar:on:1.0 minimap:off:1.2]` for scripts.
     pub fn plugins_status(&self) -> String {
         let rows: Vec<String> = self.plugins().iter().map(|p| format!("{}:{}:{}", p.id, if p.enabled { "on" } else { "off" }, p.def.as_ref().map_or("?", |d| d.version.as_str()))).collect();
@@ -279,6 +383,62 @@ mod tests {
         ws.make_def(rustpg2d_engine::refactor::RefKind::Prop, "Chest", None).unwrap();
         std::fs::write(&chest, ws.make_pack(&rustpg2d_engine::packs::PackManifest::new("Chest"), &[(rustpg2d_engine::refactor::RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap().to_bytes().unwrap()).unwrap();
         assert!(ws.add_plugin_file(&chest).unwrap_err().contains("holds no plugin"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_plugins_keys_get_other_defaults_are_turned_off_and_their_clashes_are_named() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-plugin-keys-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.add_plugin_from_library("minimap").unwrap();
+        ws.add_plugin_from_library("quest_glance").unwrap();
+        ws.history_frame(None);
+        // The starter plugins' keys: N and O, clashing with nothing.
+        assert_eq!(ws.plugin_keys_status(), "[minimap/toggle:n quest_glance/glance:o]");
+        let clash = |ws: &mut Workspace| ws.project_check().warnings.into_iter().filter(|w| w.starts_with("The plugin key")).collect::<Vec<_>>();
+        assert!(clash(&mut ws).is_empty(), "{:?}", clash(&mut ws));
+        // J for the glance: the journal's key, named on the page and by the project check.
+        let said = ws.set_plugin_key("quest_glance", "glance", Some("J")).unwrap();
+        ws.history_frame(None);
+        assert_eq!(said, "Glance at the quests (hold) is j in this game");
+        assert_eq!(ws.plugin_keys("quest_glance")[0].clashes, ["Journal"]);
+        assert_eq!(clash(&mut ws), ["The plugin key 'quest_glance/glance' (j) clashes with the game's 'Journal': give it another key on the Scripts & plugins page, or turn it off."]);
+        // N: the minimap's key (said once, by the first of the two).
+        ws.set_plugin_key("quest_glance", "glance", Some("n")).unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.plugin_keys_status(), "[minimap/toggle:n!Quest_glance:_Glance_at_the_quests_(hold) quest_glance/glance:n!Minimap:_Minimap_(show_/_hide)]");
+        assert_eq!(clash(&mut ws).len(), 1);
+        assert!(clash(&mut ws)[0].starts_with("The plugin key 'minimap/toggle' (n) clashes with the plugin key 'quest_glance/glance'"), "{:?}", clash(&mut ws));
+        // Alt+N doesn't clash; Ctrl+N does, with sneaking's Left Ctrl.
+        ws.set_plugin_key("quest_glance", "glance", Some("alt+n")).unwrap();
+        ws.history_frame(None);
+        assert!(clash(&mut ws).is_empty());
+        ws.set_plugin_key("quest_glance", "glance", Some("Ctrl + N")).unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.plugin_keys("quest_glance")[0].now(), "ctrl+n");
+        assert_eq!(ws.plugin_keys("quest_glance")[0].clashes, ["Sneak (on / off)"]);
+        // No key, turned off, and what isn't a key.
+        assert!(ws.set_plugin_key("quest_glance", "glance", Some("nonsense")).unwrap_err().contains("is no key"));
+        assert!(ws.set_plugin_key("quest_glance", "peek", Some("o")).unwrap_err().contains("has no key \"peek\""));
+        assert_eq!(ws.set_plugin_key("minimap", "toggle", Some("off")).unwrap(), "Minimap (show / hide) is turned off: players don't see it");
+        ws.history_frame(None);
+        assert!(ws.plugin_keys("minimap")[0].off());
+        assert!(rustpg2d_engine::plugins::game_keys(&ws.project).iter().all(|k| k.plugin != "minimap"), "a binding turned off isn't the game's");
+        // Saved with the project's settings; undone as a step; the plugin's own key isn't kept as the project's.
+        ws.save_defs();
+        assert_eq!(rustpg2d_engine::project::Project::load(&dir).unwrap().config.plugins[0].keys.get("toggle").map(String::as_str), Some("off"));
+        ws.undo().unwrap();
+        assert!(!ws.plugin_keys("minimap")[0].off());
+        ws.set_plugin_key("quest_glance", "glance", Some("o")).unwrap();
+        ws.history_frame(None);
+        assert!(ws.project.config.plugins.iter().all(|r| r.keys.is_empty()));
+        assert_eq!(ws.set_plugin_key("quest_glance", "glance", None).unwrap(), "");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

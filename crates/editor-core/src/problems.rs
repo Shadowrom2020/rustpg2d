@@ -1203,13 +1203,14 @@ impl Workspace {
                 out.push(Problem { severity: Severity::Warning, area: Area::Project, place: "project".into(), text: w.clone(), target: Target::Project });
             }
         }
-        // The enabled plugins' hooks and menu entries run functions that must exist.
+        // The enabled plugins' hooks, menu entries and keys run functions that must exist.
         for (id, d) in rustpg2d_engine::plugins::enabled(&self.project).0 {
             let place = format!("plugin {id}");
             let functions = d.hooks.iter().map(|h| h.function.as_str()).chain(d.title_entries.iter().chain(&d.pause_entries).filter_map(|e| match e {
                 rustpg2d_engine::menus::MenuEntry::Custom { function, .. } => Some(function.as_str()),
                 _ => None,
             }));
+            let functions = functions.chain(d.keys.iter().map(|k| k.function.as_str()));
             for f in functions.filter(|f| !f.is_empty() && !self.refs.functions.iter().any(|x| x == f)) {
                 out.push(Problem { severity: Severity::Error, area: Area::Project, place: place.clone(), text: format!("runs the script function \"{f}\", which neither the project nor its plugins have"), target: Target::Project });
             }
@@ -1501,7 +1502,7 @@ mod tests {
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         ws.project.config.start_spawn = "harbour".into();
         rustpg2d_engine::plugins::write_def(&dir, "future", &rustpg2d_engine::plugins::PluginDef { name: "Future".into(), version: "2.0".into(), api: "99.0".into(), ..Default::default() }).unwrap();
-        ws.project.config.plugins.push(rustpg2d_engine::plugins::PluginRef { id: "future".into(), enabled: true, parameters: Default::default() });
+        ws.project.config.plugins.push(rustpg2d_engine::plugins::PluginRef { id: "future".into(), enabled: true, parameters: Default::default(), keys: Default::default() });
         ws.refresh_problems();
         let fixes = |ws: &Workspace, lib: &[(String, String)]| ws.problems.list.iter().flat_map(|p| p.quick_fixes(lib)).collect::<Vec<_>>();
         assert_eq!(fixes(&ws, &[]), vec![QuickFix::PluginOff("future".into()), QuickFix::SpawnPoint], "errors first");

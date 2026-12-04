@@ -246,7 +246,10 @@ nothing.
 - `start [MAP [SPAWN]|spawn]` (`spawn` = *Add a spawn point*) prints `start=MAP@SPAWN spawns=[name@x,y …]`.
 - `plugins` on the Scripts & plugins page: `plugins add ID` = from the library,
   `plugins file PATH`, `plugins remove ID`, `plugins on|off|up|down ID`,
-  `plugins set ID NAME VALUE…|-`; prints `[id:on|off:version …] said=`.
+  `plugins set ID NAME VALUE…|-`, `plugins key ID NAME KEY|none|off|-` (a plugin's key in this
+  game: `alt+q`, no key, turned off, back to the plugin's own); prints `[id:on|off:version …]
+  keys=[plugin/name:KEY[!clash…] …] said=` (the enabled plugins' keys, `-` = none, `off`, each
+  clash with the game's action or the other plugin key it names, spaces as `_`).
 - `titlepreview` the Title & menus page's preview: `shown|hidden|held|waiting WxH rebuilt=N live=L ms=M`,
   `held` while the Play tab has a game.
 - `findsetting TEXT…` prints the hits `K page pointer label`; `findsetting pick K` goes there and

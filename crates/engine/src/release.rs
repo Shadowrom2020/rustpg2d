@@ -367,6 +367,29 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
             Err(_) => c.warnings.push(format!("The plugin '{}' is on but its folder ({}/{}) is missing; it will be left out.", r.id, crate::plugins::PLUGINS_DIR, r.id)),
         }
     }
+    // The enabled plugins' keys: their defaults in this game against the engine's keys and each
+    // other's (a player changes them in Options › Controls, where clashes show too).
+    let keys = crate::plugins::game_keys(project);
+    let (clashes, bad) = crate::runtime::input::default_clashes(&keys);
+    for (id, key) in bad {
+        c.warnings.push(format!("The plugin key '{id}' has the key '{key}', which is no key: write a key's name with Ctrl, Shift or Alt before it (n, alt+q, ctrl+shift+m); change it on the Scripts & plugins page."));
+    }
+    for (id, found) in clashes {
+        // (Two plugins' keys are said once.)
+        let names: Vec<String> = found
+            .iter()
+            .filter_map(|cl| match cl {
+                crate::runtime::input::Clash::Act(a) => Some(format!("the game's '{}'", a.label())),
+                crate::runtime::input::Clash::Plugin(other) if *other > id => Some(format!("the plugin key '{other}'")),
+                crate::runtime::input::Clash::Plugin(_) => None,
+            })
+            .collect();
+        if names.is_empty() {
+            continue;
+        }
+        let key = keys.iter().find(|k| k.id() == id).map_or(String::new(), |k| k.key.clone());
+        c.warnings.push(format!("The plugin key '{id}' ({key}) clashes with {}: give it another key on the Scripts & plugins page, or turn it off.", names.join(" and ")));
+    }
     let db = &project.db;
     let models = db.models.iter().flat_map(|d| std::iter::once(&d.file).chain(d.clip_paths()).map(move |f| (f, "3D model", &d.id)));
     let item_models = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| (&m.file, "item's 3D model", &d.id)));

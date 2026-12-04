@@ -3,7 +3,7 @@
 //! Scroll with the arrow keys or WASD, by dragging the map or the scrollbars, or with the mouse
 //! (the wheel zooms at the pointer); the + and - keys zoom, Space centers on the player, M or Esc close.
 //! On maps with fog of war only the explored tiles (`WorldState::explored`) are shown. The HUD's
-//! minimaps are drawn the same way (N hides and shows them).
+//! minimaps are drawn the same way (the minimap plugin's key, N, hides and shows them).
 
 use gfx::prelude::*;
 
@@ -356,7 +356,7 @@ impl Game {
     /// picture once per map, a few bands a frame ([`PICTURE_BANDS_A_FRAME`]; the minimap shows
     /// once it is whole), the fog once a second.
     pub(super) fn prepare_minimap(&mut self) {
-        if self.on_title() || self.minimap_element().is_none() || self.loaded.map.name.is_empty() || self.world.minimap_hidden {
+        if self.on_title() || self.minimap_element().is_none() || self.loaded.map.name.is_empty() {
             return;
         }
         let look = super::parchment::look();
@@ -369,11 +369,8 @@ impl Game {
 
     /// A minimap HUD element: `r` on the screen showing `tiles` tiles across around the player
     /// (kept inside the map; a small map whole), with the fog of war, the quests' flags and the
-    /// player's pin. Hidden with its key (N).
+    /// player's pin (not drawn while its flag hides it: `HudElement::hide_flag`).
     pub(super) fn draw_minimap(&self, r: Rect, tiles: f32) {
-        if self.world.minimap_hidden {
-            return;
-        }
         self.draw_ink_minimap(&super::parchment::look(), r, tiles);
     }
 

@@ -87,6 +87,8 @@ impl Game {
         out.put("factions", self.factions_status());
         out.put("hooks", self.hooks_status());
         out.debug("plugins", &self.plugin_ids);
+        out.debug("plugin_keys", self.plugin_keys_status().0);
+        out.put("plugin_keys_at", self.plugin_keys_status().1);
         out.debug("creator", self.creator_status());
         out.debug("quests", self.world.quests.iter().map(|(k, q)| format!("{k}:{}:{:?}", q.stage, q.status)).collect::<Vec<_>>());
         out.debug("achievements", self.achievements_status());

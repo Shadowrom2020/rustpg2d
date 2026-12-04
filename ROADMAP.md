@@ -1733,7 +1733,7 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   darkness, and reads the pane back: its share of the lit picture is the wall's alpha (0.70 at
   0.6 before the fix). Pictures: `target/lit-panes/` (not kept in git).
 
-- [ ] Plugins bind their own keys — `feature/plugin-keys`
+- [x] Plugins bind their own keys — `feature/plugin-keys`
 
   **Goal.** A plugin can have keys of its own, so it can add things a player switches or opens
   (the user's request of 2026-12-01; the minimap's N key had to become an engine action in 0.37.0
@@ -1766,6 +1766,27 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   **Verify.** Autoplay: the plugin's key pressed with `status`, rebound in Options and pressed
   again, a clash shown; a save and the settings loaded again; the editor's plugin page driven by
   its script words; a UI test of the controls page with a plugin's rows.
+
+  **Decided while building.** A key is a chord: one key with Ctrl, Shift or Alt (`alt+m`); a plain
+  key counts with Shift held (Shift is the run key) but not with Ctrl or Alt. A clash is a key the
+  game's action or another plugin key has where both count (`exploring` / `fights` / `always`,
+  `runtime/input.rs` `clashes_with`); a chord with Alt also clashes with the action on its plain
+  key, which fires as well. The project's other defaults (`PluginRef.keys`: a key, `""` none,
+  `"off"`) and the player's choices (`Settings::plugin_keys`) are kept by `plugin/name`. Held keys
+  call their function every frame and once more when let go (or when they stop counting), so the
+  function reads `plugin_key_down` to know which. Three small additions beyond the block: a HUD
+  element's `hide_flag` (the minimap hides by the saved flag `minimap_hidden`, so
+  `WorldState.minimap_hidden` went), `quest_log()` for the quest glance, and plugin texts falling
+  back on the game's own translations (the starter plugins' key names).
+
+  **Done (2026-12-04).** Keys in `plugin.ron` (`KeyDef`), the game's Controls page (rows under the
+  plugin's name; rebind, Del clears, reset, clashes in orange with their line, saved), the
+  editor's plugin page (`plugins key ID NAME KEY|none|off|-`), the project check's clash warnings,
+  `plugin_key_down` / `plugin_key_label` / `quest_log`; the Minimap plugin 1.2 has N, the new
+  Quest glance plugin holds O (both in the example). Checked by the play test
+  `plugin_keys::a_plugins_key_is_listed_rebound_saved_and_pressed`, unit tests in `input.rs`,
+  `plugins.rs`, editor-core's `plugins.rs`, the UI test in `pluginspage.rs`, and scripted runs of
+  the game (N, O held, J's clash, Alt+M, B saved and loaded in a second run) and the editor.
 
 - [ ] Round ground: lakes, clearings, plazas — `feature/round-ground`
 

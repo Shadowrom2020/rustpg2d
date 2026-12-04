@@ -780,18 +780,20 @@ impl Game {
         }
     }
 
-    /// For `status`: `shown`, `hidden` (its key, N) or `none` (the HUD has no minimap).
+    /// For `status`: `shown`, `hidden` (by its flag: the minimap plugin's key, N) or `none` (the
+    /// HUD has no minimap).
     pub(super) fn minimap_status(&self) -> &'static str {
-        match (self.minimap_element(), self.world.minimap_hidden) {
-            (None, _) => "none",
-            (Some(_), true) => "hidden",
-            (Some(_), false) => "shown",
+        let any = self.plugin_hud.values().chain(self.world.hud.values()).any(|e| matches!(e.kind, crate::script_ui::HudKind::Minimap { .. }));
+        match (any, self.minimap_element()) {
+            (false, _) => "none",
+            (true, None) => "hidden",
+            (true, Some(_)) => "shown",
         }
     }
 
-    /// The first minimap of the HUD: its side in pixels and the tiles it shows across.
+    /// The first minimap the HUD shows: its side in pixels and the tiles it shows across.
     pub(super) fn minimap_element(&self) -> Option<(f32, f32)> {
-        self.plugin_hud.values().chain(self.world.hud.values()).find_map(|e| match e.kind {
+        self.plugin_hud.values().chain(self.world.hud.values()).filter(|e| !self.hud_hidden(e)).find_map(|e| match e.kind {
             crate::script_ui::HudKind::Minimap { tiles } => Some((if e.size > 0.0 { e.size } else { super::script_hud::MINIMAP_SIZE }, tiles)),
             _ => None,
         })

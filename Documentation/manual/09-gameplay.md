@@ -1566,7 +1566,8 @@ war](03-maps.md#map-screen-and-fog-of-war)).
 
 The **minimap** (the starter library's *Minimap* plugin, or a script's `hud_minimap`) is the same
 drawing, simplified for its size (thicker lines, no dotting, small things left out) in a frame of
-paper: the map around the player, or a small map whole and as large as it fits. **N** hides and
-shows it (Options › Controls; kept in the save).
+paper: the map around the player, or a small map whole and as large as it fits. **N**, the
+plugin's own key, hides and shows it (Options › Controls, under *Minimap*; kept in the save as the
+flag `minimap_hidden`).
 
 ![The map screen](../images/game-map.webp)

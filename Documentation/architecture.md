@@ -821,6 +821,19 @@ folders are compiled after the project's (`ScriptHost::set_extra_dirs`, also on 
 `plugin_param` reads the parameters. Exports add the enabled folders' files; libraries get the
 starter's plugins in `open_library` (`plugins::sync_from_files`, by version).
 
+A plugin's **keys** (`PluginDef::keys`, 0.38) are the game's bindings beside the engine's actions
+(`runtime/input.rs`'s `Act`), kept apart because they are content: `plugins::game_keys` gives the
+enabled plugins' keys with the project's defaults (`PluginRef::keys`: another key, or `off`),
+`Game::new` hands them to `input::set_plugin_keys`, and the player's choices are `Settings::plugin_keys`
+(`plugin/name` -> a key with its modifiers, an `input::Chord`). Each frame `runtime/plugin_keys.rs`
+says where the player is (`input::place`: exploring, a fight, a window, or none in menus, dialogs,
+events and while typing) before the windows take the keys, and calls the function of each binding
+pressed there (a held one every frame and once when let go) at once, its queued actions going to
+the event runner. Clashes are counted where both keys count (`Act::places` against `KeyWhen`): on
+the Controls page with the player's keys, in `release::check` with the defaults
+(`input::default_clashes`). The minimap's N, an engine action in 0.37, is the Minimap plugin's key
+since: its HUD element hides while a flag is set (`HudElement::hide_flag`).
+
 Quests described in the quest editor (`QuestDef::giver`, `offer`, `steps`, `rewards`) are played
 by `runtime/quests.rs` as ordinary actions: talking to a character (`interact_entity`, after its
 own *Interact* triggers) pushes a Talk step's lines plus a *Quest* advance / complete, or the offer

@@ -5,14 +5,16 @@
 //! The logic is `editor_core::plugins`.
 
 use eframe::egui::{self, RichText};
-use editor_core::plugins::PluginRow;
+use editor_core::plugins::{PluginKeyRow, PluginRow};
 use editor_core::Workspace;
-use rustpg2d_engine::plugins::{ParamDef, ParamKind, ParamValue};
+use rustpg2d_engine::plugins::{self, KeyWhen, ParamDef, ParamKind, ParamValue};
 use rustpg2d_engine::refactor::RefKind;
 
 #[derive(Default)]
 pub struct PluginsPage {
     pub said: Option<Result<String, String>>,
+    /// A plugin key's field being typed in (`plugin/name` -> its text).
+    typing: std::collections::HashMap<String, String>,
 }
 
 /// What a click asked for.
@@ -21,6 +23,8 @@ enum Do {
     Move(String, bool),
     Remove(String),
     Set(String, String, Option<ParamValue>),
+    /// A plugin's key: its default in this game (`off`, "" = none; `None` = the plugin's).
+    Key(String, String, Option<String>),
     Add(String),
     File(std::path::PathBuf),
 }
@@ -41,6 +45,7 @@ impl PluginsPage {
             Do::Move(id, up) => ws.move_plugin(&id, up).map(|()| String::new()),
             Do::Remove(id) => ws.remove_plugin(&id),
             Do::Set(id, name, value) => ws.set_plugin_param(&id, &name, value).map(|()| String::new()),
+            Do::Key(id, name, value) => ws.set_plugin_key(&id, &name, value.as_deref()),
             Do::Add(id) => ws.add_plugin_from_library(&id),
             Do::File(file) => ws.add_plugin_file(&file),
         };
@@ -50,18 +55,20 @@ impl PluginsPage {
         }
     }
 
-    /// The script's line: `[calendar:on:1.0 …] said=…`.
+    /// The script's line: `[calendar:on:1.0 …] keys=[minimap/toggle:n …] said=…`.
     pub fn status(&self, ws: &Workspace) -> String {
         let said = match &self.said {
             Some(Ok(m)) => m.clone(),
             Some(Err(e)) => format!("failed: {e}"),
             None => "-".into(),
         };
-        format!("{} said={said}", ws.plugins_status())
+        format!("{} keys={} said={said}", ws.plugins_status(), ws.plugin_keys_status())
     }
 
     /// The script's words: `add ID` (from the library), `file PATH`, `remove ID`, `on ID`,
-    /// `off ID`, `up ID`, `down ID`, `set ID NAME VALUE…|-` (`-`: back to its default).
+    /// `off ID`, `up ID`, `down ID`, `set ID NAME VALUE…|-` (`-`: back to its default), `key ID
+    /// NAME KEY|none|off|-` (a plugin's key in this game: `alt+q`, no key, turned off, the
+    /// plugin's own).
     pub fn word(&mut self, ws: &mut Workspace, args: &[String]) -> Result<(), String> {
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("").to_string();
         let what = match arg(0).as_str() {
@@ -76,7 +83,16 @@ impl PluginsPage {
                 let kind = ws.plugins().iter().find(|p| p.id == arg(1)).and_then(|p| p.def.as_ref().ok().and_then(|d| d.parameters.iter().find(|q| q.name == arg(2)).map(|q| q.kind))).unwrap_or(ParamKind::Text);
                 Do::Set(arg(1), arg(2), (text != "-").then(|| value_of(kind, &text)))
             }
-            other => return Err(format!("plugins {other}: add, file, remove, on, off, up, down, set")),
+            "key" => Do::Key(
+                arg(1),
+                arg(2),
+                match arg(3).as_str() {
+                    "-" => None,
+                    "none" => Some(String::new()),
+                    k => Some(k.to_string()),
+                },
+            ),
+            other => return Err(format!("plugins {other}: add, file, remove, on, off, up, down, set, key")),
         };
         self.said = None;
         self.act(ws, what);
@@ -98,9 +114,11 @@ impl PluginsPage {
         }
         let n = rows.len();
         for (k, p) in rows.iter().enumerate() {
+            let keys = ws.plugin_keys(&p.id);
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 plugin_ui(ui, p, k, n, lists, &ws.maps, &mut what);
+                keys_ui(ui, p, &keys, &mut self.typing, &mut what);
             });
         }
         // What the asset library has.
@@ -212,6 +230,68 @@ fn plugin_ui(ui: &mut egui::Ui, p: &PluginRow, k: usize, n: usize, lists: &[(Ref
                     }
                 } else {
                     ui.weak("its default");
+                }
+            });
+        }
+    });
+}
+
+/// A plugin's keys: each with its key in this game (typed: `n`, `alt+q`; empty = none), on or
+/// off, back to the plugin's key, and what it clashes with.
+fn keys_ui(ui: &mut egui::Ui, p: &PluginRow, keys: &[PluginKeyRow], typing: &mut std::collections::HashMap<String, String>, what: &mut Option<Do>) {
+    if keys.is_empty() {
+        return;
+    }
+    ui.add_space(2.0);
+    ui.weak("Keys (players change them in Options > Controls, under the plugin's name):");
+    ui.add_enabled_ui(p.enabled, |ui| {
+        for k in keys {
+            let label = k.def.shown_label();
+            let tid = format!("{}/{}", p.id, k.def.name);
+            ui.horizontal(|ui| {
+                let by = ui
+                    .allocate_ui_with_layout(egui::vec2(190.0, ui.spacing().interact_size.y), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.set_min_width(190.0);
+                        let mut help = format!("Calls {}", if k.def.function.is_empty() { "nothing (scripts ask plugin_key_down)".to_string() } else { format!("{}()", k.def.function) });
+                        help.push_str(if k.def.held { " every frame while held" } else { " when pressed" });
+                        help.push_str(match k.def.when {
+                            KeyWhen::Exploring => ", while walking around.",
+                            KeyWhen::Fights => ", while walking around and in fights.",
+                            KeyWhen::Always => ", also while a window is open.",
+                        });
+                        ui.add(egui::Label::new(label).truncate()).on_hover_text(help).id
+                    })
+                    .inner;
+                let mut on = !k.off();
+                let r = ui.checkbox(&mut on, "").on_hover_text("Off: the binding is turned off in this game; players don't see it.");
+                r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("{label} is on")));
+                if r.changed() {
+                    *what = Some(Do::Key(p.id.clone(), k.def.name.clone(), if on { None } else { Some(plugins::KEY_OFF.into()) }));
+                }
+                if k.off() {
+                    ui.weak("turned off");
+                    return;
+                }
+                let text = typing.entry(tid.clone()).or_insert_with(|| k.now());
+                let r = ui.add(egui::TextEdit::singleline(text).hint_text("none").desired_width(120.0)).labelled_by(by).on_hover_text("A key's name with ctrl, shift or alt before it: n, f6, alt+q, ctrl+shift+m. Empty: no key (players may bind one).");
+                if r.lost_focus() {
+                    let typed = typing.remove(&tid).unwrap_or_default();
+                    if typed.trim() != k.now() {
+                        *what = Some(Do::Key(p.id.clone(), k.def.name.clone(), Some(typed)));
+                    }
+                } else if !r.has_focus() {
+                    // (Not being typed in: it follows the project.)
+                    typing.insert(tid.clone(), k.now());
+                }
+                if k.set.is_some() {
+                    if ui.small_button("Default").on_hover_text(format!("Back to the plugin's own: {}", if k.def.key.is_empty() { "none" } else { k.def.key.as_str() })).widget_info_named(format!("{label} back to the plugin's key")).clicked() {
+                        *what = Some(Do::Key(p.id.clone(), k.def.name.clone(), None));
+                    }
+                } else {
+                    ui.weak("the plugin's key");
+                }
+                if !k.clashes.is_empty() {
+                    ui.colored_label(ui.visuals().warn_fg_color, format!("clashes with {}", k.clashes.join(", ")));
                 }
             });
         }
@@ -344,6 +424,68 @@ mod ui_tests {
         assert!(h.state().ws.plugins().is_empty());
         assert!(h.query_all_by_label_contains("its files are kept in editor/backup/").next().is_some());
         h.get_by_label("Add calendar");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_plugins_key_is_typed_turned_off_and_back_and_its_clash_shows() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg2d-pluginkeys-page-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        editor_core::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.add_plugin_from_library("minimap").unwrap();
+        ws.add_plugin_from_library("quest_glance").unwrap();
+        ws.history_frame(None);
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1100.0)).build_ui_state(
+            |ui, s: &mut State| {
+                egui::ScrollArea::vertical().show(ui, |ui| s.page.show(ui, &mut s.ws, &[]));
+                s.ws.history_frame(None);
+            },
+            State { ws, page: PluginsPage::default() },
+        );
+        h.run();
+        // Each plugin's keys by their labels, with the plugin's key.
+        let field = |h: &Harness<State>, label: &str| h.get_by_role_and_label(egui::accesskit::Role::TextInput, label).accesskit_node().value();
+        assert_eq!(field(&h, "Minimap (show / hide)").as_deref(), Some("n"));
+        assert_eq!(field(&h, "Glance at the quests (hold)").as_deref(), Some("o"));
+        assert_eq!(h.query_all_by_label("the plugin's key").count(), 2);
+        // J typed for the glance: the journal's key, said beside it.
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Glance at the quests (hold)").click();
+        h.run();
+        h.key_press(egui::Key::Backspace);
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Glance at the quests (hold)").type_text("j");
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run_steps(3);
+        assert_eq!(h.state().ws.plugin_keys_status(), "[minimap/toggle:n quest_glance/glance:j!Journal]");
+        h.get_by_label("clashes with Journal");
+        h.get_by_label("Glance at the quests (hold) is j in this game");
+        // Back to the plugin's key; the minimap's turned off and on again.
+        h.get_by_label("Glance at the quests (hold) back to the plugin's key").click();
+        h.run_steps(3);
+        assert_eq!(field(&h, "Glance at the quests (hold)").as_deref(), Some("o"));
+        h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Minimap (show / hide) is on").click();
+        h.run_steps(3);
+        assert_eq!(h.state().ws.plugin_keys_status(), "[minimap/toggle:off quest_glance/glance:o]");
+        h.get_by_label("turned off");
+        h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Minimap (show / hide) is on").click();
+        h.run_steps(3);
+        assert!(h.state().ws.project.config.plugins.iter().all(|r| r.keys.is_empty()));
+        // The script's words do the same.
+        let mut s = PluginsPage::default();
+        let ws = &mut h.state_mut().ws;
+        s.word(ws, &["key".into(), "minimap".into(), "toggle".into(), "alt+y".into()]).unwrap();
+        assert!(s.status(ws).contains("keys=[minimap/toggle:alt+y quest_glance/glance:o] said=Minimap (show / hide) is alt+y in this game"), "{}", s.status(ws));
+        s.word(ws, &["key".into(), "minimap".into(), "toggle".into(), "none".into()]).unwrap();
+        assert!(s.status(ws).contains("minimap/toggle:-"), "{}", s.status(ws));
+        assert!(s.word(ws, &["key".into(), "minimap".into(), "toggle".into(), "meta+m".into()]).unwrap_err().contains("is no key"));
+        s.word(ws, &["key".into(), "minimap".into(), "toggle".into(), "-".into()]).unwrap();
+        assert!(s.status(ws).contains("minimap/toggle:n "), "{}", s.status(ws));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

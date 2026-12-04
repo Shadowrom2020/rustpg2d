@@ -848,6 +848,8 @@ one name space with the project's.
 | Function | Description |
 |---|---|
 | `plugin_param(plugin, name)` | A plugin's parameter as the project set it in the *Plugins* window, else the plugin's default: a number (whole numbers come as integers), `true` / `false` or a text; `()` when the plugin is off or has no such parameter. *(immediately, since 0.27)* |
+| `plugin_key_down(name)` | Whether a [plugin's key](18-plugins.md#keys) is held now where it counts (its `when`: walking around, also in fights, also with a window open). `name` is the key's name in `plugin.ron`, or `"plugin/name"` when two plugins use the same name. *(immediately, since 0.38)* |
+| `plugin_key_label(name)` | What a plugin's key is called now, as the player bound it in Options › Controls: `"N"`, `"Alt+Q"`; `""` when it has no key. For a hint: `hud_text("hint", 20, 60, "Hold " + plugin_key_label("glance") + " to glance at the quests")`. *(immediately, since 0.38)* |
 | `api_version()` | The script API version of this engine, e.g. `"0.29"`: what a script or plugin may count on ([API versions](#api-versions)). *(immediately, since 0.27)* |
 
 ### Quests
@@ -862,6 +864,7 @@ one name space with the project's.
 | `quest_stage(quest)` | Current stage (`-1` = not started). |
 | `quest_active(quest)` | Whether the quest is running. |
 | `quest_done(quest)` | Whether the quest is completed. |
+| `quest_log()` | The active quests, newest first as the journal lists them: an array of maps `#{ id, title, goal, stage }` (`goal` = the current stage's objective). Title and goal are as written: a HUD line (`hud_text`) or a window translates them and fills their `{placeholders}`. *(since 0.38)* |
 
 ### Time of day
 

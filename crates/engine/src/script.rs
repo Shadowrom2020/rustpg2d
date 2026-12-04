@@ -45,6 +45,8 @@ struct Ctx {
     npc_conditions: Vec<(u32, String, Vec<crate::srd::ActiveCondition>)>,
     /// Characters on the current map with an SRD stat block: (uid, name, block) (`npc_stat`).
     stat_blocks: Vec<(u32, String, crate::srd::StatBlock)>,
+    /// The project's quests as written: (id, title, stages) (`quest_log`).
+    quests: Vec<(String, String, Vec<String>)>,
     /// The enabled plugins' parameters (`plugin_param`).
     plugin_params: std::collections::BTreeMap<String, std::collections::BTreeMap<String, crate::plugins::ParamValue>>,
     /// Props with a lock on the current map: (uid, name, locked) (`is_locked`).
@@ -234,6 +236,11 @@ impl ScriptHost {
         let mut c = self.ctx.borrow_mut();
         c.recipes = recipes;
         c.tool_kinds = tool_kinds;
+    }
+
+    /// The project's quests as written (titles and stages untranslated), for `quest_log()`.
+    pub fn set_quests(&mut self, quests: &[crate::quest::QuestDef]) {
+        self.ctx.borrow_mut().quests = quests.iter().map(|q| (q.id.clone(), q.title.clone(), q.stages.clone())).collect();
     }
 
     /// The project's magic items' charges, for `item_charges(id)`.
@@ -1183,6 +1190,9 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("change_standing", with!(ctx, |c, f: &str, amount: i64| c.actions.push(Action::ChangeStanding { faction: f.into(), amount: amount as i32 })));
     // Plugins' parameters: () when the plugin or the parameter isn't there.
     engine.register_fn("plugin_param", with!(ctx, |c, plugin: &str, name: &str| c.plugin_params.get(plugin).and_then(|m| m.get(name)).map_or(Dynamic::UNIT, |v| v.to_dynamic())));
+    // A plugin's key (`plugin/name` or its name): held now where it counts; what it is called.
+    engine.register_fn("plugin_key_down", |name: &str| crate::runtime::input::plugin_key_down(name));
+    engine.register_fn("plugin_key_label", |name: &str| crate::runtime::input::plugin_key_label(name));
     // Faction membership: "player", "self" (also SELF) or a name on this map.
     engine.register_fn("set_faction", with!(ctx, |c, t: &str, f: &str| c.actions.push(Action::SetFaction { target: t.into(), faction: f.into() })));
     engine.register_fn("faction_of", with!(ctx, |c, t: &str| match t {
@@ -1207,6 +1217,23 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // Placeholders like in dialog texts: "{player}", "{sir|madam}", "{var}".
     engine.register_fn("text", with!(ctx, |c, t: &str| c.world.expand_text(t)));
     engine.register_fn("quest_stage", with!(ctx, |c, q: &str| c.world.quest(q).map_or(-1, |p| p.stage as i64)));
+    // The active quests, newest first (as the journal lists them): #{ id, title, goal, stage }.
+    engine.register_fn("quest_log", with!(ctx, |c| {
+        let mut active: Vec<(&String, &crate::quest::QuestProgress)> = c.world.quests.iter().filter(|(_, p)| p.status == crate::quest::QuestStatus::Active).collect();
+        active.sort_by_key(|(_, p)| std::cmp::Reverse(p.order));
+        active
+            .into_iter()
+            .map(|(id, p)| {
+                let def = c.quests.iter().find(|(q, ..)| q == id);
+                let mut m = rhai::Map::new();
+                m.insert("id".into(), id.clone().into());
+                m.insert("title".into(), def.map_or(id.clone(), |d| d.1.clone()).into());
+                m.insert("goal".into(), def.and_then(|d| d.2.get(p.stage as usize)).cloned().unwrap_or_default().into());
+                m.insert("stage".into(), (p.stage as i64).into());
+                Dynamic::from_map(m)
+            })
+            .collect::<rhai::Array>()
+    }));
     engine.register_fn("quest_active", with!(ctx, |c, q: &str| c.world.check_quest(q, crate::quest::QuestCheck::Active, 0)));
     engine.register_fn("quest_done", with!(ctx, |c, q: &str| c.world.check_quest(q, crate::quest::QuestCheck::Completed, 0)));
     {

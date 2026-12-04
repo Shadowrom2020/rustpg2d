@@ -469,9 +469,6 @@ pub struct WorldState {
     /// HUD elements scripts set (`hud_text`, `hud_image`, `hud_bar`), by id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub hud: BTreeMap<String, crate::script_ui::HudElement>,
-    /// The player hid the minimap (its key, N): minimap HUD elements aren't drawn.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub minimap_hidden: bool,
     /// A window a script asked to open or close (`window_open`); the game takes it after the
     /// call. Not saved.
     #[serde(skip)]
@@ -1564,11 +1561,10 @@ mod tests {
         let w = WorldState { bestiary: [("slime".to_string(), 4)].into(), ..Default::default() };
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!((back.defeated("slime"), back.defeated("goblin")), (4, 0));
-        // The minimap hidden (N) is kept; older saves show it.
-        assert!(!old.minimap_hidden);
-        let w = WorldState { minimap_hidden: true, ..Default::default() };
-        assert!(WorldState::from_ron(&w.to_ron().unwrap()).unwrap().minimap_hidden);
-        assert!(!WorldState::default().to_ron().unwrap().contains("minimap_hidden"));
+        // A save of 0.37 with the minimap hidden by the engine's key still loads (0.38: the
+        // minimap plugin's key hides it with a flag; the save shows it again).
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, minimap_hidden: true)"#).unwrap();
+        assert!(!old.flag("minimap_hidden"));
         // A save of 0.31 and older with its quick bar still loads (the quick bar is gone).
         let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, quickbar: ["potion", "", "spell:cure-wounds"])"#).unwrap();
         assert_eq!(old.current_map, "m");

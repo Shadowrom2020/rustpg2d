@@ -65,6 +65,7 @@ pub mod glyphs;
 pub mod skin;
 mod script_hud;
 mod pictures;
+mod plugin_keys;
 mod timers;
 mod input_box;
 mod rest;
@@ -640,6 +641,11 @@ pub struct Game {
     /// The enabled plugins (`status` `plugins=`) and the HUD elements they bring (not saved).
     plugin_ids: Vec<String>,
     plugin_hud: std::collections::BTreeMap<String, crate::script_ui::HudElement>,
+    /// The plugins' keys called while held last frame (by id: `plugins.rs`), each called once
+    /// more when let go.
+    plugin_held: std::collections::BTreeSet<String>,
+    /// Calls of plugins' keys by id (`status` `plugin_keys=`).
+    plugin_key_calls: std::collections::BTreeMap<String, u64>,
     /// Locks a pick failed on: (map, uid) -> the game hour (`WorldState::total_hours`) from which
     /// it can be tried again.
     lock_jams: HashMap<(String, u32), f64>,
@@ -966,6 +972,7 @@ impl Game {
         scripts.set_extra_dirs(plugins.script_dirs.clone());
         scripts.load_dir(&project.scripts_dir());
         scripts.set_plugin_params(plugins.params.clone());
+        input::set_plugin_keys(&plugins.keys);
         scripts.set_srd_attribution(if project.config.srd { crate::srd::ATTRIBUTION } else { "" });
         watch.step("load", "scripts", "");
         let ts = assets.tile_size;
@@ -993,6 +1000,8 @@ impl Game {
             hook_calls: Default::default(),
             plugin_ids: plugins.ids.clone(),
             plugin_hud: plugins.hud.clone(),
+            plugin_held: Default::default(),
+            plugin_key_calls: Default::default(),
             lock_jams: HashMap::new(),
             race_cache: Default::default(),
             rolls_shown: 0,
@@ -1136,6 +1145,7 @@ impl Game {
             _ => Arrival::Spawn(game.project.config.start_spawn.clone()),
         };
         game.scripts.set_recipes(game.project.db.recipes.clone(), game.project.db.tool_kinds());
+        game.scripts.set_quests(&game.db_original.quests);
         game.scripts.set_consumables(game.project.db.items.iter().filter(|d| d.consumable).map(|d| d.id.clone()).collect());
         game.scripts.set_item_charges(game.project.db.items.iter().filter(|d| d.max_charges() > 0).map(|d| (d.id.clone(), d.max_charges())).collect());
         game.scripts.set_factions(game.project.config.factions.clone());
@@ -2672,6 +2682,8 @@ impl Game {
         if self.update_creator(dt) {
             return;
         }
+        // The plugins' keys (`plugin_keys.rs`), before the windows that take the keys.
+        self.update_plugin_keys();
         // A picture the event waits for pauses the world until the player closes it.
         if self.update_image(dt) {
             return;
@@ -2811,10 +2823,6 @@ impl Game {
             if self.ui_hidden {
                 self.ui.toast("Interface hidden - press H to show it".into());
             }
-        }
-        // N hides / shows the minimap (kept in the save).
-        if allow_windows && !input.consumed && !shop_key && !hide_key && input::act_pressed(Act::Minimap) && self.minimap_element().is_some() {
-            self.world.minimap_hidden = !self.world.minimap_hidden;
         }
         // P: photo mode (from the next frame on).
         if allow_windows && !input.consumed && !shop_key && !hide_key && input::act_pressed(Act::Photo) && !self.modal() && self.can_photo() {

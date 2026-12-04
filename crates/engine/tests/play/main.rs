@@ -30,6 +30,7 @@ mod furniture;
 mod headless;
 mod hero_from_definition;
 mod hud_pointer;
+mod intro;
 mod lit_panes;
 mod on_top;
 mod plugin_keys;

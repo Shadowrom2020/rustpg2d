@@ -246,6 +246,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   with one font size for the column, and say "Kaufen" / "Verkaufen" in every row; only a price too
   wide even then shows the prices alone, in all rows of that list at once (the help line says what
   a click does). "More below" ends at the list's edge in every language.
+- **The village's intro plays once:** a game started with a cut-scene instead of the map's *Map
+  enter* triggers (the timeline's *Play from here*, `--cutscene`) played the start map's intro when
+  the hero came back to it, through a door or from the world map. Those triggers that run *once*
+  now count as run at such a start.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

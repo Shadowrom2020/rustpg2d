@@ -1788,7 +1788,7 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   `plugins.rs`, editor-core's `plugins.rs`, the UI test in `pluginspage.rs`, and scripted runs of
   the game (N, O held, J's clash, Alt+M, B saved and loaded in a second run) and the editor.
 
-- [ ] Round ground: lakes, clearings, plazas — `feature/round-ground`
+- [~] Round ground: lakes, clearings, plazas — `feature/round-ground`
 
   **Goal.** A creator paints round and curved features of the ground: a round lake, a clearing,
   a circular plaza, a winding shore that doesn't show its cells.

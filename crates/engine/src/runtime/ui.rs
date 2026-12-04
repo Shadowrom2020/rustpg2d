@@ -294,19 +294,24 @@ impl Ui {
     }
 
     /// The toasts at the top middle, one under the other, the first at `top` (below what else
-    /// stands there: shown timers, "Achievement unlocked"), so none covers another.
-    pub fn draw_toasts(&self, top: f32) {
+    /// stands there: shown timers, "Achievement unlocked"), so none covers another. Returns their
+    /// boxes (parts of the HUD: `Game::hud_part`).
+    pub fn draw_toasts(&self, top: f32) -> Vec<Rect> {
         let _font = super::text::role(Role::Hud);
         let sw = screen_width();
         let s = self.scale();
         let font = (FONT as f32 * s).round();
+        let mut boxes = Vec::new();
         for (i, (msg, t)) in self.toasts.iter().enumerate() {
             let a = t.min(1.0);
             let w = measure_text(msg, None, font as u16, 1.0).width + 24.0;
             let (y, h) = (top.max(16.0) + i as f32 * 40.0 * s, 34.0 * s);
-            super::skin::toast_box(Rect::new((sw - w) / 2.0, y, w, h), a);
+            let r = Rect::new((sw - w) / 2.0, y, w, h);
+            super::skin::toast_box(r, a);
             draw_text(msg, (sw - w) / 2.0 + 12.0, y + h * 0.7, font, super::skin::toast_text(a));
+            boxes.push(r);
         }
+        boxes
     }
 
     pub fn draw_dialog(&mut self) {

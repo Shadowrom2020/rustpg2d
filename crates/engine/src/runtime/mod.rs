@@ -810,6 +810,9 @@ pub struct Game {
     comp_win: Option<companion_ui::CompanionWin>,
     /// Bottom of the player's HUD panel as last drawn (the companions' rows go below it).
     hud_bottom: std::cell::Cell<f32>,
+    /// Where the HUD's parts were drawn last frame (screen rectangles in the interface's points):
+    /// the pointer over one of them belongs to the HUD ([`Game::hud_has_pointer`]).
+    hud_parts: std::cell::RefCell<Vec<Rect>>,
     sleeping: Option<furniture::Sleeping>,
     bed: Option<u32>,
     /// The furniture question waiting for its answer, and furniture being used after it.
@@ -1098,6 +1101,7 @@ impl Game {
             in_disease_fit: false,
             comp_win: None,
             hud_bottom: std::cell::Cell::new(80.0),
+            hud_parts: Default::default(),
             sleeping: None,
             bed: None,
             furniture_ask: None,
@@ -2622,6 +2626,8 @@ impl Game {
         // The windows, the HUD and the pointer count in points of the interface's size (the
         // world's view is the same in any: `render::iso::View::rescaled`).
         self.interface_on();
+        // (Until the world takes the clicks below: `handle_mouse`.)
+        self.mouse.world = false;
         // What the writer finished: a failed save is said, a photo says where it went.
         self.writer_news();
         // Summoned creatures that vanished last frame leave the list here, where nothing holds
@@ -4136,6 +4142,8 @@ impl Game {
         // resolution), the HUD and the windows after it at the interface's size.
         set_ui_scale(1.0);
         self.light_here.set(None);
+        // (The HUD's parts say again where they are as they are drawn.)
+        self.hud_parts.borrow_mut().clear();
         // The view of this frame (kept until the next one: mouse picking and autoplay clicks
         // between frames see what is on the screen).
         self.frame_view.set(None);
@@ -4544,7 +4552,9 @@ impl Game {
         self.draw_image();
         self.draw_captions();
         // (One stack at the top middle: shown timers, "Achievement unlocked", then the toasts.)
-        self.ui.draw_toasts(self.toasts_top());
+        for r in self.ui.draw_toasts(self.toasts_top()) {
+            self.hud_part(r);
+        }
         // (Over the toasts: a level-up's "Level 5!" would cover its title.)
         if !self.on_title() {
             self.draw_levelup();

@@ -153,12 +153,14 @@ impl Game {
                     let d = measure_plain(&text, size);
                     let (x, y) = e.anchor.place(sw, sh, d.width, size, e.x, e.y);
                     let col = color_of(&e.color).unwrap_or_else(skin::normal);
+                    self.hud_part(Rect::new(x, y, d.width, size));
                     draw_plain(&text, x + 1.0, y + size * 0.8 + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.7));
                     draw_plain(&text, x, y + size * 0.8, size, col);
                 }
                 HudKind::Minimap { tiles } => {
                     let side = if e.size > 0.0 { e.size } else { MINIMAP_SIZE };
                     let (x, y) = e.anchor.place(sw, sh, side, side, e.x, e.y);
+                    self.hud_part(Rect::new(x, y, side, side));
                     self.draw_minimap(Rect::new(x, y, side, side), *tiles);
                 }
                 HudKind::Image { sheet, frame } => {
@@ -166,12 +168,14 @@ impl Game {
                     let k = if e.size > 0.0 { e.size } else { 2.0 };
                     let (w, h) = (s.frame_w / s.scale * k, s.frame_h / s.scale * k);
                     let (x, y) = e.anchor.place(sw, sh, w, h, e.x, e.y);
+                    self.hud_part(Rect::new(x, y, w, h));
                     self.assets.draw_frame_in(sheet, *frame, Rect::new(x, y, w, h), WHITE);
                 }
                 HudKind::Bar { value, max, w, label } => {
                     let h = 10.0;
                     let label_h = if label.is_empty() { 0.0 } else { 20.0 };
                     let (x, y) = e.anchor.place(sw, sh, *w, h + label_h, e.x, e.y);
+                    self.hud_part(Rect::new(x, y, *w, h + label_h));
                     if !label.is_empty() {
                         let l = crate::lang::tr(label);
                         let lw = measure_plain(&l, 18.0).width;

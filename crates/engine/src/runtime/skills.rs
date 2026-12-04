@@ -229,7 +229,8 @@ impl Game {
             self.fire_aim(None);
             return (true, false);
         }
-        if mouse_consumed {
+        // (Clicks on the HUD aren't aimed into the world under it.)
+        if mouse_consumed || self.hud_has_pointer() {
             return (false, false);
         }
         if input::mouse_pressed(MouseButton::Right) {

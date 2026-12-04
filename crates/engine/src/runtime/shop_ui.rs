@@ -28,7 +28,25 @@ const FOOT_H: f32 = 96.0;
 fn foot_h() -> f32 {
     FOOT_H + (skin::inset() - 5.0).max(0.0)
 }
+/// The trade buttons' narrowest width.
 const BTN_W: f32 = 108.0;
+/// What a row's name keeps beside its trade button at least (the button grows up to there).
+const NAME_MIN: f32 = 140.0;
+/// The trade buttons' font size, and the smallest it gets before a list drops the word.
+const BTN_FONT: f32 = 18.0;
+const BTN_FONT_MIN: f32 = 14.0;
+/// Room around a button's text.
+const BTN_PAD: f32 = 16.0;
+
+/// A list's trade buttons: one width and one font size for all its rows, and whether they say
+/// "Buy" / "Sell" before the price, in all of them or in none (the help line still says what a
+/// click does): a column that reads the same down the list, in any language.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Buttons {
+    w: f32,
+    size: f32,
+    word: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ShopSide {
@@ -111,8 +129,26 @@ fn row_rect(list: Rect, k: usize) -> Rect {
     Rect::new(list.x, list.y + k as f32 * ROW, list.w, ROW - 4.0)
 }
 
-fn button_rect(row: Rect) -> Rect {
-    Rect::new(row.x + row.w - BTN_W - 6.0, row.y + 6.0, BTN_W, row.h - 12.0)
+fn button_rect(row: Rect, w: f32) -> Rect {
+    Rect::new(row.x + row.w - w - 6.0, row.y + 6.0, w, row.h - 12.0)
+}
+
+/// The trade buttons for these labels (each with the word and the price alone): the word kept
+/// while the widest of them fits, at [`BTN_FONT`] or smaller down to [`BTN_FONT_MIN`], in a button
+/// that leaves the name [`NAME_MIN`]; else the prices alone the same way.
+fn buttons_for(labels: &[(String, String)]) -> Buttons {
+    let most = COL_W - 56.0 - NAME_MIN;
+    for word in [true, false] {
+        // (The widest at the full size is the one to fit: the others are narrower at any size.)
+        let widest = labels.iter().map(|(l, p)| if word { l } else { p }).map(|t| (super::text::measure_plain(t, BTN_FONT).width, t)).max_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((_, t)) = widest else { return Buttons { w: BTN_W, size: BTN_FONT, word: true } };
+        let size = super::text::fit_size(t, BTN_FONT, most - BTN_PAD, BTN_FONT_MIN);
+        let w = super::text::measure_plain(t, size).width + BTN_PAD;
+        if w <= most {
+            return Buttons { w: w.max(BTN_W).ceil(), size, word };
+        }
+    }
+    Buttons { w: most, size: BTN_FONT_MIN, word: false }
 }
 
 impl Game {
@@ -314,6 +350,24 @@ impl Game {
         }
     }
 
+    /// A row's trade button text with the word ("Sell 2 gp 5 sp", translated) and the price
+    /// alone; "-" for what the merchant won't buy.
+    fn trade_label(&self, side: ShopSide, cur: &str, price: Option<u32>) -> (String, String) {
+        let Some(pr) = price else { return ("-".into(), "-".into()) };
+        let p = self.price_text(cur, pr);
+        // (Translated as "Buy {}" / "Sell {}".)
+        let with_word = if side == ShopSide::Merchant { format!("Buy {p}") } else { format!("Sell {p}") };
+        (crate::lang::tr_ui(&with_word).into_owned(), p)
+    }
+
+    /// The trade buttons of a side's list as its filter shows it ([`buttons_for`]: all its rows,
+    /// so the column stays the same while the list scrolls).
+    fn shop_buttons(&self, side: ShopSide) -> Buttons {
+        let (cur, _) = self.money();
+        let labels: Vec<(String, String)> = self.shop_rows(side).iter().map(|r| self.trade_label(side, &cur, r.price)).collect();
+        buttons_for(&labels)
+    }
+
     /// Buys up to `n` of merchant row `k`. Returns how many were bought.
     fn buy(&mut self, k: usize, n: u32) -> u32 {
         let Some(uid) = self.shop.open else { return 0 };
@@ -474,7 +528,23 @@ impl Game {
             let v: Vec<String> = self.shop_tabs(side).iter().map(|t| if *t == self.shop.tabs[side.idx()] { t.id().to_uppercase() } else { t.id().to_string() }).collect();
             format!("{}:{}", v.join("/"), self.shop_rows(side).len())
         };
-        Some(format!("{} [{}] msg={msg:?} side={:?} sel={:?} scroll={:?} tabs={}|{}", self.shop_title(uid), list.join(" "), self.shop.side, self.shop.lists.each_ref().map(|l| l.sel), self.shop.lists.each_ref().map(|l| l.scroll), tabs(ShopSide::Merchant), tabs(ShopSide::Player)))
+        // (Each list's trade buttons: with the word or the price alone, their font size and width.)
+        let buttons = |side: ShopSide| {
+            let b = self.shop_buttons(side);
+            format!("{}@{}:{}", if b.word { "word" } else { "price" }, b.size, b.w)
+        };
+        Some(format!(
+            "{} [{}] msg={msg:?} side={:?} sel={:?} scroll={:?} tabs={}|{} buttons={}|{}",
+            self.shop_title(uid),
+            list.join(" "),
+            self.shop.side,
+            self.shop.lists.each_ref().map(|l| l.sel),
+            self.shop.lists.each_ref().map(|l| l.scroll),
+            tabs(ShopSide::Merchant),
+            tabs(ShopSide::Player),
+            buttons(ShopSide::Merchant),
+            buttons(ShopSide::Player)
+        ))
     }
 
     /// Screen position of a row's trade button (for automated play-throughs):
@@ -483,7 +553,7 @@ impl Game {
         let side = if side == "sell" { ShopSide::Player } else { ShopSide::Merchant };
         let l = layout();
         let vis = k.checked_sub(self.shop.lists[side.idx()].scroll).filter(|v| *v < ROWS)?;
-        (k < self.shop_rows(side).len()).then(|| button_rect(row_rect(l.lists[side.idx()], vis)).center())
+        (k < self.shop_rows(side).len()).then(|| button_rect(row_rect(l.lists[side.idx()], vis), self.shop_buttons(side).w).center())
     }
 
     /// Handles the trade window. Returns (key consumed, mouse consumed).
@@ -561,7 +631,8 @@ impl Game {
                 }
                 let list = l.lists[side.idx()];
                 let n = self.shop_rows(side).len();
-                match self.shop.lists[side.idx()].click(m, n, ROWS, |vis| row_rect(list, vis), button_rect) {
+                let w = self.shop_buttons(side).w;
+                match self.shop.lists[side.idx()].click(m, n, ROWS, |vis| row_rect(list, vis), |r| button_rect(r, w)) {
                     ListClick::None => {}
                     ListClick::Select => self.shop.side = Some(side),
                     ListClick::Activate(k) => {
@@ -598,6 +669,7 @@ impl Game {
                 draw_text(msg, list.x + 12.0, list.y + 28.0, 22.0, skin::disabled());
             }
             let scroll = self.shop.lists[s].scroll;
+            let buttons = self.shop_buttons(this);
             for (vis, row) in rows.iter().skip(scroll).take(ROWS).enumerate() {
                 let k = scroll + vis;
                 let r = row_rect(*list, vis);
@@ -618,22 +690,24 @@ impl Game {
                     Some(c) => format!("x{c}"),
                 };
                 // Price button; the name (content) cut short before it.
-                let b = button_rect(r);
+                let b = button_rect(r, buttons.w);
                 // (Smaller first, so two long names stay apart: "Schriftrolle des Schlafs".)
                 let (name, room) = (self.item_name(&row.item), b.x - r.x - 50.0);
                 let size = super::text::fit_size(&name, 21.0, room, 12.0);
                 super::text::draw_plain(&super::text::fit_plain(&name, size, room), r.x + 44.0, r.y + 18.0, size, skin::normal());
                 draw_text(&count, r.x + 44.0, r.y + 36.0, 17.0, skin::dim());
-                let (label, price, ok) = match (this, row.price) {
-                    (ShopSide::Merchant, Some(pr)) => (crate::lang::tr_ui(&format!("Buy {}", self.price_text(&cur, pr))).into_owned(), self.price_text(&cur, pr), money >= pr),
-                    (ShopSide::Player, Some(pr)) => (crate::lang::tr_ui(&format!("Sell {}", self.price_text(&cur, pr))).into_owned(), self.price_text(&cur, pr), true),
-                    (_, None) => ("-".to_string(), "-".to_string(), false),
+                let ok = match (this, row.price) {
+                    (ShopSide::Merchant, Some(pr)) => money >= pr,
+                    (ShopSide::Player, Some(_)) => true,
+                    (_, None) => false,
                 };
-                // (A smaller font when it is wider than the button; only the price when even
-                // that is too wide: "Verkaufen 12 GM 5 SM".)
+                // (The list's size and word for all its buttons; a price wider than even the
+                // widest button, smaller still and cut.)
+                let (with_word, price) = self.trade_label(this, &cur, row.price);
+                let label = if buttons.word { with_word } else { price };
                 let room = b.w - 8.0;
-                let size = super::text::fit_size(&label, 18.0, room, 13.0);
-                let (label, size) = if super::text::measure_plain(&label, size).width <= room { (label, size) } else { (price.clone(), super::text::fit_size(&price, 18.0, room, 11.0)) };
+                let size = super::text::fit_size(&label, buttons.size, room, 11.0);
+                let label = super::text::fit_plain(&label, size, room);
                 let hot = ok && b.contains(m);
                 if !skin::button_picture(b, hot) {
                     let fill = if !ok {
@@ -649,12 +723,12 @@ impl Game {
                 let tw = super::text::measure_plain(&label, size).width;
                 super::text::draw_plain(&label, b.x + (b.w - tw) / 2.0, b.y + b.h / 2.0 + size / 3.0, size, if ok { skin::normal() } else { skin::text(skin::Text::Negative, Color::new(0.9, 0.5, 0.5, 1.0)) });
             }
-            // Scroll hints.
+            // Scroll hints, ending at the list's right edge ("下にもっとある" is wider than "more below").
             if scroll > 0 {
-                draw_text("more above", list.x + list.w - 80.0, list.y - 2.0, 14.0, skin::dim());
+                draw_text("more above", list.right() - measure_text("more above", None, 14, 1.0).width, list.y - 2.0, 14.0, skin::dim());
             }
             if rows.len() > scroll + ROWS {
-                draw_text("more below", list.x + list.w - 80.0, list.y + list.h + 12.0, 14.0, skin::dim());
+                draw_text("more below", list.right() - measure_text("more below", None, 14, 1.0).width, list.y + list.h + 12.0, 14.0, skin::dim());
             }
         }
         // Close button.

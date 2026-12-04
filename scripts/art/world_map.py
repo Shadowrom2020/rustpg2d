@@ -6,8 +6,8 @@
 A 1024 x 768 picture (the world map's points are its pixels), laid out as the example's maps join:
 the village in the middle with its fields, the Whisperwood east of it (the village's east edge leads
 there) and a pine wood beyond it (the Wilds), the Ember Hills in the north-east with the old mine,
-the sea in the south-west with a bay for the harbour, and the brook from the hills through the
-village into the bay. No names and no roads: the game writes
+the sea in the south-west with a bay for the harbour and a small island out at sea (Gull Isle,
+reached only by ship), and the brook from the hills through the village into the bay. No names and no roads: the game writes
 the places' names and draws the routes in red ink over it. The inks are the parchment's of the
 game's map screen (paper #eadfc1, ink #342418). Drawn at twice the size and made smaller, from a
 fixed seed: the same picture each time.
@@ -136,6 +136,24 @@ def sea(img):
     return mask
 
 
+def island(img, base):
+    """Gull Isle, out at sea south-west of the harbour: the parchment again inside its coast, its
+    ripples. (Drawn last: its wobble takes from the seed after everything else.)"""
+    coast = smooth(wobble([(60, 672), (84, 660), (112, 664), (132, 678), (136, 696), (120, 712), (92, 718), (66, 710), (52, 694), (60, 672)], 2.0, 8))
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).polygon([s(p) for p in coast], fill=255)
+    img.paste(base, mask=mask)
+    d = ImageDraw.Draw(img)
+    cx, cy = 94, 690
+    for k, off in enumerate([7, 14]):
+        pts = [(cx + (x - cx) * (1 + off / 40), cy + (y - cy) * (1 + off / 24)) for x, y in coast]
+        fade = tuple(int(c + (PAPER[i] - c) * (0.45 + 0.15 * k)) for i, c in enumerate(INK))
+        for i in range(0, len(pts) - 6, 9):
+            line(d, pts[i:i + 6], 0.9, fade)
+    line(d, coast, 2.0)
+    return d
+
+
 def hill(d, x, y, size):
     """A hill: an arched ridge, hatched on its eastern side."""
     left, right, top = (x - size, y), (x + size, y), (x + rng.uniform(-0.2, 0.2) * size, y - size * 0.9)
@@ -210,6 +228,7 @@ def brook(d):
 
 def main(out):
     img = paper()
+    base = img.copy()
     water = sea(img)
     on_land = lambda x, y: not water.getpixel(s((min(max(x, 0), W - 1), min(max(y, 0), H - 1)))) and not water.getpixel(s((min(max(x, 0), W - 1), min(y + 12, H - 1))))
     d = ImageDraw.Draw(img)
@@ -253,6 +272,14 @@ def main(out):
         x, y = rng.uniform(150, 1000), rng.uniform(200, 740)
         if math.hypot(x - 380, y - 362) > 70 and math.hypot(x - 240, y - 640) > 70 and on_land(x, y):
             line(d, [(x, y), (x + 3, y - 1)], 0.8, (120, 100, 76))
+    # Gull Isle: a copse on its hill and rocks on its shore (its own seed: the rest stays as it was).
+    d = island(img, base)
+    hill(d, 104, 686, 14)
+    isle = random.Random(7)
+    for x, y in [(80, 690), (88, 698), (74, 684), (118, 698)]:
+        tree(d, x + isle.uniform(-1, 1), y, 9)
+    for x, y in [(64, 702), (126, 704), (110, 712)]:
+        line(d, [(x, y), (x + 3, y - 1)], 0.8, (120, 100, 76))
     img = img.filter(ImageFilter.GaussianBlur(0.6)).resize((W, H), Image.LANCZOS)
     img.save(out, optimize=True)
     print(f"wrote {out} ({W} x {H})")

@@ -430,6 +430,23 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Colors** `colors` | Text and bars | a list of 2 numbers | Colour names for dialog texts ({c:ember}): new names, or other shades of the built-in ones. |
 | **Maps on parchment** `map` | Map | a MapLook | How the map screen (M), the minimap and the journal (J) are drawn: in ink on parchment; the maps from what they hold (the ground's kinds, the props' map symbols), the names and the journal's pages in the map lettering font. Parts left empty are the game's own. |
 
+### Vehicles
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text | Its name as players read it ("Riding horse", "The Gull"). |
+| **Description** `description` | Basics | a text | A line or two about it (the travel screen, a shop). |
+| **Kind** `kind` | Basics | a text | What it travels on: land (a horse, a cart), river (a boat), sea (a ship), or a kind of your own. Routes name the kinds that can travel them. Default: "land". |
+| **Speed (times on foot)** `speed` | Travel | a number in x, at least 0.05 | How fast it is: a route's time is divided by it (2 = a journey in half the time). Default: 1.0. |
+| **Seats (0: any)** `seats` | Travel | a whole number | How many of the party it carries, the hero and the companions (0 = any number). Default: 0. |
+| **Load it takes (0: any)** `load` | Travel | a number in lb | How much the hero may carry along, in pounds (0 = any load). Default: 0.0. |
+| **Picture** `picture` | Travel | a SpriteRef | Its picture on the world map: the party's mark while it travels, and where it waits. Default: {"sheet":"","frame":0}. |
+| **Price** `price` | Price and upkeep | a whole number in cp | What it costs to buy, in copper pieces (a shop's ware without a price of its own). Default: 0. |
+| **Upkeep** `upkeep` | Price and upkeep | an Upkeep | What a day costs when the rules count upkeep. |
+| **Its own encounters** `encounters` | Encounters on its journeys | an Encounters | Its own encounter table on its journeys (a ship's: pirates, a sea monster). None: the route's alone. |
+| **Its table** `table` | Encounters on its journeys | one of Beside, Instead | Whether its table is rolled beside the route's, or instead of it. Default: "Beside". |
+
 ### Visual scripts
 
 | Field | Section | Holds | What it is for |
@@ -526,7 +543,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **A companion at 0 hit points** `companion_down` | Hero & party | one of StaysDown, GetsUp {…}, GoesHome, Dead | What happens to a companion at 0 HP. Default: "StaysDown". |
 | **The player's portrait** `player_portrait` | Hero & party | a SpriteRef | The player's portrait in dialogs (empty = the player character's, else the head and shoulders of the player's model). |
 | **Magic** `skills` | Rules | a SkillSettings | Magic (off by default; the name is from when this held the skill tree's settings too). Default: {"magic":false}. |
-| **The SRD's options** `rules` | Rules | a RulesSettings | The SRD 5.1 rules: what a new hero starts with, check results on screen. Default: {"abilities":[15,14,13,12,10,8],"proficiencies":[],"show_checks":true,"food_water":false,"forced_march":false,"encumbrance":"Plain","camp_item":"bedroll"}. |
+| **The SRD's options** `rules` | Rules | a RulesSettings | The SRD 5.1 rules: what a new hero starts with, check results on screen. Default: {"abilities":[15,14,13,12,10,8],"proficiencies":[],"show_checks":true,"food_water":false,"forced_march":false,"encumbrance":"Plain","camp_item":"bedroll","upkeep":false}. |
 | **Rules version** `rules_version` | Rules *(advanced)* | a whole number | Which conversion to the SRD rules the project has had (crate::srd::RULES_VERSION); a lower one (0 = 0.27 or older) is a project of 0.30 or older, refused (made_before_035). Default: 0. |
 | **The SRD's content in the game** `srd` | Rules | true or false | *Uses SRD 5.1 content* (races, backgrounds, stat blocks of the SRD): the Credits page shows the SRD's attribution (srd::ATTRIBUTION), srd_attribution() returns it, and Problems stops asking for it. |
 | **A day lasts (minutes)** `day_minutes` | World | a number in min | Real minutes one in-game day lasts (day / night on outdoor maps). Default: 24.0. |

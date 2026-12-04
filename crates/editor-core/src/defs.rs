@@ -70,6 +70,7 @@ pub fn about(kind: rustpg2d_engine::refactor::RefKind) -> &'static str {
         Animation => "An effect drawn over the map: a slash, an explosion, sparks.",
         VisualScript => "A script function made of nodes instead of typed code.",
         WorldMap => "A world to travel: a picture with places on it and the routes between them.",
+        Vehicle => "A mount or vehicle for journeys on world maps: a horse, a cart, a boat, a ship.",
         Skill => "A proficiency: a skill or a tool of the rules.",
         Map => "A place of the game: its ground, what stands on it, who lives there.",
     }

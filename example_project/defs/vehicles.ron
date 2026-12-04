@@ -1,0 +1,70 @@
+[
+    (
+        id: "horse",
+        name: "Horse",
+        description: "A sturdy riding horse from the stables: the roads in two thirds of the time.",
+        kind: "land",
+        speed: 1.5,
+        seats: 0,
+        load: 0.0,
+        price: 7500,
+        picture: (
+            sheet: "world_vehicles",
+            frame: 0,
+        ),
+        table: Beside,
+        upkeep: (
+            money: 5,
+            waiting: true,
+        ),
+    ),
+    (
+        id: "rowing_boat",
+        name: "Rowing boat",
+        description: "A small boat with two oars: down the brook to the sea, and back up it.",
+        kind: "river",
+        speed: 1.5,
+        seats: 3,
+        load: 300.0,
+        price: 5000,
+        picture: (
+            sheet: "world_vehicles",
+            frame: 1,
+        ),
+        table: Beside,
+        upkeep: (
+            money: 2,
+            waiting: true,
+        ),
+    ),
+    (
+        id: "ship",
+        name: "Ship",
+        description: "A single-masted ship that sails the coast and out to the isles.",
+        kind: "sea",
+        speed: 1.0,
+        seats: 0,
+        load: 0.0,
+        price: 0,
+        picture: (
+            sheet: "world_vehicles",
+            frame: 2,
+        ),
+        encounters: (
+            monsters: [
+                (
+                    character: "outlaw",
+                    count: 3,
+                ),
+                (
+                    character: "giant-rat",
+                    count: 3,
+                ),
+            ],
+            difficulty: Easy,
+            chance: 30.0,
+            every: 24.0,
+        ),
+        table: Instead,
+    ),
+]

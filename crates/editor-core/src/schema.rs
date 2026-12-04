@@ -671,6 +671,21 @@ const LABELS: &[(&str, &str)] = &[
     ("RouteEvent.common", "Common event"),
     ("RouteEvent.function", "Script function"),
     ("RouteEvent.once", "Once in a game"),
+    // Vehicles and passage.
+    ("VehicleDef.speed", "Speed (times on foot)"),
+    ("VehicleDef.seats", "Seats (0: any)"),
+    ("VehicleDef.load", "Load it takes (0: any)"),
+    ("VehicleDef.encounters", "Its own encounters"),
+    ("VehicleDef.table", "Its table"),
+    ("Upkeep.money", "Money a day"),
+    ("Upkeep.items", "Items a day"),
+    ("Upkeep.waiting", "Also while it waits"),
+    ("Route.vehicles", "Who travels it (empty: on foot, mounted)"),
+    ("Place.passage", "Passage and hire sold here"),
+    ("Passage.fare", "Fare per hour of the route"),
+    ("Passage.routes", "On the routes (empty: all it can travel)"),
+    ("Passage.hire", "Hired out (else passage)"),
+    ("RulesSettings.upkeep", "Upkeep of vehicles"),
 ];
 
 /// The sections of a definition's form: `(title, fields)`, the fields separated by spaces, one
@@ -837,6 +852,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ("AnimationDef", &[("Basics", "id name"), ("Parts", "cels emitters flashes sounds")]),
     ("VisualScript", &[("Basics", "id name description params returns"), ("Graph (edited in the node editor)", "~nodes ~links")]),
     ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes"), ("Terrains and their battle maps", "terrains")]),
+    ("VehicleDef", &[("Basics", "id name description kind"), ("Travel", "speed seats load picture"), ("Price and upkeep", "price upkeep"), ("Encounters on its journeys", "encounters table")]),
 ];
 
 /// The pages of the game's settings (the *Game* group of the Project browser): `(title, what
@@ -902,6 +918,9 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.GiveItemTo.item", &[Item]),
         ("Action.LearnSpell.spell", &[Spell]),
         ("Action.OpenWorldMap.world", &[WorldMap]),
+        ("Action.GiveVehicle.vehicle", &[Vehicle]),
+        ("Action.GiveVehicle.world", &[WorldMap]),
+        ("Action.TakeVehicle.vehicle", &[Vehicle]),
         ("Action.PlayMusic.sound", &[Sound]),
         ("Action.PlayMusicEffect.sound", &[Sound]),
         ("Action.PlaySound.sound", &[Sound]),
@@ -987,6 +1006,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("NodeKind.Call.function", &[VisualScript]),
         ("ParallaxLayer.sheet", &[Sheet]),
         ("Place.map", &[Map]),
+        ("Passage.vehicle", &[Vehicle]),
         ("ProjectConfig.battle_music", &[Sound]),
         ("ProjectConfig.map_titles#key", &[Map]),
         ("ProjectConfig.player", &[Character]),
@@ -1007,6 +1027,8 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("RewardItem.item", &[Item]),
         ("RigFit.template", &[Model]),
         ("RouteEvent.common", &[CommonEvent]),
+        ("ShopEntry.vehicle", &[Vehicle]),
+        ("Supply.item", &[Item]),
         ("RouteStep.Sound.sound", &[Sound]),
         ("RulesSettings.camp_item", &[Item]),
         ("ScatterDef.props.0", &[Prop]),
@@ -1162,6 +1184,9 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("Route.time", "", 0.0, f64::NAN),
     ("Encounters.chance", "%", 0.0, 100.0), ("Encounters.every", "h", 0.1, f64::NAN),
     ("When.Chance.chance", "%", 0.0, 100.0), ("When.Chance.every", "h", 0.1, f64::NAN), ("When.Share.share", "", 0.0, 1.0),
+    // Vehicles.
+    ("VehicleDef.speed", "x", 0.05, f64::NAN), ("VehicleDef.seats", "", 0.0, f64::NAN), ("VehicleDef.load", "lb", 0.0, f64::NAN), ("VehicleDef.price", "cp", 0.0, f64::NAN),
+    ("Upkeep.money", "cp", 0.0, f64::NAN), ("Supply.count", "", 0.0, f64::NAN), ("Passage.fare", "cp/h", 0.0, f64::NAN),
 ];
 
 /// The unit of the number field at `site`, and its range (`None` where it has no bound).

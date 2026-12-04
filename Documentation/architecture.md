@@ -843,7 +843,32 @@ dialogs and windows are done. Their functions change the journey through `Journe
 `delay` waited before walking on), `turn_back` and `detour` (the walked line plus a straight leg to
 the new place: `line`, `leg_share`, `leg_from` keep the mark's way drawn and the share of the way
 the point events count in). No new `Action` was needed: the event sheet runs the functions with
-*Run script*. Parts 3 (vehicles) and 4 (the world map's own document in the editor) come later.
+*Run script*.
+
+**Mounts and vehicles** (0.38, part 3; `vehicles.rs`, `runtime/vehicles.rs`) live only on world
+maps: a `VehicleDef` (`defs/vehicles.ron`, a library asset whose picture is a `SpriteRef`, so the
+library carries its sheet) has a `kind` (`land`, `river`, `sea` or the creator's own word) and a
+`Route` lists the kinds that travel it (`vehicles`, empty = `foot` and `land`: a road), so two
+places may be joined by several routes and the way's kind picks one (`WorldMapDef::route_for`; the
+story's `travel_to` takes the foot route first). The party's vehicles are `WorldState.vehicles`
+(`OwnedVehicle`: definition, world, place, upkeep days `owed`), each waiting at a place; a journey
+made with one carries `Journey.vehicle` (`JourneyVehicle`: owned or passage, what was paid) and
+`vehicle_arrived` moves the owned one to the journey's end (also when turned back, to its start).
+A place sells `Passage` (a fare per hour of the route's own time, days counting 24 hours; `hire`
+only changes the word). The travel screen offers the ways (`ways_there`: on foot, each owned
+vehicle waiting here, each passage, each with its route, hours = route hours / speed, cost and why
+it is refused: seats, load, money); `Travel.way` is the one chosen (default: the first not refused,
+in that order), and confirming pays (`pay_way`) before `start_journey`. On a vehicle the forced
+march doesn't count; the camps of a route in days stay. The encounter tables of a journey are
+`encounters_of(route, vehicle)`, the one place that chooses: the route's (else its terrain's)
+under the roll `""`, the vehicle's under `@vehicle` (`VEHICLE_ROLL`), beside or instead of it
+(`TableUse`); both are rolled as before and fought on the terrain's battle map. Upkeep
+(`RulesSettings.upkeep`, off by default) is paid up front for each day begun on a journey (plus
+the days owed), and with `Upkeep.waiting` at each midnight for each vehicle that waits
+(`update_upkeep`, `WorldState.upkeep_day`); a day that can't be paid is owed, and the vehicle's
+next journey is refused until all of it can be. New fields and the `GiveVehicle` / `TakeVehicle`
+actions (appended) have serde defaults: saves of parts 1 and 2 load without vehicles. Part 4 (the
+world map's own document in the editor) comes later.
 
 Events: `fire(event, source)` collects matching triggers (definition, instance, companion and
 visitor triggers), checks `once` keys in `world.fired` and the conditions, and pushes the actions

@@ -63,7 +63,8 @@ fn a_journey_to_the_harbour_takes_its_hours_and_survives_a_save() {
     hill.needs.flag = "hill_gate_open".into();
     hill.needs.text = "The hill gate is shut.".into();
     w.places.iter_mut().for_each(|p| p.known = true);
-    let road = w.route_between("village", "harbour").expect("a road to the harbour").hours();
+    // (The coast road: on foot, the way the screen picks first; the brook beside it is a boat's.)
+    let road = w.route("coast_road").expect("the coast road to the harbour").hours();
     // (The road's storm on the way is `roadside`'s part: left out here.)
     w.routes.iter_mut().for_each(|r| r.events.clear());
     // (Without the village's intro: a cut-scene of nothing instead of its Map enter events.)

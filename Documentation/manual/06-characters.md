@@ -530,7 +530,9 @@ click **+ Add** beside **Shop** (it says *none* until then). The shop has:
 - **Title**: the trade window's title (empty: the character's name);
 - **Currency**: the item used as money (default `coin`);
 - **Items**: the stock, each an item with a quantity (or *unlimited*) and a price (0 = the item's
-  *Value*);
+  *Value*); a ware may be a *Vehicle* instead of an item (since 0.38: a horse, a boat; 0 = the
+  vehicle's *Price*): bought, it waits at the world map's place where the party is
+  ([Gameplay › Mounts and vehicles](09-gameplay.md#mounts-and-vehicles));
 - **Sell rate**: what the merchant pays for the player's items, in % of the price (0 = buys
   nothing);
 - **Open on talk**: talking opens the shop (otherwise use the *Open shop* action, e.g. after a

@@ -102,6 +102,7 @@ mod ui;
 mod worldmap;
 mod travel;
 mod roadside;
+mod vehicles;
 pub use roadside::RoadEncounters;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -2775,6 +2776,7 @@ impl Game {
         self.update_corpses();
         drop(t);
         self.update_survival();
+        self.update_upkeep();
         // Once a second the hero's passive Perception looks for traps nearby.
         self.trap_look -= dt;
         if self.trap_look <= 0.0 && !self.on_title() && self.fight.is_none() {
@@ -5390,6 +5392,14 @@ impl ActionHost for Game {
             }
             Action::OpenWorldMap { world, place, travel_to } => {
                 self.open_world_map_action(world, place, travel_to);
+                Step::Continue
+            }
+            Action::GiveVehicle { vehicle, world, place } => {
+                self.give_vehicle_action(vehicle, world, place);
+                Step::Continue
+            }
+            Action::TakeVehicle { vehicle } => {
+                self.take_vehicle_action(vehicle);
                 Step::Continue
             }
             Action::DisarmTrap { target } => {

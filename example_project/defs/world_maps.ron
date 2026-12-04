@@ -15,6 +15,13 @@
                 map: "village",
                 spawn: "start",
                 known: true,
+                passage: [
+                    (
+                        vehicle: "horse",
+                        fare: 25,
+                        hire: true,
+                    ),
+                ],
             ),
             (
                 id: "whisperwood",
@@ -45,6 +52,16 @@
                 map: "harbour",
                 spawn: "arrive",
                 known: true,
+                passage: [
+                    (
+                        vehicle: "ship",
+                        fare: 50,
+                        routes: [
+                            "sea_lane",
+                        ],
+                        hire: false,
+                    ),
+                ],
             ),
             (
                 id: "wilds",
@@ -55,6 +72,26 @@
                 map: "wilds",
                 spawn: "signpost_wilds",
                 known: false,
+            ),
+            (
+                id: "isle",
+                name: "Gull Isle",
+                description: "A green hump out at sea, six hours under sail from Saltmere: gulls, oaks and an old woman who lives alone.",
+                x: 96.0,
+                y: 690.0,
+                map: "gull_isle",
+                spawn: "arrive",
+                known: true,
+                passage: [
+                    (
+                        vehicle: "ship",
+                        fare: 50,
+                        routes: [
+                            "sea_lane",
+                        ],
+                        hire: false,
+                    ),
+                ],
             ),
         ],
         routes: [
@@ -179,11 +216,79 @@
                 unit: Hours,
                 terrain: "forest track",
             ),
+            (
+                id: "brook",
+                from: "village",
+                to: "harbour",
+                points: [
+                    (
+                        x: 386.0,
+                        y: 380.0,
+                    ),
+                    (
+                        x: 354.0,
+                        y: 412.0,
+                    ),
+                    (
+                        x: 366.0,
+                        y: 462.0,
+                    ),
+                    (
+                        x: 334.0,
+                        y: 520.0,
+                    ),
+                    (
+                        x: 322.0,
+                        y: 570.0,
+                    ),
+                    (
+                        x: 300.0,
+                        y: 622.0,
+                    ),
+                ],
+                time: 4.5,
+                unit: Hours,
+                terrain: "river",
+                vehicles: [
+                    "river",
+                ],
+            ),
+            (
+                id: "sea_lane",
+                from: "harbour",
+                to: "isle",
+                points: [
+                    (
+                        x: 226.0,
+                        y: 684.0,
+                    ),
+                    (
+                        x: 180.0,
+                        y: 712.0,
+                    ),
+                    (
+                        x: 132.0,
+                        y: 708.0,
+                    ),
+                ],
+                time: 6.0,
+                unit: Hours,
+                terrain: "sea",
+                vehicles: [
+                    "sea",
+                ],
+            ),
         ],
         terrains: [
             (
                 terrain: "road",
                 battle_map: "wayside",
+                spawn: "party",
+                foes: "foes",
+            ),
+            (
+                terrain: "sea",
+                battle_map: "ship_deck",
                 spawn: "party",
                 foes: "foes",
             ),

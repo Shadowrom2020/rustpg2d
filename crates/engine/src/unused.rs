@@ -141,6 +141,7 @@ fn list_text(db: &Database, name: &str) -> Result<String> {
         "animations" => ron_text(&db.animations)?,
         "visual_scripts" => ron_text(&db.visual_scripts)?,
         "world_maps" => ron_text(&db.world_maps)?,
+        "vehicles" => ron_text(&db.vehicles)?,
         other => anyhow::bail!("no definition list '{other}'"),
     })
 }

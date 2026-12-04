@@ -2437,7 +2437,13 @@ pub fn roll_loot(table: &[LootEntry], mut rand01: impl FnMut() -> f32, mut range
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ShopEntry {
+    /// The item sold (empty when it sells a vehicle).
+    #[serde(default)]
     pub item: String,
+    /// A vehicle sold instead of an item: bought, it is the party's and lies at the place of the
+    /// world map where the party is. Its price is the line's, else the vehicle's.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub vehicle: String,
     /// How many the merchant has (ignored when `unlimited`).
     #[serde(default = "one")]
     pub count: u32,
@@ -2450,7 +2456,7 @@ pub struct ShopEntry {
 
 impl ShopEntry {
     pub fn new(item: &str, count: u32, price: u32) -> Self {
-        ShopEntry { item: item.to_string(), count, unlimited: false, price }
+        ShopEntry { item: item.to_string(), vehicle: String::new(), count, unlimited: false, price }
     }
     /// Whether the merchant still has one to sell.
     pub fn available(&self) -> bool {
@@ -2585,6 +2591,8 @@ pub struct Database {
     pub visual_scripts: Vec<crate::visual::VisualScript>,
     /// World maps: places and the routes between them (the travel screen).
     pub world_maps: Vec<crate::worldmaps::WorldMapDef>,
+    /// Mounts and vehicles for journeys on world maps.
+    pub vehicles: Vec<crate::vehicles::VehicleDef>,
     /// Id → position caches of the hot lists ([`Database::reindex`]); never wrong, see [`DefIndex`].
     #[doc(hidden)]
     pub index: DefIndex,
@@ -2792,6 +2800,10 @@ impl Database {
         self.world_maps.iter().find(|d| d.id == id)
     }
 
+    pub fn vehicle(&self, id: &str) -> Option<&crate::vehicles::VehicleDef> {
+        self.vehicles.iter().find(|d| d.id == id)
+    }
+
     pub fn model(&self, id: &str) -> Option<&ModelDef> {
         self.models.iter().find(|d| d.id == id)
     }
@@ -2934,6 +2946,7 @@ impl_def!(crate::cutscenes::CutsceneDef, crate::refactor::RefKind::Cutscene, cut
 impl_def!(crate::animations::AnimationDef, crate::refactor::RefKind::Animation, animations, refs = crate::refactor::refs_of_animation);
 impl_def!(crate::visual::VisualScript, crate::refactor::RefKind::VisualScript, visual_scripts, refs = crate::refactor::refs_of_visual_script);
 impl_def!(crate::worldmaps::WorldMapDef, crate::refactor::RefKind::WorldMap, world_maps, refs = crate::refactor::refs_of_world_map);
+impl_def!(crate::vehicles::VehicleDef, crate::refactor::RefKind::Vehicle, vehicles, refs = crate::refactor::refs_of_vehicle);
 
 /// Runs `$body` with `$T` bound to the definition type of `$kind` (a
 /// [`RefKind`](crate::refactor::RefKind)); `$else` for `Map` and `Skill` (a proficiency id), which
@@ -3040,6 +3053,10 @@ macro_rules! with_def_kind {
             }
             $crate::refactor::RefKind::WorldMap => {
                 type $T = $crate::worldmaps::WorldMapDef;
+                $body
+            }
+            $crate::refactor::RefKind::Vehicle => {
+                type $T = $crate::vehicles::VehicleDef;
                 $body
             }
             $crate::refactor::RefKind::Skill | $crate::refactor::RefKind::Map => $else,

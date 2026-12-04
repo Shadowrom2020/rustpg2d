@@ -70,6 +70,8 @@ pub enum Arg {
     Disease,
     /// A world map id (World \u{203A} World maps).
     WorldMap,
+    /// A vehicle id (World \u{203A} Vehicles).
+    Vehicle,
 }
 
 /// What a function gives back (Rhai's own signatures say it; a test keeps the table right).
@@ -441,6 +443,13 @@ pub const API: &[ApiFn] = api! {
     [since "0.38"] "journey_turn_back"() "Turns the journey under way back: the party walks back to the place it started from, taking the hours it took to get here; nothing more happens on the way (immediately, saved)";
     [since "0.38"] "journey_detour"(place: Text) -> Bool "Ends the journey under way at another place of its world map (a detour): the party goes straight there from where it is, in the hours that were left; the place becomes known; false without a journey or such a place (immediately, saved)";
     [since "0.38"] "journey_detour"(place: Text, hours: Num) -> Bool "The same, the way there taking so many hours (immediately, saved)";
+    [since "0.38"] "give_vehicle"(vehicle: Vehicle) "The party gets a vehicle (a horse, a boat, a ship), lying at the place of a world map where the party is (queued)";
+    [since "0.38"] "give_vehicle"(vehicle: Vehicle, world: WorldMap, place: Text) "The party gets a vehicle lying at a place of a world map (queued)";
+    [since "0.38"] "take_vehicle"(vehicle: Vehicle) "The party loses a vehicle it owns (sold, sunk): the one lying where the party is, else the first (queued)";
+    [since "0.38"] "has_vehicle"(vehicle: Vehicle) -> Bool "Whether the party owns a vehicle of that definition";
+    [since "0.38"] "vehicles"() -> List "The vehicles the party owns, as their definitions' ids (one each, the oldest first)";
+    [since "0.38"] "vehicle_place"(vehicle: Vehicle) -> Text "The id of the place where the party's vehicle lies (the first of that definition); \"\" when it owns none";
+    [since "0.38"] "journey_vehicle"() -> Text "The vehicle the journey under way is made with (its id); \"\" on foot or when the party isn't travelling";
     "set_active"(target: Target, active: Bool) "Shows / hides an entity (queued)";
     "set_state"(target: Target, state: State) "Switches a prop to one of its states (queued)";
     "set_frame"(target: Target, frame: Num) "Old: sets a prop's frame offset (queued)";
@@ -550,6 +559,7 @@ impl Arg {
             Arg::Class => IdKind::Class,
             Arg::Disease => IdKind::Disease,
             Arg::WorldMap => IdKind::WorldMap,
+            Arg::Vehicle => IdKind::Vehicle,
             _ => return None,
         })
     }
@@ -741,6 +751,11 @@ mod tests {
             ("travel_to", 0, IdKind::WorldMap),
             ("know_place", 0, IdKind::WorldMap),
             ("knows_place", 0, IdKind::WorldMap),
+            ("give_vehicle", 0, IdKind::Vehicle),
+            ("give_vehicle", 1, IdKind::WorldMap),
+            ("take_vehicle", 0, IdKind::Vehicle),
+            ("has_vehicle", 0, IdKind::Vehicle),
+            ("vehicle_place", 0, IdKind::Vehicle),
         ];
         let derived: std::collections::BTreeSet<(&str, usize, u8)> = api_ids().iter().map(|(f, i, k)| (*f, *i, *k as u8)).collect();
         let wanted: std::collections::BTreeSet<(&str, usize, u8)> = expected.iter().map(|(f, i, k)| (*f, *i, *k as u8)).collect();

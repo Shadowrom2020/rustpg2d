@@ -53,7 +53,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `waitturn [SECS]` | Waits (at most SECS, default 30) until it is the hero's turn in a fight, ready to act: nothing walking on screen, no Kill / Knock out question open. Fast AI turns (`turn fast on`) take varying time; this keeps a script in step. |
 | `craft K` | The Make button of recipe row K in the open crafting window. |
 | `mapbtn close\|zoomin\|zoomout\|center` | Buttons of the map screen. |
-| `travelclick PLACE\|travel\|close` | The open travel screen of a world map: clicks a known place (by its id: a first click picks it, a second travels), its *Travel* button or its close button. Keys work too: arrows pick, `press e` travels or skips the journey, `press escape` leaves. *(0.38)* |
+| `travelclick PLACE\|travel\|close\|way:ID` | The open travel screen of a world map: clicks a known place (by its id: a first click picks it, a second travels), its *Travel* button, its close button or one of the ways to the place picked (`way:foot`, `way:own:VEHICLE`, `way:passage:VEHICLE`, as `travel=`'s `ways=` names them; hire is `passage:` too). Keys work too: arrows pick, `press tab` picks the next way, `press e` travels or skips the journey, `press escape` leaves. *(0.38)* |
 | `drag X1 Y1 X2 Y2` / `wheel DY` | Mouse drag / wheel in screen pixels (the map screen; a drag from a point to itself is a click there). Pixels of a `shot`, whatever the interface size. |
 | `console LINE` | A developer console line (the game runs with `--dev` in play-tests): `call FN`, `give ITEM N`, `take ITEM N`, `money CP`, `pay CP` (*Give money* / *Take money* in copper pieces), `charges ITEM N` (a magic item's charges left), `flag NAME on\|off`, `var NAME V`, `settime H`, `teleport MAP SPAWN`, `hp N`, `xp N`, `reload`, or any Rhai expression. |
 | `settime H` / `settime +H` | Sets the clock / lets H hours pass (days pass, props regrow). |
@@ -100,11 +100,13 @@ journal=closed|quests:SEL:ID|bestiary:SEL:ID[:sketch=WxH]|dialogs:scroll=N/MAX|p
 npcs=[…]
 worldmap={…}
 minimap=shown|hidden|none (the HUD's first minimap: `hidden` while its `hide_flag` is set, as the Minimap plugin's key N sets it, kept in the save; `none` without one)
-travel=-|{open world=W at=P pick=P route=R hours=H} (the travel screen of a world map: where the party is, the place picked and the route there with its hours, or `closed="why"` when that route is closed)
-journey=-|{route=R from=A to=B progress=0.45 left=3.3h [delay=2.0h] [back] [stop=event:ID] [stop=encounter fight=MAP:difficulty:budget[monster …] [clear]] [rolls=encounter@NEXT/AT,EVENT@NEXT/AT] [ran=EVENT,…]} (a journey under way, also in a save: the hours it waits, turned back, stopped for the route's event running or an encounter fought on a battle map (the monsters still standing; `clear` once won), the chances rolled stretch by stretch (the hour the next stretch is rolled at, the hour what came up happens or `-`), the events that ran)
+travel=-|{open world=W at=P pick=P route=R hours=H [way=WAY cost=CP ways=WAY,…]} (the travel screen of a world map: where the party is, the place picked and the route there with its hours, or `closed="why"` when that route is closed; where there is more than walking, the way picked, what it costs in copper and the ways offered: `foot`, `own:VEHICLE`, `passage:VEHICLE`)
+journey=-|{route=R from=A to=B progress=0.45 left=3.3h [vehicle=V(own|passage) [paid=CP]] [delay=2.0h] [back] [stop=event:ID] [stop=encounter fight=MAP:difficulty:budget[monster …] [clear]] [rolls=encounter@NEXT/AT,vehicle_encounter@NEXT/AT,EVENT@NEXT/AT] [ran=EVENT,…]} (a journey under way, also in a save: the hours it waits, turned back, the vehicle it is made with and what was paid for it (fare and upkeep), stopped for the route's event running or an encounter fought on a battle map (the monsters still standing; `clear` once won), the chances rolled stretch by stretch (the hour the next stretch is rolled at, the hour what came up happens or `-`), the events that ran)
 road_encounters=rolled|always|never (encounters on the way: by the dice, or forced / forbidden by autoplay `encounters`)
 world_place=WORLD/PLACE|- (where the party is, or was last, on a world map)
 places=WORLD:a,b;OTHER:c|- (the known places of each world map; `-` without world maps)
+vehicles=V@WORLD/PLACE[:owed=N],…|- (the vehicles the party owns and the place each waits at, with the days of upkeep owed)
+upkeep=off|on,paid=CP (the vehicles' upkeep: off, or on with the copper paid for it in this game)
 skills={spells={..}
 slots=1:LEFT/MOST,2:…
 prepared=[…]

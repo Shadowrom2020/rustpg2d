@@ -381,6 +381,10 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
             t(&mut te.terrain);
         }
     }
+    for v in &mut d.vehicles {
+        t(&mut v.name);
+        t(&mut v.description);
+    }
     for s in &mut d.sounds {
         t(&mut s.caption);
     }
@@ -546,6 +550,10 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
             add(&r.terrain);
             add(&r.needs.text);
         }
+    }
+    for v in &db.vehicles {
+        add(&v.name);
+        add(&v.description);
     }
     for s in &db.sounds {
         add(&s.caption);

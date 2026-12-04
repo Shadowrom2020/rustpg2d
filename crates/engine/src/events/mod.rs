@@ -1089,6 +1089,19 @@ pub enum Action {
         #[serde(default)]
         travel_to: String,
     },
+    /// The party gets the vehicle `vehicle` (*World* › *Vehicles*: bought, a reward): it lies at
+    /// the place `place` of the world map `world`, or (both empty) where the party is on a world
+    /// map. A journey with it starts where it lies.
+    GiveVehicle {
+        vehicle: String,
+        #[serde(default)]
+        world: String,
+        #[serde(default)]
+        place: String,
+    },
+    /// The party loses its vehicle `vehicle` (sold, sunk, stolen): the one it owns of that kind
+    /// (the one lying where the party is, if there are more).
+    TakeVehicle { vehicle: String },
 }
 
 fn player_target() -> TargetName {
@@ -1329,6 +1342,8 @@ impl Action {
             Action::ChangeShape { .. } => "Change shape",
             Action::Off { .. } => "Switched off",
             Action::OpenWorldMap { .. } => "Open world map",
+            Action::GiveVehicle { .. } => "Give vehicle",
+            Action::TakeVehicle { .. } => "Take vehicle",
         }
     }
 
@@ -1459,6 +1474,8 @@ impl Action {
             Action::Parallel { actions: vec![] },
             Action::ChangeShape { who: "self".into(), form: String::new(), keep_hp: true },
             Action::OpenWorldMap { world: String::new(), place: String::new(), travel_to: String::new() },
+            Action::GiveVehicle { vehicle: String::new(), world: String::new(), place: String::new() },
+            Action::TakeVehicle { vehicle: String::new() },
         ]
     }
 }

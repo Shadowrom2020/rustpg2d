@@ -91,7 +91,8 @@ impl Workspace {
                                 continue;
                             };
                             for r in w.routes.iter().filter(|r| r.from == *place || r.to == *place) {
-                                if let Some(t) = w.terrain(&r.terrain).filter(|t| !t.battle_map.is_empty() && w.encounters_of(r).is_some()) {
+                                let meets = !w.encounters_of(r, None).is_empty() || self.project.db.vehicles.iter().any(|v| r.allows(&v.kind) && !v.encounters.is_empty());
+                                if let Some(t) = w.terrain(&r.terrain).filter(|t| !t.battle_map.is_empty() && meets) {
                                     if !links.iter().any(|l: &Link| l.zone_uid == z.uid && l.to_map == t.battle_map) {
                                         let there = find(&t.battle_map).and_then(|o| o.zones.iter().find(|x| x.kind == ZoneKind::Spawn && (t.spawn.is_empty() || x.name == t.spawn)));
                                         let problem = if find(&t.battle_map).is_none() { format!("there is no map \"{}\"", t.battle_map) } else { String::new() };

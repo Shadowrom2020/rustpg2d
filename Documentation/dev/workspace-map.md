@@ -228,7 +228,15 @@ crates/engine/src/      library: everything shared by game and editor
                         from journey_step, road_encounter puts the party on the battle map, update_roadside starts
                         the fight and goes on or flees, RoadEncounters = autoplay `encounters`, status
                         road_encounters=); crates/engine/tests/play/travel.rs plays a journey and a save made
-                        halfway, crates/engine/tests/play/roadside.rs an encounter won, fled and an event's change
+                        halfway, crates/engine/tests/play/roadside.rs an encounter won, fled and an event's change;
+                        Route.vehicles (the kinds that travel it), Place.passage (passage and hire), encounters_of
+                        (the tables of a journey: the route's or terrain's, the vehicle's beside or instead)
+  vehicles.rs           mounts and vehicles (0.38): VehicleDef (defs/vehicles.ron: kind, speed, seats, load, price,
+                        picture, own Encounters with TableUse, Upkeep), Passage (fare per hour of a route),
+                        OwnedVehicle (WorldState.vehicles, where each waits), JourneyVehicle (Journey.vehicle);
+                        runtime/vehicles.rs = the ways to a place (Way: foot, owned, passage; ways_there, pay_way),
+                        vehicles given / bought / taken, upkeep at midnight (update_upkeep), status vehicles=
+                        upkeep=; crates/engine/tests/play/vehicles.rs plays the example's horse, boat and ship
   mapdraw.rs            maps drawn in ink on parchment, the parts without a GPU: masks (the ground's kinds,
                         MaterialDef::map_kind, as soft masks per band with the depth into water and void),
                         things (props by PropDef::map_symbol, woods thinned), open_edges (wall pieces outlined

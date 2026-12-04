@@ -925,6 +925,14 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             }
         }
     }));
+    // Vehicles (`vehicles.rs`): what the party owns and where each lies.
+    engine.register_fn("give_vehicle", with!(ctx, |c, v: &str| c.actions.push(Action::GiveVehicle { vehicle: v.into(), world: String::new(), place: String::new() })));
+    engine.register_fn("give_vehicle", with!(ctx, |c, v: &str, w: &str, p: &str| c.actions.push(Action::GiveVehicle { vehicle: v.into(), world: w.into(), place: p.into() })));
+    engine.register_fn("take_vehicle", with!(ctx, |c, v: &str| c.actions.push(Action::TakeVehicle { vehicle: v.into() })));
+    engine.register_fn("has_vehicle", with!(ctx, |c, v: &str| c.world.vehicles.iter().any(|o| o.vehicle == v)));
+    engine.register_fn("vehicles", with!(ctx, |c| c.world.vehicles.iter().map(|o| Dynamic::from(o.vehicle.clone())).collect::<Array>()));
+    engine.register_fn("vehicle_place", with!(ctx, |c, v: &str| c.world.vehicles.iter().find(|o| o.vehicle == v).map_or(String::new(), |o| o.place.clone())));
+    engine.register_fn("journey_vehicle", with!(ctx, |c| c.world.journey.as_ref().and_then(|j| j.vehicle.as_ref()).map_or(String::new(), |v| v.vehicle.clone())));
     engine.register_fn("journey_detour", with!(ctx, |c, place: &str| journey_detour(&mut c, place, None)));
     engine.register_fn("journey_detour", with!(ctx, |c, place: &str, hours: Dynamic| journey_detour(&mut c, place, Some(num(&hours)))));
     engine.register_fn("set_active", with!(ctx, |c, t: &str, a: bool| c.actions.push(Action::SetActive {

@@ -10435,6 +10435,11 @@
                 "placeholder",
             ],
         ),
+        "sheet:world_vehicles": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "spell:acid-arrow": (
             tags: [
                 "placeholder",
@@ -11226,6 +11231,21 @@
             ],
         ),
         "spell:wind-wall": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "vehicle:horse": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "vehicle:rowing_boat": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "vehicle:ship": (
             tags: [
                 "placeholder",
             ],

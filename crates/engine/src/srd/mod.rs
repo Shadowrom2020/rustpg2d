@@ -59,6 +59,9 @@ pub struct RulesSettings {
     /// "" = nothing.
     #[serde(default = "default_camp_item")]
     pub camp_item: String,
+    /// Vehicles cost their upkeep (each vehicle's definition says what a day costs: paid before a
+    /// journey with it, and each day it waits when it says so). Off: vehicles cost nothing to keep.
+    pub upkeep: bool,
 }
 
 fn default_camp_item() -> String {
@@ -67,7 +70,7 @@ fn default_camp_item() -> String {
 
 impl Default for RulesSettings {
     fn default() -> Self {
-        RulesSettings { abilities: Abilities::STANDARD, proficiencies: Vec::new(), show_checks: true, food_water: false, forced_march: false, encumbrance: survival::Encumbrance::Plain, camp_item: default_camp_item() }
+        RulesSettings { abilities: Abilities::STANDARD, proficiencies: Vec::new(), show_checks: true, food_water: false, forced_march: false, encumbrance: survival::Encumbrance::Plain, camp_item: default_camp_item(), upkeep: false }
     }
 }
 
@@ -91,6 +94,6 @@ mod tests {
         assert_eq!(r, RulesSettings::default());
         let r: RulesSettings = ron::from_str("(abilities: (8, 14, 13, 12, 10, 15), proficiencies: [\"stealth\"])").unwrap();
         assert_eq!(r.abilities.score(Ability::Cha), 15);
-        assert!(r.show_checks);
+        assert!(r.show_checks && !r.upkeep, "upkeep is off in older projects");
     }
 }

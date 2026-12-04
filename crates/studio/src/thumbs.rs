@@ -238,6 +238,7 @@ impl Thumbs {
         match kind {
             RefKind::Item => self.sprite(ws, rs, &db.item(id)?.icon),
             RefKind::Spell => self.sprite(ws, rs, &db.spell(id)?.icon),
+            RefKind::Vehicle => self.sprite(ws, rs, &db.vehicle(id)?.picture),
             RefKind::Achievement => self.sprite(ws, rs, &db.achievements.iter().find(|a| a.id == id)?.icon),
             RefKind::Prop => {
                 let p = db.prop(id)?;

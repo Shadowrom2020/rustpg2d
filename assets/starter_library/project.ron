@@ -41,6 +41,7 @@
         forced_march: false,
         encumbrance: Plain,
         camp_item: "bedroll",
+        upkeep: false,
     ),
     rules_version: 4,
     progression: (

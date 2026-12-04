@@ -910,6 +910,23 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     }));
     engine.register_fn("knows_place", with!(ctx, |c, w: &str, p: &str| c.world_maps.iter().find(|m| m.id == w).is_some_and(|m| c.world.knows_place(m, p))));
     engine.register_fn("world_place", with!(ctx, |c| c.world.world_place.as_ref().map_or(String::new(), |p| p.place.clone())));
+    // The journey under way (an event on the way changes it: `runtime/roadside.rs`).
+    engine.register_fn("journey_to", with!(ctx, |c| c.world.journey.as_ref().map_or(String::new(), |j| j.to.clone())));
+    engine.register_fn("journey_delay", with!(ctx, |c, hours: Dynamic| {
+        if let Some(j) = &mut c.world.journey {
+            j.delay_by(num(&hours));
+        }
+    }));
+    engine.register_fn("journey_turn_back", with!(ctx, |c| {
+        let c = &mut *c;
+        if let Some(j) = &mut c.world.journey {
+            if let Some(w) = c.world_maps.iter().find(|w| w.id == j.world) {
+                j.turn_back(w);
+            }
+        }
+    }));
+    engine.register_fn("journey_detour", with!(ctx, |c, place: &str| journey_detour(&mut c, place, None)));
+    engine.register_fn("journey_detour", with!(ctx, |c, place: &str, hours: Dynamic| journey_detour(&mut c, place, Some(num(&hours)))));
     engine.register_fn("set_active", with!(ctx, |c, t: &str, a: bool| c.actions.push(Action::SetActive {
         target: t.into(),
         active: a
@@ -1465,6 +1482,18 @@ fn show_image(sheet: &str, o: &Map) -> Action {
         speed: o.get("speed").map_or(crate::events::image_speed(), num).max(1.0),
         scale: o.get("scale").map_or(1.0, num).max(0.05),
     }
+}
+
+/// `journey_detour`: the journey under way ends at `place` of its world map instead (known now).
+fn journey_detour(c: &mut Ctx, place: &str, hours: Option<f32>) -> bool {
+    let Some(j) = &mut c.world.journey else { return false };
+    let Some(w) = c.world_maps.iter().find(|w| w.id == j.world) else { return false };
+    let ok = j.detour(w, place, hours);
+    if ok {
+        let world = j.world.clone();
+        c.world.know_place(&world, place);
+    }
+    ok
 }
 
 fn num(d: &Dynamic) -> f32 {

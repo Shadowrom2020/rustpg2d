@@ -33,6 +33,7 @@ mod hud_pointer;
 mod lit_panes;
 mod on_top;
 mod plugin_keys;
+mod roadside;
 mod save_round_trip;
 mod save_while_loading;
 mod scaling;

@@ -566,6 +566,16 @@ Place ids are the ids of a world map's places.
 | `know_place(world, place)` | Makes a place known: it shows on the travel screen with its routes to other known places (a map bought, a rumour heard). Saved. *(since 0.38)* |
 | `knows_place(world, place)` | Whether the party knows a place: known from the start, or discovered since (visited, named by a World exit, `know_place`). *(since 0.38)* |
 | `world_place()` | The id of the place the party is at on a world map: where it last travelled to, or the place whose map it entered; `""` for none. *(since 0.38)* |
+| `journey_to()` | The id of the place the journey under way ends at; `""` when the party isn't travelling. *(since 0.38)* |
+| `journey_delay(hours)` | Delays the journey under way: the party waits so many hours (on the clock, meals at midnight as on the road) before it walks on: a storm, a broken wheel. Saved. *(since 0.38)* |
+| `journey_turn_back()` | Turns the journey under way back: the party walks back to the place it started from, taking the hours it took to get here; nothing more happens on the way. Saved. *(since 0.38)* |
+| `journey_detour(place)` | Ends the journey under way at another place of its world map (a detour): the party goes straight there from where it is, in the hours that were left, and the place becomes known; `false` without a journey or such a place. Saved. *(since 0.38)* |
+| `journey_detour(place, hours)` | The same, the way there taking `hours`. *(since 0.38)* |
+
+The `journey_` functions are for the [events on the way](09-gameplay.md#encounters-and-events-on-the-way)
+of a route: its event runs while the journey waits, and what they change takes effect when the
+journey goes on. A question asked there (`choice`) is answered after the function has run, so the
+answer is read in the function `then_call` names:
 
 ```rust
 fn old_sailor() {                     // a character's Talk trigger runs this
@@ -575,6 +585,15 @@ fn old_sailor() {                     // a character's Talk trigger runs this
 
 fn ferry() {                          // the ferryman takes the party across at once
     if take_money(500) { travel_to("emberbrook_region", "harbour"); }
+}
+
+fn coast_storm() {                    // a route's event on the way runs this
+    choice("A storm comes in from the sea.", ["Wait it out", "Take the trail inland"], "storm");
+    then_call("coast_storm_answer");
+}
+
+fn coast_storm_answer() {
+    if get_var("storm") == 0 { journey_delay(3); } else { journey_detour("wilds"); }
 }
 ```
 

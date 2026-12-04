@@ -221,7 +221,14 @@ crates/engine/src/      library: everything shared by game and editor
                         runtime/travel.rs = the travel screen on parchment (ZoneKind::WorldExit, Action::OpenWorldMap,
                         open_world_map / travel_to / know_place), journey_step (clock, meals at midnight, forced
                         march, a camp's long rest), status travel= journey= world_place= places=;
-                        crates/engine/tests/play/travel.rs plays a journey and a save made halfway
+                        Encounters (a route's or its Terrain's table, chance per stretch: roll_stretch), Terrain
+                        (battle map, spawn, foes zone), RouteEvent (When: share / after / chance; common event or
+                        script function), Journey's delay / turn_back / detour, RoadFight (the encounter fought);
+                        runtime/roadside.rs = encounters and events on the way (road_points rolls and runs them
+                        from journey_step, road_encounter puts the party on the battle map, update_roadside starts
+                        the fight and goes on or flees, RoadEncounters = autoplay `encounters`, status
+                        road_encounters=); crates/engine/tests/play/travel.rs plays a journey and a save made
+                        halfway, crates/engine/tests/play/roadside.rs an encounter won, fled and an event's change
   mapdraw.rs            maps drawn in ink on parchment, the parts without a GPU: masks (the ground's kinds,
                         MaterialDef::map_kind, as soft masks per band with the depth into water and void),
                         things (props by PropDef::map_symbol, woods thinned), open_edges (wall pieces outlined

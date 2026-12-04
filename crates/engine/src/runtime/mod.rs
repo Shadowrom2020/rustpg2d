@@ -101,6 +101,8 @@ mod weather;
 mod ui;
 mod worldmap;
 mod travel;
+mod roadside;
+pub use roadside::RoadEncounters;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -825,6 +827,8 @@ pub struct Game {
     worldmap: worldmap::WorldMap,
     /// The travel screen of a world map, while it is open (`travel.rs`).
     travel: Option<travel::Travel>,
+    /// Encounters and events on the way: what is pending (`roadside.rs`), not saved.
+    roadside: roadside::Roadside,
     /// The window a script opened (`window_open`), not saved.
     script_window: Option<script_hud::WindowUi>,
     /// The window of *Input number* / *Input text* (the event waits for it).
@@ -1113,6 +1117,7 @@ impl Game {
             journal: Default::default(),
             worldmap: Default::default(),
             travel: None,
+            roadside: Default::default(),
             script_window: None,
             input_box: None,
             rest: None,
@@ -1675,6 +1680,8 @@ impl Game {
         }
         // The world places this map is are known now.
         self.discover_places_here();
+        // An encounter on the way: its monsters on its battle map (`roadside.rs`).
+        self.road_map_entered();
         // Who lies here lies already (a downed companion, a hero loaded lying down).
         self.settle_bodies();
     }
@@ -2673,7 +2680,7 @@ impl Game {
         self.after_thumbnail();
         // Esc opens the pause menu (unless a window or dialog uses Esc); it pauses everything.
         // (While a bolt spell is being aimed, Esc cancels the spell instead.)
-        let can_open = !self.inventory_open() && !self.ui.dialog_open() && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && !self.world_map_open() && !self.travel_open() && self.world.journey.is_none() && !self.fight_menu_open();
+        let can_open = !self.inventory_open() && !self.ui.dialog_open() && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && !self.world_map_open() && !self.travel_open() && self.world.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open();
         if self.on_title() {
             // The start fade-in still plays behind the title screen.
             if let Fade::In { t } = &mut self.fade {
@@ -2757,7 +2764,7 @@ impl Game {
         self.update_bodies(dt);
         self.update_achievements(dt);
         // (In a fight the clock stands still: each round's end moves it on, `round_passed`.)
-        if !self.on_title() && self.project.config.day_minutes > 0.0 && self.fight.is_none() {
+        if !self.on_title() && self.project.config.day_minutes > 0.0 && self.fight.is_none() && !self.travel_open() {
             let hours = dt * 24.0 / (self.project.config.day_minutes * 60.0);
             self.world.advance_hours(hours);
             self.water_crops(hours);
@@ -2816,6 +2823,8 @@ impl Game {
         if self.update_game_over(dt) {
             return;
         }
+        // An encounter on the way: its fight starts (after the arrival's autosave), is won or fled.
+        self.update_roadside();
 
         // UI gets input first; a key that closes a dialog must not also interact.
         let allow_inventory = !self.runner.busy() && matches!(self.fade, Fade::None);
@@ -2861,7 +2870,7 @@ impl Game {
         let (aim_key, aim_mouse) = self.update_aim(input.consumed || inv_key, input.mouse_consumed || inv_mouse);
         let consumed = input.consumed || inv_key || aim_key;
         // (In a fight the turns take the clicks: `turns/ui.rs`.)
-        if !input.mouse_consumed && !inv_mouse && !aim_mouse && allow_inventory && !self.modal() && self.fight.is_none() {
+        if !input.mouse_consumed && !inv_mouse && !aim_mouse && allow_inventory && !self.modal() && self.fight.is_none() && !self.travel_open() {
             self.handle_mouse();
             self.mouse_hold_repeat(dt);
         }
@@ -2891,7 +2900,7 @@ impl Game {
         self.end_image_with_event();
         self.update_cutscene(dt);
 
-        let frozen = self.runner.busy() || !matches!(self.fade, Fade::None) || self.modal();
+        let frozen = self.runner.busy() || !matches!(self.fade, Fade::None) || self.modal() || self.travel_open();
         if !frozen && !self.on_title() {
             // (The glow of a light spell lasts world time: in a fight the rounds give it.)
             self.update_skills(wdt);
@@ -3099,7 +3108,8 @@ impl Game {
                 _ => None,
             });
             if let Some((world, place)) = exit {
-                if self.open_travel(&world, &place, Some(uid)) {
+                // (On an encounter's battle map it is the way on, or a flight: `roadside.rs`.)
+                if self.road_exit_entered() || self.open_travel(&world, &place, Some(uid)) {
                     return;
                 }
             }
@@ -3928,6 +3938,7 @@ impl Game {
         let pos = self.seat.as_ref().map_or(self.player.pos, |s| s.back);
         self.world.player_pos = (pos.x, pos.y);
         self.world.player_facing = self.player.facing;
+        self.road_sync();
     }
 
     /// Saves the game in `slot` and returns once its file is written (its thumbnail follows
@@ -3964,7 +3975,8 @@ impl Game {
     /// for while a loaded game's map isn't entered yet (a save taken then would name no map),
     /// it waits for that and is written then (`write_waiting_save`).
     fn write_save(&mut self, slot: &str) -> Result<()> {
-        if self.runner.busy() {
+        // (An event on the way too, to its last dialog: it isn't saved.)
+        if self.runner.busy() || self.road_event_running() {
             return Err(anyhow!("can't save during an event"));
         }
         // (Fights aren't saved: the save waits for the end of the fight.)
@@ -4086,6 +4098,7 @@ impl Game {
         self.adopt_world(world);
         self.runner.clear();
         self.reset_common_events();
+        self.reset_roadside();
         self.reset_camera();
         self.scroll = None;
         self.travel = None;
@@ -4543,6 +4556,8 @@ impl Game {
                 self.draw_timers();
             }
             self.draw_fight_hud(&cam);
+            // (Under the windows an event on the way opens: a merchant's shop.)
+            self.draw_travel();
             self.draw_minigame();
             self.draw_sleep();
             if self.companion_win_open() {
@@ -4563,7 +4578,6 @@ impl Game {
                 }
             }
             self.draw_world_map();
-            self.draw_travel();
             self.draw_heal_pick();
             self.draw_order_menu();
         }

@@ -277,7 +277,8 @@ impl Game {
                 && !self.ui.dialog_open()
                 && !self.inventory_open()
                 && self.game_over.is_none()
-                && !self.aiming();
+                && !self.aiming()
+                && !self.travel_open();
             if can_open && input::act_pressed(Act::Map) {
                 if self.menu_allowed("map") {
                     self.open_world_map();

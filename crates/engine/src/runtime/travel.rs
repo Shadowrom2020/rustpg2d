@@ -17,7 +17,7 @@ use super::input::{self, Act};
 use super::parchment::{self, Inks};
 use super::text::{draw_plain, measure_plain, role, Role};
 use super::{skin, ui::panel, Arrival, Game};
-use crate::worldmaps::{along, Journey, Point, Route, WorldMapDef, WorldPlace};
+use crate::worldmaps::{Journey, Point, Route, WorldMapDef, WorldPlace};
 
 const MARGIN: f32 = 24.0;
 const HEAD: f32 = 56.0;
@@ -193,7 +193,7 @@ impl Game {
         match w.route_between(&at, travel_to).cloned() {
             Some(r) if at != travel_to => self.start_journey(&r, &at, travel_to),
             _ => {
-                let j = Journey { world: world.to_string(), route: String::new(), from: at, to: travel_to.to_string(), hours: 0.0, done: 0.0 };
+                let j = Journey { world: world.to_string(), route: String::new(), from: at, to: travel_to.to_string(), hours: 0.0, done: 0.0, ..Default::default() };
                 self.world.journey = Some(j);
                 self.journey_arrive();
             }
@@ -205,7 +205,7 @@ impl Game {
         let Some(t) = &mut self.travel else { return };
         t.pick = Some(to.to_string());
         t.refused = None;
-        self.world.journey = Some(Journey { world: t.world.clone(), route: route.id.clone(), from: from.to_string(), to: to.to_string(), hours: route.hours(), done: 0.0 });
+        self.world.journey = Some(Journey { world: t.world.clone(), route: route.id.clone(), from: from.to_string(), to: to.to_string(), hours: route.hours(), done: 0.0, ..Default::default() });
         self.audio.play(&self.project.config.sfx.portal);
     }
 
@@ -327,46 +327,68 @@ impl Game {
         self.transition(&p.map, Arrival::Spawn(p.spawn.clone()));
     }
 
-    /// `hours` more of the journey under way: the clock, the day's ends (meals from the pack,
-    /// food and water), the forced march over the hours walked, a camp's long rest at the end of
-    /// each day on a route counted in days.
+    /// `hours` more of the journey under way: a delay waited out first, then the way: the clock,
+    /// the day's ends (meals from the pack, food and water), the forced march over the hours walked,
+    /// a camp's long rest at the end of each day on a route counted in days. It stops where
+    /// something happens on the way (an encounter, an event: `roadside.rs`).
     pub(super) fn journey_step(&mut self, hours: f32) {
         let Some(j) = self.world.journey.clone() else { return };
+        if j.fight.is_some() {
+            return;
+        }
         let route = self.project.db.world_map(&j.world).and_then(|w| w.route(&j.route)).cloned().unwrap_or_default();
         let days = route.unit == crate::worldmaps::TimeUnit::Days;
-        let mut left = hours.min(j.hours - j.done).max(0.0);
-        let mut done = j.done;
-        // (A step ends at a midnight or at a camp's end, so each is seen once.)
+        let mut left = hours.min(j.hours - j.done + j.delay).max(0.0);
+        // (What is due where it stands: its start, or a journey loaded there.)
+        if j.delay <= 1e-5 && self.road_points() {
+            return;
+        }
+        // (A step ends at a midnight, at a camp's end and where something may happen on the way,
+        // so each is seen once.)
         for _ in 0..10_000 {
             if left <= 1e-5 {
+                break;
+            }
+            let Some(j) = self.world.journey.clone() else { return };
+            let done = j.done;
+            let waiting = j.delay > 1e-5;
+            if !waiting && j.hours - done <= 1e-5 {
                 break;
             }
             let to_midnight = (24.0 - self.world.hour).max(0.0);
             let next_camp = ((done / 24.0).floor() + 1.0) * 24.0;
             let to_camp = if days { next_camp - done } else { f32::INFINITY };
-            let mut step = left.min(to_camp);
+            let to_point = if waiting { f32::INFINITY } else { self.road_next_point().map_or(f32::INFINITY, |p| p - done) };
+            let mut step = if waiting { left.min(j.delay) } else { left.min(to_camp).min(to_point).min(j.hours - done) };
             let midnight = to_midnight <= step;
             if midnight {
                 // (Just past it: the day ends with this step.)
                 step = (to_midnight + 1e-4).min(left);
                 self.travel_meals();
             }
-            let walked = route.walked_between(done, done + step);
+            let walked = if waiting { 0.0 } else { route.walked_between(done, done + step) };
             self.world.advance_hours(step);
             self.water_crops(step);
-            done += step;
             left -= step;
+            let now = if waiting { done } else { done + step };
+            if let Some(jj) = &mut self.world.journey {
+                if waiting {
+                    jj.delay = (jj.delay - step).max(0.0);
+                } else {
+                    // (What is left after the last step is less than a few seconds of game time.)
+                    jj.done = if jj.hours - now < 1e-3 { jj.hours } else { now.min(jj.hours) };
+                }
+            }
             self.march_hours(walked);
             self.update_survival();
-            if days && done + 1e-4 >= next_camp && done < j.hours + 1e-4 {
+            if !waiting && days && now + 1e-4 >= next_camp && now < j.hours + 1e-4 {
                 // The night's camp ends: a long rest. (Its sleep is the camp's last eight hours: the
                 // evening before counts as awake, so each day's camp is a day after the last one.)
                 self.long_rest_effects(8.0);
             }
-        }
-        if let Some(jj) = &mut self.world.journey {
-            // (What is left after the last step is less than a few seconds of game time.)
-            jj.done = if jj.hours - done < 1e-3 { jj.hours } else { done.min(jj.hours) };
+            if !waiting && self.road_points() {
+                return;
+            }
         }
     }
 
@@ -413,7 +435,8 @@ impl Game {
     /// again). True while it is open: the world is paused.
     pub(super) fn update_travel(&mut self, dt: f32) -> bool {
         if self.travel.is_none() {
-            let resume = self.world.journey.clone().filter(|_| !self.on_title() && matches!(self.fade, super::Fade::None) && !self.loaded.map.name.is_empty());
+            // (Not while it is stopped for an encounter: the battle map is played.)
+            let resume = self.world.journey.clone().filter(|j| j.fight.is_none() && !self.on_title() && matches!(self.fade, super::Fade::None) && !self.loaded.map.name.is_empty());
             let Some(j) = resume else { return false };
             if !self.open_travel(&j.world, &j.from, None) {
                 eprintln!("[travel] the journey's world map '{}' is gone: the journey ends", j.world);
@@ -422,6 +445,17 @@ impl Game {
             }
             if let Some(t) = &mut self.travel {
                 t.pick = Some(j.to.clone());
+            }
+        }
+        // An event on the way runs: the rest of the frame plays it (its dialogs and windows over
+        // the screen), the journey waits.
+        if self.road_event_running() {
+            if self.road_event_busy() {
+                return false;
+            }
+            self.road_event_done();
+            if self.world.journey.is_none() {
+                return true;
             }
         }
         if input::act_pressed(Act::QuickSave) {
@@ -441,8 +475,12 @@ impl Game {
         if let Some(j) = self.world.journey.clone() {
             // A key or a click skips to the end.
             let skip = input::any_act_pressed(&[Act::Confirm, Act::Cancel]) || click;
-            let step = if skip { j.hours } else { j.hours * dt / journey_seconds(j.hours) };
+            let step = if skip { j.hours + j.delay } else { j.hours.max(1.0) * dt / journey_seconds(j.hours) };
             self.journey_step(step);
+            // (Stopped on the way: an event runs, or the party is off to a battle map.)
+            if self.road_event_running() || self.world.journey.as_ref().is_some_and(|j| j.fight.is_some()) {
+                return true;
+            }
             if self.world.journey.as_ref().is_none_or(|j| j.finished()) {
                 self.journey_arrive();
             }
@@ -550,6 +588,13 @@ impl Game {
                 }
             }
         }
+        // A way off its route (turned back, a detour) in strong red too.
+        if let Some(j) = journey.filter(|j| !j.line.is_empty()) {
+            for s in j.line.windows(2) {
+                let (a, b) = (to_screen(w, s[0]), to_screen(w, s[1]));
+                draw_line(a.x, a.y, b.x, b.y, 3.5, inks.red);
+            }
+        }
     }
 
     /// The known places (a ring, filled where the party is; the picked one red) with their names,
@@ -572,11 +617,7 @@ impl Game {
         }
         let mark = match self.world.journey.as_ref().filter(|j| j.world == w.id) {
             // (The way walked so far: on a road of days the mark stands still while the party camps.)
-            Some(j) => w.route(&j.route).and_then(|r| {
-                let whole = r.walked_between(0.0, j.hours);
-                let part = if whole > 0.0 { r.walked_between(0.0, j.done) / whole } else { j.progress() };
-                w.route_line(r, &j.from).map(|line| along(&line, part))
-            }),
+            Some(j) => j.mark(w),
             None => w.place(&t.at).map(|p| Point { x: p.x, y: p.y }),
         };
         if let Some(m) = mark {
@@ -603,6 +644,9 @@ impl Game {
             line(&crate::lang::tr_ui(&format!("Travelling to {}", place_name(&j.to))), &mut y, 22.0, skin::highlight());
             y += 8.0;
             line(&crate::lang::tr_ui(&format!("Hours left: {}", hours_text(j.hours - j.done))), &mut y, 18.0, skin::normal());
+            if j.delay > 0.0 {
+                line(&crate::lang::tr_ui(&format!("Delayed: {} hours", hours_text(j.delay))), &mut y, 18.0, skin::dim());
+            }
             skin::bar(skin::Bar::Xp, x, y, inner, 10.0, j.progress());
             return;
         }
@@ -685,7 +729,7 @@ impl Game {
     pub(super) fn journey_status(&self) -> String {
         match &self.world.journey {
             None => "-".into(),
-            Some(j) => format!("{{route={} from={} to={} progress={:.2} left={}h}}", if j.route.is_empty() { "-" } else { &j.route }, j.from, j.to, j.progress(), hours_text(j.hours - j.done)),
+            Some(j) => format!("{{route={} from={} to={} progress={:.2} left={}h{}}}", if j.route.is_empty() { "-" } else { &j.route }, j.from, j.to, j.progress(), hours_text(j.hours - j.done), self.road_status(j)),
         }
     }
 

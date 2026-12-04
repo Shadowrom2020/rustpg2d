@@ -1610,7 +1610,7 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   entered again; the mine's bats (no `die` clip) lying `laid`; a diseased rat knocked out and the
   guard downed as a companion, neither a corpse. The game test `corpses::a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays`.
 
-- [~] A world map and travel — `feature/world-map` (part 1 of 4)
+- [~] A world map and travel — `feature/world-map-encounters` (part 2 of 4; part 1 `feature/world-map` merged)
 
   **Goal.** Creators design a whole world: a world map with places on it, and journeys between
   them on which things happen.
@@ -1719,6 +1719,44 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   `world_maps_and_their_exits_are_checked`; scripted runs of the game (the road sign, the closed
   hill path, a journey saved and loaded, a road of two days) and of the editor (the form, a place
   and a route added, the check's messages, the World view).
+
+  **Decided while building part 2 (2026-12-04).**
+  - The chance is per *stretch* of so many hours (*Every*: 24 = per day), rolled one stretch at a
+    time as the party gets there (`Journey.rolls`: saved, seeded by `srd::dice`), the hour it
+    happens rolled inside the stretch; a road shorter than a stretch rolls its share of the chance
+    (1 − (1 − p)^(hours / every)). A route's own table wins over its terrain's.
+  - The battle map is named per terrain on the world map (`terrains`: the routes' terrain text,
+    an empty one for every other), with the party's spawn point and the foes' zone (`foes` when
+    empty); the monsters stand on its tiles within reach of the hero (a fight takes in who stands
+    within 12 tiles), else round the party.
+  - **How the player goes on (the maintainer's question):** the battle map's *World exit* zone
+    (its world may stay empty) is the way on once the monsters are beaten, after looting; a toast
+    says so. Stepping into it while monsters stand, or getting away in the fight, is the flight:
+    back to the start place, the hours walked counted again, nothing more rolled. A battle map
+    without a World exit goes on at once after the fight (a warning in the check).
+  - The fight starts after the arrival's autosave, so that save holds the monsters still to fight
+    (`Journey.fight.group`) and a load starts the fight again; saves during fights and while an
+    event on the way runs are refused (so a save with the storm's question open is not possible).
+  - Events run once a journey; *Once* = once a game (`WorldState.fired`). The journey waits until
+    the action runner, dialogs, shops and windows are done; what scripts change takes effect then.
+  - No new action: `journey_delay`, `journey_turn_back`, `journey_detour` (and `journey_to`) are
+    script functions the event sheet runs with *Run script*.
+  - A detour leaves from where the party stands, straight to the new place, in the hours that were
+    left (or as many as given); the place becomes known. A turned-back journey takes the hours it
+    took to get there.
+
+  **Built (part 2, 2026-12-04, on `feature/world-map-encounters`, not merged yet).** The play
+  tests `roadside::an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on` and
+  `roadside::the_storm_on_the_road_delays_the_journey_or_takes_it_to_the_wilds`, the unit tests
+  `the_chance_per_day_counts_over_the_road`, `encounter_tables_come_from_the_route_or_its_terrain`,
+  `a_journey_turns_back_or_takes_a_detour` and the check's
+  `encounters_and_events_on_the_way_are_checked`; the travel tests of part 1 forbid encounters
+  and leave the storm out explicitly. Scripted runs of the game (an encounter won and the journey
+  finished, one fled, the storm both ways, the battle map's autosave loaded and finished) and of
+  the editor (the form's encounters, events and terrains, the World view, the check). The example:
+  the coast road's encounters, the battle map *The Wayside*, the storm and *the Wilds* as a place.
+  Parts 3 (vehicles: `Route.vehicles`, a vehicle's own table can sit beside `Encounters`) and 4
+  (the document) are next.
 
   **Verify.** Autoplay: a journey from the village to the far place (`status`: place, clock,
   rations), one with a seeded encounter fought and the journey continued, one with the event's

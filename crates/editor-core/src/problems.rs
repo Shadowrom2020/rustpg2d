@@ -843,8 +843,9 @@ impl Workspace {
             transitions.insert(name, m.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Transition { .. })).map(|z| z.name.as_str()).collect());
         }
         // Which maps lead where (for the maps nothing leads to). A world map leads to the maps of
-        // its places.
-        let place_maps = |world: &str| db.world_map(world).map(|w| w.places.iter().map(|p| p.map.clone()).filter(|m| !m.is_empty()).collect::<Vec<_>>()).unwrap_or_default();
+        // its places and to its battle maps (an encounter on the way).
+        let place_maps = |world: &str| db.world_map(world).map(|w| w.places.iter().map(|p| p.map.clone()).filter(|m| !m.is_empty()).chain(w.battle_maps().map(String::from)).collect::<Vec<_>>()).unwrap_or_default();
+        let battle_maps: BTreeSet<&str> = db.world_maps.iter().flat_map(|w| w.battle_maps()).collect();
         let mut links: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
         let mut from_anywhere: BTreeSet<String> = BTreeSet::new();
         for (name, f) in &self.problems.maps {
@@ -958,6 +959,8 @@ impl Workspace {
                             out.push(Problem { severity: Severity::Error, area: Area::Maps, place: place.clone(), text: format!("the trap's damage \"{}\" isn't dice", trap.damage), target: target.clone() });
                         }
                     }
+                    // (On a battle map the way back to the road names no world map.)
+                    ZoneKind::WorldExit { world, .. } if world.is_empty() && battle_maps.contains(name.as_str()) => {}
                     ZoneKind::WorldExit { world, place: at } => match db.world_map(world).inspect(|_| to.extend(place_maps(world))) {
                         None => out.push(Problem { severity: Severity::Error, area: Area::Maps, place: place.clone(), text: format!("the world exit opens world map \"{world}\", which doesn't exist"), target: target.clone() }),
                         Some(w) if w.place(at).is_none() => out.push(Problem { severity: Severity::Error, area: Area::Maps, place: place.clone(), text: format!("the world exit puts the party at place \"{at}\", which world map {world} doesn't have"), target: target.clone() }),
@@ -1043,8 +1046,65 @@ impl Workspace {
                     say(Severity::Warning, format!("the route \"{}\" leads from {} back to itself", r.id, r.from));
                 }
             }
+            self.road_problems(w, &mut say);
             if self.find_usages(RefKind::WorldMap, &w.id).is_empty() {
                 say(Severity::Warning, "nothing opens it: no world exit zone, Open world map action or script names it".into());
+            }
+        }
+    }
+
+    /// What a world map's encounters and events on the way get wrong: terrains without a battle
+    /// map, a battle map without the party's spawn point, the monsters' zone or a way out, routes
+    /// that meet monsters with nowhere to fight them, events that run nothing or a script function
+    /// the project lacks. (Missing maps, characters and common events are said by the definition's
+    /// own references.)
+    fn road_problems(&self, w: &rustpg2d_engine::worldmaps::WorldMapDef, say: &mut impl FnMut(Severity, String)) {
+        let mut seen = BTreeSet::new();
+        for t in &w.terrains {
+            let name = if t.terrain.is_empty() { "the fallback terrain".to_string() } else { format!("the terrain \"{}\"", t.terrain) };
+            if !seen.insert(t.terrain.as_str()) {
+                say(Severity::Warning, format!("{name} is listed twice: the first counts"));
+            }
+            if t.battle_map.is_empty() {
+                say(Severity::Error, format!("{name} has no battle map: its encounters can't be fought"));
+                continue;
+            }
+            let Some(m) = self.problems.maps.get(&t.battle_map).and_then(|f| f.map.as_ref()) else { continue };
+            let spawn = m.zones.iter().find(|z| z.kind == ZoneKind::Spawn && (t.spawn.is_empty() || z.name == t.spawn));
+            if spawn.is_none() {
+                let which = if t.spawn.is_empty() { "spawn point".to_string() } else { format!("spawn point \"{}\"", t.spawn) };
+                say(Severity::Error, format!("{name}: battle map {} has no {which} for the party", t.battle_map));
+            }
+            // (A fight takes in who stands within 12 tiles of the hero when it starts.)
+            let near = |z: &rustpg2d_engine::map::Zone, s: &rustpg2d_engine::map::Zone| {
+                let (sx, sy) = (s.x as f32 + s.w as f32 / 2.0, s.y as f32 + s.h as f32 / 2.0);
+                (z.y..z.y + z.h).any(|y| (z.x..z.x + z.w).any(|x| (x as f32 + 0.5 - sx).hypot(y as f32 + 0.5 - sy) < 11.0))
+            };
+            match m.zones.iter().find(|z| z.name == t.foes_zone()) {
+                None => say(Severity::Error, format!("{name}: battle map {} has no zone \"{}\" for the monsters to stand on", t.battle_map, t.foes_zone())),
+                Some(z) if z.w * z.h < 4 => say(Severity::Warning, format!("{name}: the monsters' zone \"{}\" on battle map {} has room for {} of them at most", z.name, t.battle_map, z.w * z.h)),
+                Some(z) if spawn.is_some_and(|s| !near(z, s)) => say(Severity::Warning, format!("{name}: the monsters' zone \"{}\" on battle map {} is more than 11 tiles from the party's spawn point: the fight doesn't start until they come near", z.name, t.battle_map)),
+                Some(_) => {}
+            }
+            if !m.zones.iter().any(|z| matches!(z.kind, ZoneKind::WorldExit { .. })) {
+                say(Severity::Warning, format!("{name}: battle map {} has no World exit zone: the party can't flee, and once the fight is won the journey goes on at once", t.battle_map));
+            }
+        }
+        for r in &w.routes {
+            if w.encounters_of(r).is_some() && w.terrain(&r.terrain).is_none_or(|t| t.battle_map.is_empty()) {
+                say(Severity::Error, format!("the route \"{}\" meets monsters, but no battle map is named for its terrain \"{}\" (or for every terrain): none are met", r.id, r.terrain));
+            }
+            let mut ids = BTreeSet::new();
+            for e in &r.events {
+                if !ids.insert(e.id.as_str()) {
+                    say(Severity::Warning, format!("the route \"{}\" has two events called \"{}\": only one of them happens on a journey", r.id, e.id));
+                }
+                if e.common.is_empty() && e.function.is_empty() {
+                    say(Severity::Warning, format!("the event \"{}\" of route \"{}\" runs nothing (no common event, no script function)", e.id, r.id));
+                }
+                if !e.function.is_empty() && !self.refs.functions.contains(&e.function) {
+                    say(Severity::Error, format!("the event \"{}\" of route \"{}\" runs the script function {}(), which the project doesn't have", e.id, r.id, e.function));
+                }
             }
         }
     }
@@ -1648,6 +1708,65 @@ mod tests {
         ws.refresh_problems();
         assert!(says(&ws, "puts the party at place \"nowhere\", which world map region doesn't have"), "{:?}", lines(&ws));
         assert!(!says(&ws, "nothing opens it") && !says(&ws, "map harbour: can't be reached"), "{:?}", lines(&ws));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Encounters and events on the way: a terrain's battle map without the party's spawn point,
+    /// the monsters' zone or a way out; monsters, common events and script functions that don't
+    /// exist; a route meeting monsters with no battle map. The battle map is reached through the
+    /// world map, and its way out may name no world map.
+    #[test]
+    fn encounters_and_events_on_the_way_are_checked() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-road-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.create_map("ambush", 12, 12, None).unwrap();
+        ws.make_def(RefKind::WorldMap, "Region", None).unwrap();
+        let mut value = ws.def_value(RefKind::WorldMap, "region").unwrap();
+        value["places"] = serde_json::json!([{ "id": "home", "map": "start" }, { "id": "far", "map": "start" }]);
+        value["routes"] = serde_json::json!([
+            { "id": "road", "from": "home", "to": "far", "terrain": "road",
+              "events": [{ "id": "storm", "common": "no_such_event", "function": "no_such_fn" }, { "id": "empty" }] },
+            { "id": "marsh", "from": "home", "to": "far", "terrain": "marsh", "encounters": { "monsters": [{ "character": "bog_thing" }] } },
+        ]);
+        value["terrains"] = serde_json::json!([{ "terrain": "road", "battle_map": "ambush", "encounters": { "monsters": [{ "character": "wolfling", "count": 2 }] } }]);
+        ws.set_def_value(RefKind::WorldMap, "region", value).unwrap();
+        ws.open_map("start");
+        let map = &mut ws.doc.as_mut().unwrap().map;
+        let exit = map.alloc_uid();
+        map.zones.push(rustpg2d_engine::map::Zone { uid: exit, name: "road_out".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::WorldExit { world: "region".into(), place: "home".into() }, triggers: vec![], loot: None, shape: Default::default() });
+        ws.save_map();
+        ws.history_frame(None);
+        ws.refresh_refs();
+        ws.refresh_problems();
+        let lines = |ws: &Workspace| ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>();
+        let says = |ws: &Workspace, part: &str| lines(ws).iter().any(|l| l.contains(part));
+        for part in [
+            "battle map ambush has no spawn point for the party",
+            "has no zone \"foes\" for the monsters",
+            "battle map ambush has no World exit zone",
+            "\"wolfling\"",
+            "\"bog_thing\"",
+            "\"no_such_event\"",
+            "no_such_fn(), which the project doesn't have",
+            "the event \"empty\" of route \"road\" runs nothing",
+            "the route \"marsh\" meets monsters, but no battle map",
+        ] {
+            assert!(says(&ws, part), "{part}: {:?}", lines(&ws));
+        }
+        assert!(!says(&ws, "map ambush: can't be reached"), "the world map reaches its battle map: {:?}", lines(&ws));
+        // The battle map with its spawn point, the monsters' zone and its way out (no world named).
+        ws.open_map("ambush");
+        let map = &mut ws.doc.as_mut().unwrap().map;
+        for (name, x, w, kind) in [("party", 2, 1, ZoneKind::Spawn), ("foes", 7, 3, ZoneKind::Spawn), ("road_on", 11, 1, ZoneKind::WorldExit { world: String::new(), place: String::new() })] {
+            let uid = map.alloc_uid();
+            map.zones.push(rustpg2d_engine::map::Zone { uid, name: name.into(), x, y: 5, w, h: w, kind, triggers: vec![], loot: None, shape: Default::default() });
+        }
+        ws.save_map();
+        ws.refresh_problems();
+        assert!(!says(&ws, "battle map ambush has no") && !says(&ws, "\"foes\" for the monsters") && !says(&ws, "zone road_on"), "{:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

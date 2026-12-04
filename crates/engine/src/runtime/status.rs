@@ -64,6 +64,7 @@ impl Game {
         out.put("minimap", self.minimap_status());
         out.put("travel", self.travel_status());
         out.put("journey", self.journey_status());
+        out.put("road_encounters", self.road_encounters_status());
         out.put("world_place", self.world_place_status());
         out.put("places", self.places_status());
         out.put("skills", format_args!("{{{}}}", self.skills_status()));

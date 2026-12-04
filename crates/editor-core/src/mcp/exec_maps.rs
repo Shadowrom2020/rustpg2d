@@ -714,6 +714,9 @@ impl Workspace {
                     return Err(format!("ambience sound \"{sound}\" doesn't exist.{}", suggestions(sound, self.project.db.sounds.iter().map(|s| s.id.as_str()))));
                 }
             }
+            // (No world map: a battle map's way back to the road; the project check says when the
+            // map is no battle map.)
+            ZoneKind::WorldExit { world, place } if world.is_empty() && place.is_empty() => {}
             ZoneKind::WorldExit { world, place } => {
                 let Some(w) = self.project.db.world_map(world) else {
                     return Err(format!("world exit world \"{world}\" is not a world map.{}", suggestions(world, self.project.db.world_maps.iter().map(|w| w.id.as_str()))));

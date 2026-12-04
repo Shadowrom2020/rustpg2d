@@ -13,9 +13,10 @@ fn hash(seed: u32, a: u32, b: u32) -> f32 {
     (h % 10_000) as f32 / 10_000.0
 }
 
-/// Shadows in `area` (world pixels; the zone) at time `t` (seconds). `seed` keeps spots apart
-/// (the zone uid), `ts` = tile size. Draw with the world camera, above the ground layers.
-pub fn draw_shadows(area: Rect, seed: u32, t: f32, ts: f32) {
+/// Shadows in `area` (world pixels; the zone; `round`: in the ellipse that fits in it) at time
+/// `t` (seconds). `seed` keeps spots apart (the zone uid), `ts` = tile size. Draw with the world
+/// camera, above the ground layers.
+pub fn draw_shadows(area: Rect, round: bool, seed: u32, t: f32, ts: f32) {
     let tiles = (area.w / ts) * (area.h / ts);
     let n = ((tiles / 10.0).round() as u32).clamp(1, 4);
     for k in 0..n {
@@ -31,13 +32,22 @@ pub fn draw_shadows(area: Rect, seed: u32, t: f32, ts: f32) {
         let fade = (u / SHOWN * std::f32::consts::PI).sin();
         let inset = ts * 0.35;
         let (w, h) = ((area.w - 2.0 * inset).max(1.0), (area.h - 2.0 * inset).max(1.0));
-        let start = vec2(area.x + inset + hash(seed, k, cycle * 3) * w, area.y + inset + hash(seed, k, cycle * 3 + 1) * h);
+        let (a, b) = (hash(seed, k, cycle * 3), hash(seed, k, cycle * 3 + 1));
+        let (c, half) = (area.center(), vec2(w, h) * 0.5);
+        // (In a round spot: anywhere in its ellipse.)
+        let start = if round { c + Vec2::from_angle(b * std::f32::consts::TAU) * a.sqrt() * half } else { vec2(area.x + inset + a * w, area.y + inset + b * h) };
         let angle = hash(seed, k, cycle * 3 + 2) * std::f32::consts::TAU;
         let dir = Vec2::from_angle(angle);
         // Glides about a tile, staying inside the spot.
         let mut pos = start + dir * (u / SHOWN) * ts * 1.1;
         pos.x = pos.x.clamp(area.x + inset, area.right() - inset);
         pos.y = pos.y.clamp(area.y + inset, area.bottom() - inset);
+        if round {
+            let q = ((pos - c) / half).length();
+            if q > 1.0 {
+                pos = c + (pos - c) / q;
+            }
+        }
         let wiggle = (t * 7.0 + k as f32).sin() * 8.0;
         let deg = angle.to_degrees();
         let c = Color::new(0.02, 0.07, 0.16, 0.38 * fade);

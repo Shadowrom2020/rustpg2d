@@ -4174,7 +4174,7 @@ impl Game {
         for z in m.zones.iter().filter(|z| matches!(z.kind, ZoneKind::FishingSpot { .. })) {
             let r = Rect::new(z.x as f32 * ts, z.y as f32 * ts, z.w as f32 * ts, z.h as f32 * ts);
             if r.overlaps(&view) {
-                render::fish::draw_shadows(r, z.uid, now, ts);
+                render::fish::draw_shadows(r, z.shape == crate::map::ZoneShape::Round, z.uid, now, ts);
             }
         }
 

@@ -3236,7 +3236,7 @@ impl MapView {
         if !overview && self.layers[0] {
             self.ground.draw(map, scene.db, scene.assets, view, WHITE);
             for z in map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::FishingSpot { .. })) {
-                render::fish::draw_shadows(z.pixel_rect(ts), z.uid, time as f32, ts);
+                render::fish::draw_shadows(z.pixel_rect(ts), z.shape == ZoneShape::Round, z.uid, time as f32, ts);
             }
         }
         scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), &hide);

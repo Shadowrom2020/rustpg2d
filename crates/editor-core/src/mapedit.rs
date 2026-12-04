@@ -119,6 +119,33 @@ impl Brush {
         }
     }
 
+    /// A circle's or an ellipse's middle: on the nearest grid corner or middle of a grid square
+    /// (snapping to tiles: a round thing centred on a tile or between four).
+    pub fn middle(&self, p: Vec2) -> Vec2 {
+        let half = self.grid() / 2.0;
+        (p / half).round() * half
+    }
+
+    /// A circle's radius or an ellipse's half axis: in half grid squares (at least one).
+    pub fn radius(&self, r: f32) -> f32 {
+        let half = self.grid() / 2.0;
+        ((r.abs() / half).round() * half).max(half)
+    }
+
+    /// The circle (`circle`: the half axes are equal, the distance to `edge`) or the ellipse (as
+    /// far across and down as `edge` lies) dragged from `middle` to `edge`, snapped: (middle, half
+    /// axes).
+    pub fn ellipse(&self, middle: Vec2, edge: Vec2, circle: bool) -> (Vec2, Vec2) {
+        let m = self.middle(middle);
+        let d = edge - m;
+        if circle {
+            let r = self.radius(d.length());
+            (m, vec2(r, r))
+        } else {
+            (m, vec2(self.radius(d.x), self.radius(d.y)))
+        }
+    }
+
     /// The square brush at `p`: a block of grid squares about the brush's size around the one
     /// under the pointer, as (top-left, bottom-right).
     pub fn square_at(&self, p: Vec2) -> (Vec2, Vec2) {
@@ -668,6 +695,44 @@ impl Workspace {
         doc.map.ground.paint_rect((a.x, a.y), (b.x, b.y), value)
     }
 
+    /// A filled circle or ellipse dragged from `middle` to `edge` (a lake, a clearing, a round
+    /// plaza: [`Brush::ellipse`]), or with `ring` a band as wide as the brush along its outline
+    /// (a path round a pond).
+    pub fn ground_ellipse(&mut self, brush: Brush, middle: Vec2, edge: Vec2, circle: bool, ring: bool, value: u8) -> Vec<(i32, i32, u8)> {
+        let (m, r) = brush.ellipse(middle, edge, circle);
+        let Some(doc) = &mut self.doc else { return Vec::new() };
+        doc.map.ground.paint_ellipse((m.x, m.y), r.x, r.y, ring.then_some(brush.size * 2.0), value)
+    }
+
+    /// The smoothing brush dragged from `a` to `b` (a dab at `a` alone when they are the same):
+    /// the painted edges under it are rounded ([`rustpg2d_engine::ground::Ground::smooth`]).
+    /// Returns the cells it changed as (x, y, old, new) for [`Self::ground_commit_changes`].
+    pub fn ground_smooth(&mut self, brush: Brush, a: Vec2, b: Vec2) -> Vec<(i32, i32, u8, u8)> {
+        let Some(doc) = &mut self.doc else { return Vec::new() };
+        let steps = (b.distance(a) / (brush.size * 0.5).max(rustpg2d_engine::ground::CELL as f32)).ceil() as i32;
+        (0..=steps).flat_map(|k| {
+            let p = if steps == 0 { a } else { a.lerp(b, k as f32 / steps as f32) };
+            doc.map.ground.smooth((p.x, p.y), brush.size)
+        }).collect()
+    }
+
+    /// Cells changed to values of their own (a smoothing stroke: (x, y, old, new), a cell maybe
+    /// more than once) become one step called `label`. Returns how many cells changed.
+    pub fn ground_commit_changes(&mut self, changes: Vec<(i32, i32, u8, u8)>, label: &str) -> usize {
+        let Some(doc) = &mut self.doc else { return 0 };
+        let depth = doc.undo_depth();
+        // (A cell's first old value is the one before the stroke; its value now the one after.)
+        let mut seen = std::collections::HashSet::new();
+        let n = changes.iter().filter(|c| seen.insert((c.0, c.1)) && c.2 != doc.map.ground.get(c.0, c.1)).count();
+        doc.record_ground_changes(changes, &self.assets);
+        if doc.undo_depth() == depth {
+            return 0;
+        }
+        self.begin_unnamed(label);
+        self.stale = true;
+        n
+    }
+
     /// The connected area of one material (or of no ground) around `p`.
     pub fn ground_fill(&mut self, p: Vec2, value: u8) -> Vec<(i32, i32, u8)> {
         let c = rustpg2d_engine::ground::CELL as f32;
@@ -902,7 +967,7 @@ impl Workspace {
         let uid = doc.map.alloc_uid();
         let prefix = zone_prefix(&kind);
         let name = crate::mapops::unique_zone_name(&doc.map, &format!("{prefix}_{uid}"));
-        doc.map.zones.push(Zone { uid, name, x: x0 as u32, y: y0 as u32, w: (x1 - x0) as u32, h: (y1 - y0) as u32, kind, triggers: Vec::new(), loot: None });
+        doc.map.zones.push(Zone { uid, name, x: x0 as u32, y: y0 as u32, w: (x1 - x0) as u32, h: (y1 - y0) as u32, kind, triggers: Vec::new(), loot: None, shape: Default::default() });
         doc.record_objects(before, "zone");
         self.begin_unnamed(&format!("Add a {prefix} zone"));
         self.stale = true;
@@ -1588,6 +1653,85 @@ mod map_tests {
         assert!(ws.run_line("map.new attic wide 6").unwrap_err().contains("isn't a number"));
         ws.run_line("map.resize 10 7").unwrap();
         assert_eq!(ws.doc.as_ref().map(|d| (d.map.name.as_str(), d.map.width, d.map.height)), Some(("cellar", 10, 7)));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// `map.circle` fills the cells of its disc and nothing else, as one step undone and redone
+    /// whole; `map.ellipse` with a ring leaves its middle; `map.smooth` rounds a square's corner
+    /// as a step of its own; the Terrain tool's circle snaps to tiles.
+    #[test]
+    fn circles_ellipses_and_smoothing_are_steps_of_the_ground() {
+        use super::Brush;
+        use gfx::math::vec2;
+        use rustpg2d_engine::ground::{MaterialDef, CELL};
+        let dir = std::env::temp_dir().join(format!("rustpg2d-round-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.project.db.materials.extend([MaterialDef::fresh("grass"), MaterialDef::fresh("water"), MaterialDef::fresh("path")]);
+        ws.project.db.reindex();
+        ws.open_map("start");
+        ws.run_line("map.paint_rect grass 0 0 30 30").unwrap();
+        ws.history_frame(None);
+        let ts = ws.ts();
+        let (water, grass) = (ws.ground_value("water").unwrap(), ws.ground_value("grass").unwrap());
+        let ground = |ws: &Workspace| ws.doc.as_ref().unwrap().map.ground.clone();
+        // (Cell by cell: chunks are kept apart or of one value, with their edit counters.)
+        let same = |a: &rustpg2d_engine::ground::Ground, b: &rustpg2d_engine::ground::Ground| a.size() == b.size() && (0..a.size().1 as i32).all(|y| (0..a.size().0 as i32).all(|x| a.get(x, y) == b.get(x, y)));
+        let before = ground(&ws);
+        // A circle of radius 4 tiles round the middle of tile 10, 10.
+        let steps = ws.timeline.done.len();
+        let said = ws.run_line("map.circle water 10 10 4").unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.timeline.done.len(), steps + 1, "one step");
+        let (cx, cy, r) = (10.5 * ts, 10.5 * ts, 4.0 * ts);
+        let after = ground(&ws);
+        let (w, h) = after.size();
+        let mut disc = 0;
+        for y in 0..h as i32 {
+            for x in 0..w as i32 {
+                let (px, py) = ((x as f32 + 0.5) * CELL as f32, (y as f32 + 0.5) * CELL as f32);
+                let inside = (px - cx).powi(2) + (py - cy).powi(2) <= r * r;
+                assert_eq!(after.get(x, y), if inside { water } else { before.get(x, y) }, "cell {x},{y}");
+                disc += inside as usize;
+            }
+        }
+        assert!(said.contains(&format!("Painted {disc} cells")), "{said}");
+        ws.run("edit.undo", &[]).unwrap();
+        assert!(same(&ground(&ws), &before), "undone whole");
+        ws.run("edit.redo", &[]).unwrap();
+        assert!(same(&ground(&ws), &after), "redone whole");
+        // A ring round it, a tile wide: the water inside stays, the path runs round.
+        ws.run_line("map.ellipse path 10 10 6 4 ring 1").unwrap();
+        let path = ws.ground_value("path").unwrap();
+        let g = ground(&ws);
+        let cell = |tx: f32, ty: f32| ((tx * ts / CELL as f32) as i32, (ty * ts / CELL as f32) as i32);
+        let at = |g: &rustpg2d_engine::ground::Ground, t: (f32, f32)| g.get(cell(t.0, t.1).0, cell(t.0, t.1).1);
+        assert_eq!(at(&g, (10.5, 10.5)), water);
+        assert_eq!(at(&g, (16.5, 10.5)), path, "on the ellipse's end, 6 tiles to the right");
+        assert_eq!(at(&g, (10.5, 6.5)), path, "on its top, 4 tiles up");
+        assert!(ws.run_line("map.ellipse path 10 10 0 4").is_err() && ws.run_line("map.circle path 10 10 2 hoop").is_err());
+        // A square of water smoothed at its corner: the corner's cell is grass again, one step.
+        ws.run_line("map.paint_rect water 20 20 4 4").unwrap();
+        ws.history_frame(None);
+        let corner = cell(20.0, 20.0);
+        assert_eq!(ground(&ws).get(corner.0, corner.1), water);
+        let steps = ws.timeline.done.len();
+        let said = ws.run_line("map.smooth 20 20 1").unwrap();
+        ws.history_frame(None);
+        assert!(said.starts_with("Rounded"), "{said}");
+        assert_eq!(ground(&ws).get(corner.0, corner.1), grass);
+        assert_eq!(ws.timeline.done.len(), steps + 1);
+        ws.run("edit.undo", &[]).unwrap();
+        assert_eq!(ground(&ws).get(corner.0, corner.1), water);
+        assert!(ws.run_line("map.smooth 5 25 1").unwrap().contains("Nothing changed"));
+        // The tool's drag: snapped to tiles, the middle on a tile's corner or middle, the radius in half tiles.
+        let snap = Brush { size: 16.0, square: false, snap: true };
+        let (m, r) = snap.ellipse(vec2(3.3 * ts, 3.6 * ts), vec2(6.2 * ts, 3.6 * ts), true);
+        assert_eq!((m, r), (vec2(3.5 * ts, 3.5 * ts), vec2(2.5 * ts, 2.5 * ts)));
+        let (_, r) = snap.ellipse(vec2(3.5 * ts, 3.5 * ts), vec2(6.6 * ts, 4.4 * ts), false);
+        assert_eq!(r, vec2(3.0 * ts, 1.0 * ts));
         let _ = std::fs::remove_dir_all(dir);
     }
 

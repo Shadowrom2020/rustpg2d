@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::entity::EntityInstance;
 use crate::events::Trigger;
-pub use transition::{Edge, EdgeLink, EdgeLinks, Respawn, Zone, ZoneKind};
+pub use transition::{Edge, EdgeLink, EdgeLinks, Respawn, Zone, ZoneKind, ZoneShape};
 
 pub const MAX_MAP_SIZE: u32 = 1024;
 pub const CHUNK_SIZE: u32 = 32;

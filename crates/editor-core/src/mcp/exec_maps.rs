@@ -233,11 +233,25 @@ impl Workspace {
             cells.extend(g.paint_rect(px([r[0], r[1]]), px([r[0] + r[2], r[1] + r[3]]), v));
             shapes += 1;
         }
-        if shapes == 0 {
-            return Err("give circles, lines, polygons and / or rects".into());
+        for e in p.ellipses.iter().flatten() {
+            cells.extend(g.paint_ellipse(px([e[0], e[1]]), e[2] * ts, e[3] * ts, None, v));
+            shapes += 1;
         }
-        let n = cells.len();
-        doc.record_ground(cells, v, &self.assets);
+        for e in p.rings.iter().flatten() {
+            cells.extend(g.paint_ellipse(px([e[0], e[1]]), e[2] * ts, e[3] * ts, Some(e[4] * ts), v));
+            shapes += 1;
+        }
+        // (Painted first, then rounded: one step, each cell from what it was to what it is now.)
+        let mut changes: Vec<(i32, i32, u8, u8)> = cells.into_iter().map(|(x, y, old)| (x, y, old, v)).collect();
+        for c in p.smooth.iter().flatten() {
+            changes.extend(g.smooth(px([c[0], c[1]]), c[2] * ts));
+            shapes += 1;
+        }
+        if shapes == 0 {
+            return Err("give circles, ellipses, rings, lines, polygons, rects and / or smooth".into());
+        }
+        let n = { let mut seen = std::collections::HashSet::new(); changes.iter().filter(|c| seen.insert((c.0, c.1)) && c.2 != g.get(c.0, c.1)).count() };
+        doc.record_ground_changes(changes, &self.assets);
         let name = doc.map.name.clone();
         self.mcp_after_write(format!("{} {n} ground cells with {shapes} shapes on \"{name}\".", if v == 0 { "Erased" } else { "Painted" }))
     }
@@ -731,7 +745,7 @@ impl Workspace {
         let name = crate::mapops::unique_zone_name(&doc.map, &p.name);
         let before = Objects::of(&doc.map);
         let uid = doc.map.alloc_uid();
-        let z = Zone { uid, name: name.clone(), x: p.x, y: p.y, w: p.w, h: p.h, kind, triggers, loot };
+        let z = Zone { uid, name: name.clone(), x: p.x, y: p.y, w: p.w, h: p.h, kind, triggers, loot, shape: Default::default() };
         doc.map.zones.push(z.clone());
         doc.record_objects(before, "mcp-zone");
         let map_name = doc.map.name.clone();

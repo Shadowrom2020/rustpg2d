@@ -411,7 +411,7 @@ impl Workspace {
         let Some(doc) = self.doc.as_mut() else { return Err(format!("the map {start} can't be opened")) };
         let before = crate::doc::Objects::of(&doc.map);
         let uid = doc.map.alloc_uid();
-        doc.map.zones.push(Zone { uid, name: name.clone(), x, y, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None });
+        doc.map.zones.push(Zone { uid, name: name.clone(), x, y, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None, shape: Default::default() });
         doc.record_objects(before, "zone");
         self.project.config.start_spawn = name.clone();
         self.defs_dirty = true;

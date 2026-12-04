@@ -330,7 +330,7 @@ mod tests {
         let mut m = Map::new("m", 8, 8);
         let kind = ZoneKind::Drop { height_ft: 20, target_map: "cellar".into(), target_spawn: "bottom".into() };
         let uid = m.alloc_uid();
-        m.zones.push(Zone { uid, name: "shaft".into(), x: 2, y: 3, w: 2, h: 2, kind: kind.clone(), triggers: vec![], loot: None });
+        m.zones.push(Zone { uid, name: "shaft".into(), x: 2, y: 3, w: 2, h: 2, kind: kind.clone(), triggers: vec![], loot: None, shape: Default::default() });
         assert_eq!(decode(&encode(&m).unwrap()).unwrap().zones[0].kind, kind);
         let bare: ZoneKind = ron::from_str("Drop(height_ft: 10)").unwrap();
         assert_eq!(bare, ZoneKind::Drop { height_ft: 10, target_map: String::new(), target_spawn: String::new() });
@@ -346,7 +346,7 @@ mod tests {
         let trap = TrapSpec { reset: Reset::After { hours: 24.0 }, ..TrapSpec::preset("poison_darts").unwrap() };
         let kind = ZoneKind::Trap { trap: trap.clone() };
         let uid = m.alloc_uid();
-        m.zones.push(Zone { uid, name: "plate".into(), x: 2, y: 3, w: 1, h: 3, kind: kind.clone(), triggers: vec![], loot: None });
+        m.zones.push(Zone { uid, name: "plate".into(), x: 2, y: 3, w: 1, h: 3, kind: kind.clone(), triggers: vec![], loot: None, shape: Default::default() });
         assert_eq!(decode(&encode(&m).unwrap()).unwrap().zones[0].kind, kind);
         let bare: ZoneKind = ron::from_str("Trap(trap: (fall_ft: 10))").unwrap();
         assert_eq!(bare, ZoneKind::Trap { trap: TrapSpec { fall_ft: 10, ..TrapSpec::default() } });

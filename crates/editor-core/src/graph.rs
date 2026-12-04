@@ -617,7 +617,7 @@ mod tests {
         ];
         let gate = map.alloc_uid();
         let triggers = vec![trig(TriggerOn::Enter, vec![Condition::new(Cond::Flag { name: "asked".into() })], vec![])];
-        map.zones.push(rustpg2d_engine::map::Zone { uid: gate, name: "Gate".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::Trigger, triggers, loot: None });
+        map.zones.push(rustpg2d_engine::map::Zone { uid: gate, name: "Gate".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::Trigger, triggers, loot: None, shape: Default::default() });
         (map, elder, well, gate)
     }
 

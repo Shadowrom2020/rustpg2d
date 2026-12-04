@@ -2212,7 +2212,7 @@ impl Game {
             .map
             .zones
             .iter()
-            .filter(|z| z.pixel_rect(ts).contains(p))
+            .filter(|z| z.contains(p, ts))
             .map(|z| z.uid)
             .collect()
     }
@@ -4777,7 +4777,10 @@ impl Game {
         }
         for z in &m.zones {
             let r = z.pixel_rect(ts);
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, SKYBLUE);
+            match z.shape {
+                crate::map::ZoneShape::Rectangle => draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, SKYBLUE),
+                crate::map::ZoneShape::Round => draw_ellipse_lines(r.center().x, r.center().y, r.w / 2.0, r.h / 2.0, 0.0, 1.0, SKYBLUE),
+            }
         }
         for e in Edge::ALL {
             if let Some(r) = m.edges.strip_rect(e, m.width, m.height, ts) {

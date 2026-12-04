@@ -158,7 +158,8 @@ impl Game {
         for _ in 0..40 {
             let tx = x + rand::gen_range(0, w.max(1));
             let ty = y + rand::gen_range(0, h.max(1));
-            if self.tile_blocks_npc(tx as i32, ty as i32) {
+            // (A round zone's corners are outside it.)
+            if self.tile_blocks_npc(tx as i32, ty as i32) || self.loaded.map.zones.iter().find(|z| z.uid == self.spawners[si].zone).is_some_and(|z| !z.has_tile(tx as i32, ty as i32)) {
                 continue;
             }
             let pos = self.tile_spot((tx as i32, ty as i32));

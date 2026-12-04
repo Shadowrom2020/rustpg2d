@@ -88,6 +88,15 @@ pub struct PaintGroundParams {
     /// Filled rectangles [x, y, w, h] in tiles (floors, carpets, fields; fractions allowed down to
     /// the 8 px cells).
     pub rects: Option<Vec<[f32; 4]>>,
+    /// Filled ellipses [x, y, half width, half height] in tiles (a long lake, an oval clearing; a
+    /// circle when both are equal).
+    pub ellipses: Option<Vec<[f32; 4]>>,
+    /// Rings [x, y, half width, half height, width] in tiles: only a band that wide along an
+    /// ellipse's or a circle's edge (a path round a pond).
+    pub rings: Option<Vec<[f32; 5]>>,
+    /// Circles [x, y, radius] in tiles whose painted edges are rounded after the shapes are
+    /// painted (any material: stair-steps and corners become curves, lone cells go).
+    pub smooth: Option<Vec<[f32; 3]>>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -931,7 +940,7 @@ with_params {
     /// Creates a map (optionally its ground filled with a material), saves it and opens it in the editor.
     #[tool]
     create_map: CreateMap(p: CreateMapParams) => ed.mcp_create_map(p);
-    /// Paints the map's ground with a material (8 px cells; natural edges where materials meet, straight ones for materials with a Straight edge): round dabs, strokes through points with a width (roads, streams), filled polygons and rectangles, in tiles. One undo step.
+    /// Paints the map's ground with a material (8 px cells; natural edges where materials meet, straight ones for materials with a Straight edge): round dabs, strokes through points with a width (roads, streams), filled polygons, rectangles and ellipses (lakes, clearings, plazas), rings along an ellipse's edge (a path round a pond), in tiles; then smooth rounds the edges inside circles. One undo step.
     #[tool]
     paint_ground: PaintGround(p: PaintGroundParams) => ed.mcp_paint_ground(p);
     /// Fills the connected area of the same ground material (or of no ground) at a point with a material. One undo step.
@@ -1136,7 +1145,7 @@ Keep every id lowercase with underscores; use {{player}} in dialog texts for the
             "Build a new map in this R(ust)PG2D project.\nName: {name}\nSetting: {setting}\nSize: {w} x {h} tiles\nConnect to: {connect}\n\n\
 Steps:\n\
 1. `project_info` and `list_maps`; `list_defs materials`, `list_defs scatter`, `list_defs structures` and `list_defs props`.\n\
-2. `create_map` with a base material as `fill`, then the painted ground: `paint_ground` lines for roads and streams, polygons for fields, plazas and lakes, circles for patches (natural edges; water blocks walking).\n\
+2. `create_map` with a base material as `fill`, then the painted ground: `paint_ground` lines for roads and streams, polygons for fields, ellipses for lakes, clearings and round plazas, rings for paths round them, circles for patches (natural edges; water blocks walking).\n\
 3. Decorations: `scatter` forests, flowers and rocks inside circles; `place_objects` single trees, rocks and furniture, and `line`s of wall and fence sets (layer Above for what should draw over characters); `place_structure` for buildings; `place_entity` for props that do something and characters (give important ones names); `set_collision` where nothing else blocks.\n\
 4. `add_zone` a Spawn named \"start\" (and others for arrivals), then `link_maps` to the map to connect, with matching rects on both edges.\n\
 5. `set_map_settings` for music, lighting (Outdoor / Dark) and weather.\n\

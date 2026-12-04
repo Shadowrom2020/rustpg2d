@@ -1296,6 +1296,7 @@ mod tests {
             kind: ZoneKind::Portal { target_map: "village".into(), target_spawn: "s".into() },
             triggers: vec![],
             loot: None,
+            shape: Default::default(),
         });
         assert_eq!(rename_in_map(&mut m, RefKind::Map, "village", "town"), 2);
         assert_eq!(m.edges.west.as_ref().unwrap().target_map, "town");

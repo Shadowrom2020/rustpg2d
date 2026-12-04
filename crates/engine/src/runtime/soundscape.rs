@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use gfx::prelude::*;
 
 use super::{Body, Game};
-use crate::map::{Map, ZoneKind};
+use crate::map::{Map, ZoneKind, ZoneShape};
 
 /// The walk cycle (seconds) of a character without a walk clip.
 const DEFAULT_CYCLE: f32 = 1.0;
@@ -27,6 +27,19 @@ fn distance_to(p: Vec2, x: u32, y: u32, w: u32, h: u32) -> f32 {
     (dx * dx + dy * dy).sqrt()
 }
 
+/// About the distance (tiles) from `p` (tile units) to the ellipse that fits in a zone's
+/// rectangle (along the line to its middle); 0 inside.
+fn distance_to_ellipse(p: Vec2, x: u32, y: u32, w: u32, h: u32) -> f32 {
+    let (rx, ry) = (w as f32 / 2.0, h as f32 / 2.0);
+    let d = p - vec2(x as f32 + rx, y as f32 + ry);
+    let q = vec2(d.x / rx.max(1e-3), d.y / ry.max(1e-3)).length();
+    if q <= 1.0 {
+        0.0
+    } else {
+        d.length() * (1.0 - 1.0 / q)
+    }
+}
+
 /// The ambience loops heard at `p` (in tiles) on `map`: sound -> loudness (0..1).
 pub(super) fn ambience_at(map: &Map, p: Vec2) -> HashMap<String, f32> {
     let mut out: HashMap<String, f32> = HashMap::new();
@@ -35,7 +48,10 @@ pub(super) fn ambience_at(map: &Map, p: Vec2) -> HashMap<String, f32> {
         if sound.is_empty() {
             continue;
         }
-        let d = distance_to(p, z.x, z.y, z.w, z.h);
+        let d = match z.shape {
+            ZoneShape::Rectangle => distance_to(p, z.x, z.y, z.w, z.h),
+            ZoneShape::Round => distance_to_ellipse(p, z.x, z.y, z.w, z.h),
+        };
         let v = if d <= 0.0 {
             *volume
         } else if *fade > 0.0 {
@@ -115,7 +131,7 @@ mod tests {
     #[test]
     fn ambience_is_full_inside_and_fades_around() {
         let mut map = Map::new("m", 40, 40);
-        let zone = |x, y, sound: &str, volume, fade| Zone { uid: 1, name: "a".into(), x, y, w: 4, h: 4, kind: ZoneKind::Ambience { sound: sound.into(), volume, fade }, triggers: vec![], loot: None };
+        let zone = |x, y, sound: &str, volume, fade| Zone { uid: 1, name: "a".into(), x, y, w: 4, h: 4, kind: ZoneKind::Ambience { sound: sound.into(), volume, fade }, triggers: vec![], loot: None, shape: Default::default() };
         map.zones.push(zone(10, 10, "birds", 0.8, 4.0));
         map.zones.push(zone(20, 10, "birds", 0.4, 4.0));
         map.zones.push(zone(10, 20, "river", 1.0, 0.0));

@@ -298,6 +298,20 @@ impl MapDoc {
         self.push(Edit::Ground { changes: cells.into_iter().map(|(x, y, old)| (x, y, old, new)).collect() });
     }
 
+    /// Records ground cells changed to values of their own (`(x, y, old, new)`, already set: a
+    /// smoothing stroke; a cell may come more than once: its first old value is the one before,
+    /// its value now the one after) as one undo step.
+    pub fn record_ground_changes(&mut self, changes: Vec<(i32, i32, u8, u8)>, assets: &Assets) {
+        let mut seen = std::collections::HashSet::new();
+        let changes: Vec<(i32, i32, u8, u8)> = changes.into_iter().filter(|c| seen.insert((c.0, c.1))).map(|(x, y, old, _)| (x, y, old, self.map.ground.get(x, y))).filter(|c| c.2 != c.3).collect();
+        if changes.is_empty() {
+            return;
+        }
+        self.end_stroke();
+        self.ground_overview(assets, changes.iter().map(|c| (c.0, c.1)));
+        self.push(Edit::Ground { changes });
+    }
+
     /// Records what a Build tool step changed as one undo step: painted ground cells (`(x, y,
     /// old)`, now `new`), decorations added and removed, and the objects since `before` (a door
     /// put into a wall).

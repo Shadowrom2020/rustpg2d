@@ -1733,7 +1733,7 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   darkness, and reads the pane back: its share of the lit picture is the wall's alpha (0.70 at
   0.6 before the fix). Pictures: `target/lit-panes/` (not kept in git).
 
-- [ ] Plugins bind their own keys — `feature/plugin-keys`
+- [~] Plugins bind their own keys — `feature/plugin-keys`
 
   **Goal.** A plugin can have keys of its own, so it can add things a player switches or opens
   (the user's request of 2026-12-01; the minimap's N key had to become an engine action in 0.37.0

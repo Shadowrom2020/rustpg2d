@@ -3937,6 +3937,11 @@ mod ui_tests {
         h.get_by_label("Encounter").click();
         h.run();
         assert_eq!(h.state().view.zone_kind, "Encounter");
+        // (A round zone: the shape above the kinds.)
+        assert!(!h.state().view.zone_round);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Round").click();
+        h.run();
+        assert!(h.state().view.zone_round);
         // Place: the list is searched, and a click arms what the map's clicks put down.
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Place").click();
         h.run();
@@ -3955,6 +3960,16 @@ mod ui_tests {
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Cobblestone").click();
         h.run();
         assert_eq!(h.state().view.material.as_deref(), Some("cobblestone"));
+        // The round shapes: Circle as a ring, then Smooth.
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Circle").click();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Ring").click();
+        h.run();
+        assert_eq!(h.state().view.ground_mode, GroundMode::Circle);
+        assert!(h.state().view.ground_ring);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Smooth").click();
+        h.run();
+        assert_eq!(h.state().view.ground_mode, GroundMode::Smooth);
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

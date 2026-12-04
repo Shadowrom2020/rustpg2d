@@ -131,12 +131,12 @@ crates/engine/src/      library: everything shared by game and editor
                         Assets; PoseReq / Cell / Gear); ModelDef in
                         defs/models.ron, Appearance.model
   ground.rs             painted ground: MaterialDef (defs/materials.ron), Ground = chunked 8 px cells (a
-                        map material slot + 1), brushes (paint_circle / line / flood_fill), MaterialTable
+                        map material slot + 1), brushes (paint_circle / line / flood_fill, paint_ellipse with rings, smooth), MaterialTable
                         (walking per cell, tiles blocked when half their cells are, footsteps);
                         render/ground.rs draws it with a WGSL shader (cell textures with two cells of
                         border, an atlas of slots sized per material with mipmaps, the material table
                         texture, MaterialDef::texels, filtered wrap sampling, anti-tiling, wide soft
-                        edges over 4 x 4 cells, straight edges, rims, flow)
+                        edges over 4 x 4 cells, straight edges, round hard edges over 5 x 5, rims, flow)
   building.rs           buildings from measurements: PropDef.building (BuildingShape: walls on the hitbox, Gable / Hip /
                         Shed / Flat roof, ridge, pitch, overhang, tiled pictures in one atlas, Opening doors / windows by
                         WallSide, chimneys) -> build() = a still Model (units = tiles, x east, y up, z south), registered as

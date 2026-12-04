@@ -204,7 +204,9 @@ nothing.
   `hide|show|lock|unlock`: the Outliner's eye and lock for the selection, kept in
   `editor/meta.ron`.
 - The map's operations as commands without the pointer: `map.place KIND ID X Y`, `map.paint`,
-  `map.zone`, `map.delete`, `map.move`, `map.set THING /POINTER JSON`, `map.walls`…
+  `map.circle MATERIAL|erase X Y RADIUS [ring WIDTH]`, `map.ellipse MATERIAL|erase X Y RX RY [ring
+  WIDTH]`, `map.smooth X Y RADIUS` (tiles, fractions allowed; one step each), `map.zone … [round]`,
+  `map.delete`, `map.move`, `map.set THING /POINTER JSON`, `map.walls`…
   (`editor-core/src/mapcmds.rs`); THING = `e12`, `z3`, a name, `X,Y`, `PROP@X,Y` (scenery),
   `X,Y+WxH` (a region), none = the selection; what a command selects reaches the map's view through
   `Workspace.picked`; `map.copy|cut|paste` and the view's Ctrl+C / X / V share `Workspace.clip`;

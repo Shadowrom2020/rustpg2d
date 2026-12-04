@@ -48,6 +48,10 @@ edges:
   since 0.37 every natural material is soft (0.36's *Crisp* pixel edges are drawn soft);
 - **Straight** materials (wooden floor, stone tiles, carpet, rug) follow the 8 px cells exactly,
   with straight lines and square corners; their rim is a border (the gold edge of the carpet);
+- **Round** materials (since 0.38) have a hard edge like straight ones, drawn along the painted
+  shape smoothed: a circle stays round instead of showing the cells' steps, a diagonal is a line,
+  corners are a little rounded (a round plaza, a curved paved path, a round rug); soft materials
+  are round already, so this is for paved and woven ground;
 - the material with the higher **priority** is drawn over the other where they meet (water over
   sand over grass), and a **rim** draws a fringe just outside a material's edge (the band of wet
   earth round the starter library's water);
@@ -82,6 +86,9 @@ and **Erase (no ground)**: click one, then paint on the map:
 | **Brush** | Click or drag a brush: **Round**, or **Square** for straight edges |
 | **Line** | Drag from one end to the other: a road or a stream as wide as the brush |
 | **Rectangle** | Drag from one corner to the other: a filled rectangle (a floor, a carpet, a field) |
+| **Circle** | Drag from the middle outwards: a round lake, a clearing, a plaza |
+| **Ellipse** | Drag from the middle to a corner of the box round it: an oval pond, a long meadow |
+| **Smooth** | Drag along a painted edge: its steps and sharp corners are rounded off (as wide as the brush) |
 | **Fill** | Click: the connected area of the same material (or of no ground) |
 
 *Brush width* is in tiles; **[** and **]** change it. **On tiles** puts rectangle corners, the
@@ -90,10 +97,22 @@ carpet: *Carpet*, *Rectangle*, drag over the floor. **Shift** erases (no ground:
 shows), the **right button** takes the material under the pointer. Each stroke is one step of the
 history.
 
-AI agents paint the ground with `paint_ground` (circles, strokes, polygons) and `fill_ground`
-([chapter 13](13-ai-agents.md)); editor scripts with `maptool terrain`, `mapground MATERIAL|erase
-[brush|line|rect|fill] [WIDTH] [square] [snap]` and then `mapdrag` / `mapclick`
-([Testing](17-testing.md)).
+*Circle* and *Ellipse* paint **Filled** or as a **Ring** (a round path, a sand shore round a pond,
+a hedge of flowers): the ring is as wide as the brush, centred on the shape's edge. Their middle
+and size follow the 8 px cells; with **On tiles**, or with **Ctrl** held while dragging, they snap
+to the tiles (the middle on a tile's corner or centre, the size in half tiles). The outline shows
+what will be painted before the button is let go. A round lake: *Water*, *Circle*, drag from the
+middle; then *Sand*, *Circle*, *Ring*, the same middle a little wider, for the shore. *Smooth*
+takes the material most of the cells round each cell have, so a painted corner turns round and a
+ragged edge even, while a long straight edge stays where it is.
+
+![A round lake with a ring path round it and three oval ponds, painted with the Circle and Ellipse modes](../images/editor-round-ground.webp)
+
+AI agents paint the ground with `paint_ground` (circles, ellipses, rings, strokes, polygons,
+smoothing) and `fill_ground` ([chapter 13](13-ai-agents.md)), or with the commands `map.circle`,
+`map.ellipse` and `map.smooth`; editor scripts with `maptool terrain`, `mapground MATERIAL|erase
+[brush|line|rect|circle|ellipse|smooth|fill] [WIDTH] [square] [snap] [ring]` and then `mapdrag` /
+`mapclick` ([Testing](17-testing.md)).
 
 ## Scenery
 

@@ -859,7 +859,7 @@ shifted, mirrored copy blended in by noise 90 world pixels across, brightness va
 across), and shapes edges from the 4 × 4 cells around the pixel (cubic B-spline weights per
 material, so a soft edge fades over about half a tile, wobbled by noise only between none and all,
 which keeps it continuous where the cells are all one material and the shader takes its short way);
-*Straight* materials keep the cell under the pixel; a soft material with a rim gets a firmer edge, a
+*Straight* materials keep the cell under the pixel; *Round* ones (0.38) cut a hard edge at half of a Gaussian-weighted share over the 5 × 5 cells round the nearest cell (σ 0.9 cells: the cubic B-spline share of the 4 × 4 cells, tried first, left circles faceted), anti-aliased by the screen's footprint, their rim a border just outside; a soft material with a rim gets a firmer edge, a
 band of the rim's colour and lighter shallows (the look study's water rim). The cell textures carry
 two cells of the neighbours' border (132 × 132). Ground shadows are stronger and soft: still models'
 at 0.8 blurred in the atlas, pictures' (`Assets::draw_prop_shadow`) four copies 1.5 px apart summing

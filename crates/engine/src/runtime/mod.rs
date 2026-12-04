@@ -1569,7 +1569,7 @@ impl Game {
         // Drop zones: pits and ledges characters keep off.
         for z in map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Drop { .. })) {
             for ty in z.y..z.y + z.h {
-                for tx in z.x..z.x + z.w {
+                for tx in (z.x..z.x + z.w).filter(|&tx| z.has_tile(tx as i32, ty as i32)) {
                     occupancy.mark(tx as i32, ty as i32, occupancy::OCC_DROP);
                 }
             }

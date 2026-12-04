@@ -250,6 +250,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   enter* triggers (the timeline's *Play from here*, `--cutscene`) played the start map's intro when
   the hero came back to it, through a door or from the world map. Those triggers that run *once*
   now count as run at such a start.
+- **Dear things are sold at their price:** a merchant's offer for an item worth more than some
+  430,000 gp (at the usual half of its price) came out far too low, as the sum ran past what the
+  game counted in; prices are worked out in a wider number and stop at the most it holds.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

@@ -2520,8 +2520,8 @@ impl ShopSpec {
             return Self::buy_price(stock, item, db);
         }
         match stock.iter().find(|e| e.item == item) {
-            Some(e) if e.price > 0 => e.price * worth,
-            _ => db.item(item).map_or(0, |d| if d.cost_cp > 0 { d.cost_cp } else { d.value * worth }),
+            Some(e) if e.price > 0 => e.price.saturating_mul(worth),
+            _ => db.item(item).map_or(0, |d| if d.cost_cp > 0 { d.cost_cp } else { d.value.saturating_mul(worth) }),
         }
     }
 
@@ -2532,7 +2532,8 @@ impl ShopSpec {
             return None;
         }
         let base = self.price(stock, item, db);
-        (base > 0).then(|| (base * self.sell_rate / 100).max(1))
+        // (In u64: a price above some 429,000 gp times the rate is past u32.)
+        (base > 0).then(|| (base as u64 * self.sell_rate as u64 / 100).clamp(1, u32::MAX as u64) as u32)
     }
 }
 
@@ -3464,6 +3465,25 @@ mod tests {
         // Older files without the new fields still load.
         let old: ShopSpec = ron::from_str("(items: [(item: \"apple\")])").unwrap();
         assert_eq!((old.currency.as_str(), old.sell_rate, old.open_on_talk, old.items[0].count), ("coin", 50, true, 1));
+    }
+
+    #[test]
+    fn shop_prices_of_dear_things_do_not_overflow() {
+        let mut db = Database::default();
+        db.items.push(ItemDef { id: "gp".into(), name: "gp".into(), coin_cp: 100, ..Default::default() });
+        for (id, value) in [("crown", 1_000_000), ("star", u32::MAX / 10)] {
+            db.items.push(ItemDef { id: id.into(), name: id.into(), value, ..Default::default() });
+        }
+        let spec = ShopSpec { currency: "gp".into(), items: vec![ShopEntry::new("star", 1, u32::MAX / 10)], ..Default::default() };
+        // A million gold pieces: 100,000,000 cp asked, half of it paid (times 50 is past u32).
+        assert_eq!(spec.price(&[], "crown", &db), 100_000_000);
+        assert_eq!(spec.sell_price(&[], "crown", &db), Some(50_000_000));
+        // Past what u32 holds: as much as it holds.
+        assert_eq!(spec.price(&[], "star", &db), u32::MAX);
+        assert_eq!(spec.price(&spec.items, "star", &db), u32::MAX);
+        assert_eq!(spec.sell_price(&spec.items, "star", &db), Some(u32::MAX / 2));
+        let full = ShopSpec { sell_rate: 200, ..spec.clone() };
+        assert_eq!(full.sell_price(&spec.items, "star", &db), Some(u32::MAX));
     }
 
     #[test]

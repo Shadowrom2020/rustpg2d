@@ -1706,6 +1706,19 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   - World maps are project content, not library assets (no `library_send` of them); the picture is
     exported with the game.
   - The editor's form is the ordinary one (no preview yet: part 4's document).
+  - A camp's long rest is its last eight hours (the evening before it counts as awake), so camps a
+    day apart are each a long rest; the party's mark follows the way walked and stands still at
+    night.
+  - The World view already draws a world exit's routes as ways (red, *world exit*: from the exit
+    to each place a route leads to); part 4 adds the world places themselves.
+  - Meals on the road give back what the use leaves (the empty waterskin).
+
+  **Built (part 1, 2026-12-04, on `feature/world-map`, not merged yet).** The play tests
+  `travel::a_journey_to_the_harbour_takes_its_hours_and_survives_a_save` and
+  `travel::a_road_of_days_camps_each_night_with_a_long_rest`, the project check's
+  `world_maps_and_their_exits_are_checked`; scripted runs of the game (the road sign, the closed
+  hill path, a journey saved and loaded, a road of two days) and of the editor (the form, a place
+  and a route added, the check's messages, the World view).
 
   **Verify.** Autoplay: a journey from the village to the far place (`status`: place, clock,
   rations), one with a seeded encounter fought and the journey continued, one with the event's

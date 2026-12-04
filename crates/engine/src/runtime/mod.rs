@@ -4067,6 +4067,10 @@ impl Game {
         if !self.autosave_pending || self.fight.is_some() || self.runner.busy() || self.ui.dialog_open() || self.game_over.is_some() || !matches!(self.fade, Fade::None) || self.on_title() || self.cutscene_active() {
             return;
         }
+        // (A fight on the way won: it is saved once the way is clear, one autosave for both.)
+        if self.road_fight_unsettled() {
+            return;
+        }
         self.autosave_pending = false;
         match self.write_save(AUTOSAVE) {
             Ok(()) => self.ui.toast("Autosaved".into()),

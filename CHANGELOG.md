@@ -257,6 +257,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   somewhere with a click could step past a point of the way and back without end, and never got
   there (also onto a map's outermost tiles). A point of the way now counts as reached within one
   step.
+- **One autosave after a fight on the way:** winning an encounter on a journey showed "Autosaved"
+  twice, the game saved at the fight's end and again a moment later when the way was clear. It
+  saves once, with the way clear.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

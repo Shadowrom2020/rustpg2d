@@ -144,6 +144,14 @@ fn an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on() {
     game.run_script("road_win");
     assert!(until(&mut game, 1800, |g| !in_fight(g) && journey(g).contains(" clear")), "won: {} {}", field(&game, "combat"), journey(&game));
     assert!(game.world.journey.as_ref().is_some_and(|j| !j.back), "the journey isn't turned back");
+    // The fight's end and the way cleared: one autosave, one toast (with the way clear in it).
+    let autosaved = |g: &Game| g.status().matches("\"Autosaved@").count();
+    assert!(until(&mut game, 120, |g| autosaved(g) > 0), "autosaved: {}", game.status());
+    frames(&mut game, 30);
+    assert_eq!(autosaved(&game), 1, "one autosave: {}", game.status());
+    game.finish_writes();
+    let saved = WorldState::from_ron(&std::fs::read_to_string(tmp.join("proj/saves/autosave.ron")).unwrap()).expect("the autosave reads");
+    assert!(saved.journey.as_ref().and_then(|j| j.fight.as_ref()).is_some_and(|f| f.clear), "saved with the way clear");
     // The way on: walking into a way out of the battle map (the road's west end, two tiles away;
     // where the monsters fell, east, their bodies are to loot).
     click_tile(&mut game, 1.0, 9.0);

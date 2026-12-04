@@ -3,14 +3,18 @@
 //! plus the lights) is drawn into a render target with the world camera, then multiplied over
 //! the screen.
 //!
-//! Lit windows ([`LitPane`]) are no light of the light map: the pane drawn over its window in the
-//! world ([`crate::render::Assets::draw_lit_windows`]) marks itself in the screen's alpha (0 where
-//! it shows at full strength; whatever is drawn later in front of it writes its own alpha back),
-//! and after the light map is multiplied in, the panes are drawn again where that mark says they
-//! show, so they keep their own colours at night and nothing in front of them lights up. A pane's
-//! strength is how brightly the windows glow times how see-through its building is drawn (faded
-//! over the hero): the mark carries it into the light pass, so a faded house's panes fade with it
-//! (its pool of light on the ground stays: the light is still on inside).
+//! Lit windows ([`LitPane`]) are no light of the light map: the world pass only marks where a pane
+//! is ([`crate::render::Assets::draw_lit_windows`]) in the screen's alpha (0 where it shows at
+//! full strength; whatever is drawn later in front of it writes its own alpha back), writing no
+//! colour, and after the light map is multiplied in, the light pass draws the panes where that
+//! mark says they show, so they keep their own colours at night and nothing in front of them
+//! lights up. Drawn once: a colour painted in the world too would be darkened by the light map but
+//! not to nothing where the night isn't black, and count twice. A pane's strength is how brightly
+//! the windows glow times how see-through its building is drawn (faded over the hero): the mark
+//! carries it into the light pass, so a faded house's panes fade with it (its pool of light on the
+//! ground stays: the light is still on inside). Panes are only marked when the windows glow
+//! ([`window_light`] above 0), which needs a dark map ([`ambient`] not `None`): the light pass
+//! then always follows.
 
 use gfx::material::{BlendFactor, BlendState, BlendValue, Equation, PipelineParams};
 use gfx::prelude::*;
@@ -101,10 +105,10 @@ impl LitPane {
         out
     }
 
-    /// Draws the pane over its window in the world (with the camera its corners are in) at
+    /// Marks the pane over its window in the world (with the camera its corners are in) at
     /// `strength` (0..1: how brightly the windows glow times how see-through its building is
-    /// drawn), marked in the screen's alpha for [`LightPass::draw_with_panes`] ([`pane_mark`]),
-    /// which then lights it at the same strength.
+    /// drawn) in the screen's alpha for [`LightPass::draw_with_panes`] ([`pane_mark`]), which then
+    /// draws it at that strength. Nothing of its colour is drawn here.
     pub fn draw_marked(&self, strength: f32) {
         let (Some(base), Some(mark)) = (pane_base(), pane_mark()) else { return };
         // The screen's alpha under it full first: a see-through building drawn there left less,
@@ -145,18 +149,20 @@ pub fn pane_base() -> Option<Material> {
     BASE.with(|m| m.clone())
 }
 
-/// The material a lit pane is drawn with over its window in the world: blended as usual, and
-/// marking the screen's alpha as `1 - its opacity` (the strength, in the vertex colour's alpha),
-/// which whatever is drawn in front of it later writes back ([`LightPass::draw_with_panes`]).
-/// The alpha under it is full first ([`pane_base`]), so the mark is the pane's own strength.
+/// The material a lit pane is marked with over its window in the world: the screen's alpha as
+/// `1 - its opacity` (the strength, in the vertex colour's alpha), which whatever is drawn in
+/// front of it later writes back ([`LightPass::draw_with_panes`]); no colour (the light pass alone
+/// draws the pane). The alpha under it is full first ([`pane_base`]), so the mark is the pane's
+/// own strength.
 pub fn pane_mark() -> Option<Material> {
     thread_local! {
         static MARK: Option<Material> = load_material(
             ShaderSource::Wgsl { source: DEFAULT_SHADER },
             MaterialParams {
                 pipeline_params: PipelineParams {
-                    color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha))),
+                    color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
                     alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::OneMinusValue(BlendValue::SourceAlpha))),
+                    color_write: (false, false, false, true),
                     ..Default::default()
                 },
                 ..Default::default()
@@ -380,6 +386,24 @@ mod tests {
         assert_eq!(window_light(MapLighting::default(), 23.0), 0.0);
         assert_eq!(window_light(MapLighting { darkness: 0.0, ..out }, 23.0), 0.0);
         assert_eq!(window_light(MapLighting { mode: LightMode::Dark, darkness: 0.8, ..Default::default() }, 12.0), 1.0);
+    }
+
+    /// The world pass only marks a lit pane and the light pass draws it, so a pane must never glow
+    /// where no light pass follows: the game and the map view run it whenever [`ambient`] is some
+    /// darkness (weather, darkvision and a cut-scene's dimming only change its colour).
+    #[test]
+    fn windows_glow_only_where_the_light_pass_runs() {
+        for mode in [LightMode::Bright, LightMode::Outdoor, LightMode::Dark] {
+            for darkness in [0.0, 0.001, 0.002, 0.003, 0.01, 0.3, 0.7, 1.0] {
+                let l = MapLighting { mode, darkness, ..Default::default() };
+                for step in 0..24 * 60 {
+                    let hour = step as f32 / 60.0;
+                    if window_light(l, hour) > 0.0 {
+                        assert!(ambient(l, hour).is_some(), "{mode:?} at darkness {darkness}, {hour}: windows glow, but no light pass would draw them");
+                    }
+                }
+            }
+        }
     }
 
     /// The ambient light as maps had it before the night colour could be chosen.

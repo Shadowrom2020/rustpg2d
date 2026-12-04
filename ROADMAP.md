@@ -1733,6 +1733,19 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   darkness, and reads the pane back: its share of the lit picture is the wall's alpha (0.70 at
   0.6 before the fix). Pictures: `target/lit-panes/` (not kept in git).
 
+  **Drawn once (2026-12-04, `bugfix/lit-pane-mark`).** The pane was still painted twice: in the
+  world pass (its colour, which the light map then darkened but not to nothing where the night
+  isn't black) and again by the light pass, so a faded or half-lit pane came out brighter than its
+  strength. `lighting::pane_mark` now writes the screen's alpha only (`color_write` alpha alone),
+  and the light pass alone draws the pane: its share of the lit picture is exactly its strength.
+  No marked pane is left undrawn: windows glow only where `lighting::ambient` is some darkness, and
+  the game and the map view's *Light* then always run the light pass (test
+  `windows_glow_only_where_the_light_pass_runs`). Measured in the game (the panes' brightest
+  quarter, the shop's two street windows, 1280 x 720): the faded shop at 22:00 99 before, 89 after;
+  at dusk (19:33) in front 160 to 153, faded 90 to 79; at midnight 126 to 122; at full night in
+  front 204 both. The test `lit_panes::a_lit_pane_is_drawn_once_at_its_strength` lights a pane over
+  a dark wall at dusk (0.69 of red where 0.575 belongs before). Pictures: `target/lit-panes-mark/`.
+
 - [x] Plugins bind their own keys — `feature/plugin-keys`
 
   **Goal.** A plugin can have keys of its own, so it can add things a player switches or opens

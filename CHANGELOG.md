@@ -263,6 +263,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The travel screen's help line waits for an event on the way:** "E / Esc or click: skip to the
   end" showed beside an event's dialog (the coast road's storm), where those keys answer the
   dialog; the line is hidden while the event runs.
+- **Editor: a flag field no longer reads as "in use":** beside a flag, variable or script function
+  field the button listing the project's names said "21 in use", which beside an empty field (a
+  route's *Needs › Flag*) read as if that empty name were used 21 times; it says *Pick from 21*.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

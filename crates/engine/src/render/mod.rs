@@ -519,22 +519,18 @@ impl Assets {
             return;
         }
         let Some(shape) = p.building.as_ref() else { return };
-        let Some(mark) = lighting::pane_mark() else { return };
         let placed = crate::building::Placed { shape, hitbox: p.hitbox, feet, facing };
         let middle = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
-        let col = Color::new(1.0, 1.0, 1.0, strength.min(1.0) * alpha);
-        gl_use_material(&mark);
         for w in placed.windows() {
             let w = if flip { w.mirrored(middle) } else { w };
             if !w.faces_view() {
                 continue;
             }
-            let Some((texture, uv)) = self.lit_picture(w.picture) else { continue };
             // (Ground points as the upright drawing at the feet shows them.)
-            let corners = w.pane().map(|g| feet + iso::lay(g - feet));
-            gfx::models::draw_geometry(&lighting::LitPane::vertices(corners, uv, col), &lighting::PANE_TRIANGLES, Some(&texture));
+            if let Some(pane) = self.lit_pane(w.pane().map(|g| feet + iso::lay(g - feet)), w.picture) {
+                pane.draw_marked(strength.min(1.0) * alpha);
+            }
         }
-        gl_use_default_material();
     }
 
     /// A lit window's pane for the light pass: its corners where the ground camera shows them

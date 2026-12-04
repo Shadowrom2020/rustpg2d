@@ -97,6 +97,17 @@ impl LitPane {
         }
         out
     }
+
+    /// Draws the pane over its window in the world (with the camera its corners are in) at
+    /// `strength` (0..1: how brightly the windows glow times how see-through its building is
+    /// drawn), marked in the screen's alpha for [`LightPass::draw_with_panes`] ([`pane_mark`]).
+    pub fn draw_marked(&self, strength: f32) {
+        let Some(mark) = pane_mark() else { return };
+        let col = Color::new(1.0, 1.0, 1.0, strength.clamp(0.0, 1.0));
+        gl_use_material(&mark);
+        gfx::models::draw_geometry(&LitPane::vertices(self.corners, self.uv, col), &PANE_TRIANGLES, Some(&self.texture));
+        gl_use_default_material();
+    }
 }
 
 /// The two triangles of a pane's four corners.

@@ -143,6 +143,9 @@ impl Game {
             self.world.know_place(world, &at);
             self.world.world_place = Some(WorldPlace { world: world.to_string(), place: at.clone() });
         }
+        // (A walk the player clicked for ends here: leaving the screen doesn't walk back in.)
+        self.player.move_target = None;
+        self.order = None;
         let picture = self.travel.take().and_then(|t| t.picture).filter(|(f, _)| *f == w.picture);
         self.travel = Some(Travel { world: world.to_string(), at, pick: None, exit, refused: None, picture });
         self.load_travel_picture();
@@ -361,7 +364,8 @@ impl Game {
             }
         }
         if let Some(jj) = &mut self.world.journey {
-            jj.done = done.min(jj.hours);
+            // (What is left after the last step is less than a few seconds of game time.)
+            jj.done = if jj.hours - done < 1e-3 { jj.hours } else { done.min(jj.hours) };
         }
     }
 
@@ -401,6 +405,9 @@ impl Game {
                 eprintln!("[travel] the journey's world map '{}' is gone: the journey ends", j.world);
                 self.world.journey = None;
                 return false;
+            }
+            if let Some(t) = &mut self.travel {
+                t.pick = Some(j.to.clone());
             }
         }
         if input::act_pressed(Act::QuickSave) {
@@ -494,8 +501,8 @@ impl Game {
         super::glyphs::draw_hint_in(hint, p.x + 16.0, skin::hint_baseline(p.bottom()), 16.0, p.w - 32.0, skin::disabled());
     }
 
-    /// The routes between known places: inked lines through their points, dashed where closed;
-    /// the journey's route in red.
+    /// The routes between known places: red-inked lines through their points (strong when picked
+    /// or travelled), dashes of plain ink where closed.
     fn draw_travel_routes(&self, w: &WorldMapDef, t: &Travel, inks: Inks) {
         let journey = self.world.journey.as_ref().filter(|j| j.world == w.id);
         for r in &w.routes {
@@ -507,8 +514,13 @@ impl Game {
             let on = journey.is_some_and(|j| j.route == r.id);
             let open = r.needs.is_empty() || (r.needs.flag.is_empty() || self.world.flag(&r.needs.flag)) && (r.needs.item.is_empty() || self.world.item_count(&r.needs.item) > 0);
             let picked = t.pick.as_ref().is_some_and(|p| r.joins(&t.at, p));
-            let col = if on || picked { inks.red } else { inks.ink };
-            let width = if on || picked { 3.0 } else { 2.0 };
+            // (Roads in red ink, faint until picked; a closed one in dashes of plain ink.)
+            let col = match (on || picked, open) {
+                (true, _) => inks.red,
+                (false, true) => Color::new(inks.red.r, inks.red.g, inks.red.b, 0.55),
+                (false, false) => Color::new(inks.ink.r, inks.ink.g, inks.ink.b, 0.7),
+            };
+            let width = if on || picked { 3.5 } else { 2.5 };
             for s in pts.windows(2) {
                 if open {
                     draw_line(s[0].x, s[0].y, s[1].x, s[1].y, width, col);

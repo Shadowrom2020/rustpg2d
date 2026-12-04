@@ -1,0 +1,127 @@
+[
+    (
+        id: "emberbrook_region",
+        name: "The Emberbrook Region",
+        picture: "sprites/world_region.png",
+        width: 1024.0,
+        height: 768.0,
+        places: [
+            (
+                id: "village",
+                name: "Emberbrook",
+                description: "The village by the brook: home, the market and the Copper Kettle.",
+                x: 382.0,
+                y: 360.0,
+                map: "village",
+                spawn: "start",
+                known: true,
+            ),
+            (
+                id: "whisperwood",
+                name: "Whisperwood",
+                description: "The old wood east of the village, where the wolves den.",
+                x: 545.0,
+                y: 392.0,
+                map: "forest",
+                spawn: "west",
+                known: true,
+            ),
+            (
+                id: "old_mine",
+                name: "The Old Mine",
+                description: "Abandoned shafts at the foot of the Ember Hills.",
+                x: 690.0,
+                y: 238.0,
+                map: "mine",
+                spawn: "entrance",
+                known: false,
+            ),
+            (
+                id: "harbour",
+                name: "Saltmere Harbour",
+                description: "Fishing boats and a stone quay where the brook meets the sea.",
+                x: 240.0,
+                y: 648.0,
+                map: "harbour",
+                spawn: "arrive",
+                known: true,
+            ),
+        ],
+        routes: [
+            (
+                id: "coast_road",
+                from: "village",
+                to: "harbour",
+                points: [
+                    (
+                        x: 356.0,
+                        y: 420.0,
+                    ),
+                    (
+                        x: 334.0,
+                        y: 500.0,
+                    ),
+                    (
+                        x: 300.0,
+                        y: 568.0,
+                    ),
+                    (
+                        x: 262.0,
+                        y: 622.0,
+                    ),
+                ],
+                time: 6.0,
+                unit: Hours,
+                terrain: "road",
+            ),
+            (
+                id: "forest_track",
+                from: "village",
+                to: "whisperwood",
+                time: 1.0,
+                unit: Hours,
+                terrain: "forest track",
+            ),
+            (
+                id: "hill_path",
+                from: "village",
+                to: "old_mine",
+                points: [
+                    (
+                        x: 440.0,
+                        y: 300.0,
+                    ),
+                    (
+                        x: 540.0,
+                        y: 262.0,
+                    ),
+                    (
+                        x: 630.0,
+                        y: 250.0,
+                    ),
+                ],
+                time: 3.0,
+                unit: Hours,
+                terrain: "hill path",
+            ),
+            (
+                id: "mine_track",
+                from: "whisperwood",
+                to: "old_mine",
+                points: [
+                    (
+                        x: 600.0,
+                        y: 330.0,
+                    ),
+                    (
+                        x: 650.0,
+                        y: 275.0,
+                    ),
+                ],
+                time: 2.0,
+                unit: Hours,
+                terrain: "forest track",
+            ),
+        ],
+    ),
+]

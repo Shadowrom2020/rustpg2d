@@ -93,8 +93,9 @@ impl Default for Place {
 pub struct Route {
     /// The route's id, unique on its world map ("road_to_harbour").
     pub id: String,
-    /// The places it joins (their ids).
+    /// The place at one end (its id; the route is travelled both ways).
     pub from: String,
+    /// The place at the other end.
     pub to: String,
     /// The points it bends through on its way from `from` to `to` (none: a straight line).
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -287,7 +288,8 @@ impl Journey {
     }
 
     pub fn finished(&self) -> bool {
-        self.done >= self.hours
+        // (Steps of a frame's hours add up a hair short of the whole.)
+        self.done >= self.hours - 1e-3
     }
 }
 

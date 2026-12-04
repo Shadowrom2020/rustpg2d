@@ -1697,7 +1697,7 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   (giant rat, ogre, wolf, dragon) with nothing outside the frame; a test that the drawn rectangle
   lies inside the frame for every creature of the starter library.
 
-- [ ] Lit windows fade with their house — `bugfix/faded-lit-panes`
+- [x] Lit windows fade with their house — `bugfix/faded-lit-panes`
 
   **Found (2026-12-01, while checking 0.36.2).** When the hero walks into a doorway and the house
   fades to show them, its lit window panes stay at full brightness on the faded house.
@@ -1708,11 +1708,30 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   second drawing over the light map (`LightPass::draw_with_panes`) take the building's fade as
   their strength; the pool on the ground stays (the light is still on inside).
 
-  **Engine.** `building.rs`, `render/lighting.rs`, where the building's fade is known; a fix.
+  **Decided while building (2026-12-04).** On master the world pass already drew the pane at the
+  windows' glow times the building's fade (`Assets::draw_lit_windows` was given the cover's alpha),
+  and the light pass takes a pane's strength from its mark in the screen's alpha (1 − strength), so
+  `LitPane` needs no strength of its own. The fault was the mark's start: the faded building, drawn
+  with the usual blending just before its panes, leaves alpha² + 1 − alpha (0.77 at the cover's
+  0.35) under them, and the mark multiplied that, so the light pass lit the pane at about half
+  (0.50 at 0.35, 0.70 at 0.6). The pane is now drawn by `LitPane::draw_marked`, which sets the
+  alpha under it to 1 first (`lighting::pane_base`, an alpha-only draw), then the pane and its mark
+  as before: the light pass lights it at exactly its strength. `building.rs` is unchanged.
+
+  **Engine.** `render/lighting.rs` (`LitPane::draw_marked`, `pane_base`), `render/mod.rs`
+  (`Assets::draw_lit_windows` draws through it); a fix.
 
   **Verify.** A picture at night of the hero in the shop's doorway (the house faded, its panes
   with it) beside one of the hero in front of it; a test that a pane's strength follows its
   building's fade.
+
+  **Done (2026-12-04).** Reproduced on master in the game (a crafted save at 22:00 in the shop's
+  doorway, village tile 58,26, `cover=1`, against one a step in front of it, `cover=0`): the
+  panes' brightest quarter 117 on the faded shop against 205 in front; 100 after the fix. The test
+  `lit_panes::a_lit_pane_is_as_see_through_as_its_house` (engine, `tests/play`, GPU) draws a wall
+  see-through at 1, 0.6 and 0.35, its pane at the same strength and the light pass in full
+  darkness, and reads the pane back: its share of the lit picture is the wall's alpha (0.70 at
+  0.6 before the fix). Pictures: `target/lit-panes/` (not kept in git).
 
 - [ ] Plugins bind their own keys — `feature/plugin-keys`
 

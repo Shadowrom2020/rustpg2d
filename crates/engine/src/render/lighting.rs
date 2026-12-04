@@ -7,7 +7,10 @@
 //! world ([`crate::render::Assets::draw_lit_windows`]) marks itself in the screen's alpha (0 where
 //! it shows at full strength; whatever is drawn later in front of it writes its own alpha back),
 //! and after the light map is multiplied in, the panes are drawn again where that mark says they
-//! show, so they keep their own colours at night and nothing in front of them lights up.
+//! show, so they keep their own colours at night and nothing in front of them lights up. A pane's
+//! strength is how brightly the windows glow times how see-through its building is drawn (faded
+//! over the hero): the mark carries it into the light pass, so a faded house's panes fade with it
+//! (its pool of light on the ground stays: the light is still on inside).
 
 use gfx::material::{BlendFactor, BlendState, BlendValue, Equation, PipelineParams};
 use gfx::prelude::*;
@@ -97,14 +100,55 @@ impl LitPane {
         }
         out
     }
+
+    /// Draws the pane over its window in the world (with the camera its corners are in) at
+    /// `strength` (0..1: how brightly the windows glow times how see-through its building is
+    /// drawn), marked in the screen's alpha for [`LightPass::draw_with_panes`] ([`pane_mark`]),
+    /// which then lights it at the same strength.
+    pub fn draw_marked(&self, strength: f32) {
+        let (Some(base), Some(mark)) = (pane_base(), pane_mark()) else { return };
+        // The screen's alpha under it full first: a see-through building drawn there left less,
+        // and the mark would start from that (the pane lit brighter than its building).
+        gl_use_material(&base);
+        gfx::models::draw_geometry(&LitPane::vertices(self.corners, self.uv, WHITE), &PANE_TRIANGLES, Some(&self.texture));
+        let col = Color::new(1.0, 1.0, 1.0, strength.clamp(0.0, 1.0));
+        gl_use_material(&mark);
+        gfx::models::draw_geometry(&LitPane::vertices(self.corners, self.uv, col), &PANE_TRIANGLES, Some(&self.texture));
+        gl_use_default_material();
+    }
 }
 
 /// The two triangles of a pane's four corners.
 pub const PANE_TRIANGLES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 
+/// The material that readies the screen's alpha under a lit pane for its mark ([`pane_mark`]):
+/// sets it to 1 where the pane's picture is, writing no colour. What was drawn there before lies
+/// behind the pane; a see-through building (faded over the hero) leaves less than 1 there (the
+/// usual blending: alpha² + the alpha before × (1 - alpha)).
+pub fn pane_base() -> Option<Material> {
+    thread_local! {
+        static BASE: Option<Material> = load_material(
+            ShaderSource::Wgsl { source: DEFAULT_SHADER },
+            MaterialParams {
+                pipeline_params: PipelineParams {
+                    color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
+                    alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::One)),
+                    color_write: (false, false, false, true),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .map_err(|e| eprintln!("[render] lit window shader: {e}"))
+        .ok();
+    }
+    BASE.with(|m| m.clone())
+}
+
 /// The material a lit pane is drawn with over its window in the world: blended as usual, and
 /// marking the screen's alpha as `1 - its opacity` (the strength, in the vertex colour's alpha),
 /// which whatever is drawn in front of it later writes back ([`LightPass::draw_with_panes`]).
+/// The alpha under it is full first ([`pane_base`]), so the mark is the pane's own strength.
 pub fn pane_mark() -> Option<Material> {
     thread_local! {
         static MARK: Option<Material> = load_material(

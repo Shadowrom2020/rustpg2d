@@ -294,6 +294,60 @@ pub(crate) fn paint_rect(ws: &mut Workspace, a: &[String]) -> Out {
     said_painted(ws, cells, value)
 }
 
+/// The ring's width after the word `ring` from word `k` on (`ring 1.5`, in tiles; `ring` alone: one
+/// tile), or none for a filled shape.
+fn ring(ws: &Workspace, a: &[String], k: usize) -> Result<Option<f32>, String> {
+    match a.get(k).map(String::as_str) {
+        None | Some("") => Ok(None),
+        Some("ring") => Ok(Some(a.get(k + 1).map_or(Ok(1.0), |_| num::<f32>(a, k + 1, "ring width in tiles"))? * ws.ts())),
+        Some(o) => Err(format!("{o}: ring WIDTH, or nothing for a filled one")),
+    }
+}
+
+/// A circle or an ellipse of ground: its middle (tiles, the middle of a tile for whole numbers),
+/// half axes in tiles, filled or a ring.
+fn ellipse(ws: &mut Workspace, a: &[String], circle: bool) -> Out {
+    map_name(ws)?;
+    ws.unname();
+    let value = material(ws, word(a, 0, "material")?)?;
+    let at = point(ws, a, 1)?;
+    let ts = ws.ts();
+    let (rx, ry): (f32, f32) = if circle {
+        let r = num(a, 3, "radius in tiles")?;
+        (r, r)
+    } else {
+        (num(a, 3, "half width in tiles")?, num(a, 4, "half height in tiles")?)
+    };
+    if rx <= 0.0 || ry <= 0.0 {
+        return Err("a radius is more than 0 tiles".into());
+    }
+    let ring = ring(ws, a, if circle { 4 } else { 5 })?;
+    let doc = ws.doc.as_mut().ok_or("no map is open")?;
+    let cells = doc.map.ground.paint_ellipse((at.x, at.y), rx * ts, ry * ts, ring, value);
+    said_painted(ws, cells, value)
+}
+
+pub(crate) fn circle(ws: &mut Workspace, a: &[String]) -> Out {
+    ellipse(ws, a, true)
+}
+
+pub(crate) fn paint_ellipse(ws: &mut Workspace, a: &[String]) -> Out {
+    ellipse(ws, a, false)
+}
+
+pub(crate) fn smooth(ws: &mut Workspace, a: &[String]) -> Out {
+    map_name(ws)?;
+    ws.unname();
+    let at = point(ws, a, 0)?;
+    let r: f32 = a.get(2).map_or(Ok(1.0), |_| num(a, 2, "radius in tiles"))?;
+    let brush = Brush { size: r * ws.ts(), square: false, snap: false };
+    let changes = ws.ground_smooth(brush, at, at);
+    match ws.ground_commit_changes(changes, "Smooth the ground") {
+        0 => Ok("Nothing changed: the edges there are round already".into()),
+        n => Ok(format!("Rounded {}", crate::words::count_of(n, "cell"))),
+    }
+}
+
 pub(crate) fn fill(ws: &mut Workspace, a: &[String]) -> Out {
     map_name(ws)?;
     ws.unname();
@@ -341,7 +395,12 @@ pub(crate) fn zone(ws: &mut Workspace, a: &[String]) -> Out {
     let kind = zone_kind(ws, word(a, 0, "kind of zone")?)?;
     let (x, y) = tile(a, 1)?;
     let (w, h): (i32, i32) = (num(a, 3, "width")?, num(a, 4, "height")?);
-    let uid = ws.add_zone(kind, (x, y, w, h))?;
+    let shape = match a.get(5).map(String::as_str) {
+        None | Some("" | "rect" | "rectangle") => rustpg2d_engine::map::ZoneShape::Rectangle,
+        Some("round") => rustpg2d_engine::map::ZoneShape::Round,
+        Some(o) => return Err(format!("{o}: round (the circle or ellipse in the rectangle), or nothing")),
+    };
+    let uid = ws.add_zone_shaped(kind, (x, y, w, h), shape)?;
     select(ws, Some(Selection::Zone(uid)));
     Ok(format!("Added zone {} (z{uid})", ws.describe_object(Selection::Zone(uid))))
 }

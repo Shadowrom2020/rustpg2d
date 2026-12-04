@@ -18,7 +18,7 @@ use gfx::input::Input;
 use gfx::prelude::{vec2, Color, Rect, Vec2};
 use rustpg2d_engine::decor::{Decor, DecorLayer};
 use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::map::{CollisionOverride, Map, ZoneKind};
+use rustpg2d_engine::map::{CollisionOverride, Map, ZoneKind, ZoneShape};
 use rustpg2d_engine::refactor::RefKind;
 use rustpg2d_engine::render::{self, ground::GroundRenderer, lighting::LightPass, weather::WeatherFx};
 
@@ -90,17 +90,23 @@ pub enum GroundMode {
     Brush,
     Line,
     Rect,
+    Circle,
+    Ellipse,
+    Smooth,
     Fill,
 }
 
 impl GroundMode {
-    const ALL: [GroundMode; 4] = [GroundMode::Brush, GroundMode::Line, GroundMode::Rect, GroundMode::Fill];
+    const ALL: [GroundMode; 7] = [GroundMode::Brush, GroundMode::Line, GroundMode::Rect, GroundMode::Circle, GroundMode::Ellipse, GroundMode::Smooth, GroundMode::Fill];
 
     fn label(self) -> &'static str {
         match self {
             GroundMode::Brush => "Brush",
             GroundMode::Line => "Line",
             GroundMode::Rect => "Rectangle",
+            GroundMode::Circle => "Circle",
+            GroundMode::Ellipse => "Ellipse",
+            GroundMode::Smooth => "Smooth",
             GroundMode::Fill => "Fill",
         }
     }
@@ -110,8 +116,16 @@ impl GroundMode {
             GroundMode::Brush => "Click or drag a brush: round, or square for straight edges",
             GroundMode::Line => "Drag from one end to the other: a road or a stream as wide as the brush",
             GroundMode::Rect => "Drag from one corner to the other: a filled rectangle (a floor, a carpet, a field)",
+            GroundMode::Circle => "Drag from the middle out: a round pond, clearing or plaza, filled or a ring as wide as the brush (a path round it). Ctrl snaps it to tiles",
+            GroundMode::Ellipse => "Drag from the middle to a corner: a long lake or an oval clearing, filled or a ring as wide as the brush. Ctrl snaps it to tiles",
+            GroundMode::Smooth => "Drag over a painted edge: its steps and corners become curves, lone cells go (whatever the materials; no material needed)",
             GroundMode::Fill => "Click: the connected area of the same material (or of no ground)",
         }
+    }
+
+    /// A circle or an ellipse, dragged from its middle.
+    fn round(self) -> bool {
+        matches!(self, GroundMode::Circle | GroundMode::Ellipse)
     }
 
     pub fn named(name: &str) -> Option<GroundMode> {
@@ -189,8 +203,11 @@ enum Drag {
     Paint { last: (i32, i32), value: u8 },
     /// The ground's brush: where it was last, and the cells changed so far.
     Ground { last: Vec2, value: u8, cells: Vec<(i32, i32, u8)> },
-    /// A line or a rectangle of ground from here, painted when the button goes up.
+    /// A line, a rectangle, a circle or an ellipse of ground from here, painted when the button
+    /// goes up.
     GroundShape { from: Vec2, value: u8 },
+    /// The smoothing brush: where it was last, and the cells it changed so far (x, y, old, new).
+    Smooth { last: Vec2, changes: Vec<(i32, i32, u8, u8)> },
     /// A row of scenery from here (props with a grid of their own: walls, fences).
     Row { from: Vec2 },
     /// A scatter set brushed on: where the last dab was.
@@ -286,6 +303,8 @@ pub struct MapView {
     pub layers: [bool; 3],
     /// The Zones tool's kind (a variant of `ZoneKind`).
     pub zone_kind: String,
+    /// The Zones tool's new zones are round (the ellipse in the rectangle dragged).
+    pub zone_round: bool,
     /// The Build tool's choices.
     pub build: BuildTool,
     outliner_filter: String,
@@ -314,6 +333,10 @@ pub struct MapView {
     cycle: Option<Vec<Selection>>,
     /// Shift is held (the tools' previews show what it does).
     shift: bool,
+    /// Ctrl is held (the Terrain tool's circles and ellipses snap to tiles).
+    ctrl: bool,
+    /// The Terrain tool's circles and ellipses are rings as wide as the brush (else filled).
+    pub ground_ring: bool,
     /// Milliseconds the last frame's drawing took (CPU).
     pub draw_ms: f32,
     /// How the bar above the map fits its width.
@@ -360,6 +383,7 @@ impl Default for MapView {
             picks: Picks { things: true, scenery: true, zones: true },
             layers: [true; 3],
             zone_kind: "Trigger".into(),
+            zone_round: false,
             build: BuildTool::default(),
             outliner_filter: String::new(),
             replace_filter: String::new(),
@@ -374,6 +398,8 @@ impl Default for MapView {
             menu_tile: (0, 0),
             cycle: None,
             shift: false,
+            ctrl: false,
+            ground_ring: false,
             draw_ms: 0.0,
             bar: BarFit::default(),
             ghost: None,
@@ -455,6 +481,28 @@ fn variant_name(v: &serde_json::Value) -> String {
         serde_json::Value::String(s) => s.clone(),
         serde_json::Value::Object(o) => o.keys().next().cloned().unwrap_or_default(),
         _ => String::new(),
+    }
+}
+
+/// A zone on the map (world pixels): its rectangle, or a round one's ellipse, filled with `fill`
+/// and outlined `width` wide in `line`.
+fn draw_zone(z: &rustpg2d_engine::map::Zone, ts: f32, fill: Option<Color>, width: f32, line: Color) {
+    use gfx::prelude::*;
+    let r = z.pixel_rect(ts);
+    match z.shape {
+        rustpg2d_engine::map::ZoneShape::Rectangle => {
+            if let Some(f) = fill {
+                draw_rectangle(r.x, r.y, r.w, r.h, f);
+            }
+            draw_rectangle_lines(r.x, r.y, r.w, r.h, width, line);
+        }
+        rustpg2d_engine::map::ZoneShape::Round => {
+            let c = r.center();
+            if let Some(f) = fill {
+                draw_ellipse(c.x, c.y, r.w / 2.0, r.h / 2.0, 0.0, f);
+            }
+            draw_ellipse_lines(c.x, c.y, r.w / 2.0, r.h / 2.0, 0.0, width, line);
+        }
     }
 }
 
@@ -668,10 +716,10 @@ impl MapView {
             None => "-",
             Some("") => "erase",
             Some(m) => m,
-        }, self.ground_mode.label().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" });
+        }, self.ground_mode.label().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" }) + if self.ground_ring { ":ring" } else { "" };
         let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
         let parallax = format!("{}:{}", if self.opts.parallax { "on" } else { "off" }, doc_of(ws, name).map_or(0, |d| d.map.parallax.len()));
-        format!("map={name} size={size} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
+        format!("map={name} size={size} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
     }
 
     /// Selects a thing and brings it into view (a search hit, a problem's place).
@@ -989,6 +1037,11 @@ impl MapView {
             Tool::Build => self.build.panel(ui, p),
             Tool::Zones => {
                 let Some(Shape::Choice(variants)) = schema::zone().at("/kind").map(|n| n.shape()) else { return };
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut self.zone_round, false, "Rectangle").on_hover_text("The new zone is the rectangle dragged");
+                    ui.selectable_value(&mut self.zone_round, true, "Round").on_hover_text("The new zone is the circle or ellipse that fits in the rectangle dragged (a round clearing's encounter, a pond's fishing spot); its Shape in the Inspector changes it later");
+                });
+                ui.separator();
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     for v in &variants {
                         let r = ui.selectable_label(self.zone_kind == v.name, schema::variant_label(v.name));
@@ -1012,7 +1065,7 @@ impl MapView {
                 }
             }
         });
-        if matches!(self.ground_mode, GroundMode::Brush | GroundMode::Line) {
+        if matches!(self.ground_mode, GroundMode::Brush | GroundMode::Line | GroundMode::Smooth) || (self.ground_mode.round() && self.ground_ring) {
             let mut tiles = self.brush.size * 2.0 / ts;
             let r = ui.add(egui::Slider::new(&mut tiles, 0.25..=8.0).step_by(0.25).suffix(" tiles")).on_hover_text("The brush's width; [ and ] change it");
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, "Brush width"));
@@ -1025,8 +1078,12 @@ impl MapView {
                 ui.selectable_value(&mut self.brush.square, false, "Round");
                 ui.selectable_value(&mut self.brush.square, true, "Square");
             }
-            if self.ground_mode != GroundMode::Fill {
-                ui.checkbox(&mut self.brush.snap, "On tiles").on_hover_text("Squares, rectangles and line ends lie on whole tiles (else on the ground's cells, an eighth of a tile)");
+            if self.ground_mode.round() {
+                ui.selectable_value(&mut self.ground_ring, false, "Filled").on_hover_text("A lake, a clearing, a plaza");
+                ui.selectable_value(&mut self.ground_ring, true, "Ring").on_hover_text("Only a band as wide as the brush along its edge: a path round a pond");
+            }
+            if !matches!(self.ground_mode, GroundMode::Fill | GroundMode::Smooth) {
+                ui.checkbox(&mut self.brush.snap, "On tiles").on_hover_text("Squares, rectangles, line ends, circles and ellipses lie on whole tiles (else on the ground's cells, an eighth of a tile); Ctrl does it for one circle or ellipse");
             }
         });
         ui.separator();
@@ -2175,7 +2232,7 @@ impl MapView {
     fn zones_at(&self, ws: &Workspace, map: &Map, at: Vec2) -> Vec<Selection> {
         let p = self.look().to_world(at);
         let (hidden, locked) = (ws.view_marks(&map.name, false), ws.view_marks(&map.name, true));
-        let mut zones: Vec<_> = map.zones.iter().filter(|z| z.pixel_rect(ws.ts()).contains(p) && !hidden.zones.contains(&z.uid) && !locked.zones.contains(&z.uid)).collect();
+        let mut zones: Vec<_> = map.zones.iter().filter(|z| z.contains(p, ws.ts()) && !hidden.zones.contains(&z.uid) && !locked.zones.contains(&z.uid)).collect();
         zones.sort_by_key(|z| z.w * z.h);
         zones.iter().map(|z| Selection::Zone(z.uid)).collect()
     }
@@ -2274,6 +2331,7 @@ impl MapView {
         }
 
         self.shift = mods.shift;
+        self.ctrl = mods.command;
         if pressed && over {
             self.cycle = None;
             let Some(doc) = p.ws.doc.as_ref() else { return };
@@ -2536,7 +2594,7 @@ impl MapView {
             Some(Drag::NewZone { from, at: start, pick }) if held => self.drag = Some(Drag::NewZone { from, at: start, pick }),
             Some(Drag::NewZone { from, at: start, pick }) => match pick.filter(|_| (at - start).length() < 4.0 * ppp) {
                 Some(pick) => self.sel = vec![pick],
-                None => match self.zone_of_kind(p.ws).and_then(|kind| p.ws.add_zone(kind, rect_of(from, tile))) {
+                None => match self.zone_of_kind(p.ws).and_then(|kind| p.ws.add_zone_shaped(kind, rect_of(from, tile), if self.zone_round { ZoneShape::Round } else { ZoneShape::Rectangle })) {
                     Ok(uid) => {
                         self.sel = vec![Selection::Zone(uid)];
                         self.transition_drawn(p, name, uid);
@@ -2572,8 +2630,27 @@ impl MapView {
                 p.ws.ground_commit(cells, value);
             }
             Some(Drag::GroundShape { from, value }) if held => self.drag = Some(Drag::GroundShape { from, value }),
+            Some(Drag::Smooth { last, mut changes }) if held => {
+                if world.distance(last) >= 1.0 {
+                    changes.extend(p.ws.ground_smooth(self.brush, last, world));
+                    self.drag = Some(Drag::Smooth { last: world, changes });
+                } else {
+                    self.drag = Some(Drag::Smooth { last, changes });
+                }
+            }
+            Some(Drag::Smooth { changes, .. }) => {
+                let n = p.ws.ground_commit_changes(changes, "Smooth the ground");
+                p.ws.set_status(if n == 0 { "Nothing to round there: no painted edge under the brush, or it is round already".to_string() } else { format!("Rounded {n} cells") });
+            }
             Some(Drag::GroundShape { from, value }) => {
-                let cells = if self.ground_mode == GroundMode::Rect { p.ws.ground_rect(self.brush, from, world, value) } else { p.ws.ground_line(self.brush, from, world, value) };
+                let cells = match self.ground_mode {
+                    GroundMode::Rect => p.ws.ground_rect(self.brush, from, world, value),
+                    m if m.round() => {
+                        let brush = Brush { snap: self.brush.snap || mods.command, ..self.brush };
+                        p.ws.ground_ellipse(brush, from, world, m == GroundMode::Circle, self.ground_ring, value)
+                    }
+                    _ => p.ws.ground_line(self.brush, from, world, value),
+                };
                 let n = p.ws.ground_commit(cells, value);
                 p.ws.set_status(format!("Painted {n} cells"));
             }
@@ -2800,6 +2877,12 @@ impl MapView {
 
     /// The Terrain tool's press.
     fn terrain_press(&mut self, p: &mut Parts, world: Vec2) {
+        // (Smoothing rounds whatever is painted: no material.)
+        if self.ground_mode == GroundMode::Smooth {
+            let changes = p.ws.ground_smooth(self.brush, world, world);
+            self.drag = Some(Drag::Smooth { last: world, changes });
+            return;
+        }
         let Some(material) = self.material.clone() else {
             p.ws.set_status("Pick a material in the list on the left first");
             return;
@@ -2816,7 +2899,8 @@ impl MapView {
                 let cells = p.ws.ground_dab(self.brush, world, value);
                 self.drag = Some(Drag::Ground { last: world, value, cells });
             }
-            GroundMode::Line | GroundMode::Rect => self.drag = Some(Drag::GroundShape { from: world, value }),
+            GroundMode::Line | GroundMode::Rect | GroundMode::Circle | GroundMode::Ellipse => self.drag = Some(Drag::GroundShape { from: world, value }),
+            GroundMode::Smooth => {}
             GroundMode::Fill => {
                 let cells = p.ws.ground_fill(world, value);
                 let n = p.ws.ground_commit(cells, value);
@@ -3152,7 +3236,7 @@ impl MapView {
         if !overview && self.layers[0] {
             self.ground.draw(map, scene.db, scene.assets, view, WHITE);
             for z in map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::FishingSpot { .. })) {
-                render::fish::draw_shadows(z.pixel_rect(ts), z.uid, time as f32, ts);
+                render::fish::draw_shadows(z.pixel_rect(ts), z.shape == ZoneShape::Round, z.uid, time as f32, ts);
             }
         }
         scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), &hide);
@@ -3229,11 +3313,9 @@ impl MapView {
         }
         if self.opts.zones {
             for z in map.zones.iter().filter(|z| !hidden.zones.contains(&z.uid)) {
-                let r = z.pixel_rect(ts);
                 let c = zone_color(&z.kind);
                 let selected = self.sel.contains(&Selection::Zone(z.uid));
-                draw_rectangle(r.x, r.y, r.w, r.h, Color::new(c.r, c.g, c.b, if selected { 0.34 } else { 0.2 }));
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, if selected { 3.0 * px } else { 1.5 * px }, if selected { YELLOW } else { c });
+                draw_zone(z, ts, Some(Color::new(c.r, c.g, c.b, if selected { 0.34 } else { 0.2 })), if selected { 3.0 * px } else { 1.5 * px }, if selected { YELLOW } else { c });
             }
             for e in rustpg2d_engine::map::Edge::ALL {
                 if let Some(r) = map.edges.strip_rect(e, map.width, map.height, ts) {
@@ -3351,8 +3433,13 @@ impl MapView {
                 }
                 (Some(Drag::NewZone { from, .. }), _) => {
                     let (rx, ry, rw, rh) = rect_of(*from, tile);
-                    draw_rectangle(rx as f32 * ts, ry as f32 * ts, rw as f32 * ts, rh as f32 * ts, Color::new(0.35, 0.75, 1.0, 0.18));
-                    draw_rectangle_lines(rx as f32 * ts, ry as f32 * ts, rw as f32 * ts, rh as f32 * ts, 2.0 * px, SKYBLUE);
+                    if self.zone_round {
+                        // (The rectangle faintly, the round zone in it.)
+                        draw_rectangle_lines(rx as f32 * ts, ry as f32 * ts, rw as f32 * ts, rh as f32 * ts, px, Color::new(0.35, 0.75, 1.0, 0.5));
+                    }
+                    let shape = if self.zone_round { ZoneShape::Round } else { ZoneShape::Rectangle };
+                    let new = rustpg2d_engine::map::Zone { uid: 0, name: String::new(), x: rx.max(0) as u32, y: ry.max(0) as u32, w: rw as u32, h: rh as u32, kind: ZoneKind::Trigger, triggers: Vec::new(), loot: None, shape };
+                    draw_zone(&new, ts, Some(Color::new(0.35, 0.75, 1.0, 0.18)), 2.0 * px, SKYBLUE);
                 }
                 (_, Tool::Place) => {
                     let ghost = Color::new(1.0, 1.0, 1.0, 0.55);
@@ -3441,8 +3528,31 @@ impl MapView {
                         draw_rectangle(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y, fill);
                         draw_rectangle_lines(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y, 1.5 * px, col);
                     };
+                    let round = Brush { snap: brush.snap || self.ctrl, ..brush };
                     match (&self.drag, self.ground_mode) {
                         (Some(Drag::GroundShape { from, .. }), GroundMode::Rect) => square(brush.corner(*from), brush.corner(w)),
+                        (Some(Drag::GroundShape { from, .. }), m) if m.round() => {
+                            let (c, r) = round.ellipse(*from, w, m == GroundMode::Circle);
+                            if self.ground_ring {
+                                let (o, i) = (r + Vec2::splat(brush.size), (r - Vec2::splat(brush.size)).max(Vec2::ZERO));
+                                draw_ellipse_lines(c.x, c.y, o.x, o.y, 0.0, 1.5 * px, col);
+                                draw_ellipse_lines(c.x, c.y, i.x, i.y, 0.0, 1.5 * px, col);
+                                draw_ellipse_lines(c.x, c.y, r.x, r.y, 0.0, (brush.size * 2.0).max(px), Color::new(col.r, col.g, col.b, 0.3));
+                            } else {
+                                draw_ellipse(c.x, c.y, r.x, r.y, 0.0, fill);
+                                draw_ellipse_lines(c.x, c.y, r.x, r.y, 0.0, 1.5 * px, col);
+                            }
+                            draw_circle(c.x, c.y, 3.0 * px, col);
+                        }
+                        (_, m) if m.round() => {
+                            let c = round.middle(w);
+                            draw_circle(c.x, c.y, 3.0 * px, col);
+                        }
+                        (_, GroundMode::Smooth) => {
+                            let blue = Color::new(0.5, 0.8, 1.0, 1.0);
+                            draw_circle(w.x, w.y, r, Color::new(blue.r, blue.g, blue.b, 0.15));
+                            draw_circle_lines(w.x, w.y, r, 1.5 * px, blue);
+                        }
                         (Some(Drag::GroundShape { from, .. }), _) => {
                             let (a, b) = (brush.line_end(*from), brush.line_end(w));
                             draw_line(a.x, a.y, b.x, b.y, (r * 2.0).max(px), Color::new(col.r, col.g, col.b, 0.35));
@@ -3489,8 +3599,7 @@ impl MapView {
                         }
                         Some(Selection::Zone(uid)) if !self.sel.contains(&Selection::Zone(*uid)) => {
                             if let Some(z) = map.zones.iter().find(|z| z.uid == *uid) {
-                                let r = z.pixel_rect(ts);
-                                draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, Color::new(1.0, 1.0, 1.0, 0.8));
+                                draw_zone(z, ts, None, 1.5 * px, Color::new(1.0, 1.0, 1.0, 0.8));
                             }
                         }
                         Some(_) => {}
@@ -3828,6 +3937,11 @@ mod ui_tests {
         h.get_by_label("Encounter").click();
         h.run();
         assert_eq!(h.state().view.zone_kind, "Encounter");
+        // (A round zone: the shape above the kinds.)
+        assert!(!h.state().view.zone_round);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Round").click();
+        h.run();
+        assert!(h.state().view.zone_round);
         // Place: the list is searched, and a click arms what the map's clicks put down.
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Place").click();
         h.run();
@@ -3846,6 +3960,16 @@ mod ui_tests {
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Cobblestone").click();
         h.run();
         assert_eq!(h.state().view.material.as_deref(), Some("cobblestone"));
+        // The round shapes: Circle as a ring, then Smooth.
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Circle").click();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Ring").click();
+        h.run();
+        assert_eq!(h.state().view.ground_mode, GroundMode::Circle);
+        assert!(h.state().view.ground_ring);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Smooth").click();
+        h.run();
+        assert_eq!(h.state().view.ground_mode, GroundMode::Smooth);
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

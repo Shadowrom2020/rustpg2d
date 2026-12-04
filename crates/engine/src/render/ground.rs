@@ -169,6 +169,38 @@ fn bspline(t: f32) -> vec4<f32> {
     return vec4<f32>(s * s * s, 3.0 * t3 - 6.0 * t2 + 4.0, -3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0, t3) / 6.0;
 }
 
+// Weights of a bell (a Gaussian 0.9 cells wide) at the five cells -2..2 from the nearest one,
+// `t` (-0.5..0.5) of a cell from its middle; they add up to one.
+fn bell(t: f32) -> array<f32, 5> {
+    var w: array<f32, 5>;
+    var sum = 0.0;
+    for (var i = 0; i < 5; i++) {
+        let d = f32(i - 2) - t;
+        w[i] = exp(-d * d / 1.62);
+        sum += w[i];
+    }
+    for (var i = 0; i < 5; i++) {
+        w[i] = w[i] / sum;
+    }
+    return w;
+}
+
+// How much of the area round grid point `g` (cells, from the middle of the chunk's first one)
+// material `v` holds, weighed by a bell over the 5 x 5 cells round the nearest one (inside the
+// chunk texture's border of two cells).
+fn roundShare(g: vec2<f32>, v: f32) -> f32 {
+    let n = floor(g + 0.5);
+    let wx = bell(g.x - n.x);
+    let wy = bell(g.y - n.y);
+    var s = 0.0;
+    for (var j = 0; j < 5; j++) {
+        for (var i = 0; i < 5; i++) {
+            s += wx[i] * wy[j] * isCell(n + vec2<f32>(f32(i - 2), f32(j - 2)), v);
+        }
+    }
+    return s;
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let local = in.uv * CELLS * CELL;
@@ -260,7 +292,23 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let e = info(bv, 1.0);
         let soft = e.x;
         var a = 0.0;
-        if (soft > 0.25 && soft < 0.75) {
+        if (byte8(soft) == 64.0) {
+            // Round: a hard edge where the material's share of the area round the point is a
+            // half, the share taken wider than the B-spline's (a bell of the 5 x 5 cells round
+            // the nearest one), so the cells' steps smooth into curves (diagonals are lines,
+            // corners a little rounded). Soft over about a screen pixel: across a straight edge
+            // the share changes by about 0.44 a cell (8 world pixels), so a screen pixel is about
+            // fw * 0.055 of it. The rim is a band of its width in world pixels just outside.
+            let w = roundShare(g, bv);
+            let k = max(fw * 0.028, 0.002);
+            a = smoothstep(0.5 - k, 0.5 + k, w);
+            let rim = info(bv, 2.0);
+            if (rim.a > 0.0) {
+                let out = 0.5 - byte8(rim.a) * 0.055;
+                let band = smoothstep(out - k, out + k, w) * (1.0 - a);
+                col = mix(col, vec4<f32>(rim.rgb, 1.0), band);
+            }
+        } else if (soft > 0.25 && soft < 0.75) {
             // Straight: the cell under the pixel decides; the rim is a band of the neighbouring
             // cells along the material's cells.
             let cl = floor(local / CELL);
@@ -499,6 +547,7 @@ impl GroundRenderer {
             let soft = match def.edge {
                 Edge::Straight => 128,
                 Edge::Soft => 255,
+                Edge::Round => 64,
             };
             put(v, 1, [soft, (def.edge_noise.clamp(0.0, 4.0) * 32.0) as u8, def.priority, 0]);
             if let Some(r) = def.rim {

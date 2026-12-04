@@ -174,7 +174,7 @@ By tiles: a whole number is a tile's middle. With the map's tab not shown these 
 nothing.
 
 - `mapclick X Y [ctrl|shift|right|double]` a click on the map.
-- `mapdrag X1 Y1 X2 Y2 [alt]` a drag (alt with the Select tool: a region of tiles, copied and pasted
+- `mapdrag X1 Y1 X2 Y2 [alt|ctrl|shift]` a drag held with that key (alt with the Select tool: a region of tiles, copied and pasted
   with its ground).
 - `maphover X Y` real pointer input over a tile.
 - `mapview CX CY ZOOM` the view.
@@ -183,8 +183,13 @@ nothing.
 - `mapopt grid|zones|collision|light|weather|parallax|ground|scenery|things on|off [HOUR]` what is
   shown.
 - `mapplace KIND ID` the Place tool's choice (character, prop, item, structure, scatter).
-- `mapzone KIND` the Zones tool's kind.
-- `mapground MATERIAL|erase [brush|line|rect|fill] [WIDTH] [square] [snap]` the Terrain tool.
+- `mapzone KIND [round]` the Zones tool's kind, and whether the zones it draws are round (the circle or
+  ellipse in the rectangle dragged; the `[mapview]` status line says `zonekind=KIND:round`).
+- `mapground MATERIAL|erase [brush|line|rect|circle|ellipse|smooth|fill] [WIDTH] [square] [snap] [ring]` the
+  Terrain tool (`ring`: circles and ellipses as a band WIDTH tiles wide; `smooth` rounds whatever is
+  painted, its MATERIAL word is not used). `mapdrag` paints: a circle or an ellipse from its middle
+  to its edge (`mapdrag … ctrl` snaps it to tiles). The `[mapview]` status line says
+  `ground=MATERIAL:MODE:WIDTH[:square][:snap][:ring]`.
 - `mapbuild walls [WALL] | room [WALL|-] [FLOOR|-] [all] [roof] | house [LOOK|-] [STOREYS] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | make | clear | save [house=PROP] NAME`
   the Build tool's choices; then `mapdrag` / `mapclick [right]` build: walls follow the pointer,
   so drag them along one axis; `save` = the *House* panel's house built last, or `house=PROP`,
@@ -199,7 +204,9 @@ nothing.
   `hide|show|lock|unlock`: the Outliner's eye and lock for the selection, kept in
   `editor/meta.ron`.
 - The map's operations as commands without the pointer: `map.place KIND ID X Y`, `map.paint`,
-  `map.zone`, `map.delete`, `map.move`, `map.set THING /POINTER JSON`, `map.walls`…
+  `map.circle MATERIAL|erase X Y RADIUS [ring WIDTH]`, `map.ellipse MATERIAL|erase X Y RX RY [ring
+  WIDTH]`, `map.smooth X Y RADIUS` (tiles, fractions allowed; one step each), `map.zone … [round]`,
+  `map.delete`, `map.move`, `map.set THING /POINTER JSON`, `map.walls`…
   (`editor-core/src/mapcmds.rs`); THING = `e12`, `z3`, a name, `X,Y`, `PROP@X,Y` (scenery),
   `X,Y+WxH` (a region), none = the selection; what a command selects reaches the map's view through
   `Workspace.picked`; `map.copy|cut|paste` and the view's Ctrl+C / X / V share `Workspace.clip`;

@@ -1569,7 +1569,7 @@ impl Game {
         // Drop zones: pits and ledges characters keep off.
         for z in map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Drop { .. })) {
             for ty in z.y..z.y + z.h {
-                for tx in z.x..z.x + z.w {
+                for tx in (z.x..z.x + z.w).filter(|&tx| z.has_tile(tx as i32, ty as i32)) {
                     occupancy.mark(tx as i32, ty as i32, occupancy::OCC_DROP);
                 }
             }
@@ -2212,7 +2212,7 @@ impl Game {
             .map
             .zones
             .iter()
-            .filter(|z| z.pixel_rect(ts).contains(p))
+            .filter(|z| z.contains(p, ts))
             .map(|z| z.uid)
             .collect()
     }
@@ -4174,7 +4174,7 @@ impl Game {
         for z in m.zones.iter().filter(|z| matches!(z.kind, ZoneKind::FishingSpot { .. })) {
             let r = Rect::new(z.x as f32 * ts, z.y as f32 * ts, z.w as f32 * ts, z.h as f32 * ts);
             if r.overlaps(&view) {
-                render::fish::draw_shadows(r, z.uid, now, ts);
+                render::fish::draw_shadows(r, z.shape == crate::map::ZoneShape::Round, z.uid, now, ts);
             }
         }
 
@@ -4777,7 +4777,10 @@ impl Game {
         }
         for z in &m.zones {
             let r = z.pixel_rect(ts);
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, SKYBLUE);
+            match z.shape {
+                crate::map::ZoneShape::Rectangle => draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, SKYBLUE),
+                crate::map::ZoneShape::Round => draw_ellipse_lines(r.center().x, r.center().y, r.w / 2.0, r.h / 2.0, 0.0, 1.0, SKYBLUE),
+            }
         }
         for e in Edge::ALL {
             if let Some(r) = m.edges.strip_rect(e, m.width, m.height, ts) {

@@ -117,7 +117,25 @@ pub fn beside_tile(map_w: u32, map_h: u32, (x, y, w, h): (u32, u32, u32, u32)) -
     (tx.clamp(0, map_w as i32 - 1) as u32, ty.clamp(0, map_h as i32 - 1) as u32)
 }
 
-/// Rectangular area in tile coordinates.
+/// The shape of a zone inside its rectangle of tiles. New shapes go at the end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum ZoneShape {
+    /// The whole rectangle.
+    #[default]
+    Rectangle,
+    /// The circle or ellipse that fits in the rectangle (a round clearing's encounter, a pond's
+    /// fishing spot): its corners are outside. A tile counts as in it when its middle is.
+    Round,
+}
+
+impl ZoneShape {
+    pub fn is_rectangle(&self) -> bool {
+        *self == ZoneShape::Rectangle
+    }
+}
+
+/// An area in tile coordinates: a rectangle, or the ellipse that fits in it ([`ZoneShape`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Zone {
@@ -133,9 +151,32 @@ pub struct Zone {
     /// Spawners: loot table of the spawned characters (None = the character's own).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loot: Option<Vec<crate::defs::LootEntry>>,
+    /// The whole rectangle, or the round area (a circle or an ellipse) that fits in it.
+    #[serde(default, skip_serializing_if = "ZoneShape::is_rectangle")]
+    pub shape: ZoneShape,
 }
 
 impl Zone {
+    /// Whether the point `p` (world pixels) is in the zone: in its rectangle, or for a round one
+    /// in the ellipse that fits in it.
+    pub fn contains(&self, p: Vec2, tile_size: f32) -> bool {
+        let r = self.pixel_rect(tile_size);
+        match self.shape {
+            ZoneShape::Rectangle => r.contains(p),
+            ZoneShape::Round => {
+                let c = r.center();
+                let (dx, dy) = ((p.x - c.x) / (r.w * 0.5).max(1e-3), (p.y - c.y) / (r.h * 0.5).max(1e-3));
+                dx * dx + dy * dy <= 1.0
+            }
+        }
+    }
+
+    /// Whether tile (`tx`, `ty`) is in the zone (a round one: the tile's middle is in its ellipse).
+    pub fn has_tile(&self, tx: i32, ty: i32) -> bool {
+        let inside = tx >= self.x as i32 && ty >= self.y as i32 && tx < (self.x + self.w) as i32 && ty < (self.y + self.h) as i32;
+        inside && (self.shape == ZoneShape::Rectangle || self.contains(vec2(tx as f32 + 0.5, ty as f32 + 0.5), 1.0))
+    }
+
     pub fn pixel_rect(&self, tile_size: f32) -> Rect {
         Rect::new(
             self.x as f32 * tile_size,
@@ -303,6 +344,25 @@ mod beside_tests {
         assert_eq!(beside_tile(40, 30, (39, 14, 1, 3)), (38, 15));
         assert_eq!(beside_tile(40, 30, (18, 0, 3, 1)), (19, 1));
         assert_eq!(beside_tile(40, 30, (5, 14, 2, 2)), (7, 15));
+    }
+
+    /// A round zone is the ellipse in its rectangle: its corners are out, its middle and the
+    /// middles of its sides in; a rectangle is all of it. Old zones (no shape written) read as
+    /// rectangles, and a rectangle isn't written.
+    #[test]
+    fn a_round_zone_leaves_out_its_corners() {
+        let mut z = Zone { uid: 1, name: "clearing".into(), x: 10, y: 10, w: 6, h: 4, kind: ZoneKind::Trigger, triggers: vec![], loot: None, shape: ZoneShape::Rectangle };
+        let ts = 32.0;
+        let corner = vec2(10.0 * ts + 2.0, 10.0 * ts + 2.0);
+        assert!(z.contains(corner, ts) && z.has_tile(10, 10));
+        z.shape = ZoneShape::Round;
+        assert!(!z.contains(corner, ts) && !z.has_tile(10, 10) && !z.has_tile(15, 13));
+        assert!(z.contains(vec2(13.0 * ts, 12.0 * ts), ts) && z.has_tile(12, 11) && z.has_tile(10, 11) && z.has_tile(15, 12));
+        assert!(!z.has_tile(16, 12) && !z.has_tile(9, 11), "outside the rectangle");
+        let old: Zone = ron::from_str("(uid: 1, name: \"a\", x: 0, y: 0, w: 1, h: 1, kind: Trigger)").unwrap();
+        assert_eq!(old.shape, ZoneShape::Rectangle);
+        assert!(!ron::to_string(&old).unwrap().contains("shape"));
+        assert!(ron::to_string(&z).unwrap().contains("shape:Round"));
     }
 }
 

@@ -45,7 +45,7 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("art_redo", Own("art/ jobs (the Generate art page)")),
     ("screenshot_map", Own("a picture of map tiles (the window's map view, or a graphics device without one)")),
     ("create_map", Commands(&["map.new"])),
-    ("paint_ground", Commands(&["map.paint", "map.paint_line", "map.paint_rect"])),
+    ("paint_ground", Commands(&["map.paint", "map.paint_line", "map.paint_rect", "map.circle", "map.ellipse", "map.smooth"])),
     ("fill_ground", Commands(&["map.fill"])),
     ("place_objects", Commands(&["map.scenery", "map.row"])),
     ("scatter", Commands(&["map.scatter"])),

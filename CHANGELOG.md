@@ -46,6 +46,27 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Testing:** `status` prints `plugin_keys=` (each plugin key, its key now, how often it called,
   its clashes, `*` while held) and `plugin_keys_at=` (exploring, fight, window or none).
 
+### Editor and content
+- **Round ground:** the Terrain tool paints **circles** (dragged from the middle) and **ellipses**
+  (from the middle to a corner), filled or as a **ring** as wide as the brush (a path round a lake,
+  a sand shore), snapping to tiles with *On tiles* or **Ctrl** held; its outline shows before the
+  button is let go. **Smooth** is a stroke that rounds painted edges under the brush (stair-steps
+  and corners become curves, a long straight edge stays). Each shape and stroke is one step of the
+  history. Agents: `paint_ground` takes `ellipses`, `rings` and `smooth`; the commands
+  `map.circle`, `map.ellipse` and `map.smooth`; script words `mapground … circle|ellipse|smooth
+  [ring]` and `mapdrag … ctrl`.
+- **A material's edge can be Round:** a hard edge like *Straight*, drawn along the painted shape
+  smoothed, so a round plaza or a curved paved path doesn't show the 8 px cells' steps. No material
+  of the starter library changed (the soft ones are round already).
+- **Round zones:** a zone's *Shape* may be *Round*, the circle or ellipse in its rectangle (the
+  Zones panel's *Round*, `add_zone` `round`, `map.zone … round`, the script word `mapzone KIND
+  round`): entered and left at its round edge, spawners and encounters place their characters
+  inside it, a fishing spot fishes only its round water (its fish shadows stay in it), an ambience
+  fades from its edge. Map files keep their format (the shape is written only for round zones).
+- **Example:** the village's pond is a round pond in a sand ring, its fishing spot a round zone;
+  the forest's wolf hollow is a round clearing among the trees with a round encounter zone. The
+  manual's pictures of the pond, the map screen and the forest's fights are taken again.
+
 ### Fixes
 - **Lit windows fade with their house:** at night, when the hero stood in a doorway (or behind a
   house) and the house turned see-through to show them, its lit window panes stayed at about half

@@ -33,6 +33,10 @@ pub enum Edge {
     /// Exactly along the 8 px cells: straight lines and square corners (floors, carpets, plazas,
     /// tiles); a rim is a border just outside them.
     Straight,
+    /// A hard edge like *Straight*, but along the painted shape smoothed: circles and curves
+    /// stay round instead of showing the cells' steps, diagonals are lines, corners a little
+    /// rounded (a round plaza, a curved paved path, a round rug); a rim is a border just outside.
+    Round,
 }
 
 /// What a material does to things moving over it.
@@ -183,8 +187,8 @@ impl MaterialDef {
 
     /// What it is on a map drawn in ink: [`MaterialDef::map_kind`], or for *Auto* a guess from
     /// what the material does. Water that moves (frames, flowing) and can't be walked is water;
-    /// solid ground or a hole that can't be walked is nothing (void); a floor laid exactly along the
-    /// cells (straight edges) is a floor; anything else is plain paper.
+    /// solid ground or a hole that can't be walked is nothing (void); a floor laid with a hard
+    /// edge (straight or round) is a floor; anything else is plain paper.
     pub fn map_kind(&self) -> MapKind {
         if self.map_kind != MapKind::Auto {
             return self.map_kind;
@@ -193,7 +197,7 @@ impl MaterialDef {
         match self.walk {
             Walk::Low if moves => MapKind::Water,
             Walk::Solid | Walk::Low => MapKind::Void,
-            Walk::Walk if self.edge == Edge::Straight => MapKind::Floor,
+            Walk::Walk if matches!(self.edge, Edge::Straight | Edge::Round) => MapKind::Floor,
             Walk::Walk => MapKind::Plain,
         }
     }
@@ -509,6 +513,72 @@ impl Ground {
         changed
     }
 
+    /// Paints the cells whose centres lie inside the ellipse at `center` with half axes `rx` and
+    /// `ry` (world pixels) with `v`; with `ring` (a width in pixels) only those of a band that
+    /// wide along its outline (a ring path round a pond). Returns the changed cells like
+    /// [`Ground::paint_circle`].
+    pub fn paint_ellipse(&mut self, center: (f32, f32), rx: f32, ry: f32, ring: Option<f32>, v: u8) -> Vec<(i32, i32, u8)> {
+        let mut changed = Vec::new();
+        for (x, y) in ellipse_cells(center, rx, ry, ring) {
+            let old = self.set(x, y, v);
+            if old != v {
+                changed.push((x, y, old));
+            }
+        }
+        changed
+    }
+
+    /// Rounds the painted edges inside a round brush of `radius` pixels at `center` (world
+    /// pixels): each cell there takes the material most of the cells round it hold (a disc of
+    /// [`SMOOTH_REACH`] cells), so stair-steps and corners become curves and lone cells go.
+    /// Cells where only one material is near stay as they are. Returns the changed cells (with
+    /// their old values: each may have become another value) like [`Ground::paint_circle`].
+    pub fn smooth(&mut self, center: (f32, f32), radius: f32) -> Vec<(i32, i32, u8, u8)> {
+        let c = CELL as f32;
+        let r = radius.max(c * 0.5);
+        let reach = SMOOTH_REACH.ceil() as i32;
+        let mut new = Vec::new();
+        for (x, y) in ellipse_cells(center, r, r, None) {
+            let own = self.get(x, y);
+            // (Counted on the ground as it was: the dab's result doesn't depend on its order.)
+            let mut count: [(u8, u16); 8] = [(0, 0); 8];
+            let mut kinds = 0usize;
+            for dy in -reach..=reach {
+                for dx in -reach..=reach {
+                    if ((dx * dx + dy * dy) as f32) > SMOOTH_REACH * SMOOTH_REACH {
+                        continue;
+                    }
+                    let v = self.get(x + dx, y + dy);
+                    match count[..kinds].iter().position(|(k, _)| *k == v) {
+                        Some(i) => count[i].1 += 1,
+                        None if kinds < count.len() => {
+                            count[kinds] = (v, 1);
+                            kinds += 1;
+                        }
+                        None => {}
+                    }
+                }
+            }
+            if kinds < 2 {
+                continue;
+            }
+            let mine = count[..kinds].iter().find(|(k, _)| *k == own).map_or(0, |(_, n)| *n);
+            // The most common one; a tie keeps the cell's own.
+            let (best, n) = count[..kinds].iter().copied().max_by_key(|(_, n)| *n).unwrap_or((own, 0));
+            if best != own && n > mine {
+                new.push((x, y, best));
+            }
+        }
+        let mut changed = Vec::new();
+        for (x, y, v) in new {
+            let old = self.set(x, y, v);
+            if old != v {
+                changed.push((x, y, old, v));
+            }
+        }
+        changed
+    }
+
     /// Fills the area of cells connected to (`x`, `y`) that hold the same value with `v`
     /// (4-neighbourhood); returns the changed cells.
     pub fn flood_fill(&mut self, x: i32, y: i32, v: u8) -> Vec<(i32, i32, u8)> {
@@ -549,6 +619,36 @@ impl Ground {
         let c = CELL as f32;
         ((x / c).floor() as i32, (y / c).floor() as i32, ((x + w - 0.001) / c).floor() as i32, ((y + h - 0.001) / c).floor() as i32)
     }
+}
+
+/// How far round a cell [`Ground::smooth`] looks, in cells (a disc of this radius: 21 cells).
+pub const SMOOTH_REACH: f32 = 2.5;
+
+/// The cells whose centres lie inside the ellipse at `center` with half axes `rx`, `ry` (world
+/// pixels; a circle when they are equal), or with `ring` only those of a band that many pixels
+/// wide along its outline (half inside, half outside). An ellipse smaller than a cell still has
+/// the cell under its middle.
+pub fn ellipse_cells(center: (f32, f32), rx: f32, ry: f32, ring: Option<f32>) -> Vec<(i32, i32)> {
+    let c = CELL as f32;
+    let half = ring.map_or(0.0, |w| w.max(c * 0.5) * 0.5);
+    let (ox, oy) = ((rx + half).max(c * 0.5), (ry + half).max(c * 0.5));
+    let (ix, iy) = (rx - half, ry - half);
+    let inside = |dx: f32, dy: f32, ax: f32, ay: f32| (dx / ax).powi(2) + (dy / ay).powi(2) <= 1.0;
+    let (x0, x1) = (((center.0 - ox) / c).floor() as i32, ((center.0 + ox) / c).ceil() as i32);
+    let (y0, y1) = (((center.1 - oy) / c).floor() as i32, ((center.1 + oy) / c).ceil() as i32);
+    let mut out = Vec::new();
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let (dx, dy) = ((x as f32 + 0.5) * c - center.0, (y as f32 + 0.5) * c - center.1);
+            if inside(dx, dy, ox, oy) && !(ring.is_some() && ix > 0.0 && iy > 0.0 && inside(dx, dy, ix, iy)) {
+                out.push((x, y));
+            }
+        }
+    }
+    if out.is_empty() {
+        out.push(((center.0 / c).floor() as i32, (center.1 / c).floor() as i32));
+    }
+    out
 }
 
 /// Per map slot (a cell value minus one), what each material does: built when a map is
@@ -807,6 +907,59 @@ mod tests {
         assert_eq!(g.get(0, 0), 3);
         assert_eq!(g.get(0, 39), 0);
         assert_eq!(g.get(10, 10), 1, "another material isn't filled");
+    }
+
+    /// An ellipse fills exactly the cells whose middles lie in it; a ring only those of its band;
+    /// a circle is an ellipse with equal half axes.
+    #[test]
+    fn ellipses_and_rings_take_the_cells_of_their_area() {
+        let in_ellipse = |x: i32, y: i32, cx: f32, cy: f32, rx: f32, ry: f32| (((x as f32 + 0.5) * 8.0 - cx) / rx).powi(2) + (((y as f32 + 0.5) * 8.0 - cy) / ry).powi(2) <= 1.0;
+        let mut g = Ground::new(16, 16);
+        let changed = g.paint_ellipse((200.0, 180.0), 120.0, 64.0, None, 4);
+        let (w, h) = g.size();
+        let mut n = 0;
+        for y in 0..h as i32 {
+            for x in 0..w as i32 {
+                let inside = in_ellipse(x, y, 200.0, 180.0, 120.0, 64.0);
+                assert_eq!(g.get(x, y) == 4, inside, "cell {x},{y}");
+                n += inside as usize;
+            }
+        }
+        assert_eq!(changed.len(), n);
+        // Wider than tall, and symmetric about its middle (25, 22.5 in cells).
+        assert_eq!(g.get(25 - 14, 22), 4);
+        assert_eq!(g.get(25, 22 - 14), 0);
+        assert_eq!(g.get(25 - 14, 22), g.get(24 + 14, 22));
+        // A ring 16 px wide along a circle of 80: the middle is left, the band is painted.
+        let mut r = Ground::new(16, 16);
+        r.paint_ellipse((256.0, 256.0), 80.0, 80.0, Some(16.0), 2);
+        assert_eq!(r.get(32, 32), 0, "the middle stays");
+        assert_eq!(r.get(32 + 9, 31), 2, "on the circle");
+        assert_eq!(r.get(32 + 12, 31), 0, "past the band");
+        // A tiny one still paints the cell under its middle.
+        assert_eq!(r.paint_ellipse((4.0, 4.0), 1.0, 1.0, None, 3).len(), 1);
+    }
+
+    /// Smoothing takes off a square's corners and fills a notch, but leaves a plain area and
+    /// a straight edge alone.
+    #[test]
+    fn smoothing_rounds_corners_and_keeps_straight_edges() {
+        let mut g = Ground::new(8, 8);
+        g.fill(1);
+        g.paint_rect((64.0, 64.0), (192.0, 192.0), 2);
+        let corner = (8, 8);
+        assert_eq!(g.get(corner.0, corner.1), 2);
+        let changed = g.smooth((64.0, 64.0), 24.0);
+        assert_eq!(g.get(corner.0, corner.1), 1, "the corner cell went");
+        assert!(changed.iter().all(|c| c.2 == 2 && c.3 == 1));
+        // Along the middle of an edge nothing changes.
+        assert!(g.smooth((128.0, 64.0), 8.0).is_empty(), "a straight edge stays");
+        // Inside, one material only: nothing.
+        assert!(g.smooth((128.0, 128.0), 16.0).is_empty());
+        // A notch of one cell in the square is filled.
+        g.set(15, 8, 1);
+        g.smooth((15.0 * 8.0 + 4.0, 8.0 * 8.0 + 4.0), 4.0);
+        assert_eq!(g.get(15, 8), 2);
     }
 
     #[test]

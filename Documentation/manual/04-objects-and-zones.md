@@ -95,7 +95,15 @@ an object hidden) is kept across map changes and in save games.
 
 Zones are rectangles on a map, invisible in the game. Choose **Zones** (Z), pick the kind in its
 panel, and drag a rectangle; drag a zone to move it, its corners to size it. The Inspector shows its
-name, kind, place, events and (spawners) the loot of what it spawns:
+name, kind, place, events and (spawners) the loot of what it spawns.
+
+A zone can also be **Round** (since 0.38): the circle or ellipse that fits in its rectangle, for a
+round clearing's encounter, a pond's fishing spot or a plaza's trigger. Pick *Round* above the
+kinds in the Zones panel before dragging, or change *Shape* in the Inspector later. A round zone is
+entered and left at its round edge; spawners and encounters put their characters only on tiles
+whose middle is inside it, a fishing spot takes only those tiles as its water, an ambience fades
+from its round edge and characters keep off a round drop's tiles. A round trap springs at its
+round edge but is found, shown and disarmed by its whole rectangle.
 
 | Zone | What it does |
 |---|---|

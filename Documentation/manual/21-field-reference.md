@@ -218,7 +218,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Texture pixels per world pixel** `texels` | Basics | a number in per px, 0.25 to 8 | How many of the texture's pixels make one world pixel along a side (1 = a 128 px texture covers four tiles; the new look's painted ground has 4: a 1024 px texture over eight). Default: 1.0. |
 | **Priority** `priority` | Basics | a whole number | Where two materials meet, the higher one is drawn over the lower one. Default: 50. |
 | **On the map** `map_kind` | Basics | one of Auto, Plain, Water, Road, Paving, Field, Floor, Rug, Sand, Rock, Void, Bridge | How the ground is drawn on a map drawn in ink (the map screen and the minimap, when the UI skin has a map look): water with wave lines, a road between two lines, paving dotted… *Auto* guesses from the material: water that moves, ground that is a hole or a wall (nothing drawn), a floor laid along the cells; everything else is plain paper. |
-| **Edge** `edge` | Edges | one of Soft, Straight | How a material's edge meets the materials under it. Default: "Soft". |
+| **Edge** `edge` | Edges | one of Soft, Straight, Round | How a material's edge meets the materials under it. Default: "Soft". |
 | **Edge noise** `edge_noise` | Edges | a number in px, 0 to 4 | How ragged the edge is: how far noise moves it, in pixels (0..4). Default: 3.0. |
 | **Rim** `rim` | Edges | a Rim or null | A fringe outside the edge. |
 | **Walk** `walk` | Walking | one of Walk, Solid, Low | What a material does to things moving over it. Default: "Walk". |
@@ -476,6 +476,7 @@ A character, prop or item placed on a map (the map's Inspector); what it has of 
 | **Y** `y` | Place (tiles) | a whole number in tiles |  |
 | **Width** `w` | Place (tiles) | a whole number in tiles, at least 1 |  |
 | **Height** `h` | Place (tiles) | a whole number in tiles, at least 1 |  |
+| **Shape** `shape` | Place (tiles) | one of Rectangle, Round | The whole rectangle, or the round area (a circle or an ellipse) that fits in it. |
 | **Triggers** `triggers` | Events | a list of Trigger |  |
 | **Loot** `loot` | Spawned characters *(advanced)* | a list of LootEntry or null | Spawners: loot table of the spawned characters (None = the character's own). |
 

@@ -1577,7 +1577,7 @@ mod tests {
         use crate::map::{Map, Zone, ZoneKind};
         let mut map = Map::new("m", 4, 4);
         map.triggers.push(Trigger::new(TriggerOn::MapEnter));
-        map.zones.push(Zone { uid: 1, name: "gate".into(), x: 0, y: 0, w: 1, h: 1, kind: ZoneKind::Trigger, triggers: vec![Trigger::new(TriggerOn::Enter)], loot: None });
+        map.zones.push(Zone { uid: 1, name: "gate".into(), x: 0, y: 0, w: 1, h: 1, kind: ZoneKind::Trigger, triggers: vec![Trigger::new(TriggerOn::Enter)], loot: None, shape: Default::default() });
         let mut npc = EntityInstance::new(2, EntityKind::Character, "guard", 63.0, 63.0);
         npc.triggers.push(Trigger::new(TriggerOn::Interact));
         map.entities.push(npc);

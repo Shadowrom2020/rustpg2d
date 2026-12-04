@@ -497,7 +497,7 @@ impl Studio {
                         view.place = kind.map(|k| (k, arg(2).to_string()));
                         view.tool = mapview::Tool::Place;
                     }
-                    // The Terrain tool: `mapground MATERIAL|erase [brush|line|rect|fill] [WIDTH_TILES] [square] [snap]`.
+                    // The Terrain tool: `mapground MATERIAL|erase [brush|line|rect|circle|ellipse|smooth|fill] [WIDTH_TILES] [square] [snap] [ring]`.
                     "mapground" => {
                         view.tool = mapview::Tool::Terrain;
                         view.material = Some(if arg(1) == "erase" { String::new() } else { arg(1).to_string() });
@@ -509,9 +509,11 @@ impl Studio {
                         }
                         view.brush.square = cmd.iter().any(|a| a == "square");
                         view.brush.snap = cmd.iter().any(|a| a == "snap");
+                        view.ground_ring = cmd.iter().any(|a| a == "ring");
                     }
                     "mapzone" => {
                         view.zone_kind = arg(1).to_string();
+                        view.zone_round = arg(2) == "round";
                         view.tool = mapview::Tool::Zones;
                     }
                     "mapbuild" => {

@@ -704,7 +704,7 @@ pub fn entity_sections(kind: &str) -> Sections {
 pub const MAP_SECTIONS: Sections = &[("Light and weather", "lighting weather fog background"), ("Sound", "music battle_music"), ("Beyond the edges", "edges parallax"), ("Events", "triggers")];
 
 /// The Inspector's sections of a zone.
-pub const ZONE_SECTIONS: Sections = &[("Zone", "name kind"), ("Place (tiles)", "x y w h"), ("Events", "triggers"), ("Spawned characters", "~loot"), ("", "uid")];
+pub const ZONE_SECTIONS: Sections = &[("Zone", "name kind"), ("Place (tiles)", "x y w h shape"), ("Events", "triggers"), ("Spawned characters", "~loot"), ("", "uid")];
 
 const SECTIONS: &[(&str, Sections)] = &[
     ("SheetDef", &[("Picture", "id image frame_w frame_h scale"), ("Use", "kind ~tags")]),

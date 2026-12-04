@@ -323,13 +323,7 @@ impl Game {
         let (dx, dy) = self.player.facing.dir();
         let ahead = |k: i32| (here.0 + dx as i32 * k, here.1 + dy as i32 * k);
         let spot_at = |t: (i32, i32)| {
-            self.loaded.map.zones.iter().find(|z| {
-                matches!(z.kind, crate::map::ZoneKind::FishingSpot { .. })
-                    && t.0 >= z.x as i32
-                    && t.1 >= z.y as i32
-                    && t.0 < (z.x + z.w) as i32
-                    && t.1 < (z.y + z.h) as i32
-            })
+            self.loaded.map.zones.iter().find(|z| matches!(z.kind, crate::map::ZoneKind::FishingSpot { .. }) && z.has_tile(t.0, t.1))
         };
         // Standing in the water (swimming, later) doesn't count: the spot starts ahead.
         let first = (1..=3).find(|&k| spot_at(ahead(k)).is_some())?;

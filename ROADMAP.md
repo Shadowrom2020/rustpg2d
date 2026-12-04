@@ -1788,7 +1788,7 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   `plugins.rs`, editor-core's `plugins.rs`, the UI test in `pluginspage.rs`, and scripted runs of
   the game (N, O held, J's clash, Alt+M, B saved and loaded in a second run) and the editor.
 
-- [ ] Round ground: lakes, clearings, plazas — `feature/round-ground`
+- [x] Round ground: lakes, clearings, plazas — `feature/round-ground`
 
   **Goal.** A creator paints round and curved features of the ground: a round lake, a clearing,
   a circular plaza, a winding shore that doesn't show its cells.
@@ -1801,6 +1801,26 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   water and paths, as a material's setting). Collision of water follows the painted cells as
   today. Zones get a circle shape if they don't have one (a round clearing's encounter zone).
 
+  **Decided while building (2026-12-04).** The pictures asked for an edge setting, but only for
+  hard edges: a painted circle of a *Soft* material (water with its rim, dirt, flagstones) is
+  already round in the shader (the B-spline share over 4 x 4 cells plus noise), while a *Straight*
+  one (stone tiles, carpet) shows every cell's step. So `ground::Edge` got a third variant,
+  **Round** (no new field: a hard edge at half of a Gaussian share over the 5 x 5 cells round the
+  nearest cell, σ 0.9 cells; the B-spline share tried first left circles faceted), and no material
+  of the starter library changed, so the kept pictures stay. The round brush with a size was there
+  already (*Brush*, *Round*); **Circle** and **Ellipse** are drags from the middle (the ellipse to a
+  corner of its box), *Filled* or *Ring* (a band as wide as the brush centred on the edge), snapped
+  to half tiles by *On tiles* or **Ctrl**. **Smooth** is a majority filter over a disc of 2.5 cells,
+  stroked like the brush; agents get it as `map.smooth` and `paint_ground`'s `smooth` beside
+  `ellipses` and `rings`. Zones had no circle shape: `Zone.shape` (`ZoneShape::Rectangle | Round`,
+  the ellipse in the rectangle) lives in the map's RON part, written only when round; entering and
+  leaving, spawners' and encounters' tiles, fishing spots' water, ambience's fade, drops' blocked
+  tiles and the fish shadows follow it; traps are still found and disarmed by their rectangle
+  (they spring at the round edge). In the example the pond is a water circle (radius 5 tiles) in a
+  sand ellipse, its fishing spot a round 10 x 10 zone, and the round clearing is the forest's wolf
+  hollow (a grass circle with a tall-grass edge, its trees removed, the encounter zone round), so
+  the clearing has a use; the manual's pictures that show them were taken again.
+
   **Engine.** The editor's terrain tools (`editor-core/src/mapedit.rs`, the map view's Terrain
   tool, `map.*` commands for agents: `map.circle`, `map.ellipse`), a material's edge setting in
   `render/ground.rs` if the pictures ask for it. Map files unchanged.
@@ -1810,6 +1830,18 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   **Verify.** Pictures of a round lake, a ring path and an ellipse at three sizes in the editor
   and in the game; a test that a circle painted by command fills the cells of its disc; older
   maps draw as before (the kept pictures).
+
+  **Done (2026-12-04).** Tests: `ground::tests::ellipses_and_rings_take_the_cells_of_their_area`,
+  `smoothing_rounds_corners_and_keeps_straight_edges`, in `mapedit`
+  `circles_ellipses_and_smoothing_are_steps_of_the_ground` (a circle painted by command takes exactly its disc's cells; undo, redo,
+  rings, snapping), `map::transition` `a_round_zone_leaves_out_its_corners`, the commands in
+  `every_command.rs`, the map view's `the_tools_offer_what_they_place` (Round zones, Circle with
+  Ring, Smooth). In the window (editor script, real drags): a circle, a ring with Ctrl, three
+  ellipses, a smoothing stroke and a round zone, each undone and redone. In the game: a round
+  trigger zone entered and left at its round edge (its rectangle's corner tile stood on without
+  *Enter*), the pond's round shore walked against from several sides, a trout caught from the
+  pond's shore, the wolf hollow's monsters spawned inside its circle. The kept pictures are
+  unchanged. Pictures in `target/round-ground/` of the main checkout.
 
 ## 0.39.0 — Finer shapes
 

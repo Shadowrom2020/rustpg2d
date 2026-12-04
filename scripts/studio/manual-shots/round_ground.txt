@@ -1,0 +1,25 @@
+#head headc.txt
+# The Terrain tool's round shapes on a new map: a round lake with a ring path round it, three oval
+# ponds; the panel with Circle and Ring picked
+map.new round_study 40 24 grass
+wait 1
+map.open round_study
+mapview 20 12 0.72
+wait 1
+maptool terrain
+mapground water circle 1
+# (the tool's panel narrows the map: let it settle before the first drag)
+wait 1
+mapdrag 12 9 16 9
+mapground dirt circle 1 ring
+mapdrag 12 9 18.5 9 ctrl
+mapground water ellipse 1
+mapdrag 29 17 35 14
+mapdrag 31 7 34.5 5.5
+mapdrag 23.5 5.5 25.5 4.5
+mapground dirt circle 1 ring
+wait 1
+status
+hover 1000 860
+shot $S/out/round-ground.png
+quit

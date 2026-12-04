@@ -108,13 +108,7 @@ impl Game {
         let mut tiles: Vec<_> = Occupancy::covered(r, ts).collect();
         tiles.push(self.tile_of(rt.body.pos));
         let doorway = |x: i32, y: i32| {
-            self.loaded.map.zones.iter().any(|z| {
-                matches!(z.kind, ZoneKind::Portal { .. } | ZoneKind::Spawn | ZoneKind::Transition { .. })
-                    && x >= z.x as i32
-                    && y >= z.y as i32
-                    && x < (z.x + z.w) as i32
-                    && y < (z.y + z.h) as i32
-            })
+            self.loaded.map.zones.iter().any(|z| matches!(z.kind, ZoneKind::Portal { .. } | ZoneKind::Spawn | ZoneKind::Transition { .. }) && z.has_tile(x, y))
         };
         // (A rug's picture may reach under a table decoration; where it lies has to be clear.)
         if tiles.iter().any(|&(x, y)| self.tile_solid(x, y) || doorway(x, y)) || self.decor_blocks(if rt.flat { rt.body.rect() } else { r }) {

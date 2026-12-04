@@ -1453,6 +1453,8 @@ reachable only this way (the example's harbour).
 **Making one.** World maps are definitions (the Project browser's *World* group, *World maps*;
 their form is the usual one):
 
+![The world map's form: the Emberbrook region with Saltmere harbour and the coast road opened](../images/editor-world-map.webp)
+
 - *Picture*: a PNG of the region (any style: the example's is drawn on parchment), *Width* and
   *Height* the size its points are measured in (the picture's size in pixels, or any other
   measure: the picture is stretched over it).
@@ -1481,6 +1483,8 @@ hours (or days) and terrain, and why the way is closed. Pick a place with the **
 close button leaves the screen without travelling, and the hero stands beside the exit zone (not on
 it, so it doesn't open again). The game pauses meanwhile; quick save and quick load work there.
 
+![The travel screen of the Emberbrook region: Saltmere harbour picked, the coast road six hours long](../images/game-travel.webp)
+
 **The journey.** The party's mark moves along the route while the clock runs (a few seconds for
 the whole way; **E**, **Esc** or a click skips to the end), then the place's map is entered at its
 spawn point. On the way the hours count as on foot:
@@ -1490,8 +1494,9 @@ spawn point. On the way the hours count as on foot:
 - A route in **days** is walked 8 hours a day; the rest of each day is a camp that ends with a long
   rest's effects (hit points, spell slots, exhaustion down a level).
 - With **food and water** on, at each midnight on the road the party eats and drinks from the bag
-  what the day lacks (items whose use gives food or water: rations, a full waterskin, bread),
-  before the day's count is made: a long road needs provisions.
+  what the day lacks (items whose use gives food or water: rations, a full waterskin, bread; what
+  their use gives back, the empty waterskin, goes into the bag), before the day's count is made: a
+  long road needs provisions.
 
 A game saved during a journey goes on with it when it is loaded.
 
@@ -1500,7 +1505,7 @@ when the route picked is closed), `journey=` (`{route=R from=A to=B progress=0.4
 `world_place=` (`world/place`, where the party was last on a world map) and `places=` (the known
 places of each world map, `world:a,b;other:c`). In the example a road sign at the village's south-west
 corner, beyond the stables, opens the **Emberbrook region**: the village, the Whisperwood, the old
-mine (known once the miners' quest found it) and the **harbour of Saltmere**, six hours down the
+mine (known once the party has been there) and the **harbour of Saltmere**, six hours down the
 coast road, reached only by travel.
 
 ## Friendship and gifts

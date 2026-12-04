@@ -1,8 +1,9 @@
-//! Travel on the example's world map (0.38): the road out of the village opens the travel screen,
-//! a route closed by a flag says why and opens once the flag is set, the journey to the harbour
-//! moves the clock by the road's hours and feeds the party from its bag at midnight (food and water
-//! on), the harbour's map is entered at its spawn point; a game saved halfway loads into the same
-//! journey and finishes it.
+//! Travel on the example's world map (0.38): a script opens the travel screen (*Open world map*),
+//! a route closed by a flag says why and opens once the flag is set, Esc leaves; the journey to the
+//! harbour moves the clock by the road's hours and feeds the party from its bag at midnight (food
+//! and water on; the waterskins drunk are kept, empty), the harbour's map is entered at its spawn
+//! point; a game saved halfway loads into the same journey and finishes it. (Walking into a *World
+//! exit* is the autoplay runs' part.)
 
 use rustpg2d_engine::gfx::prelude::*;
 use rustpg2d_engine::project::Project;
@@ -70,6 +71,7 @@ fn a_journey_to_the_harbour_takes_its_hours_and_survives_a_save() {
 
     // The story opens the world map (an Open world map action through the script function).
     game.world.give_item("rations-1-day", 2);
+    game.world.give_item("waterskin", 2);
     game.world.hour = 20.0;
     game.run_script("travel_test");
     assert!(until(&mut game, 60, |g| said(g, "travel").starts_with("{open")), "the travel screen opens: {}", game.status());
@@ -119,6 +121,7 @@ fn a_journey_to_the_harbour_takes_its_hours_and_survives_a_save() {
     // (The fade into the harbour's map adds a game minute or so.)
     assert!((hours - road).abs() < 0.1, "{hours} hours passed, the road takes {road}");
     assert!(start_hour + road >= 24.0 && game.world.item_count("rations-1-day") < rations, "a ration was eaten at midnight: {}", said(&game, "survival"));
+    assert_eq!((game.world.item_count("waterskin"), game.world.item_count("waterskin_empty")), (0, 2), "a day's water drunk, the skins kept empty");
 
     // The save from halfway loads into the journey, which finishes by itself.
     game.load_game("mid").expect("the save loads");

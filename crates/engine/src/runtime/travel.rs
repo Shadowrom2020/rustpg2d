@@ -370,7 +370,8 @@ impl Game {
     }
 
     /// At a day's end on the road: the party eats and drinks from the pack what the day lacks
-    /// (items whose use gives food or water: rations, a waterskin), when food and water count.
+    /// (items whose use gives food or water: rations, a waterskin; what the use gives back, an
+    /// empty waterskin, goes into the bag), when food and water count.
     fn travel_meals(&mut self) {
         if !self.project.config.rules.food_water {
             return;
@@ -388,8 +389,20 @@ impl Game {
             });
             let Some(id) = pick else { return };
             let (f, w) = nourishment(db, &id);
+            // (What the use leaves stays in the bag: an empty waterskin.)
+            let mut left = Vec::new();
+            for t in db.item(&id).map(|d| d.on_use.as_slice()).unwrap_or_default() {
+                crate::events::walk_actions(&t.actions, &mut |a| {
+                    if let crate::events::Action::GiveItem { item, count } = a {
+                        left.push((item.clone(), *count));
+                    }
+                });
+            }
             if db.item(&id).is_some_and(|d| d.consumable) {
                 self.world.take_item(&id, 1);
+            }
+            for (item, count) in left {
+                self.world.give_item(&item, count);
             }
             self.nourish(f, w);
         }

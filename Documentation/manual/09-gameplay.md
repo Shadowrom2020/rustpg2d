@@ -1491,8 +1491,9 @@ spawn point. On the way the hours count as on foot:
 
 - A route in **hours** is walked in one go; the [forced march](#survival-and-travel) counts every
   hour past 8 since the last long rest (when that option is on).
-- A route in **days** is walked 8 hours a day; the rest of each day is a camp that ends with a long
-  rest's effects (hit points, spell slots, exhaustion down a level).
+- A route in **days** is walked 8 hours a day (the party's mark stands still while it camps); the
+  rest of each day is a camp that ends with a long rest's effects (hit points, spell slots,
+  exhaustion down a level, the forced march's hours over).
 - With **food and water** on, at each midnight on the road the party eats and drinks from the bag
   what the day lacks (items whose use gives food or water: rations, a full waterskin, bread; what
   their use gives back, the empty waterskin, goes into the bag), before the day's count is made: a

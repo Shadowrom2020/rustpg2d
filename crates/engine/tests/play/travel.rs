@@ -130,3 +130,48 @@ fn a_journey_to_the_harbour_takes_its_hours_and_survives_a_save() {
     settled(&mut game);
     assert_eq!(said(&game, "map"), "harbour");
 }
+
+#[test]
+fn a_road_of_days_camps_each_night_with_a_long_rest() {
+    if !crate::common::start("travel::a_road_of_days_camps_each_night_with_a_long_rest", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("travel_days");
+    example_copy(&tmp.join("proj"));
+    std::fs::write(tmp.join("proj/scripts/travel_test.rhai"), format!("fn travel_test() {{ travel_to(\"{WORLD}\", \"harbour\"); }}\nfn travel_quiet() {{}}\n")).unwrap();
+    let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
+    project.config.rules.food_water = true;
+    project.config.rules.forced_march = true;
+    // (The coast road three days long.)
+    let w = project.db.world_maps.iter_mut().find(|w| w.id == WORLD).expect("the example has the Emberbrook region");
+    let road = w.routes.iter_mut().find(|r| r.id == "coast_road").expect("the coast road");
+    road.time = 3.0;
+    road.unit = rustpg2d_engine::worldmaps::TimeUnit::Days;
+    let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("travel_quiet".into()), ..Default::default() }).expect("the game starts");
+    settled(&mut game);
+    // (Enough to eat and drink: a waterskin is half a day's water.)
+    game.world.give_item("rations-1-day", 4);
+    game.world.give_item("waterskin", 8);
+    game.world.hour = 9.0;
+    let (start, day) = (game.world.total_hours(), game.world.day);
+    game.run_script("travel_test");
+    assert!(until(&mut game, 60, |g| g.world.journey.is_some()), "Travel to starts the journey: {}", game.status());
+    // (The long rests taken on the way, as they happen.)
+    let rests = std::cell::RefCell::new(Vec::<f64>::new());
+    let ended = until(&mut game, 800, |g| {
+        if let Some(t) = g.world.last_long_rest.filter(|t| *t > start && rests.borrow().last() != Some(t)) {
+            rests.borrow_mut().push(t);
+        }
+        g.world.journey.is_none()
+    });
+    assert!(ended, "the journey ends: {}", said(&game, "journey"));
+    settled(&mut game);
+    assert_eq!(said(&game, "map"), "harbour");
+    assert_eq!(game.world.day, day + 3, "three days on the clock");
+    // Every night's camp a long rest, a day apart (the last one ends on arrival): none refused as too soon.
+    let after: Vec<i64> = rests.borrow().iter().map(|t| (t - start).round() as i64).collect();
+    assert_eq!(after, vec![24, 48, 72], "the camps' long rests, hours after leaving");
+    assert_eq!(rustpg2d_engine::srd::conditions::exhaustion(&game.world.effects), 0, "fed, watered and rested: {}", said(&game, "survival"));
+    assert!(game.world.survival.march < 0.1, "the march starts again after a camp: {} hours", game.world.survival.march);
+    assert_eq!(game.world.item_count("rations-1-day"), 1, "a ration each midnight");
+}

@@ -359,8 +359,9 @@ impl Game {
             self.march_hours(walked);
             self.update_survival();
             if days && done + 1e-4 >= next_camp && done < j.hours + 1e-4 {
-                // The night's camp ends: a long rest.
-                self.long_rest_effects(24.0 - crate::worldmaps::TRAVEL_HOURS_A_DAY);
+                // The night's camp ends: a long rest. (Its sleep is the camp's last eight hours: the
+                // evening before counts as awake, so each day's camp is a day after the last one.)
+                self.long_rest_effects(8.0);
             }
         }
         if let Some(jj) = &mut self.world.journey {
@@ -570,7 +571,12 @@ impl Game {
             parchment::letter(name, at.x - tw / 2.0, at.y + 12.0 + size, size, col, inks.paper);
         }
         let mark = match self.world.journey.as_ref().filter(|j| j.world == w.id) {
-            Some(j) => w.route(&j.route).and_then(|r| w.route_line(r, &j.from)).map(|line| along(&line, j.progress())),
+            // (The way walked so far: on a road of days the mark stands still while the party camps.)
+            Some(j) => w.route(&j.route).and_then(|r| {
+                let whole = r.walked_between(0.0, j.hours);
+                let part = if whole > 0.0 { r.walked_between(0.0, j.done) / whole } else { j.progress() };
+                w.route_line(r, &j.from).map(|line| along(&line, part))
+            }),
             None => w.place(&t.at).map(|p| Point { x: p.x, y: p.y }),
         };
         if let Some(m) = mark {

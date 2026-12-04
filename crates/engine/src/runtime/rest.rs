@@ -176,8 +176,9 @@ impl Game {
     /// (at least one), one level of exhaustion less, the conditions with a duration over.
     pub(super) fn long_rest_effects(&mut self, hours: f32) {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.
+        // (A minute's leeway: a journey's camps are exactly a day apart, give or take the clock's rounding.)
         let now = self.world.total_hours();
-        if self.world.last_long_rest.is_some_and(|t| now - hours as f64 - t < AWAKE_BETWEEN) {
+        if self.world.last_long_rest.is_some_and(|t| now - hours as f64 - t < AWAKE_BETWEEN - 1.0 / 60.0) {
             self.ui.toast(crate::lang::tr_ui("You rested less than a day ago.").into_owned());
             return;
         }

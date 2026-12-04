@@ -457,6 +457,7 @@ impl Workspace {
             RefKind::Class => Some(rustpg2d_engine::script_refs::IdKind::Class),
             RefKind::Disease => Some(rustpg2d_engine::script_refs::IdKind::Disease),
             RefKind::Map => Some(rustpg2d_engine::script_refs::IdKind::Map),
+            RefKind::WorldMap => Some(rustpg2d_engine::script_refs::IdKind::WorldMap),
             _ => None,
         };
         if let Some(ik) = id_kind {

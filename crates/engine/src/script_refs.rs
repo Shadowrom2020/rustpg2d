@@ -38,6 +38,8 @@ pub enum IdKind {
     Class,
     /// A disease (Rules \u{203A} Diseases).
     Disease,
+    /// A world map (World \u{203A} World maps).
+    WorldMap,
 }
 
 impl IdKind {
@@ -59,6 +61,7 @@ impl IdKind {
             IdKind::CommonEvent => "common event",
             IdKind::Class => "class",
             IdKind::Disease => "disease",
+            IdKind::WorldMap => "world map",
         }
     }
     /// The definition kind renamed together with this id kind.
@@ -76,6 +79,7 @@ impl IdKind {
             IdKind::CommonEvent => Some(RefKind::CommonEvent),
             IdKind::Class => Some(RefKind::Class),
             IdKind::Disease => Some(RefKind::Disease),
+            IdKind::WorldMap => Some(RefKind::WorldMap),
             _ => None,
         }
     }
@@ -571,6 +575,7 @@ pub fn check_script(src: &str, db: &Database, maps: &[String], spawns: &HashMap<
             IdKind::CommonEvent => db.common_event(v).is_some(),
             IdKind::Class => db.class(v).is_some(),
             IdKind::Disease => db.disease(v).is_some(),
+            IdKind::WorldMap => db.world_map(v).is_some(),
         };
         if !known {
             let extra = match kind {

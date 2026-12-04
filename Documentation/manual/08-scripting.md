@@ -552,6 +552,32 @@ fn chief_looted() {                   // the bandit chief's "Looted" trigger run
 }
 ```
 
+#### World maps and travel
+
+[World maps](09-gameplay.md#world-maps-and-travel) (*World › World maps* in the Project
+browser) have places and the routes between them; the party travels on their travel screen.
+Place ids are the ids of a world map's places.
+
+| Function | Description |
+|---|---|
+| `open_world_map(world)` | Opens the travel screen of a world map, the party at the place whose map this is (else where it was last on that world map). *(queued, since 0.38)* |
+| `open_world_map(world, place)` | The same with the party at `place`, which becomes known. *(queued, since 0.38)* |
+| `travel_to(world, place)` | The journey to `place` starts at once along the route from where the party is, whatever the route needs (a ferry paid, a guide hired); with no route between them the party arrives there at once. *(queued, since 0.38)* |
+| `know_place(world, place)` | Makes a place known: it shows on the travel screen with its routes to other known places (a map bought, a rumour heard). Saved. *(since 0.38)* |
+| `knows_place(world, place)` | Whether the party knows a place: known from the start, or discovered since (visited, named by a World exit, `know_place`). *(since 0.38)* |
+| `world_place()` | The id of the place the party is at on a world map: where it last travelled to, or the place whose map it entered; `""` for none. *(since 0.38)* |
+
+```rust
+fn old_sailor() {                     // a character's Talk trigger runs this
+    say(SELF, "There's a harbour down the coast. I'll mark it on your map.");
+    know_place("emberbrook_region", "harbour");
+}
+
+fn ferry() {                          // the ferryman takes the party across at once
+    if take_money(500) { travel_to("emberbrook_region", "harbour"); }
+}
+```
+
 ### Cut-scenes
 
 A cut-scene is a timeline (*Story › Cut-scenes*; [Events › Cut-scene

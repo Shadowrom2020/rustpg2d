@@ -442,6 +442,18 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Nodes** `nodes` | Graph (edited in the node editor) *(advanced)* | a list of Node |  |
 | **Links** `links` | Graph (edited in the node editor) *(advanced)* | a list of Link |  |
 
+### World maps
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text | The world's name (the travel screen's title, translated). |
+| **Picture** `picture` | Picture | a file of the project | The picture of the world (a PNG of the project, e.g. sprites/world.png), stretched over the world's size. Empty: plain parchment. |
+| **Width** `width` | Picture | a number in pt, at least 1 | The world's width in points (a place's point is measured in these from the top-left corner). With a picture, give the picture's size in pixels to measure points in its pixels. Default: 1024.0. |
+| **Height** `height` | Picture | a number in pt, at least 1 | The world's height in points. Default: 768.0. |
+| **Places** `places` | Places | a list of Place | The places on it. |
+| **Routes** `routes` | Routes | a list of Route | The routes between the places. |
+
 ## Placed things
 
 A character, prop or item placed on a map (the map's Inspector); what it has of its own instead of its definition's.
@@ -471,7 +483,7 @@ A character, prop or item placed on a map (the map's Inspector); what it has of 
 | Field | Section | Holds | What it is for |
 |---|---|---|---|
 | **Name** `name` | Zone | a text |  |
-| **Kind** `kind` | Zone | one of Spawn, Portal {…}, Trigger, Spawner {…}, Transition {…}, FishingSpot {…}, Ambience {…}, Encounter {…}, Drop {…}, Trap {…} |  |
+| **Kind** `kind` | Zone | one of Spawn, Portal {…}, Trigger, Spawner {…}, Transition {…}, FishingSpot {…}, Ambience {…}, Encounter {…}, Drop {…}, Trap {…}, WorldExit {…} |  |
 | **X** `x` | Place (tiles) | a whole number in tiles |  |
 | **Y** `y` | Place (tiles) | a whole number in tiles |  |
 | **Width** `w` | Place (tiles) | a whole number in tiles, at least 1 |  |

@@ -427,7 +427,7 @@ pub struct Project {
     pub db: Database,
 }
 
-pub const DEFS: [&str; 23] = ["sheets", "items", "props", "characters", "sounds", "quests", "structures", "spells", "recipes", "achievements", "races", "models", "materials", "scatter", "fonts", "skins", "common_events", "backgrounds", "classes", "diseases", "cutscenes", "animations", "visual_scripts"];
+pub const DEFS: [&str; 24] = ["sheets", "items", "props", "characters", "sounds", "quests", "structures", "spells", "recipes", "achievements", "races", "models", "materials", "scatter", "fonts", "skins", "common_events", "backgrounds", "classes", "diseases", "cutscenes", "animations", "visual_scripts", "world_maps"];
 
 /// A `defs/<name>.ron` list. The whole file is tried first; when that fails, the list is read
 /// entry by entry (`RawValue` keeps each entry's text, so struct and enum syntax survive) and
@@ -494,6 +494,7 @@ pub fn parse_defs_with(read: impl Fn(&str) -> Result<Option<String>>, warn: &mut
         cutscenes: parse_list(r(20)?, DEFS[20], warn)?,
         animations: parse_list(r(21)?, DEFS[21], warn)?,
         visual_scripts: parse_list(r(22)?, DEFS[22], warn)?,
+        world_maps: parse_list(r(23)?, DEFS[23], warn)?,
         ..Default::default()
     };
     // (0.35's races: a speed in percent becomes a walking speed; logged, not warned: nothing is lost.)
@@ -677,6 +678,9 @@ impl Project {
         if !self.db.visual_scripts.is_empty() || d(DEFS[22]).exists() {
             write_ron(&d(DEFS[22]), &self.db.visual_scripts)?;
             self.write_visual_scripts()?;
+        }
+        if !self.db.world_maps.is_empty() || d(DEFS[23]).exists() {
+            write_ron(&d(DEFS[23]), &self.db.world_maps)?;
         }
         Ok(())
     }

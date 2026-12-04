@@ -714,6 +714,14 @@ impl Workspace {
                     return Err(format!("ambience sound \"{sound}\" doesn't exist.{}", suggestions(sound, self.project.db.sounds.iter().map(|s| s.id.as_str()))));
                 }
             }
+            ZoneKind::WorldExit { world, place } => {
+                let Some(w) = self.project.db.world_map(world) else {
+                    return Err(format!("world exit world \"{world}\" is not a world map.{}", suggestions(world, self.project.db.world_maps.iter().map(|w| w.id.as_str()))));
+                };
+                if w.place(place).is_none() {
+                    return Err(format!("world exit place \"{place}\" is not a place of world map {world}.{}", suggestions(place, w.places.iter().map(|p| p.id.as_str()))));
+                }
+            }
             ZoneKind::Spawn | ZoneKind::Trigger | ZoneKind::Drop { .. } | ZoneKind::Trap { .. } => {}
         }
         let triggers: Vec<Trigger> = match triggers {

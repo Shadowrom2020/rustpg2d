@@ -46,6 +46,24 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Testing:** `status` prints `plugin_keys=` (each plugin key, its key now, how often it called,
   its clashes, `*` while held) and `plugin_keys_at=` (exploring, fight, window or none).
 
+- **World maps and travel** (part 1 of 4): a **world map** joins the game's maps into a land: a
+  picture of the region with its **places** (a map and the spawn point travellers arrive at each)
+  and the **routes** between them, each a line through points with its time (hours or days), its
+  terrain and what it needs (a flag, an item, the words said when it is missing). Walking into a
+  **World exit** zone, the action **Open world map** or a script opens the **travel screen** on
+  parchment: the known places and the routes in red ink (closed ones dashed, with the reason), a
+  place picked with the arrow keys or a click, travelled to with E, *Travel* or a second click; Esc
+  leaves, the hero beside the exit. The **journey** plays for a few seconds (a key skips it) while
+  the clock moves on by the route's hours; with food and water on the party eats and drinks from its
+  bag at each midnight on the road, the forced march counts the hours walked, and a route in days is
+  walked 8 hours a day with a camp's long rest each night. Then the place's map is entered. Places
+  can be unknown until the party enters their map or a script makes them known. A game saved during
+  a journey loads into it and finishes it.
+- **Scripts:** `open_world_map(world)` / `open_world_map(world, place)`, `travel_to(world, place)`,
+  `know_place(world, place)`, `knows_place(world, place)`, `world_place()` (script API 0.38).
+- **Testing:** `status` prints `travel=`, `journey=`, `world_place=` and `places=`; the autoplay
+  command `travelclick PLACE|travel|close`.
+
 ### Editor and content
 - **Round ground:** the Terrain tool paints **circles** (dragged from the middle) and **ellipses**
   (from the middle to a corner), filled or as a **ring** as wide as the brush (a path round a lake,
@@ -66,6 +84,18 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Example:** the village's pond is a round pond in a sand ring, its fishing spot a round zone;
   the forest's wolf hollow is a round clearing among the trees with a round encounter zone. The
   manual's pictures of the pond, the map screen and the forest's fights are taken again.
+
+- **World maps** are definitions of their own (the Project browser's *World* group, an ordinary
+  form: picture, size, places, routes; a preview on the form comes with part 4), the Zones tool has
+  the **World exit** zone, the event sheet the action *Open world map*. The project check says
+  places on maps or spawn points that don't exist, routes to places the world map doesn't have,
+  world exits to world maps or places that don't exist and a world map nothing opens; a map reached
+  only by travel is no longer said to be unreachable. Agents: `fields`, `def_template` and
+  `upsert_def` with the kind `world_map`, `add_zone` with `world_exit`.
+- **Example:** the **Emberbrook region** (a world map drawn by `scripts/art/world_map.py` in ink on
+  parchment): the village, the Whisperwood, the old mine (known once the party has been there) and
+  the new **harbour of Saltmere**, reached only by the six-hour coast road; a road sign at the
+  village's edge and one on the harbour's road open it.
 
 ### Fixes
 - **Lit windows fade with their house:** at night, when the hero stood in a doorway (or behind a

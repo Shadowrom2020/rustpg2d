@@ -518,6 +518,7 @@ fn zone_label(z: &rustpg2d_engine::map::Zone) -> String {
             format!("{} [{}: {}]", z.name, difficulty.label(), list.join(", "))
         }
         ZoneKind::Drop { height_ft, .. } => format!("{} [drop {height_ft} ft]", z.name),
+        ZoneKind::WorldExit { world, place } => format!("{} > world {world}:{place}", z.name),
         _ => z.name.clone(),
     }
 }

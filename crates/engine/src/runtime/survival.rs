@@ -64,7 +64,16 @@ impl Game {
         if !self.project.config.rules.forced_march || day <= 0.0 || self.fight.is_some() || self.hero_jumping() {
             return;
         }
-        self.world.survival.march += dt * 24.0 / (day * 60.0);
+        self.march_hours(dt * 24.0 / (day * 60.0));
+    }
+
+    /// `hours` more on the march (walking on a map, a journey's hours on the road): the forced
+    /// march's saves past eight hours, when that rule is on.
+    pub(super) fn march_hours(&mut self, hours: f32) {
+        if !self.project.config.rules.forced_march || hours <= 0.0 {
+            return;
+        }
+        self.world.survival.march += hours;
         for dc in self.world.survival.march_saves_due() {
             let ok = self.world.check("con", dc, Mode::Normal, true).is_some_and(|r| r.success == Some(true));
             if !ok {

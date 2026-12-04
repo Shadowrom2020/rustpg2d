@@ -70,6 +70,7 @@ pub mod script_refs;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod unused;
 pub mod visual;
+pub mod worldmaps;
 pub mod settings;
 pub mod skills;
 pub mod srd;

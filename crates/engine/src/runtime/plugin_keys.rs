@@ -26,6 +26,7 @@ impl Game {
         }
         let window = self.script_window_open()
             || self.world_map_open()
+            || self.travel_open()
             || self.inventory_open()
             || self.journal_open()
             || self.skills_open()

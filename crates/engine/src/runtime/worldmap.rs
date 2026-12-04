@@ -126,6 +126,12 @@ impl Game {
         self.worldmap.open
     }
 
+    /// Closes the map screen (the travel screen opens over it).
+    pub(super) fn worldmap_close(&mut self) {
+        self.worldmap.open = false;
+        self.worldmap.drag = None;
+    }
+
     /// Opens the map screen centered on the player (M, the HUD button).
     pub(super) fn open_world_map(&mut self) {
         let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);

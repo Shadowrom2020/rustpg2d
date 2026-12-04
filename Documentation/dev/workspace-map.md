@@ -214,6 +214,14 @@ crates/engine/src/      library: everything shared by game and editor
   map/                  Map (painted ground, decorations, collision, objects), zones (spawn, portal,
                         trigger, spawner, encounter, transition), io.rs = map file format (postcard ground /
                         decor + RON `Meta`; versions 1 / 2 (tile maps) are refused)
+  worldmaps.rs          world maps (0.38): WorldMapDef (defs/world_maps.ron: picture, size in points, Place = a map
+                        and spawn at a point, known or not; Route = a line through Points between two places,
+                        time in hours or days (walked_between: 8 h a day), terrain, Needs = flag / item / text),
+                        Journey and WorldPlace (WorldState.journey / world_place / known_places, saved);
+                        runtime/travel.rs = the travel screen on parchment (ZoneKind::WorldExit, Action::OpenWorldMap,
+                        open_world_map / travel_to / know_place), journey_step (clock, meals at midnight, forced
+                        march, a camp's long rest), status travel= journey= world_place= places=;
+                        crates/engine/tests/play/travel.rs plays a journey and a save made halfway
   mapdraw.rs            maps drawn in ink on parchment, the parts without a GPU: masks (the ground's kinds,
                         MaterialDef::map_kind, as soft masks per band with the depth into water and void),
                         things (props by PropDef::map_symbol, woods thinned), open_edges (wall pieces outlined

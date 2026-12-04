@@ -169,6 +169,7 @@ fn zone_prefix(kind: &ZoneKind) -> &'static str {
         ZoneKind::Encounter { .. } => "encounter",
         ZoneKind::Drop { .. } => "drop",
         ZoneKind::Trap { .. } => "trap",
+        ZoneKind::WorldExit { .. } => "world_exit",
     }
 }
 

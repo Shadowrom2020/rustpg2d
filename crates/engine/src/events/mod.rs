@@ -1077,6 +1077,18 @@ pub enum Action {
     /// An action switched off: kept where it stands, but the game skips it (while testing what
     /// happens without it). Switched on again, it is `action` as it was.
     Off { action: Box<Action> },
+    /// Opens the travel screen of the world map `world` (*World* in the Project browser) with the
+    /// party at the place `place` ("" = the place whose map this is, else where the party was
+    /// last), which becomes known. With `travel_to` (a place's id) the journey there starts at once
+    /// along the route between them, whatever the route needs, or the party arrives there at once
+    /// when no route joins them.
+    OpenWorldMap {
+        world: String,
+        #[serde(default)]
+        place: String,
+        #[serde(default)]
+        travel_to: String,
+    },
 }
 
 fn player_target() -> TargetName {
@@ -1316,6 +1328,7 @@ impl Action {
             Action::Parallel { .. } => "Run alongside",
             Action::ChangeShape { .. } => "Change shape",
             Action::Off { .. } => "Switched off",
+            Action::OpenWorldMap { .. } => "Open world map",
         }
     }
 
@@ -1445,6 +1458,7 @@ impl Action {
             Action::CureDisease { disease: String::new() },
             Action::Parallel { actions: vec![] },
             Action::ChangeShape { who: "self".into(), form: String::new(), keep_hp: true },
+            Action::OpenWorldMap { world: String::new(), place: String::new(), travel_to: String::new() },
         ]
     }
 }

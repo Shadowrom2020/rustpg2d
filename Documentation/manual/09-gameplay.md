@@ -1442,6 +1442,67 @@ at by map and position, so placed signposts need no triggers of their own (`sign
 takes the nearest signpost on the map). In the example there are
 signposts in the village square, the Whisperwood clearing, at the old mine and in the Wilds.
 
+## World maps and travel
+
+A **world map** (since 0.38) joins the game's maps into a land: a picture of the region with its
+**places** (each a map and the spawn point travellers arrive at) and the **routes** between them.
+Travelling one takes the party from place to place without walking every step: the clock moves on
+by the route's time, and the land between the places needs no map of its own. A place may be
+reachable only this way (the example's harbour).
+
+**Making one.** World maps are definitions (the Project browser's *World* group, *World maps*;
+their form is the usual one):
+
+- *Picture*: a PNG of the region (any style: the example's is drawn on parchment), *Width* and
+  *Height* the size its points are measured in (the picture's size in pixels, or any other
+  measure: the picture is stretched over it).
+- *Places*: an id, a *Name* and a *Description* (shown when it is picked, both translated), its
+  point `x` / `y` on the picture, the *Map* and the *Spawn* point travellers arrive at, and *Known*:
+  whether the party knows it from the start. A place not known yet doesn't show; it becomes known
+  when the party enters its map, travels there, opens the world map there or a script says so
+  (`know_place`, [Scripting](08-scripting.md#world-maps-and-travel)).
+- *Routes*: an id, the places it joins (*From*, *To*: it is travelled both ways), the *Points* it
+  passes through between them (on the picture; none = a straight line), its *Time* in *Hours* or
+  *Days*, its *Terrain* (shown, e.g. "road", "forest track"), and what it *Needs*: a flag set, an
+  item in the bag, and the *Text* said when that is missing ("The ferry runs again once the
+  harbourmaster is paid."; without one: "You need …" or "The way is closed.").
+
+**Opening it.** A **World exit** zone ([Objects and zones](04-objects-and-zones.md#zones)) opens the travel screen when the
+hero walks in, with the party at the zone's *Place*; the action *Open world map*
+([Events](07-events.md)) and `open_world_map(world)` from any event or script. Its *Travel to*
+(`travel_to(world, place)`) starts the journey at once, whatever the route needs; without a route
+between the places the party is simply there.
+
+**The travel screen.** The world's picture on a sheet of parchment, the known places as rings with
+their names (the party's filled), the routes as red ink, dashed when they are closed, the place picked
+and its route in strong red. The column beside it names the place, its description, the route's
+hours (or days) and terrain, and why the way is closed. Pick a place with the **arrow keys** or a
+**click**; **E** (Confirm), the *Travel* button or a second click travels; **Esc** (Cancel) or the
+close button leaves the screen without travelling, and the hero stands beside the exit zone (not on
+it, so it doesn't open again). The game pauses meanwhile; quick save and quick load work there.
+
+**The journey.** The party's mark moves along the route while the clock runs (a few seconds for
+the whole way; **E**, **Esc** or a click skips to the end), then the place's map is entered at its
+spawn point. On the way the hours count as on foot:
+
+- A route in **hours** is walked in one go; the [forced march](#survival-and-travel) counts every
+  hour past 8 since the last long rest (when that option is on).
+- A route in **days** is walked 8 hours a day; the rest of each day is a camp that ends with a long
+  rest's effects (hit points, spell slots, exhaustion down a level).
+- With **food and water** on, at each midnight on the road the party eats and drinks from the bag
+  what the day lacks (items whose use gives food or water: rations, a full waterskin, bread),
+  before the day's count is made: a long road needs provisions.
+
+A game saved during a journey goes on with it when it is loaded.
+
+`status` prints `travel=` (`-`, or `{open world=W at=P pick=P route=R hours=H}` with `closed="why"`
+when the route picked is closed), `journey=` (`{route=R from=A to=B progress=0.45 left=3.3h}`),
+`world_place=` (`world/place`, where the party was last on a world map) and `places=` (the known
+places of each world map, `world:a,b;other:c`). In the example a road sign at the village's south-west
+corner, beyond the stables, opens the **Emberbrook region**: the village, the Whisperwood, the old
+mine (known once the miners' quest found it) and the **harbour of Saltmere**, six hours down the
+coast road, reached only by travel.
+
 ## Friendship and gifts
 
 Villagers like the player more for a chat each day and for gifts. Friendship is the variable

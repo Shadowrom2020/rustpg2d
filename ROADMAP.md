@@ -1688,6 +1688,25 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   reached only by travel, with an encounter table on the road and one event on the way; a horse
   for hire in the village, a river boat, and a harbour whose ship sails to an island.
 
+  **Decided while building part 1 (2026-12-04).**
+  - Points are measured in the world map's own size (*Width* / *Height*, 1024 x 768 by default);
+    with a picture its size in pixels is the natural choice, and the picture is stretched over it.
+  - A place is known from the start unless *Known* is off; it becomes known when the party enters
+    its map, travels there, opens the world map there or a script says so (`know_place`).
+    `WorldState.known_places` holds only what was learnt.
+  - Routes are travelled both ways. *Days*: 8 hours walked a day, the rest a camp ending in a long
+    rest's effects; *Hours*: walked in one go (the forced march counts past 8 hours). Meals come
+    from the bag at each midnight on the road (items whose use nourishes), when food and water
+    count.
+  - One action, *Open world map*, with *Travel to* for a journey started by the story (it ignores
+    what the route needs; no route = there at once) instead of two actions; the scripts'
+    `open_world_map` and `travel_to` queue it.
+  - The journey's animation takes 2 to 8 real seconds whatever its hours; E, Esc or a click skips
+    it. Quick save and load work on the travel screen; a loaded journey opens the screen again.
+  - World maps are project content, not library assets (no `library_send` of them); the picture is
+    exported with the game.
+  - The editor's form is the ordinary one (no preview yet: part 4's document).
+
   **Verify.** Autoplay: a journey from the village to the far place (`status`: place, clock,
   rations), one with a seeded encounter fought and the journey continued, one with the event's
   choice; a journey on a hired horse (shorter), one by an owned ship found again in the harbour

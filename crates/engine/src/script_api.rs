@@ -68,6 +68,8 @@ pub enum Arg {
     Class,
     /// A disease id (Rules \u{203A} Diseases).
     Disease,
+    /// A world map id (World \u{203A} World maps).
+    WorldMap,
 }
 
 /// What a function gives back (Rhai's own signatures say it; a test keeps the table right).
@@ -428,6 +430,12 @@ pub const API: &[ApiFn] = api! {
     "say_at"(at: Text, speaker: Line, text: Line) "Shows a dialog with a speaker name at \"top\", \"middle\" or \"bottom\" of the screen (queued)";
     "choice"(text: Line, options: List, var: Var) "Asks a question; the chosen index goes into the variable (queued)";
     "teleport"(map: Map, spawn: Spawn) "Moves the player to a spawn point on a map (queued)";
+    [since "0.38"] "open_world_map"(world: WorldMap) "Opens the travel screen of a world map, the party at the place whose map this is (else where it was last on it) (queued)";
+    [since "0.38"] "open_world_map"(world: WorldMap, place: Text) "Opens the travel screen of a world map with the party at a place (its id on that world map), which becomes known (queued)";
+    [since "0.38"] "travel_to"(world: WorldMap, place: Text) "Travels to a place of a world map at once: the journey along the route from where the party is plays on the travel screen, whatever the route needs; with no route between them the party arrives there at once (queued)";
+    [since "0.38"] "know_place"(world: WorldMap, place: Text) "Makes a place of a world map known: it shows on the travel screen with its routes (immediately, saved)";
+    [since "0.38"] "knows_place"(world: WorldMap, place: Text) -> Bool "Whether the party knows a place of a world map (known from the start, or discovered)";
+    [since "0.38"] "world_place"() -> Text "The id of the place the party is at on a world map (where it last travelled to, or the place whose map it entered); \"\" for none";
     "set_active"(target: Target, active: Bool) "Shows / hides an entity (queued)";
     "set_state"(target: Target, state: State) "Switches a prop to one of its states (queued)";
     "set_frame"(target: Target, frame: Num) "Old: sets a prop's frame offset (queued)";
@@ -536,6 +544,7 @@ impl Arg {
             Arg::Common => IdKind::CommonEvent,
             Arg::Class => IdKind::Class,
             Arg::Disease => IdKind::Disease,
+            Arg::WorldMap => IdKind::WorldMap,
             _ => return None,
         })
     }
@@ -723,6 +732,10 @@ mod tests {
             ("is_home", 0, IdKind::Map),
             ("call_common", 0, IdKind::CommonEvent),
             ("set_class", 1, IdKind::Class),
+            ("open_world_map", 0, IdKind::WorldMap),
+            ("travel_to", 0, IdKind::WorldMap),
+            ("know_place", 0, IdKind::WorldMap),
+            ("knows_place", 0, IdKind::WorldMap),
         ];
         let derived: std::collections::BTreeSet<(&str, usize, u8)> = api_ids().iter().map(|(f, i, k)| (*f, *i, *k as u8)).collect();
         let wanted: std::collections::BTreeSet<(&str, usize, u8)> = expected.iter().map(|(f, i, k)| (*f, *i, *k as u8)).collect();

@@ -186,6 +186,11 @@ across map changes and in save games.
 **Entities and the world**
 - **Set active** (show / hide an entity), **Set prop state**, **Set locked**, **Move** (walk by
   tiles), **Face**, **Teleport** (the player to a map's spawn point).
+- **Open world map**: the travel screen of a world map, with the party at its *Place* (empty = the
+  place whose map this is). *Travel to* a place starts the journey there at once, whatever the
+  route needs (a ferry paid for, a cart ride): the clock moves on by the route's time and the
+  place's map is entered; without a route the party is simply there
+  ([Gameplay › World maps and travel](09-gameplay.md#world-maps-and-travel)). *Since 0.38*
 - **Equip item**, **Unequip slot**, **Give item to character**, **Take item from character**.
   *Equip item*'s *Slot* puts it somewhere else than its own slot: a light melee weapon into the
   *Offhand* (the left hand: fighting with two weapons), a ring into *Ring2*; a slot that doesn't

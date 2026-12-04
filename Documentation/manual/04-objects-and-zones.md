@@ -117,12 +117,13 @@ round edge but is found, shown and disarmed by its whole rectangle.
 | **Drop** | A pit or a ledge's edge, its **height** in feet: the player walking in falls (1d6 bludgeoning per 10 ft, at most 20d6, and prone for a moment) and **lands on** the nearest spawn of that name, on this map or another (*Lands on map* empty = this one), or with no spawn on the first open tile past the zone. Running at it, or walking 10 ft up to it, jumps it when it is no wider than the hero's Strength score in feet (half without a run-up). Characters keep off it; fliers cross it in fights ([Maps › Climbing, jumping and falling](03-maps.md#climbing-jumping-and-falling)). |
 | **Trap** | A hidden trap of the SRD (since 0.32): a pressure plate, a pit's cover, a tripwire. **Preset** fills the fields from the SRD's sample traps (collapsing roof, falling net, fire-breathing statue, hidden pit, poison darts, poison needle, rolling sphere); change anything after. **Found by** Perception or Investigation against its **DC** (0 = it can't be found): the hero notices it within 2 tiles by their passive score, or by a *Search*. **Disarm** DC: DEX with Thieves' Tools, E standing in or beside the found trap (0 = it can't be disarmed). When it springs: an **Attack** roll against the hero's armor class (0 = none) or a **Saving throw**, the **damage** and its type (half on a successful save when *half on a success* is ticked), **Then (after a hit) a save** with its own damage (the darts' poison), a **condition**, a **Fall** (1d6 per 10 ft and prone) and the **Text** shown. **Armed again after** hours, or it is sprung for good. Walking in springs an armed trap, found or not; companions and other characters don't, and nothing springs in a fight. Its triggers also react to *Trap sprung* and *Trap disarmed* ([Gameplay › Traps](09-gameplay.md#traps)). |
 | **Ambience** | A looping sound heard here: full **volume** inside the zone, fading to nothing **fades over** that many tiles around it (0 = only inside). Birds over a meadow (a zone over the whole map), a river along its banks, a tavern's murmur over the room. Zones with the same sound play it once, at the loudest; different sounds mix, and they fade in and out as the player walks. Players set their loudness with *Options › Sound › Ambience volume* ([Art and sound › Soundscapes](10-art-and-sound.md#soundscapes-and-footsteps)). |
+| **World exit** | Opens the travel screen of a **world map** (since 0.38) when the player walks in, with the party at its **place** there (the road out of the village, a harbour's pier). Leaving the screen without travelling puts the player beside the zone ([Gameplay › World maps and travel](09-gameplay.md#world-maps-and-travel)). |
 
 *Zone areas* in the map's bar shows or hides zones on the map.
 
 ## Map transitions
 
-There are three ways to connect maps:
+There are four ways to connect maps:
 
 **Map transition zones** are the easiest: a two-way exit, e.g. where a road leaves the map.
 
@@ -143,6 +144,10 @@ usually a portal outside and a portal inside, each leading to a spawn point next
 **Edge transitions** (the map's settings, nothing selected: *Beyond the edges*): link a whole edge (north, south, east, west)
 to another map. Walking off that edge moves the player onto the other map, keeping their position
 along the edge plus an optional offset. Good for open worlds made of map pieces.
+
+**World exits** lead to a **world map** instead: the travel screen, where the party picks a place
+and travels the route there, its time passing on the clock (a *World exit* zone above, [Gameplay ›
+World maps and travel](09-gameplay.md#world-maps-and-travel)). A place may be reached only this way.
 
 ## Enemy spawners
 

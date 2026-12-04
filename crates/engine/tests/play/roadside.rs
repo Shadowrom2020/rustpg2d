@@ -120,6 +120,8 @@ fn an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on() {
     let saved = WorldState::from_ron(&std::fs::read_to_string(tmp.join("proj/saves/autosave.ron")).unwrap()).expect("the autosave reads");
     let fight = saved.journey.as_ref().and_then(|j| j.fight.as_ref()).expect("the autosave holds the encounter");
     assert!(saved.current_map == "wayside" && !fight.group.is_empty() && !fight.clear, "{} {fight:?}", saved.current_map);
+    // (Kept: the village's arrival after the flight is autosaved over it.)
+    std::fs::copy(tmp.join("proj/saves/autosave.ron"), tmp.join("proj/saves/wayside.ron")).unwrap();
 
     // Fled: on the hero's turn a step into the way out (the road's west end, behind the party).
     assert!(until(&mut game, 3600, |g| field(g, "combat").split(':').nth(1) == Some("player")), "the hero's turn comes: {}", field(&game, "combat"));
@@ -135,13 +137,21 @@ fn an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on() {
     assert!(away >= 2.0 * walked as f64 - 0.01 && away < 2.0 * walked as f64 + 0.5, "{away} hours away, {walked} walked each way");
 
     // The autosave from the battle map: the fight again, won this time.
-    game.load_game("autosave").expect("the autosave loads");
+    game.load_game("wayside").expect("the autosave loads");
     assert!(until(&mut game, 1200, |g| field(g, "map") == "wayside" && in_fight(g)), "the fight starts again: {}", game.status());
     assert!(journey(&game).contains("stop=encounter"), "{}", journey(&game));
     let fought_from = game.world.total_hours();
     game.run_script("road_win");
     assert!(until(&mut game, 1800, |g| !in_fight(g) && journey(g).contains(" clear")), "won: {} {}", field(&game, "combat"), journey(&game));
     assert!(game.world.journey.as_ref().is_some_and(|j| !j.back), "the journey isn't turned back");
+    // The fight's end and the way cleared: one autosave, one toast (with the way clear in it).
+    let autosaved = |g: &Game| g.status().matches("\"Autosaved@").count();
+    assert!(until(&mut game, 120, |g| autosaved(g) > 0), "autosaved: {}", game.status());
+    frames(&mut game, 30);
+    assert_eq!(autosaved(&game), 1, "one autosave: {}", game.status());
+    game.finish_writes();
+    let saved = WorldState::from_ron(&std::fs::read_to_string(tmp.join("proj/saves/autosave.ron")).unwrap()).expect("the autosave reads");
+    assert!(saved.journey.as_ref().and_then(|j| j.fight.as_ref()).is_some_and(|f| f.clear), "saved with the way clear");
     // The way on: walking into a way out of the battle map (the road's west end, two tiles away;
     // where the monsters fell, east, their bodies are to loot).
     click_tile(&mut game, 1.0, 9.0);
@@ -172,10 +182,13 @@ fn the_storm_on_the_road_delays_the_journey_or_takes_it_to_the_wilds() {
     let halfway = game.world.journey.as_ref().map(|j| j.done).unwrap();
     assert!((halfway - 3.0).abs() < 0.01, "halfway: {halfway}");
     assert!(game.save_game("storm").is_err(), "no saving while the event runs");
+    // (Its dialog over the screen: the skip line under it is gone.)
+    assert_eq!(game.travel_hint(), None, "no hint behind the storm's dialog");
     frames(&mut game, 40);
     assert_eq!(game.world.journey.as_ref().map(|j| j.done), Some(halfway), "the journey waits");
     // The line read, the question answered: wait it out (the first answer).
     answer(&mut game, 0);
+    assert!(game.travel_hint().is_some_and(|h| h.contains("skip")), "on the way again: skip, {:?}", game.travel_hint());
     let waiting = journey(&game);
     assert!(waiting.contains(" delay=") && !waiting.contains("stop=") && waiting.contains("progress=0.50"), "waiting it out delays the journey: {waiting}");
     assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", journey(&game));

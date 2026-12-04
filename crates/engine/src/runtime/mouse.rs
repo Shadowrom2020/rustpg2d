@@ -630,11 +630,13 @@ impl Game {
             order.path = self.plan(order.goal)?;
         }
 
-        // Follow the path.
+        // Follow the path. A waypoint is reached within a step's length (at a coarse frame step
+        // the hero would else step past it and back for ever).
+        let reach = (self.player.speed * self.speed_factor() * dt).max(1.5);
         while let Some(&next) = order.path.front() {
             let wp = vec2((next.0 as f32 + 0.5) * ts, (next.1 as f32 + 0.5) * ts + self.player.hitbox.y / 2.0);
             let d = wp - self.player.pos;
-            if d.length() < 1.5 {
+            if d.length() < reach {
                 order.path.pop_front();
                 continue;
             }

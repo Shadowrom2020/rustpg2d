@@ -378,7 +378,7 @@ impl Game {
     fn vehicle_price(&self, spec: &ShopSpec, e: &ShopEntry) -> u32 {
         let worth = self.currency_worth(&spec.currency);
         match (e.price, worth) {
-            (p, w) if p > 0 && w > 0 => p * w,
+            (p, w) if p > 0 && w > 0 => p.saturating_mul(w),
             (p, _) if p > 0 => p,
             _ => self.project.db.vehicle(&e.vehicle).map_or(0, |v| v.price),
         }
@@ -525,7 +525,7 @@ impl Game {
             self.audio.play(&self.project.config.sfx.pickup);
             self.refresh_shop_prices();
             let name = self.item_name(&row.item);
-            let total = self.price_text(&cur, sold * price);
+            let total = self.price_text(&cur, sold.saturating_mul(price));
             self.shop_msg(if sold > 1 { format!("Sold {sold} {name} for {total}") } else { format!("Sold {name} for {total}") }, true);
         }
         sold

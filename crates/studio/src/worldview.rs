@@ -81,6 +81,13 @@ fn place_words(w: &WorldCard, p: &CardPlace) -> String {
     format!("Place {}{name} on {}, {to}{problem}", p.id, w.id)
 }
 
+/// Whether a line between place `place` of world map `world` and map `map` is drawn (a place's way
+/// to its map, a world exit's way to its place): only for the world map's card or the map under
+/// the pointer, or the place picked; all of them at once cross the whole canvas.
+fn world_line_shown(hovered_map: Option<&str>, hovered_world: Option<&str>, picked_place: Option<(&str, &str)>, map: &str, world: &str, place: &str) -> bool {
+    hovered_map == Some(map) || hovered_world == Some(world) || picked_place == Some((world, place))
+}
+
 /// Room kept around a card when one is let go near it (its name above, its size below).
 const CLEAR: f32 = 24.0;
 
@@ -251,24 +258,8 @@ impl WorldView {
                 self.pos.insert(name.to_string(), egui::pos2(x, y));
             }
         }
-        let mut columns: std::collections::BTreeMap<u32, Vec<&WorldMap>> = std::collections::BTreeMap::new();
-        for m in &self.maps {
-            columns.entry(m.distance.unwrap_or(u32::MAX)).or_default().push(m);
-        }
-        let mut x = 30.0;
-        for (_, column) in columns {
-            let mut y = 40.0;
-            let mut widest: f32 = 0.0;
-            for m in column {
-                let size = egui::vec2(m.width as f32, m.height as f32) * scale_of(m);
-                self.pos.entry(m.name.clone()).or_insert(egui::pos2(x, y));
-                y += size.y + GAP;
-                widest = widest.max(size.x);
-            }
-            x += widest.max(120.0) + 110.0;
-        }
-        // The world maps: a column of their own after the maps' (where the creator left a card,
-        // it lies).
+        // The world maps: a column of their own first, beside the start map (its world exits
+        // lead there), the maps' columns after it (where the creator left a card, it lies).
         self.worlds = ws.survey_world_maps(WORLD_SIDE as u32);
         self.world_textures.clear();
         for w in &self.worlds {
@@ -284,10 +275,27 @@ impl WorldView {
                 self.world_pos.insert(id.to_string(), egui::pos2(x, y));
             }
         }
-        let mut y = 40.0;
+        let (mut y, mut widest): (f32, f32) = (40.0, 0.0);
         for w in &self.worlds {
-            self.world_pos.entry(w.id.clone()).or_insert(egui::pos2(x, y));
+            self.world_pos.entry(w.id.clone()).or_insert(egui::pos2(30.0, y));
             y += w.height * world_scale(w) + GAP;
+            widest = widest.max(w.width * world_scale(w));
+        }
+        let mut columns: std::collections::BTreeMap<u32, Vec<&WorldMap>> = std::collections::BTreeMap::new();
+        for m in &self.maps {
+            columns.entry(m.distance.unwrap_or(u32::MAX)).or_default().push(m);
+        }
+        let mut x = if self.worlds.is_empty() { 30.0 } else { 30.0 + widest.max(120.0) + 110.0 };
+        for (_, column) in columns {
+            let mut y = 40.0;
+            let mut widest: f32 = 0.0;
+            for m in column {
+                let size = egui::vec2(m.width as f32, m.height as f32) * scale_of(m);
+                self.pos.entry(m.name.clone()).or_insert(egui::pos2(x, y));
+                y += size.y + GAP;
+                widest = widest.max(size.x);
+            }
+            x += widest.max(120.0) + 110.0;
         }
     }
 
@@ -349,12 +357,17 @@ impl WorldView {
 
         // The cards.
         let mut moved: Option<(String, egui::Vec2)> = None;
+        // (The card under the pointer: its lines to and from the world maps are drawn.)
+        let mut hovered_map: Option<String> = None;
         for m in &self.maps {
             let Some(pos) = self.pos.get(&m.name).copied() else { continue };
             let size = egui::vec2(m.width as f32, m.height as f32) * scale_of(m) * zoom;
             let card = egui::Rect::from_min_size(at(pos), size);
             let r = ui.interact(card.expand(3.0), egui::Id::unique(("world card", &m.name)), egui::Sense::click_and_drag());
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, m.name.clone()));
+            if r.hovered() {
+                hovered_map = Some(m.name.clone());
+            }
             if r.clicked() {
                 open = Some(Target::Map(m.name.clone()));
             }
@@ -428,12 +441,16 @@ impl WorldView {
         let place_at = |w: &WorldCard, card: egui::Pos2, x: f32, y: f32| at(card + egui::vec2(x, y) * world_scale(w));
         let mut world_moved: Option<(String, egui::Vec2)> = None;
         let mut world_dropped: Option<String> = None;
-        let mut place_ways: Vec<(egui::Pos2, egui::Pos2, egui::Color32)> = Vec::new();
+        let mut place_ways: Vec<(egui::Pos2, egui::Pos2, egui::Color32, String, String, String)> = Vec::new();
+        let mut hovered_world: Option<String> = None;
         for w in &self.worlds {
             let Some(pos) = self.world_pos.get(&w.id).copied() else { continue };
             let card = egui::Rect::from_min_size(at(pos), egui::vec2(w.width, w.height) * world_scale(w) * zoom);
             let r = ui.interact(card.expand(3.0), egui::Id::unique(("world map card", &w.id)), egui::Sense::click_and_drag());
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("World map {}", w.name)));
+            if r.hovered() {
+                hovered_world = Some(w.id.clone());
+            }
             painter.rect_filled(card.expand(3.0), 3.0, egui::Color32::from_gray(24));
             match self.world_textures.get(&w.id) {
                 Some(t) => {
@@ -470,7 +487,7 @@ impl WorldView {
                 // Its way to its map's card, to the spawn point it arrives at.
                 if let (Some(to_card), Some(m)) = (self.pos.get(&p.map), self.maps.iter().find(|m| m.name == p.map)) {
                     let (tx, ty) = p.to.unwrap_or((m.width as f32 / 2.0, m.height as f32 / 2.0));
-                    place_ways.push((dot, at(*to_card + egui::vec2(tx, ty) * scale_of(m)), color));
+                    place_ways.push((dot, at(*to_card + egui::vec2(tx, ty) * scale_of(m)), color, w.id.clone(), p.id.clone(), p.map.clone()));
                 }
             }
             let frame = if r.hovered() { ui.visuals().strong_text_color() } else { egui::Color32::from_gray(110) };
@@ -500,7 +517,12 @@ impl WorldView {
                 world_dropped = Some(w.id.clone());
             }
         }
-        for (a, b, color) in place_ways {
+        let picked_place = self.picked_place.as_ref().map(|(w, p)| (w.as_str(), p.as_str()));
+        let shown = |map: &str, world: &str, place: &str| world_line_shown(hovered_map.as_deref(), hovered_world.as_deref(), picked_place, map, world, place);
+        for (a, b, color, world, place, map) in place_ways {
+            if !shown(&map, &world, &place) {
+                continue;
+            }
             painter.line_segment([a, b], egui::Stroke::new(1.5, color.gamma_multiply(0.85)));
             painter.circle_filled(b, 3.0, color);
         }
@@ -534,6 +556,16 @@ impl WorldView {
                         continue;
                     }
                     through.push((l.zone_uid, key.clone()));
+                }
+                // (A world exit's way to the world map's card is drawn only while its map or the
+                // world map is under the pointer, or it or its place is picked: else they cross
+                // the whole view. Its start stays as a dot.)
+                if let (Some((world, place)), Some(_)) = (&l.via, &card_place) {
+                    let picked = self.picked.as_ref().is_some_and(|(pm, pk)| *pm == m.name && *pk == k);
+                    if !picked && !shown(&m.name, world, place) {
+                        painter.circle_filled(a, 3.0, color);
+                        continue;
+                    }
                 }
                 let b = match (card_place, self.pos.get(&l.to_map), self.maps.iter().find(|x| x.name == l.to_map)) {
                     (Some((_, b)), _, _) => b,
@@ -616,5 +648,43 @@ mod tests {
         assert_eq!(distance_to(egui::pos2(-4.0, 3.0), egui::pos2(0.0, 0.0), egui::pos2(10.0, 0.0)), 5.0, "past its end: from the end");
         let l = Link { way: Way::Transition, zone: "east_road".into(), zone_uid: 7, from: (1.0, 1.0), to_map: "forest".into(), to_zone: "west_road".into(), to: Some((2.0, 2.0)), problem: String::new(), via: None };
         assert_eq!(way_words("village", &l), "Transition east_road on village, to west_road on forest");
+    }
+
+    fn copy(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap().flatten() {
+            let (src, dst) = (e.path(), to.join(e.file_name()));
+            if src.is_dir() {
+                if e.file_name() != "saves" {
+                    copy(&src, &dst);
+                }
+            } else {
+                std::fs::copy(&src, &dst).unwrap();
+            }
+        }
+    }
+
+    /// The example's world map card lies first, left of the start map whose world exit leads to
+    /// it, not after every map's column (its lines then crossed the whole view); those lines show
+    /// only while its map or the card is under the pointer, or the place is picked.
+    #[test]
+    fn the_world_maps_card_lies_beside_the_start_and_its_lines_show_when_asked() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-worldview-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let mut view = WorldView::default();
+        view.refresh(&egui::Context::default(), &ws);
+        let (start, card) = (view.pos["village"], view.world_pos["emberbrook_region"]);
+        assert!(view.pos.values().all(|p| p.x > card.x), "the world map's card comes first: {card:?}, {:?}", view.pos);
+        let w = &view.worlds[0];
+        assert!(start.x - (card.x + w.width * world_scale(w)) <= 160.0, "beside the start map: {card:?}, {start:?}");
+        // The lines: nothing under the pointer, nothing picked: hidden.
+        assert!(!world_line_shown(None, None, None, "village", "emberbrook_region", "village"));
+        assert!(world_line_shown(Some("village"), None, None, "village", "emberbrook_region", "village"), "its map under the pointer");
+        assert!(world_line_shown(None, Some("emberbrook_region"), None, "harbour", "emberbrook_region", "harbour"), "the world map's card under it");
+        assert!(world_line_shown(None, None, Some(("emberbrook_region", "harbour")), "harbour", "emberbrook_region", "harbour"), "its place picked");
+        assert!(!world_line_shown(Some("forest"), None, Some(("emberbrook_region", "harbour")), "village", "emberbrook_region", "village"), "another's");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

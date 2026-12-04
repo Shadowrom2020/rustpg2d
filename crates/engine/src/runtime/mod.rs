@@ -1195,6 +1195,11 @@ impl Game {
         }
         watch.step("load", "setup", "");
         game.enter_map(map, arrival);
+        if start.cutscene.is_some() {
+            // (Its cut-scene played instead of the map's Map enter triggers: those that run once
+            // count as run, or the start map's intro plays when the party comes back.)
+            game.map_enter_once_counted();
+        }
         if start.title {
             game.title_scene();
         }
@@ -1483,6 +1488,18 @@ impl Game {
             }
         }
         rt
+    }
+
+    /// The map's *Map enter* triggers that run once and whose conditions hold now are recorded as
+    /// run, without running them (a start with a cut-scene instead of them).
+    fn map_enter_once_counted(&mut self) {
+        let name = self.loaded.map.name.clone();
+        let triggers = self.loaded.map.triggers.clone();
+        for (i, t) in triggers.iter().enumerate() {
+            if t.once && matches!(t.on, crate::events::TriggerOn::MapEnter) && conditions_met(self, &t.conditions, &ActionCtx::default()) {
+                self.world.fired.insert(format!("{name}/map/{i}"));
+            }
+        }
     }
 
     fn enter_map(&mut self, map: Map, arrival: Arrival) {
@@ -4048,6 +4065,10 @@ impl Game {
     /// defeat in progress.
     fn update_autosave(&mut self) {
         if !self.autosave_pending || self.fight.is_some() || self.runner.busy() || self.ui.dialog_open() || self.game_over.is_some() || !matches!(self.fade, Fade::None) || self.on_title() || self.cutscene_active() {
+            return;
+        }
+        // (A fight on the way won: it is saved once the way is clear, one autosave for both.)
+        if self.road_fight_unsettled() {
             return;
         }
         self.autosave_pending = false;

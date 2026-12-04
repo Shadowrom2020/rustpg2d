@@ -651,14 +651,23 @@ impl Game {
         parchment::compass(vec2(v.right() - cr - 18.0, v.bottom() - cr - 16.0), cr, inks);
         parchment::worn_edge(v, inks, 22.0);
         self.draw_travel_side(w, t);
-        let hint = if self.world.journey.is_some() {
-            "{key:confirm} / {key:cancel} or click: skip to the end"
+        if let Some(hint) = self.travel_hint() {
+            super::glyphs::draw_hint_in(hint, p.x + 16.0, skin::hint_baseline(p.bottom()), 16.0, p.w - 32.0, skin::disabled());
+        }
+    }
+
+    /// The help line at the travel screen's foot: none while an event on the way runs (its dialog
+    /// is over the screen, and the keys answer it).
+    pub fn travel_hint(&self) -> Option<&'static str> {
+        if self.travel.is_none() || self.road_event_running() {
+            None
+        } else if self.world.journey.is_some() {
+            Some("{key:confirm} / {key:cancel} or click: skip to the end")
         } else if !self.travel_way_rows().is_empty() {
-            "Arrows or click: pick a place   {key:next_tab} or click: how to travel   {key:confirm}: travel   {key:cancel}: leave"
+            Some("Arrows or click: pick a place   {key:next_tab} or click: how to travel   {key:confirm}: travel   {key:cancel}: leave")
         } else {
-            "Arrows or click: pick a place   {key:confirm} or click again: travel   {key:cancel}: leave"
-        };
-        super::glyphs::draw_hint_in(hint, p.x + 16.0, skin::hint_baseline(p.bottom()), 16.0, p.w - 32.0, skin::disabled());
+            Some("Arrows or click: pick a place   {key:confirm} or click again: travel   {key:cancel}: leave")
+        }
     }
 
     /// The routes between known places: red-inked lines through their points (strong when picked

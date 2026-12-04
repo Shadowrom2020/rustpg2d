@@ -260,6 +260,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **One autosave after a fight on the way:** winning an encounter on a journey showed "Autosaved"
   twice, the game saved at the fight's end and again a moment later when the way was clear. It
   saves once, with the way clear.
+- **The travel screen's help line waits for an event on the way:** "E / Esc or click: skip to the
+  end" showed beside an event's dialog (the coast road's storm), where those keys answer the
+  dialog; the line is hidden while the event runs.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

@@ -182,10 +182,13 @@ fn the_storm_on_the_road_delays_the_journey_or_takes_it_to_the_wilds() {
     let halfway = game.world.journey.as_ref().map(|j| j.done).unwrap();
     assert!((halfway - 3.0).abs() < 0.01, "halfway: {halfway}");
     assert!(game.save_game("storm").is_err(), "no saving while the event runs");
+    // (Its dialog over the screen: the skip line under it is gone.)
+    assert_eq!(game.travel_hint(), None, "no hint behind the storm's dialog");
     frames(&mut game, 40);
     assert_eq!(game.world.journey.as_ref().map(|j| j.done), Some(halfway), "the journey waits");
     // The line read, the question answered: wait it out (the first answer).
     answer(&mut game, 0);
+    assert!(game.travel_hint().is_some_and(|h| h.contains("skip")), "on the way again: skip, {:?}", game.travel_hint());
     let waiting = journey(&game);
     assert!(waiting.contains(" delay=") && !waiting.contains("stop=") && waiting.contains("progress=0.50"), "waiting it out delays the journey: {waiting}");
     assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", journey(&game));

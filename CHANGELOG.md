@@ -102,6 +102,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   shown translated now. The starter library's **Calendar** plugin (1.1) shows its weekdays and
   seasons in the player's language. The example's German has them (*Mondtag, Frühling 1*,
   *Tildas Waren*, the Quest glance's *Aufträge*).
+- **The manual's picture of an aimed Fireball** is taken again (the forest's new clearing). A
+  thin yellow frame by the minimap in an earlier retake was the game framing a pine under the
+  desktop's own mouse pointer, which rested over the game's window during the scripted run: the
+  script that takes the manual's game pictures now draws them off screen.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

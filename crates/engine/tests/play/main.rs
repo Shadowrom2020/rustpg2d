@@ -31,6 +31,7 @@ mod headless;
 mod hero_from_definition;
 mod lit_panes;
 mod on_top;
+mod plugin_keys;
 mod save_round_trip;
 mod save_while_loading;
 mod scaling;

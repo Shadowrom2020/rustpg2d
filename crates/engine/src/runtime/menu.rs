@@ -1556,9 +1556,13 @@ impl Game {
                 // A plugin's name over its keys.
                 super::text::draw_plain(label, r.x + 14.0, r.y + 28.0, 22.0, skin::title());
             } else if let Row::PluginBind(id) = &rows[idx].0 {
-                // A plugin's key: its name (the plugin's text, translated) left, the key right.
-                super::text::draw_plain(label, r.x + 30.0, r.y + 26.0, 22.0, c);
-                let (text, col) = if self.menu.capture_plugin.as_ref() == Some(id) {
+                // A plugin's key: its name (the plugin's text, translated) left, the key right; while
+                // a key is awaited the row is the longer question alone.
+                let capturing = self.menu.capture_plugin.as_ref() == Some(id);
+                if !capturing {
+                    super::text::draw_plain(label, r.x + 30.0, r.y + 26.0, 22.0, c);
+                }
+                let (text, col) = if capturing {
                     (crate::lang::tr_ui("Press a key (Ctrl, Shift or Alt may be held)...").into_owned(), skin::highlight())
                 } else if self.plugin_conflict_text(id).is_some() {
                     (detail.clone(), skin::text(skin::Text::Negative, Color::new(1.0, 0.65, 0.25, 1.0)))

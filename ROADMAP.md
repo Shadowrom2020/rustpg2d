@@ -130,8 +130,11 @@ The order weighs how many creators each step unlocks against its size:
    0.36.2, the user's request of 2026-11-30), then a new look (maps and the bestiary on
    parchment, and the pixel look replaced by a painted, realistic one: 0.37.0, the user's
    decision of 2026-12-01), then a world to explore (corpses that are looted, a world map with
-   travel by mount and ship, round ground: 0.38.0), then finer shapes (round buildings, and
-   controllers leaving: 0.39.0), then a way in for new creators, then the platforms
+   travel by mount and ship, round ground: 0.38.0), then the world drawn in three dimensions
+   with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
+   hand, and shadows that follow the sun: 0.39.0, the user's request of 2026-12-04), then finer
+   shapes (round buildings, and controllers leaving: 0.40.0), then a way in for new creators,
+   then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
 6. **1.0.0:** the formats freeze.
@@ -1534,7 +1537,7 @@ events; the bestiary fitted by what a creature draws. Added the same day, after 
 release: the map screen, the minimap and the bestiary drawn as on parchment (instead of the
 isometric map picture planned first; the minimap too); mounts and vehicles for travel on the
 world map only, owned or as paid passage, ships for rivers and the sea; round ground (lakes,
-clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 0.37.0).
+clearings) here, round buildings in 0.40.0 (the parchment item itself stayed in 0.37.0).
 
 - [x] Corpses that are looted — `feature/lootable-corpses`
 
@@ -1989,7 +1992,163 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   pond's shore, the wolf hollow's monsters spawned inside its circle. The kept pictures are
   unchanged. Pictures in `target/round-ground/` of the main checkout.
 
-## 0.39.0 — Finer shapes
+## 0.39.0 — In three dimensions
+
+The world is drawn as a 3D scene, and it still looks as it does: the same isometric view, the
+same painted look (the user's request of 2026-12-04: "remove the 2d drawing stuff and move to
+full 3D without losing the 2d isometric look"; it came from asking for shadows that follow the
+time of day). Today every model is rendered into a picture, cached in atlas pages and the
+pictures are sorted and composed by hand (`render/model.rs`: poses, `pose_px`, the pages;
+`render/iso.rs`: the depth order, cover and hiding; the ground shadow rendered into the pose along
+a fixed sun, `SHADOW_SHEAR`). With one scene and a depth buffer the sorting, the special cases
+around it and the cache go, and shadows and light become the scene's own.
+
+What it is not: the interface, fights, rules, events, scripts and the editor outside the map view
+stay as they are; the camera stays orthographic at today's angle (a view that turns is not part
+of this release: see the study's questions).
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+**How it lands.** The study is one branch and stops for the user. The parts after it replace the
+renderer under a running game: decide with the user after the study whether they go on one
+long-lived branch with a draft pull request, as *The Studio* did (`feature/studio`), or part by
+part into `master` behind a setting that picks the renderer until the last part removes the old
+one. Read wgpu's documentation for what each part uses before writing it (shadow maps, depth
+formats, what WebGL2 lacks): the session's knowledge of it is not to be trusted.
+
+- [ ] A study: the village in 3D beside the village today — `feature/3d-study`
+
+  **Goal.** The user sees the same view of the village drawn both ways and decides, with the
+  frame times beside the pictures, whether the release is built and how.
+
+  **Design.**
+  - **A second way of drawing behind a switch** (an environment variable, not a setting; nothing
+    of it ships): an orthographic camera at the view's angle and scale, a depth buffer, the
+    ground as a mesh with today's materials, buildings, props and trees as their meshes drawn
+    live, figures as today's cached pictures on upright cards (their skinning is a later part).
+  - **The look:** the cel shading, the key light and the colour grade of today's poses as
+    shaders on the live meshes; edges as soft as the 2 x 2 supersampled pictures (MSAA or a
+    supersampled target: measure both).
+  - **One shadow map** for the sun, its direction and height from the hour: the village at 7, 12
+    and 18 o'clock and by night, shadows on the ground, on walls and on figures' cards.
+  - **Numbers:** a frame's time by `RUSTPG2D_PERF=1` both ways in the village and on the stress
+    project (`scripts/perf/stress.py`), on the user's card, on lavapipe, and the web game in a
+    headless browser (WebGL2); memory with and without the atlas pages.
+  - **Questions it answers for the user:** is the look kept (pictures side by side, with a
+    difference picture); is the web game fast enough, and if not what it drops (shadows first);
+    what happens to props and decorations that are flat pictures (upright cards, or replaced by
+    models); whether a view that turns is wanted later (it decides how walls are cut away); one
+    long-lived branch or parts behind a setting.
+
+  **Engine.** A scratch module beside `render/` and what `crates/gfx` lacks for it (a depth
+  target, a camera with a projection of its own, a pass that draws meshes with instances); no
+  format changes; nothing an exported game uses.
+
+  **Verify.** The pictures and the table of numbers in `target/3d-study/` and a short report;
+  the kept pictures and every test unchanged with the switch off. **Stop here for the user.**
+
+- [ ] The scene: a camera, a depth buffer, still things drawn live — `feature/3d-scene`
+
+  **Goal.** Buildings, props, trees, scatter and items on the ground are meshes in one scene; what
+  stands in front of what is the depth buffer's answer.
+
+  **Design.**
+  - `crates/gfx`: depth targets, mesh buffers kept on the card, instanced drawing (trees,
+    scatter, fences), culling by the view's rectangle.
+  - The engine's scene pass replaces the pictures of still models: no pose, no page, no density
+    step for them; zooming draws the same meshes.
+  - What the depth order did by hand goes through depth: joined buildings (`Model::occluder`,
+    `shadowless`), props behind walls, `PropDef.picture_offset`'s order.
+  - Roofs and walls that fade or are cut away when the hero is inside or behind
+    (`iso::hides`, the fade): by clip planes or a fade value in the shader, looking as today.
+  - Flat pictures (picture props, decorations, held things that stayed pictures) as upright
+    cards in the same scene, writing depth, so nothing is sorted apart.
+  - Lit windows, the light map and the weather keep working over the new pass.
+
+  **Engine.** `crates/gfx` (depth, meshes, instances), `render/mod.rs`, `render/model.rs` (still
+  models), `render/iso.rs` (order, hiding), `building.rs`, the editor's map view (`scene.rs`).
+
+  **Verify.** The kept pictures looked at old, new and difference before each is blessed; the
+  smoke run; frame times as in the study; the editor's map view, its picking and its tools.
+
+- [ ] Figures: skinning on the card — `feature/3d-figures` (takes the backlog's *Skinning on the GPU*)
+
+  **Goal.** Characters, monsters and what they wear and hold are skinned meshes in the scene; the
+  pose cache is gone.
+
+  **Design.** Bones as a buffer per figure, skinning in the vertex shader, gear and held items
+  attached to their bones; colour features (`recolor.rs`) as today's 32-colour texture per
+  figure; the hit flash, fading and tints as shader values; thumbnails, the bestiary, the
+  character workshop and `model_sheet` render through the same pass into a picture. WebGL2's
+  limits on bones per draw are read first.
+
+  **Engine.** `render/model.rs`, `render/character.rs`, `crates/gfx/src/models.rs`,
+  `thumbs.rs`, the examples `model_sheet` / `model_check`.
+
+  **Verify.** The contact sheets of every kit figure before and after; a fight with many
+  figures timed; memory without the atlas pages.
+
+- [ ] The ground as a mesh — `feature/3d-ground`
+
+  **Goal.** The ground, its blended edges, water and the round shapes of *Round ground* are part
+  of the scene and receive shadows.
+
+  **Design.** `render/ground.rs`'s materials and edge blending on a mesh by chunk (the map's
+  `GroundChunk`s), receiving the shadow map; water, shore and fish (`fish.rs`) over it; the
+  fight's tile marks, zones, paths and the editor's overlays drawn on the ground with depth so
+  a wall hides them where it should. Height stays flat: hills and bridges are not part of this
+  release (note what the mesh would need for them).
+
+  **Engine.** `render/ground.rs`, `fish.rs`, the overlays in the runtime and the map view.
+
+  **Verify.** The kept pictures; the pond, the shore and a fight's marks by day and night.
+
+- [ ] The sun, shadows and lights — `feature/3d-light`
+
+  **Goal.** Shadows follow the time of day and fall on everything; lamps light what stands near
+  them.
+
+  **Design.**
+  - **The sun:** direction and height from the hour and the map's lighting (outdoors: east in
+    the morning, high at noon, west in the evening, long shadows at the ends of the day, none
+    at night but the moon's faint one); indoor and dungeon maps a fixed light; a map's setting
+    switches the moving sun off, a project's the shadows' softness.
+  - **One shadow map** fitted to the view, soft edges, drawn only when something moved or the
+    sun stepped; the sheared shadows (`SHADOW_SHEAR`, `draw_prop_shadow`, `contact_shadow`)
+    leave. Flat cards cast their picture's shape.
+  - **The models' own light follows the sun** (it was baked from the north-west): the cel
+    shader takes the sun's direction, so the lit side and the shadow agree.
+  - **Lamps and torches:** the light map's circles become lights in the scene's shader within
+    a budget per screen (the nearest count; the rest stay circles); no shadows from them in
+    this release.
+  - **The web game:** shadows are a quality step it may drop (decided by the study's numbers);
+    the player's Options get the step.
+
+  **Engine.** `render/lighting.rs`, the scene's shaders, `MapLighting` (new fields with
+  defaults), the Options menu, `status` fields for the sun and the shadow step.
+
+  **Example.** The village from dawn to night in the manual's pictures.
+
+  **Verify.** Pictures at 7, 12, 18 o'clock and by night, inside the house and in the mine;
+  the kept pictures at their fixed clock; frame times with every step of the quality setting.
+
+- [ ] The old drawing leaves — `feature/3d-cleanup`
+
+  **Goal.** One way of drawing is left, described and measured.
+
+  **Design.** Removed: the pose cache and its pages (`pose_px`, `PX_STEPS`, the page budget and
+  its setting), the depth sort and its special cases, the sheared shadows, the switch between
+  the renderers; what only they used in `crates/gfx`. Listed for the user before removal, as in
+  *The Studio*'s part 11: anything a creator can see or set (a setting, a field of a definition
+  that only the old drawing read). `Documentation/architecture.md` (the renderer's sections
+  written again), the workspace map, the manual's pictures retaken, CLAUDE.md's notes on poses
+  and pages, the perf notes with new numbers.
+
+  **Verify.** Every kept picture blessed after being looked at; the whole gate; the smoke run of
+  the packages on their platforms when the release is cut; the stress project's frame times
+  beside 0.38's.
+
+## 0.40.0 — Finer shapes
 
 Round buildings, and the engine becomes mouse and keyboard only (the user's requests of
 2026-12-01). *Finer figures and better shading*, planned here first, is part of *A new look*
@@ -2001,6 +2160,10 @@ Round buildings, and the engine becomes mouse and keyboard only (the user's requ
 
   **Goal.** A creator builds a round tower, sees it from outside with a cone roof and walks
   around inside its round room.
+
+  **After *In three dimensions* (0.39.0).** The item was written for the renderer of pictures;
+  read it again when it starts: with the world as a 3D scene the round wall, the cone roof and
+  the cut-away are meshes and the depth buffer's work, and what *Engine* names below is smaller.
 
   **Design.**
   - **A look study first:** one tower outside (round wall, cone roof, a door, two windows) and
@@ -2031,7 +2194,7 @@ Round buildings, and the engine becomes mouse and keyboard only (the user's requ
 
   **Decided (the user, 2026-12-01).** As a CRPG engine R(ust)PG2D is played with mouse and
   keyboard only from now on. Every piece of code written for controllers is removed completely;
-  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.41.0).
+  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.42.0).
 
   **Goal.** No controller code, settings, texts or documentation left; nothing that pretends a
   gamepad works.
@@ -2058,7 +2221,7 @@ Round buildings, and the engine becomes mouse and keyboard only (the user's requ
     ignored and not written again).
   - **Said plainly:** the manual's publishing chapter and the README say mouse and keyboard only.
     Consoles are not supported, and the Steam Deck counts as one (the user, 2026-12-01): a game
-    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.41.0)
+    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.42.0)
     sets nothing up for it.
 
   **Engine.** A removal across `runtime/input.rs`, `settings.rs`, `glyphs.rs`, `menu.rs`,
@@ -2072,7 +2235,7 @@ Round buildings, and the engine becomes mouse and keyboard only (the user's requ
   menus, a fight, the creator, a minigame); Options › Controls has no empty section; a 0.36
   settings file with pad entries loads.
 
-## 0.40.0 — Learning
+## 0.41.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
@@ -2134,7 +2297,7 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.41.0 — Shipping
+## 0.42.0 — Shipping
 
 Steam, signed downloads and a web game that starts sooner (called *Everywhere* until 2026-12-01:
 touch controls, phones in the browser and Android were dropped then, the user's decision: the
@@ -2318,8 +2481,6 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   for outside agents exists.
 - **Linked structures** (left out of 0.36): placed copies of a structure that follow when the
   structure changes. Structures are stamps today; this needs the map to remember what was placed.
-- **Skinning on the GPU** (left out of 0.36): figures are skinned on the CPU and cached in atlas
-  pages; with wgpu the skinning could move into a shader.
 - **Consoles:** need publisher programmes; not planned.
 - **Visible quivers** (what is left of *Visible helmets, hats, backpacks and quivers*, moved from
   0.20.0): helmets, hats and armour show as the figure's pieces (`ItemDef.wear`), backpacks on the

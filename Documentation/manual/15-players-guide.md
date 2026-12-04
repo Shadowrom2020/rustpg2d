@@ -95,7 +95,9 @@ in feet, half from standing.
   the arrow keys or a click pick a place; E, *Travel* or a second click travels there (the clock
   moves on by the road's hours; with food and water on, meals come from your bag); Esc or the close
   button leaves without travelling. While travelling, E, Esc or a click skips to the arrival.
-  Quick save and quick load work here too.
+  Where there is more than walking (your horse or boat, a ship's passage, a horse for hire), the
+  ways are listed under the place with their hours and cost: Tab or a click picks one; the fare is
+  paid when you set out. Quick save and quick load work here too.
 - **Journal**: Tab or Left / Right switch tabs; the *Dialogs* and *Rolls* tabs scroll with Up / Down,
   PgUp / PgDn, Home / End.
 - **Level-up window** (opens by itself when a level brings choices or new features, for the hero and

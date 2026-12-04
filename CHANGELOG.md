@@ -84,6 +84,26 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   fight=MAP:difficulty:budget[monsters]`, `clear` once won), the chances rolled (`rolls=`) and the
   events that ran (`ran=`); `road_encounters=` and the autoplay command `encounters
   always|never|rolled` force or forbid encounters.
+- **Mounts and vehicles** (world maps, part 3 of 4): **vehicles** (a horse, a cart, a boat, a
+  ship) carry the party on journeys and live only on world maps, with a picture for the travel
+  screen and no 3D model. A vehicle has a kind (land, river, sea or one of the creator's own), a
+  speed (the route's time divided by it), seats, a load, a price, its own encounter table beside or
+  instead of the route's, and an optional upkeep. Routes say which kinds travel them (a road: on
+  foot and land; a river; a sea lane), so a place may be reached only by ship ("Only by ship: you
+  have no way to go there."). The party **owns** vehicles (bought from a shop's ware, given by the
+  actions *Give vehicle* / *Take vehicle* or a script), each waiting where it was left and drawn
+  there on the travel screen; places sell **passage** or **hire** for a fare per hour of the
+  route. The travel screen lists the ways to the place picked (on foot, yours, hire, passage) with
+  their hours and cost (Tab or a click picks one); the party's mark is the vehicle's picture on
+  the way. **Upkeep** (a rule on the *Rules* page, off by default): a vehicle's money and items a
+  day, paid for each day of a journey and, if it says so, each day it waits; a day that can't be
+  paid is owed and the next journey with it waits until it is. Saves of parts 1 and 2 load.
+- **Scripts:** `give_vehicle(vehicle)`, `give_vehicle(vehicle, world, place)`,
+  `take_vehicle(vehicle)`, `has_vehicle(vehicle)`, `vehicles()`, `vehicle_place(vehicle)`,
+  `journey_vehicle()` (script API 0.38).
+- **Testing:** `vehicles=` (the party's vehicles and where they wait, upkeep owed) and `upkeep=`;
+  `travel=` says the ways (`ways=`, `way=`, `cost=`), `journey=` the vehicle and what was paid;
+  autoplay `travelclick way:ID` picks a way.
 
 ### Editor and content
 - **Round ground:** the Terrain tool paints **circles** (dragged from the middle) and **ellipses**
@@ -132,6 +152,18 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   (`scripts/roads.rhai`, once a game): waiting it out costs three hours, the trail inland ends in
   **the Wilds**, a new place of the world map (unknown until then, with a forest track from the
   village).
+- **Vehicles** are definitions of their own (the Project browser's *World* group, *Vehicles*) and
+  library assets (with their picture's sheet); routes have *Who travels it*, places *Passage and
+  hire sold here*, shop wares a *Vehicle*, the Rules page *Upkeep of vehicles*. The project check
+  says passage on a route that isn't there or doesn't leave the place, passage no route from the
+  place takes, a vehicle without a picture, speed or kind, and wares and passages naming vehicles
+  that don't exist. The agent server's `def_template vehicles` explains them.
+- **Example:** the village hires out a **horse** (the coast road in four hours), Finn the fisher
+  sells a **rowing boat** (the new **brook** route to the harbour), and Saltmere's **ship** sails to
+  **Gull Isle** (a new map out at sea, reached only by ship: Maren the herb woman and the last
+  captain's chest); the ship's own table (outlaws and rats) is fought on the new battle map **Ship
+  deck**. The vehicles' pictures (`scripts/art/world_vehicles.py`) and the island on the region's
+  picture are drawn in the world map's ink; the vehicles are in the starter library.
 
 ### Fixes
 - **Lit windows fade with their house:** at night, when the hero stood in a doorway (or behind a

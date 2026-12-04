@@ -743,8 +743,9 @@ impl Game {
                 }
             };
             let at = to_screen(w, Point { x: p.x, y: p.y });
-            let r = Rect::new(at.x + 10.0 + k as f32 * 26.0, at.y - 34.0, 26.0, 26.0);
-            draw_circle(r.center().x, r.center().y, 14.0, Color::new(inks.paper.r, inks.paper.g, inks.paper.b, 0.85));
+            let r = Rect::new(at.x + 10.0 + k as f32 * 32.0, at.y - 40.0, 30.0, 30.0);
+            draw_circle(r.center().x, r.center().y, 16.0, Color::new(inks.paper.r, inks.paper.g, inks.paper.b, 0.92));
+            draw_circle_lines(r.center().x, r.center().y, 16.0, 1.2, inks.ink);
             self.assets.draw_sprite_fit(&v.picture, r);
         }
         let journey = self.world.journey.as_ref().filter(|j| j.world == w.id);

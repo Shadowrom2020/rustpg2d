@@ -742,6 +742,10 @@ impl Game {
                 if let Some(d) = self.project.db.item(&row.item) {
                     self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(r.x + 4.0, r.y + 4.0, 32.0, 32.0), WHITE);
                 } else if let Some(v) = self.project.db.vehicle(&row.vehicle) {
+                    // (On a disc of the world map's parchment, as the travel screen shows it: its
+                    // picture is drawn for that.)
+                    let paper = super::parchment::inks(&super::parchment::look()).paper;
+                    draw_circle(r.x + 20.0, r.y + 20.0, 17.0, paper);
                     self.assets.draw_sprite_fit(&v.picture, Rect::new(r.x + 4.0, r.y + 4.0, 32.0, 32.0));
                 }
                 let count = match row.count {

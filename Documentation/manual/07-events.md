@@ -191,6 +191,9 @@ across map changes and in save games.
   route needs (a ferry paid for, a cart ride): the clock moves on by the route's time and the
   place's map is entered; without a route the party is simply there
   ([Gameplay › World maps and travel](09-gameplay.md#world-maps-and-travel)). *Since 0.38*
+- **Give vehicle** / **Take vehicle**: the party gets a [vehicle](09-gameplay.md#mounts-and-vehicles)
+  (a horse, a boat, a ship), waiting at the *Place* of the *World* map (both empty: where the party
+  is), or loses one it owns (the one waiting where the party is, else the first). *Since 0.38*
   A route of a world map has **events on the way** of its own (not triggers: its *Events* list in
   the world map's form): each runs a *Common event* (its actions as here) or a script function when
   the journey gets to its point or by chance, with *Conditions* like a trigger's and *Once* like a

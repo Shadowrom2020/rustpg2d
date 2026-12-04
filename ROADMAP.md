@@ -1758,6 +1758,28 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   Parts 3 (vehicles: `Route.vehicles`, a vehicle's own table can sit beside `Encounters`) and 4
   (the document) are next.
 
+  **Built (part 3, 2026-12-04, on `feature/world-map-vehicles`, not merged yet).** Decisions:
+  vehicles are library assets whose picture is a sheet's frame (the library carries the sheet);
+  a route with no kinds is a road (`foot` and `land`); two places may have several routes and the
+  way's kind picks one, the story's `travel_to` the foot route first; passage and hire are both
+  a fare for one journey (per hour of the route's own time, a day = 24 hours, at least 1 cp; hire
+  only changes the word); the way picked by default is the first that isn't refused (on foot,
+  yours, passage); on a vehicle the forced march doesn't count; upkeep is paid up front for each
+  day begun of a journey, a waiting day not paid is owed and the next journey with it waits until
+  all of it can be paid; the ship's table replaces the sea lane's (*Instead*), the battle map of
+  the terrain "sea" is the new *Ship deck*. Tested: the play tests `vehicles::*` (horse's hours and
+  fare; the boat left where its journey ended, not offered at the isle, a save on the brook loaded;
+  the sea lane closed without a ship and without the fare, travelled there and back; the ship's own
+  encounter; upkeep paid, owed and paid off), the unit tests `routes_take_the_kinds_they_name`,
+  `the_time_with_a_speed_and_the_fare`, `the_tables_chosen_with_a_vehicle`,
+  `vehicles_owned_and_the_journeys_vehicle_are_saved` and the check's
+  `vehicles_and_passage_are_checked`; scripted runs of the game binary (the horse, the boat bought
+  from Finn's stall, the ship to Gull Isle and back, Maren and the chest, the pirates' fight on the
+  deck, upkeep with the rule on, a save in part 2's format finished) and of the editor (the
+  vehicle's form, the check). Part 4 can build on: `Place.passage` and `Route.vehicles` (to show
+  and edit on the document), the vehicles' pictures (`thumbs.rs` draws them) and
+  `WorldMapDef::routes_between` / `route_for` (several routes between two places).
+
   **Verify.** Autoplay: a journey from the village to the far place (`status`: place, clock,
   rations), one with a seeded encounter fought and the journey continued, one with the event's
   choice; a journey on a hired horse (shorter), one by an owned ship found again in the harbour

@@ -1647,6 +1647,21 @@ pay it."). Items count from the hero's bag.
 `journey=` the vehicle (`vehicle=horse(passage) paid=200`). Autoplay picks a way with `travelclick
 way:ID` ([Testing](17-testing.md)).
 
+The project check says what is wrong: a place selling passage on a route it doesn't have or that
+doesn't leave it, passage on a vehicle no route from the place takes, a vehicle without a picture,
+speed or kind, a shop's ware or a passage naming a vehicle that doesn't exist. A sea route without
+any ship is no problem: the story may bring one.
+
+In the example the village hires out a **horse** (the coast road to Saltmere in four hours instead
+of six, for 25 cp an hour of the road), Finn the fisher sells a **rowing boat** at his stall (50 gp;
+the **brook** takes it from the village down to the harbour in three hours, and back up), and at
+Saltmere the **ship** sails for **Gull Isle**, out at sea and reached by no other way (50 cp an
+hour, the same back from the isle's pier). On the isle Maren, an old herb woman, lives alone beside
+the last captain's chest. The ship has its own table: outlaws boarding as pirates and rats from the
+hold, met on its deck (the battle map *Ship deck*, the world map's terrain "sea"). The vehicles
+are in the starter library, their pictures placeholders drawn in the world map's ink; upkeep is
+off in the example (the horse costs 5 cp a day, the boat 2 cp for its mooring, when it is on).
+
 ## Friendship and gifts
 
 Villagers like the player more for a chat each day and for gifts. Friendship is the variable

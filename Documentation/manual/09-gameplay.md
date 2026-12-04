@@ -1533,6 +1533,8 @@ own *Encounters*. A battle map is an ordinary map, small and open; give it a **W
 When an encounter comes up, the journey stops ("An encounter on the way!"), the party is put on
 the battle map with the monsters in their zone and the fight starts as an encounter zone's would.
 
+![A giant rat met on the coast road: the fight on the battle map The Wayside, between the meadow's fence and the beach](../images/game-road-encounter.webp)
+
 - **Won:** the corpses can be looted first ("The way is clear: leave the battlefield to travel
   on."); walking into the World exit zone brings back the travel screen and the journey goes on
   from where it stopped, the clock on by the hours walked and the fight's time. A battle map
@@ -1563,6 +1565,8 @@ back (`journey_turn_back()`), make a place known (`know_place`) or end the journ
 (`journey_detour(place)`: the party goes there from where it stands, and the place becomes known);
 `journey_to()` names where the journey ends ([Scripting](08-scripting.md#world-maps-and-travel)).
 
+![The storm on the coast road: its question over the travel screen, the party's mark halfway down the road](../images/game-travel-event.webp)
+
 The project check says what is missing: a terrain without a battle map, a battle map without the
 party's spawn point or the monsters' zone (a warning when it is small or has no World exit), a route
 with monsters but no battle map, an event that runs nothing or names a function the scripts lack.
@@ -1572,10 +1576,12 @@ with monsters but no battle map, an event that runs nothing or names a function 
 `road_encounters=` (`rolled`; autoplay `encounters always|never` forces or forbids them,
 [Testing](17-testing.md)).
 
-In the example the coast road to Saltmere has wolves and giant rats on it (a chance per day, easy
-for the party's levels), fought on the battle map **The Wayside**, a stretch of road between
-fields; halfway down the road a storm comes in from the sea: the party waits it out (three hours
-later) or takes the trail inland and ends in **the Wilds**, which then shows on the world map.
+In the example the coast road to Saltmere has outlaws, wolves and giant rats on it (25 % a day,
+*Easy* for the party), fought on the battle map **The Wayside**, a stretch of road between a
+meadow and the beach with a way out at each end; halfway down the road a storm comes in from the
+sea (once a game, `scripts/roads.rhai`): the party waits it out (three hours later) or takes the
+trail inland and ends in **the Wilds**, which then shows on the world map with a forest track from
+the village.
 
 ## Friendship and gifts
 

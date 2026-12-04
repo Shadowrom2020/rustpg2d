@@ -645,6 +645,7 @@ impl Workspace {
         let mut out = Vec::new();
         self.definition_problems(&mut out);
         self.map_problems(&mut out);
+        self.world_map_problems(&mut out);
         self.script_problems(&mut out);
         self.visual_script_problems(&mut out);
         self.translation_problems(&mut out);
@@ -841,7 +842,9 @@ impl Workspace {
             spawns.insert(name, m.zones.iter().filter(|z| z.kind == ZoneKind::Spawn).map(|z| z.name.as_str()).collect());
             transitions.insert(name, m.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Transition { .. })).map(|z| z.name.as_str()).collect());
         }
-        // Which maps lead where (for the maps nothing leads to).
+        // Which maps lead where (for the maps nothing leads to). A world map leads to the maps of
+        // its places.
+        let place_maps = |world: &str| db.world_map(world).map(|w| w.places.iter().map(|p| p.map.clone()).filter(|m| !m.is_empty()).collect::<Vec<_>>()).unwrap_or_default();
         let mut links: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
         let mut from_anywhere: BTreeSet<String> = BTreeSet::new();
         for (name, f) in &self.problems.maps {
@@ -856,6 +859,9 @@ impl Workspace {
                 for (rk, rid) in refs {
                     if rk == RefKind::Map {
                         to.insert(rid.clone());
+                    }
+                    if rk == RefKind::WorldMap {
+                        to.extend(place_maps(&rid));
                     }
                     if !self.problem_id_exists(rk, &rid) && seen.insert((rk, rid.clone())) {
                         out.push(Problem { severity: Severity::Error, area: Area::Maps, place: format!("map {name}: {what}"), text: refers_text(rk, &rid), target: target.clone() });
@@ -952,6 +958,11 @@ impl Workspace {
                             out.push(Problem { severity: Severity::Error, area: Area::Maps, place: place.clone(), text: format!("the trap's damage \"{}\" isn't dice", trap.damage), target: target.clone() });
                         }
                     }
+                    ZoneKind::WorldExit { world, place: at } => match db.world_map(world).inspect(|_| to.extend(place_maps(world))) {
+                        None => out.push(Problem { severity: Severity::Error, area: Area::Maps, place: place.clone(), text: format!("the world exit opens world map \"{world}\", which doesn't exist"), target: target.clone() }),
+                        Some(w) if w.place(at).is_none() => out.push(Problem { severity: Severity::Error, area: Area::Maps, place: place.clone(), text: format!("the world exit puts the party at place \"{at}\", which world map {world} doesn't have"), target: target.clone() }),
+                        Some(_) => {}
+                    },
                     ZoneKind::Spawn | ZoneKind::Trigger => {}
                 }
                 let mut refs = rustpg2d_engine::refactor::refs_of_triggers(&z.triggers);
@@ -963,14 +974,27 @@ impl Workspace {
             }
         }
         // Maps the definitions' triggers and the scripts name can be reached from anywhere.
-        for k in RefKind::DEFS {
+        // (A world map's own places are reached only when something opens it.)
+        for k in RefKind::DEFS.into_iter().filter(|k| *k != RefKind::WorldMap) {
             for id in self.project.db.ids_of(k) {
-                from_anywhere.extend(self.project.db.refs_of(k, &id).into_iter().filter(|(rk, _)| *rk == RefKind::Map).map(|(_, m)| m));
+                for (rk, rid) in self.project.db.refs_of(k, &id) {
+                    match rk {
+                        RefKind::Map => drop(from_anywhere.insert(rid)),
+                        RefKind::WorldMap => from_anywhere.extend(place_maps(&rid)),
+                        _ => {}
+                    }
+                }
             }
         }
         for f in self.project.script_files() {
             let Ok(src) = std::fs::read_to_string(&f) else { continue };
-            from_anywhere.extend(rustpg2d_engine::script_refs::id_refs(&src).into_iter().filter(|(_, k)| *k == rustpg2d_engine::script_refs::IdKind::Map).map(|(a, _)| a.value));
+            for (a, k) in rustpg2d_engine::script_refs::id_refs(&src) {
+                match k {
+                    rustpg2d_engine::script_refs::IdKind::Map => drop(from_anywhere.insert(a.value)),
+                    rustpg2d_engine::script_refs::IdKind::WorldMap => from_anywhere.extend(place_maps(&a.value)),
+                    _ => {}
+                }
+            }
         }
         let start = &self.project.config.start_map;
         let mut reached: BTreeSet<String> = from_anywhere.clone();
@@ -985,7 +1009,42 @@ impl Workspace {
         }
         if self.maps.contains(start) {
             for m in self.maps.iter().filter(|m| !reached.contains(*m)) {
-                out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {m}"), text: format!("can't be reached: no portal, transition, map edge, trigger or script leads here from the start map {start}"), target: Target::Map(m.clone()) });
+                out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {m}"), text: format!("can't be reached: no portal, transition, map edge, world map, trigger or script leads here from the start map {start}"), target: Target::Map(m.clone()) });
+            }
+        }
+    }
+
+    /// What a world map gets wrong: places on maps or at spawn points that don't exist, routes
+    /// between places it doesn't have, and a world map nothing opens (no world exit, action or
+    /// script).
+    fn world_map_problems(&self, out: &mut Vec<Problem>) {
+        for w in &self.project.db.world_maps {
+            let place = format!("world map {}", w.id);
+            let target = Target::Def(RefKind::WorldMap, w.id.clone());
+            let mut say = |severity: Severity, text: String| out.push(Problem { severity, area: Area::Definitions, place: place.clone(), text, target: target.clone() });
+            for p in &w.places {
+                if p.map.is_empty() {
+                    say(Severity::Error, format!("the place \"{}\" has no map: travelling there leads nowhere", p.id));
+                    continue;
+                }
+                // (A missing map is said by the definition's own references.)
+                let Some(m) = self.problems.maps.get(&p.map).and_then(|f| f.map.as_ref()) else { continue };
+                if !p.spawn.is_empty() && !m.zones.iter().any(|z| z.kind == ZoneKind::Spawn && z.name == p.spawn) {
+                    say(Severity::Error, format!("the place \"{}\" puts the party at spawn \"{}\", which map {} doesn't have", p.id, p.spawn, p.map));
+                }
+            }
+            for r in &w.routes {
+                for end in [&r.from, &r.to] {
+                    if w.place(end).is_none() {
+                        say(Severity::Error, format!("the route \"{}\" leads from or to the place \"{end}\", which the world map doesn't have", r.id));
+                    }
+                }
+                if r.from == r.to && !r.from.is_empty() {
+                    say(Severity::Warning, format!("the route \"{}\" leads from {} back to itself", r.id, r.from));
+                }
+            }
+            if self.find_usages(RefKind::WorldMap, &w.id).is_empty() {
+                say(Severity::Warning, "nothing opens it: no world exit zone, Open world map action or script names it".into());
             }
         }
     }
@@ -1542,6 +1601,53 @@ mod tests {
         assert_eq!((ws.project.config.start_map.as_str(), ws.project.config.player.as_str()), ("start", "hero"));
         // Checked again by itself: neither is said any more.
         assert!(!ws.problems.list.iter().any(|p| p.choice().is_some()), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn world_maps_and_their_exits_are_checked() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-world-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.create_map("harbour", 20, 20, None).unwrap();
+        ws.make_def(RefKind::WorldMap, "Region", None).unwrap();
+        let mut value = ws.def_value(RefKind::WorldMap, "region").unwrap();
+        value["places"] = serde_json::json!([
+            { "id": "home", "map": "start", "spawn": "start" },
+            { "id": "harbour", "map": "harbour", "spawn": "pier" },
+            { "id": "moon", "map": "moon" },
+        ]);
+        value["routes"] = serde_json::json!([{ "id": "road", "from": "home", "to": "harbour" }, { "id": "sea", "from": "harbour", "to": "island" }]);
+        ws.set_def_value(RefKind::WorldMap, "region", value).unwrap();
+        ws.history_frame(None);
+        ws.refresh_refs();
+        ws.refresh_problems();
+        let lines = |ws: &Workspace| ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>();
+        let says = |ws: &Workspace, part: &str| lines(ws).iter().any(|l| l.contains(part));
+        assert!(says(&ws, "\"moon\", which doesn't exist"), "{:?}", lines(&ws));
+        assert!(says(&ws, "spawn \"pier\", which map harbour doesn't have"), "{:?}", lines(&ws));
+        assert!(says(&ws, "the place \"island\", which the world map doesn't have"), "{:?}", lines(&ws));
+        assert!(says(&ws, "nothing opens it"), "{:?}", lines(&ws));
+        assert!(says(&ws, "map harbour: can't be reached"), "{:?}", lines(&ws));
+        // A world exit on the start map: the world map is opened, and its places reached.
+        ws.open_map("start");
+        let map = &mut ws.doc.as_mut().unwrap().map;
+        let exit = map.alloc_uid();
+        map.zones.push(rustpg2d_engine::map::Zone { uid: exit, name: "road_out".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::WorldExit { world: "atlas".into(), place: "home".into() }, triggers: vec![], loot: None, shape: Default::default() });
+        ws.save_map();
+        ws.refresh_problems();
+        assert!(says(&ws, "opens world map \"atlas\", which doesn't exist"), "{:?}", lines(&ws));
+        for z in &mut ws.doc.as_mut().unwrap().map.zones {
+            if z.uid == exit {
+                z.kind = ZoneKind::WorldExit { world: "region".into(), place: "nowhere".into() };
+            }
+        }
+        ws.save_map();
+        ws.refresh_problems();
+        assert!(says(&ws, "puts the party at place \"nowhere\", which world map region doesn't have"), "{:?}", lines(&ws));
+        assert!(!says(&ws, "nothing opens it") && !says(&ws, "map harbour: can't be reached"), "{:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -1610,10 +1610,32 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   entered again; the mine's bats (no `die` clip) lying `laid`; a diseased rat knocked out and the
   guard downed as a companion, neither a corpse. The game test `corpses::a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays`.
 
-- [ ] A world map and travel — `feature/world-map`
+- [~] A world map and travel — `feature/world-map` (part 1 of 4)
 
   **Goal.** Creators design a whole world: a world map with places on it, and journeys between
   them on which things happen.
+
+  **Plan (2026-12-04, the maintainer agreed; the engine changes of this block are approved).**
+  Four pull requests, each playable on its own:
+  1. **Data and play** (`feature/world-map`): `defs/world_maps.ron` (`worldmaps::WorldMapDef`:
+     the picture, places, routes as lines through points with their time, terrain and needs: a
+     flag and / or an item), the zone kind *World exit*, the action *Open world map* and the
+     script functions, the travel screen on parchment (the journey plays by itself, a key skips
+     it, nothing stops it yet; the clock and the survival rules run over its hours),
+     `WorldState` (known places, the place the party is at, the journey under way: saved), the
+     editor's ordinary form and project check, the example's region with a harbour reached only by
+     travel.
+  2. **Encounters and events on the way** (`feature/world-encounters`): a route's encounter table
+     and its battle maps per terrain, events at a point of the journey or by chance; the journey
+     stops for them and goes on.
+  3. **Mounts and vehicles** (`feature/world-vehicles`): `defs/vehicles.ron`, the kinds a route
+     allows, passage sold by a place, owned vehicles where they were left, upkeep; the example's
+     horse, boat, ship and island.
+  4. **The editor's document** (`feature/world-document`): the picture with places dragged onto it
+     and routes drawn, each with its form; world places in the World view.
+  Part 1's shapes are the ones the later parts add fields to: `Route` gets `encounters`,
+  `events` and `vehicles`, `Place` gets `passage`, `Journey` gets `vehicle` (all with serde
+  defaults), so nothing of part 1 changes shape.
 
   **Design.**
   - **The world as a definition:** a world map is a picture (or a painted map) with *places* (a
@@ -1665,6 +1687,38 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   **Example.** Emberbrook's region: the village, the forest, the mine and one new far place
   reached only by travel, with an encounter table on the road and one event on the way; a horse
   for hire in the village, a river boat, and a harbour whose ship sails to an island.
+
+  **Decided while building part 1 (2026-12-04).**
+  - Points are measured in the world map's own size (*Width* / *Height*, 1024 x 768 by default);
+    with a picture its size in pixels is the natural choice, and the picture is stretched over it.
+  - A place is known from the start unless *Known* is off; it becomes known when the party enters
+    its map, travels there, opens the world map there or a script says so (`know_place`).
+    `WorldState.known_places` holds only what was learnt.
+  - Routes are travelled both ways. *Days*: 8 hours walked a day, the rest a camp ending in a long
+    rest's effects; *Hours*: walked in one go (the forced march counts past 8 hours). Meals come
+    from the bag at each midnight on the road (items whose use nourishes), when food and water
+    count.
+  - One action, *Open world map*, with *Travel to* for a journey started by the story (it ignores
+    what the route needs; no route = there at once) instead of two actions; the scripts'
+    `open_world_map` and `travel_to` queue it.
+  - The journey's animation takes 2 to 8 real seconds whatever its hours; E, Esc or a click skips
+    it. Quick save and load work on the travel screen; a loaded journey opens the screen again.
+  - World maps are project content, not library assets (no `library_send` of them); the picture is
+    exported with the game.
+  - The editor's form is the ordinary one (no preview yet: part 4's document).
+  - A camp's long rest is its last eight hours (the evening before it counts as awake), so camps a
+    day apart are each a long rest; the party's mark follows the way walked and stands still at
+    night.
+  - The World view already draws a world exit's routes as ways (red, *world exit*: from the exit
+    to each place a route leads to); part 4 adds the world places themselves.
+  - Meals on the road give back what the use leaves (the empty waterskin).
+
+  **Built (part 1, 2026-12-04, on `feature/world-map`, not merged yet).** The play tests
+  `travel::a_journey_to_the_harbour_takes_its_hours_and_survives_a_save` and
+  `travel::a_road_of_days_camps_each_night_with_a_long_rest`, the project check's
+  `world_maps_and_their_exits_are_checked`; scripted runs of the game (the road sign, the closed
+  hill path, a journey saved and loaded, a road of two days) and of the editor (the form, a place
+  and a route added, the check's messages, the World view).
 
   **Verify.** Autoplay: a journey from the village to the far place (`status`: place, clock,
   rations), one with a seeded encounter fought and the journey continued, one with the event's

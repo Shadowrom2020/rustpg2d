@@ -823,6 +823,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ("CutsceneDef", &[("Basics", "id name map"), ("Timeline", "tracks")]),
     ("AnimationDef", &[("Basics", "id name"), ("Parts", "cels emitters flashes sounds")]),
     ("VisualScript", &[("Basics", "id name description params returns"), ("Graph (edited in the node editor)", "~nodes ~links")]),
+    ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes")]),
 ];
 
 /// The pages of the game's settings (the *Game* group of the Project browser): `(title, what
@@ -887,6 +888,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.GiveItem.item", &[Item]),
         ("Action.GiveItemTo.item", &[Item]),
         ("Action.LearnSpell.spell", &[Spell]),
+        ("Action.OpenWorldMap.world", &[WorldMap]),
         ("Action.PlayMusic.sound", &[Sound]),
         ("Action.PlayMusicEffect.sound", &[Sound]),
         ("Action.PlaySound.sound", &[Sound]),
@@ -967,9 +969,11 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("MaterialDef.step", &[Sound]),
         ("ModelDef.parts", &[Model]),
         ("ModelPart.fits", &[Model]),
+        ("Needs.item", &[Item]),
         ("NineSlice.sheet", &[Sheet]),
         ("NodeKind.Call.function", &[VisualScript]),
         ("ParallaxLayer.sheet", &[Sheet]),
+        ("Place.map", &[Map]),
         ("ProjectConfig.battle_music", &[Sound]),
         ("ProjectConfig.map_titles#key", &[Map]),
         ("ProjectConfig.player", &[Character]),
@@ -1017,6 +1021,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("ZoneKind.Portal.target_map", &[Map]),
         ("ZoneKind.Spawner.character", &[Character]),
         ("ZoneKind.Transition.target_map", &[Map]),
+        ("ZoneKind.WorldExit.world", &[WorldMap]),
     ]
 };
 
@@ -1136,6 +1141,10 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("ProjectConfig.model_atlas_mb", "MB", 32.0, 512.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
     ("ItemDef.bag_slots", "slots", 0.0, f64::NAN), ("ContainerSpec.size", "slots", 0.0, f64::NAN),
     ("ScatterDef.density", "per tile", 0.0, f64::NAN),
+    // World maps: points on the world's picture.
+    ("WorldMapDef.width", "pt", 1.0, f64::NAN), ("WorldMapDef.height", "pt", 1.0, f64::NAN),
+    ("Place.x", "pt", f64::NAN, f64::NAN), ("Place.y", "pt", f64::NAN, f64::NAN), ("Point.x", "pt", f64::NAN, f64::NAN), ("Point.y", "pt", f64::NAN, f64::NAN),
+    ("Route.time", "", 0.0, f64::NAN),
 ];
 
 /// The unit of the number field at `site`, and its range (`None` where it has no bound).
@@ -1158,6 +1167,7 @@ pub const FILES: &[(&str, &str, &str, &[&str])] = &[
     ("FontDef.license", "fonts", "Texts", &["txt", "md"]),
     ("ModelDef.file", "models", "3D models", &["glb"]),
     ("ItemModel.file", "models", "3D models", &["glb"]),
+    ("WorldMapDef.picture", "sprites", "Pictures", &["png"]),
 ];
 
 /// What a field that names a file takes: its folder in the project, the files' name, their

@@ -115,7 +115,7 @@ impl Tab {
 
 /// The groups of the Project browser: the same place for the same kind of thing, always.
 pub const GROUPS: &[(&str, &[RefKind])] = &[
-    ("World", &[RefKind::Map, RefKind::Structure, RefKind::Material, RefKind::Scatter]),
+    ("World", &[RefKind::Map, RefKind::Structure, RefKind::Material, RefKind::Scatter, RefKind::WorldMap]),
     ("Objects", &[RefKind::Prop]),
     ("Characters", &[RefKind::Character, RefKind::Race, RefKind::Class, RefKind::Background]),
     ("Items", &[RefKind::Item, RefKind::Recipe]),
@@ -1743,6 +1743,7 @@ impl Shell {
                 RefKind::Model => ("10-art-and-sound.md", words(&["3d model", "model"])),
                 RefKind::Sheet | RefKind::Sound | RefKind::Animation => ("10-art-and-sound.md", vec![label]),
                 RefKind::Map => ("03-maps.md", Vec::new()),
+                RefKind::WorldMap => ("09-gameplay.md", words(&["world maps"])),
                 _ => ("05-database.md", vec![label, kind.label().to_lowercase()]),
             }
         };

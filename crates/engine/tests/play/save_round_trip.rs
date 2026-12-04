@@ -33,7 +33,11 @@ fn a_save_loaded_and_saved_again_is_the_same() {
             tiles.insert(tile(&game));
         }
         let dir = walk[(k / 40) % 4];
-        if k % 25 == 0 {
+        // (The road out of the village's west gate opens the travel screen, which pauses the game:
+        // left with Esc, as a player would who wants to stay.)
+        if k % 5 == 0 && game.status().contains(" travel={open") {
+            input::inject(&[KeyCode::Escape], &[KeyCode::Escape]);
+        } else if k % 25 == 0 {
             input::inject(&[dir, KeyCode::E], &[KeyCode::E]);
         } else {
             input::inject(&[dir], &[]);
@@ -78,11 +82,20 @@ fn a_save_loaded_and_saved_again_is_the_same() {
     game.save_game("round2").expect("saved again");
     let two = std::fs::read_to_string(saves.join("round2.ron")).unwrap();
     eprintln!("[round trip] played and saved in {:.1} s: {} lines", started.elapsed().as_secs_f32(), one.lines().count());
-    // What may differ: when it was saved (the real clock), and the play time and hour the fade's
-    // frames added.
-    let kept = |text: &str| text.lines().filter(|l| !["    saved_at:", "    play_time:", "    hour:"].iter().any(|k| l.starts_with(k))).collect::<Vec<_>>().join("\n");
-    if kept(&one) != kept(&two) {
-        let differ: Vec<String> = one.lines().zip(two.lines()).enumerate().filter(|(_, (a, b))| a != b).take(12).map(|(k, (a, b))| format!("line {}: {a} | {b}", k + 1)).collect();
+    // What may differ: when it was saved (the real clock), and what the fade's frames added: the
+    // play time and the hour, and the few pixels a villager walking a patrol or a schedule goes on
+    // meanwhile (and where it faces).
+    let timed = |l: &str| ["    saved_at:", "    play_time:", "    hour:"].iter().any(|k| l.starts_with(k));
+    let walked = |a: &str, b: &str| {
+        let (a, b) = (a.trim(), b.trim());
+        if a.starts_with("facing:") && b.starts_with("facing:") {
+            return true;
+        }
+        let number = |l: &str, k: &str| l.strip_prefix(k).and_then(|v| v.trim_end_matches(',').trim().parse::<f32>().ok());
+        ["x:", "y:"].iter().any(|k| matches!((number(a, k), number(b, k)), (Some(p), Some(q)) if (p - q).abs() <= 8.0))
+    };
+    let differ: Vec<String> = one.lines().zip(two.lines()).enumerate().filter(|(_, (a, b))| a != b && !(timed(a) && timed(b)) && !walked(a, b)).take(12).map(|(k, (a, b))| format!("line {}: {a} | {b}", k + 1)).collect();
+    if one.lines().count() != two.lines().count() || !differ.is_empty() {
         panic!("the save written again differs ({} and {} lines):\n{}", one.lines().count(), two.lines().count(), differ.join("\n"));
     }
 }

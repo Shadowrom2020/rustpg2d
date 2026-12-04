@@ -393,7 +393,9 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
     let db = &project.db;
     let models = db.models.iter().flat_map(|d| std::iter::once(&d.file).chain(d.clip_paths()).map(move |f| (f, "3D model", &d.id)));
     let item_models = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| (&m.file, "item's 3D model", &d.id)));
-    let assets = db.sheets.iter().map(|d| (&d.image, "sprite sheet", &d.id)).chain(db.materials.iter().map(|d| (&d.texture, "material", &d.id))).chain(db.sounds.iter().map(|d| (&d.file, "sound", &d.id))).chain(models).chain(item_models);
+    // (A world map without a picture is plain parchment.)
+    let world_pictures = db.world_maps.iter().filter(|d| !d.picture.is_empty()).map(|d| (&d.picture, "world map's picture", &d.id));
+    let assets = db.sheets.iter().map(|d| (&d.image, "sprite sheet", &d.id)).chain(db.materials.iter().map(|d| (&d.texture, "material", &d.id))).chain(db.sounds.iter().map(|d| (&d.file, "sound", &d.id))).chain(models).chain(item_models).chain(world_pictures);
     // The fonts the game uses (others stay out: a CJK font is megabytes), with their licences.
     let mut fonts = Vec::new();
     for id in cfg.fonts.ids() {

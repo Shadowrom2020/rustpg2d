@@ -57,6 +57,8 @@ struct Ctx {
     traps: Vec<(String, String)>,
     /// Consumable item ids (`is_consumable`).
     consumables: std::collections::BTreeSet<String>,
+    /// The project's world maps (`know_place`, `knows_place`).
+    world_maps: Vec<crate::worldmaps::WorldMapDef>,
     /// Magic items' charges by item id (`item_charges`).
     item_charges: std::collections::BTreeMap<String, u32>,
     /// The trigger's event: the used item and the owner's name (`used_item()`, `self_name()`).
@@ -251,6 +253,11 @@ impl ScriptHost {
     /// The project's consumable items, for `is_consumable(id)`.
     pub fn set_consumables(&mut self, ids: std::collections::BTreeSet<String>) {
         self.ctx.borrow_mut().consumables = ids;
+    }
+
+    /// The project's world maps, for `know_place` and `knows_place`.
+    pub fn set_world_maps(&mut self, maps: Vec<crate::worldmaps::WorldMapDef>) {
+        self.ctx.borrow_mut().world_maps = maps;
     }
 
     /// The event of the next call: the used item ("" = none) and the owner's name.
@@ -892,6 +899,17 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         map: map.into(),
         spawn: spawn.into()
     })));
+    // World maps (`worldmaps.rs`, the travel screen of `runtime/travel.rs`).
+    engine.register_fn("open_world_map", with!(ctx, |c, w: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: String::new() })));
+    engine.register_fn("open_world_map", with!(ctx, |c, w: &str, p: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: p.into(), travel_to: String::new() })));
+    engine.register_fn("travel_to", with!(ctx, |c, w: &str, p: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: p.into() })));
+    engine.register_fn("know_place", with!(ctx, |c, w: &str, p: &str| {
+        if c.world_maps.iter().any(|m| m.id == w && m.place(p).is_some()) {
+            c.world.know_place(w, p);
+        }
+    }));
+    engine.register_fn("knows_place", with!(ctx, |c, w: &str, p: &str| c.world_maps.iter().find(|m| m.id == w).is_some_and(|m| c.world.knows_place(m, p))));
+    engine.register_fn("world_place", with!(ctx, |c| c.world.world_place.as_ref().map_or(String::new(), |p| p.place.clone())));
     engine.register_fn("set_active", with!(ctx, |c, t: &str, a: bool| c.actions.push(Action::SetActive {
         target: t.into(),
         active: a

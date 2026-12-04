@@ -51,6 +51,10 @@ pub enum ZoneKind {
     /// A trap: noticed by the hero's passive Perception or Investigation (or a Search),
     /// disarmed with Thieves' Tools, sprung by walking in (`srd::traps`).
     Trap { trap: crate::srd::traps::TrapSpec },
+    /// A way out to the world map `world` (*World* in the Project browser): walking in opens its
+    /// travel screen with the party at the place `place` (a place's id on that world map), which
+    /// becomes known. Leaving the screen without travelling puts the hero beside the zone.
+    WorldExit { world: String, place: String },
 }
 
 /// When defeated spawner characters come back.
@@ -88,6 +92,7 @@ impl ZoneKind {
             ZoneKind::Encounter { .. } => "Encounter",
             ZoneKind::Drop { .. } => "Drop",
             ZoneKind::Trap { .. } => "Trap",
+            ZoneKind::WorldExit { .. } => "World exit",
         }
     }
 }

@@ -791,6 +791,31 @@ darkvision and senses text, resistances / immunities / vulnerabilities and condi
 read by `hero_speed_ft`, `darkvision_ft`, `sense_of`, `player_defenses`, `apply_player_effect`).
 Armor class stays the gear's and class's.
 
+**World maps** (0.38, `worldmaps.rs`, `runtime/travel.rs`) sit above the maps: a `WorldMapDef`
+(`defs/world_maps.ron`) is a picture measured in points, its `Place`s (a map and a spawn each, at a
+point) and `Route`s (two places, the points between them, a time in hours or days, a terrain and
+`Needs`). The travel screen is a modal state like the map screen (`Game.travel`, `update_travel`
+before `update_world_map`, the world paused, quick save and load inside it); it opens from a
+`ZoneKind::WorldExit` (appended) on entering it, from `Action::OpenWorldMap` (appended; its
+`travel_to` starts the journey at once, the needs ignored) and from the scripts' functions, which
+queue that action. What the party knows and where it is are `WorldState.known_places` (places
+beyond those `known` from the start), `world_place` and `journey` (all serde defaults: older saves
+load). `discover_places_here` runs at the end of entering a map. A journey is a `Journey { hours,
+done }` advanced by `journey_step` in steps cut at midnights and, on a route in days, at each
+day's end (`Route::walked_between`: 8 hours walked, the rest a camp ending in
+`long_rest_effects`); each step moves the clock (`advance_hours`, the crops' watering), counts the
+march (`survival::march_hours`, the forced march's saves) and the survival rules
+(`update_survival`, after `travel_meals` has fed the party from the bag before midnight). The
+animation takes 2 to 8 real seconds whatever the hours; a key or a click finishes it. A loaded
+save with a journey has no screen: `update_travel` opens it again once the map is entered and the
+fade is over, and the journey goes on. Arriving is a plain `transition` to the place's map and
+spawn; leaving the screen without travelling puts the hero beside the exit zone (`beside_point`)
+and takes the zones he stands in as entered, so the exit doesn't fire again. Places, routes and
+exits are checked by editor-core's `problems.rs` (`world_map_problems`; a world map leads to its
+places' maps in the reachability of maps). Part 1 of 4 (ROADMAP 0.38.0): random encounters and
+events on routes, vehicles and the world map's own document come later as fields of `Route`,
+`Place` and `Journey`.
+
 Events: `fire(event, source)` collects matching triggers (definition, instance, companion and
 visitor triggers), checks `once` keys in `world.fired` and the conditions, and pushes the actions
 to the `ActionRunner` (`events/runner.rs`). The runner handles waits, `If`, variables and items

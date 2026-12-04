@@ -50,12 +50,14 @@ pub enum RefKind {
     Animation,
     /// Visual script (`visual::VisualScript`): a script function made of nodes.
     VisualScript,
+    /// World map (`worldmaps::WorldMapDef`): places and the routes between them.
+    WorldMap,
 }
 
 impl RefKind {
     /// Every kind: the definition lists in `defs/` file order ([`crate::project::DEFS`]), with
     /// `Skill` (a proficiency id, no definition) where `skills.ron` was until 0.27, then `Map`.
-    pub const ALL: [RefKind; 25] = [
+    pub const ALL: [RefKind; 26] = [
         RefKind::Sheet,
         RefKind::Item,
         RefKind::Prop,
@@ -80,10 +82,11 @@ impl RefKind {
         RefKind::Cutscene,
         RefKind::Animation,
         RefKind::VisualScript,
+        RefKind::WorldMap,
         RefKind::Map,
     ];
     /// The definition kinds in `defs/` file order.
-    pub const DEFS: [RefKind; 23] = [
+    pub const DEFS: [RefKind; 24] = [
         RefKind::Sheet,
         RefKind::Item,
         RefKind::Prop,
@@ -107,6 +110,7 @@ impl RefKind {
         RefKind::Cutscene,
         RefKind::Animation,
         RefKind::VisualScript,
+        RefKind::WorldMap,
     ];
 
     /// The kind's word in messages and commands: "sheet", "item", …, "map".
@@ -137,6 +141,7 @@ impl RefKind {
             RefKind::Cutscene => "cutscene",
             RefKind::Animation => "animation",
             RefKind::VisualScript => "visual_script",
+            RefKind::WorldMap => "world_map",
         }
     }
 
@@ -167,6 +172,7 @@ impl RefKind {
             RefKind::Cutscene => "cutscenes",
             RefKind::Animation => "animations",
             RefKind::VisualScript => "visual_scripts",
+            RefKind::WorldMap => "world_maps",
             RefKind::Map => return None,
         })
     }
@@ -199,6 +205,7 @@ impl RefKind {
             RefKind::Cutscene => "Cut-scene",
             RefKind::Animation => "Animation",
             RefKind::VisualScript => "Visual script",
+            RefKind::WorldMap => "World map",
         }
     }
 
@@ -232,6 +239,7 @@ impl RefKind {
             "cutscene" | "cut-scene" | "cut scene" => RefKind::Cutscene,
             "animation" | "anim" => RefKind::Animation,
             "visual_script" | "visual script" | "visualscript" | "node" | "nodes" => RefKind::VisualScript,
+            "world_map" | "world map" | "worldmap" | "world" => RefKind::WorldMap,
             _ => return None,
         })
     }
@@ -622,6 +630,7 @@ impl Renamer<'_> {
             Action::Teleport { map, .. } | Action::SetSpawners { map, .. } | Action::SetWeather { map, .. } => self.fix(RefKind::Map, map),
             Action::PlaySound { sound, .. } | Action::PlayMusic { sound, .. } | Action::PlayMusicEffect { sound, .. } => self.fix(RefKind::Sound, sound),
             Action::CallCommon { id } => self.fix(RefKind::CommonEvent, id),
+            Action::OpenWorldMap { world, .. } => self.fix(RefKind::WorldMap, world),
             // (Renamed with a cut-scene asset's id; not collected as a reference: it may as well
             // name a script function.)
             Action::Cutscene { function } if self.found.is_none() => self.fix(RefKind::Cutscene, function),
@@ -804,6 +813,9 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
     for d in &mut db.visual_scripts {
         visual_refs(&mut r, d);
     }
+    for d in &mut db.world_maps {
+        world_map_refs(&mut r, d);
+    }
     for c in &mut db.characters {
         if let Some(hc) = &mut c.class {
             r.fix(RefKind::Class, &mut hc.class);
@@ -860,6 +872,7 @@ fn map_pass(map: &mut Map, kind: RefKind, old: &str, new: &str) -> usize {
             ZoneKind::Encounter { monsters, .. } => monsters.iter_mut().for_each(|m| r.fix(RefKind::Character, &mut m.character)),
             ZoneKind::FishingSpot { rod } => r.fix(RefKind::Item, rod),
             ZoneKind::Ambience { sound, .. } => r.fix(RefKind::Sound, sound),
+            ZoneKind::WorldExit { world, .. } => r.fix(RefKind::WorldMap, world),
             _ => {}
         }
         r.triggers(&mut z.triggers);
@@ -902,6 +915,23 @@ fn visual_refs(r: &mut Renamer, d: &mut crate::visual::VisualScript) {
 pub fn refs_of_visual_script(d: &crate::visual::VisualScript) -> Vec<(RefKind, String)> {
     let mut r = collector();
     visual_refs(&mut r, &mut d.clone());
+    r.found.unwrap_or_default()
+}
+
+/// The maps a world map's places lead to and the items its routes need.
+fn world_map_refs(r: &mut Renamer, d: &mut crate::worldmaps::WorldMapDef) {
+    for p in &mut d.places {
+        r.fix(RefKind::Map, &mut p.map);
+    }
+    for route in &mut d.routes {
+        r.fix(RefKind::Item, &mut route.needs.item);
+    }
+}
+
+/// What a world map needs: the maps its places lead to, the items its routes need.
+pub fn refs_of_world_map(d: &crate::worldmaps::WorldMapDef) -> Vec<(RefKind, String)> {
+    let mut r = collector();
+    world_map_refs(&mut r, &mut d.clone());
     r.found.unwrap_or_default()
 }
 

@@ -91,6 +91,11 @@ in feet, half from standing.
   passed; then what is left lies on the ground, for about a day (quest items stay).
 - **Crafting window**: *Make* (or Enter / E) makes one, Shift up to ten.
 - **Map screen**: arrows or dragging scroll; the wheel and + / − zoom; Space centres on you.
+- **Travel screen** (a world map, opened by walking onto a road out of the land or by the story):
+  the arrow keys or a click pick a place; E, *Travel* or a second click travels there (the clock
+  moves on by the road's hours; with food and water on, meals come from your bag); Esc or the close
+  button leaves without travelling. While travelling, E, Esc or a click skips to the arrival.
+  Quick save and quick load work here too.
 - **Journal**: Tab or Left / Right switch tabs; the *Dialogs* and *Rolls* tabs scroll with Up / Down,
   PgUp / PgDn, Home / End.
 - **Level-up window** (opens by itself when a level brings choices or new features, for the hero and

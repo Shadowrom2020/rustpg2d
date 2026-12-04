@@ -53,6 +53,7 @@ fn way_words(map: &str, l: &Link) -> String {
         Way::Portal => format!("Portal {}", l.zone),
         Way::Transition => format!("Transition {}", l.zone),
         Way::Edge => "The edge".to_string(),
+        Way::Travel => format!("World exit {}", l.zone),
     };
     let to = match (l.to_map.is_empty(), l.to_zone.is_empty()) {
         (true, _) => "leading nowhere yet".to_string(),
@@ -77,12 +78,14 @@ fn way_color(way: Way) -> egui::Color32 {
             Way::Portal => egui::Color32::from_rgb(140, 60, 210),
             Way::Transition => egui::Color32::from_rgb(200, 110, 0),
             Way::Edge => egui::Color32::from_rgb(30, 140, 50),
+            Way::Travel => egui::Color32::from_rgb(170, 40, 40),
         };
     }
     match way {
         Way::Portal => egui::Color32::from_rgb(200, 120, 255),
         Way::Transition => egui::Color32::from_rgb(255, 160, 60),
         Way::Edge => egui::Color32::from_rgb(110, 220, 130),
+        Way::Travel => egui::Color32::from_rgb(240, 110, 100),
     }
 }
 
@@ -184,7 +187,7 @@ impl WorldView {
                 ui.colored_label(ui.visuals().error_fg_color, format!("{} that {} nowhere", editor_core::words::count_of(problems, "way"), if problems == 1 { "leads" } else { "lead" }));
             }
             ui.separator();
-            for (way, label) in [(Way::Portal, "portal"), (Way::Transition, "transition"), (Way::Edge, "edge")] {
+            for (way, label) in [(Way::Portal, "portal"), (Way::Transition, "transition"), (Way::Edge, "edge"), (Way::Travel, "world exit")] {
                 ui.colored_label(way_color(way), label);
             }
             ui.separator();

@@ -534,5 +534,6 @@ pub fn zone_color(k: &rustpg2d_engine::map::ZoneKind) -> Color {
         ZoneKind::Ambience { .. } => Color::new(0.45, 0.9, 0.55, 1.0),
         ZoneKind::Drop { .. } => Color::new(0.55, 0.35, 0.2, 1.0),
         ZoneKind::Trap { .. } => Color::new(0.9, 0.15, 0.15, 1.0),
+        ZoneKind::WorldExit { .. } => Color::new(0.95, 0.85, 0.35, 1.0),
     }
 }

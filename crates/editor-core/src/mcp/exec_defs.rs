@@ -62,6 +62,7 @@ def_facts!(rustpg2d_engine::skin::SkinDef, |d| {
     format!("{}; {} colours set", if pics.is_empty() { "no pictures".to_string() } else { pics.join(", ") }, colors)
 });
 def_facts!(rustpg2d_engine::classes::ClassDef, |d| format!("\"{}\"; d{} hit die; saves [{}]; {} skills of [{}]; subclass at {} ({}); {} features", d.name, d.hit_die, d.saves.join(", "), d.skill_choices, d.skill_options.join(", "), d.subclass_level, d.subclasses.iter().map(|s| s.id.as_str()).collect::<Vec<_>>().join(", "), d.features.len()));
+def_facts!(rustpg2d_engine::worldmaps::WorldMapDef, |d| format!("\"{}\"; {} place(s) [{}]; {} route(s) [{}]{}", d.name, d.places.len(), d.places.iter().map(|p| format!("{} -> {}", p.id, p.map)).collect::<Vec<_>>().join(", "), d.routes.len(), d.routes.iter().map(|r| format!("{}: {}-{}", r.id, r.from, r.to)).collect::<Vec<_>>().join(", "), if d.picture.is_empty() { String::new() } else { format!("; picture {}", d.picture) }));
 def_facts!(rustpg2d_engine::diseases::DiseaseDef, |d| format!("\"{}\"; {} DC {}; onset {}{}; {}", d.name, d.save.short(), d.dc, if d.onset.is_empty() { "at once" } else { &d.onset }, if d.onset_days { " days" } else if d.onset.is_empty() { "" } else { " hours" }, d.course.label()));
 def_facts!(rustpg2d_engine::backgrounds::BackgroundDef, |d| format!("\"{}\"; proficiencies [{}]; {} language(s) to choose; {} starting item(s); feature {}", d.name, d.proficiencies.join(", "), d.language_choices, d.equipment.len(), if d.feature.is_empty() { "-" } else { d.feature.as_str() }));
 def_facts!(rustpg2d_engine::common_events::CommonEventDef, |d| {
@@ -354,6 +355,18 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
                 s
             }),
             "A script function made of nodes (the editor's Nodes tab; saved definitions write every visual script's Rhai into scripts/visual_scripts.rhai, so triggers, hooks and other scripts call it by its id). id = the function's name (small letters, digits, _); params [{name, kind: Num|Bool|Text|List|Map|Any}]; returns: a kind or null; nodes [{id, kind, pos [x, y], values {input name: {Num: 3} | {Bool: true} | {Text: \"potion\"}} (inputs nothing is linked to)}]; links [{from: node id, out: output pin, to: node id, input: input pin}]. Node kinds: Start (outputs: flow \"out\" and one per parameter), Return (input \"value\" when it returns), {Call: {function: an API function, another visual script or a text script function (then arity: its parameter count)}} (inputs: the parameters by name; a function without a result and one that acts (check, roll, give_item…) has flow \"in\"/\"out\", its result is output \"result\"; a query (has_item, flag) is a value node with output \"result\" only), If (flow in, condition; flow then / else), {Sequence: {steps: n}} (flow outputs \"1\"..\"n\"), Repeat (in, count; body, done, index), ForEach (in, list; body, done, item, index), {Value: {kind}} (output value: its values.value), {Math: {op: Add|Sub|Mul|Div|Rem|Min|Max}} (a, b; result), {Compare: {op: Eq|Ne|Lt|Le|Gt|Ge}}, {Logic: {op: And|Or}}, Not (value; result), Join (a, b; result text), {SetLocal: {name}} (in, value; out), {GetLocal: {name}} (value), {Comment: {text}}. Flow outputs lead to one node; value outputs to any number; problems (missing functions, wrong types, results used before their step) make the function do nothing and show in Problems.",
+        ),
+        RefKind::WorldMap => (
+            val(&{
+                use rustpg2d_engine::worldmaps::{Place, Point, Route, WorldMapDef};
+                let place = |id: &str, x: f32, y: f32, known: bool| Place { id: id.into(), name: id.into(), x, y, map: id.into(), spawn: "start".into(), known, ..Default::default() };
+                WorldMapDef {
+                    places: vec![place("village", 300.0, 400.0, true), place("harbour", 800.0, 300.0, false)],
+                    routes: vec![Route { id: "coast_road".into(), from: "village".into(), to: "harbour".into(), points: vec![Point { x: 550.0, y: 420.0 }], time: 6.0, ..Default::default() }],
+                    ..WorldMapDef::fresh(id)
+                }
+            }),
+            "A world map (the travel screen): name; picture: a PNG of the project (write_asset it, e.g. sprites/world.png) stretched over width x height points (give the picture's size to measure points in its pixels; empty = plain parchment); places [{id, name, description, x, y (points from the top-left), map + spawn (where arriving leads; spawn \"\" = the map's first), known (false: shown once discovered: its map entered, a World exit or Open world map naming it, know_place)}]; routes [{id, from, to (place ids; travelled both ways), points [{x, y}] (where the line bends, from `from` toward `to`), time + unit Hours|Days (Days: 8 hours on the road and a night's camp each), terrain (\"road\"), needs {flag, item, text (what players read while it is closed)}}]. A zone {\"WorldExit\": {\"world\": id, \"place\": place id}} opens it; so do the action OpenWorldMap {world, place, travel_to} and open_world_map(world, place) / travel_to(world, place).",
         ),
         RefKind::Map => (Value::Null, "maps are not definitions"),
         RefKind::Skill => (Value::Null, "skills are the SRD's (perception, stealth, ...): no definitions since 0.28"),
@@ -1003,6 +1016,7 @@ impl Workspace {
             RefKind::CommonEvent => Some(rustpg2d_engine::script_refs::IdKind::CommonEvent),
             RefKind::Class => Some(rustpg2d_engine::script_refs::IdKind::Class),
             RefKind::Disease => Some(rustpg2d_engine::script_refs::IdKind::Disease),
+            RefKind::WorldMap => Some(rustpg2d_engine::script_refs::IdKind::WorldMap),
             _ => None,
         };
         if let Some(ik) = id_kind {

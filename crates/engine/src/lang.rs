@@ -366,6 +366,17 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
         t(&mut x.name);
         t(&mut x.description);
     }
+    for w in &mut d.world_maps {
+        t(&mut w.name);
+        for p in &mut w.places {
+            t(&mut p.name);
+            t(&mut p.description);
+        }
+        for r in &mut w.routes {
+            t(&mut r.terrain);
+            t(&mut r.needs.text);
+        }
+    }
     for s in &mut d.sounds {
         t(&mut s.caption);
     }
@@ -520,6 +531,17 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
     for x in &db.diseases {
         add(&x.name);
         add(&x.description);
+    }
+    for w in &db.world_maps {
+        add(&w.name);
+        for p in &w.places {
+            add(&p.name);
+            add(&p.description);
+        }
+        for r in &w.routes {
+            add(&r.terrain);
+            add(&r.needs.text);
+        }
     }
     for s in &db.sounds {
         add(&s.caption);

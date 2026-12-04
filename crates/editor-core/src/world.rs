@@ -1,6 +1,7 @@
 //! The world as its maps and the ways between them: what the World view shows. Every map with
-//! a small picture (a pixel a tile) and its portals, transitions and edges; which maps nothing
-//! leads to; which ways lead nowhere.
+//! a small picture (a pixel a tile) and its portals, transitions, edges and world exits (each
+//! route of the travel screen from the exit's place a way); which maps nothing leads to; which
+//! ways lead nowhere.
 
 use rustpg2d_engine::map::{Edge, Map, ZoneKind};
 use rustpg2d_engine::render::Overview;
@@ -16,6 +17,9 @@ pub enum Way {
     Transition,
     /// The map's edge: walking off it arrives on the neighbour.
     Edge,
+    /// A world exit zone: the travel screen, whose routes from its place arrive on the other
+    /// places' maps (a way for each route).
+    Travel,
 }
 
 /// A way from one map to another.
@@ -76,6 +80,22 @@ impl Workspace {
                     let (way, to_map, to_zone) = match &z.kind {
                         ZoneKind::Portal { target_map, target_spawn } => (Way::Portal, target_map, target_spawn),
                         ZoneKind::Transition { target_map, target_zone } => (Way::Transition, target_map, target_zone),
+                        ZoneKind::WorldExit { world, place } => {
+                            // (A way for each route from the zone's place; what is wrong with the
+                            // world map itself the project check says.)
+                            let Some(w) = self.project.db.world_map(world) else {
+                                links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: String::new(), to_zone: String::new(), to: None, problem: format!("there is no world map \"{world}\"") });
+                                continue;
+                            };
+                            for r in w.routes.iter().filter(|r| r.from == *place || r.to == *place) {
+                                let other = if r.from == *place { &r.to } else { &r.from };
+                                let Some(p) = w.place(other).filter(|p| !p.map.is_empty()) else { continue };
+                                let there = find(&p.map).and_then(|o| o.zones.iter().find(|x| x.name == p.spawn));
+                                let problem = if find(&p.map).is_none() { format!("there is no map \"{}\"", p.map) } else { String::new() };
+                                links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: p.map.clone(), to_zone: p.spawn.clone(), to: there.map(middle), problem });
+                            }
+                            continue;
+                        }
                         _ => continue,
                     };
                     let other = find(to_map);

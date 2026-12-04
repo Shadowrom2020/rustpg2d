@@ -2583,6 +2583,8 @@ pub struct Database {
     pub animations: Vec<crate::animations::AnimationDef>,
     /// Visual scripts: script functions made of nodes (the editor's *Nodes* tab).
     pub visual_scripts: Vec<crate::visual::VisualScript>,
+    /// World maps: places and the routes between them (the travel screen).
+    pub world_maps: Vec<crate::worldmaps::WorldMapDef>,
     /// Id → position caches of the hot lists ([`Database::reindex`]); never wrong, see [`DefIndex`].
     #[doc(hidden)]
     pub index: DefIndex,
@@ -2786,6 +2788,10 @@ impl Database {
         self.diseases.iter().find(|d| d.id == id)
     }
 
+    pub fn world_map(&self, id: &str) -> Option<&crate::worldmaps::WorldMapDef> {
+        self.world_maps.iter().find(|d| d.id == id)
+    }
+
     pub fn model(&self, id: &str) -> Option<&ModelDef> {
         self.models.iter().find(|d| d.id == id)
     }
@@ -2927,6 +2933,7 @@ impl_def!(crate::diseases::DiseaseDef, crate::refactor::RefKind::Disease, diseas
 impl_def!(crate::cutscenes::CutsceneDef, crate::refactor::RefKind::Cutscene, cutscenes, refs = crate::refactor::refs_of_cutscene);
 impl_def!(crate::animations::AnimationDef, crate::refactor::RefKind::Animation, animations, refs = crate::refactor::refs_of_animation);
 impl_def!(crate::visual::VisualScript, crate::refactor::RefKind::VisualScript, visual_scripts, refs = crate::refactor::refs_of_visual_script);
+impl_def!(crate::worldmaps::WorldMapDef, crate::refactor::RefKind::WorldMap, world_maps, refs = crate::refactor::refs_of_world_map);
 
 /// Runs `$body` with `$T` bound to the definition type of `$kind` (a
 /// [`RefKind`](crate::refactor::RefKind)); `$else` for `Map` and `Skill` (a proficiency id), which
@@ -3029,6 +3036,10 @@ macro_rules! with_def_kind {
             }
             $crate::refactor::RefKind::VisualScript => {
                 type $T = $crate::visual::VisualScript;
+                $body
+            }
+            $crate::refactor::RefKind::WorldMap => {
+                type $T = $crate::worldmaps::WorldMapDef;
                 $body
             }
             $crate::refactor::RefKind::Skill | $crate::refactor::RefKind::Map => $else,

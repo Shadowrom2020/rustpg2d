@@ -336,6 +336,18 @@ mod tests {
         assert_eq!(bare, ZoneKind::Drop { height_ft: 10, target_map: String::new(), target_spawn: String::new() });
     }
 
+    /// A World exit zone (0.38) saves and loads with its world map and place.
+    #[test]
+    fn world_exit_zones_round_trip() {
+        use crate::map::{Zone, ZoneKind};
+        let mut m = Map::new("m", 8, 8);
+        let kind = ZoneKind::WorldExit { world: "region".into(), place: "village".into() };
+        let uid = m.alloc_uid();
+        m.zones.push(Zone { uid, name: "road_out".into(), x: 0, y: 3, w: 1, h: 2, kind: kind.clone(), triggers: vec![], loot: None, shape: Default::default() });
+        let back = decode(&encode(&m).unwrap()).unwrap();
+        assert_eq!((back.zones[0].kind.clone(), back.zones[0].name.as_str()), (kind, "road_out"));
+    }
+
     /// A Trap zone (0.32) saves and loads with its trap; one written with only some fields reads
     /// the rest as the defaults.
     #[test]

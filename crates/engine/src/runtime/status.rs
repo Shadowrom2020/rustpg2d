@@ -62,6 +62,10 @@ impl Game {
         out.debug("fx", self.fx_status());
         out.put("worldmap", format_args!("{{{}}}", self.world_map_status()));
         out.put("minimap", self.minimap_status());
+        out.put("travel", self.travel_status());
+        out.put("journey", self.journey_status());
+        out.put("world_place", self.world_place_status());
+        out.put("places", self.places_status());
         out.put("skills", format_args!("{{{}}}", self.skills_status()));
         out.part(self.progression_status());
         out.part(self.effects_status());

@@ -100,6 +100,7 @@ mod thumbs;
 mod weather;
 mod ui;
 mod worldmap;
+mod travel;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -822,6 +823,8 @@ pub struct Game {
     npc_doors: Vec<doors::NpcDoor>,
     journal: journal::Journal,
     worldmap: worldmap::WorldMap,
+    /// The travel screen of a world map, while it is open (`travel.rs`).
+    travel: Option<travel::Travel>,
     /// The window a script opened (`window_open`), not saved.
     script_window: Option<script_hud::WindowUi>,
     /// The window of *Input number* / *Input text* (the event waits for it).
@@ -1109,6 +1112,7 @@ impl Game {
             npc_doors: Vec::new(),
             journal: Default::default(),
             worldmap: Default::default(),
+            travel: None,
             script_window: None,
             input_box: None,
             rest: None,
@@ -1150,6 +1154,7 @@ impl Game {
         };
         game.scripts.set_recipes(game.project.db.recipes.clone(), game.project.db.tool_kinds());
         game.scripts.set_quests(&game.db_original.quests);
+        game.scripts.set_world_maps(game.project.db.world_maps.clone());
         game.scripts.set_consumables(game.project.db.items.iter().filter(|d| d.consumable).map(|d| d.id.clone()).collect());
         game.scripts.set_item_charges(game.project.db.items.iter().filter(|d| d.max_charges() > 0).map(|d| (d.id.clone(), d.max_charges())).collect());
         game.scripts.set_factions(game.project.config.factions.clone());
@@ -1668,6 +1673,8 @@ impl Game {
             let name = self.loaded.map.name.clone();
             self.hook("map_enter", crate::hooks::map([("map", name.into()), ("from", from.into())]));
         }
+        // The world places this map is are known now.
+        self.discover_places_here();
         // Who lies here lies already (a downed companion, a hero loaded lying down).
         self.settle_bodies();
     }
@@ -2666,7 +2673,7 @@ impl Game {
         self.after_thumbnail();
         // Esc opens the pause menu (unless a window or dialog uses Esc); it pauses everything.
         // (While a bolt spell is being aimed, Esc cancels the spell instead.)
-        let can_open = !self.inventory_open() && !self.ui.dialog_open() && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && !self.world_map_open() && !self.fight_menu_open();
+        let can_open = !self.inventory_open() && !self.ui.dialog_open() && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && !self.world_map_open() && !self.travel_open() && self.world.journey.is_none() && !self.fight_menu_open();
         if self.on_title() {
             // The start fade-in still plays behind the title screen.
             if let Fade::In { t } = &mut self.fade {
@@ -2736,6 +2743,10 @@ impl Game {
             return;
         }
         if self.update_menu(can_open) {
+            return;
+        }
+        // So does the travel screen of a world map (and a journey loaded with a game opens it).
+        if self.update_travel(dt) {
             return;
         }
         // The map screen pauses the game like the menu.
@@ -3081,6 +3092,16 @@ impl Game {
                 self.audio.play(&self.project.config.sfx.portal);
                 self.transition(&map, arrival);
                 return;
+            }
+            // A way out to a world map: its travel screen.
+            let exit = self.loaded.map.zones.iter().find(|z| z.uid == uid).and_then(|z| match &z.kind {
+                ZoneKind::WorldExit { world, place } => Some((world.clone(), place.clone())),
+                _ => None,
+            });
+            if let Some((world, place)) = exit {
+                if self.open_travel(&world, &place, Some(uid)) {
+                    return;
+                }
             }
         }
 
@@ -4067,6 +4088,7 @@ impl Game {
         self.reset_common_events();
         self.reset_camera();
         self.scroll = None;
+        self.travel = None;
         self.ui = Ui::default();
         self.inv = Default::default();
         self.game_over = None;
@@ -4541,6 +4563,7 @@ impl Game {
                 }
             }
             self.draw_world_map();
+            self.draw_travel();
             self.draw_heal_pick();
             self.draw_order_menu();
         }
@@ -5349,6 +5372,10 @@ impl ActionHost for Game {
             }
             Action::Nourish { food, water } => {
                 self.nourish(*food, *water);
+                Step::Continue
+            }
+            Action::OpenWorldMap { world, place, travel_to } => {
+                self.open_world_map_action(world, place, travel_to);
                 Step::Continue
             }
             Action::DisarmTrap { target } => {

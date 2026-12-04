@@ -670,6 +670,20 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }
+                // travelclick PLACE|travel|close: click a place of the open travel screen (a world
+                // map), its Travel button or its close button
+                "travelclick" => {
+                    let p = match arg(1) {
+                        b @ ("travel" | "close") => game.travel_button_pos(b),
+                        place => game.travel_place_pos(place),
+                    };
+                    let Some(p) = p else {
+                        say!("[autoplay] travelclick: no travel screen, or no known place {}", arg(1));
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
                 // drag X1 Y1 X2 Y2: left-button drag in screen pixels
                 "drag" => {
                     let (a, b) = (px(secs(1), secs(2)), px(secs(3), secs(4)));

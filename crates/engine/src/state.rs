@@ -314,6 +314,16 @@ pub struct WorldState {
     /// lies on the ground (`dropped`, as left-behind loot).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub corpses: BTreeMap<String, Vec<Corpse>>,
+    /// The places of world maps discovered in play, by world map (places known from the start
+    /// aren't listed).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub known_places: BTreeMap<String, BTreeSet<String>>,
+    /// Where the party is on a world map: the place it last travelled to, or left a map by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub world_place: Option<crate::worldmaps::WorldPlace>,
+    /// The journey under way on a world map (a game saved in the middle of one goes on with it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub journey: Option<crate::worldmaps::Journey>,
     /// Maps the player owns (`set_home`): furniture can be placed there.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub homes: BTreeSet<String>,
@@ -780,6 +790,17 @@ pub struct KnockedOut {
 }
 
 impl WorldState {
+    /// Whether the party knows the place `place` of world map `w`: known from the start, or
+    /// discovered since.
+    pub fn knows_place(&self, w: &crate::worldmaps::WorldMapDef, place: &str) -> bool {
+        w.place(place).is_some_and(|p| p.known || self.known_places.get(&w.id).is_some_and(|s| s.contains(place)))
+    }
+
+    /// Makes the place `place` of world map `world` known; false when it was known already.
+    pub fn know_place(&mut self, world: &str, place: &str) -> bool {
+        !world.is_empty() && !place.is_empty() && self.known_places.entry(world.to_string()).or_default().insert(place.to_string())
+    }
+
     /// Whether a fight knocked out a character of this name or definition id.
     pub fn was_knocked_out(&self, name: &str) -> bool {
         let n = name.trim();
@@ -1378,6 +1399,22 @@ impl WorldState {
 
 #[cfg(test)]
 mod tests {
+
+    /// A save from before world maps (0.38) loads with nothing known and no journey; one written
+    /// in the middle of a journey loads with it.
+    #[test]
+    fn world_places_and_journeys_are_saved() {
+        let old = WorldState::from_ron(include_str!("../tests/fixtures/saves/save-0.36.1-alpha.1.ron")).unwrap();
+        assert!(old.known_places.is_empty() && old.world_place.is_none() && old.journey.is_none());
+        let mut w = WorldState::default();
+        assert!(w.know_place("region", "harbour") && !w.know_place("region", "harbour"));
+        w.world_place = Some(crate::worldmaps::WorldPlace { world: "region".into(), place: "village".into() });
+        w.journey = Some(crate::worldmaps::Journey { world: "region".into(), route: "coast_road".into(), from: "village".into(), to: "harbour".into(), hours: 6.0, done: 2.5 });
+        let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
+        assert_eq!((back.known_places, back.world_place, back.journey), (w.known_places.clone(), w.world_place.clone(), w.journey.clone()));
+        let def = crate::worldmaps::WorldMapDef { id: "region".into(), places: vec![crate::worldmaps::Place { id: "harbour".into(), known: false, ..Default::default() }, crate::worldmaps::Place { id: "mine".into(), known: false, ..Default::default() }], ..Default::default() };
+        assert!(w.knows_place(&def, "harbour") && !w.knows_place(&def, "mine") && !w.knows_place(&def, "nowhere"));
+    }
 
     #[test]
     fn conditions_change_checks_and_saves() {

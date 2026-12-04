@@ -96,6 +96,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   asset needs that the library has already now stays as the library has it (new dependencies are
   still added; the report names what was kept); `library_send`'s `replace_dependencies: true`
   sends those as the project has them too.
+- **More of a game in its translations:** a shop's title (*Tilda's Wares*) and what enabled
+  plugins' scripts show players (`say`, `choice`, `text`, windows' lines) were missing from the
+  translation templates, and a shop's title was always shown as written; both are collected and
+  shown translated now. The starter library's **Calendar** plugin (1.1) shows its weekdays and
+  seasons in the player's language. The example's German has them (*Mondtag, Frühling 1*,
+  *Tildas Waren*, the Quest glance's *Aufträge*).
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

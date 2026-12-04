@@ -374,8 +374,9 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
 }
 
 /// Every player-facing text of a project, for a translation template: names and descriptions
-/// of the database, quest stages, the dialog / choice texts of all triggers (definitions, maps,
-/// map objects, zones) and the texts scripts pass to `say` / `choice`.
+/// of the database, quest stages, shops' titles, the dialog / choice texts of all triggers
+/// (definitions, maps, map objects, zones) and the texts scripts (the project's and its enabled
+/// plugins') pass to `say` / `choice` / `text`….
 pub fn content_texts(project: &crate::project::Project) -> std::collections::BTreeSet<String> {
     use crate::events::{Action, Trigger};
     let mut out = std::collections::BTreeSet::new();
@@ -448,6 +449,10 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
     for c in &db.characters {
         add(&c.name);
         add(&c.description);
+        // (A merchant's shop window's title.)
+        if let Some(shop) = &c.shop {
+            add(&shop.title);
+        }
     }
     // The maps' titles (the map screen, its exits, the save list).
     for m in project.list_maps() {
@@ -545,14 +550,20 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
             }
             crate::events::TriggerSite::Entity { entity, .. } => {
                 lock_texts(entity.lock.as_ref(), entity.container.as_ref(), &mut add);
-                // (What a sign says where it stands: `self_text()`.)
+                // (What a sign says where it stands: `self_text()`; a merchant's own shop's title.)
                 add(&entity.text);
+                if let Some(shop) = &entity.shop {
+                    add(&shop.title);
+                }
             }
             _ => {}
         }
         triggers(ts, &mut add);
     });
-    for f in crate::sys::files_in(&project.scripts_dir()).unwrap_or_default() {
+    // The project's scripts and its enabled plugins' (what a plugin's script shows players).
+    let plugin_scripts = crate::plugins::enabled(project).0.into_iter().map(|(id, _)| crate::plugins::plugin_dir(&project.root, &id).join("scripts"));
+    let script_files = std::iter::once(project.scripts_dir()).chain(plugin_scripts).flat_map(|d| crate::sys::files_in(&d).unwrap_or_default());
+    for f in script_files {
         let Ok(src) = crate::sys::read_to_string(&f) else { continue };
         for a in crate::script_refs::string_args(&src) {
             // say(text) / say(speaker, text) / choice(text, [options], var): the text arguments.

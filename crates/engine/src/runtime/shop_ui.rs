@@ -202,10 +202,10 @@ impl Game {
         self.project.db.character(&def).map_or("Merchant".into(), |d| d.name.clone())
     }
 
-    /// Window title: the shop's title or the merchant's name.
+    /// Window title: the shop's title (in the player's language) or the merchant's name.
     fn shop_title(&self, uid: u32) -> String {
         match self.shop_spec(uid) {
-            Some(s) if !s.title.is_empty() => s.title,
+            Some(s) if !s.title.is_empty() => crate::lang::tr(&s.title),
             _ => self.merchant_name(uid),
         }
     }

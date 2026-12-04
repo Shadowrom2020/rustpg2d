@@ -11,9 +11,9 @@ language when the game offers it.
 2. **Add a language** by its code (`de`, `fr`, `pt-br`…) and *Add*. It writes `lang/<code>.ron` into
    the project with every text players see, each with an empty translation: names and descriptions
    of items, props, characters, quests and their stages, spells and achievements, the game's name,
-   the maps' titles, the menus' own entries and the credits text, the lines and choices of every
-   trigger, the lock, container and furniture messages, and the texts scripts pass to `say` and
-   `choice`. A script text is found only as one string: write `say("You have {coins} coins.")`
+   the maps' titles, shops' titles, the menus' own entries and the credits text, the lines and
+   choices of every trigger, the lock, container and furniture messages, and the texts scripts (the
+   project's and its enabled [plugins'](18-plugins.md)) pass to `say`, `choice` and `text`. A script text is found only as one string: write `say("You have {coins} coins.")`
    after `set_var("coins", item_count("coin"))`, not `say("You have " + n + " coins.")`, whose
    pieces can't be translated. The page lists the languages with how far each is translated; the
    engine's own languages are offered with a click.

@@ -1389,7 +1389,7 @@ mod ui_tests {
         let manifest = PackManifest { author: "Anna".into(), licence: "CC BY 4.0".into(), attribution: "Chests by Anna".into(), tags: vec!["market".into()], asset_tags, ..PackManifest::new("Market things") };
         let pack = ws.make_pack(&manifest, &[(RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap();
         ws.install_pack_of(&pack, editor_core::packs::SameId::Keep, "").unwrap();
-        ws.project_to_library(&[(RefKind::Prop, "barrel".into())], false, false).unwrap();
+        ws.project_to_library(&[(RefKind::Prop, "barrel".into())], false, false, false).unwrap();
         let mut h = Harness::builder().with_size(egui::vec2(1300.0, 900.0)).build_ui_state(
             |ui, s: &mut State| {
                 s.ws.history_frame(None);

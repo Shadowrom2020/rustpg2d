@@ -3078,6 +3078,11 @@ impl Database {
         removed
     }
 
+    /// [`Self::remove`] by kind; true when there was one.
+    pub fn remove_def(&mut self, kind: crate::refactor::RefKind, id: &str) -> bool {
+        crate::with_def_kind!(kind, |T| self.remove::<T>(id), else => false)
+    }
+
     pub fn has(&self, kind: crate::refactor::RefKind, id: &str) -> bool {
         crate::with_def_kind!(kind, |T| self.get::<T>(id).is_some(), else => false)
     }

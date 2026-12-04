@@ -89,6 +89,13 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   in Japanese and "第 08:37 天" in Chinese (as if it were a day's number); it reads "昼 08:37" and
   "白天 08:37" now. At night ("Night 22:10") it stayed English in every language; the nine
   built-in languages translate it now.
+- **Sending to the library replaces only what was named:** *Send to library* and the agent
+  server's `library_send` sent what an asset needs along and, with *Replace* / `replace: true`,
+  over the library's own versions of it too: sending a character that drops coins put the
+  project's coin (with its story trigger and script function) in place of the library's. What an
+  asset needs that the library has already now stays as the library has it (new dependencies are
+  still added; the report names what was kept); `library_send`'s `replace_dependencies: true`
+  sends those as the project has them too.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

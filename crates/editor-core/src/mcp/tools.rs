@@ -682,8 +682,10 @@ pub struct LibraryAddParams {
 pub struct LibrarySendParams {
     /// Project assets to send to the asset library (with everything they need).
     pub assets: Vec<AssetId>,
-    /// Replace the library's version of assets it already has (same id: definition, files, script functions) instead of adding the project's version under a new id. Default false.
+    /// Replace the library's version of the assets named that it already has (same id: definition, files, script functions) instead of adding the project's version under a new id. What they need that the library has already stays the library's (name it too to send it). Default false.
     pub replace: Option<bool>,
+    /// Also send what the assets need that the library has already, as the project has it: replaced with replace, else added under new ids (e.g. a sheet the project extended with the frame a new item shows). Default false.
+    pub replace_dependencies: Option<bool>,
     /// Leave the triggers of items, props and characters that run the project's script functions behind (story scripts stay with the game); skills' and spells' functions still travel. Default false.
     pub drop_script_triggers: Option<bool>,
 }

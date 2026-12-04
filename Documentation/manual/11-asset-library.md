@@ -213,7 +213,8 @@ something missing offers *Take it from the library* when the library has it.
 
 **Send to library** in a definition's header sends it (with everything it needs) to the library;
 **Share…** writes it as a pack file instead ([Packs](#packs)). What the library has exactly as it is
-is skipped. When it has the asset, or something it needs, in another version, a window names those
+is skipped, and what it needs that the library has already stays the library's own (send that one
+itself to change it there). When the library has the asset in another version, a window names it
 and asks: **Replace them** (the project's versions take their place; what is overwritten is copied
 beside the library first, as for a pack), **Add as copies** (beside the library's under new ids, such
 as `axe_2`) or **Cancel**. Library assets are always used as

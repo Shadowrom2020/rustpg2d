@@ -430,7 +430,8 @@ mod tests {
         ws.history_frame(None);
         assert!(ws.plugin_keys("minimap")[0].off());
         assert!(rustpg2d_engine::plugins::game_keys(&ws.project).iter().all(|k| k.plugin != "minimap"), "a binding turned off isn't the game's");
-        // Saved with the project; undone as a step; the plugin's own key isn't kept as the project's.
+        // Saved with the project's settings; undone as a step; the plugin's own key isn't kept as the project's.
+        ws.save_defs();
         assert_eq!(rustpg2d_engine::project::Project::load(&dir).unwrap().config.plugins[0].keys.get("toggle").map(String::as_str), Some("off"));
         ws.undo().unwrap();
         assert!(!ws.plugin_keys("minimap")[0].off());

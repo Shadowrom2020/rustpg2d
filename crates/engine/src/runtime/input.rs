@@ -1375,12 +1375,15 @@ mod tests {
         assert_eq!(plugin_conflicts("other/look"), vec![Clash::Plugin("glance/glance".into())]);
         assert!(plugin_conflicts("minimap/toggle").is_empty());
         // The player's choices: J clashes with the journal (and the journal's row names it back);
-        // Alt+J with nothing; Ctrl+J with sneaking's Left Ctrl; Shift+J not with running.
+        // Alt+J too (the journal's J opens it whatever is held); Alt+Y with nothing; Ctrl+J with
+        // sneaking's Left Ctrl as well; Shift+Y not with running.
         let choose = |k: &str| set_plugin_bindings(&[("minimap/toggle".to_string(), k.to_string())].into());
         choose("j");
         assert_eq!(plugin_conflicts("minimap/toggle"), vec![Clash::Act(Act::Journal)]);
         assert_eq!(act_plugin_conflicts(Act::Journal, KeyCode::J).iter().map(|k| k.id()).collect::<Vec<_>>(), ["minimap/toggle"]);
         choose("alt+j");
+        assert_eq!(plugin_conflicts("minimap/toggle"), vec![Clash::Act(Act::Journal)]);
+        choose("alt+y");
         assert!(plugin_conflicts("minimap/toggle").is_empty() && act_plugin_conflicts(Act::Journal, KeyCode::J).is_empty());
         choose("ctrl+j");
         assert_eq!(plugin_conflicts("minimap/toggle"), vec![Clash::Act(Act::Sneak), Clash::Act(Act::Journal)]);
@@ -1405,10 +1408,10 @@ mod tests {
     #[test]
     fn the_defaults_clashes_are_found_for_the_project_check() {
         use crate::plugins::KeyWhen;
-        let keys = [plugin_key("a", "map", "m", KeyWhen::Exploring), plugin_key("b", "x", "alt+q", KeyWhen::Exploring), plugin_key("c", "y", "alt+q", KeyWhen::Exploring), plugin_key("d", "z", "nonsense", KeyWhen::Exploring), plugin_key("e", "tab", "tab", KeyWhen::Exploring), plugin_key("f", "tab", "tab", KeyWhen::Always)];
+        let keys = [plugin_key("a", "map", "m", KeyWhen::Exploring), plugin_key("b", "x", "alt+y", KeyWhen::Exploring), plugin_key("c", "y", "alt+y", KeyWhen::Exploring), plugin_key("d", "z", "nonsense", KeyWhen::Exploring), plugin_key("e", "tab", "tab", KeyWhen::Exploring), plugin_key("f", "tab", "tab", KeyWhen::Always)];
         let (clashes, bad) = default_clashes(&keys);
         assert_eq!(bad, [("d/z".to_string(), "nonsense".to_string())]);
-        // M is the map's; Alt+Q twice; Tab only switches a window's tabs (not where e/tab counts).
+        // M is the map's; Alt+Y twice (Y is nobody's); Tab only switches a window's tabs (not where e/tab counts).
         let found: Vec<(String, Vec<Clash>)> = clashes;
         assert_eq!(
             found,

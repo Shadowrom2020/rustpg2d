@@ -479,8 +479,8 @@ mod ui_tests {
         // The script's words do the same.
         let mut s = PluginsPage::default();
         let ws = &mut h.state_mut().ws;
-        s.word(ws, &["key".into(), "minimap".into(), "toggle".into(), "alt+m".into()]).unwrap();
-        assert!(s.status(ws).contains("keys=[minimap/toggle:alt+m quest_glance/glance:o] said=Minimap (show / hide) is alt+m in this game"), "{}", s.status(ws));
+        s.word(ws, &["key".into(), "minimap".into(), "toggle".into(), "alt+y".into()]).unwrap();
+        assert!(s.status(ws).contains("keys=[minimap/toggle:alt+y quest_glance/glance:o] said=Minimap (show / hide) is alt+y in this game"), "{}", s.status(ws));
         s.word(ws, &["key".into(), "minimap".into(), "toggle".into(), "none".into()]).unwrap();
         assert!(s.status(ws).contains("minimap/toggle:-"), "{}", s.status(ws));
         assert!(s.word(ws, &["key".into(), "minimap".into(), "toggle".into(), "meta+m".into()]).unwrap_err().contains("is no key"));

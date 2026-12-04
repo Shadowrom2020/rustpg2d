@@ -1610,7 +1610,7 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   entered again; the mine's bats (no `die` clip) lying `laid`; a diseased rat knocked out and the
   guard downed as a companion, neither a corpse. The game test `corpses::a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays`.
 
-- [~] A world map and travel — `feature/world-map` (part 1 of 4)
+- [~] A world map and travel — `feature/world-map-encounters` (part 2 of 4; part 1 `feature/world-map` merged)
 
   **Goal.** Creators design a whole world: a world map with places on it, and journeys between
   them on which things happen.

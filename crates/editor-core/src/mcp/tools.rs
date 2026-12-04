@@ -443,6 +443,9 @@ pub struct AddZoneParams {
     pub triggers: Option<Value>,
     /// Loot table of a spawner / fishing spot (JSON array of {item, chance, min, max}).
     pub loot: Option<Value>,
+    /// true: the zone is the circle or ellipse that fits in x, y, w, h (a round clearing's
+    /// encounter, a pond's fishing spot; a tile is in it when its middle is). Default: the rectangle.
+    pub round: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]

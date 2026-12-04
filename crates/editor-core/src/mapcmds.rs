@@ -395,7 +395,12 @@ pub(crate) fn zone(ws: &mut Workspace, a: &[String]) -> Out {
     let kind = zone_kind(ws, word(a, 0, "kind of zone")?)?;
     let (x, y) = tile(a, 1)?;
     let (w, h): (i32, i32) = (num(a, 3, "width")?, num(a, 4, "height")?);
-    let uid = ws.add_zone(kind, (x, y, w, h))?;
+    let shape = match a.get(5).map(String::as_str) {
+        None | Some("" | "rect" | "rectangle") => rustpg2d_engine::map::ZoneShape::Rectangle,
+        Some("round") => rustpg2d_engine::map::ZoneShape::Round,
+        Some(o) => return Err(format!("{o}: round (the circle or ellipse in the rectangle), or nothing")),
+    };
+    let uid = ws.add_zone_shaped(kind, (x, y, w, h), shape)?;
     select(ws, Some(Selection::Zone(uid)));
     Ok(format!("Added zone {} (z{uid})", ws.describe_object(Selection::Zone(uid))))
 }

@@ -745,7 +745,7 @@ impl Workspace {
         let name = crate::mapops::unique_zone_name(&doc.map, &p.name);
         let before = Objects::of(&doc.map);
         let uid = doc.map.alloc_uid();
-        let z = Zone { uid, name: name.clone(), x: p.x, y: p.y, w: p.w, h: p.h, kind, triggers, loot, shape: Default::default() };
+        let z = Zone { uid, name: name.clone(), x: p.x, y: p.y, w: p.w, h: p.h, kind, triggers, loot, shape: if p.round.unwrap_or(false) { rustpg2d_engine::map::ZoneShape::Round } else { rustpg2d_engine::map::ZoneShape::Rectangle } };
         doc.map.zones.push(z.clone());
         doc.record_objects(before, "mcp-zone");
         let map_name = doc.map.name.clone();

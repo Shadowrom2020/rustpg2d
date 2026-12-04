@@ -33,6 +33,10 @@ pub enum Edge {
     /// Exactly along the 8 px cells: straight lines and square corners (floors, carpets, plazas,
     /// tiles); a rim is a border just outside them.
     Straight,
+    /// A hard edge like *Straight*, but along the painted shape smoothed: circles and curves
+    /// stay round instead of showing the cells' steps, diagonals are lines, corners a little
+    /// rounded (a round plaza, a curved paved path, a round rug); a rim is a border just outside.
+    Round,
 }
 
 /// What a material does to things moving over it.
@@ -183,8 +187,8 @@ impl MaterialDef {
 
     /// What it is on a map drawn in ink: [`MaterialDef::map_kind`], or for *Auto* a guess from
     /// what the material does. Water that moves (frames, flowing) and can't be walked is water;
-    /// solid ground or a hole that can't be walked is nothing (void); a floor laid exactly along the
-    /// cells (straight edges) is a floor; anything else is plain paper.
+    /// solid ground or a hole that can't be walked is nothing (void); a floor laid with a hard
+    /// edge (straight or round) is a floor; anything else is plain paper.
     pub fn map_kind(&self) -> MapKind {
         if self.map_kind != MapKind::Auto {
             return self.map_kind;
@@ -193,7 +197,7 @@ impl MaterialDef {
         match self.walk {
             Walk::Low if moves => MapKind::Water,
             Walk::Solid | Walk::Low => MapKind::Void,
-            Walk::Walk if self.edge == Edge::Straight => MapKind::Floor,
+            Walk::Walk if matches!(self.edge, Edge::Straight | Edge::Round) => MapKind::Floor,
             Walk::Walk => MapKind::Plain,
         }
     }

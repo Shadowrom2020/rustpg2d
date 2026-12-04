@@ -956,6 +956,11 @@ impl Workspace {
 
     /// Adds a zone of `kind` over the tiles `(x, y, w, h)` (cut to the map). Returns its number.
     pub fn add_zone(&mut self, kind: ZoneKind, rect: (i32, i32, i32, i32)) -> Result<u32, String> {
+        self.add_zone_shaped(kind, rect, rustpg2d_engine::map::ZoneShape::Rectangle)
+    }
+
+    /// [`Self::add_zone`] of a shape: the rectangle, or the circle or ellipse that fits in it.
+    pub fn add_zone_shaped(&mut self, kind: ZoneKind, rect: (i32, i32, i32, i32), shape: rustpg2d_engine::map::ZoneShape) -> Result<u32, String> {
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let (mw, mh) = (doc.map.width as i32, doc.map.height as i32);
         let (x0, y0) = (rect.0.max(0), rect.1.max(0));
@@ -967,7 +972,7 @@ impl Workspace {
         let uid = doc.map.alloc_uid();
         let prefix = zone_prefix(&kind);
         let name = crate::mapops::unique_zone_name(&doc.map, &format!("{prefix}_{uid}"));
-        doc.map.zones.push(Zone { uid, name, x: x0 as u32, y: y0 as u32, w: (x1 - x0) as u32, h: (y1 - y0) as u32, kind, triggers: Vec::new(), loot: None, shape: Default::default() });
+        doc.map.zones.push(Zone { uid, name, x: x0 as u32, y: y0 as u32, w: (x1 - x0) as u32, h: (y1 - y0) as u32, kind, triggers: Vec::new(), loot: None, shape });
         doc.record_objects(before, "zone");
         self.begin_unnamed(&format!("Add a {prefix} zone"));
         self.stale = true;

@@ -551,6 +551,8 @@ pub struct Pages {
     pub title_preview: crate::titlepreview::TitlePreview,
     /// The guided tour that is followed.
     pub tour: crate::tourpanel::TourPanel,
+    /// The world maps open in tabs, by id: their pictures with places and routes.
+    pub world_docs: std::collections::HashMap<String, crate::worlddoc::WorldDoc>,
 }
 
 /// What leaves the open project: the editor quits, the project is closed, another one is opened
@@ -1652,6 +1654,19 @@ impl Shell {
         }
     }
 
+    /// The document of the world map's tab in front: the words of `WorldDoc::word`; alone, its
+    /// `status` line (`None` when no world map's tab is in front).
+    pub fn world_doc_word(&mut self, args: &[String]) -> Option<String> {
+        let Some(Tab::Def(RefKind::WorldMap, id)) = self.in_front() else { return None };
+        Some(self.pages.world_docs.entry(id.clone()).or_default().word(&mut self.ws, &id, args))
+    }
+
+    /// The document of the world map's tab in front, with its id (the script's `worldclick`).
+    pub fn world_doc(&mut self) -> Option<(&mut crate::worlddoc::WorldDoc, String)> {
+        let Some(Tab::Def(RefKind::WorldMap, id)) = self.in_front() else { return None };
+        Some((self.pages.world_docs.entry(id.clone()).or_default(), id))
+    }
+
     /// The workshop of the prop's tab in front: `state NAME`, `turn`, `dark on|off`; returns
     /// its `status` line ("" when no prop's tab is in front).
     pub fn prop_word(&mut self, args: &[String]) -> String {
@@ -1743,7 +1758,7 @@ impl Shell {
                 RefKind::Model => ("10-art-and-sound.md", words(&["3d model", "model"])),
                 RefKind::Sheet | RefKind::Sound | RefKind::Animation => ("10-art-and-sound.md", vec![label]),
                 RefKind::Map => ("03-maps.md", Vec::new()),
-                RefKind::WorldMap => ("09-gameplay.md", words(&["world maps"])),
+                RefKind::WorldMap => ("09-gameplay.md", words(&["drawing a world map", "world maps"])),
                 RefKind::Vehicle => ("09-gameplay.md", words(&["mounts and vehicles", "vehicles"])),
                 _ => ("05-database.md", vec![label, kind.label().to_lowercase()]),
             }
@@ -3408,8 +3423,9 @@ impl Shell {
         let mut menus: Vec<Menu> = Vec::new();
         for c in COMMANDS {
             let g = c.id.split('.').next().unwrap_or_default();
-            // (The Play menu is the window's own, below: its commands are in it.)
-            if g != "play" && !menus.iter().any(|m| matches!(m, Menu::Group(x) if *x == g)) {
+            // (The Play menu is the window's own, below: its commands are in it. The world map
+            // document's are its clicks and drags: the palette has them.)
+            if g != "play" && g != "world" && !menus.iter().any(|m| matches!(m, Menu::Group(x) if *x == g)) {
                 menus.push(Menu::Group(g));
             }
         }
@@ -3957,7 +3973,7 @@ impl egui_dock::TabViewer for Viewer<'_> {
 
     fn scroll_bars(&self, tab: &Tab) -> [bool; 2] {
         // (The game and a map fill their tabs.)
-        if matches!(tab, Tab::Play | Tab::Map(_) | Tab::Script(_) | Tab::Def(RefKind::VisualScript | RefKind::Structure, _)) {
+        if matches!(tab, Tab::Play | Tab::Map(_) | Tab::Script(_) | Tab::Def(RefKind::VisualScript | RefKind::Structure | RefKind::WorldMap, _)) {
             [false, false]
         } else {
             [false, true]
@@ -3988,6 +4004,7 @@ impl egui_dock::TabViewer for Viewer<'_> {
             Tab::Kind(k) => self.kind(ui, *k),
             Tab::Def(RefKind::VisualScript, id) => self.visual_script(ui, id),
             Tab::Def(RefKind::Structure, id) => self.structure(ui, id),
+            Tab::Def(RefKind::WorldMap, id) => self.world_map(ui, id),
             Tab::Def(k, id) => self.definition(ui, *k, id),
             Tab::Map(m) => self.map(ui, m),
             Tab::Script(f) => self.script(ui, f),
@@ -4948,6 +4965,8 @@ impl Viewer<'_> {
         let creator = self.ws.project.config.creation.enabled;
         crate::form::set_field_note(ui.ctx(), player.then(|| crate::form::FieldNote { key: "class", text: player_class_note(creator) }));
         let changed = match editor_core::schema::of_kind(kind) {
+            // (A world map's places and routes are drawn on its picture, each with its own form.)
+            Some(node) if kind == RefKind::WorldMap => crate::form::sections_ui(ui, &mut cx, node, &mut value, editor_core::schema::WORLD_MAP_OWN_SECTIONS),
             Some(node) => crate::form::definition_ui(ui, &mut cx, node, &mut value),
             None => crate::form::value_ui(ui, kind.label(), &mut value),
         };
@@ -5902,6 +5921,43 @@ impl Viewer<'_> {
         match self.pages.nodes.entry(id.to_string()).or_default().show(ui, self.ws, id) {
             Some(crate::nodesview::Ask::Open(other)) => self.asks.push(Ask::Open(Tab::Def(RefKind::VisualScript, other))),
             None => {}
+        }
+    }
+
+    /// A world map's tab: its picture with the places and routes (`worlddoc.rs`), the Outliner
+    /// and the selected one's form beside it; the world map's own form there while nothing is
+    /// selected.
+    fn world_map(&mut self, ui: &mut egui::Ui, id: &str) {
+        if !self.ws.project.db.has(RefKind::WorldMap, id) {
+            self.pages.world_docs.remove(id);
+            self.definition(ui, RefKind::WorldMap, id);
+            return;
+        }
+        let mut doc = self.pages.world_docs.remove(id).unwrap_or_default();
+        let mut asks = Vec::new();
+        egui::Panel::right(egui::Id::unique(("world map side", id))).default_size((ui.available_width() * 0.34).clamp(260.0, 420.0)).resizable(true).show(ui, |ui| {
+            crate::form::set_narrow(ui.ctx(), true);
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                let mut parts = crate::worlddoc::Parts { ws: &mut *self.ws, rs: self.rs, lists: self.lists, thumbs: &mut *self.thumbs, show_all: *self.show_all, asks: Vec::new() };
+                let own = doc.side(ui, &mut parts, id);
+                asks.append(&mut parts.asks);
+                if own {
+                    self.definition(ui, RefKind::WorldMap, id);
+                }
+            });
+            crate::form::set_narrow(ui.ctx(), false);
+        });
+        let mut parts = crate::worlddoc::Parts { ws: &mut *self.ws, rs: self.rs, lists: self.lists, thumbs: &mut *self.thumbs, show_all: *self.show_all, asks: Vec::new() };
+        doc.show(ui, &mut parts, id);
+        asks.append(&mut parts.asks);
+        self.pages.world_docs.insert(id.to_string(), doc);
+        for ask in asks {
+            self.asks.push(match ask {
+                crate::worlddoc::Ask::OpenDef(k, i) => Ask::Open(Tab::Def(k, i)),
+                crate::worlddoc::Ask::OpenMap(m) => Ask::Open(Tab::Map(m)),
+                crate::worlddoc::Ask::New(k) => Ask::New(Some(k)),
+                crate::worlddoc::Ask::World => Ask::Open(Tab::World),
+            });
         }
     }
 

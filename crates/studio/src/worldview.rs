@@ -118,12 +118,12 @@ impl Default for Canvas {
 
 impl Canvas {
     /// Where canvas point `p` is drawn in `rect`.
-    pub fn to_screen(&self, rect: egui::Rect, p: egui::Pos2) -> egui::Pos2 {
+    pub fn to_screen(self, rect: egui::Rect, p: egui::Pos2) -> egui::Pos2 {
         rect.min + self.pan + p.to_vec2() * self.zoom
     }
 
     /// The canvas point drawn at `s` in `rect`.
-    pub fn to_canvas(&self, rect: egui::Rect, s: egui::Pos2) -> egui::Pos2 {
+    pub fn to_canvas(self, rect: egui::Rect, s: egui::Pos2) -> egui::Pos2 {
         ((s - rect.min - self.pan) / self.zoom).to_pos2()
     }
 

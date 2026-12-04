@@ -71,6 +71,7 @@ mod toasts;
 mod tourpanel;
 mod windows;
 mod words;
+mod worlddoc;
 mod worldview;
 // The tests' kept pictures: compared (`golden`), the main screens (`snapshots`).
 #[cfg(test)]
@@ -280,6 +281,9 @@ impl Studio {
                 let nodes = self.shell.nodes_word(&[]);
                 if !nodes.is_empty() {
                     println!("[nodes] {nodes}");
+                }
+                if let Some(doc) = self.shell.world_doc_word(&[]) {
+                    println!("[worldmap] {doc}");
                 }
                 // (What the editor last told the person.)
                 println!("[said] {}", self.shell.ws.status.0);
@@ -567,6 +571,55 @@ impl Studio {
                             }
                             _ => {}
                         }
+                    }
+                }
+            }
+            // The picture of the world map's tab in front, by picture coordinates (as its places
+            // have them), with the window's pointer for real: `worldclick X Y [double|right]`,
+            // `worlddrag X1 Y1 X2 Y2`.
+            // A world map's place on the World view, clicked for real: `worldplace WORLD PLACE [double]`
+            // (a click picks it, a double click opens the map it leads to).
+            "worldplace" => {
+                let Some(at) = self.shell.world.place_pos(arg(1), arg(2)).filter(|p| p.x.is_finite() && p.y.is_finite()) else {
+                    println!("[script] the World view shows no place {} of {} (tab world, then wait a moment)", arg(2), arg(1));
+                    return;
+                };
+                let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+                self.script.pointer = at;
+                self.script.input.push_back(vec![egui::Event::PointerMoved(at)]);
+                for _ in 0..if arg(3) == "double" { 2 } else { 1 } {
+                    self.script.input.push_back(vec![press(true)]);
+                    self.script.input.push_back(vec![press(false)]);
+                }
+            }
+            "worldclick" | "worlddrag" => {
+                let num = |i: usize| arg(i).parse::<f32>().unwrap_or(0.0);
+                let Some((doc, id)) = self.shell.world_doc() else {
+                    println!("[script] no world map's tab is in front (tab def:world_map:ID)");
+                    return;
+                };
+                let (a, b) = (doc.window_pos(num(1), num(2)), doc.window_pos(num(3), num(4)));
+                let drag = arg(0) == "worlddrag";
+                if !(doc.shown() && a.x.is_finite() && a.y.is_finite() && (!drag || (b.x.is_finite() && b.y.is_finite()))) {
+                    println!("[script] the world map {id} isn't shown: show its tab first, then wait a moment");
+                    return;
+                }
+                let how = if drag { "" } else { arg(3) };
+                let button = if how == "right" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
+                let press = |pos, pressed| egui::Event::PointerButton { pos, button, pressed, modifiers: egui::Modifiers::NONE };
+                self.script.pointer = a;
+                self.script.input.push_back(vec![egui::Event::PointerMoved(a)]);
+                if drag {
+                    self.script.input.push_back(vec![press(a, true)]);
+                    for k in 1..=4 {
+                        self.script.input.push_back(vec![egui::Event::PointerMoved(a + (b - a) * (k as f32 / 4.0))]);
+                    }
+                    self.script.input.push_back(vec![press(b, false)]);
+                    self.script.pointer = b;
+                } else {
+                    for _ in 0..if how == "double" { 2 } else { 1 } {
+                        self.script.input.push_back(vec![press(a, true)]);
+                        self.script.input.push_back(vec![press(a, false)]);
                     }
                 }
             }

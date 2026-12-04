@@ -291,7 +291,8 @@ crates/engine/src/      library: everything shared by game and editor
                         load on demand (`Models::lazy`: the first map's needs side by side, runtime/needs.rs lists them; the rest beside
                         the frame; `Models::get` loads one not arrived yet when asked), the editor's all at once (`Models::load_shared`, side by side);
                         lighting.rs = day/night ambient, LightPass light map, tile_lights; window_light (lit windows'
-                        strength by the hour), LitPane + pane_mark (lit panes marked in the screen's alpha, lit again
+                        strength by the hour), LitPane::draw_marked + pane_base / pane_mark (lit panes marked in the screen's alpha at
+                        their strength, a faded building's too, lit again
                         after the multiply: LightPass::draw_with_panes; Assets::draw_lit_windows / lit_pane);
                         parallax.rs = Map.parallax image layers behind / over the map;
                         grade.rs = the last pass over the world (a colour grade and a vignette: Grade::apply

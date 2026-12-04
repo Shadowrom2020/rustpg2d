@@ -27,6 +27,13 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   mine's depths coins, rope and silver ore; the wolf pelt (the elven herbalist's quest) is a quest
   item.
 
+### Fixes
+- **Lit windows fade with their house:** at night, when the hero stood in a doorway (or behind a
+  house) and the house turned see-through to show them, its lit window panes stayed at about half
+  their light, bright squares on a house one could see through. A pane is now lit as strongly as
+  its house is drawn (the windows' glow times the house's fade); the pool of light on the ground in
+  front of it stays, as the light is still on inside.
+
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its
   corpse, and loot left on the ground (also a knocked-out foe's, and all loot of a project with

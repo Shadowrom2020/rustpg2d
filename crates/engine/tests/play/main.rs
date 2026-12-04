@@ -29,6 +29,7 @@ mod equip_slot;
 mod furniture;
 mod headless;
 mod hero_from_definition;
+mod lit_panes;
 mod on_top;
 mod save_round_trip;
 mod save_while_loading;

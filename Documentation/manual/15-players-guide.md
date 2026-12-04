@@ -26,7 +26,8 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | Tab | Next tab of the open window |
 | J | Journal: *Quests*, *Bestiary*, *Dialogs*, *People* (the villagers you made friends with, in hearts), *Rolls* (your last checks and dice rolls) |
 | M | The map screen |
-| N | Hide or show the minimap |
+| N | Hide or show the minimap (the *Minimap* plugin's key, in games that have it) |
+| O (hold) | Glance at the active quests and their goals (the *Quest glance* plugin's key, in games that have it) |
 | G | Companion orders (with companions along; also the action bar's *Party*) |
 | H | Hide or show the interface |
 | P | Photo mode (see below) |
@@ -350,7 +351,7 @@ one. *Reset tab to defaults* at the bottom of each tab resets only that tab's op
 | | Reactions | *Ask*: a fight pauses and asks when the hero can react (*Shield*, *Protection*, *Hellish Rebuke*, *Uncanny Dodge*…); *Auto*: the game decides by rule |
 | | Language | The game's languages |
 | | Button style | How gamepad buttons are shown: Auto, Xbox, PlayStation, Nintendo |
-| | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults* |
+| | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults*. Below them the game's plugins' keys under each plugin's name (the minimap's N): Enter, then a key (Ctrl, Shift or Alt may be held with it: *Alt+Q*), sets it; Del clears it. A key used twice where both count shows orange, and the line under the list says what else it does (*N is also Minimap (show / hide)*) |
 | Accessibility | Text size, Captions, High contrast, Hold to repeat | **Text size** *Normal* / *Large* / *Larger* (125 %, 150 %: dialogs and choices, messages, speech bubbles, captions, the item details); **Captions** (what sounds and music are heard, written at the bottom left with `<` / `>` for the side a sound came from; at the top right while a window is open); **High contrast** (black panels with bright borders, plain white text, outlined damage numbers); **Hold to repeat** (holding Attack keeps attacking at the weapon's speed, holding E, or the right mouse button on a tree or a rock, keeps chopping or mining) |
 
 Options are saved per game and kept between sessions and save games: in `~/.config/rustpg2d/<game>/settings.ron` on Linux, `%APPDATA%\rustpg2d\<game>` on Windows, `~/Library/Application Support/rustpg2d/<game>` on macOS, and in the browser for web games. Achievements are kept there too, not in save games.

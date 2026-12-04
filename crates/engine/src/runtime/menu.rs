@@ -153,6 +153,8 @@ pub(super) struct Menu {
     title: bool,
     /// Controls page: waiting for a key for this action.
     capture: Option<Act>,
+    /// Controls page: waiting for a key for this plugin key (its id).
+    capture_plugin: Option<String>,
     /// The open tab of the Options page (index into [`TABS`]).
     tab: usize,
     /// The Credits page: the first line shown.
@@ -161,7 +163,7 @@ pub(super) struct Menu {
 
 impl Default for Menu {
     fn default() -> Self {
-        Menu { open: false, page: Page::Main, sel: 0, scroll: 0, saves: Vec::new(), name: String::new(), message: None, quit: false, title: false, capture: None, tab: 0, credits_scroll: 0 }
+        Menu { open: false, page: Page::Main, sel: 0, scroll: 0, saves: Vec::new(), name: String::new(), message: None, quit: false, title: false, capture: None, capture_plugin: None, tab: 0, credits_scroll: 0 }
     }
 }
 
@@ -197,6 +199,10 @@ enum Row {
     ToTitle,
     /// Controls page: an action's keys (Enter adds one, Del clears them).
     Bind(Act),
+    /// Controls page: a plugin's name over its keys (nothing to do on Enter).
+    PluginName(String),
+    /// Controls page: a plugin's key (its id: `plugin/name`; Enter sets it, Del clears it).
+    PluginBind(String),
     /// Controls page: every action back to its default keys.
     ResetKeys,
     /// Controls page: back to the Options page.
@@ -409,6 +415,17 @@ impl Game {
                         (Row::Bind(a), a.label().into(), if keys.is_empty() { "-".into() } else { keys.join(", ") })
                     })
                     .collect();
+                // The plugins' keys under each plugin's name.
+                let mut plugin = None;
+                for k in input::plugin_keys() {
+                    if plugin.as_ref() != Some(&k.plugin) {
+                        plugin = Some(k.plugin.clone());
+                        v.push((Row::PluginName(k.plugin.clone()), plugin_text(&k.plugin_name), String::new()));
+                    }
+                    let id = k.id();
+                    let key = input::plugin_chord(&id).map_or("-".to_string(), |c| c.label());
+                    v.push((Row::PluginBind(id), plugin_text(k.def.shown_label()), key));
+                }
                 v.push((Row::ResetKeys, "Reset to defaults".into(), String::new()));
                 v.push((Row::BackToOptions, "Back".into(), String::new()));
                 v
@@ -684,9 +701,12 @@ impl Game {
             (_, Row::Opt(Opt::Back)) => self.back(),
             (_, Row::Opt(Opt::Controls)) => self.go(Page::Controls),
             (_, Row::Bind(a)) => self.menu.capture = Some(a),
+            (_, Row::PluginName(_)) => {}
+            (_, Row::PluginBind(id)) => self.menu.capture_plugin = Some(id),
             (_, Row::ResetKeys) => {
                 self.set_keys(None, None);
                 self.set_pads(None, None);
+                self.set_plugin_key(None, None);
             }
             (_, Row::BackToOptions) => self.back(),
             (_, Row::Opt(o)) => self.change_opt(o, 1, true),
@@ -926,12 +946,47 @@ impl Game {
         }
     }
 
-    /// Controls page: what the selected row's keys and button clash with.
+    /// Sets the key of plugin key `id` (`None` clears it); `id` None resets every plugin key to
+    /// the game's defaults. Applies and saves.
+    fn set_plugin_key(&mut self, id: Option<&str>, chord: Option<input::Chord>) {
+        let mut table: std::collections::BTreeMap<String, Option<input::Chord>> = input::plugin_keys().into_iter().map(|k| (k.id(), input::plugin_chord(&k.id()))).collect();
+        match id {
+            None => table.clear(),
+            Some(id) => {
+                table.insert(id.to_string(), chord);
+            }
+        }
+        self.settings.plugin_keys = input::plugin_binding_names(&table);
+        input::set_plugin_bindings(&self.settings.plugin_keys);
+        if let Err(e) = self.settings.save(&self.project.config.name) {
+            self.menu.message = Some(format!("Could not save the options: {e}"));
+        }
+    }
+
+    /// Controls page: what the selected row's keys and button clash with (other actions and
+    /// plugins' keys).
     fn conflict_text(&self, a: Act) -> Option<String> {
         let clashes: Vec<String> = input::keys_of(a)
             .into_iter()
-            .flat_map(|k| input::conflicts(a, k).into_iter().map(move |b| format!("{} is also {}", input::key_label(k), b.label())))
-            .chain(input::pads_of(a).into_iter().filter(|_| a.pad_rebindable()).flat_map(|p| input::pad_conflicts(a, p).into_iter().map(move |b| format!("{} is also {}", super::glyphs::pad_label(p), b.label()))))
+            .flat_map(|k| {
+                let acts = input::conflicts(a, k).into_iter().map(move |b| ui_also(&input::key_label(k), b.label()));
+                acts.chain(input::act_plugin_conflicts(a, k).into_iter().map(move |p| ui_also(&input::key_label(k), &plugin_key_text(&p))))
+            })
+            .chain(input::pads_of(a).into_iter().filter(|_| a.pad_rebindable()).flat_map(|p| input::pad_conflicts(a, p).into_iter().map(move |b| ui_also(super::glyphs::pad_label(p), b.label()))))
+            .collect();
+        (!clashes.is_empty()).then(|| clashes.join(" · "))
+    }
+
+    /// Controls page: what a plugin key's key clashes with.
+    fn plugin_conflict_text(&self, id: &str) -> Option<String> {
+        let chord = input::plugin_chord(id)?;
+        let keys = input::plugin_keys();
+        let clashes: Vec<String> = input::plugin_conflicts(id)
+            .into_iter()
+            .map(|c| match c {
+                input::Clash::Act(b) => ui_also(&chord.label(), b.label()),
+                input::Clash::Plugin(other) => ui_also(&chord.label(), &keys.iter().find(|k| k.id() == other).map_or(other.clone(), plugin_key_text)),
+            })
             .collect();
         (!clashes.is_empty()).then(|| clashes.join(" · "))
     }
@@ -940,6 +995,7 @@ impl Game {
     pub(super) fn apply_settings(&mut self) {
         input::set_bindings(&self.settings.keys);
         input::set_pad_bindings(&self.settings.pad);
+        input::set_plugin_bindings(&self.settings.plugin_keys);
         super::glyphs::set_style(super::glyphs::PadStyle::from_id(&self.settings.pad_style));
         if let Some(code) = self.settings.language.clone() {
             if code != self.lang_code {
@@ -1084,6 +1140,11 @@ impl Game {
         }
     }
 
+    /// The pause menu, the title screen or the defeat menu is open.
+    pub(super) fn menu_open(&self) -> bool {
+        self.menu.open
+    }
+
     pub(super) fn defeat_menu_open(&self) -> bool {
         self.menu.open && self.menu.page == Page::Defeated
     }
@@ -1136,6 +1197,22 @@ impl Game {
             return true;
         }
 
+        // Controls page waiting for a plugin's key: the next key pressed, with the modifiers held
+        // (Esc keeps the key).
+        if let Some(id) = self.menu.capture_plugin.clone() {
+            if let Some(c) = input::chord_pressed() {
+                self.menu.capture_plugin = None;
+                if c.key == KeyCode::Escape {
+                    return true;
+                }
+                if input::key_name(c.key).is_none() {
+                    self.menu.message = Some("That key can't be used.".into());
+                    return true;
+                }
+                self.set_plugin_key(Some(&id), Some(c));
+            }
+            return true;
+        }
         // Controls page waiting for a key: the next key pressed is added (Esc keeps the keys).
         if let Some(a) = self.menu.capture {
             if let Some(k) = input::last_key_pressed() {
@@ -1191,6 +1268,13 @@ impl Game {
                 }
                 if input::pad_pressed(Pad::West) && a.pad_rebindable() {
                     self.set_pads(Some(*a), None);
+                    return true;
+                }
+            }
+            if let Some((Row::PluginBind(id), _, _)) = rows.get(self.menu.sel) {
+                if input::any_pressed(&[KeyCode::Delete, KeyCode::Backspace]) {
+                    let id = id.clone();
+                    self.set_plugin_key(Some(&id), None);
                     return true;
                 }
             }
@@ -1468,6 +1552,21 @@ impl Game {
                     let vw = super::text::measure_plain(&value, size).width;
                     super::text::draw_plain(&value, (prev.right() + next.x - vw) / 2.0, r.y + 25.0, size, base);
                 }
+            } else if let Row::PluginName(_) = &rows[idx].0 {
+                // A plugin's name over its keys.
+                super::text::draw_plain(label, r.x + 14.0, r.y + 28.0, 22.0, skin::title());
+            } else if let Row::PluginBind(id) = &rows[idx].0 {
+                // A plugin's key: its name (the plugin's text, translated) left, the key right.
+                super::text::draw_plain(label, r.x + 30.0, r.y + 26.0, 22.0, c);
+                let (text, col) = if self.menu.capture_plugin.as_ref() == Some(id) {
+                    (crate::lang::tr_ui("Press a key (Ctrl, Shift or Alt may be held)...").into_owned(), skin::highlight())
+                } else if self.plugin_conflict_text(id).is_some() {
+                    (detail.clone(), skin::text(skin::Text::Negative, Color::new(1.0, 0.65, 0.25, 1.0)))
+                } else {
+                    (detail.clone(), if selected { skin::normal() } else { skin::dim() })
+                };
+                let tw = super::text::measure_plain(&text, 20.0).width;
+                super::text::draw_plain(&text, r.x + r.w - 14.0 - tw, r.y + 25.0, 20.0, col);
             } else if self.menu.page == Page::Controls && !detail.is_empty() {
                 // Action left, keys right (orange where they clash with another action).
                 draw_text(label, r.x + 14.0, r.y + 26.0, 22.0, c);
@@ -1552,6 +1651,7 @@ impl Game {
             Page::Name => "Type a name · Enter: save · Esc: back",
             Page::Options => "{key:next_tab}: next tab · {key:left}/{key:right} or click < >: change · {key:cancel}: back",
             Page::Controls if self.menu.capture.is_some() => "Press a new key or button · Esc / {pad:b}: keep them",
+            Page::Controls if self.menu.capture_plugin.is_some() => "Press a new key · Esc: keep it",
             Page::Controls if input::device() == input::Device::Pad => "{pad:a}: set a button · {pad:x}: clear the button · saved right away · {pad:b}: back",
             Page::Controls => "Enter: add a key or a button · Del: clear the keys · saved right away · Esc: back",
             Page::Defeated => "{key:up}/{key:down}: choose · {key:confirm} / click: confirm",
@@ -1562,6 +1662,7 @@ impl Game {
         // Controls page: what the selected action's keys clash with.
         let clash = match (&self.menu.page, rows.get(self.menu.sel)) {
             (Page::Controls, Some((Row::Bind(a), _, _))) if self.menu.message.is_none() => self.conflict_text(*a),
+            (Page::Controls, Some((Row::PluginBind(id), _, _))) if self.menu.message.is_none() => self.plugin_conflict_text(id),
             _ => None,
         };
         if let Some(msg) = self.menu.message.as_ref().or(clash.as_ref()) {
@@ -1569,6 +1670,27 @@ impl Game {
         }
         super::glyphs::draw_hint_in(hint, p.x + 16.0, skin::hint_baseline(p.bottom()), 16.0, p.w - 32.0 - counter_w, skin::disabled());
     }
+}
+
+/// "N is also Journal", in the player's language (`what` an action's label or a plugin key's
+/// text, translated here).
+fn ui_also(key: &str, what: &str) -> String {
+    crate::lang::tr_ui("{} is also {}").replacen("{}", key, 1).replacen("{}", &crate::lang::tr_ui(what), 1)
+}
+
+/// A plugin's text the player reads (its name, a key's label): the game's translation, else the
+/// runtime's own (the starter plugins' labels), else as written.
+fn plugin_text(text: &str) -> String {
+    let t = crate::lang::tr(text);
+    if t != text {
+        return t;
+    }
+    crate::lang::tr_ui(text).into_owned()
+}
+
+/// "Minimap: Show / hide the minimap": a plugin key as a clash names it.
+fn plugin_key_text(k: &crate::plugins::PluginKey) -> String {
+    format!("{}: {}", plugin_text(&k.plugin_name), plugin_text(k.def.shown_label()))
 }
 
 /// Click areas of the "<" (previous value) and ">" (next value) arrows of an Options row.

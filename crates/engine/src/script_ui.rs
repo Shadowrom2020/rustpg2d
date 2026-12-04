@@ -135,6 +135,10 @@ pub struct HudElement {
     /// A colour name or `#rrggbb` (texts, bars' fill); empty = the skin's.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub color: String,
+    /// A flag that hides it while set ("" = always shown): a plugin's key can switch its HUD
+    /// element off and on with `set_flag`, kept in the save.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hide_flag: String,
 }
 
 fn is_zero(v: &f32) -> bool {
@@ -143,7 +147,7 @@ fn is_zero(v: &f32) -> bool {
 
 impl HudElement {
     pub fn new(kind: HudKind, x: f32, y: f32) -> Self {
-        HudElement { kind, anchor: Anchor::TopLeft, x, y, size: 0.0, color: String::new() }
+        HudElement { kind, anchor: Anchor::TopLeft, x, y, size: 0.0, color: String::new(), hide_flag: String::new() }
     }
 
     /// For `status`: "text", "image", "bar".

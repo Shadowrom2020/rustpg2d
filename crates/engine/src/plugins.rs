@@ -2,13 +2,16 @@
 //!
 //! A plugin is a folder `plugins/<id>/` of a project (or of the asset library) with a
 //! `plugin.ron` ([`PluginDef`]: name, version, author, the script API it needs, typed parameters,
-//! script hooks, menu entries, HUD elements), its scripts (`scripts/*.rhai`) and its own
+//! script hooks, menu entries, HUD elements, key bindings), its scripts (`scripts/*.rhai`) and its own
 //! definitions and art (`defs/*.ron`, files under its folder). `ProjectConfig::plugins` lists the
-//! project's plugins in load order ([`PluginRef`]: on / off and the parameters' values).
+//! project's plugins in load order ([`PluginRef`]: on / off, the parameters' values and the keys'
+//! defaults the project changed or turned off).
 //!
 //! The game adds the enabled ones when it starts ([`apply`]): their hooks, menu entries and
 //! definitions join the project's (definitions the project has keep the project's), their
 //! scripts are loaded after the project's and read parameters with `plugin_param(plugin, name)`.
+//! Their keys ([`KeyDef`], [`game_keys`]) go to `runtime::input`, where the player's own choices
+//! (`Settings::plugin_keys`) override them; a pressed key calls its script function.
 //! The editor never merges them into the project's files: they stay in their folder, and
 //! replacing the folder updates a plugin. Shared as a pack (`crate::packs`, [`pack`]: a
 //! `.r2dpack` whose manifest is the plugin's, tagged `plugin`), or inside any pack; 0.35's
@@ -161,6 +164,92 @@ impl ParamDef {
     }
 }
 
+/// When a plugin's key counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum KeyWhen {
+    /// While the player walks around: not in a fight, not while a window is open.
+    #[default]
+    Exploring,
+    /// While walking around and in a fight.
+    Fights,
+    /// Also while a window is open (the character window, the journal, the map screen, a
+    /// script's window…). Never in the pause menu, in a dialog or while typing.
+    Always,
+}
+
+impl KeyWhen {
+    pub const ALL: [KeyWhen; 3] = [KeyWhen::Exploring, KeyWhen::Fights, KeyWhen::Always];
+
+    /// As the editor and `status` say it.
+    pub fn name(self) -> &'static str {
+        match self {
+            KeyWhen::Exploring => "exploring",
+            KeyWhen::Fights => "fights",
+            KeyWhen::Always => "always",
+        }
+    }
+}
+
+/// A key a plugin binds: the player finds it in Options › Controls under the plugin's name.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct KeyDef {
+    /// What scripts ask for (`plugin_key_down(name)`) and the player's settings remember it by.
+    pub name: String,
+    /// What the player reads on the Controls page (through the game's translations); "" = the name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
+    /// The key it has unless the project or the player changes it: a key's name with modifiers
+    /// before it (`n`, `f6`, `alt+q`, `ctrl+shift+m`); "" = none (the player may bind one).
+    #[serde(default)]
+    pub key: String,
+    /// The script function it calls: once when the key is pressed, or with `held` every frame
+    /// while it is held and once more when it is let go. "" = none (scripts ask
+    /// `plugin_key_down(name)`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub function: String,
+    #[serde(default, skip_serializing_if = "is_exploring")]
+    pub when: KeyWhen,
+    /// Calls its function every frame while the key is held (and once when it is let go)
+    /// instead of once per press.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub held: bool,
+}
+
+fn is_exploring(w: &KeyWhen) -> bool {
+    *w == KeyWhen::Exploring
+}
+
+impl KeyDef {
+    pub fn shown_label(&self) -> &str {
+        if self.label.is_empty() { &self.name } else { &self.label }
+    }
+}
+
+/// What a project sets for a plugin's key ([`PluginRef::keys`]): the binding turned off.
+pub const KEY_OFF: &str = "off";
+
+/// A plugin key as a game has it ([`game_keys`]): the plugin's binding with the project's
+/// default key.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PluginKey {
+    /// The plugin's folder id.
+    pub plugin: String,
+    /// The plugin's name (the Controls page's heading).
+    pub plugin_name: String,
+    pub def: KeyDef,
+    /// The default key in this game: the project's when it set one, else the plugin's.
+    pub key: String,
+}
+
+impl PluginKey {
+    /// `plugin/name`: what the player's settings and `status` know it by.
+    pub fn id(&self) -> String {
+        format!("{}/{}", self.plugin, self.def.name)
+    }
+}
+
 /// `plugin.ron`: what a plugin is and brings.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -191,6 +280,9 @@ pub struct PluginDef {
     /// HUD elements shown while it is on (like scripts' `hud_text`, but not saved), by id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub hud: BTreeMap<String, HudElement>,
+    /// Keys it binds (Options › Controls lists them under its name; keyboard only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keys: Vec<KeyDef>,
 }
 
 /// A plugin of a project: its folder's id, whether it is on, the parameters' values.
@@ -202,6 +294,11 @@ pub struct PluginRef {
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub parameters: BTreeMap<String, ParamValue>,
+    /// The plugin's keys this game gives another default (by the key's name): a key with its
+    /// modifiers (`m`, `alt+q`), "" = none (the player may bind one), `off` = the binding is
+    /// turned off (players don't see it). The others keep the plugin's.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub keys: BTreeMap<String, String>,
 }
 
 fn yes() -> bool {
@@ -210,8 +307,31 @@ fn yes() -> bool {
 
 impl PluginRef {
     pub fn new(id: &str) -> Self {
-        PluginRef { id: id.to_string(), enabled: true, parameters: BTreeMap::new() }
+        PluginRef { id: id.to_string(), enabled: true, parameters: BTreeMap::new(), keys: BTreeMap::new() }
     }
+}
+
+/// The keys of the enabled plugins as the game has them (in load order, then the plugin's own
+/// order): the project's defaults applied, the turned-off ones left out.
+pub fn game_keys(project: &Project) -> Vec<PluginKey> {
+    keys_of(&enabled(project).0, &project.config.plugins)
+}
+
+/// [`game_keys`] for plugins already read.
+pub fn keys_of(list: &[(String, PluginDef)], refs: &[PluginRef]) -> Vec<PluginKey> {
+    let mut out = Vec::new();
+    for (id, def) in list {
+        let set = refs.iter().find(|r| &r.id == id).map(|r| &r.keys);
+        for k in def.keys.iter().filter(|k| !k.name.trim().is_empty()) {
+            let key = match set.and_then(|s| s.get(&k.name)) {
+                Some(v) if v.trim() == KEY_OFF => continue,
+                Some(v) => v.trim().to_string(),
+                None => k.key.trim().to_string(),
+            };
+            out.push(PluginKey { plugin: id.clone(), plugin_name: if def.name.is_empty() { id.clone() } else { def.name.clone() }, def: k.clone(), key });
+        }
+    }
+    out
 }
 
 /// `plugins/<id>` of a project or library folder.
@@ -298,6 +418,8 @@ pub struct Applied {
     pub params: BTreeMap<String, BTreeMap<String, ParamValue>>,
     /// Their HUD elements (by "<plugin>/<id>").
     pub hud: BTreeMap<String, HudElement>,
+    /// Their keys ([`game_keys`]).
+    pub keys: Vec<PluginKey>,
     pub warnings: Vec<String>,
 }
 
@@ -306,7 +428,7 @@ pub struct Applied {
 /// project on disk is not touched.
 pub fn apply(project: &mut Project) -> Applied {
     let (list, warnings) = enabled(project);
-    let mut applied = Applied { warnings, ..Default::default() };
+    let mut applied = Applied { warnings, keys: keys_of(&list, &project.config.plugins), ..Default::default() };
     for (id, def) in list {
         let dir = plugin_dir(&project.root, &id);
         project.config.hooks.extend(def.hooks.iter().cloned());
@@ -544,6 +666,26 @@ mod tests {
         assert_eq!(v["a"], ParamValue::Flag(true));
         assert_eq!(v["b"], ParamValue::Number(2.5));
         assert_eq!(v["c"], ParamValue::Text("gold".into()));
+    }
+
+    #[test]
+    fn a_projects_keys_change_a_plugins_defaults_or_turn_them_off() {
+        let key = |name: &str, key: &str| KeyDef { name: name.into(), key: key.into(), ..Default::default() };
+        let def = PluginDef { name: "Look".into(), keys: vec![key("a", "n"), key("b", "o"), key("c", "alt+p"), key("", "q")], ..Default::default() };
+        let mut r = PluginRef::new("look");
+        r.keys.insert("a".into(), "m".into());
+        r.keys.insert("b".into(), KEY_OFF.into());
+        let keys = keys_of(&[("look".into(), def.clone())], &[r]);
+        // A's default is the project's, B is off, C the plugin's own; a key without a name is no key.
+        assert_eq!(keys.iter().map(|k| (k.id(), k.key.as_str())).collect::<Vec<_>>(), [("look/a".to_string(), "m"), ("look/c".to_string(), "alt+p")]);
+        assert_eq!(keys[0].plugin_name, "Look");
+        // Written and read back; a plugin.ron without keys has none.
+        let back: PluginDef = ron::from_str(&crate::project::ron_text(&def).unwrap()).unwrap();
+        assert_eq!(back, def);
+        let old: PluginDef = ron::from_str(r#"(name: "Old", hud: {"m": (kind: Minimap(tiles: 24.0))})"#).unwrap();
+        assert!(old.keys.is_empty() && old.hud["m"].hide_flag.is_empty());
+        let held: KeyDef = ron::from_str(r#"(name: "g", key: "o", function: "f", when: Fights, held: true)"#).unwrap();
+        assert_eq!((held.when, held.held, held.shown_label()), (KeyWhen::Fights, true, "g"));
     }
 
     #[test]

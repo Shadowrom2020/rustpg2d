@@ -557,14 +557,12 @@ pub enum Act {
     Photo,
     /// Focuses the action bar outside fights (`actionbar.rs`).
     Actions,
-    /// Hides and shows the minimap (`worldmap.rs`).
-    Minimap,
 }
 
 impl Act {
     pub const QUICK: [Act; 8] = [Act::Quick1, Act::Quick2, Act::Quick3, Act::Quick4, Act::Quick5, Act::Quick6, Act::Quick7, Act::Quick8];
 
-    pub const ALL: [Act; 41] = [
+    pub const ALL: [Act; 40] = [
         Act::Up,
         Act::Down,
         Act::Left,
@@ -581,7 +579,6 @@ impl Act {
         Act::NextTab,
         Act::PrevTab,
         Act::Map,
-        Act::Minimap,
         Act::Journal,
         Act::HideUi,
         Act::Photo,
@@ -651,7 +648,6 @@ impl Act {
             Act::Command => "command",
             Act::EndTurn => "end_turn",
             Act::Sneak => "sneak",
-            Act::Minimap => "minimap",
         }
     }
 
@@ -702,7 +698,6 @@ impl Act {
             Act::Command => "Companion orders",
             Act::EndTurn => "End turn (in a fight)",
             Act::Sneak => "Sneak (on / off)",
-            Act::Minimap => "Minimap (show / hide)",
         }
     }
 
@@ -751,7 +746,6 @@ impl Act {
             Act::NextTab => &[K::Tab],
             Act::PrevTab => &[],
             Act::Map => &[K::M],
-            Act::Minimap => &[K::N],
             Act::Journal => &[K::J],
             Act::HideUi => &[K::H],
             Act::Photo => &[K::P],
@@ -779,8 +773,7 @@ impl Act {
 
     /// Players can change its gamepad button (movement stays on the stick and d-pad).
     pub fn pad_rebindable(self) -> bool {
-        // (The minimap's key is a keyboard key only: controllers are on their way out.)
-        self.rebindable() && !matches!(self, Act::Up | Act::Down | Act::Left | Act::Right | Act::Minimap)
+        self.rebindable() && !matches!(self, Act::Up | Act::Down | Act::Left | Act::Right)
     }
 
     /// The gamepad buttons it has unless the player changed them.
@@ -979,6 +972,277 @@ pub fn nav_pressed(a: Act) -> bool {
     pressed(key) || with_pads(a, |pads| pads.iter().any(|b| pad_pressed(*b)))
 }
 
+// ------------------------------------------------------------------ plugins' keys
+
+/// The modifier keys (a plugin's key may need them held: `alt+q`).
+const MODIFIERS: [KeyCode; 6] = [KeyCode::LeftControl, KeyCode::RightControl, KeyCode::LeftShift, KeyCode::RightShift, KeyCode::LeftAlt, KeyCode::RightAlt];
+
+pub fn is_modifier(k: KeyCode) -> bool {
+    MODIFIERS.contains(&k)
+}
+
+/// A key with the modifiers held with it: a plugin's binding (`n`, `alt+q`, `ctrl+shift+m`).
+/// Without modifiers it counts while Ctrl and Alt are up (Shift, which runs, may be held); with
+/// them it needs them held.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Chord {
+    pub key: KeyCode,
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+}
+
+impl Chord {
+    pub fn plain(key: KeyCode) -> Chord {
+        Chord { key, ctrl: false, shift: false, alt: false }
+    }
+
+    /// `n`, `alt+q`, `ctrl+shift+m` (modifiers `ctrl`, `shift`, `alt` before the key). None for
+    /// "", an unknown key, a modifier or Escape as the key (Escape is the way back).
+    pub fn parse(s: &str) -> Option<Chord> {
+        let parts: Vec<&str> = s.split('+').map(str::trim).collect();
+        let (last, mods) = parts.split_last()?;
+        let key = key_from_name(last).filter(|k| !is_modifier(*k) && *k != KeyCode::Escape)?;
+        let mut c = Chord::plain(key);
+        for m in mods {
+            match m.to_ascii_lowercase().as_str() {
+                "ctrl" | "control" => c.ctrl = true,
+                "shift" => c.shift = true,
+                "alt" => c.alt = true,
+                _ => return None,
+            }
+        }
+        Some(c)
+    }
+
+    /// As the settings and `plugin.ron` write it: `ctrl+shift+m`.
+    pub fn name(&self) -> String {
+        format!("{}{}{}{}", if self.ctrl { "ctrl+" } else { "" }, if self.shift { "shift+" } else { "" }, if self.alt { "alt+" } else { "" }, key_name(self.key).unwrap_or("?"))
+    }
+
+    /// As players read it: `Ctrl+Shift+M`.
+    pub fn label(&self) -> String {
+        format!("{}{}{}{}", if self.ctrl { "Ctrl+" } else { "" }, if self.shift { "Shift+" } else { "" }, if self.alt { "Alt+" } else { "" }, key_label(self.key))
+    }
+
+    fn mods_held(&self) -> bool {
+        let held = |a: KeyCode, b: KeyCode| down(a) || down(b);
+        held(KeyCode::LeftControl, KeyCode::RightControl) == self.ctrl && held(KeyCode::LeftAlt, KeyCode::RightAlt) == self.alt && (!self.shift || held(KeyCode::LeftShift, KeyCode::RightShift))
+    }
+
+    pub fn pressed(&self) -> bool {
+        pressed(self.key) && self.mods_held()
+    }
+
+    pub fn down(&self) -> bool {
+        down(self.key) && self.mods_held()
+    }
+
+    /// The modifier keys it needs held.
+    fn modifier_keys(&self) -> Vec<KeyCode> {
+        let mut v = Vec::new();
+        if self.ctrl {
+            v.extend([KeyCode::LeftControl, KeyCode::RightControl]);
+        }
+        if self.shift {
+            v.extend([KeyCode::LeftShift, KeyCode::RightShift]);
+        }
+        if self.alt {
+            v.extend([KeyCode::LeftAlt, KeyCode::RightAlt]);
+        }
+        v
+    }
+
+    /// Whether an engine action on `keys` is also triggered by this chord: it has the chord's
+    /// key, or one of its modifiers (except *Run*, which only matters while walking).
+    fn hits(&self, a: Act, keys: &[KeyCode]) -> bool {
+        keys.contains(&self.key) || (a != Act::Run && self.modifier_keys().iter().any(|m| keys.contains(m)))
+    }
+}
+
+/// The places (bits of [`Act::places`]) where a plugin's key counts.
+pub fn when_places(w: crate::plugins::KeyWhen) -> u8 {
+    match w {
+        crate::plugins::KeyWhen::Exploring | crate::plugins::KeyWhen::Fights => 1,
+        crate::plugins::KeyWhen::Always => 1 | 2 | 4,
+    }
+}
+
+/// The game's state for plugins' keys: where the player is ([`set_plugin_place`]).
+pub mod place {
+    /// Keys don't count: a dialog, an event, the pause menu, typing.
+    pub const NONE: u8 = 0;
+    pub const EXPLORING: u8 = 1;
+    pub const FIGHT: u8 = 8;
+    /// A window is open (the character window, the journal, the map screen, a script's window).
+    pub const WINDOW: u8 = 2;
+}
+
+/// Whether a key of `w` counts at `place` ([`place`]).
+pub fn counts(w: crate::plugins::KeyWhen, place: u8) -> bool {
+    use crate::plugins::KeyWhen as W;
+    match place {
+        place::EXPLORING => true,
+        place::FIGHT => matches!(w, W::Fights | W::Always),
+        place::WINDOW => w == W::Always,
+        _ => false,
+    }
+}
+
+#[derive(Default)]
+struct PluginKeys {
+    /// The game's plugin keys with their default chords (`None`: no key, or one that isn't one).
+    keys: Vec<(crate::plugins::PluginKey, Option<Chord>)>,
+    /// The player's choices by id (`None`: no key).
+    chosen: std::collections::HashMap<String, Option<Chord>>,
+    /// Where the player is now ([`place`]).
+    place: u8,
+}
+
+thread_local! {
+    static PLUGIN_KEYS: RefCell<PluginKeys> = RefCell::new(PluginKeys::default());
+}
+
+/// The keys the game's plugins bind (when the game starts).
+pub fn set_plugin_keys(keys: &[crate::plugins::PluginKey]) {
+    PLUGIN_KEYS.with(|p| p.borrow_mut().keys = keys.iter().map(|k| (k.clone(), Chord::parse(&k.key))).collect());
+}
+
+/// Applies the player's choices for plugins' keys (`settings.plugin_keys`: id -> chord, "" =
+/// none); unknown chords are ignored.
+pub fn set_plugin_bindings(chosen: &std::collections::BTreeMap<String, String>) {
+    let map = chosen.iter().filter(|(_, c)| c.trim().is_empty() || Chord::parse(c).is_some()).map(|(id, c)| (id.clone(), Chord::parse(c))).collect();
+    PLUGIN_KEYS.with(|p| p.borrow_mut().chosen = map);
+}
+
+/// Where the player is now ([`place`]): plugins' keys count by it.
+pub fn set_plugin_place(at: u8) {
+    PLUGIN_KEYS.with(|p| p.borrow_mut().place = at);
+}
+
+pub fn plugin_place() -> u8 {
+    PLUGIN_KEYS.with(|p| p.borrow().place)
+}
+
+/// The game's plugin keys, in order.
+pub fn plugin_keys() -> Vec<crate::plugins::PluginKey> {
+    PLUGIN_KEYS.with(|p| p.borrow().keys.iter().map(|(k, _)| k.clone()).collect())
+}
+
+/// The key of a plugin's binding now (the player's choice, else the game's default).
+pub fn plugin_chord(id: &str) -> Option<Chord> {
+    PLUGIN_KEYS.with(|p| {
+        let p = p.borrow();
+        match p.chosen.get(id) {
+            Some(c) => *c,
+            None => p.keys.iter().find(|(k, _)| k.id() == id).and_then(|(_, c)| *c),
+        }
+    })
+}
+
+/// The player's choices for `settings.plugin_keys` from a table of id -> chord (only those that
+/// differ from the game's defaults).
+pub fn plugin_binding_names(table: &std::collections::BTreeMap<String, Option<Chord>>) -> std::collections::BTreeMap<String, String> {
+    PLUGIN_KEYS.with(|p| {
+        let p = p.borrow();
+        table
+            .iter()
+            .filter(|(id, c)| p.keys.iter().find(|(k, _)| &k.id() == *id).is_some_and(|(_, d)| d != *c))
+            .map(|(id, c)| (id.clone(), c.map_or(String::new(), |c| c.name())))
+            .collect()
+    })
+}
+
+/// A binding by the name scripts give: `plugin/name`, or a key's name (the first plugin's
+/// with it).
+fn resolve(p: &PluginKeys, name: &str) -> Option<usize> {
+    p.keys.iter().position(|(k, _)| k.id() == name).or_else(|| p.keys.iter().position(|(k, _)| k.def.name == name))
+}
+
+/// `plugin_key_down(name)`: the binding's key is held and counts where the player is.
+pub fn plugin_key_down(name: &str) -> bool {
+    let found = PLUGIN_KEYS.with(|p| {
+        let p = p.borrow();
+        resolve(&p, name).map(|i| (p.keys[i].0.id(), p.keys[i].0.def.when, p.place))
+    });
+    found.is_some_and(|(id, when, at)| counts(when, at) && plugin_chord(&id).is_some_and(|c| c.down()))
+}
+
+/// `plugin_key_label(name)`: what the binding's key is called now (`N`, `Alt+Q`); "" when it has
+/// none or there is no such binding.
+pub fn plugin_key_label(name: &str) -> String {
+    let id = PLUGIN_KEYS.with(|p| {
+        let p = p.borrow();
+        resolve(&p, name).map(|i| p.keys[i].0.id())
+    });
+    id.and_then(|id| plugin_chord(&id)).map_or(String::new(), |c| c.label())
+}
+
+/// What a plugin key clashes with.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Clash {
+    Act(Act),
+    /// Another plugin's key (its id).
+    Plugin(String),
+}
+
+/// What `chord` on plugin key `id` (counting where `places` says) clashes with: engine actions
+/// with its key (or one of its modifiers) where both count, and other plugins' keys with the same
+/// chord. `act_keys` and `chord_of` give the keys now (the player's, or the defaults).
+fn clashes_with(
+    id: &str,
+    chord: Chord,
+    places: u8,
+    keys: &[(crate::plugins::PluginKey, Option<Chord>)],
+    act_keys: &dyn Fn(Act) -> Vec<KeyCode>,
+    chord_of: &dyn Fn(&str, Option<Chord>) -> Option<Chord>,
+) -> Vec<Clash> {
+    let acts = Act::ALL.into_iter().filter(|a| a.rebindable() && a.places() & places != 0 && chord.hits(*a, &act_keys(*a))).map(Clash::Act);
+    let others = keys.iter().filter(|(k, d)| k.id() != id && when_places(k.def.when) & places != 0 && chord_of(&k.id(), *d) == Some(chord)).map(|(k, _)| Clash::Plugin(k.id()));
+    acts.chain(others).collect()
+}
+
+/// What plugin key `id` clashes with now (the Controls page).
+pub fn plugin_conflicts(id: &str) -> Vec<Clash> {
+    let Some(chord) = plugin_chord(id) else { return Vec::new() };
+    let keys = PLUGIN_KEYS.with(|p| p.borrow().keys.clone());
+    let Some(places) = keys.iter().find(|(k, _)| k.id() == id).map(|(k, _)| when_places(k.def.when)) else { return Vec::new() };
+    clashes_with(id, chord, places, &keys, &keys_of, &|id, _| plugin_chord(id))
+}
+
+/// Plugins' keys that `key` would also trigger where action `a` is used (the Controls page's
+/// rows of the engine's actions).
+pub fn act_plugin_conflicts(a: Act, key: KeyCode) -> Vec<crate::plugins::PluginKey> {
+    plugin_keys().into_iter().filter(|k| when_places(k.def.when) & a.places() != 0 && plugin_chord(&k.id()).is_some_and(|c| c.hits(a, &[key]))).collect()
+}
+
+/// Plugin keys (by id) with what each clashes with.
+pub type KeyClashes = Vec<(String, Vec<Clash>)>;
+
+/// The clashes of the plugins' default keys in a game (the project check): `(id, clashes)` for
+/// each key that has some, and the keys that aren't keys (`id`, what was written).
+pub fn default_clashes(keys: &[crate::plugins::PluginKey]) -> (KeyClashes, Vec<(String, String)>) {
+    let table: Vec<(crate::plugins::PluginKey, Option<Chord>)> = keys.iter().map(|k| (k.clone(), Chord::parse(&k.key))).collect();
+    let bad = table.iter().filter(|(k, c)| c.is_none() && !k.key.trim().is_empty()).map(|(k, _)| (k.id(), k.key.clone())).collect();
+    let clashes = table
+        .iter()
+        .filter_map(|(k, c)| {
+            let c = (*c)?;
+            let found = clashes_with(&k.id(), c, when_places(k.def.when), &table, &|a| a.default_keys().to_vec(), &|_, d| d);
+            (!found.is_empty()).then(|| (k.id(), found))
+        })
+        .collect();
+    (clashes, bad)
+}
+
+/// The first key pressed this frame that isn't a modifier, injected ones first, with the
+/// modifiers held (the Controls page waits for one for a plugin's key).
+pub fn chord_pressed() -> Option<Chord> {
+    let key = INJECTED.with(|i| i.borrow().pressed.iter().copied().find(|k| !is_modifier(*k))).or_else(|| gfx::input::get_keys_pressed().into_iter().find(|k| !is_modifier(*k)))?;
+    let held = |a: KeyCode, b: KeyCode| down(a) || down(b);
+    Some(Chord { key, ctrl: held(KeyCode::LeftControl, KeyCode::RightControl), shift: held(KeyCode::LeftShift, KeyCode::RightShift), alt: held(KeyCode::LeftAlt, KeyCode::RightAlt) })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1023,10 +1287,8 @@ mod tests {
         // Sneaking: Left Ctrl / V and the left stick (which no longer hides the interface).
         assert_eq!((Act::Sneak.default_keys(), Act::Sneak.default_pad()), (&[KeyCode::LeftControl, KeyCode::V][..], &[Pad::LStick][..]));
         assert!(Act::HideUi.default_pad().is_empty() && Act::from_id("sneak") == Some(Act::Sneak));
-        // N hides the minimap: a keyboard key only, clashing with nothing in play.
-        assert_eq!((Act::Minimap.default_keys(), Act::from_id("minimap")), (&[KeyCode::N][..], Some(Act::Minimap)));
-        assert!(Act::Minimap.default_pad().is_empty() && !Act::Minimap.pad_rebindable() && Act::Minimap.rebindable());
-        assert!(conflicts(Act::Minimap, KeyCode::N).is_empty());
+        // N is the minimap plugin's key now (0.38): the engine has no action for it.
+        assert!(Act::from_id("minimap").is_none() && Act::ALL.iter().all(|a| !a.default_keys().contains(&KeyCode::N)));
         // The gamepad's defaults don't clash either (B as Back only cancels aiming in play).
         for a in Act::ALL.into_iter().filter(|a| a.pad_rebindable()) {
             for p in a.default_pad() {
@@ -1079,5 +1341,84 @@ mod tests {
         assert_eq!(conflicts(Act::Attack, KeyCode::J), vec![Act::Journal]);
         set_bindings(&Default::default());
         assert_eq!(keys_of(Act::Attack), vec![KeyCode::X]);
+    }
+
+    fn plugin_key(plugin: &str, name: &str, key: &str, when: crate::plugins::KeyWhen) -> crate::plugins::PluginKey {
+        let def = crate::plugins::KeyDef { name: name.into(), label: format!("{name} label"), key: key.into(), function: format!("{plugin}_{name}"), when, held: false };
+        crate::plugins::PluginKey { plugin: plugin.into(), plugin_name: plugin.to_uppercase(), def, key: key.into() }
+    }
+
+    #[test]
+    fn chords_read_write_and_name_keys_with_modifiers() {
+        let c = Chord::parse("Ctrl + Shift + m").unwrap();
+        assert_eq!((c.key, c.ctrl, c.shift, c.alt), (KeyCode::M, true, true, false));
+        assert_eq!((c.name(), c.label()), ("ctrl+shift+m".to_string(), "Ctrl+Shift+M".to_string()));
+        assert_eq!(Chord::parse("n"), Some(Chord::plain(KeyCode::N)));
+        assert_eq!(Chord::parse("alt+kpplus").map(|c| c.label()), Some("Alt+Num +".to_string()));
+        // Not keys: nothing, a word, a modifier or Escape alone, an unknown modifier.
+        for bad in ["", "nonsense", "shift", "ctrl+ctrl", "escape", "meta+n", "ctrl+"] {
+            assert_eq!(Chord::parse(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn plugin_keys_count_where_they_are_meant_to_and_clash_where_both_count() {
+        use crate::plugins::KeyWhen;
+        set_bindings(&Default::default());
+        let keys = [plugin_key("minimap", "toggle", "n", KeyWhen::Exploring), plugin_key("glance", "glance", "o", KeyWhen::Fights), plugin_key("other", "look", "o", KeyWhen::Always)];
+        set_plugin_keys(&keys);
+        set_plugin_bindings(&Default::default());
+        assert_eq!(plugin_chord("minimap/toggle"), Some(Chord::plain(KeyCode::N)));
+        assert_eq!((plugin_key_label("toggle"), plugin_key_label("minimap/toggle"), plugin_key_label("nothing")), ("N".to_string(), "N".to_string(), String::new()));
+        // O twice where both count (walking around): each names the other.
+        assert_eq!(plugin_conflicts("glance/glance"), vec![Clash::Plugin("other/look".into())]);
+        assert_eq!(plugin_conflicts("other/look"), vec![Clash::Plugin("glance/glance".into())]);
+        assert!(plugin_conflicts("minimap/toggle").is_empty());
+        // The player's choices: J clashes with the journal (and the journal's row names it back);
+        // Alt+J with nothing; Ctrl+J with sneaking's Left Ctrl; Shift+J not with running.
+        let choose = |k: &str| set_plugin_bindings(&[("minimap/toggle".to_string(), k.to_string())].into());
+        choose("j");
+        assert_eq!(plugin_conflicts("minimap/toggle"), vec![Clash::Act(Act::Journal)]);
+        assert_eq!(act_plugin_conflicts(Act::Journal, KeyCode::J).iter().map(|k| k.id()).collect::<Vec<_>>(), ["minimap/toggle"]);
+        choose("alt+j");
+        assert!(plugin_conflicts("minimap/toggle").is_empty() && act_plugin_conflicts(Act::Journal, KeyCode::J).is_empty());
+        choose("ctrl+j");
+        assert_eq!(plugin_conflicts("minimap/toggle"), vec![Clash::Act(Act::Sneak), Clash::Act(Act::Journal)]);
+        choose("shift+y");
+        assert!(plugin_conflicts("minimap/toggle").is_empty());
+        // Only what differs from the defaults is kept; "" = no key.
+        let table = [("minimap/toggle".to_string(), Some(Chord::plain(KeyCode::N))), ("glance/glance".to_string(), None), ("other/look".to_string(), Chord::parse("alt+o"))].into();
+        assert_eq!(plugin_binding_names(&table).into_iter().collect::<Vec<_>>(), [("glance/glance".to_string(), String::new()), ("other/look".to_string(), "alt+o".to_string())]);
+        set_plugin_bindings(&plugin_binding_names(&table));
+        assert_eq!((plugin_chord("glance/glance"), plugin_key_label("glance")), (None, String::new()));
+        // Where they count: the glance in fights, the other one with a window open too.
+        assert!(counts(KeyWhen::Exploring, place::EXPLORING) && !counts(KeyWhen::Exploring, place::FIGHT) && !counts(KeyWhen::Exploring, place::WINDOW));
+        assert!(counts(KeyWhen::Fights, place::FIGHT) && !counts(KeyWhen::Fights, place::WINDOW));
+        assert!(counts(KeyWhen::Always, place::WINDOW) && !counts(KeyWhen::Always, place::NONE));
+        // (Whether a key is down needs the window's input: the game's autoplay checks that.)
+        set_plugin_place(place::NONE);
+        assert!(!plugin_key_down("glance/glance"), "nowhere to count");
+        set_plugin_keys(&[]);
+        set_plugin_bindings(&Default::default());
+    }
+
+    #[test]
+    fn the_defaults_clashes_are_found_for_the_project_check() {
+        use crate::plugins::KeyWhen;
+        let keys = [plugin_key("a", "map", "m", KeyWhen::Exploring), plugin_key("b", "x", "alt+q", KeyWhen::Exploring), plugin_key("c", "y", "alt+q", KeyWhen::Exploring), plugin_key("d", "z", "nonsense", KeyWhen::Exploring), plugin_key("e", "tab", "tab", KeyWhen::Exploring), plugin_key("f", "tab", "tab", KeyWhen::Always)];
+        let (clashes, bad) = default_clashes(&keys);
+        assert_eq!(bad, [("d/z".to_string(), "nonsense".to_string())]);
+        // M is the map's; Alt+Q twice; Tab only switches a window's tabs (not where e/tab counts).
+        let found: Vec<(String, Vec<Clash>)> = clashes;
+        assert_eq!(
+            found,
+            [
+                ("a/map".to_string(), vec![Clash::Act(Act::Map)]),
+                ("b/x".to_string(), vec![Clash::Plugin("c/y".into())]),
+                ("c/y".to_string(), vec![Clash::Plugin("b/x".into())]),
+                ("e/tab".to_string(), vec![Clash::Plugin("f/tab".into())]),
+                ("f/tab".to_string(), vec![Clash::Act(Act::NextTab), Clash::Plugin("e/tab".into())]),
+            ]
+        );
     }
 }

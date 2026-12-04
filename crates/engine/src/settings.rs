@@ -38,6 +38,10 @@ pub struct Settings {
     /// Gamepad buttons the player changed: action id -> button names (`a`, `lb`, …).
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub pad: std::collections::BTreeMap<String, Vec<String>>,
+    /// Plugins' keys the player changed: `plugin/key` -> a key with its modifiers (`alt+q`), "" =
+    /// none; the others keep the game's defaults.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub plugin_keys: std::collections::BTreeMap<String, String>,
     /// How gamepad buttons are shown: `auto` (from the pad), `xbox`, `playstation`, `nintendo`.
     #[serde(skip_serializing_if = "is_auto")]
     pub pad_style: String,
@@ -63,7 +67,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), pad: Default::default(), pad_style: "auto".into(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
+        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), pad: Default::default(), plugin_keys: Default::default(), pad_style: "auto".into(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
     }
 }
 

@@ -26,6 +26,25 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Example and starter library:** giant rats may hold cheese or a coin, the wolf spider of the
   mine's depths coins, rope and silver ore; the wolf pelt (the elven herbalist's quest) is a quest
   item.
+- **Plugins bind their own keys:** a plugin lists keys beside its parameters (`keys` in its
+  `plugin.ron`: a name, the label players read, a default key with Ctrl / Shift / Alt, the script
+  function it calls, where it counts: walking around, also in fights, also with a window open, and
+  whether it calls once per press or every frame while held). Players find them in Options ›
+  Controls under the plugin's name, rebind (with modifiers), clear and reset them like the game's
+  own keys, saved with the other controls; a key used twice where both count shows orange with
+  what else it does, on both rows. Keyboard only.
+- **Plugin keys for creators:** the *Scripts & plugins* page shows each plugin's keys; the project
+  gives one another default or turns it off (script word `plugins key ID NAME KEY|none|off|-`), and
+  the project check names defaults that clash with the game's keys or another plugin's. A plugin
+  HUD element can hide while a flag is set (`hide_flag`).
+- **Scripts:** `plugin_key_down(name)` (a plugin's key held where it counts) and
+  `plugin_key_label(name)` (what it is called now: "N", "Alt+Q"); `quest_log()` (the active
+  quests, newest first, with their titles and current goals) (script API 0.38).
+- **Starter library and example:** the *Minimap* plugin (1.2) binds N itself (its key hides the
+  minimap with the flag `minimap_hidden`); the new *Quest glance* plugin shows the active quests and
+  their goals at the left of the screen while O is held. The example has both.
+- **Testing:** `status` prints `plugin_keys=` (each plugin key, its key now, how often it called,
+  its clashes, `*` while held) and `plugin_keys_at=` (exploring, fight, window or none).
 
 ### Fixes
 - **Lit windows fade with their house:** at night, when the hero stood in a doorway (or behind a
@@ -39,6 +58,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   corpse, and loot left on the ground (also a knocked-out foe's, and all loot of a project with
   *Corpses lie for* 0) goes after a day of game time unless *Loot on the ground lasts* is 0.
   Older saves load (they hold no corpses; piles already on the ground stay).
+- **The minimap's key is the Minimap plugin's:** the engine's own *Minimap (show / hide)* action is
+  gone (0.37 added it because plugins couldn't bind keys). A player's own key for it in the
+  settings (`keys: {"minimap": …}`) is forgotten (N again, now under *Minimap* in Options ›
+  Controls), a save with the minimap hidden shows it again (the flag `minimap_hidden` keeps it
+  from now on), and a project keeping the Minimap plugin of 0.37 (1.1, without a key) has no key
+  for it: update the plugin from the asset library (*Update to 1.2*).
 
 ## 0.37.0-alpha.1 — 2026-12-03
 

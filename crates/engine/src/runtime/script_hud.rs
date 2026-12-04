@@ -145,7 +145,7 @@ impl Game {
         }
         let _font = role(Role::Hud);
         let (sw, sh) = (screen_width(), screen_height());
-        for e in self.plugin_hud.values().chain(self.world.hud.values()) {
+        for e in self.plugin_hud.values().chain(self.world.hud.values()).filter(|e| !self.hud_hidden(e)) {
             match &e.kind {
                 HudKind::Text { text } => {
                     let size = if e.size > 0.0 { e.size } else { HUD_TEXT };
@@ -184,6 +184,11 @@ impl Game {
                 }
             }
         }
+    }
+
+    /// A HUD element hidden by its flag (`HudElement::hide_flag`).
+    pub(super) fn hud_hidden(&self, e: &crate::script_ui::HudElement) -> bool {
+        !e.hide_flag.is_empty() && self.world.flag(&e.hide_flag)
     }
 
     /// The open script window (over everything else).
@@ -241,7 +246,7 @@ impl Game {
                     HudKind::Image { sheet, frame } => format!(":{sheet}#{frame}"),
                     HudKind::Minimap { tiles } => format!(":{}x{tiles}", if e.size > 0.0 { e.size } else { MINIMAP_SIZE }),
                 };
-                format!("{id}:{}{extra}@{}+{},{}", e.kind_name(), e.anchor.name(), e.x, e.y)
+                format!("{id}:{}{extra}@{}+{},{}{}", e.kind_name(), e.anchor.name(), e.x, e.y, if self.hud_hidden(e) { ":hidden" } else { "" })
             })
             .collect();
         let win = match &self.script_window {

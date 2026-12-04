@@ -155,8 +155,14 @@ crates/engine/src/      library: everything shared by game and editor
                         item_use, xp, level_up, buy / sell (shop_ui price cache), craft, map_enter, new_game,
                         save, load, menu_open, effect_apply); status hooks=
   plugins.rs            plugins: plugins/<id>/ (plugin.ron = PluginDef: version, api, parameters (ParamDef / ParamKind /
-                        ParamValue), hooks, title / pause entries, hud; scripts/, defs/ with files relative to
-                        the folder), ProjectConfig.plugins (PluginRef: id, enabled, parameter values, load order);
+                        ParamValue), hooks, title / pause entries, hud, keys (KeyDef / KeyWhen); scripts/, defs/ with files relative to
+                        the folder), ProjectConfig.plugins (PluginRef: id, enabled, parameter values, keys' defaults, load order);
+                        game_keys / keys_of = the keys a game has (PluginKey, id `plugin/name`); runtime/input.rs's
+                        plugins' keys (Chord = a key with modifiers, set_plugin_keys / set_plugin_bindings, place,
+                        plugin_conflicts / act_plugin_conflicts, default_clashes for release::check), runtime/plugin_keys.rs
+                        (update_plugin_keys each frame: where the player is, calls the functions; status plugin_keys=,
+                        plugin_keys_at=), the Controls page's rows in runtime/menu.rs (Row::PluginName / PluginBind,
+                        Settings.plugin_keys);
                         apply (the game adds the enabled ones in Game::new: hooks, menus, missing defs; scripts via
                         ScriptHost::set_extra_dirs, plugin_param), `pack` = a plugin shared as a pack of its own (`Pack::of_plugin`, id
                         `plugin.<id>`), `from_file` reads such packs and 0.35's `.r2dplugin`, install / remove; the editor's plugins.rs / pluginspage.rs (the
@@ -244,7 +250,7 @@ crates/engine/src/      library: everything shared by game and editor
                         inventory_ui, shop_ui, crafting_ui (Open crafting window; quality steps roll a check), achievements (checks, toasts), minigame (fishing; locks are DEX checks in locks.rs), furniture (sitting, sleeping: PropDef.use_spot), gather (gathering props with a tool, regrowing prop states), farm (farm plots: planting seeds, crops growing, harvest), activities (characters seen fishing / hammering / reading at their spot), crafting_ui also checks RecipeDef.station_state against the station prop (cooking fires), orders (companion orders menu, G / pad LB: AI fights / I command, stay, follow, gear), companion_ui (a companion's window: gear, bag, the player's inventory), npc_use (characters use the items they carry: potions when critical, cures, buffs; companion ammo), healing ("heal whom?" choice for heal spells / items with ItemDef.use_on, companions' HUD rows, Action::HealCharacter), journal, creator, patrol (routes; walk_to_tile = A* walking shared with schedule = daily routines, stops on other maps = visitors, furniture), companions (follow, carried across maps via WorldState.companions, Companion.ai = the AI plays their turns), lights (light sources,
                         clock), skills (skill bonuses, spells, aiming, K screen), fx (Fly /
                         Effect actions: scripted flying sprites and one-shot animations), menu (title/pause/options),
-                        worldmap (M map screen, the minimap's key N, fog of war), parchment (the map screen's and the minimap's
+                        worldmap (M map screen, fog of war; the minimap hidden by its HUD element's hide_flag, the Minimap plugin's key N), parchment (the map screen's and the minimap's
                         picture drawn in ink: ink and fog shaders, symbols (the skin's or made), names, pin, flags, cartouche,
                         compass; RUSTPG2D_MAP_PICTURES writes the pictures), paperdoll (drawing characters: Game::look, model poses), needs (what a map shows, loaded before its first frame),
                         npc_items (NPC equipment / carried items: combat, drops, saved changes), mouse,

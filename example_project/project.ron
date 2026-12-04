@@ -168,6 +168,10 @@
             id: "minimap",
             enabled: true,
         ),
+        (
+            id: "quest_glance",
+            enabled: true,
+        ),
     ],
     skills: (
         magic: true,

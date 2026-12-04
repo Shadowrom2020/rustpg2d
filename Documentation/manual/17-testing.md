@@ -97,7 +97,7 @@ window=closed|…
 journal=closed|quests:SEL:ID|bestiary:SEL:ID[:sketch=WxH]|dialogs:scroll=N/MAX|people:N:faces=F|rolls:scroll=N/MAX (the open journal page: the chosen quest or creature (`sketch=` once its ink sketch is made, its size in pixels), how far a log is scrolled up from the newest line, how many friends and how many of them have a portrait)
 npcs=[…]
 worldmap={…}
-minimap=shown|hidden|none (the HUD's minimap: N hides and shows it, kept in the save; `none` without one)
+minimap=shown|hidden|none (the HUD's first minimap: `hidden` while its `hide_flag` is set, as the Minimap plugin's key N sets it, kept in the save; `none` without one)
 skills={spells={..}
 slots=1:LEFT/MOST,2:…
 prepared=[…]
@@ -121,6 +121,8 @@ race=id(walkFEET,hp±N/level,sizeN)|-
 factions=playerfaction[faction:standing …]{name=faction[*] …}|-
 hooks=[hook:calls …]|- (how often each script hook ran its functions; `-` without hooks)
 plugins=[id …] (the plugins the game loaded, in order)
+plugin_keys=[plugin/name:KEY:CALLS[!clash…][*] …] (the plugins' keys: the key as bound now (`-` = none), how often it called its function, `!` and what else the key does where it counts (an action's id, another plugin key's id), `*` while a held key is down)
+plugin_keys_at=exploring|fight|window|none (where the player is for plugins' keys: `none` in menus, dialogs, events, while typing)
 creator="Name|race|Sex|figure colors{feature:RRGGBB …} parts{slot:piece …} rows Name/Race/…"
 quests=[id:stage …]
 achievements=[…]
@@ -137,7 +139,7 @@ missing_glyphs=N (characters no font had, drawn as empty boxes)
 skin=default|ID[:contrast][!sheet:frame …] (the UI skin: `:contrast` while high contrast shows the built-in look instead, `!sheet:frame` per picture that wasn't found)
 menu_rows=[label …] (the open menu page's rows, the selected one starting with `>`)
 title_bg=map:NAME@X,Y|spawn:HOUR|-|picture:SHEET (the title screen's background)
-hud=[id:text:"…"|image:SHEET#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y …] (the HUD elements scripts set, plugins' as plugin/id)
+hud=[id:text:"…"|image:SHEET#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y[:hidden] …] (the HUD elements scripts set, plugins' as plugin/id; `:hidden` while its `hide_flag` is set)
 pictures=[layer:sheet@x,y:opacity[>] …] (picture layers; `>` while moving)
 screen=-|tint:r,g,b,a;flash:a;cover:a (screen tint, flash, fade)
 timers=[name:seconds[+shown] …]

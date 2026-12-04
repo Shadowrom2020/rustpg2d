@@ -244,6 +244,8 @@ pub const API: &[ApiFn] = api! {
     "standing"(faction: Faction) -> Num "The player's standing with a faction (-100..100; at -20 or below its characters attack the player)";
     "change_standing"(faction: Faction, amount: Num) "Raises (or with a negative amount lowers) the player's standing with a faction; its characters turn hostile or calm down at once (queued)";
     [since "0.27"] "plugin_param"(plugin: Text, name: Text) -> Any "A plugin's parameter as the project set it in the Plugins window (else its default): a number, on / off or a text; () when the plugin or parameter isn't there";
+    [since "0.38"] "plugin_key_down"(name: Text) -> Bool "Whether a plugin's key is held now where it counts (its when: exploring, fights, always); name = the key's name in plugin.ron, or \"plugin/name\" when two plugins use one";
+    [since "0.38"] "plugin_key_label"(name: Text) -> Text "What a plugin's key is called now, as the player bound it (\"N\", \"Alt+Q\"), for a hint such as \"Press N\"; \"\" when it has no key";
     "set_faction"(target: Target, faction: Faction) "A character on this map (\"self\", a name) or \"player\" joins a faction; \"\" = back to its own (the placed character's, its definition's, its race's). Saved; who attacks whom changes at once (queued)";
     "faction_of"(target: Target) -> Text "The faction id a character belongs to now: \"player\", \"self\" (also SELF) or a name on this map; \"\" = none";
     "is_female"() -> Bool "Whether the player character is female";
@@ -505,6 +507,7 @@ pub const API: &[ApiFn] = api! {
     "quest_stage"(quest: Quest) -> Num "Current stage of a quest (-1 = not started)";
     "quest_active"(quest: Quest) -> Bool "Whether a quest is active";
     "quest_done"(quest: Quest) -> Bool "Whether a quest is completed";
+    [since "0.38"] "quest_log"() -> List "The active quests, newest first as the journal lists them: an array of #{ id, title, goal, stage } (goal = the current stage's objective; title and goal as written: a HUD line or a window translates them and fills their {placeholders})";
 };
 
 impl Arg {

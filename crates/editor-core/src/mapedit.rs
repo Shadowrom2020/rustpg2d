@@ -172,6 +172,16 @@ fn zone_prefix(kind: &ZoneKind) -> &'static str {
     }
 }
 
+/// The history's name for adding a zone of a kind ("Add a trigger zone", "Add an ambience zone").
+fn zone_step_name(kind: &ZoneKind) -> String {
+    let what = match kind {
+        ZoneKind::FishingSpot { .. } => "fishing spot".to_string(),
+        _ => format!("{} zone", kind.label().to_lowercase()),
+    };
+    let article = if what.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
+    format!("Add {article} {what}")
+}
+
 impl Workspace {
     /// A definition's name for people (its id when it has none).
     pub fn def_label(&self, kind: EntityKind, def: &str) -> String {
@@ -970,11 +980,11 @@ impl Workspace {
         }
         let before = Objects::of(&doc.map);
         let uid = doc.map.alloc_uid();
-        let prefix = zone_prefix(&kind);
+        let (prefix, step) = (zone_prefix(&kind), zone_step_name(&kind));
         let name = crate::mapops::unique_zone_name(&doc.map, &format!("{prefix}_{uid}"));
         doc.map.zones.push(Zone { uid, name, x: x0 as u32, y: y0 as u32, w: (x1 - x0) as u32, h: (y1 - y0) as u32, kind, triggers: Vec::new(), loot: None, shape });
         doc.record_objects(before, "zone");
-        self.begin_unnamed(&format!("Add a {prefix} zone"));
+        self.begin_unnamed(&step);
         self.stale = true;
         Ok(uid)
     }
@@ -1535,6 +1545,23 @@ pub fn beside(map: &rustpg2d_engine::map::Map, db: &rustpg2d_engine::defs::Datab
 #[cfg(test)]
 mod map_tests {
     use crate::Workspace;
+
+    /// Adding a zone is named after its kind in the history, with the right article.
+    #[test]
+    fn zone_steps_are_named_after_their_kind() {
+        use rustpg2d_engine::map::ZoneKind;
+        let names: Vec<String> = [
+            ZoneKind::Spawn,
+            ZoneKind::Trigger,
+            ZoneKind::Transition { target_map: "m".into(), target_zone: "z".into() },
+            ZoneKind::FishingSpot { rod: String::new() },
+            ZoneKind::Ambience { sound: String::new(), volume: 1.0, fade: 1.0 },
+        ]
+        .iter()
+        .map(super::zone_step_name)
+        .collect();
+        assert_eq!(names, ["Add a spawn zone", "Add a trigger zone", "Add a map transition zone", "Add a fishing spot", "Add an ambience zone"]);
+    }
 
     /// *Try it* in a definition's tab finds a placed one of it, with a tile beside it.
     #[test]

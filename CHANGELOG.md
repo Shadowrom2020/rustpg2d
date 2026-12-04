@@ -78,6 +78,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   description ran over the help line at the window's bottom. The footer is as much taller as the
   frame is thicker, the description takes the lines that fit above the help line, and one that
   goes on ends in "...".
+- **Editor: a new zone's step in the History** is named after its kind: *Add a trigger zone* (was
+  *Add a zone zone*), *Add an ambience zone*, *Add an encounter zone*, *Add a map transition
+  zone*, *Add a fishing spot*.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

@@ -22,6 +22,12 @@ const HINT: &str = "Click price / {key:confirm}: trade one   {key:run}: ten   {k
 /// The filter tabs' row above each list.
 const TABS_H: f32 = 30.0;
 const FOOT_H: f32 = 96.0;
+
+/// The footer's height: the item's name, two lines of its description and the help line, which
+/// keeps clear of the panel's frame (a skin with a thicker frame makes it taller).
+fn foot_h() -> f32 {
+    FOOT_H + (skin::inset() - 5.0).max(0.0)
+}
 const BTN_W: f32 = 108.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +95,7 @@ struct Layout {
 fn layout() -> Layout {
     let (sw, sh) = (screen_width(), screen_height());
     let w = 2.0 * COL_W + 3.0 * PAD;
-    let h = TITLE_H + TABS_H + ROWS as f32 * ROW + FOOT_H + 3.0 * PAD;
+    let h = TITLE_H + TABS_H + ROWS as f32 * ROW + foot_h() + 3.0 * PAD;
     let x = ((sw - w) / 2.0).max(4.0).round();
     let y = ((sh - h) / 2.0).max(4.0).round();
     let list = |k: f32| Rect::new(x + PAD + k * (COL_W + PAD), y + TITLE_H + TABS_H + PAD, COL_W, ROWS as f32 * ROW);
@@ -97,7 +103,7 @@ fn layout() -> Layout {
         panel: Rect::new(x, y, w, h),
         lists: [list(0.0), list(1.0)],
         close: Rect::new(x + w - 30.0, y + 8.0, 22.0, 22.0),
-        foot: Rect::new(x + PAD, y + TITLE_H + TABS_H + 2.0 * PAD + ROWS as f32 * ROW, w - 2.0 * PAD, FOOT_H),
+        foot: Rect::new(x + PAD, y + TITLE_H + TABS_H + 2.0 * PAD + ROWS as f32 * ROW, w - 2.0 * PAD, foot_h()),
     }
 }
 
@@ -672,10 +678,21 @@ impl Game {
         if let Some(d) = sel.as_ref().and_then(|r| self.project.db.item(&r.item)) {
             // (Content: translated already.)
             super::text::draw_plain(&d.name, f.x + 10.0, f.y + 24.0, 22.0, skin::highlight());
-            // (One line when the hint below needs two.)
-            let lines = if super::glyphs::hint_lines_in(HINT, 16.0, f.w - 20.0) > 1 { 1 } else { 2 };
-            for (k, line) in super::text::wrap(&super::glyphs::expand_keys(&d.description), 18.0, f.w - 190.0).iter().take(lines).enumerate() {
-                super::text::draw_plain(line, f.x + 10.0, f.y + 46.0 + k as f32 * 18.0, 18.0, skin::dim());
+            // As many lines as fit above the help line (its top line's letters reach about 16 px
+            // above its baseline, these 5 px below theirs); the last one ends in "..." when the
+            // description goes on.
+            let hint_lines = super::glyphs::hint_lines_in(HINT, 16.0, f.w - 20.0) as f32;
+            let hint_top = skin::hint_baseline(f.y + f.h) - (hint_lines - 1.0) * 18.0 - 16.0;
+            let (size, first, width) = (18.0, f.y + 46.0, f.w - 190.0);
+            let fit = (((hint_top - 5.0 - first) / size).floor().max(0.0) as usize + 1).min(2);
+            let mut lines = super::text::wrap(&super::glyphs::expand_keys(&d.description), size, width);
+            if lines.len() > fit {
+                lines.truncate(fit);
+                let last = &mut lines[fit - 1];
+                *last = super::text::fit_plain(&format!("{last}..."), size, width);
+            }
+            for (k, line) in lines.iter().enumerate() {
+                super::text::draw_plain(line, f.x + 10.0, first + k as f32 * size, size, skin::dim());
             }
         }
         if let Some((text, ok, t)) = &self.shop.msg {

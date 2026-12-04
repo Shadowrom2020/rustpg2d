@@ -73,6 +73,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   their light, bright squares on a house one could see through. A pane is now lit as strongly as
   its house is drawn (the windows' glow times the house's fade); the pool of light on the ground in
   front of it stays, as the light is still on inside.
+- **A shop's item description stays above its help line:** with a skin whose frame is thicker
+  than the plain panel's (the example's leather), the second line of a selected item's
+  description ran over the help line at the window's bottom. The footer is as much taller as the
+  frame is thicker, the description takes the lines that fit above the help line, and one that
+  goes on ends in "...".
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

@@ -1697,7 +1697,7 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   (giant rat, ogre, wolf, dragon) with nothing outside the frame; a test that the drawn rectangle
   lies inside the frame for every creature of the starter library.
 
-- [ ] Lit windows fade with their house — `bugfix/faded-lit-panes`
+- [~] Lit windows fade with their house — `bugfix/faded-lit-panes`
 
   **Found (2026-12-01, while checking 0.36.2).** When the hero walks into a doorway and the house
   fades to show them, its lit window panes stay at full brightness on the faded house.

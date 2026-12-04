@@ -270,6 +270,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   (also after *Tidy*), and the lines from its places to their maps and from the World exits to it
   show only while the card or their map is under the pointer, or their place or way is picked; they
   no longer cross the whole view.
+- **Saltmere's harbourmaster is a harbourmaster:** the example's harbourmaster used the `dwarf`
+  definition (a dwarf "from the mountain halls"); it has a definition of its own, *Harbourmaster*
+  (a human villager), also in the starter library.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

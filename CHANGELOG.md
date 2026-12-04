@@ -253,6 +253,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Dear things are sold at their price:** a merchant's offer for an item worth more than some
   430,000 gp (at the usual half of its price) came out far too low, as the sum ran past what the
   game counted in; prices are worked out in a wider number and stop at the most it holds.
+- **Walking by click at a low frame rate:** at about 20 frames a second or fewer, the hero sent
+  somewhere with a click could step past a point of the way and back without end, and never got
+  there (also onto a map's outermost tiles). A point of the way now counts as reached within one
+  step.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

@@ -39,6 +39,40 @@ pub struct Link {
     /// What is wrong with it ("" = nothing): no target, a map that isn't there, a transition
     /// whose other side doesn't lead back.
     pub problem: String,
+    /// A world exit's way to a place's map: the world map and the place the exit puts the party
+    /// at (the World view draws such ways through the world map's card).
+    pub via: Option<(String, String)>,
+}
+
+/// A world map as the World view shows it: a card with its picture and its places, each leading
+/// to its map.
+pub struct WorldCard {
+    pub id: String,
+    pub name: String,
+    /// The world's size in its own points (the places' points are measured in these).
+    pub width: f32,
+    pub height: f32,
+    /// Its picture, small (RGBA, top row first; empty: plain parchment), and its size in pixels.
+    pub picture: Vec<u8>,
+    pub picture_size: (u32, u32),
+    pub places: Vec<CardPlace>,
+    /// Its routes as lines from place to place through their points.
+    pub routes: Vec<Vec<(f32, f32)>>,
+}
+
+/// A place on a world map's card.
+pub struct CardPlace {
+    pub id: String,
+    pub name: String,
+    pub x: f32,
+    pub y: f32,
+    /// The map it leads to, the spawn point there and that point's middle on the map (in tiles;
+    /// `None`: the map has no such spawn point, or the map isn't there).
+    pub map: String,
+    pub spawn: String,
+    pub to: Option<(f32, f32)>,
+    /// What is wrong with it ("" = nothing): no map, a map that isn't there.
+    pub problem: String,
 }
 
 /// One map of the world.
@@ -87,7 +121,7 @@ impl Workspace {
                             // a route that meets monsters; what is wrong with the world map itself
                             // the project check says.)
                             let Some(w) = self.project.db.world_map(world) else {
-                                links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: String::new(), to_zone: String::new(), to: None, problem: format!("there is no world map \"{world}\"") });
+                                links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: String::new(), to_zone: String::new(), to: None, problem: format!("there is no world map \"{world}\""), via: None });
                                 continue;
                             };
                             for r in w.routes.iter().filter(|r| r.from == *place || r.to == *place) {
@@ -96,14 +130,14 @@ impl Workspace {
                                     if !links.iter().any(|l: &Link| l.zone_uid == z.uid && l.to_map == t.battle_map) {
                                         let there = find(&t.battle_map).and_then(|o| o.zones.iter().find(|x| x.kind == ZoneKind::Spawn && (t.spawn.is_empty() || x.name == t.spawn)));
                                         let problem = if find(&t.battle_map).is_none() { format!("there is no map \"{}\"", t.battle_map) } else { String::new() };
-                                        links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: t.battle_map.clone(), to_zone: t.spawn.clone(), to: there.map(middle), problem });
+                                        links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: t.battle_map.clone(), to_zone: t.spawn.clone(), to: there.map(middle), problem, via: None });
                                     }
                                 }
                                 let other = if r.from == *place { &r.to } else { &r.from };
                                 let Some(p) = w.place(other).filter(|p| !p.map.is_empty()) else { continue };
                                 let there = find(&p.map).and_then(|o| o.zones.iter().find(|x| x.name == p.spawn));
                                 let problem = if find(&p.map).is_none() { format!("there is no map \"{}\"", p.map) } else { String::new() };
-                                links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: p.map.clone(), to_zone: p.spawn.clone(), to: there.map(middle), problem });
+                                links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: p.map.clone(), to_zone: p.spawn.clone(), to: there.map(middle), problem, via: Some((world.clone(), place.clone())) });
                             }
                             continue;
                         }
@@ -122,7 +156,7 @@ impl Workspace {
                         }
                         _ => String::new(),
                     };
-                    links.push(Link { way, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: to_map.clone(), to_zone: to_zone.clone(), to: there.map(middle), problem });
+                    links.push(Link { way, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: to_map.clone(), to_zone: to_zone.clone(), to: there.map(middle), problem, via: None });
                 }
                 for e in Edge::ALL {
                     let Some(l) = map.edges.get(e) else { continue };
@@ -144,7 +178,7 @@ impl Workspace {
                         }
                     });
                     let problem = if to.is_none() { format!("there is no map \"{}\"", l.target_map) } else { String::new() };
-                    links.push(Link { way: Way::Edge, zone: String::new(), zone_uid: 0, from, to_map: l.target_map.clone(), to_zone: String::new(), to, problem });
+                    links.push(Link { way: Way::Edge, zone: String::new(), zone_uid: 0, from, to_map: l.target_map.clone(), to_zone: String::new(), to, problem, via: None });
                 }
                 let picture = Overview::with_decor(map, &self.assets, &self.project.db).image.bytes;
                 WorldMap { name: map.name.clone(), width: map.width, height: map.height, picture, links, reached: false, distance: None }
@@ -169,6 +203,39 @@ impl Workspace {
             depth += 1;
         }
         world
+    }
+
+    /// Every world map of the project as the World view shows it: its picture (at most `side`
+    /// pixels on its longer side), its places with the maps they lead to, its routes.
+    pub fn survey_world_maps(&self, side: u32) -> Vec<WorldCard> {
+        let load = |name: &str| match self.open_maps().into_iter().find(|d| d.map.name == name) {
+            Some(doc) => Some(doc.map.clone()),
+            None => self.project.load_map(name).ok(),
+        };
+        let mut out = Vec::new();
+        for w in &self.project.db.world_maps {
+            let img = (!w.picture.is_empty()).then(|| std::fs::read(self.project.root.join(&w.picture)).ok()).flatten().and_then(|bytes| rustpg2d_engine::imageio::Rgba::decode(&bytes).ok());
+            let (picture, picture_size) = img.map_or((Vec::new(), (0, 0)), |img| {
+                let k = (side as f32 / img.w.max(img.h).max(1) as f32).min(1.0);
+                let small = img.resized(((img.w as f32 * k).round() as u32).max(1), ((img.h as f32 * k).round() as u32).max(1));
+                let size = (small.w, small.h);
+                (small.px, size)
+            });
+            let mut places = Vec::new();
+            for p in &w.places {
+                let map = if p.map.is_empty() { None } else { load(&p.map) };
+                let to = map.as_ref().and_then(|m| m.zones.iter().find(|z| z.kind == ZoneKind::Spawn && (p.spawn.is_empty() || z.name == p.spawn))).map(middle);
+                let problem = match (&map, p.map.is_empty()) {
+                    (_, true) => "it leads to no map".to_string(),
+                    (None, false) => format!("there is no map \"{}\"", p.map),
+                    _ => String::new(),
+                };
+                places.push(CardPlace { id: p.id.clone(), name: if p.name.is_empty() { p.id.clone() } else { p.name.clone() }, x: p.x, y: p.y, map: p.map.clone(), spawn: p.spawn.clone(), to, problem });
+            }
+            let routes = w.routes.iter().map(|r| crate::worldedit::line_of(w, r).into_iter().map(|p| (p.x, p.y)).collect()).collect();
+            out.push(WorldCard { id: w.id.clone(), name: if w.name.is_empty() { w.id.clone() } else { w.name.clone() }, width: w.width.max(1.0), height: w.height.max(1.0), picture, picture_size, places, routes });
+        }
+        out
     }
 
     /// Makes two transition zones each other's other side: `a` and `b` are (map, zone). Both

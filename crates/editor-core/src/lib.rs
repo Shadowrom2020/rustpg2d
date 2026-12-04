@@ -62,6 +62,7 @@ pub mod visualedit;
 pub mod workspace;
 pub mod words;
 pub mod world;
+pub mod worldedit;
 
 pub use workspace::{Gpu, Workspace};
 

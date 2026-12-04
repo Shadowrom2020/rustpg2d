@@ -72,6 +72,7 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("def_template", Own("reads: a fresh definition of a kind")),
     ("fields", Own("reads: the field schema of a kind, a placed thing, a zone or the settings (schema.rs)")),
     ("upsert_def", Commands(&["defs.new", "defs.make", "defs.duplicate"])),
+    ("edit_world_map", Commands(&["world.place_add", "world.place_move", "world.place_remove", "world.place_rename", "world.route_add", "world.route_remove", "world.route_rename", "world.point_add", "world.point_move", "world.point_remove", "world.set"])),
     ("find_usages", Commands(&["find.usages"])),
     ("delete_def", Commands(&["defs.delete"])),
     ("events_reference", Own("reads: the event system's shapes")),

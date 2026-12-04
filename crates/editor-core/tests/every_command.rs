@@ -70,6 +70,17 @@ const UNDONE: &[(&str, &str)] = &[
     ("map.take_wall", "map.walls {wall_thin} {fx} {fy} {fx+3} {fy}; map.take_wall {seen_last}"),
     ("map.resize_structure", "map.resize_structure {structure} 9 9"),
     ("map.delete_map", "map.delete_map forest force"),
+    ("world.place_add", "world.place_add emberbrook_region 500 500 Fen Hold"),
+    ("world.place_move", "world.place_move emberbrook_region harbour 250 640"),
+    ("world.place_remove", "world.place_remove emberbrook_region wilds"),
+    ("world.place_rename", "world.place_add emberbrook_region 500 500 Fen Hold; world.place_rename emberbrook_region fen_hold fenhold"),
+    ("world.route_add", "world.route_add emberbrook_region whisperwood harbour 500,500"),
+    ("world.route_remove", "world.route_remove emberbrook_region brook"),
+    ("world.route_rename", "world.route_rename emberbrook_region brook the_brook"),
+    ("world.point_add", "world.point_add emberbrook_region coast_road 320 540"),
+    ("world.point_move", "world.point_move emberbrook_region coast_road 1 360 424"),
+    ("world.point_remove", "world.point_remove emberbrook_region brook 2"),
+    ("world.set", "world.set emberbrook_region route:forest_track /time 2"),
 ];
 
 /// The commands that change nothing of the project: run, the files stay as they were.

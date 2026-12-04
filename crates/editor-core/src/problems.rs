@@ -1057,7 +1057,9 @@ impl Workspace {
             }
             for r in &w.routes {
                 for end in [&r.from, &r.to] {
-                    if w.place(end).is_none() {
+                    if end.is_empty() {
+                        say(Severity::Error, format!("the route \"{}\" has only one end: it needs a place at both (draw it from one place to another)", r.id));
+                    } else if w.place(end).is_none() {
                         say(Severity::Error, format!("the route \"{}\" leads from or to the place \"{end}\", which the world map doesn't have", r.id));
                     }
                 }
@@ -1065,9 +1067,68 @@ impl Workspace {
                     say(Severity::Warning, format!("the route \"{}\" leads from {} back to itself", r.id, r.from));
                 }
             }
+            self.document_problems(w, &mut say);
             self.road_problems(w, &mut say);
             if self.find_usages(RefKind::WorldMap, &w.id).is_empty() {
                 say(Severity::Warning, "nothing opens it: no world exit zone, Open world map action or script names it".into());
+            }
+        }
+    }
+
+    /// What drawing a world map can get wrong: two places or routes with one id, a place or a
+    /// route's point off the picture, two places on one spot (one hides the other on the travel
+    /// screen), a place no route reaches that nothing names either (the party never gets there).
+    fn document_problems(&self, w: &rustpg2d_engine::worldmaps::WorldMapDef, say: &mut impl FnMut(Severity, String)) {
+        let (mut places, mut routes) = (BTreeSet::new(), BTreeSet::new());
+        for p in &w.places {
+            if !places.insert(p.id.as_str()) {
+                say(Severity::Error, format!("two places are called \"{}\": routes and scripts reach only the first", p.id));
+            }
+            if !crate::worldedit::on_picture(w, p.x, p.y) {
+                say(Severity::Warning, format!("the place \"{}\" lies off the picture ({}, {} outside its {} x {}): the travel screen shows it outside the map", p.id, p.x, p.y, w.width, w.height));
+            }
+        }
+        for r in &w.routes {
+            if !routes.insert(r.id.as_str()) {
+                say(Severity::Error, format!("two routes are called \"{}\": journeys and passages take only the first", r.id));
+            }
+            if let Some(k) = r.points.iter().position(|p| !crate::worldedit::on_picture(w, p.x, p.y)) {
+                say(Severity::Warning, format!("point {} of the route \"{}\" lies off the picture ({}, {} outside its {} x {})", k + 1, r.id, r.points[k].x, r.points[k].y, w.width, w.height));
+            }
+        }
+        // (Closer than this, in the world's points, one place's ring covers the other's.)
+        const SAME_SPOT: f32 = 12.0;
+        for (k, a) in w.places.iter().enumerate() {
+            for b in w.places.iter().skip(k + 1).filter(|b| b.id != a.id) {
+                if (a.x - b.x).hypot(a.y - b.y) < SAME_SPOT {
+                    say(Severity::Warning, format!("the places \"{}\" and \"{}\" lie on the same spot ({}, {}): on the travel screen one hides the other", a.id, b.id, a.x, a.y));
+                }
+            }
+        }
+        let alone: Vec<&str> = w.places.iter().map(|p| p.id.as_str()).filter(|id| !w.routes.iter().any(|r| r.from == *id || r.to == *id)).collect();
+        if alone.is_empty() {
+            return;
+        }
+        // What names a place: a World exit zone, an action (Open world map, Give vehicle) of a map
+        // or a definition, a script.
+        let mut named = BTreeSet::new();
+        for f in self.problems.maps.values() {
+            if let Some(m) = &f.map {
+                crate::worldedit::named_places(&serde_json::json!([m.zones, m.triggers, m.entities]), &w.id, &mut named);
+            }
+        }
+        for kind in RefKind::DEFS.into_iter().filter(|k| *k != RefKind::WorldMap) {
+            for id in self.project.db.ids_of(kind) {
+                if let Some(v) = self.def_value(kind, &id) {
+                    crate::worldedit::named_places(&v, &w.id, &mut named);
+                }
+            }
+        }
+        let scripts: Vec<String> = self.project.script_files().iter().filter_map(|f| std::fs::read_to_string(f).ok()).collect();
+        for id in alone {
+            let quoted = format!("\"{id}\"");
+            if !named.contains(id) && !scripts.iter().any(|s| s.contains(&quoted)) {
+                say(Severity::Warning, format!("no route reaches the place \"{id}\", and no world exit, action or script names it: the party never gets there (draw a route to it)"));
             }
         }
     }
@@ -1746,6 +1807,57 @@ mod tests {
         ws.refresh_problems();
         assert!(says(&ws, "puts the party at place \"nowhere\", which world map region doesn't have"), "{:?}", lines(&ws));
         assert!(!says(&ws, "nothing opens it") && !says(&ws, "map harbour: can't be reached"), "{:?}", lines(&ws));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// What drawing a world map can get wrong: a route with one end, places off the picture or on
+    /// one spot, ids taken twice, a place nothing reaches (unless a world exit, an action or a
+    /// script names it).
+    #[test]
+    fn what_a_drawn_world_map_gets_wrong_is_checked() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-drawn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.make_def(RefKind::WorldMap, "Region", None).unwrap();
+        let mut value = ws.def_value(RefKind::WorldMap, "region").unwrap();
+        value["places"] = serde_json::json!([
+            { "id": "home", "map": "start", "x": 100.0, "y": 100.0 },
+            { "id": "mill", "map": "start", "x": 105.0, "y": 104.0 },
+            { "id": "far", "map": "start", "x": 1100.0, "y": 300.0 },
+            { "id": "cave", "map": "start", "x": 400.0, "y": 400.0 },
+            { "id": "home", "map": "start", "x": 600.0, "y": 100.0 },
+        ]);
+        value["routes"] = serde_json::json!([
+            { "id": "road", "from": "home", "to": "far", "points": [{ "x": 300.0, "y": -20.0 }] },
+            { "id": "road", "from": "home", "to": "mill" },
+            { "id": "stub", "from": "home", "to": "" },
+        ]);
+        ws.set_def_value(RefKind::WorldMap, "region", value).unwrap();
+        ws.history_frame(None);
+        ws.refresh_refs();
+        ws.refresh_problems();
+        let lines = |ws: &Workspace| ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>();
+        let says = |ws: &Workspace, part: &str| lines(ws).iter().any(|l| l.contains(part));
+        assert!(says(&ws, "the route \"stub\" has only one end"), "{:?}", lines(&ws));
+        assert!(!says(&ws, "the place \"\", which"), "an empty end is said as one end: {:?}", lines(&ws));
+        assert!(says(&ws, "the place \"far\" lies off the picture (1100, 300 outside its 1024 x 768)"), "{:?}", lines(&ws));
+        assert!(says(&ws, "point 1 of the route \"road\" lies off the picture"), "{:?}", lines(&ws));
+        assert!(says(&ws, "the places \"home\" and \"mill\" lie on the same spot"), "{:?}", lines(&ws));
+        assert!(says(&ws, "two places are called \"home\"") && says(&ws, "two routes are called \"road\""), "{:?}", lines(&ws));
+        assert!(says(&ws, "no route reaches the place \"cave\""), "{:?}", lines(&ws));
+        assert!(!says(&ws, "no route reaches the place \"far\"") && !says(&ws, "no route reaches the place \"mill\""), "{:?}", lines(&ws));
+        // A script naming the cave: the party gets there that way.
+        std::fs::write(dir.join("scripts").join("trips.rhai"), "fn trip() { travel_to(\"region\", \"cave\"); }\n").unwrap();
+        ws.refresh_problems();
+        assert!(!says(&ws, "no route reaches the place \"cave\""), "{:?}", lines(&ws));
+        // A route drawn to it: fine without the script too.
+        std::fs::remove_file(dir.join("scripts").join("trips.rhai")).unwrap();
+        ws.world_route_add("region", "mill", "cave", &[]).unwrap();
+        ws.history_frame(None);
+        ws.refresh_problems();
+        assert!(!says(&ws, "no route reaches the place \"cave\""), "{:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);
     }
 

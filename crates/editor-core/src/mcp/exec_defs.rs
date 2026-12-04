@@ -843,6 +843,54 @@ impl Workspace {
         self.mcp_after_write(msg)
     }
 
+    /// `edit_world_map`: the world map document's changes (`worldedit.rs`), in order, each a step.
+    pub(crate) fn mcp_edit_world_map(&mut self, p: EditWorldMapParams) -> Result<Reply, String> {
+        self.mcp_writable()?;
+        let w = p.world.as_str();
+        self.world_def(w)?;
+        let mut said = Vec::new();
+        for (k, c) in p.changes.into_iter().enumerate() {
+            let need = |v: Option<String>, what: &str| v.filter(|s| !s.is_empty()).ok_or_else(|| format!("change {}: {} needs `{what}`", k + 1, c.what));
+            let xy = || c.x.zip(c.y).ok_or_else(|| format!("change {}: {} needs `x` and `y`", k + 1, c.what));
+            let point = || c.point.and_then(|n| n.checked_sub(1)).ok_or_else(|| format!("change {}: {} needs `point` (counted from 1)", k + 1, c.what));
+            let done = match c.what.as_str() {
+                "place_add" => xy().and_then(|(x, y)| self.world_place_add(w, x, y, c.name.as_deref().unwrap_or(""))),
+                "place_move" => need(c.place.clone(), "place").and_then(|pl| xy().and_then(|(x, y)| self.world_place_move(w, &pl, x, y))),
+                "place_remove" => need(c.place.clone(), "place").and_then(|pl| self.world_place_remove(w, &pl)),
+                "place_rename" => need(c.place.clone(), "place").and_then(|pl| need(c.new_id.clone(), "new_id").and_then(|n| self.world_place_rename(w, &pl, &n))),
+                "route_add" => need(c.from.clone(), "from").and_then(|f| {
+                    let points: Vec<rustpg2d_engine::worldmaps::Point> = c.points.clone().unwrap_or_default().into_iter().map(|[x, y]| rustpg2d_engine::worldmaps::Point { x, y }).collect();
+                    need(c.to.clone(), "to").and_then(|t| self.world_route_add(w, &f, &t, &points))
+                }),
+                "route_remove" => need(c.route.clone(), "route").and_then(|r| self.world_route_remove(w, &r)),
+                "route_rename" => need(c.route.clone(), "route").and_then(|r| need(c.new_id.clone(), "new_id").and_then(|n| self.world_route_rename(w, &r, &n))),
+                "point_add" => need(c.route.clone(), "route").and_then(|r| xy().and_then(|(x, y)| self.world_point_add(w, &r, x, y, c.point.and_then(|n| n.checked_sub(1))))),
+                "point_move" => need(c.route.clone(), "route").and_then(|r| point().and_then(|n| xy().and_then(|(x, y)| self.world_point_move(w, &r, n, x, y)))),
+                "point_remove" => need(c.route.clone(), "route").and_then(|r| point().and_then(|n| self.world_point_remove(w, &r, n))),
+                "set" => {
+                    let thing = match (&c.place, &c.route) {
+                        (Some(pl), _) => format!("place:{pl}"),
+                        (None, Some(r)) => format!("route:{r}"),
+                        _ => return Err(format!("change {}: set needs `place` or `route`", k + 1)),
+                    };
+                    let pointer = need(c.pointer.clone(), "pointer")?;
+                    let value = c.value.clone().unwrap_or(Value::Null);
+                    crate::worldedit::set(self, &[w.to_string(), thing, pointer, value.to_string()])
+                }
+                other => Err(format!("change {}: no change \"{other}\" (place_add, place_move, place_remove, place_rename, route_add, route_remove, route_rename, point_add, point_move, point_remove, set)", k + 1)),
+            };
+            self.history_frame(None);
+            match done {
+                Ok(s) => said.push(s),
+                Err(e) => {
+                    said.push(format!("Stopped at change {}: {e}", k + 1));
+                    break;
+                }
+            }
+        }
+        self.mcp_after_write(said.join("\n"))
+    }
+
     /// A definition was replaced: what is built from it follows. `art`: pictures and sounds are
     /// read again at once for the kinds that name files (a form typing a path waits for
     /// *Reload art* instead).

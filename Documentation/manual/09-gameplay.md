@@ -1547,9 +1547,11 @@ already checked (a place leading to no map, a route to a place that isn't there,
 doesn't exist): a place off the picture, two places on one spot, a route with only one end, two
 places or routes with one id, and a place no route reaches that no World exit, action or script names
 either (the party never gets there). The World view shows each world map as a card with its places,
-a line from each place to where the party arrives on its map, and each World exit zone's way to the
-place it opens the world map at; a click on a place says where it leads, a double click opens that
-map, a click on the card opens the world map's tab.
+first, beside the start map (*Tidy* puts it back there), with a line from each place to where the
+party arrives on its map, and each World exit zone's way to the place it opens the world map at;
+those lines show while the card or their map is under the pointer, or their place or way is picked,
+so they don't cross the whole view. A click on a place says where it leads, a double click opens
+that map, a click on the card opens the world map's tab.
 
 Agents draw the same way with the agent server's `edit_world_map`
 ([AI agents](13-ai-agents.md)); the editor's commands `world.place_add`, `world.route_add`,

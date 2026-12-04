@@ -266,6 +266,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Editor: a flag field no longer reads as "in use":** beside a flag, variable or script function
   field the button listing the project's names said "21 in use", which beside an empty field (a
   route's *Needs › Flag*) read as if that empty name were used 21 times; it says *Pick from 21*.
+- **Editor: the World view is readable again:** a world map's card lies first, beside the start map
+  (also after *Tidy*), and the lines from its places to their maps and from the World exits to it
+  show only while the card or their map is under the pointer, or their place or way is picked; they
+  no longer cross the whole view.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

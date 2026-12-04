@@ -171,8 +171,10 @@ impl MergeReport {
             s += &format!(", kept the existing (different) script functions {}", self.scripts_kept.join(", "));
         }
         if !self.kept_theirs.is_empty() {
-            let list: Vec<&str> = self.kept_theirs.iter().map(|a| a.1.as_str()).collect();
-            s += &format!(", what they need kept as it was there: {}", list.join(", "));
+            // (Named when few, as the added are.)
+            let list: Vec<&str> = self.kept_theirs.iter().take(8).map(|a| a.1.as_str()).collect();
+            let more = if self.kept_theirs.len() > 8 { format!(" and {} more", self.kept_theirs.len() - 8) } else { String::new() };
+            s += &format!(", what they need kept as it was there: {}{more}", list.join(", "));
         }
         s
     }

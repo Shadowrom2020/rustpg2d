@@ -172,7 +172,6 @@ fn the_rowing_boat_waits_where_it_was_left_and_a_save_on_its_way_loads() {
     click(&mut game, isle);
     assert!(!said(&game, "travel").contains("own:rowing_boat") && said(&game, "travel").contains("ways=passage:ship"), "{}", said(&game, "travel"));
     // Over to Gull Isle on the ship: the boat stays at the harbour, and isn't offered on the isle.
-    // (Not back to the village: entering it plays its intro again.)
     game.give_cp(1000);
     frames(&mut game, 2);
     travel(&mut game);
@@ -180,7 +179,16 @@ fn the_rowing_boat_waits_where_it_was_left_and_a_save_on_its_way_loads() {
     assert_eq!(said(&game, "vehicles"), format!("rowing_boat@{WORLD}/harbour"));
     pick(&mut game, "harbour");
     assert!(said(&game, "travel").contains("ways=passage:ship"), "only the ship from the isle: {}", said(&game, "travel"));
-    press(&mut game, "escape");
+    // The ship back, then the boat up the brook: it lies in the village (and the village's intro
+    // doesn't play again).
+    travel(&mut game);
+    assert_eq!(said(&game, "map"), "harbour");
+    pick(&mut game, "village");
+    way(&mut game, "own:rowing_boat");
+    travel(&mut game);
+    assert_eq!(said(&game, "map"), "village");
+    assert_eq!(said(&game, "vehicles"), format!("rowing_boat@{WORLD}/village"));
+    assert!(!until(&mut game, 40, |g| said(g, "cutscene") == "intro"), "no intro: {}", game.status());
 
     // The save from the brook: the boat's journey goes on and ends at the harbour.
     game.load_game("boat").expect("the save loads");

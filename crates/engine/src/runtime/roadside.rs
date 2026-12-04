@@ -304,6 +304,12 @@ impl Game {
         self.loaded.entities.iter().filter(|e| e.spawned_by == Some(ROAD_FOES) && e.active && !e.knocked_out && e.hp > 0).map(|e| e.def.clone()).collect()
     }
 
+    /// A fight on the way won, not yet marked clear ([`Self::update_roadside`] marks it and asks for
+    /// the autosave the fight's end asked for too).
+    pub(super) fn road_fight_unsettled(&self) -> bool {
+        self.fight.is_none() && self.road_fight_here().is_some_and(|f| !f.clear) && self.road_foes_left().is_empty()
+    }
+
     /// Before a save: the journey keeps the monsters still standing.
     pub(super) fn road_sync(&mut self) {
         if self.road_fight_here().is_none() {

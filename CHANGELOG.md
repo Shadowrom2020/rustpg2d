@@ -246,6 +246,33 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   with one font size for the column, and say "Kaufen" / "Verkaufen" in every row; only a price too
   wide even then shows the prices alone, in all rows of that list at once (the help line says what
   a click does). "More below" ends at the list's edge in every language.
+- **The village's intro plays once:** a game started with a cut-scene instead of the map's *Map
+  enter* triggers (the timeline's *Play from here*, `--cutscene`) played the start map's intro when
+  the hero came back to it, through a door or from the world map. Those triggers that run *once*
+  now count as run at such a start.
+- **Dear things are sold at their price:** a merchant's offer for an item worth more than some
+  430,000 gp (at the usual half of its price) came out far too low, as the sum ran past what the
+  game counted in; prices are worked out in a wider number and stop at the most it holds.
+- **Walking by click at a low frame rate:** at about 20 frames a second or fewer, the hero sent
+  somewhere with a click could step past a point of the way and back without end, and never got
+  there (also onto a map's outermost tiles). A point of the way now counts as reached within one
+  step.
+- **One autosave after a fight on the way:** winning an encounter on a journey showed "Autosaved"
+  twice, the game saved at the fight's end and again a moment later when the way was clear. It
+  saves once, with the way clear.
+- **The travel screen's help line waits for an event on the way:** "E / Esc or click: skip to the
+  end" showed beside an event's dialog (the coast road's storm), where those keys answer the
+  dialog; the line is hidden while the event runs.
+- **Editor: a flag field no longer reads as "in use":** beside a flag, variable or script function
+  field the button listing the project's names said "21 in use", which beside an empty field (a
+  route's *Needs › Flag*) read as if that empty name were used 21 times; it says *Pick from 21*.
+- **Editor: the World view is readable again:** a world map's card lies first, beside the start map
+  (also after *Tidy*), and the lines from its places to their maps and from the World exits to it
+  show only while the card or their map is under the pointer, or their place or way is picked; they
+  no longer cross the whole view.
+- **Saltmere's harbourmaster is a harbourmaster:** the example's harbourmaster used the `dwarf`
+  definition (a dwarf "from the mountain halls"); it has a definition of its own, *Harbourmaster*
+  (a human villager), also in the starter library.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

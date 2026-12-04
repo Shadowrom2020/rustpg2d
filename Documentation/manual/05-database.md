@@ -53,7 +53,7 @@ frames, a cut-scene's timeline, a visual script's canvas ([Art and sound](10-art
   kind picked last in this project (newest first; the editor remembers them per project with its
   own settings), so the usual ones needn't be searched for.
 - A field that names a file has **Browse…**; a flag, a variable, a script function or a faction is
-  typed, with the ones **in use** listed beside it. A field that names a **state of the prop in
+  typed, or picked from the ones the project already uses: **Pick from N** beside it lists them. A field that names a **state of the prop in
   question** (a container's state when opened, what gathering leaves, a lock's state when
   unlocked; a recipe's station's state) is a choice among that prop's own states. Where a field
   takes **a kind of tool** some item is (a recipe's tools, gathering) or **a piece style** some 3D

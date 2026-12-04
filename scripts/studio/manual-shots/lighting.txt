@@ -1,3 +1,13 @@
+#head headc.txt
+# (the bottom panel closed, as the kept picture: head.txt's divider drag misses it since the first
+# layout changed. A run before may have left documents open, which the layout's reset keeps: they
+# are closed, and the panels set as at first once more.)
+clickon Close all tabs
+wait 0.5
+view.reset_layout
+wait 1
+clickon Close all tabs #2
+wait 0.5
 map.open village
 wait 1
 mapopt light on 22

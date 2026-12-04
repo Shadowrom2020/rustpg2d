@@ -597,7 +597,7 @@ fn label_width(ui: &egui::Ui) -> f32 {
 }
 
 /// The width of a text field: `wide` in a form with room, less in a narrow one: never more than
-/// the row has left beside a button (*8 in use*, *Browse…*), so a narrow panel doesn't scroll
+/// the row has left beside a button (*Pick from 8*, *Browse…*), so a narrow panel doesn't scroll
 /// sideways.
 fn text_width(ui: &egui::Ui, wide: f32) -> f32 {
     if narrow(ui) {
@@ -995,8 +995,9 @@ pub(crate) fn named(ui: &mut egui::Ui, known: &[String], s: &mut String, by: egu
         return changed;
     }
     let typed = s.trim().to_lowercase();
+    // (What the project has, to pick from: not how often the field's own name is used.)
     let pick = ui
-        .menu_button(format!("{} in use", known.len()), |ui| {
+        .menu_button(format!("Pick from {}", known.len()), |ui| {
             let mut pick = None;
             egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                 let (first, rest): (Vec<&String>, Vec<&String>) = known.iter().partition(|n| !typed.is_empty() && n.to_lowercase().contains(&typed));
@@ -2593,5 +2594,25 @@ mod ui_tests {
         h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("port");
         h.run();
         assert!(h.query_by_label("Last used").is_none());
+    }
+
+    #[test]
+    fn an_empty_flag_field_offers_the_projects_flags_without_saying_it_is_in_use() {
+        // (A route's *Needs › Flag*, empty, in a project with 21 flags.)
+        let known: Vec<String> = (1..=21).map(|k| format!("flag_{k}")).collect();
+        let mut h = Harness::builder().with_size(egui::vec2(600.0, 400.0)).build_ui_state(
+            move |ui, s: &mut String| {
+                let by = ui.label("Flag").id;
+                ui.horizontal(|ui| named(ui, &known, s, by));
+            },
+            String::new(),
+        );
+        h.run();
+        assert!(h.query_all_by_label_contains("in use").next().is_none(), "an empty name is in use nowhere");
+        h.get_by_label("Pick from 21").click();
+        h.run();
+        h.get_by_label("flag_7").click();
+        h.run();
+        assert_eq!(h.state(), "flag_7");
     }
 }

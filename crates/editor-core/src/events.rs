@@ -19,7 +19,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     (
         "Entities and the world",
-        "SetActive SetState SetLocked SetFrame Teleport OpenWorldMap Move Face Place Equip Unequip GiveItemTo TakeItemFrom Patrol Schedule Companion CompanionOrder OpenCompanion ChangeShape RushTo OpenShop ShopStock OpenCrafting Lockpick SetTime SetWeather SetSpawners DefeatEnemies PlayerLight LightAt",
+        "SetActive SetState SetLocked SetFrame Teleport OpenWorldMap GiveVehicle TakeVehicle Move Face Place Equip Unequip GiveItemTo TakeItemFrom Patrol Schedule Companion CompanionOrder OpenCompanion ChangeShape RushTo OpenShop ShopStock OpenCrafting Lockpick SetTime SetWeather SetSpawners DefeatEnemies PlayerLight LightAt",
     ),
     (
         "Cut-scenes and effects",
@@ -433,6 +433,9 @@ fn action_line(a: &Value, names: Names) -> String {
         "OpenWorldMap" if !f.text("travel_to").is_empty() => format!("Travel on {} to {}", f.def(RefKind::WorldMap, "world"), f.text("travel_to")),
         "OpenWorldMap" if !f.text("place").is_empty() => format!("Open the world map {} at {}", f.def(RefKind::WorldMap, "world"), f.text("place")),
         "OpenWorldMap" => format!("Open the world map {}", f.def(RefKind::WorldMap, "world")),
+        "GiveVehicle" if !f.text("place").is_empty() => format!("Give the vehicle {} at {}", f.def(RefKind::Vehicle, "vehicle"), f.text("place")),
+        "GiveVehicle" => format!("Give the vehicle {}", f.def(RefKind::Vehicle, "vehicle")),
+        "TakeVehicle" => format!("Take the vehicle {}", f.def(RefKind::Vehicle, "vehicle")),
         "SetActive" => format!("{} {}", f.who("target"), if f.yes("active") { "appears" } else { "disappears" }),
         "SetState" => format!("{} changes to the state {}", f.who("target"), if f.text("state").is_empty() { "?" } else { f.text("state") }),
         "SetLocked" => format!("{} is {}", f.who("target"), if f.yes("locked") { "locked" } else { "unlocked" }),

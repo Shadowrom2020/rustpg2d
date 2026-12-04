@@ -646,6 +646,7 @@ impl Workspace {
         self.definition_problems(&mut out);
         self.map_problems(&mut out);
         self.world_map_problems(&mut out);
+        self.vehicle_problems(&mut out);
         self.script_problems(&mut out);
         self.visual_script_problems(&mut out);
         self.translation_problems(&mut out);
@@ -1036,6 +1037,24 @@ impl Workspace {
                     say(Severity::Error, format!("the place \"{}\" puts the party at spawn \"{}\", which map {} doesn't have", p.id, p.spawn, p.map));
                 }
             }
+            // Passage and hire: on routes that leave the place. (A missing vehicle is said by the
+            // definition's own references.)
+            for p in &w.places {
+                for s in &p.passage {
+                    let what = if s.hire { "hires out" } else { "sells passage on" };
+                    for rid in &s.routes {
+                        match w.route(rid) {
+                            None => say(Severity::Error, format!("the place \"{}\" {what} {} on the route \"{rid}\", which the world map doesn't have", p.id, s.vehicle)),
+                            Some(r) if r.from != p.id && r.to != p.id => say(Severity::Error, format!("the place \"{}\" {what} {} on the route \"{rid}\", which doesn't leave it (it joins {} and {})", p.id, s.vehicle, r.from, r.to)),
+                            Some(_) => {}
+                        }
+                    }
+                    let Some(v) = self.project.db.vehicle(&s.vehicle) else { continue };
+                    if s.routes.is_empty() && !w.routes.iter().any(|r| (r.from == p.id || r.to == p.id) && r.allows(&v.kind)) {
+                        say(Severity::Warning, format!("the place \"{}\" {what} {}, but no route from there takes the kind \"{}\": it is never offered", p.id, s.vehicle, v.kind));
+                    }
+                }
+            }
             for r in &w.routes {
                 for end in [&r.from, &r.to] {
                     if w.place(end).is_none() {
@@ -1049,6 +1068,23 @@ impl Workspace {
             self.road_problems(w, &mut say);
             if self.find_usages(RefKind::WorldMap, &w.id).is_empty() {
                 say(Severity::Warning, "nothing opens it: no world exit zone, Open world map action or script names it".into());
+            }
+        }
+    }
+
+    /// What a vehicle gets wrong: no picture (the party's mark on the travel screen is then a plain
+    /// ring), no speed, no kind. (Missing sheets, monsters and items are said by its references.)
+    fn vehicle_problems(&self, out: &mut Vec<Problem>) {
+        for v in &self.project.db.vehicles {
+            let mut say = |severity: Severity, text: String| out.push(Problem { severity, area: Area::Definitions, place: format!("vehicle {}", v.id), text, target: Target::Def(RefKind::Vehicle, v.id.clone()) });
+            if v.picture.is_empty() {
+                say(Severity::Warning, "has no picture: the travel screen shows a plain ring where it is".into());
+            }
+            if v.speed.is_nan() || v.speed <= 0.0 {
+                say(Severity::Error, format!("has a speed of {}: journeys with it crawl at a twentieth of the pace on foot (1 = on foot, 2 = twice as fast)", v.speed));
+            }
+            if v.kind.trim().is_empty() {
+                say(Severity::Warning, "has no kind: no route takes it (land, river, sea or a kind of your own)".into());
             }
         }
     }
@@ -1091,7 +1127,9 @@ impl Workspace {
             }
         }
         for r in &w.routes {
-            if w.encounters_of(r).is_some() && w.terrain(&r.terrain).is_none_or(|t| t.battle_map.is_empty()) {
+            // (Monsters met: the route's, or a vehicle's that can travel it.)
+            let meets = !w.encounters_of(r, None).is_empty() || self.project.db.vehicles.iter().any(|v| r.allows(&v.kind) && !v.encounters.is_empty());
+            if meets && w.terrain(&r.terrain).is_none_or(|t| t.battle_map.is_empty()) {
                 say(Severity::Error, format!("the route \"{}\" meets monsters, but no battle map is named for its terrain \"{}\" (or for every terrain): none are met", r.id, r.terrain));
             }
             let mut ids = BTreeSet::new();
@@ -1767,6 +1805,57 @@ mod tests {
         ws.save_map();
         ws.refresh_problems();
         assert!(!says(&ws, "battle map ambush has no") && !says(&ws, "\"foes\" for the monsters") && !says(&ws, "zone road_on"), "{:?}", lines(&ws));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Vehicles and passage: a place selling passage on a route that doesn't leave it or isn't
+    /// there, a vehicle no route from its place takes, a vehicle without a picture, a shop's ware
+    /// and a passage naming vehicles that don't exist. A sea route no vehicle travels is no
+    /// problem (a ship may come with the story).
+    #[test]
+    fn vehicles_and_passage_are_checked() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-vehicles-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.make_def(RefKind::Vehicle, "Ship", None).unwrap();
+        let mut ship = ws.def_value(RefKind::Vehicle, "ship").unwrap();
+        ship["kind"] = "sea".into();
+        ws.set_def_value(RefKind::Vehicle, "ship", ship).unwrap();
+        ws.make_def(RefKind::Character, "Stablehand", None).unwrap();
+        let mut hand = ws.def_value(RefKind::Character, "stablehand").unwrap();
+        hand["shop"] = serde_json::json!({ "items": [{ "vehicle": "pony" }] });
+        ws.set_def_value(RefKind::Character, "stablehand", hand).unwrap();
+        ws.make_def(RefKind::WorldMap, "Region", None).unwrap();
+        let mut value = ws.def_value(RefKind::WorldMap, "region").unwrap();
+        value["places"] = serde_json::json!([
+            { "id": "home", "map": "start", "passage": [{ "vehicle": "ship", "routes": ["far_road", "nowhere"] }, { "vehicle": "ship" }, { "vehicle": "griffin", "hire": true }] },
+            { "id": "far", "map": "start" },
+            { "id": "isle", "map": "start" },
+        ]);
+        value["routes"] = serde_json::json!([
+            { "id": "road", "from": "home", "to": "far" },
+            { "id": "far_road", "from": "far", "to": "isle" },
+            { "id": "sea", "from": "far", "to": "isle", "vehicles": ["sea"] },
+        ]);
+        ws.set_def_value(RefKind::WorldMap, "region", value).unwrap();
+        ws.history_frame(None);
+        ws.refresh_refs();
+        ws.refresh_problems();
+        let lines = |ws: &Workspace| ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>();
+        let says = |ws: &Workspace, part: &str| lines(ws).iter().any(|l| l.contains(part));
+        for part in [
+            "sells passage on ship on the route \"far_road\", which doesn't leave it",
+            "on the route \"nowhere\", which the world map doesn't have",
+            "sells passage on ship, but no route from there takes the kind \"sea\"",
+            "vehicle ship: has no picture",
+            "\"griffin\"",
+            "\"pony\"",
+        ] {
+            assert!(says(&ws, part), "{part}: {:?}", lines(&ws));
+        }
+        assert!(!says(&ws, "route \"sea\""), "a sea route is no problem: {:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

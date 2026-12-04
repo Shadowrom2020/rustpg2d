@@ -12,8 +12,10 @@
 //! function, at a point of the journey or by chance), which may delay the journey, turn it back or
 //! end it at another place (`runtime/roadside.rs` plays them).
 //!
-//! The shapes are made to grow: a route will get the kinds of vehicles that can travel it, a place
-//! the passage it sells, a journey the vehicle it is made with, each a field with a default.
+//! Mounts and vehicles (0.38, part 3: `vehicles.rs`): a route names the kinds that can travel it
+//! (none: on foot and mounted), a place may sell passage or hire out a vehicle for one journey, and
+//! a journey is made with the vehicle chosen (its speed, its picture as the party's mark, its own
+//! encounter table beside or instead of the route's).
 
 use serde::{Deserialize, Serialize};
 
@@ -193,11 +195,15 @@ pub struct Place {
     /// Known from the start. Otherwise it shows once discovered: the party entered its map, a
     /// *World exit* or *Open world map* named it, or a script made it known (`know_place`).
     pub known: bool,
+    /// Passage sold here, or vehicles hired out, for one journey from here (a ship's passage, a
+    /// horse for hire).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub passage: Vec<crate::vehicles::Passage>,
 }
 
 impl Default for Place {
     fn default() -> Self {
-        Place { id: String::new(), name: String::new(), description: String::new(), x: 0.0, y: 0.0, map: String::new(), spawn: String::new(), known: true }
+        Place { id: String::new(), name: String::new(), description: String::new(), x: 0.0, y: 0.0, map: String::new(), spawn: String::new(), known: true, passage: Vec::new() }
     }
 }
 
@@ -221,6 +227,10 @@ pub struct Route {
     /// The kind of land it crosses ("road", "forest", "hills"): shown with its time.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub terrain: String,
+    /// Who can travel it: *foot* (the party walking) and the kinds of vehicles (land, river, sea,
+    /// or your own). Empty: on foot and mounted (land), as a road.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub vehicles: Vec<String>,
     /// What it needs to be taken (a flag, an item).
     #[serde(skip_serializing_if = "Needs::is_empty")]
     pub needs: Needs,
@@ -234,7 +244,7 @@ pub struct Route {
 
 impl Default for Route {
     fn default() -> Self {
-        Route { id: String::new(), from: String::new(), to: String::new(), points: Vec::new(), time: 4.0, unit: TimeUnit::Hours, terrain: "road".into(), needs: Needs::default(), encounters: Encounters::default(), events: Vec::new() }
+        Route { id: String::new(), from: String::new(), to: String::new(), points: Vec::new(), time: 4.0, unit: TimeUnit::Hours, terrain: "road".into(), vehicles: Vec::new(), needs: Needs::default(), encounters: Encounters::default(), events: Vec::new() }
     }
 }
 
@@ -247,6 +257,24 @@ impl Route {
         match self.unit {
             TimeUnit::Hours => self.time.max(0.0),
             TimeUnit::Days => self.time.max(0.0) * 24.0,
+        }
+    }
+
+    /// Whether the kind `kind` can travel it ([`crate::vehicles::FOOT`] = on foot).
+    pub fn allows(&self, kind: &str) -> bool {
+        if self.vehicles.is_empty() {
+            kind == crate::vehicles::FOOT || kind == crate::vehicles::LAND
+        } else {
+            self.vehicles.iter().any(|k| k == kind)
+        }
+    }
+
+    /// The kinds that can travel it ([`Route::vehicles`], or on foot and land).
+    pub fn kinds(&self) -> Vec<String> {
+        if self.vehicles.is_empty() {
+            vec![crate::vehicles::FOOT.into(), crate::vehicles::LAND.into()]
+        } else {
+            self.vehicles.clone()
         }
     }
 
@@ -336,6 +364,16 @@ impl WorldMapDef {
         self.routes.iter().find(|r| r.joins(a, b))
     }
 
+    /// Every route from `a` to `b` (a road and a river may join the same places).
+    pub fn routes_between<'a>(&'a self, a: &'a str, b: &'a str) -> impl Iterator<Item = &'a Route> + 'a {
+        self.routes.iter().filter(move |r| r.joins(a, b))
+    }
+
+    /// The route from `a` to `b` the kind `kind` can travel (the first).
+    pub fn route_for(&self, a: &str, b: &str, kind: &str) -> Option<&Route> {
+        self.routes.iter().find(|r| r.joins(a, b) && r.allows(kind))
+    }
+
     /// The place whose map is `map` (the first; `None` when no place leads there).
     pub fn place_on_map(&self, map: &str) -> Option<&Place> {
         self.places.iter().find(|p| !map.is_empty() && p.map == map)
@@ -346,12 +384,29 @@ impl WorldMapDef {
         self.terrains.iter().find(|t| !t.terrain.is_empty() && t.terrain == terrain).or_else(|| self.terrains.iter().find(|t| t.terrain.is_empty()))
     }
 
-    /// The encounter table of `route`: its own, else its terrain's (`None`: no encounters there).
-    pub fn encounters_of<'a>(&'a self, route: &'a Route) -> Option<&'a Encounters> {
-        if !route.encounters.is_empty() {
-            return Some(&route.encounters);
+    /// The encounter tables rolled on `route` travelled with `vehicle` (`None`: on foot), each with
+    /// its roll's name (`Roll::what`): the route's ("": its own, else its terrain's) and the
+    /// vehicle's ([`crate::vehicles::VEHICLE_ROLL`]), beside it or instead of it as the vehicle
+    /// says. Empty: no encounters there. The one place that chooses the tables.
+    pub fn encounters_of<'a>(&'a self, route: &'a Route, vehicle: Option<&'a crate::vehicles::VehicleDef>) -> Vec<(&'static str, &'a Encounters)> {
+        let own = vehicle.map(|v| (&v.encounters, v.table)).filter(|(e, _)| !e.is_empty());
+        let mut out = Vec::new();
+        if !matches!(own, Some((_, crate::vehicles::TableUse::Instead))) {
+            let route_table = if route.encounters.is_empty() { self.terrain(&route.terrain).map(|t| &t.encounters).filter(|e| !e.is_empty()) } else { Some(&route.encounters) };
+            out.extend(route_table.map(|t| ("", t)));
         }
-        self.terrain(&route.terrain).map(|t| &t.encounters).filter(|e| !e.is_empty())
+        out.extend(own.map(|(e, _)| (crate::vehicles::VEHICLE_ROLL, e)));
+        out
+    }
+
+    /// The encounter table of the roll `what` on `route` with `vehicle` (see [`WorldMapDef::encounters_of`]).
+    pub fn encounter_table<'a>(&'a self, route: &'a Route, vehicle: Option<&'a crate::vehicles::VehicleDef>, what: &str) -> Option<&'a Encounters> {
+        self.encounters_of(route, vehicle).into_iter().find(|(w, _)| *w == what).map(|(_, t)| t)
+    }
+
+    /// Whether a roll's name is an encounter table's ("" or the vehicle's), not an event's.
+    pub fn is_encounter_roll(what: &str) -> bool {
+        what.is_empty() || what == crate::vehicles::VEHICLE_ROLL
     }
 
     /// The maps its terrains' encounters are fought on.
@@ -443,6 +498,9 @@ pub struct Journey {
     /// The encounter it stopped for, fought on a battle map; the journey goes on once it is over.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fight: Option<RoadFight>,
+    /// The vehicle it is made with (`None`: on foot).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vehicle: Option<crate::vehicles::JourneyVehicle>,
 }
 
 fn is_zero(v: &f32) -> bool {
@@ -458,7 +516,8 @@ fn is_false(v: &bool) -> bool {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Roll {
-    /// What it is: "" = an encounter, else the id of the route's event.
+    /// What it is: "" = an encounter of the route's table, `@vehicle` one of the vehicle's, else
+    /// the id of the route's event.
     pub what: String,
     /// The hour of the journey its next stretch starts (rolled when the party gets there).
     pub next: f32,
@@ -670,20 +729,21 @@ mod tests {
         let mut w = world();
         let wolves = Encounters { monsters: vec![EncounterEntry { character: "wolf".into(), count: 2 }], ..Default::default() };
         let r = w.route("road").unwrap().clone();
-        assert!(w.encounters_of(&r).is_none() && w.terrain("road").is_none());
+        assert!(w.encounters_of(&r, None).is_empty() && w.terrain("road").is_none());
         w.terrains.push(Terrain { terrain: String::new(), battle_map: "clearing".into(), ..Default::default() });
         assert_eq!(w.terrain("road").map(|t| t.battle_map.as_str()), Some("clearing"), "the fallback");
-        assert!(w.encounters_of(&r).is_none(), "the fallback has no table");
+        assert!(w.encounters_of(&r, None).is_empty(), "the fallback has no table");
         w.terrains.push(Terrain { terrain: "road".into(), battle_map: "road_fight".into(), encounters: wolves.clone(), ..Default::default() });
         assert_eq!(w.terrain("road").map(|t| (t.battle_map.as_str(), t.foes_zone())), Some(("road_fight", "foes")));
-        assert_eq!(w.encounters_of(&r), Some(&wolves));
+        assert_eq!(w.encounters_of(&r, None), vec![("", &wolves)]);
         let own = Route { encounters: Encounters { monsters: vec![EncounterEntry { character: "outlaw".into(), count: 1 }], chance: 50.0, ..Default::default() }, ..r.clone() };
-        assert_eq!(w.encounters_of(&own).map(|e| e.chance), Some(50.0));
+        assert_eq!(w.encounters_of(&own, None).first().map(|e| e.1.chance), Some(50.0));
         assert_eq!(w.battle_maps().collect::<Vec<_>>(), vec!["clearing", "road_fight"]);
         let old: WorldMapDef = ron::from_str("(id: \"w\", routes: [(id: \"r\", from: \"a\", to: \"b\")])").unwrap();
         assert!(old.terrains.is_empty() && old.routes[0].encounters.is_empty() && old.routes[0].events.is_empty());
         let j: Journey = ron::from_str("(world: \"w\", route: \"r\", from: \"a\", to: \"b\", hours: 6.0, done: 2.5)").unwrap();
-        assert!(j.fight.is_none() && j.rolls.is_empty() && !j.back && j.delay == 0.0 && j.line.is_empty());
+        assert!(j.fight.is_none() && j.rolls.is_empty() && !j.back && j.delay == 0.0 && j.line.is_empty() && j.vehicle.is_none());
+        assert!(old.routes[0].vehicles.is_empty() && old.routes[0].allows(crate::vehicles::FOOT) && old.places.iter().all(|p| p.passage.is_empty()), "a part 1 route is a road");
         // Written back, what is empty stays out.
         let text = crate::project::ron_text(&w).unwrap();
         assert!(!text.contains("events") && !text.contains("spawn:"), "{text}");
@@ -730,6 +790,33 @@ mod tests {
         assert!(!detour.finished());
         detour.delay = 0.0;
         assert!(detour.finished());
+    }
+
+    /// A vehicle's own table is rolled beside the route's or instead of it; one without a table
+    /// leaves the route's alone. Routes between the same places are told apart by their kinds.
+    #[test]
+    fn the_tables_chosen_with_a_vehicle() {
+        use crate::vehicles::{TableUse, VehicleDef, VEHICLE_ROLL};
+        let mut w = world();
+        let wolves = Encounters { monsters: vec![EncounterEntry { character: "wolf".into(), count: 2 }], ..Default::default() };
+        let pirates = Encounters { monsters: vec![EncounterEntry { character: "outlaw".into(), count: 3 }], chance: 40.0, ..Default::default() };
+        w.routes[0].encounters = wolves.clone();
+        let r = w.routes[0].clone();
+        let plain = VehicleDef::fresh("cart");
+        assert_eq!(w.encounters_of(&r, Some(&plain)), vec![("", &wolves)], "no table of its own: the route's");
+        let ship = VehicleDef { encounters: pirates.clone(), table: TableUse::Beside, ..VehicleDef::fresh("ship") };
+        assert_eq!(w.encounters_of(&r, Some(&ship)), vec![("", &wolves), (VEHICLE_ROLL, &pirates)]);
+        assert_eq!(w.encounter_table(&r, Some(&ship), VEHICLE_ROLL), Some(&pirates));
+        let alone = VehicleDef { table: TableUse::Instead, ..ship };
+        assert_eq!(w.encounters_of(&r, Some(&alone)), vec![(VEHICLE_ROLL, &pirates)]);
+        assert!(w.encounter_table(&r, Some(&alone), "").is_none());
+        assert!(WorldMapDef::is_encounter_roll("") && WorldMapDef::is_encounter_roll(VEHICLE_ROLL) && !WorldMapDef::is_encounter_roll("storm"));
+        // A river beside the road: each kind finds its own.
+        w.routes.push(Route { id: "brook".into(), from: "harbour".into(), to: "village".into(), vehicles: vec!["river".into()], ..Default::default() });
+        assert_eq!(w.routes_between("village", "harbour").count(), 2);
+        assert_eq!(w.route_for("village", "harbour", "foot").map(|r| r.id.as_str()), Some("road"));
+        assert_eq!(w.route_for("village", "harbour", "river").map(|r| r.id.as_str()), Some("brook"));
+        assert!(w.route_for("village", "harbour", "sea").is_none());
     }
 
     #[test]

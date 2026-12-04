@@ -71,6 +71,7 @@ pub mod script_refs;
 pub mod unused;
 pub mod visual;
 pub mod worldmaps;
+pub mod vehicles;
 pub mod settings;
 pub mod skills;
 pub mod srd;

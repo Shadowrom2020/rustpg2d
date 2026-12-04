@@ -67,6 +67,8 @@ impl Game {
         out.put("road_encounters", self.road_encounters_status());
         out.put("world_place", self.world_place_status());
         out.put("places", self.places_status());
+        out.put("vehicles", self.vehicles_status());
+        out.put("upkeep", self.upkeep_status());
         out.put("skills", format_args!("{{{}}}", self.skills_status()));
         out.part(self.progression_status());
         out.part(self.effects_status());

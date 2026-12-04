@@ -63,6 +63,18 @@ def_facts!(rustpg2d_engine::skin::SkinDef, |d| {
 });
 def_facts!(rustpg2d_engine::classes::ClassDef, |d| format!("\"{}\"; d{} hit die; saves [{}]; {} skills of [{}]; subclass at {} ({}); {} features", d.name, d.hit_die, d.saves.join(", "), d.skill_choices, d.skill_options.join(", "), d.subclass_level, d.subclasses.iter().map(|s| s.id.as_str()).collect::<Vec<_>>().join(", "), d.features.len()));
 def_facts!(rustpg2d_engine::worldmaps::WorldMapDef, |d| format!("\"{}\"; {} place(s) [{}]; {} route(s) [{}]{}", d.name, d.places.len(), d.places.iter().map(|p| format!("{} -> {}", p.id, p.map)).collect::<Vec<_>>().join(", "), d.routes.len(), d.routes.iter().map(|r| format!("{}: {}-{}", r.id, r.from, r.to)).collect::<Vec<_>>().join(", "), if d.picture.is_empty() { String::new() } else { format!("; picture {}", d.picture) }));
+def_facts!(rustpg2d_engine::vehicles::VehicleDef, |d| format!(
+    "\"{}\"; kind {}; speed x{}; {} seat(s); load {} lb; price {} cp{}{}{}",
+    d.name,
+    d.kind,
+    d.speed,
+    if d.seats == 0 { "any".to_string() } else { d.seats.to_string() },
+    if d.load == 0.0 { "any".to_string() } else { d.load.to_string() },
+    d.price,
+    if d.picture.is_empty() { "; no picture".to_string() } else { format!("; picture {}#{}", d.picture.sheet, d.picture.frame) },
+    if d.encounters.is_empty() { String::new() } else { format!("; own encounters ({:?}) [{}]", d.table, d.encounters.monsters.iter().map(|m| format!("{} x{}", m.character, m.count)).collect::<Vec<_>>().join(", ")) },
+    if d.upkeep.is_empty() { String::new() } else { format!("; upkeep {} cp{} a day{}", d.upkeep.money, d.upkeep.items.iter().map(|s| format!(" + {} {}", s.count, s.item)).collect::<String>(), if d.upkeep.waiting { ", also waiting" } else { "" }) }
+));
 def_facts!(rustpg2d_engine::diseases::DiseaseDef, |d| format!("\"{}\"; {} DC {}; onset {}{}; {}", d.name, d.save.short(), d.dc, if d.onset.is_empty() { "at once" } else { &d.onset }, if d.onset_days { " days" } else if d.onset.is_empty() { "" } else { " hours" }, d.course.label()));
 def_facts!(rustpg2d_engine::backgrounds::BackgroundDef, |d| format!("\"{}\"; proficiencies [{}]; {} language(s) to choose; {} starting item(s); feature {}", d.name, d.proficiencies.join(", "), d.language_choices, d.equipment.len(), if d.feature.is_empty() { "-" } else { d.feature.as_str() }));
 def_facts!(rustpg2d_engine::common_events::CommonEventDef, |d| {
@@ -367,6 +379,10 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
                 }
             }),
             "A world map (the travel screen): name; picture: a PNG of the project (write_asset it, e.g. sprites/world.png) stretched over width x height points (give the picture's size to measure points in its pixels; empty = plain parchment); places [{id, name, description, x, y (points from the top-left), map + spawn (where arriving leads; spawn \"\" = the map's first), known (false: shown once discovered: its map entered, a World exit or Open world map naming it, know_place)}]; routes [{id, from, to (place ids; travelled both ways), points [{x, y}] (where the line bends, from `from` toward `to`), time + unit Hours|Days (Days: 8 hours on the road and a night's camp each), terrain (\"road\"), needs {flag, item, text (what players read while it is closed)}, encounters {monsters [{character, count}], difficulty Fixed|Easy|Medium|Hard|Deadly, chance (percent a stretch), every (hours a stretch: 24 = per day)} (none: its terrain's), events [{id, when {\"Share\": {\"share\": 0.5}} | {\"After\": {\"hours\": 2}} | {\"Chance\": {\"chance\": 30, \"every\": 24}}, common (a common event), function (a script function: journey_delay, journey_turn_back, journey_detour change the journey), conditions, once}]}]; terrains [{terrain (\"\" = every other), battle_map (a small map: a spawn point for the party, a Spawn zone \"foes\" for the monsters, a WorldExit zone with world \"\" as the way on or back), spawn, foes, encounters}]. A zone {\"WorldExit\": {\"world\": id, \"place\": place id}} opens it; so do the action OpenWorldMap {world, place, travel_to} and open_world_map(world, place) / travel_to(world, place).",
+        ),
+        RefKind::Vehicle => (
+            val(&rustpg2d_engine::vehicles::VehicleDef { speed: 2.0, seats: 2, price: 7500, ..rustpg2d_engine::vehicles::VehicleDef::fresh(id) }),
+            "A mount or vehicle for journeys on world maps (never ridden on ordinary maps or in fights): name, description; kind: land (a horse, a cart), river (a boat), sea (a ship) or a kind of your own: a route's vehicles [kinds] say who can travel it (empty = foot and land: a road; \"foot\" = walking); speed: a route's time is divided by it; seats: the party it carries (0 = any); load: the pounds the hero may carry along (0 = any); price in cp (a shop's ware {vehicle: id} without a price of its own); picture {sheet, frame}: its mark on the travel screen; encounters {monsters [{character, count}], difficulty, chance, every}: its own table on its journeys (battle maps are the world map's terrains'), table: Beside | Instead (of the route's); upkeep {money: cp a day, items [{item, count}] a day, waiting: also each day it waits} when the project's rules.upkeep is on. Owned vehicles lie where the party left them: GiveVehicle {vehicle, world, place} / TakeVehicle {vehicle}, give_vehicle(id) / take_vehicle(id); a world map's place sells passage [{vehicle, fare: cp per hour of the route, routes: [ids] (empty = all its kind can travel), hire}].",
         ),
         RefKind::Map => (Value::Null, "maps are not definitions"),
         RefKind::Skill => (Value::Null, "skills are the SRD's (perception, stealth, ...): no definitions since 0.28"),
@@ -1017,6 +1033,7 @@ impl Workspace {
             RefKind::Class => Some(rustpg2d_engine::script_refs::IdKind::Class),
             RefKind::Disease => Some(rustpg2d_engine::script_refs::IdKind::Disease),
             RefKind::WorldMap => Some(rustpg2d_engine::script_refs::IdKind::WorldMap),
+            RefKind::Vehicle => Some(rustpg2d_engine::script_refs::IdKind::Vehicle),
             _ => None,
         };
         if let Some(ik) = id_kind {

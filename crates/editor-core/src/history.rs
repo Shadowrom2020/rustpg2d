@@ -48,14 +48,15 @@ macro_rules! each_list {
         $m!(animations, 21);
         $m!(visual_scripts, 22);
         $m!(world_maps, 23);
+        $m!(vehicles, 24);
     };
 }
-const LISTS: usize = 24;
+const LISTS: usize = 25;
 
 /// Fails to compile when [`Database`] gains a list: add it to [`each_list`] then.
 #[allow(dead_code)]
 fn every_list_is_known(db: Database) {
-    let Database { sheets: _, items: _, props: _, characters: _, sounds: _, quests: _, structures: _, spells: _, recipes: _, achievements: _, races: _, models: _, materials: _, scatter: _, fonts: _, skins: _, common_events: _, backgrounds: _, classes: _, diseases: _, cutscenes: _, animations: _, visual_scripts: _, world_maps: _, index: _ } = db;
+    let Database { sheets: _, items: _, props: _, characters: _, sounds: _, quests: _, structures: _, spells: _, recipes: _, achievements: _, races: _, models: _, materials: _, scatter: _, fonts: _, skins: _, common_events: _, backgrounds: _, classes: _, diseases: _, cutscenes: _, animations: _, visual_scripts: _, world_maps: _, vehicles: _, index: _ } = db;
 }
 
 /// One side of a step: the lists that differ across it, as they are on this side, and the

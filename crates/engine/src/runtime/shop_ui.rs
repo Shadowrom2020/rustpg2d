@@ -97,6 +97,8 @@ impl ShopUi {
 /// One line in either list.
 struct Row {
     item: String,
+    /// A vehicle for sale instead of an item (`ShopEntry::vehicle`; `item` is empty then).
+    vehicle: String,
     /// Stock / owned count (None = unlimited).
     count: Option<u32>,
     /// Price per piece (None = the merchant won't buy it).
@@ -213,7 +215,7 @@ impl Game {
         let (map, home_uid) = self.merchant_home(uid).map(|(m, u, _)| (m.to_string(), u))?;
         if self.world.shops.get(&map).is_none_or(|m| !m.contains_key(&home_uid)) {
             let spec = self.shop_spec(uid)?;
-            let stock = spec.items.into_iter().filter(|e| !e.item.is_empty()).collect();
+            let stock = spec.items.into_iter().filter(|e| !e.item.is_empty() || !e.vehicle.is_empty()).collect();
             self.world.shops.entry(map.clone()).or_default().insert(home_uid, stock);
         }
         self.world.shops.get_mut(&map)?.get_mut(&home_uid)
@@ -255,14 +257,15 @@ impl Game {
         let tab = self.shop.tabs[side.idx()];
         let ammo = crate::item_category::ammo_of(&self.project.db);
         let mut rows = self.shop_rows_all(side);
-        rows.retain(|r| tab.keeps(crate::item_category::category_of(&self.project.db, &r.item, &ammo)));
+        // (A vehicle is under every tab.)
+        rows.retain(|r| !r.vehicle.is_empty() || tab.keeps(crate::item_category::category_of(&self.project.db, &r.item, &ammo)));
         rows
     }
 
     /// The filter tabs a side offers (none when its items fit under one).
     fn shop_tabs(&self, side: ShopSide) -> Vec<StoreTab> {
         let ammo = crate::item_category::ammo_of(&self.project.db);
-        let cats: Vec<_> = self.shop_rows_all(side).iter().map(|r| crate::item_category::category_of(&self.project.db, &r.item, &ammo)).collect();
+        let cats: Vec<_> = self.shop_rows_all(side).iter().filter(|r| r.vehicle.is_empty()).map(|r| crate::item_category::category_of(&self.project.db, &r.item, &ammo)).collect();
         StoreTab::offered(&cats)
     }
 
@@ -282,8 +285,9 @@ impl Game {
                 .filter(|e| e.available())
                 .map(|e| Row {
                     item: e.item.clone(),
+                    vehicle: e.vehicle.clone(),
                     count: (!e.unlimited).then_some(e.count),
-                    price: self.shop.hooked.get(&(true, e.item.clone())).copied().unwrap_or(Some(cheaper(spec.price(stock, &e.item, db)))),
+                    price: if e.vehicle.is_empty() { self.shop.hooked.get(&(true, e.item.clone())).copied().unwrap_or(Some(cheaper(spec.price(stock, &e.item, db)))) } else { Some(self.vehicle_price(&spec, e)) },
                 })
                 .collect(),
             ShopSide::Player => {
@@ -298,6 +302,7 @@ impl Game {
                         Some(r) => r.count = Some(r.count.unwrap_or(0) + s.count),
                         None => rows.push(Row {
                             item: s.item.clone(),
+                            vehicle: String::new(),
                             count: Some(s.count),
                             price: self.shop.hooked.get(&(false, s.item.clone())).copied().unwrap_or_else(|| spec.sell_price(stock, &s.item, db).map(better)),
                         }),
@@ -324,7 +329,7 @@ impl Game {
                 continue;
             }
             let side = if merchant_side { ShopSide::Merchant } else { ShopSide::Player };
-            for row in self.shop_rows_all(side) {
+            for row in self.shop_rows_all(side).into_iter().filter(|r| r.vehicle.is_empty()) {
                 let price = row.price.map_or(-1, |p| p as i64);
                 let m = self.hook(hook, map([("item", row.item.clone().into()), ("price", price.into()), ("merchant", merchant.clone().into())]));
                 let p = int(&m, "price", price);
@@ -368,10 +373,60 @@ impl Game {
         buttons_for(&labels)
     }
 
+    /// What a vehicle of the stock costs: the line's price in the shop's coin, else the vehicle's
+    /// price (in cp; in an old project's currency item, as many of it).
+    fn vehicle_price(&self, spec: &ShopSpec, e: &ShopEntry) -> u32 {
+        let worth = self.currency_worth(&spec.currency);
+        match (e.price, worth) {
+            (p, w) if p > 0 && w > 0 => p * w,
+            (p, _) if p > 0 => p,
+            _ => self.project.db.vehicle(&e.vehicle).map_or(0, |v| v.price),
+        }
+    }
+
+    /// The name a row shows: its item's, or its vehicle's.
+    fn row_name(&self, row: &Row) -> String {
+        if row.vehicle.is_empty() {
+            self.item_name(&row.item)
+        } else {
+            self.project.db.vehicle(&row.vehicle).map_or(row.vehicle.clone(), |v| v.name.clone())
+        }
+    }
+
+    /// Buys vehicle row `row`: it is the party's, lying at the place of the world map where the
+    /// party is. Returns 1 when it was bought.
+    fn buy_vehicle(&mut self, uid: u32, row: &Row) -> u32 {
+        let (cur, money) = self.money();
+        let price = row.price.unwrap_or(0);
+        if money < price {
+            let msg = if self.currency_worth(&cur) > 0 { "Not enough money.".to_string() } else { format!("Not enough {}.", self.item_name(&cur).to_lowercase()) };
+            self.shop_msg(msg, false);
+            return 0;
+        }
+        if self.currency_worth(&cur) > 0 {
+            self.pay_cp(price);
+        } else {
+            self.world.take_item(&cur, price);
+        }
+        self.give_vehicle_here(&row.vehicle);
+        if let Some(e) = self.shop_stock(uid).and_then(|s| s.iter_mut().find(|e| e.vehicle == row.vehicle)) {
+            if !e.unlimited {
+                e.count -= 1.min(e.count);
+            }
+        }
+        self.audio.play(&self.project.config.sfx.pickup);
+        let name = self.row_name(row);
+        self.shop_msg(format!("Bought {name}"), true);
+        1
+    }
+
     /// Buys up to `n` of merchant row `k`. Returns how many were bought.
     fn buy(&mut self, k: usize, n: u32) -> u32 {
         let Some(uid) = self.shop.open else { return 0 };
         let Some(row) = self.shop_rows(ShopSide::Merchant).into_iter().nth(k) else { return 0 };
+        if !row.vehicle.is_empty() {
+            return self.buy_vehicle(uid, &row);
+        }
         let (cur, mut money) = self.money();
         let price = row.price.unwrap_or(0);
         let mut bought = 0;
@@ -521,7 +576,9 @@ impl Game {
     pub(super) fn shop_status(&self) -> Option<String> {
         let uid = self.shop.open?;
         let stock = self.saved_stock(uid)?;
-        let list: Vec<String> = stock.iter().map(|e| if e.unlimited { format!("{}:inf", e.item) } else { format!("{}:{}", e.item, e.count) }).collect();
+        // (A vehicle as `vehicle:ID`.)
+        let name = |e: &ShopEntry| if e.vehicle.is_empty() { e.item.clone() } else { format!("vehicle:{}", e.vehicle) };
+        let list: Vec<String> = stock.iter().map(|e| if e.unlimited { format!("{}:inf", name(e)) } else { format!("{}:{}", name(e), e.count) }).collect();
         let msg = self.shop.msg.as_ref().map_or("", |m| m.0.as_str());
         let tabs = |side: ShopSide| {
             // (The chosen tab in capitals.)
@@ -684,6 +741,8 @@ impl Game {
                 }
                 if let Some(d) = self.project.db.item(&row.item) {
                     self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(r.x + 4.0, r.y + 4.0, 32.0, 32.0), WHITE);
+                } else if let Some(v) = self.project.db.vehicle(&row.vehicle) {
+                    self.assets.draw_sprite_fit(&v.picture, Rect::new(r.x + 4.0, r.y + 4.0, 32.0, 32.0));
                 }
                 let count = match row.count {
                     None => "in stock".to_string(),
@@ -692,7 +751,7 @@ impl Game {
                 // Price button; the name (content) cut short before it.
                 let b = button_rect(r, buttons.w);
                 // (Smaller first, so two long names stay apart: "Schriftrolle des Schlafs".)
-                let (name, room) = (self.item_name(&row.item), b.x - r.x - 50.0);
+                let (name, room) = (self.row_name(row), b.x - r.x - 50.0);
                 let size = super::text::fit_size(&name, 21.0, room, 12.0);
                 super::text::draw_plain(&super::text::fit_plain(&name, size, room), r.x + 44.0, r.y + 18.0, size, skin::normal());
                 draw_text(&count, r.x + 44.0, r.y + 36.0, 17.0, skin::dim());
@@ -749,9 +808,11 @@ impl Game {
         let size = if mt.len() > 8 { 18.0 } else { 26.0 };
         draw_text(&mt, f.x + f.w - 116.0, f.y + 30.0, size, skin::highlight());
         let sel = self.shop_rows(side).into_iter().nth(self.shop.lists[side.idx()].sel);
-        if let Some(d) = sel.as_ref().and_then(|r| self.project.db.item(&r.item)) {
+        // (An item's, or a vehicle's name and description.)
+        let about = sel.as_ref().and_then(|r| self.project.db.item(&r.item).map(|d| (d.name.clone(), d.description.clone())).or_else(|| self.project.db.vehicle(&r.vehicle).map(|v| (v.name.clone(), v.description.clone()))));
+        if let Some((name, description)) = about {
             // (Content: translated already.)
-            super::text::draw_plain(&d.name, f.x + 10.0, f.y + 24.0, 22.0, skin::highlight());
+            super::text::draw_plain(&name, f.x + 10.0, f.y + 24.0, 22.0, skin::highlight());
             // As many lines as fit above the help line (its top line's letters reach about 16 px
             // above its baseline, these 5 px below theirs); the last one ends in "..." when the
             // description goes on.
@@ -759,7 +820,7 @@ impl Game {
             let hint_top = skin::hint_baseline(f.y + f.h) - (hint_lines - 1.0) * 18.0 - 16.0;
             let (size, first, width) = (18.0, f.y + 46.0, f.w - 190.0);
             let fit = (((hint_top - 5.0 - first) / size).floor().max(0.0) as usize + 1).min(2);
-            let mut lines = super::text::wrap(&super::glyphs::expand_keys(&d.description), size, width);
+            let mut lines = super::text::wrap(&super::glyphs::expand_keys(&description), size, width);
             if lines.len() > fit {
                 lines.truncate(fit);
                 let last = &mut lines[fit - 1];
@@ -793,7 +854,7 @@ fn apply_stock(stock: &mut Vec<ShopEntry>, item: &str, op: crate::events::VarOp,
         }
         (Some(k), VarOp::Set) => stock[k].count = count,
         (Some(k), VarOp::Add) => stock[k].count = stock[k].count.saturating_add(count),
-        (None, _) if count > 0 => stock.push(ShopEntry { item: item.to_string(), count, unlimited: false, price }),
+        (None, _) if count > 0 => stock.push(ShopEntry::new(item, count, price)),
         (None, _) => {}
     }
 }
@@ -849,7 +910,7 @@ mod tests {
     #[test]
     fn stock_changes() {
         use crate::events::VarOp;
-        let mut stock = vec![ShopEntry { item: "apple".into(), count: 0, unlimited: true, price: 0 }];
+        let mut stock = vec![ShopEntry { item: "apple".into(), vehicle: String::new(), count: 0, unlimited: true, price: 0 }];
         apply_stock(&mut stock, "trout", VarOp::Add, 3, 0);
         apply_stock(&mut stock, "trout", VarOp::Add, 2, 9);
         assert_eq!((stock[1].item.as_str(), stock[1].count, stock[1].price), ("trout", 5, 0), "added up, first price kept");

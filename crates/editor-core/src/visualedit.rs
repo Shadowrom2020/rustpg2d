@@ -358,6 +358,7 @@ impl Workspace {
             Arg::Class => r.classes.clone(),
             Arg::Disease => r.diseases.clone(),
             Arg::WorldMap => self.project.db.world_maps.iter().map(|d| d.id.clone()).collect(),
+            Arg::Vehicle => self.project.db.vehicles.iter().map(|d| d.id.clone()).collect(),
             Arg::Common => r.common_events.clone(),
             Arg::Faction => r.factions.clone(),
             Arg::Station => r.stations.clone(),

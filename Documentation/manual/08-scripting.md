@@ -571,6 +571,13 @@ Place ids are the ids of a world map's places.
 | `journey_turn_back()` | Turns the journey under way back: the party walks back to the place it started from, taking the hours it took to get here; nothing more happens on the way. Saved. *(since 0.38)* |
 | `journey_detour(place)` | Ends the journey under way at another place of its world map (a detour): the party goes straight there from where it is, in the hours that were left, and the place becomes known; `false` without a journey or such a place. Saved. *(since 0.38)* |
 | `journey_detour(place, hours)` | The same, the way there taking `hours`. *(since 0.38)* |
+| `give_vehicle(vehicle)` | The party gets a [vehicle](09-gameplay.md#mounts-and-vehicles) (a horse, a boat, a ship), lying at the place of a world map where the party is. Saved. *(queued, since 0.38)* |
+| `give_vehicle(vehicle, world, place)` | The same, the vehicle lying at `place` of the world map `world` (a ship waiting in a harbour). *(queued, since 0.38)* |
+| `take_vehicle(vehicle)` | The party loses a vehicle it owns (sold, sunk): the one lying where the party is, else the first of that definition. *(queued, since 0.38)* |
+| `has_vehicle(vehicle)` | Whether the party owns a vehicle of that definition. *(since 0.38)* |
+| `vehicles()` | The vehicles the party owns, as their definitions' ids (one each, the oldest first). *(since 0.38)* |
+| `vehicle_place(vehicle)` | The id of the place where the party's vehicle lies (the first of that definition); `""` when it owns none. *(since 0.38)* |
+| `journey_vehicle()` | The vehicle the journey under way is made with (its id); `""` on foot or when the party isn't travelling. *(since 0.38)* |
 
 The `journey_` functions are for the [events on the way](09-gameplay.md#encounters-and-events-on-the-way)
 of a route: its event runs while the journey waits, and what they change takes effect when the

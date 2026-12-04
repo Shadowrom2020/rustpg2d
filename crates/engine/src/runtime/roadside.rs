@@ -7,13 +7,14 @@
 //! away in the fight, is a flight: the journey turns back to where it started. A route's events (a
 //! common event or a script function, at a point of the journey or by chance) run on the travel
 //! screen while the journey waits; scripts may delay the journey, turn it back or end it at another
-//! place (`journey_delay`, `journey_turn_back`, `journey_detour`).
+//! place (`journey_delay`, `journey_turn_back`, `journey_detour`). A journey made with a vehicle
+//! rolls the vehicle's own table too, beside the route's or instead of it (`encounters_of`).
 
 use super::{Arrival, Game};
 use crate::entity::{EntityKind, Facing};
 use crate::events::runner::ActionCtx;
 use crate::events::Action;
-use crate::worldmaps::{roll_stretch, RoadFight, Roll, RouteEvent, When};
+use crate::worldmaps::{roll_stretch, RoadFight, Roll, RouteEvent, When, WorldMapDef};
 
 /// The monsters of an encounter on the way count as spawned by this zone (no map has one so high:
 /// they are never saved one by one; the journey keeps who still stands).
@@ -60,7 +61,8 @@ fn random() -> f32 {
 
 /// What is due on the way.
 enum Due {
-    Encounter,
+    /// An encounter of a table (its roll's name: "" the route's, `@vehicle` the vehicle's).
+    Encounter(String),
     Event(RouteEvent),
 }
 
@@ -114,7 +116,8 @@ impl Game {
     pub(super) fn road_points(&mut self) -> bool {
         let Some(mut j) = self.world.journey.clone().filter(|j| !j.back && j.fight.is_none()) else { return false };
         let Some(route) = self.project.db.world_map(&j.world).and_then(|w| w.route(&j.route)).cloned() else { return false };
-        let table = self.project.db.world_map(&j.world).and_then(|w| w.encounters_of(&route).cloned());
+        let vehicle = self.journey_vehicle_def();
+        let tables: Vec<(String, crate::worldmaps::Encounters)> = self.project.db.world_map(&j.world).map(|w| w.encounters_of(&route, vehicle).into_iter().map(|(k, t)| (k.to_string(), t.clone())).collect()).unwrap_or_default();
         let due = |h: f32| j.done + 1e-4 >= h;
         // Events at a point of the journey (once a journey).
         let mut found = route
@@ -130,9 +133,11 @@ impl Game {
             })
             .cloned()
             .map(Due::Event);
-        // The chances, a stretch at a time: the encounters ("") and the events by chance.
-        if table.is_some() && !j.rolls.iter().any(|r| r.what.is_empty()) {
-            j.rolls.push(Roll::default());
+        // The chances, a stretch at a time: the encounters ("", the vehicle's) and the events by chance.
+        for (what, _) in &tables {
+            if !j.rolls.iter().any(|r| r.what == *what) {
+                j.rolls.push(Roll { what: what.clone(), ..Default::default() });
+            }
         }
         for e in route.events.iter().filter(|e| matches!(e.when, When::Chance { .. })) {
             if !j.ran.contains(&e.id) && !j.rolls.iter().any(|r| r.what == e.id) {
@@ -141,8 +146,8 @@ impl Game {
         }
         let mode = self.roadside.mode;
         for r in &mut j.rolls {
-            let (chance, every) = if r.what.is_empty() {
-                let Some(t) = &table else { continue };
+            let (chance, every) = if WorldMapDef::is_encounter_roll(&r.what) {
+                let Some((_, t)) = tables.iter().find(|(w, _)| *w == r.what) else { continue };
                 let chance = match mode {
                     RoadEncounters::Rolled => t.chance,
                     RoadEncounters::Always => 100.0,
@@ -163,7 +168,7 @@ impl Game {
         if found.is_none() {
             if let Some(r) = j.rolls.iter_mut().find(|r| r.at.is_some_and(|at| j.done + 1e-4 >= at)) {
                 r.at = None;
-                found = if r.what.is_empty() { Some(Due::Encounter) } else { route.events.iter().find(|e| e.id == r.what).cloned().map(Due::Event) };
+                found = if WorldMapDef::is_encounter_roll(&r.what) { Some(Due::Encounter(r.what.clone())) } else { route.events.iter().find(|e| e.id == r.what).cloned().map(Due::Event) };
             }
         }
         if let Some(Due::Event(e)) = &found {
@@ -173,7 +178,7 @@ impl Game {
         }
         self.world.journey = Some(j);
         match found {
-            Some(Due::Encounter) => self.road_encounter(),
+            Some(Due::Encounter(what)) => self.road_encounter(&what),
             Some(Due::Event(e)) => self.road_event(&route.id, &e),
             None => false,
         }
@@ -209,13 +214,14 @@ impl Game {
         true
     }
 
-    /// An encounter came up: the monsters are picked, the journey stops and the party goes to the
-    /// terrain's battle map. False when there is nothing to fight (no battle map, no monsters).
-    fn road_encounter(&mut self) -> bool {
+    /// An encounter of table `what` came up ("" the route's, `@vehicle` the vehicle's): the
+    /// monsters are picked, the journey stops and the party goes to the terrain's battle map. False
+    /// when there is nothing to fight (no battle map, no monsters).
+    fn road_encounter(&mut self, what: &str) -> bool {
         let Some(j) = self.world.journey.clone() else { return false };
         let Some(w) = self.project.db.world_map(&j.world) else { return false };
         let Some(route) = w.route(&j.route) else { return false };
-        let Some(table) = w.encounters_of(route).cloned() else { return false };
+        let Some(table) = w.encounter_table(route, self.journey_vehicle_def(), what).cloned() else { return false };
         let Some(terrain) = w.terrain(&route.terrain).filter(|t| !t.battle_map.is_empty()).cloned() else {
             eprintln!("[travel] an encounter on route '{}' of world map '{}', but no battle map for its terrain '{}': none happens", route.id, w.id, route.terrain);
             return false;
@@ -421,7 +427,12 @@ impl Game {
             }
         }
         if !j.rolls.is_empty() {
-            let rolls: Vec<String> = j.rolls.iter().map(|r| format!("{}@{:.1}/{}", if r.what.is_empty() { "encounter" } else { &r.what }, r.next, r.at.map_or("-".into(), |a| format!("{a:.1}")))).collect();
+            let name = |what: &str| match what {
+                "" => "encounter".to_string(),
+                crate::vehicles::VEHICLE_ROLL => "vehicle_encounter".to_string(),
+                other => other.to_string(),
+            };
+            let rolls: Vec<String> = j.rolls.iter().map(|r| format!("{}@{:.1}/{}", name(&r.what), r.next, r.at.map_or("-".into(), |a| format!("{a:.1}")))).collect();
             s.push_str(&format!(" rolls={}", rolls.join(",")));
         }
         if !j.ran.is_empty() {

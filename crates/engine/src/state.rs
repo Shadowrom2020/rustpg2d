@@ -324,6 +324,15 @@ pub struct WorldState {
     /// The journey under way on a world map (a game saved in the middle of one goes on with it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub journey: Option<crate::worldmaps::Journey>,
+    /// The vehicles the party owns and where each lies (0.38).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vehicles: Vec<crate::vehicles::OwnedVehicle>,
+    /// The last day whose upkeep of waiting vehicles was settled (the rules' *Upkeep of vehicles*).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upkeep_day: Option<u32>,
+    /// What the party paid for its vehicles' upkeep so far, in copper pieces.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub upkeep_paid: u32,
     /// Maps the player owns (`set_home`): furniture can be placed there.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub homes: BTreeSet<String>,
@@ -789,7 +798,28 @@ pub struct KnockedOut {
     pub def: String,
 }
 
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+
 impl WorldState {
+    /// The vehicles of definition `vehicle` the party owns that lie at `place` of world map `world`.
+    pub fn vehicles_at<'a>(&'a self, world: &'a str, place: &'a str) -> impl Iterator<Item = &'a crate::vehicles::OwnedVehicle> {
+        self.vehicles.iter().filter(move |v| v.world == world && v.place == place)
+    }
+
+    /// The party gets vehicle `vehicle`, lying at `place` of world map `world`.
+    pub fn give_vehicle(&mut self, vehicle: &str, world: &str, place: &str) {
+        self.vehicles.push(crate::vehicles::OwnedVehicle { vehicle: vehicle.into(), world: world.into(), place: place.into(), owed: 0 });
+    }
+
+    /// The party loses one vehicle of definition `vehicle`: the one at `world`/`place` if it has
+    /// one there, else the first. False when it owns none.
+    pub fn take_vehicle(&mut self, vehicle: &str, world: &str, place: &str) -> bool {
+        let at = self.vehicles.iter().position(|v| v.vehicle == vehicle && v.world == world && v.place == place).or_else(|| self.vehicles.iter().position(|v| v.vehicle == vehicle));
+        at.map(|k| self.vehicles.remove(k)).is_some()
+    }
+
     /// Whether the party knows the place `place` of world map `w`: known from the start, or
     /// discovered since.
     pub fn knows_place(&self, w: &crate::worldmaps::WorldMapDef, place: &str) -> bool {
@@ -1414,6 +1444,31 @@ mod tests {
         assert_eq!((back.known_places, back.world_place, back.journey), (w.known_places.clone(), w.world_place.clone(), w.journey.clone()));
         let def = crate::worldmaps::WorldMapDef { id: "region".into(), places: vec![crate::worldmaps::Place { id: "harbour".into(), known: false, ..Default::default() }, crate::worldmaps::Place { id: "mine".into(), known: false, ..Default::default() }], ..Default::default() };
         assert!(w.knows_place(&def, "harbour") && !w.knows_place(&def, "mine") && !w.knows_place(&def, "nowhere"));
+    }
+
+    /// A save of 0.38's parts 1 and 2 (in the middle of a journey on foot) loads without vehicles;
+    /// one with vehicles owned and a journey by boat keeps them.
+    #[test]
+    fn vehicles_owned_and_the_journeys_vehicle_are_saved() {
+        let mut was = WorldState { world_place: Some(crate::worldmaps::WorldPlace { world: "region".into(), place: "village".into() }), ..Default::default() };
+        was.journey = Some(crate::worldmaps::Journey { world: "region".into(), route: "coast_road".into(), from: "village".into(), to: "harbour".into(), hours: 6.0, done: 2.5, rolls: vec![crate::worldmaps::Roll { next: 24.0, ..Default::default() }], ..Default::default() });
+        let part2 = was.to_ron().unwrap();
+        assert!(!part2.contains("vehicle") && !part2.contains("upkeep"), "{part2}");
+        let old = WorldState::from_ron(&part2).unwrap();
+        let j = old.journey.as_ref().unwrap();
+        assert!(j.vehicle.is_none() && j.done == 2.5 && old.vehicles.is_empty() && old.upkeep_day.is_none() && old.upkeep_paid == 0);
+        let mut w = old.clone();
+        w.give_vehicle("boat", "region", "village");
+        w.give_vehicle("horse", "region", "harbour");
+        w.vehicles[0].owed = 2;
+        w.upkeep_day = Some(2);
+        w.upkeep_paid = 30;
+        w.journey.as_mut().unwrap().vehicle = Some(crate::vehicles::JourneyVehicle { vehicle: "boat".into(), owned: true, paid: 12 });
+        let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
+        assert_eq!((&back.vehicles, back.upkeep_day, back.upkeep_paid, &back.journey), (&w.vehicles, Some(2), 30, &w.journey));
+        assert_eq!(back.vehicles_at("region", "village").count(), 1);
+        let mut w = back;
+        assert!(w.take_vehicle("horse", "region", "village") && w.vehicles.len() == 1 && !w.take_vehicle("horse", "", ""));
     }
 
     #[test]

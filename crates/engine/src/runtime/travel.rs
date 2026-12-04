@@ -8,6 +8,12 @@
 //! saved (`WorldState::journey`): a game loaded in the middle of one opens the screen again and
 //! goes on. Leaving without travelling puts the hero beside the exit zone it came by.
 //!
+//! With vehicles (0.38, `vehicles.rs`): when there is more than one way to a place (on foot, a
+//! vehicle of the party's lying here, passage or a mount hired here) the player chooses one (a
+//! click, Tab); the journey takes the way's route and hours, its fare or upkeep is paid when it
+//! starts, the party's mark is the vehicle's picture, and the party's vehicles are drawn where they
+//! lie.
+//!
 //! The screen pauses the world as the map screen does; it is a window (`hud_part`): the world
 //! under it gets no clicks.
 
@@ -16,6 +22,7 @@ use gfx::prelude::*;
 use super::input::{self, Act};
 use super::parchment::{self, Inks};
 use super::text::{draw_plain, measure_plain, role, Role};
+use super::vehicles::{Way, WayThere};
 use super::{skin, ui::panel, Arrival, Game};
 use crate::worldmaps::{Journey, Point, Route, WorldMapDef, WorldPlace};
 
@@ -26,6 +33,8 @@ const FOOT: f32 = 36.0;
 const SIDE: f32 = 300.0;
 /// A place's mark reacts to the pointer this near (screen pixels).
 const PICK_RADIUS: f32 = 16.0;
+/// A way's row in the side column (its height with the gap below).
+const WAY_ROW: f32 = 30.0;
 
 /// The open travel screen (not saved: the journey under way is, in `WorldState`).
 pub(super) struct Travel {
@@ -39,6 +48,8 @@ pub(super) struct Travel {
     pub exit: Option<u32>,
     /// Why the last confirmed pick was refused (a closed route).
     pub refused: Option<String>,
+    /// The way chosen to travel there (`None`: the first that can be taken, on foot first).
+    pub way: Option<Way>,
     /// The world's picture, by file (`None` inside: it can't be read; plain parchment).
     picture: Option<(String, Option<Texture2D>)>,
 }
@@ -87,6 +98,12 @@ fn close_rect() -> Rect {
 fn travel_button_rect() -> Rect {
     let s = side_rect();
     Rect::new(s.x + 12.0, s.bottom() - 52.0, s.w - 24.0, 40.0)
+}
+
+/// The row of way `k` of `n` in the side column, above the Travel button.
+fn way_rect(k: usize, n: usize) -> Rect {
+    let b = travel_button_rect();
+    Rect::new(b.x, b.y - 10.0 - (n - k) as f32 * WAY_ROW, b.w, WAY_ROW - 4.0)
 }
 
 /// Where the world (`w` x `h` points) lies in the view: as large as it fits, centred.
@@ -147,7 +164,8 @@ impl Game {
         self.player.move_target = None;
         self.order = None;
         let picture = self.travel.take().and_then(|t| t.picture).filter(|(f, _)| *f == w.picture);
-        self.travel = Some(Travel { world: world.to_string(), at, pick: None, exit, refused: None, picture });
+        self.travel = Some(Travel { world: world.to_string(), at, pick: None, exit, refused: None, way: None, picture });
+        self.place_unplaced_vehicles();
         self.load_travel_picture();
         self.worldmap_close();
         self.audio.play(&self.project.config.sfx.open_container);
@@ -190,8 +208,9 @@ impl Game {
             eprintln!("[travel] world map '{world}' has no place '{travel_to}'");
             return;
         }
-        match w.route_between(&at, travel_to).cloned() {
-            Some(r) if at != travel_to => self.start_journey(&r, &at, travel_to),
+        // (The story's journey is on foot: a road, else any route between the places.)
+        match w.route_for(&at, travel_to, crate::vehicles::FOOT).or_else(|| w.route_between(&at, travel_to)).cloned() {
+            Some(r) if at != travel_to => self.start_journey(&r, &at, travel_to, r.hours(), None),
             _ => {
                 let j = Journey { world: world.to_string(), route: String::new(), from: at, to: travel_to.to_string(), hours: 0.0, done: 0.0, ..Default::default() };
                 self.world.journey = Some(j);
@@ -200,39 +219,109 @@ impl Game {
         }
     }
 
-    /// The journey along `route` from `from` to `to` starts.
-    fn start_journey(&mut self, route: &Route, from: &str, to: &str) {
+    /// The journey along `route` from `from` to `to` starts, taking `hours`, with `vehicle`.
+    fn start_journey(&mut self, route: &Route, from: &str, to: &str, hours: f32, vehicle: Option<crate::vehicles::JourneyVehicle>) {
         let Some(t) = &mut self.travel else { return };
         t.pick = Some(to.to_string());
         t.refused = None;
-        self.world.journey = Some(Journey { world: t.world.clone(), route: route.id.clone(), from: from.to_string(), to: to.to_string(), hours: route.hours(), done: 0.0, ..Default::default() });
+        self.world.journey = Some(Journey { world: t.world.clone(), route: route.id.clone(), from: from.to_string(), to: to.to_string(), hours, done: 0.0, vehicle, ..Default::default() });
         self.audio.play(&self.project.config.sfx.portal);
     }
 
-    /// Whether the party can take the route from where it is to `to`: the route, or why not.
-    fn route_to(&self, to: &str) -> Result<Route, String> {
+    /// Why route `r` is closed: what it needs and the party hasn't (`None`: open).
+    pub(super) fn route_refusal(&self, r: &Route) -> Option<String> {
+        let n = &r.needs;
+        let flag_missing = !n.flag.is_empty() && !self.world.flag(&n.flag);
+        let item_missing = !n.item.is_empty() && self.world.item_count(&n.item) == 0;
+        if !flag_missing && !item_missing {
+            return None;
+        }
+        // (The text is the content's, translated with the database.)
+        Some(if !n.text.is_empty() {
+            n.text.clone()
+        } else if item_missing {
+            let name = self.project.db.item(&n.item).map_or(n.item.clone(), |d| d.name.clone());
+            crate::lang::tr_ui(&format!("You need {name}.")).into_owned()
+        } else {
+            crate::lang::tr_ui("The way is closed.").into_owned()
+        })
+    }
+
+    /// The ways from where the party is to `to` (none when it is there, or nothing leads there).
+    fn travel_ways(&self, to: &str) -> Vec<WayThere> {
+        match (&self.travel, self.travel_world()) {
+            (Some(t), Some(w)) if !t.at.is_empty() && to != t.at => self.ways_there(w, &t.at, to),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The way chosen among `ways`: the one picked, else the first that can be taken (on foot
+    /// first), else the first.
+    fn chosen_way<'a>(&self, ways: &'a [WayThere]) -> Option<&'a WayThere> {
+        let picked = self.travel.as_ref().and_then(|t| t.way.as_ref()).and_then(|w| ways.iter().find(|x| x.way == *w));
+        picked.or_else(|| ways.iter().find(|x| x.refused.is_none())).or(ways.first())
+    }
+
+    /// Whether the party can travel from where it is to `to`: the way chosen, or why not.
+    fn way_to(&self, to: &str) -> Result<WayThere, String> {
         let (Some(t), Some(w)) = (&self.travel, self.travel_world()) else { return Err(String::new()) };
         if to == t.at {
             return Err(crate::lang::tr_ui("You are here.").into_owned());
         }
-        let Some(r) = (!t.at.is_empty()).then(|| w.route_between(&t.at, to)).flatten() else {
+        if t.at.is_empty() || w.routes_between(&t.at, to).next().is_none() {
             return Err(crate::lang::tr_ui("No road leads there from here.").into_owned());
-        };
-        let n = &r.needs;
-        let flag_missing = !n.flag.is_empty() && !self.world.flag(&n.flag);
-        let item_missing = !n.item.is_empty() && self.world.item_count(&n.item) == 0;
-        if flag_missing || item_missing {
-            // (The text is the content's, translated with the database.)
-            return Err(if !n.text.is_empty() {
-                n.text.clone()
-            } else if item_missing {
-                let name = self.project.db.item(&n.item).map_or(n.item.clone(), |d| d.name.clone());
-                crate::lang::tr_ui(&format!("You need {name}.")).into_owned()
-            } else {
-                crate::lang::tr_ui("The way is closed.").into_owned()
-            });
         }
-        Ok(r.clone())
+        let ways = self.travel_ways(to);
+        let Some(way) = self.chosen_way(&ways) else { return Err(self.no_way_text(w, &t.at, to)) };
+        match &way.refused {
+            Some(why) => Err(why.clone()),
+            None => Ok(way.clone()),
+        }
+    }
+
+    /// The next (or previous) way to the place picked (Tab, Shift+Tab).
+    fn travel_step_way(&mut self, by: i32) {
+        let Some(to) = self.travel.as_ref().and_then(|t| t.pick.clone()) else { return };
+        let ways = self.travel_ways(&to);
+        if ways.is_empty() {
+            return;
+        }
+        let at = self.chosen_way(&ways).and_then(|c| ways.iter().position(|x| x.way == c.way)).unwrap_or(0);
+        let k = (at as i32 + by).rem_euclid(ways.len() as i32) as usize;
+        self.travel_choose_way(ways[k].way.clone());
+    }
+
+    /// Chooses the way to travel to the place picked.
+    fn travel_choose_way(&mut self, way: Way) {
+        if let Some(t) = &mut self.travel {
+            t.way = Some(way);
+            t.refused = None;
+        }
+    }
+
+    /// The ways' rows to the place picked, when there is a choice to show (more than one way, or
+    /// one that isn't on foot).
+    fn travel_way_rows(&self) -> Vec<WayThere> {
+        let Some(to) = self.travel.as_ref().and_then(|t| t.pick.clone()) else { return Vec::new() };
+        let ways = self.travel_ways(&to);
+        if ways.len() == 1 && ways[0].way == Way::Foot {
+            return Vec::new();
+        }
+        ways
+    }
+
+    /// Whether route `r` of `w` can be travelled at all now: what it needs is there, and it is
+    /// walked, or a vehicle of the party's at one of its ends or passage sold there takes it.
+    fn route_open(&self, w: &WorldMapDef, r: &Route) -> bool {
+        if self.route_refusal(r).is_some() {
+            return false;
+        }
+        if r.allows(crate::vehicles::FOOT) {
+            return true;
+        }
+        let db = &self.project.db;
+        let kind_ok = |v: &str| db.vehicle(v).is_some_and(|v| r.allows(&v.kind));
+        [&r.from, &r.to].into_iter().any(|end| self.world.vehicles_at(&w.id, end).any(|o| kind_ok(&o.vehicle)) || w.place(end).is_some_and(|p| p.passage.iter().any(|s| s.sold_for(r) && kind_ok(&s.vehicle))))
     }
 
     /// The known places of the world shown, with their points on the screen.
@@ -253,6 +342,7 @@ impl Game {
         if let Some(t) = &mut self.travel {
             if t.pick != place {
                 t.refused = None;
+                t.way = None;
             }
             t.pick = place;
         }
@@ -285,11 +375,14 @@ impl Game {
     /// Confirms the place picked: the journey starts, or the route's refusal is said.
     fn travel_confirm(&mut self) {
         let Some(to) = self.travel.as_ref().and_then(|t| t.pick.clone()) else { return };
-        match self.route_to(&to) {
-            Ok(r) => {
-                let from = self.travel.as_ref().map(|t| t.at.clone()).unwrap_or_default();
-                self.start_journey(&r, &from, &to);
-            }
+        let paid = self.way_to(&to).and_then(|way| {
+            let (world, from) = self.travel.as_ref().map(|t| (t.world.clone(), t.at.clone())).unwrap_or_default();
+            // (Checked when the way was offered; a script may have spent the money since.)
+            let vehicle = self.pay_way(&way, &world, &from).ok_or_else(|| crate::lang::tr_ui("You can't pay for it.").into_owned())?;
+            Ok((way, from, vehicle))
+        });
+        match paid {
+            Ok((way, from, vehicle)) => self.start_journey(&way.route, &from, &to, way.hours, vehicle),
             Err(why) => {
                 if !why.is_empty() {
                     self.ui.toast(why.clone());
@@ -316,6 +409,7 @@ impl Game {
     /// The journey is over: the party is at its place, which is known; its map is entered.
     fn journey_arrive(&mut self) {
         let Some(j) = self.world.journey.take() else { return };
+        self.vehicle_arrived(&j);
         self.travel = None;
         self.world.know_place(&j.world, &j.to);
         self.world.world_place = Some(WorldPlace { world: j.world.clone(), place: j.to.clone() });
@@ -366,7 +460,8 @@ impl Game {
                 step = (to_midnight + 1e-4).min(left);
                 self.travel_meals();
             }
-            let walked = if waiting { 0.0 } else { route.walked_between(done, done + step) };
+            // (Carried by a vehicle, the party doesn't march.)
+            let walked = if waiting || j.vehicle.is_some() { 0.0 } else { route.walked_between(done, done + step) };
             self.world.advance_hours(step);
             self.water_crops(step);
             left -= step;
@@ -381,6 +476,7 @@ impl Game {
             }
             self.march_hours(walked);
             self.update_survival();
+            self.update_upkeep();
             if !waiting && days && now + 1e-4 >= next_camp && now < j.hours + 1e-4 {
                 // The night's camp ends: a long rest. (Its sleep is the camp's last eight hours: the
                 // evening before counts as awake, so each day's camp is a day after the last one.)
@@ -495,7 +591,17 @@ impl Game {
                 self.travel_pick_toward(dir);
             }
         }
-        if input::act_pressed(Act::Confirm) || (click && travel_button_rect().contains(m)) {
+        // The way there: Tab / Shift+Tab, or a click on its row.
+        if input::act_pressed(Act::NextTab) {
+            self.travel_step_way(1);
+        } else if input::act_pressed(Act::PrevTab) {
+            self.travel_step_way(-1);
+        }
+        let rows = self.travel_way_rows();
+        let row_clicked = if click { (0..rows.len()).find(|k| way_rect(*k, rows.len()).contains(m)) } else { None };
+        if let Some(k) = row_clicked {
+            self.travel_choose_way(rows[k].way.clone());
+        } else if input::act_pressed(Act::Confirm) || (click && travel_button_rect().contains(m)) {
             self.travel_confirm();
         } else if click && view_rect().contains(m) {
             match self.travel_place_at(m) {
@@ -547,6 +653,8 @@ impl Game {
         self.draw_travel_side(w, t);
         let hint = if self.world.journey.is_some() {
             "{key:confirm} / {key:cancel} or click: skip to the end"
+        } else if !self.travel_way_rows().is_empty() {
+            "Arrows or click: pick a place   {key:next_tab} or click: how to travel   {key:confirm}: travel   {key:cancel}: leave"
         } else {
             "Arrows or click: pick a place   {key:confirm} or click again: travel   {key:cancel}: leave"
         };
@@ -564,8 +672,9 @@ impl Game {
             let Some(line) = w.route_line(r, &r.from) else { continue };
             let pts: Vec<Vec2> = line.iter().map(|p| to_screen(w, *p)).collect();
             let on = journey.is_some_and(|j| j.route == r.id);
-            let open = r.needs.is_empty() || (r.needs.flag.is_empty() || self.world.flag(&r.needs.flag)) && (r.needs.item.is_empty() || self.world.item_count(&r.needs.item) > 0);
-            let picked = t.pick.as_ref().is_some_and(|p| r.joins(&t.at, p));
+            let open = on || self.route_open(w, r);
+            // (Picked: the route the chosen way takes, of those between the places.)
+            let picked = t.pick.as_ref().is_some_and(|p| r.joins(&t.at, p) && self.chosen_way(&self.travel_ways(p)).is_none_or(|w| w.route.id == r.id));
             // (Roads in red ink, faint until picked; a closed one in dashes of plain ink.)
             let col = match (on || picked, open) {
                 (true, _) => inks.red,
@@ -615,13 +724,47 @@ impl Game {
             let tw = parchment::letter_width(name, size);
             parchment::letter(name, at.x - tw / 2.0, at.y + 12.0 + size, size, col, inks.paper);
         }
-        let mark = match self.world.journey.as_ref().filter(|j| j.world == w.id) {
+        // The party's vehicles where they lie (beside their place's ring; not the one travelling).
+        let travelling = self.world.journey.as_ref().and_then(|j| j.vehicle.as_ref().filter(|v| v.owned).map(|v| (v.vehicle.clone(), j.from.clone())));
+        let mut shown: Vec<(String, usize)> = Vec::new();
+        for o in self.world.vehicles.iter().filter(|o| o.world == w.id && self.world.knows_place(w, &o.place)) {
+            if travelling.as_ref().is_some_and(|(v, from)| *v == o.vehicle && *from == o.place) {
+                continue;
+            }
+            let (Some(p), Some(v)) = (w.place(&o.place), self.project.db.vehicle(&o.vehicle)) else { continue };
+            let k = match shown.iter_mut().find(|(at, _)| *at == o.place) {
+                Some((_, n)) => {
+                    *n += 1;
+                    *n - 1
+                }
+                None => {
+                    shown.push((o.place.clone(), 1));
+                    0
+                }
+            };
+            let at = to_screen(w, Point { x: p.x, y: p.y });
+            let r = Rect::new(at.x + 10.0 + k as f32 * 26.0, at.y - 34.0, 26.0, 26.0);
+            draw_circle(r.center().x, r.center().y, 14.0, Color::new(inks.paper.r, inks.paper.g, inks.paper.b, 0.85));
+            self.assets.draw_sprite_fit(&v.picture, r);
+        }
+        let journey = self.world.journey.as_ref().filter(|j| j.world == w.id);
+        let mark = match journey {
             // (The way walked so far: on a road of days the mark stands still while the party camps.)
             Some(j) => j.mark(w),
             None => w.place(&t.at).map(|p| Point { x: p.x, y: p.y }),
         };
         if let Some(m) = mark {
-            parchment::pin(to_screen(w, m), 7.0, inks.red, inks.paper);
+            let at = to_screen(w, m);
+            // (On the way with a vehicle: its picture is the party's mark.)
+            let picture = journey.and(self.journey_vehicle_def()).map(|v| &v.picture).filter(|p| !p.is_empty());
+            match picture {
+                Some(p) => {
+                    draw_circle(at.x, at.y, 20.0, Color::new(inks.paper.r, inks.paper.g, inks.paper.b, 0.9));
+                    draw_circle_lines(at.x, at.y, 20.0, 2.0, inks.red);
+                    self.assets.draw_sprite_fit(p, Rect::new(at.x - 17.0, at.y - 17.0, 34.0, 34.0));
+                }
+                None => parchment::pin(at, 7.0, inks.red, inks.paper),
+            }
         }
     }
 
@@ -642,6 +785,9 @@ impl Game {
         if let Some(j) = self.world.journey.as_ref().filter(|j| j.world == w.id) {
             let _font = role(Role::Hud);
             line(&crate::lang::tr_ui(&format!("Travelling to {}", place_name(&j.to))), &mut y, 22.0, skin::highlight());
+            if let Some(v) = self.journey_vehicle_def() {
+                line(&v.name, &mut y, 18.0, skin::normal());
+            }
             y += 8.0;
             line(&crate::lang::tr_ui(&format!("Hours left: {}", hours_text(j.hours - j.done))), &mut y, 18.0, skin::normal());
             if j.delay > 0.0 {
@@ -665,13 +811,15 @@ impl Game {
             }
         }
         let _font = role(Role::Hud);
-        let route = self.route_to(&pick.id);
-        // The route's time and terrain, also when it is closed.
-        let any = w.route_between(&t.at, &pick.id).filter(|_| pick.id != t.at);
-        if let Some(r) = any {
+        let route = self.way_to(&pick.id);
+        let ways = self.travel_ways(&pick.id);
+        let chosen = self.chosen_way(&ways);
+        // The route's time and terrain (the way chosen's), also when it is closed.
+        let any = chosen.map(|c| (&c.route, c.hours)).or_else(|| w.route_between(&t.at, &pick.id).filter(|_| pick.id != t.at).map(|r| (r, r.hours())));
+        if let Some((r, hours)) = any {
             let time = match r.unit {
-                crate::worldmaps::TimeUnit::Hours => format!("Hours on the road: {}", hours_text(r.time)),
-                crate::worldmaps::TimeUnit::Days => format!("Days on the road: {}", hours_text(r.time)),
+                crate::worldmaps::TimeUnit::Hours => format!("Hours on the road: {}", hours_text(hours)),
+                crate::worldmaps::TimeUnit::Days => format!("Days on the road: {}", hours_text(hours / 24.0)),
             };
             line(&crate::lang::tr_ui(&time), &mut y, 18.0, skin::normal());
             if !r.terrain.is_empty() {
@@ -679,6 +827,7 @@ impl Game {
             }
             y += 6.0;
         }
+        self.draw_travel_ways(chosen.map(|c| &c.way));
         match &route {
             Err(why) => line(why, &mut y, 18.0, skin::text(skin::Text::Negative, Color::new(0.95, 0.55, 0.4, 1.0))),
             Ok(_) => {
@@ -696,29 +845,72 @@ impl Game {
         }
     }
 
+    /// The ways to the place picked, a row each (the chosen one marked): its name, its hours, its
+    /// cost; one that can't be taken dim.
+    fn draw_travel_ways(&self, chosen: Option<&Way>) {
+        let rows = self.travel_way_rows();
+        let m = input::mouse_pos();
+        for (k, w) in rows.iter().enumerate() {
+            let r = way_rect(k, rows.len());
+            let on = chosen == Some(&w.way);
+            if on {
+                if !skin::cursor(r, Color::new(0.85, 0.7, 0.3, 0.22)) {
+                    draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, skin::highlight());
+                }
+            } else if r.contains(m) {
+                draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.1));
+            }
+            let col = if w.refused.is_some() { skin::disabled() } else if on { skin::highlight() } else { skin::normal() };
+            let mut right = crate::lang::tr_ui("{} h").replacen("{}", &hours_text(w.hours), 1);
+            if w.cost > 0 || !w.items.is_empty() {
+                right = format!("{right}  {}", self.cost_text(w.cost, &w.items));
+            }
+            let size = 16.0;
+            let rw = measure_plain(&right, size).width;
+            draw_plain(&right, r.right() - 6.0 - rw, r.y + r.h / 2.0 + size * 0.35, size, col);
+            let name = self.way_name(w);
+            let room = (r.w - rw - 18.0).max(40.0);
+            let ns = super::text::fit_size(&name, size, room, 11.0);
+            draw_plain(&super::text::fit_plain(&name, ns, room), r.x + 6.0, r.y + r.h / 2.0 + ns * 0.35, ns, col);
+        }
+    }
+
     /// Screen position of a known place on the open travel screen (autoplay `travelclick ID`).
     pub fn travel_place_pos(&self, id: &str) -> Option<Vec2> {
         self.travel_places().into_iter().find(|(p, _)| p == id).map(|(_, at)| at)
     }
 
-    /// Screen position of the travel screen's buttons, "travel" and "close" (autoplay `travelclick travel|close`).
+    /// Screen position of the travel screen's buttons, "travel" and "close", and of a way's row,
+    /// "way:ID" (`way:foot`, `way:own:boat`, `way:passage:ship`) (autoplay `travelclick …`).
     pub fn travel_button_pos(&self, name: &str) -> Option<Vec2> {
         self.travel.as_ref()?;
         match name {
             "travel" => Some(travel_button_rect().center()),
             "close" => Some(close_rect().center()),
-            _ => None,
+            _ => {
+                let id = name.strip_prefix("way:")?;
+                let rows = self.travel_way_rows();
+                rows.iter().position(|w| w.way.id() == id).map(|k| way_rect(k, rows.len()).center())
+            }
         }
     }
 
-    /// `travel=`: `-` while closed, else `{open world=W at=P pick=P route=R closed="why"}`.
+    /// `travel=`: `-` while closed, else `{open world=W at=P pick=P route=R hours=H way=W cost=CP
+    /// ways=foot,own:boat closed="why"}` (`way`, `cost` and `ways` where there is a choice).
     pub(super) fn travel_status(&self) -> String {
         let Some(t) = &self.travel else { return "-".into() };
         let mut s = format!("{{open world={} at={} pick={}", t.world, if t.at.is_empty() { "-" } else { &t.at }, t.pick.as_deref().unwrap_or("-"));
         if let Some(pick) = &t.pick {
-            match self.route_to(pick) {
-                Ok(r) => s.push_str(&format!(" route={} hours={}", r.id, hours_text(r.hours()))),
+            match self.way_to(pick) {
+                Ok(w) => s.push_str(&format!(" route={} hours={}", w.route.id, hours_text(w.hours))),
                 Err(why) => s.push_str(&format!(" closed={why:?}")),
+            }
+            let rows = self.travel_way_rows();
+            if !rows.is_empty() {
+                if let Some(c) = self.chosen_way(&rows) {
+                    s.push_str(&format!(" way={} cost={}", c.way.id(), c.cost));
+                }
+                s.push_str(&format!(" ways={}", rows.iter().map(|w| w.way.id()).collect::<Vec<_>>().join(",")));
             }
         }
         s.push('}');
@@ -729,7 +921,11 @@ impl Game {
     pub(super) fn journey_status(&self) -> String {
         match &self.world.journey {
             None => "-".into(),
-            Some(j) => format!("{{route={} from={} to={} progress={:.2} left={}h{}}}", if j.route.is_empty() { "-" } else { &j.route }, j.from, j.to, j.progress(), hours_text(j.hours - j.done), self.road_status(j)),
+            Some(j) => {
+                // (With a vehicle: ` vehicle=boat(own) paid=12`, `(passage)`.)
+                let vehicle = j.vehicle.as_ref().map_or(String::new(), |v| format!(" vehicle={}({}){}", v.vehicle, if v.owned { "own" } else { "passage" }, if v.paid > 0 { format!(" paid={}", v.paid) } else { String::new() }));
+                format!("{{route={} from={} to={} progress={:.2} left={}h{vehicle}{}}}", if j.route.is_empty() { "-" } else { &j.route }, j.from, j.to, j.progress(), hours_text(j.hours - j.done), self.road_status(j))
+            }
         }
     }
 
@@ -760,6 +956,7 @@ impl Game {
         let same = self.world.world_place.as_ref().and_then(|wp| found.iter().find(|(w, _)| *w == wp.world)).or(found.first()).cloned();
         if let Some((world, place)) = same {
             self.world.world_place = Some(WorldPlace { world, place });
+            self.place_unplaced_vehicles();
         }
     }
 }

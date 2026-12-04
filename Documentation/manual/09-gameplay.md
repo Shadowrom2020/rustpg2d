@@ -1583,6 +1583,70 @@ sea (once a game, `scripts/roads.rhai`): the party waits it out (three hours lat
 trail inland and ends in **the Wilds**, which then shows on the world map with a forest track from
 the village.
 
+### Mounts and vehicles
+
+Since 0.38 a journey can be made on more than foot: on a horse, in a cart, a river boat, a ship.
+**Vehicles** are definitions (the Project browser's *World* group, *Vehicles*) and live only on
+world maps: they are never ridden on ordinary maps or in fights, and need no 3D model, only a
+picture for the travel screen.
+
+![A vehicle's form: the river boat, its kind, speed, price and picture](../images/editor-vehicle.webp)
+
+- *Kind*: `land` (a horse, a cart), `river` (a boat), `sea` (a ship) or any word of your own. A
+  route's *Who travels it* lists the kinds that can travel it (`foot` for walking); an empty list is
+  a road: on foot and `land`. A sea route says `sea`; a river says `river` (and `foot` when a path
+  runs beside it). A route nothing the party has can travel is closed: "Only by ship: you have no
+  way to go there."
+- *Speed*: the route's time is divided by it (2 = twice as fast as on foot). A route in days is
+  still a journey of days, with the camps of a long journey.
+- *Seats* (the party it carries: the hero and the companions) and *Load* (the pounds the hero may
+  carry along); 0 is any. A way it can't carry is refused ("Too many for the rowing boat.").
+- *Price* (in copper pieces): what a shop asks for it.
+- *Picture* (a sheet and its frame): the party's mark on the travel screen while it travels with
+  it, and where the vehicle waits.
+- *Its own encounters* and *Its table*: monsters met on journeys made with it (pirates on a ship),
+  rolled *Beside* the route's or *Instead* of them; fought on the battle map of the route's terrain.
+- *Upkeep*: the money and items it costs a day, and whether it costs that *also while it waits*
+  (below).
+
+**Owning one.** The party owns vehicles as it owns items: bought in a shop (a shop's ware may be a
+vehicle instead of an item: it costs the vehicle's *Price*, or the ware's own), given by an action
+(*Give vehicle*, *Take vehicle*: [Events](07-events.md)) or a script (`give_vehicle`,
+`take_vehicle`, `has_vehicle`, `vehicles()`, `vehicle_place`:
+[Scripting](08-scripting.md#world-maps-and-travel)). A vehicle **stays where it was left**: one
+bought or given on a map waits at that map's place, and a journey made with it leaves it where the
+journey ended. The travel screen draws each one waiting at its place; the party can only take one
+that waits where it is.
+
+**Passage and hire.** A place's *Passage and hire sold here* lists the vehicles that take the party
+from there for a fare, without owning them: a ship's passage, a horse hired at the stables. The
+*Fare* is per hour of the route's own time (a day counts 24 hours; at least 1 cp), on the routes
+named (empty: every route from the place its kind can travel). *Hired out* only changes the word
+("Hire: Horse" instead of "Passage: Ship"): the horse goes back with its owner at the end of the
+journey, and the party is on foot again.
+
+**Choosing the way.** When there is more than walking, the travel screen lists the ways to the
+place picked under it: *On foot*, *Yours: …* (each vehicle waiting here), *Hire: …* and
+*Passage: …*, each with its hours and what it costs; a way that can't be taken says why. **Tab**
+(next tab) or a click picks one; the route's hours, its line on the map and the *Travel* button
+follow the way picked. Two places may be joined by more than one route (a road and a river): the
+way's kind picks the route. The fare and the upkeep are paid when the party sets out ("Paid 2 sp").
+
+![The travel screen with the horse hired: the coast road four hours instead of six](../images/game-travel-vehicle.webp)
+
+**Upkeep.** With *Upkeep of vehicles* on (*Rules* page of the settings; off by default), a vehicle's
+*Upkeep* is paid for each day begun on a journey with it, up front; with *Also while it waits* each
+vehicle the party owns also costs its upkeep at each midnight where it waits. What can't be paid
+while it waits is owed ("Upkeep unpaid: Rowing boat at Emberbrook (owed)") and is paid with the
+next journey made with it, which waits until the party can pay all of it ("Upkeep: 6 cp. You can't
+pay it."). Items count from the hero's bag.
+
+`status` prints `vehicles=` (the party's vehicles and where they wait, `boat@region/village`, with
+`:owed=2` days owed) and `upkeep=` (`off`, or `on paid=N`: the copper paid for upkeep in this game);
+`travel=` adds the way picked and its cost (`way=own:boat cost=0 ways=foot,own:boat,passage:ship`),
+`journey=` the vehicle (`vehicle=horse(passage) paid=200`). Autoplay picks a way with `travelclick
+way:ID` ([Testing](17-testing.md)).
+
 ## Friendship and gifts
 
 Villagers like the player more for a chat each day and for gifts. Friendship is the variable

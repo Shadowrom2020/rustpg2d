@@ -34,7 +34,7 @@ const PACK_VERSION: u32 = 1;
 pub type AssetRef = (RefKind, String);
 
 /// Asset kinds in dependency order (things later in the list may refer to earlier ones).
-pub const KINDS: [RefKind; 20] = [RefKind::Font, RefKind::Sound, RefKind::Disease, RefKind::Material, RefKind::Sheet, RefKind::Animation, RefKind::Model, RefKind::Item, RefKind::Prop, RefKind::Scatter, RefKind::Character, RefKind::Structure, RefKind::Spell, RefKind::Recipe, RefKind::Race, RefKind::Skin, RefKind::CommonEvent, RefKind::Background, RefKind::Class, RefKind::VisualScript];
+pub const KINDS: [RefKind; 21] = [RefKind::Font, RefKind::Sound, RefKind::Disease, RefKind::Material, RefKind::Sheet, RefKind::Animation, RefKind::Model, RefKind::Item, RefKind::Prop, RefKind::Scatter, RefKind::Character, RefKind::Structure, RefKind::Vehicle, RefKind::Spell, RefKind::Recipe, RefKind::Race, RefKind::Skin, RefKind::CommonEvent, RefKind::Background, RefKind::Class, RefKind::VisualScript];
 
 /// A package's or library's tile size: 32 px (0 = not written). Another one is art of the 16 px
 /// projects, whose conversion 0.35 still had.
@@ -97,6 +97,8 @@ struct Manifest {
     animations: Vec<crate::animations::AnimationDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     visual_scripts: Vec<crate::visual::VisualScript>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    vehicles: Vec<crate::vehicles::VehicleDef>,
     /// Script functions by name (their whole source text).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     scripts: BTreeMap<String, String>,
@@ -333,6 +335,7 @@ impl Bundle {
             diseases: db.diseases.iter().filter(|d| has(RefKind::Disease, &d.id)).cloned().collect(),
             animations: db.animations.iter().filter(|d| has(RefKind::Animation, &d.id)).cloned().collect(),
             visual_scripts: db.visual_scripts.iter().filter(|d| has(RefKind::VisualScript, &d.id)).cloned().collect(),
+            vehicles: db.vehicles.iter().filter(|d| has(RefKind::Vehicle, &d.id)).cloned().collect(),
             quests: Vec::new(),
             achievements: Vec::new(),
             ..Default::default()
@@ -468,6 +471,7 @@ impl Bundle {
             diseases: self.db.diseases.clone(),
             animations: self.db.animations.clone(),
             visual_scripts: self.db.visual_scripts.clone(),
+            vehicles: self.db.vehicles.clone(),
             scripts: self.scripts.clone(),
         };
         crate::project::ron_text(&m)
@@ -517,7 +521,7 @@ impl Bundle {
         if m.version > PACK_VERSION {
             bail!("package version {} is newer than this editor supports ({PACK_VERSION})", m.version);
         }
-        let db = Database { sheets: m.sheets, sounds: m.sounds, items: m.items, props: m.props, quests: Vec::new(), characters: m.characters, structures: m.structures, spells: m.spells, recipes: m.recipes, achievements: Vec::new(), races: m.races, models: m.models, materials: m.materials, scatter: m.scatter, fonts: m.fonts, skins: m.skins, common_events: m.common_events, backgrounds: m.backgrounds, classes: m.classes, diseases: m.diseases, animations: m.animations, visual_scripts: m.visual_scripts, ..Default::default() };
+        let db = Database { sheets: m.sheets, sounds: m.sounds, items: m.items, props: m.props, quests: Vec::new(), characters: m.characters, structures: m.structures, spells: m.spells, recipes: m.recipes, achievements: Vec::new(), races: m.races, models: m.models, materials: m.materials, scatter: m.scatter, fonts: m.fonts, skins: m.skins, common_events: m.common_events, backgrounds: m.backgrounds, classes: m.classes, diseases: m.diseases, animations: m.animations, visual_scripts: m.visual_scripts, vehicles: m.vehicles, ..Default::default() };
         if !m.tilesets.is_empty() {
             bail!("a package of tiles, made before R(ust)PG2D 0.21: open it with 0.35 first");
         }
@@ -575,7 +579,7 @@ impl Bundle {
         config.tile_size = self.tile_size;
         let mut out = vec![("project.ron".to_string(), crate::project::ron_text(&config)?.into_bytes())];
         let db = &self.db;
-        let defs: [(&str, String); 20] = [
+        let defs: [(&str, String); 21] = [
             ("sheets", crate::project::ron_text(&db.sheets)?),
             ("items", crate::project::ron_text(&db.items)?),
             ("props", crate::project::ron_text(&db.props)?),
@@ -596,6 +600,7 @@ impl Bundle {
             ("diseases", crate::project::ron_text(&db.diseases)?),
             ("animations", crate::project::ron_text(&db.animations)?),
             ("visual_scripts", crate::project::ron_text(&db.visual_scripts)?),
+            ("vehicles", crate::project::ron_text(&db.vehicles)?),
         ];
         out.extend(defs.into_iter().map(|(n, t)| (format!("defs/{n}.ron"), t.into_bytes())));
         if !self.scripts.is_empty() {
@@ -686,6 +691,7 @@ impl Bundle {
         self.db.diseases.retain(|d| new(RefKind::Disease, &d.id));
         self.db.animations.retain(|d| new(RefKind::Animation, &d.id));
         self.db.visual_scripts.retain(|d| new(RefKind::VisualScript, &d.id));
+        self.db.vehicles.retain(|d| new(RefKind::Vehicle, &d.id));
         let used = files_of(&self.db);
         self.files.retain(|rel, _| used.contains(rel));
         let mut report = self.merge_into(db, root)?;
@@ -910,6 +916,7 @@ pub fn remove_assets(project: &mut Project, assets: &[AssetRef]) -> Result<()> {
     db.diseases.retain(|d| keep(RefKind::Disease, &d.id));
     db.animations.retain(|d| keep(RefKind::Animation, &d.id));
     db.visual_scripts.retain(|d| keep(RefKind::VisualScript, &d.id));
+    db.vehicles.retain(|d| keep(RefKind::Vehicle, &d.id));
     let files_after = files_of(&project.db);
     for f in files_before.difference(&files_after) {
         if safe_rel(f) {

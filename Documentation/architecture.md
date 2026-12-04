@@ -867,8 +867,26 @@ under the roll `""`, the vehicle's under `@vehicle` (`VEHICLE_ROLL`), beside or 
 the days owed), and with `Upkeep.waiting` at each midnight for each vehicle that waits
 (`update_upkeep`, `WorldState.upkeep_day`); a day that can't be paid is owed, and the vehicle's
 next journey is refused until all of it can be. New fields and the `GiveVehicle` / `TakeVehicle`
-actions (appended) have serde defaults: saves of parts 1 and 2 load without vehicles. Part 4 (the
-world map's own document in the editor) comes later.
+actions (appended) have serde defaults: saves of parts 1 and 2 load without vehicles.
+
+**The world map's document** (0.38, part 4; the editor only, the engine's types unchanged) is a
+world map's tab (`studio/src/worlddoc.rs`): the picture on a pan-and-zoom `worldview::Canvas` in
+the world map's own points, the places and routes drawn over it, the Outliner and a form from the
+field schema beside it (`schema::PLACE_SECTIONS`, `ROUTE_SECTIONS`; the world map's own form shows
+`WORLD_MAP_OWN_SECTIONS`, which leaves places and routes to the document). Every change is a
+function of `editor-core/src/worldedit.rs` (`Workspace::world_place_add` … `world_thing_set`),
+also the commands `world.*` and the agents' `edit_world_map`: `world_change` clones the
+definition, changes it and names the step, so a change is one step of the definitions' history; a
+drag keeps where the dragged thing is in the view and changes the definition once, when it is let
+go. Hit tests are in screen points (a place 10, a point 7, a line 7); several routes under the
+pointer are cycled by clicking the same picture point again. A place's id is renamed with its
+routes' ends and the passages, and refused while anything outside the world map names it
+(`world_place_users`: zones, triggers and entities of every map, definitions and quoted script
+text), as following those would need the renames of `refactor.rs` for a pair (world, place). The
+world commands are left out of the menu bar (the palette has them). The project check's
+`document_problems` adds what drawing gets wrong; the World view's `survey_world_maps` gives each
+world map a card with its places and where each leads, and world-exit ways (`Link.via`) are drawn
+to their place on that card, once per zone and place.
 
 Events: `fire(event, source)` collects matching triggers (definition, instance, companion and
 visitor triggers), checks `once` keys in `world.fired` and the conditions, and pushes the actions

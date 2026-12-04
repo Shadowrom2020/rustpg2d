@@ -1,11 +1,9 @@
 #head headc.txt
-# The form: Saltmere Harbour (place 4) and the coast road (route 1) opened by their arrows
+# A world map's tab: the coast road selected (its points on the picture), the Outliner and the route's form beside it
 tab def:world_map:emberbrook_region
 wait 2
-click 371 557
+worldmap select route:coast_road
 wait 1
-click 371 461
-wait 1
-hover 1000 880
+hover 1000 895
 shot $S/out/world_map.png
 quit

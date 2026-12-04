@@ -96,6 +96,7 @@ pub const WORDS: &[(&str, Run)] = &[
     // What another program changed in the project's files: `watch` prints `clean` or
     // `changed:FILES` (waiting for an answer), `watch reload|keep` answers.
     ("watch", |s, _, a| s.watch_word(a)),
+    ("worldmap", |s, _, a| crate::worlddoc::script_word(s, a)),
 ];
 
 /// What `word` does, when it is a word of the table.

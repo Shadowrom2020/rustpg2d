@@ -1450,24 +1450,9 @@ Travelling one takes the party from place to place without walking every step: t
 by the route's time, and the land between the places needs no map of its own. A place may be
 reachable only this way (the example's harbour).
 
-**Making one.** World maps are definitions (the Project browser's *World* group, *World maps*;
-their form is the usual one):
-
-![The world map's form: the Emberbrook region with Saltmere harbour and the coast road opened](../images/editor-world-map.webp)
-
-- *Picture*: a PNG of the region (any style: the example's is drawn on parchment), *Width* and
-  *Height* the size its points are measured in (the picture's size in pixels, or any other
-  measure: the picture is stretched over it).
-- *Places*: an id, a *Name* and a *Description* (shown when it is picked, both translated), its
-  point `x` / `y` on the picture, the *Map* and the *Spawn* point travellers arrive at, and *Known*:
-  whether the party knows it from the start. A place not known yet doesn't show; it becomes known
-  when the party enters its map, travels there, opens the world map there or a script says so
-  (`know_place`, [Scripting](08-scripting.md#world-maps-and-travel)).
-- *Routes*: an id, the places it joins (*From*, *To*: it is travelled both ways), the *Points* it
-  passes through between them (on the picture; none = a straight line), its *Time* in *Hours* or
-  *Days*, its *Terrain* (shown, e.g. "road", "forest track"), and what it *Needs*: a flag set, an
-  item in the bag, and the *Text* said when that is missing ("The ferry runs again once the
-  harbourmaster is paid."; without one: "You need …" or "The way is closed.").
+**Making one.** World maps are definitions (the Project browser's *World* group, *World maps*, or
+*New…*). A world map's tab is its picture: the places are put on it and the routes drawn between
+them there (*Drawing a world map* below).
 
 **Opening it.** A **World exit** zone ([Objects and zones](04-objects-and-zones.md#zones)) opens the travel screen when the
 hero walks in, with the party at the zone's *Place*; the action *Open world map*
@@ -1483,7 +1468,7 @@ hours (or days) and terrain, and why the way is closed. Pick a place with the **
 close button leaves the screen without travelling, and the hero stands beside the exit zone (not on
 it, so it doesn't open again). The game pauses meanwhile; quick save and quick load work there.
 
-![The travel screen of the Emberbrook region: Saltmere harbour picked, the coast road six hours long](../images/game-travel.webp)
+![The travel screen of the Emberbrook region: Saltmere harbour picked, the coast road six hours long, Gull Isle beyond it by sea](../images/game-travel.webp)
 
 **The journey.** The party's mark moves along the route while the clock runs (a few seconds for
 the whole way; **E**, **Esc** or a click skips to the end), then the place's map is entered at its
@@ -1508,6 +1493,67 @@ places of each world map, `world:a,b;other:c`). In the example a road sign at th
 corner, beyond the stables, opens the **Emberbrook region**: the village, the Whisperwood, the old
 mine (known once the party has been there) and the **harbour of Saltmere**, six hours down the
 coast road, reached only by travel.
+
+### Drawing a world map
+
+![A world map's tab: the Emberbrook region's picture with its places and routes, the coast road selected with its points, the Outliner and the route's form beside it](../images/editor-world-map.webp)
+
+The tab shows the picture with the **places** (a dot and the name; a ring for a place not known
+from the start) and the **routes** as lines in their terrain's colour (a road brown, a river blue,
+the sea dark blue; dashed when only boats or ships go there), each named at its middle. The wheel
+zooms about the pointer, a drag on the picture (or with the middle button) moves it, *Fit* shows it
+whole. Beside it, the **Outliner** lists the places and the routes, and below it the selected one's
+**form**; with nothing selected (click beside everything, Esc, or *The world map's own settings*)
+the form is the world map's own: its *Name*, the *Picture* (a PNG of the region in any style; the
+example's is drawn on parchment), *Width* and *Height* (the size its points are measured in: the
+picture's size in pixels or any other measure, the picture is stretched over it) and the
+*Terrains* with their battle maps. Three tools stand above the picture:
+
+- **Select**: a click picks a place, a route or a point of the selected route; drag a place or a
+  point to move it (one step of the history when it is let go: one *Undo* takes the whole drag
+  back). A **double click** on the selected route adds a point there; the **right button** on one of
+  its points takes it away. A double click on a place opens its map. **Del** removes what is
+  selected (a place with its routes), as *Delete* does.
+- **Add place**: a click on the picture puts a new place there, selected, its form beside it.
+- **Draw route**: click the place it starts at, then the picture for each point it passes (the right
+  button takes the last one back, Esc gives the route up), then the place it ends at. A place's form
+  has *Draw a route from here* too.
+
+Two routes may join the same places (the example's coast road and the brook, one for walkers and
+riders, the other for boats). Where their lines lie together a click picks one and a second click on
+the same spot the other (the status bar says which, "1 of 2 lying here"); the Outliner names every
+route with its places.
+
+A **place's** form: its *Name* and *Description* (shown when it is picked on the travel screen, both
+translated) and *Known*: whether the party knows it from the start. A place not known yet doesn't show;
+it becomes known when the party enters its map, travels there, opens the world map there or a script
+says so (`know_place`, [Scripting](08-scripting.md#world-maps-and-travel)). *Where it leads*: the *Map*
+and the *Spawn* point travellers arrive at (*Open its map* goes there). *On the picture*: its point
+(what dragging changes). *Passage and hire*: the vehicles sold there for a journey (*Mounts and
+vehicles* below). Its *Id* changes with its routes and passages, but not while a World exit zone, an
+action or a script names the place: change those first (the field says which).
+
+A **route's** form: the places it joins (*From*, *To*: it is travelled both ways), its *Time* in
+*Hours* or *Days*, its *Terrain* (shown, e.g. "road", "forest track"; it picks the battle map of an
+encounter), the vehicles' kinds that may travel it and what it *Needs* (a flag set, an item in the
+bag, and the *Text* said when that is missing: "The ferry runs again once the harbourmaster is
+paid."; without one: "You need …" or "The way is closed."), its *Encounters* and *Events on the way*
+(below) and its points (what drawing and dragging change; none = a straight line).
+
+![Drawing a route: from the Whisperwood through two points towards a new place, the route dashed while it is drawn](../images/editor-world-map-route.webp)
+
+The project check (*Check the project*) says what a drawn world map gets wrong besides what it
+already checked (a place leading to no map, a route to a place that isn't there, a vehicle that
+doesn't exist): a place off the picture, two places on one spot, a route with only one end, two
+places or routes with one id, and a place no route reaches that no World exit, action or script names
+either (the party never gets there). The World view shows each world map as a card with its places,
+a line from each place to where the party arrives on its map, and each World exit zone's way to the
+place it opens the world map at; a click on a place says where it leads, a double click opens that
+map, a click on the card opens the world map's tab.
+
+Agents draw the same way with the agent server's `edit_world_map`
+([AI agents](13-ai-agents.md)); the editor's commands `world.place_add`, `world.route_add`,
+`world.point_move`… (the command palette) do each change by words.
 
 ### Encounters and events on the way
 

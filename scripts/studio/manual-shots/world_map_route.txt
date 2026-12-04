@@ -1,0 +1,17 @@
+#head headc.txt
+# Drawing a route: from the Whisperwood through two points towards a new place (Fenwick Ford, made
+# here: run it after world_map, its name isn't translated)
+world.place_add emberbrook_region 790 565 Fenwick Ford
+# (its toast gone)
+wait 7
+tab def:world_map:emberbrook_region
+wait 2
+worldmap tool route
+worldclick 545 392
+wait 0.5
+worldclick 640 470
+wait 0.5
+worldclick 720 530
+wait 1
+shot $S/out/world_map_route.png
+quit

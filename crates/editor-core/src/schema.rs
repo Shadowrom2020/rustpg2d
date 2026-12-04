@@ -731,6 +731,16 @@ pub fn entity_sections(kind: &str) -> Sections {
 /// The sections of a map's settings.
 pub const MAP_SECTIONS: Sections = &[("Light and weather", "lighting weather fog background"), ("Sound", "music battle_music"), ("Beyond the edges", "edges parallax"), ("Events", "triggers")];
 
+/// The Inspector's sections of a world map's place (the World map document; its id is in the
+/// Inspector's head).
+pub const PLACE_SECTIONS: Sections = &[("Place", "name description known"), ("Where it leads", "map spawn"), ("On the picture", "x y"), ("Passage and hire", "passage"), ("", "id")];
+
+/// The Inspector's sections of a world map's route (the World map document).
+pub const ROUTE_SECTIONS: Sections = &[("Route", "from to time unit terrain"), ("Who travels it", "vehicles needs"), ("Encounters", "encounters"), ("Events on the way", "events"), ("Its line", "points"), ("", "id")];
+
+/// A world map's own fields in its document, beside the canvas that holds its places and routes.
+pub const WORLD_MAP_OWN_SECTIONS: Sections = &[("Basics", "id name"), ("Picture", "picture width height"), ("Terrains and their battle maps", "terrains"), ("", "places routes")];
+
 /// The Inspector's sections of a zone.
 pub const ZONE_SECTIONS: Sections = &[("Zone", "name kind"), ("Place (tiles)", "x y w h shape"), ("Events", "triggers"), ("Spawned characters", "~loot"), ("", "uid")];
 
@@ -1794,6 +1804,10 @@ mod tests {
         // The Inspector's tables: every field of a placed thing and of a zone, once.
         let mut tables: Vec<(String, Node, Sections)> = ["Prop", "Prop that says something", "Character", "Item"].iter().map(|k| (format!("entity_sections({k})"), entity(), entity_sections(k))).collect();
         tables.push(("ZONE_SECTIONS".into(), zone(), ZONE_SECTIONS));
+        let world = of_kind(RefKind::WorldMap).unwrap();
+        tables.push(("PLACE_SECTIONS".into(), world.at("/places/0").unwrap(), PLACE_SECTIONS));
+        tables.push(("ROUTE_SECTIONS".into(), world.at("/routes/0").unwrap(), ROUTE_SECTIONS));
+        tables.push(("WORLD_MAP_OWN_SECTIONS".into(), world, WORLD_MAP_OWN_SECTIONS));
         for (name, node, table) in tables {
             let Shape::Struct(fields) = node.shape() else { panic!("{name} has fields") };
             let listed: Vec<&str> = table.iter().flat_map(|(_, f)| f.split_whitespace()).map(|f| f.trim_start_matches('~')).collect();

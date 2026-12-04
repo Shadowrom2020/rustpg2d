@@ -549,6 +549,44 @@ pub struct UpsertDefParams {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct EditWorldMapParams {
+    /// The world map's id.
+    pub world: String,
+    /// The changes, done in order (each one step of the editor's history; the first that fails stops the rest).
+    pub changes: Vec<WorldChange>,
+}
+
+/// One change of a world map. `do` says which; the other fields are those it needs.
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct WorldChange {
+    /// "place_add" (x, y, name), "place_move" (place, x, y), "place_remove" (place), "place_rename" (place, new_id),
+    /// "route_add" (from, to, points), "route_remove" (route), "route_rename" (route, new_id), "point_add" (route, x, y, point = before which, else the nearest stretch),
+    /// "point_move" (route, point, x, y), "point_remove" (route, point), "set" (place or route, pointer, value).
+    #[serde(rename = "do")]
+    pub what: String,
+    /// The place's id.
+    pub place: Option<String>,
+    /// The route's id.
+    pub route: Option<String>,
+    /// A point on the world map's picture (its own points: width x height).
+    pub x: Option<f32>,
+    pub y: Option<f32>,
+    /// A new place's name (its id is made from it).
+    pub name: Option<String>,
+    /// A new route's places.
+    pub from: Option<String>,
+    pub to: Option<String>,
+    /// A new route's points [[x, y], …] between its places.
+    pub points: Option<Vec<[f32; 2]>>,
+    /// A route's point, counted from 1.
+    pub point: Option<usize>,
+    pub new_id: Option<String>,
+    /// For "set": the field's JSON pointer in the place or route ("/name", "/known", "/time", "/vehicles") and its value.
+    pub pointer: Option<String>,
+    pub value: Option<Value>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct DeleteDefParams {
     pub kind: String,
     pub id: String,
@@ -1026,6 +1064,9 @@ with_params {
     /// Creates or replaces a definition (or merges fields into it); checks the ids and files it refers to, then saves.
     #[tool(annotations(idempotent_hint = true))]
     upsert_def: UpsertDef(p: UpsertDefParams) => ed.mcp_upsert_def(p);
+    /// Changes a world map's places and routes as its document in the editor does: add, move, remove or re-id a place; draw, remove or re-id a route; add, move or remove a route's points; set one field of a place or route. Points are the world map's own (width x height of its picture).
+    #[tool]
+    edit_world_map: EditWorldMap(p: EditWorldMapParams) => ed.mcp_edit_world_map(p);
     /// Every place a definition (kind: items, props, …) or a map (kind: map) is used: placed entities and spawners, map / zone / entity triggers, other definitions, script lines, the project settings; each with where to find it.
     #[tool(annotations(read_only_hint = true))]
     find_usages: FindUsages(p: DefParams) => ed.mcp_find_usages(p);

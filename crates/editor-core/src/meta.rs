@@ -328,7 +328,16 @@ impl Workspace {
     /// Notes where map `map`'s card lies in the World view (`None`: where the view puts it).
     /// Written at once; no step of the history (arranging the view changes nothing of the game).
     pub fn set_card_place(&mut self, map: &str, place: Option<[f32; 2]>) {
-        let key = Meta::key(RefKind::Map, map);
+        self.set_card_of(RefKind::Map, map, place);
+    }
+
+    /// Notes where world map `world`'s card lies in the World view (as [`Workspace::set_card_place`]).
+    pub fn set_world_card_place(&mut self, world: &str, place: Option<[f32; 2]>) {
+        self.set_card_of(RefKind::WorldMap, world, place);
+    }
+
+    fn set_card_of(&mut self, kind: RefKind, id: &str, place: Option<[f32; 2]>) {
+        let key = Meta::key(kind, id);
         let entry = self.meta.assets.entry(key.clone()).or_default();
         if entry.card == place {
             return;

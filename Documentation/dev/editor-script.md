@@ -51,7 +51,8 @@ written), and then, when they apply:
 - `[sound]`, `[sheet]`, `[spell]`, `[char]`, `[prop]`, `[nodes]` while such a tab is in front (as
   the word of the same name prints).
 - `[said]` the editor's last message; `[world] … link=MAP:ZONE|-` the World view (adds
-  `picked=MAP:ZONE|- cards=[MAP@X,Y …]`).
+  `picked=MAP:ZONE|- cards=[MAP@X,Y …] worlds=[WORLD:PLACES/ROUTES@X,Y …] place=WORLD:PLACE|-`).
+- `[worldmap]` while a world map's tab is in front (as `worldmap` prints it).
 
 ## Waiting, pictures, ending
 
@@ -230,6 +231,33 @@ nothing.
   `graph functions all|map`, `graph find TEXT|-`, `graph next` (the next card that has it; the
   status adds `hit=K/N` while searching), `graph click NODE` (a node as the dump names it:
   `owner entity 118`, `fn talk`), `graph view X Y ZOOM`.
+
+## The world map document
+
+A world map's tab (`tab def:world_map:ID`, `worlddoc.rs`) is its picture with the places and
+routes. By picture coordinates (as places and points have them: 0, 0 is the picture's top left);
+with the tab not shown these say so and do nothing.
+
+- `worldclick X Y [double|right]` a click on the picture: with the tool *Select* it picks a place,
+  a point of the selected route or a route (the same spot clicked again picks the next route lying
+  there); *Add place* adds one; *Draw route* starts at a place, adds a point, ends at a place.
+  `double` on a place opens its map, on the selected route's line adds a point; `right` takes the
+  selected route's point away, or the last point of the route being drawn.
+- `worlddrag X1 Y1 X2 Y2` a drag: a place or a point of the selected route moved (one step when let
+  go), else the picture.
+- `worldmap` prints `[worldmap] worldmap=ID tool=select|place|route sel=place:ID|route:ID|point:ROUTE:K|-
+  places=N routes=N drawing=-|from:PLACE+N zoom=Z shown=yes|no[ pending=THING:WHY]` (also a
+  `status` line while such a tab is in front); `worldmap tool select|place|route`, `worldmap select
+  place:ID|route:ID|point:ROUTE:K|-` (K from 1), `worldmap fit`, `worldmap zoom Z`, `worldmap
+  delete` (the selection; a place with its routes), `worldmap cancel` (Esc: the route being drawn,
+  else the selection).
+- The changes without the pointer are the commands `world.place_add WORLD X Y NAME…`,
+  `world.place_move`, `world.place_remove`, `world.place_rename`, `world.route_add WORLD FROM TO
+  [X,Y …]`, `world.route_remove`, `world.route_rename`, `world.point_add WORLD ROUTE X Y [K]`,
+  `world.point_move WORLD ROUTE K X Y`, `world.point_remove WORLD ROUTE K`, `world.set WORLD
+  place:ID|route:ID /POINTER VALUE` (`editor-core/src/worldedit.rs`; points counted from 1).
+- `worldplace WORLD PLACE [double]` clicks a world map's place on the World view (`tab world`): it
+  is picked (`[world] … place=WORLD:PLACE`); `double` opens the map it leads to.
 
 ## Pages
 

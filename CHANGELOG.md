@@ -164,6 +164,25 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   captain's chest); the ship's own table (outlaws and rats) is fought on the new battle map **Ship
   deck**. The vehicles' pictures (`scripts/art/world_vehicles.py`) and the island on the region's
   picture are drawn in the world map's ink; the vehicles are in the starter library.
+- **A world map's tab is its picture** (world maps, part 4 of 4): the places and routes are drawn
+  on it, the wheel zooms and a drag moves it. *Add place* puts a place where the picture is
+  clicked; places and the selected route's points are dragged (one step of the history each);
+  *Draw route* runs from a place through the points clicked to another place; a double click on
+  the selected route adds a point, the right button takes one away; **Del** removes the selection
+  (a place with its routes). Where routes lie together (the coast road and the brook) a second
+  click picks the next; the Outliner beside the picture lists every place and route, and below it
+  the selected one's form (the world map's own form with nothing selected: name, picture,
+  terrains). A place's id changes with its routes and passages, refused while a World exit, an
+  action or a script names it. The project check also says a place off the picture, two places on
+  one spot, a route with only one end, an id used twice and a place no route reaches that nothing
+  names. The World view shows each world map as a card with its places, the way from each place to
+  the map it leads to and each World exit's way to its place (a double click on a place opens its
+  map). Agents: `edit_world_map` (places, routes and points added, moved, renamed and removed, a
+  field set); the commands `world.place_add`, `world.route_add`, `world.point_move`…; the
+  editor's script words `worldmap`, `worldclick`, `worlddrag` and `worldplace`. F1 on the tab
+  opens the manual's *Drawing a world map*.
+- **Example:** the coast road's first stretch out of the village runs west of the brook instead of
+  on it, so the two routes are told apart on the picture.
 
 ### Fixes
 - **Lit windows fade with their house:** at night, when the hero stood in a doorway (or behind a

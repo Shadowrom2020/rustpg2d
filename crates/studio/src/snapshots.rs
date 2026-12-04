@@ -43,6 +43,10 @@ const DRAWN: Tolerance = Tolerance { channel: 24, percent: 0.1 };
 /// otherwise (lavapipe 0.58 %, measured with [`DRAWN`]'s).
 const ICONS: Tolerance = Tolerance { channel: 24, percent: 1.0 };
 
+/// A world map's document: its painted picture made smaller by the sampler's linear filter, whose
+/// blends the software renderer may round otherwise (as the canvas alone of a map: 0.5 %).
+const PICTURE: Tolerance = Tolerance { channel: 24, percent: 0.5 };
+
 /// The graphics device of a test: made as the engine makes one (`gfx::gpu::headless_parts`), given
 /// to `gfx` on this thread and to each harness's egui renderer.
 struct Graphics {
@@ -254,6 +258,16 @@ fn the_main_screens_look_as_kept() {
     }
     settle(&mut h);
     compare(&mut h, "map", DRAWN, &mut failed);
+
+    // A world map's document: its picture with the places and routes, the coast road selected
+    // (its points shown, its form beside it).
+    {
+        let shell = &mut h.state_mut().shell;
+        shell.show_tab(Tab::Def(RefKind::WorldMap, "emberbrook_region".into()));
+        shell.pages.world_docs.entry("emberbrook_region".into()).or_default().sel = crate::worlddoc::Sel::Route("coast_road".into());
+    }
+    settle(&mut h);
+    compare(&mut h, "world_map", PICTURE, &mut failed);
 
     drop(h);
     editor_core::files::config_dir_here(None);

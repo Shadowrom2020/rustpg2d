@@ -1610,7 +1610,7 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   entered again; the mine's bats (no `die` clip) lying `laid`; a diseased rat knocked out and the
   guard downed as a companion, neither a corpse. The game test `corpses::a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays`.
 
-- [~] A world map and travel — `feature/world-map-encounters` (part 2 of 4; part 1 `feature/world-map` merged)
+- [x] A world map and travel — `feature/world-map-editor` (parts 1 to 3: `feature/world-map`, `feature/world-map-encounters`, `feature/world-map-vehicles`)
 
   **Goal.** Creators design a whole world: a world map with places on it, and journeys between
   them on which things happen.
@@ -1779,6 +1779,25 @@ clearings) here, round buildings in 0.39.0 (the parchment item itself stayed in 
   vehicle's form, the check). Part 4 can build on: `Place.passage` and `Route.vehicles` (to show
   and edit on the document), the vehicles' pictures (`thumbs.rs` draws them) and
   `WorldMapDef::routes_between` / `route_for` (several routes between two places).
+
+  **Built (part 4, 2026-12-04, on `feature/world-map-editor`, not merged yet).** The editor only
+  (no engine change): a world map's tab is its picture (`studio/src/worlddoc.rs`) with the places
+  added by a click and dragged, routes drawn from a place through points to a place, points added
+  (double click), dragged and removed (right button), the Outliner and the selected one's form
+  beside it, the world map's own form with nothing selected; every change a command of
+  `editor-core/src/worldedit.rs` (`world.*`, the agents' `edit_world_map`), one step each, a drag
+  one step when let go. Decisions: routes lying together are picked by clicking the same spot
+  again (and in the Outliner); a place's id is renamed with its routes and passages but refused
+  while a map, a definition or a script names it (the name is what players read); the world
+  commands stay out of the menu bar (the palette has them); the World view's world map cards
+  show the places and where they lead. The check adds places off the picture or on one spot, a
+  route with one end, ids twice and a place nothing reaches. Tested: `worldedit::tests::*`,
+  `what_a_drawn_world_map_gets_wrong_is_checked`, `worlddoc::ui_tests::*` (add, drag and undo, a
+  route with a point, the brook and the coast road picked apart, delete), the golden
+  `screen_world_map`; the editor driven by its script words on a scratch copy (a place added,
+  dragged, named, a route drawn and its point moved, the two routes picked, undo / redo, saved,
+  reopened, checked, the World view's place opening its map) and the game travelling the new
+  route. The example's coast road moved off the brook near the village.
 
   **Verify.** Autoplay: a journey from the village to the far place (`status`: place, clock,
   rations), one with a seeded encounter fought and the journey continued, one with the event's

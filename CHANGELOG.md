@@ -73,6 +73,39 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   their light, bright squares on a house one could see through. A pane is now lit as strongly as
   its house is drawn (the windows' glow times the house's fade); the pool of light on the ground in
   front of it stays, as the light is still on inside.
+- **A shop's item description stays above its help line:** with a skin whose frame is thicker
+  than the plain panel's (the example's leather), the second line of a selected item's
+  description ran over the help line at the window's bottom. The footer is as much taller as the
+  frame is thicker, the description takes the lines that fit above the help line, and one that
+  goes on ends in "...".
+- **Editor: a new zone's step in the History** is named after its kind: *Add a trigger zone* (was
+  *Add a zone zone*), *Add an ambience zone*, *Add an encounter zone*, *Add a map transition
+  zone*, *Add a fishing spot*.
+- **Ground textures up to 1024 px:** a ground material made from a picture file (*New from a
+  file*, `defs.make material file:…`) refused pictures over 256 × 256 px, though the game draws
+  textures up to 1024 × 1024 (the example's painted ground is 1024 px); it takes them now, and
+  the manual says 1024.
+- **The clock in every language:** the clock's line top right ("Day 08:37") read "08:37 日目"
+  in Japanese and "第 08:37 天" in Chinese (as if it were a day's number); it reads "昼 08:37" and
+  "白天 08:37" now. At night ("Night 22:10") it stayed English in every language; the nine
+  built-in languages translate it now.
+- **Sending to the library replaces only what was named:** *Send to library* and the agent
+  server's `library_send` sent what an asset needs along and, with *Replace* / `replace: true`,
+  over the library's own versions of it too: sending a character that drops coins put the
+  project's coin (with its story trigger and script function) in place of the library's. What an
+  asset needs that the library has already now stays as the library has it (new dependencies are
+  still added; the report names what was kept); `library_send`'s `replace_dependencies: true`
+  sends those as the project has them too.
+- **More of a game in its translations:** a shop's title (*Tilda's Wares*) and what enabled
+  plugins' scripts show players (`say`, `choice`, `text`, windows' lines) were missing from the
+  translation templates, and a shop's title was always shown as written; both are collected and
+  shown translated now. The starter library's **Calendar** plugin (1.1) shows its weekdays and
+  seasons in the player's language. The example's German has them (*Mondtag, Frühling 1*,
+  *Tildas Waren*, the Quest glance's *Aufträge*).
+- **The manual's picture of an aimed Fireball** is taken again (the forest's new clearing). A
+  thin yellow frame by the minimap in an earlier retake was the game framing a pine under the
+  desktop's own mouse pointer, which rested over the game's window during the scripted run: the
+  script that takes the manual's game pictures now draws them off screen.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

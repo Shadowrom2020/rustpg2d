@@ -135,6 +135,9 @@ pub struct MergeReport {
     pub replaced: Vec<AssetRef>,
     /// Script functions whose existing code was replaced ([`Bundle::replace_into`]).
     pub scripts_replaced: Vec<String>,
+    /// What the assets sent need and the target had already: its own versions were kept
+    /// ([`Bundle::leave_theirs`]).
+    pub kept_theirs: Vec<AssetRef>,
 }
 
 impl MergeReport {
@@ -166,6 +169,12 @@ impl MergeReport {
         }
         if !self.scripts_kept.is_empty() {
             s += &format!(", kept the existing (different) script functions {}", self.scripts_kept.join(", "));
+        }
+        if !self.kept_theirs.is_empty() {
+            // (Named when few, as the added are.)
+            let list: Vec<&str> = self.kept_theirs.iter().take(8).map(|a| a.1.as_str()).collect();
+            let more = if self.kept_theirs.len() > 8 { format!(" and {} more", self.kept_theirs.len() - 8) } else { String::new() };
+            s += &format!(", what they need kept as it was there: {}{more}", list.join(", "));
         }
         s
     }
@@ -404,6 +413,27 @@ impl Bundle {
         for d in &mut self.db.characters {
             d.triggers.retain(|t| !scripted(t));
         }
+    }
+
+    /// Leaves out the assets `target` has already, except those `named` (what was asked for):
+    /// the target keeps its own versions of what they need, and the files and script functions
+    /// only those needed go too (new dependencies stay in). Returns what was left out.
+    pub fn leave_theirs(&mut self, target: &Database, named: &[AssetRef]) -> Vec<AssetRef> {
+        let theirs: Vec<AssetRef> = all_assets(&self.db).into_iter().filter(|a| !named.contains(a) && exists(target, a)).collect();
+        if theirs.is_empty() {
+            return theirs;
+        }
+        let files_before = files_of(&self.db);
+        for a in &theirs {
+            self.db.remove_def(a.0, &a.1);
+        }
+        let files_after = files_of(&self.db);
+        self.files.retain(|rel, _| files_after.contains(rel) || !files_before.contains(rel));
+        let fns: Vec<ScriptFn> = self.scripts.values().flat_map(|t| crate::script_refs::functions(t)).collect();
+        let roots: Vec<String> = all_assets(&self.db).iter().flat_map(|a| script_roots(&self.db, a)).collect();
+        let needed = crate::script_refs::needed_functions(&fns, &roots);
+        self.scripts.retain(|name, _| needed.contains(name));
+        theirs
     }
 
     pub fn is_empty(&self) -> bool {

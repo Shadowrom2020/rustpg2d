@@ -1,6 +1,6 @@
 (
     name: "Calendar",
-    version: "1.0",
+    version: "1.1",
     author: "R(ust)PG2D",
     description: "Shows the weekday and the season under the clock: \"Moonday, Spring 3\". Seasons and weekdays are yours to name.",
     api: "0.27",

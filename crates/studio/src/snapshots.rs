@@ -198,7 +198,7 @@ fn the_main_screens_look_as_kept() {
     editor_core::files::create_project(&lib).unwrap();
     shell.ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&lib).unwrap());
     let assets = [(RefKind::Prop, "chest"), (RefKind::Item, "potion"), (RefKind::Item, "iron_sword"), (RefKind::Character, "elder")].map(|(k, id)| (k, id.to_string()));
-    shell.ws.project_to_library(&assets, false, false).unwrap();
+    shell.ws.project_to_library(&assets, false, false, false).unwrap();
     crate::shell::name_place(lib, "~/.local/share/rustpg2d/library");
     shell.ws.set_status("");
     let mut h = window(&g, shell);

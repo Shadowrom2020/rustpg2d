@@ -61,7 +61,7 @@ pub fn what_it_makes(kind: RefKind, file: &Path) -> Option<&'static str> {
         (RefKind::Prop, FileKind::Picture) => Some("A prop with this picture, standing on its lower edge, and the sprite sheet that holds the picture. A large picture is shown smaller (the sheet's scale)."),
         (RefKind::Sheet, FileKind::Picture) => Some("A sprite sheet of this picture as one frame: set the frame's size in its form when it holds several."),
         (RefKind::Sound, FileKind::Sound) => Some("A sound that plays this file."),
-        (RefKind::Material, FileKind::Picture) => Some("Ground to paint with, this picture repeated over it: one that joins itself at its edges (up to 256 px wide and high). Its tab paints it and sets its edge."),
+        (RefKind::Material, FileKind::Picture) => Some("Ground to paint with, this picture repeated over it: one that joins itself at its edges (up to 1024 px wide and high). Its tab paints it and sets its edge."),
         (RefKind::Font, FileKind::Font) => Some("A font of this file for the game's texts (which texts use it: the Look & feel page). A pixel font: set the size it is drawn for in its form."),
         _ => None,
     }
@@ -178,8 +178,8 @@ impl Workspace {
             }
             (RefKind::Material, _) => {
                 let picture = read_picture(file)?;
-                if picture.w > 256 || picture.h > 256 {
-                    return Err(format!("the picture is {} x {} px: ground takes up to 256 x 256", picture.w, picture.h));
+                if picture.w > 1024 || picture.h > 1024 {
+                    return Err(format!("the picture is {} x {} px: ground takes up to 1024 x 1024", picture.w, picture.h));
                 }
                 let rel = import_picture(&root, file, "materials")?;
                 let id = self.make_def(kind, name, None)?;
@@ -331,8 +331,8 @@ mod tests {
         ws.history_frame(None);
         assert_eq!(ws.project.db.material(&id).map(|m| m.texture.as_str()), Some("materials/moss.png"));
         let big = dir.join("big.png");
-        std::fs::write(&big, rustpg2d_engine::imageio::Rgba::new(512, 64).encode().unwrap()).unwrap();
-        assert!(ws.make_from_file(RefKind::Material, &big, "Big").unwrap_err().contains("256"));
+        std::fs::write(&big, rustpg2d_engine::imageio::Rgba::new(2048, 64).encode().unwrap()).unwrap();
+        assert!(ws.make_from_file(RefKind::Material, &big, "Big").unwrap_err().contains("1024"));
         // Each was a step: undone, the moss is gone (its file stays, as files do).
         ws.undo().unwrap();
         assert!(ws.project.db.material("moss").is_none() && ws.project.db.font("old_hand").is_some());

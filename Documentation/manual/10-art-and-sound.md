@@ -8,7 +8,7 @@
   diamonds, everything else (characters, props, trees) stands upright where its feet are, at
   √2 × its pixel size. A prop's *Hitbox* is also its footprint: props wider than a tile (houses,
   counters, beds) are drawn in front of or behind characters by that box.
-- **Material textures** are seamless pictures up to 256 × 256 pixels in steps of 8, repeated over
+- **Material textures** are seamless pictures up to 1024 × 1024 pixels in steps of 8, repeated over
   the painted ground (paint them in a ground material's tab, with the pixel editor at its top).
 - **Characters** are 3D models, not sprite sheets ([Characters](06-characters.md#how-characters-look)).
 - **Item icons** are 32 × 32. **Props** use one frame, or a block of several frames for big props.

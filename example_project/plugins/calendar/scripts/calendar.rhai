@@ -7,19 +7,23 @@ fn calendar_enter(m) {
     calendar_update();
 }
 
-// The names of a comma-separated parameter (empty parts left out).
+// The names of a comma-separated parameter (empty parts left out), in the player's language
+// (text() looks each one up in the game's translation); without any, the fallback's.
 fn calendar_names(param, fallback) {
     let names = [];
-    let text = plugin_param("calendar", param);
-    if type_of(text) != "string" || text == "" {
-        text = fallback;
+    let list = plugin_param("calendar", param);
+    if type_of(list) != "string" || list == "" {
+        return fallback;
     }
-    for part in text.split(",") {
+    for part in list.split(",") {
         let n = part;
         n.trim();
         if n != "" {
-            names.push(n);
+            names.push(text(n));
         }
+    }
+    if names.is_empty() {
+        return fallback;
     }
     names
 }
@@ -32,14 +36,15 @@ fn calendar_update() {
     if type_of(per) != "i64" || per < 1 {
         per = 28;
     }
-    let seasons = calendar_names("seasons", "Spring,Summer,Autumn,Winter");
-    let weekdays = calendar_names("weekdays", "Moonday,Tideday,Windday,Thunderday,Fireday,Starday,Sunday");
+    // (The names it comes with, written out: translation templates take them from here.)
+    let seasons = calendar_names("seasons", [text("Spring"), text("Summer"), text("Autumn"), text("Winter")]);
+    let weekdays = calendar_names("weekdays", [text("Moonday"), text("Tideday"), text("Windday"), text("Thunderday"), text("Fireday"), text("Starday"), text("Sunday")]);
     let d = day();
     let season = seasons[(d / per) % seasons.len()];
     let weekday = weekdays[d % weekdays.len()];
-    let text = weekday + ", " + season + " " + (d % per + 1);
+    let line = weekday + ", " + season + " " + (d % per + 1);
     if plugin_param("calendar", "show_year") == true {
-        text += ", year " + (d / (per * seasons.len()) + 1);
+        line += ", " + text("year") + " " + (d / (per * seasons.len()) + 1);
     }
-    set_text("calendar_text", text);
+    set_text("calendar_text", line);
 }

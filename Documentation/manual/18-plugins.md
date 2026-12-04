@@ -136,8 +136,10 @@ one another default or turn it off (`PluginRef.keys` in `project.ron`), and the 
 defaults that clash (above). `plugin_key_label(name)` says what the key is called now, for a hint;
 `plugin_key_down(name)` whether it is held.
 
-**Not covered yet**: the plugin's texts aren't part of the project's translations (the game looks
-its keys' labels and its HUD texts up in them, so a translator may add them by hand).
+**Translations:** what an enabled plugin's scripts show players (`say`, `choice`, `text`, its
+windows' lines…) is part of the project's translations, as the project's own scripts' texts are.
+**Not covered yet**: its keys' labels, its HUD texts and its parameters' values aren't (the game
+looks the labels and HUD texts up in the translations, so a translator may add them by hand).
 
 ## The starter plugins
 
@@ -146,7 +148,7 @@ plugins can do:
 
 | Plugin | What it does | How |
 |---|---|---|
-| **Calendar** | The weekday and the season under the clock: "Moonday, Spring 3". Parameters: days per season, the seasons' and weekdays' names (comma-separated), show the year. | A `map_enter` hook sets the flag `calendar_on`; its own common event (`defs/common_events.ron`, *Parallel while flag*) refreshes the text variable `calendar_text` every two seconds; a HUD text shows `{calendar_text}`. |
+| **Calendar** | The weekday and the season under the clock: "Moonday, Spring 3". Parameters: days per season, the seasons' and weekdays' names (comma-separated), show the year. Each name is shown in the player's language (`text()`): the names it comes with are in the translation templates. | A `map_enter` hook sets the flag `calendar_on`; its own common event (`defs/common_events.ron`, *Parallel while flag*) refreshes the text variable `calendar_text` every two seconds; a HUD text shows `{calendar_text}`. |
 | **Hard mode** | The player and their companions take more damage (×2) and get less healing (×0.75). Parameters: both factors. A red *Hard mode* under the clock. | `damage` and `heal` hooks (priority 100, after the project's own) and a HUD text. |
 | **Minimap** | A small map in the bottom right corner, drawn in ink on parchment like the map screen, with the fog of war, the quests' flags and the player's pin; a small map (a room) shows whole. N hides and shows it (kept in the save). | A `Minimap` HUD element with `hide_flag: "minimap_hidden"`; change its size, corner or tiles across in its `plugin.ron`. Its key *Minimap (show / hide)* (N) calls `minimap_toggle`, which flips the flag. |
 | **Quest glance** | Hold O to see the active quests and their goals at the left of the screen, newest first, without opening the journal; let go and they are gone. Works while walking around and in fights. Parameter: how many quests at most (5). | A held key (`held: true`, `when: Fights`) calling `quest_glance`, which puts HUD lines up from `quest_log()` while `plugin_key_down("quest_glance/glance")` and takes them away once it is let go; a `load` hook clears lines a save may have caught. |

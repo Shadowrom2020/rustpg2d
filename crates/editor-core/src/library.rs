@@ -654,17 +654,29 @@ impl Workspace {
         Some(Workspace::with_project(project, true, self.gpu))
     }
 
+    /// The bundle *Send to library* of `assets` sends: them with what they need and the script
+    /// functions those need; without `replace_dependencies`, what they need that the library has
+    /// already is left out (the library keeps its own: only the assets named go over the
+    /// library's), the second value. Reads the library first.
+    fn library_bundle(&mut self, assets: &[AssetRef], drop_script_triggers: bool, replace_dependencies: bool) -> Result<(Bundle, Vec<AssetRef>)> {
+        let mut b = Bundle::collect_for_library(&self.project.db, &self.project.root, rustpg2d_engine::project::TILE_SIZE, &self.project.config.name, assets, drop_script_triggers)?;
+        self.lib.ensure_loaded();
+        let lib = self.lib.lib.as_ref().with_context(|| self.lib.error.clone().unwrap_or_else(|| "library not available".into()))?;
+        let kept = if replace_dependencies { Vec::new() } else { b.leave_theirs(&lib.db, assets) };
+        Ok((b, kept))
+    }
+
     /// Sends project assets (with their dependencies and the script functions they need) to the
     /// asset library without asking: the AI agent server's `library_send`. `replace` overwrites
-    /// the library's version of assets it already has (updating a library from the project its
-    /// assets come from, e.g. the starter library from the example project) instead of adding
-    /// them under new ids; `drop_script_triggers` leaves triggers that run the project's
-    /// script functions behind.
-    pub fn project_to_library(&mut self, assets: &[AssetRef], replace: bool, drop_script_triggers: bool) -> Result<String> {
-        let b = Bundle::collect_for_library(&self.project.db, &self.project.root, rustpg2d_engine::project::TILE_SIZE, &self.project.config.name, assets, drop_script_triggers)?;
-        self.lib.ensure_loaded();
+    /// the library's version of the assets named it already has (updating a library from the
+    /// project its assets come from, e.g. the starter library from the example project) instead
+    /// of adding them under new ids; what they need that the library has stays the library's,
+    /// unless `replace_dependencies` (then it is replaced, or copied, as they are);
+    /// `drop_script_triggers` leaves triggers that run the project's script functions behind.
+    pub fn project_to_library(&mut self, assets: &[AssetRef], replace: bool, drop_script_triggers: bool, replace_dependencies: bool) -> Result<String> {
+        let (b, kept) = self.library_bundle(assets, drop_script_triggers, replace_dependencies)?;
         let lib = self.lib.lib.as_mut().with_context(|| self.lib.error.clone().unwrap_or_else(|| "library not available".into()))?;
-        let report = if replace {
+        let mut report = if replace {
             let root = lib.root.clone();
             let r = b.replace_into(&mut lib.db, &root)?;
             lib.save_defs()?;
@@ -672,17 +684,18 @@ impl Workspace {
         } else {
             library::add_to_library(lib, b)?
         };
+        report.kept_theirs = kept;
         self.lib.tex_dirty = true;
         Ok(format!("Library ({}): {}", lib.root.display(), report.summary()))
     }
 
-    /// What *Send to library* of `assets` meets before anything is sent: of them and what they
-    /// need, the assets the library has under the same id with other content (its definition, or
-    /// a picture, sound or model it shows). Identical ones are skipped by any send; these are asked
-    /// about: replaced by the project's, or added beside as copies under new ids.
+    /// What *Send to library* of `assets` meets before anything is sent: of them (what they need
+    /// and the library has stays the library's), the assets the library has under the same id
+    /// with other content (its definition, or a picture, sound or model it shows). Identical ones
+    /// are skipped by any send; these are asked about: replaced by the project's, or added beside
+    /// as copies under new ids.
     pub fn library_differing(&mut self, assets: &[AssetRef]) -> Result<Vec<AssetRef>> {
-        let b = Bundle::collect_for_library(&self.project.db, &self.project.root, rustpg2d_engine::project::TILE_SIZE, &self.project.config.name, assets, false)?;
-        self.lib.ensure_loaded();
+        let (b, _) = self.library_bundle(assets, false, false)?;
         let lib = self.lib.lib.as_ref().with_context(|| self.lib.error.clone().unwrap_or_else(|| "library not available".into()))?;
         Ok(crate::packs::compare(&lib.db, &lib.root, &b).2)
     }
@@ -696,14 +709,14 @@ impl Workspace {
         if replace && !self.library_differing(assets)?.is_empty() {
             let root = self.lib.lib.as_ref().context("library not available")?.root.clone();
             if !crate::repo_mode::is_starter_source(&root) {
-                let b = Bundle::collect_for_library(&self.project.db, &self.project.root, rustpg2d_engine::project::TILE_SIZE, &self.project.config.name, assets, false)?;
+                let (b, _) = self.library_bundle(assets, false, false)?;
                 let files = crate::packs::files_differing(&root, &b);
                 let names: Vec<&str> = assets.iter().map(|a| a.1.as_str()).collect();
                 backup = Some(crate::packs::backup_touched(&root, &files, &[], &format!("sending {} to the library", names.join(", "))).map_err(anyhow::Error::msg)?);
             }
         }
         // (The engine's report says renames with an arrow, which the editor's font lacks.)
-        let said = self.project_to_library(assets, replace, false)?.replace(" → ", " as ");
+        let said = self.project_to_library(assets, replace, false, false)?.replace(" → ", " as ");
         Ok(match backup {
             Some(b) => format!("{said}. Backup of what was replaced: {}", b.display()),
             None => said,
@@ -837,6 +850,56 @@ mod tests {
         assert!(!runes.exists(), "the picture the add copied is gone with it");
         ws.redo().unwrap();
         assert!(ws.project.db.sheet("runes").is_some() && runes.is_file(), "redone, the picture is back");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Sending an asset sends what it needs along, but over the library's own versions only what
+    /// was named: the library's coin stays as it was (not the project's with its story trigger
+    /// and script function), a dependency the library lacks still arrives. With
+    /// `replace_dependencies` the project's coin replaces the library's too.
+    #[test]
+    fn a_send_replaces_only_what_was_named() {
+        use rustpg2d_engine::events::{Action, Trigger, TriggerOn};
+        let dir = std::env::temp_dir().join(format!("rustpg2d-library-send-named-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for part in ["library", "game"] {
+            std::fs::create_dir_all(dir.join(part)).unwrap();
+            crate::files::create_project(&dir.join(part)).unwrap();
+        }
+        {
+            let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
+            lib.make_def(RefKind::Item, "Coin", None).unwrap();
+            lib.save_defs();
+        }
+        let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
+        ws.lib.lib = Some(Project::load(&dir.join("library")).unwrap());
+        let library_coin = ws.lib.lib.as_ref().unwrap().db.item("coin").unwrap().clone();
+        // The project's coin counts coins with a script of the game's; a purse is made of coins.
+        ws.make_def(RefKind::Item, "Coin", None).unwrap();
+        ws.make_def(RefKind::Item, "Purse", None).unwrap();
+        ws.make_def(RefKind::Recipe, "Purse", None).unwrap();
+        ws.project.db.items.iter_mut().find(|d| d.id == "coin").unwrap().on_use =
+            vec![Trigger { actions: vec![Action::RunScript { function: "count_coins".into() }], ..Trigger::new(TriggerOn::Interact) }];
+        let recipe = ws.project.db.recipes.iter_mut().find(|d| d.id == "purse").unwrap();
+        (recipe.result, recipe.ingredients) = ("purse".into(), vec![rustpg2d_engine::inventory::ItemStack { item: "coin".into(), count: 3, spent: 0 }]);
+        ws.project.db.reindex();
+        std::fs::write(dir.join("game/scripts/main.rhai"), "fn count_coins() { say(\"many\"); }\n").unwrap();
+        ws.save_defs();
+        let recipe: AssetRef = (RefKind::Recipe, "purse".into());
+        // The window asks about nothing: the library has the coin, but that one stays its own.
+        assert!(ws.library_differing(std::slice::from_ref(&recipe)).unwrap().is_empty());
+        let said = ws.project_to_library(std::slice::from_ref(&recipe), true, false, false).unwrap();
+        assert!(said.contains("kept as it was there: coin"), "{said}");
+        let lib = ws.lib.lib.as_ref().unwrap();
+        assert_eq!(lib.db.item("coin"), Some(&library_coin), "the library's coin is untouched");
+        assert!(lib.db.item("purse").is_some() && lib.db.recipes.iter().any(|r| r.id == "purse"), "what it lacked arrived");
+        let script = std::fs::read_to_string(dir.join("library/scripts").join(library::LIBRARY_SCRIPT)).unwrap_or_default();
+        assert!(!script.contains("count_coins"), "{script}");
+        // Named itself, or with replace_dependencies, the coin is the project's.
+        ws.project_to_library(std::slice::from_ref(&recipe), true, false, true).unwrap();
+        let lib = ws.lib.lib.as_ref().unwrap();
+        assert_eq!(lib.db.item("coin"), ws.project.db.item("coin"));
+        assert!(std::fs::read_to_string(dir.join("library/scripts").join(library::LIBRARY_SCRIPT)).unwrap().contains("fn count_coins"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

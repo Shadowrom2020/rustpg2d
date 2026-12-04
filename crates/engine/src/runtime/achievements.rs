@@ -133,6 +133,7 @@ impl Game {
             let slide = (t / 0.25).min(1.0);
             let alpha = ((TOAST_TIME - t) / 0.5).clamp(0.0, 1.0);
             let y = (base - h + slide * (h + 16.0) + k as f32 * (h + 8.0)).round();
+            self.hud_part(Rect::new(x, y, w, h));
             draw_rectangle(x, y, w, h, Color::new(0.08, 0.07, 0.04, 0.92 * alpha));
             draw_rectangle_lines(x, y, w, h, 2.0, Color::new(0.95, 0.78, 0.3, alpha));
             if !d.icon.sheet.is_empty() {

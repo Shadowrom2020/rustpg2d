@@ -334,6 +334,7 @@ impl Game {
         for (i, r) in self.companion_rows() {
             let e = &self.loaded.entities[i];
             let lit = chosen == Some(e.uid);
+            self.hud_part(r);
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.05, 0.05, 0.1, 0.78));
             draw_rectangle_lines(r.x, r.y, r.w, r.h, if lit { 2.5 } else { 1.5 }, if lit { Color::new(0.5, 1.0, 0.55, 1.0) } else { gold });
             let head = Rect::new(r.x + 3.0, r.y + 3.0, r.h - 6.0, r.h - 6.0);

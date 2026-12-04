@@ -1047,7 +1047,8 @@ impl Game {
         if self.settings.show_fps {
             let t = format!("{} fps", get_fps());
             let w = measure_text(&t, None, 16, 1.0).width;
-            draw_text(&t, screen_width() - w - 14.0, 58.0, 16.0, Color::new(1.0, 1.0, 1.0, 0.7));
+            let d = draw_text(&t, screen_width() - w - 14.0, 58.0, 16.0, Color::new(1.0, 1.0, 1.0, 0.7));
+            self.hud_text(screen_width() - w - 14.0, 58.0, d);
         }
     }
 

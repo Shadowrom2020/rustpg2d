@@ -960,6 +960,7 @@ impl Game {
         }
         let frame = Rect::new(x0, y0, tx + col_w + PAD + 2.0 - x0, h.max(portrait.h) + 2.0 * PAD);
         self.hud_bottom.set(frame.bottom());
+        self.hud_part(frame);
         // "Sneaking" under the panel (companions' rows go below it).
         if self.sneaking() {
             self.draw_sneak_hint(frame.x + 4.0, frame.bottom() + 18.0);

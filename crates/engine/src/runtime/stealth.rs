@@ -143,7 +143,8 @@ impl Game {
     /// "Sneaking" under the HUD's panel while the player sneaks.
     pub(super) fn draw_sneak_hint(&self, x: f32, y: f32) {
         if self.sneaking() {
-            draw_text("Sneaking", x, y, 18.0, Color::new(0.75, 0.85, 1.0, 0.9));
+            let d = draw_text("Sneaking", x, y, 18.0, Color::new(0.75, 0.85, 1.0, 0.9));
+            self.hud_text(x, y, d);
         }
     }
 

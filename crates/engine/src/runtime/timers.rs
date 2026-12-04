@@ -49,6 +49,7 @@ impl Game {
             let text = crate::timers::clock(t.left);
             let w = measure_plain(&text, size).width + 28.0;
             let r = Rect::new(((screen_width() - w) / 2.0).round(), y, w.round(), 38.0);
+            self.hud_part(r);
             skin::toast_box(r, 1.0);
             // The last ten seconds in the skin's "bad news" colour.
             let col = if t.left <= 10.0 { skin::text(skin::Text::Negative, Color::new(1.0, 0.45, 0.4, 1.0)) } else { skin::toast_text(1.0) };

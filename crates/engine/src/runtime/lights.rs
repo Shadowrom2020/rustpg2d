@@ -124,6 +124,7 @@ impl Game {
         let size = 20.0;
         let w = measure_text(&text, None, size as u16, 1.0).width;
         let (x, y) = (screen_width() - w - 18.0, 30.0);
+        self.hud_part(Rect::new(x - 8.0, y - 20.0, w + 16.0, 28.0));
         if super::ui::contrast() {
             draw_rectangle(x - 8.0, y - 20.0, w + 16.0, 28.0, BLACK);
             draw_rectangle_lines(x - 8.0, y - 20.0, w + 16.0, 28.0, 2.0, Color::new(1.0, 0.85, 0.2, 1.0));

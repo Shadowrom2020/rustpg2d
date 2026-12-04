@@ -67,6 +67,9 @@ pub(super) struct MouseState {
     idle: f32,
     /// What the last right-click was on: worked again while the button stays down (hold to repeat).
     hold: Option<u32>,
+    /// The last frame gave the world the clicks ([`Game::handle_mouse`] ran: no window, menu, map
+    /// screen or fight took them): only then the pointer marks what is under it.
+    pub(super) world: bool,
 }
 
 /// What [`Game::thing_under_pointer`] found: a placed character, prop or item.
@@ -422,8 +425,32 @@ impl Game {
         None
     }
 
+    /// A part of the HUD was drawn at `r` (screen, the interface's points): the pointer there is
+    /// the HUD's ([`Self::hud_has_pointer`]). Each part says it with what it really drew.
+    pub(super) fn hud_part(&self, r: Rect) {
+        if r.w > 0.0 && r.h > 0.0 {
+            self.hud_parts.borrow_mut().push(r);
+        }
+    }
+
+    /// A line of the HUD's text drawn at (`x`, baseline `y`), `d` as drawing it answered.
+    pub(super) fn hud_text(&self, x: f32, y: f32, d: TextDimensions) {
+        self.hud_part(Rect::new(x, y - d.offset_y, d.width, d.height));
+    }
+
+    /// Whether the pointer is over a part of the HUD drawn last frame (the hero's panel, the
+    /// companions' rows, the clock, the plugins' and scripts' elements (a minimap), the shown
+    /// timers, the action bar and the buttons beside it, a fight's order, log and bar, toasts,
+    /// captions): it frames nothing in the world there, and its clicks and right-clicks don't
+    /// reach the world (no walk, no use, no attack, no fight cursor).
+    pub(super) fn hud_has_pointer(&self) -> bool {
+        let m = input::mouse_pos();
+        self.hud_parts.borrow().iter().any(|r| r.contains(m))
+    }
+
     /// Mouse clicks in the world. Called every frame while gameplay accepts input.
     pub(super) fn handle_mouse(&mut self) {
+        self.mouse.world = true;
         let m = input::mouse_pos();
         if m.distance(self.mouse.last) > 0.5 {
             self.mouse.idle = 0.0;
@@ -432,7 +459,7 @@ impl Game {
         }
         self.mouse.last = m;
         let (left, right) = (input::mouse_pressed(MouseButton::Left), input::mouse_pressed(MouseButton::Right));
-        if !left && !right {
+        if (!left && !right) || self.hud_has_pointer() {
             return;
         }
         self.mouse.idle = 0.0;
@@ -680,17 +707,24 @@ impl Game {
             }
             // (A door: its doorway, framed like a thing to use.)
             Some(Mark::Door(tx, ty)) => draw_rectangle_lines(tx as f32 * ts, ty as f32 * ts, ts, ts, u, Color::new(1.0, 1.0, 0.4, 0.9)),
-            None => {}
+            Some(Mark::Hud) | None => {}
         }
     }
 
     /// What the pointer marks now: a thing a click does something with (framed: [`Game::reacts`],
     /// so scenery and furniture without a use are never framed), else the tile under it; nothing
     /// while the mouse rests (three seconds), a window is open or a cut-scene plays (its camera
-    /// travels under a pointer that rests, and clicks wait for it anyway).
+    /// travels under a pointer that rests, and clicks wait for it anyway), nothing in the world
+    /// while it is over the HUD ([`Mark::Hud`]); nothing while the clicks go elsewhere
+    /// ([`MouseState::world`]: the pause menu, the map screen), and so nothing in a fight, whose
+    /// clicks the turns take: their cursor and its target's panel are the fight's marks
+    /// (`turns/ui.rs`), and a chest or a door can't be used by a click there.
     fn pointer_mark(&self) -> Option<Mark> {
-        if self.mouse.idle > 3.0 || self.modal() || self.cutscene_active() {
+        if self.mouse.idle > 3.0 || !self.mouse.world || self.modal() || self.cutscene_active() || self.fight.is_some() {
             return None;
+        }
+        if self.hud_has_pointer() {
+            return Some(Mark::Hud);
         }
         let (w, ts) = (self.mouse_world(), self.ts());
         match self.pick(w) {
@@ -703,8 +737,9 @@ impl Game {
     }
 
     /// `marked=`: what the pointer marks, `NAME#UID@X,Y` (a thing: its name, else its
-    /// definition; its tile), `door@X,Y` (a building's door: its doorway), `tile@X,Y`, or `-`
-    /// (nothing: the mouse rests, a window is open, a cut-scene plays).
+    /// definition; its tile), `door@X,Y` (a building's door: its doorway), `tile@X,Y`, `hud` (the
+    /// pointer is over a part of the HUD: nothing in the world), or `-` (nothing: the mouse rests,
+    /// a window is open, a cut-scene plays, a fight runs).
     pub(super) fn marked_status(&self) -> String {
         let ts = self.ts();
         match self.pointer_mark() {
@@ -715,6 +750,7 @@ impl Game {
             }
             Some(Mark::Tile(x, y)) => format!("tile@{x},{y}"),
             Some(Mark::Door(x, y)) => format!("door@{x},{y}"),
+            Some(Mark::Hud) => "hud".into(),
             None => "-".into(),
         }
     }
@@ -727,6 +763,8 @@ enum Mark {
     /// A building's door drawn under the pointer: its doorway's tile.
     Door(i32, i32),
     Tile(i32, i32),
+    /// The pointer is over a part of the HUD: nothing in the world is marked.
+    Hud,
 }
 
 /// What a click is for ([`Game::pick`]).

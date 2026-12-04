@@ -108,6 +108,7 @@ impl Game {
             let a = (l.t / 0.4).min(1.0);
             let w = measure_text(&text, None, size as u16, 1.0).width + pad * 2.0;
             let (x, top) = (if window { screen_width() - w - 16.0 } else { 16.0 }, y - row);
+            self.hud_part(Rect::new(x, top, w, row));
             if contrast {
                 draw_rectangle(x, top, w, row, Color::new(0.0, 0.0, 0.0, a));
                 draw_rectangle_lines(x, top, w, row, 2.0, Color::new(1.0, 0.85, 0.2, a));

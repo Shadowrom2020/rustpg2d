@@ -426,6 +426,7 @@ impl Game {
                 let open = self.bar.list.as_ref().is_some_and(|l| &l.entry == e);
                 let on = matches!(e, BarEntry::Sneak) && self.sneaking();
                 let hot = focused || open || on || r.contains(m);
+                self.hud_part(*r);
                 if !skin::button_picture(*r, hot) {
                     draw_rectangle(r.x, r.y, r.w, r.h, skin::button_fill(hot, Color::new(0.12, 0.12, 0.18, 0.92)));
                 }
@@ -440,7 +441,8 @@ impl Game {
             if let (Some(first), Some(key)) = (rects.first(), super::glyphs::key_text("actions")) {
                 let t = format!("[{key}]");
                 let w = measure_text(&t, None, 15, 1.0).width;
-                draw_text(&t, first.x - w - 6.0, first.y + 19.0, 15.0, skin::dim());
+                let d = draw_text(&t, first.x - w - 6.0, first.y + 19.0, 15.0, skin::dim());
+                self.hud_text(first.x - w - 6.0, first.y + 19.0, d);
             }
         }
         // A focused custom entry's line: what it does, above the bar.

@@ -165,6 +165,7 @@ impl Game {
         let m = input::mouse_pos();
         for (b, r) in self.hud_buttons() {
             let hover = r.contains(m);
+            self.hud_part(r);
             if !skin::button_picture(r, hover) {
                 draw_rectangle(r.x, r.y, r.w, r.h, skin::button_fill(hover, Color::new(0.06, 0.06, 0.12, if hover { 0.95 } else { 0.7 })));
                 draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, skin::line(1.0));

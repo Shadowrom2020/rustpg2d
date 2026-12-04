@@ -56,9 +56,12 @@ impl Game {
                 return;
             }
         }
+        // The pointer over the HUD (the order, the log, the bar, the hero's panel, a minimap):
+        // the cursor stays where it is and the clicks don't reach the world; the keys still work.
+        let pointer = !self.hud_has_pointer();
         // A right-click on items lying around picks them up (walking next to them first); else it
         // cancels the aimed action.
-        if input::mouse_pressed(MouseButton::Right) {
+        if pointer && input::mouse_pressed(MouseButton::Right) {
             let world = self.mouse_world_at(mouse);
             let t = ((world.x / ts).floor() as i32, (world.y / ts).floor() as i32);
             if !self.piles_at(t).is_empty() {
@@ -66,7 +69,7 @@ impl Game {
                 return;
             }
         }
-        if input::mouse_pressed(MouseButton::Right) || input::act_pressed(Act::Cancel) {
+        if (pointer && input::mouse_pressed(MouseButton::Right)) || input::act_pressed(Act::Cancel) {
             if let Some(c) = &mut self.fight {
                 c.aim = Aim::Move;
             }
@@ -85,11 +88,11 @@ impl Game {
         // (A figure under the cursor: its tile, not the ground behind its body.)
         let over = self.entity_under(world).map(|i| crate::grid::feet_tile(self.loaded.entities[i].body.pos, ts));
         let Some(c) = self.fight.as_mut() else { return };
-        if !moved && (mouse != c.mouse_last || input::mouse_pressed(MouseButton::Left)) && mouse != Vec2::ZERO {
+        if pointer && !moved && (mouse != c.mouse_last || input::mouse_pressed(MouseButton::Left)) && mouse != Vec2::ZERO {
             c.cursor = over.unwrap_or(((world.x / ts).floor() as i32, (world.y / ts).floor() as i32));
         }
         c.mouse_last = mouse;
-        if input::act_pressed(Act::Confirm) || input::mouse_pressed(MouseButton::Left) {
+        if input::act_pressed(Act::Confirm) || (pointer && input::mouse_pressed(MouseButton::Left)) {
             self.confirm_cursor();
         }
     }
@@ -378,8 +381,11 @@ impl Game {
         let total = alive.len() as f32 * (w + 4.0) - 4.0;
         let mut x = ((screen_width() - total) / 2.0).max(8.0);
         let y = 8.0;
+        // (Each part of the fight's screen is the HUD's: the pointer there doesn't reach the world.)
+        self.hud_part(Rect::new(x - 6.0, y - 4.0, total + 12.0, 46.0));
         skin::panel(x - 6.0, y - 4.0, total + 12.0, 46.0);
-        draw_text(format!("{} {}", crate::lang::tr_ui("Round"), c.round), x - 4.0, y + 56.0, 16.0, skin::dim());
+        let d = draw_text(format!("{} {}", crate::lang::tr_ui("Round"), c.round), x - 4.0, y + 56.0, 16.0, skin::dim());
+        self.hud_text(x - 4.0, y + 56.0, d);
         for f in &alive {
             let cur = f.who == c.current().who;
             let r = Rect::new(x, y, w, 38.0);
@@ -404,6 +410,7 @@ impl Game {
         let ly = screen_height() - 90.0 - LOG_LINES as f32 * 18.0;
         if !lines.is_empty() {
             let lw = lines.iter().map(|l| measure_plain(l, 16.0).width).fold(0.0, f32::max).min(screen_width() * 0.6) + 12.0;
+            self.hud_part(Rect::new(6.0, ly - 16.0, lw, lines.len() as f32 * 18.0 + 8.0));
             draw_rectangle(6.0, ly - 16.0, lw, lines.len() as f32 * 18.0 + 8.0, Color::new(0.0, 0.0, 0.0, 0.45));
         }
         for (k, l) in lines.iter().rev().enumerate() {
@@ -413,7 +420,8 @@ impl Game {
             let who = self.who_name(c.current().who);
             let t = format!("{who}...");
             let tw = measure_plain(&t, 20.0).width;
-            draw_plain(&t, (screen_width() - tw) / 2.0, screen_height() - 24.0, 20.0, skin::highlight());
+            let d = draw_plain(&t, (screen_width() - tw) / 2.0, screen_height() - 24.0, 20.0, skin::highlight());
+            self.hud_text((screen_width() - tw) / 2.0, screen_height() - 24.0, d);
             // (The Reaction window asks on others' turns.)
             self.draw_fight_menu();
             return;
@@ -422,6 +430,7 @@ impl Game {
         let rects = self.bar_layout();
         for (k, (act, r)) in TurnAct::BAR.iter().zip(&rects).enumerate() {
             let ok = self.act_ready(*act).is_ok();
+            self.hud_part(*r);
             let picked = k == c.selected || matches!((&c.aim, act), (Aim::Attack, TurnAct::Attack) | (Aim::Cast(..), TurnAct::Cast) | (Aim::Feature(_), TurnAct::Class) | (Aim::Help, TurnAct::Help) | (Aim::Grapple, TurnAct::Grapple) | (Aim::Shove, TurnAct::Shove) | (Aim::OffHand, TurnAct::OffHand));
             if !skin::button_picture(*r, picked) {
                 draw_rectangle(r.x, r.y, r.w, r.h, skin::button_fill(picked, Color::new(0.12, 0.12, 0.18, 0.92)));
@@ -450,11 +459,13 @@ impl Game {
             pip(reacted)
         );
         let ew = measure_plain(&econ, 18.0).width;
-        draw_plain(&econ, (screen_width() - ew) / 2.0, top, 18.0, skin::highlight());
+        let d = draw_plain(&econ, (screen_width() - ew) / 2.0, top, 18.0, skin::highlight());
+        self.hud_text((screen_width() - ew) / 2.0, top, d);
         if let Aim::Cast(s, slot) = &c.aim {
             let name = self.spell_aim_line(s, *slot);
             let nw = measure_plain(&name, 18.0).width;
-            draw_plain(&name, (screen_width() - nw) / 2.0, top - 20.0, 18.0, skin::normal());
+            let d = draw_plain(&name, (screen_width() - nw) / 2.0, top - 20.0, 18.0, skin::normal());
+            self.hud_text((screen_width() - nw) / 2.0, top - 20.0, d);
         }
         // The class action chosen: its name, cost, uses left, and why not when it can't be used.
         if let Aim::Feature(id) = &c.aim {
@@ -468,11 +479,13 @@ impl Game {
                     line += &format!("  - {}", crate::lang::tr_ui(why));
                 }
                 let nw = measure_plain(&line, 18.0).width;
-                draw_plain(&line, (screen_width() - nw) / 2.0, top - 20.0, 18.0, if ready.is_ok() { skin::normal() } else { skin::disabled() });
+                let d = draw_plain(&line, (screen_width() - nw) / 2.0, top - 20.0, 18.0, if ready.is_ok() { skin::normal() } else { skin::disabled() });
+                self.hud_text((screen_width() - nw) / 2.0, top - 20.0, d);
             }
         }
         self.draw_fight_menu();
-        // The target under the cursor: hit chance and cover.
+        // The target under the cursor: hit chance and cover. (Beside the cursor, it follows it: no
+        // part of the HUD, or the pointer moving onto it would stop the cursor.)
         if let Some(t) = self.who_at(c.cursor).filter(|t| *t != me.who) {
             let foe = c.fighter(t).is_some_and(|f| f.side != me.side);
             let mut lines = vec![self.who_name(t)];

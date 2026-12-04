@@ -111,6 +111,24 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   thin yellow frame by the minimap in an earlier retake was the game framing a pine under the
   desktop's own mouse pointer, which rested over the game's window during the scripted run: the
   script that takes the manual's game pictures now draws them off screen.
+- **The pointer over the HUD stays on the HUD:** the world under the HUD took the pointer: over
+  the minimap (a big pine behind it), the hero's panel, the clock, a plugin's text, the action bar
+  or the buttons in the corner it framed what lay beneath, a click or right-click there walked
+  the hero to it or used it, and in a fight the pointer moved the turn's cursor there and a click
+  walked or attacked through the minimap, the turn order or the fight log. Every part of the HUD
+  (the hero's panel and the companions' rows, the clock, the plugins' and scripts' elements, the
+  shown timers, the action bar and the buttons beside it, a fight's turn order, log and bar,
+  toasts, captions) now keeps the pointer where it really is drawn: nothing in the world is
+  framed or reached under it, and a click just beside it works as before. Nothing is framed
+  under the pause menu, and in a fight the exploring frame (yellow on a chest, red on a foe) is
+  gone: the turn's cursor with its target's panel is the fight's own mark (`status`: `marked=hud`
+  over the HUD).
+- **Shop buttons say what they do in every language:** in German the sell buttons lost their
+  word where the price was long ("Verkaufen 2 KM" in one row, "2 GM 5 SM" in the next). Each list's
+  buttons are now as wide as the widest of them needs (up to what leaves the item's name room),
+  with one font size for the column, and say "Kaufen" / "Verkaufen" in every row; only a price too
+  wide even then shows the prices alone, in all rows of that list at once (the help line says what
+  a click does). "More below" ends at the list's edge in every language.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

@@ -1642,7 +1642,7 @@ next journey made with it, which waits until the party can pay all of it ("Upkee
 pay it."). Items count from the hero's bag.
 
 `status` prints `vehicles=` (the party's vehicles and where they wait, `boat@region/village`, with
-`:owed=2` days owed) and `upkeep=` (`off`, or `on paid=N`: the copper paid for upkeep in this game);
+`:owed=2` days owed) and `upkeep=` (`off`, or `on,paid=N`: the copper paid for upkeep in this game);
 `travel=` adds the way picked and its cost (`way=own:boat cost=0 ways=foot,own:boat,passage:ship`),
 `journey=` the vehicle (`vehicle=horse(passage) paid=200`). Autoplay picks a way with `travelclick
 way:ID` ([Testing](17-testing.md)).

@@ -2315,4 +2315,10 @@
         frame_h: 256,
         scale: 4,
     ),
+    (
+        id: "world_vehicles",
+        image: "sprites/world_vehicles.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
 ]

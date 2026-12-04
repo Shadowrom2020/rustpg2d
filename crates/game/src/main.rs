@@ -676,11 +676,13 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }
-                // travelclick PLACE|travel|close: click a place of the open travel screen (a world
-                // map), its Travel button or its close button
+                // travelclick PLACE|travel|close|way:ID: click a place of the open travel screen (a
+                // world map), its Travel button, its close button or a way to travel (way:foot,
+                // way:own:boat, way:passage:ship)
                 "travelclick" => {
                     let p = match arg(1) {
                         b @ ("travel" | "close") => game.travel_button_pos(b),
+                        w if w.starts_with("way:") => game.travel_button_pos(w),
                         place => game.travel_place_pos(place),
                     };
                     let Some(p) = p else {

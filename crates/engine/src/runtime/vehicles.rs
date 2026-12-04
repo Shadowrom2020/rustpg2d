@@ -328,10 +328,10 @@ impl Game {
         list.join(",")
     }
 
-    /// `upkeep=`: `off`, or `on paid=CP` (what the party paid for its vehicles' upkeep so far).
+    /// `upkeep=`: `off`, or `on,paid=CP` (what the party paid for its vehicles' upkeep so far).
     pub(super) fn upkeep_status(&self) -> String {
         if self.project.config.rules.upkeep {
-            format!("on paid={}", self.world.upkeep_paid)
+            format!("on,paid={}", self.world.upkeep_paid)
         } else {
             "off".into()
         }

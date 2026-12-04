@@ -702,6 +702,15 @@ mod tests {
                 assert_eq!(keys(k), keys(v), "{code}: key glyphs of {k:?} → {v:?}");
             }
         }
+        // The clock's line (`runtime/lights.rs`: "Day 08:37", "Night 22:10") is the time of day's
+        // word and the time, in every language (not "the 08:37th day").
+        for (code, _) in BUILTIN {
+            let t = Translations::new(code, None);
+            for (word, line) in [("Day", "Day 08:37"), ("Night", "Night 22:10")] {
+                let shown = t.ui(line).unwrap_or_else(|| panic!("{code}: {line:?} is not translated"));
+                assert_eq!(shown, format!("{} {}", t.ui(word).unwrap(), &line[word.len() + 1..]), "{code}: {line:?}");
+            }
+        }
         assert_eq!(builtin_ui("ZH").get("New game").map(String::as_str), Some("新游戏"));
         assert_eq!(builtin_ui("pt-BR").get("New game").map(String::as_str), Some("Novo jogo"));
         assert!(builtin_ui("xx").is_empty());

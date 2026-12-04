@@ -85,6 +85,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   file*, `defs.make material file:…`) refused pictures over 256 × 256 px, though the game draws
   textures up to 1024 × 1024 (the example's painted ground is 1024 px); it takes them now, and
   the manual says 1024.
+- **The clock in every language:** the clock's line top right ("Day 08:37") read "08:37 日目"
+  in Japanese and "第 08:37 天" in Chinese (as if it were a day's number); it reads "昼 08:37" and
+  "白天 08:37" now. At night ("Night 22:10") it stayed English in every language; the nine
+  built-in languages translate it now.
 
 ### Breaking
 - **Loot doesn't lie on the ground at once any more:** a defeated character's loot stays in its

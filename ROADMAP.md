@@ -2016,7 +2016,7 @@ part into `master` behind a setting that picks the renderer until the last part 
 one. Read wgpu's documentation for what each part uses before writing it (shadow maps, depth
 formats, what WebGL2 lacks): the session's knowledge of it is not to be trusted.
 
-- [ ] A study: the village in 3D beside the village today — `feature/3d-study`
+- [~] A study: the village in 3D beside the village today — `feature/3d-study`
 
   **Goal.** The user sees the same view of the village drawn both ways and decides, with the
   frame times beside the pictures, whether the release is built and how.

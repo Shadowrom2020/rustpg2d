@@ -16,6 +16,7 @@ pub mod recolor;
 pub mod shared;
 pub mod sketch;
 pub mod parallax;
+pub mod study3d;
 pub mod weather;
 
 use std::collections::HashMap;
@@ -478,6 +479,10 @@ impl Assets {
         let src = s.region(sprite.frame, w, h);
         let size = s.world_of(src);
         let pos = vec2((feet.x - size.x / 2.0).round(), (feet.y - size.y).round());
+        if study3d::capturing() && gl_current_material().is_none() {
+            study3d::card(&s.texture, inset(src), Rect::new(pos.x, pos.y, size.x, size.y), flip, model::premul(tint), true);
+            return true;
+        }
         draw_texture_ex(&s.texture, pos.x, pos.y, tint, DrawTextureParams { source: Some(inset(src)), dest_size: Some(size), flip_x: flip, ..Default::default() });
         true
     }
@@ -494,8 +499,13 @@ impl Assets {
             let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
             let gear = model::Gear::default();
             let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing, turn: 0, bust: false };
-            let Some(cell) = self.models.pose(db, &req) else { return false };
             let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+            // The 3D study: the model itself, standing where its picture would.
+            if study3d::capturing() && gl_current_material().is_none() {
+                study3d::prop(&model, feet + off, model::facing_yaw(facing), flip, tint);
+                return true;
+            }
+            let Some(cell) = self.models.pose(db, &req) else { return false };
             self.models.draw_flipped(&cell, feet + iso::lay(off), 1.0, tint, flip);
             return true;
         }
@@ -515,7 +525,8 @@ impl Assets {
     /// its picture's lit colours ([`crate::building::lit_picture`]) where nothing stands in front
     /// of it ([`lighting::pane_mark`], [`Assets::lit_pane`]).
     pub fn draw_lit_windows(&self, p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2, flip: bool, strength: f32, alpha: f32) {
-        if strength <= 0.0 || alpha <= 0.0 {
+        // (The 3D study marks no panes: its picture is laid over the screen afterwards.)
+        if strength <= 0.0 || alpha <= 0.0 || study3d::capturing() {
             return;
         }
         let Some(shape) = p.building.as_ref() else { return };
@@ -631,6 +642,10 @@ impl Assets {
     /// like a 3D prop's shadow, dark and half clear. In the coordinates of its upright drawing
     /// (the caller sets that camera); before the things standing there are drawn.
     pub fn draw_prop_shadow(&self, p: &crate::defs::PropDef, state: usize, feet: Vec2, flip: bool, alpha: f32) {
+        // (The 3D study: its upright card casts its shadow from the sun.)
+        if study3d::on() && study3d::options().shadows {
+            return;
+        }
         if !p.shadow || p.flat || p.block > 0.0 || p.building.is_some() || (!p.model_at(state).is_empty() && self.models.has(&p.model_at(state))) {
             return;
         }
@@ -675,6 +690,10 @@ impl Assets {
             let (cw, ch) = sp.cells();
             (&s.texture, inset(s.region(sp.frame, cw, ch)))
         });
+        if study3d::capturing() {
+            study3d::block(tex.map(|t| t.0), tex.map_or(Rect::new(0.0, 0.0, 1.0, 1.0), |t| t.1), r, height, tint);
+            return;
+        }
         iso::draw_block(v, r, height, tex, tint);
     }
 
@@ -705,7 +724,8 @@ impl Assets {
     #[allow(clippy::too_many_arguments)]
     pub fn prop_drawn_rect(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, ts: f32) -> Rect {
         let model = p.model_at(state);
-        if !model.is_empty() && self.models.has(&model) {
+        // (The 3D study renders no poses of props: the box guessed from the hitbox.)
+        if !model.is_empty() && self.models.has(&model) && !study3d::on() {
             let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
             let gear = model::Gear::default();
             let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing, turn: 0, bust: false };
@@ -797,6 +817,10 @@ fn next_generation() -> u64 {
 fn draw_at_feet(tex: &Texture2D, s: &SheetTex, src: Rect, feet: Vec2, tint: Color) {
     let size = s.world_of(src);
     let pos = vec2((feet.x - size.x / 2.0).round(), (feet.y - size.y).round());
+    if study3d::capturing() && gl_current_material().is_none() {
+        study3d::card(tex, inset(src), Rect::new(pos.x, pos.y, size.x, size.y), false, model::premul(tint), true);
+        return;
+    }
     draw_texture_ex(tex, pos.x, pos.y, tint, DrawTextureParams { source: Some(inset(src)), dest_size: Some(size), ..Default::default() });
 }
 

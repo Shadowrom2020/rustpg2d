@@ -4404,12 +4404,17 @@ impl Game {
         drop(t);
         let standing = crate::perf::span("draw_standing");
         let t = get_time() as f32;
+        // The 3D study (`RUSTPG2D_3D=1`): what stands is collected and drawn as a scene.
+        if render::study3d::on() {
+            render::study3d::begin(iv);
+        }
         for k in order {
             let (drawn, anchor, _) = items[k];
             let Some((alpha, drop)) = follow[k] else { continue };
             let base = iv.upright(anchor);
             let base = if drop > 0.0 { Camera2D { target: base.target - vec2(0.0, drop), ..base } } else { base };
             set_camera(&base);
+            render::study3d::set_anchor(anchor);
             self.cover_alpha.set(alpha);
             let idx = match drawn {
                 Drawn::Projectile(k) => {
@@ -4482,6 +4487,10 @@ impl Game {
             }
         }
 
+        if render::study3d::capturing() {
+            let sky = render::study3d::Sky { hour: self.world.hour, outdoor: self.loaded.map.lighting.mode == crate::map::LightMode::Outdoor };
+            render::study3d::finish(&self.assets, sky);
+        }
         drop(standing);
         let t = crate::perf::span("draw_overlays");
         self.cover_alpha.set(1.0);

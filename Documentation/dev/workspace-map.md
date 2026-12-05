@@ -13,7 +13,9 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         picture), texture.rs (Image with bleed / half, Texture2D with from_image_mipmapped, RenderTarget, Screen, read-backs), material.rs
                         (WGSL materials, declarations generated), camera.rs, shapes.rs, text.rs (+ atlas; macroquad's
                         code), input.rs (Input: fed by the window or an embedder), window.rs (winit: desktop and
-                        the web's canvas), audio.rs (kira), web.rs (the browser's services), time.rs, gpu.rs
+                        the web's canvas), audio.rs (kira), web.rs (the browser's services), time.rs, gpu.rs, scene.rs
+                        (the 3D study's pass, 0.39's `feature/3d-study`: meshes kept on the card, instances, a depth buffer,
+                        MSAA or a supersampled picture, a sun's shadow map; only the engine's render/study3d.rs uses it)
 crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: project, open maps, selection, view,
                         status), doc.rs (MapDoc + undo), history.rs (definitions' undo: history_frame), timeline.rs (the one history over definitions and maps: `Workspace::begin` names a step), meta.rs (the
                         creator's folders, tags, notes, favourites, and the pack an asset came from with what the project keeps of that pack: editor/meta.ron, `Workspace::meta_edit`, `packs_used`, `add_pack_credits`; a map's things hidden and locked in the Outliner, by `mark_of` (`e12`, `z3`, `s:oak`), no step of the history: `view_marks` / `set_view_marks` / `clear_view_marks`), schema.rs (the
@@ -247,6 +249,12 @@ crates/engine/src/      library: everything shared by game and editor
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
                         (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
                         parchment with them; crates/engine/tests/play/bestiary.rs fits every starter creature (GPU)
+  render/study3d.rs     the 3D study behind RUSTPG2D_3D=1 (the web game's `?3d=1`; nothing runs without it): what
+                        stands is collected while Game::draw walks it (prop = a 3D model as its mesh, block = a box,
+                        card = a picture or a figure's pose upright at its anchor), finish draws it through
+                        gfx::scene with the iso view as an orthographic camera (view_matrix) and a sun from the hour
+                        (sun, light_matrix) and lays the picture over the painted ground; Models::still_mesh gives
+                        the meshes; test a_wall_hides_a_card_behind_it (GPU)
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API
   unused.rs             unused assets: models / sheets / sounds / materials / fonts nothing names (other defs, config,

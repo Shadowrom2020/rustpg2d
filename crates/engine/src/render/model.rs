@@ -1628,6 +1628,18 @@ impl Models {
         Some(cell)
     }
 
+    /// The 3D study: while it collects the scene ([`super::study3d::capturing`]), a pose is an
+    /// upright card there instead of a picture drawn now (`src` of its page into `dest`, in the
+    /// coordinates drawn in now). Not while another material is in use (the hit flash).
+    fn study_card(&self, cell: &Cell, dest: Rect, src: Rect, flip: bool, tint: Color) -> bool {
+        if !super::study3d::capturing() || gl_current_material().is_some() {
+            return false;
+        }
+        let Some(texture) = self.cache.borrow().pages.get(cell.page).map(|p| p.rt.texture.clone()) else { return false };
+        super::study3d::card(&texture, src, dest, flip, premul(tint), false);
+        true
+    }
+
     /// Draws page `page` of the atlas through `f` (its texture), with premultiplied alpha (the pages
     /// hold premultiplied colours: `tint` is made so), unless another material is in use (the hit
     /// flash's white silhouette, which reads only the alpha: `tint` goes as it is).
@@ -1645,10 +1657,36 @@ impl Models {
         gl_use_default_material();
     }
 
+    /// The 3D study (`render/study3d.rs`): model `id` at rest as the scene draws it live instead
+    /// of its picture (its `idle` clip's first frame, as [`Assets::draw_prop`](super::Assets::draw_prop)
+    /// poses it).
+    pub fn still_mesh(&self, id: &str) -> Option<StillMesh> {
+        let l = self.get(id)?;
+        let look = Appearance { model: id.to_string(), ..Default::default() };
+        let gear = Gear::default();
+        let req = PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
+        let (clip, _, time) = clip_frame(l, &req);
+        let world = l.model.pose(clip.as_deref().and_then(|n| l.model.clip(n)), time);
+        let mut skinned = Vec::new();
+        l.model.skin(&world, &mut skinned);
+        let vertices = skinned.iter().zip(&l.model.vertices).map(|((p, n), v)| Vertex { position: *p, uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
+        Some(StillMesh {
+            vertices,
+            indices: l.model.indices.iter().map(|&i| i as u32).collect(),
+            texture: texture_for(l, &look, None),
+            scale: l.def.height.max(4.0) / l.height,
+            yaw: clip.and_then(|n| l.align.get(&n).copied()).unwrap_or(0.0),
+            grounded: l.lowest < l.height * 0.1,
+        })
+    }
+
     /// Draws a rendered pose with its feet at `feet` (world pixels), `size` times its size.
     pub fn draw(&self, cell: &Cell, feet: Vec2, size: f32, tint: Color) {
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let top_left = feet - cell.feet / cell.px * size;
+        if self.study_card(cell, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect, false, tint) {
+            return;
+        }
         self.drawing(cell.page, tint, |t, tint| draw_texture_ex(t, top_left.x, top_left.y, tint, DrawTextureParams { source: Some(cell.rect), dest_size: Some(dest), ..Default::default() }));
     }
 
@@ -1659,6 +1697,9 @@ impl Models {
         }
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let top_left = vec2(feet.x - (cell.rect.w - cell.feet.x) / cell.px * size, feet.y - cell.feet.y / cell.px * size);
+        if self.study_card(cell, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect, true, tint) {
+            return;
+        }
         self.drawing(cell.page, tint, |t, tint| draw_texture_ex(t, top_left.x, top_left.y, tint, DrawTextureParams { source: Some(cell.rect), dest_size: Some(dest), flip_x: true, ..Default::default() }));
     }
 
@@ -1686,6 +1727,9 @@ impl Models {
         let Some(inside) = src.intersect(cell.rect) else { return };
         let (kx, ky) = (dest.w / src.w.max(1e-6), dest.h / src.h.max(1e-6));
         let to = Rect::new(dest.x + (inside.x - src.x) * kx, dest.y + (inside.y - src.y) * ky, inside.w * kx, inside.h * ky);
+        if self.study_card(cell, to, inside, false, tint) {
+            return;
+        }
         self.drawing(cell.page, tint, |t, tint| draw_texture_ex(t, to.x, to.y, tint, DrawTextureParams { source: Some(inside), dest_size: Some(to.size()), ..Default::default() }));
     }
 
@@ -2143,7 +2187,8 @@ fn clip_frame(l: &Loaded, req: &PoseReq) -> (Option<String>, u32, f32) {
     (Some(clip.name.clone()), frame, frame as f32 / fps)
 }
 
-fn facing_yaw(f: Facing) -> f32 {
+/// The turn of a model facing `f` (radians about the vertical).
+pub(crate) fn facing_yaw(f: Facing) -> f32 {
     match f {
         Facing::Down => 0.0,
         Facing::Left => -std::f32::consts::FRAC_PI_2,
@@ -2219,6 +2264,18 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0);
 }
 "#;
+
+/// A still model's mesh at rest for the 3D study ([`Models::still_mesh`]): vertices in model units
+/// (x east, y up, z south from its origin), indices, texture, world pixels per model unit, the turn
+/// of its clip (radians) and whether it stands on the ground (the ambient shade near it).
+pub struct StillMesh {
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
+    pub texture: Option<Texture2D>,
+    pub scale: f32,
+    pub yaw: f32,
+    pub grounded: bool,
+}
 
 /// A pose rendered for a still picture ([`Models::still`]): its colours without light (alpha:
 /// what it covers), its normals (`rgb` = normal * 0.5 + 0.5, turned as seen) and its depth (`r`

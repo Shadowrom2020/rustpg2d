@@ -26,6 +26,7 @@ pub mod material;
 pub mod math;
 pub mod models;
 pub mod prelude;
+pub mod scene;
 pub mod shapes;
 pub mod text;
 pub mod texture;

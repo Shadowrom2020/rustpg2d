@@ -14,6 +14,9 @@ crate of its own (`crates/gfx`), and the editor is `crates/studio` (package and 
 0.31) was deleted at the switch-over (2026-11-28); its files are in git history at tag
 `v0.35.0-alpha.1`. The notes written while 0.35 and 0.36 were built (what was tried, measured and
 verified, part by part) are in git history too: `ROADMAP.md` before its clean-up of 2026-11-30.
+Those of 0.36.2 (*Solid ground*), 0.37 (*A new look*) and 0.38 (*A world to explore*) are
+`ROADMAP.md` before its clean-up of 2026-12-05 (`git show bf7a69ef:ROADMAP.md`); the names of
+their items (*Loading*, *Scaling*, *Weak spots*, the look study…) used below are found there.
 What is still true of them is written below, beside what it concerns; what is still open is
 under *Known gaps* (§8).
 
@@ -130,7 +133,10 @@ with a border of the neighbours' cells, the materials' textures in one atlas, no
 the per-material table in a 128 × 4 texture; edges from bilinear
 coverage of the cell centres, warped by noise and snapped to the art's pixels when crisp). The
 runtime collides hitboxes with the cells and plans routes on tiles blocked by half their cells
-(`MaterialTable`). **Decorations** (`decor.rs`) are `Map.decor`: a prop slot (`Map.decor_defs`), feet
+(`MaterialTable`). A zone may be round (`Zone.shape`, 0.38: the ellipse in its rectangle, written
+into the map's RON part only when round, so no format changed): entering and leaving, spawners'
+and encounters' tiles, fishing spots' water, ambience's fade, drops' blocked tiles and fish
+shadows follow it (traps don't: §8, *Known gaps*). **Decorations** (`decor.rs`) are `Map.decor`: a prop slot (`Map.decor_defs`), feet
 position in pixels, flip, state and layer (the state's two high bits are a quarter turn, `Decor::turn`,
 for props that turn: a 3D model, `PropDef.model`;
 drawn by `Assets::draw_prop`, which game and editor share, a model standing on its hitbox's middle; placed
@@ -248,7 +254,11 @@ an update may skip versions. Installing or updating backs up what it touches
 (`packs::backup_touched`), and a retired asset is deleted only together with the retired ones that
 use it. Where a project's asset came from is noted in its `editor/meta.ron` (`AssetMeta.origin`:
 the pack and version; `Meta.packs`: title, author, licence and credit line), so the Publishing
-page can credit a pack after the library is gone. A project's assets follow a newer pack in the
+page can credit a pack after the library is gone. A pack carries the tags of single assets
+(`PackManifest::asset_tags` by `kind:id`, read from the folder's `editor/meta.ron`): the starter's
+`placeholder` tag (0.37: every voxel and pixel asset that a later release replaces) reaches a
+library with the pack and its updates, and the Library tab shows the word beside such an asset, the
+same for a creator's own tag. A project's assets follow a newer pack in the
 library as one step (`Workspace::project_updates`, `update_project_from`): files it overwrites go
 into `editor/backup/<time>/` first (an undo brings definitions back, not files), nothing is ever
 deleted from a project, and when two packs brought the same id the one installed last counts.
@@ -483,7 +493,8 @@ scripted run behind other windows would stand still (measured on GNOME with the 
 Wayland window waiting for the display drew 55 to 59 frames a second with 40 ms hitches, a covered
 one none). `RUSTPG2D_WAYLAND=1` asks for Wayland. With
 `prevent_quit()` the close button only sets `is_quit_requested()` (the game then asks whether to
-save). `run_headless(w, h, main)` polls such a future without a window, as fast as frames come.
+save), for one frame (`Wishes::kept`: a press kept from frame to frame asked again at once, and the
+question's *Cancel* did nothing). `run_headless(w, h, main)` polls such a future without a window, as fast as frames come.
 
 **Materials** (`material.rs`). Shaders are WGSL. `load_material` writes the declarations in front
 of a shader's source from what the material declares (the uniform block with `Projection`,
@@ -557,9 +568,12 @@ definition id, uid, `Body` (feet position, facing, hitbox, speed, animation time
 schedule, companion, visitor, AI and status-effect state. **Indices are valid within a frame only;
 anything that lives longer stores a uid.** Uid ranges: placed entities are small numbers, spawned
 characters start at `1 << 30`, companions at `0x5000_0000`, visitors (scheduled characters from
-other maps) at `0x5800_0000`, furniture the player placed at `0x5C00_0000`, dropped items at
-`0x6000_0000`. `persist(i)` writes an entity's
-state back into `world.entities[map]`.
+other maps) at `0x5800_0000`, furniture the player placed at `0x5C00_0000`, corpses at
+`0x5E00_0000` (`state::CORPSE_UID_BASE`), dropped items at `0x6000_0000`. `persist(i)` writes an entity's
+state back into `world.entities[map]`. A corpse (0.38, `runtime/corpses.rs`) is an entity of its
+own, saved in `WorldState.corpses` with its contents as a container under its uid, not the
+defeated character kept: a spawned character is taken out once defeated and spawned uids repeat
+after loading.
 
 ### Frame
 
@@ -651,7 +665,11 @@ shows more of the world up to `MORE_WORLD` (1.5 times: at 2160), then growing ag
 narrower than 16:9 is measured by its width. `Game::view_scale` takes it in the screen's physical
 pixels and multiplies the player's `Settings::view_size` (closer 1.25, normal, wider 0.8); a
 camera action's zoom and photo mode's multiply that. A world pixel is therefore no screen pixel:
-everything drawn in the world is filtered (no pixel grid). `Game::view` (an `iso::View`: target,
+everything drawn in the world is filtered (no pixel grid). The world pixel stayed the unit of
+positions, hitboxes, building measures, light offsets and the script API (0.37 had planned tiles or
+feet): counting in another unit would change every stored number of maps, definitions and saves,
+and 0.35's files in `crates/engine/tests/fixtures/` would load with wrong sizes (a proposal in the
+roadmap's *Backlog*). `Game::view` (an `iso::View`: target,
 zoom, window size; kept for the frame in `frame_view`, so mouse picking between frames sees what
 is on the screen) gives two kinds of camera:
 
@@ -724,7 +742,10 @@ in, `Game::entity_print`), and none behind the building the line of sight meets 
 a building see-through now hides nothing). When nothing that does something is in front, a
 building's door drawn there (`Placed::doors`: openings without a sill on the walls the view shows)
 is the door: its doorway, the tile just inside it where the map's portal is (else the one in front),
-is marked (`marked=door@X,Y`) and walked into.
+is marked (`marked=door@X,Y`) and walked into. While a cut-scene plays the pointer marks nothing
+and its path and click ring aren't drawn (`pointer_mark`, `draw_mouse_world`: `cutscene_active`);
+clicks are ignored then anyway (none is taken while the event runner is busy), and the pointer's
+three seconds of rest are counted only where clicks are handled, so the mark never went by itself.
 
 ### Work beside the frame
 
@@ -789,7 +810,10 @@ what the hero's rules don't derive into `WorldState.hero_own` (`HeroOwn`: the ma
 as an offset to `player_max_hp`'s rule, so levels add to the set value; the walking speed,
 darkvision and senses text, resistances / immunities / vulnerabilities and condition immunities,
 read by `hero_speed_ft`, `darkvision_ft`, `sense_of`, `player_defenses`, `apply_player_effect`).
-Armor class stays the gear's and class's.
+Armor class stays the gear's and class's; the stat block's attacks, actions, spellcasting, CR, size
+and other speeds are ignored for the hero (its tab and *Rules* card say so), and the class's
+starting equipment isn't given: the player character's own equipment is. The project check warns
+when, with the creator off, the player character has no class or no stat block.
 
 **World maps** (0.38, `worldmaps.rs`, `runtime/travel.rs`) sit above the maps: a `WorldMapDef`
 (`defs/world_maps.ron`) is a picture measured in points, its `Place`s (a map and a spawn each, at a
@@ -898,7 +922,10 @@ Queued script functions (`say`, `walk_to`, …) become actions on the runner; im
 change state directly. An action switched off in the editor is the variant `Action::Off { action }`
 (appended, rather than a field on every action): the runner skips it, and `walk` / `walk_mut`
 enter it so renames still follow. A line run in the developer console that fails is kept with the
-script errors (`ScriptHost::report`, as `console LINE: …`).
+script errors (`ScriptHost::report`, as `console LINE: …`). With `RUSTPG2D_PERF` and in dev games
+(the Play tab, `--dev`) every call is timed per function (`[perf] scripts` lines); a function whose
+third call takes more than `SLOW_CALL_MS` (4 ms), or one call a whole frame, is named once in the
+script errors, since a slow hook each frame otherwise makes a slow game with no hint why.
 Script hooks (`hooks.rs`, `ProjectConfig::hooks`) turn this around: the engine calls them.
 `Game::hook(name, map)` (`runtime/hooks.rs`) runs the functions of a hook in priority order (an
 entry switched off, `HookDef.enabled`, is skipped) through
@@ -928,7 +955,9 @@ events and while typing) before the windows take the keys, and calls the functio
 pressed there (a held one every frame and once when let go) at once, its queued actions going to
 the event runner. Clashes are counted where both keys count (`Act::places` against `KeyWhen`): on
 the Controls page with the player's keys, in `release::check` with the defaults
-(`input::default_clashes`). The minimap's N, an engine action in 0.37, is the Minimap plugin's key
+(`input::default_clashes`). A key is a chord, one key with Ctrl, Shift or Alt: a plain key counts
+with Shift held (Shift is the run key) but not with Ctrl or Alt, and a chord with Alt also clashes
+with the action on its plain key, which fires as well. The minimap's N, an engine action in 0.37, is the Minimap plugin's key
 since: its HUD element hides while a flag is set (`HudElement::hide_flag`).
 
 Quests described in the quest editor (`QuestDef::giver`, `offer`, `steps`, `rewards`) are played
@@ -1173,7 +1202,10 @@ boxes, each face cut along its picture's size (`clip`, Sutherland-Hodgman) so ev
 onto one cell of a packed texture atlas; `Models::load` registers it as `@building:<prop>`
 (`PropDef::model_at` names it), and the editor builds one again when its definition changes
 (editor-core's `Workspace::sync_buildings` calls `Assets::rebuild_building`, pictures from the
-loaded sheets, which rebuilds the buildings joined to it too). A shape without `walls` is a roof alone. **Joined buildings** (`BuildingShape.joins`: the
+loaded sheets, which rebuilds the buildings joined to it too). A shape without `walls` is a roof alone.
+A building made with nothing to copy takes editor-core's `build.rs` defaults (`DOOR_SIZE` 28 x 44,
+`WINDOW_SIZE` 24 x 24, `WINDOW_SILL` = the door's height less the window's): the windows' tops are
+level with the doors', since higher on a 64 px wall the eaves hid them (0.36.2). **Joined buildings** (`BuildingShape.joins`: the
 other prop and its footprint's offset) stay separate props, so each keeps its own hitbox for
 collision and depth order; `building::build_joined` runs a roof whose ridge points into the other
 building on until it meets that one's roof (`roof_ends`), no wider than the other's footprint, and
@@ -1206,7 +1238,19 @@ figure's height, which the frame, the scale and the hand grip use. A model with 
 triangles than one draw takes is listed in `Models.warnings` (`oversize`). The starter library's
 playable races are built this way by `scripts/art/kit` (the figure kit: voxel blocks on the
 hero's skeleton, one shared clip file fitted to each build by `shared_clips`). The kit's creatures
-are unrigged sculpts with a rig fit (`ModelDef.rig`: a template and where its joints go).
+are unrigged sculpts with a rig fit (`ModelDef.rig`: a template and where its joints go). Since 0.37
+(the look study's variant D, the user's choice) the kit builds finer figures: `figure.py` at `R` = 4
+voxels to the first grain's one (head pieces keep their names by the first grain's size, `R0`),
+smoothed at the first grain's scale, with an ambient occlusion per vertex in the rest pose (against
+the pieces worn with it) baked into `COLOR_0`, multiplied under the flat colours so colour features
+still swap exact texture colours; the brows are hair-coloured, so bodies have a *hair* feature.
+Gear and wares stay voxels of the first grain (small in hands and on counters: smoothing costs
+build time and size for nothing seen); creatures are remeshed at their sculpt's grain. Every kit
+figure has a `Die_<build>_<m|f>` clip (`_front` for a figure with a tail, which has no bones and
+stuck into the ground under a back); of the rig templates only `rig_quadruped` has a *Die*. The
+Meshy demo figures (`demo_*`) are made by `scripts/art/meshy_figures.py` into two files each, the
+figure (a 1024 px JPEG texture, byte weights) and its clips alone (Meshy's clip files each carry
+the whole mesh).
 `Models::portrait_facing` says which way a still picture shows a look best (the side of a model
 much longer than wide; the 0.35 editor's thumbnails used it, the new editor's figures face the
 viewer).
@@ -1243,6 +1287,22 @@ application whose tabs, forms and map views work on editor-core's
 8. old concepts leave the UI: nothing is offered that the isometric, 3D-figure, SRD engine no
    longer uses (hence no top-down view and no minimap in the map tab: maps are edited as the game
    shows them, the World view shows every map). The controls are words: there is no icon font.
+
+**The ten tasks** a new creator does were counted in the window (0.36.2, 2026-12-01: by an agent
+with the manual only, real clicks and typing in a new game made with the basics; clicks besides
+typing and Ctrl+N / F5 / E, after what the count mended): 1. a new game to a walking hero, 2 clicks,
+its name, F5, E; 2. a second map joined by a door, 9; 3. a shopkeeper (*as one of the asset
+library*: the *Merchant*), 10, by hand 5; 4. a locked chest with its key on another map, 20; 5. a
+quest of two steps, 9 (+6 in the form for a step's *has an item*); 6. an enemy that drops loot,
+13; 7. a spell on the hero, 15; 8. a house built, 4, furnished, about 20 a room (counted from its
+steps); 9. German added, 2, then each text typed (58 in that game); 10. the game exported, 2. The
+longest first as counted before the mending (8, 7, 4, 3, 6, 2, 5, 9, 10, 1) is the order of the
+tutorials (ROADMAP, *Learning*).
+Left out by the count's evidence: recipes (*Make it a shopkeeper*, *a locked door*…), since the
+library's presets (merchants, *Locked Chest*, *Old Chest*) cover the starts and what is left (a
+lock's key, a shop's stock, a step's item) are fields a recipe would ask for too; and hiding what
+new creators never need, since the Map menu (48 entries) and the settings pages were never opened
+on the ten tasks. What stays long is under *Known gaps* (§8).
 
 **The workspace** (`workspace.rs`) is an open project with its definitions, the map being worked on
 (`doc`, a `MapDoc` with its edits) and the other open maps with their histories (`parked`), the
@@ -1585,9 +1645,10 @@ their tests. Its code is in git history (`git show v0.35.0-alpha.1:crates/editor
 
 ## 6. Formats and compatibility rules
 
-Projects, maps, definitions and saves of older versions must keep loading (AGENTS.md; until 1.0.0
-a break is allowed when keeping compatibility costs more than the feature, with the maintainer's
-agreement: ROADMAP.md, *Compatibility until 1.0.0*). The one break in force: projects older than
+Until 1.0.0 compatibility is not kept (the maintainer's decision of 2026-12-01: ROADMAP.md,
+*Compatibility until 1.0.0*): a feature is built the simplest way, and what stops loading is a
+**Breaking:** line in the CHANGELOG; what costs nothing (the rules below) is still done, and from
+1.0.0 on every format change comes with a migration. The one break in force: projects older than
 0.35 are refused with a message naming 0.35 (§2, *Older projects*), and save games of 0.35 load
 where their fields allow it, which is not promised. What the rules mean per format:
 
@@ -1614,7 +1675,12 @@ where their fields allow it, which is not promised. What the rules mean per form
   an older game minus what it does not know. `SAVE_VERSION` (2 since 0.28) is written into every
   save; nothing is migrated by it any more (a save below 2, of 0.27 or older, loads with what its
   fields say). Prop frame offsets of saves from before named states are still read as the state
-  showing that frame (`PropDef::state_of_offset`).
+  showing that frame (`PropDef::state_of_offset`). Saves made by the games of 0.35, 0.36.0 and
+  0.36.1 are fixtures (`compat.rs`, `saves_of_the_releases_since_0_35_load`); `tests/play/
+  save_round_trip.rs` plays the example a while, saves, loads and saves again and wants the same
+  file (it found a save during the load's fade writing no map), and `tests/play/bad_data.rs`
+  starts the example spoiled a little differently each seeded round (definitions, fields, ids and
+  files broken or missing) and plays every map without a panic (0.36.2).
 - **Libraries**: a library takes nothing by itself; a changed starter set reaches it only as the
   starter pack's update, asset by asset, which the creator looks at first (§2, *Asset library*).
   Regenerate `starter_history.ron` whenever the starter set changes (the test says so); it keeps
@@ -1637,7 +1703,7 @@ where their fields allow it, which is not promised. What the rules mean per form
 | `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight, loading within its kept time: `LOAD_KEPT_MS` x `LOAD_FACTOR`), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
 | `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly; `CHECKS=web`: the editor exports the example for the web and a headless Chrome plays it (`?autoplay=`, the console's status line and picture). A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *Windows package* (the zip, `windows-latest`, WARP), *macOS package* (the signed app, `macos-latest`, paravirtual Metal), *Web game* (Chrome + SwiftShader); locally on any build (bash, curl, Python 3) |
 | `RUSTPG2D_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the pose atlas), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, pose renders, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
-| `scripts/perf/measure.sh` + `stress.py` | a project played the same way each time (standing, walking, a fight's round, a map change there and back with its autosave; three runs, the medians) on the GPU, the integrated GPU (presenting to a headless Weston) or lavapipe, those two in a container (`scripts/perf/measure.Dockerfile`), debug or release; `stress.py` makes the big project through the agent server (a seed; not shipped) | by hand, for the numbers below (§8, *Measured baselines*) |
+| `scripts/perf/measure.sh` + `stress.py` | a project played the same way each time (standing, walking, a fight's round, a map change there and back with its autosave; three runs, the medians) on the GPU, the integrated GPU (presenting to a headless Weston, `scripts/perf/in-weston.sh`: the desktop's compositor won't take its buffers; it stands in for weak graphics beside lavapipe) or lavapipe, those two in a container (`scripts/perf/measure.Dockerfile`), debug or release; `stress.py` makes the big project through the agent server (a seed; not shipped) | by hand, for the numbers below (§8, *Measured baselines*) |
 | `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG2D_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
 | CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once, the web pair through `xtask web`), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app*, and the packages' smoke runs on their platforms (*Windows package*, *macOS package*, *Web game*: `package-smoke.sh`, advisory) on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
 | Release workflow | on a version without its tag (a merged release PR): publishes the packages of the merged PR's CI run (builds them only when they are gone), tags | pushes to master |
@@ -1691,7 +1757,9 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   binary) after the project's own, and gfx's ProggyClean last, measured per draw. The game draws
   its windows at an interface scale of their own (gfx's `set_ui_scale`: the screen's points
   divided again; `Game::interface_on` before the HUD, 1 for the world; text is rasterized at the
-  drawn size, so it stays sharp). The runtime's `draw_text` / `measure_text` (`runtime/text.rs`) look every string up in
+  drawn size, so it stays sharp). *Auto* is the window against the 1280 x 720 the layouts were
+  made for (0.6 to 4, `settings::auto_interface_scale`); no size is drawn larger than keeps the
+  960 x 700 character window on screen (`largest_interface_scale`). The runtime's `draw_text` / `measure_text` (`runtime/text.rs`) look every string up in
   the language's runtime texts first (`lang::tr_ui`, a hash lookup; English copies nothing);
   `draw_plain` / `measure_plain` draw content that is translated already. With project fonts
   (`ProjectConfig.fonts`, `defs/fonts.ron`) a string is split into runs: each character goes to the
@@ -1896,6 +1964,21 @@ to 6.6 ms a frame on the stress project: rendering at the view's density instead
 a quarter to a half of that and the frame within 0.3 ms of 0.36's. What grew is loading: bleeding
 sheets' clear pixels and making mipmaps (CPU, at load) cost the example 80 ms and the stress project
 150 ms; the 32-colour reduction that went saves about as much on the models.
+
+**The world's painted art** (0.37, 2026-12-02; debug build, 1280 x 720, `RUSTPG2D_PERF=1`, the
+example before and after): the game made in 235 ms before, 1,075 ms after (sheets 121 to 271 ms,
+materials 3 to 44, buildings 25 to 675); resident memory at the start 891 to 1,640 MB (sheets 134 to
+259 MB, materials 2 to 113, other pictures held on the CPU 86 to 426); the steady frame unchanged
+(about 1 ms of drawing). The first sight of the village's buildings costs a frame of 1.2 to 1.5 s
+(94 ms before): each building's atlas of 8x pictures is large (*Known gaps*). The pictures are
+256-colour PNGs (libimagequant, dithered) where they keep 38 dB: the starter library grew from 122
+to 174 MB instead of 238, the example from 87 to 123 MB.
+
+**The finer figures** (0.37, 2026-12-03, look D): a hero with clothes and hair 7,826 to 20,015
+vertices, a goblin 5,246 to 14,489, the wolf 2,789 to 8,498; the kit's files 44 to 86 MB in the
+starter library, 34 to 65 MB in the example; a full build of the kit 23 minutes in four Blender
+processes (otherwise it smooths only what changed, by a cache of hashes); the example's models
+load in 45 ms instead of 32, the game takes 108 MB more at the start, its frames are as fast.
 
 **After 0.36.2's loading** (*Loading and threads*, §4; taken 2026-12-01 on the same machine with
 `scripts/perf/measure.sh`, three runs each, the median and the best in brackets, load averages 2 to
@@ -2152,10 +2235,10 @@ by its module, so that a new system adds one field of its own type instead of se
 
 ### Known gaps
 
-What is known not to work, or was never checked, as of 0.36.1. Behaviour (each still so in the code
-on 2026-12-01; 0.36.2's *Weak spots* mended the others: renames follow every id field, a turned
-bed's use spot turns, someone lying keeps their tint, an undone library add takes its files
-away, the Problems list writes `~`, the Library tab turns a prop's model):
+What is known not to work, or was never checked, as of 0.38.0 (each still so in the code or the
+content on 2026-12-05). Behaviour (0.36.2's *Weak spots* mended the others of 0.36.1: renames follow
+every id field, a turned bed's use spot turns, someone lying keeps their tint, an undone library add
+takes its files away, the Problems list writes `~`, the Library tab turns a prop's model):
 - A carried prop has no carry animation (§4): the figure kit's rig has no carrying clip, and one is
   art (a clip made and retargeted onto the kit's rig), not code.
 - Sounds and building models are made again by every game, not shared with the editor (§4): the
@@ -2174,6 +2257,54 @@ away, the Problems list writes `~`, the Library tab turns a prop's model):
 - The editor's terminal lines (`[editor] …`, `[models] …`) print full paths on purpose: they go
   into bug reports, where the real path tells. (The window's *log*, `Shell::log`, is kept but
   shown nowhere.)
+- Class features' texts (`ClassDef`: about 580 of the SRD's) aren't collected for translation
+  (`lang::content_texts`): left for later by the maintainer (2026-12-04, "keep translation for
+  later").
+- Traps in a round zone are found and disarmed by its rectangle (`runtime/traps.rs`); they spring
+  at its round edge, as every other zone rule follows the round shape.
+- A figure without a `die` clip (the creatures on every rig template but `rig_quadruped`, which
+  alone has a *Die*) vanishes in a white burst when defeated; as a corpse it lies as its standing
+  pose on its side.
+- The first sight of the village's buildings stalls one frame for 1.2 to 1.5 s (debug; *Measured
+  baselines*): their atlases of 8x pictures are rendered as poses. Proposed and not made: the
+  buildings' atlases at the poses' density (at most 4 pixels a world pixel), or their mipmaps made
+  beside the frame; 0.39's scene draws buildings as live meshes, without poses.
+- In a fight the turn's cursor sits on the hero's own tile for exactly one frame at the start of
+  the hero's first turn (seen 2026-12-04; no cause found).
+- The Play tab's `status` showed `interface=auto:0.50:32x32` (seen, not looked into).
+- The map screen has no key of its symbols (the parchment design allowed one where it doesn't
+  crowd; not built).
+- The bestiary's ink sketches: the kit's humans come out as smooth, featureless shapes (their
+  faces are texture detail the filter barely lines), tiny creatures (a snake, a sprite) stay small
+  in the frame by the size limit, and a texture with strong stripes (the cow) gets stripes of
+  colour lines.
+- A game's Korean and Traditional Chinese texts are drawn in the starter's pixel fonts (Fusion
+  Pixel): the smooth Noto Serif CJK covers Japanese and Simplified Chinese only.
+- What the ten tasks (§5) left long: a quest step's *done when the player has an item* is only in
+  the form, not the quest designer; a house's inside (an interior map, its portals and furniture)
+  wasn't counted; a translation is typed text by text; the map Inspector's panel is small (a
+  container's fields need scrolling). The script times (§4) have no command in the Play tab's
+  Console.
+- The world's painted art (0.37; placeholders aside): the ground's `_b` anti-tiling variants and
+  the water's ripple maps are unused (no material field takes a second texture or a detail map); a
+  wall block's three painted variants are one per prop (a prop has one picture); the stained-glass
+  window's glass is dark and barely lights at night (`building::lit_picture` finds 1 % of it
+  coloured enough), so the chapel's windows lost their colour; the slimmer oaks make the forest
+  read thinner; the forest's plank bridge is close in tone to the dark path; open water is dark and
+  calm, nearly black in the mine's depths, and the water rim's shallows tint teal; plank floors are
+  busier than before.
+- The demo figures: the guard holds his spear level at the hip, as the kit's people do; the dark
+  rat and troll are hard to see in the dark mine, under a fight's tile marks and at night.
+
+In the example and the tools:
+- The intro cut-scene's first cue places the hero at tile (0, 30), inside the village's *World
+  exit* zone `road_to_the_coast` (0, 29, one tile by two).
+- The `dwarf` character definition is in the example and the starter library but no longer placed
+  anywhere in the example.
+- `scripts/studio/manual-shots/head.txt` drags the Problems divider from y 637 to 820, but the
+  divider sits at about 641 now and the drag misses it: the shot scripts without a `#head` line
+  (`map.txt`, `schedule.txt`, `testsetup.txt` among them) take pictures whose layout depends on
+  what ran before.
 
 Never checked (not checked since 0.36.0 unless said):
 - a real Windows machine with a graphics card (DirectX 12): the game and the editor ran under
@@ -2195,4 +2326,12 @@ Never checked (not checked since 0.36.0 unless said):
   `RUSTPG2D_ALLOW_SOFTWARE`; a real user's existing library updated through the starter pack;
 - since 0.36.1: the see-through cover's rule on maps other than the village, a long fight's effect
   on crops in rain and on hunger (they follow the clock's own code), the items on the ground and
-  their frame times on Windows, macOS and in a release build.
+  their frame times on Windows, macOS and in a release build;
+- since 0.36.2: the loading report and the baselines on the test Mac; `mcp_build` driven by a
+  model that knows nothing of the project; the user's own pass over the ten tasks (§5);
+- since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only);
+- since 0.38, the world map in play beyond its play tests: an encounter met by plain chance (the
+  tests force or forbid them, `RoadEncounters`), a route event run as a common event or by chance,
+  `journey_turn_back`, turning back mid-journey with a vehicle, the seats and load refusals, *Give
+  vehicle* / *Take vehicle* as a quest's reward, and the script functions `take_vehicle`,
+  `has_vehicle`, `vehicles`, `vehicle_place` and `journey_vehicle` in a real game's script.

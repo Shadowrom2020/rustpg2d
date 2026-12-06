@@ -400,8 +400,7 @@ windows (a cellar, a crypt) is *Dark*, dark by day too; *Dark* and *Always brigh
 the night colour. **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
 editor, and the states props show at that hour.
 
-**The sun** (the world is drawn in three dimensions; the old flat drawing is still there for a
-while with `RUSTPG2D_3D=0`, without a sun of its own): on an *Outdoor* map it goes round with the clock, rising in the east at 6, 50° high in the south
+**The sun** (the world is drawn in three dimensions): on an *Outdoor* map it goes round with the clock, rising in the east at 6, 50° high in the south
 at noon (its shadows falling beside what stands, as the pictures always had them), setting in the
 west at 20, its light warmer and its shadows longer
 near the horizon; by night the moon casts a faint shadow and the darkness, the lamps and the lit

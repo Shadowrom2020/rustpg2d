@@ -254,7 +254,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     on the bakery's wall shown in 3D and not in 2D. Fight marks, the weather, the light map and
     the grade work over the scene as today; the editor's map view was untouched.
   - **The modules** `gfx::scene` (meshes kept on the card, instances, a depth buffer, a shadow
-    map, MSAA or a supersampled target) and `render/study3d.rs` (capturing today's draw calls into
+    map, MSAA or a supersampled target) and `render/scene3d.rs` (capturing today's draw calls into
     the scene) are what `3d-scene` starts from.
 
 - [x] The scene: a camera, a depth buffer, still things drawn live — `feature/3d-scene` (on `feature/three-dimensions`)
@@ -264,7 +264,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
 
   **Design.**
   - **Starts from the study's modules:** `gfx::scene` (depth targets, mesh buffers kept on the
-    card, instanced drawing, a shadow map, MSAA) and `render/study3d.rs` (today's draw calls
+    card, instanced drawing, a shadow map, MSAA) and `render/scene3d.rs` (today's draw calls
     captured into the scene), grown into the engine's scene pass behind `RUSTPG2D_3D=1`; the old
     drawing stays the default until `3d-cleanup`. Culling stays the runtime's loop over what
     stands in the view.
@@ -284,7 +284,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   - The editor's map view and the Play tab draw through the same pass (the switch on), picking
     by what is drawn.
 
-  **Engine.** `crates/gfx` (`scene.rs`), `render/study3d.rs` (the scene pass), `render/mod.rs`,
+  **Engine.** `crates/gfx` (`scene.rs`), `render/scene3d.rs` (the scene pass), `render/mod.rs`,
   `render/model.rs` (still models), `render/iso.rs` (order, hiding), `building.rs`, the
   editor's map view (`scene.rs`).
 
@@ -345,7 +345,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     where the picture lay (`Lay::Lie`); corpses play their `die` clip as before. Figures don't ride:
     vehicles move on the travel screen only. Wild shape and summons are other looks of the same.
   - **The game's windows** (portraits, the creator, the character window, the journal) draw a live
-    figure through a scene pass of their own into a picture (`study3d::figure_picture`: today's key
+    figure through a scene pass of their own into a picture (`scene3d::figure_picture`: today's key
     light, no shadows).
   - **Kept as today, for `3d-cleanup`:** the editor's thumbnails (`thumbs.rs`), the Library tab's
     pictures, the character workshop, the bestiary's sketches (`Models::still`), `Models::sheet` /
@@ -400,7 +400,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     "A mesh by chunk" is one quad a chunk: with the ground flat a finer mesh would carry nothing.
   - **A layer of the screen** (`gfx::layer_target`: alpha as coverage; `set_screen_target`):
     what lies on the ground (flat decorations, the ground shadows, the fish, the map border's fade:
-    `study3d::flats_begin`) is laid into the terrain under everything standing. What is marked on
+    `scene3d::flats_begin`) is laid into the terrain under everything standing. What is marked on
     it (a fight's tiles, reach and path, the areas, the pointer's tile, traps; the editor's grid,
     zones, brush and tools) is drawn after the scene, over everything standing, as today.
   - **Unchanged:** the switch off draws as before (the kept pictures pass); the minimap, the map
@@ -469,7 +469,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   the kept pictures at their fixed clock; frame times with every step of the quality setting.
 
   **Built (2026-12-06, on `feature/three-dimensions`, behind `RUSTPG2D_3D=1`).**
-  - **The sun** (`study3d::Sky::of`, `sun`): on an *Outdoor* map east at 6, south and 50° high at
+  - **The sun** (`scene3d::Sky::of`, `sun`): on an *Outdoor* map east at 6, south and 50° high at
     noon (first 62°, see the follow-ups), west at 20, warmer and weaker low; two hours from rising and setting the key light and
     its colour go over to today's and the shadows to the moon's (0.35 strong, from the
     south-west): the night is today's (the moon lighting walls of its own made it brighter and
@@ -491,7 +491,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   - **Without shadows** (the Options, software renderers, the web game): the soft patches stay
     under figures, 3D props, items and blocks (a hitbox patch), picture props keep their
     sheared shadows; with shadows on they all give way to the map.
-  - **Lamps** (`study3d::lamps`, the shader's `lamps`): the 8 lamps of the light map nearest the
+  - **Lamps** (`scene3d::lamps`, the shader's `lamps`): the 8 lamps of the light map nearest the
     view are handed to the scene; a face turned to one is lit up to a quarter more than its
     circle, one turned away down to 0.55 of it, the lamp's own torch or lantern as its circle; the
     circles keep their reach (a ratio to the light map, which still lights the ground). A lamp
@@ -511,7 +511,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     (`ed-light-sheet`), the web game (`web-sheet`); the manual's `game-3d-day.webp`.
   - **Follow-ups** (the coordinator's choices of 2026-12-06, for the maintainer to judge on the
     pictures `noon-sheet.png` and `contact-sheet.png` in `target/3d-light/`): the noon sun 50° high
-    (`study3d::NOON`; 62° put short shadows behind things, 55° between; 50° turned 30° west of south
+    (`scene3d::NOON`; 62° put short shadows behind things, 55° between; 50° turned 30° west of south
     was tried too and read no better), the ground under the sun's shadow 0.78 dark
     (`GROUND_SHADE`, was 0.62: today's models' ground shadows are 0.8), and a faint patch under
     figures, props, items and blocks also with the sun's shadows (`CONTACT_WITH_SUN`, 0.45 of its
@@ -647,33 +647,39 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   market); the starter library's consistency tests; every changed definition's picture in the
   Library tab.
 
-- [~] The old drawing leaves — `feature/3d-cleanup`
+- [x] The old drawing leaves — `feature/3d-cleanup`
 
   **Goal.** One way of drawing is left, described and measured.
 
-  **Progress.** First half (the coordinator's assignment of 2026-12-06; nothing deleted): the 3D
-  drawing is the default in the game, the editor and the web game (`study3d::on`; `RUSTPG2D_3D=0`,
-  `?3d=0`, the old drawing until the maintainer has seen the new default); the Options' *Shadows*
-  and *Smoothing* shown always (off on software adapters and in the web game, as before); the
-  pictures the editor and the tools keep (thumbnails, the Library tab, the workshops,
-  `Models::sheet` / `bust_image`, `model_sheet`, the bestiary's sketches through `Models::still`)
-  drawn by the scene's pass (`study3d::live_picture`, `live_stills`; the shader's `Still` modes),
-  `Models::check` without the old draws' limit. With it (the coordinator's two points): the
-  see-through cover asks what is drawn (`Assets::prop_cover`: a model's triangles, a picture's
-  drawn pixels, nearer the camera than a figure's front), so a heap of sacks or a fence beside the
-  hero no longer fades (the old drawing keeps the fault); an item's 3D model turns in the Library
-  tab's detail. Measured: the square 1.2 to 1.4 ms with the card (as the old drawing), the stress
-  map 3.1 ms (2.8 to 3.2); lavapipe without shadows and smoothing 22.7 ms in the house (11.5),
-  51 ms on the square (33.5); the web game on SwiftShader 264 ms (130), its figures 341,000
-  triangles; the smoke run 111 to 128 s against 77 to 82 s. Skinned normals turn by the inverse
-  transpose (a squashed ooze stays lit). After the weak spots' figures (#414): each rig template
-  defeated in 3D, the hero carrying and with a spear, the Town Guard, against the old drawing
-  (`target/3d-cleanup/figures/` of the main checkout); a figure is lifted out of the ground
-  (`study3d::out_of_ground`: the flyers' Die ends below the origin and hid the bat's corpse). The
-  rooms' sun shadows in three variants (`target/3d-cleanup/indoor-shadows.png`) wait for the
-  maintainer. The second half
-  waits for the maintainer's word on the list of what only the old drawing reads (in the report of
-  2026-12-06).
+  **Built.** First half (the coordinator's assignment of 2026-12-06): the 3D drawing the default in
+  the game, the editor and the web game; the Options' *Shadows* and *Smoothing* shown always (off
+  on software adapters and in the web game); the pictures the editor and the tools keep
+  (thumbnails, the Library tab, the workshops, `Models::sheet` / `bust_image`, `model_sheet`, the
+  bestiary's sketches through `Models::still`) drawn by the scene's pass (`scene3d::live_picture`,
+  `live_stills`; the shader's `Still` modes); the see-through cover asks what is drawn
+  (`Assets::prop_cover`); an item's 3D model turns in the Library tab's detail; skinned normals turn
+  by the inverse transpose; a figure is lifted out of the ground (`scene3d::out_of_ground`); the
+  cover asks a falling or lying body as its pose was drawn; a thread that drew gives its device
+  back before the process exits (the smoke run's exit crash). Second half (the maintainer's
+  answers of 2026-12-06: noon sun 50°, indoor shadows "3D as built", the old drawing removed,
+  software renderers slower accepted, picture props "Mixed" on `feature/3d-props`): removed the
+  switch (`RUSTPG2D_3D`, `?3d=`), the pose atlas and its pages (`pose_px`, `PX_STEPS`,
+  `set_detail`, the page budget and *Character pose memory*, `ProjectConfig::model_atlas_mb`: an
+  old `project.ron` naming it loads, serde ignores the field), the sheared shadows
+  (`SHADOW_SHEAR`, `draw_prop_shadow`; inside and fixed maps have the fixed sun, `FIXED_SUN`,
+  257°/57°), the joined buildings' occluders, `iso::prism_cover`, the one-draw size warning (the
+  scene draws `u32` indices; the loader still refuses more than 65,535 vertices), the developer
+  variables `RUSTPG2D_MODEL_DEBUG`, `RUSTPG2D_3D_SUN`, `RUSTPG2D_3D_LAMPS`, `figure_sheets`, and in
+  `crates/gfx` the 3D camera's depth-tested plain drawing with the render targets' depth buffers
+  and `Comparison` (`Camera3D` only makes a matrix). Kept: the depth sort (`card_bias` needs the
+  order), `RUSTPG2D_3D_AA` / `_SHADOWS` / `_SHADOW_SIZE` (to compare on one machine). Poses: live
+  in the game (`LIVE_PER_FRAME` 6, `LIVE_KEEP` 2,048), pictures for the editor and the tools
+  (`Models::picture`, `PICTURES_MB` 96, `RENDERS_PER_FRAME` 24); item icons through
+  `scene3d::parts_picture`. `PropDef::shadow` honoured in 3D (`casts_no_shadow`: no shadow-map
+  cast, no contact patch; test `what_casts_no_shadow_leaves_the_ground_lit`): the example's doors,
+  window glow, torch, windows and wares cast none (pictures before and after:
+  `target/3d-cleanup/doors/` of the main checkout). `render/study3d.rs` is `render/scene3d.rs`.
+  Measured (release, 1280 x 720, `architecture.md` §8 *One way of drawing*): the square 1.2 / 1.1 ms a frame (0.38's drawing 1.4 / 1.2), the stress map 3.1 ms (3.2 / 2.8; its worst frame 7.6 to 9.4 ms against 21), memory at the start as before; lavapipe 21 to 22 ms in the house (0.38's 10.5 to 11.5), 50 ms at the pond and on the square (34 to 80). The 23 maps shot again against the first half's: only the windows on walls, the wares on counters and torches differ (they cast no shadow now). The manual's pictures to take again (not yet): the screens that show the world or figures: `banner.webp`; the editor's `editor-map`, `editor-character`, `editor-model`, `editor-prop`, `editor-item`, `editor-library`, `editor-lighting`, `editor-builder`, `editor-round-ground`, `editor-animations`, `editor-play`, `editor-schedule`, `editor-events`, `editor-test-setup`, `editor-world`; the game's `game-3d-day`, `game-night`, `game-combat`, `game-conditions`, `game-class-actions`, `game-spell-area`, `game-dialog`, `game-fishing`, `game-hearth`, `game-items`, `game-title`, `game-character`, `game-creator-*`, `game-road-encounter`, `game-travel*`, `journal-bestiary`.
 
   **Design.** Removed: the pose cache and its pages (`pose_px`, `PX_STEPS`, the page budget and
   its setting), the depth sort and its special cases, the sheared shadows, the switch between

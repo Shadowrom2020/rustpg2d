@@ -28,8 +28,8 @@
 //! // a skinned mesh's vertex also: @location(11) joints (vec4<u32>), (12) weights
 //! // the main pass: vs_main + fs_solid / fs_ground / fs_terrain / fs_cut / fs_faded, vs_card +
 //! // fs_card, vs_loose + fs_loose, skinned meshes vs_skin with the solid kinds' fragments; the
-//! // marks: vs_pane + fs_pane; the late pass ([`Scene::draw_late`]): vs_main + fs_overlay; the
-//! // shadow pass: vs_shadow / vs_shadow_card / vs_shadow_skin + fs_shadow
+//! // marks: vs_pane + fs_pane; the shadow pass: vs_shadow / vs_shadow_card / vs_shadow_skin +
+//! // fs_shadow
 //! ```
 
 use std::ops::Range;
@@ -210,10 +210,6 @@ pub enum Kind {
     /// The ground (`fs_terrain`, premultiplied): not blended (what it gives is the picture
     /// there), depth written; the frame's `extras` bound (group 3).
     Terrain,
-    /// What is marked on the ground (`fs_overlay`, premultiplied): depth tested (less or equal),
-    /// not written; in the frame's picture, or by [`Scene::draw_late`] into a picture of its own
-    /// tested against the last frame's depth.
-    Overlay,
 }
 
 /// How many textures a frame binds for its ground's draws ([`SceneFrame::extras`]).
@@ -287,8 +283,6 @@ struct Targets {
     depth: wgpu::TextureView,
     /// The panes' marks, made when a frame first draws one (and its multisampled colour).
     marks: Option<(Texture2D, Option<wgpu::TextureView>)>,
-    /// The late pass's picture ([`Scene::draw_late`]), made when first drawn (and its multisampled colour).
-    late: Option<(Texture2D, Option<wgpu::TextureView>)>,
 }
 
 struct Shadow {
@@ -489,7 +483,6 @@ impl Scene {
             (Kind::Faded, false) => ("vs_main", "fs_faded", Some(premultiplied), false, LessEqual),
             (Kind::Pane, false) => ("vs_pane", "fs_pane", Some(premultiplied), false, LessEqual),
             (Kind::Terrain, false) => ("vs_main", "fs_terrain", None, true, Less),
-            (Kind::Overlay, false) => ("vs_main", "fs_overlay", Some(premultiplied), false, LessEqual),
         };
         let vs = if skinned && !shadow { "vs_skin" } else { vs };
         let mask = if kind == Kind::FadedDepth { wgpu::ColorWrites::empty() } else { wgpu::ColorWrites::ALL };
@@ -542,7 +535,7 @@ impl Scene {
         };
         let msaa = (samples > 1).then(|| texture("scene msaa", COLOR_FORMAT, samples));
         let depth = texture("scene depth", DEPTH_FORMAT, samples);
-        self.targets = Some(Targets { key, picture, msaa, depth, marks: None, late: None });
+        self.targets = Some(Targets { key, picture, msaa, depth, marks: None });
     }
 
     /// A picture of the size of the targets made last, and its multisampled colour when they are.
@@ -587,7 +580,7 @@ impl Scene {
                 let (w, h, s) = t.key;
                 let px = (w * s.factor()) as u64 * (h * s.factor()) as u64;
                 let side = px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 };
-                let marks = if t.marks.is_some() { side } else { 0 } + if t.late.is_some() { side } else { 0 };
+                let marks = if t.marks.is_some() { side } else { 0 };
                 px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 } + px * 4 * s.samples() as u64 + marks
             })
             .sum();
@@ -674,8 +667,8 @@ impl Scene {
                 Some(m) => (m, Some(t.picture.view())),
                 None => (t.picture.view(), None),
             };
-            // (The depth is kept for the panes' marks and the late pass.)
-            let keep = wgpu::StoreOp::Store;
+            // (The depth is kept for the panes' marks when there are any.)
+            let keep = if panes { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard };
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene main"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: resolve, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store } })],
@@ -697,8 +690,7 @@ impl Scene {
                 let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("scene marks"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: resolve, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store } })],
-                    // (The depth stays for the late pass.)
-                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &t.depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }), stencil_ops: None }),
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &t.depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Discard }), stencil_ops: None }),
                     ..Default::default()
                 });
                 pass.set_bind_group(0, &self.globals_bind, &[]);
@@ -710,64 +702,6 @@ impl Scene {
         };
         gpu.queue.submit([enc.finish()]);
         ScenePictures { picture: t.picture.clone(), marks }
-    }
-
-    /// Draws `draws` (of `instances`) after the last frame, into a picture of their own of its
-    /// size, tested against its depth, with its globals (what lies on the ground over the scene:
-    /// [`Kind::Overlay`]); the picture is premultiplied, clear where nothing was drawn. None before
-    /// a frame was drawn.
-    pub fn draw_late(&mut self, instances: &[Instance], draws: &[SceneDraw]) -> Option<Texture2D> {
-        crate::flush();
-        let ctx = get_context();
-        let gpu = &ctx.gpu;
-        let key = self.targets.as_ref()?.key;
-        let samples = key.2.samples();
-        let pipes: Vec<wgpu::RenderPipeline> = draws.iter().map(|d| self.pipeline(gpu, d.kind, false, samples, d.mesh.skinned)).collect();
-        let bytes: &[u8] = bytemuck::cast_slice(instances);
-        if !bytes.is_empty() && self.instances.as_ref().is_none_or(|b| b.size() < bytes.len() as u64) {
-            self.instances = Some(gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene instances"), size: (bytes.len() as u64).next_power_of_two().max(4096), usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false }));
-        }
-        if let Some(b) = self.instances.as_ref().filter(|_| !bytes.is_empty()) {
-            gpu.queue.write_buffer(b, 0, bytes);
-        }
-        let t = self.targets.as_mut()?;
-        if t.late.is_none() {
-            t.late = Some(Self::side_picture(gpu, key));
-        }
-        let t = self.targets.as_ref()?;
-        let (picture, msaa) = t.late.as_ref()?;
-        let (view, resolve) = match msaa {
-            Some(m) => (m, Some(picture.view())),
-            None => (picture.view(), None),
-        };
-        let white = ctx.gl.white_texture.clone();
-        let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("scene late") });
-        {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("scene late"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: resolve, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store } })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &t.depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }), stencil_ops: None }),
-                ..Default::default()
-            });
-            if let Some(instances) = self.instances.as_ref().filter(|_| !bytes.is_empty()) {
-                pass.set_bind_group(0, &self.globals_bind, &[]);
-                pass.set_bind_group(2, &self.no_shadow.bind, &[]);
-                pass.set_vertex_buffer(1, instances.slice(..));
-                for (d, p) in draws.iter().zip(&pipes) {
-                    let part = d.part.clone().unwrap_or(0..d.mesh.count);
-                    if d.instances.is_empty() || part.is_empty() || d.kind == Kind::Terrain {
-                        continue;
-                    }
-                    pass.set_pipeline(p);
-                    pass.set_bind_group(1, d.texture.unwrap_or(&white).bind_group(gpu), &[]);
-                    pass.set_vertex_buffer(0, d.mesh.vertices.slice(..));
-                    pass.set_index_buffer(d.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(part, 0, d.instances.clone());
-                }
-            }
-        }
-        gpu.queue.submit([enc.finish()]);
-        Some(picture.clone())
     }
 }
 

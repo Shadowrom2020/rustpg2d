@@ -398,29 +398,25 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     1 of 255 on the square, the stream, the pond, the mine and the Gull Isle's rings); the sun's
     shadow map darkens it as it did the receiver plane, which is gone when the ground is given.
     "A mesh by chunk" is one quad a chunk: with the ground flat a finer mesh would carry nothing.
-  - **Two layers of the screen** (`gfx::layer_target`: alpha as coverage; `set_screen_target`):
+  - **A layer of the screen** (`gfx::layer_target`: alpha as coverage; `set_screen_target`):
     what lies on the ground (flat decorations, the ground shadows, the fish, the map border's fade:
-    `study3d::flats_begin`) is laid into the terrain under everything standing; what is marked on it
-    (a fight's tiles, reach and path, the areas, the pointer's tile, traps; the editor's grid,
-    zones, brush and tools: `marks_begin`) lies on the ground against the scene's depth, in the game
-    inside the scene's pass (under what is see-through), in the editor after it
-    (`Scene::draw_late`); the upright pieces drawn among the marks (bars over heads, a hovered
-    thing's frame, the editor's structure ghost: `study3d::over`) go over everything as today.
+    `study3d::flats_begin`) is laid into the terrain under everything standing. What is marked on
+    it (a fight's tiles, reach and path, the areas, the pointer's tile, traps; the editor's grid,
+    zones, brush and tools) is drawn after the scene, over everything standing, as today.
   - **Unchanged:** the switch off draws as before (the kept pictures pass); the minimap, the map
     screen (identical in both) and the editor's picking (painted cells land on the same tiles).
-  - **Differs from today (pictures `forestfight12`, `forestfight22`, `minefight`, `edpaint`):** the marks
-    were drawn over everything standing; now a wall, a tree crown, a fence or a figure in front of
-    a marked tile hides that part of it, and the marks lie under the feet of who stands on them. In
-    a forest fight the crowns in front of the hero hide much of the reach tiles and the path (the
-    coordinator's choice: hidden by depth); in the mine the troll's and the hero's marks show round
-    their feet; in the editor the brush's circle goes behind a fence.
+  - **The marks as today** (pictures `forestfight12`, `minefight`, `edpaint`): first built hidden by
+    what stands in front (the coordinator's first choice); the forest fight's reach tiles and path were
+    lost under the tree crowns, so they went back to today's way (the coordinator's correction of
+    2026-12-06): drawn over everything standing in the game and the editor, as the pictures today
+    and in 3D show.
   - **Hills and bridges** would need: heights per cell corner in the chunks (a mesh with vertices,
     normals for the sun), the flats and marks as decals projected onto that mesh instead of
     pictures of the screen (a flat picture lands wrong on a slope), picking through the heights
     (`iso::View::to_world` assumes the ground at 0), the shadow map's region fitted to the heights,
-    and walking on them.
-  - **Tests:** `the_ground_lies_in_the_scene_and_takes_the_shadows`, `a_wall_hides_a_mark_behind_it`
-    (GPU: both ways a mark is drawn, a half see-through one covering half).
+    and walking on them; marks on slopes would need a depth to be drawn at.
+  - **Tests:** `the_ground_lies_in_the_scene_and_takes_the_shadows`,
+    `marks_go_over_what_stands_and_flats_under_it` (GPU).
   - **Measured** (pictures in `target/3d-ground/` of the main checkout; release builds, 1280x720
     off screen, the user's NVIDIA card): the square 1.2 ms a frame today, 1.1 to 1.2 ms in 3D
     (4 chunks, 108 draws); the stress project's 200 x 200 map 2.9 ms today, 3.1 to 3.6 ms in 3D, its

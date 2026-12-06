@@ -21,9 +21,8 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         buffer, MSAA or a supersampled picture, a sun's shadow map; see-through meshes blended once, lit panes
                         into marks against the depth; begin_capture / end_capture keep what is drawn flat meanwhile, which
                         batch.rs hands over as triangles in screen pixels; skinned meshes (SkinnedVertex) with their bones in a float texture (BONES_WIDE, `vs_skin`);
-                        Kind::Terrain = the ground's chunks with the textures of group 3 (EXTRAS), Kind::Overlay = a picture of the
-                        screen laid on the ground against the depth; draw_late = more of it after the pass, into a picture of its
-                        own; only the engine's render/study3d.rs uses it)
+                        Kind::Terrain = the ground's chunks with the textures of group 3 (EXTRAS); only the engine's
+                        render/study3d.rs uses it)
 crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: project, open maps, selection, view,
                         status), doc.rs (MapDoc + undo), history.rs (definitions' undo: history_frame), timeline.rs (the one history over definitions and maps: `Workspace::begin` names a step), meta.rs (the
                         creator's folders, tags, notes, favourites, and the pack an asset came from with what the project keeps of that pack: editor/meta.ron, `Workspace::meta_edit`, `packs_used`, `add_pack_credits`; a map's things hidden and locked in the Outliner, by `mark_of` (`e12`, `z3`, `s:oak`), no step of the history: `view_marks` / `set_view_marks` / `clear_view_marks`), schema.rs (the
@@ -275,15 +274,13 @@ crates/engine/src/      library: everything shared by game and editor
                         (gfx::scene send_bones); the hit flash and see-through figures are the same meshes drawn
                         Faded; figure_picture draws one into the game's windows (portraits, the creator, the
                         character's window); the ground (`ground`: the chunks as Terrain with its
-                        materials, shaded by the sun) and two layers of the screen: the flats (flats_begin / flats_end:
-                        what lies on the ground, drawn into the terrain) and the marks (marks_begin / marks_end: a fight's
-                        tiles and paths, zones, the editor's grid and tools, on the ground against the depth; in the game
-                        within the scene, in the editor after it with Scene::draw_late; `over` = upright pieces among
-                        them, over everything); tests a_wall_hides_a_card_behind_it,
+                        materials, shaded by the sun) with what lies on it (flats_begin / flats_end: a layer of the
+                        screen drawn into the terrain); what is marked on the ground is drawn after the scene, over
+                        everything, as today; tests a_wall_hides_a_card_behind_it,
                         a_figure_inside_what_was_drawn_before_stays_in_front, a_faded_wall_shows_what_stands_behind_it,
                         flat_drawing_lands_in_the_scene, a_pane_is_marked_only_where_it_shows,
                         a_skinned_figure_stands_where_its_picture_stood, new_live_poses_wait_for_the_next_frame,
-                        the_ground_lies_in_the_scene_and_takes_the_shadows, a_wall_hides_a_mark_behind_it (GPU); examples/figure_sheets.rs = a
+                        the_ground_lies_in_the_scene_and_takes_the_shadows, marks_go_over_what_stands_and_flats_under_it (GPU); examples/figure_sheets.rs = a
                         project's characters today beside skinned, with the difference
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API

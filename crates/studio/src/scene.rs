@@ -104,14 +104,11 @@ impl Scene<'_> {
     /// Runs `f` with the camera of something standing at `feet` (upright at its projected feet),
     /// then puts the ground's camera back.
     pub fn standing<R>(&self, feet: Vec2, f: impl FnOnce() -> R) -> R {
-        // (In three dimensions, among what is marked on the ground: over everything.)
-        render::study3d::over(|| {
-            let v = self.look.iso();
-            set_camera(&v.upright(feet));
-            let r = f();
-            set_camera(&v.ground());
-            r
-        })
+        let v = self.look.iso();
+        set_camera(&v.upright(feet));
+        let r = f();
+        set_camera(&v.ground());
+        r
     }
 
     fn char_look(&self, def: &str, inst: Option<&EntityInstance>) -> Option<(Appearance, Gear)> {

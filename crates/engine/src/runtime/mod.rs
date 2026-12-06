@@ -4181,28 +4181,12 @@ impl Game {
 
     /// Runs `f` with the camera of something standing at `feet` (drawn upright: see
     /// `render::iso`), then goes back to the ground camera.
-    /// (In three dimensions, among what is marked on the ground: over everything,
-    /// `render::study3d::over`.)
     pub(super) fn upright<R>(&self, feet: Vec2, f: impl FnOnce() -> R) -> R {
-        render::study3d::over(|| {
-            let v = self.view();
-            set_camera(&v.upright(feet));
-            let r = f();
-            set_camera(&v.ground());
-            r
-        })
-    }
-
-    /// What is marked on the ground over the scene: the areas, a fight's tiles and path, the
-    /// pointer's tile and path, the traps found (in three dimensions drawn into the scene:
-    /// [`Game::draw`]).
-    fn draw_ground_marks(&self) {
-        self.draw_areas();
-        self.draw_fight_world();
-        if !self.on_title() {
-            self.draw_mouse_world();
-            self.draw_traps();
-        }
+        let v = self.view();
+        set_camera(&v.upright(feet));
+        let r = f();
+        set_camera(&v.ground());
+        r
     }
 
     /// Screen position of the center of a tile (used by automated play-throughs).
@@ -4518,16 +4502,7 @@ impl Game {
             }
         }
 
-        // In three dimensions what is marked on the ground (a fight's tiles and path, the areas,
-        // the pointer's tile, traps) goes into the scene: under what stands on it, hidden behind
-        // walls; their upright pieces over everything (`Game::upright`).
-        let marked = render::study3d::capturing();
-        if marked {
-            self.cover_alpha.set(1.0);
-            set_camera(&cam);
-            render::study3d::marks_begin();
-            self.draw_ground_marks();
-            render::study3d::marks_end();
+        if render::study3d::capturing() {
             let sky = render::study3d::Sky { hour: self.world.hour, outdoor: self.loaded.map.lighting.mode == crate::map::LightMode::Outdoor };
             render::study3d::finish(&self.assets, sky);
         }
@@ -4536,26 +4511,18 @@ impl Game {
         self.cover_alpha.set(1.0);
         set_camera(&cam);
         self.draw_combat_world();
-        if !marked {
-            self.draw_areas();
-        }
+        self.draw_areas();
         self.draw_detected();
-        if !marked {
-            self.draw_fight_world();
-        }
+        self.draw_fight_world();
         self.draw_emotes();
         self.draw_gather();
         self.draw_activities();
         self.draw_fx();
         self.draw_animations();
         if !self.on_title() {
-            if !marked {
-                self.draw_mouse_world();
-            }
+            self.draw_mouse_world();
             self.draw_padlocks();
-            if !marked {
-                self.draw_traps();
-            }
+            self.draw_traps();
         }
 
         self.draw_decor_layer(crate::decor::DecorLayer::Above, view);

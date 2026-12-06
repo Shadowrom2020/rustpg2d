@@ -17,13 +17,12 @@
 //!
 //! The ground is part of the scene (`3d-ground`): its chunks with their materials and blended
 //! edges ([`ground`], the 2D ground's own shader functions), shaded where the sun's shadow falls.
-//! What the frame draws flat on the ground meanwhile goes into two pictures the screen's size: the
-//! flats ([`flats_begin`]: flat decorations, ground shadows, the fish), laid into the terrain under
-//! everything standing, and the marks ([`marks_begin`]: a fight's tiles and path, zones, traps, the
-//! editor's grid and tools), laid on the ground against the depth, so a wall in front hides them and
-//! what stands on them is over them; upright pieces among them ([`over`]) go over everything. The
-//! ground stays flat: heights (hills, bridges) would need the flats and marks as decals on a
-//! heightfield instead of screen pictures, and the picking with them.
+//! What the frame draws flat on the ground meanwhile (flat decorations, ground shadows, the fish)
+//! goes into a picture the screen's size ([`flats_begin`]), laid into the terrain under everything
+//! standing. What is marked on the ground (a fight's tiles and path, zones, traps, the editor's grid
+//! and tools) is drawn after the scene, over everything standing, as today. The ground stays flat:
+//! heights (hills, bridges) would need the flats as decals on a heightfield instead of a screen
+//! picture, and the picking with them.
 //!
 //! What the depth order decided by hand, the depth buffer decides, with two exceptions that keep
 //! today's look: what is faded over the hero (a roof, a wall) is drawn after everything, blended
@@ -225,12 +224,7 @@ pub fn capturing() -> bool {
 /// Starts collecting the scene of view `view`. What is drawn flat from now on is kept for it too:
 /// plain drawing, and drawing with one of `materials` (how each was meant to look: the pose
 /// pages' premultiplied material, the hit flash's silhouette).
-/// (Not among what is marked on the ground, [`marks_begin`]: what is drawn there, a building's
-/// ghost under the pointer, is drawn as pictures.)
 pub fn begin(view: iso::View, materials: &[(&Material, gfx::scene::Look)]) {
-    if LAYERS.with(|l| l.borrow().phase == Phase::Marks) {
-        return;
-    }
     gfx::scene::begin_capture(materials);
     let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new() };
     c.open_slot();
@@ -329,34 +323,16 @@ pub fn card(texture: &Texture2D, src: Rect, dest: Rect, flip: bool, tint: Color,
     });
 }
 
-/// Where what is drawn on the ground goes now ([`flats_begin`], [`marks_begin`]).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum Phase {
-    #[default]
-    Screen,
-    Flats,
-    Marks,
-}
-
-/// The ground of a frame and the layers of the screen drawn on it: what lies on the ground (the
-/// flats: flat decorations, the figures' and props' ground shadows, the fish), what is marked on
-/// it (the marks: a fight's tiles and paths, zones, the editor's grid and tools) and the upright
-/// pieces drawn among the marks (over everything: health bars, a hovered thing's frame).
+/// The ground of a frame and what lies on it (the flats: flat decorations, the figures' and props'
+/// ground shadows, the fish), drawn into a layer of the screen.
 #[derive(Default)]
 struct Layers {
-    phase: Phase,
+    /// What is drawn for the screen goes into the flats now ([`flats_begin`]).
+    in_flats: bool,
     ground: Option<super::ground::SceneGround>,
     flats: Option<RenderTarget>,
-    marks: Option<RenderTarget>,
-    over: Option<RenderTarget>,
-    /// Drawn this frame (each cleared when it was begun).
+    /// Drawn this frame.
     flats_drawn: bool,
-    marks_drawn: bool,
-    over_drawn: bool,
-    /// The marks were begun while the scene was collected: they go into its picture ([`finish`]).
-    in_scene: bool,
-    /// The last marks drawn after the scene, on its ground ([`marks_end`]; tests).
-    late: Option<Texture2D>,
 }
 
 thread_local! {
@@ -411,7 +387,7 @@ pub fn flats_begin() {
     LAYERS.with(|l| {
         let mut l = l.borrow_mut();
         into_layer(&mut l.flats);
-        l.phase = Phase::Flats;
+        l.in_flats = true;
         l.flats_drawn = true;
     });
 }
@@ -420,116 +396,11 @@ pub fn flats_begin() {
 pub fn flats_end() {
     LAYERS.with(|l| {
         let mut l = l.borrow_mut();
-        if l.phase == Phase::Flats {
+        if l.in_flats {
             set_screen_target(None);
-            l.phase = Phase::Screen;
+            l.in_flats = false;
         }
     });
-}
-
-/// From now on what is drawn for the screen is marked on the ground (until [`marks_end`]): hidden
-/// where something stands in front of it, under what stands on it. Upright pieces among it go
-/// over everything ([`over`]). While the scene is collected (between [`begin`] and [`finish`])
-/// the marks go into its picture, under what is see-through; after it, into a picture of their
-/// own tested against its depth, laid over the screen by [`marks_end`].
-pub fn marks_begin() {
-    if !layered() {
-        return;
-    }
-    let in_scene = capturing();
-    // (Nothing drawn now goes into the scene as what stands.)
-    CAPTURING.with(|c| c.set(false));
-    LAYERS.with(|l| {
-        let mut l = l.borrow_mut();
-        into_layer(&mut l.over);
-        into_layer(&mut l.marks);
-        l.phase = Phase::Marks;
-        l.marks_drawn = true;
-        l.over_drawn = false;
-        l.in_scene = in_scene;
-    });
-}
-
-/// Draws what `f` draws over everything while marks are drawn ([`marks_begin`]): an upright piece
-/// among them (a health bar, a hovered thing's frame). Otherwise just `f`.
-pub fn over<R>(f: impl FnOnce() -> R) -> R {
-    let over = LAYERS.with(|l| {
-        let mut l = l.borrow_mut();
-        if l.phase != Phase::Marks {
-            return None;
-        }
-        l.over_drawn = true;
-        Some((l.over.clone(), l.marks.clone()))
-    });
-    match over {
-        Some((over, marks)) => {
-            set_screen_target(over);
-            let r = f();
-            set_screen_target(marks);
-            r
-        }
-        None => f(),
-    }
-}
-
-/// Back to the screen after [`marks_begin`]. After the scene was drawn: the marks are drawn on its
-/// ground, tested against its depth, and laid over the screen, the upright pieces over them.
-pub fn marks_end() {
-    let (in_scene, marks, over) = LAYERS.with(|l| {
-        let mut l = l.borrow_mut();
-        if l.phase != Phase::Marks {
-            return (None, None, None);
-        }
-        set_screen_target(None);
-        l.phase = Phase::Screen;
-        (Some(l.in_scene), l.marks.clone(), l.over_drawn.then(|| l.over.clone()).flatten())
-    });
-    let Some(in_scene) = in_scene else { return };
-    if in_scene {
-        CAPTURING.with(|c| c.set(true));
-        return;
-    }
-    LAYERS.with(|l| l.borrow_mut().marks_drawn = false);
-    // (No scene drawn yet: the marks as they are.)
-    let late = marks.and_then(|m| {
-        STATE.with(|s| {
-            let mut s = s.borrow_mut();
-            let st = s.as_mut()?;
-            let region = st.region?;
-            let (_, _, back) = camera_axes();
-            let inst = [Instance { model: cols(marks_plane(region, back)), tint: [1.0; 4], ..Default::default() }];
-            let draw = [SceneDraw { mesh: &st.ground_quad, texture: Some(&m.texture), instances: 0..1, kind: Kind::Overlay, casts: false, part: None }];
-            st.scene.draw_late(&inst, &draw)
-        })
-        .or(Some(m.texture))
-    });
-    LAYERS.with(|l| l.borrow_mut().late = late.clone());
-    lay_over(late, over);
-}
-
-/// The plane the marks are drawn on: the ground over `region`, a hair toward the camera (`back`).
-fn marks_plane(region: Rect, back: Vec3) -> Mat4 {
-    Mat4::from_translation(back * 2.0 + vec3(region.x, 0.0, region.y)) * Mat4::from_scale(vec3(region.w, 1.0, region.h))
-}
-
-/// Lays `late` (the marks drawn on the scene's ground; premultiplied) and the upright pieces'
-/// layer over the screen.
-fn lay_over(late: Option<Texture2D>, over: Option<RenderTarget>) {
-    push_camera_state();
-    set_default_camera();
-    let whole = DrawTextureParams { dest_size: Some(vec2(screen_width(), screen_height())), ..Default::default() };
-    let composite = STATE.with(|s| s.borrow().as_ref().map(|s| s.composite.clone()));
-    if let Some(m) = &composite {
-        gl_use_material(m);
-    }
-    if let Some(picture) = &late {
-        draw_texture_ex(picture, 0.0, 0.0, WHITE, whole.clone());
-    }
-    if let Some(o) = &over {
-        draw_texture_ex(&o.texture, 0.0, 0.0, WHITE, whole);
-    }
-    gl_use_default_material();
-    pop_camera_state();
 }
 
 /// The sky of the frame: the clock and the map's light.
@@ -705,8 +576,6 @@ struct State {
     loose: Rc<SceneMesh>,
     /// One clear texel: the cells of no ground, a layer with nothing on it.
     nothing: Texture2D,
-    /// The ground the last frame drew over (world pixels: what the marks are drawn on).
-    region: Option<Rect>,
     /// Live figures' meshes ([`model::FigureMesh`]; None: not loaded) with their triangles.
     figure_meshes: HashMap<model::FigureMesh, Option<(Rc<SceneMesh>, u64)>>,
     /// The pass figures are drawn into pictures with (the interface: [`figure_picture`]), with
@@ -756,8 +625,6 @@ pub struct Stats {
     /// The ground's chunks drawn with their materials (0: the ground was drawn before, on the
     /// screen, and only shaded here).
     pub chunks: usize,
-    /// What is marked on the ground was drawn into the picture.
-    pub marks: bool,
 }
 
 /// Premultiplied alpha (the scene's picture over the screen).
@@ -786,7 +653,6 @@ impl State {
             ground_quad: Rc::new(ground_quad),
             loose: Rc::new(SceneMesh::new(&[], &[])),
             nothing: Texture2D::from_rgba8(1, 1, &[0, 0, 0, 0]),
-            region: None,
             figure_meshes: HashMap::new(),
             pictures: None,
             composite,
@@ -1054,14 +920,11 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         // shades.
         let seen_ground = v.visible();
         let region = Rect::new(seen_ground.x - 6.0 * 32.0, seen_ground.y - 6.0 * 32.0, seen_ground.w + 12.0 * 32.0, seen_ground.h + 12.0 * 32.0);
-        st.region = Some(region);
-        let (ground, flats, marks, over) = LAYERS.with(|l| {
+        let (ground, flats) = LAYERS.with(|l| {
             let mut l = l.borrow_mut();
             let flats = l.flats_drawn.then(|| l.flats.clone()).flatten();
-            let marks = (l.marks_drawn && l.in_scene).then(|| l.marks.clone()).flatten();
-            let over = (l.over_drawn && l.in_scene).then(|| l.over.clone()).flatten();
-            (l.flats_drawn, l.marks_drawn, l.over_drawn) = (false, l.marks_drawn && !l.in_scene, l.over_drawn && !l.in_scene);
-            (l.ground.take(), flats, marks, over)
+            l.flats_drawn = false;
+            (l.ground.take(), flats)
         });
         let plane = |y: f32| Mat4::from_translation(vec3(region.x, y, region.y)) * Mat4::from_scale(vec3(region.w, 1.0, region.h));
         let mut extras: Vec<Texture2D> = Vec::new();
@@ -1161,13 +1024,6 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         }
         stats.cards = cap.cards.len();
         stats.loose = loose.len();
-        // What is marked on the ground, under what stands on it and what is see-through.
-        if let Some(m) = &marks {
-            instances.push(Instance { model: cols(marks_plane(region, back)), tint: [1.0; 4], ..Default::default() });
-            let n = instances.len() as u32;
-            groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(m.texture.clone()), instances: n - 1..n, kind: Kind::Overlay, casts: false, part: None });
-            stats.marks = true;
-        }
         // What is see-through, last: its depth (casting its shadow still), then itself over what it
         // hides (blended once).
         for g in &faded {
@@ -1242,10 +1098,6 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             draw_texture_ex(&f.texture, 0.0, 0.0, WHITE, whole.clone());
         }
         draw_texture_ex(&pictures.picture, 0.0, 0.0, WHITE, whole.clone());
-        // The upright pieces drawn among the marks, over everything.
-        if let Some(o) = &over {
-            draw_texture_ex(&o.texture, 0.0, 0.0, WHITE, whole.clone());
-        }
         // The panes' marks: the screen's alpha `1 - strength` where a lit pane shows.
         if let (Some(marks), Some(mark)) = (&pictures.marks, super::lighting::pane_mark()) {
             gl_use_material(&mark);
@@ -1259,8 +1111,8 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         if st.frames % 600 == 1 {
             let o = opts;
             crate::perf::say(&format!(
-                "study3d solids={} models={} blocks={} cards={} loose={} faded={} panes={} figures={} bones={} chunks={} marks={} draws={} triangles={} mesh_mb={:.1} target_mb={:.1} smoothing={:?} shadows={} shadow_size={} sun={:?} atlas={}",
-                stats.solids, stats.models, stats.blocks, stats.cards, stats.loose, stats.faded, stats.panes, stats.figures, stats.bones, stats.chunks, stats.marks, stats.draws, stats.triangles, stats.mesh_mb, stats.target_mb, o.smoothing, shadows, o.shadow_size, o.sun, assets.models.atlas_report()
+                "study3d solids={} models={} blocks={} cards={} loose={} faded={} panes={} figures={} bones={} chunks={} draws={} triangles={} mesh_mb={:.1} target_mb={:.1} smoothing={:?} shadows={} shadow_size={} sun={:?} atlas={}",
+                stats.solids, stats.models, stats.blocks, stats.cards, stats.loose, stats.faded, stats.panes, stats.figures, stats.bones, stats.chunks, stats.draws, stats.triangles, stats.mesh_mb, stats.target_mb, o.smoothing, shadows, o.shadow_size, o.sun, assets.models.atlas_report()
             ));
         }
         Some(stats)
@@ -1835,16 +1687,6 @@ fn fs_terrain(i: VertexOut) -> @location(0) vec4<f32> {
     return vec4<f32>(c.rgb * dark, c.a);
 }
 
-// What is marked on the ground (its texture: the marks' layer, premultiplied, at the same pixel).
-@fragment
-fn fs_overlay(i: VertexOut) -> @location(0) vec4<f32> {
-    let c = textureSampleLevel(Texture, TextureSampler, i.clip.xy * g.time.yz, 0.0);
-    if (c.a < 0.002) {
-        discard;
-    }
-    return c;
-}
-
 // A lit pane's mark: its strength where its picture is.
 @fragment
 fn fs_pane(i: VertexOut) -> @location(0) vec4<f32> {
@@ -1912,11 +1754,6 @@ pub fn last_picture() -> Option<Texture2D> {
 /// What the last frame drew.
 pub fn last_stats() -> Stats {
     STATE.with(|s| s.borrow().as_ref().map(|s| s.last).unwrap_or_default())
-}
-
-/// The last marks drawn after the scene on its ground ([`marks_end`]), when there were any (tests).
-pub fn last_late() -> Option<Texture2D> {
-    LAYERS.with(|l| l.borrow().late.clone())
 }
 
 /// The last frame's lit panes' marks, when it had any (tests).
@@ -2346,51 +2183,34 @@ mod tests {
         });
     }
 
-    /// What is marked on the ground is hidden by a wall in front of it and shown in the open, in
-    /// the scene's picture (the game: marked while the scene is collected) and after it on its
-    /// ground (the editor); a half see-through mark covers half (its layer keeps the coverage).
+    /// What lies on the ground (drawn between [`flats_begin`] and [`flats_end`]) is under what
+    /// stands, hidden behind a wall; what is marked on it after the scene (a fight's tiles, the
+    /// editor's grid) is over everything standing, as today's drawing has it.
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
-    fn a_wall_hides_a_mark_behind_it() {
+    fn marks_go_over_what_stands_and_flats_under_it() {
         on_gpu(|v| {
-            let (behind, open, half) = (vec2(144.0, 160.0), vec2(240.0, 150.0), vec2(200.0, 110.0));
-            let wall = |v: iso::View| {
-                begin(v, &[]);
-                set_anchor(vec2(144.0, 188.0));
-                block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(112.0, 176.0, 64.0, 12.0), 48.0, Color::new(0.9, 0.15, 0.1, 1.0));
-            };
-            let mark = |v: iso::View| {
+            let (behind, open) = (vec2(144.0, 160.0), vec2(240.0, 150.0));
+            let square = |at: Vec2, c: Color| {
                 set_camera(&v.ground());
-                for at in [behind, open] {
-                    draw_rectangle(at.x - 10.0, at.y - 10.0, 20.0, 20.0, Color::new(0.1, 0.3, 1.0, 1.0));
-                }
-                draw_rectangle(half.x - 10.0, half.y - 10.0, 20.0, 20.0, Color::new(0.0, 0.0, 1.0, 0.5));
+                draw_rectangle(at.x - 10.0, at.y - 10.0, 20.0, 20.0, c);
             };
-            let check = |pic: &Texture2D, what: &str, wall_shows: bool| {
-                let (b, o, h) = (pixel(pic, &v, v.to_screen(behind)), pixel(pic, &v, v.to_screen(open)), pixel(pic, &v, v.to_screen(half)));
-                if wall_shows {
-                    assert!(b[3] > 200 && b[0] > b[2] + 60, "{what}: the mark behind the wall shows through it: {b:?}");
-                } else {
-                    assert!(b[3] < 10, "{what}: the mark behind the wall shows through it: {b:?}");
-                }
-                assert!(o[3] > 200 && o[2] > o[0] + 120, "{what}: the mark in the open isn't seen: {o:?}");
-                assert!((100..=156).contains(&h[3]) && (100..=156).contains(&h[2]), "{what}: the half see-through mark doesn't cover half: {h:?}");
-            };
-            // The game's way.
-            wall(v);
-            marks_begin();
-            mark(v);
-            marks_end();
-            let stats = finish(&super::super::Assets::empty(32.0), Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
-            assert!(stats.marks);
-            check(&last_picture().expect("a picture"), "in the scene", true);
-            // The editor's.
-            wall(v);
+            let (flat, mark) = (Color::new(0.1, 0.9, 0.1, 1.0), Color::new(0.1, 0.3, 1.0, 1.0));
+            flats_begin();
+            square(behind, flat);
+            square(open, flat);
+            flats_end();
+            begin(v, &[]);
+            set_anchor(vec2(144.0, 188.0));
+            block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(112.0, 176.0, 64.0, 12.0), 48.0, Color::new(0.9, 0.15, 0.1, 1.0));
             finish(&super::super::Assets::empty(32.0), Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
-            marks_begin();
-            mark(v);
-            marks_end();
-            check(&last_late().expect("the marks on the scene's ground"), "after the scene", false);
+            let screen = |s: Vec2| pixel(&gfx::screen_copy(), &v, s);
+            let (b, o) = (screen(v.to_screen(behind)), screen(v.to_screen(open)));
+            assert!(b[0] > b[1] + 40, "what lies behind the wall shows through it: {b:?}");
+            assert!(o[1] > o[0] + 60 && o[1] > o[2] + 60, "what lies in the open isn't seen: {o:?}");
+            square(behind, mark);
+            let b = screen(v.to_screen(behind));
+            assert!(b[2] > b[0] + 120, "the mark behind the wall is hidden by it: {b:?}");
         });
     }
 

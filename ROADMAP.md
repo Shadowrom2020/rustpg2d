@@ -545,13 +545,101 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   - **The order:** the definitions most placed and most seen first (the village's scatter and
     market goods), then the rest of the example's, then the starter library's. Flat props (lying
     on the ground) stay pictures on the ground.
-  - **How the models are made is proposed to the user when the item starts:** the figure kit's
-    scripts (`scripts/art/`, voxels smoothed in Blender), or Meshy, whose credits need the user's
-    OK each time. Not decided here.
   - A picture prop that gets no model stays a card: nothing breaks for a creator's own pictures.
+  - **Proposal: how the models are made** (written 2026-12-06 for the maintainer, nothing made, no
+    Meshy call; the maintainer decides). Three ways, each compared with what stands beside the new
+    models:
+    - **Meshy** (the 0.35 batches' way: a concept picture, image-to-3D, fitted in Blender: squared
+      to the grid, the front found by comparing outlines, scaled to a height in pixels). The 51
+      Meshy props there are (crate, chest, well, hay bale, woodpile, grindstone, the stalls, the
+      statue, the tent, the sign, the keg rack, the wall torch…) are about 3,000 triangles with a
+      512-pixel painted texture; new ones from the same source match them best. Price: a model 30
+      credits, a concept picture 6 (36 a model; the painted pictures, already at the view's angle
+      and 8 pixels a world pixel, may do as image-to-3D's input without a concept: 30, to be tried
+      on two props first). The 0.35 batches cost 280 credits for 12 props and about 1,560 for 40
+      with their state models (25 to 40 a prop). Work: about a day per 20 to 25 models with their
+      states (generating, the fit in Blender with up to 8 workers at about a minute a model,
+      looking at each in the game and the Library tab, sending to the library). The 0.35 fit
+      script is not in the repository (only `scripts/art/meshy_figures.py`; the work folder
+      `scripts/art/meshy/work/` is git-ignored): found in the maintainer's `~/Documents/Meshy/` or
+      written again (half a day).
+    - **Simple shapes painted with today's pictures, by script** (no credits): a picture on a thin
+      board as `scripts/art/props/windows.py` writes it (doors and what hangs on walls, shop signs'
+      boards), lathe shapes for round things (barrels, kegs, pots, candle stands, lamps, braziers)
+      and outlines extruded for flat ones (tombstones, crosses, signposts), textured from the
+      prop's own painted picture; numpy writes the GLB, no Blender. The same colours as today;
+      plainer outlines than Meshy's keg rack or crate beside them; the paint's own light is baked
+      in from the old fixed light, so the script evens it out before the sun lights it. Work: the
+      tool about a day, then 15 to 30 minutes a prop.
+    - **The figure kit's way, a small prop kit** (`scripts/art/kit/kitlib.py` voxels, `smooth.py`
+      in Blender, its baked shade; no credits): flat colours, rounded, as the kit's people, the
+      stairs and the item models (`item_barrel`, `item_sack`, `item_brazier`, `item_flower_pot`:
+      400 to 700 triangles). Beside the Meshy crate, well and stalls they read as toys, and the
+      wilds' 60,000 trees in it would set the whole map's look. Work: the kit about two days, then
+      30 to 60 minutes a prop; Blender's smoothing with up to 8 workers.
+  - **The picture props by kind**, starter library / example / placed on the example's maps (of
+    the latter: village, wilds, elsewhere), with the way proposed for each (Meshy counts one model
+    per family: a size is a scale, a snowy or desert or ore colour a recolouring by script):
+    - **Trees** (11 / 8 / 61,110: 321, 60,210, 579; `oak_tree` 39,882, `pine_tree` 20,682,
+      `big_oak` 178, `oak_crown` 150, `big_pine` 138, `small_pine` 74, `apple_tree` 6; only in
+      the starter: `dead_tree`, `snowy_pine`, `snowy_small_pine`; placed nowhere: `palm_tree`).
+      Meshy: oak (young and big), pine (young, big, small), apple, palm, dead tree, and two stumps
+      for the felled states = 7 models, 252 credits (the example's 216); the snowy pines a
+      recolouring; `oak_crown` (the wilds' canopy pieces) gone into the oak or left a card, to be
+      seen. Ask Meshy for about 1,500 triangles (the scene draws a model's copies as instances,
+      but the wilds have 60,000) and measure the wilds on the card and on lavapipe with the first
+      tree before the rest.
+    - **Plants, mushrooms, cacti** (16 / 9 / 99: 13, 0, 86; `toadstools` 61 in the forest,
+      `glow_mushrooms` 15 in the mine's depths, `berry_bush` 8, `herb_bush` 6; only in the
+      starter: `bog_mushrooms`, `reeds`, `dune_grass`, `frozen_bush`, the small and round cactus,
+      `tumbleweed`). Meshy: 15 models (`frozen_bush` the berry bush recoloured) and 4 picked
+      states (herb, feverleaf, bitterroot, mushroom patch) = 19, 684 credits (the example's 13,
+      468); reeds and dune grass may stay cards (thin blades read as well).
+    - **Rocks and cave** (14 / 5 / 1,558: 2, 1,531, 25; `small_rock` 1,531 in the wilds; only in
+      the starter: the snow and desert rocks, ice block, snow drift, rubble, the two pillars, the
+      swamp's log and stump). Meshy: rock (small and boulder; snow and desert recoloured), cave
+      rock, stalagmite, small stalagmites, ice block, snow drift, rubble, pillar (broken and
+      sandstone), log, stump = 10, 360 credits (the example's 4, 144).
+    - **Crystals and ore veins** (7 / 7 / 15, all in the mine). Meshy: a crystal cluster (the blue
+      one recoloured), a vein rock (five ores by recolouring its spots) and its mined state = 3,
+      108 credits.
+    - **Containers and goods** (11 / 11 / 47: 13, 2, 32; `barrel` 17, `flower_pot` 9,
+      `flour_sacks` 9). By script: barrel, fish barrel, keg, pot (and its broken state), flower
+      pot. Meshy: sack, flour sacks, haystack, cat basket, beehive (and its state), treasure = 7,
+      252 credits (all Meshy: 13, 468).
+    - **Lights and fire** (6 / 6 / 56: 14, 1, 41; `candle_stand` 36 in 14 interiors,
+      `street_lamp` 14). By script: candle stand, street lamp, brazier, their lit and unlit states
+      by a texture edit of the flame. Meshy: campfire, oven, forge = 3, 108 credits (all Meshy:
+      216).
+    - **Signs and markers** (9 / 8 / 10; only in the starter: `snowman`). By script: signpost, the
+      four shop signs (a bracket and the painted board), the lever's two positions, the bell rope.
+      Meshy: scarecrow, snowman = 2, 72 credits (the example's 36).
+    - **Graves and bones** (5 / 3 / 10; only in the starter: `skull_pile`, `animal_skull`). By
+      script: tombstone, grave cross. Meshy: bones, skull pile, animal skull = 3, 108 credits (the
+      example's 36).
+    - **On walls** (12 / 8 / 19; the wooden doors 10, arched doors 3): the doors, wall lantern,
+      candle ledge, cobweb, climbing rope and cave entrance as painted boards on the wall's face,
+      as the windows are (script, no credits); `dungeon_torch` takes the Meshy `wall_torch_3d`
+      already there; `stone_chimney` a block.
+    - **Left as they are** (2 / 1 / 0): `window_glow` (a light's glow, nothing upright to model),
+      `drain_grate` (lies on the ground: made flat).
+  - **What it costs, put together** (credits at 36 a model; without concept pictures a sixth
+    less):
+    - the proposal (Meshy for nature, soft and heaped things, fire with its masonry; script for
+      the rest): about 1,950 credits for all, about 1,370 for the example's (trees, plants, rocks,
+      crystals, the soft goods first: the trees alone are 97 % of what is placed); about 35 props
+      by script, about two days; the Meshy part about four days with the starter's;
+    - everything by Meshy: about 2,520 credits, the example's about 1,940;
+    - everything by script: no credits, about five to seven days, and the nature in a look of its
+      own (the voxel kit's) or as plain painted shapes.
+  - **To decide before it starts:** which way (or the mix proposed); the credits (the balance is
+    the maintainer's to look at); a pilot of two Meshy models (an oak and a barrel, at most 72
+    credits) to judge the look and the wilds' frame time; whether the starter-only props follow
+    in the same item or later.
 
   **Engine.** None expected (a model on a definition is what a 3D prop is); the library's and the
-  example's definitions change as content.
+  example's definitions change as content. A lamp's lit and unlit states share one model only if
+  a state may name the same model with another texture; otherwise two models (to be checked).
 
   **Example.** The village's picture props as models.
 

@@ -6,6 +6,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 ## Unreleased
 
 ### Game
+- **A fallback font no longer redraws the Latin text:** a game that added a CJK font only as a
+  fallback (for its Korean, say) drew every text in that font, since it has Latin letters too. A
+  role without a font of the project now keeps its built-in font for what that has and takes the
+  fallbacks for the rest, before the built-in CJK fonts; a role with its own font is as before.
 - **Round trap zones by their round edge:** a trap in a round zone is noticed, searched for and
   disarmed by the tiles of its circle or ellipse (where it springs), no longer by its rectangle's
   corners, and a found one is outlined as its circle or ellipse.

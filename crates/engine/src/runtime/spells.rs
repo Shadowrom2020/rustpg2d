@@ -770,7 +770,7 @@ impl Game {
                 B::AbilityScore { ability, score } => format!("{} {score}", ability.shown()),
                 B::PoisonSaves => crate::lang::tr_ui("Advantage on saves against poison").into_owned(),
                 B::Sense { sense, feet } => if *feet == 0 { crate::lang::tr_ui(sense.label()).into_owned() } else { format!("{} {}", crate::lang::tr_ui(sense.label()), crate::lang::feet(*feet as f32)) },
-            B::HitDamage { dice, damage_type, .. } => format!("+{dice}{} {}", damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.name()))), crate::lang::tr_ui("on hits")),
+            B::HitDamage { dice, damage_type, .. } => format!("+{dice}{} {}", damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id()))), crate::lang::tr_ui("on hits")),
             B::CheckDie { dice } => format!("+{dice} {}", crate::lang::tr_ui("to a check")),
             B::CheckAdvantage { ability } => format!("{} {}", crate::lang::tr_ui("Advantage on checks"), ability.map_or(String::new(), |a| a.shown())),
             B::NextAttack { .. } => crate::lang::tr_ui("Advantage on the next attack").into_owned(),
@@ -808,7 +808,7 @@ impl Game {
                 P::Save { ability, half } => out.push(format!("{} {}{}", ability.shown(), crate::lang::tr_ui("save"), if *half { format!(" ({})", crate::lang::tr_ui("half")) } else { String::new() })),
                 P::Damage { by_level, damage_type } => {
                     if let Some(x) = crate::skills::dice_at(by_level, lvl) {
-                        out.push(format!("{}{}", crate::lang::dice(&self.spell_dice(who, x)), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.name())))));
+                        out.push(format!("{}{}", crate::lang::dice(&self.spell_dice(who, x)), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id())))));
                     }
                 }
                 P::Heal { by_level } => {

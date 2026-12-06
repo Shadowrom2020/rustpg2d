@@ -53,6 +53,8 @@ pub const WORDS: &[(&str, Run)] = &[
     ("layout", |s, _, a| s.layout_word(a)),
     // Leaving the project with unsaved changes: `leave` = what is asked, `leave save|discard|stay` answers.
     ("leave", |s, _, a| s.leave_word(a)),
+    // The Log tab (opened): `log filter TEXT|-`, `log copy`.
+    ("log", |s, ctx, a| crate::logpage::script_word(s, ctx, a)),
     // The menu bar: `menubar` prints the menus shown and those folded under More.
     ("menubar", |s, _, _| s.menubar_status()),
     // A 3D model's workshop (its tab in front): `model play ANIM CLIP|-`, `model fps ANIM N`, `model guess`,

@@ -106,6 +106,7 @@ pub const NOT_FOR_AGENTS: &[(&str, &str)] = &[
     ("view.back", "the window's"),
     ("view.forward", "the window's"),
     ("view.reset_layout", "the window's"),
+    ("view.log", "the window's"),
     ("view.commands", "the window's"),
     ("view.zoom_in", "the window's"),
     ("view.zoom_out", "the window's"),

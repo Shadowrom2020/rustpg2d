@@ -38,6 +38,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   the example and the starter library is metric throughout (9 m, 0,5 kg, 4,5 km/h).
 
 ### Editor
+- **The Log tab:** *View › Log* opens beside Problems and History what every command of the session
+  did or said, newest first, refusals in red, with a filter and *Copy*; paths say the home folder as
+  `~` (the terminal's lines keep full paths, for bug reports). The script's `log`.
+- **Pictures in the map Inspector's pickers:** a placed thing's pickers (a lock's key, a character's
+  own model…) show the asset library's assets with their pictures in *From library…*, as a
+  definition's form does, figures included (they listed names only).
 - **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the
   Console's `status` and other lines) are read with the game's screen, no longer the window's (it
   said `interface=auto:0.50:32x32`).
@@ -90,6 +96,17 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
   classes, characters, props and every other asset's), and offers German in its `project.ron`; its assets
   bring their German into a German project.
+
+### Development
+- **Checks never made before, made:** a long fight moves the clock by its rounds alone, rain waters
+  crops by them and a day ending in it counts hunger once (a play test, `long_fight`); the editor's
+  agent server on a machine with only a software renderer says it draws no pictures and does the
+  rest; the see-through cover looked at on every map of the example; a library filled by 0.35
+  updated through the starter pack (your changes kept); items on the ground timed in a release
+  build.
+- **Checks by hand** (`Documentation/dev/hand-tests.md`): what scripts can't reach, a line a check
+  with what to look for (Windows and macOS, sound by ear, the web game and tall windows on a real
+  graphics card, torn-off windows, the ten tasks).
 
 ### Breaking
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps

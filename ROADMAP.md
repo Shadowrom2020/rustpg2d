@@ -323,7 +323,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   0.36.1: the list is shorter when the release is cut, and each line that stays says why.
 
   **Progress.** A branch a group, stacked in this order: `feature/weak-spots-content`,
-  `feature/weak-spots-behaviour`, `feature/weak-spots-translations`.
+  `feature/weak-spots-behaviour`, `feature/weak-spots-translations`, `feature/weak-spots-editor`.
   - *Content and tools*: done (`feature/weak-spots-content`): the intro's first cue one tile east
     of `road_to_the_coast`; `dwarf_merchant` merged into `dwarf` (the plain dwarf's model kept, the
     placed trader *borli* the same uid), gone from the example, the starter library and the figure
@@ -346,7 +346,18 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     features collected for translation; German for the example's classes and for every asset of
     the starter library (3209 texts, none left); a language added later fills the empty
     translations of the assets a project took from the library with the library's. Both *Known
-    gaps* lines are gone.
+    gaps* lines are gone. Then lengths and weights in the player's units (the maintainer's
+    decision of 2026-12-06: every language but English metric, by the SRD's conversions: 5 ft =
+    1.5 m, 1 lb = 0.5 kg, 1 mile = 1.5 km), the example's and the starter's German in them,
+    abbreviations, dice and a spell's casting time and damage types translated.
+  - *The editor and the checks*: done (`feature/weak-spots-editor`): the Log tab (`Shell::log`,
+    paths as `~`; the terminal's full paths a decision in §5); pictures in the map Inspector's
+    pickers' library lists, figures looked at; sounds shared with the Play tab measured (under a
+    millisecond of a play-test's wait: not shared, the numbers in *Known gaps*); Korean and
+    Traditional Chinese measured, not taken (the numbers went to the maintainer); the never
+    checked: the agent server on lavapipe alone, the cover on every map, a long fight's clock
+    (a play test, `long_fight`), items on the ground in a release build, a 0.35 library updated
+    through the starter pack; what only hands reach is `Documentation/dev/hand-tests.md`.
 
   **Design.** One pull request per group, each small; a group that doesn't touch the drawing may
   be built at any time beside the parts above, the others after the part that changes them.

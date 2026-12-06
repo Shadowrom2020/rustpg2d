@@ -42,6 +42,7 @@ mod labels;
 mod langpage;
 mod layout;
 mod librarypage;
+mod logpage;
 mod mapview;
 mod modelshop;
 mod namespage;

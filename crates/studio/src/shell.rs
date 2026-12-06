@@ -22,6 +22,8 @@ pub enum Tab {
     Play,
     Problems,
     History,
+    /// What the window's commands did and said this session (`Shell::log`).
+    Log,
     /// A page of the game's settings (`schema::PAGES`), by its title.
     Settings(&'static str),
     /// Everything of a kind, as a grid of pictures or a list.
@@ -77,6 +79,7 @@ impl Tab {
                 }
             }
             Tab::History => "History".into(),
+            Tab::Log => "Log".into(),
             Tab::Settings(page) => page.to_string(),
             Tab::Kind(k) => plural(k.label()),
             Tab::Def(k, id) => format!("{}: {id}", k.label()),
@@ -105,6 +108,7 @@ impl Tab {
             Tab::Play => "play".into(),
             Tab::Problems => "problems".into(),
             Tab::History => "history".into(),
+            Tab::Log => "log".into(),
             Tab::Settings(page) => format!("settings:{}", editor_core::schema::page_slug(page)),
             Tab::Kind(k) => format!("kind:{}", k.name()),
             Tab::Def(k, id) => format!("def:{}:{id}", k.name()),
@@ -525,6 +529,8 @@ pub struct Pages {
     pub langs: crate::langpage::LangPage,
     /// The Library tab.
     pub library: crate::librarypage::LibraryPage,
+    /// The Log tab.
+    pub log: crate::logpage::LogPage,
     /// The workshops of the 3D models open in tabs, by id.
     pub model_stages: std::collections::HashMap<String, crate::modelshop::ModelStage>,
     /// The Flags and variables page.
@@ -1046,6 +1052,14 @@ impl Shell {
             let _ = self.dock.set_active_tab(path);
             // (The tab shown is the one in front: back and forward go from it.)
             self.dock.set_focused_node_and_surface(path.node_path());
+            return;
+        }
+        // (The Log is a panel: beside Problems and History.)
+        if tab == Tab::Log {
+            crate::windows::put_back(&mut self.dock, tab);
+            if let Some(path) = self.dock.find_tab(&Tab::Log) {
+                let _ = self.dock.set_active_tab(path);
+            }
             return;
         }
         // Next to another document when there is one, else in the first leaf.
@@ -1783,6 +1797,7 @@ impl Shell {
             Some(Tab::Play) => ("02-the-editor.md", words(&["play-test", "play"])),
             Some(Tab::Problems) => ("16-troubleshooting.md", Vec::new()),
             Some(Tab::History) => ("02-the-editor.md", words(&["undo", "saving"])),
+            Some(Tab::Log) => ("02-the-editor.md", words(&["log"])),
             Some(Tab::Settings(page)) => ("05-database.md", vec![page.to_lowercase(), "project".into()]),
             Some(Tab::Help) => (manual_file(self.help.chapter), Vec::new()),
             Some(Tab::Agents) => ("13-ai-agents.md", Vec::new()),
@@ -2278,6 +2293,10 @@ impl Shell {
                 self.open_help();
                 return Ok("The manual, at the part for what is in front".into());
             }
+            "view.log" => {
+                self.show_tab(Tab::Log);
+                return Ok("The log".into());
+            }
             "view.reset_layout" => {
                 self.dock = crate::layout::reset(&self.dock, self.ws.project_open);
                 self.layout.forget();
@@ -2541,7 +2560,7 @@ impl Shell {
     pub fn map_act(&mut self, what: &str) {
         let Some(name) = self.ws.doc.as_ref().map(|d| d.map.name.clone()) else { return };
         let view = self.maps.entry(name.clone()).or_default();
-        let mut parts = crate::mapview::Parts { ws: &mut self.ws, rs: None, lists: &self.lists, thumbs: &mut self.thumbs, show_all: self.show_all, link: &mut self.link, scrub: None, asks: Vec::new() };
+        let mut parts = crate::mapview::Parts { ws: &mut self.ws, rs: None, lists: &self.lists, thumbs: &mut self.thumbs, show_all: self.show_all, link: &mut self.link, scrub: None, library: None, asks: Vec::new() };
         view.act(&mut parts, &name, what);
         // (What the script's word asks of the window: an event to try.)
         for ask in parts.asks {
@@ -3173,6 +3192,7 @@ impl Shell {
             pinned: &self.pinned,
             window,
             recent: self.layout.recent(),
+            log: &self.log,
         }
     }
 
@@ -3729,6 +3749,7 @@ pub fn tab_named(ws: &Workspace, name: &str) -> Option<Tab> {
         ("play", None, _) => Tab::Play,
         ("problems", None, _) => Tab::Problems,
         ("history", None, _) => Tab::History,
+        ("log", None, _) => Tab::Log,
         ("map", Some(m), None) if ws.maps.iter().any(|x| x == m) => Tab::Map(m.to_string()),
         ("graph", Some(m), None) if ws.maps.iter().any(|x| x == m) => Tab::Graph(m.to_string()),
         ("script", Some(f), None) if ws.script_names().iter().any(|(n, _)| n == f) => Tab::Script(f.to_string()),
@@ -3917,6 +3938,8 @@ struct Viewer<'a> {
     window: Option<u64>,
     /// The documents worked on last, by name (the Overview lists them).
     recent: &'a [String],
+    /// What the commands did and said (the Log tab).
+    log: &'a [String],
 }
 
 impl egui_dock::TabViewer for Viewer<'_> {
@@ -3955,7 +3978,7 @@ impl egui_dock::TabViewer for Viewer<'_> {
 
     fn context_menu(&mut self, ui: &mut egui::Ui, tab: &mut Tab, _path: egui_dock::NodePath) {
         let pinned = self.pinned.contains(tab);
-        if !matches!(tab, Tab::Browser | Tab::Problems | Tab::History)
+        if !matches!(tab, Tab::Browser | Tab::Problems | Tab::History | Tab::Log)
             && ui.button(if pinned { "Unpin" } else { "Pin" }).on_hover_text(if pinned { "It can be closed again, and goes where other tabs go" } else { "It stays at the left of its group, isn't closed by Close others and opens again with the project" }).clicked()
         {
             self.asks.push(Ask::Pin(tab.clone(), !pinned));
@@ -4000,6 +4023,7 @@ impl egui_dock::TabViewer for Viewer<'_> {
             Tab::Play => self.play_tab(ui),
             Tab::Problems => self.problems(ui),
             Tab::History => self.history(ui),
+            Tab::Log => self.pages.log.show(ui, self.ws, self.log),
             Tab::Settings(page) => self.settings(ui, page),
             Tab::Kind(k) => self.kind(ui, *k),
             Tab::Def(RefKind::VisualScript, id) => self.visual_script(ui, id),
@@ -6002,7 +6026,7 @@ impl Viewer<'_> {
         // (A cut-scene's moment, while its timeline was in view this frame or the last.)
         let frame = ui.ctx().cumulative_frame_nr();
         let scrub = self.scrub.as_ref().filter(|(map, _, seen)| map == name && frame.saturating_sub(*seen) <= 2).map(|(_, p, _)| p);
-        let mut parts = crate::mapview::Parts { ws: &mut *self.ws, rs: self.rs, lists: self.lists, thumbs: &mut *self.thumbs, show_all: *self.show_all, link: &mut *self.link, scrub, asks: Vec::new() };
+        let mut parts = crate::mapview::Parts { ws: &mut *self.ws, rs: self.rs, lists: self.lists, thumbs: &mut *self.thumbs, show_all: *self.show_all, link: &mut *self.link, scrub, library: Some(&mut self.pages.library), asks: Vec::new() };
         view.show(ui, &mut parts, name);
         for ask in parts.asks {
             match ask {

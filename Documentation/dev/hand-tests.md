@@ -1,0 +1,90 @@
+# Checks by hand
+
+What scripts, CI and the session machines can't reach: a line a check, with how to do it and what to
+look for. Run them on a build of the release being checked (or its packages) and on a scratch copy of
+the example (`example_project` without `saves/`), with scratch settings and library as in CLAUDE.md
+(*Verification*). A check that passes leaves *Known gaps* in `Documentation/architecture.md` (§8,
+*Never checked*); what it finds becomes a fix. Tick a line with the date and the release it was done
+on: `- [x] (2026-12-20, 0.38.0) …`.
+
+## Windows with a graphics card
+
+- [ ] **DirectX 12, the game:** the Windows zip unpacked on a machine with a
+  real graphics card; the example from the title screen to the village, a fight, a save and its load.
+  Look for: the same picture as on Linux (lights, shadows, see-through cover, the HUD's fonts), no
+  `[gfx]` warnings in a console run, `RUSTPG2D_GFX_INFO=1` naming the card and `Dx12`.
+- [ ] **DirectX 12, the editor and its kept pictures:** the editor opening the example's village and
+  its Play tab; `cargo test --workspace` with `RUSTPG2D_GPU_TESTS=1` on that machine (the kept
+  pictures, `crates/studio/tests/golden/`, `tests/golden/house.png`, compared on DirectX 12).
+  Look for: every `[golden]` line within its tolerance.
+- [ ] **The message boxes:** a project made before 0.35 opened (`crates/engine/tests/fixtures/` has
+  one; copy it out) in the game and the editor; the game started with the graphics driver disabled
+  in the Device Manager. Look for: a Windows message box that says what is wrong and what to do, not
+  a console that closes.
+- [ ] **File dialogs:** *Open project…*, a form's *Browse…*, *Export game* on the Publishing page,
+  *Packs › Share as a pack…*. Look for: the native dialog, the path coming back into the field with
+  `~` for the home folder, a path with spaces and non-Latin letters working.
+- [ ] **`create_project`'s paths:** the agent server's `create_project` given `C:\Users\…\Game One`
+  and a relative path. Look for: the project where it was asked for, the window adopting it.
+- [ ] **The CJK font search:** a game with Japanese or Chinese added on the Languages page, without
+  the starter's fonts in the project. Look for: the system's CJK font found and named
+  (`fonts=` in the game's `status`), no boxes for characters.
+- [ ] **Exports from the Publishing page:** a game exported for Windows and for macOS on Windows;
+  the Windows one started there, the macOS one on a Mac. Look for: it starts on its title screen,
+  the export says nothing is missing.
+
+## macOS
+
+- [ ] **The same on a Mac** (the test Mac, CLAUDE.md *macOS*): the file dialogs, the CJK font search,
+  an exported `.app` unpacked with `ditto -xk` and started from Finder, the loading report
+  (`RUSTPG2D_PERF=1`) against the Linux baselines. Look for: what the Windows lines look for; the
+  `.app` passing `codesign --verify --deep --strict`; the loading steps within twice Linux's.
+
+## Sound by ear
+
+- [ ] **The desktop:** the example played with sound: the title music and its loop point, footsteps
+  on grass, wood and stone, a fight's sounds, rain, the tavern's ambience fading in and out at its
+  zone, a dialog's voice blips. In the editor: a sound's tab (*Play*, *Loop*), the animation stage's
+  sounds, the Play tab's game stopping its sounds when the tab closes. Look for: no clicks at loop
+  points, nothing cut off, nothing playing on after its tab or game is gone, the Options' volumes
+  doing what they say.
+- [ ] **A browser:** the web export (CLAUDE.md, *Web game*) in a desktop Chrome and Firefox with sound.
+  Look for: the music starting after the first click or key (browsers forbid it before), the same
+  sounds as on the desktop, nothing stuttering while a map loads.
+
+## The web game on a real card
+
+- [ ] **WebGPU and WebGL on a graphics card:** the web export in Chrome and Firefox on a machine with
+  a card, at 1080p and full screen. Look for: the same picture as the desktop game, `fps=` in the
+  console's `status` near 60 in the village, no `[gfx]` errors in the console, a reload keeping the
+  save (`localStorage`).
+
+## Windows of the editor
+
+- [ ] **Torn-off windows across two monitors:** a map tab and the Play tab dragged out of the editor
+  onto the second monitor (with a real mouse), drawn on, dragged back; a drag that begins in a
+  torn-off window (an asset from a torn-off Library tab onto a map in the main window). Look for: the
+  window where it was let go, its content drawn at that monitor's scale, the drop arriving.
+- [ ] **Under Wayland:** the same with `RUSTPG2D_WAYLAND=1` on a Wayland desktop. Look for: what the
+  line above looks for; the windows' titles and the clipboard working.
+- [ ] **On Windows and macOS:** the same on both. Look for: what the first line looks for.
+
+## Tall windows
+
+- [ ] **Windows taller than 1011 pixels:** the game and the editor maximised at 1440p and 2160p on a
+  real card (lavapipe has drawn them, a card never). Look for: the view's scale following the window
+  (`interface=` in `status`), poses sharp at their density, the HUD's parts in place, `fps=` and the
+  `[perf]` frame lines in the village near 1080p's.
+
+## Creators
+
+- [ ] **The ten tasks (§5) by the maintainer:** in a new game made with the basics, by the manual only
+  (architecture §5, *The ten tasks*). Look for: each task done without help, the clicks near the
+  counted ones; write down where it was long or unclear.
+- [ ] **`mcp_build`'s job by a model that knows nothing of the project:** an agent given only the
+  agent server (`--headless --mcp PORT`) and the manual's `13-ai-agents.md`, asked for what
+  `crates/studio/examples/mcp_build.rs` builds. Look for: a game whose `problems` lists no error and
+  `play_test` plays through, the tools' answers enough to go on without the source.
+- [ ] **A real Meshy job on the Generate art page** (it costs credits: the maintainer's word first):
+  one figure and one prop. Look for: the key and balance shown, the job's progress, the model coming
+  into the project with its picture.

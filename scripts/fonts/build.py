@@ -8,7 +8,8 @@ SOURCES holds the fonts as downloaded from their official places (raw files of t
   alegreya/Alegreya[wght].ttf, alegreya/OFL.txt               (ofl/alegreya)
   alegreyasans/AlegreyaSans-Regular.ttf, -Medium.ttf, OFL.txt (ofl/alegreyasans)
   ebgaramond/EBGaramond[wght].ttf, ebgaramond/OFL.txt         (ofl/ebgaramond)
-  notocjk/NotoSerifJP-Regular.otf, NotoSerifSC-Regular.otf, LICENSE
+  notocjk/NotoSerifJP-Regular.otf, NotoSerifSC-Regular.otf, NotoSerifKR-Regular.otf,
+          NotoSerifTC-Regular.otf, LICENSE
                                                               (github.com/notofonts/noto-cjk, Serif/SubsetOTF)
 
 It writes
@@ -18,9 +19,10 @@ It writes
                          characters of the engine's own language files (crates/engine/lang/ja.ron,
                          zh-hans.ron) with the kana and the CJK punctuation, so the runtime's texts
                          are drawn in every language without a project font;
-  assets/starter_library/fonts/  Noto Serif CJK JP and SC for a game's own Japanese and Chinese
-                         texts: cut to JIS X 0208 (levels 1 and 2) and GB 2312, with the kana,
-                         the punctuation and the full-width forms.
+  assets/starter_library/fonts/  Noto Serif CJK JP, SC, KR and TC for a game's own Japanese,
+                         Chinese and Korean texts: cut to JIS X 0208 (levels 1 and 2), GB 2312,
+                         KS X 1001 and Big5 level 1 (with Big5's symbols), each with the kana, the
+                         punctuation and the full-width forms.
 Each licence goes beside its font. Run it again after a language file of the engine gains
 characters (the test `the_builtin_fonts_cover_the_runtime_texts` says so).
 """
@@ -110,13 +112,19 @@ def main():
     cut(os.path.join(cjk, "NotoSerifJP-Regular.otf"), os.path.join(ENGINE, "NotoSerifCJKjp-Runtime.otf"), ja)
     cut(os.path.join(cjk, "NotoSerifSC-Regular.otf"), os.path.join(ENGINE, "NotoSerifCJKsc-Runtime.otf"), sc)
     licence(os.path.join(cjk, "LICENSE"), os.path.join(ENGINE, "NotoSerifCJK-OFL.txt"))
-    # The starter library's: JIS X 0208 (Shift JIS lead bytes 0x81 to 0x9F, 0xE0 to 0xEA) and
-    # GB 2312 (EUC-CN lead bytes 0xA1 to 0xF7).
+    # The starter library's: JIS X 0208 (Shift JIS lead bytes 0x81 to 0x9F, 0xE0 to 0xEA),
+    # GB 2312 (EUC-CN lead bytes 0xA1 to 0xF7), KS X 1001 (EUC-KR lead bytes 0xA1 to 0xFE: the
+    # 2,350 Hangul syllables, 4,888 Hanja and the symbols) and Big5 level 1 (lead bytes 0xA1 to
+    # 0xC6: the symbols and the 5,401 common Hanzi).
     jis = codec_chars("shift_jis", 0x81, 0x9F) | codec_chars("shift_jis", 0xE0, 0xEA)
     gb = codec_chars("gb2312", 0xA1, 0xF7)
+    ksx = codec_chars("euc_kr", 0xA1, 0xFE)
+    big5 = codec_chars("big5", 0xA1, 0xC6)
     os.makedirs(STARTER, exist_ok=True)
     cut(os.path.join(cjk, "NotoSerifJP-Regular.otf"), os.path.join(STARTER, "noto_serif_cjk_jp.otf"), sorted(jis | set(CJK_ALWAYS) | lang_chars("ja.ron")))
     cut(os.path.join(cjk, "NotoSerifSC-Regular.otf"), os.path.join(STARTER, "noto_serif_cjk_sc.otf"), sorted(gb | set(CJK_ALWAYS) | lang_chars("zh-hans.ron")))
+    cut(os.path.join(cjk, "NotoSerifKR-Regular.otf"), os.path.join(STARTER, "noto_serif_cjk_kr.otf"), sorted(ksx | set(CJK_ALWAYS)))
+    cut(os.path.join(cjk, "NotoSerifTC-Regular.otf"), os.path.join(STARTER, "noto_serif_cjk_tc.otf"), sorted(big5 | set(CJK_ALWAYS)))
     licence(os.path.join(cjk, "LICENSE"), os.path.join(STARTER, "noto_serif_cjk_licence.txt"))
 
 

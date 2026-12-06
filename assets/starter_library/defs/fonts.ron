@@ -38,4 +38,18 @@
         license: "fonts/noto_serif_cjk_licence.txt",
         credit: "Noto Serif CJK SC 2.003 by Adobe (c) 2017-2024 Adobe, SIL Open Font License 1.1; cut to GB 2312 with the punctuation",
     ),
+    (
+        id: "noto_serif_cjk_kr",
+        name: "Noto Serif CJK (Korean)",
+        file: "fonts/noto_serif_cjk_kr.otf",
+        license: "fonts/noto_serif_cjk_licence.txt",
+        credit: "Noto Serif CJK KR 2.003 by Adobe (c) 2017-2024 Adobe, SIL Open Font License 1.1; cut to KS X 1001 with the punctuation",
+    ),
+    (
+        id: "noto_serif_cjk_tc",
+        name: "Noto Serif CJK (Traditional Chinese)",
+        file: "fonts/noto_serif_cjk_tc.otf",
+        license: "fonts/noto_serif_cjk_licence.txt",
+        credit: "Noto Serif CJK TC 2.003 by Adobe (c) 2017-2024 Adobe, SIL Open Font License 1.1; cut to Big5 level 1 with the punctuation",
+    ),
 ]

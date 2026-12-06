@@ -158,7 +158,8 @@ pub enum Kind {
     /// Triangles captured flat (`vs_loose` + `fs_loose`, premultiplied), as a card.
     Loose,
     /// The depth of something see-through (`fs_cut`): no colour, depth written. Drawn before its
-    /// [`Kind::Faded`] draw, so that only its nearest surface is blended once.
+    /// [`Kind::Faded`] draw, so that only its nearest surface is blended once; it may cast a
+    /// shadow (`vs_shadow`).
     FadedDepth,
     /// Something see-through (`fs_faded`, premultiplied) over what is drawn: depth tested
     /// against its own [`Kind::FadedDepth`], not written.
@@ -441,7 +442,7 @@ impl Scene {
         if panes {
             self.marks(gpu);
         }
-        let shadow_pipes: Vec<Option<wgpu::RenderPipeline>> = frame.draws.iter().map(|d| (d.casts && frame.shadow_size > 0 && matches!(d.kind, Kind::Solid | Kind::Card)).then(|| self.pipeline(gpu, d.kind, true, 1))).collect();
+        let shadow_pipes: Vec<Option<wgpu::RenderPipeline>> = frame.draws.iter().map(|d| (d.casts && frame.shadow_size > 0 && matches!(d.kind, Kind::Solid | Kind::Card | Kind::FadedDepth)).then(|| self.pipeline(gpu, d.kind, true, 1))).collect();
         let pipes: Vec<wgpu::RenderPipeline> = frame.draws.iter().map(|d| self.pipeline(gpu, d.kind, false, samples)).collect();
         let white = ctx.gl.white_texture.clone();
         let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("scene") });

@@ -298,7 +298,8 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   triangles and placed in its anchor's upright plane; a flat thing's depth follows the depth
   order (`card_bias`: in front of earlier flat things it covers and of a box it stands in, behind
   later boxes, 10 to 48 world pixels toward the camera), so the goblin on his sack looks as
-  today; faded props and blocks are drawn last, blended once, casting no shadow; lit windows'
+  today; faded props and blocks are drawn last, blended once, still casting their shadow (the
+  coordinator's choice of 2026-12-06: a house's shadow stays while the hero is behind it); lit windows'
   panes are marked in the screen's alpha against the scene's depth; a 3D prop's drawn rectangle
   (hover, the fade's cover) comes from its mesh's box; the editor's map view and the Play tab
   draw through the pass; a software renderer and the web game start without MSAA and shadows.

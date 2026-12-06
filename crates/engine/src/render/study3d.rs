@@ -17,7 +17,7 @@
 //!
 //! What the depth order decided by hand, the depth buffer decides, with two exceptions that keep
 //! today's look: what is faded over the hero (a roof, a wall) is drawn after everything, blended
-//! once and casting no shadow; and a flat thing (a card) drawn after another one in the depth
+//! once (its shadow stays: a house's shadow doesn't go when the hero walks behind it); and a flat thing (a card) drawn after another one in the depth
 //! order, or standing inside a prop drawn before it (a peddler on his sack), is pushed toward the
 //! camera just far enough to be in front of it ([`card_bias`]), as the order drew it.
 //!
@@ -824,9 +824,10 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         }
         stats.cards = cap.cards.len();
         stats.loose = loose.len();
-        // What is see-through, last: its depth, then itself over what it hides (blended once).
+        // What is see-through, last: its depth (casting its shadow still), then itself over what it
+        // hides (blended once).
         for g in &faded {
-            groups.push(Group { mesh: g.mesh.clone(), texture: g.texture.clone(), instances: g.instances.clone(), kind: Kind::FadedDepth, casts: false, part: None });
+            groups.push(Group { mesh: g.mesh.clone(), texture: g.texture.clone(), instances: g.instances.clone(), kind: Kind::FadedDepth, casts: true, part: None });
         }
         for g in faded {
             groups.push(Group { kind: Kind::Faded, ..g });

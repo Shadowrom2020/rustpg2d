@@ -144,6 +144,13 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The figure kit carries and stands guard:** its people hold a carried prop in both arms
   (`Carry`, `Walk_carry`) and a spear or polearm upright at the hip out of a fight (`Rest_spear`,
   `Walk_spear`), in the shared clip file every kit figure plays.
+- **Noto Serif CJK for Korean and Traditional Chinese:** `noto_serif_cjk_kr` (cut to KS X 1001:
+  the 2,350 Hangul syllables of everyday writing, 4,888 Hanja and the symbols; 8,553 characters,
+  2.2 MB) and `noto_serif_cjk_tc` (Big5 level 1 with Big5's symbols: 6,360 characters, 1.9 MB), the
+  smooth fonts beside the Japanese and Simplified Chinese ones, cut by `scripts/fonts/build.py` from
+  the official Noto Serif CJK 2.003 under the same licence. A game's own Korean or Traditional
+  Chinese texts take them as a fallback on the *Look & feel* page (first, for the game's main CJK
+  language); the pixel fonts Fusion Pixel KR / TC stay.
 
 ### Development
 - **Checks never made before, made:** a long fight moves the clock by its rounds alone, rain waters

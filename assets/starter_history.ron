@@ -5140,6 +5140,19 @@
                 ],
             },
         ),
+        "font:noto_serif_cjk_kr": (
+            defs: [
+                8876361749514445926,
+            ],
+            files: {
+                "fonts/noto_serif_cjk_kr.otf": [
+                    8317121329781174566,
+                ],
+                "fonts/noto_serif_cjk_licence.txt": [
+                    9467984011090538723,
+                ],
+            },
+        ),
         "font:noto_serif_cjk_sc": (
             defs: [
                 2344651927272699685,
@@ -5151,6 +5164,19 @@
                 "fonts/noto_serif_cjk_sc.otf": [
                     4785128269131529484,
                     12494898887338197068,
+                ],
+            },
+        ),
+        "font:noto_serif_cjk_tc": (
+            defs: [
+                11238827534234462086,
+            ],
+            files: {
+                "fonts/noto_serif_cjk_licence.txt": [
+                    9467984011090538723,
+                ],
+                "fonts/noto_serif_cjk_tc.otf": [
+                    9801638432477727115,
                 ],
             },
         ),

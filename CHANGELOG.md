@@ -161,6 +161,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   language); the pixel fonts Fusion Pixel KR / TC stay.
 
 ### Development
+- **The tests' temporary homes are swept:** a test binary removes the homes of test runs that
+  ended (`rustpg2d-under-test-PID` in the temp folder, about 240 MB when a library was installed
+  in one) when it makes its own; nothing removed them before, and a day of test runs filled a
+  temp folder kept in memory (`paths::sweep_test_homes`).
 - **Checks never made before, made:** a long fight moves the clock by its rounds alone, rain waters
   crops by them and a day ending in it counts hunger once (a play test, `long_fight`); the editor's
   agent server on a machine with only a software renderer says it draws no pictures and does the

@@ -346,7 +346,9 @@ Ctrl+L, the Project browser's *From the library…*, a kind's page's *Add from t
   `library send KIND ID` = a definition's *Send to library* (sent at once, or its window asks when
   the library has some of it in another version: the status adds `asking=KIND:ID,…|-`),
   `library send replace|copy|cancel` answers it.
-- `packs` prints `installed=N sources=N pending=TITLE VERSION new/same/differing SAME|- said=…`;
+- `packs` prints `installed=N sources=N pending=TITLE VERSION new/same/differing SAME[ update=new:N/updated:N/changed:N/dropped:N take=N delete=N]|- said=…`
+  (`update=` for an update, the counts the page shows: *New in it*, *Updated*, *Changed by you and
+  by the pack*, *No longer in the pack*; `take=` / `delete=` how many of the last two are ticked);
   `packs file PATH` = a pack file looked at, `packs starter` = the starter library this editor has,
   looked at as a pack, `packs same keep|replace|copy`, `packs take KIND ID` / `packs delete KIND ID`
   (an update: the pack's version of what was changed here, what the pack dropped),

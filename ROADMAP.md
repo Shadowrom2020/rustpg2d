@@ -416,6 +416,15 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     and software adapters (lavapipe, SwiftShader, WARP) start with both off (the user,
     2026-12-06; the study: both on cost a software renderer twice today's frame, both off 13 %
     more).
+  - **A faded thing's shadow** (looked at in `3d-ground`, left for this part): a market stall
+    faded over the hero reads darker and heavier at noon than today, because it keeps casting
+    (as a faded house does, the coordinator's choice of 2026-12-06) and the noon sun puts the
+    awning's whole shadow under it, over its counter and the hero; today's sheared shadow of the
+    stall is light, falls beside it, and today's hero is never shadowed. Physically right, but the fade is a view aid. To choose here,
+    with the sun's directions: (a) as it is; (b) faded things cast at their fade's strength (the
+    shadow map then needs a second value per texel, or a second map for what is faded: about a
+    third more shadow pass); (c) a faded *prop* stops casting while a faded *block* or building
+    keeps it (no cost; the stall's shadow then vanishes while the hero stands under it).
 
   **Engine.** `render/lighting.rs`, the scene's shaders, `MapLighting` (new fields with
   defaults), the Options menu, `status` fields for the sun, shadows and smoothing.

@@ -122,7 +122,7 @@
         id: "barrel",
         name: "Barrel",
         sprite: (
-            sheet: "barrel_painted",
+            sheet: "barrel_picture",
             frame: 0,
         ),
         solid: true,
@@ -140,6 +140,7 @@
         )),
         lock: None,
         low: true,
+        model: "barrel_3d",
     ),
     (
         id: "shrine",
@@ -1145,7 +1146,7 @@
         id: "street_lamp",
         name: "Street Lamp",
         sprite: (
-            sheet: "street_lamp_painted",
+            sheet: "street_lamp_picture",
             frame: 0,
         ),
         solid: true,
@@ -1154,10 +1155,11 @@
             (
                 name: "off",
                 sprite: (
-                    sheet: "street_lamp_painted",
+                    sheet: "street_lamp_picture",
                     frame: 1,
                 ),
                 solid: true,
+                model: "street_lamp_off_3d",
             ),
         ],
         hitbox: (10.0, 8.0),
@@ -1171,6 +1173,7 @@
             flicker: false,
         )),
         low: true,
+        model: "street_lamp_3d",
     ),
     (
         id: "crate",
@@ -1211,7 +1214,7 @@
         id: "pot",
         name: "Clay Pot",
         sprite: (
-            sheet: "pot_painted",
+            sheet: "pot_picture",
             frame: 0,
         ),
         solid: true,
@@ -1220,10 +1223,11 @@
             (
                 name: "broken",
                 sprite: (
-                    sheet: "pot_painted",
+                    sheet: "pot_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "pot_broken_3d",
             ),
         ],
         hitbox: (18.0, 12.0),
@@ -1231,12 +1235,13 @@
         container: None,
         lock: None,
         low: true,
+        model: "pot_3d",
     ),
     (
         id: "signpost",
         name: "Signpost",
         sprite: (
-            sheet: "signpost_painted",
+            sheet: "signpost_picture",
             frame: 0,
         ),
         solid: true,
@@ -1258,13 +1263,14 @@
         container: None,
         lock: None,
         low: true,
+        model: "signpost_3d",
         map_symbol: Sign,
     ),
     (
         id: "tombstone",
         name: "Tombstone",
         sprite: (
-            sheet: "tombstone_painted",
+            sheet: "tombstone_picture",
             frame: 0,
         ),
         solid: true,
@@ -1275,13 +1281,14 @@
         container: None,
         lock: None,
         low: true,
+        model: "tombstone_3d",
         map_symbol: Grave,
     ),
     (
         id: "lever",
         name: "Lever",
         sprite: (
-            sheet: "lever_painted",
+            sheet: "lever_picture",
             frame: 0,
         ),
         solid: true,
@@ -1290,10 +1297,11 @@
             (
                 name: "on",
                 sprite: (
-                    sheet: "lever_painted",
+                    sheet: "lever_picture",
                     frame: 1,
                 ),
                 solid: true,
+                model: "lever_on_3d",
             ),
         ],
         hitbox: (14.0, 10.0),
@@ -1301,6 +1309,7 @@
         container: None,
         lock: None,
         low: true,
+        model: "lever_3d",
     ),
     (
         id: "haystack",
@@ -2084,7 +2093,7 @@
         id: "brazier",
         name: "Brazier",
         sprite: (
-            sheet: "brazier_painted",
+            sheet: "brazier_picture",
             frame: 0,
         ),
         solid: true,
@@ -2093,10 +2102,11 @@
             (
                 name: "out",
                 sprite: (
-                    sheet: "brazier_painted",
+                    sheet: "brazier_picture",
                     frame: 1,
                 ),
                 solid: true,
+                model: "brazier_out_3d",
             ),
         ],
         hitbox: (18.0, 8.0),
@@ -2128,12 +2138,13 @@
             flicker: true,
         )),
         low: true,
+        model: "brazier_3d",
     ),
     (
         id: "candle_stand",
         name: "Candle Stand",
         sprite: (
-            sheet: "candle_stand_painted",
+            sheet: "candle_stand_picture",
             frame: 0,
         ),
         solid: true,
@@ -2142,10 +2153,11 @@
             (
                 name: "out",
                 sprite: (
-                    sheet: "candle_stand_painted",
+                    sheet: "candle_stand_picture",
                     frame: 1,
                 ),
                 solid: true,
+                model: "candle_stand_out_3d",
             ),
         ],
         hitbox: (12.0, 6.0),
@@ -2159,6 +2171,7 @@
             flicker: true,
         )),
         low: true,
+        model: "candle_stand_3d",
     ),
     (
         id: "millstone",
@@ -2296,7 +2309,7 @@
         id: "keg",
         name: "Keg",
         sprite: (
-            sheet: "keg_painted",
+            sheet: "keg_picture",
             frame: 0,
         ),
         solid: true,
@@ -2307,6 +2320,7 @@
         container: None,
         lock: None,
         low: true,
+        model: "keg_3d",
     ),
     (
         id: "tavern_table",
@@ -2501,7 +2515,7 @@
         id: "bell_rope",
         name: "Bell Rope",
         sprite: (
-            sheet: "bell_rope_painted",
+            sheet: "bell_rope_picture",
             frame: 0,
         ),
         solid: false,
@@ -2525,6 +2539,7 @@
         ],
         container: None,
         lock: None,
+        model: "bell_rope_3d",
     ),
     (
         id: "bellows",
@@ -2613,7 +2628,7 @@
         id: "flower_pot",
         name: "Flower Pot",
         sprite: (
-            sheet: "flower_pot_painted",
+            sheet: "flower_pot_picture",
             frame: 0,
         ),
         solid: true,
@@ -2624,6 +2639,7 @@
         container: None,
         lock: None,
         low: true,
+        model: "flower_pot_3d",
     ),
     (
         id: "flower_box",
@@ -2853,7 +2869,7 @@
         id: "fish_barrel",
         name: "Fish Barrel",
         sprite: (
-            sheet: "fish_barrel_painted",
+            sheet: "fish_barrel_picture",
             frame: 0,
         ),
         solid: true,
@@ -2871,6 +2887,7 @@
         )),
         lock: None,
         low: true,
+        model: "fish_barrel_3d",
     ),
     (
         id: "boat",
@@ -2894,7 +2911,7 @@
         id: "sign_tavern",
         name: "Tavern Sign",
         sprite: (
-            sheet: "sign_tavern_painted",
+            sheet: "sign_tavern_picture",
             frame: 0,
         ),
         solid: false,
@@ -2910,12 +2927,13 @@
             intensity: 0.8,
             flicker: true,
         )),
+        model: "sign_tavern_3d",
     ),
     (
         id: "sign_bakery",
         name: "Bakery Sign",
         sprite: (
-            sheet: "sign_bakery_painted",
+            sheet: "sign_bakery_picture",
             frame: 0,
         ),
         solid: false,
@@ -2925,12 +2943,13 @@
         triggers: [],
         container: None,
         lock: None,
+        model: "sign_bakery_3d",
     ),
     (
         id: "sign_smithy",
         name: "Smithy Sign",
         sprite: (
-            sheet: "sign_smithy_painted",
+            sheet: "sign_smithy_picture",
             frame: 0,
         ),
         solid: false,
@@ -2940,12 +2959,13 @@
         triggers: [],
         container: None,
         lock: None,
+        model: "sign_smithy_3d",
     ),
     (
         id: "sign_apothecary",
         name: "Apothecary Sign",
         sprite: (
-            sheet: "sign_apothecary_painted",
+            sheet: "sign_apothecary_picture",
             frame: 0,
         ),
         solid: false,
@@ -2955,12 +2975,13 @@
         triggers: [],
         container: None,
         lock: None,
+        model: "sign_apothecary_3d",
     ),
     (
         id: "grave_cross",
         name: "Grave Cross",
         sprite: (
-            sheet: "grave_cross_painted",
+            sheet: "grave_cross_picture",
             frame: 0,
         ),
         solid: true,
@@ -2971,6 +2992,7 @@
         container: None,
         lock: None,
         low: true,
+        model: "grave_cross_3d",
         map_symbol: Grave,
     ),
     (
@@ -3373,7 +3395,7 @@
         id: "wooden_door",
         name: "Wooden door",
         sprite: (
-            sheet: "wooden_door_painted",
+            sheet: "wooden_door_picture",
             frame: 0,
         ),
         solid: false,
@@ -3384,6 +3406,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "wooden_door_3d",
         shadow: false,
         map_symbol: Door,
     ),
@@ -3461,7 +3484,7 @@
         id: "blue_door",
         name: "Blue door",
         sprite: (
-            sheet: "blue_door_painted",
+            sheet: "blue_door_picture",
             frame: 0,
         ),
         solid: true,
@@ -3472,6 +3495,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "blue_door_3d",
         shadow: false,
         map_symbol: Door,
     ),
@@ -3618,7 +3642,7 @@
         id: "arched_door",
         name: "Arched door",
         sprite: (
-            sheet: "arched_door_painted",
+            sheet: "arched_door_picture",
             frame: 0,
         ),
         solid: false,
@@ -3629,6 +3653,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "arched_door_3d",
         shadow: false,
         map_symbol: Door,
     ),
@@ -3899,7 +3924,7 @@
         id: "dungeon_torch",
         name: "Dungeon torch",
         sprite: (
-            sheet: "dungeon_torch_painted",
+            sheet: "dungeon_torch_picture",
             frame: 0,
         ),
         solid: true,
@@ -3916,13 +3941,14 @@
             flicker: true,
         )),
         snap: 32,
+        model: "dungeon_torch_3d",
         shadow: false,
     ),
     (
         id: "dungeon_door",
         name: "Dungeon door",
         sprite: (
-            sheet: "dungeon_door_painted",
+            sheet: "dungeon_door_picture",
             frame: 0,
         ),
         solid: false,
@@ -3933,6 +3959,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "dungeon_door_3d",
         shadow: false,
         map_symbol: Door,
     ),
@@ -4061,7 +4088,7 @@
         id: "cave_entrance",
         name: "Cave entrance",
         sprite: (
-            sheet: "cave_entrance_painted",
+            sheet: "cave_entrance_picture",
             frame: 0,
         ),
         solid: false,
@@ -4072,6 +4099,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "cave_entrance_3d",
         shadow: false,
         map_symbol: Cave,
     ),
@@ -5420,7 +5448,7 @@
         id: "climbing_rope",
         name: "Climbing rope",
         sprite: (
-            sheet: "climbing_rope_painted",
+            sheet: "climbing_rope_picture",
             frame: 0,
         ),
         solid: false,
@@ -5432,6 +5460,7 @@
         lock: None,
         climb: true,
         snap: 32,
+        model: "climbing_rope_3d",
         shadow: false,
     ),
     (

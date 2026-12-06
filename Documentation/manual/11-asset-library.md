@@ -46,8 +46,12 @@ pixel from the sheets named after them (`wall_plaster_cream`, `wall_fieldstone`,
 brick ones; the **wall blocks** of rooms and dungeons (plaster, timber frame, ashlar, brick,
 rubble, rock, hedge, the window blocks), the doors, rugs and carpet runners and the windows put on
 walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
-pictures of props such as barrels, signs, ore veins and graves, now from their full-quality
-originals) are pictures at 8 pixels a world pixel, as large in the world as before; and a
+pictures of props such as ore veins, now from their full-quality originals) are pictures at 8
+pixels a world pixel, as large in the world as before; the props that were such pictures until
+0.39 (barrels, pots, the keg, street lamps, candelabra, braziers, signs and the signpost, the lever,
+ropes, tombstones and grave crosses, the doors, the cave entrance, the dungeon torch) are **3D
+models made from those pictures**, painted with them as the view saw them, their icons rendered
+from the models; and a
 **Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are
 **placeholders** ([below](#placeholders)). The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
 shade of folds and hollows baked into the models, a fall when defeated), at the same size on

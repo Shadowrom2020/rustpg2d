@@ -271,7 +271,7 @@ pub struct Cell {
     rect: Rect,
     /// The standard frame inside the cell (cell pixels): the cell is bigger where held items
     /// or limbs stick out of it. Boxes in the UI show this part at their size.
-    base: Rect,
+    pub(crate) base: Rect,
     pub feet: Vec2,
     /// The head bone (the base of the head) in the cell, for portraits.
     pub head: Option<Vec2>,
@@ -1446,6 +1446,12 @@ impl Models {
     /// (the editor's map view; its thumbnails and workshops keep the atlas).
     pub fn set_live(&self, on: bool) {
         self.live.set(on);
+    }
+
+    /// The pose rendered into the atlas, or live, whatever the switch says (the scene's tests).
+    #[cfg(test)]
+    pub(crate) fn pose_as(&self, db: &Database, req: &PoseReq, live: bool) -> Option<Cell> {
+        self.pose_with(db, req, false, PX, live)
     }
 
     /// Whether a pose asked for now is live: in three dimensions, while the scene is collected or

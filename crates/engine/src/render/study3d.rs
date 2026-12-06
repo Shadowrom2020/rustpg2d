@@ -1774,6 +1774,119 @@ mod tests {
         });
     }
 
+    /// The pixels a picture covers (alpha over a half, not a shadow's black), its width and its colours.
+    #[cfg(not(target_arch = "wasm32"))]
+    struct Cover {
+        on: Vec<bool>,
+        w: usize,
+        rgba: Vec<u8>,
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    impl Cover {
+        fn of(t: &Texture2D) -> Cover {
+            let img = t.get_texture_data();
+            Cover { on: img.bytes.chunks(4).map(|p| p[3] > 128 && p[..3].iter().map(|&c| c as u32).sum::<u32>() > 30).collect(), w: img.width as usize, rgba: img.bytes }
+        }
+        fn pixels(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+            (0..self.on.len()).filter(|&i| self.on[i]).map(|i| (i % self.w, i / self.w))
+        }
+        /// The first and last row and column covered.
+        fn rows(&self) -> (usize, usize) {
+            self.pixels().fold((usize::MAX, 0), |(lo, hi), (_, y)| (lo.min(y), hi.max(y)))
+        }
+        fn cols(&self) -> (usize, usize) {
+            self.pixels().fold((usize::MAX, 0), |(lo, hi), (x, _)| (lo.min(x), hi.max(x)))
+        }
+        fn at(&self, x: usize, y: usize) -> [i32; 4] {
+            let k = (y * self.w + x) * 4;
+            [self.rgba[k], self.rgba[k + 1], self.rgba[k + 2], self.rgba[k + 3]].map(i32::from)
+        }
+    }
+
+    /// A skinned figure lands where its rendered pose's picture stood (the same pixels, nearly),
+    /// its hit flash is drawn in the flash's colour over it, sitting cuts it off below the part
+    /// drawn and lying lays it down along the ground; its bones went to the card.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_skinned_figure_stands_where_its_picture_stood() {
+        on_gpu(|v| {
+            use crate::defs::{Appearance, Database};
+            use crate::entity::Facing;
+            let db = Database::default();
+            let assets = super::super::Assets { models: model::Models::load(&db, &|_| Err(std::io::Error::other("none"))), ..super::super::Assets::empty(32.0) };
+            let models = &assets.models;
+            let look = Appearance { model: model::MANNEQUIN.into(), ..Default::default() };
+            let gear = Default::default();
+            let req = model::PoseReq { look: &look, gear: &gear, anim: "walk", time: 0.3, once: false, facing: Facing::Right, turn: 0, bust: false };
+            let picture = models.pose_as(&db, &req, false).expect("the pose's picture");
+            let live = models.pose_as(&db, &req, true).expect("the live pose");
+            assert!(picture.live.is_none() && live.live.as_ref().is_some_and(|l| !l.parts.is_empty() && !l.parts[0].bones.is_empty()));
+            let feet = vec2(176.0, 176.0);
+            // One frame of the scene with what `draw` draws at the figure's feet.
+            let frame = |draw: &dyn Fn()| {
+                begin(v, &[]);
+                set_camera(&v.upright(feet));
+                set_anchor(feet);
+                draw();
+                let stats = finish(&assets, Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+                (stats, last_picture().expect("a picture"))
+            };
+            let (_, card) = frame(&|| models.draw(&picture, feet, 1.0, WHITE));
+            let (stats, skinned) = frame(&|| models.draw(&live, feet, 1.0, WHITE));
+            assert_eq!((stats.figures, stats.cards), (1, 0), "{stats:?}");
+            assert!(stats.bones > 0, "{stats:?}");
+            let (a, b) = (Cover::of(&card), Cover::of(&skinned));
+            let both = a.on.iter().zip(&b.on).filter(|(x, y)| **x && **y).count();
+            let either = a.on.iter().zip(&b.on).filter(|(x, y)| **x || **y).count();
+            assert!(either > 200, "the figure is (nearly) not drawn: {either} pixels");
+            assert!(both as f32 / either as f32 > 0.7, "the skinned figure doesn't cover its picture's pixels: {both} of {either} (picture rows {:?} cols {:?}, skinned rows {:?} cols {:?})", a.rows(), a.cols(), b.rows(), b.cols());
+            // The hit flash: the same figure again with a material in use, in the flash's colour.
+            let white = load_material(ShaderSource::Wgsl { source: gfx::material::DEFAULT_SHADER }, MaterialParams::default()).expect("a material");
+            let (stats, flashed) = frame(&|| {
+                models.draw(&live, feet, 1.0, WHITE);
+                gl_use_material(&white);
+                models.draw(&live, feet, 1.0, Color::new(1.0, 0.1, 0.9, 1.0));
+                gl_use_default_material();
+            });
+            assert_eq!(stats.figures, 1, "the flash is no figure of its own: {stats:?}");
+            // (Every covered pixel of the figure is the flash's colour: the middle of each row.)
+            let f = Cover::of(&flashed);
+            let (top, bottom) = b.rows();
+            let mut seen = 0;
+            for y in (top + 2..bottom.saturating_sub(2)).step_by(3) {
+                let row: Vec<usize> = b.pixels().filter(|p| p.1 == y).map(|p| p.0).collect();
+                let Some(&x) = row.get(row.len() / 2) else { continue };
+                let p = f.at(x, y);
+                // (The picture is premultiplied: an edge pixel of the smoothing is the colour at less alpha.)
+                let a = p[3].max(1);
+                assert!(p[3] > 128 && p[0] * 255 / a > 220 && p[1] * 255 / a < 60 && p[2] * 255 / a > 200, "the hit flash isn't in its colour over the figure: {p:?} at ({x}, {y})");
+                seen += 1;
+            }
+            assert!(seen > 3, "too few rows: {seen}");
+            // Sitting: only the top half of the frame drawn, nothing below it.
+            let (_, sitting) = frame(&|| {
+                let r = picture_frame(&live, feet);
+                models.draw_part(&live, Rect::new(0.0, 0.0, 1.0, 0.5), Rect::new(r.x, r.y, r.w, r.h * 0.5), WHITE);
+            });
+            let s = Cover::of(&sitting);
+            let (stop, sbottom) = s.rows();
+            assert!(s.on.iter().any(|x| *x) && stop <= top + 2 && sbottom + 4 < bottom, "the sitting figure isn't cut off below: rows {stop}..{sbottom} of {top}..{bottom}");
+            // Lying: wider than high.
+            let (_, lying) = frame(&|| models.draw_rotated(&live, feet, std::f32::consts::FRAC_PI_2, 1.0, WHITE));
+            let l = Cover::of(&lying);
+            let ((left, right), (ltop, lbottom)) = (l.cols(), l.rows());
+            assert!(l.on.iter().any(|x| *x) && right - left > lbottom - ltop, "the lying figure stands: columns {left}..{right}, rows {ltop}..{lbottom}");
+        });
+    }
+
+    /// Where `Models::draw` puts a pose's standard frame at `feet` (scale 1).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn picture_frame(cell: &model::Cell, feet: Vec2) -> Rect {
+        let at = feet - cell.feet / cell.px;
+        Rect::new(at.x + cell.base.x / cell.px, at.y + cell.base.y / cell.px, cell.base.w / cell.px, cell.base.h / cell.px)
+    }
+
     /// A lit pane is marked where it shows, not where a wall stands in front of it.
     #[cfg(not(target_arch = "wasm32"))]
     #[test]

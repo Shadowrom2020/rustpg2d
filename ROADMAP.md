@@ -130,7 +130,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-11-30), a new look (painted and realistic instead of pixel art, the user's decision of
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
-   hand, and shadows that follow the sun: 0.39.0, the user's request of 2026-12-04), then finer
+   hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05), then finer
    shapes (round buildings, more builds for the figures, and controllers leaving: 0.40.0), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
@@ -180,6 +180,9 @@ long-lived branch with a draft pull request, as *The Studio* did (`feature/studi
 part into `master` behind a setting that picks the renderer until the last part removes the old
 one. Read wgpu's documentation for what each part uses before writing it (shadow maps, depth
 formats, what WebGL2 lacks): the session's knowledge of it is not to be trusted.
+
+The last item, *The weak spots*, is not part of the 3D work: it mends what *Known gaps* lists
+(the user's request of 2026-12-05), in small pull requests beside and after the parts.
 
 - [~] A study: the village in 3D beside the village today — `feature/3d-study`
 
@@ -312,6 +315,110 @@ formats, what WebGL2 lacks): the session's knowledge of it is not to be trusted.
   **Verify.** Every kept picture blessed after being looked at; the whole gate; the smoke run of
   the packages on their platforms when the release is cut; the stress project's frame times
   beside 0.38's.
+
+- [ ] The weak spots — `feature/weak-spots` (the user's request of 2026-12-05)
+
+  **Goal.** What `Documentation/architecture.md` lists under *Known gaps* as behaviour, and in
+  the example and the tools, is mended or looked at again, as 0.36.2's *Weak spots* did for
+  0.36.1: the list is shorter when the release is cut, and each line that stays says why.
+
+  **Design.** One pull request per group, each small; a group that doesn't touch the drawing may
+  be built at any time beside the parts above, the others after the part that changes them.
+  - **Content and tools (no engine change, at any time):** the intro's first cue moved off the
+    *World exit* zone `road_to_the_coast`; the two dwarf definitions merged (the user's decision of
+    2026-12-05): the old mine's merchant, placed as `dwarf_merchant`, becomes `dwarf` (left
+    without a place when Saltmere's harbourmaster got a definition of its own in 0.38), which
+    takes the shop, the trader's name and description; `dwarf_merchant` and its model leave the
+    example and the starter library (a **Breaking:** line; `starter_history`, `lang/de.ron`
+    without leftovers). The placed merchant keeps its uid: its definition is changed, it is not
+    deleted and placed again; `manual-shots/head.txt`'s
+    divider drag found by the divider's name, not a fixed height, and a `#head` line in the shot
+    scripts that lack one.
+  - **Behaviour (small engine fixes, at any time):** traps in a round zone found and disarmed by
+    its round shape; the fight cursor's one frame on the hero's tile at the hero's first turn
+    (find the cause first); the Play tab's `interface=auto:0.50:32x32` looked into (a fault or
+    not); a key of the symbols on the map screen; a quest step's *done when the player has an
+    item* in the quest designer; the script times as a command of the Play tab's Console; the
+    map Inspector's panel wide enough for a container's fields.
+  - **Figures (with or after `3d-figures`):** a `die` clip for the creatures on the rig
+    templates without one (today a white burst, and a corpse lying as its standing pose); a
+    carry clip for the kit's rig (a carried prop has none); the guard's spear held upright at
+    rest; an item's model turning in the Library tab's detail (it becomes a mesh like the
+    others).
+  - **The painted world (with or after `3d-ground` and `3d-light`, which change how each is
+    seen):** a material's second texture and detail map, so the ground's `_b` variants and the
+    water's ripple maps are used; the stained-glass window's glass lighting at night with its
+    colours; open water lighter, the mine's depths not black, the shallows' teal; the forest's
+    plank bridge told from the dark path; the dark rat and the troll seen in the mine, by night
+    and under a fight's tile marks; the forest read again with the slimmer oaks (more of them or
+    undergrowth); the wall block's three painted variants (a prop with more than one picture, or
+    three props scattered as a set). Each is judged on pictures before and after, by the user
+    where the look changes.
+  - **Gone with the 3D scene (only checked):** the stall at the first sight of the village's
+    buildings (their atlases of 8x pictures are no longer rendered).
+  - **The bestiary's ink sketches:** the kit's humans with their faces lined, tiny creatures
+    larger in the frame, the striped textures without colour stripes (the filter's thresholds
+    per kind of picture).
+  - **The world map's unplayed paths, as play tests:** an encounter by plain chance (a fixed
+    seed), a route event as a common event and by chance, `journey_turn_back`, turning back with
+    a vehicle, the seats and load refusals, *Give vehicle* / *Take vehicle* as a quest's reward,
+    and `take_vehicle`, `has_vehicle`, `vehicles`, `vehicle_place`, `journey_vehicle` in a
+    script of the example.
+  - **Translations (the largest group; pull requests of its own):** a library asset carries its
+    texts' translations (a bundle's `lang/` part, merged into the project's language files when
+    the asset is taken, as its script functions are into `library.rhai`; sent back with
+    `library_send`), and the starter library's ~700 assets get their German, so a translated
+    game has no warnings for library assets; the class features' texts (`ClassDef`, about 580 of
+    the SRD's) are collected by `lang::content_texts` and translated into German in the example
+    and the starter library (the user's "keep translation for later" of 2026-12-04 ends here).
+  - **The editor:** pictures in the map Inspector's reference pickers' library lists (the
+    library's pictures beside the project's, as the Library tab's `LibPictures`), figures among
+    them looked at; the window's log (`Shell::log`) shown in a panel, with paths as `~` there
+    (the terminal's lines keep full paths on purpose: they go into bug reports, and that is
+    then a decision in §5, not a gap).
+  - **Sounds and building models shared between the editor and its Play tab** as models and
+    pictures are (`render::shared`): measured before and after; building models after
+    `3d-scene`, which changes what a building's model is.
+  - **Korean and Traditional Chinese in a smooth font:** Noto Serif CJK's Korean and Traditional
+    Chinese beside the Japanese and Simplified Chinese (`scripts/fonts/build.py`); say the
+    download's growth to the user before it is taken, and what a subset of the runtime's and a
+    game's own texts costs instead.
+  - **Never checked, now checked.** By scripts and CI, whatever they reach: the agent server
+    without a window on a software renderer without `RUSTPG2D_ALLOW_SOFTWARE`; the see-through
+    cover on every map of the example; a long fight's effect on crops in rain and on hunger;
+    the items on the ground and their frame times in a release build; a library filled by an
+    older editor updated through the starter pack (a copy made for the test, never the user's);
+    windows taller than 1011 pixels on the user's card; `mcp_build`'s job given to a model that
+    knows nothing of the project; exports for Windows and macOS from the Publishing page run
+    under Wine and on the test Mac (when the user provides it), with the loading report and the
+    baselines there. A real Meshy job on the Generate art page costs credits: ask first. What
+    only hands and ears reach becomes **a list for the user**, a line a check with what to look
+    for (`Documentation/dev/hand-tests.md`): a Windows machine with a graphics card (DirectX
+    12, the message boxes, file dialogs, the CJK font search), sound by ear on the desktop and
+    in a browser, the web game on a real card, torn-off windows across two monitors and under
+    Wayland, the ten tasks (§5). What the user ticks leaves *Known gaps*; what they find
+    becomes fixes of this item.
+
+  **Engine.** The fixes above, each generic and small: say each group's Rust changes to the
+  user in a short plan before making them (CLAUDE.md, *Content first*). `MaterialDef` gains its
+  second texture and detail map (new fields with serde defaults, their section in `schema.rs`);
+  a library bundle gains its `lang/` part (`library.rs`, `packs.rs`: raise `packs::FORMAT` if
+  the pack format changes); no other format change.
+
+  **Touch points.** `runtime/traps.rs`, `runtime/combat.rs` (the cursor), `studio/src/play.rs`
+  (the Console, `interface=`), the map screen (`runtime/mapread.rs`), the quest designer
+  (`studio/src/questshop.rs`), `mapview.rs` (the Inspector's width), `render/ground.rs` and the
+  materials, `building::lit_picture`, the bestiary's sketches (`render/sketch.rs`),
+  `scripts/art/` (clips), `scripts/studio/manual-shots/`,
+  `example_project/` and `assets/starter_library/` (with `starter_history`),
+  `lang.rs`, `library.rs`, `packs.rs`, `scripts/fonts/build.py`, `studio/src/shell.rs` (the
+  log), `Documentation/architecture.md` (*Known gaps* brought up to 0.39.0).
+
+  **Verify.** A test or a scripted run with a picture for each line mended (the trap in a round
+  zone, the cursor's first frame, the clips on a contact sheet by `model_sheet`, the chapel by
+  night, the mine); the world map's play tests; the kept pictures blessed after being looked
+  at; a German game made from library assets without a translation warning (`lang.rs`'s tests);
+  *Known gaps* holds only what is still so, each remaining line with its reason.
 
 ## 0.40.0 — Finer shapes
 

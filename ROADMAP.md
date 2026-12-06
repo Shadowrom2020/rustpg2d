@@ -664,7 +664,9 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   hero no longer fades (the old drawing keeps the fault); an item's 3D model turns in the Library
   tab's detail. Measured: the square 1.2 to 1.4 ms with the card (as the old drawing), the stress
   map 3.1 ms (2.8 to 3.2); lavapipe without shadows and smoothing 22.7 ms in the house (11.5),
-  51 ms on the square (33.5); the smoke run 111 to 128 s against 77 to 82 s. The second half
+  51 ms on the square (33.5); the web game on SwiftShader 264 ms (130), its figures 341,000
+  triangles; the smoke run 111 to 128 s against 77 to 82 s. Skinned normals turn by the inverse
+  transpose (a squashed ooze stays lit). The second half
   waits for the maintainer's word on the list of what only the old drawing reads (in the report of
   2026-12-06).
 

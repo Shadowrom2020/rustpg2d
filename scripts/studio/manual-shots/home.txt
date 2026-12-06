@@ -1,3 +1,4 @@
+#head head.txt
 # The home screen (the editor started without a project), with the example as worked on lately.
 # Taken in two runs on a scratch folder of its own, H, whose project lies in a folder named "~":
 #   mkdir -p "H/~/rustpg2d"; copy example_project to "H/~/rustpg2d/Emberbrook"

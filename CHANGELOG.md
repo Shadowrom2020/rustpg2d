@@ -39,7 +39,25 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ### Example
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
-  north of the pond, and the square's edges (ground only; nothing placed has moved).
+  north of the pond, and the square's edges (ground only; nothing placed has moved). The manual's
+  pictures that show them are taken again: the map screen, fishing by the pond, the map tab, a
+  schedule on the map and the light at night (the World view's cards show the paths too small to
+  tell).
+- **The intro's arrival off the world exit:** the cut-scene's first cue places the hero one tile
+  east of the village's *World exit* `road_to_the_coast` (tile 1, 30 on the west road; it stood
+  inside the zone at 0, 30), from where the hero walks in as before.
+- **One dwarf:** the old mine's trader is the definition `dwarf` (*Dwarf Trader*: the shop of ore
+  and tools, the trader's name and description, the plain dwarf's model), in the example and the
+  starter library; the placed trader *borli* is the same one as before (same uid, now of `dwarf`).
+  The definition `dwarf_merchant` and its model are gone (its model was the dwarf's own file in
+  other colours, so no file went with it), also from the figure kit's cast (`scripts/art/kit`).
+- **The storm on the coast road knows the horse:** on the horse hired in the village it shies at
+  the first thunder (`journey_vehicle()` in `scripts/roads.rhai`; German too).
+
+### Breaking
+- **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps
+  its own copy; taking a dwarf trader from the library now means `dwarf`, whose name, description
+  and shop are the trader's (it was a plain villager).
 
 ## 0.38.0-alpha.1 — 2026-12-04
 

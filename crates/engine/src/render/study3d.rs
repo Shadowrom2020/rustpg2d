@@ -1569,10 +1569,14 @@ fn ground_dir(right: Vec3, up: Vec3, s: Vec2) -> Vec3 {
 /// How far a standing figure is lifted (world pixels) so that nothing of it is under the ground:
 /// its pose's lowest point `lo_y` (the pose's units, `scale` world pixels each). A clip that ends
 /// below its origin (the flyers' fall) hid its corpse under the ground, where its picture had
-/// been drawn over it.
+/// been drawn over it. A walking foot's dip under the ground (less than [`DIP`]) is left: a figure
+/// would bob with its steps.
 fn out_of_ground(lo_y: f32, scale: f32) -> f32 {
-    (-lo_y * scale).max(0.0)
+    (-lo_y * scale - DIP).max(0.0)
 }
+
+/// How deep (world pixels) a standing figure may reach under the ground ([`out_of_ground`]).
+const DIP: f32 = 2.0;
 
 /// What [`figures`] gives the frame: the bones' texels, the hit flashes' groups (drawn last) and
 /// each figure's box (its corners, its number in the depth order) for the flat things' depth.
@@ -2584,10 +2588,12 @@ mod tests {
     }
 
     /// A pose that sinks under its origin (the flyers' Die ends below it) is lifted until its
-    /// lowest point touches the ground; one on or above the ground (standing, hovering) is not.
+    /// lowest point is no deeper than a walking foot's dip; one on or above the ground (standing,
+    /// hovering) or dipping a foot (the hero's walk: 0.03 units of 23.5 pixels) is not.
     #[test]
     fn nothing_of_a_figure_is_under_the_ground() {
-        assert_eq!(out_of_ground(-14.7, 0.71), 14.7 * 0.71);
+        assert!((out_of_ground(-14.7, 0.71) - (14.7 * 0.71 - DIP)).abs() < 1e-4);
+        assert_eq!(out_of_ground(-0.03, 23.5), 0.0);
         assert_eq!(out_of_ground(0.0, 23.5), 0.0);
         assert_eq!(out_of_ground(3.0, 0.5), 0.0);
     }

@@ -38,6 +38,7 @@ mod lit_panes;
 mod long_fight;
 mod map_key;
 mod on_top;
+mod own_language;
 mod plugin_keys;
 mod roadside;
 mod save_round_trip;

@@ -69,7 +69,8 @@ R(ust)PG2D's menus, windows, HUD and messages come translated for **German** (`d
 (`fr`), **Spanish** (`es`), **Brazilian Portuguese** (`pt-br`, also used for `pt`), **Italian**
 (`it`), **Polish** (`pl`), **Russian** (`ru`), **Japanese** (`ja`) and **Simplified Chinese**
 (`zh-hans`, also used for `zh` and `zh-cn`). A project that offers one of these languages only
-translates its own content. All but German are drafts made with AI help: corrections from native
+translates its own content. A game **written in** one of them (a German game: *written in* `de`)
+shows these texts in its language too, its own texts as written. All but German are drafts made with AI help: corrections from native
 speakers are welcome (the files are `crates/engine/lang/<code>.ron` in the repository).
 
 The game's built-in fonts draw these texts in all nine languages (since 0.37). A project's own

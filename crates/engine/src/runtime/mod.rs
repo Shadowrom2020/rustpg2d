@@ -1169,13 +1169,10 @@ impl Game {
         // The language: --lang, else the player's choice, else the system's if the game has it.
         let offered = |c: &str| game.languages.iter().any(|(o, _)| o == c);
         let lang = start.lang.clone().filter(|c| offered(c)).or_else(|| game.settings.language.clone().filter(|c| offered(c))).or_else(|| crate::lang::system_language().filter(|c| offered(c)));
-        if let Some(code) = lang {
-            game.set_language(&code);
-        } else {
-            // (The game's own language: its units, metric unless it is English.)
-            let own = game.project.config.language.clone();
-            crate::lang::set_units(crate::lang::metric_for(&own, crate::lang::load_file(&game.project.root, &own).as_ref()));
-        }
+        // (Else the game's own language: its units, metric unless it is English, and the runtime's
+        // texts in it when the engine has them.)
+        let code = lang.unwrap_or_else(|| game.project.config.language.clone());
+        game.set_language(&code);
         game.apply_settings();
         game.world.player_hp = Some(game.combat.max_hp);
         game.world.hour = game.project.config.start_hour;
@@ -2512,13 +2509,18 @@ impl Game {
     /// Display name of an entity on this map: its definition's name (character, prop, item).
     /// Switches the game's language: content (the database's names and descriptions, dialog
     /// texts through `expand_text`) and the runtime's own texts. The game's own language undoes
-    /// any translation.
+    /// any translation of its content; the runtime's texts are still said in it when the engine
+    /// has them (a game written in German has German menus) or the project's file for it has a
+    /// `ui` part.
     pub fn set_language(&mut self, code: &str) {
         let file = crate::lang::load_file(&self.project.root, code);
         crate::lang::set_units(crate::lang::metric_for(code, file.as_ref()));
-        if code == self.project.config.language {
+        if code == self.project.config.language && file.is_none() && !crate::lang::is_builtin(code) {
             crate::lang::set(None);
         } else {
+            // (The game's own language: its content stays as written, only the `ui` part counts.)
+            let own = code == self.project.config.language;
+            let file = file.map(|f| if own { crate::lang::LangFile { texts: Default::default(), ..f } } else { f });
             crate::lang::set(Some(crate::lang::Translations::new(code, file)));
         }
         self.lang_code = code.to_string();

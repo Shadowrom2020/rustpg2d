@@ -57,6 +57,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   German SRD's letters, *Unmittelbar*, *Bis zu 1 Minute*); the list's ritual and concentration marks
   are `R` and `K` in German, and the level-up's spell choice says *Zaubertrick* instead of
   *cantrip*.
+- **A game written in German has German menus:** a game played in the language it is written in
+  (the Languages page's *written in*, e.g. `de`) showed the runtime's own texts (menus, HUD,
+  windows) in English; they now come in that language when the engine has it (or the project's
+  file for it has a `ui` part), and the game's own texts stay as written.
 
 ### Editor
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session

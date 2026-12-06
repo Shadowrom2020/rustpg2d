@@ -89,6 +89,11 @@ fn builtin_src(code: &str) -> Option<&'static str> {
     BUILTIN.iter().find(|(c, _)| *c == code).map(|(_, src)| *src)
 }
 
+/// Whether the runtime's texts are built in for `code` (also `pt`, `zh`, `zh-cn`).
+pub fn is_builtin(code: &str) -> bool {
+    builtin_src(code).is_some()
+}
+
 /// The language codes whose runtime texts (menus, HUD, windows) are built in.
 pub fn builtin_codes() -> impl Iterator<Item = &'static str> {
     BUILTIN.iter().map(|(c, _)| *c)

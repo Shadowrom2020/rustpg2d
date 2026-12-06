@@ -60,6 +60,13 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The herbs and bushes are 3D models** too: the berry bush, the feverleaf, the bitterroot and the
   moonpetal, each picked one a model of its own (the bitterroot's dug hole). Trees and the herb
   bush stay pictures (as models they came out sparser than their pictures).
+- **The starter library's snow, desert, swamp and ruin props are 3D models** the same way (library
+  only; its structures *Frozen pond*, *Snowy grove*, *Oasis*, *Desert ruin*, *Swamp pool*,
+  *Collapsed hall* and the *Shrine room* show them): the snowy rock, the ice block, the snowman, the
+  frozen bush, the small and the round cactus, the desert rock, the sandstone and the broken pillar,
+  the swamp stump and log, the bog mushrooms, the rubble, the skull pile, the wall lantern, the
+  candle ledge and the purple arched door. The tumbleweed and the reeds stay pictures (finer as
+  pictures), as do the animal skull, the dune grass, the snow drift and the lily pads (they lie flat).
 - **The Library tab turns an item's 3D model** in an asset's detail (as it lies on the ground), as
   it turns figures and props; it stood still as its icon.
 

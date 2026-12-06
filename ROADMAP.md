@@ -257,7 +257,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     map, MSAA or a supersampled target) and `render/study3d.rs` (capturing today's draw calls into
     the scene) are what `3d-scene` starts from.
 
-- [~] The scene: a camera, a depth buffer, still things drawn live — `feature/3d-scene` (on `feature/three-dimensions`)
+- [x] The scene: a camera, a depth buffer, still things drawn live — `feature/3d-scene` (on `feature/three-dimensions`)
 
   **Goal.** Buildings, props, trees, scatter and items on the ground are meshes in one scene; what
   stands in front of what is the depth buffer's answer.
@@ -292,6 +292,19 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   house so the fade shows, a fight with a spell's effect, the map view in the editor, the Play
   tab; frame times on the square as in the study; with the switch off the kept pictures, every
   test and the smoke run unchanged.
+
+  **Built (2026-12-06, on `feature/three-dimensions`).** What is drawn flat while the scene
+  collects (arrows, flying spells, the hit flash, a figure in a bed) is kept by `gfx` as
+  triangles and placed in its anchor's upright plane; a flat thing's depth follows the depth
+  order (`card_bias`: in front of earlier flat things it covers and of a box it stands in, behind
+  later boxes, 10 to 48 world pixels toward the camera), so the goblin on his sack looks as
+  today; faded props and blocks are drawn last, blended once, casting no shadow; lit windows'
+  panes are marked in the screen's alpha against the scene's depth; a 3D prop's drawn rectangle
+  (hover, the fade's cover) comes from its mesh's box; the editor's map view and the Play tab
+  draw through the pass; a software renderer and the web game start without MSAA and shadows.
+  Pictures in `target/3d-scene/` of the main checkout. Left for later parts: the picture
+  props' own shadows without the shadow map (`3d-light`), the editor's picking still by the
+  hitbox guess (as today, in both ways), the night's moonlight on walls (`3d-light`).
 
 - [ ] Figures: skinning on the card — `feature/3d-figures` (skinning on the GPU, once a backlog idea)
 

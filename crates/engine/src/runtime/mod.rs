@@ -4503,7 +4503,20 @@ impl Game {
             }
         }
 
+        // Darkness (map, time of day, cut-scene dimming), then the weather's tint on top.
+        let mut dark = self.scene_ambient(render::lighting::ambient(self.loaded.map.lighting, self.world.hour));
+        // A hero with darkvision sees dark places as dim ones (not during a cut-scene's dimming).
+        if self.darkvision_ft() > 0 && !self.scene_dimmed() {
+            dark = render::lighting::darkvision(dark);
+        }
+        let scene_light = self.weather_ambient(dark);
+        // Lights show only where it is dark: weather alone (by day) just tints the scene.
+        let lights = if scene_light.is_some() && dark.is_some() { self.lights() } else { Vec::new() };
         if render::study3d::capturing() {
+            // (The lamps light the scene's surfaces from their sides: `study3d::lamps`.)
+            if let Some(ambient) = scene_light {
+                render::study3d::lamps(ambient, &lights, ts, get_time());
+            }
             let sky = render::study3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
             render::study3d::finish(&self.assets, sky);
         }
@@ -4532,16 +4545,8 @@ impl Game {
 
         drop(t);
         let t = crate::perf::span("draw_lights");
-        // Darkness (map, time of day, cut-scene dimming), then the weather's tint on top.
-        let mut dark = self.scene_ambient(render::lighting::ambient(self.loaded.map.lighting, self.world.hour));
-        // A hero with darkvision sees dark places as dim ones (not during a cut-scene's dimming).
-        if self.darkvision_ft() > 0 && !self.scene_dimmed() {
-            dark = render::lighting::darkvision(dark);
-        }
-        let scene_light = self.weather_ambient(dark);
         if let Some(ambient) = scene_light {
-            // Lights show only where it is dark: weather alone (by day) just tints the scene.
-            let (lights, panes) = if dark.is_some() { (self.lights(), self.window_panes()) } else { (Vec::new(), Vec::new()) };
+            let panes = if dark.is_some() { self.window_panes() } else { Vec::new() };
             self.light_pass.get_or_insert_with(render::lighting::LightPass::new).draw_with_panes(&cam, ambient, &lights, &panes, ts, get_time());
             set_camera(&cam);
         }

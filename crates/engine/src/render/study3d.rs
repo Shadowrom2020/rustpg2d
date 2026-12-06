@@ -423,6 +423,49 @@ pub fn flats_end() {
     });
 }
 
+/// How many lamps light the scene's surfaces from their side at most ([`lamps`]): those nearest
+/// the view's middle; the others light as the light map's circles alone.
+pub const LAMPS: usize = 8;
+
+/// A lamp of the frame as the scene's shader takes it: the ground point under it, its height,
+/// its circle's middle and radius, its colour and strength.
+#[derive(Clone, Copy, Debug)]
+struct Lamp {
+    under: Vec2,
+    height: f32,
+    circle: Vec2,
+    radius: f32,
+    color: Vec3,
+    strength: f32,
+}
+
+thread_local! {
+    /// The coming frame's light map: its ambient colour and lamps ([`lamps`]).
+    static LAMPS_NOW: RefCell<Option<(Color, Vec<Lamp>)>> = const { RefCell::new(None) };
+}
+
+/// The light map the coming scene is darkened by ([`super::lighting::LightPass`]): its ambient
+/// colour and `lights` (tiles `ts` wide, flickering at time `t`), in the light pass's order. In
+/// the scene a surface near a lamp is lit from the lamp's side: what faces it as the circle
+/// lights it or brighter, what faces away less, toward the ambient (a ratio to the light map's
+/// circles, which still light the ground and everything else). Not called: no lamps.
+pub fn lamps(ambient: Color, lights: &[super::lighting::Light], ts: f32, t: f64) {
+    // (`RUSTPG2D_3D_LAMPS=0`: the circles alone, for comparing.)
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !layered() || *OFF.get_or_init(|| option("RUSTPG2D_3D_LAMPS", "3d_lamps").as_deref() == Some("0")) {
+        return;
+    }
+    let list = lights
+        .iter()
+        .map(|l| {
+            let (radius, i) = l.now(ts, t);
+            let [r, g, b] = l.spec.color;
+            Lamp { under: l.under, height: l.height, circle: l.pos, radius, color: vec3(r as f32, g as f32, b as f32) / 255.0, strength: i }
+        })
+        .collect();
+    LAMPS_NOW.with(|n| *n.borrow_mut() = Some((ambient, list)));
+}
+
 /// The sky of the frame: the clock and the map's light.
 #[derive(Clone, Copy, Debug)]
 pub struct Sky {
@@ -761,6 +804,8 @@ pub struct Stats {
     pub chunks: usize,
     /// The shadow map was drawn (not the last one's kept).
     pub shadow_drawn: bool,
+    /// Lamps lighting the surfaces from their side ([`lamps`]).
+    pub lamps: usize,
 }
 
 /// Premultiplied alpha (the scene's picture over the screen).
@@ -1246,10 +1291,24 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             st.shadow_keys = None;
         }
         let (sky_col, earth_col) = (vec3(0.52, 0.56, 0.66), vec3(0.34, 0.31, 0.28));
+        // The lamps nearest the view's middle whose circles reach what is seen, in the light
+        // pass's order.
+        let (lamp_ambient, near) = match LAMPS_NOW.with(|n| n.borrow_mut().take()) {
+            Some((ambient, list)) => {
+                let mut near: Vec<(usize, Lamp)> = list.into_iter().enumerate().filter(|(_, l)| overlap(Rect::new(l.circle.x - l.radius, l.circle.y - l.radius, 2.0 * l.radius, 2.0 * l.radius), seen_ground)).collect();
+                near.sort_by(|a, b| a.1.circle.distance_squared(v.target).total_cmp(&b.1.circle.distance_squared(v.target)));
+                near.truncate(LAMPS);
+                near.sort_by_key(|(k, _)| *k);
+                (ambient, near.into_iter().map(|(_, l)| l).collect::<Vec<_>>())
+            }
+            None => (WHITE, Vec::new()),
+        };
+        stats.lamps = near.len();
         let globals = Globals {
             view_proj: vp.to_cols_array(),
             light: light.to_cols_array(),
-            key: [key.x, key.y, key.z, 1.0],
+            // (w: how strong the shadows are, on the models' key light.)
+            key: [key.x, key.y, key.z, strength],
             sun: [sun_dir.x, sun_dir.y, sun_dir.z, shadows as u8 as f32],
             // Ground shadow's darkness, a card's in shadow, the depth bias, a shadow-map texel.
             shade: [0.62 * strength, 0.45 * strength, 1.5 * depth_px, sky.softness.clamp(0.0, 4.0) / opts.shadow_size as f32],
@@ -1260,6 +1319,23 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             time: {
                 let (tw, th) = ((screen_width().round().max(1.0) as u32 * opts.smoothing.factor()) as f32, (screen_height().round().max(1.0) as u32 * opts.smoothing.factor()) as f32);
                 [shader_time(), 1.0 / tw, 1.0 / th, 0.0]
+            },
+            ambient: [lamp_ambient.r, lamp_ambient.g, lamp_ambient.b, near.len() as f32],
+            to_ground: {
+                // (A pixel of the picture is 1 / factor of the screen's.)
+                let f = opts.smoothing.factor() as f32;
+                let o = v.to_world(Vec2::ZERO);
+                let (ax, ay) = (v.to_world(vec2(1.0 / f, 0.0)) - o, v.to_world(vec2(0.0, 1.0 / f)) - o);
+                [[o.x, o.y, ax.x, ax.y], [ay.x, ay.y, 0.0, 0.0]]
+            },
+            lamps: {
+                let mut rows = [[0.0; 4]; 3 * LAMPS];
+                for (k, l) in near.iter().enumerate() {
+                    rows[3 * k] = [l.under.x, l.under.y, l.radius, l.height];
+                    rows[3 * k + 1] = [l.color.x, l.color.y, l.color.z, l.strength];
+                    rows[3 * k + 2] = [l.circle.x, l.circle.y, 0.0, 0.0];
+                }
+                rows
             },
         };
         let draws: Vec<SceneDraw> = groups.iter().map(|g| SceneDraw { mesh: &g.mesh, texture: g.texture.as_ref(), instances: g.instances.clone(), kind: g.kind, casts: g.casts && shadows, part: g.part.clone() }).collect();
@@ -1295,8 +1371,8 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             let o = opts;
             // (shadow_draws: the frames that drew the shadow map since the last line, of how many.)
             crate::perf::say(&format!(
-                "study3d solids={} models={} blocks={} cards={} loose={} faded={} panes={} figures={} bones={} chunks={} draws={} triangles={} mesh_mb={:.1} target_mb={:.1} smoothing={:?} shadows={} shadow_size={} shadow_draws={}/{} sun={:?} atlas={}",
-                stats.solids, stats.models, stats.blocks, stats.cards, stats.loose, stats.faded, stats.panes, stats.figures, stats.bones, stats.chunks, stats.draws, stats.triangles, stats.mesh_mb, stats.target_mb, o.smoothing, shadows, o.shadow_size, st.shadow_draws, st.frames - st.shadow_since, o.sun, assets.models.atlas_report()
+                "study3d solids={} models={} blocks={} cards={} loose={} faded={} panes={} lamps={} figures={} bones={} chunks={} draws={} triangles={} mesh_mb={:.1} target_mb={:.1} smoothing={:?} shadows={} shadow_size={} shadow_draws={}/{} sun={:?} atlas={}",
+                stats.solids, stats.models, stats.blocks, stats.cards, stats.loose, stats.faded, stats.panes, stats.lamps, stats.figures, stats.bones, stats.chunks, stats.draws, stats.triangles, stats.mesh_mb, stats.target_mb, o.smoothing, shadows, o.shadow_size, st.shadow_draws, st.frames - st.shadow_since, o.sun, assets.models.atlas_report()
             ));
             st.shadow_draws = 0;
             st.shadow_since = st.frames;
@@ -1474,6 +1550,9 @@ pub fn figure_picture(models: &model::Models, live: &model::Live, dest: Rect, pa
             key_color: [0.78, 0.72, 0.60, 0.0],
             camera: [0.0, 0.5, 0.866, 0.0],
             time: [0.0; 4],
+            ambient: [1.0, 1.0, 1.0, 0.0],
+            to_ground: [[0.0; 4]; 2],
+            lamps: [[0.0; 4]; 3 * LAMPS],
         };
         let draws: Vec<SceneDraw> = list.iter().enumerate().map(|(i, (m, t))| SceneDraw { mesh: m, texture: t.as_ref(), instances: i as u32..i as u32 + 1, kind: Kind::Solid, casts: false, part: None }).collect();
         let frame = SceneFrame { width: w, height: h, smoothing: options().smoothing, shadow_size: 0, shadow_redraw: false, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &[] };
@@ -1499,13 +1578,21 @@ struct Globals {
     camera: [f32; 4],
     /// The materials' clock (`_Time.x`), one over the picture's width and height (pixels).
     time: [f32; 4],
+    /// The light map's ambient colour and how many lamps follow.
+    ambient: [f32; 4],
+    /// The picture's pixel -> the ground point the light map shows there: origin and x step, y step.
+    to_ground: [[f32; 4]; 2],
+    /// Three rows a lamp ([`LAMPS`]): (under it x, y, its circle's radius, its height), (its
+    /// colour, its strength), (its circle's middle x, y, -, -).
+    lamps: [[f32; 4]; 3 * LAMPS],
 }
 
 impl Globals {
     /// As the shader reads them (the engine has no bytemuck: the numbers one by one).
     fn bytes(&self) -> Vec<u8> {
-        let parts: [&[f32]; 10] = [&self.view_proj, &self.light, &self.key, &self.sun, &self.shade, &self.sky, &self.earth, &self.key_color, &self.camera, &self.time];
-        parts.iter().flat_map(|p| p.iter()).flat_map(|f| f.to_ne_bytes()).collect()
+        let parts: [&[f32]; 11] = [&self.view_proj, &self.light, &self.key, &self.sun, &self.shade, &self.sky, &self.earth, &self.key_color, &self.camera, &self.time, &self.ambient];
+        let rows = self.to_ground.iter().chain(&self.lamps).flat_map(|r| r.iter());
+        parts.iter().flat_map(|p| p.iter()).chain(rows).flat_map(|f| f.to_ne_bytes()).collect()
     }
 }
 
@@ -1526,6 +1613,11 @@ struct Globals {
     key_color: vec4<f32>,
     camera: vec4<f32>,
     time: vec4<f32>,
+    ambient: vec4<f32>,
+    to_ground: array<vec4<f32>, 2>,
+    // A lamp: (under it x, z, its circle's radius, its height), (its colour, its strength),
+    // (its circle's middle x, y, -, -).
+    lamps: array<vec4<f32>, 24>,
 };
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var Bones: texture_2d<f32>;
@@ -1754,9 +1846,49 @@ fn lit_at(p: vec3<f32>) -> f32 {
     return s / 9.0;
 }
 
+// The light map's glow at `d` (0 its middle, 1 its edge): `lighting::LightPass`'s picture.
+fn glow(d: f32) -> f32 {
+    let a = clamp((1.0 - d) * 1.8, 0.0, 1.0);
+    return a * a * (3.0 - 2.0 * a);
+}
+
+// The lamps on a surface turned `n` at world point `p`, seen at the picture's pixel `f`: what it
+// is multiplied with so that the light map (the ambient and the lamps' circles, laid over the
+// screen later) lights it from the lamps' sides: a little brighter than the circles where it
+// faces a lamp, toward the ambient where it faces away; the circles' reach stays.
+fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>) -> vec3<f32> {
+    let count = u32(g.ambient.w);
+    if (count == 0u) {
+        return vec3<f32>(1.0);
+    }
+    let q = g.to_ground[0].xy + g.to_ground[0].zw * f.x + g.to_ground[1].xy * f.y;
+    var flat = g.ambient.rgb;
+    var lit = g.ambient.rgb;
+    for (var k = 0u; k < count; k++) {
+        let a = g.lamps[3u * k];
+        let c = g.lamps[3u * k + 1u];
+        let m = g.lamps[3u * k + 2u];
+        // (The light pass blends each circle over what is there, at its strength.)
+        let s = c.a;
+        let col = c.rgb;
+        let here = s * glow(length(q - m.xy) / a.z);
+        flat = mix(flat, col, here);
+        // (Its circle's reach, turned: a quarter more where the surface faces the lamp, less
+        // than a third where it faces away.)
+        let l = normalize(vec3<f32>(a.x, a.w, a.y) - p + vec3<f32>(0.0, 0.001, 0.0));
+        let facing = mix(0.3, 1.25, dot(n, l) * 0.5 + 0.5);
+        lit = mix(lit, col, min(here * facing, 1.0));
+    }
+    return clamp(lit / max(flat, vec3<f32>(0.02)), vec3<f32>(0.0), vec3<f32>(1.6));
+}
+
 // A mesh's colour `c` lit: a block's picture painted lit already with today's shade per face, a
-// model's by the key light over the ambient; both with the sun's shadow.
+// model's by the key light over the ambient; both with the sun's shadow and the lamps' sides.
 fn solid_light(i: VertexOut, c: vec3<f32>) -> vec3<f32> {
+    return solid_lit(i, c) * lamps(i.world, normalize(i.n), i.clip.xy);
+}
+
+fn solid_lit(i: VertexOut, c: vec3<f32>) -> vec3<f32> {
     let n = normalize(i.n);
     if (i.extra.y > 0.5) {
         // (`iso::draw_block`: the top 0.62, the east face 0.68, the south 0.92.)
@@ -1777,7 +1909,8 @@ fn solid_light(i: VertexOut, c: vec3<f32>) -> vec3<f32> {
         near = 1.0 - 0.45 * (1.0 - smoothstep(0.0, 10.0, i.world.y));
     }
     // (Looked up off the surface, further where the sun grazes it: no shadow acne.)
-    let lit = lit_at(i.world + n * (1.5 + 4.0 * (1.0 - max(dot(n, g.sun.xyz), 0.0))));
+    // (As strong as the sun's shadows are: the moon's faint one takes only part of the key light.)
+    let lit = 1.0 - g.key.w * (1.0 - lit_at(i.world + n * (1.5 + 4.0 * (1.0 - max(dot(n, g.sun.xyz), 0.0)))));
     let light = ambient * near + g.key_color.rgb * key * lit * mix(1.0, near, 0.5);
     return c * light * i.tint.rgb;
 }
@@ -2409,6 +2542,79 @@ mod tests {
             let b = screen(v.to_screen(behind));
             assert!(b[2] > b[0] + 120, "the mark behind the wall is hidden by it: {b:?}");
         });
+    }
+
+    /// The shadow map is drawn when what casts changed, not again for the same frame; something
+    /// faded casts at its fade's strength. Skipped where the device draws no shadows.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_shadow_map_is_drawn_when_needed_and_faded_things_cast_faintly() {
+        on_gpu(|v| {
+            if !options().shadows {
+                eprintln!("skipped: no shadows on this device");
+                return;
+            }
+            let assets = super::super::Assets::empty(32.0);
+            // A tall pillar at noon (its shadow on the ground plane: black at the shade's alpha).
+            let frame = |x: f32, tint: Color| {
+                begin(v, &[]);
+                set_anchor(vec2(x + 12.0, 200.0));
+                block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(x, 176.0, 24.0, 24.0), 96.0, tint);
+                let stats = finish(&assets, Sky::outdoor(12.0)).expect("the scene's pass");
+                let img = last_picture().expect("a picture").get_texture_data();
+                let shade = img.bytes.chunks(4).filter(|p| p[0] < 6 && p[1] < 6 && p[2] < 6).map(|p| p[3] as i32).max().unwrap_or(0);
+                (stats.shadow_drawn, shade)
+            };
+            let solid = Color::new(0.9, 0.9, 0.9, 1.0);
+            let (first, dark) = frame(150.0, solid);
+            let (again, same) = frame(150.0, solid);
+            let (moved, _) = frame(170.0, solid);
+            assert!(first && !again && moved, "drawn: first {first}, the same again {again}, moved {moved}");
+            assert_eq!(dark, same, "the kept map shades as the drawn one");
+            assert!(dark > 130, "no shadow of the pillar: {dark}");
+            let (faded, faint) = frame(170.0, Color { a: 0.4, ..solid });
+            assert!(faded && faint > dark / 5 && faint < dark * 3 / 4, "a pillar faded to 0.4 casts {faint} against {dark}");
+        });
+    }
+
+    /// A lamp lights the face of a wall turned to it more than the light map's circle alone
+    /// would, and the one turned aside less; without lamps the scene is as before.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_lamp_lights_the_face_turned_to_it() {
+        on_gpu(|v| {
+            let assets = super::super::Assets::empty(32.0);
+            let pillar = Rect::new(160.0, 176.0, 32.0, 32.0);
+            // The east face's middle and the south face's (a pillar 64 high).
+            let up = |p: Vec2| v.to_screen(p) - vec2(0.0, 32.0 * iso::HEIGHT * v.upright_scale());
+            let (east, south) = (up(vec2(pillar.right(), pillar.center().y)), up(vec2(pillar.center().x, pillar.bottom())));
+            let frame = |lamp: bool| {
+                if lamp {
+                    // (Half as strong: a full one's circle is its colour already, nothing brighter.)
+                    let spec = crate::defs::LightSpec { flicker: false, intensity: 0.5, ..crate::defs::LightSpec::torch(8.0) };
+                    let l = super::super::lighting::Light { under: vec2(260.0, pillar.center().y), height: 32.0, ..super::super::lighting::Light::new(pillar.center(), &spec) };
+                    lamps(Color::new(0.2, 0.2, 0.3, 1.0), &[l], 32.0, 0.0);
+                }
+                begin(v, &[]);
+                set_anchor(vec2(pillar.center().x, pillar.bottom()));
+                block(None, Rect::new(0.0, 0.0, 1.0, 1.0), pillar, 64.0, Color::new(0.6, 0.6, 0.6, 1.0));
+                let stats = finish(&assets, Sky::outdoor(23.0)).expect("the scene's pass");
+                let pic = last_picture().expect("a picture");
+                (stats.lamps, pixel(&pic, &v, east)[1], pixel(&pic, &v, south)[1])
+            };
+            let (none, e0, s0) = frame(false);
+            let (one, e1, s1) = frame(true);
+            assert_eq!((none, one), (0, 1));
+            assert!(e1 > e0 + 10 && s1 < s0 - 10, "east (turned to the lamp) {e0} -> {e1}, south (aside) {s0} -> {s1}");
+        });
+    }
+
+    /// The shader's lamps take as many rows as [`LAMPS`] gives them.
+    #[test]
+    fn the_shader_has_room_for_the_lamps() {
+        assert!(SHADER.contains(&format!("lamps: array<vec4<f32>, {}>", 3 * LAMPS)));
+        let g = Globals { view_proj: [0.0; 16], light: [0.0; 16], key: [0.0; 4], sun: [0.0; 4], shade: [0.0; 4], sky: [0.0; 4], earth: [0.0; 4], key_color: [0.0; 4], camera: [0.0; 4], time: [0.0; 4], ambient: [0.0; 4], to_ground: [[0.0; 4]; 2], lamps: [[0.0; 4]; 3 * LAMPS] };
+        assert!(g.bytes().len() <= 1024, "gfx::scene binds 1024 bytes of globals: {}", g.bytes().len());
     }
 
     /// The sun's camera holds the region it was fitted to, and the sun rises in the east, stands

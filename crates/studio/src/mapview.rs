@@ -3247,6 +3247,10 @@ impl MapView {
                 render::fish::draw_shadows(z.pixel_rect(ts), z.shape == ZoneShape::Round, z.uid, time as f32, ts);
             }
         }
+        // (In three dimensions the lamps light the scene's surfaces from their sides.)
+        if let Some((ambient, lights, _)) = &lighting {
+            render::study3d::lamps(*ambient, lights, ts, time);
+        }
         scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), &hide);
         if self.opts.parallax {
             render::parallax::draw(scene.assets, &map.parallax, true, view, time as f32);

@@ -15,7 +15,7 @@
 //! The shader is the caller's (WGSL), one module with these entry points and bindings:
 //!
 //! ```wgsl
-//! @group(0) @binding(0) var<uniform> g: Globals;          // the caller's struct, at most 256 bytes
+//! @group(0) @binding(0) var<uniform> g: Globals;          // the caller's struct, at most 1024 bytes
 //! @group(0) @binding(1) var Bones: texture_2d<f32>;       // the frame's bones, BONES_WIDE texels a row
 //! @group(1) @binding(0) var Texture: texture_2d<f32>;     // the draw's texture (white without one)
 //! @group(1) @binding(1) var TextureSampler: sampler;
@@ -328,7 +328,7 @@ pub struct Scene {
     comparison: wgpu::Sampler,
 }
 
-const GLOBALS: u64 = 256;
+const GLOBALS: u64 = 1024;
 
 impl Scene {
     pub fn new(wgsl: &str) -> Result<Scene, Error> {

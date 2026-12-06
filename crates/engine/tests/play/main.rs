@@ -31,6 +31,7 @@ mod fight_cursor;
 mod furniture;
 mod headless;
 mod hero_from_definition;
+mod hp_max;
 mod hud_pointer;
 mod intro;
 mod lit_panes;

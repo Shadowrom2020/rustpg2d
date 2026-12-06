@@ -2684,6 +2684,8 @@ impl Game {
         drop(t);
         // Coins that reached the bag (picked up, from a chest, a script's) go into the purse.
         self.world.bank_coins();
+        // (Before anything that pauses the world: a level-up window a lowered class opened.)
+        self.keep_hp_within_max();
         self.player.track_heading();
         for e in &mut self.loaded.entities {
             e.body.track_heading();

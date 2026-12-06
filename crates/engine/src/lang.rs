@@ -313,7 +313,7 @@ pub fn badge(key: &str, english: &str) -> String {
 
 /// `x` with at most `decimals` decimals, without trailing zeros, with the current language's
 /// decimal mark (`ui` entry `unit:decimal`, `,` in German).
-fn number(x: f32, decimals: usize) -> String {
+pub fn number(x: f32, decimals: usize) -> String {
     let mut s = format!("{x:.decimals$}");
     if s.contains('.') {
         s = s.trim_end_matches('0').trim_end_matches('.').to_string();
@@ -928,6 +928,20 @@ mod tests {
         for (code, _) in BUILTIN {
             assert!(metric_for(code, None), "{code}: the built-in languages are metric");
         }
+    }
+
+    #[test]
+    fn decimals_take_the_languages_mark() {
+        // The one formatter of numbers players read (the inventory's reach and attack time,
+        // food and water, the photo mode's zoom, travel hours).
+        set(None);
+        assert_eq!((number(0.8, 1), number(0.35, 2), number(1.5, 1), number(6.0, 1), number(-0.01, 1)), ("0.8".into(), "0.35".into(), "1.5".into(), "6".into(), "0".into()));
+        set(Some(Translations::new("de", None)));
+        assert_eq!((number(0.8, 1), number(0.35, 2), number(1.5, 1), number(6.0, 1)), ("0,8".into(), "0,35".into(), "1,5".into(), "6".into()));
+        // Inside the runtime's templates.
+        assert_eq!(tr_ui(&format!("Reach       {} tiles", number(0.8, 1))), "Reichweite  0,8 Felder");
+        assert_eq!(tr_ui(&format!("Attack time {}s", number(0.35, 2))), "Angriffszeit 0,35s");
+        set(None);
     }
 
     #[test]

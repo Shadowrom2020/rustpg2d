@@ -95,7 +95,8 @@ ranges and areas, weapon ranges, darkvision, a fall. The rules keep counting in 
 (and scripts get feet: `npc_stat(target, "speed")` is `30`); only what players read changes. A
 project's language file can choose otherwise with `units: Imperial` (or `units: Metric` for a
 game written in English that wants metres); the words come from `ui` entries such as
-`"unit:m": "м"` and `"unit:decimal": ","`. Dice take the language's letter the same way
+`"unit:m": "м"` and `"unit:decimal": ","` (the decimal mark of every number the game's own texts
+show: `0,35s`, `Zoom 1,2x`). Dice take the language's letter the same way
 (`"unit:die": "W"`: `1W10` in German), and the abbreviations of the abilities, the armor class, hit
 points and challenge are `ui` entries too (`"STR": "STÄ"`, `"AC": "RK"`). So are the short badges
 of conditions and boons over heads and on the HUD (`"badge:PSN": "GIF"` for *Poisoned*,

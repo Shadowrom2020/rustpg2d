@@ -701,7 +701,7 @@ impl Game {
         ];
         // What the hero carries (pounds / capacity), and today's food and water when they count.
         let load = ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.abilities.score(Ability::Str)) as i64 as f32)));
-        let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{:.1} / {:.1}", w.survival.food, w.survival.water)));
+        let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{} / {}", crate::lang::number(w.survival.food, 1), crate::lang::number(w.survival.water, 1))));
         let loaded = self.moves.load != crate::srd::survival::Load::Light;
         for (label, value) in facts.into_iter().chain(money).chain(Some(load)).chain(fed) {
             draw_text(label, lx, y, 17.0, skin::dim());

@@ -43,6 +43,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   `SPD`, `FIR`…) come from the language file (`badge:KEY`, in every built-in language: German
   `GIF`, `TMP`, `FEU`); one cut from a damage type, a skill or a spell takes its translated name's
   first letters.
+- **Decimals in the player's language:** the numbers players read with a decimal (the character
+  window's attack time and reach, food and water on the sheet, the photo mode's zoom, travel hours)
+  take the language's decimal mark through one formatter (`lang::number`): German `0,35s`,
+  `0,8 Felder`, `Zoom 1,2x`. `status` keeps the point.
 
 ### Editor
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session

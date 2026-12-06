@@ -21,12 +21,15 @@
 //! @group(1) @binding(1) var TextureSampler: sampler;
 //! @group(2) @binding(0) var ShadowMap: texture_depth_2d;  // the main pass only
 //! @group(2) @binding(1) var ShadowSampler: sampler_comparison;  // less-or-equal: 1 = lit
+//! @group(3) @binding(2k) var ExtraK: texture_2d<f32>;      // the ground's draws only (k = 0..4):
+//! @group(3) @binding(2k + 1) var ExtraKSampler: sampler;   // the frame's `extras`
 //! // vertex: @location(0) position, (1) uv, (2) colour, (3) normal (the batch's `Vertex`);
 //! // instance: @location(4..=7) the matrix's columns, (8) tint, (9) extra, (10) skin (`Instance`)
 //! // a skinned mesh's vertex also: @location(11) joints (vec4<u32>), (12) weights
-//! // the main pass: vs_main + fs_solid / fs_ground / fs_cut / fs_faded, vs_card + fs_card,
-//! // vs_loose + fs_loose, skinned meshes vs_skin with the solid kinds' fragments; the marks:
-//! // vs_pane + fs_pane; the shadow pass: vs_shadow / vs_shadow_card / vs_shadow_skin + fs_shadow
+//! // the main pass: vs_main + fs_solid / fs_ground / fs_terrain / fs_cut / fs_faded, vs_card +
+//! // fs_card, vs_loose + fs_loose, skinned meshes vs_skin with the solid kinds' fragments; the
+//! // marks: vs_pane + fs_pane; the late pass ([`Scene::draw_late`]): vs_main + fs_overlay; the
+//! // shadow pass: vs_shadow / vs_shadow_card / vs_shadow_skin + fs_shadow
 //! ```
 
 use std::ops::Range;
@@ -204,7 +207,17 @@ pub enum Kind {
     /// A lit window's pane (`vs_pane` + `fs_pane`), drawn after the scene into the marks: where
     /// nothing stands in front of it, its strength in the alpha.
     Pane,
+    /// The ground (`fs_terrain`, premultiplied): not blended (what it gives is the picture
+    /// there), depth written; the frame's `extras` bound (group 3).
+    Terrain,
+    /// What is marked on the ground (`fs_overlay`, premultiplied): depth tested (less or equal),
+    /// not written; in the frame's picture, or by [`Scene::draw_late`] into a picture of its own
+    /// tested against the last frame's depth.
+    Overlay,
 }
+
+/// How many textures a frame binds for its ground's draws ([`SceneFrame::extras`]).
+pub const EXTRAS: usize = 4;
 
 /// How edges are smoothed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -253,6 +266,8 @@ pub struct SceneFrame<'a> {
     pub instances: &'a [Instance],
     pub bones: &'a [[f32; 4]],
     pub draws: &'a [SceneDraw<'a>],
+    /// Up to [`EXTRAS`] textures the ground's draws read ([`Kind::Terrain`]; white for those left out).
+    pub extras: &'a [&'a Texture2D],
 }
 
 /// What a frame gives: its picture (premultiplied, clear where nothing was drawn) and, when it
@@ -272,6 +287,8 @@ struct Targets {
     depth: wgpu::TextureView,
     /// The panes' marks, made when a frame first draws one (and its multisampled colour).
     marks: Option<(Texture2D, Option<wgpu::TextureView>)>,
+    /// The late pass's picture ([`Scene::draw_late`]), made when first drawn (and its multisampled colour).
+    late: Option<(Texture2D, Option<wgpu::TextureView>)>,
 }
 
 struct Shadow {
@@ -289,7 +306,10 @@ pub struct Scene {
     module: wgpu::ShaderModule,
     shadow_layout: wgpu::BindGroupLayout,
     globals_layout: wgpu::BindGroupLayout,
+    extras_layout: wgpu::BindGroupLayout,
     main_layout: wgpu::PipelineLayout,
+    /// The main pass's layout with the extras (group 3: [`Kind::Terrain`]).
+    terrain_layout: wgpu::PipelineLayout,
     shadow_pipeline_layout: wgpu::PipelineLayout,
     pipelines: std::collections::HashMap<(Kind, bool, u32, bool), wgpu::RenderPipeline>,
     globals: wgpu::Buffer,
@@ -333,7 +353,19 @@ impl Scene {
                 wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison), count: None },
             ],
         });
+        let extras_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("scene extras"),
+            entries: &(0..EXTRAS as u32)
+                .flat_map(|k| {
+                    [
+                        wgpu::BindGroupLayoutEntry { binding: 2 * k, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+                        wgpu::BindGroupLayoutEntry { binding: 2 * k + 1, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+                    ]
+                })
+                .collect::<Vec<_>>(),
+        });
         let main_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene main"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.texture_layout), Some(&shadow_layout)], ..Default::default() });
+        let terrain_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene terrain"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.texture_layout), Some(&shadow_layout), Some(&extras_layout)], ..Default::default() });
         let shadow_pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene shadow"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.texture_layout)], ..Default::default() });
         let globals = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene globals"), size: GLOBALS, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let bones = Self::bones_texture(gpu, 1);
@@ -358,7 +390,7 @@ impl Scene {
             ..Default::default()
         }));
         gpu.queue.submit([enc.finish()]);
-        Ok(Scene { module, shadow_layout, globals_layout, main_layout, shadow_pipeline_layout, pipelines: Default::default(), globals, globals_bind, bones: (bones, 1), instances: None, targets: None, kept: Vec::new(), shadow: None, no_shadow, comparison })
+        Ok(Scene { module, shadow_layout, globals_layout, extras_layout, main_layout, terrain_layout, shadow_pipeline_layout, pipelines: Default::default(), globals, globals_bind, bones: (bones, 1), instances: None, targets: None, kept: Vec::new(), shadow: None, no_shadow, comparison })
     }
 
     /// A bones' texture of `rows` rows of [`BONES_WIDE`] texels.
@@ -456,13 +488,21 @@ impl Scene {
             (Kind::FadedDepth, false) => ("vs_main", "fs_cut", None, true, LessEqual),
             (Kind::Faded, false) => ("vs_main", "fs_faded", Some(premultiplied), false, LessEqual),
             (Kind::Pane, false) => ("vs_pane", "fs_pane", Some(premultiplied), false, LessEqual),
+            (Kind::Terrain, false) => ("vs_main", "fs_terrain", None, true, Less),
+            (Kind::Overlay, false) => ("vs_main", "fs_overlay", Some(premultiplied), false, LessEqual),
         };
         let vs = if skinned && !shadow { "vs_skin" } else { vs };
         let mask = if kind == Kind::FadedDepth { wgpu::ColorWrites::empty() } else { wgpu::ColorWrites::ALL };
         let targets = [Some(wgpu::ColorTargetState { format: COLOR_FORMAT, blend, write_mask: mask })];
         let pipeline = gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("scene pipeline"),
-            layout: Some(if shadow { &self.shadow_pipeline_layout } else { &self.main_layout }),
+            layout: Some(if shadow {
+                &self.shadow_pipeline_layout
+            } else if kind == Kind::Terrain {
+                &self.terrain_layout
+            } else {
+                &self.main_layout
+            }),
             vertex: wgpu::VertexState { module: &self.module, entry_point: Some(vs), compilation_options: Default::default(), buffers: &buffers },
             primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, cull_mode: None, ..Default::default() },
             depth_stencil: Some(wgpu::DepthStencilState { format: DEPTH_FORMAT, depth_write_enabled: Some(write), depth_compare: Some(compare), stencil: Default::default(), bias: Default::default() }),
@@ -502,24 +542,38 @@ impl Scene {
         };
         let msaa = (samples > 1).then(|| texture("scene msaa", COLOR_FORMAT, samples));
         let depth = texture("scene depth", DEPTH_FORMAT, samples);
-        self.targets = Some(Targets { key, picture, msaa, depth, marks: None });
+        self.targets = Some(Targets { key, picture, msaa, depth, marks: None, late: None });
+    }
+
+    /// A picture of the size of the targets made last, and its multisampled colour when they are.
+    fn side_picture(gpu: &Gpu, key: (u32, u32, Smoothing)) -> (Texture2D, Option<wgpu::TextureView>) {
+        let (w, h, s) = key;
+        let (tw, th) = (w * s.factor(), h * s.factor());
+        let picture = Texture2D::create(gpu, tw, th, true, FilterMode::Linear);
+        let msaa = (s.samples() > 1).then(|| {
+            gpu.device
+                .create_texture(&wgpu::TextureDescriptor { label: Some("scene side msaa"), size: wgpu::Extent3d { width: tw, height: th, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: s.samples(), dimension: wgpu::TextureDimension::D2, format: COLOR_FORMAT, usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[] })
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        });
+        (picture, msaa)
     }
 
     /// The panes' marks of the targets made last.
     fn marks(&mut self, gpu: &Gpu) {
         let Some(t) = self.targets.as_mut() else { return };
-        if t.marks.is_some() {
-            return;
+        if t.marks.is_none() {
+            t.marks = Some(Self::side_picture(gpu, t.key));
         }
-        let (w, h, s) = t.key;
-        let (tw, th) = (w * s.factor(), h * s.factor());
-        let picture = Texture2D::create(gpu, tw, th, true, FilterMode::Linear);
-        let msaa = (s.samples() > 1).then(|| {
-            gpu.device
-                .create_texture(&wgpu::TextureDescriptor { label: Some("scene marks msaa"), size: wgpu::Extent3d { width: tw, height: th, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: s.samples(), dimension: wgpu::TextureDimension::D2, format: COLOR_FORMAT, usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[] })
-                .create_view(&wgpu::TextureViewDescriptor::default())
-        });
-        t.marks = Some((picture, msaa));
+    }
+
+    /// The bind group of a frame's extras (white for those left out).
+    fn extras(&self, gpu: &Gpu, extras: &[&Texture2D], white: &Texture2D) -> wgpu::BindGroup {
+        let pick = |k: usize| extras.get(k).copied().unwrap_or(white);
+        let samplers: Vec<&wgpu::Sampler> = (0..EXTRAS).map(|k| if pick(k).filter() == FilterMode::Nearest { &gpu.nearest } else { &gpu.linear }).collect();
+        let entries: Vec<wgpu::BindGroupEntry> = (0..EXTRAS)
+            .flat_map(|k| [wgpu::BindGroupEntry { binding: 2 * k as u32, resource: wgpu::BindingResource::TextureView(pick(k).view()) }, wgpu::BindGroupEntry { binding: 2 * k as u32 + 1, resource: wgpu::BindingResource::Sampler(samplers[k]) }])
+            .collect();
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("scene extras"), layout: &self.extras_layout, entries: &entries })
     }
 
     /// Bytes the pass's own pictures take on the card (colour, depth, marks of every size kept,
@@ -532,7 +586,8 @@ impl Scene {
             .map(|t| {
                 let (w, h, s) = t.key;
                 let px = (w * s.factor()) as u64 * (h * s.factor()) as u64;
-                let marks = if t.marks.is_some() { px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 } } else { 0 };
+                let side = px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 };
+                let marks = if t.marks.is_some() { side } else { 0 } + if t.late.is_some() { side } else { 0 };
                 px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 } + px * 4 * s.samples() as u64 + marks
             })
             .sum();
@@ -569,6 +624,7 @@ impl Scene {
         let shadow_pipes: Vec<Option<wgpu::RenderPipeline>> = frame.draws.iter().map(|d| (d.casts && frame.shadow_size > 0 && matches!(d.kind, Kind::Solid | Kind::Card | Kind::FadedDepth)).then(|| self.pipeline(gpu, d.kind, true, 1, d.mesh.skinned))).collect();
         let pipes: Vec<wgpu::RenderPipeline> = frame.draws.iter().map(|d| self.pipeline(gpu, d.kind, false, samples, d.mesh.skinned)).collect();
         let white = ctx.gl.white_texture.clone();
+        let extras = frame.draws.iter().any(|d| d.kind == Kind::Terrain).then(|| self.extras(gpu, frame.extras, &white));
         let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("scene") });
         let Some(instances) = self.instances.as_ref().filter(|_| !bytes.is_empty()) else {
             // Nothing to draw: the picture cleared.
@@ -593,6 +649,9 @@ impl Scene {
                     continue;
                 }
                 pass.set_pipeline(&p);
+                if let (Kind::Terrain, Some(e)) = (d.kind, &extras) {
+                    pass.set_bind_group(3, e, &[]);
+                }
                 pass.set_bind_group(1, d.texture.unwrap_or(&white).bind_group(gpu), &[]);
                 pass.set_vertex_buffer(0, d.mesh.vertices.slice(..));
                 pass.set_index_buffer(d.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -615,8 +674,8 @@ impl Scene {
                 Some(m) => (m, Some(t.picture.view())),
                 None => (t.picture.view(), None),
             };
-            // (The depth is kept for the panes' marks when there are any.)
-            let keep = if panes { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard };
+            // (The depth is kept for the panes' marks and the late pass.)
+            let keep = wgpu::StoreOp::Store;
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene main"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: resolve, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store } })],
@@ -638,7 +697,8 @@ impl Scene {
                 let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("scene marks"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: resolve, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store } })],
-                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &t.depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Discard }), stencil_ops: None }),
+                    // (The depth stays for the late pass.)
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &t.depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }), stencil_ops: None }),
                     ..Default::default()
                 });
                 pass.set_bind_group(0, &self.globals_bind, &[]);
@@ -650,6 +710,64 @@ impl Scene {
         };
         gpu.queue.submit([enc.finish()]);
         ScenePictures { picture: t.picture.clone(), marks }
+    }
+
+    /// Draws `draws` (of `instances`) after the last frame, into a picture of their own of its
+    /// size, tested against its depth, with its globals (what lies on the ground over the scene:
+    /// [`Kind::Overlay`]); the picture is premultiplied, clear where nothing was drawn. None before
+    /// a frame was drawn.
+    pub fn draw_late(&mut self, instances: &[Instance], draws: &[SceneDraw]) -> Option<Texture2D> {
+        crate::flush();
+        let ctx = get_context();
+        let gpu = &ctx.gpu;
+        let key = self.targets.as_ref()?.key;
+        let samples = key.2.samples();
+        let pipes: Vec<wgpu::RenderPipeline> = draws.iter().map(|d| self.pipeline(gpu, d.kind, false, samples, d.mesh.skinned)).collect();
+        let bytes: &[u8] = bytemuck::cast_slice(instances);
+        if !bytes.is_empty() && self.instances.as_ref().is_none_or(|b| b.size() < bytes.len() as u64) {
+            self.instances = Some(gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene instances"), size: (bytes.len() as u64).next_power_of_two().max(4096), usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false }));
+        }
+        if let Some(b) = self.instances.as_ref().filter(|_| !bytes.is_empty()) {
+            gpu.queue.write_buffer(b, 0, bytes);
+        }
+        let t = self.targets.as_mut()?;
+        if t.late.is_none() {
+            t.late = Some(Self::side_picture(gpu, key));
+        }
+        let t = self.targets.as_ref()?;
+        let (picture, msaa) = t.late.as_ref()?;
+        let (view, resolve) = match msaa {
+            Some(m) => (m, Some(picture.view())),
+            None => (picture.view(), None),
+        };
+        let white = ctx.gl.white_texture.clone();
+        let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("scene late") });
+        {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene late"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: resolve, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store } })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &t.depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }), stencil_ops: None }),
+                ..Default::default()
+            });
+            if let Some(instances) = self.instances.as_ref().filter(|_| !bytes.is_empty()) {
+                pass.set_bind_group(0, &self.globals_bind, &[]);
+                pass.set_bind_group(2, &self.no_shadow.bind, &[]);
+                pass.set_vertex_buffer(1, instances.slice(..));
+                for (d, p) in draws.iter().zip(&pipes) {
+                    let part = d.part.clone().unwrap_or(0..d.mesh.count);
+                    if d.instances.is_empty() || part.is_empty() || d.kind == Kind::Terrain {
+                        continue;
+                    }
+                    pass.set_pipeline(p);
+                    pass.set_bind_group(1, d.texture.unwrap_or(&white).bind_group(gpu), &[]);
+                    pass.set_vertex_buffer(0, d.mesh.vertices.slice(..));
+                    pass.set_index_buffer(d.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(part, 0, d.instances.clone());
+                }
+            }
+        }
+        gpu.queue.submit([enc.finish()]);
+        Some(picture.clone())
     }
 }
 

@@ -104,11 +104,14 @@ impl Scene<'_> {
     /// Runs `f` with the camera of something standing at `feet` (upright at its projected feet),
     /// then puts the ground's camera back.
     pub fn standing<R>(&self, feet: Vec2, f: impl FnOnce() -> R) -> R {
-        let v = self.look.iso();
-        set_camera(&v.upright(feet));
-        let r = f();
-        set_camera(&v.ground());
-        r
+        // (In three dimensions, among what is marked on the ground: over everything.)
+        render::study3d::over(|| {
+            let v = self.look.iso();
+            set_camera(&v.upright(feet));
+            let r = f();
+            set_camera(&v.ground());
+            r
+        })
     }
 
     fn char_look(&self, def: &str, inst: Option<&EntityInstance>) -> Option<(Appearance, Gear)> {
@@ -429,7 +432,8 @@ impl Scene<'_> {
             true
         };
         // In three dimensions (`RUSTPG2D_3D=1`): what stands is collected and drawn as a scene,
-        // as the game does (`Game::draw`).
+        // as the game does (`Game::draw`), on the ground with what lies on it.
+        render::study3d::flats_end();
         if render::study3d::on() {
             let premul = self.assets.models.premultiplied_material();
             render::study3d::begin(iso, &[(&premul, gfx::scene::Look::Premultiplied)]);

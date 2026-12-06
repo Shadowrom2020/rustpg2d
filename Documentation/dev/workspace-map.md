@@ -10,15 +10,20 @@ the architecture changes, and this map when a module is added, moved or removed.
 ```
 crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / end frame, with_screen, screen_copy), batch.rs
                         (the draw list: draw calls with their projection, one render pass per run into the same
-                        picture), texture.rs (Image with bleed / half, Texture2D with from_image_mipmapped, RenderTarget, Screen, read-backs), material.rs
+                        picture), texture.rs (Image with bleed / half, Texture2D with from_image_mipmapped, RenderTarget, Screen, read-backs;
+                        layer_target = a picture the screen's size whose alpha is coverage, set_screen_target = what is drawn for the
+                        screen goes into one), material.rs
                         (WGSL materials, declarations generated), camera.rs, shapes.rs, text.rs (+ atlas; macroquad's
                         code), input.rs (Input: fed by the window or an embedder), window.rs (winit: desktop and
-                        the web's canvas), audio.rs (kira), web.rs (the browser's services), time.rs, gpu.rs, scene.rs
+                        the web's canvas), audio.rs (kira), web.rs (the browser's services), time.rs (shader_time = the materials'
+                        `_Time.x`), gpu.rs, scene.rs
                         (the 3D scene's pass, 0.39 on `feature/three-dimensions`: meshes kept on the card, instances, a depth
                         buffer, MSAA or a supersampled picture, a sun's shadow map; see-through meshes blended once, lit panes
                         into marks against the depth; begin_capture / end_capture keep what is drawn flat meanwhile, which
-                        batch.rs hands over as triangles in screen pixels; skinned meshes (SkinnedVertex) with their bones in a float texture (BONES_WIDE, `vs_skin`); only the
-                        engine's render/study3d.rs uses it)
+                        batch.rs hands over as triangles in screen pixels; skinned meshes (SkinnedVertex) with their bones in a float texture (BONES_WIDE, `vs_skin`);
+                        Kind::Terrain = the ground's chunks with the textures of group 3 (EXTRAS), Kind::Overlay = a picture of the
+                        screen laid on the ground against the depth; draw_late = more of it after the pass, into a picture of its
+                        own; only the engine's render/study3d.rs uses it)
 crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: project, open maps, selection, view,
                         status), doc.rs (MapDoc + undo), history.rs (definitions' undo: history_frame), timeline.rs (the one history over definitions and maps: `Workspace::begin` names a step), meta.rs (the
                         creator's folders, tags, notes, favourites, and the pack an asset came from with what the project keeps of that pack: editor/meta.ron, `Workspace::meta_edit`, `packs_used`, `add_pack_credits`; a map's things hidden and locked in the Outliner, by `mark_of` (`e12`, `z3`, `s:oak`), no step of the history: `view_marks` / `set_view_marks` / `clear_view_marks`), schema.rs (the
@@ -141,7 +146,9 @@ crates/engine/src/      library: everything shared by game and editor
                         render/ground.rs draws it with a WGSL shader (cell textures with two cells of
                         border, an atlas of slots sized per material with mipmaps, the material table
                         texture, MaterialDef::texels, filtered wrap sampling, anti-tiling, wide soft
-                        edges over 4 x 4 cells, straight edges, round hard edges over 5 x 5, rims, flow)
+                        edges over 4 x 4 cells, straight edges, round hard edges over 5 x 5, rims, flow); its
+                        functions are ground_wgsl!, shared with the 3D scene's terrain (scene_ground = the chunks
+                        in view, the atlas, the table, the noise: SceneGround)
   building.rs           buildings from measurements: PropDef.building (BuildingShape: walls on the hitbox, Gable / Hip /
                         Shed / Flat roof, ridge, pitch, overhang, tiled pictures in one atlas, Opening doors / windows by
                         WallSide, chimneys) -> build() = a still Model (units = tiles, x east, y up, z south), registered as
@@ -259,18 +266,24 @@ crates/engine/src/      library: everything shared by game and editor
                         flat meanwhile, arrows, spells, the hit flash, a bed's sleeper, as triangles in its anchor's
                         plane); card_bias keeps the depth order's word for flat things (CARD_DEPTH .. CARD_REACH);
                         finish draws it through gfx::scene with the iso view as an orthographic camera (view_matrix)
-                        and a sun from the hour (sun, light_matrix), lays the picture over the painted ground and the
-                        panes' marks into the screen's alpha; Models::still_mesh gives the meshes, drawn_rect a 3D
+                        and a sun from the hour (sun, light_matrix), lays the picture on the screen and the panes'
+                        marks into the screen's alpha; Models::still_mesh gives the meshes, drawn_rect a 3D
                         prop's rectangle (Assets::prop_drawn_rect); figures are live poses (render/model.rs Live: a
                         pose's bones and its picture's camera instead of an atlas cell, Cell::live, Models::set_live,
                         figure_mesh = a FigureMesh skinned on the card) collected by `figure` (Lay: standing, cut off
                         when sitting, lying in a bed) and drawn by `figures` with their bones in one texture
                         (gfx::scene send_bones); the hit flash and see-through figures are the same meshes drawn
                         Faded; figure_picture draws one into the game's windows (portraits, the creator, the
-                        character's window); tests a_wall_hides_a_card_behind_it,
+                        character's window); the ground (`ground`: the chunks as Terrain with its
+                        materials, shaded by the sun) and two layers of the screen: the flats (flats_begin / flats_end:
+                        what lies on the ground, drawn into the terrain) and the marks (marks_begin / marks_end: a fight's
+                        tiles and paths, zones, the editor's grid and tools, on the ground against the depth; in the game
+                        within the scene, in the editor after it with Scene::draw_late; `over` = upright pieces among
+                        them, over everything); tests a_wall_hides_a_card_behind_it,
                         a_figure_inside_what_was_drawn_before_stays_in_front, a_faded_wall_shows_what_stands_behind_it,
                         flat_drawing_lands_in_the_scene, a_pane_is_marked_only_where_it_shows,
-                        a_skinned_figure_stands_where_its_picture_stood (GPU); examples/figure_sheets.rs = a
+                        a_skinned_figure_stands_where_its_picture_stood, new_live_poses_wait_for_the_next_frame,
+                        the_ground_lies_in_the_scene_and_takes_the_shadows, a_wall_hides_a_mark_behind_it (GPU); examples/figure_sheets.rs = a
                         project's characters today beside skinned, with the difference
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API

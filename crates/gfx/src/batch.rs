@@ -145,6 +145,8 @@ struct PipelineKey {
     default_depth: bool,
     lines: bool,
     target_depth: bool,
+    /// Plain drawing into a layer ([`crate::texture::layer_target`]).
+    layer: bool,
 }
 
 pub struct Batch {
@@ -167,6 +169,8 @@ pub struct Batch {
     /// While a 3D scene collects what is drawn ([`crate::scene::begin_capture`]): the triangles
     /// kept for it instead of drawn.
     pub(crate) capture: Option<crate::scene::Capture>,
+    /// Where draws for the screen go instead of it ([`crate::texture::set_screen_target`]).
+    screen_target: Option<RenderTarget>,
 }
 
 /// What the last frame cost.
@@ -200,7 +204,16 @@ impl Batch {
             buffers: None,
             stats: Stats::default(),
             capture: None,
+            screen_target: None,
         }
+    }
+
+    /// Draws for the screen go into `target` from now on (`None`: the screen).
+    pub fn set_screen_target(&mut self, target: Option<RenderTarget>) {
+        if self.state.target == self.screen_target {
+            self.state.target = target.clone();
+        }
+        self.screen_target = target;
     }
 
     /// Keeps `vertices` / `indices` for the 3D scene that collects them, if it takes them (plain
@@ -256,6 +269,7 @@ impl Batch {
         self.state.pipeline = None;
         self.state.depth_test_enable = false;
         self.state.target = None;
+        self.screen_target = None;
         self.state.draw_mode = DrawMode::Triangles;
         self.state.break_batching = true;
         self.camera_matrix = None;
@@ -275,8 +289,9 @@ impl Batch {
         self.state.depth_test_enable
     }
 
+    /// Draws go into `target` from now on (`None`: the screen, or what stands in for it).
     pub fn render_target(&mut self, target: Option<RenderTarget>) {
-        self.state.target = target;
+        self.state.target = target.or_else(|| self.screen_target.clone());
     }
 
     pub fn depth_test(&mut self, enable: bool) {
@@ -398,7 +413,7 @@ impl Batch {
         dc.indices_count += indices.len();
     }
 
-    fn pipeline_for(&mut self, gpu: &Gpu, pipe: &Pipe, mode: DrawMode, target_depth: bool) -> wgpu::RenderPipeline {
+    fn pipeline_for(&mut self, gpu: &Gpu, pipe: &Pipe, mode: DrawMode, target_depth: bool, layer: bool) -> wgpu::RenderPipeline {
         let key = PipelineKey {
             material: match pipe {
                 Pipe::Material(m) => m.id(),
@@ -407,14 +422,18 @@ impl Batch {
             default_depth: matches!(pipe, Pipe::Default(true)),
             lines: mode == DrawMode::Lines,
             target_depth,
+            layer: layer && matches!(pipe, Pipe::Default(_)),
         };
         if let Some((_, p)) = self.pipelines.get(&key) {
             return p.clone();
         }
-        let alpha = crate::material::BlendState::new(crate::material::Equation::Add, crate::material::BlendFactor::Value(crate::material::BlendValue::SourceAlpha), crate::material::BlendFactor::OneMinusValue(crate::material::BlendValue::SourceAlpha));
+        use crate::material::{BlendFactor, BlendState, BlendValue, Equation};
+        let alpha = BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
+        // (A layer's alpha is coverage: what a shape covers is added over what is left.)
+        let coverage = BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
         let (module, layout, params, weak) = match pipe {
             Pipe::Default(depth) => {
-                let mut p = PipelineParams { color_blend: Some(alpha), ..Default::default() };
+                let mut p = PipelineParams { color_blend: Some(alpha), alpha_blend: key.layer.then_some(coverage), ..Default::default() };
                 if *depth {
                     p.depth_write = true;
                     p.depth_test = crate::material::Comparison::LessOrEqual;
@@ -542,7 +561,8 @@ impl Batch {
             ready.push(match c {
                 Cmd::Draw(dc) => {
                     let target_depth = dc.target.as_ref().map_or(screen.target.inner.depth.is_some(), |t| t.inner.depth.is_some());
-                    let pipeline = self.pipeline_for(gpu, &dc.pipe, dc.draw_mode, target_depth);
+                    let layer = dc.target.as_ref().is_some_and(|t| t.inner.layer);
+                    let pipeline = self.pipeline_for(gpu, &dc.pipe, dc.draw_mode, target_depth, layer);
                     let extra = match &dc.pipe {
                         Pipe::Material(m) => m.bind_textures(gpu, &dc.textures, &self.white_texture),
                         Pipe::Default(_) => None,

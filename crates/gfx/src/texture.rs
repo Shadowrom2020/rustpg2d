@@ -514,6 +514,9 @@ pub(crate) struct TargetInner {
     /// Render targets are drawn upside down, as OpenGL's were: the engine's cameras and texture
     /// coordinates count on it. The screen is not.
     pub flip: bool,
+    /// A layer of the screen ([`layer_target`]): plain drawing keeps its alpha as coverage (each
+    /// shape adds its share over what is there), so the picture can be laid over another later.
+    pub layer: bool,
 }
 
 /// A picture that is drawn into (`Camera2D::render_target`) and then used as a texture.
@@ -572,7 +575,21 @@ pub(crate) fn make_target(gpu: &Gpu, width: u32, height: u32, depth: bool, flip:
             })
             .create_view(&wgpu::TextureViewDescriptor::default())
     });
-    RenderTarget { texture, inner: Arc::new(TargetInner { depth, flip }) }
+    RenderTarget { texture, inner: Arc::new(TargetInner { depth, flip, layer: false }) }
+}
+
+/// A layer of the screen: a picture of `width` x `height` pixels drawn into as the screen is (not
+/// upside down, with a depth buffer), its plain drawing premultiplied with its alpha as coverage,
+/// to be laid over another picture later. Draw into it with [`set_screen_target`].
+pub fn layer_target(width: u32, height: u32) -> RenderTarget {
+    let t = make_target(&get_context().gpu, width, height, true, false);
+    RenderTarget { texture: t.texture, inner: Arc::new(TargetInner { depth: Arc::into_inner(t.inner).and_then(|i| i.depth), flip: false, layer: true }) }
+}
+
+/// From now on what is drawn for the screen (a camera without a render target, the default camera)
+/// goes into `target` instead (`None`: the screen again), without sending anything to the GPU.
+pub fn set_screen_target(target: Option<RenderTarget>) {
+    get_context().gl.set_screen_target(target);
 }
 
 /// What "the screen" is: a picture of its own, with the scale between its pixels and the points the

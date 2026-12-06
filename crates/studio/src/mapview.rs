@@ -3235,7 +3235,14 @@ impl MapView {
         }
         let map = &doc.map;
         if !overview && self.layers[0] {
-            self.ground.draw(map, scene.db, scene.assets, view, WHITE);
+            // (In three dimensions the ground is part of the scene, with what lies on it: drawn
+            // from here until the scene is collected, `render::study3d::flats_begin`.)
+            if render::study3d::on() {
+                render::study3d::ground(self.ground.scene_ground(map, scene.db, scene.assets, view));
+                render::study3d::flats_begin();
+            } else {
+                self.ground.draw(map, scene.db, scene.assets, view, WHITE);
+            }
             for z in map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::FishingSpot { .. })) {
                 render::fish::draw_shadows(z.pixel_rect(ts), z.shape == ZoneShape::Round, z.uid, time as f32, ts);
             }
@@ -3253,6 +3260,9 @@ impl MapView {
             self.weather_fx.draw(weather, view, ts / 32.0, brightness);
         }
 
+        // What is marked on the ground (in three dimensions hidden where something stands in
+        // front of it; upright frames over everything: `Scene::standing`).
+        render::study3d::marks_begin();
         // The tiles in view.
         let x0 = (view.x / ts).floor().max(0.0) as u32;
         let y0 = (view.y / ts).floor().max(0.0) as u32;
@@ -3448,7 +3458,8 @@ impl MapView {
                         Some((RefKind::Structure, id)) => {
                             if let Some(def) = scene.db.structure(id) {
                                 let (ox, oy) = (tile.0 - (def.w as i32 - 1) / 2, tile.1 - (def.h as i32 - 1) / 2);
-                                draw_ghost(&mut self.ghost, scene, def, (ox, oy));
+                                // (Over everything, as it will stand.)
+                                render::study3d::over(|| draw_ghost(&mut self.ghost, scene, def, (ox, oy)));
                                 set_camera(&cam);
                                 draw_rectangle_lines(ox as f32 * ts, oy as f32 * ts, def.w as f32 * ts, def.h as f32 * ts, 2.0 * px, Color::new(0.4, 1.0, 0.55, 0.8));
                             }
@@ -3612,6 +3623,7 @@ impl MapView {
             }
         }
         draw_rectangle_lines(0.0, 0.0, mw, mh, 2.0 * px, Color::new(1.0, 1.0, 1.0, 0.5));
+        render::study3d::marks_end();
         set_default_camera();
     }
 

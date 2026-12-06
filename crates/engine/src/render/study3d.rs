@@ -756,6 +756,9 @@ pub struct Body {
     pub feet: Vec2,
     pub width: f32,
     pub height: f32,
+    /// A body falling or lying (a `die` clip, a corpse, someone in a bed): the box of its pose as
+    /// it was drawn (world pixels, y up: [`drawn_figure`]), asked instead of the standing body.
+    pub pose: Option<(Vec3, Vec3)>,
 }
 
 /// How far a figure's front is nearer the camera than the middle of its feet (world pixels): what
@@ -763,11 +766,30 @@ pub struct Body {
 const BODY_FRONT: f32 = 6.0;
 
 impl Body {
+    /// A standing body of `width` and `height` with its feet at `feet`.
+    pub fn standing(feet: Vec2, width: f32, height: f32) -> Body {
+        Body { feet, width, height, pose: None }
+    }
+
     /// Points over its front on a grid of 8 x 8, in the view's axes: across, up the screen, and
-    /// nearness to the camera (world pixels).
+    /// nearness to the camera (world pixels). A pose's box: 8 x 8 over each of its faces the
+    /// camera sees (its top and the two sides toward the camera), on them.
     fn points(&self) -> Vec<Vec3> {
         const N: usize = 8;
         let (right, up, back) = camera_axes();
+        if let Some((lo, hi)) = self.pose {
+            let at = |u: f32, v: f32, w: f32| lo + (hi - lo) * vec3(u, v, w);
+            let step = |k: usize| (k as f32 + 0.5) / N as f32;
+            // (The camera looks from above, from the side `back` points to.)
+            let (x, z) = (if back.x > 0.0 { 1.0 } else { 0.0 }, if back.z > 0.0 { 1.0 } else { 0.0 });
+            return (0..N * N)
+                .flat_map(|k| {
+                    let (i, j) = (step(k % N), step(k / N));
+                    [at(i, 1.0, j), at(x, i, j), at(i, j, z)]
+                })
+                .map(|p| vec3(p.dot(right), p.dot(up), p.dot(back)))
+                .collect();
+        }
         let f = vec3(self.feet.x, 0.0, self.feet.y);
         (0..N * N)
             .map(|k| {
@@ -1578,6 +1600,29 @@ fn out_of_ground(lo_y: f32, scale: f32) -> f32 {
 /// How deep (world pixels) a standing figure may reach under the ground ([`out_of_ground`]).
 const DIP: f32 = 2.0;
 
+/// A figure drawn last frame (the anchor it was drawn at, its box's corners, lying: drawn on its
+/// back): [`drawn_figure`].
+type DrawnFigure = (Vec2, [Vec3; 8], bool);
+
+thread_local! {
+    static DRAWN: RefCell<Vec<DrawnFigure>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The figure drawn at ground point `anchor` in the last frame: the box round its pose (world
+/// pixels, y up; with all drawn there, a mount's rider too) and whether it was laid on its back
+/// (in a bed, a body without a `die` clip). None when nothing was drawn there.
+pub fn drawn_figure(anchor: Vec2) -> Option<((Vec3, Vec3), bool)> {
+    DRAWN.with(|d| {
+        d.borrow().iter().filter(|(a, ..)| a.distance_squared(anchor) < 0.25).fold(None, |acc: Option<((Vec3, Vec3), bool)>, (_, c, lying)| {
+            let (lo, hi) = c.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+            Some(match acc {
+                Some(((l, h), y)) => ((l.min(lo), h.max(hi)), y || *lying),
+                None => ((lo, hi), *lying),
+            })
+        })
+    })
+}
+
 /// What [`figures`] gives the frame: the bones' texels, the hit flashes' groups (drawn last) and
 /// each figure's box (its corners, its number in the depth order) for the flat things' depth.
 struct Figures {
@@ -1605,6 +1650,7 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
     let unturn = Mat4::from_rotation_y(-model::ISO_TURN);
     let mut bones = Vec::new();
     let mut boxes = Vec::new();
+    let mut drawn = Vec::new();
     // By mesh, texture and how it is drawn (0 solid, 1 see-through, 2 the hit flash).
     let mut lists: Vec<FigureList> = Vec::new();
     let mut at: HashMap<(model::FigureMesh, usize, u8), usize> = HashMap::new();
@@ -1638,6 +1684,7 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
         };
         if class != 2 {
             boxes.push((corners(m), f.seq));
+            drawn.push((f.anchor, corners(m), matches!(f.lay, Lay::Lie { .. })));
             stats.figures += 1;
         }
         for p in &l.parts {
@@ -1659,6 +1706,7 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
         }
     }
     stats.bones = bones.len() / 3;
+    DRAWN.with(|d| *d.borrow_mut() = drawn);
     let mut flashes = Vec::new();
     for (mesh, texture, class, list) in lists {
         let start = instances.len() as u32;
@@ -2365,7 +2413,7 @@ mod tests {
             }
         }
         let (anchor, src, dest) = (vec2(100.0, 100.0), Rect::new(0.0, 0.0, 32.0, 32.0), Rect::new(84.0, 68.0, 32.0, 32.0));
-        let cover = |feet: Vec2, flip: bool| card_cover(&image, src, dest, anchor, flip, &Body { feet, width: 19.2, height: 48.0 });
+        let cover = |feet: Vec2, flip: bool| card_cover(&image, src, dest, anchor, flip, &Body::standing(feet, 19.2, 48.0));
         // (The camera looks from the south-east: north-west is behind, along the view's right is beside.)
         let (right, _, _) = camera_axes();
         let beside = vec2(right.x, right.z) * 16.0;
@@ -2375,6 +2423,33 @@ mod tests {
         assert_eq!(cover(anchor + beside, false), 0.0, "beside, where it is clear");
         assert!(cover(anchor - beside, false) > 0.15, "beside, where it is drawn: on the same row it stands in front");
         assert!(cover(anchor + beside, true) > 0.15, "mirrored");
+    }
+
+    /// A body lying on the ground is asked with its pose's own box: a street lamp's thin pole
+    /// standing in its middle doesn't cover it as it would cover someone standing there (the
+    /// lamp's head over their face).
+    #[test]
+    fn a_lying_body_is_covered_by_what_is_over_it_not_by_a_pole() {
+        // A lamp 32 x 64 standing at (100, 100): its head (16 wide, 16 high) on a pole 4 wide.
+        let mut image = Image::gen_image_color(32, 64, Color::new(0.0, 0.0, 0.0, 0.0));
+        for y in 0..64 {
+            for x in 0..32 {
+                if (y < 16 && (8..24).contains(&x)) || (14..18).contains(&x) {
+                    image.set_pixel(x, y, WHITE);
+                }
+            }
+        }
+        let (anchor, src, dest) = (vec2(100.0, 100.0), Rect::new(0.0, 0.0, 32.0, 64.0), Rect::new(84.0, 36.0, 32.0, 64.0));
+        let feet = anchor - vec2(4.0, 4.0);
+        let standing = card_cover(&image, src, dest, anchor, false, &Body::standing(feet, 19.2, 64.0));
+        let lying = Body { pose: Some((vec3(feet.x - 20.0, 0.0, feet.y - 20.0), vec3(feet.x + 20.0, 5.0, feet.y + 20.0))), ..Body::standing(feet, 19.2, 64.0) };
+        let lying = card_cover(&image, src, dest, anchor, false, &lying);
+        assert!(standing > 0.15, "standing behind the lamp: {standing}");
+        assert!(lying > 0.0 && lying < 0.15, "lying round its pole: {lying}");
+        // A wall's picture over all of it covers the lying body as well.
+        let wall = Image::gen_image_color(32, 64, WHITE);
+        let under = Body { pose: Some((vec3(feet.x - 10.0, 0.0, feet.y - 10.0), vec3(feet.x + 2.0, 5.0, feet.y + 2.0))), ..Body::standing(feet, 19.2, 64.0) };
+        assert!(card_cover(&wall, src, Rect::new(68.0, 36.0, 64.0, 64.0), anchor, false, &under) > 0.5);
     }
 
     /// Draws a wall (a block) with an upright card standing behind it and one beside it, through

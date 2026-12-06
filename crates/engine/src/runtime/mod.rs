@@ -4717,17 +4717,18 @@ impl Game {
         let body = |feet: Vec2| on_screen(feet, Rect::new(feet.x - ts * 0.3, feet.y - ts * 1.3, ts * 0.6, ts * 1.3));
         let hero = self.player.pos;
         let near = ts * 12.0;
-        let watched: Vec<(usize, Rect, Vec2)> = items
+        // (Whether each is falling or lying: then in three dimensions its pose's own box is asked.)
+        let watched: Vec<(usize, Rect, Vec2, bool)> = items
             .iter()
             .enumerate()
             .filter_map(|(k, (drawn, at, _))| match *drawn {
-                Drawn::Player if !self.on_title() => Some((k, body(*at), *at)),
+                Drawn::Player if !self.on_title() => Some((k, body(*at), *at, self.player_fall.is_some())),
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
                     // (A body falling near the hero too: its fall is seen through the trees.)
                     let falling = !e.active && e.fall.is_some() && e.body.pos.distance(hero) < near;
                     let shown = e.kind == EntityKind::Character && (e.companion.is_some() || (e.hostile && e.hp > 0 && e.body.pos.distance(hero) < near) || self.fighting(e.uid) || falling);
-                    shown.then(|| (k, body(e.body.pos), e.body.pos))
+                    shown.then(|| (k, body(e.body.pos), e.body.pos, e.fall.is_some()))
                 }
                 _ => None,
             })
@@ -4737,6 +4738,14 @@ impl Game {
         // tall as it stands in the world).
         let three = render::study3d::on();
         let tall = ts * 1.3 / render::model::ELEVATION.to_radians().cos();
+        // (A body falling or lying, as it was drawn last frame: someone in a bed is drawn on their back.)
+        let bodies: Vec<render::study3d::Body> = watched
+            .iter()
+            .map(|(_, _, at, fallen)| {
+                let pose = if three { render::study3d::drawn_figure(*at).filter(|(_, lying)| *fallen || *lying).map(|(b, _)| b) } else { None };
+                render::study3d::Body { pose, ..render::study3d::Body::standing(*at, ts * 0.6, tall) }
+            })
+            .collect();
         let key = |d: Drawn| match d {
             Drawn::Decor(i) => Some((0u8, i)),
             Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Prop => Some((1u8, i)),
@@ -4762,15 +4771,15 @@ impl Game {
             // behind its front, e.g. a market stall's awning over the tiles behind its counter.)
             let r = on_screen(feet, self.assets.prop_drawn_rect(db, p, state, facing, feet, flip, ts));
             let covers = if three {
-                watched.iter().any(|(_, b, at)| {
-                    r.overlaps(b) && self.assets.prop_cover(p, state, facing, frame, feet, flip, &render::study3d::Body { feet: *at, width: ts * 0.6, height: tall }) > 0.15
+                watched.iter().zip(&bodies).any(|((_, b, ..), body)| {
+                    (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, frame, feet, flip, body) > 0.15
                 })
             } else {
                 // The old drawing: in the order of drawing, over a model's ground (not its
                 // picture's corners) or its picture's frame. (It also fades what stands beside a
                 // figure on the same ground: a heap of sacks, a fence's rails.)
                 let ground = self.assets.prop_ground(p, state, facing, feet, flip);
-                watched.iter().any(|(w, b, _)| {
+                watched.iter().any(|(w, b, ..)| {
                     rank[k] > rank[*w]
                         && match ground {
                             Some(g) => render::iso::prism_cover(iv, g, r, *b) > 0.15,

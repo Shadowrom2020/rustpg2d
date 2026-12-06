@@ -26,7 +26,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **See-through cover by what is drawn:** a prop or tree turns see-through only where its model or
   its picture really is in front of the hero, a companion or a foe: a heap of sacks beside the
   hero, a fence's rails beside him or a picture's clear margin no longer fade (the old drawing
-  keeps the old test while it stays).
+  keeps the old test while it stays). A body falling or lying (a `die` clip, a corpse, someone in
+  a bed) is asked as its pose was drawn, not as tall as someone standing: a street lamp beside a
+  fallen bat no longer fades.
 - **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
   renderers and in the web game, where they cost much).
 - **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).

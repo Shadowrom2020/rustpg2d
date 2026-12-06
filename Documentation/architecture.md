@@ -712,7 +712,8 @@ so a roof alone (a building without walls) rests at its height and comes after t
 people under it, which went by their feet before. What stands in front of the hero, their
 companions or nearby foes turns see-through. In three dimensions (0.39) the cover asks what is
 drawn (`Assets::prop_cover`): points over the figure's front (8 x 8, the body as tall as it stands
-in the world, `study3d::Body`) are covered where one of the model's triangles lies nearer the
+in the world, `study3d::Body`; a body falling or lying, over the visible faces of its pose's box as
+the last frame drew it, `study3d::drawn_figure`) are covered where one of the model's triangles lies nearer the
 camera (`study3d::model_cover`, the box first, then the still mesh's triangles in the view's axes)
 or where the upright picture stands nearer (its anchor plus `CARD_DEPTH`, as the scene draws it)
 and is not clear there (`study3d::card_cover`, the sheet's image in memory); more than 15 % fades

@@ -1879,6 +1879,9 @@ struct Globals {
 @group(0) @binding(1) var Bones: texture_2d<f32>;
 @group(1) @binding(0) var Texture: texture_2d<f32>;
 @group(1) @binding(1) var TextureSampler: sampler;
+// What of the texture glows (a model's emissive texture; black without one): added after the light.
+@group(1) @binding(2) var Emissive: texture_2d<f32>;
+@group(1) @binding(3) var EmissiveSampler: sampler;
 @group(2) @binding(0) var ShadowMap: texture_depth_2d;
 @group(2) @binding(1) var ShadowSampler: sampler_comparison;
 // The ground's (`fs_terrain`): the materials' atlas and table, the noise, what lies on the ground.
@@ -2184,9 +2187,16 @@ fn solid_lit(i: VertexOut, c: vec3<f32>) -> vec3<f32> {
     return c * light * i.tint.rgb;
 }
 
+// What glows at the fragment (its emissive texture, the instance's tint on it): glTF's emissive,
+// added after the light, so the sun's shade, the night and the lamps' sides don't dim it.
+fn emitted(i: VertexOut) -> vec3<f32> {
+    return textureSample(Emissive, EmissiveSampler, i.uv).rgb * i.tint.rgb;
+}
+
 @fragment
 fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
+    let e = emitted(i);
     if (c.a < 0.5 || cut_off(i)) {
         discard;
     }
@@ -2201,7 +2211,7 @@ fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
         let z = clamp(i.clip.z, 0.0, 1.0);
         return vec4<f32>(z, fract(z * 255.0), 0.0, 1.0);
     }
-    return vec4<f32>(solid_light(i, c.rgb), 1.0);
+    return vec4<f32>(solid_light(i, c.rgb) + e, 1.0);
 }
 
 // A see-through mesh's depth (no colour is written).
@@ -2219,6 +2229,7 @@ fn fs_cut(i: VertexOut) -> @location(0) vec4<f32> {
 @fragment
 fn fs_faded(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
+    let e = emitted(i);
     if (c.a < 0.5 || cut_off(i)) {
         discard;
     }
@@ -2226,7 +2237,7 @@ fn fs_faded(i: VertexOut) -> @location(0) vec4<f32> {
     if (i.extra.w > 0.5) {
         return vec4<f32>(i.tint.rgb * a, a);
     }
-    return vec4<f32>(solid_light(i, c.rgb) * a, a);
+    return vec4<f32>((solid_light(i, c.rgb) + e) * a, a);
 }
 
 @fragment
@@ -2994,6 +3005,46 @@ mod tests {
                 assert!(cast > 130 && none == 0, "card {card_}: a shadow {cast}, without {none}");
             }
             assert!(frame(true, false, true) > 130, "the thing after one that casts none casts its own");
+        });
+    }
+
+    /// What glows (a texture's emissive texture: glTF's emissive) is added after the light: a
+    /// block in a pillar's shadow goes dark, the same block glowing keeps its colour there.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn what_glows_keeps_its_colour_in_the_shade() {
+        on_gpu(|v| {
+            if !options().shadows {
+                eprintln!("skipped: no shadows on this device");
+                return;
+            }
+            let assets = super::super::Assets::empty(32.0);
+            let sky = Sky::outdoor(15.0);
+            let (dir, ..) = sun(sky);
+            let pillar = Rect::new(120.0, 150.0, 24.0, 24.0);
+            // A low block where the shadow of the pillar's point 40 high falls (beside it as seen).
+            let shade = pillar.center() - vec2(dir.x, dir.z) / dir.y * 40.0;
+            let small = Rect::new(shade.x - 8.0, shade.y - 8.0, 16.0, 16.0);
+            let plain = colour([200, 60, 40, 255]);
+            let glowing = colour([200, 60, 40, 255]);
+            glowing.set_emissive(colour([200, 60, 40, 255]));
+            let top = v.to_screen(small.center()) - vec2(0.0, 6.0 * iso::HEIGHT * v.upright_scale());
+            let frame = |pillar_: bool, t: &Texture2D| {
+                begin(v, &[]);
+                if pillar_ {
+                    set_anchor(vec2(pillar.center().x, pillar.bottom()));
+                    block(None, Rect::new(0.0, 0.0, 1.0, 1.0), pillar, 120.0, Color::new(0.6, 0.6, 0.6, 1.0));
+                }
+                set_anchor(vec2(small.center().x, small.bottom()));
+                block(Some(t), Rect::new(0.0, 0.0, 4.0, 4.0), small, 6.0, WHITE);
+                finish(&assets, sky).expect("the scene's pass");
+                pixel(&last_picture().expect("a picture"), &v, top)
+            };
+            let (lit, shaded, glow, glow_lit) = (frame(false, &plain), frame(true, &plain), frame(true, &glowing), frame(false, &glowing));
+            assert!(lit[3] > 250 && lit[0] > lit[1] + 60, "the block isn't where it is looked for: {lit:?}");
+            assert!(shaded[0] < lit[0] - 40, "the block isn't in the pillar's shadow: {lit:?} -> {shaded:?}");
+            assert!(glow[0] >= lit[0] && glow[0] > glow[1] + 60 && glow[0] > glow[2] + 60, "the glowing block went dark in the shadow: {glow:?} (lit {lit:?}, shaded {shaded:?})");
+            assert!(glow_lit[0] >= lit[0], "what glows is added to the light: {glow_lit:?} against {lit:?}");
         });
     }
 

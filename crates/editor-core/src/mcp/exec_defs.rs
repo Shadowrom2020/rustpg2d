@@ -685,6 +685,9 @@ impl Workspace {
             None if !i.rigged => out.push("no skeleton of its own: give it a rig template with fit_rig (rig_quadruped, rig_bird, rig_flyer, rig_blob, rig_floating)".into()),
             None => {}
         }
+        if let Some((w, h)) = i.emissive {
+            out.push(format!("glows: an emissive texture of {w} x {h} px (its colours are added after the light: they keep in the dark and in shade)"));
+        }
         if let Some(t) = self.assets.models.texture_image(&d.id) {
             let mut n: BTreeMap<[u8; 3], u32> = BTreeMap::new();
             for px in t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0) {

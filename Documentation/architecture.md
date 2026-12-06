@@ -1026,7 +1026,21 @@ full strength without the sun's shadows. A prop whose `PropDef::shadow` is off (
 a window's glow, wares on a stall) casts none: its `set_anchor` is followed by `casts_no_shadow`,
 which keeps its mesh, box or card out of the shadow map, and it gets no contact patch
 (`draw_prop_contact`). Lamps light the faces turned to them (`lamps` in the shader, over the light
-map's circles). *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
+map's circles). **What glows** (glTF emissive): `Model::load` reads a material's
+`emissiveTexture` times its `emissiveFactor` (and `KHR_materials_emissive_strength`, a feature of the
+`gltf` crate) into `Model::emissive`, an image over the same UVs as the colour texture (for a model
+without textures a palette row beside its parts' texels; a model whose materials glow nowhere has
+none), which `model::compact` keeps (the first material with an emissive texture wins, as the colour
+texture's first). The emissive travels with its texture (`Texture2D::set_emissive`, set by
+`model_texture`), so no mesh, instance or draw carries anything new: the scene's main pass binds
+group 1 as the texture and its emissive (`Gpu::scene_layout`, `Texture2D::scene_bind_group`; WebGL2
+allows four groups, all used), a draw without one a black 1 x 1 texture, and `fs_solid` / `fs_faded`
+add `emitted` after `solid_light`: past the sun, the ambient, the lamps' faces and the shadow map, but
+still under the light map's multiply. So a glowing part fares as a prop drawn as a picture does
+(`fs_card`: lit by none of the scene's light, only darkened by the sun's shadow, then multiplied by the
+light map, in whose circle a lit prop stands), which is how the pictures' lamps and fires stayed
+bright. No bloom, no extra pass; adding black leaves a model without emissive byte for byte as
+before. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
 with a graphics card, off on a software renderer and in the web game; `RUSTPG2D_3D_AA`,
 `RUSTPG2D_3D_SHADOWS` and `RUSTPG2D_3D_SHADOW_SIZE` (the web game's `?3d_aa=`, `?3d_shadows=`,
 `?3d_shadow_size=`) override them for a run, to compare on one machine. Outside the scene a live

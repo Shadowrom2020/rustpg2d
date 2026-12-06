@@ -369,6 +369,8 @@ struct Core {
     def: ModelDef,
     model: Model,
     texture: Option<Image>,
+    /// What of it glows ([`Model::emissive`]), in the texture's coordinates.
+    emissive: Option<Image>,
     /// Turn per clip that makes it face the front (radians).
     align: HashMap<String, f32>,
     hands: [Option<HandBone>; 2],
@@ -594,6 +596,8 @@ struct ItemCore {
     colors: Vec<[u8; 4]>,
     indices: Vec<u16>,
     image: Option<Image>,
+    /// What of it glows ([`Model::emissive`]).
+    glow: Option<Image>,
     /// The longest side of its bounds (model units).
     len: f32,
     /// The spread of its points (for its automatic front).
@@ -801,11 +805,11 @@ impl Models {
 
     /// What the CPU holds of model `l` (an estimate: its mesh, clips and texture's picture).
     fn bytes_of(l: &Loaded) -> usize {
-        l.model.bytes() + l.texture.as_ref().map_or(0, |t| t.bytes.len())
+        l.model.bytes() + [&l.texture, &l.emissive].iter().map(|t| t.as_ref().map_or(0, |t| t.bytes.len())).sum::<usize>()
     }
 
     fn item_bytes(m: &ItemMesh) -> usize {
-        m.points.len() * std::mem::size_of::<(Vec3, Vec3)>() + m.uvs.len() * std::mem::size_of::<Vec2>() + m.indices.len() * 2 + m.image.as_ref().map_or(0, |i| i.bytes.len())
+        m.points.len() * std::mem::size_of::<(Vec3, Vec3)>() + m.uvs.len() * std::mem::size_of::<Vec2>() + m.indices.len() * 2 + [&m.image, &m.glow].iter().map(|i| i.as_ref().map_or(0, |i| i.bytes.len())).sum::<usize>()
     }
 
     /// The memory (MB) above which [`Models::let_go`] lets go ([`LET_GO_ABOVE_MB`] unless set).
@@ -1113,7 +1117,9 @@ impl Models {
         // (At least 4 pixels high: a frame's smallest; the drawing grows the frame to fit.)
         let height = (hi.y - lo.y).max(4.0);
         let def = ModelDef { name: item.to_string(), height, stand: height, ..ModelDef::new(id, "") };
-        let l = loaded(&def, &Database::default(), Model::still(vertices, mesh.indices.clone(), mesh.image.clone()), None);
+        let mut still = Model::still(vertices, mesh.indices.clone(), mesh.image.clone());
+        still.emissive = mesh.glow.clone();
+        let l = loaded(&def, &Database::default(), still, None);
         self.lying.borrow_mut().insert(id.to_string(), l);
     }
 
@@ -1143,7 +1149,7 @@ impl Models {
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
         let center = (lo + hi) / 2.0;
         let span = (hi.x - lo.x).max(hi.y - lo.y) * 1.12;
-        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref())).clone();
+        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref())).clone();
         // (Through the scene's pass, lit as the game's windows light figures; seen from the front,
         // the file's +z toward the viewer, as an orthographic camera `span` units across.)
         let bone = Mat4::from_translation(-center) * Mat4::from_quat(rot) * Mat4::from_translation(-Vec3::from(spec.grip));
@@ -1798,6 +1804,7 @@ impl Models {
             clips: m.clips.iter().map(|c| (c.name.clone(), c.duration)).collect(),
             hands: l.hands.iter().all(Option::is_some),
             texture: l.texture.as_ref().map(|t| (t.width, t.height)),
+            emissive: l.emissive.as_ref().map(|t| (t.width, t.height)),
             rigged: l.fitted.is_none() && m.joints.len() >= 2,
         })
     }
@@ -2062,7 +2069,7 @@ fn load_item(file: &str, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp:
     let uvs = model.vertices.iter().map(|v| v.uv).collect();
     let colors = model.vertices.iter().map(|v| v.color).collect();
     let cov = crate::model::spread(&points.iter().map(|p| p.0).collect::<Vec<_>>()).1;
-    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, len, cov });
+    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, glow: model.emissive, len, cov });
     if let Some(st) = st {
         SHARED_ITEMS.put(file, st, &core);
     }
@@ -2128,10 +2135,11 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     let long = long_body(&model);
     // (The picture is the core's: the mesh keeps none, or every model's texture was held twice.)
     let texture = model.texture.take();
+    let emissive = model.emissive.take();
     let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
     let lowest = still.map_or(0.0, |(lo, _)| lo.y);
-    Core { def: effective(def, fitted.as_deref()), model, texture, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
 }
 
 impl Loaded {
@@ -2179,6 +2187,8 @@ pub struct ModelInfo {
     /// Hand bones found (gear can be held).
     pub hands: bool,
     pub texture: Option<(u16, u16)>,
+    /// Its emissive texture's size ([`Model::emissive`]): what glows.
+    pub emissive: Option<(u16, u16)>,
     /// Its own skeleton: false for an unrigged model (with or without a rig template fitted).
     pub rigged: bool,
 }
@@ -2294,23 +2304,28 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     if !features.is_empty() {
         super::recolor::recolor(&mut img.bytes, &features);
     }
-    let t = model_texture(Some(&img));
+    let t = model_texture(Some(&img), l.emissive.as_ref());
     l.textures.borrow_mut().insert(key, t.clone());
     Some(t)
 }
 
 /// A model's texture on the graphics card: filtered linearly, with mipmaps (a big texture on a
 /// small pose doesn't shimmer), clear texels given the colour beside them (no dark seams where
-/// the filter reaches past a part's edge); a plain grey without a picture.
-fn model_texture(image: Option<&Image>) -> Texture2D {
-    match image {
+/// the filter reaches past a part's edge); a plain grey without a picture. `glow`: what of it
+/// glows ([`Model::emissive`]), given to it as its emissive texture (filtered the same way).
+fn model_texture(image: Option<&Image>, glow: Option<&Image>) -> Texture2D {
+    let t = match image {
         Some(img) => {
             let mut img = img.clone();
             img.bleed(4);
             Texture2D::from_image_mipmapped(&img, 6)
         }
         None => Texture2D::from_rgba8(1, 1, &[200, 200, 200, 255]),
+    };
+    if let Some(g) = glow {
+        t.set_emissive(Texture2D::from_image_mipmapped(g, 6));
     }
+    t
 }
 
 /// A pose put together for drawing: the body's vertices turned to its facing, the pieces it
@@ -2732,7 +2747,7 @@ fn placed_item_at(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, 
             Vertex { position: place(*p), uv: *uv, color: *color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
-    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref())).clone();
+    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref())).clone();
     let far = mesh.points.iter().map(|p| p.0).max_by(|a, b| (*a - grip).length_squared().total_cmp(&(*b - grip).length_squared())).unwrap_or(grip);
     (Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) }, place(far), bone)
 }

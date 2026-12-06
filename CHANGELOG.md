@@ -44,6 +44,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   hero, a fence's rails beside him or a picture's clear margin no longer fade. A body falling or lying (a `die` clip, a corpse, someone in
   a bed) is asked as its pose was drawn, not as tall as someone standing: a street lamp beside a
   fallen bat no longer fades.
+- **Parts that glow:** a model's glTF emissive colour (`emissiveTexture` times `emissiveFactor`, an
+  `emissiveFactor` alone, `KHR_materials_emissive_strength`) is added after the scene's light, in
+  the game, the web game and the editor's views and pictures: a lamp's glass, flames or a crystal
+  keep their colour at night and in shade (no halo, no light of its own; a map's darkness still
+  dims them a little). Import keeps the emissive texture; `model_info` says whether a model glows.
+  Models without one draw as before.
 - **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
   renderers and in the web game, where they cost much).
 - **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).

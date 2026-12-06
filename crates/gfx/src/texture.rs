@@ -235,6 +235,11 @@ pub(crate) struct TexInner {
     filter: AtomicU8,
     /// The bind groups of the texture with the linear and the nearest sampler, made when first drawn.
     bind: [OnceLock<wgpu::BindGroup>; 2],
+    /// What of it glows ([`Texture2D::set_emissive`]): the 3D scene adds it after lighting.
+    emissive: OnceLock<Texture2D>,
+    /// The bind groups of the texture and its emissive texture for the 3D scene (`scene.rs`), with
+    /// the linear and the nearest sampler.
+    scene_bind: [OnceLock<wgpu::BindGroup>; 2],
 }
 
 /// A picture on the GPU. Cloning shares it; it is freed with its last clone (and the draw calls
@@ -283,6 +288,8 @@ impl Texture2D {
             height: height.max(1),
             filter: AtomicU8::new(filter as u8),
             bind: [OnceLock::new(), OnceLock::new()],
+            emissive: OnceLock::new(),
+            scene_bind: [OnceLock::new(), OnceLock::new()],
         }))
     }
 
@@ -415,6 +422,39 @@ impl Texture2D {
                 entries: &[
                     wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&self.0.view) },
                     wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(if filter == FilterMode::Nearest { &gpu.nearest } else { &gpu.linear }) },
+                ],
+            })
+        })
+    }
+
+    /// Gives the texture its emissive texture (a glTF material's `emissiveTexture` times its
+    /// factor, read with the same texture coordinates): the 3D scene adds its colour after the
+    /// light, so that part keeps its colour in the dark and in shadow. Set once, before the
+    /// texture is first drawn in a scene; later calls change nothing.
+    pub fn set_emissive(&self, emissive: Texture2D) {
+        let _ = self.0.emissive.set(emissive);
+    }
+
+    /// Its emissive texture, if it has one ([`Texture2D::set_emissive`]).
+    pub fn emissive(&self) -> Option<&Texture2D> {
+        self.0.emissive.get()
+    }
+
+    /// The 3D scene's bind group of this texture and its emissive texture (`none`: the clear one
+    /// bound when it has none, adding nothing).
+    pub(crate) fn scene_bind_group(&self, gpu: &Gpu, none: &Texture2D) -> &wgpu::BindGroup {
+        let filter = self.filter();
+        self.0.scene_bind[filter as usize].get_or_init(|| {
+            let sampler = |f: FilterMode| if f == FilterMode::Nearest { &gpu.nearest } else { &gpu.linear };
+            let glow = self.emissive().unwrap_or(none);
+            gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("gfx scene texture"),
+                layout: &gpu.scene_layout,
+                entries: &[
+                    wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&self.0.view) },
+                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler(filter)) },
+                    wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&glow.0.view) },
+                    wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(sampler(glow.filter())) },
                 ],
             })
         })

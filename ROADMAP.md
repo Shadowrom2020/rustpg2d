@@ -423,7 +423,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     slowest frame after loading 18 to 20 ms today, 8.6 ms in 3D; lavapipe on the square 38 ms today,
     59 ms in 3D (no shadows, no MSAA); the web game on the GPU (no shadows, no MSAA by default) 1.4 ms today, 1.1 ms in 3D.
 
-- [ ] The sun, shadows and lights — `feature/3d-light`
+- [x] The sun, shadows and lights — `feature/3d-light`
 
   **Goal.** Shadows follow the time of day and fall on everything; lamps light what stands near
   them.
@@ -467,6 +467,54 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
 
   **Verify.** Pictures at 7, 12, 18 o'clock and by night, inside the house and in the mine;
   the kept pictures at their fixed clock; frame times with every step of the quality setting.
+
+  **Built (2026-12-06, on `feature/three-dimensions`, behind `RUSTPG2D_3D=1`).**
+  - **The sun** (`study3d::Sky::of`, `sun`): on an *Outdoor* map east at 6, south and 62° high at
+    noon, west at 20, warmer and weaker low; two hours from rising and setting the key light and
+    its colour go over to today's and the shadows to the moon's (0.35 strong, from the
+    south-west): the night is today's (the moon lighting walls of its own made it brighter and
+    bluer). Rooms and caves, and a map with **The sun stands still** (`MapLighting.fixed_sun`,
+    the map settings' Lighting, `set_map_settings`), keep today's direction at every hour.
+    **Shadows' softness** (`ProjectConfig.shadow_softness`, *Look & feel*, 0 to 3, 1 as drawn)
+    widens the filter. `status`: `sun=day|moon|fixed|inside@AZIMUTH/HEIGHT`, `shadows=`,
+    `smoothing=`.
+  - **One shadow map drawn when needed:** a hash of what casts (meshes, pictures, places, tints)
+    and of the light (the sun in steps of two minutes of the clock); figures' bones alone every
+    third frame. Standing in the house on lavapipe it is drawn in 1 of 4 frames (145 of 600),
+    28 ms a frame against 36 ms drawn every frame; where somebody walks in view (the square, the
+    pond) it is drawn nearly every frame, as before (90 and 73 ms either way).
+  - **Faded things cast at their fade's strength** (the coordinator's choice (b)): the shadow
+    pass leaves out that share of a faded thing's texels in a fixed 4 x 4 pattern, which the
+    filtered lookup reads as a fainter shadow (no second map). Cost: none measurable (lavapipe,
+    the hero under the faded stall, the map drawn every frame: 89 to 96 ms a frame with it, 94 to
+    97 ms without, three rounds each in turns; the card about 1 ms either way).
+  - **Without shadows** (the Options, software renderers, the web game): the soft patches stay
+    under figures, 3D props, items and blocks (a hitbox patch), picture props keep their
+    sheared shadows; with shadows on they all give way to the map.
+  - **Lamps** (`study3d::lamps`, the shader's `lamps`): the 8 lamps of the light map nearest the
+    view are handed to the scene; a face turned to one is lit up to a quarter more than its
+    circle, one turned away down to 0.55 of it, the lamp's own torch or lantern as its circle; the
+    circles keep their reach (a ratio to the light map, which still lights the ground). A lamp
+    on a wall stands at its offset's height (`Light.under`, `height`). No shadows from lamps.
+  - **Options › Graphics › Shadows and Smoothing** (runtime texts in the nine languages, the
+    simplified Chinese font cut again for 阴影 and 抗锯齿): shown only with the switch on, since
+    they change nothing in today's drawing; software renderers and the web game start with both
+    off; the environment's `RUSTPG2D_3D_SHADOWS` / `RUSTPG2D_3D_AA` still win.
+  - **Tests:** `the_sun_follows_the_clock` (also: the night's key is today's, no jump at 6 and
+    20, a fixed sun is today's), `the_shadow_map_is_drawn_when_needed_and_faded_things_cast_faintly`,
+    `a_lamp_lights_the_face_turned_to_it`, `the_shader_has_room_for_the_lamps` (GPU but the last).
+  - **Pictures** in `target/3d-light/` of the main checkout: the square, the street, the forest and
+    the pond at 7, 12, 18 and 23 o'clock today beside 3D (`*-hours-sheet.png`), the house at noon
+    and night and the mine (`inside-sheet`, `lamps2-sheet`), lamps on walls and figures at night
+    (`lamp-sheet`), the fixed sun (`fixed-sheet`), shadows off beside on and the Options page
+    (`shadowsoff-sheet`); the manual's `game-3d-day.webp`.
+  - **Measured** (release, 1280x720 off screen, the square at noon standing; another session's
+    builds shared the machine, so single runs vary by a tenth): the user's NVIDIA card today 1.3 ms
+    a frame; in 3D without shadows 1.2 (no smoothing), 1.2 (MSAA), 1.3 ms (drawn twice as large),
+    with shadows 1.0, 1.1 and 1.7 ms; the stress project's 200 x 200 map 2.7 to 2.8 ms today, 3.4
+    to 6.2 ms in 3D with shadows and MSAA (its update alone went from 1.4 to 2.4 ms between runs).
+    Lavapipe: today 30 ms, 3D as it starts there (no shadows, no MSAA) 53 ms, with MSAA 139 ms,
+    with shadows 89 to 96 ms (somebody walks in view); the house 23 ms without shadows, 28 ms with.
 
 - [ ] The picture props become models — `feature/3d-props` (the user's answer of 2026-12-06)
 

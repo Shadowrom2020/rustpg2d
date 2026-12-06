@@ -6,6 +6,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 ## Unreleased
 
 ### Game
+- **The example's logo redrawn:** *Emberbrook* on the title screen and in the intro is lettered in
+  Cinzel, gold over ember with a thin rule, drawn at 800 x 200 and shown at half size (it was a
+  pixel sign of 100 x 23 shown four times as big); `scripts/art/ui/emberbrook_logo.py` writes it. The
+  starter library's `title_logo` is the same picture.
 - **Round trap zones by their round edge:** a trap in a round zone is noticed, searched for and
   disarmed by the tiles of its circle or ellipse (where it springs), no longer by its rectangle's
   corners, and a found one is outlined as its circle or ellipse.

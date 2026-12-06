@@ -137,7 +137,9 @@ or **Make camp** for a night's rest anywhere: you need a **bedroll** and no enem
 and **Party** (your companions' orders). Click an entry, or press F (gamepad RB) and choose with the
 arrows. In a fight the bar becomes the turn's actions.
 
-**What you carry** weighs: the sheet shows *Carried* (`42 / 240 lb`; your capacity is STR × 15).
+**What you carry** weighs: the sheet shows *Carried* (`42 / 240 lb`; your capacity is STR × 15;
+in every language but English the game shows metric units, `21 / 120 kg`, and lengths in metres:
+5 ft = 1.5 m).
 Above the capacity you drag the load at a crawl, above twice it you can't move at all: drop
 something. Some games are stricter (a heavy load slows you down sooner and makes you clumsy) and
 some need **food and water**: eat a day's food and drink a day's water every day (*Food / water today*
@@ -190,12 +192,12 @@ dawn.
 A fight starts when an enemy notices you, or when you attack one (X, or a click on it). Everyone
 near rolls **initiative**; the **turn order** bar at the top shows who acts when, with everyone's
 hit points (green: your side, red: your enemies). Then everyone acts **in turns**, on the tiles of
-the map (a tile is 5 feet). Take your time: while you fight, the world's clock stands still, and
+the map (a tile is 5 feet, 1.5 m). Take your time: while you fight, the world's clock stands still, and
 each round moves it on by six seconds (people elsewhere in the village, timers, the time of day).
 
 **Your turn** (and each companion's, unless you handed it to the AI):
 
-- **Move** up to your speed (30 ft = 6 tiles; the blue tiles show where you reach): move the
+- **Move** up to your speed (30 ft = 9 m = 6 tiles; the blue tiles show where you reach): move the
   **cursor** with the arrows (or point with the mouse) and press E / Enter (or click). The line
   shows the way. Walking away from an enemy next to you lets it strike at you (an **opportunity
   attack**), even a single step, unless you *Disengage* first; stepping around it (staying next to

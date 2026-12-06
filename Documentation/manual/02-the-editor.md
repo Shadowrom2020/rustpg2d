@@ -51,6 +51,10 @@ into a window of its own: a map on one screen, an item on the other. From top to
   a tab.
 - **Problems** and **History** below (see [Finding things](#finding-things) and [Saving and
   undo](#saving-and-undo)).
+- **Log** (*View › Log*, opened when you want it, beside Problems and History): what every command
+  of this session did or said, newest first, a refusal in red. Type a few words into its *Filter*
+  to see only those lines; *Copy* puts the lines shown on the clipboard, for a bug report or a
+  note. Paths are written with your home folder as `~`, as the status bar writes them.
 - **The status bar** says what was done last, whether everything is saved, how many errors and
   warnings the last check found (both with a project open; *not checked* before the first check,
   a button that checks), and the frames a second. What runs beside the editor shows there in

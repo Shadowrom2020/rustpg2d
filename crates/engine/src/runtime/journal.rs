@@ -808,10 +808,10 @@ impl Game {
                 rows.push((tr("Armor class"), b.ac.to_string()));
                 let hp = if d.max_hp > 0 { b.hp } else { 0 };
                 rows.push((tr("Hit points"), if b.hit_dice.is_empty() { hp.to_string() } else { format!("{hp} ({})", b.hit_dice) }));
-                let mut speed = vec![crate::lang::tr_ui("{} ft").replacen("{}", &b.speed_ft.to_string(), 1)];
+                let mut speed = vec![crate::lang::feet(b.speed_ft as f32)];
                 for (word, ft) in [("fly", b.speeds.fly), ("swim", b.speeds.swim), ("climb", b.speeds.climb), ("burrow", b.speeds.burrow)] {
                     if ft > 0 {
-                        speed.push(format!("{} {}", tr(word), crate::lang::tr_ui("{} ft").replacen("{}", &ft.to_string(), 1)));
+                        speed.push(format!("{} {}", tr(word), crate::lang::feet(ft as f32)));
                     }
                 }
                 rows.push((tr("Speed"), speed.join(", ")));
@@ -848,7 +848,8 @@ impl Game {
             for (k, a) in crate::srd::abilities::Ability::ALL.iter().enumerate() {
                 let score = b.abilities.0[k];
                 let cx = x + cw * (k as f32 + 0.5);
-                let head = a.short();
+                let head = a.shown();
+                let head = head.as_str();
                 letter(head, cx - measure_plain(head, SMALL - 1.0).width / 2.0, y0 + 16.0, SMALL - 1.0, alpha(inks.ink, 0.8));
                 let v = format!("{score} ({})", crate::srd::abilities::signed(crate::srd::abilities::modifier(score) as i64));
                 letter(&v, cx - measure_plain(&v, TEXT - 1.0).width / 2.0, y0 + 34.0, TEXT - 1.0, inks.ink);

@@ -166,7 +166,7 @@ impl Game {
         }
         let name = self.who_name(who);
         let slot_text = if slot >= 1 { format!(" ({} {slot})", crate::lang::tr_ui("slot")) } else { String::new() };
-        let dc = if d.parts.iter().any(|p| matches!(p, SpellPart::Save { .. })) { format!(" DC {}", self.spell_dc(who)) } else { String::new() };
+        let dc = if d.parts.iter().any(|p| matches!(p, SpellPart::Save { .. })) { format!(" {} {}", crate::lang::tr_ui("DC"), self.spell_dc(who)) } else { String::new() };
         self.fight_log(format!("{name}: {}{slot_text}{dc}", crate::lang::tr(&d.name)));
         // The look: a projectile to the point, the impact there.
         let ts = self.ts();
@@ -291,7 +291,7 @@ impl Game {
                 self.magic_save = false;
                 saved = rec.as_ref().is_some_and(|r| r.success == Some(true));
                 let cover_text = if cover == Cover::None { String::new() } else { format!(" [{}]", crate::lang::tr_ui(cover.id())) };
-                save_text = format!("{} {}/{dc}{cover_text} {}", ability.short(), rec.as_ref().map_or(0, |r| r.total + cover.ac_bonus() as i64), crate::lang::tr_ui(if saved { "saved" } else { "failed" }));
+                save_text = format!("{} {}/{dc}{cover_text} {}", ability.shown(), rec.as_ref().map_or(0, |r| r.total + cover.ac_bonus() as i64), crate::lang::tr_ui(if saved { "saved" } else { "failed" }));
                 landed = !saved;
             }
             let tname = self.who_name(t);
@@ -619,7 +619,7 @@ impl Game {
             s += &format!("  {}", a.label());
         }
         if let Some((ab, _)) = d.parts.iter().find_map(|p| if let SpellPart::Save { ability, half } = p { Some((*ability, *half)) } else { None }) {
-            s += &format!("  {} DC {}", ab.short(), self.spell_dc(me));
+            s += &format!("  {} {} {}", ab.shown(), crate::lang::tr_ui("DC"), self.spell_dc(me));
         } else if d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. })) {
             s += &format!("  {:+}", self.spell_attack_bonus(me));
         }

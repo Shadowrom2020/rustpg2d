@@ -40,6 +40,29 @@ pub struct LangFile {
     /// Runtime texts: English → translation (adds to / replaces the built-in table).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub ui: BTreeMap<String, String>,
+    /// The units the runtime shows lengths, weights and distances in for this language
+    /// ([`feet`], [`pounds`], [`miles`]).
+    #[serde(skip_serializing_if = "Units::is_auto")]
+    pub units: Units,
+}
+
+/// The units a language shows lengths, weights and travel distances in. The rules and the data
+/// stay in feet and pounds; only what players read is converted (the SRD's metric editions: 5 ft
+/// = 1.5 m, 1 lb = 0.5 kg, 1 mile = 1.5 km).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Units {
+    /// Feet, pounds and miles for English, metres, kilograms and kilometres for every other
+    /// language.
+    #[default]
+    Auto,
+    Imperial,
+    Metric,
+}
+
+impl Units {
+    fn is_auto(&self) -> bool {
+        *self == Units::Auto
+    }
 }
 
 /// Built-in translations of the runtime's texts (the `ui` part of a [`LangFile`]).
@@ -239,6 +262,123 @@ impl Translations {
 
 thread_local! {
     static CURRENT: RefCell<Option<Rc<Translations>>> = const { RefCell::new(None) };
+    /// The units runtime texts show ([`set_units`]): metric when true.
+    static METRIC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the language `code` shows metric units: what its file (`project`, a project's
+/// `lang/<code>.ron`) says, else what its built-in file says, else metric for every language but
+/// English.
+pub fn metric_for(code: &str, project: Option<&LangFile>) -> bool {
+    let builtin = || builtin_src(code).and_then(|src| ron::from_str::<LangFile>(src).ok()).map(|f| f.units);
+    match project.map(|f| f.units).filter(|u| !u.is_auto()).or_else(builtin).unwrap_or_default() {
+        Units::Metric => true,
+        Units::Imperial => false,
+        Units::Auto => {
+            let c = code.to_lowercase();
+            !(c == "en" || c.starts_with("en-") || c.starts_with("en_"))
+        }
+    }
+}
+
+/// Switches the units runtime texts show (metric when `metric`).
+pub fn set_units(metric: bool) {
+    METRIC.with(|m| m.set(metric));
+}
+
+/// Whether runtime texts show metric units now.
+pub fn metric() -> bool {
+    METRIC.with(|m| m.get())
+}
+
+/// A unit's word in the current language: the `ui` entry `unit:WORD` (`"unit:m": "м"`), else
+/// `english`.
+fn unit_word(word: &str, english: &str) -> String {
+    let key = format!("unit:{word}");
+    match tr_ui(&key) {
+        std::borrow::Cow::Owned(t) => t,
+        std::borrow::Cow::Borrowed(_) => english.to_string(),
+    }
+}
+
+/// `x` with at most `decimals` decimals, without trailing zeros, with the current language's
+/// decimal mark (`ui` entry `unit:decimal`, `,` in German).
+fn number(x: f32, decimals: usize) -> String {
+    let mut s = format!("{x:.decimals$}");
+    if s.contains('.') {
+        s = s.trim_end_matches('0').trim_end_matches('.').to_string();
+    }
+    if s == "-0" {
+        s = "0".into();
+    }
+    let mark = unit_word("decimal", ".");
+    if mark != "." {
+        s = s.replace('.', &mark);
+    }
+    s
+}
+
+/// A length given in feet, as players of the current language read it: `30 ft`, or by the SRD's
+/// metric rule (5 ft = 1.5 m) `9 m` (below a metre in centimetres: 1 ft = `30 cm`).
+pub fn feet(ft: f32) -> String {
+    if !metric() {
+        return format!("{} {}", number(ft, 1), unit_word("ft", "ft"));
+    }
+    let m = ft * 0.3;
+    if m != 0.0 && m.abs() < 1.0 {
+        format!("{} {}", number(ft * 30.0, 0), unit_word("cm", "cm"))
+    } else {
+        format!("{} {}", number(m, 1), unit_word("m", "m"))
+    }
+}
+
+/// [`feet`]' number alone, in feet or metres (`6` of `6/18 m`).
+pub fn feet_number(ft: f32) -> String {
+    number(if metric() { ft * 0.3 } else { ft }, 1)
+}
+
+/// A weight given in pounds: `10 lb`, or metric (1 lb = 0.5 kg) `5 kg`.
+pub fn pounds(lb: f32) -> String {
+    format!("{} {}", pounds_number(lb), if metric() { unit_word("kg", "kg") } else { unit_word("lb", "lb") })
+}
+
+/// [`pounds`]' number alone (`6,5` of `6,5 / 120 kg`).
+pub fn pounds_number(lb: f32) -> String {
+    if metric() {
+        number(lb * 0.5, 3)
+    } else {
+        number(lb, 2)
+    }
+}
+
+/// A travel distance given in miles: `24 miles`, or metric (1 mile = 1.5 km) `36 km`.
+pub fn miles(mi: f32) -> String {
+    if metric() {
+        format!("{} {}", number(mi * 1.5, 1), unit_word("km", "km"))
+    } else {
+        format!("{} {}", number(mi, 1), if mi == 1.0 { unit_word("mile", "mile") } else { unit_word("mi", "miles") })
+    }
+}
+
+/// Dice as players of the current language write them: the `d` of `1d10`, `d8+3`, `3/3 d10` as
+/// the `ui` entry `unit:die` says (`1W10` in German), other words left alone.
+pub fn dice(text: &str) -> String {
+    let die = unit_word("die", "d");
+    if die == "d" {
+        return text.to_string();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len() + 4);
+    for (i, &c) in chars.iter().enumerate() {
+        let before_ok = i == 0 || !chars[i - 1].is_alphabetic();
+        let after_digit = chars.get(i + 1).is_some_and(|n| n.is_ascii_digit());
+        if c == 'd' && before_ok && after_digit {
+            out.push_str(&die);
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// Switches the language (`None` = the game's original language).
@@ -304,7 +444,7 @@ pub fn system_language() -> Option<String> {
 
 /// The database with names and descriptions in the current language (the game keeps the
 /// original to switch back): items, props, characters, quests and their stages' texts, skills,
-/// spells, achievements. Texts inside triggers, locks and containers are translated where they
+/// spells, achievements, classes (their subclasses and features). Texts inside triggers, locks and containers are translated where they
 /// are shown (`WorldState::expand_text`, `tr`).
 pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     let mut d = db.clone();
@@ -362,6 +502,19 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
         t(&mut b.feature);
         t(&mut b.feature_text);
     }
+    for c in &mut d.classes {
+        t(&mut c.name);
+        t(&mut c.description);
+        t(&mut c.subclass_title);
+        for s in &mut c.subclasses {
+            t(&mut s.name);
+            t(&mut s.description);
+        }
+        for f in &mut c.features {
+            t(&mut f.name);
+            t(&mut f.text);
+        }
+    }
     for x in &mut d.diseases {
         t(&mut x.name);
         t(&mut x.description);
@@ -392,64 +545,35 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     d
 }
 
-/// Every player-facing text of a project, for a translation template: names and descriptions
-/// of the database, quest stages, shops' titles, the dialog / choice texts of all triggers
-/// (definitions, maps, map objects, zones) and the texts scripts (the project's and its enabled
-/// plugins') pass to `say` / `choice` / `text`….
-pub fn content_texts(project: &crate::project::Project) -> std::collections::BTreeSet<String> {
-    use crate::events::{Action, Trigger};
-    let mut out = std::collections::BTreeSet::new();
-    let mut add = |s: &str| {
-        // Texts with letters of their own (not "{self}" or "...").
-        let words = crate::dialog_codes::plain(s).replace('{', " {").split_whitespace().filter(|w| !w.starts_with('{')).any(|w| w.chars().any(char::is_alphabetic));
-        if words {
-            out.insert(s.to_string());
+/// Whether `s` is a text worth translating: it has words of its own (not "{self}" or "...").
+fn worth(s: &str) -> bool {
+    crate::dialog_codes::plain(s).replace('{', " {").split_whitespace().filter(|w| !w.starts_with('{')).any(|w| w.chars().any(char::is_alphabetic))
+}
+
+/// The texts players read in a list of actions (dialogs, choices, inputs, barks, a crafting
+/// window's title).
+fn action_texts(list: &[crate::events::Action], add: &mut dyn FnMut(&str)) {
+    use crate::events::Action;
+    crate::events::walk_actions(list, &mut |a| match a {
+        Action::Dialog { speaker, text } => {
+            add(speaker);
+            add(crate::dialog_codes::split_box_at(text).1);
         }
-    };
-    fn actions(list: &[Action], add: &mut dyn FnMut(&str)) {
-        crate::events::walk_actions(list, &mut |a| match a {
-            Action::Dialog { speaker, text } => {
-                add(speaker);
-                add(crate::dialog_codes::split_box_at(text).1);
-            }
-            Action::InputNumber { text, .. } | Action::InputText { text, .. } | Action::ScrollText { text, .. } => add(text),
-            Action::Choice { speaker, text, options, .. } => {
-                add(speaker);
-                add(crate::dialog_codes::split_box_at(text).1);
-                options.iter().for_each(|o| add(o));
-            }
-            Action::OpenCrafting { title, .. } => add(title),
-            Action::Bark { lines, .. } => lines.iter().for_each(|l| add(l)),
-            _ => {}
-        });
-    }
-    let triggers = |list: &[Trigger], add: &mut dyn FnMut(&str)| {
-        for t in list {
-            actions(&t.actions, add);
+        Action::InputNumber { text, .. } | Action::InputText { text, .. } | Action::ScrollText { text, .. } => add(text),
+        Action::Choice { speaker, text, options, .. } => {
+            add(speaker);
+            add(crate::dialog_codes::split_box_at(text).1);
+            options.iter().for_each(|o| add(o));
         }
-    };
-    let db = &project.db;
-    // The game's name (title screen).
-    add(&project.config.name);
-    // The menus' own entries and the Credits page.
-    for e in project.config.title.entries.iter().chain(&project.config.menu.entries) {
-        if let crate::menus::MenuEntry::Custom { label, detail, .. } = e {
-            add(label);
-            add(detail);
-        }
-    }
-    // (The action bar's custom entries.)
-    for e in &project.config.action_bar {
-        if let crate::menus::BarEntry::Custom { label, detail, .. } = e {
-            add(label);
-            add(detail);
-        }
-    }
-    add(&project.config.credits);
-    for i in &db.items {
-        add(&i.name);
-        add(&i.description);
-    }
+        Action::OpenCrafting { title, .. } => add(title),
+        Action::Bark { lines, .. } => lines.iter().for_each(|l| add(l)),
+        _ => {}
+    });
+}
+
+/// The texts of one place's triggers, with the lock, container and trap texts of the prop or
+/// placed thing they belong to.
+fn site_texts(site: crate::events::TriggerSite, ts: &[crate::events::Trigger], add: &mut dyn FnMut(&str)) {
     let lock_texts = |lock: Option<&crate::defs::LockSpec>, container: Option<&crate::defs::ContainerSpec>, add: &mut dyn FnMut(&str)| {
         if let Some(l) = lock {
             add(&l.locked_text);
@@ -459,6 +583,60 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
             add(&c.locked_text);
         }
     };
+    match site {
+        crate::events::TriggerSite::Prop(p) => {
+            lock_texts(p.lock.as_ref(), p.container.as_ref(), add);
+            // (A trap's line when it springs.)
+            if let Some(t) = &p.trap {
+                add(&t.text);
+            }
+        }
+        crate::events::TriggerSite::Zone { zone, .. } => {
+            if let crate::map::ZoneKind::Trap { trap } = &zone.kind {
+                add(&trap.text);
+            }
+        }
+        crate::events::TriggerSite::Entity { entity, .. } => {
+            lock_texts(entity.lock.as_ref(), entity.container.as_ref(), add);
+            // (What a sign says where it stands: `self_text()`; a merchant's own shop's title.)
+            add(&entity.text);
+            if let Some(shop) = &entity.shop {
+                add(&shop.title);
+            }
+        }
+        _ => {}
+    }
+    for t in ts {
+        action_texts(&t.actions, add);
+    }
+}
+
+/// The texts a script shows players: the text arguments of `say` / `choice` / `text`…, a choice's
+/// answers, script windows' lines and buttons, HUD bars' labels.
+pub fn script_texts(src: &str, add: &mut dyn FnMut(&str)) {
+    for a in crate::script_refs::string_args(src) {
+        // say(text) / say(speaker, text) / choice(text, [options], var): the text arguments.
+        if crate::script_api::is_text_arg(&a.func, a.arg) {
+            add(&a.value);
+        }
+    }
+    for l in crate::script_refs::list_args(src) {
+        if l.func == "choice" {
+            l.values.iter().for_each(|v| add(v));
+        }
+    }
+    crate::script_refs::ui_texts(src).iter().for_each(|t| add(t));
+}
+
+/// The player-facing texts of the definitions in `db`: names and descriptions, quest stages and
+/// what the quest editor describes, shops' titles, classes with their subclasses and features,
+/// the dialog / choice texts of the definitions' triggers, common events and cut-scenes, and the
+/// lock, container and trap texts of props.
+pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
+    for i in &db.items {
+        add(&i.name);
+        add(&i.description);
+    }
     for p in &db.props {
         add(&p.name);
         if let Some(spot) = &p.use_spot {
@@ -472,10 +650,6 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
         if let Some(shop) = &c.shop {
             add(&shop.title);
         }
-    }
-    // The maps' titles (the map screen, its exits, the save list).
-    for m in project.list_maps() {
-        add(&project.config.map_title(&m));
     }
     for q in &db.quests {
         add(&q.title);
@@ -493,18 +667,18 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
                 add(speaker);
                 lines.iter().for_each(|l| add(l));
             }
-            actions(&s.on_start, &mut add);
-            actions(&s.on_done, &mut add);
+            action_texts(&s.on_start, add);
+            action_texts(&s.on_done, add);
         }
-        actions(&q.rewards.actions, &mut add);
+        action_texts(&q.rewards.actions, add);
     }
     for c in &db.common_events {
-        actions(&c.actions, &mut add);
+        action_texts(&c.actions, add);
     }
     for c in &db.cutscenes {
         for t in &c.tracks {
             for q in &t.cues {
-                actions(std::slice::from_ref(&q.action), &mut add);
+                action_texts(std::slice::from_ref(&q.action), add);
             }
         }
     }
@@ -536,6 +710,20 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
         add(&b.feature);
         add(&b.feature_text);
     }
+    // (0.39) Classes: what the creator, the character window and the level-up window show.
+    for c in &db.classes {
+        add(&c.name);
+        add(&c.description);
+        add(&c.subclass_title);
+        for s in &c.subclasses {
+            add(&s.name);
+            add(&s.description);
+        }
+        for f in &c.features {
+            add(&f.name);
+            add(&f.text);
+        }
+    }
     for x in &db.diseases {
         add(&x.name);
         add(&x.description);
@@ -566,52 +754,66 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
     for p in db.models.iter().filter_map(|m| m.part.as_ref()).filter(|p| p.offer) {
         add(&p.label());
     }
-    // Every trigger of the definitions and the maps, and the lock / container texts of props and
-    // placed entities.
-    project.for_each_trigger(&mut |site, ts| {
-        match site {
-            crate::events::TriggerSite::Prop(p) => {
-                lock_texts(p.lock.as_ref(), p.container.as_ref(), &mut add);
-                // (A trap's line when it springs.)
-                if let Some(t) = &p.trap {
-                    add(&t.text);
-                }
-            }
-            crate::events::TriggerSite::Zone { zone, .. } => {
-                if let crate::map::ZoneKind::Trap { trap } = &zone.kind {
-                    add(&trap.text);
-                }
-            }
-            crate::events::TriggerSite::Entity { entity, .. } => {
-                lock_texts(entity.lock.as_ref(), entity.container.as_ref(), &mut add);
-                // (What a sign says where it stands: `self_text()`; a merchant's own shop's title.)
-                add(&entity.text);
-                if let Some(shop) = &entity.shop {
-                    add(&shop.title);
-                }
-            }
-            _ => {}
+    crate::events::walk_db_triggers(db, &mut |site, ts| site_texts(site, ts, add));
+}
+
+/// The texts of library assets to translate: the definitions in `db` and the script functions
+/// `scripts` (whole source texts), as a translation file's keys.
+pub fn asset_texts<'a>(db: &crate::defs::Database, scripts: impl IntoIterator<Item = &'a str>) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let mut add = |s: &str| {
+        if worth(s) {
+            out.insert(s.to_string());
         }
-        triggers(ts, &mut add);
-    });
+    };
+    db_texts(db, &mut add);
+    for src in scripts {
+        script_texts(src, &mut add);
+    }
+    out
+}
+
+/// Every player-facing text of a project, for a translation template: the game's name, its menus'
+/// own entries and credits, the texts of its definitions ([`db_texts`]), the maps' titles, the
+/// dialog / choice texts of the maps' triggers (maps, map objects, zones) and the texts scripts
+/// (the project's and its enabled plugins') pass to `say` / `choice` / `text`….
+pub fn content_texts(project: &crate::project::Project) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let mut add = |s: &str| {
+        if worth(s) {
+            out.insert(s.to_string());
+        }
+    };
+    // The game's name (title screen).
+    add(&project.config.name);
+    // The menus' own entries and the Credits page.
+    for e in project.config.title.entries.iter().chain(&project.config.menu.entries) {
+        if let crate::menus::MenuEntry::Custom { label, detail, .. } = e {
+            add(label);
+            add(detail);
+        }
+    }
+    // (The action bar's custom entries.)
+    for e in &project.config.action_bar {
+        if let crate::menus::BarEntry::Custom { label, detail, .. } = e {
+            add(label);
+            add(detail);
+        }
+    }
+    add(&project.config.credits);
+    db_texts(&project.db, &mut add);
+    // The maps' titles (the map screen, its exits, the save list) and their triggers.
+    for m in project.list_maps() {
+        add(&project.config.map_title(&m));
+        let Ok(map) = project.load_map(&m) else { continue };
+        crate::events::walk_map_triggers(&m, &map, &mut |site, ts| site_texts(site, ts, &mut add));
+    }
     // The project's scripts and its enabled plugins' (what a plugin's script shows players).
     let plugin_scripts = crate::plugins::enabled(project).0.into_iter().map(|(id, _)| crate::plugins::plugin_dir(&project.root, &id).join("scripts"));
     let script_files = std::iter::once(project.scripts_dir()).chain(plugin_scripts).flat_map(|d| crate::sys::files_in(&d).unwrap_or_default());
     for f in script_files {
         let Ok(src) = crate::sys::read_to_string(&f) else { continue };
-        for a in crate::script_refs::string_args(&src) {
-            // say(text) / say(speaker, text) / choice(text, [options], var): the text arguments.
-            if crate::script_api::is_text_arg(&a.func, a.arg) {
-                add(&a.value);
-            }
-        }
-        for l in crate::script_refs::list_args(&src) {
-            if l.func == "choice" {
-                l.values.iter().for_each(|v| add(v));
-            }
-        }
-        // Script windows' lines and buttons, HUD bars' labels.
-        crate::script_refs::ui_texts(&src).iter().for_each(|t| add(t));
+        script_texts(&src, &mut add);
     }
     out
 }
@@ -650,6 +852,7 @@ mod tests {
             name: "Deutsch".into(),
             texts: [("Apple".to_string(), "Apfel".to_string()), ("Hello, {player}!".into(), "Hallo, {player}!".into()), ("Unfinished".into(), String::new())].into(),
             ui: [("{} of {} unlocked".to_string(), "{} von {} freigeschaltet".to_string()), ("Lv {}".into(), "Stufe {}".into()), ("{} sold {}".into(), "{1} von {0} verkauft".into()), ("{}: {}".into(), "nope".into())].into(),
+            ..Default::default()
         };
         Translations::new("de", Some(file))
     }
@@ -687,6 +890,37 @@ mod tests {
     }
 
     #[test]
+    fn lengths_weights_and_distances_follow_the_language() {
+        // English: feet, pounds and miles, as the rules count them.
+        set(None);
+        set_units(false);
+        assert_eq!((feet(30.0), feet(5.0), feet(-10.0), pounds(240.0), pounds(0.25), miles(1.0), miles(24.0)), ("30 ft".into(), "5 ft".into(), "-10 ft".into(), "240 lb".into(), "0.25 lb".into(), "1 mile".into(), "24 miles".into()));
+        // German: the SRD's metric edition (5 ft = 1.5 m, 1 lb = 0.5 kg, 1 mile = 1.5 km), its
+        // decimal comma and words.
+        set(Some(Translations::new("de", None)));
+        set_units(metric_for("de", None));
+        assert!(metric());
+        assert_eq!((feet(30.0), feet(5.0), feet(15.0), feet(1.0), feet(0.0), feet(-10.0)), ("9 m".into(), "1,5 m".into(), "4,5 m".into(), "30 cm".into(), "0 m".into(), "-3 m".into()));
+        assert_eq!((pounds(240.0), pounds(1.0), pounds(0.25), miles(1.0), miles(24.0)), ("120 kg".into(), "0,5 kg".into(), "0,125 kg".into(), "1,5 km".into(), "36 km".into()));
+        // A template's value: the runtime fills in the length, the language its words around it.
+        assert_eq!(tr_ui(&format!("You fall {}.", feet(20.0))), "Du stürzt 6 m tief.");
+        // Dice with the language's letter, the ability scores' abbreviations and the armor class.
+        assert_eq!((dice("1d10 fire"), dice("3/3 d10"), dice("d8+3 and 2d6")), ("1W10 fire".into(), "3/3 W10".into(), "W8+3 and 2W6".into()));
+        assert_eq!((crate::srd::abilities::Ability::Str.shown(), crate::srd::abilities::Ability::Wis.shown(), tr_ui("AC").into_owned()), ("STÄ".into(), "WEI".into(), "RK".into()));
+        set(None);
+        assert_eq!(dice("1d10 fire"), "1d10 fire");
+        set_units(false);
+        // Which units: a project's file, else the built-in file, else metric but for English.
+        let says = |u: Units| LangFile { units: u, ..Default::default() };
+        assert!(metric_for("de", None) && metric_for("ja", None) && metric_for("nl", None));
+        assert!(!metric_for("en", None) && !metric_for("en-GB", None));
+        assert!(!metric_for("de", Some(&says(Units::Imperial))) && metric_for("en", Some(&says(Units::Metric))) && metric_for("fr", Some(&says(Units::Auto))));
+        for (code, _) in BUILTIN {
+            assert!(metric_for(code, None), "{code}: the built-in languages are metric");
+        }
+    }
+
+    #[test]
     fn template_collects_every_kind_of_text() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
         let project = crate::project::Project::load(&root).unwrap();
@@ -697,7 +931,7 @@ mod tests {
         }
         assert!(!texts.iter().any(|t| t.is_empty() || t == "{self}"));
         // Existing translations stay, unknown keys are reported (and kept).
-        let old = LangFile { name: String::new(), texts: [("Apple".to_string(), "Apfel".to_string()), ("Gone".to_string(), "Weg".to_string())].into(), ui: Default::default() };
+        let old = LangFile { name: String::new(), texts: [("Apple".to_string(), "Apfel".to_string()), ("Gone".to_string(), "Weg".to_string())].into(), ..Default::default() };
         let (file, unused) = template(&project, "de", Some(old));
         assert_eq!(file.name, "Deutsch");
         assert_eq!(file.texts.get("Apple").map(String::as_str), Some("Apfel"));

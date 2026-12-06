@@ -166,10 +166,7 @@ impl Game {
     /// A spell's range and what it rolls, short ("120 ft  2d10").
     fn spell_detail(&self, id: &str) -> String {
         let Some(d) = self.project.db.spell(id) else { return String::new() };
-        let mut s = match d.range {
-            crate::skills::SpellRange::Feet(f) => format!("{f} ft"),
-            r => crate::lang::tr_ui(&r.label()).into_owned(),
-        };
+        let mut s = crate::lang::tr_ui(&d.range.label()).into_owned();
         if let Some(a) = d.area {
             s += &format!("  {}", a.label());
         }
@@ -199,9 +196,9 @@ impl Game {
         let what = self.thrown_item_name(who, throw);
         let mut rows = Vec::new();
         if let Some(s) = specs.iter().find(|s| !s.ranged) {
-            rows.push(MenuRow { label: format!("{}: {what}", crate::lang::tr_ui("Strike")), detail: format!("{}  {} ft", s.dice, s.reach.max(1) * 5), why: None, pick: MenuPick::Attack { thrown: false } });
+            rows.push(MenuRow { label: format!("{}: {what}", crate::lang::tr_ui("Strike")), detail: format!("{}  {}", s.dice, crate::lang::feet((s.reach.max(1) * 5) as f32)), why: None, pick: MenuPick::Attack { thrown: false } });
         }
-        rows.push(MenuRow { label: format!("{}: {what}", crate::lang::tr_ui("Throw")), detail: format!("{}  {}/{} ft", throw.dice, throw.range * 5, throw.long * 5), why: None, pick: MenuPick::Attack { thrown: true } });
+        rows.push(MenuRow { label: format!("{}: {what}", crate::lang::tr_ui("Throw")), detail: format!("{}  {}/{}", throw.dice, crate::lang::feet_number((throw.range * 5) as f32), crate::lang::feet((throw.long * 5) as f32)), why: None, pick: MenuPick::Attack { thrown: true } });
         rows
     }
 
@@ -211,7 +208,7 @@ impl Game {
         let mut rows = Vec::new();
         if let Some(s) = self.melee_spec(who) {
             let ft = s.reach.max(1) * 5;
-            rows.push(MenuRow { label: crate::lang::tr_ui("Attack").into_owned(), detail: crate::lang::tr_ui("when a foe comes within {} ft").replacen("{}", &ft.to_string(), 1), why: None, pick: MenuPick::ReadyAttack });
+            rows.push(MenuRow { label: crate::lang::tr_ui("Attack").into_owned(), detail: crate::lang::tr_ui(&format!("when a foe comes within {}", crate::lang::feet(ft as f32))).into_owned(), why: None, pick: MenuPick::ReadyAttack });
         }
         for (id, slot) in self.cast_options(who) {
             let Some(d) = self.project.db.spell(&id) else { continue };
@@ -221,7 +218,7 @@ impl Game {
             }
             let label = if slot == 0 { crate::lang::tr(&d.name) } else { format!("{} ({} {slot})", crate::lang::tr(&d.name), crate::lang::tr_ui("slot")) };
             let ft = d.range.tiles().max(1) * 5;
-            rows.push(MenuRow { label, detail: crate::lang::tr_ui("when a foe comes within {} ft").replacen("{}", &ft.to_string(), 1), why: None, pick: MenuPick::ReadySpell(id.clone(), slot) });
+            rows.push(MenuRow { label, detail: crate::lang::tr_ui(&format!("when a foe comes within {}", crate::lang::feet(ft as f32))).into_owned(), why: None, pick: MenuPick::ReadySpell(id.clone(), slot) });
         }
         rows
     }

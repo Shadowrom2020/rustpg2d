@@ -20,6 +20,11 @@ here with the test setup* writes one). A crafted save in `saves/quick.ron` loade
 starts in a precise situation (loading never fires *Map enter* triggers; what it leaves out has its
 default: without `abilities` the hero has 10 in each).
 
+What a script can't hear or see is still tested by hand: the sound by ear, the game on another
+platform, in a browser or on a big screen with a real graphics card. The engine's own list of such
+checks is `Documentation/dev/hand-tests.md` in its source, a line a check with what to look for; it
+makes a good list for a game before its release too.
+
 ## How a script runs
 
 The game runner plays a script when it is started with `RUSTPG2D_AUTOPLAY="cmd; cmd; …"` —
@@ -147,6 +152,7 @@ doors=[name:open|closed[:locked]@x,y …]
 homes=[map …]
 furniture=[map:prop@x,y …]
 lang=CODE
+units=metric|imperial:"SPEED" (the units the game's texts show lengths and weights in, metric for every language but English, and the hero's speed as the character sheet writes it: `metric:"9 m"`, `imperial:"30 ft"`)
 fonts=[role:font …] (the roles `ui`, `dialog`, `hud`, `title`, `map`, the maps' lettering, and `number`, numbers in windows and the HUD: the project's font of the role, else the one built into the game, `sans`, `serif`, `sans_medium`, `title`, `lettering` or `numbers`; `builtin` = none of them, ProggyClean)
 missing_glyphs=N (characters no font had, drawn as empty boxes)
 skin=default|ID[:contrast][!sheet:frame …] (the UI skin: `:contrast` while high contrast shows the built-in look instead, `!sheet:frame` per picture that wasn't found)

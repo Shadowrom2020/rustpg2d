@@ -1171,6 +1171,10 @@ impl Game {
         let lang = start.lang.clone().filter(|c| offered(c)).or_else(|| game.settings.language.clone().filter(|c| offered(c))).or_else(|| crate::lang::system_language().filter(|c| offered(c)));
         if let Some(code) = lang {
             game.set_language(&code);
+        } else {
+            // (The game's own language: its units, metric unless it is English.)
+            let own = game.project.config.language.clone();
+            crate::lang::set_units(crate::lang::metric_for(&own, crate::lang::load_file(&game.project.root, &own).as_ref()));
         }
         game.apply_settings();
         game.world.player_hp = Some(game.combat.max_hp);
@@ -2510,10 +2514,12 @@ impl Game {
     /// texts through `expand_text`) and the runtime's own texts. The game's own language undoes
     /// any translation.
     pub fn set_language(&mut self, code: &str) {
+        let file = crate::lang::load_file(&self.project.root, code);
+        crate::lang::set_units(crate::lang::metric_for(code, file.as_ref()));
         if code == self.project.config.language {
             crate::lang::set(None);
         } else {
-            crate::lang::set(Some(crate::lang::Translations::new(code, crate::lang::load_file(&self.project.root, code))));
+            crate::lang::set(Some(crate::lang::Translations::new(code, file)));
         }
         self.lang_code = code.to_string();
         self.project.db = crate::lang::translate_db(&self.db_original);
@@ -2522,6 +2528,12 @@ impl Game {
     /// `status()`: the current language's code.
     pub fn lang_status(&self) -> &str {
         &self.lang_code
+    }
+
+    /// `status()`: the units runtime texts show and the hero's speed as the sheet writes it
+    /// (`metric:"9 m"`, `imperial:"30 ft"`).
+    pub fn units_status(&self) -> String {
+        format!("{}:{:?}", if crate::lang::metric() { "metric" } else { "imperial" }, crate::lang::feet(self.hero_speed_ft() as f32))
     }
 
     fn entity_display_name(&self, uid: u32) -> Option<String> {

@@ -466,7 +466,7 @@ impl Game {
         let mut head = String::new();
         if self.spellcasting(Who::Player).is_some() {
             let slots: Vec<String> = (0..9).filter(|k| max[*k] > 0).map(|k| format!("{}: {}/{}", k + 1, left[k], max[k])).collect();
-            head = format!("{} {}   DC {}  {:+}", crate::lang::tr_ui("Slots"), if slots.is_empty() { "-".into() } else { slots.join("  ") }, self.spell_dc(Who::Player), self.spell_attack_bonus(Who::Player));
+            head = format!("{} {}   {} {}  {:+}", crate::lang::tr_ui("Slots"), if slots.is_empty() { "-".into() } else { slots.join("  ") }, crate::lang::tr_ui("DC"), self.spell_dc(Who::Player), self.spell_attack_bonus(Who::Player));
             let pm = self.prepare_max(Who::Player);
             if pm > 0 {
                 head += &format!("   {} {}/{pm}", crate::lang::tr_ui("prepared"), self.prepared_of(Who::Player).len());
@@ -534,7 +534,7 @@ impl Game {
         y += 26.0;
         let school = crate::lang::tr_ui(&d.school);
         let level = if d.level == 0 { format!("{school} {}", crate::lang::tr_ui("cantrip")) } else { format!("{} {}, {school}", crate::lang::tr_ui("Level"), d.level) };
-        let mut info = vec![level, d.casting.label(), d.range.label()];
+        let mut info = vec![level, crate::lang::tr_ui(&d.casting.label()).into_owned(), crate::lang::tr_ui(&d.range.label()).into_owned()];
         if let Some(a) = d.area {
             info.push(a.label());
         }
@@ -693,14 +693,14 @@ impl Game {
         let facts = [
             ("Armor class", self.armor_class().to_string()),
             ("Initiative", abilities::signed(abilities::modifier(w.abilities.score(Ability::Dex)) as i64)),
-            ("Speed", format!("{} ft", (self.hero_speed_ft() as f32 * cond.speed).round() as u32)),
+            ("Speed", crate::lang::feet((self.hero_speed_ft() as f32 * cond.speed).round())),
             ("Hit points", if hp_max > 0 { format!("{} / {hp_max}", w.player_hp.unwrap_or(hp_max).max(0)) } else { "-".into() }),
-            ("Hit dice", format!("{}/{} d{}", self.hit_dice_left(), level, self.hit_die())),
+            ("Hit dice", crate::lang::dice(&format!("{}/{} d{}", self.hit_dice_left(), level, self.hit_die()))),
             // (Disadvantage -5, darkness 0, the fast pace -5: WorldState::passive.)
             ("Passive Perception", self.hero_passive_perception().to_string()),
         ];
         // What the hero carries (pounds / capacity), and today's food and water when they count.
-        let load = ("Carried", format!("{} / {} lb", self.moves.carried.round() as i64, crate::srd::survival::capacity(w.abilities.score(Ability::Str)) as i64));
+        let load = ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.abilities.score(Ability::Str)) as i64 as f32)));
         let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{:.1} / {:.1}", w.survival.food, w.survival.water)));
         let loaded = self.moves.load != crate::srd::survival::Load::Light;
         for (label, value) in facts.into_iter().chain(money).chain(Some(load)).chain(fed) {

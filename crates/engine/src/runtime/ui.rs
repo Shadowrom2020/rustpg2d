@@ -661,14 +661,14 @@ pub(super) fn item_stats_line(d: &crate::defs::ItemDef) -> Option<String> {
     }
     if let Some(w) = &d.weapon {
         return Some(match &w.ranged {
-            Some(r) => format!("{} · {} ft", w.damage_dice(), (r.range * 5.0).round()),
+            Some(r) => format!("{} · {}", crate::lang::dice(&w.damage_dice()), crate::lang::feet((r.range * 5.0).round())),
             None => {
-                let mut s = w.damage_dice();
+                let mut s = crate::lang::dice(&w.damage_dice());
                 if !w.versatile.is_empty() {
-                    s.push_str(&format!(" ({})", w.versatile));
+                    s.push_str(&format!(" ({})", crate::lang::dice(&w.versatile)));
                 }
                 if let Some((n, l)) = w.thrown_ft {
-                    s.push_str(&format!(" · {n}/{l} ft"));
+                    s.push_str(&format!(" · {}/{}", crate::lang::feet_number(n as f32), crate::lang::feet(l as f32)));
                 }
                 s
             }
@@ -678,14 +678,15 @@ pub(super) fn item_stats_line(d: &crate::defs::ItemDef) -> Option<String> {
         use crate::defs::ArmorCategory as C;
         let mut s = match a.category {
             Some(C::Light | C::Medium | C::Heavy) => {
+                let dex = crate::srd::abilities::Ability::Dex.shown();
                 let dex = match a.dex_max {
                     Some(0) => String::new(),
-                    Some(m) => format!(" + DEX (max {m})"),
-                    None => " + DEX".to_string(),
+                    Some(m) => format!(" + {dex} ({} {m})", crate::lang::tr_ui("max")),
+                    None => format!(" + {dex}"),
                 };
-                format!("{} · AC {}{dex}", crate::lang::tr_ui(a.category.map_or("", |c| c.label())), a.base_ac)
+                format!("{} · {} {}{dex}", crate::lang::tr_ui(a.category.map_or("", |c| c.label())), crate::lang::tr_ui("AC"), a.base_ac)
             }
-            Some(C::Shield) => format!("{} · AC +{}", crate::lang::tr_ui("Shield"), a.base_ac),
+            Some(C::Shield) => format!("{} · {} +{}", crate::lang::tr_ui("Shield"), crate::lang::tr_ui("AC"), a.base_ac),
             _ => crate::lang::tr_ui(a.slot.label()).to_string(),
         };
         if a.str_min > 0 {

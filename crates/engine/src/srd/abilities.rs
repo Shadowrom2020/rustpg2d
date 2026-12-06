@@ -36,6 +36,10 @@ impl Ability {
     pub fn short(self) -> &'static str {
         ["STR", "DEX", "CON", "INT", "WIS", "CHA"][self as usize]
     }
+    /// [`Ability::short`] in the player's language ("STÄ" in German).
+    pub fn shown(self) -> String {
+        crate::lang::tr_ui(self.short()).into_owned()
+    }
     pub fn name(self) -> &'static str {
         ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"][self as usize]
     }

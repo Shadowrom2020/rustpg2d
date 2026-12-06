@@ -188,7 +188,7 @@ pub fn put_back(dock: &mut DockState<Tab>, tab: Tab) {
         Tab::Browser => {
             dock.main_surface_mut().split_left(NodeIndex::root(), 0.2, vec![tab]);
         }
-        Tab::Problems | Tab::History => match dock.find_tab_from(|t| matches!(t, Tab::Problems | Tab::History)) {
+        Tab::Problems | Tab::History | Tab::Log => match dock.find_tab_from(|t| matches!(t, Tab::Problems | Tab::History | Tab::Log)) {
             Some(at) => {
                 dock.set_focused_node_and_surface(at.node_path());
                 dock.push_to_focused_leaf(tab);
@@ -201,7 +201,7 @@ pub fn put_back(dock: &mut DockState<Tab>, tab: Tab) {
         },
         _ => {
             // (Where the Overview is, else beside another document.)
-            match dock.find_tab(&Tab::Overview).or_else(|| dock.find_tab_from(|t| !matches!(t, Tab::Browser | Tab::Problems | Tab::History))) {
+            match dock.find_tab(&Tab::Overview).or_else(|| dock.find_tab_from(|t| !matches!(t, Tab::Browser | Tab::Problems | Tab::History | Tab::Log))) {
                 Some(at) => dock.set_focused_node_and_surface(at.node_path()),
                 None => {
                     let first = dock.iter_leaves().next().map(|(p, _)| p);

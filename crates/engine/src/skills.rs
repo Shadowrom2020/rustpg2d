@@ -138,7 +138,8 @@ impl SpellRange {
         match self {
             SpellRange::Caster => "Self".into(),
             SpellRange::Touch => "Touch".into(),
-            SpellRange::Feet(f) => format!("{f} feet"),
+            // (In the player's units: `9 m` in German.)
+            SpellRange::Feet(f) => crate::lang::feet(f as f32),
             SpellRange::Sight => "Sight".into(),
         }
     }
@@ -211,7 +212,8 @@ impl Area {
             Shape::Cone => "cone",
             Shape::Line => "line",
         };
-        format!("{} ft {shape}", self.feet)
+        // (In the player's units and language: `6 m Radius`.)
+        format!("{} {}", crate::lang::feet(self.feet as f32), crate::lang::tr_ui(shape))
     }
 }
 

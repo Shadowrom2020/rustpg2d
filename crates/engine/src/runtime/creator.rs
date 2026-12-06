@@ -687,7 +687,7 @@ impl Game {
             Row::Feature(k) => self.creator_features(c).into_iter().find(|f| f.0 == k).map_or(String::new(), |f| crate::lang::tr(&f.3)),
             Row::Part(k) => ui(if crate::defs::CHOSEN_SLOTS[k] == "hair" { "Hair style" } else { "Beard" }),
             Row::Method => ui("Scores"),
-            Row::Ability(i) => Ability::ALL[i].short().into(),
+            Row::Ability(i) => Ability::ALL[i].shown(),
             // (Page 1: a choice that colours the model, "Ancestry".)
             Row::Choice(ci, _) if c.page == Page::Who => self.creator_race(c).and_then(|r| r.choices.get(ci).map(|ch| ui(ch.kind.label()))).unwrap_or_default(),
             _ => String::new(),
@@ -1618,9 +1618,9 @@ impl Game {
                 y = wrapped(&crate::lang::tr_ui(&bonus), pr.x, y, pr.w, 17.0, skin::highlight(), room(y, 17.0).min(2)) + 2.0;
             }
             let size = if r.size_category.is_empty() { "Medium".to_string() } else { r.size_category.clone() };
-            let mut facts = format!("{} - {} ft", crate::lang::tr_ui(&size), r.walk_feet());
+            let mut facts = format!("{} - {}", crate::lang::tr_ui(&size), crate::lang::feet(r.walk_feet() as f32));
             if r.darkvision_ft > 0 {
-                facts += &format!(" - {}", crate::lang::tr_ui(&format!("darkvision {} ft", r.darkvision_ft)));
+                facts += &format!(" - {}", crate::lang::tr_ui(&format!("darkvision {}", crate::lang::feet(r.darkvision_ft as f32))));
             }
             y = wrapped(&facts, pr.x, y, pr.w, 18.0, skin::dim(), room(y, 18.0).min(1));
             let traits: Vec<&str> = r.traits.iter().filter(|t| !t.name.is_empty() && t.id != "darkvision").map(|t| t.name.as_str()).collect();
@@ -1657,9 +1657,9 @@ impl Game {
         }
         let (x, w) = (p.x + 30.0, 380.0);
         let mut y = p.y + 100.0;
-        let saves: Vec<String> = cl.saves.iter().filter_map(|a| Ability::parse(a)).map(|a| a.short().to_string()).collect();
-        y = wrapped(&format!("{} d{}   {} {}", crate::lang::tr_ui("Hit die"), cl.hit_die, crate::lang::tr_ui("Saves"), saves.join(", ")), x, y, w, 18.0, skin::highlight(), 1) + 4.0;
-        let order: Vec<&str> = ability_order(Some(cl)).iter().take(3).map(|a| a.short()).collect();
+        let saves: Vec<String> = cl.saves.iter().filter_map(|a| Ability::parse(a)).map(|a| a.shown()).collect();
+        y = wrapped(&format!("{} {}   {} {}", crate::lang::tr_ui("Hit die"), crate::lang::dice(&format!("d{}", cl.hit_die)), crate::lang::tr_ui("Saves"), saves.join(", ")), x, y, w, 18.0, skin::highlight(), 1) + 4.0;
+        let order: Vec<String> = ability_order(Some(cl)).iter().take(3).map(|a| a.shown()).collect();
         y = wrapped(&format!("{} {}", crate::lang::tr_ui("Best abilities:"), order.join(", ")), x, y, w, 16.0, skin::dim(), 1) + 2.0;
         if !self.creator_store_all(c).is_empty() {
             y = wrapped(&format!("{} {}", crate::lang::tr_ui("Starting gold:"), Self::format_cp(cl.starting_gold_cp())), x, y, w, 16.0, skin::dim(), 1) + 2.0;
@@ -1759,7 +1759,7 @@ impl Game {
         // Under the left column: where the class wants its best scores.
         let left_bottom = choice_rows.iter().zip(&l.rows).filter(|(r, _)| matches!(r, Row::Method | Row::Ability(_) | Row::Reroll)).map(|(_, r)| r.bottom()).fold(p.y + 80.0, f32::max);
         if let Some(cl) = self.creator_class(c) {
-            let order: Vec<&str> = ability_order(Some(cl)).iter().take(3).map(|a| a.short()).collect();
+            let order: Vec<String> = ability_order(Some(cl)).iter().take(3).map(|a| a.shown()).collect();
             let line = crate::lang::tr_ui("Placed for the {}: {} first").replacen("{}", &crate::lang::tr(&cl.name), 1).replacen("{}", &order.join(", "), 1);
             wrapped(&line, p.x + 30.0, left_bottom + 24.0, 370.0, 16.0, skin::dim(), room(left_bottom + 24.0, 16.0).min(2));
         }
@@ -1897,7 +1897,7 @@ impl Game {
         let school = if d.school.is_empty() { String::new() } else { format!(" - {}", crate::lang::tr_ui(&d.school)) };
         y = wrapped(&format!("{kind}{school}"), x, y, w, 16.0, skin::normal(), 1) + 2.0;
         let mut facts = vec![crate::lang::tr_ui(&d.casting.label()).into_owned(), match d.range {
-            crate::skills::SpellRange::Feet(f) => format!("{f} ft"),
+            crate::skills::SpellRange::Feet(f) => crate::lang::feet(f as f32),
             r => crate::lang::tr_ui(&r.label()).into_owned(),
         }];
         if let Some(a) = d.area {
@@ -1976,7 +1976,7 @@ impl Game {
                 y = wrapped(&stats, x, y, w, 16.0, skin::normal(), room(y, 16.0).min(2));
             }
             if d.weight > 0.0 {
-                y = wrapped(&crate::lang::tr_ui("{} lb").replacen("{}", &format!("{}", d.weight), 1), x, y, w, 15.0, skin::dim(), 1);
+                y = wrapped(&crate::lang::pounds(d.weight), x, y, w, 15.0, skin::dim(), 1);
             }
             if !proficient(d) {
                 y = wrapped(&crate::lang::tr_ui("Your class isn't trained with it."), x, y + 2.0, w, 16.0, skin::text(skin::Text::Negative, Color::new(1.0, 0.55, 0.45, 1.0)), room(y + 2.0, 16.0).min(2));

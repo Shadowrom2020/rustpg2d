@@ -294,7 +294,7 @@ impl Game {
             .iter()
             .map(|id| {
                 let name = self.project.db.character(id).map_or(id.clone(), |c| crate::lang::tr(&c.name));
-                let detail = self.beast_block(id).map_or(String::new(), |b| format!("CR {}, {} HP, AC {}", b.cr, b.hp, b.ac));
+                let detail = self.beast_block(id).map_or(String::new(), |b| format!("{} {}, {} {}, {} {}", crate::lang::tr_ui("CR"), b.cr, b.hp, crate::lang::tr_ui("HP"), crate::lang::tr_ui("AC"), b.ac));
                 (name, detail, id.clone())
             })
             .collect();

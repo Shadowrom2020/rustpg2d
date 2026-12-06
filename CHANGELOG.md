@@ -34,8 +34,28 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   back (`journey_turn_back`, `journey_vehicle`: the boat ends where it set out), has the boat refuse
   four people and 325 lb, gives and takes vehicles as quests' rewards and asks `has_vehicle`,
   `vehicles`, `vehicle_place` and `journey_vehicle` from a script (nothing changed in the game).
+- **Metres and kilograms in every language but English** (the maintainer's decision of 2026-12-06:
+  the SRD's metric editions, 5 ft = 1.5 m, 1 lb = 0.5 kg, 1 mile = 1.5 km): the game's own texts
+  show lengths, weights and distances in the player's units: the character sheet's speed and
+  *Carried*, the fight's movement line, spell ranges and areas, weapon ranges and thrown ranges, the
+  creator's walking speed, darkvision and item weights, the bestiary's speeds, spell effects (speed,
+  senses, flying), the Ready window and a fall. One formatter does it (`lang::feet`, `pounds`,
+  `miles`, with the language's decimal comma); a language file says its units (`units: Metric`, the
+  eight built-in languages besides English; a project's file may choose `Imperial`), the words come
+  from `unit:` entries. The rules and scripts keep counting in feet and pounds. `status` prints
+  `units=`. The spell window's casting time, range and area shape go through the translations too
+  (they were always English), and so do the abilities' abbreviations (`STÄ`, `GES` in German), the
+  armor class, hit points, challenge and the difficulty class in spell effects, the fight's target
+  line and the item stats, and the letter of dice (`1W10`, `3/3 W10` on the sheet). The German of
+  the example and the starter library is metric throughout (9 m, 0,5 kg, 4,5 km/h).
 
 ### Editor
+- **The Log tab:** *View › Log* opens beside Problems and History what every command of the session
+  did or said, newest first, refusals in red, with a filter and *Copy*; paths say the home folder as
+  `~` (the terminal's lines keep full paths, for bug reports). The script's `log`.
+- **Pictures in the map Inspector's pickers:** a placed thing's pickers (a lock's key, a character's
+  own model…) show the asset library's assets with their pictures in *From library…*, as a
+  definition's form does, figures included (they listed names only).
 - **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the
   Console's `status` and other lines) are read with the game's screen, no longer the window's (it
   said `interface=auto:0.50:32x32`).
@@ -52,8 +72,22 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Narrow forms fit their panel:** a name's field leaves room for its *Pick from N* button, so the
   map Inspector with a placed container's fields (its *Open state*) and a world map's route no
   longer scroll sideways.
+- **Library assets bring their translations:** an asset taken from the library (the Library tab,
+  dragged onto a map, a pack, the agents' `library_add`, a project's update) adds its texts'
+  translations into the language files the project has, never over a translation the project has;
+  *Send to library* (`library_send`) and *Share…* carry them from every language file of the
+  project, and packs hold them in their manifest (an optional part: the pack format is the same, an
+  older editor skips it). The starter library's update compares them too and keeps a translation
+  you changed as your edit. A translated game made from library assets no longer lists their texts
+  as untranslated. A language added later (*Add* on the Languages page, *Update from the game*, the
+  agents' `translation_template`) fills the empty translations of the assets the project took from
+  the library with the library's.
+- **Classes are translated:** a class's name, description, subclass title, subclasses and features
+  are among the texts a language file collects (*Update from the game* adds them).
 
 ### Example
+- **German for the classes:** the twelve classes' names, subclasses and features (564 texts); the
+  example's German has every text.
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
   north of the pond, and the square's edges (ground only; nothing placed has moved). The manual's
   pictures that show them are taken again: the map screen, fishing by the pond, the map tab, a
@@ -69,6 +103,22 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   other colours, so no file went with it), also from the figure kit's cast (`scripts/art/kit`).
 - **The storm on the coast road knows the horse:** on the horse hired in the village it shies at
   the first thunder (`journey_vehicle()` in `scripts/roads.rhai`; German too).
+
+### Starter library
+- **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
+  classes, characters, props and every other asset's), and offers German in its `project.ron`; its assets
+  bring their German into a German project.
+
+### Development
+- **Checks never made before, made:** a long fight moves the clock by its rounds alone, rain waters
+  crops by them and a day ending in it counts hunger once (a play test, `long_fight`); the editor's
+  agent server on a machine with only a software renderer says it draws no pictures and does the
+  rest; the see-through cover looked at on every map of the example; a library filled by 0.35
+  updated through the starter pack (your changes kept); items on the ground timed in a release
+  build.
+- **Checks by hand** (`Documentation/dev/hand-tests.md`): what scripts can't reach, a line a check
+  with what to look for (Windows and macOS, sound by ear, the web game and tall windows on a real
+  graphics card, torn-off windows, the ten tasks).
 
 ### Breaking
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps

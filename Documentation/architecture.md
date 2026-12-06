@@ -415,8 +415,27 @@ every export (`release.rs`, the packages) and, with `ProjectConfig::srd`, the Cr
 `srd_attribution()`.
 
 **Translations** (`lang.rs`): `lang/<code>.ron` with `texts` (content: dialogs, names, quest texts,
-collected by `content_texts`) and `ui` (runtime strings; English is the key). The game swaps the
-`Database` for a translated copy (`translate_db`).
+collected by `content_texts`, classes and their features too) and `ui` (runtime strings; English is
+the key). The game swaps the `Database` for a translated copy (`translate_db`). Lengths, weights
+and distances the runtime writes go through `lang::feet` / `pounds` / `miles`: feet, pounds and
+miles in English, the SRD's metric editions in every other language (5 ft = 1.5 m, 1 lb = 0.5 kg,
+1 mile = 1.5 km; `LangFile::units`, `lang::metric_for`, set with the language by
+`Game::set_language`), the words and the decimal mark from the `ui` entries `unit:m`… and
+`unit:decimal`. Rules, data and scripts stay in feet and pounds.
+
+Library assets carry the translations of their own texts: a `Bundle`'s `lang`
+(`library.rs`, the texts `lang::asset_texts` finds in its definitions and scripts, taken from the
+source's `lang/*.ron`) travels in a pack's manifest (an optional field: older readers skip it, so
+the pack format stayed) and in a library folder as `lang/<code>.ron`. `Bundle::merge_lang` writes
+it into the target's language files: into a project only the languages it has, never over a
+translation the project has (an asset sent back with *replace* or an update overwrites); into a
+library every language (`every_language`). The starter's update compares them too:
+`AssetHistory.lang` keeps each shipped version's fingerprints by language
+(`starter_update::lang_fingerprints`), so a translation the creator changed counts as an edit.
+A language added afterwards (`Workspace::export_translation`: *Add*, *Update from the game*,
+`translation_template`) fills its empty translations from the library's `lang/<code>.ron` for the
+texts of the library assets the project holds (`Workspace::library_translations`, never over one
+the project has; no library is made for it).
 
 ## 3. The platform layer (`crates/gfx`)
 
@@ -1401,7 +1420,8 @@ that *use* one the project has (a state of that prop, a tool kind, a style: `CHO
 choices. A hand-made editor is plugged into the form by type (`form::body`) or by field
 (`form::hand_made`), so it stands wherever the field stands. A picker's *+ New…* opens the new
 definition's own tab; an asset brought from the library by a picker comes in with the field's
-change as one step; a picker's *Last used* is the editor's, per project (`EditorSettings
+change as one step, with the library's pictures in its list (the Library tab's `LibPictures`,
+lent to definition tabs and to the map Inspector: `mapview::Parts.library`); a picker's *Last used* is the editor's, per project (`EditorSettings
 .recent_picks`), not part of the project. Categories are derived from what a thing is
 (`defs::categories`), so a project never sorted by hand is sorted already; the creator's folders
 (shared across kinds) and tags come on top.
@@ -1561,7 +1581,11 @@ half-written game where the last one was; a Linux export of the example takes ab
 thread. The clean-up of unused files is offered on leaving from the project as it is on disk
 (nothing is saved by the offer); looking through the example takes about 2 s, in which the window
 stands still. Paths the editor shows write the home folder as `~` (`files::said_path`, `said_text`;
-`typed_path` reads it back), not on Windows.
+`typed_path` reads it back), not on Windows. Decided (2026-12-06): what a person reads in the window
+says `~` (the status line, the toasts, the **Log tab**, `logpage.rs`: `Shell::log`, every command's
+line this session, newest first, with a filter and *Copy*), while the editor's terminal lines
+(`[editor] …`, `[models] …`) keep the full paths on purpose: they go into bug reports, where the
+real path tells.
 
 **Pictures of assets** (`thumbs.rs`). Nothing is drawn again for the UI: egui shows the engine's
 own textures with the part that is the asset's: a sheet's frame, the page of the model atlas a
@@ -2241,25 +2265,14 @@ every id field, a turned bed's use spot turns, someone lying keeps their tint, a
 takes its files away, the Problems list writes `~`, the Library tab turns a prop's model):
 - A carried prop has no carry animation (§4): the figure kit's rig has no carrying clip, and one is
   art (a clip made and retargeted onto the kit's rig), not code.
-- Sounds and building models are made again by every game, not shared with the editor (§4): the
-  Play tab's game is made in 0.22 to 0.31 s with the sounds as its longest step (0.1 s beside the
-  models); sharing them is worth it only with numbers that say so.
-- The map Inspector's reference pickers list library assets by name only (no pictures); figure
-  pictures in a picker's library list were never looked at. Pictures there need the library's
-  own workspace drawn beside the project's, as the Library tab does (`LibPictures`): a piece of UI
-  of its own, not a fault.
-- Library assets bring no translations (the starter library has no `lang/`), so a translated game
-  keeps warnings for them. Mending it is a redesign: a library asset would carry its texts'
-  translations (a bundle's `lang/` part, merged into the project's language files as scripts are
-  into `library.rhai`), and the starter library's ~700 assets would need their German first.
+- Sounds and building models are made again by every game, not shared with the editor (§4), and
+  that stays: measured on 2026-12-06 (the example, a debug build, `RUSTPG2D_PERF=1`), the sounds
+  take 158 to 172 ms on the first play and 98 to 113 ms on `play again`, all of it beside the
+  models (the game waited 0.0 to 0.6 ms for them; its whole making 204 to 356 ms), and the editor
+  never decodes the project's sounds itself, so sharing them would save under a millisecond of the
+  time a play-test waits. Building models wait for `3d-scene`, which changes what one is.
 - The Library tab's asset detail turns characters, models, races and props with a 3D model; an
   item's model stands still (it is drawn by the icon renderer, not as a pose).
-- The editor's terminal lines (`[editor] …`, `[models] …`) print full paths on purpose: they go
-  into bug reports, where the real path tells. (The window's *log*, `Shell::log`, is kept but
-  shown nowhere.)
-- Class features' texts (`ClassDef`: about 580 of the SRD's) aren't collected for translation
-  (`lang::content_texts`): left for later by the maintainer (2026-12-04, "keep translation for
-  later").
 - A figure without a `die` clip (the creatures on every rig template but `rig_quadruped`, which
   alone has a *Die*) vanishes in a white burst when defeated; as a corpse it lies as its standing
   pose on its side.
@@ -2286,7 +2299,9 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
 - The demo figures: the guard holds his spear level at the hip, as the kit's people do; the dark
   rat and troll are hard to see in the dark mine, under a fight's tile marks and at night.
 
-Never checked (not checked since 0.36.0 unless said):
+Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
+own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there
+leaves this list.
 - a real Windows machine with a graphics card (DirectX 12): the game and the editor ran under
   Wine, in CI's build and test jobs, and (from 0.36.2's release pull request on) as packaged on
   a Windows runner's WARP and a Mac runner's paravirtual Metal (`package-smoke.sh`); no kept picture was compared on DirectX 12 or Metal (those CI jobs have no
@@ -2302,11 +2317,26 @@ Never checked (not checked since 0.36.0 unless said):
   begins in a torn-off window;
 - the Generate art page with a real Meshy job (key, balance, Meshy's progress; agents'
   `generate_art` ran real jobs in 0.36.1) and the figure-sheet job;
-- the headless agent server on a machine with only a software renderer and without
-  `RUSTPG2D_ALLOW_SOFTWARE`; a real user's existing library updated through the starter pack;
-- since 0.36.1: the see-through cover's rule on maps other than the village, a long fight's effect
-  on crops in rain and on hunger (they follow the clock's own code), the items on the ground and
-  their frame times on Windows, macOS and in a release build;
+- a real user's existing library updated through the starter pack (a library as 0.35 filled it,
+  from git history with its `starter.stamp`, was: recorded as the starter, told once, updated
+  asset by asset with the creator's changed potion kept, a new project made from it; 2026-12-06);
+- since 0.36.1: the items on the ground and their frame times on Windows and macOS (in a release
+  build on Linux, 2026-12-06: 80 different items on the village's square drawn as their lying
+  models; the first second there made 141 poses instead of 62, its slowest frame 189 to 276 ms
+  against 189 to 200 ms without them; then 60 fps, a frame's drawing 1.2 to 1.4 ms against 1.5 ms,
+  the slowest frame of ten seconds 17.4 ms against 18.6 to 20.8 ms);
 - since 0.36.2: the loading report and the baselines on the test Mac; `mcp_build` driven by a
   model that knows nothing of the project; the user's own pass over the ten tasks (§5);
 - since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only).
+
+Checked on 2026-12-06 (never checked before): the agent server without a window on a machine whose
+only Vulkan device is lavapipe, without `RUSTPG2D_ALLOW_SOFTWARE` (an Arch Linux container):
+`editor_state` says `Pictures: none` and names the software renderer, `screenshot_map` and
+`screenshot_editor` say why they can't, every other tool of `mcp_smoke` answers; the see-through
+cover on every map of the example (the hero walked a few steps each way on each: on 12 of the 23
+`cover=` went above 0; on 8 of them the picture shows what faded in front of him, a stool, a sack,
+a chair, a crate, a grindstone, nothing faded that shouldn't; on the forest, the wayside, the mill
+and the mine the picture doesn't show it, too dark or what covers someone other than the hero; on
+the other 11 nothing stood in front of where he walked); a long fight's clock, rain and
+hunger (a play test, `long_fight`: forty rounds are four minutes, the rain's half again for the
+crops, one day's hunger).

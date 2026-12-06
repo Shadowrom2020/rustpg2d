@@ -257,12 +257,17 @@ impl Workspace {
         }
         self.save_all();
         let existing = rustpg2d_engine::lang::load_file(&self.project.root, &code);
-        let (file, unused) = rustpg2d_engine::lang::template(&self.project, &code, existing);
+        let (mut file, unused) = rustpg2d_engine::lang::template(&self.project, &code, existing);
+        // (What the asset library has translated of the assets the project took from it.)
+        let filled = self.fill_from_library(&code, &mut file);
         let path = self.project.root.join("lang").join(format!("{code}.ron"));
         rustpg2d_engine::project::write_ron(&path, &file).map_err(|e| format!("{e:#}"))?;
         self.watch_note(&path);
         let open = file.texts.values().filter(|v| v.is_empty()).count();
         let mut msg = format!("lang/{code}.ron: {}, {open} not translated yet", crate::words::count_of(file.texts.len(), "text"));
+        if filled > 0 {
+            msg += &format!(", {filled} translated from the asset library");
+        }
         if !unused.is_empty() {
             msg += &format!(", {} no longer used (kept, at the end of the list in your editor: delete them by hand)", unused.len());
         }

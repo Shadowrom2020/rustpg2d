@@ -93,6 +93,7 @@ const UNCHANGED: &[(&str, &str)] = &[
     ("view.back", "view.back"),
     ("view.forward", "view.forward"),
     ("view.reset_layout", "view.reset_layout"),
+    ("view.log", "view.log"),
     ("view.commands", "view.commands"),
     ("view.zoom_in", "view.zoom_in"),
     ("view.zoom_out", "view.zoom_out"),

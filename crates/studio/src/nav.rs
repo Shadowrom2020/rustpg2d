@@ -32,7 +32,7 @@ pub struct Nav {
 impl Nav {
     /// Whether a tab is a place of its own: the documents, not the panels around them.
     pub fn counts(tab: &Tab) -> bool {
-        !matches!(tab, Tab::Browser | Tab::Problems | Tab::History)
+        !matches!(tab, Tab::Browser | Tab::Problems | Tab::History | Tab::Log)
     }
 
     /// The document `tab` is in front now: a new place unless it is the one the creator is at.

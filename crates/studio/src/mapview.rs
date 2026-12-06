@@ -254,6 +254,9 @@ pub struct Parts<'a> {
     /// A cut-scene's moment on this map (its timeline is in view): where its actors are, what
     /// the camera frames.
     pub scrub: Option<&'a editor_core::cutscene::Preview>,
+    /// The Library tab, whose pictures of the library's assets the Inspector's pickers show in
+    /// their *From library…* lists (`None`: names only).
+    pub library: Option<&'a mut crate::librarypage::LibraryPage>,
     pub asks: Vec<Ask>,
 }
 
@@ -1547,7 +1550,12 @@ impl MapView {
                 let Some(saved) = current.then(|| p.ws.map_settings_value()).flatten() else { return };
                 let mut value = self.pending.as_ref().filter(|(s, ..)| *s == Selection::None).map_or_else(|| saved.clone(), |(_, v, _)| v.clone());
                 crate::form::library_of(p.ws.lib.lib.as_ref());
-                let mut pics = p.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *p.thumbs, ws: &*p.ws, rs, lib: None });
+                let pass = ui.ctx().cumulative_pass_nr();
+                let lib = match (p.rs, p.library.as_deref_mut()) {
+                    (Some(rs), Some(library)) => library.form_pictures(&mut *p.ws, rs, pass),
+                    _ => None,
+                };
+                let mut pics = p.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *p.thumbs, ws: &*p.ws, rs, lib });
                 let pictures = pics.as_mut().map(|x| x as &mut dyn crate::form::Pictures);
                 let mut cx = crate::form::Cx { lists: p.lists, maps: &p.ws.maps, show_all: p.show_all, compact: true, pictures, refs: Some(&p.ws.refs), asks: Vec::new(), said: Default::default() };
                 crate::sheet::set_tryable(ui.ctx(), true);
@@ -1773,7 +1781,12 @@ impl MapView {
                     }
                     _ => (schema::zone(), schema::ZONE_SECTIONS),
                 };
-                let mut pics = p.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *p.thumbs, ws: &*p.ws, rs, lib: None });
+                let pass = ui.ctx().cumulative_pass_nr();
+                let lib = match (p.rs, p.library.as_deref_mut()) {
+                    (Some(rs), Some(library)) => library.form_pictures(&mut *p.ws, rs, pass),
+                    _ => None,
+                };
+                let mut pics = p.rs.map(|rs| crate::thumbs::Pics { thumbs: &mut *p.thumbs, ws: &*p.ws, rs, lib });
                 let pictures = pics.as_mut().map(|x| x as &mut dyn crate::form::Pictures);
                 let mut cx = crate::form::Cx { lists: p.lists, maps: &p.ws.maps, show_all: p.show_all, compact: true, pictures, refs: Some(&p.ws.refs), asks: Vec::new(), said: Default::default() };
                 // (A structure is no place to play in: its events are tried where it was placed.)
@@ -3754,7 +3767,7 @@ mod ui_tests {
         Harness::builder().with_size(egui::vec2(1300.0, 1400.0)).build_ui_state(
             |ui, s: &mut State| {
                 s.ws.history_frame(None);
-                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, asks: Vec::new() };
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
                 s.view.show(ui, &mut parts, "village");
                 for ask in parts.asks {
                     s.asks.push(match ask {
@@ -3837,7 +3850,7 @@ mod ui_tests {
             move |ui, s: &mut State| {
                 let held = ui.ctx().data_mut(|d| d.remove_temp::<u64>(crate::shell::held_step_id()));
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
-                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, asks: Vec::new() };
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
                 s.view.show(ui, &mut parts, &name);
             },
             state,
@@ -4083,7 +4096,7 @@ mod ui_tests {
         let entities = h.state().ws.doc.as_ref().unwrap().map.entities.len();
         {
             let s = h.state_mut();
-            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, asks: Vec::new() };
+            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
             s.view.act(&mut parts, "village", "copy");
             s.view.act(&mut parts, "village", "paste");
         }
@@ -4428,7 +4441,7 @@ mod ui_tests {
         h.state_mut().view.sel = vec![elder];
         {
             let s = h.state_mut();
-            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, asks: Vec::new() };
+            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
             s.view.act(&mut parts, "village", "show");
         }
         assert_eq!(h.state().ws.view_marks("village", false).entities.len(), characters - 1);

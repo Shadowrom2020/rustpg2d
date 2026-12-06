@@ -3,6 +3,12 @@
 All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Example
+- **More paths in the village:** a path by the mill, one curving from the clothesline round the
+  north of the pond, and the square's edges (ground only; nothing placed has moved).
+
 ## 0.38.0-alpha.1 — 2026-12-04
 
 ### Game

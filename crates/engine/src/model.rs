@@ -984,11 +984,16 @@ fn snap_v(v: Vec3) -> [f32; 3] {
 /// uses, falling when defeated, furniture, then the activities.
 pub const ANIMS: [&str; 14] = ["walk", "idle", "attack", "hurt", "die", "sit", "sleep", "fish", "farm", "craft", "chop", "mine", "sweep", "read"];
 
-/// Every animation name the editor offers: [`ANIMS`], sneaking and the weapon animations items
-/// name ([`crate::defs::STANDARD_ANIMS`]).
+/// Every animation name the editor offers: [`ANIMS`], sneaking, what a figure plays for what it
+/// holds out of a fight ([`HELD_ANIMS`]) and the weapon animations items name
+/// ([`crate::defs::STANDARD_ANIMS`]).
 pub fn all_anims() -> impl Iterator<Item = &'static str> {
-    ANIMS.into_iter().chain(["sneak"]).chain(crate::defs::STANDARD_ANIMS)
+    ANIMS.into_iter().chain(["sneak"]).chain(HELD_ANIMS).chain(crate::defs::STANDARD_ANIMS)
 }
+
+/// The clips a figure plays standing and walking for what it holds, when its model has them
+/// (`runtime/paperdoll.rs`): carrying a prop, and a spear or polearm held upright out of a fight.
+pub const HELD_ANIMS: [&str; 4] = ["carry", "walk_carry", "rest_spear", "walk_spear"];
 
 /// Whether animation `anim` has a blow (attacks) or a guard (blocks) whose moment a hit point marks.
 pub fn has_hit(anim: &str) -> bool {

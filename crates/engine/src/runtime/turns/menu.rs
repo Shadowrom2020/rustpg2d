@@ -134,7 +134,7 @@ impl Game {
             }
             rows.push(MenuRow {
                 label: crate::lang::tr(&d.name),
-                detail: if d.level == 0 { crate::lang::tr_ui("cantrip").into_owned() } else { format!("{} {}", crate::lang::tr_ui("level"), d.level) },
+                detail: if d.level == 0 { crate::lang::tr_ui("cantrip").into_owned() } else { format!("{} {}", crate::lang::tr_ui_in("level (spell)", "level"), d.level) },
                 why: Some(self.cast_refusal(who, &id, "Not prepared")),
                 pick: MenuPick::Cast(id.clone(), d.level),
             });

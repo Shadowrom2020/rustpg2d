@@ -672,13 +672,20 @@ const LEAVE_ANSWER: &str = "_leave_answer";
 impl Game {
     /// Asks whether to leave the knocked-down companions behind before changing maps.
     pub(super) fn ask_leave_behind(&mut self, map: &str, arrival: super::Arrival) {
+        use crate::lang::tr_ui;
         let names: Vec<String> = self.downed_companions().into_iter().map(|i| self.display_name(i)).collect();
-        let who = names.join(" and ");
+        let who = match names.split_last() {
+            Some((last, rest)) if !rest.is_empty() => tr_ui("{} and {}").replacen("{}", &rest.join(", "), 1).replacen("{}", last, 1),
+            _ => names.concat(),
+        };
         self.world.vars.remove(LEAVE_ANSWER);
+        // (In the player's language: the Choice's own lookup is the project's, which hasn't these.
+        // The answer is read by its place, not its words.)
+        let text = if names.len() == 1 { "{} is down. Leave them behind? They will limp home." } else { "{} are down. Leave them behind? They will limp home." };
         let ask = crate::events::Action::Choice {
             speaker: String::new(),
-            text: format!("{who} {} down. Leave them behind? They will limp home.", if names.len() == 1 { "is" } else { "are" }),
-            options: vec!["Leave".into(), "Stay".into()],
+            text: tr_ui(text).replacen("{}", &who, 1),
+            options: vec![tr_ui("Leave").into_owned(), tr_ui("Stay").into_owned()],
             var: LEAVE_ANSWER.into(),
         };
         self.runner.push(&[ask], &crate::events::runner::ActionCtx::default());

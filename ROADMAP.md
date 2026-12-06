@@ -324,7 +324,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
 
   **Progress.** A branch a group, stacked in this order: `feature/weak-spots-content`,
   `feature/weak-spots-behaviour`, `feature/weak-spots-translations`, `feature/weak-spots-editor`,
-  `feature/weak-spots-gaps`.
+  `feature/weak-spots-gaps`, `feature/weak-spots-figures`.
   - *Content and tools*: done (`feature/weak-spots-content`): the intro's first cue one tile east
     of `road_to_the_coast`; `dwarf_merchant` merged into `dwarf` (the plain dwarf's model kept, the
     placed trader *borli* the same uid), gone from the example, the starter library and the figure
@@ -367,6 +367,13 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     arrived; the `packs` line with an update's counts; a game written in German has German menus
     (a fault: the own language dropped the runtime's translation); `cover=` names what faded, the
     four maps looked at again (a fade beside the hero, not over him, is in *Known gaps*).
+  - *Figures*: done but for the item model turning in the Library tab (left to the 3D branch)
+    (`feature/weak-spots-figures`, before `3d-figures`: clips only, nothing drawn differently):
+    every rig template has a *Die* (`templates.py` `about`: turns about the world's axes); held
+    clips `carry` / `walk_carry` and `rest_spear` / `walk_spear`, chosen by the runtime
+    (`held_anim` in `runtime/paperdoll.rs`), made for the kit's rig and, on its own skeleton, for
+    the demo guard (`clips.py held`). The other seven built-in languages got their own words for
+    *None* and the concentration mark on the same branch.
 
   **Design.** One pull request per group, each small; a group that doesn't touch the drawing may
   be built at any time beside the parts above, the others after the part that changes them.

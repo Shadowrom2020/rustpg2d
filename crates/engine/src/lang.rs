@@ -973,6 +973,8 @@ mod tests {
         let none = ["piece", "background", "conditions"].map(|p| tr_ui_in(&format!("None ({p})"), "None"));
         assert_eq!(none, ["Ohne".to_string(), "Keiner".into(), "Keine".into()]);
         assert_eq!((tr_ui_in("Light (weapon)", "Light"), tr_ui("Light").into_owned()), ("Leicht".into(), "Licht".into()));
+        // A spell's level (the fight menu) and a character's (the level-up's title).
+        assert_eq!((tr_ui_in("level (spell)", "level"), tr_ui("level").into_owned()), ("Grad".into(), "Stufe".into()));
         // The SRD's German weapon property, the attack window's verb beside "Werfen", the view size.
         assert_eq!([tr_ui("Reach"), tr_ui("Strike"), tr_ui("Throw"), tr_ui("Wider"), tr_ui("Next")].map(|c| c.into_owned()), ["Weitreichend", "Zuschlagen", "Werfen", "Weiter weg", "Weiter"].map(String::from));
         // A key with its place that a language lacks falls back to the word's own translation.

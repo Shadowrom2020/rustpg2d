@@ -1,0 +1,26 @@
+# A road encounter on The Wayside: the coast road after the storm (09-gameplay.md, Travel)
+#args --no-title
+#save fighter.ron
+#set player_pos (80.0, 976.0)
+#set hour 10.25
+wait 1
+press f9
+wait 4
+encounters always
+seed 3
+click 0 30
+wait 3
+travelclick harbour
+wait 1
+travelclick harbour
+# (the storm halfway: wait it out under the cliffs; the encounter comes up after it)
+wait 8
+press e
+wait 2
+press e
+wait 1
+press e
+wait 10
+status
+shot $S/out/game-road-encounter.png
+quit

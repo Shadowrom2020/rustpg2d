@@ -1581,7 +1581,7 @@ own *Encounters*. A battle map is an ordinary map, small and open; give it a **W
 When an encounter comes up, the journey stops ("An encounter on the way!"), the party is put on
 the battle map with the monsters in their zone and the fight starts as an encounter zone's would.
 
-![A giant rat met on the coast road: the fight on the battle map The Wayside, between the meadow's fence and the beach](../images/game-road-encounter.webp)
+![A wolf met on the coast road after the storm: the fight on the battle map The Wayside, between the meadow's fence and the beach](../images/game-road-encounter.webp)
 
 - **Won:** the corpses can be looted first ("The way is clear: leave the battlefield to travel
   on."); walking into the World exit zone brings back the travel screen and the journey goes on

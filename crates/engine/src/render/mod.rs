@@ -652,6 +652,12 @@ impl Assets {
         if model.is_empty() || p.flat || !self.models.has(&model) {
             return;
         }
+        // A round building's on the ellipse of its walls.
+        if p.building.as_ref().is_some_and(|b| b.round && b.walls) && model == crate::building::model_id(&p.id) {
+            let [w, h] = p.hitbox_facing(facing);
+            iso::contact_round(Rect::new(feet.x - w / 2.0, feet.y - h, w, h), alpha * CONTACT_SHADOW);
+            return;
+        }
         let Some(g) = self.models.ground_rect(&model, if p.turns() { facing } else { crate::entity::Facing::Down }) else { return };
         // (The model's origin is the middle of the hitbox, as `draw_prop` places it.)
         let origin = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);

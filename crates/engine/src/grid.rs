@@ -84,6 +84,33 @@ pub fn tiles_of_rect(r: Rect, ts: f32) -> impl Iterator<Item = TilePos> {
     (y0..=y1).flat_map(move |y| (x0..=x1).map(move |x| (x, y)))
 }
 
+/// Whether rectangle `r` overlaps the ellipse inscribed in rectangle `e` (a round building's
+/// footprint in its hitbox): the point of `r` nearest the ellipse's middle, measured in the
+/// ellipse's own radii, lies inside it (scaling both axes keeps a rectangle one, so the nearest
+/// point stays the clamped one).
+pub fn ellipse_overlaps(e: Rect, r: Rect) -> bool {
+    let (c, radii) = (e.center(), vec2(e.w, e.h) / 2.0);
+    if radii.x <= 0.0 || radii.y <= 0.0 {
+        return false;
+    }
+    let near = vec2(c.x.clamp(r.x, r.x + r.w), c.y.clamp(r.y, r.y + r.h));
+    ((near - c) / radii).length_squared() <= 1.0
+}
+
+/// Whether the straight line from `a` to `b` passes through the ellipse inscribed in `e` (half a
+/// pixel in, as [`segment_crosses`] grazes a rectangle).
+pub fn segment_crosses_ellipse(a: Vec2, b: Vec2, e: Rect) -> bool {
+    let (c, radii) = (e.center(), (vec2(e.w, e.h) / 2.0 - 0.5).max(Vec2::ZERO));
+    if radii.x <= 0.0 || radii.y <= 0.0 {
+        return false;
+    }
+    // In the ellipse's radii it is the unit circle: the segment's nearest point to its middle.
+    let (p, q) = ((a - c) / radii, (b - c) / radii);
+    let d = q - p;
+    let t = if d.length_squared() > 0.0 { (-p.dot(d) / d.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
+    (p + d * t).length_squared() < 1.0
+}
+
 /// Whether the straight line from `a` to `b` passes through the inside of `r` (a line that only
 /// grazes its edge doesn't): a thin wall between two places that a walk over tiles can't see.
 pub fn segment_crosses(a: Vec2, b: Vec2, r: Rect) -> bool {
@@ -126,6 +153,23 @@ mod tests {
         assert!(!segment_crosses(vec2(48.0, 50.0), vec2(59.0, 50.0), wall), "stops before it");
         assert!(!segment_crosses(vec2(60.0, 20.0), vec2(60.0, 80.0), wall), "along its edge");
         assert!(segment_crosses(vec2(64.0, 40.0), vec2(64.0, 40.0), wall), "a point inside");
+    }
+
+    #[test]
+    fn a_round_footprint_leaves_its_hitbox_corners_free() {
+        // A tower 96 px round in a hitbox from (100, 100).
+        let e = Rect::new(100.0, 100.0, 96.0, 96.0);
+        assert!(ellipse_overlaps(e, Rect::new(140.0, 90.0, 16.0, 12.0)), "its north edge");
+        assert!(!ellipse_overlaps(e, Rect::new(96.0, 96.0, 12.0, 12.0)), "the hitbox's corner");
+        assert!(ellipse_overlaps(e, Rect::new(108.0, 108.0, 12.0, 12.0)), "inside, near the corner");
+        assert!(ellipse_overlaps(e, Rect::new(0.0, 0.0, 400.0, 400.0)), "all around it");
+        // An ellipse twice as wide as deep.
+        let wide = Rect::new(0.0, 0.0, 128.0, 64.0);
+        assert!(ellipse_overlaps(wide, Rect::new(120.0, 28.0, 20.0, 8.0)) && !ellipse_overlaps(wide, Rect::new(110.0, 0.0, 8.0, 6.0)));
+        // A line through it, one past it beside the corner, one ending before it.
+        assert!(segment_crosses_ellipse(vec2(80.0, 148.0), vec2(220.0, 148.0), e));
+        assert!(!segment_crosses_ellipse(vec2(90.0, 120.0), vec2(120.0, 90.0), e), "across the corner");
+        assert!(!segment_crosses_ellipse(vec2(60.0, 148.0), vec2(99.0, 148.0), e));
     }
 
     #[test]

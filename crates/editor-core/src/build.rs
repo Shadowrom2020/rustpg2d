@@ -996,7 +996,7 @@ impl Workspace {
         let Some(id) = self.own_building(hit.index) else { return Err("that house can't be changed".into()) };
         let Some(mut shape) = self.project.db.prop(&id).and_then(|p| p.building.clone()) else { return Err("that house can't be changed".into()) };
         let template = shape.openings.iter().find(|o| (o.sill <= 0.0) == door).cloned().or_else(|| style.and_then(|s| s.building?.openings.into_iter().find(|o| (o.sill <= 0.0) == door)));
-        let mut o = template.unwrap_or(Opening { side, at: 0.0, picture: SpriteRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL } });
+        let mut o = template.unwrap_or(Opening { side, at: 0.0, picture: SpriteRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL }, ..Default::default() });
         o.side = side;
         o.at = ((along / 8.0).round() * 8.0).clamp(o.size[0] / 2.0 + 2.0, (len - o.size[0] / 2.0 - 2.0).max(o.size[0] / 2.0 + 2.0));
         if !door && z > o.sill + o.size[1] + 8.0 {
@@ -1147,7 +1147,7 @@ impl Workspace {
         let label = format!("Add a {what} to {name}");
         let mut new = p.clone();
         if let Some(b) = &mut new.building {
-            b.openings.push(Opening { side, at, picture, size, sill });
+            b.openings.push(Opening { side, at, picture, size, sill, ..Default::default() });
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
         self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
@@ -1483,7 +1483,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        let door = Opening { side: WallSide::South, at: 80.0, picture: SpriteRef { sheet: "openings".into(), frame: 2, w: 1, h: 1 }, size: [28.0, 44.0], sill: 0.0 };
+        let door = Opening { side: WallSide::South, at: 80.0, picture: SpriteRef { sheet: "openings".into(), frame: 2, w: 1, h: 1 }, size: [28.0, 44.0], sill: 0.0, ..Default::default() };
         let shape = BuildingShape { openings: vec![door.clone()], ..Default::default() };
         ws.project.db.props.push(PropDef { name: "Cottage".into(), hitbox: [160.0, 128.0], building: Some(shape), ..PropDef::fresh("cottage") });
         ws.project.db.props.push(PropDef { name: "Barrel".into(), ..PropDef::fresh("barrel") });
@@ -1504,7 +1504,7 @@ mod tests {
         assert_eq!((d.side, d.at, d.size, d.sill, d.picture.clone()), (WallSide::South, 33.0, door.size, 0.0, door.picture.clone()));
         // A front already full of windows and a door (the red cottage's): the next window goes
         // where most room is, the east wall beside its one window, not between two on the front.
-        let at = |side, at: f32, w: f32| Opening { side, at, picture: SpriteRef::default(), size: [w, 24.0], sill: 36.0 };
+        let at = |side, at: f32, w: f32| Opening { side, at, picture: SpriteRef::default(), size: [w, 24.0], sill: 36.0, ..Default::default() };
         let red = [at(WallSide::South, 112.0, 28.0), at(WallSide::South, 48.0, 24.0), at(WallSide::South, 176.0, 24.0), at(WallSide::East, 80.0, 24.0)];
         assert_eq!(opening_place(&red, [224.0, 160.0], 24.0, false), (WallSide::East, 34.0));
         // A tie: the front.
@@ -1541,8 +1541,8 @@ mod tests {
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         // (As the files have them: one cell.)
         let pic = |sheet: &str, frame: u32| SpriteRef { sheet: sheet.into(), frame, w: 1, h: 1 };
-        let door = Opening { side: WallSide::South, at: 40.0, picture: pic("doors", 1), size: [26.0, 40.0], sill: 0.0 };
-        let window = Opening { side: WallSide::South, at: 100.0, picture: pic("windows", 2), size: [20.0, 20.0], sill: 30.0 };
+        let door = Opening { side: WallSide::South, at: 40.0, picture: pic("doors", 1), size: [26.0, 40.0], sill: 0.0, ..Default::default() };
+        let window = Opening { side: WallSide::South, at: 100.0, picture: pic("windows", 2), size: [20.0, 20.0], sill: 30.0, ..Default::default() };
         let stone = BuildingShape { height: 80.0, roof: RoofKind::Hip, pitch: 1.0, overhang: 10.0, wall: pic("walls", 7), roof_picture: pic("roofs", 3), openings: vec![door.clone(), window], chimneys: vec![Chimney { at: [10.0, 10.0], picture: pic("walls", 9), size: [12.0, 12.0], rise: 14.0 }], ..BuildingShape::default() };
         let plain = BuildingShape { ridge: Ridge::NorthSouth, openings: vec![Opening { picture: SpriteRef::default(), sill: 24.0, ..door.clone() }], ..BuildingShape::default() };
         ws.project.db.props.push(PropDef { name: "Hut".into(), hitbox: [96.0, 128.0], building: Some(plain), ..PropDef::fresh("hut") });
@@ -1593,7 +1593,7 @@ mod tests {
 
     #[test]
     fn a_house_gets_a_door_in_its_front_and_windows() {
-        let door = Opening { side: WallSide::West, at: 5.0, picture: Default::default(), size: [26.0, 40.0], sill: 0.0 };
+        let door = Opening { side: WallSide::West, at: 5.0, picture: Default::default(), size: [26.0, 40.0], sill: 0.0, ..Default::default() };
         let win = Opening { sill: 30.0, size: [20.0, 20.0], ..door.clone() };
         let style = BuildingShape { openings: vec![door, win], ..Default::default() };
         let s = house_shape(&style, 256.0, 128.0, 1, &[]);

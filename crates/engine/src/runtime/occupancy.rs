@@ -157,9 +157,10 @@ impl Occupancy {
     }
 
     /// Marks a solid decoration's hitbox `r`: what a prop covers (`OCC_PROP`, `OCC_HIGH`
-    /// unless `low`), and `OCC_DECOR` round it for the collision's broad phase.
-    pub fn add_decor(&mut self, r: Rect, low: bool, ts: f32) {
-        for (x, y) in Self::covered(r, ts) {
+    /// unless `low`; of a `round` building the ellipse inside it), and `OCC_DECOR` round it for
+    /// the collision's broad phase.
+    pub fn add_decor(&mut self, r: Rect, round: bool, low: bool, ts: f32) {
+        for (x, y) in crate::decor::covered_tiles(r, round, ts) {
             self.or(x, y, if low { OCC_PROP } else { OCC_PROP | OCC_HIGH });
         }
         let (x0, y0) = ((r.x / ts).floor() as i32 - 1, (r.y / ts).floor() as i32 - 1);
@@ -273,11 +274,31 @@ mod tests {
     }
 
     #[test]
+    fn a_round_building_leaves_the_corners_of_its_hitbox_free() {
+        let ts = 32.0;
+        // A round tower 7 tiles across from tile (1, 1): its circle misses the hitbox's corner
+        // tiles, its box covers them.
+        let r = Rect::new(ts, ts, 7.0 * ts, 7.0 * ts);
+        let mut round = Occupancy::new(10, 10);
+        round.add_decor(r, true, false, ts);
+        let mut boxed = Occupancy::new(10, 10);
+        boxed.add_decor(r, false, false, ts);
+        for corner in [(1, 1), (7, 1), (1, 7), (7, 7)] {
+            assert!(boxed.has(corner.0, corner.1, OCC_PROP) && !round.has(corner.0, corner.1, OCC_PROP | OCC_HIGH), "{corner:?}");
+        }
+        // Its edges' middles and its middle are covered, high; the broad phase's mark is the box's.
+        for t in [(4, 1), (1, 4), (7, 4), (4, 7), (4, 4), (2, 2)] {
+            assert!(round.has(t.0, t.1, OCC_PROP) && round.has(t.0, t.1, OCC_HIGH), "{t:?}");
+        }
+        assert!(round.has(0, 0, OCC_DECOR) && round.has(8, 8, OCC_DECOR));
+    }
+
+    #[test]
     fn clear_puts_back_the_base_and_nothing_else() {
         let ts = 32.0;
         let mut o = Occupancy::new(8, 8);
         // A solid decoration and a drop, kept as the base.
-        o.add_decor(Rect::new(2.0 * ts + 2.0, 2.0 * ts + 2.0, 28.0, 28.0), false, ts);
+        o.add_decor(Rect::new(2.0 * ts + 2.0, 2.0 * ts + 2.0, 28.0, 28.0), false, false, ts);
         o.mark(6, 6, OCC_DROP);
         o.keep_as_base();
         let base: Vec<u8> = (0..64).map(|i| o.get(i % 8, i / 8)).collect();

@@ -1744,6 +1744,12 @@ pub struct BuildingShape {
     /// maps whose light isn't *Bright*). Off for a house nobody lives in.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub lit_windows: bool,
+    /// Whether it is round: its walls stand on the circle (an ellipse when the hitbox isn't
+    /// square) inside its hitbox, a tower. It is walked around by that round shape; its doors and
+    /// windows are placed by their *angle* around it, and its roof is a cone or a dome (a gable,
+    /// hip or shed roof is built as a cone).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub round: bool,
 }
 
 /// Another building prop a building is joined to ([`BuildingShape::joins`]).
@@ -1758,7 +1764,7 @@ pub struct Join {
 /// The serde defaults: 64 px walls, a gable roof 3/4 steep reaching 6 px past them.
 impl Default for BuildingShape {
     fn default() -> Self {
-        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true }
+        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false }
     }
 }
 
@@ -1795,6 +1801,10 @@ pub enum RoofKind {
     Shed,
     /// Flat, with a low edge around it.
     Flat,
+    /// A cone rising to a point (round buildings; a box one gets a hip roof).
+    Cone,
+    /// A dome, round over the walls (round buildings; a box one gets a hip roof).
+    Dome,
 }
 
 /// Which way a roof's ridge runs.
@@ -1834,6 +1844,17 @@ pub struct Opening {
     /// How high its bottom is above the ground (0 = a door).
     #[serde(default, skip_serializing_if = "is_zero_f32")]
     pub sill: f32,
+    /// On a round building, where its middle is around the wall instead of *side* and *at*:
+    /// degrees from the south, turning toward the east (90 = east, 180 = north, 270 = west).
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub angle: f32,
+}
+
+/// The serde defaults: a door 24 x 32 px in the south wall's west end.
+impl Default for Opening {
+    fn default() -> Self {
+        Opening { side: WallSide::South, at: 0.0, picture: SpriteRef::default(), size: opening_size(), sill: 0.0, angle: 0.0 }
+    }
 }
 
 fn opening_size() -> [f32; 2] {

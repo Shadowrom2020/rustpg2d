@@ -197,7 +197,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-- [ ] Round buildings: towers and round rooms — `feature/round-buildings`
+- [~] Round buildings: towers and round rooms — `feature/round-buildings`
 
   **Goal.** A creator builds a round tower, sees it from outside with a cone roof and walks
   around inside its round room.

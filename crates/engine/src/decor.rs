@@ -206,12 +206,15 @@ pub struct DecorLook {
     /// The prop turns in quarters ([`crate::defs::PropDef::turns`]): turned decorations swap the
     /// hitbox's sides.
     pub turns: bool,
+    /// A round building ([`crate::defs::BuildingShape::round`]): what stops is the ellipse inside
+    /// the hitbox, not its corners.
+    pub round: bool,
 }
 
 impl DecorLook {
     pub fn of(db: &Database, id: &str, state: u8) -> DecorLook {
         match db.prop(id) {
-            Some(d) => DecorLook { hitbox: d.hitbox, solid: d.state_look(state as usize).1, low: d.low, climb: d.climb, climb_dc: d.climb_dc, difficult: d.difficult, obscures: d.obscures, turns: d.turns() },
+            Some(d) => DecorLook { hitbox: d.hitbox, solid: d.state_look(state as usize).1, low: d.low, climb: d.climb, climb_dc: d.climb_dc, difficult: d.difficult, obscures: d.obscures, turns: d.turns(), round: d.building.as_ref().is_some_and(|b| b.round) },
             None => DecorLook::default(),
         }
     }
@@ -226,6 +229,45 @@ impl DecorLook {
         let [w, h] = if self.turns && d.turn() % 2 == 1 { [self.hitbox[1], self.hitbox[0]] } else { self.hitbox };
         (d.x as f32 - w / 2.0, d.y as f32 - h, w, h)
     }
+
+    /// Whether rectangle `r` overlaps what of decoration `d` stops: its hitbox, or for a round
+    /// building the ellipse inside it.
+    pub fn overlaps_at(&self, d: &Decor, r: gfx::prelude::Rect) -> bool {
+        let (x, y, w, h) = self.rect_at(d);
+        let hit = gfx::prelude::Rect::new(x, y, w, h);
+        if self.round {
+            crate::grid::ellipse_overlaps(hit, r)
+        } else {
+            hit.overlaps(&r)
+        }
+    }
+
+    /// Whether the straight line from `a` to `b` passes through what of decoration `d` stops
+    /// ([`crate::grid::segment_crosses`], the ellipse for a round building).
+    pub fn crossed_at(&self, d: &Decor, a: gfx::prelude::Vec2, b: gfx::prelude::Vec2) -> bool {
+        let (x, y, w, h) = self.rect_at(d);
+        let hit = gfx::prelude::Rect::new(x, y, w, h);
+        if self.round {
+            crate::grid::segment_crosses_ellipse(a, b, hit)
+        } else {
+            crate::grid::segment_crosses(a, b, hit)
+        }
+    }
+}
+
+/// The tiles a solid hitbox `r` (world pixels) covers as route planning counts them: those whose
+/// inner square (2 px in) it overlaps, or for a round one (`round`) the ellipse inside it.
+pub fn covered_tiles(r: gfx::prelude::Rect, round: bool, ts: f32) -> impl Iterator<Item = (i32, i32)> {
+    let (x0, y0) = ((r.x / ts).floor() as i32, (r.y / ts).floor() as i32);
+    let (x1, y1) = (((r.x + r.w) / ts).floor() as i32, ((r.y + r.h) / ts).floor() as i32);
+    (y0..=y1).flat_map(move |y| (x0..=x1).map(move |x| (x, y))).filter(move |&(x, y)| {
+        let inner = gfx::prelude::Rect::new(x as f32 * ts + 2.0, y as f32 * ts + 2.0, ts - 4.0, ts - 4.0);
+        if round {
+            crate::grid::ellipse_overlaps(r, inner)
+        } else {
+            r.overlaps(&inner)
+        }
+    })
 }
 
 /// Marks the tiles solid decorations of `map` cover in `solid` (one entry per tile): those whose
@@ -239,7 +281,11 @@ pub fn mark_solid_tiles(map: &crate::map::Map, db: &Database, solid: &mut [bool]
         for ty in (y / ts).floor() as i32..=((y + h) / ts).floor() as i32 {
             for tx in (x / ts).floor() as i32..=((x + w) / ts).floor() as i32 {
                 let (ix, iy) = (tx as f32 * ts + 2.0, ty as f32 * ts + 2.0);
-                let overlaps = x < ix + ts - 4.0 && x + w > ix && y < iy + ts - 4.0 && y + h > iy;
+                let overlaps = if l.round {
+                    crate::grid::ellipse_overlaps(gfx::prelude::Rect::new(x, y, w, h), gfx::prelude::Rect::new(ix, iy, ts - 4.0, ts - 4.0))
+                } else {
+                    x < ix + ts - 4.0 && x + w > ix && y < iy + ts - 4.0 && y + h > iy
+                };
                 if overlaps && map.in_bounds(tx, ty) {
                     solid[(ty as u32 * map.width + tx as u32) as usize] = true;
                 }

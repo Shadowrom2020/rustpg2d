@@ -1566,7 +1566,7 @@ impl Game {
             let Some(look) = decor_looks.get(d.def as usize) else { continue };
             let (x, y, w, h) = look.rect_at(d);
             if look.solid {
-                occupancy.add_decor(Rect::new(x, y, w, h), look.low, ts);
+                occupancy.add_decor(Rect::new(x, y, w, h), look.round, look.low, ts);
             }
             // Undergrowth and rubble (difficult in fights), bushes and tall grass (obscuring): the
             // tiles of its hitbox, at least the one at its feet.
@@ -1795,8 +1795,9 @@ impl Game {
             let d = &m.decor[i as usize];
             self.loaded.decor_looks.get(d.def as usize).is_some_and(|l| {
                 let (x, y, w, h) = l.rect_at(d);
-                // (Only where the collision layer doesn't say walkable.)
-                l.solid && Rect::new(x, y, w, h).intersect(r).is_some_and(|o| !self.all_walkable(o))
+                // (Only where the collision layer doesn't say walkable; a round building only
+                // where its round wall is.)
+                l.solid && Rect::new(x, y, w, h).intersect(r).is_some_and(|o| !self.all_walkable(o)) && (!l.round || l.overlaps_at(d, r))
             })
         })
     }
@@ -3491,7 +3492,7 @@ impl Game {
             let d = &m.decor[k as usize];
             self.loaded.decor_looks.get(d.def as usize).is_some_and(|l| {
                 let (x, y, w, h) = l.rect_at(d);
-                l.solid && !l.low && crosses(Rect::new(x, y, w, h))
+                l.solid && !l.low && if l.round { l.crossed_at(d, from, to) } else { crosses(Rect::new(x, y, w, h)) }
             })
         })
     }

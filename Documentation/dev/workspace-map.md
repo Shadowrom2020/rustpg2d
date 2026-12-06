@@ -459,6 +459,9 @@ scripts/fonts/build.py  the built-in fonts (engine/fonts/) and the starter's Not
 scripts/art/props/painted.py  3D models of the props that were painted pictures, from those pictures (pictures/
                         beside it): turned shapes, slabs, boxes and cards painted by projecting the picture
                         from the isometric view; writes the GLBs and report.json (each model's height)
+scripts/art/props/mark_glow.py  marks a model's painted glow (fire, a lamp's glass: warm; crystals, a pale
+                        flower: --cool) as glTF's emissive texture; painted.py marks its own (GLOW), the
+                        other glowing props' models were marked with it (their rules: MARKED)
 scripts/art/ui/leather_skin.py  the Leather skin's pictures (ui_leather, ui_leather_parts) from two painted originals
 scripts/art/rigs/       templates.py: the rig templates (Blender: skeleton, stand-in mesh, Walk / Idle /
                         Attack / Hurt / Die) -> models/rig_*.glb of the example and the starter library

@@ -10,7 +10,8 @@ it from the isometric view the picture was painted from (seen from the south-eas
 above, `render::iso`): from that view the model shows the picture's paint where the picture had
 it, and the sides the picture can't show take the paint of the side it shows (mirrored across the
 view). The picture's own light (painted from the upper left) is evened out across each row first,
-so the scene's sun lights the model instead.
+so the scene's sun lights the model instead. What glows in the picture (a lamp's glass, a flame) is
+marked as the model's emissive texture by `mark_glow.py` beside this script (the table GLOW).
 
 Units: tiles (32 world pixels; the definitions give each model its height in world pixels). The
 model stands on the ground at the origin, the middle of the prop's footprint, its front (the side
@@ -32,6 +33,9 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import mark_glow  # noqa: E402  (beside this script)
+
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 PICTURES = os.path.join(HERE, "pictures")
 GENERATOR = "R(ust)PG2D scripts/art/props/painted.py"
@@ -590,6 +594,10 @@ def made(out_dir, model_id, built):
     pic, mesh = built
     path = os.path.join(out_dir, model_id + ".glb")
     write_glb(path, mesh, pic)
+    if model_id in GLOW:
+        glowing, _, _, _ = mark_glow.mark(open(path, "rb").read(), **GLOW[model_id])
+        with open(path, "wb") as f:
+            f.write(glowing)
     lo, hi = mesh.bounds()
     return dict(model=model_id, triangles=mesh.triangles(), height=round(float(hi[1]), 1), width=round(float(hi[0] - lo[0]), 1), depth=round(float(hi[2] - lo[2]), 1))
 
@@ -618,6 +626,15 @@ PROPS = {
     # (wooden_door, arched_door, dungeon_door and cave_entrance stay pictures: maps lay them flat on the
     # floor as exit markers, and a decoration in the Flat layer is drawn from a picture only.)
     "dungeon_torch": [("", "dungeon_torch_3d", lambda: flat("dungeon_torch", 4.0, scale=2))],
+}
+
+# The models whose painted glow (a lamp's glass, a flame) is marked as glTF's emissive, by `mark_glow.py`'s
+# rules (warm: bright red-yellow texels); the states that are out or off don't glow.
+GLOW = {
+    "street_lamp_3d": {},
+    "brazier_3d": {},
+    "candle_stand_3d": {},
+    "dungeon_torch_3d": {"min": 205},
 }
 
 

@@ -50,6 +50,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   keep their colour at night and in shade (no halo, no light of its own; a map's darkness still
   dims them a little). Import keeps the emissive texture; `model_info` says whether a model glows.
   Models without one draw as before.
+- **The lit props glow** (the example and the starter library): the lamps' glass, the flames of the
+  brazier, the candelabrum, the dungeon and wall torches, the campfire, the bread oven, the forge, the
+  hearth and the fireplace, the wall lantern's panes and the candle ledge's candles, the crystals, the
+  glowing mushrooms, the moonpetal's petals and the glowing shrine's stones, marked as emissive (factor
+  0.6) from what their textures already painted glowing (`scripts/art/props/mark_glow.py`, which
+  `painted.py` now runs on its own lamps and fires); the states that are out or off don't glow.
 - **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
   renderers and in the web game, where they cost much).
 - **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).

@@ -4404,9 +4404,15 @@ impl Game {
         drop(t);
         let standing = crate::perf::span("draw_standing");
         let t = get_time() as f32;
-        // The 3D study (`RUSTPG2D_3D=1`): what stands is collected and drawn as a scene.
+        // In three dimensions (`RUSTPG2D_3D=1`): what stands is collected and drawn as a scene,
+        // with what is drawn flat among it (the poses' material: a figure in a bed; the hit flash).
         if render::study3d::on() {
-            render::study3d::begin(iv);
+            let premul = self.assets.models.premultiplied_material();
+            let mut kept = vec![(&premul, gfx::scene::Look::Premultiplied)];
+            if let Some(white) = self.white_material() {
+                kept.push((white, gfx::scene::Look::Silhouette));
+            }
+            render::study3d::begin(iv, &kept);
         }
         for k in order {
             let (drawn, anchor, _) = items[k];

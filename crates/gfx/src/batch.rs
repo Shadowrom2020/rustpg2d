@@ -164,6 +164,9 @@ pub struct Batch {
     buffers: Option<Buffers>,
     /// Draw calls and passes of the last flushes (for `status` lines and tests).
     pub stats: Stats,
+    /// While a 3D scene collects what is drawn ([`crate::scene::begin_capture`]): the triangles
+    /// kept for it instead of drawn.
+    pub(crate) capture: Option<crate::scene::Capture>,
 }
 
 /// What the last frame cost.
@@ -196,7 +199,44 @@ impl Batch {
             pipelines: HashMap::new(),
             buffers: None,
             stats: Stats::default(),
+            capture: None,
         }
+    }
+
+    /// Keeps `vertices` / `indices` for the 3D scene that collects them, if it takes them (plain
+    /// drawing, or a material it was told of, into the picture it started on): their corners in
+    /// the screen's pixels.
+    fn captured(&mut self, vertices: &[Vertex], indices: &[u16]) -> bool {
+        let Some(c) = self.capture.as_ref() else { return false };
+        if self.state.draw_mode != DrawMode::Triangles || self.state.target != c.target {
+            return false;
+        }
+        let look = match &self.state.pipeline {
+            None if !self.state.depth_test_enable => crate::scene::Look::Straight,
+            None => return false,
+            Some(m) => match c.materials.iter().find(|(id, _)| *id == m.id()) {
+                Some((_, look)) => *look,
+                None => return false,
+            },
+        };
+        let mvp = self.projection() * self.model();
+        let (w, h) = self.screen_size;
+        let texture = self.state.texture.clone();
+        let c = self.capture.as_mut().expect("checked above");
+        let tag = c.tag;
+        let fits = c.out.last().is_some_and(|l| l.tag == tag && l.look == look && l.texture == texture);
+        if !fits {
+            c.out.push(crate::scene::Captured { texture, look, tag, vertices: Vec::new(), indices: Vec::new() });
+        }
+        let last = c.out.last_mut().expect("pushed above");
+        let base = last.vertices.len() as u32;
+        last.vertices.extend(vertices.iter().map(|v| {
+            let p = mvp * v.position.extend(1.0);
+            let s = Vec3::new((p.x / p.w + 1.0) * 0.5 * w, (1.0 - p.y / p.w) * 0.5 * h, 0.0);
+            Vertex { position: s, ..*v }
+        }));
+        last.indices.extend(indices.iter().map(|&i| i as u32 + base));
+        true
     }
 
     fn model(&self) -> Mat4 {
@@ -304,6 +344,9 @@ impl Batch {
         }
         if vertices.len() > u16::MAX as usize {
             eprintln!("[gfx] a mesh of {} vertices is too big for one draw call (65535)", vertices.len());
+            return;
+        }
+        if self.capture.is_some() && self.captured(vertices, indices) {
             return;
         }
         let pipe = match &self.state.pipeline {

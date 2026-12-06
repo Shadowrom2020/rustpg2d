@@ -428,8 +428,15 @@ impl Scene<'_> {
             set_camera(&iso.ground());
             true
         };
+        // In three dimensions (`RUSTPG2D_3D=1`): what stands is collected and drawn as a scene,
+        // as the game does (`Game::draw`).
+        if render::study3d::on() {
+            let premul = self.assets.models.premultiplied_material();
+            render::study3d::begin(iso, &[(&premul, gfx::scene::Look::Premultiplied)]);
+        }
         for k in order {
             let (what, feet, _) = &items[k];
+            render::study3d::set_anchor(*feet);
             let blocked = match what {
                 Drawn::Ent(e) => e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(|d| block(d, self.placed_state(d, e), e.facing, *feet)),
                 Drawn::Decor(i) => {
@@ -444,6 +451,11 @@ impl Scene<'_> {
                 Drawn::Ent(e) => draw_ent(e),
                 Drawn::Decor(i) => self.draw_decor(map, *i, tint),
             });
+        }
+        if render::study3d::capturing() {
+            let sky = render::study3d::Sky { hour: self.hour.unwrap_or(12.0), outdoor: map.lighting.mode == rustpg2d_engine::map::LightMode::Outdoor };
+            render::study3d::finish(self.assets, sky);
+            set_camera(&iso.ground());
         }
         if !overview {
             let over = if faint { Color { a: tint.a * 0.6, ..tint } } else { tint };

@@ -1640,6 +1640,12 @@ impl Models {
         true
     }
 
+    /// The material poses are drawn with (premultiplied alpha): the 3D scene keeps what is drawn
+    /// with it (a figure lying in a bed: `render::study3d::begin`).
+    pub fn premultiplied_material(&self) -> Material {
+        premul_material(&mut self.cache.borrow_mut())
+    }
+
     /// Draws page `page` of the atlas through `f` (its texture), with premultiplied alpha (the pages
     /// hold premultiplied colours: `tint` is made so), unless another material is in use (the hit
     /// flash's white silhouette, which reads only the alpha: `tint` goes as it is).

@@ -235,6 +235,10 @@ pub const ITEM_HIT: f32 = 0.75;
 /// How far north of its feet (the bottom middle of its place, as a hitbox's) an item on the
 /// ground lies, in tiles: the middle of its place, three quarters of a tile square.
 pub const ITEM_LIFT: f32 = 0.375;
+/// How far out from its wall a lit pane is marked in the 3D scene (world pixels): in front of the
+/// model's own pane (a hair out from the wall), not so far that a figure against the wall is
+/// behind it.
+const PANE_OUT: f32 = 1.5;
 
 impl Assets {
     /// What the loaded pictures and models hold, for `RUSTPG2D_PERF`'s memory lines: `sheets=N
@@ -525,16 +529,28 @@ impl Assets {
     /// its picture's lit colours ([`crate::building::lit_picture`]) where nothing stands in front
     /// of it ([`lighting::pane_mark`], [`Assets::lit_pane`]).
     pub fn draw_lit_windows(&self, p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2, flip: bool, strength: f32, alpha: f32) {
-        // (The 3D study marks no panes: its picture is laid over the screen afterwards.)
-        if strength <= 0.0 || alpha <= 0.0 || study3d::capturing() {
+        if strength <= 0.0 || alpha <= 0.0 {
             return;
         }
         let Some(shape) = p.building.as_ref() else { return };
         let placed = crate::building::Placed { shape, hitbox: p.hitbox, feet, facing };
         let middle = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
+        let scene = study3d::capturing();
         for w in placed.windows() {
             let w = if flip { w.mirrored(middle) } else { w };
             if !w.faces_view() {
+                continue;
+            }
+            // In three dimensions: the pane in the wall (a little out from it), marked after the
+            // scene where nothing stands in front of it.
+            if scene {
+                if let Some((texture, uv)) = self.lit_picture(w.picture) {
+                    let at = |across: f32, up: f32| {
+                        let g = w.foot + w.along * ((across - 0.5) * w.width) + w.out * PANE_OUT;
+                        vec3(g.x, w.sill + up * w.height, g.y)
+                    };
+                    study3d::pane([at(0.0, 0.0), at(1.0, 0.0), at(0.0, 1.0)], &texture, uv, strength.min(1.0) * alpha);
+                }
                 continue;
             }
             // (Ground points as the upright drawing at the feet shows them.)
@@ -724,8 +740,13 @@ impl Assets {
     #[allow(clippy::too_many_arguments)]
     pub fn prop_drawn_rect(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, ts: f32) -> Rect {
         let model = p.model_at(state);
-        // (The 3D study renders no poses of props: the box guessed from the hitbox.)
-        if !model.is_empty() && self.models.has(&model) && !study3d::on() {
+        // (In three dimensions no poses of props are rendered: the box round its mesh.)
+        if !model.is_empty() && self.models.has(&model) && study3d::on() {
+            let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+            if let Some(r) = study3d::drawn_rect(&self.models, self.generation, &model, feet + off, model::facing_yaw(facing), flip, feet) {
+                return r;
+            }
+        } else if !model.is_empty() && self.models.has(&model) {
             let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
             let gear = model::Gear::default();
             let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing, turn: 0, bust: false };

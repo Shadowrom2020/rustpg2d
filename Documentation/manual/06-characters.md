@@ -11,8 +11,11 @@ draws it into the world as a picture, facing down, left, right or up; while it w
 diagonal it is drawn turned halfway between two of them (*Eight facings* on the *Look & feel*
 page, on by default). It plays its clips by itself:
 **walk**, **idle** (standing), its **attack**, **hurt** (when hit), **die** (defeated: see below), **sit** and **sleep** on
-furniture, the activities (`fish`, `farm`, `craft`, `chop`, `mine`, `sweep`, `read`) and **sneak**
-(the player sneaking; without it the walk, slowed); a model without a clip for one of them plays idle (sitting and lying without a clip show the standing pose,
+furniture, the activities (`fish`, `farm`, `craft`, `chop`, `mine`, `sweep`, `read`), **sneak**
+(the player sneaking; without it the walk, slowed) and what it plays for what it holds (since
+0.38): **carry** and **walk_carry** carrying a prop (the arms around it), **rest_spear** and
+**walk_spear** out of a fight with a spear or polearm in hand (held upright); a model without a
+clip for one of them plays idle, or the plain walk (sitting and lying without a clip show the standing pose,
 cropped or laid down).
 
 **Falling and lying (`die`):** a defeated character plays its model's **die** clip once,
@@ -24,8 +27,8 @@ lies in the clip's last frame until it gets up, when it stands again. A defeated
 before the game-over screen comes up (at most 2.5 seconds). A model **without** a die clip: a
 defeated figure vanishes at once in a white burst, and one lying down is its standing pose laid on
 its side. Every figure of the figure kit has one since 0.37 (the knees give and it falls on its
-back, made for each build), and the kit's four-legged creatures play the four-legged rig template's
-(the four demo figures have their own, [below](#demo-figures)); a rigged model from Meshy
+back, made for each build), and the kit's creatures play their rig template's (every template has
+one since 0.38; the four demo figures have their own, [below](#demo-figures)); a rigged model from Meshy
 or Mixamo has one by a name with `dying`, `death`, `dead` or `die` in it (matched on import, or
 picked under *Animations*, *+ Animation* › *Die*). Its frames a second (12 by default) only
 step the picture: the clip plays at its own length. Dialog portraits show its head close up. A character without a model of its
@@ -53,7 +56,7 @@ draws and the look the voxel placeholders will be replaced by in a later release
 
 | Model | What it is | Its animations | In the example |
 |---|---|---|---|
-| `demo_guard` (*Guard (demo figure)*) | a town guard in a helmet and tabard, 1.8 m | walk, idle, attack (a sword slash; also `attack_1h`), `attack_thrust` (spears), `idle_spear` (a crouched stance in fights), hurt, die (falls backwards) | the Town Guard by the village road, with his spear |
+| `demo_guard` (*Guard (demo figure)*) | a town guard in a helmet and tabard, 1.8 m | walk, idle, attack (a sword slash; also `attack_1h`), `attack_thrust` (spears), `idle_spear` (a crouched stance in fights), `rest_spear` and `walk_spear` (the spear upright at his side out of fights, since 0.38), `carry` and `walk_carry`, hurt, die (falls backwards) | the Town Guard by the village road, with his spear |
 | `demo_villager` (*Villager (demo figure)*) | a village woman in a dress and apron, 1.65 m | walk, idle, attack and `attack_unarmed` (a jab), hurt, die, sit; asleep she is laid down like the kit's figures (Meshy's sleep clip lies beside a bed, not in it) | Mother Sorrel, an old herb woman by the mine path in Whisperwood (the library's *Herb Woman*, `herb_woman`, wears it): she offers a stranger one Herbal Remedy |
 | `demo_troll` (*Troll (demo figure)*) | a hunched cave troll, drawn about twice a person's height (the model 54 px, times the troll race's size 1.5) | walk, idle, attack and `attack_unarmed` (a two-handed smash), hurt, `roar` (for a move route's *Animation* step), die (falls on its face) | Grumbold, the cave troll of the old mine |
 | `demo_rat` (*Giant rat (demo figure)*) | a giant rat, unrigged, on the four-legged rig template | walk, idle, attack, hurt, die (the template's fall onto the side) | every giant rat (the library's *Giant Rat* and *Giant Rat (Diseased)* use it) |
@@ -105,10 +108,13 @@ imported in the model workshop.
 - **Animals and creatures** without a skeleton of their own (Meshy rigs only people; a 3D creature
   from *Generate art* is unrigged) get a **rig template** in the model workshop: *Skeleton* picks a
   rigged model whose skeleton is stretched over this one and whose walk, idle, attack and hurt it
-  plays. The starter library has six, made for it: **four legs** (wolves, dogs, boars, deer; since
-  0.37 it also has a *Die* clip, a fall onto the side, which a model plays once it maps `die` to it),
+  plays. The starter library has six, made for it: **four legs** (wolves, dogs, boars, deer),
   **dragon** (four legs, a long neck and tail, wings that beat), **bird** (standing birds), **flyer** (bats, birds in flight), **blob** (oozes) and **floating**
-  (ghosts, wisps). *Turn it* makes the model face the front first (the front view shows its face).
+  (ghosts, wisps). Each also has a *Die* clip (the four legs' since 0.37, the others' since 0.38),
+  which a model plays once it maps `die` to it: four legs, a bird and a dragon fall onto their side,
+  a flyer drops onto its belly with its wings spread, a blob runs out into a puddle (the snakes,
+  worms and others on it sink flat too) and a floating body topples over (a tree falls, a fish
+  lies on its side). *Turn it* makes the model face the front first (the front view shows its face).
   The model keeps its own file; the fit is worked out when it loads. When a joint sits wrong (a
   knee too high, a head too far back, a leg that bends in its middle), open **Joints of the
   skeleton** under *Skeleton* (or drag it on the **skeleton's picture** under the preview, since 0.36:
@@ -178,12 +184,13 @@ flat colours that colour features change):
 
 The 53 figures of the cast are definitions over these: a baker is the human head with an apron,
 a baker's hat, a short beard and pale clothing. Together 161 files in 58 MB that share one file of
-animations (with a fall for `die`: backwards, or onto the face for the figures with a tail). Their sources are scripts in the R(ust)PG2D repository (`scripts/art/kit`, with a
+animations (with a fall for `die`: backwards, or onto the face for the figures with a tail; a
+prop carried in both arms; a spear or polearm held upright at the hip out of a fight). Their sources are scripts in the R(ust)PG2D repository (`scripts/art/kit`, with a
 style guide), not generated art: a new outfit, hat or townsperson is a change there and a rebuild.
 
 **Creatures.** The library's animals and monsters come from the same kit:
 
-- **Sculpted creatures** (58 files, 19 MB; the four-legged ones fall onto their side when
+- **Sculpted creatures** (58 files, 19 MB; each falls in its rig template's *Die* when
   defeated): farm animals, wolves, bears, big cats, horses, deer,
   elephants, crocodiles, dragons, griffons, spiders, scorpions, snakes, worms, sharks, bats, birds,
   slimes, ghosts, elementals, walking trees, mimics and more. They are unrigged models animated by
@@ -219,7 +226,9 @@ An item's empty names are **estimated** from its kind: bows shoot (`attack_bow`,
 (`attack_1h`, `idle_1h`, parrying with `block_weapon`), shields block (`block_shield`; a lantern or
 torch in the left hand doesn't). The attack and walk come from the weapon, standing from the weapon
 and else the left-hand item, blocking from the left-hand item and else the weapon. **Only in
-combat**: out of it characters stand and walk relaxed (the plain `idle` and `walk`), and a one-handed
+combat**: out of it characters stand and walk relaxed (the plain `idle` and `walk`; with a long
+weapon in hand `rest_spear` and `walk_spear` where the model has them, the figure kit's people
+holding it upright at the hip), and a one-handed
 melee weapon with a 3D model hangs at the left hip; two-handed and ranged weapons, long ones (a
 *Reach* above 1.4 tiles: spears, polearms, carried in both hands while the left is free), shields
 and tools stay in the hands ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). A model without

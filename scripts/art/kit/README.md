@@ -47,7 +47,7 @@ agent server serves it as `rustpg2d://docs/figure-kit`).
 
 | What | Where it comes from | Engine |
 |---|---|---|
-| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom; `Die_<build>_<m\|f>`: the fall, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
+| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom; `Die_<build>_<m\|f>`: the fall; `Carry`, `Rest_spear` and their walks, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
 | A **build**: proportions | `BUILDS` in `kit.py` (medium, dwarf, small, large; each for men and women) | bone lengths of the body and of its outfits |
 | A **head**: head, neck and what the race adds (ears, tusks, a dragon's head, horns, a tail, a skull) | `HEADS` in `kit.py`, `Figure.body` | a 3D model that is a figure, with its own pieces (`parts`); the playable ones are the races' bodies |
 | A **figure of the cast**: a head's file, what it wears, its colours | `CAST` in `kit.py` | a 3D model definition without a file of its own: it names the head's file, its pieces and default colours |
@@ -104,8 +104,22 @@ clips already there keep theirs (a new clip only adds to the file).
   top of `clips.py`. A figure with a tail (tiefling, dragonborn, kobold, fiend, imp and the cast
   on them) plays **`Die_<build>_<m|f>_front`** instead: the same fall forwards onto its face. The
   tail has no bones of its own, so under a back it would stick into the ground; on a face-down body
-  it rises from the back. The creatures on the four-legged template map `die` to its `Die` (a fall
-  onto the side); the other templates have none yet.
+  it rises from the back. The creatures map `die` to their rig template's `Die`
+  (`scripts/art/rigs/templates.py`: every template has one since 0.38; `build.py` maps it where the
+  starter library's template file has it).
+- **`Carry`, `Walk_carry`** (the animations `carry` and `walk_carry`: the engine plays them for a
+  figure carrying a prop, `held_anim` in `runtime/paperdoll.rs`) and **`Rest_spear`,
+  `Walk_spear`** (`rest_spear` and `walk_spear`: out of a fight with a spear or polearm in hand):
+  the idle and the walk (`Walking`) with the arms placed, fixed to the chest so they follow the
+  body. Carrying, both hands are at the sides of the prop in front of the chest (`CARRY_GRIP`),
+  where the engine stands it. With a long weapon the right fist is at the hip, its thumb turned up
+  (a *Grip* item lies along the thumb axis, so the weapon stands upright; `SPEAR_GRIP`,
+  `SPEAR_LEAN`), the forearm no steeper than 30 degrees down (the engine turns an axis running back
+  along the forearm round), and the left hand swings further out where it would come within 0.3
+  of the height of the right one (closer, the engine lays a long weapon along the line between the
+  fists). A Meshy figure plays them from its own clip file, made on its own skeleton (a shared clip
+  turns its hands by the kit rig's rest, and the thumb no longer points up): `python3 clips.py held
+  models/demo_guard_clips.glb Idle_3 walking_2` adds them to the demo guard's.
 
 ## Gear
 
@@ -227,8 +241,13 @@ knees, wing roots), which the build turns into the model definition's rig fit.
   (`scripts/art/rigs/templates.py`, whose `DRAGON_JOINTS` are where the sculpt has its joints):
   the wings beat in idle and walk and flare in the attack. The drake keeps the old four-legged
   `dragon`.
-- **Dying.** A creature on a template with a `Die` clip (the quadruped's) maps it to `die`; the
-  others have none and vanish at once when defeated, as before.
+- **Dying.** Every rig template has a `Die` clip (since 0.38; the quadruped's since 0.37), which
+  the creatures on it map to `die`: four legs, a bird and a dragon fall onto their side, a flyer
+  drops onto its belly with its wings spread, a blob runs out into a puddle, a floating body
+  topples over. They play it once and lie in its last frame as corpses. The build maps `die` where
+  the starter library's template file has the clip, so build the templates
+  (`blender -b -P scripts/art/rigs/templates.py -- DIR NAME…`, into the starter library and the
+  example) before the kit.
 - **A game carries what it shows.** `apply.py PORT --used-creatures` removes the creature models
   no character of the project uses (the example); the library keeps them all.
 

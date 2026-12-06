@@ -93,6 +93,17 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   (the Languages page's *written in*, e.g. `de`) showed the runtime's own texts (menus, HUD,
   windows) in English; they now come in that language when the engine has it (or the project's
   file for it has a `ui` part), and the game's own texts stay as written.
+- **Clips for what a figure holds:** a figure carrying a prop plays its model's `carry` standing and
+  `walk_carry` walking (the arms around the prop instead of swinging beside it), and out of a fight
+  with a spear or polearm in hand `rest_spear` and `walk_spear` (the weapon held upright instead of
+  level at the hip), where its model maps them; the editor offers the four names under *+ Animation*.
+- **Runtime texts that stayed English or read wrong, mended in the built-in languages:** the
+  question before leaving downed companions behind and its answers (English in every game until
+  now); the fight log's line when a condition ends, one text with its values so a language puts
+  the condition where it goes; the Controls page's orders, quick save and quick load rows; and
+  words for their place: the Options' switches in Spanish and Italian, an action's *Free* in
+  Russian, Japanese and Chinese, a spell's range *Sight* in Polish, Russian, Japanese and Chinese,
+  the weapon property *Reach* in Japanese, the tabs in Chinese.
 
 ### Editor
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session
@@ -148,11 +159,23 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   other colours, so no file went with it), also from the figure kit's cast (`scripts/art/kit`).
 - **The storm on the coast road knows the horse:** on the horse hired in the village it shies at
   the first thunder (`journey_vehicle()` in `scripts/roads.rhai`; German too).
+- **The guard stands with his spear upright:** the Town Guard (the demo guard figure) holds his
+  spear upright at the hip at his post and walking (`rest_spear`, `walk_spear`, made on his own
+  skeleton), where it lay level; carrying a prop he holds it in both arms (`carry`, `walk_carry`).
+  The chickens, bats and owls fall and lie as corpses when defeated (their templates' *Die*).
 
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
   classes, characters, props and every other asset's), and offers German in its `project.ron`; its assets
   bring their German into a German project.
+- **Every creature falls when defeated:** the rig templates of birds, flyers, blobs, floating
+  bodies and dragons have a *Die* clip, as the four-legged one had (a bird and a dragon fall onto
+  their side, a flyer drops onto its belly with its wings spread, a blob runs out into a puddle, a
+  floating body topples over); the library's creatures on them play it and lie in it as corpses,
+  where a white burst left a corpse in its standing pose.
+- **The figure kit carries and stands guard:** its people hold a carried prop in both arms
+  (`Carry`, `Walk_carry`) and a spear or polearm upright at the hip out of a fight (`Rest_spear`,
+  `Walk_spear`), in the shared clip file every kit figure plays.
 
 ### Development
 - **Checks never made before, made:** a long fight moves the clock by its rounds alone, rain waters
@@ -170,6 +193,13 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **`cover=` names what faded:** `cover=2[pine_tree@58,9|pine_tree@59,9]`, each see-through prop
   or decoration by definition and tile, so a script tells what the see-through cover faded without
   finding it in a picture.
+- **Rig templates turn about the world's axes:** `templates.py`'s `about(bone, turns, move)` turns
+  and moves a parentless bone about the world's front, left and up instead of its own leaning
+  axes (the *Die* clips use it). The dragon template is built from the script's joints again (the
+  file kept had the back legs of an older version), so the starter's dragons are fitted anew.
+- **Held clips for a Meshy figure:** `python3 scripts/art/kit/clips.py held CLIPS.glb IDLE WALK
+  [OUT.glb]` adds `Carry`, `Walk_carry`, `Rest_spear` and `Walk_spear` to a figure's own clip
+  file, made on its own skeleton (a clip shared from the kit's rig turns its hands).
 
 ### Breaking
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps

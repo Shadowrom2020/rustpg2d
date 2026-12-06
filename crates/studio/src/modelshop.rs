@@ -142,6 +142,8 @@ fn anim_help(anim: &str) -> &'static str {
         "idle_1h" | "idle_2h" => "The battle stance with a weapon of that kind",
         "block_shield" | "block_weapon" => "A blow blocked or parried",
         "sneak" => "Sneaking",
+        "carry" | "walk_carry" => "Standing or walking with a prop carried in both arms (without it: the plain idle and walk)",
+        "rest_spear" | "walk_spear" => "Standing or walking out of a fight with a spear or polearm in hand, held upright (without it: the plain idle and walk)",
         _ => "An animation of its own: scripts and routes play it by this name",
     }
 }

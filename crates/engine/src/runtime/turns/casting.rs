@@ -370,7 +370,8 @@ impl Game {
                             Some(c)
                         });
                         if let Some(c) = ended {
-                            self.fight_log(format!("{tname}: {} {}", crate::lang::tr_ui("no longer"), crate::lang::tr_ui(c.name())));
+                            // (One line to translate: a language puts the condition where it goes.)
+                            self.fight_log(crate::lang::tr_ui("{}: no longer {}").replacen("{}", &tname, 1).replacen("{}", &crate::lang::tr_ui(c.name()), 1));
                         } else if *disease && t == Who::Player {
                             self.cure_one_disease();
                         }

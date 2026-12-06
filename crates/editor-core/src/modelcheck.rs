@@ -11,8 +11,12 @@ use crate::workspace::Workspace;
 /// The animations every figure plays.
 pub const BASE: [&str; 4] = ["walk", "idle", "attack", "hurt"];
 
-/// Animations a figure can have besides: falling when defeated, work, rest, weapon stances, sneaking.
-pub const EXTRAS: [&str; 21] = ["die", "sit", "sleep", "fish", "farm", "craft", "chop", "mine", "sweep", "read", "attack_1h", "attack_2h", "attack_thrust", "attack_bow", "attack_cast", "attack_unarmed", "idle_1h", "idle_2h", "block_shield", "block_weapon", "sneak"];
+/// Animations a figure can have besides: falling when defeated, work, rest, weapon stances, sneaking,
+/// what it holds ([`rustpg2d_engine::model::HELD_ANIMS`]).
+pub const EXTRAS: [&str; 25] = [
+    "die", "sit", "sleep", "fish", "farm", "craft", "chop", "mine", "sweep", "read", "attack_1h", "attack_2h", "attack_thrust", "attack_bow", "attack_cast", "attack_unarmed", "idle_1h", "idle_2h", "block_shield",
+    "block_weapon", "sneak", "carry", "walk_carry", "rest_spear", "walk_spear",
+];
 
 /// What is known of a model.
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -1187,8 +1187,18 @@ prop in both); an item is drawn only as its 3D model (`ItemModel`; without one i
 shown). A carried prop is drawn as its own model (`hands::carried_model`: its first state's) by
 `render/model.rs`'s `carried_prop`: upright in front of the chest at the hands' height, at its map
 size but no side longer than `ARMFUL` of the figure, turned with the figure's facing (not the
-clip's own turn); a prop drawn from a picture isn't shown, and there is no carry animation (the
-arms swing on beside it). An activity's tool is drawn in the hand like any held item; the *Read*
+clip's own turn); a prop drawn from a picture isn't shown. What a figure plays for what it holds
+is chosen in the runtime, not by the renderer (`runtime/paperdoll.rs` `held_anim`, 0.38): carrying,
+`carry` standing and `walk_carry` walking; out of a fight with a long weapon in hand
+(`Weapon::long`), `rest_spear` and `walk_spear`; each only where the model maps it
+(`model::HELD_ANIMS`, offered by the editor), else the plain idle and walk (the arms swing on
+beside a carried prop). They play as an `Anim::Extra` on the clock, as `sneak` does, and the walks
+turn toward a diagonal as the plain walk. The kit's clips (`clips.py`: `Carry`, `Walk_carry`,
+`Rest_spear`, `Walk_spear`) are its idle and walk with the arms placed: a *Grip* item lies along the
+fist's thumb axis, so `Rest_spear` turns the right fist's thumb up, its forearm no steeper than 30
+degrees down (`out_of_fist` turns an axis running back along the forearm round), and keeps the
+fists more than 0.3 of the height apart (closer, a long weapon in both hands lies along the line
+between them). An activity's tool is drawn in the hand like any held item; the *Read*
 activity draws its flat book only when its tool isn't an item with a 3D model
 (`runtime/activities.rs`, `flat_book`). For items `render/model.rs`
 builds each hand's frame (grip point, thumb-side grip axis, forearm direction) and
@@ -1314,7 +1324,9 @@ still swap exact texture colours; the brows are hair-coloured, so bodies have a 
 Gear and wares stay voxels of the first grain (small in hands and on counters: smoothing costs
 build time and size for nothing seen); creatures are remeshed at their sculpt's grain. Every kit
 figure has a `Die_<build>_<m|f>` clip (`_front` for a figure with a tail, which has no bones and
-stuck into the ground under a back); of the rig templates only `rig_quadruped` has a *Die*. The
+stuck into the ground under a back); every rig template has a *Die* (`rig_quadruped`'s since 0.37,
+the others' since 0.38: `templates.py` turns the hips in the world's axes, `about`, as Blender keys
+a bone in its own leaning ones). The
 Meshy demo figures (`demo_*`) are made by `scripts/art/meshy_figures.py` into two files each, the
 figure (a 1024 px JPEG texture, byte weights) and its clips alone (Meshy's clip files each carry
 the whole mesh).
@@ -2311,8 +2323,6 @@ What is known not to work, or was never checked, as of 0.38.0 (each still so in 
 content on 2026-12-05). Behaviour (0.36.2's *Weak spots* mended the others of 0.36.1: renames follow
 every id field, a turned bed's use spot turns, someone lying keeps their tint, an undone library add
 takes its files away, the Problems list writes `~`, the Library tab turns a prop's model):
-- A carried prop has no carry animation (§4): the figure kit's rig has no carrying clip, and one is
-  art (a clip made and retargeted onto the kit's rig), not code.
 - Sounds and building models are made again by every game, not shared with the editor (§4), and
   that stays: measured on 2026-12-06 (the example, a debug build, `RUSTPG2D_PERF=1`), the sounds
   take 158 to 172 ms on the first play and 98 to 113 ms on `play again`, all of it beside the
@@ -2321,9 +2331,6 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   time a play-test waits. Building models wait for `3d-scene`, which changes what one is.
 - The Library tab's asset detail turns characters, models, races and props with a 3D model; an
   item's model stands still (it is drawn by the icon renderer, not as a pose).
-- A figure without a `die` clip (the creatures on every rig template but `rig_quadruped`, which
-  alone has a *Die*) vanishes in a white burst when defeated; as a corpse it lies as its standing
-  pose on its side.
 - The first sight of the village's buildings stalls one frame for 1.2 to 1.5 s (debug; *Measured
   baselines*): their atlases of 8x pictures are rendered as poses. Proposed and not made: the
   buildings' atlases at the poses' density (at most 4 pixels a world pixel), or their mipmaps made
@@ -2344,8 +2351,11 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   read thinner; the forest's plank bridge is close in tone to the dark path; open water is dark and
   calm, nearly black in the mine's depths, and the water rim's shallows tint teal; plank floors are
   busier than before.
-- The demo figures: the guard holds his spear level at the hip, as the kit's people do; the dark
-  rat and troll are hard to see in the dark mine, under a fight's tile marks and at night.
+- The demo figures: the dark rat and troll are hard to see in the dark mine, under a fight's tile
+  marks and at night (the guard holds his spear upright at rest since 0.38: `rest_spear`, made on
+  his own skeleton by `clips.py held`; the villager and the troll have no carry clips).
+- A spear held upright at rest (`rest_spear`) ends at the figure's knees, not on the ground: the
+  item's grip is a quarter of the way up its shaft and the fist is at the hip.
 - The old drawing's see-through cover (`RUSTPG2D_3D=0`, leaving) fades a prop the hero stands on
   or beside when its ground's prism (`iso::prism_cover`) or its picture's frame covers his body
   though the prop doesn't (the mill's flour sacks at (2,2) with the hero on that tile; a wayside

@@ -116,7 +116,8 @@ impl Condition {
         }
     }
 
-    /// The badge over heads and on the HUD (ASCII: the game font has nothing else).
+    /// The badge over heads and on the HUD, in English (`ActiveCondition::badge_in` says it in the
+    /// player's language: the ui key `badge:` and this).
     pub fn badge(self) -> &'static str {
         match self {
             Condition::Blinded => "BLD",
@@ -474,46 +475,84 @@ impl Sense {
     }
 }
 
+/// A word a badge is cut from (its first three letters), named by its id: what the runtime
+/// translates before cutting it (`Buff::badge_in`, `ActiveCondition::badge_in`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BadgeWord {
+    /// A damage type's id (`fire`: `FIR`).
+    DamageType,
+    /// A skill's name (`stealth`: `STE`).
+    Skill,
+    /// What gave the effect: a spell's id (`bless`: `BLE`).
+    Source,
+}
+
+/// A badge's fixed abbreviation as said: `(key, English)` (the key `badge:KEY` of the language
+/// file; most keys are the English badge).
+pub type BadgeFixed<'a> = &'a dyn Fn(&'static str, &'static str) -> String;
+/// A badge cut from a word: what the word is, its id.
+pub type BadgeCut<'a> = &'a dyn Fn(BadgeWord, &str) -> String;
+
+/// The English badges: the abbreviation as it is.
+fn english_fixed(_key: &'static str, english: &'static str) -> String {
+    english.to_string()
+}
+
+/// A word's first three letters in capitals (`fire`: `FIR`).
+pub fn badge_cut(word: &str) -> String {
+    word.chars().filter(|c| c.is_alphabetic()).take(3).collect::<String>().to_uppercase()
+}
+
+fn english_cut(_what: BadgeWord, word: &str) -> String {
+    badge_cut(word)
+}
+
 impl Buff {
-    /// A short badge of what it does (an item's boon: `STR`, `FIR`, `HST`).
+    /// A short badge of what it does (an item's boon: `STR`, `FIR`, `HST`), in English.
     pub fn badge(&self) -> String {
+        self.badge_in(&english_fixed, &english_cut)
+    }
+
+    /// The badge with its abbreviations said by `fixed` and its words cut by `cut`.
+    pub fn badge_in(&self, fixed: BadgeFixed, cut: BadgeCut) -> String {
+        let f = |s: &'static str| fixed(s, s);
         match self {
-            Buff::AttackDie { minus, .. } => if *minus { "-ATK" } else { "ATK" }.into(),
-            Buff::SaveDie { minus, .. } => if *minus { "-SAV" } else { "SAV" }.into(),
-            Buff::Ac { .. } | Buff::AcBase { .. } => "AC".into(),
-            Buff::Speed { .. } => "SPD".into(),
-            Buff::Haste => "HST".into(),
-            Buff::Resistance { types } => types.first().map_or("RES".into(), |t| t.chars().take(3).collect::<String>().to_ascii_uppercase()),
-            Buff::AbilityScore { ability, .. } => ability.short().to_string(),
-            Buff::PoisonSaves => "PSN".into(),
-            Buff::HitDamage { .. } => "DMG".into(),
-            Buff::CheckDie { .. } | Buff::CheckAdvantage { .. } => "CHK".into(),
-            Buff::NextAttack { .. } => "ATK".into(),
-            Buff::Hope => "HOP".into(),
-            Buff::AcMin { .. } => "AC".into(),
-            Buff::WeaponDie { .. } => "WPN".into(),
-            Buff::Blur => "BLR".into(),
-            Buff::Images { count } => format!("IMG{count}"),
-            Buff::Sanctuary { .. } => "SNC".into(),
-            Buff::Warded { .. } => "WRD".into(),
-            Buff::DeathWard => "DWD".into(),
-            Buff::Bond { .. } => "BND".into(),
-            Buff::ConditionImmunity { .. } => "IMM".into(),
-            Buff::FeatherFall => "FTH".into(),
-            Buff::Jump { .. } => "JMP".into(),
-            Buff::SpiderClimb => "CLM".into(),
-            Buff::Fly { .. } => "FLY".into(),
-            Buff::Tongues => "LNG".into(),
-            Buff::SkillBonus { skill, .. } => skill.chars().take(3).collect::<String>().to_ascii_uppercase(),
-            Buff::Detect { .. } => "DET".into(),
+            Buff::AttackDie { minus, .. } => f(if *minus { "-ATK" } else { "ATK" }),
+            Buff::SaveDie { minus, .. } => f(if *minus { "-SAV" } else { "SAV" }),
+            Buff::Ac { .. } | Buff::AcBase { .. } => f("AC"),
+            Buff::Speed { .. } => f("SPD"),
+            Buff::Haste => f("HST"),
+            Buff::Resistance { types } => types.first().map_or_else(|| f("RES"), |t| cut(BadgeWord::DamageType, t)),
+            Buff::AbilityScore { ability, .. } => f(ability.short()),
+            Buff::PoisonSaves => f("PSN"),
+            Buff::HitDamage { .. } => f("DMG"),
+            Buff::CheckDie { .. } | Buff::CheckAdvantage { .. } => f("CHK"),
+            Buff::NextAttack { .. } => f("ATK"),
+            Buff::Hope => f("HOP"),
+            Buff::AcMin { .. } => f("AC"),
+            Buff::WeaponDie { .. } => f("WPN"),
+            Buff::Blur => f("BLR"),
+            Buff::Images { count } => format!("{}{count}", f("IMG")),
+            Buff::Sanctuary { .. } => f("SNC"),
+            Buff::Warded { .. } => f("WRD"),
+            Buff::DeathWard => f("DWD"),
+            Buff::Bond { .. } => f("BND"),
+            Buff::ConditionImmunity { .. } => f("IMM"),
+            Buff::FeatherFall => f("FTH"),
+            Buff::Jump { .. } => f("JMP"),
+            Buff::SpiderClimb => f("CLM"),
+            Buff::Fly { .. } => f("FLY"),
+            Buff::Tongues => f("LNG"),
+            Buff::SkillBonus { skill, .. } => cut(BadgeWord::Skill, skill),
+            Buff::Detect { .. } => f("DET"),
             Buff::Sense { sense, .. } => match sense {
-                Sense::Darkvision => "DKV",
-                Sense::Blindsight => "BLS",
-                Sense::Tremorsense => "TRM",
-                Sense::Truesight => "TRU",
-                Sense::SeeInvisible => "INV",
-            }
-            .into(),
+                Sense::Darkvision => f("DKV"),
+                Sense::Blindsight => f("BLS"),
+                Sense::Tremorsense => f("TRM"),
+                Sense::Truesight => f("TRU"),
+                // (A key of its own: the invisible condition's badge is INV too.)
+                Sense::SeeInvisible => fixed("see-invisible", "INV"),
+            },
         }
     }
 }
@@ -615,16 +654,22 @@ impl ActiveCondition {
         }
     }
 
-    /// The badge: `PSN 5`, `EXH2`, `FIR 3`, `REG 3`.
+    /// The badge in English: `PSN 5`, `EXH2`, `FIR 3`, `REG 3` (tests, the fight log; the HUD
+    /// and the badges over heads say it in the player's language, [`Self::badge_in`]).
     pub fn badge(&self) -> String {
+        self.badge_in(&english_fixed, &english_cut)
+    }
+
+    /// The badge with its abbreviations said by `fixed` and its words cut by `cut`.
+    pub fn badge_in(&self, fixed: BadgeFixed, cut: BadgeCut) -> String {
         let label = match (self.condition, &self.ongoing) {
             // (A magic item's boon: what it does, STR for a potion of giant strength.)
             // (… and a boon of an effect, Antitoxin's PSN.)
-            _ if (self.source.starts_with("item:") || self.source == BOON) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge()),
-            _ if self.buff.is_some() => self.source.split('@').next().unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).take(3).collect::<String>().to_ascii_uppercase(),
-            (Some(Condition::Exhaustion), _) => format!("EXH{}", self.level),
-            (Some(c), _) if c != Condition::Any => c.badge().to_string(),
-            (_, Some(o)) => o.damage_type.map_or("REG".to_string(), |t| t.id()[..3].to_ascii_uppercase()),
+            _ if (self.source.starts_with("item:") || self.source == BOON) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
+            _ if self.buff.is_some() => cut(BadgeWord::Source, self.source.split('@').next().unwrap_or("")),
+            (Some(Condition::Exhaustion), _) => format!("{}{}", fixed("EXH", "EXH"), self.level),
+            (Some(c), _) if c != Condition::Any => fixed(c.badge(), c.badge()),
+            (_, Some(o)) => o.damage_type.map_or_else(|| fixed("REG", "REG"), |t| cut(BadgeWord::DamageType, t.id())),
             _ => "?".into(),
         };
         match self.remaining {

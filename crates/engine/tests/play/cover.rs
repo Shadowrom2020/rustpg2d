@@ -48,5 +48,7 @@ fn a_stall_turns_see_through_over_the_hero_behind_it() {
         assert_eq!(field(game, "tile"), format!("({},{})", tile.0, tile.1));
         let cover = field(game, "cover");
         assert_eq!(cover != "0", fades, "at {tile:?}: cover={cover} (the bread stall {} fade)", if fades { "must" } else { "mustn't" });
+        // (The status names what faded: the stall's definition and tile.)
+        assert_eq!(cover.contains("stall"), fades, "at {tile:?}: cover={cover}");
     }
 }

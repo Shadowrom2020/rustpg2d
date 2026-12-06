@@ -298,10 +298,17 @@ impl PacksPage {
         }
     }
 
-    /// The script's line: `installed=N sources=N pending=TITLE VERSION new/same/differing|-
-    /// job=WHAT:STEP[:writing]|- said=…`.
+    /// The script's line: `installed=N sources=N pending=TITLE VERSION new/same/differing SAME[
+    /// update=new:N/updated:N/changed:N/dropped:N take=N delete=N]|- job=WHAT:STEP[:writing]|-
+    /// said=…`. An update's counts are those the page shows: *New in it*, *Updated*, *Changed by you
+    /// and by the pack*, *No longer in the pack*, and how many of the last two are ticked.
     pub fn status(&mut self, ws: &mut Workspace) -> String {
-        let pending = self.pending.as_ref().map_or("-".to_string(), |p| format!("{} {} {}/{}/{} {:?}", p.preview.manifest.title.replace(' ', "_"), p.preview.manifest.version, p.preview.new.len(), p.preview.same.len(), p.preview.differing.len(), p.same));
+        let pending = self.pending.as_ref().map_or("-".to_string(), |p| {
+            let update = p.preview.update.as_ref().map_or(String::new(), |u| {
+                format!(" update=new:{}/updated:{}/changed:{}/dropped:{} take={} delete={}", u.added.len(), u.updated.len(), u.edited.len(), u.retired.len(), p.take.len(), p.delete.len())
+            });
+            format!("{} {} {}/{}/{} {:?}{update}", p.preview.manifest.title.replace(' ', "_"), p.preview.manifest.version, p.preview.new.len(), p.preview.same.len(), p.preview.differing.len(), p.same)
+        });
         let said = match &self.said {
             None => "-".to_string(),
             Some(Ok(m)) => m.chars().take(90).collect(),
@@ -1270,8 +1277,15 @@ mod ui_tests {
         h.run();
         assert!(h.query_all_by_label_contains("Version 1.0 is installed: this is 1.1.").next().is_some());
         assert!(h.query_all_by_label_contains("Changed by you and by the pack (1)").next().is_some());
+        // The script's line says the update's counts as the page does, and what is ticked.
+        let status = |h: &mut Harness<'_, State>| {
+            let s = h.state_mut();
+            s.page.status(&mut s.ws)
+        };
+        assert!(status(&mut h).contains(" update=new:0/updated:0/changed:1/dropped:0 take=0 delete=0 "), "{}", status(&mut h));
         h.get_by_label("Take the pack's prop chest").click();
         h.run();
+        assert!(status(&mut h).contains(" take=1 delete=0 "), "{}", status(&mut h));
         h.get_by_label("Update it").click();
         h.run();
         settle(&mut h);

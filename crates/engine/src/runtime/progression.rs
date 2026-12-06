@@ -37,6 +37,20 @@ impl Game {
         }
     }
 
+    /// Hit points never stay above the maximum: whatever lowered it (a class or level set by a
+    /// script, Constitution, a disease, exhaustion 4, an item taken off) brings them down to it
+    /// the next frame. (Temporary hit points are the fight's own, `fx.temp_hp`.) The scores items
+    /// raise are raised first: a script that set a score put them back to the base until
+    /// `update_skills`, and a Constitution an amulet gives counts.
+    pub(super) fn keep_hp_within_max(&mut self) {
+        let Some(hp) = self.world.player_hp else { return };
+        self.refresh_item_abilities();
+        let max = self.player_max_hp();
+        if max > 0 && hp > max {
+            self.world.player_hp = Some(max);
+        }
+    }
+
     /// Hit dice the hero has left (rests spend and regain them).
     pub(super) fn hit_dice_left(&self) -> u32 {
         let level = self.world.player_level();

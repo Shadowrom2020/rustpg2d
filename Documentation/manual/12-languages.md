@@ -10,7 +10,8 @@ language when the game offers it.
    **written in** (a code like `en`).
 2. **Add a language** by its code (`de`, `fr`, `pt-br`…) and *Add*. It writes `lang/<code>.ron` into
    the project with every text players see, each with an empty translation: names and descriptions
-   of items, props, characters, quests and their stages, spells, classes (with their subclasses and
+   of items, props, characters, quests and their stages, spells (with their components and duration,
+   `V, S, M` and `Instantaneous`: German `V, G, M`, `Unmittelbar`), classes (with their subclasses and
    features) and achievements, the game's name,
    the maps' titles, shops' titles, the menus' own entries and the credits text, the lines and
    choices of every trigger, the lock, container and furniture messages, and the texts scripts (the
@@ -68,7 +69,8 @@ R(ust)PG2D's menus, windows, HUD and messages come translated for **German** (`d
 (`fr`), **Spanish** (`es`), **Brazilian Portuguese** (`pt-br`, also used for `pt`), **Italian**
 (`it`), **Polish** (`pl`), **Russian** (`ru`), **Japanese** (`ja`) and **Simplified Chinese**
 (`zh-hans`, also used for `zh` and `zh-cn`). A project that offers one of these languages only
-translates its own content. All but German are drafts made with AI help: corrections from native
+translates its own content. A game **written in** one of them (a German game: *written in* `de`)
+shows these texts in its language too, its own texts as written. All but German are drafts made with AI help: corrections from native
 speakers are welcome (the files are `crates/engine/lang/<code>.ron` in the repository).
 
 The game's built-in fonts draw these texts in all nine languages (since 0.37). A project's own
@@ -85,6 +87,11 @@ ui: {
 }
 ```
 
+Where one English word is said two ways in a language, its entries carry the place in brackets:
+`"Light (weapon)": "Leicht"` beside `"Light": "Licht"`, and `"None (piece)"`, `"None (background)"`,
+`"None (conditions)"` for the creator's pieces, its background and the sheet's conditions (German
+*Ohne*, *Keiner*, *Keine*). English players read the word without the bracket.
+
 ### Feet or metres
 
 English shows lengths, weights and distances as the SRD writes them: feet, pounds and miles.
@@ -95,9 +102,13 @@ ranges and areas, weapon ranges, darkvision, a fall. The rules keep counting in 
 (and scripts get feet: `npc_stat(target, "speed")` is `30`); only what players read changes. A
 project's language file can choose otherwise with `units: Imperial` (or `units: Metric` for a
 game written in English that wants metres); the words come from `ui` entries such as
-`"unit:m": "м"` and `"unit:decimal": ","`. Dice take the language's letter the same way
+`"unit:m": "м"` and `"unit:decimal": ","` (the decimal mark of every number the game's own texts
+show: `0,35s`, `Zoom 1,2x`). Dice take the language's letter the same way
 (`"unit:die": "W"`: `1W10` in German), and the abbreviations of the abilities, the armor class, hit
-points and challenge are `ui` entries too (`"STR": "STÄ"`, `"AC": "RK"`).
+points and challenge are `ui` entries too (`"STR": "STÄ"`, `"AC": "RK"`). So are the short badges
+of conditions and boons over heads and on the HUD (`"badge:PSN": "GIF"` for *Poisoned*,
+`"badge:SPD": "TMP"`); a badge made from a damage type, a skill or a spell is the first three
+letters of its name in the player's language (*Feuer*: `FEU`).
 
 The texts of a game's own content are translated as written: write metres into a translation
 (the starter library's German does, `9 m`, `0,5 kg`).

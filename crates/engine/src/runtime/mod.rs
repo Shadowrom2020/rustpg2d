@@ -1169,13 +1169,10 @@ impl Game {
         // The language: --lang, else the player's choice, else the system's if the game has it.
         let offered = |c: &str| game.languages.iter().any(|(o, _)| o == c);
         let lang = start.lang.clone().filter(|c| offered(c)).or_else(|| game.settings.language.clone().filter(|c| offered(c))).or_else(|| crate::lang::system_language().filter(|c| offered(c)));
-        if let Some(code) = lang {
-            game.set_language(&code);
-        } else {
-            // (The game's own language: its units, metric unless it is English.)
-            let own = game.project.config.language.clone();
-            crate::lang::set_units(crate::lang::metric_for(&own, crate::lang::load_file(&game.project.root, &own).as_ref()));
-        }
+        // (Else the game's own language: its units, metric unless it is English, and the runtime's
+        // texts in it when the engine has them.)
+        let code = lang.unwrap_or_else(|| game.project.config.language.clone());
+        game.set_language(&code);
         game.apply_settings();
         game.world.player_hp = Some(game.combat.max_hp);
         game.world.hour = game.project.config.start_hour;
@@ -2512,13 +2509,18 @@ impl Game {
     /// Display name of an entity on this map: its definition's name (character, prop, item).
     /// Switches the game's language: content (the database's names and descriptions, dialog
     /// texts through `expand_text`) and the runtime's own texts. The game's own language undoes
-    /// any translation.
+    /// any translation of its content; the runtime's texts are still said in it when the engine
+    /// has them (a game written in German has German menus) or the project's file for it has a
+    /// `ui` part.
     pub fn set_language(&mut self, code: &str) {
         let file = crate::lang::load_file(&self.project.root, code);
         crate::lang::set_units(crate::lang::metric_for(code, file.as_ref()));
-        if code == self.project.config.language {
+        if code == self.project.config.language && file.is_none() && !crate::lang::is_builtin(code) {
             crate::lang::set(None);
         } else {
+            // (The game's own language: its content stays as written, only the `ui` part counts.)
+            let own = code == self.project.config.language;
+            let file = file.map(|f| if own { crate::lang::LangFile { texts: Default::default(), ..f } } else { f });
             crate::lang::set(Some(crate::lang::Translations::new(code, file)));
         }
         self.lang_code = code.to_string();
@@ -2684,6 +2686,8 @@ impl Game {
         drop(t);
         // Coins that reached the bag (picked up, from a chest, a script's) go into the purse.
         self.world.bank_coins();
+        // (Before anything that pauses the world: a level-up window a lowered class opened.)
+        self.keep_hp_within_max();
         self.player.track_heading();
         for e in &mut self.loaded.entities {
             e.body.track_heading();
@@ -4747,10 +4751,30 @@ impl Game {
         items.iter().map(|(drawn, _, _)| key(*drawn).and_then(|id| cover.get(&id).copied()).unwrap_or(1.0)).collect()
     }
 
-    /// `cover=`: how many props are see-through now.
+    /// `cover=N[def@x,y|…]`: how many props and decorations are see-through now, and which
+    /// (their definitions and tiles, sorted; nothing in brackets when none).
     fn cover_status(&self) -> String {
         let on = self.on_top.borrow();
-        format!("cover={} on_top={}", self.cover.borrow().len(), if on.is_empty() { "-".to_string() } else { on.join("|") })
+        let ts = self.ts();
+        let mut faded: Vec<String> = self
+            .cover
+            .borrow()
+            .keys()
+            .filter_map(|&(kind, i)| {
+                let (def, feet) = if kind == 0 {
+                    let d = self.loaded.map.decor.get(i)?;
+                    (self.loaded.map.decor_defs.get(d.def as usize)?.as_str(), vec2(d.x as f32, d.y as f32))
+                } else {
+                    let e = self.loaded.entities.get(i)?;
+                    (e.def.as_str(), e.body.pos)
+                };
+                let (x, y) = crate::grid::feet_tile(feet, ts);
+                Some(format!("{def}@{x},{y}"))
+            })
+            .collect();
+        faded.sort();
+        let named = if faded.is_empty() { String::new() } else { format!("[{}]", faded.join("|")) };
+        format!("cover={}{named} on_top={}", faded.len(), if on.is_empty() { "-".to_string() } else { on.join("|") })
     }
 
     fn draw_entity(&self, i: usize, t: f32) {

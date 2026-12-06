@@ -911,13 +911,15 @@ impl Game {
         let st = self.stats();
         let hp = self.hp();
         // (Each line with its first value: label and values go into two columns.)
-        let reach = if st.ranged { (format!("Range       {:.0} tiles", st.reach), format!("{:.0}", st.reach)) } else { (format!("Reach       {:.1} tiles", st.reach), format!("{:.1}", st.reach)) };
+        // (Numbers with the language's decimal mark: `lang::number`.)
+        let n = crate::lang::number;
+        let reach = if st.ranged { (format!("Range       {} tiles", n(st.reach, 0)), n(st.reach, 0)) } else { (format!("Reach       {} tiles", n(st.reach, 1)), n(st.reach, 1)) };
         let mut lines = vec![
             (format!("Health      {} / {}", hp, self.player_max_hp()), hp.to_string()),
             (format!("Attack      {}", st.attack), st.attack.to_string()),
             (format!("Armor class {}", self.armor_class()), self.armor_class().to_string()),
-            (format!("Speed       {:.0}", st.speed), format!("{:.0}", st.speed)),
-            (format!("Attack time {:.2}s", st.cooldown), format!("{:.2}", st.cooldown)),
+            (format!("Speed       {}", n(st.speed, 0)), n(st.speed, 0)),
+            (format!("Attack time {}s", n(st.cooldown, 2)), n(st.cooldown, 2)),
             reach,
         ];
         // The purse: every coin by its worth.

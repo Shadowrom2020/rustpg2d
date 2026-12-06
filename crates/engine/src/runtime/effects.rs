@@ -304,12 +304,27 @@ impl Game {
         draw_mesh(&gfx::models::Mesh { vertices, indices, texture: None });
     }
 
+    /// A condition's badge in the player's language: its abbreviations through the language file
+    /// (`badge:KEY`), a damage type's, a skill's or a spell's first three letters of its name as
+    /// the player reads it (`Feuer`: `FEU`).
+    pub(super) fn badge_shown(&self, a: &ActiveCondition) -> String {
+        use crate::srd::conditions::{badge_cut, BadgeWord};
+        a.badge_in(&|key, english| crate::lang::badge(key, english), &|what, id| {
+            let word = match what {
+                BadgeWord::DamageType => crate::lang::tr_ui(id).into_owned(),
+                BadgeWord::Skill => crate::lang::tr_ui(crate::srd::abilities::skill(id).map_or(id, |s| s.1)).into_owned(),
+                BadgeWord::Source => self.project.db.spell(id).map_or_else(|| id.to_string(), |d| crate::lang::tr(&d.name)),
+            };
+            badge_cut(&word)
+        })
+    }
+
     /// The player's conditions as a row of badges (label and seconds left) from `(x, y)`;
     /// returns the row's height (0 = none).
     pub(super) fn draw_effect_badges(&self, x: f32, y: f32) -> f32 {
         let mut bx = x;
         for a in &self.world.effects {
-            let text = a.badge();
+            let text = self.badge_shown(a);
             let w = measure_text(&text, None, 14, 1.0).width + 8.0;
             let [r, g, b] = a.color();
             let c = Color::from_rgba(r, g, b, 255);
@@ -327,7 +342,7 @@ impl Game {
 
     /// Width of the badge row (for the status frame's size).
     pub(super) fn effect_badges_width(&self) -> f32 {
-        self.world.effects.iter().map(|a| measure_text(&a.badge(), None, 14, 1.0).width + 12.0).sum()
+        self.world.effects.iter().map(|a| measure_text(&self.badge_shown(a), None, 14, 1.0).width + 12.0).sum()
     }
 
     /// Badges over a character with conditions (world space): their short names, side by side.
@@ -335,7 +350,7 @@ impl Game {
         let _font = super::text::role(super::text::Role::Hud);
         let u = self.u();
         let size = 5.0 * u;
-        let labels: Vec<(String, [u8; 3])> = list.iter().map(|a| (a.badge().split(' ').next().unwrap_or("").to_string(), a.color())).collect();
+        let labels: Vec<(String, [u8; 3])> = list.iter().map(|a| (self.badge_shown(a).split(' ').next().unwrap_or("").to_string(), a.color())).collect();
         let widths: Vec<f32> = labels.iter().map(|(t, _)| super::text::measure_plain(t, size).width + 2.0 * u).collect();
         let total = widths.iter().sum::<f32>() + u * (labels.len().saturating_sub(1)) as f32;
         let mut x = center_x - total / 2.0;

@@ -119,14 +119,14 @@ fn to_screen(w: &WorldMapDef, p: Point) -> Vec2 {
     vec2(r.x + p.x / w.width.max(1.0) * r.w, r.y + p.y / w.height.max(1.0) * r.h)
 }
 
-/// Hours as the screen says them: "6", "1.5".
+/// Hours as the screen says them: "6", "1.5" (German "1,5": `lang::number`).
 fn hours_text(h: f32) -> String {
-    let r = (h * 10.0).round() / 10.0;
-    if (r - r.round()).abs() < 0.05 {
-        format!("{}", r.round() as i64)
-    } else {
-        format!("{r:.1}")
-    }
+    crate::lang::number(h, 1)
+}
+
+/// Hours as `status` says them, in every language: "6", "1.5".
+fn hours_status(h: f32) -> String {
+    format!("{}", (h * 10.0).round() / 10.0)
 }
 
 impl Game {
@@ -912,7 +912,7 @@ impl Game {
         let mut s = format!("{{open world={} at={} pick={}", t.world, if t.at.is_empty() { "-" } else { &t.at }, t.pick.as_deref().unwrap_or("-"));
         if let Some(pick) = &t.pick {
             match self.way_to(pick) {
-                Ok(w) => s.push_str(&format!(" route={} hours={}", w.route.id, hours_text(w.hours))),
+                Ok(w) => s.push_str(&format!(" route={} hours={}", w.route.id, hours_status(w.hours))),
                 Err(why) => s.push_str(&format!(" closed={why:?}")),
             }
             let rows = self.travel_way_rows();
@@ -934,7 +934,7 @@ impl Game {
             Some(j) => {
                 // (With a vehicle: ` vehicle=boat(own) paid=12`, `(passage)`.)
                 let vehicle = j.vehicle.as_ref().map_or(String::new(), |v| format!(" vehicle={}({}){}", v.vehicle, if v.owned { "own" } else { "passage" }, if v.paid > 0 { format!(" paid={}", v.paid) } else { String::new() }));
-                format!("{{route={} from={} to={} progress={:.2} left={}h{vehicle}{}}}", if j.route.is_empty() { "-" } else { &j.route }, j.from, j.to, j.progress(), hours_text(j.hours - j.done), self.road_status(j))
+                format!("{{route={} from={} to={} progress={:.2} left={}h{vehicle}{}}}", if j.route.is_empty() { "-" } else { &j.route }, j.from, j.to, j.progress(), hours_status(j.hours - j.done), self.road_status(j))
             }
         }
     }

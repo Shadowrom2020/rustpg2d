@@ -392,7 +392,7 @@ impl Game {
     fn creator_part_label(&self, id: &str) -> String {
         match self.project.db.model(id).and_then(|m| m.part.as_ref()) {
             Some(p) => crate::lang::tr(&p.label()),
-            None => crate::lang::tr_ui("None").into_owned(),
+            None => crate::lang::tr_ui_in("None (piece)", "None"),
         }
     }
 
@@ -1795,7 +1795,7 @@ impl Game {
             let active = sel == Some(*row);
             match row {
                 Row::Background => {
-                    let name = bg.map_or_else(|| crate::lang::tr_ui("None").into_owned(), |b| b.name.clone());
+                    let name = bg.map_or_else(|| crate::lang::tr_ui_in("None (background)", "None"), |b| b.name.clone());
                     Self::draw_choice_control(r, active, m, &format!("{}: {name}", crate::lang::tr_ui("Background")), None);
                 }
                 Row::BgLanguage(slot) => {

@@ -121,7 +121,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let r = call("capture_structure", json!({"map": "village", "x": 32, "y": 19, "w": 5, "h": 5, "id": "smoke_square", "category": "Smoke"})).await?;
     check("capture_structure", text(&r).starts_with("New structure \"smoke_square\" (5x5 tiles"), text(&r));
     let r = call("library_send", json!({"assets": [{"kind": "sheet", "id": "smoke"}, {"kind": "structure", "id": "smoke_square"}], "replace": true, "drop_script_triggers": true})).await?;
-    check("library_send", text(&r).starts_with("Library (") && text(&r).contains("smoke"), text(&r));
+    // ("Library (PATH): N added …": the sheet, the structure and what they need came in; the assets are
+    // named only when few arrived, and the path is wherever the library is.)
+    let added = text(&r).split_once("): ").and_then(|(_, rest)| rest.split(' ').next()?.parse::<usize>().ok()).unwrap_or(0);
+    check("library_send", text(&r).starts_with("Library (") && added >= 2, text(&r));
     // Packs: two assets of the project shared as a pack into the scratch folder beside the
     // scratch library, looked at, installed into that library; the folder as a source.
     let shared = std::env::var("RUSTPG2D_LIBRARY").map(|l| std::path::PathBuf::from(l).with_file_name("shared-pack")).unwrap_or_else(|_| std::env::temp_dir().join(format!("rustpg2d-mcp-smoke-{}", std::process::id())));

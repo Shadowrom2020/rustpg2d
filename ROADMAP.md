@@ -316,11 +316,20 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   the packages on their platforms when the release is cut; the stress project's frame times
   beside 0.38's.
 
-- [ ] The weak spots — `feature/weak-spots` (the user's request of 2026-12-05)
+- [~] The weak spots — `feature/weak-spots` (the user's request of 2026-12-05)
 
   **Goal.** What `Documentation/architecture.md` lists under *Known gaps* as behaviour, and in
   the example and the tools, is mended or looked at again, as 0.36.2's *Weak spots* did for
   0.36.1: the list is shorter when the release is cut, and each line that stays says why.
+
+  **Progress.** A branch a group, stacked in this order: `feature/weak-spots-content`,
+  `feature/weak-spots-behaviour`, `feature/weak-spots-translations`.
+  - *Content and tools*: done (`feature/weak-spots-content`): the intro's first cue one tile east
+    of `road_to_the_coast`; `dwarf_merchant` merged into `dwarf` (the plain dwarf's model kept, the
+    placed trader *borli* the same uid), gone from the example, the starter library and the figure
+    kit's cast (its sources' hash only: no output changed); the shot scripts' `#head` lines and
+    the manual's pictures of the village's new paths taken again; the coast road's storm asks
+    `journey_vehicle()` (the horse shies), the example's use of it.
 
   **Design.** One pull request per group, each small; a group that doesn't touch the drawing may
   be built at any time beside the parts above, the others after the part that changes them.

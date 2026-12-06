@@ -36,7 +36,6 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   armor class, hit points, challenge and the difficulty class in spell effects, the fight's target
   line and the item stats, and the letter of dice (`1W10`, `3/3 W10` on the sheet). The German of
   the example and the starter library is metric throughout (9 m, 0,5 kg, 4,5 km/h).
-
 - **Hit points come down to a lowered maximum:** a script making the hero a class with a smaller
   hit die (and anything else that lowers the maximum: Constitution, a disease, exhaustion) left
   them above it (`10/6`).

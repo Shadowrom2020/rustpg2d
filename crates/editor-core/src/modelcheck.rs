@@ -1,5 +1,4 @@
-//! A 3D model looked over, for the model workshop: what the game needs of it (a size one draw
-//! takes, a small palette, a skeleton, a clip for each animation every figure plays), what is
+//! A 3D model looked over, for the model workshop: what the game needs of it (a small palette, a skeleton, a clip for each animation every figure plays), what is
 //! missing, and the fixes: an animation given a clip of its files, the clips guessed from
 //! their names, a rig template for a model without a skeleton.
 

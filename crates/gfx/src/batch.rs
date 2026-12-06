@@ -11,7 +11,7 @@ use std::sync::Weak;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
 use crate::color::Color;
-use crate::gpu::{Gpu, COLOR_FORMAT, DEPTH_FORMAT};
+use crate::gpu::{Gpu, COLOR_FORMAT};
 use crate::material::{Material, MaterialInner, PipelineParams};
 use crate::texture::{RenderTarget, Screen, Texture2D};
 
@@ -79,15 +79,15 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
 #[derive(Clone)]
 enum Pipe {
-    /// Plain drawing; `true` with a 3D camera (depth tested and written).
-    Default(bool),
+    /// Plain drawing.
+    Default,
     Material(Material),
 }
 
 impl Pipe {
     fn same(&self, other: &Pipe) -> bool {
         match (self, other) {
-            (Pipe::Default(a), Pipe::Default(b)) => a == b,
+            (Pipe::Default, Pipe::Default) => true,
             (Pipe::Material(a), Pipe::Material(b)) => a == b,
             _ => false,
         }
@@ -125,7 +125,6 @@ struct State {
     viewport: Option<(i32, i32, i32, i32)>,
     model_stack: Vec<Mat4>,
     pipeline: Option<Material>,
-    depth_test_enable: bool,
     break_batching: bool,
     target: Option<RenderTarget>,
 }
@@ -142,9 +141,7 @@ struct Buffers {
 struct PipelineKey {
     /// 0 = the default shader.
     material: u64,
-    default_depth: bool,
     lines: bool,
-    target_depth: bool,
     /// Plain drawing into a layer ([`crate::texture::layer_target`]).
     layer: bool,
 }
@@ -192,7 +189,7 @@ impl Batch {
         let default_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("gfx default"), bind_group_layouts: &[Some(&gpu.uniform_layout), Some(&gpu.texture_layout)], ..Default::default() });
         Batch {
             cmds: Vec::with_capacity(256),
-            state: State { texture: None, draw_mode: DrawMode::Triangles, clip: None, viewport: None, model_stack: vec![Mat4::IDENTITY], pipeline: None, depth_test_enable: false, break_batching: false, target: None },
+            state: State { texture: None, draw_mode: DrawMode::Triangles, clip: None, viewport: None, model_stack: vec![Mat4::IDENTITY], pipeline: None, break_batching: false, target: None },
             vertices: Vec::with_capacity(16384),
             indices: Vec::with_capacity(32768),
             camera_matrix: None,
@@ -225,8 +222,7 @@ impl Batch {
             return false;
         }
         let look = match &self.state.pipeline {
-            None if !self.state.depth_test_enable => crate::scene::Look::Straight,
-            None => return false,
+            None => crate::scene::Look::Straight,
             Some(m) => match c.materials.iter().find(|(id, _)| *id == m.id()) {
                 Some((_, look)) => *look,
                 None => return false,
@@ -267,7 +263,6 @@ impl Batch {
         self.state.texture = None;
         self.state.model_stack = vec![Mat4::IDENTITY];
         self.state.pipeline = None;
-        self.state.depth_test_enable = false;
         self.state.target = None;
         self.screen_target = None;
         self.state.draw_mode = DrawMode::Triangles;
@@ -275,7 +270,7 @@ impl Batch {
         self.camera_matrix = None;
     }
 
-    /// Clears what is drawn into now (colour, and depth to the far end).
+    /// Clears what is drawn into now.
     pub fn clear(&mut self, color: Color) {
         self.cmds.push(Cmd::Clear { target: self.state.target.clone(), color });
         self.state.break_batching = true;
@@ -285,18 +280,11 @@ impl Batch {
         self.state.target.clone()
     }
 
-    pub fn is_depth_test_enabled(&self) -> bool {
-        self.state.depth_test_enable
-    }
-
     /// Draws go into `target` from now on (`None`: the screen, or what stands in for it).
     pub fn render_target(&mut self, target: Option<RenderTarget>) {
         self.state.target = target.or_else(|| self.screen_target.clone());
     }
 
-    pub fn depth_test(&mut self, enable: bool) {
-        self.state.depth_test_enable = enable;
-    }
 
     pub fn texture(&mut self, texture: Option<&Texture2D>) {
         if self.state.texture.as_ref() != texture {
@@ -366,7 +354,7 @@ impl Batch {
         }
         let pipe = match &self.state.pipeline {
             Some(m) => Pipe::Material(m.clone()),
-            None => Pipe::Default(self.state.depth_test_enable),
+            None => Pipe::Default,
         };
         let (model, projection) = (self.model(), self.projection());
         let fits = match self.cmds.last() {
@@ -386,7 +374,7 @@ impl Batch {
         if !fits {
             let (uniforms, textures) = match &pipe {
                 Pipe::Material(m) => (Some(m.uniform_block()), m.textures()),
-                Pipe::Default(_) => (None, Vec::new()),
+                Pipe::Default => (None, Vec::new()),
             };
             self.cmds.push(Cmd::Draw(DrawCall {
                 vertices_count: 0,
@@ -413,16 +401,14 @@ impl Batch {
         dc.indices_count += indices.len();
     }
 
-    fn pipeline_for(&mut self, gpu: &Gpu, pipe: &Pipe, mode: DrawMode, target_depth: bool, layer: bool) -> wgpu::RenderPipeline {
+    fn pipeline_for(&mut self, gpu: &Gpu, pipe: &Pipe, mode: DrawMode, layer: bool) -> wgpu::RenderPipeline {
         let key = PipelineKey {
             material: match pipe {
                 Pipe::Material(m) => m.id(),
-                Pipe::Default(_) => 0,
+                Pipe::Default => 0,
             },
-            default_depth: matches!(pipe, Pipe::Default(true)),
             lines: mode == DrawMode::Lines,
-            target_depth,
-            layer: layer && matches!(pipe, Pipe::Default(_)),
+            layer: layer && matches!(pipe, Pipe::Default),
         };
         if let Some((_, p)) = self.pipelines.get(&key) {
             return p.clone();
@@ -432,12 +418,8 @@ impl Batch {
         // (A layer's alpha is coverage: what a shape covers is added over what is left.)
         let coverage = BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
         let (module, layout, params, weak) = match pipe {
-            Pipe::Default(depth) => {
-                let mut p = PipelineParams { color_blend: Some(alpha), alpha_blend: key.layer.then_some(coverage), ..Default::default() };
-                if *depth {
-                    p.depth_write = true;
-                    p.depth_test = crate::material::Comparison::LessOrEqual;
-                }
+            Pipe::Default => {
+                let p = PipelineParams { color_blend: Some(alpha), alpha_blend: key.layer.then_some(coverage), ..Default::default() };
                 (self.default_shader.clone(), self.default_layout.clone(), p, None)
             }
             Pipe::Material(m) => (m.module().clone(), m.layout().clone(), m.params(), Some(m.downgrade())),
@@ -470,13 +452,7 @@ impl Batch {
                 cull_mode: None,
                 ..Default::default()
             },
-            depth_stencil: target_depth.then(|| wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(params.depth_write),
-                depth_compare: Some(params.depth_test.into()),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
+            depth_stencil: None,
             multisample: Default::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &module,
@@ -560,12 +536,11 @@ impl Batch {
         for c in &cmds {
             ready.push(match c {
                 Cmd::Draw(dc) => {
-                    let target_depth = dc.target.as_ref().map_or(screen.target.inner.depth.is_some(), |t| t.inner.depth.is_some());
                     let layer = dc.target.as_ref().is_some_and(|t| t.inner.layer);
-                    let pipeline = self.pipeline_for(gpu, &dc.pipe, dc.draw_mode, target_depth, layer);
+                    let pipeline = self.pipeline_for(gpu, &dc.pipe, dc.draw_mode, layer);
                     let extra = match &dc.pipe {
                         Pipe::Material(m) => m.bind_textures(gpu, &dc.textures, &self.white_texture),
-                        Pipe::Default(_) => None,
+                        Pipe::Default => None,
                     };
                     Some((pipeline, extra))
                 }
@@ -611,11 +586,6 @@ impl Batch {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
-                depth_stencil_attachment: t.inner.depth.as_ref().map(|view| wgpu::RenderPassDepthStencilAttachment {
-                    view,
-                    depth_ops: Some(wgpu::Operations { load: if clear.is_some() { wgpu::LoadOp::Clear(1.0) } else { wgpu::LoadOp::Load }, store: wgpu::StoreOp::Store }),
-                    stencil_ops: None,
-                }),
                 ..Default::default()
             });
             passes += 1;

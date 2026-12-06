@@ -342,5 +342,5 @@ attack. Check these at game size, not enlarged:
 2. Do pieces stay together when the figure walks and swings (no gaps at the joints, nothing
    poking through)?
 3. Is every colour area at least two pixels wide?
-4. Does `model_check` report no problems (a piece must stay under 32,768 vertices, the engine's
-   limit for one draw)?
+4. Does `model_check` report no problems (a piece must stay under 65,536 vertices: the engine
+   refuses to load a larger one)?

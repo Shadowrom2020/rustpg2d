@@ -8,7 +8,7 @@ use glam::{vec2, Vec2};
 
 use crate::batch::{DrawMode, Vertex};
 use crate::color::Color;
-use crate::gpu::{Gpu, COLOR_FORMAT, DEPTH_FORMAT};
+use crate::gpu::{Gpu, COLOR_FORMAT};
 use crate::math::Rect;
 use crate::{get_context, Error};
 
@@ -235,6 +235,11 @@ pub(crate) struct TexInner {
     filter: AtomicU8,
     /// The bind groups of the texture with the linear and the nearest sampler, made when first drawn.
     bind: [OnceLock<wgpu::BindGroup>; 2],
+    /// What of it glows ([`Texture2D::set_emissive`]): the 3D scene adds it after lighting.
+    emissive: OnceLock<Texture2D>,
+    /// The bind groups of the texture and its emissive texture for the 3D scene (`scene.rs`), with
+    /// the linear and the nearest sampler.
+    scene_bind: [OnceLock<wgpu::BindGroup>; 2],
 }
 
 /// A picture on the GPU. Cloning shares it; it is freed with its last clone (and the draw calls
@@ -283,6 +288,8 @@ impl Texture2D {
             height: height.max(1),
             filter: AtomicU8::new(filter as u8),
             bind: [OnceLock::new(), OnceLock::new()],
+            emissive: OnceLock::new(),
+            scene_bind: [OnceLock::new(), OnceLock::new()],
         }))
     }
 
@@ -420,6 +427,39 @@ impl Texture2D {
         })
     }
 
+    /// Gives the texture its emissive texture (a glTF material's `emissiveTexture` times its
+    /// factor, read with the same texture coordinates): the 3D scene adds its colour after the
+    /// light, so that part keeps its colour in the dark and in shadow. Set once, before the
+    /// texture is first drawn in a scene; later calls change nothing.
+    pub fn set_emissive(&self, emissive: Texture2D) {
+        let _ = self.0.emissive.set(emissive);
+    }
+
+    /// Its emissive texture, if it has one ([`Texture2D::set_emissive`]).
+    pub fn emissive(&self) -> Option<&Texture2D> {
+        self.0.emissive.get()
+    }
+
+    /// The 3D scene's bind group of this texture and its emissive texture (`none`: the clear one
+    /// bound when it has none, adding nothing).
+    pub(crate) fn scene_bind_group(&self, gpu: &Gpu, none: &Texture2D) -> &wgpu::BindGroup {
+        let filter = self.filter();
+        self.0.scene_bind[filter as usize].get_or_init(|| {
+            let sampler = |f: FilterMode| if f == FilterMode::Nearest { &gpu.nearest } else { &gpu.linear };
+            let glow = self.emissive().unwrap_or(none);
+            gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("gfx scene texture"),
+                layout: &gpu.scene_layout,
+                entries: &[
+                    wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&self.0.view) },
+                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler(filter)) },
+                    wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&glow.0.view) },
+                    wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(sampler(glow.filter())) },
+                ],
+            })
+        })
+    }
+
     /// A number that is this texture's alone while it lives (its clones share it): a key for
     /// what is kept per texture elsewhere (an editor UI's own handle for it).
     pub fn key(&self) -> usize {
@@ -510,7 +550,6 @@ impl Texture2D {
 }
 
 pub(crate) struct TargetInner {
-    pub depth: Option<wgpu::TextureView>,
     /// Render targets are drawn upside down, as OpenGL's were: the engine's cameras and texture
     /// coordinates count on it. The screen is not.
     pub flip: bool,
@@ -542,12 +581,11 @@ impl PartialEq for RenderTarget {
 pub struct RenderTargetParams {
     /// Only 1 is supported.
     pub sample_count: i32,
-    pub depth: bool,
 }
 
 impl Default for RenderTargetParams {
     fn default() -> RenderTargetParams {
-        RenderTargetParams { sample_count: 1, depth: false }
+        RenderTargetParams { sample_count: 1 }
     }
 }
 
@@ -555,35 +593,21 @@ pub fn render_target(width: u32, height: u32) -> RenderTarget {
     render_target_ex(width, height, RenderTargetParams::default())
 }
 
-pub fn render_target_ex(width: u32, height: u32, params: RenderTargetParams) -> RenderTarget {
-    make_target(&get_context().gpu, width, height, params.depth, true)
+pub fn render_target_ex(width: u32, height: u32, _params: RenderTargetParams) -> RenderTarget {
+    make_target(&get_context().gpu, width, height, true)
 }
 
-pub(crate) fn make_target(gpu: &Gpu, width: u32, height: u32, depth: bool, flip: bool) -> RenderTarget {
+pub(crate) fn make_target(gpu: &Gpu, width: u32, height: u32, flip: bool) -> RenderTarget {
     let texture = Texture2D::create(gpu, width, height, true, FilterMode::Linear);
-    let depth = depth.then(|| {
-        gpu.device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("gfx depth"),
-                size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: DEPTH_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-            })
-            .create_view(&wgpu::TextureViewDescriptor::default())
-    });
-    RenderTarget { texture, inner: Arc::new(TargetInner { depth, flip, layer: false }) }
+    RenderTarget { texture, inner: Arc::new(TargetInner { flip, layer: false }) }
 }
 
 /// A layer of the screen: a picture of `width` x `height` pixels drawn into as the screen is (not
-/// upside down, with a depth buffer), its plain drawing premultiplied with its alpha as coverage,
+/// upside down), its plain drawing premultiplied with its alpha as coverage,
 /// to be laid over another picture later. Draw into it with [`set_screen_target`].
 pub fn layer_target(width: u32, height: u32) -> RenderTarget {
-    let t = make_target(&get_context().gpu, width, height, true, false);
-    RenderTarget { texture: t.texture, inner: Arc::new(TargetInner { depth: Arc::into_inner(t.inner).and_then(|i| i.depth), flip: false, layer: true }) }
+    let t = make_target(&get_context().gpu, width, height, false);
+    RenderTarget { texture: t.texture, inner: Arc::new(TargetInner { flip: false, layer: true }) }
 }
 
 /// From now on what is drawn for the screen (a camera without a render target, the default camera)
@@ -608,14 +632,14 @@ impl Screen {
     }
 
     pub(crate) fn new_with(gpu: &Gpu, width: u32, height: u32, dpi_scale: f32) -> Screen {
-        Screen { target: make_target(gpu, width, height, true, false), dpi: if dpi_scale > 0.0 { dpi_scale } else { 1.0 }, ui: 1.0 }
+        Screen { target: make_target(gpu, width, height, false), dpi: if dpi_scale > 0.0 { dpi_scale } else { 1.0 }, ui: 1.0 }
     }
 
     /// Changes the size (a new, empty picture) when it differs.
     pub fn resize(&mut self, width: u32, height: u32, dpi_scale: f32) {
         let (width, height) = (width.max(1), height.max(1));
         if self.target.texture.0.width != width || self.target.texture.0.height != height {
-            self.target = make_target(&get_context().gpu, width, height, true, false);
+            self.target = make_target(&get_context().gpu, width, height, false);
         }
         if dpi_scale > 0.0 {
             self.dpi = dpi_scale;

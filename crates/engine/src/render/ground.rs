@@ -34,7 +34,7 @@ const INFO_ROWS: u32 = 8;
 /// Cell textures kept (least recently drawn ones go first).
 const MAX_CHUNKS: usize = 256;
 
-/// The ground's own functions (WGSL), shared by the 2D shader and the 3D scene's (`study3d.rs`):
+/// The ground's own functions (WGSL), shared by the 2D shader and the 3D scene's (`scene3d.rs`):
 /// `ground_at(local)`, the ground's colour (not premultiplied; clear where there is none) at
 /// point `local` of a chunk (world pixels from its corner). They read `u.Origin` (the chunk's
 /// corner, world pixels), `u.AtlasPx` (the atlas's size), `u._Time.x` (seconds), the chunk's
@@ -641,7 +641,7 @@ impl GroundRenderer {
         gl_use_default_material();
     }
 
-    /// The ground of `map` inside `view` (world pixels) for the 3D scene ([`super::study3d::ground`]):
+    /// The ground of `map` inside `view` (world pixels) for the 3D scene ([`super::scene3d::ground`]):
     /// what [`GroundRenderer::draw`] would draw. None without ground or its shader.
     pub fn scene_ground(&mut self, map: &Map, db: &Database, assets: &super::Assets, view: Rect) -> Option<SceneGround> {
         if map.ground.is_empty() || self.shader().is_none() {

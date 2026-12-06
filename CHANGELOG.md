@@ -11,8 +11,24 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   characters' figures skinned live, props drawn as pictures upright where they stand, the ground
   with what lies on it as one surface. The editor's pictures of figures (thumbnails, the Library
   tab, the character, model and item workshops, `model_sheet`), the busts of exported credits and
-  the bestiary's sketches are drawn the same way. The old drawing stays for now behind
-  `RUSTPG2D_3D=0` (the web game: `?3d=0`) and leaves in a later step.
+  the bestiary's sketches and the item icons rendered from models are drawn the same way. It is
+  the only way the engine draws.
+- **Breaking:** the old drawing is gone, and with it `RUSTPG2D_3D=0` and the web game's `?3d=0`,
+  the developer variables `RUSTPG2D_MODEL_DEBUG`, `RUSTPG2D_3D_SUN` and `RUSTPG2D_3D_LAMPS`, the
+  pictures of poses at the view's density in an atlas of pages (`status` `pose_px=` is gone,
+  `models=` counts live poses and pictures: `live/pictures/drawn r/total/dropped d`; `RUSTPG2D_PERF`
+  says `made=` instead of `renders=` and a `poses` line instead of `atlas`) and the sheared ground
+  shadows of props drawn as pictures and of still models: the sun's shadow map casts every shadow.
+- **Breaking:** the project setting *Memory for drawn figures (MB)* (`model_atlas_mb` in
+  `project.ron`) is gone: figures are live meshes and keep no pictures. A `project.ron` that names
+  it still loads (the field is ignored) and loses it when saved.
+- **Breaking:** maps inside and maps whose sun stands still have the fixed sun high in the
+  west-south-west (compass 257°, 57° up: `status` `sun=inside@257/57`), the direction the old
+  pictures laid their shadows in.
+- **Props that cast no shadow** (*Shadow* off in the definition's *Shape*, `PropDef::shadow`: the example's doors in
+  their walls, the windows' glow, a torch, the wares on the stalls) cast none from the sun either
+  and get no soft patch where they stand; their meshes, blocks and pictures are left out of the
+  shadow map.
 - **Breaking:** the world looks different: lit from the sun of the hour instead of the fixed light,
   shadows cast by everything instead of the sheared pictures' shadows; pictures of figures have no
   ground shadow of their own any more (the scene's sun casts it); `model_check` no longer warns
@@ -25,17 +41,21 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   south, its shadows beside things as dark as today's.
 - **See-through cover by what is drawn:** a prop or tree turns see-through only where its model or
   its picture really is in front of the hero, a companion or a foe: a heap of sacks beside the
-  hero, a fence's rails beside him or a picture's clear margin no longer fade (the old drawing
-  keeps the old test while it stays). A body falling or lying (a `die` clip, a corpse, someone in
+  hero, a fence's rails beside him or a picture's clear margin no longer fade. A body falling or lying (a `die` clip, a corpse, someone in
   a bed) is asked as its pose was drawn, not as tall as someone standing: a street lamp beside a
   fallen bat no longer fades.
+- **Parts that glow:** a model's glTF emissive colour (`emissiveTexture` times `emissiveFactor`, an
+  `emissiveFactor` alone, `KHR_materials_emissive_strength`) is added after the scene's light, in
+  the game, the web game and the editor's views and pictures: a lamp's glass, flames or a crystal
+  keep their colour at night and in shade (no halo, no light of its own; a map's darkness still
+  dims them a little). Import keeps the emissive texture; `model_info` says whether a model glows.
+  Models without one draw as before.
 - **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
   renderers and in the web game, where they cost much).
 - **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).
 - **Squashed shapes keep their light:** a figure whose bones are scaled unevenly (the blob
   template's Die squashing an ooze into a puddle) turns its normals as its surface turns (the
-  inverse transpose of the skin's matrix, in the figures' shader and in the old drawing's
-  skinning); it went nearly black.
+  inverse transpose of the skin's matrix, in the figures' shader); it went nearly black.
 - **Nothing of a figure sinks under the ground:** a pose whose lowest point is below its feet
   (the flyer template's Die ends there) is lifted onto the ground; the giant bat's corpse was
   hidden under it, where its picture had been drawn over the ground.
@@ -139,6 +159,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   the weapon property *Reach* in Japanese, the tabs in Chinese.
 
 ### Editor
+- **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the
+  size the game measures) holds the whole model however wide and flat: a heap of treasure, a cold
+  campfire, a picked mushroom patch or a lit oven were cut off at the sides, in cells made for
+  figures (1.1 times as wide as tall). Render them again with *Render its pictures*
+  (`assets.render_prop`). Figures' contact sheets are as before.
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session
   did or said, newest first, refusals in red, with a filter and *Copy*; paths say the home folder as
   `~` (the terminal's lines keep full paths, for bug reports). The script's `log`.

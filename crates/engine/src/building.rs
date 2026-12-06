@@ -111,8 +111,8 @@ struct Atlas {
 /// The border around each picture in a building's atlas (pixels): filtered drawing, supersampled
 /// and with mipmaps, reads a few pixels around the one it draws.
 const PAD: i32 = 4;
-/// The most picture pixels a world pixel of a building keeps in its atlas: what the closest view
-/// on a large screen draws ([`crate::render::model::pose_px`]). A finer picture (the painted
+/// The most picture pixels a world pixel of a building keeps in its atlas: about what the closest
+/// view on a large screen draws (a figure's upright pixel at 4 screen pixels). A finer picture (the painted
 /// buildings come at 8) is halved on the way in: nothing drawn shows the difference, and an atlas
 /// four times the size is as much more to pack, to mipmap and to keep on the graphics card for
 /// every building.
@@ -333,27 +333,12 @@ pub fn build(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRe
 pub type Neighbours<'a> = dyn Fn(&str) -> Option<(BuildingShape, [f32; 2])> + 'a;
 
 /// [`build`] with the buildings it is joined to, found through `others`: its roof runs on into
-/// theirs where they meet, and their shapes go into the model as hidden geometry
-/// ([`Model::occluder`]), so whichever of the two is drawn later leaves out what the other
-/// covers.
+/// theirs where they meet (the scene's depth buffer hides what of it lies inside the other).
 pub fn build_joined(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef) -> Option<Picture>, others: &Neighbours) -> Built {
     let ends = roof_ends(shape, hitbox, others);
-    let (mesh, image, height, shadowless) = geometry(shape, hitbox, picture, ends);
-    let mut occluder = Vec::new();
-    for j in &shape.joins {
-        let Some((mut other, size)) = others(&j.prop) else { continue };
-        let their_ends = roof_ends(&other, size, others);
-        other.openings.clear();
-        let (m, ..) = geometry(&other, size, &|_| None, their_ends);
-        // Their footprint's middle from ours (units).
-        let off = vec3((j.at[0] + size[0] / 2.0 - hitbox[0] / 2.0) / U, 0.0, (j.at[1] + size[1] / 2.0 - hitbox[1] / 2.0) / U);
-        occluder.extend(m.indices.iter().map(|&i| m.vertices[i as usize].pos + off));
-    }
+    let (mesh, image, height) = geometry(shape, hitbox, picture, ends);
     let Mesh { vertices, indices } = mesh;
-    let mut model = Model::still(vertices, indices, Some(image));
-    model.occluder = occluder;
-    model.shadowless = shadowless;
-    Built { model, height }
+    Built { model: Model::still(vertices, indices, Some(image)), height }
 }
 
 /// How far a roof reaches past the walls at one end of its ridge (world pixels), and across
@@ -408,10 +393,9 @@ pub fn ridge_along_x(shape: &BuildingShape, w: f32, d: f32) -> bool {
     }
 }
 
-/// The building's faces, its atlas, its height (world pixels) and how many of the last indices
-/// cast no shadow (inside a joined building); the roof reaching past the walls as `ends` say at
-/// the low and high end of its ridge.
-fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef) -> Option<Picture>, ends: [End; 2]) -> (Mesh, Image, f32, usize) {
+/// The building's faces, its atlas and its height (world pixels); the roof reaching past the walls
+/// as `ends` say at the low and high end of its ridge.
+fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef) -> Option<Picture>, ends: [End; 2]) -> (Mesh, Image, f32) {
     let get = |sp: &SpriteRef| if sp.is_empty() { None } else { picture(sp) };
     // The atlas: wall, roof, gable, base, trim, chimney top, then each opening and chimney.
     let wall = get(&shape.wall);
@@ -598,12 +582,10 @@ fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef
     }
 
     let height = b.mesh.vertices.iter().map(|v| v.pos.y).fold(h, f32::max) * U;
-    let cast = b.mesh.indices.len();
     for (poly, origin, cell) in std::mem::take(&mut b.late) {
         b.tiled(&poly, origin, cell);
     }
-    let shadowless = b.mesh.indices.len() - cast;
-    (b.mesh, atlas.image, height, shadowless)
+    (b.mesh, atlas.image, height)
 }
 
 /// A building standing on the map as the game draws it: its shape, its footprint unturned (the
@@ -968,7 +950,7 @@ mod tests {
         assert!(lo.y.abs() < 1e-4);
         // The ridge: 64 px of wall and 3/4 of half the depth (80 px) above it.
         assert!((b.height - (64.0 + 0.75 * 80.0)).abs() < 0.01, "{}", b.height);
-        assert!(b.model.vertices.len() < crate::render::model::DRAW_VERTICES, "{}", b.model.vertices.len());
+        assert!(b.model.vertices.len() < u16::MAX as usize, "{}", b.model.vertices.len());
         // Every corner's picture coordinates lie in the atlas.
         assert!(b.model.vertices.iter().all(|v| (0.0..=1.0).contains(&v.uv.x) && (0.0..=1.0).contains(&v.uv.y)));
     }
@@ -1024,20 +1006,14 @@ mod tests {
             _ => None,
         };
         let w = build_joined(&wing, [128.0, 160.0], &plain, &others);
-        // The hall is the wing's hidden geometry, north of it.
-        assert!(!w.model.occluder.is_empty() && w.model.occluder.iter().all(|p| p.z < -2.5 + 0.3));
         // The wing's roof runs north past its wall into the hall (as far as its ridge needs to meet
-        // the hall's roof: 64 px), no wider than its walls there; that part casts no shadow.
+        // the hall's roof: 64 px), no wider than its walls there.
         let (lo, _) = bounds(&w.model);
         assert!((lo.z - (-2.5 - 64.0 / 32.0)).abs() < 0.05, "{lo}");
-        assert!(w.model.shadowless > 0 && w.model.shadowless < w.model.indices.len());
         // The hall's ridge runs along the wing's wall: it doesn't reach into the wing.
         let h = build_joined(&hall, [224.0, 160.0], &plain, &others);
         let (_, hi) = bounds(&h.model);
         assert!((hi.z - (2.5 + 6.0 / 32.0)).abs() < 1e-3, "{hi}");
-        assert!(!h.model.occluder.is_empty() && h.model.shadowless == 0);
-        // Alone, neither has hidden geometry.
-        assert!(build(&wing, [128.0, 160.0], &plain).model.occluder.is_empty());
     }
 
     #[test]

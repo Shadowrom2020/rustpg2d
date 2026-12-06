@@ -72,7 +72,6 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("PropDef", "shadow", Defaulted::Bool(true)),
     ("TitleScreen", "panel", Defaulted::Bool(true)),
     ("ProjectConfig", "eight_facings", Defaulted::Bool(true)),
-    ("ProjectConfig", "model_atlas_mb", Defaulted::Int(rustpg2d_engine::render::model::DEFAULT_ATLAS_MB as i64)),
     ("ProjectConfig", "shadow_softness", Defaulted::Float(1.0)),
     ("SheetDef", "scale", Defaulted::Int(1)),
     ("SpriteRef", "w", Defaulted::Int(1)),
@@ -656,7 +655,6 @@ const LABELS: &[(&str, &str)] = &[
     ("ProjectConfig.language", "Written in"),
     ("ProjectConfig.languages", "Translated into"),
     ("ProjectConfig.hooks", "Script hooks"),
-    ("ProjectConfig.model_atlas_mb", "Memory for drawn figures (MB)"),
     ("Trigger.on", "When"),
     ("Trigger.conditions", "If"),
     ("Trigger.actions", "Do"),
@@ -872,7 +870,7 @@ const SECTIONS: &[(&str, Sections)] = &[
 /// is on it, fields)`, the fields of the project's settings (`ProjectConfig`) separated by
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
-    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~model_atlas_mb"),
+    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size"),
     ("Hero & party", "The player's character, the character creator, the bag, companions, levels.", "player player_portrait creation inventory_size companion_down progression"),
     ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd ~rules_version"),
     ("World", "The day, how long corpses and the loot left on the ground last, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions map_titles"),
@@ -1188,7 +1186,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("SpellDef.level", "", 0.0, 9.0), ("StatSpell.level", "", 0.0, 9.0), ("ItemSpell.slot", "", 0.0, 9.0), ("ItemSpell.upcast_to", "", 0.0, 9.0),
     ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0),
     // The rest.
-    ("ProjectConfig.model_atlas_mb", "MB", 32.0, 512.0), ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
+    ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
     ("ItemDef.bag_slots", "slots", 0.0, f64::NAN), ("ContainerSpec.size", "slots", 0.0, f64::NAN),
     ("ScatterDef.density", "per tile", 0.0, f64::NAN),
     // World maps: points on the world's picture.
@@ -1548,14 +1546,11 @@ mod tests {
         assert_eq!(prop.at("/sprite/w").unwrap().blank(), serde_json::json!(sprite.w));
         assert_eq!(of_kind(RefKind::Sheet).unwrap().at("/scale").unwrap().blank(), serde_json::json!(SheetDef::default().scale));
         let mut left_out = serde_json::to_value(ProjectConfig::new("probe")).unwrap();
-        for key in ["eight_facings", "model_atlas_mb"] {
-            left_out.as_object_mut().unwrap().remove(key);
-        }
+        left_out.as_object_mut().unwrap().remove("eight_facings");
         // (A title screen as it comes: not written at all, its panel read as the default.)
         left_out.as_object_mut().unwrap().remove("title");
         let config: ProjectConfig = serde_json::from_value(left_out).unwrap();
         assert_eq!(project().at("/eight_facings").unwrap().blank(), Value::Bool(config.eight_facings));
-        assert_eq!(project().at("/model_atlas_mb").unwrap().blank(), serde_json::json!(config.model_atlas_mb));
         assert_eq!(project().at("/title/panel").unwrap().blank(), Value::Bool(config.title.panel));
         // Every line of the table is a field of some schema.
         let all: Vec<&Value> = store().kinds.values().chain([&store().project, &store().entity, &store().zone, &store().trigger, &store().map_settings]).collect();

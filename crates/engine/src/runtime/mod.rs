@@ -471,7 +471,7 @@ struct Perf {
     second: FrameWindow,
     log: bool,
     /// The loading report (`RUSTPG2D_PERF`, kept across [`Perf::report`]): when the game was
-    /// made, frames drawn since, and the pose renders settling.
+    /// made, frames drawn since, and the poses made settling.
     load: LoadWatch,
     /// When the fight's current round began (ms since the start; `RUSTPG2D_PERF`).
     round_began: f64,
@@ -480,8 +480,8 @@ struct Perf {
 }
 
 /// What the loading report watches after the game is made: the first frame, then the first
-/// second in which at most [`SETTLED_RENDERS`] poses were rendered (every pose in view drawn;
-/// idle animations still add one now and then), and the first second on each map entered.
+/// second in which at most [`SETTLED_RENDERS`] poses were made (live ones and pictures: every
+/// pose in view drawn; idle animations still add one now and then), and the first second on each map entered.
 #[derive(Default)]
 struct LoadWatch {
     /// Milliseconds since the start when the game was made; 0: not yet (or the report is off).
@@ -491,15 +491,15 @@ struct LoadWatch {
     /// (the frame clock's first `dt` after loading holds the loading).
     last_at: f64,
     /// The second being counted: when it began (ms since the start), the frames before it,
-    /// the poses rendered in it.
+    /// the poses made in it.
     second: (f64, u32, u32),
     settled: bool,
     /// The first second on a map: its name, when it was entered (ms since the start), frames,
-    /// the worst frame (ms), pose renders.
+    /// the worst frame (ms), poses made.
     entered: Option<(String, f64, u32, f32, u32)>,
 }
 
-/// At most this many poses rendered in a second: the poses in view count as drawn.
+/// At most this many poses made in a second: the poses in view count as drawn.
 const SETTLED_RENDERS: u32 = 3;
 /// Seconds after which the report stops waiting for the poses to settle.
 const SETTLE_GIVE_UP: f64 = 20.0;
@@ -559,7 +559,7 @@ impl Perf {
         format!("{} astar={calls}/{nodes}", self.status.take())
     }
 
-    /// The loading report's lines after a frame that rendered `renders` poses.
+    /// The loading report's lines after a frame that made `renders` poses.
     fn watch_load(&mut self, renders: u32, models: &render::model::Models) {
         let w = &mut self.load;
         if w.made_at <= 0.0 {
@@ -570,7 +570,7 @@ impl Perf {
         w.last_at = now;
         w.frames += 1;
         if w.frames == 1 {
-            crate::perf::say(&format!("load first_frame ms={now:.1} took_ms={took:.1} renders={renders}"));
+            crate::perf::say(&format!("load first_frame ms={now:.1} took_ms={took:.1} made={renders}"));
         }
         if !w.settled {
             if w.second.0 <= 0.0 {
@@ -580,14 +580,14 @@ impl Perf {
             let (at, frames, in_it) = w.second;
             if now - at >= 1000.0 && in_it <= SETTLED_RENDERS {
                 w.settled = true;
-                crate::perf::say(&format!("load poses_settled ms={at:.1} frames={frames} renders={}", models.renders().1));
+                crate::perf::say(&format!("load poses_settled ms={at:.1} frames={frames} made={}", models.made().1));
                 crate::perf::memory("poses_settled");
-                crate::perf::say(&format!("atlas {}", models.atlas_report()));
+                crate::perf::say(&format!("poses {}", models.poses_report()));
             } else if now - w.made_at >= SETTLE_GIVE_UP * 1000.0 {
                 w.settled = true;
-                crate::perf::say(&format!("load poses_settled ms=never within_s={SETTLE_GIVE_UP} renders={}", models.renders().1));
+                crate::perf::say(&format!("load poses_settled ms=never within_s={SETTLE_GIVE_UP} made={}", models.made().1));
                 crate::perf::memory("poses_settled");
-                crate::perf::say(&format!("atlas {}", models.atlas_report()));
+                crate::perf::say(&format!("poses {}", models.poses_report()));
             } else if now - at >= 1000.0 {
                 w.second = (now, w.frames, 0);
             }
@@ -597,7 +597,7 @@ impl Perf {
             *worst = worst.max(took as f32);
             *poses += renders;
             if now - *at >= 1000.0 {
-                crate::perf::say(&format!("map first_second map={map} frames={frames} worst_ms={worst:.1} renders={poses}"));
+                crate::perf::say(&format!("map first_second map={map} frames={frames} worst_ms={worst:.1} made={poses}"));
                 w.entered = None;
             }
         }
@@ -2652,13 +2652,13 @@ impl Game {
         let mut p = self.perf.borrow_mut();
         p.sample(real, update, draw);
         if p.log {
-            p.watch_load(self.assets.models.renders().0, &self.assets.models);
+            p.watch_load(self.assets.models.made().0, &self.assets.models);
         }
         if p.log && p.second.secs >= 1.0 {
             let frames = p.second.frames;
             let line = p.second.take();
             let (fighters, round) = self.fight.as_ref().map_or((0, 0), |f| (f.order.len(), f.round));
-            let total = self.assets.models.renders().1;
+            let total = self.assets.models.made().1;
             let poses = total.saturating_sub(std::mem::replace(&mut p.renders_seen, total));
             crate::perf::say(&format!("{line} poses={poses} entities={} fight={fighters} round={round} map={}", self.loaded.entities.iter().filter(|e| e.active).count(), self.loaded.map.name));
             let systems = crate::perf::systems_report(frames);
@@ -4223,10 +4223,8 @@ impl Game {
         self.frame_view.set(None);
         self.frame_view.set(Some((self.view(), ui_scale())));
         self.assets.models.begin_frame();
-        // In three dimensions the game's figures are drawn live, in the world and its windows.
-        self.assets.models.set_live(render::study3d::on());
-        // Poses are rendered at the density the view draws them at.
-        self.assets.models.set_detail(self.view().upright_scale());
+        // The game's figures are drawn live, in the world and its windows.
+        self.assets.models.set_live(true);
         // (Renders into a texture: before any camera is set.)
         let t = crate::perf::span("draw_minimap_picture");
         self.prepare_minimap();
@@ -4247,14 +4245,10 @@ impl Game {
         let t = crate::perf::span("draw_ground");
         // Parallax layers behind the map (seen where nothing is painted and past its edge).
         render::parallax::draw(&self.assets, &m.parallax, false, view, get_time() as f32);
-        // The painted ground; in three dimensions it is part of the scene, with what lies on it
-        // (drawn from here until the scene is collected: `render::study3d::flats_begin`).
-        if render::study3d::on() {
-            render::study3d::ground(self.ground_draw.scene_ground(m, &self.project.db, &self.assets, view));
-            render::study3d::flats_begin();
-        } else {
-            self.ground_draw.draw(m, &self.project.db, &self.assets, view, WHITE);
-        }
+        // The painted ground is part of the scene, with what lies on it (drawn from here until the
+        // scene is collected: `render::scene3d::flats_begin`).
+        render::scene3d::ground(self.ground_draw.scene_ground(m, &self.project.db, &self.assets, view));
+        render::scene3d::flats_begin();
         self.draw_decor_layer(crate::decor::DecorLayer::Flat, view);
         drop(t);
         // The map's border fades into the background (the isometric diamond's edge).
@@ -4342,7 +4336,7 @@ impl Game {
         // Soft shadows under the figures, on the ground under everything standing (in three
         // dimensions with the sun's shadows the figures cast their own, and these stay faint).
         set_camera(&self.camera());
-        let share = render::study3d::contact_share();
+        let share = render::scene3d::contact_share();
         for (drawn, _, _) in items.iter() {
             let (pos, hitbox) = match *drawn {
                 Drawn::Player if !self.on_title() => (self.player.pos, self.player.hitbox),
@@ -4353,8 +4347,8 @@ impl Game {
             let alpha = if let Drawn::Entity(i) = *drawn { self.body_shadow(&self.loaded.entities[i]) } else { 1.0 };
             render::iso::blob_shadow(pos - vec2(0.0, hitbox.y * 0.45), hitbox.x.max(ts * 0.5) * 0.85, FIGURE_SHADOW * alpha * share);
         }
-        // The ground shadows of props: under 3D ones a soft patch where they stand, then those of
-        // props drawn as pictures (trees, lamps), under everything standing.
+        // The ground shadows of props: under 3D ones and blocks a soft patch where they stand (not
+        // under those that cast no shadow, `PropDef::shadow`), under everything standing.
         let db = &self.project.db;
         let prop_of = |drawn: &Drawn| -> Option<(&crate::defs::PropDef, usize, Facing, bool)> {
             match *drawn {
@@ -4382,11 +4376,6 @@ impl Game {
                 }
             }
         }
-        for (drawn, feet, _) in &items {
-            let Some((p, state, _, flip)) = prop_of(drawn) else { continue };
-            set_camera(&iv.upright(*feet));
-            self.assets.draw_prop_shadow(p, state, *feet, flip, 1.0);
-        }
         drop(t);
         let t = crate::perf::span("draw_sort");
         let prints: Vec<render::iso::Footprint> = items.iter().map(|it| it.2).collect();
@@ -4396,7 +4385,7 @@ impl Game {
         let order = render::iso::after_holders(&render::iso::order(&prints, 0.5), &on.iter().map(|s| s.map(|s| s.under)).collect::<Vec<_>>());
         drop(t);
         let t = crate::perf::span("draw_cover");
-        let covered = self.update_cover(&items, &order, &iv);
+        let covered = self.update_cover(&items, &iv);
         // What stands on something follows it: on the stub of a block cut down in front of the
         // hero (drawn that much lower), as see-through as a prop fading over them. What lies on a
         // block's face goes with it instead: not drawn while it is cut.
@@ -4430,24 +4419,25 @@ impl Game {
         drop(t);
         let standing = crate::perf::span("draw_standing");
         let t = get_time() as f32;
-        // In three dimensions (`RUSTPG2D_3D=1`): what stands is collected and drawn as a scene,
-        // with what is drawn flat among it (the poses' material: a figure in a bed; the hit flash).
-        render::study3d::flats_end();
-        if render::study3d::on() {
-            let premul = self.assets.models.premultiplied_material();
-            let mut kept = vec![(&premul, gfx::scene::Look::Premultiplied)];
-            if let Some(white) = self.white_material() {
-                kept.push((white, gfx::scene::Look::Silhouette));
-            }
-            render::study3d::begin(iv, &kept);
+        // What stands is collected and drawn as a scene, with what is drawn flat among it (the
+        // poses' material: a figure in a bed; the hit flash).
+        render::scene3d::flats_end();
+        let premul = self.assets.models.premultiplied_material();
+        let mut kept = vec![(&premul, gfx::scene::Look::Premultiplied)];
+        if let Some(white) = self.white_material() {
+            kept.push((white, gfx::scene::Look::Silhouette));
         }
+        render::scene3d::begin(iv, &kept);
         for k in order {
             let (drawn, anchor, _) = items[k];
             let Some((alpha, drop)) = follow[k] else { continue };
             let base = iv.upright(anchor);
             let base = if drop > 0.0 { Camera2D { target: base.target - vec2(0.0, drop), ..base } } else { base };
             set_camera(&base);
-            render::study3d::set_anchor(anchor);
+            render::scene3d::set_anchor(anchor);
+            if prop_of(&drawn).is_some_and(|(p, ..)| !p.shadow) {
+                render::scene3d::casts_no_shadow();
+            }
             self.cover_alpha.set(alpha);
             let idx = match drawn {
                 Drawn::Projectile(k) => {
@@ -4529,13 +4519,13 @@ impl Game {
         let scene_light = self.weather_ambient(dark);
         // Lights show only where it is dark: weather alone (by day) just tints the scene.
         let lights = if scene_light.is_some() && dark.is_some() { self.lights() } else { Vec::new() };
-        if render::study3d::capturing() {
-            // (The lamps light the scene's surfaces from their sides: `study3d::lamps`.)
+        if render::scene3d::capturing() {
+            // (The lamps light the scene's surfaces from their sides: `scene3d::lamps`.)
             if let Some(ambient) = scene_light {
-                render::study3d::lamps(ambient, &lights, ts, get_time());
+                render::scene3d::lamps(ambient, &lights, ts, get_time());
             }
-            let sky = render::study3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
-            render::study3d::finish(&self.assets, sky);
+            let sky = render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
+            render::scene3d::finish(&self.assets, sky);
         }
         drop(standing);
         let t = crate::perf::span("draw_overlays");
@@ -4616,7 +4606,6 @@ impl Game {
         }
         self.draw_hurt_flash();
         self.draw_blinded();
-        self.assets.models.debug_draw();
         if !self.on_title() {
             if !self.ui_hidden {
                 self.draw_hud();
@@ -4698,16 +4687,12 @@ impl Game {
     }
 
     /// Draws entity `i` (its index of this frame).
-    /// The see-through cover: props and decorations drawn after (in front of) the hero, a
-    /// companion or a hostile character near the hero, and covering them on the screen, fade to
-    /// [`COVER_ALPHA`] while they do and back afterwards. Returns each item's alpha this frame.
-    fn update_cover(&self, items: &[(Drawn, Vec2, render::iso::Footprint)], order: &[usize], iv: &render::iso::View) -> Vec<f32> {
+    /// The see-through cover: props and decorations in front of the hero, a companion or a
+    /// hostile character near the hero, covering them as drawn, fade to [`COVER_ALPHA`] while they
+    /// do and back afterwards. Returns each item's alpha this frame.
+    fn update_cover(&self, items: &[(Drawn, Vec2, render::iso::Footprint)], iv: &render::iso::View) -> Vec<f32> {
         let ts = self.ts();
         let db = &self.project.db;
-        let mut rank = vec![0usize; items.len()];
-        for (r, &k) in order.iter().enumerate() {
-            rank[k] = r;
-        }
         let u = iv.upright_scale();
         let on_screen = |feet: Vec2, r: Rect| {
             let s = iv.to_screen(feet);
@@ -4718,32 +4703,30 @@ impl Game {
         let hero = self.player.pos;
         let near = ts * 12.0;
         // (Whether each is falling or lying: then in three dimensions its pose's own box is asked.)
-        let watched: Vec<(usize, Rect, Vec2, bool)> = items
+        let watched: Vec<(Rect, Vec2, bool)> = items
             .iter()
-            .enumerate()
-            .filter_map(|(k, (drawn, at, _))| match *drawn {
-                Drawn::Player if !self.on_title() => Some((k, body(*at), *at, self.player_fall.is_some())),
+            .filter_map(|(drawn, at, _)| match *drawn {
+                Drawn::Player if !self.on_title() => Some((body(*at), *at, self.player_fall.is_some())),
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
                     // (A body falling near the hero too: its fall is seen through the trees.)
                     let falling = !e.active && e.fall.is_some() && e.body.pos.distance(hero) < near;
                     let shown = e.kind == EntityKind::Character && (e.companion.is_some() || (e.hostile && e.hp > 0 && e.body.pos.distance(hero) < near) || self.fighting(e.uid) || falling);
-                    shown.then(|| (k, body(e.body.pos), e.body.pos, e.fall.is_some()))
+                    shown.then(|| (body(e.body.pos), e.body.pos, e.fall.is_some()))
                 }
                 _ => None,
             })
             .collect();
-        // In three dimensions what covers a figure is asked of what is drawn: its model's
-        // triangles or its picture's pixels nearer the camera than the figure (the body above, as
-        // tall as it stands in the world).
-        let three = render::study3d::on();
+        // What covers a figure is asked of what is drawn: its model's triangles or its picture's
+        // pixels nearer the camera than the figure (the body above, as tall as it stands in the
+        // world).
         let tall = ts * 1.3 / render::model::ELEVATION.to_radians().cos();
         // (A body falling or lying, as it was drawn last frame: someone in a bed is drawn on their back.)
-        let bodies: Vec<render::study3d::Body> = watched
+        let bodies: Vec<render::scene3d::Body> = watched
             .iter()
-            .map(|(_, _, at, fallen)| {
-                let pose = if three { render::study3d::drawn_figure(*at).filter(|(_, lying)| *fallen || *lying).map(|(b, _)| b) } else { None };
-                render::study3d::Body { pose, ..render::study3d::Body::standing(*at, ts * 0.6, tall) }
+            .map(|(_, at, fallen)| {
+                let pose = render::scene3d::drawn_figure(*at).filter(|(_, lying)| *fallen || *lying).map(|(b, _)| b);
+                render::scene3d::Body { pose, ..render::scene3d::Body::standing(*at, ts * 0.6, tall) }
             })
             .collect();
         let key = |d: Drawn| match d {
@@ -4752,7 +4735,7 @@ impl Game {
             _ => None,
         };
         let mut want: std::collections::HashMap<(u8, usize), bool> = std::collections::HashMap::new();
-        for (k, (drawn, _, _)) in items.iter().enumerate() {
+        for (drawn, _, _) in items {
             let Some(id) = key(*drawn) else { continue };
             let (prop, state, facing, feet, flip, frame) = match *drawn {
                 Drawn::Decor(i) => {
@@ -4769,24 +4752,8 @@ impl Game {
             let Some(p) = prop.filter(|p| p.block <= 0.0 && !p.flat) else { continue };
             // (Where it is really drawn: a 3D prop reaches beyond its hitbox, over who stands
             // behind its front, e.g. a market stall's awning over the tiles behind its counter.)
-            let r = on_screen(feet, self.assets.prop_drawn_rect(db, p, state, facing, feet, flip, ts));
-            let covers = if three {
-                watched.iter().zip(&bodies).any(|((_, b, ..), body)| {
-                    (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, frame, feet, flip, body) > 0.15
-                })
-            } else {
-                // The old drawing: in the order of drawing, over a model's ground (not its
-                // picture's corners) or its picture's frame. (It also fades what stands beside a
-                // figure on the same ground: a heap of sacks, a fence's rails.)
-                let ground = self.assets.prop_ground(p, state, facing, feet, flip);
-                watched.iter().any(|(w, b, ..)| {
-                    rank[k] > rank[*w]
-                        && match ground {
-                            Some(g) => render::iso::prism_cover(iv, g, r, *b) > 0.15,
-                            None => r.intersect(*b).map_or(0.0, |o| o.w * o.h) > b.w * b.h * 0.15,
-                        }
-                })
-            };
+            let r = on_screen(feet, self.assets.prop_drawn_rect(p, state, facing, feet, flip, ts));
+            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, frame, feet, flip, body) > 0.15);
             want.insert(id, covers);
         }
         let step = get_frame_time().min(0.1) / COVER_FADE;

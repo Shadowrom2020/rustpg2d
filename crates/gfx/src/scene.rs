@@ -1,4 +1,4 @@
-//! The 3D scene's pass (`RUSTPG2D_3D`, the engine's `render/study3d.rs`): meshes kept on the card
+//! The 3D scene's pass (the engine's `render/scene3d.rs`): meshes kept on the card
 //! ([`SceneMesh`]), each drawn many times in one call ([`Instance`]), into a picture of its own with
 //! a depth buffer, after a depth-only pass from the sun into a shadow map that the picture's
 //! shaders read through a comparison sampler. Edges are smoothed by 4x MSAA or by drawing at twice
@@ -11,6 +11,8 @@
 //! (WebGL2 has no storage buffers and binds at most 16 KiB of uniforms; one texture holds every
 //! figure's bones in one binding, so figures of one model are still drawn as instances). A pass
 //! keeps pictures of a few sizes ([`Scene::draw`]): figures drawn into the interface have theirs.
+//! A draw's texture brings its emissive texture along ([`Texture2D::set_emissive`]): the main
+//! pass binds both (group 1), black for a texture without one, so the shader adds nothing there.
 //!
 //! The shader is the caller's (WGSL), one module with these entry points and bindings:
 //!
@@ -19,6 +21,8 @@
 //! @group(0) @binding(1) var Bones: texture_2d<f32>;       // the frame's bones, BONES_WIDE texels a row
 //! @group(1) @binding(0) var Texture: texture_2d<f32>;     // the draw's texture (white without one)
 //! @group(1) @binding(1) var TextureSampler: sampler;
+//! @group(1) @binding(2) var Emissive: texture_2d<f32>;    // the main pass only: what of it glows
+//! @group(1) @binding(3) var EmissiveSampler: sampler;      // (`Texture2D::set_emissive`; black without)
 //! @group(2) @binding(0) var ShadowMap: texture_depth_2d;  // the main pass only
 //! @group(2) @binding(1) var ShadowSampler: sampler_comparison;  // less-or-equal: 1 = lit
 //! @group(3) @binding(2k) var ExtraK: texture_2d<f32>;      // the ground's draws only (k = 0..4):
@@ -326,6 +330,8 @@ pub struct Scene {
     /// A 1 x 1 shadow map that says "lit", bound when there is none.
     no_shadow: Shadow,
     comparison: wgpu::Sampler,
+    /// One black texel: the emissive texture of a texture without one (adds nothing).
+    no_glow: Texture2D,
 }
 
 const GLOBALS: u64 = 1024;
@@ -366,8 +372,8 @@ impl Scene {
                 })
                 .collect::<Vec<_>>(),
         });
-        let main_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene main"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.texture_layout), Some(&shadow_layout)], ..Default::default() });
-        let terrain_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene terrain"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.texture_layout), Some(&shadow_layout), Some(&extras_layout)], ..Default::default() });
+        let main_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene main"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.scene_layout), Some(&shadow_layout)], ..Default::default() });
+        let terrain_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene terrain"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.scene_layout), Some(&shadow_layout), Some(&extras_layout)], ..Default::default() });
         let shadow_pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene shadow"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.texture_layout)], ..Default::default() });
         let globals = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene globals"), size: GLOBALS, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let bones = Self::bones_texture(gpu, 1);
@@ -392,7 +398,9 @@ impl Scene {
             ..Default::default()
         }));
         gpu.queue.submit([enc.finish()]);
-        Ok(Scene { module, shadow_layout, globals_layout, extras_layout, main_layout, terrain_layout, shadow_pipeline_layout, pipelines: Default::default(), globals, globals_bind, bones: (bones, 1), instances: None, targets: None, kept: Vec::new(), shadow: None, no_shadow, comparison })
+        let no_glow = Texture2D::create(gpu, 1, 1, false, FilterMode::Nearest);
+        no_glow.write(gpu, 0, 0, 1, 1, &[0, 0, 0, 255]);
+        Ok(Scene { module, shadow_layout, globals_layout, extras_layout, main_layout, terrain_layout, shadow_pipeline_layout, pipelines: Default::default(), globals, globals_bind, bones: (bones, 1), instances: None, targets: None, kept: Vec::new(), shadow: None, no_shadow, comparison, no_glow })
     }
 
     /// A bones' texture of `rows` rows of [`BONES_WIDE`] texels.
@@ -638,7 +646,9 @@ impl Scene {
             gpu.queue.submit([enc.finish()]);
             return ScenePictures { picture: t.picture.clone(), marks: None, shadow_drawn: false };
         };
-        let draw_all = |pass: &mut wgpu::RenderPass, pick: &dyn Fn(usize) -> Option<wgpu::RenderPipeline>| {
+        // (The shadow pass binds the texture alone, the main pass and the marks with its emissive one.)
+        let no_glow = &self.no_glow;
+        let draw_all = |pass: &mut wgpu::RenderPass, shadow: bool, pick: &dyn Fn(usize) -> Option<wgpu::RenderPipeline>| {
             pass.set_vertex_buffer(1, instances.slice(..));
             for (k, d) in frame.draws.iter().enumerate() {
                 let Some(p) = pick(k) else { continue };
@@ -653,7 +663,8 @@ impl Scene {
                 if let (Kind::Terrain, Some(e)) = (d.kind, &extras) {
                     pass.set_bind_group(3, e, &[]);
                 }
-                pass.set_bind_group(1, d.texture.unwrap_or(&white).bind_group(gpu), &[]);
+                let texture = d.texture.unwrap_or(&white);
+                pass.set_bind_group(1, if shadow { texture.bind_group(gpu) } else { texture.scene_bind_group(gpu, no_glow) }, &[]);
                 pass.set_vertex_buffer(0, d.mesh.vertices.slice(..));
                 pass.set_index_buffer(d.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(part, 0, d.instances.clone());
@@ -669,7 +680,7 @@ impl Scene {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.globals_bind, &[]);
-            draw_all(&mut pass, &|k| shadow_pipes[k].clone());
+            draw_all(&mut pass, true, &|k| shadow_pipes[k].clone());
         }
         {
             let t = self.targets.as_ref().unwrap();
@@ -688,7 +699,7 @@ impl Scene {
             pass.set_bind_group(0, &self.globals_bind, &[]);
             let shadow = self.shadow.as_ref().filter(|_| frame.shadow_size > 0).unwrap_or(&self.no_shadow);
             pass.set_bind_group(2, &shadow.bind, &[]);
-            draw_all(&mut pass, &|k| (frame.draws[k].kind != Kind::Pane).then(|| pipes[k].clone()));
+            draw_all(&mut pass, false, &|k| (frame.draws[k].kind != Kind::Pane).then(|| pipes[k].clone()));
         }
         let t = self.targets.as_ref().unwrap();
         let marks = match (&t.marks, panes) {
@@ -705,7 +716,7 @@ impl Scene {
                 });
                 pass.set_bind_group(0, &self.globals_bind, &[]);
                 pass.set_bind_group(2, &self.no_shadow.bind, &[]);
-                draw_all(&mut pass, &|k| (frame.draws[k].kind == Kind::Pane).then(|| pipes[k].clone()));
+                draw_all(&mut pass, false, &|k| (frame.draws[k].kind == Kind::Pane).then(|| pipes[k].clone()));
                 Some(picture.clone())
             }
             _ => None,

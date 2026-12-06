@@ -138,7 +138,6 @@ pub fn pane_base() -> Option<Material> {
                     color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
                     alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::One)),
                     color_write: (false, false, false, true),
-                    ..Default::default()
                 },
                 ..Default::default()
             },
@@ -163,7 +162,6 @@ pub fn pane_mark() -> Option<Material> {
                     color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
                     alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::OneMinusValue(BlendValue::SourceAlpha))),
                     color_write: (false, false, false, true),
-                    ..Default::default()
                 },
                 ..Default::default()
             },
@@ -193,7 +191,7 @@ pub struct Light {
     pub spec: LightSpec,
     /// Varies the flicker between sources.
     pub seed: f32,
-    /// Where it shines from in three dimensions (`render::study3d::lamps`): the ground point under
+    /// Where it shines from in three dimensions (`render::scene3d::lamps`): the ground point under
     /// it and its height (world pixels). The circle lies north of a lamp's foot by about its
     /// height, so that it is drawn round the flame; the 3D light stands over the foot.
     pub under: Vec2,

@@ -17,12 +17,12 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         code), input.rs (Input: fed by the window or an embedder), window.rs (winit: desktop and
                         the web's canvas), audio.rs (kira), web.rs (the browser's services), time.rs (shader_time = the materials'
                         `_Time.x`), gpu.rs, scene.rs
-                        (the 3D scene's pass, 0.39 on `feature/three-dimensions`: meshes kept on the card, instances, a depth
+                        (the 3D scene's pass, 0.39: meshes kept on the card, instances, a depth
                         buffer, MSAA or a supersampled picture, a sun's shadow map; see-through meshes blended once, lit panes
                         into marks against the depth; begin_capture / end_capture keep what is drawn flat meanwhile, which
                         batch.rs hands over as triangles in screen pixels; skinned meshes (SkinnedVertex) with their bones in a float texture (BONES_WIDE, `vs_skin`);
                         Kind::Terrain = the ground's chunks with the textures of group 3 (EXTRAS); only the engine's
-                        render/study3d.rs uses it)
+                        render/scene3d.rs uses it)
 crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: project, open maps, selection, view,
                         status), doc.rs (MapDoc + undo), history.rs (definitions' undo: history_frame), timeline.rs (the one history over definitions and maps: `Workspace::begin` names a step), meta.rs (the
                         creator's folders, tags, notes, favourites, and the pack an asset came from with what the project keeps of that pack: editor/meta.ron, `Workspace::meta_edit`, `packs_used`, `add_pack_credits`; a map's things hidden and locked in the Outliner, by `mark_of` (`e12`, `z3`, `s:oak`), no step of the history: `view_marks` / `set_view_marks` / `clear_view_marks`), schema.rs (the
@@ -127,18 +127,18 @@ crates/engine/src/      library: everything shared by game and editor
                         by others, ModelDef.parts = a figure's own pieces, ModelDef.stand = the figure's height when
                         its file is only its head, Appearance.parts (slot -> piece id or style, NO_PART), ItemDef.wear
                         = the style shown while worn (Gear.worn); render/model.rs parts_of (own < chosen < worn, hides),
-                        pieces skinned with the body's pose (Model::bind_to / skin_on) and drawn in the same pass,
+                        pieces skinned with the body's pose (Model::bind_to / skin_on) and drawn with it,
                         feature colours by name with the body's defaults; creator rows Hair style / Beard
-                        (CHOSEN_SLOTS); Models::sheet / check (agent tools model_sheet, model_check), oversize
-                        (DRAW_VERTICES) -> Models.warnings; status parts=
+                        (CHOSEN_SLOTS); Models::sheet / check (agent tools model_sheet, model_check); status parts=
   model.rs              3D character models: Model::load (gltf crate: skinned mesh, nodes, skin, clips,
                         texture downsized), add_clips (more files of the same rig), pose (root motion
-                        removed), skin (CPU), facing_of (clip alignment); render/model.rs renders poses
-                        off screen (key light, ambient shade near the ground, held items at the hand bones,
-                        busts) at the view's density (`Models::set_detail`, `pose_px`: steps of √2,
-                        `Cell::px`), supersampled, premultiplied into cached atlas pages (Models in
-                        Assets; PoseReq / Cell / Gear); ModelDef in
-                        defs/models.ron, Appearance.model
+                        removed), skin (CPU), facing_of (clip alignment); render/model.rs puts poses
+                        together (held items at the hand bones, pieces, a carried prop, busts; Models in Assets;
+                        PoseReq / Cell / Gear): live in the game (Models::set_live, Cell::live: the meshes and
+                        their bones for render/scene3d.rs, LIVE_PER_FRAME / LIVE_KEEP), else a picture drawn
+                        by the scene's pass (Models::picture, PX = 2 or the density asked; PICTURES_MB,
+                        RENDERS_PER_FRAME), render_item_icon (scene3d::parts_picture); status / made /
+                        poses_report; ModelDef in defs/models.ron, Appearance.model
   ground.rs             painted ground: MaterialDef (defs/materials.ron), Ground = chunked 8 px cells (a
                         map material slot + 1), brushes (paint_circle / line / flood_fill, paint_ellipse with rings, smooth), MaterialTable
                         (walking per cell, tiles blocked when half their cells are, footsteps);
@@ -153,7 +153,7 @@ crates/engine/src/      library: everything shared by game and editor
                         WallSide, chimneys) -> build() = a still Model (units = tiles, x east, y up, z south), registered as
                         model `@building:<prop>` (Models::add_buildings / rebuild_building; PropDef::model_at gives it);
                         BuildingShape.walls = false: a roof alone; joins = joined buildings (build_joined: the roof runs
-                        on into the other's, their shape is Model::occluder = depth-only geometry, Model::shadowless);
+                        on into the other's; the scene's depth buffer hides what lies inside it);
                         lit windows: Placed::windows (SeenWindow: pane, light), glows / map_glows (Glow; a light
                         dropped where a building hides its ground: Placed::hides), lit_picture (the glass lit)
   decor.rs              decorations: Decor (a prop's picture at a pixel position; Flat / Sorted / Above),
@@ -261,19 +261,20 @@ crates/engine/src/      library: everything shared by game and editor
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
                         (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
                         parchment with them; crates/engine/tests/play/bestiary.rs fits every starter creature (GPU)
-  render/study3d.rs     the world as a 3D scene, the default drawing (RUSTPG2D_3D=0, the web game's `?3d=0`: the old
-                        drawing, leaving; nothing here runs then): live_picture / live_stills draw a live pose for
-                        the pose atlas (thumbnails, workshops, Models::sheet, bust_image) and Models::still (sketches);
+  render/scene3d.rs     the world as a 3D scene, the one way the game, the editor's map view and the web game draw:
+                        live_picture / parts_picture / live_stills draw live poses into pictures (thumbnails, workshops,
+                        Models::sheet, bust_image, item icons) and Models::still (sketches);
                         what stands is collected while Game::draw (and the editor's map view, studio's scene.rs) walks
                         it in depth order, set_anchor per thing (prop = a 3D model as its mesh, block = a box, card = a
-                        picture or a figure's pose upright at its anchor, pane = a lit window's pane; what else is drawn
+                        picture upright at its anchor, pane = a lit window's pane, casts_no_shadow = a prop whose
+                        PropDef::shadow is off, left out of the shadow map; what else is drawn
                         flat meanwhile, arrows, spells, the hit flash, a bed's sleeper, as triangles in its anchor's
                         plane); card_bias keeps the depth order's word for flat things (CARD_DEPTH .. CARD_REACH);
                         finish draws it through gfx::scene with the iso view as an orthographic camera (view_matrix)
                         and a sun from the hour (sun, light_matrix), lays the picture on the screen and the panes'
                         marks into the screen's alpha; Models::still_mesh gives the meshes, drawn_rect a 3D
                         prop's rectangle (Assets::prop_drawn_rect); figures are live poses (render/model.rs Live: a
-                        pose's bones and its picture's camera instead of an atlas cell, Cell::live, Models::set_live,
+                        pose's bones and its picture's camera, Cell::live, Models::set_live,
                         figure_mesh = a FigureMesh skinned on the card) collected by `figure` (Lay: standing, cut off
                         when sitting, lying in a bed) and drawn by `figures` with their bones in one texture
                         (gfx::scene send_bones); the hit flash and see-through figures are the same meshes drawn
@@ -281,15 +282,15 @@ crates/engine/src/      library: everything shared by game and editor
                         character's window); the ground (`ground`: the chunks as Terrain with its
                         materials, shaded by the sun) with what lies on it (flats_begin / flats_end: a layer of the
                         screen drawn into the terrain); what is marked on the ground is drawn after the scene, over
-                        everything, as today; the sun (`Sky::of`: the hour, the map's lighting, MapLighting.fixed_sun,
-                        ProjectConfig.shadow_softness; the moon by night, today's light indoors) and one shadow map
+                        everything; the sun (`Sky::of`: the hour, the map's lighting, MapLighting.fixed_sun,
+                        ProjectConfig.shadow_softness; the moon by night, FIXED_SUN indoors and fixed) and one shadow map
                         drawn again only when what casts or the sun changed (State.shadow_keys, a hash of the casting
                         groups; bones every BONES_EVERY frames; gfx::scene SceneFrame.shadow_redraw); faded things
                         cast through a dither at their fade's strength (fs_shadow); `lamps` hands the nearest LAMPS
                         of the light map's circles (lighting.rs Light::now, `under` / `height`) to the shader, which
                         lights the faces turned to them (solid_light); `options` = the environment, then the
                         player's Options › Graphics › Shadows / Smoothing (set_choices from runtime/menu.rs
-                        apply_settings, shown only with the switch on), then the device (software and web: off);
+                        apply_settings), then the device (software and web: off);
                         `casts` says whether the soft patches under what stands (render/mod.rs contact shadows,
                         the figures' blobs) give way to the shadow map; tests a_wall_hides_a_card_behind_it,
                         a_figure_inside_what_was_drawn_before_stays_in_front, a_faded_wall_shows_what_stands_behind_it,
@@ -297,8 +298,8 @@ crates/engine/src/      library: everything shared by game and editor
                         a_skinned_figure_stands_where_its_picture_stood, new_live_poses_wait_for_the_next_frame,
                         the_ground_lies_in_the_scene_and_takes_the_shadows, marks_go_over_what_stands_and_flats_under_it,
                         the_shadow_map_is_drawn_when_needed_and_faded_things_cast_faintly,
-                        a_lamp_lights_the_face_turned_to_it (GPU), the_sun_follows_the_clock; examples/figure_sheets.rs = a
-                        project's characters today beside skinned, with the difference
+                        a_lamp_lights_the_face_turned_to_it, what_casts_no_shadow_leaves_the_ground_lit (GPU),
+                        the_sun_follows_the_clock
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API
   unused.rs             unused assets: models / sheets / sounds / materials / fonts nothing names (other defs, config,

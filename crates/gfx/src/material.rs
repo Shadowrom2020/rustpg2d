@@ -88,40 +88,10 @@ impl BlendState {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Comparison {
-    Never,
-    Less,
-    LessOrEqual,
-    Greater,
-    GreaterOrEqual,
-    Equal,
-    NotEqual,
-    #[default]
-    Always,
-}
-
-impl From<Comparison> for wgpu::CompareFunction {
-    fn from(c: Comparison) -> Self {
-        match c {
-            Comparison::Never => wgpu::CompareFunction::Never,
-            Comparison::Less => wgpu::CompareFunction::Less,
-            Comparison::LessOrEqual => wgpu::CompareFunction::LessEqual,
-            Comparison::Greater => wgpu::CompareFunction::Greater,
-            Comparison::GreaterOrEqual => wgpu::CompareFunction::GreaterEqual,
-            Comparison::Equal => wgpu::CompareFunction::Equal,
-            Comparison::NotEqual => wgpu::CompareFunction::NotEqual,
-            Comparison::Always => wgpu::CompareFunction::Always,
-        }
-    }
-}
-
-/// How a material's triangles reach the picture. The default: no depth test, no blending (the
-/// source replaces what is there), every channel written.
+/// How a material's triangles reach the picture. The default: no blending (the source replaces
+/// what is there), every channel written.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PipelineParams {
-    pub depth_test: Comparison,
-    pub depth_write: bool,
     /// `None`: no blending.
     pub color_blend: Option<BlendState>,
     /// `None`: as `color_blend`.
@@ -132,7 +102,7 @@ pub struct PipelineParams {
 
 impl Default for PipelineParams {
     fn default() -> PipelineParams {
-        PipelineParams { depth_test: Comparison::Always, depth_write: false, color_blend: None, alpha_blend: None, color_write: (true, true, true, true) }
+        PipelineParams { color_blend: None, alpha_blend: None, color_write: (true, true, true, true) }
     }
 }
 

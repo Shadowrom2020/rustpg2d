@@ -2,8 +2,7 @@
 //! village's bread stall reaches far beyond its hitbox (a counter row; the awning and the back
 //! stand over the two rows behind it): standing there, the hero was drawn behind the stall's
 //! picture and not at all on the screen, in a fight and out of it. Where a model is drawn is now
-//! asked of its rendered picture and the ground it stands over (`Assets::prop_drawn_rect`,
-//! `prop_ground`, `render::iso::prism_cover`).
+//! asked of its mesh as the scene draws it (`Assets::prop_drawn_rect`, `Assets::prop_cover`).
 
 use rustpg2d_engine::gfx;
 use rustpg2d_engine::project::Project;

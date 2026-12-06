@@ -16,6 +16,9 @@ pub struct Gpu {
     pub linear: wgpu::Sampler,
     /// Group 1 of every pipeline: the draw call's texture and its sampler.
     pub texture_layout: wgpu::BindGroupLayout,
+    /// Group 1 of the 3D scene's main pass (`scene.rs`): the draw's texture and its emissive
+    /// texture ([`crate::texture::Texture2D::set_emissive`]), each with its sampler.
+    pub scene_layout: wgpu::BindGroupLayout,
     /// Group 0 of every pipeline: the uniform block, at a moving offset.
     pub uniform_layout: wgpu::BindGroupLayout,
 }
@@ -39,6 +42,7 @@ impl Gpu {
         let nearest = sampler(wgpu::FilterMode::Nearest);
         let linear = sampler(wgpu::FilterMode::Linear);
         let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("gfx texture"), entries: &texture_entries(1) });
+        let scene_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("gfx scene texture"), entries: &texture_entries(2) });
         let uniform_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("gfx uniforms"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -48,7 +52,7 @@ impl Gpu {
                 count: None,
             }],
         });
-        Gpu { device, queue, nearest, linear, texture_layout, uniform_layout }
+        Gpu { device, queue, nearest, linear, texture_layout, scene_layout, uniform_layout }
     }
 }
 

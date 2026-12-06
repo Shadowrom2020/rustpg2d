@@ -78,12 +78,9 @@ pub struct Model {
     pub clips: Vec<Clip>,
     /// The base-colour texture (at most [`TEXTURE_MAX`] pixels on a side), if any.
     pub texture: Option<Image>,
-    /// Hidden triangles (corners, three each) of a still model: drawn into the depth only, so
-    /// they hide what is behind them without being seen (a joined building's neighbour).
-    pub occluder: Vec<Vec3>,
-    /// How many of the last indices make faces that cast no ground shadow (a joined building's
-    /// parts inside its neighbour).
-    pub shadowless: usize,
+    /// What glows, read with the same texture coordinates as `texture` ([`Model::load`]: glTF's
+    /// emissive): the 3D scene adds it after the light. None when nothing glows.
+    pub emissive: Option<Image>,
 }
 
 /// Textures are downsized to this (in full colour): a person is drawn up to a few hundred pixels
@@ -100,19 +97,22 @@ impl Model {
             + self.indices.len() * size_of::<u16>()
             + self.nodes.len() * size_of::<Node>()
             + self.inverse_bind.len() * size_of::<Mat4>()
-            + self.occluder.len() * size_of::<Vec3>()
             + tracks
             + self.texture.as_ref().map_or(0, |t| t.bytes.len())
+            + self.emissive.as_ref().map_or(0, |t| t.bytes.len())
     }
 
     /// A model that never moves (a building made by [`crate::building`]): one joint, no clips.
     pub fn still(vertices: Vec<SkinVertex>, indices: Vec<u16>, texture: Option<Image>) -> Model {
         let root = Node { name: String::new(), parent: None, t: Vec3::ZERO, r: Quat::IDENTITY, s: Vec3::ONE };
-        Model { vertices, indices, nodes: vec![root], order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture, occluder: Vec::new(), shadowless: 0 }
+        Model { vertices, indices, nodes: vec![root], order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture, emissive: None }
     }
 
     /// Reads a `.glb` (one skinned mesh; several primitives are merged, the first textured
-    /// material gives the texture).
+    /// material gives the texture). What glows is glTF's emissive ([`Model::emissive`]): the
+    /// first `emissiveTexture` of a material (texture coordinates 0) times its `emissiveFactor`
+    /// and `KHR_materials_emissive_strength`; a model of plain-coloured materials glows by each
+    /// material's factor alone, as its colours are a palette ([`emissive_of`]).
     pub fn load(glb: &[u8]) -> Result<Model> {
         Self::load_with(glb, TEXTURE_MAX)
     }
@@ -137,6 +137,7 @@ impl Model {
         let untextured = prims.iter().all(|p| p.material().pbr_metallic_roughness().base_color_texture().is_none());
         let n_parts = prims.len().max(1);
         let mut palette = Vec::new();
+        let mut glows = Vec::new();
         for (part, p) in prims.iter().enumerate() {
             let r = p.reader(buf);
             let pos: Vec<[f32; 3]> = r.read_positions().ok_or_else(|| anyhow!("a mesh part without positions"))?.collect();
@@ -145,6 +146,8 @@ impl Model {
             let uvs: Vec<[f32; 2]> = if untextured {
                 let c = p.material().pbr_metallic_roughness().base_color_factor();
                 palette.extend(c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8));
+                glows.extend(glow_factor(&p.material()).map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8));
+                glows.push(255);
                 vec![[(part as f32 + 0.5) / n_parts as f32, 0.5]; n]
             } else {
                 r.read_tex_coords(0).map(|i| i.into_f32().collect()).unwrap_or_else(|| vec![[0.0, 0.0]; n])
@@ -179,6 +182,14 @@ impl Model {
             im.bytes.copy_from_slice(&palette);
             texture = Some(im);
         }
+        let emissive = if untextured {
+            let mut im = Image::gen_image_color(n_parts as u16, 1, gfx::color::BLACK);
+            im.bytes.copy_from_slice(&glows);
+            Some(im)
+        } else {
+            emissive_of(&prims, blob, texture_max)
+        };
+        let emissive = emissive.filter(|e| e.bytes.as_chunks::<4>().0.iter().any(|p| p[0] > 0 || p[1] > 0 || p[2] > 0));
         let (joints, inverse_bind) = match mesh_node.skin() {
             Some(skin) => {
                 let joints: Vec<usize> = skin.joints().map(|j| j.index()).collect();
@@ -191,7 +202,7 @@ impl Model {
             // Unrigged: one joint, the mesh's own node (rig templates add bones later).
             None => (vec![mesh_node.index()], vec![Mat4::IDENTITY]),
         };
-        let mut m = Model { vertices, indices, nodes, order, joints, inverse_bind, clips: Vec::new(), texture, occluder: Vec::new(), shadowless: 0 };
+        let mut m = Model { vertices, indices, nodes, order, joints, inverse_bind, clips: Vec::new(), texture, emissive };
         m.clips = read_clips(&g.document, blob, &|i| Some(i));
         Ok(m)
     }
@@ -563,7 +574,7 @@ impl Model {
                 }
             }
         }
-        Ok(Model { vertices, indices: self.indices.clone(), nodes, order: tpl.order.clone(), joints: tpl.joints.clone(), inverse_bind, clips, texture: self.texture.clone(), occluder: Vec::new(), shadowless: 0 })
+        Ok(Model { vertices, indices: self.indices.clone(), nodes, order: tpl.order.clone(), joints: tpl.joints.clone(), inverse_bind, clips, texture: self.texture.clone(), emissive: self.emissive.clone() })
     }
 
     /// The rest pose's height (model units) and the lowest point: for framing.
@@ -1133,6 +1144,39 @@ fn sample(tr: &Track, t: f32) -> [f32; 4] {
     }
 }
 
+/// A material's emissive colour: its `emissiveFactor` times its `KHR_materials_emissive_strength`
+/// (pictures are no brighter than white: what is over 1 is cut there).
+fn glow_factor(m: &gltf::Material) -> [f32; 3] {
+    let k = m.emissive_strength().unwrap_or(1.0);
+    m.emissive_factor().map(|v| v * k)
+}
+
+/// A textured model's emissive texture: the first material of its primitives with an
+/// `emissiveTexture`, times that material's [`glow_factor`] (opaque: glTF ignores its alpha); a
+/// model whose primitives all share one material with an emissive factor but no texture glows
+/// all over in that colour. None when nothing glows.
+fn emissive_of(prims: &[gltf::Primitive], blob: Option<&[u8]>, max: u16) -> Option<Image> {
+    if let Some(m) = prims.iter().map(|p| p.material()).find(|m| m.emissive_texture().is_some()) {
+        let f = glow_factor(&m);
+        let mut im = read_image(&m.emissive_texture()?.texture().source(), blob, max).ok()?;
+        for p in im.bytes.as_chunks_mut::<4>().0 {
+            for k in 0..3 {
+                p[k] = (p[k] as f32 * f[k].clamp(0.0, 1.0)).round() as u8;
+            }
+            p[3] = 255;
+        }
+        return Some(im);
+    }
+    let first = prims.first()?.material();
+    if prims.iter().any(|p| p.material().index() != first.index()) {
+        return None;
+    }
+    let f = glow_factor(&first).map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+    let mut im = Image::gen_image_color(1, 1, gfx::color::BLACK);
+    im.bytes.copy_from_slice(&[f[0], f[1], f[2], 255]);
+    Some(im)
+}
+
 /// A texture image of the file (PNG or JPEG), downsized to `max` pixels, in full colour.
 fn read_image(img: &gltf::Image, blob: Option<&[u8]>, max: u16) -> Result<Image> {
     let gltf::image::Source::View { view, mime_type } = img.source() else { bail!("textures in separate files aren't supported") };
@@ -1530,7 +1574,7 @@ mod tests {
     fn column() -> Model {
         let vertices: Vec<SkinVertex> = (0..=8).map(|i| SkinVertex { pos: Vec3::new(if i % 2 == 0 { 0.5 } else { -0.5 }, i as f32 * 0.5, 0.0), normal: Vec3::Z, uv: Vec2::ZERO, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0], color: WHITE }).collect();
         let nodes = vec![Node { name: "Column".into(), parent: None, t: Vec3::ZERO, r: Quat::IDENTITY, s: Vec3::ONE }];
-        Model { vertices, indices: vec![0, 1, 2], nodes, order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture: None, occluder: Vec::new(), shadowless: 0 }
+        Model { vertices, indices: vec![0, 1, 2], nodes, order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture: None, emissive: None }
     }
 
     #[test]
@@ -1600,6 +1644,11 @@ mod tests {
     /// A `.glb` of two plain-coloured triangles: the first with vertex colours (`COLOR_0`, bytes:
     /// grey, dark, white), the second without.
     fn painted_triangles() -> Vec<u8> {
+        painted_triangles_with("")
+    }
+
+    /// [`painted_triangles`] with `second` (JSON members) in the second part's material.
+    fn painted_triangles_with(second: &str) -> Vec<u8> {
         let mut bin = Vec::new();
         for p in [[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [2.0, 0.0, 0.0], [3.0, 0.0, 0.0], [2.0, 1.0, 0.0]] {
             p.iter().for_each(|v| bin.extend_from_slice(&v.to_le_bytes()));
@@ -1607,13 +1656,13 @@ mod tests {
         bin.extend_from_slice(&[128, 128, 128, 255, 40, 50, 60, 255, 255, 255, 255, 255]);
         let json = r##"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
             "meshes":[{"primitives":[{"attributes":{"POSITION":0,"COLOR_0":2},"material":0},{"attributes":{"POSITION":1},"material":1}]}],
-            "materials":[{"name":"#c08040","pbrMetallicRoughness":{"baseColorFactor":[0.75,0.5,0.25,1]}},{"name":"#4080c0","pbrMetallicRoughness":{"baseColorFactor":[0.25,0.5,0.75,1]}}],
+            "materials":[{"name":"#c08040","pbrMetallicRoughness":{"baseColorFactor":[0.75,0.5,0.25,1]}},{"name":"#4080c0",SECOND"pbrMetallicRoughness":{"baseColorFactor":[0.25,0.5,0.75,1]}}],
             "buffers":[{"byteLength":84}],
             "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":12}],
             "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},
                 {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3","min":[2,0,0],"max":[3,1,0]},
                 {"bufferView":2,"componentType":5121,"normalized":true,"count":3,"type":"VEC4"}]}"##;
-        let root: gltf::json::Root = gltf::json::deserialize::from_str(json).unwrap();
+        let root: gltf::json::Root = gltf::json::deserialize::from_str(&json.replace("SECOND", second)).unwrap();
         write_glb(&root, bin).unwrap()
     }
 
@@ -1822,6 +1871,65 @@ mod tests {
         same.clips.clear();
         same.add_clips(&glb).unwrap();
         assert_eq!(same.clip("bend"), src.clip("bend"));
+    }
+
+    /// A `.glb` of one textured triangle: a 2 x 2 base-colour texture and, with `glow`, a 2 x 2
+    /// emissive texture (a clear texel among them) at a factor of 0.5 made 1 by
+    /// `KHR_materials_emissive_strength` 2.
+    fn glowing_triangle(glow: bool) -> Vec<u8> {
+        let png = |px: [[u8; 4]; 4]| crate::imageio::Rgba { w: 2, h: 2, px: px.concat() }.encode().unwrap();
+        let base = png([[90, 90, 90, 255]; 4]);
+        let lit = png([[200, 100, 50, 255], [0, 0, 0, 255], [10, 20, 30, 0], [0, 0, 0, 255]]);
+        let mut bin = Vec::new();
+        for p in [[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+            p.iter().for_each(|v| bin.extend_from_slice(&v.to_le_bytes()));
+        }
+        for t in [[0.0f32, 0.0], [1.0, 0.0], [0.0, 1.0]] {
+            t.iter().for_each(|v| bin.extend_from_slice(&v.to_le_bytes()));
+        }
+        let (b0, b1) = (bin.len(), bin.len() + base.len());
+        bin.extend_from_slice(&base);
+        bin.extend_from_slice(&lit);
+        let (material, used) = if glow {
+            (r#""emissiveTexture":{"index":1},"emissiveFactor":[0.5,0.5,0.5],"extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":2.0}}"#, r#""extensionsUsed":["KHR_materials_emissive_strength"],"#)
+        } else {
+            ("\"emissiveFactor\":[0,0,0]", "")
+        };
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},{used}"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"TEXCOORD_0":1}},"material":0}}]}}],
+            "materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}},{material}}}],
+            "textures":[{{"source":0}},{{"source":1}}],
+            "images":[{{"bufferView":2,"mimeType":"image/png"}},{{"bufferView":3,"mimeType":"image/png"}}],
+            "buffers":[{{"byteLength":{n}}}],
+            "bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":36}},{{"buffer":0,"byteOffset":36,"byteLength":24}},{{"buffer":0,"byteOffset":{b0},"byteLength":{l0}}},{{"buffer":0,"byteOffset":{b1},"byteLength":{l1}}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}},
+                {{"bufferView":1,"componentType":5126,"count":3,"type":"VEC2"}}]}}"#,
+            n = bin.len(),
+            l0 = base.len(),
+            l1 = lit.len()
+        );
+        let root: gltf::json::Root = gltf::json::deserialize::from_str(&json).unwrap();
+        write_glb(&root, bin).unwrap()
+    }
+
+    /// What glows is glTF's emissive: the emissive texture times its factor and strength
+    /// (opaque), in the texture's coordinates; kept by compacting; a plain-coloured model glows by
+    /// its materials' factors, one texel a part as its palette; a model without any has none.
+    #[test]
+    fn emissive_parts_are_read_and_kept() {
+        let glb = glowing_triangle(true);
+        let m = Model::load(&glb).unwrap();
+        let want = vec![200, 100, 50, 255, 0, 0, 0, 255, 10, 20, 30, 255, 0, 0, 0, 255];
+        assert_eq!(m.emissive.as_ref().map(|e| (e.width, e.height, e.bytes.clone())), Some((2, 2, want.clone())));
+        assert_eq!(m.texture.as_ref().map(|t| (t.width, t.height)), Some((2, 2)));
+        let small = compact(&glb, true).unwrap();
+        assert_eq!(Model::load(&small).unwrap().emissive.map(|e| e.bytes), Some(want), "compacting drops the emissive texture or its strength");
+        assert!(Model::load(&glowing_triangle(false)).unwrap().emissive.is_none());
+        assert!(Model::load(&fixture()).unwrap().emissive.is_none());
+        // Plain colours: the second part glows in its factor, the first not at all.
+        let m = Model::load(&painted_triangles_with(r#""emissiveFactor":[1.0,0.5,0.0],"#)).unwrap();
+        assert_eq!(m.emissive.map(|e| e.bytes), Some(vec![0, 0, 0, 255, 255, 128, 0, 255]));
     }
 
     #[test]

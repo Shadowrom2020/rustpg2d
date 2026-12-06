@@ -1,13 +1,12 @@
-//! Drawing 3D character models as 2D images. A pose (model, colours, gear, animation frame,
-//! facing) is rendered once off screen: the skinned model lit by a key light from the north-west
-//! over a sky and ground ambient, shaded darker where it meets the ground, the held items' models
-//! at its hands and a carried prop's model in front, from an orthographic camera looking down 30°
-//! (portraits 20°), at the density the view draws it at ([`Models::set_detail`]: image pixels per
-//! world pixel in steps, [`pose_px`]) and at twice that in each direction, then copied down
-//! filtered (supersampled) into an atlas page, its colours premultiplied by their alpha (no dark
-//! fringe where it is filtered against the clear page). The world draws that image like a sprite,
-//! filtered linearly, so depth sorting, lights, tints and the UI work as for any picture. Pages
-//! fill lazily; when all are full, the page drawn from longest ago is cleared and reused.
+//! 3D models posed for drawing. A pose (model, colours, gear, animation frame, facing) is put
+//! together once: the skinned model, the pieces it wears, the held items' models at its hands and
+//! a carried prop's model in front, turned to its facing for the isometric view (30° from above,
+//! portraits 20°). The world in three dimensions draws it live ([`Cell::live`]: its meshes and
+//! their bones go into the scene, `render/scene3d.rs`), as do the game's windows (portraits, the
+//! creator); the editor's pictures of figures (thumbnails, workshops), contact sheets and busts are
+//! the same meshes drawn once through the scene's pass into a picture of their own ([`Cell`]'s
+//! picture, its colours premultiplied by their alpha), kept until [`PICTURES_MB`] of them is
+//! reached, the oldest going first.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -22,20 +21,9 @@ use crate::hands::{Hand, InHand};
 use crate::model::{hold_rotation, Model};
 
 /// Image pixels per world pixel of a model's standard frame (its layout: [`Models::frame_size`],
-/// pictures made from models, portraits, contact sheets). Poses in the world are rendered at the
-/// view's density instead ([`pose_px`]), a multiple of this.
+/// pictures made from models, portraits, contact sheets, live poses). The editor's pictures may
+/// ask for more ([`Models::picture`]).
 pub const PX: f32 = 2.0;
-/// The densities poses are rendered at (image pixels per world pixel): steps of √2, so a pose is
-/// never drawn more than √2 times larger or smaller than it was rendered.
-pub const PX_STEPS: [f32; 6] = [2.0, 2.828_427, 4.0, 5.656_854, 8.0, 11.313_708];
-
-/// The density poses are rendered at for a view that draws a world pixel of something upright as
-/// `scale` screen pixels ([`super::iso::View::upright_scale`]): the step at or above nine tenths of
-/// it (drawn at most a ninth larger than rendered, which doesn't show; at most
-/// the last).
-pub fn pose_px(scale: f32) -> f32 {
-    PX_STEPS.iter().copied().find(|p| *p >= scale * 0.9).unwrap_or(PX_STEPS[PX_STEPS.len() - 1])
-}
 
 /// The largest side of a picture a pose is rendered into (supersampled, it is twice its cell's):
 /// what every graphics device takes. A bigger pose is rendered at a lower density.
@@ -49,27 +37,10 @@ const BUST_ELEVATION: f32 = 20.0;
 pub const ISO_TURN: f32 = -std::f32::consts::FRAC_PI_4;
 /// Feet this many image pixels above a frame's bottom (room for the shadow).
 const FEET_MARGIN: f32 = 4.0;
-const PAGE: u32 = 2048;
-/// Megabytes of one atlas page (RGBA).
-const PAGE_MB: u32 = PAGE * PAGE * 4 / (1024 * 1024);
-/// The pose atlas's size unless the project sets one (`ProjectConfig::model_atlas_mb`): poses at
-/// the view's density take about four times the room of 0.36's at 1080p (see the architecture's
-/// measured baselines).
-pub const DEFAULT_ATLAS_MB: u32 = 128;
-/// The sizes a project may choose (MB).
-pub const ATLAS_MB: std::ops::RangeInclusive<u32> = 32..=512;
-
-/// Pages of an atlas of `mb` megabytes (clamped to [`ATLAS_MB`]).
-pub fn atlas_pages(mb: u32) -> usize {
-    (mb.clamp(*ATLAS_MB.start(), *ATLAS_MB.end()) / PAGE_MB) as usize
-}
-/// The largest model the checks accept for one draw (up to about 32k vertices and 30k triangles;
-/// generated models are kept near 5k triangles): a bigger one is reported ([`oversize`]). (The
-/// draw-call capacity macroquad's windows were asked for until 0.35; `gfx` takes a mesh of up to
-/// 65535 vertices in one draw.)
-pub const DRAW_VERTICES: usize = 32_768;
-pub const DRAW_INDICES: usize = 98_304;
-/// New poses rendered per frame at most (the rest wait a frame, drawn from a nearby pose).
+/// How much memory the pictures of poses ([`Models::picture`]) may take on the graphics card
+/// (MB, RGBA); past it the ones drawn from longest ago go (they are drawn again when asked for).
+pub const PICTURES_MB: usize = 96;
+/// New pictures of poses drawn per frame at most (the rest wait a frame, shown as a nearby pose).
 pub const RENDERS_PER_FRAME: u32 = 24;
 
 /// An item lying on the ground is drawn this much larger than in the hand (seen and clicked
@@ -263,11 +234,11 @@ fn item_anim(db: &Database, item: Option<&String>, base: &str) -> Option<String>
     (!name.is_empty()).then_some(name)
 }
 
-/// Where a rendered pose is: its atlas page and rectangle (image pixels), the feet point in it,
-/// the tips of held items (fishing lines start there).
+/// A pose's cell: its picture (none for a live pose) and its size in the picture's pixels (`rect`,
+/// at the origin), the feet point in it, the tips of held items (fishing lines start there).
 #[derive(Clone, Debug)]
 pub struct Cell {
-    page: usize,
+    picture: Option<Texture2D>,
     rect: Rect,
     /// The standard frame inside the cell (cell pixels): the cell is bigger where held items
     /// or limbs stick out of it. Boxes in the UI show this part at their size.
@@ -279,16 +250,12 @@ pub struct Cell {
     /// The part of the cell the figure covers with what it wears and holds (cell pixels): a
     /// person stands in the middle of a roomy frame, a cow fills hers. Thumbnails show this part.
     pub drawn: Rect,
-    /// Its density: cell pixels per world pixel ([`pose_px`]).
+    /// Its density: cell pixels per world pixel ([`PX`], or what [`Models::picture`] asked for).
     pub px: f32,
-    /// In three dimensions (`RUSTPG2D_3D`, [`Models::set_live`]): the pose as skinned meshes,
-    /// drawn live into the scene or a picture instead of rendered into the atlas (`page` is then
-    /// [`LIVE`], `rect` the cell at the origin).
+    /// The pose as skinned meshes, drawn live into the scene or a picture of the moment
+    /// ([`Models::set_live`]); None for a pose's picture ([`Models::picture`]).
     pub live: Option<std::rc::Rc<Live>>,
 }
-
-/// The page of a live pose's cell ([`Cell::live`]): none.
-pub const LIVE: usize = usize::MAX;
 
 /// A mesh a live pose is made of ([`Models::figure_mesh`]).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -402,6 +369,8 @@ struct Core {
     def: ModelDef,
     model: Model,
     texture: Option<Image>,
+    /// What of it glows ([`Model::emissive`]), in the texture's coordinates.
+    emissive: Option<Image>,
     /// Turn per clip that makes it face the front (radians).
     align: HashMap<String, f32>,
     hands: [Option<HandBone>; 2],
@@ -560,49 +529,19 @@ fn effective(def: &ModelDef, fitted: Option<&Fitted>) -> ModelDef {
     }
 }
 
-struct Page {
-    rt: RenderTarget,
-    /// Shelf packing: next x, shelf top, shelf height.
-    x: u32,
-    y: u32,
-    row: u32,
-    /// The frame a pose on it was last drawn (or added).
-    stamp: u64,
-    /// A texture of one big pose alone (a building), its own size: not shelf packed, not counted
-    /// in the atlas's pages.
-    solo: bool,
-}
-
-/// Poses wider or taller than this many pixels (buildings, big props) get a texture of their own
-/// instead of a shelf on a page, at most [`SOLO_MAX`] of them (the oldest is reused).
-const SOLO_FROM: u32 = PAGE / 2;
-const SOLO_MAX: usize = 48;
-
 #[derive(Default)]
 struct Cache {
-    pages: Vec<Page>,
-    current: usize,
-    poses: HashMap<PoseKey, Cell>,
-    scratch: HashMap<(u32, u32), RenderTarget>,
-    /// Targets the ground shadows of still models are drawn into (by size).
-    shadow_scratch: HashMap<(u32, u32), RenderTarget>,
-    material: Option<Material>,
-    depth_material: Option<Material>,
-    shadow_material: Option<Material>,
-    still_materials: Option<[Material; 3]>,
+    /// Pictures of poses ([`Models::picture`]) by their key, with the frame they were last asked for.
+    poses: HashMap<PoseKey, (Cell, u64)>,
+    /// What they take (bytes, RGBA).
+    bytes: usize,
+    /// Pictures let go of to stay under [`PICTURES_MB`].
+    dropped: u64,
     frame: u64,
     renders: u32,
     renders_total: u64,
-    /// Pages the atlas may have (0: the default size).
-    max_pages: usize,
-    /// Full pages cleared for new poses.
-    evictions: u64,
-    /// The density new poses are rendered at ([`Models::set_detail`]; 0 = [`PX`]).
-    px: f32,
-    /// The material pages are drawn with: premultiplied alpha.
+    /// The material pictures are drawn with: premultiplied alpha.
     premul: Option<Material>,
-    /// The material ground shadows are copied with: their alpha blurred.
-    soft: Option<Material>,
     /// Live poses ([`Cell::live`]) by their key, with the frame they were last asked for.
     live: HashMap<PoseKey, (Cell, u64)>,
     /// Live poses made in all.
@@ -622,11 +561,29 @@ const LIVE_FRAMES: u64 = 300;
 const LIVE_PER_FRAME: u32 = 6;
 
 impl Cache {
-    /// A pose is drawn this frame: its page is in use.
-    fn touch(&mut self, cell: &Cell) {
-        if let Some(p) = self.pages.get_mut(cell.page) {
-            p.stamp = self.frame;
+    /// Keeps a new picture `cell` under `key`, letting go of the pictures asked for longest ago
+    /// while they take more than [`PICTURES_MB`] (never one asked for this frame).
+    fn keep(&mut self, key: PoseKey, cell: Cell) {
+        let size = |c: &Cell| c.rect.w as usize * c.rect.h as usize * 4;
+        self.bytes += size(&cell);
+        if let Some((old, _)) = self.poses.insert(key, (cell, self.frame)) {
+            self.bytes -= size(&old);
         }
+        while self.bytes > PICTURES_MB * 1024 * 1024 {
+            let Some(oldest) = self.poses.iter().filter(|(_, (_, stamp))| *stamp < self.frame).min_by_key(|(_, (_, stamp))| *stamp).map(|(k, _)| k.clone()) else { break };
+            if let Some((c, _)) = self.poses.remove(&oldest) {
+                self.bytes -= size(&c);
+                self.dropped += 1;
+            }
+        }
+    }
+
+    /// Forgets the pictures `drop` says.
+    fn forget(&mut self, drop: impl Fn(&PoseKey) -> bool) {
+        let size = |c: &Cell| c.rect.w as usize * c.rect.h as usize * 4;
+        let gone: usize = self.poses.iter().filter(|(k, _)| drop(k)).map(|(_, (c, _))| size(c)).sum();
+        self.poses.retain(|k, _| !drop(k));
+        self.bytes -= gone;
     }
 }
 
@@ -639,6 +596,8 @@ struct ItemCore {
     colors: Vec<[u8; 4]>,
     indices: Vec<u16>,
     image: Option<Image>,
+    /// What of it glows ([`Model::emissive`]).
+    glow: Option<Image>,
     /// The longest side of its bounds (model units).
     len: f32,
     /// The spread of its points (for its automatic front).
@@ -707,9 +666,7 @@ pub struct Models {
     cache: RefCell<Cache>,
     /// What didn't load (models loaded at once: all of them; on demand: those loaded at the start).
     pub errors: Vec<String>,
-    /// Models that loaded but won't draw whole (more vertices than one draw takes).
-    pub warnings: Vec<String>,
-    /// Errors and warnings of models loaded later on demand (said when they were loaded).
+    /// Errors of models loaded later on demand (said when they were loaded).
     later: RefCell<Vec<String>>,
     /// The models loading on demand can read again (the project's: not the mannequin, nor the
     /// buildings made at the start): those [`Models::let_go`] may let go of.
@@ -739,87 +696,6 @@ pub struct LetGo {
     /// What the loaded models still hold (MB).
     pub kept_mb: f64,
 }
-
-/// The vertex half of the model shaders (WGSL): the normal travels to the fragment shader.
-const VERTEX: &str = r#"
-struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-    @location(1) color: vec4<f32>,
-    @location(2) n: vec3<f32>,
-    // Height above the ground (model units: the models stand on y = 0).
-    @location(3) h: f32,
-};
-
-@vertex
-fn vs_main(v: VertexInput) -> VertexOutput {
-    var out: VertexOutput;
-    out.position = u.Projection * u.Model * vec4<f32>(v.position, 1.0);
-    out.uv = v.texcoord;
-    out.color = v.color0;
-    out.n = v.normal.xyz;
-    out.h = v.position.y;
-    return out;
-}
-"#;
-
-/// The poses' light: a warm key light (the sun, `LightDir`: from the north-west and above) over
-/// an ambient that is the sky's above and the ground's below, and an ambient shade where a model
-/// meets the ground (`Shade`: how high it reaches in model units, how dark it is at the bottom).
-const FRAGMENT: &str = r#"
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let c = textureSample(Texture, TextureSampler, in.uv) * in.color;
-    if (c.a < 0.5) {
-        discard;
-    }
-    let n = normalize(in.n);
-    let key = max(dot(n, u.LightDir), 0.0);
-    let up = n.y * 0.5 + 0.5;
-    let ambient = mix(vec3<f32>(0.34, 0.31, 0.28), vec3<f32>(0.52, 0.56, 0.66), up);
-    var near = 1.0;
-    if (u.Shade.x > 0.0) {
-        near = 1.0 - u.Shade.y * (1.0 - smoothstep(0.0, u.Shade.x, in.h));
-    }
-    let light = ambient * near + vec3<f32>(0.78, 0.72, 0.60) * key * mix(1.0, near, 0.5);
-    return vec4<f32>(c.rgb * light, 1.0);
-}
-"#;
-
-/// Copies a ground shadow (`Texture`: black where it falls) blurred: its alpha averaged over a
-/// disc `Blur` texels wide, times the vertex colour's alpha, premultiplied (black).
-const FRAGMENT_SOFT: &str = r#"
-struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-    @location(1) color: vec4<f32>,
-};
-
-@vertex
-fn vs_main(v: VertexInput) -> VertexOutput {
-    var out: VertexOutput;
-    out.position = u.Projection * u.Model * vec4<f32>(v.position, 1.0);
-    out.uv = v.texcoord;
-    out.color = v.color0;
-    return out;
-}
-
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let step = u.Blur / vec2<f32>(textureDimensions(Texture));
-    var a = 0.0;
-    var w = 0.0;
-    for (var y = -2; y <= 2; y++) {
-        for (var x = -2; x <= 2; x++) {
-            let d = vec2<f32>(f32(x), f32(y));
-            let k = exp(-dot(d, d) * 0.35);
-            a += textureSampleLevel(Texture, TextureSampler, in.uv + d * step * 0.5, 0.0).a * k;
-            w += k;
-        }
-    }
-    return vec4<f32>(0.0, 0.0, 0.0, a / w * in.color.a);
-}
-"#;
 
 impl Models {
     /// Loads the models of `db` (files through `read`, relative to the project).
@@ -929,11 +805,11 @@ impl Models {
 
     /// What the CPU holds of model `l` (an estimate: its mesh, clips and texture's picture).
     fn bytes_of(l: &Loaded) -> usize {
-        l.model.bytes() + l.texture.as_ref().map_or(0, |t| t.bytes.len())
+        l.model.bytes() + [&l.texture, &l.emissive].iter().map(|t| t.as_ref().map_or(0, |t| t.bytes.len())).sum::<usize>()
     }
 
     fn item_bytes(m: &ItemMesh) -> usize {
-        m.points.len() * std::mem::size_of::<(Vec3, Vec3)>() + m.uvs.len() * std::mem::size_of::<Vec2>() + m.indices.len() * 2 + m.image.as_ref().map_or(0, |i| i.bytes.len())
+        m.points.len() * std::mem::size_of::<(Vec3, Vec3)>() + m.uvs.len() * std::mem::size_of::<Vec2>() + m.indices.len() * 2 + [&m.image, &m.glow].iter().map(|i| i.as_ref().map_or(0, |i| i.bytes.len())).sum::<usize>()
     }
 
     /// The memory (MB) above which [`Models::let_go`] lets go ([`LET_GO_ABOVE_MB`] unless set).
@@ -1056,15 +932,11 @@ impl Models {
         }
     }
 
-    /// Puts what loading `n` made into its place, loaded all at once: errors and warnings into
-    /// [`Self::errors`] / [`Self::warnings`] (said as they always were).
+    /// Puts what loading `n` made into its place, loaded all at once: errors into [`Self::errors`]
+    /// (said as they always were).
     fn install_at_once(&mut self, db: &Database, n: &Need, r: Result<(Made, f64), String>) {
         match (n, r) {
             (Need::Model(id), Ok((Made::Model(core), _))) => {
-                if let Some(w) = oversize(id, &core.model) {
-                    eprintln!("[models] {w}");
-                    self.warnings.push(w);
-                }
                 self.loaded.insert(id.clone(), ready(Loaded::of(core)));
             }
             (Need::Item(file), Ok((Made::Item(core), _))) => {
@@ -1110,13 +982,7 @@ impl Models {
 
     fn made_model(&self, id: &str, r: Result<(Made, f64), String>) -> Option<Loaded> {
         match r {
-            Ok((Made::Model(core), _)) => {
-                if let Some(w) = oversize(id, &core.model) {
-                    eprintln!("[models] {w}");
-                    self.later.borrow_mut().push(w);
-                }
-                Some(Loaded::of(core))
-            }
+            Ok((Made::Model(core), _)) => Some(Loaded::of(core)),
             r => {
                 let e = r.err().unwrap_or_else(|| "not a model".into());
                 eprintln!("[models] {id}: {e}");
@@ -1177,10 +1043,6 @@ impl Models {
             let built = crate::building::build_joined(shape, p.hitbox, picture, &others);
             let id = crate::building::model_id(&p.id);
             let def = building_def(&id, &p.name, built.height);
-            if let Some(w) = oversize(&p.id, &built.model) {
-                eprintln!("[models] {w}");
-                self.warnings.push(w);
-            }
             self.loaded.insert(id, ready(loaded(&def, db, built.model, None)));
         }
     }
@@ -1189,7 +1051,7 @@ impl Models {
     /// through `picture`: the old ones and their rendered poses go.
     pub fn rebuild_buildings(&mut self, db: &Database, picture: &dyn Fn(&crate::defs::SpriteRef) -> Option<crate::building::Picture>) {
         self.loaded.retain(|id, _| crate::building::prop_of(id).is_none());
-        self.cache.borrow_mut().poses.retain(|k, _| crate::building::prop_of(&k.model).is_none());
+        self.cache.borrow_mut().forget(|k| crate::building::prop_of(&k.model).is_some());
         self.add_buildings(db, picture);
     }
 
@@ -1202,7 +1064,7 @@ impl Models {
         for q in std::iter::once(p).chain(partners) {
             let id = crate::building::model_id(&q.id);
             self.loaded.remove(&id);
-            self.cache.borrow_mut().poses.retain(|k, _| k.model != id);
+            self.cache.borrow_mut().forget(|k| k.model == id);
             if let (Some(shape), true) = (&q.building, q.model.is_empty()) {
                 let built = crate::building::build_joined(shape, q.hitbox, picture, &others);
                 let def = building_def(&id, &q.name, built.height);
@@ -1217,24 +1079,11 @@ impl Models {
         matches!((self.get(id), other.get(id)), (Some(a), Some(b)) if std::sync::Arc::ptr_eq(&a.core, &b.core))
     }
 
-    /// Sets the pose atlas's size in MB (`ProjectConfig::model_atlas_mb`); when it has more pages
-    /// already, every pose renders again.
-    pub fn set_atlas_mb(&self, mb: u32) {
-        let mut c = self.cache.borrow_mut();
-        c.max_pages = atlas_pages(mb);
-        if c.pages.iter().filter(|p| !p.solo).count() > c.max_pages {
-            // (Poses point at pages by index, big ones' own textures among them: start afresh.)
-            c.pages.clear();
-            c.poses.clear();
-            c.current = 0;
-        }
-    }
-
     /// Forgets every rendered pose (an item model's marks changed), and the items lying on the
     /// ground made from them.
     pub fn clear_poses(&self) {
         let mut c = self.cache.borrow_mut();
-        c.poses.clear();
+        c.forget(|_| true);
         c.live.clear();
         drop(c);
         self.lying.borrow_mut().clear();
@@ -1268,7 +1117,9 @@ impl Models {
         // (At least 4 pixels high: a frame's smallest; the drawing grows the frame to fit.)
         let height = (hi.y - lo.y).max(4.0);
         let def = ModelDef { name: item.to_string(), height, stand: height, ..ModelDef::new(id, "") };
-        let l = loaded(&def, &Database::default(), Model::still(vertices, mesh.indices.clone(), mesh.image.clone()), None);
+        let mut still = Model::still(vertices, mesh.indices.clone(), mesh.image.clone());
+        still.emissive = mesh.glow.clone();
+        let l = loaded(&def, &Database::default(), still, None);
         self.lying.borrow_mut().insert(id.to_string(), l);
     }
 
@@ -1289,7 +1140,8 @@ impl Models {
 
     /// An inventory icon of an item's model (`size` pixels square): the model alone, turned as
     /// [`icon_rotation`] says (a weapon's handle pointing up-right like the drawn icons, a coin's
-    /// face, a potion standing), cel shaded and outlined. Needs a window (GPU).
+    /// face, a potion standing), lit as the game's windows light figures and outlined. Needs a
+    /// graphics device.
     pub fn render_item_icon(&self, spec: &crate::defs::ItemModel, size: u32) -> Option<Image> {
         let mesh = self.item(&spec.file)?;
         let rot = icon_rotation(spec, mesh);
@@ -1297,45 +1149,36 @@ impl Models {
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
         let center = (lo + hi) / 2.0;
         let span = (hi.x - lo.x).max(hi.y - lo.y) * 1.12;
-        let vertices: Vec<Vertex> = pts.iter().zip(&mesh.uvs).zip(&mesh.colors).map(|(((p, n), uv), color)| Vertex { position: *p - center, uv: *uv, color: *color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
-        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref())).clone();
-        let mut c = self.cache.borrow_mut();
-        let mat = material(&mut c);
-        let scratch = render_target_ex(size, size, RenderTargetParams { sample_count: 1, depth: true });
-        scratch.texture.set_filter(FilterMode::Nearest);
-        let out = render_target_ex(size, size, RenderTargetParams { sample_count: 1, depth: false });
-        let cam = Camera3D {
-            position: vec3(0.0, 0.0, 10.0),
-            target: Vec3::ZERO,
-            up: Vec3::Y,
-            fovy: span,
-            aspect: Some(1.0),
-            projection: Projection::Orthographics,
-            render_target: Some(scratch.clone()),
-            viewport: None,
-            z_near: 0.1,
-            z_far: 50.0,
-        };
+        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref())).clone();
+        // (Through the scene's pass, lit as the game's windows light figures; seen from the front,
+        // the file's +z toward the viewer, as an orthographic camera `span` units across.)
+        let bone = Mat4::from_translation(-center) * Mat4::from_quat(rot) * Mat4::from_translation(-Vec3::from(spec.grip));
+        let part = LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: Some(texture), bones: vec![bone] };
+        let view = glam::camera::rh::proj::directx::orthographic(-span / 2.0, span / 2.0, -span / 2.0, span / 2.0, 0.1, 50.0) * glam::camera::rh::view::look_at_mat4(vec3(0.0, 0.0, 10.0), Vec3::ZERO, Vec3::Y);
+        let picture = super::scene3d::parts_picture(self, &[part], view, size, size)?;
+        // Outlined: four dark copies a pixel aside under it.
+        let out = render_target_ex(size, size, RenderTargetParams { sample_count: 1 });
+        let m = premul_material(&mut self.cache.borrow_mut());
         push_camera_state();
-        set_camera(&cam);
+        set_camera(&page_camera(&out));
         clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-        gl_use_material(&mat);
-        mat.set_uniform("LightDir", vec3(-0.45, 0.75, 0.55).normalize());
-        draw_mesh(&Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) });
-        gl_use_default_material();
-        let mut cam2 = Camera2D::from_display_rect(Rect::new(0.0, 0.0, size as f32, size as f32));
-        cam2.zoom.y = -cam2.zoom.y;
-        cam2.render_target = Some(out.clone());
-        set_camera(&cam2);
-        clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-        let dark = Color::new(0.15, 0.10, 0.09, 0.5);
+        gl_use_material(&m);
         let sz = Some(vec2(size as f32, size as f32));
         for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
-            draw_texture_ex(&scratch.texture, dx, dy, dark, DrawTextureParams { dest_size: sz, flip_y: true, ..Default::default() });
+            draw_texture_ex(&picture, dx, dy, premul(Color::new(0.15, 0.10, 0.09, 0.5)), DrawTextureParams { dest_size: sz, ..Default::default() });
         }
-        draw_texture_ex(&scratch.texture, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: sz, flip_y: true, ..Default::default() });
+        draw_texture_ex(&picture, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: sz, ..Default::default() });
+        gl_use_default_material();
         pop_camera_state();
-        Some(out.texture.get_texture_data())
+        // (Premultiplied on the card; a picture file's colours aren't.)
+        let mut image = out.texture.get_texture_data();
+        for px in image.bytes.as_chunks_mut::<4>().0 {
+            let a = px[3] as u32;
+            if a > 0 && a < 255 {
+                *px = [(px[0] as u32 * 255 / a).min(255) as u8, (px[1] as u32 * 255 / a).min(255) as u8, (px[2] as u32 * 255 / a).min(255) as u8, px[3]];
+            }
+        }
+        Some(image)
     }
 
     /// Whether an item model file is loaded.
@@ -1407,30 +1250,27 @@ impl Models {
         self.get(id).map(|l| (l.frame.0 as f32 / PX, l.frame.1 as f32 / PX))
     }
 
-    /// Cache numbers for `status`: poses, pages (of the most allowed), renders this frame,
-    /// renders in all, pages cleared for new poses.
+    /// Numbers for `status`: live poses kept, pictures of poses kept, pictures drawn this frame,
+    /// pictures drawn in all, pictures let go of ([`PICTURES_MB`]).
     pub fn status(&self) -> String {
         let c = self.cache.borrow();
-        format!("{}/{}/{}p/{}r/{}/{}e", c.poses.len(), c.pages.len(), page_cap(&c), c.renders, c.renders_total, c.evictions)
+        format!("{}/{}/{}r/{}/{}d", c.live.len(), c.poses.len(), c.renders, c.renders_total, c.dropped)
     }
 
-    /// Poses rendered this frame so far, and in all (`RUSTPG2D_PERF`: when they stop climbing).
-    pub fn renders(&self) -> (u32, u64) {
+    /// Poses made this frame so far (live ones and pictures), and in all (`RUSTPG2D_PERF`: when
+    /// they stop climbing, everything in view is drawn).
+    pub fn made(&self) -> (u32, u64) {
         let c = self.cache.borrow();
-        (c.renders, c.renders_total)
+        (c.renders + c.live_now, c.renders_total + c.live_made)
     }
 
-    /// The pose atlas for `RUSTPG2D_PERF`: `pages=N of=MAX solo=N page_px=N poses=N`.
-    pub fn atlas_report(&self) -> String {
+    /// The poses for `RUSTPG2D_PERF`: `live=N live_made=N live_kb=N pictures=N pictures_mb=N
+    /// dropped=N` (live poses kept, made in all, what their bones take; pictures of poses kept,
+    /// what they take, let go of).
+    pub fn poses_report(&self) -> String {
         let c = self.cache.borrow();
-        let solo = c.pages.iter().filter(|p| p.solo).count();
-        let live = if c.live.is_empty() && c.live_made == 0 {
-            String::new()
-        } else {
-            let kb = c.live.values().filter_map(|(cell, _)| cell.live.as_ref()).map(|l| l.bytes()).sum::<usize>() as f64 / 1024.0;
-            format!(" live={} live_made={} live_kb={kb:.0}", c.live.len(), c.live_made)
-        };
-        format!("pages={} of={} solo={solo} page_px={PAGE} poses={} evictions={}{live}", c.pages.len() - solo, page_cap(&c), c.poses.len(), c.evictions)
+        let kb = c.live.values().filter_map(|(cell, _)| cell.live.as_ref()).map(|l| l.bytes()).sum::<usize>() as f64 / 1024.0;
+        format!("live={} live_made={} live_kb={kb:.0} pictures={} pictures_mb={:.1} dropped={}", c.live.len(), c.live_made, c.poses.len(), c.bytes as f64 / (1024.0 * 1024.0), c.dropped)
     }
 
     /// Call once per frame (resets the per-frame render budget).
@@ -1442,21 +1282,27 @@ impl Models {
         c.live_now = 0;
     }
 
-    /// The rendered pose (rendering it now when needed and the frame's budget allows), at the
-    /// density of [`Models::set_detail`].
+    /// The pose: live while the scene is collected and everywhere after [`Models::set_live`] (the
+    /// game), else its picture at [`PX`] ([`Models::picture`]).
     pub fn pose(&self, db: &Database, req: &PoseReq) -> Option<Cell> {
-        let px = self.detail();
-        self.pose_with(db, req, true, px, self.live_now())
+        self.pose_with(db, req, true, PX, self.live_now())
     }
 
-    /// In three dimensions (`RUSTPG2D_3D`): poses are live everywhere ([`Cell::live`]: the
-    /// game's figures in the scene and in its windows), not only while the scene is collected
-    /// (the editor's map view; its thumbnails and workshops keep the atlas).
+    /// The pose's picture at density `px` (picture pixels per world pixel; a portrait always at
+    /// [`PX`]): drawn now when needed and the frame's budget ([`RENDERS_PER_FRAME`]) allows, else
+    /// a nearby pose's meanwhile. The editor's thumbnails and workshops.
+    pub fn picture(&self, db: &Database, req: &PoseReq, px: f32) -> Option<Cell> {
+        self.pose_with(db, req, true, px, false)
+    }
+
+    /// Poses are live everywhere ([`Cell::live`]: the game's figures in the scene and in its
+    /// windows), not only while the scene is collected (the editor's map view; its thumbnails and
+    /// workshops keep pictures).
     pub fn set_live(&self, on: bool) {
         self.live.set(on);
     }
 
-    /// The pose rendered into the atlas, or live, whatever the switch says (the scene's tests).
+    /// The pose's picture, or live (the scene's tests).
     #[cfg(test)]
     pub(crate) fn pose_as(&self, db: &Database, req: &PoseReq, live: bool) -> Option<Cell> {
         self.pose_with(db, req, false, PX, live)
@@ -1471,10 +1317,10 @@ impl Models {
         (cell, c.live.len(), c.live_now, LIVE_PER_FRAME)
     }
 
-    /// Whether a pose asked for now is live: in three dimensions, while the scene is collected or
-    /// everywhere ([`Models::set_live`]).
+    /// Whether a pose asked for now is live: while the scene is collected or everywhere
+    /// ([`Models::set_live`]).
     fn live_now(&self) -> bool {
-        super::study3d::on() && (self.live.get() || super::study3d::capturing())
+        self.live.get() || super::scene3d::capturing()
     }
 
     /// A mesh of live poses ([`FigureMesh`]) for the scene: its vertices with their bones (a
@@ -1505,38 +1351,14 @@ impl Models {
         }
     }
 
-    /// Poses from here on are rendered for a view that draws a world pixel of something upright
-    /// as `scale` screen pixels ([`super::iso::View::upright_scale`]): at [`pose_px`] of it. The
-    /// game sets it every frame, the editor's map view before it draws; poses rendered at another
-    /// density stay in the atlas until their page is needed.
-    pub fn set_detail(&self, scale: f32) {
-        self.cache.borrow_mut().px = pose_px(scale);
-    }
-
-    /// The density poses are rendered at now ([`Models::set_detail`]).
-    pub fn detail(&self) -> f32 {
-        let px = self.cache.borrow().px;
-        if px > 0.0 { px } else { PX }
-    }
-
     /// The head and shoulders of a look as an image ([`BUST`] pixels square, rendered now
     /// whatever the frame's budget; read back from the GPU, so call it once, e.g. when exporting).
     pub fn bust_image(&self, db: &Database, look: &Appearance) -> Option<Image> {
         let look = self.look_of(look);
         let req = PoseReq { look: &look, gear: &Gear::default(), anim: "idle", time: 0.0, once: true, facing: Facing::Down, turn: 0, bust: true };
         let cell = self.pose_with(db, &req, false, PX, false)?;
-        let c = self.cache.borrow();
-        let page = c.pages.get(cell.page)?;
-        let all = page.rt.texture.get_texture_data();
-        let r = cell.rect;
-        let mut out = Image::gen_image_color(r.w as u16, r.h as u16, Color::new(0.0, 0.0, 0.0, 0.0));
-        // (Atlas pages are drawn with a plain 2D camera: rows come back top first.)
-        for y in 0..r.h as u32 {
-            for x in 0..r.w as u32 {
-                out.set_pixel(x, y, all.get_pixel(r.x as u32 + x, r.y as u32 + y));
-            }
-        }
-        Some(out)
+        // (Drawn with a plain 2D camera: rows come back top first.)
+        Some(cell.picture?.get_texture_data())
     }
 
     /// A pose rendered whole at a size of its own, outside the atlas, as the pictures a sketch is
@@ -1579,88 +1401,65 @@ impl Models {
         let mid = (lo + hi) / 2.0;
         let target = right * mid.x + down * mid.y + back * hi.z;
         let depth = (hi.z - lo.z).max(1e-3);
-        let camera = |rt: Option<&RenderTarget>| Camera3D {
+        let camera = Camera3D {
             position: target + back * 1.0,
             target,
             up: Vec3::Y,
             fovy: h as f32 / k,
             aspect: Some(w as f32 / h as f32),
             projection: Projection::Orthographics,
-            render_target: rt.cloned(),
-            viewport: None,
             z_near: 0.5,
             z_far: 1.5 + depth,
         };
         let feet = vec2((0.0 - mid.x) * k + w as f32 / 2.0, (0.0 - mid.y) * k + h as f32 / 2.0);
-        if super::study3d::on() {
-            // (Through the scene's pass, as the game draws the pose.)
-            let [albedo, normal, depth_px] = super::study3d::live_stills(self, &p.parts, l.def.height.max(4.0) / l.height, camera(None).matrix(), w, h)?;
-            return Some(Still { albedo, normal, depth: depth_px, feet, scale: k * PX / l.ppu, z_px: k * (1.0 + depth) });
-        }
-        let cam = |rt: &RenderTarget| camera(Some(rt));
-        let mut c = self.cache.borrow_mut();
-        let mats = still_materials(&mut c);
-        let body = Mesh { vertices: p.vertices.clone(), indices: l.model.indices.clone(), texture: texture_for(l, req.look, None) };
-        let meshes: Vec<&Mesh> = std::iter::once(&body).chain(&p.pieces).chain(p.held.iter().map(|(m, ..)| m)).collect();
-        push_camera_state();
-        let mut pictures = Vec::new();
-        for mat in &mats {
-            let rt = render_target_ex(w, h, RenderTargetParams { sample_count: 1, depth: true });
-            set_camera(&cam(&rt));
-            clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-            gl_use_material(mat);
-            for m in &meshes {
-                draw_mesh(m);
-            }
-            gl_use_default_material();
-            pictures.push(rt);
-        }
-        pop_camera_state();
-        drop(c);
-        // (Render targets drawn with a 3D camera come back bottom row first.)
-        let read = |rt: &RenderTarget| {
-            let img = rt.texture.get_texture_data();
-            let row = img.width as usize * 4;
-            let bytes = img.bytes.chunks(row).rev().flatten().copied().collect();
-            Image { bytes, ..img }
-        };
-        Some(Still { albedo: read(&pictures[0]), normal: read(&pictures[1]), depth: read(&pictures[2]), feet, scale: k * PX / l.ppu, z_px: k * (1.0 + depth) })
+        // (Through the scene's pass, as the game draws the pose.)
+        let [albedo, normal, depth_px] = super::scene3d::live_stills(self, &p.parts, l.def.height.max(4.0) / l.height, camera.matrix(), w, h)?;
+        Some(Still { albedo, normal, depth: depth_px, feet, scale: k * PX / l.ppu, z_px: k * (1.0 + depth) })
     }
 
     /// A contact sheet of `look` as the game draws it: a row per animation, `moments` moments of
     /// it per facing, on `ground` (image pixels, [`PX`] per world pixel; cells of `cell` pixels
     /// with the feet at the same place in each: the middle, three quarters down). Rendered now, whatever the frame's budget.
+    /// A figure's cells are twice its frame; a still model's (a prop, a building: [`sheet_cell`])
+    /// are at least as large as it draws, so a wide, flat one keeps its sides.
     #[allow(clippy::too_many_arguments)]
     pub fn sheet(&self, db: &Database, look: &Appearance, gear: &Gear, anims: &[String], facings: &[Facing], moments: usize, ground: Color) -> Option<(Image, (u32, u32))> {
         let look = self.look_of(look);
-        let (fw, fh) = self.get(&look.model)?.frame;
+        let l = self.get(&look.model)?;
+        let (fw, fh) = l.frame;
+        let still = l.model.clips.is_empty() && l.model.joints.len() <= 1;
         // Room for swings and for what the figure holds.
         // (Room below the feet too: a building's front corner reaches past them.)
-        let (cw, ch) = (fw * 2, fh * 2);
         let (cols, rows) = ((facings.len() * moments).max(1) as u32, anims.len().max(1) as u32);
-        if cols * cw > 8192 || rows * ch > 8192 {
+        let fits = |(cw, ch): (u32, u32)| cols * cw <= 8192 && rows * ch <= 8192;
+        if !fits((fw * 2, fh * 2)) {
             return None;
         }
-        let mut out = Image::gen_image_color((cols * cw) as u16, (rows * ch) as u16, ground);
+        let mut drawn = Vec::new();
         for (r, anim) in anims.iter().enumerate() {
             for (fi, facing) in facings.iter().enumerate() {
                 for m in 0..moments {
                     let req = PoseReq { look: &look, gear, anim, time: (m as f32 + 0.5) / moments as f32, once: true, facing: *facing, turn: 0, bust: false };
                     let Some(cell) = self.pose_with(db, &req, false, PX, false) else { continue };
-                    // (Read at once: a later pose may reuse the page.)
-                    let c = self.cache.borrow();
-                    let Some(page) = c.pages.get(cell.page) else { continue };
-                    let all = page.rt.texture.get_texture_data();
-                    let feet = ivec2(((fi * moments + m) as u32 * cw + cw / 2) as i32, (r as u32 * ch + ch * 3 / 4) as i32);
-                    let top_left = feet - ivec2(cell.feet.x as i32, cell.feet.y as i32);
-                    for y in 0..cell.rect.h as i32 {
-                        for x in 0..cell.rect.w as i32 {
-                            let (ox, oy) = (top_left.x + x, top_left.y + y);
-                            let px = all.get_pixel(cell.rect.x as u32 + x as u32, cell.rect.y as u32 + y as u32);
-                            if px.a > 0.5 && ox >= 0 && oy >= 0 && (ox as u32) < cols * cw && (oy as u32) < rows * ch {
-                                out.set_pixel(ox as u32, oy as u32, px);
-                            }
-                        }
+                    let Some(all) = cell.picture.as_ref().map(|t| t.get_texture_data()) else { continue };
+                    drawn.push(((fi * moments + m) as u32, r as u32, cell, all));
+                }
+            }
+        }
+        let (cw, ch) = if still { drawn.iter().fold((fw * 2, fh * 2), |size, (_, _, cell, _)| sheet_cell(size, cell)) } else { (fw * 2, fh * 2) };
+        if !fits((cw, ch)) {
+            return None;
+        }
+        let mut out = Image::gen_image_color((cols * cw) as u16, (rows * ch) as u16, ground);
+        for (col, r, cell, all) in &drawn {
+            let feet = ivec2((col * cw + cw / 2) as i32, (r * ch + ch * 3 / 4) as i32);
+            let top_left = feet - ivec2(cell.feet.x as i32, cell.feet.y as i32);
+            for y in 0..cell.rect.h as i32 {
+                for x in 0..cell.rect.w as i32 {
+                    let (ox, oy) = (top_left.x + x, top_left.y + y);
+                    let px = all.get_pixel(x as u32, y as u32);
+                    if px.a > 0.5 && ox >= 0 && oy >= 0 && (ox as u32) < cols * cw && (oy as u32) < rows * ch {
+                        out.set_pixel(ox as u32, oy as u32, px);
                     }
                 }
             }
@@ -1668,7 +1467,7 @@ impl Models {
         Some((out, (cw, ch)))
     }
 
-    /// What to know before using model `id`: its size against what one draw takes, its colours and
+    /// What to know before using model `id`: its size, its colours and
     /// colour features, its bones and animations, and for a piece the bones the figures it fits
     /// lack. Lines starting with `!` are problems. None = the model isn't loaded.
     pub fn check(&self, db: &Database, id: &str) -> Option<Vec<String>> {
@@ -1676,12 +1475,8 @@ impl Models {
         let m = &l.model;
         let mut out = Vec::new();
         let (v, t) = (m.vertices.len(), m.indices.len() / 3);
-        // (The scene's pass draws a mesh whole; the old drawing's draws have a size.)
-        if super::study3d::on() {
-            out.push(format!("{v} vertices, {t} triangles"));
-        } else {
-            out.push(format!("{}{v} vertices, {t} triangles (one draw takes {DRAW_VERTICES} vertices and {} triangles{})", if oversize(id, m).is_some() { "! " } else { "" }, DRAW_INDICES / 3, if oversize(id, m).is_some() { ": parts of it will be missing" } else { "" }));
-        }
+        // (The scene's pass draws a mesh whole, however large.)
+        out.push(format!("{v} vertices, {t} triangles"));
         let colors: std::collections::HashSet<[u8; 3]> = l.texture.as_ref().map_or_else(Default::default, |t| t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect());
         out.push(match colors.len() {
             0 => "! no texture and no coloured materials".to_string(),
@@ -1751,9 +1546,9 @@ impl Models {
         Some(out)
     }
 
-    /// [`Self::pose`] at density `px` (a portrait: always [`PX`]), within the frame's render
-    /// budget or (`budget` false) rendering now; `live`: as meshes to draw live ([`Cell::live`]),
-    /// not rendered at all.
+    /// [`Self::pose`] at density `px` (a portrait: always [`PX`]), within the frame's budget or
+    /// (`budget` false) drawing its picture now; `live`: as meshes to draw live ([`Cell::live`]),
+    /// no picture at all.
     fn pose_with(&self, db: &Database, req: &PoseReq, budget: bool, px: f32, live: bool) -> Option<Cell> {
         let px = if req.bust { PX } else { px };
         // (An item lying on the ground: its still model, made when first asked for.)
@@ -1789,7 +1584,7 @@ impl Models {
             let _t = crate::perf::span("pose_live");
             let p = posed(l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time);
             let s = shot(l, req, px, &p);
-            let mut cell = cell_of(l, &p, &s, LIVE, Rect::new(0.0, 0.0, s.crop.w, s.crop.h));
+            let mut cell = cell_of(l, &p, &s);
             let (lo, hi) = p.points().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), q| (lo.min(q), hi.max(q)));
             let near = !req.bust && l.lowest < l.height * 0.1;
             cell.live = Some(std::rc::Rc::new(Live { parts: p.parts, scale: l.def.height.max(4.0) / l.height, lo, hi, near, bust: req.bust, view: s.cam(l).matrix(), frame: vec2(s.w as f32, s.h as f32), crop: s.crop }));
@@ -1805,101 +1600,93 @@ impl Models {
             return Some(cell);
         }
         let mut c = self.cache.borrow_mut();
-        if let Some(cell) = c.poses.get(&key).cloned() {
-            c.touch(&cell);
-            return Some(cell);
+        let now = c.frame;
+        if let Some((cell, stamp)) = c.poses.get_mut(&key) {
+            *stamp = now;
+            return Some(cell.clone());
         }
         if budget && c.renders >= RENDERS_PER_FRAME {
             // Over budget: the same pose at another density, else any frame of the same model,
-            // colours and facing, to draw meanwhile.
+            // colours and facing, to show meanwhile.
             let same = |k: &PoseKey| k.model == key.model && k.colors == key.colors && k.gear == key.gear && k.parts == key.parts && k.anim == key.anim && k.frame == key.frame && k.facing == key.facing && k.turn == key.turn;
-            let other = c.poses.iter().find(|(k, _)| same(k)).or_else(|| c.poses.iter().find(|(k, _)| k.model == key.model && k.colors == key.colors && k.facing == key.facing)).map(|(_, v)| v.clone());
-            if let Some(cell) = &other {
-                c.touch(cell);
-            }
-            return other;
+            let near = |k: &PoseKey| k.model == key.model && k.colors == key.colors && k.facing == key.facing;
+            let other = c.poses.keys().find(|k| same(k)).or_else(|| c.poses.keys().find(|k| near(k))).cloned()?;
+            let (cell, stamp) = c.poses.get_mut(&other)?;
+            *stamp = now;
+            return Some(cell.clone());
         }
         c.renders += 1;
         c.renders_total += 1;
-        let _t = crate::perf::span("pose_render");
-        let cell = if super::study3d::on() {
-            drop(c);
-            let cell = self.render_live(l, &parts, carried, db, req, clip_name.as_deref(), time, px);
-            c = self.cache.borrow_mut();
-            cell
-        } else {
-            render(&mut c, l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time, px)
-        };
-        c.poses.insert(key, cell.clone());
+        let _t = crate::perf::span("pose_picture");
+        drop(c);
+        let cell = self.picture_of(l, &parts, carried, db, req, clip_name.as_deref(), time, px);
+        self.cache.borrow_mut().keep(key, cell.clone());
         Some(cell)
     }
 
-    /// A pose's picture in the atlas as the scene draws a live pose (three dimensions: the
-    /// editor's thumbnails and workshops, [`Self::sheet`], [`Self::bust_image`]), laid out as
-    /// [`render`] lays it out; without the old pictures' ground shadow (the scene's sun casts it).
+    /// A pose's picture of its own as the scene draws a live pose (the editor's thumbnails and
+    /// workshops, [`Self::sheet`], [`Self::bust_image`]), laid out as [`shot`] lays it out.
     #[allow(clippy::too_many_arguments)]
-    fn render_live(&self, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32, px: f32) -> Cell {
+    fn picture_of(&self, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32, px: f32) -> Cell {
         let p = posed(l, parts, carried, &|f: &str| self.item(f), db, req, clip, time);
         let s = shot(l, req, px, &p);
         let crop = s.crop;
         let whole = Rect::new(0.0, 0.0, crop.w, crop.h);
-        let mut cell = cell_of(l, &p, &s, 0, whole);
+        let mut cell = cell_of(l, &p, &s);
         let (lo, hi) = p.points().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), q| (lo.min(q), hi.max(q)));
         let near = !req.bust && l.lowest < l.height * 0.1;
         let live = Live { parts: p.parts, scale: l.def.height.max(4.0) / l.height, lo, hi, near, bust: req.bust, view: s.cam(l).matrix(), frame: vec2(s.w as f32, s.h as f32), crop };
         let (w, h) = (crop.w as u32, crop.h as u32);
-        let picture = super::study3d::live_picture(self, &live, whole, w, h);
-        let mut c = self.cache.borrow_mut();
-        let (page, rect) = alloc(&mut c, w, h);
+        let picture = super::scene3d::live_picture(self, &live, whole, w, h);
+        // (Copied into a target of its own: the scene's picture is drawn into again.)
+        let rt = render_target_ex(w.max(1), h.max(1), RenderTargetParams { sample_count: 1 });
+        let m = premul_material(&mut self.cache.borrow_mut());
+        push_camera_state();
+        set_camera(&page_camera(&rt));
+        clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
         if let Some(picture) = picture {
-            let m = premul_material(&mut c);
-            push_camera_state();
-            set_camera(&page_camera(&c.pages[page].rt));
             gl_use_material(&m);
-            draw_texture_ex(&picture, rect.x, rect.y, WHITE, DrawTextureParams { dest_size: Some(vec2(crop.w, crop.h)), ..Default::default() });
+            draw_texture_ex(&picture, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(vec2(crop.w, crop.h)), ..Default::default() });
             gl_use_default_material();
-            pop_camera_state();
         }
-        (cell.page, cell.rect) = (page, rect);
+        pop_camera_state();
+        cell.picture = Some(rt.texture.clone());
         cell
     }
 
-    /// The 3D study: while it collects the scene ([`super::study3d::capturing`]), a pose is an
-    /// upright card there instead of a picture drawn now (`src` of its page into `dest`, in the
-    /// coordinates drawn in now). Not while another material is in use (the hit flash).
-    fn study_card(&self, cell: &Cell, dest: Rect, src: Rect, flip: bool, tint: Color) -> bool {
-        if !super::study3d::capturing() || gl_current_material().is_some() {
+    /// While the scene is collected ([`super::scene3d::capturing`]), a pose's picture is an upright
+    /// card there instead of a picture drawn now (`src` of it into `dest`, in the coordinates drawn
+    /// in now). Not while another material is in use (the hit flash).
+    fn as_card(&self, cell: &Cell, dest: Rect, src: Rect, flip: bool, tint: Color) -> bool {
+        if !super::scene3d::capturing() || gl_current_material().is_some() {
             return false;
         }
-        let Some(texture) = self.cache.borrow().pages.get(cell.page).map(|p| p.rt.texture.clone()) else { return false };
-        super::study3d::card(&texture, src, dest, flip, premul(tint), false);
+        let Some(texture) = &cell.picture else { return false };
+        super::scene3d::card(texture, src, dest, flip, premul(tint), false);
         true
     }
 
     /// The material poses are drawn with (premultiplied alpha): the 3D scene keeps what is drawn
-    /// with it (a figure lying in a bed: `render::study3d::begin`).
+    /// with it (a figure lying in a bed: `render::scene3d::begin`).
     pub fn premultiplied_material(&self) -> Material {
         premul_material(&mut self.cache.borrow_mut())
     }
 
-    /// Draws page `page` of the atlas through `f` (its texture), with premultiplied alpha (the pages
-    /// hold premultiplied colours: `tint` is made so), unless another material is in use (the hit
+    /// Draws a pose's picture through `f` (its texture), with premultiplied alpha (it holds
+    /// premultiplied colours: `tint` is made so), unless another material is in use (the hit
     /// flash's white silhouette, which reads only the alpha: `tint` goes as it is).
-    fn drawing(&self, page: usize, tint: Color, f: impl FnOnce(&Texture2D, Color)) {
-        let mut c = self.cache.borrow_mut();
-        let Some(texture) = c.pages.get(page).map(|p| p.rt.texture.clone()) else { return };
+    fn drawing(&self, cell: &Cell, tint: Color, f: impl FnOnce(&Texture2D, Color)) {
+        let Some(texture) = &cell.picture else { return };
         if gl_current_material().is_some() {
-            drop(c);
-            return f(&texture, tint);
+            return f(texture, tint);
         }
-        let m = premul_material(&mut c);
-        drop(c);
+        let m = premul_material(&mut self.cache.borrow_mut());
         gl_use_material(&m);
-        f(&texture, premul(tint));
+        f(texture, premul(tint));
         gl_use_default_material();
     }
 
-    /// The 3D study (`render/study3d.rs`): model `id` at rest as the scene draws it live instead
+    /// Model `id` at rest as the scene draws it live instead
     /// of its picture (its `idle` clip's first frame, as [`Assets::draw_prop`](super::Assets::draw_prop)
     /// poses it).
     pub fn still_mesh(&self, id: &str) -> Option<StillMesh> {
@@ -1927,11 +1714,11 @@ impl Models {
     /// material in use, as the hit flash in `tint`), else as a picture over `dest` (`part` of the
     /// cell, in its pixels; no flash there).
     #[allow(clippy::too_many_arguments)]
-    fn draw_live(&self, live: &std::rc::Rc<Live>, feet: Vec2, size: f32, flip: bool, tint: Color, lay: super::study3d::Lay, dest: Rect, part: Rect) {
-        if super::study3d::capturing() {
-            super::study3d::figure(live, feet, size, flip, tint, gl_current_material().is_some(), lay);
+    fn draw_live(&self, live: &std::rc::Rc<Live>, feet: Vec2, size: f32, flip: bool, tint: Color, lay: super::scene3d::Lay, dest: Rect, part: Rect) {
+        if super::scene3d::capturing() {
+            super::scene3d::figure(live, feet, size, flip, tint, gl_current_material().is_some(), lay);
         } else if gl_current_material().is_none() {
-            super::study3d::figure_picture(self, live, dest, part, tint);
+            super::scene3d::figure_picture(self, live, dest, part, tint);
         }
     }
 
@@ -1940,12 +1727,12 @@ impl Models {
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let top_left = feet - cell.feet / cell.px * size;
         if let Some(live) = &cell.live {
-            return self.draw_live(live, feet, size, false, tint, super::study3d::Lay::Stand, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect);
+            return self.draw_live(live, feet, size, false, tint, super::scene3d::Lay::Stand, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect);
         }
-        if self.study_card(cell, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect, false, tint) {
+        if self.as_card(cell, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect, false, tint) {
             return;
         }
-        self.drawing(cell.page, tint, |t, tint| draw_texture_ex(t, top_left.x, top_left.y, tint, DrawTextureParams { source: Some(cell.rect), dest_size: Some(dest), ..Default::default() }));
+        self.drawing(cell, tint, |t, tint| draw_texture_ex(t, top_left.x, top_left.y, tint, DrawTextureParams { source: Some(cell.rect), dest_size: Some(dest), ..Default::default() }));
     }
 
     /// [`Models::draw`], mirrored left to right when `flip` (decorations placed mirrored).
@@ -1956,12 +1743,12 @@ impl Models {
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let top_left = vec2(feet.x - (cell.rect.w - cell.feet.x) / cell.px * size, feet.y - cell.feet.y / cell.px * size);
         if let Some(live) = &cell.live {
-            return self.draw_live(live, feet, size, true, tint, super::study3d::Lay::Stand, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect);
+            return self.draw_live(live, feet, size, true, tint, super::scene3d::Lay::Stand, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect);
         }
-        if self.study_card(cell, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect, true, tint) {
+        if self.as_card(cell, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect, true, tint) {
             return;
         }
-        self.drawing(cell.page, tint, |t, tint| draw_texture_ex(t, top_left.x, top_left.y, tint, DrawTextureParams { source: Some(cell.rect), dest_size: Some(dest), flip_x: true, ..Default::default() }));
+        self.drawing(cell, tint, |t, tint| draw_texture_ex(t, top_left.x, top_left.y, tint, DrawTextureParams { source: Some(cell.rect), dest_size: Some(dest), flip_x: true, ..Default::default() }));
     }
 
     /// Where [`Models::draw_flipped`] puts what the pose covers ([`Cell::drawn`]: not the cell's
@@ -1979,30 +1766,30 @@ impl Models {
         let at = vec2(dest.x - cell.base.x * kx, dest.y - cell.base.y * ky);
         if let Some(live) = &cell.live {
             if gl_current_material().is_none() {
-                super::study3d::figure_picture(self, live, Rect::new(at.x, at.y, cell.rect.w * kx, cell.rect.h * ky), cell.rect, tint);
+                super::scene3d::figure_picture(self, live, Rect::new(at.x, at.y, cell.rect.w * kx, cell.rect.h * ky), cell.rect, tint);
             }
             return;
         }
-        self.drawing(cell.page, tint, |t, tint| draw_texture_ex(t, at.x, at.y, tint, DrawTextureParams { source: Some(cell.rect), dest_size: Some(vec2(cell.rect.w * kx, cell.rect.h * ky)), ..Default::default() }));
+        self.drawing(cell, tint, |t, tint| draw_texture_ex(t, at.x, at.y, tint, DrawTextureParams { source: Some(cell.rect), dest_size: Some(vec2(cell.rect.w * kx, cell.rect.h * ky)), ..Default::default() }));
     }
 
     /// Draws part `part` (fractions of the frame: x, y, w, h) of a rendered pose into `dest`.
     pub fn draw_part(&self, cell: &Cell, part: Rect, dest: Rect, tint: Color) {
         let r = Rect::new(cell.rect.x + cell.base.x, cell.rect.y + cell.base.y, cell.base.w, cell.base.h);
         let src = Rect::new(r.x + part.x * r.w, r.y + part.y * r.h, part.w * r.w, part.h * r.h);
-        // (Only what lies in the cell: around it the frame is clear, and the page holds other poses.)
+        // (Only what lies in the cell: around it the frame is clear.)
         let Some(inside) = src.intersect(cell.rect) else { return };
         let (kx, ky) = (dest.w / src.w.max(1e-6), dest.h / src.h.max(1e-6));
         let to = Rect::new(dest.x + (inside.x - src.x) * kx, dest.y + (inside.y - src.y) * ky, inside.w * kx, inside.h * ky);
         if let Some(live) = &cell.live {
             // (In the scene: the whole figure where the part puts it, cut off below the part.)
             let feet = vec2(dest.x + (cell.feet.x - src.x) * kx, dest.y + (cell.feet.y - src.y) * ky);
-            return self.draw_live(live, feet, kx * cell.px, false, tint, super::study3d::Lay::Cut(to.bottom()), to, inside);
+            return self.draw_live(live, feet, kx * cell.px, false, tint, super::scene3d::Lay::Cut(to.bottom()), to, inside);
         }
-        if self.study_card(cell, to, inside, false, tint) {
+        if self.as_card(cell, to, inside, false, tint) {
             return;
         }
-        self.drawing(cell.page, tint, |t, tint| draw_texture_ex(t, to.x, to.y, tint, DrawTextureParams { source: Some(inside), dest_size: Some(to.size()), ..Default::default() }));
+        self.drawing(cell, tint, |t, tint| draw_texture_ex(t, to.x, to.y, tint, DrawTextureParams { source: Some(inside), dest_size: Some(to.size()), ..Default::default() }));
     }
 
     /// Draws a rendered pose turned by `angle` (radians) about `center` (world pixels), as big
@@ -2012,10 +1799,10 @@ impl Models {
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let mid = vec2(cell.base.x + cell.base.w / 2.0, cell.base.y + cell.base.h / 2.0) / cell.px * size;
         if let Some(live) = &cell.live {
-            return self.draw_live(live, center, size, false, tint, super::study3d::Lay::Lie { center, angle }, Rect::new(center.x - mid.x, center.y - mid.y, dest.x, dest.y), cell.rect);
+            return self.draw_live(live, center, size, false, tint, super::scene3d::Lay::Lie { center, angle }, Rect::new(center.x - mid.x, center.y - mid.y, dest.x, dest.y), cell.rect);
         }
         let params = DrawTextureParams { source: Some(cell.rect), dest_size: Some(dest), rotation: angle, pivot: Some(center), ..Default::default() };
-        self.drawing(cell.page, tint, |t, tint| draw_texture_ex(t, center.x - mid.x, center.y - mid.y, tint, params));
+        self.drawing(cell, tint, |t, tint| draw_texture_ex(t, center.x - mid.x, center.y - mid.y, tint, params));
     }
 
     /// What model `id` is made of.
@@ -2029,6 +1816,7 @@ impl Models {
             clips: m.clips.iter().map(|c| (c.name.clone(), c.duration)).collect(),
             hands: l.hands.iter().all(Option::is_some),
             texture: l.texture.as_ref().map(|t| (t.width, t.height)),
+            emissive: l.emissive.as_ref().map(|t| (t.width, t.height)),
             rigged: l.fitted.is_none() && m.joints.len() >= 2,
         })
     }
@@ -2115,20 +1903,17 @@ impl Models {
         let pieces = def.part.is_some() || l.def.part != def.part || l.def.parts != def.parts;
         l.def = effective(def, l.fitted.as_deref());
         l.textures.borrow_mut().clear();
-        self.cache.borrow_mut().poses.retain(|k, _| !pieces && k.model != def.id);
+        self.cache.borrow_mut().forget(|k| pieces || k.model == def.id);
         true
     }
 
-    /// The atlas texture of a rendered pose, the pose's place in it (texture coordinates 0..1)
-    /// and the standard frame's place in the pose (fractions of it): the editor shows it in egui
-    /// without copying.
+    /// The picture of a pose ([`Models::picture`]: None for a live one), the pose's place in it
+    /// (texture coordinates 0..1: all of it) and the standard frame's place in the pose (fractions
+    /// of it): the editor shows it in egui without copying.
     pub fn cell_texture(&self, cell: &Cell) -> Option<(Texture2D, Rect, Rect)> {
-        let c = self.cache.borrow();
-        let page = c.pages.get(cell.page)?;
         let r = cell.rect;
-        let (pw, ph) = (page.rt.texture.width(), page.rt.texture.height());
         let b = cell.base;
-        Some((page.rt.texture.clone(), Rect::new(r.x / pw, r.y / ph, r.w / pw, r.h / ph), Rect::new(b.x / r.w, b.y / r.h, b.w / r.w, b.h / r.h)))
+        Some((cell.picture.clone()?, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(b.x / r.w, b.y / r.h, b.w / r.w, b.h / r.h)))
     }
 
     /// Whether model `id` has a clip for animation `anim`.
@@ -2206,23 +1991,6 @@ impl Models {
         self.get(id).is_some_and(|l| l.def.clip_of(anim).is_some_and(|c| l.model.clip(&c.clip).is_some()))
     }
 
-    /// `RUSTPG2D_MODEL_DEBUG=1`: the first atlas page in the screen's corner (screen camera).
-    pub fn debug_draw(&self) {
-        if std::env::var_os("RUSTPG2D_MODEL_DEBUG").is_none() {
-            return;
-        }
-        let c = self.cache.borrow();
-        if let Some(p) = c.pages.first() {
-            draw_rectangle(0.0, 0.0, 512.0, 512.0, Color::new(0.2, 0.3, 0.2, 1.0));
-            draw_texture_ex(&p.rt.texture, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(vec2(512.0, 512.0)), ..Default::default() });
-            for cell in c.poses.values().filter(|v| v.page == 0) {
-                let k = 512.0 / PAGE as f32;
-                draw_rectangle_lines(cell.rect.x * k, cell.rect.y * k, cell.rect.w * k, cell.rect.h * k, 1.0, YELLOW);
-                draw_circle((cell.rect.x + cell.feet.x) * k, (cell.rect.y + cell.feet.y) * k, 2.0, RED);
-            }
-        }
-    }
-
     /// The model's colour features (for the creator and the editor).
     pub fn def(&self, id: &str) -> Option<&ModelDef> {
         self.get(id).map(|l| &l.def)
@@ -2233,14 +2001,6 @@ fn hash<T: Hash>(v: &T) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     v.hash(&mut h);
     h.finish()
-}
-
-/// What is wrong with a model too large for one draw (None = it fits): the rest of its
-/// triangles would silently be left out.
-pub fn oversize(id: &str, model: &Model) -> Option<String> {
-    (model.vertices.len() > DRAW_VERTICES || model.indices.len() > DRAW_INDICES).then(|| {
-        format!("model {id}: {} vertices and {} triangles, more than the {DRAW_VERTICES} vertices / {} triangles drawn in one piece: parts of it will be missing", model.vertices.len(), model.indices.len() / 3, DRAW_INDICES / 3)
-    })
 }
 
 /// What a shared model was made from: its definition, its rig template's, its files' stamps.
@@ -2321,7 +2081,7 @@ fn load_item(file: &str, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp:
     let uvs = model.vertices.iter().map(|v| v.uv).collect();
     let colors = model.vertices.iter().map(|v| v.color).collect();
     let cov = crate::model::spread(&points.iter().map(|p| p.0).collect::<Vec<_>>()).1;
-    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, len, cov });
+    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, glow: model.emissive, len, cov });
     if let Some(st) = st {
         SHARED_ITEMS.put(file, st, &core);
     }
@@ -2387,10 +2147,11 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     let long = long_body(&model);
     // (The picture is the core's: the mesh keeps none, or every model's texture was held twice.)
     let texture = model.texture.take();
+    let emissive = model.emissive.take();
     let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
     let lowest = still.map_or(0.0, |(lo, _)| lo.y);
-    Core { def: effective(def, fitted.as_deref()), model, texture, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
 }
 
 impl Loaded {
@@ -2427,6 +2188,18 @@ fn layout(def: &ModelDef, height: f32) -> ((u32, u32), f32, f32) {
     (frame, ppu, target_y)
 }
 
+/// A contact sheet's cell (`size`, even pixels) grown to hold what `cell` draws with its feet where
+/// [`Models::sheet`] puts them: the middle, three quarters down. The frame of [`layout`] is a
+/// figure's, 1.1 times its height wide: a prop much wider or deeper than it is tall (a campfire, a
+/// heap of treasure, an oven) reaches past twice that.
+fn sheet_cell(size: (u32, u32), cell: &Cell) -> (u32, u32) {
+    let (d, f) = (cell.drawn, cell.feet);
+    let half = (f.x - d.x).max(d.x + d.w - f.x).max(0.0);
+    let (up, down) = ((f.y - d.y).max(0.0), (d.y + d.h - f.y).max(0.0));
+    let even = |v: f32| (v.ceil() as u32 + 3) & !1;
+    (size.0.max(even(2.0 * half)), size.1.max(even((up * 4.0 / 3.0).max(down * 4.0))))
+}
+
 /// What a loaded model is made of (the editor's Models tab).
 #[derive(Clone, Debug, Default)]
 pub struct ModelInfo {
@@ -2438,6 +2211,8 @@ pub struct ModelInfo {
     /// Hand bones found (gear can be held).
     pub hands: bool,
     pub texture: Option<(u16, u16)>,
+    /// Its emissive texture's size ([`Model::emissive`]): what glows.
+    pub emissive: Option<(u16, u16)>,
     /// Its own skeleton: false for an unrigged model (with or without a rig template fitted).
     pub rigged: bool,
 }
@@ -2486,61 +2261,7 @@ fn neighbours<'a>(db: &'a Database, changed: Option<&'a crate::defs::PropDef>) -
     }
 }
 
-/// Draws into the depth buffer only: a still model's hidden geometry ([`Model::occluder`]).
-fn depth_material(c: &mut Cache) -> Material {
-    if c.depth_material.is_none() {
-        let pipeline = PipelineParams { depth_write: true, depth_test: Comparison::LessOrEqual, color_write: (false, false, false, false), ..Default::default() };
-        let m = load_material(ShaderSource::Wgsl { source: &format!("{VERTEX}{FRAGMENT_DEPTH}") }, MaterialParams { pipeline_params: pipeline, uniforms: vec![], textures: vec![] }).expect("depth shader");
-        c.depth_material = Some(m);
-    }
-    c.depth_material.clone().unwrap()
-}
-
-/// How far hidden geometry is pushed away from the camera (model units: a tile).
-const OCCLUDER_BIAS: f32 = 0.06;
-
-/// Draws a still model's hidden geometry into the depth buffer (nothing when it has none).
-fn draw_occluder(c: &mut Cache, model: &Model, turn: Mat4) {
-    if model.occluder.is_empty() {
-        return;
-    }
-    gl_use_material(&depth_material(c));
-    // A little farther from the camera than it is: where two joined buildings meet, both draw a
-    // hair past the line they meet on, so no crack shows between their pictures.
-    let e = ELEVATION.to_radians();
-    let away = -vec3(0.0, e.sin(), e.cos()) * OCCLUDER_BIAS;
-    let v: Vec<Vertex> = model.occluder.iter().map(|p| Vertex { position: turn.transform_point3(*p) + away, uv: Vec2::ZERO, color: [255; 4], normal: Vec4::ZERO }).collect();
-    for chunk in v.chunks(30_000) {
-        draw_mesh(&Mesh { vertices: chunk.to_vec(), indices: (0..chunk.len() as u16).collect(), texture: None });
-    }
-    gl_use_default_material();
-}
-
-/// The ground shadow where hidden geometry doesn't cover it: its colour, depth tested.
-fn shadow_material(c: &mut Cache) -> Material {
-    if c.shadow_material.is_none() {
-        let pipeline = PipelineParams { depth_write: false, depth_test: Comparison::LessOrEqual, ..Default::default() };
-        let m = load_material(ShaderSource::Wgsl { source: &format!("{VERTEX}{FRAGMENT_SHADOW}") }, MaterialParams { pipeline_params: pipeline, uniforms: vec![], textures: vec![] }).expect("shadow shader");
-        c.shadow_material = Some(m);
-    }
-    c.shadow_material.clone().unwrap()
-}
-
-const FRAGMENT_SHADOW: &str = r#"
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return in.color;
-}
-"#;
-
-const FRAGMENT_DEPTH: &str = r#"
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return vec4<f32>(0.0);
-}
-"#;
-
-/// A still model's mesh at rest for the 3D study ([`Models::still_mesh`]): vertices in model units
+/// A still model's mesh at rest for the 3D scene ([`Models::still_mesh`]): vertices in model units
 /// (x east, y up, z south from its origin), indices, texture, world pixels per model unit, the turn
 /// of its clip (radians) and whether it stands on the ground (the ambient shade near it).
 pub struct StillMesh {
@@ -2567,70 +2288,8 @@ pub struct Still {
     pub z_px: f32,
 }
 
-const FRAGMENT_ALBEDO: &str = r#"
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let c = textureSample(Texture, TextureSampler, in.uv) * in.color;
-    if (c.a < 0.5) {
-        discard;
-    }
-    return vec4<f32>(c.rgb, 1.0);
-}
-"#;
-
-const FRAGMENT_NORMAL: &str = r#"
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let c = textureSample(Texture, TextureSampler, in.uv) * in.color;
-    if (c.a < 0.5) {
-        discard;
-    }
-    return vec4<f32>(normalize(in.n) * 0.5 + vec3<f32>(0.5), 1.0);
-}
-"#;
-
-const FRAGMENT_Z: &str = r#"
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let c = textureSample(Texture, TextureSampler, in.uv) * in.color;
-    if (c.a < 0.5) {
-        discard;
-    }
-    let z = clamp(in.position.z, 0.0, 1.0);
-    return vec4<f32>(z, fract(z * 255.0), 0.0, 1.0);
-}
-"#;
-
-/// The shaders of [`Models::still`]: colours, normals, depth.
-fn still_materials(c: &mut Cache) -> [Material; 3] {
-    if c.still_materials.is_none() {
-        let pipeline = PipelineParams { depth_write: true, depth_test: Comparison::LessOrEqual, ..Default::default() };
-        let make = |f: &str| load_material(ShaderSource::Wgsl { source: &format!("{VERTEX}{f}") }, MaterialParams { pipeline_params: pipeline, uniforms: vec![], textures: vec![] }).expect("still shader");
-        c.still_materials = Some([make(FRAGMENT_ALBEDO), make(FRAGMENT_NORMAL), make(FRAGMENT_Z)]);
-    }
-    c.still_materials.clone().unwrap()
-}
-
-fn material(c: &mut Cache) -> Material {
-    if c.material.is_none() {
-        let pipeline = PipelineParams {
-            depth_write: true,
-            depth_test: Comparison::LessOrEqual,
-            color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha))),
-            ..Default::default()
-        };
-        let m = load_material(
-            ShaderSource::Wgsl { source: &format!("{VERTEX}{FRAGMENT}") },
-            MaterialParams { pipeline_params: pipeline, uniforms: vec![UniformDesc::new("LightDir", UniformType::Float3), UniformDesc::new("Shade", UniformType::Float2)], textures: vec![] },
-        )
-        .expect("model shader");
-        c.material = Some(m);
-    }
-    c.material.clone().unwrap()
-}
-
 /// Premultiplied alpha: colours already multiplied by their alpha are laid over what is there
-/// (the pages and how they are drawn; a tint drawn with it is premultiplied too, [`premul`]).
+/// (the pictures of poses and how they are drawn; a tint drawn with it is premultiplied too, [`premul`]).
 const PREMULTIPLIED: BlendState = BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
 
 /// The plain drawing shader with premultiplied blending.
@@ -2643,103 +2302,9 @@ fn premul_material(c: &mut Cache) -> Material {
     c.premul.clone().unwrap()
 }
 
-/// [`FRAGMENT_SOFT`] with premultiplied blending.
-fn soft_material(c: &mut Cache) -> Material {
-    if c.soft.is_none() {
-        let pipeline = PipelineParams { color_blend: Some(PREMULTIPLIED), alpha_blend: Some(PREMULTIPLIED), ..Default::default() };
-        let m = load_material(ShaderSource::Wgsl { source: FRAGMENT_SOFT }, MaterialParams { pipeline_params: pipeline, uniforms: vec![UniformDesc::new("Blur", UniformType::Float1)], textures: vec![] }).expect("soft shadow shader");
-        c.soft = Some(m);
-    }
-    c.soft.clone().unwrap()
-}
-
-/// A tint as pages are drawn with it: its colour multiplied by its alpha.
+/// A tint as pictures of poses are drawn with it: its colour multiplied by its alpha.
 pub fn premul(tint: Color) -> Color {
     Color::new(tint.r * tint.a, tint.g * tint.a, tint.b * tint.a, tint.a)
-}
-
-/// The pages an atlas may have.
-fn page_cap(c: &Cache) -> usize {
-    if c.max_pages == 0 {
-        atlas_pages(DEFAULT_ATLAS_MB)
-    } else {
-        c.max_pages
-    }
-}
-
-/// The page to clear when all are full: the one drawn from longest ago (the first of equals).
-fn pick_page(stamps: &[u64]) -> usize {
-    stamps.iter().enumerate().min_by_key(|(_, s)| **s).map_or(0, |(i, _)| i)
-}
-
-/// A page cell of `w x h` pixels (a new page, or the page drawn from longest ago cleared when
-/// all are full).
-fn alloc(c: &mut Cache, w: u32, h: u32) -> (usize, Rect) {
-    if w > SOLO_FROM || h > SOLO_FROM {
-        return alloc_solo(c, w, h);
-    }
-    loop {
-        // (Never a big pose's own texture: those aren't shelves.)
-        if let Some(p) = c.pages.get_mut(c.current).filter(|p| !p.solo) {
-            if p.x + w > PAGE {
-                p.x = 0;
-                p.y += p.row;
-                p.row = 0;
-            }
-            if p.y + h <= PAGE {
-                let r = Rect::new(p.x as f32, p.y as f32, w as f32, h as f32);
-                p.x += w;
-                p.row = p.row.max(h);
-                p.stamp = c.frame;
-                return (c.current, r);
-            }
-        }
-        if c.pages.iter().filter(|p| !p.solo).count() < page_cap(c) {
-            let rt = render_target_ex(PAGE, PAGE, RenderTargetParams { sample_count: 1, depth: false });
-            push_camera_state();
-            set_camera(&Camera2D { render_target: Some(rt.clone()), ..Camera2D::from_display_rect(Rect::new(0.0, 0.0, PAGE as f32, PAGE as f32)) });
-            clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-            pop_camera_state();
-            c.pages.push(Page { rt, x: 0, y: 0, row: 0, stamp: c.frame, solo: false });
-            c.current = c.pages.len() - 1;
-        } else {
-            // Reuse the page drawn from longest ago: its poses render again when needed.
-            let shared: Vec<usize> = (0..c.pages.len()).filter(|&i| !c.pages[i].solo).collect();
-            let oldest = shared[pick_page(&shared.iter().map(|&i| c.pages[i].stamp).collect::<Vec<_>>())];
-            c.evictions += 1;
-            c.poses.retain(|_, cell| cell.page != oldest);
-            let p = &mut c.pages[oldest];
-            (p.x, p.y, p.row) = (0, 0, 0);
-            push_camera_state();
-            set_camera(&Camera2D { render_target: Some(p.rt.clone()), ..Camera2D::from_display_rect(Rect::new(0.0, 0.0, PAGE as f32, PAGE as f32)) });
-            clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-            pop_camera_state();
-            c.current = oldest;
-        }
-    }
-}
-
-/// A texture of its own for a big pose of `w x h` pixels ([`SOLO_FROM`]): a new one, or the one
-/// drawn from longest ago when there are [`SOLO_MAX`].
-fn alloc_solo(c: &mut Cache, w: u32, h: u32) -> (usize, Rect) {
-    let rt = render_target_ex(w, h, RenderTargetParams { sample_count: 1, depth: false });
-    push_camera_state();
-    set_camera(&Camera2D { render_target: Some(rt.clone()), ..Camera2D::from_display_rect(Rect::new(0.0, 0.0, w as f32, h as f32)) });
-    clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-    pop_camera_state();
-    let solos: Vec<usize> = (0..c.pages.len()).filter(|&i| c.pages[i].solo).collect();
-    let page = Page { rt, x: w, y: 0, row: h, stamp: c.frame, solo: true };
-    let at = if solos.len() < SOLO_MAX {
-        c.pages.push(page);
-        c.pages.len() - 1
-    } else {
-        let oldest = solos[pick_page(&solos.iter().map(|&i| c.pages[i].stamp).collect::<Vec<_>>())];
-        c.evictions += 1;
-        c.poses.retain(|_, cell| cell.page != oldest);
-        c.pages[oldest] = page;
-        oldest
-    };
-    (at, Rect::new(0.0, 0.0, w as f32, h as f32))
 }
 
 /// The colour features of `def` that `look` recolours, with their colours: the look's own
@@ -2763,32 +2328,35 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     if !features.is_empty() {
         super::recolor::recolor(&mut img.bytes, &features);
     }
-    let t = model_texture(Some(&img));
+    let t = model_texture(Some(&img), l.emissive.as_ref());
     l.textures.borrow_mut().insert(key, t.clone());
     Some(t)
 }
 
 /// A model's texture on the graphics card: filtered linearly, with mipmaps (a big texture on a
 /// small pose doesn't shimmer), clear texels given the colour beside them (no dark seams where
-/// the filter reaches past a part's edge); a plain grey without a picture.
-fn model_texture(image: Option<&Image>) -> Texture2D {
-    match image {
+/// the filter reaches past a part's edge); a plain grey without a picture. `glow`: what of it
+/// glows ([`Model::emissive`]), given to it as its emissive texture (filtered the same way).
+fn model_texture(image: Option<&Image>, glow: Option<&Image>) -> Texture2D {
+    let t = match image {
         Some(img) => {
             let mut img = img.clone();
             img.bleed(4);
             Texture2D::from_image_mipmapped(&img, 6)
         }
         None => Texture2D::from_rgba8(1, 1, &[200, 200, 200, 255]),
+    };
+    if let Some(g) = glow {
+        t.set_emissive(Texture2D::from_image_mipmapped(g, 6));
     }
+    t
 }
 
 /// A pose put together for drawing: the body's vertices turned to its facing, the pieces it
-/// wears, what it holds or carries (mesh, item id, its far tip), the ground shadow of a still
-/// model, the turn, the bones' places, where a camera looks (model units) and the same as meshes
+/// wears, what it holds or carries (mesh, item id, its far tip), the turn, the bones' places, where a camera looks (model units) and the same as meshes
 /// with their bones (a live pose: [`LivePart`]).
 struct Posed {
     vertices: Vec<Vertex>,
-    shadow: Vec<Vertex>,
     pieces: Vec<Mesh>,
     held: Vec<(Mesh, String, Vec3)>,
     turn: Mat4,
@@ -2809,7 +2377,6 @@ impl Posed {
             }
         };
         turn(&mut self.vertices);
-        turn(&mut self.shadow);
         for mesh in self.pieces.iter_mut().chain(self.held.iter_mut().map(|(m, ..)| m)) {
             turn(&mut mesh.vertices);
         }
@@ -2822,13 +2389,13 @@ impl Posed {
         self.turn = m * self.turn;
     }
 
-    /// Every point drawn (without the shadow).
+    /// Every point drawn.
     fn points(&self) -> impl Iterator<Item = Vec3> + '_ {
         self.vertices.iter().map(|v| v.position).chain(self.pieces.iter().flat_map(|m| m.vertices.iter().map(|v| v.position))).chain(self.held.iter().flat_map(|(m, ..)| m.vertices.iter().map(|v| v.position)))
     }
 }
 
-/// Puts a pose together ([`Posed`]) for [`render`] and [`Models::still`].
+/// Puts a pose together ([`Posed`]) for a live pose, a picture and [`Models::still`].
 #[allow(clippy::too_many_arguments)]
 fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Posed {
     let clip_ref = clip.and_then(|n| l.model.clip(n));
@@ -2846,15 +2413,6 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
             Vertex { position: turn.transform_point3(*p), uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
-    // A still model (a building, a cart: no clips, no bones) standing on the ground casts a shadow
-    // on it, down and to the right on the screen like the pre-rendered props': its points slid
-    // along the sun. One hanging in the air (a torch on a wall) casts none.
-    let grounded = || vertices.iter().map(|v| v.position.y).fold(f32::MAX, f32::min) < l.height * 0.1;
-    let shadow: Vec<Vertex> = if !req.bust && l.model.clips.is_empty() && l.model.joints.len() <= 1 && grounded() {
-        vertices.iter().map(|v| Vertex { position: vec3(v.position.x + v.position.y * SHADOW_RUN.x, 0.0, v.position.z + v.position.y * SHADOW_RUN.y), uv: v.uv, color: [0, 0, 0, 255], normal: v.normal }).collect()
-    } else {
-        Vec::new()
-    };
     // The same as meshes with their bones (a live pose): the body's joints in the pose.
     let body_bones = l.model.joints.iter().zip(&l.model.inverse_bind).map(|(&j, ib)| turn * world[j] * *ib).collect();
     let mut live = vec![LivePart { mesh: FigureMesh::Model(l.def.id.clone()), texture: texture_for(l, req.look, None), bones: body_bones }];
@@ -2993,7 +2551,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         live.push(LivePart { mesh: FigureMesh::Rest(p.def.id.clone()), texture: mesh.texture.clone(), bones: vec![bone] });
         held.push((mesh, req.gear.carrying.clone(), middle));
     }
-    Posed { vertices, shadow, pieces, held, turn, world, target, parts: live }
+    Posed { vertices, pieces, held, turn, world, target, parts: live }
 }
 
 /// The screen's right, its down and the direction back toward the camera, for a view `e`
@@ -3002,93 +2560,7 @@ fn view_axes(e: f32) -> (Vec3, Vec3, Vec3) {
     (Vec3::X, -vec3(0.0, e.cos(), -e.sin()), vec3(0.0, e.sin(), e.cos()))
 }
 
-/// Renders one pose into the atlas at density `px` ([`pose_px`]; a portrait at [`PX`]). `carried`:
-/// the model of the prop the figure carries ([`crate::hands::carried_model`]).
-#[allow(clippy::too_many_arguments)]
-fn render<'a>(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32, px: f32) -> Cell {
-    let posed = posed(l, parts, carried, items, db, req, clip, time);
-    let s = shot(l, req, px, &posed);
-    let Posed { vertices, shadow, pieces, held, turn, .. } = &posed;
-    let Shot { w, h, ss, crop, blur, .. } = s;
-    let scratch = c
-        .scratch
-        .entry((w * ss, h * ss))
-        .or_insert_with(|| render_target_ex(w * ss, h * ss, RenderTargetParams { sample_count: 1, depth: true }))
-        .clone();
-    let cam = Camera3D { render_target: Some(scratch.clone()), ..s.cam(l) };
-    let mat = material(c);
-    push_camera_state();
-    set_camera(&cam);
-    clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-    draw_occluder(c, &l.model, *turn);
-    gl_use_material(&mat);
-    let light = vec3(-0.45, 0.75, 0.55).normalize();
-    mat.set_uniform("LightDir", light);
-    // The ambient shade near the ground (model units), not on portraits nor on what hangs in the air.
-    let units = l.height / l.def.height.max(1.0);
-    let grounded = !req.bust && l.lowest < l.height * 0.1;
-    mat.set_uniform("Shade", if grounded { vec2(GROUND_SHADE_PX * units, GROUND_SHADE) } else { Vec2::ZERO });
-    draw_mesh(&Mesh { vertices: vertices.clone(), indices: l.model.indices.clone(), texture: texture_for(l, req.look, None) });
-    for m in pieces {
-        draw_mesh(m);
-    }
-    for (mesh, ..) in held {
-        draw_mesh(mesh);
-    }
-    gl_use_default_material();
-    // The shadow, flat black in a target of its own (overlapping triangles stay one shade); a
-    // joined building's neighbour hides what falls under it.
-    let shadow_rt = (!shadow.is_empty()).then(|| {
-        let rt = c
-            .shadow_scratch
-            .entry((w * ss, h * ss))
-            .or_insert_with(|| render_target_ex(w * ss, h * ss, RenderTargetParams { sample_count: 1, depth: true }))
-            .clone();
-        set_camera(&Camera3D { render_target: Some(rt.clone()), ..s.cam(l) });
-        clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-        let cast = l.model.indices[..l.model.indices.len() - l.model.shadowless.min(l.model.indices.len())].to_vec();
-        if l.model.occluder.is_empty() {
-            draw_mesh(&Mesh { vertices: shadow.clone(), indices: cast, texture: None });
-        } else {
-            draw_occluder(c, &l.model, *turn);
-            gl_use_material(&shadow_material(c));
-            draw_mesh(&Mesh { vertices: shadow.clone(), indices: cast, texture: None });
-            gl_use_default_material();
-        }
-        rt
-    });
-    // Into the atlas, premultiplied: the shadow blurred, then the picture over it, each copied down
-    // from the supersampled picture (filtered: four of its pixels make one).
-    let (page, rect) = alloc(c, crop.w as u32, crop.h as u32);
-    set_camera(&page_camera(&c.pages[page].rt));
-    // The part of the picture (w x h, drawn turned upside down: render targets' rows) that lands
-    // in the crop when its top left corner goes to the cell's `(dx, dy)`, and where it goes.
-    let part = |dx: f32, dy: f32| -> Option<(Rect, Vec2)> {
-        let (x0, y0) = ((crop.x - dx).max(0.0), (crop.y - dy).max(0.0));
-        let (x1, y1) = ((crop.x + crop.w - dx).min(w as f32), (crop.y + crop.h - dy).min(h as f32));
-        (x1 > x0 && y1 > y0).then(|| (Rect::new(x0, h as f32 - y1, x1 - x0, y1 - y0), vec2(rect.x + x0 + dx - crop.x, rect.y + y0 + dy - crop.y)))
-    };
-    let k_ss = ss as f32;
-    let copy = |texture: &Texture2D, tint: Color| {
-        if let Some((source, to)) = part(1.0, 1.0) {
-            let src = Rect::new(source.x * k_ss, source.y * k_ss, source.w * k_ss, source.h * k_ss);
-            draw_texture_ex(texture, to.x, to.y, tint, DrawTextureParams { source: Some(src), dest_size: Some(source.size()), flip_y: true, ..Default::default() });
-        }
-    };
-    if let Some(rt) = &shadow_rt {
-        let soft = soft_material(c);
-        soft.set_uniform("Blur", blur * k_ss);
-        gl_use_material(&soft);
-        copy(&rt.texture, Color::new(0.0, 0.0, 0.0, SHADOW_ALPHA));
-    }
-    gl_use_material(&premul_material(c));
-    copy(&scratch.texture, WHITE);
-    gl_use_default_material();
-    pop_camera_state();
-    cell_of(l, &posed, &s, page, rect)
-}
-
-/// The camera a pose's picture is rendered with ([`render`]): `req`'s view (a portrait's from a
+/// The camera a pose is seen with ([`shot`]): `req`'s view (a portrait's from a
 /// little above at the head) of a frame of `fw` x `fh` pixels at `ppu` pixels per model unit
 /// looking at `target` (model units), the frame's middle `shift` pixels off the standard
 /// frame's: model point -> frame pixel (y down).
@@ -3105,8 +2577,6 @@ fn pose_camera(l: &Loaded, bust: bool, target: Vec3, fw: u32, fh: u32, ppu: f32,
         fovy: span,
         aspect: Some(fw as f32 / fh as f32),
         projection: Projection::Orthographics,
-        render_target: None,
-        viewport: None,
         z_near: 0.1,
         z_far: 100.0,
     }
@@ -3122,9 +2592,8 @@ fn projector(cam: &Camera3D, fw: u32, fh: u32) -> impl Fn(Vec3) -> Vec2 {
 }
 
 /// How a pose's picture is laid out ([`shot`]): its camera, the frame (`w` x `h` pixels, the
-/// standard frame `w0` x `h0` in it, `left` and `top` of room beside it), how many times larger
-/// it is rendered (`ss`), the part of the cell that is kept (`crop`), the shadow's blur, the
-/// density's factor and what the figure covers in the standard frame.
+/// standard frame `w0` x `h0` in it, `left` and `top` of room beside it), the part of the cell
+/// that is kept (`crop`), the density's factor and what the figure covers in the standard frame.
 #[derive(Clone)]
 struct Shot {
     target: Vec3,
@@ -3137,9 +2606,7 @@ struct Shot {
     h0: u32,
     left: u32,
     top: u32,
-    ss: u32,
     crop: Rect,
-    blur: f32,
     k: f32,
     flo: Vec2,
     fhi: Vec2,
@@ -3147,11 +2614,11 @@ struct Shot {
 
 /// Lays out pose `p` of `l` at density `px` ([`Shot`]).
 fn shot(l: &Loaded, req: &PoseReq, px: f32, p: &Posed) -> Shot {
-    let Posed { vertices, shadow, pieces, held, target, .. } = p;
+    let Posed { vertices, pieces, held, target, .. } = p;
     let target = *target;
     let camera = |fw: u32, fh: u32, ppu: f32, shift: Vec2| pose_camera(l, req.bust, target, fw, fh, ppu, shift);
     // The frame at `k` times the standard frame's density: its size, pixels per model unit, what the
-    // figure itself covers in it (without its shadow) and how much it grows each way (left, right,
+    // figure itself covers in it and how much it grows each way (left, right,
     // top, bottom) by whatever sticks out of it (a spear, a swung arm), in steps of 8 pixels and at
     // most one and a half figures each way.
     let even = |v: f32| ((v.round() as u32) + 1) & !1;
@@ -3167,7 +2634,7 @@ fn shot(l: &Loaded, req: &PoseReq, px: f32, p: &Posed) -> Shot {
             [0, 0, 0, 0]
         } else {
             let (mut lo, mut hi) = (vec2(0.0, 0.0), vec2(w as f32, h as f32));
-            let points = vertices.iter().chain(shadow.iter()).map(|v| v.position).chain(pieces.iter().flat_map(|m| m.vertices.iter().map(|v| v.position))).chain(held.iter().flat_map(|(m, ..)| m.vertices.iter().map(|v| v.position)));
+            let points = vertices.iter().map(|v| v.position).chain(pieces.iter().flat_map(|m| m.vertices.iter().map(|v| v.position))).chain(held.iter().flat_map(|(m, ..)| m.vertices.iter().map(|v| v.position)));
             for p in points {
                 let s = to_px0(p);
                 (lo, hi) = (lo.min(s), hi.max(s));
@@ -3192,30 +2659,20 @@ fn shot(l: &Loaded, req: &PoseReq, px: f32, p: &Posed) -> Shot {
     let (w0, h0, ppu, flo, fhi, [left, right, top, bottom]) = lay;
     let (w, h) = (w0 + left + right, h0 + top + bottom);
     let shift = vec2((right as f32 - left as f32) / 2.0, (bottom as f32 - top as f32) / 2.0);
-    // Rendered at twice the cell's pixels each way when that fits (supersampled), then copied down.
-    let ss: u32 = if (w.max(h) + 2) * 2 <= RENDER_MAX { 2 } else { 1 };
-    let to_px0 = projector(&camera(w0, h0, ppu, Vec2::ZERO), w0, h0);
     // What of the cell (the picture with a clear pixel around it: (w + 2) x (h + 2)) is drawn: the
-    // figure with what it wears and holds, the shadow; a pixel more each way. Only that part goes
-    // into the atlas (the rest is clear): a person standing in the middle of a roomy frame takes
-    // half the room.
+    // figure with what it wears and holds, a pixel more each way. Only that part is kept (the rest
+    // is clear): a person standing in the middle of a roomy frame takes half the room.
     let whole = vec2((w + 2) as f32, (h + 2) as f32);
     let at = vec2(left as f32, top as f32);
-    // (The shadow is blurred: a few pixels more around it.)
-    let blur = (k * 2.0).max(1.0);
-    // (Not a portrait, and not a big pose with a texture of its own: its place there stays as it was.)
-    let crop = if req.bust || flo.x > fhi.x || w + 2 > SOLO_FROM || h + 2 > SOLO_FROM {
+    // (Not a portrait: it keeps its whole frame.)
+    let crop = if req.bust || flo.x > fhi.x {
         Rect::new(0.0, 0.0, whole.x, whole.y)
     } else {
-        let (mut lo, mut hi) = (flo + at, fhi + at + vec2(2.0, 2.0));
-        for v in shadow.iter() {
-            let s = to_px0(v.position) + at + vec2(1.0, 1.0);
-            (lo, hi) = (lo.min(s - Vec2::splat(blur)), hi.max(s + Vec2::splat(blur)));
-        }
+        let (lo, hi) = (flo + at, fhi + at + vec2(2.0, 2.0));
         let (lo, hi) = ((lo - vec2(1.0, 1.0)).floor().max(Vec2::ZERO), (hi + vec2(1.0, 1.0)).ceil().min(whole));
         if hi.x > lo.x && hi.y > lo.y { Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y) } else { Rect::new(0.0, 0.0, whole.x, whole.y) }
     };
-    Shot { target, bust: req.bust, ppu, shift, w, h, w0, h0, left, top, ss, crop, blur, k, flo, fhi }
+    Shot { target, bust: req.bust, ppu, shift, w, h, w0, h0, left, top, crop, k, flo, fhi }
 }
 
 impl Shot {
@@ -3225,9 +2682,9 @@ impl Shot {
     }
 }
 
-/// The cell of pose `p` laid out as `s` says, at `rect` of atlas page `page`: its feet, head,
-/// standard frame, what it covers and the tips of what it holds, in the cell's pixels.
-fn cell_of(l: &Loaded, p: &Posed, s: &Shot, page: usize, rect: Rect) -> Cell {
+/// The cell of pose `p` laid out as `s` says, without a picture: its size, feet, head, standard
+/// frame, what it covers and the tips of what it holds, in the cell's pixels.
+fn cell_of(l: &Loaded, p: &Posed, s: &Shot) -> Cell {
     let to_px = projector(&s.cam(l), s.w, s.h);
     let crop = s.crop;
     // (Places in the cell, then in the crop.)
@@ -3241,25 +2698,10 @@ fn cell_of(l: &Loaded, p: &Posed, s: &Shot, page: usize, rect: Rect) -> Cell {
     let (dlo, dhi) = ((s.flo + at).floor().max(Vec2::ZERO), (s.fhi + at + vec2(2.0, 2.0)).ceil().min(whole));
     let drawn = if dhi.x > dlo.x && dhi.y > dlo.y { Rect::new(dlo.x - crop.x, dlo.y - crop.y, dhi.x - dlo.x, dhi.y - dlo.y) } else { Rect::new(0.0, 0.0, crop.w, crop.h) };
     let tips = p.held.iter().map(|(_, id, tip)| (id.clone(), to_px(*tip) + vec2(1.0, 1.0) - off)).collect();
-    Cell { page, rect, base, feet, head, tips, drawn, px: PX * s.k, live: None }
+    Cell { picture: None, rect: Rect::new(0.0, 0.0, crop.w, crop.h), base, feet, head, tips, drawn, px: PX * s.k, live: None }
 }
 
-/// How far a still model's shadow reaches per unit of height (across the screen, toward the
-/// viewer): the sun stands high in the north-west.
-const SHADOW_RUN: Vec2 = Vec2::new(0.55, 0.35);
-/// The same shadow for an upright picture, per pixel of its height on the screen: a point that
-/// high (`h / cos 30°` above the ground) lands `SHADOW_RUN * that` along the ground, seen 30°
-/// from above (toward the viewer: down by its sine).
-pub const SHADOW_SHEAR: Vec2 = Vec2::new(0.55 / 0.866_025_4, 0.35 * 0.5 / 0.866_025_4);
-/// How dark the ground shadow of still models is (the look study's variant C: strong, and soft
-/// at its edges).
-const SHADOW_ALPHA: f32 = 0.8;
-/// The ambient shade where a model meets the ground: how high it reaches (world pixels) and how
-/// much darker the ambient light is at the very bottom.
-const GROUND_SHADE_PX: f32 = 10.0;
-const GROUND_SHADE: f32 = 0.45;
-
-/// A camera drawing into an atlas page in its texture's own pixels (y down as sampled).
+/// A camera drawing into a picture in its texture's own pixels (y down as sampled).
 fn page_camera(rt: &RenderTarget) -> Camera2D {
     let mut cam = Camera2D::from_display_rect(Rect::new(0.0, 0.0, rt.texture.width(), rt.texture.height()));
     cam.zoom.y = -cam.zoom.y;
@@ -3329,7 +2771,7 @@ fn placed_item_at(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, 
             Vertex { position: place(*p), uv: *uv, color: *color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
-    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref())).clone();
+    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref())).clone();
     let far = mesh.points.iter().map(|p| p.0).max_by(|a, b| (*a - grip).length_squared().total_cmp(&(*b - grip).length_squared())).unwrap_or(grip);
     (Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) }, place(far), bone)
 }
@@ -3616,30 +3058,30 @@ mod tests {
         assert_eq!(diagonal_turn(Facing::Right, vec2(1.0, 0.2)), 0);
     }
 
+    /// The pictures of poses stay under their memory: those asked for longest ago go, never
+    /// one asked for this frame.
     #[test]
-    fn the_atlas_clears_the_page_drawn_from_longest_ago() {
-        // Page 0 was filled first but its poses are drawn every frame: page 1 goes.
-        assert_eq!(pick_page(&[90, 12, 40]), 1);
-        assert_eq!(pick_page(&[7, 7, 9]), 0);
-        assert_eq!(pick_page(&[]), 0);
-        // Sizes: 16 MB pages, clamped to 32..=512 MB.
-        assert_eq!(atlas_pages(DEFAULT_ATLAS_MB), 8);
-        assert_eq!(atlas_pages(1), 2);
-        assert_eq!(atlas_pages(10_000), 32);
-        assert_eq!(page_cap(&Cache::default()), 8);
-    }
-
-    /// Poses are rendered at the step of density at or a little under what the view draws them
-    /// at: 720p (2.1 screen pixels a world pixel: 2), 1080p (3.2: 4) and from 1440p on (4.2: 4).
-    #[test]
-    fn poses_follow_the_views_density() {
-        let upright = |h: f32| crate::render::iso::normal_scale(h * 16.0 / 9.0, h) * crate::render::iso::UPRIGHT;
-        assert_eq!(pose_px(upright(720.0)), PX);
-        assert_eq!(pose_px(upright(1080.0)), 4.0);
-        assert_eq!(pose_px(upright(1440.0)), 4.0);
-        assert_eq!(pose_px(upright(2160.0)), 4.0);
-        assert_eq!(pose_px(0.5), PX, "never under the standard frame's");
-        assert_eq!(pose_px(100.0), PX_STEPS[PX_STEPS.len() - 1], "nor over the last step");
+    fn pictures_go_oldest_first_past_their_memory() {
+        let key = |n: u32| PoseKey { model: "m".into(), colors: 0, gear: 0, parts: 0, anim: "idle".into(), frame: n, facing: 0, turn: 0, px: 32 };
+        // A picture of 1024 x 1024 takes 4 MB.
+        let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), drawn: Rect::default(), px: PX, live: None };
+        let mut c = Cache::default();
+        let most = PICTURES_MB / 4;
+        for n in 0..most as u32 {
+            c.frame = n as u64;
+            c.keep(key(n), cell.clone());
+        }
+        assert_eq!((c.poses.len(), c.dropped), (most, 0));
+        c.frame = 1000;
+        c.keep(key(1000), cell.clone());
+        assert_eq!((c.poses.len(), c.dropped, c.bytes), (most, 1, most * 4 * 1024 * 1024));
+        assert!(!c.poses.contains_key(&key(0)) && c.poses.contains_key(&key(1)) && c.poses.contains_key(&key(1000)));
+        // Asked for this frame, all of them stay (for the moment).
+        c.keep(key(1001), cell.clone());
+        c.keep(key(1002), cell);
+        assert!(c.poses.contains_key(&key(1000)) && c.poses.contains_key(&key(1002)));
+        c.forget(|k| k.frame >= 1000);
+        assert_eq!(c.bytes, c.poses.len() * 4 * 1024 * 1024);
     }
 
     #[test]

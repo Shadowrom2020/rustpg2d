@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05), then finer
-   shapes (round buildings, more builds for the figures, and controllers leaving: 0.40.0), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG and a bed's long rest: 0.40.0), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -900,8 +900,10 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
 
 ## 0.40.0 — Finer shapes
 
-Round buildings, more builds for the kit's figures (the user's request of 2026-12-04), and the
-engine becomes mouse and keyboard only (the user's requests of 2026-12-01). *Finer figures and better shading*, planned here first, shipped with *A new look*
+Round buildings, better heads and more builds for the kit's figures (the user's requests of
+2026-12-06 and 2026-12-04), the engine becomes mouse and keyboard only (the user's requests of
+2026-12-01) and gets its new name, R(ust)PG, and a bed gives a long rest (both the user's requests of
+2026-12-06). *Finer figures and better shading*, planned here first, shipped with *A new look*
 (0.37.0).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
@@ -939,6 +941,47 @@ engine becomes mouse and keyboard only (the user's requests of 2026-12-01). *Fin
   **Verify.** Pictures of the tower from outside by day and night and of both floors inside with
   the hero in front of and behind the wall; collision walked around the tower by autoplay; the
   kept pictures of box buildings unchanged.
+
+- [ ] Better heads: faces and the shape of the head — `feature/better-heads`
+
+  **Decided (the user, 2026-12-06).** "The heads of the humanoid characters are a bit awkward":
+  "the facial features are strange looking and the overall shape of the head is too round".
+
+  **Goal.** The kit's humanoids have heads that read as heads: a face whose eyes, nose, mouth and
+  brow sit and look right at the game's size, in the creator, in portraits and in the bestiary,
+  and a skull that is no ball: a jaw, a chin, cheekbones, a neck that carries it.
+
+  **Design.**
+  - **A look study first:** today's heads of the human hero and heroine, an elf, a dwarf and
+    the kit's other humanoid races, close up and at the game's size (front, three quarters,
+    side), beside two or three reworked variants each; the user picks before the kit is rebuilt.
+    It says what makes today's faces strange (where the features sit, their size, the painted
+    texture against the shape) with pictures, not guesses.
+  - **The shape:** `scripts/art/kit` (`figure.py`'s head) builds the skull from a jaw and a
+    cranium, not one rounded block: narrower at the chin, cheekbones, a brow ridge, ears where
+    they belong; each race keeps what tells it apart (the dwarf's broad jaw, the elf's long
+    face).
+  - **The face:** eyes, nose, mouth and brows as shape where the size carries it and as paint
+    where it does not; the same face in the portrait, the creator and the game.
+  - **What sits on a head fits the new one:** hair, beards, helmets, hats and hoods are built
+    against the head (`gear.py`, the hair styles); every piece is on the contact sheets.
+  - **Together with *Body types*:** both rebuild the same figures. The two studies are shown
+    together and the kit is rebuilt once (at most four Blender workers: the machine's rule).
+  - **Not the Meshy figures:** the demo guard and other generated models keep their heads; the
+    study says whether any of them stands out beside the new kit heads.
+
+  **Engine.** Content first (the kit's scripts, the starter library's and the example's models,
+  their pictures). No format change expected; the colour features that match exact texture
+  colours (skin, hair) must still find theirs (`model_info`).
+
+  **Example.** Every kit figure of the example and the starter library with its new head; the
+  hero's portrait and the creator's previews.
+
+  **Verify.** Contact sheets of every race and sex, bare-headed and with each hair style, beard,
+  helmet and hat (nothing showing through, nothing floating); the creator walked through by
+  autoplay with its pictures; the dialog portraits and the bestiary's sketches; the shared clips
+  (a head that turns and nods without the neck breaking); the kept pictures blessed after being
+  looked at; the manual's pictures of figures taken again.
 
 - [ ] Body types: more builds for the kit's figures — `feature/body-types`
 
@@ -1032,6 +1075,76 @@ engine becomes mouse and keyboard only (the user's requests of 2026-12-01). *Fin
   Flatpak); every control still works by mouse and keyboard (the smoke run, the autoplay runs of
   menus, a fight, the creator, a minigame); Options › Controls has no empty section; a 0.36
   settings file with pad entries loads.
+
+- [ ] The engine is renamed R(ust)PG — `feature/rename-rustpg`
+
+  **Decided (the user, 2026-12-06).** "We actually need a new name for the game engine... as
+  it's not 2D anymore": "Change the name to R(ust)PG in the next version (0.40.0)". 0.39.0 is
+  still released as R(ust)PG2D.
+
+  **Goal.** Nothing a creator, a player or a developer reads or types says "2D": the engine is
+  R(ust)PG, the editor R(ust)PG Studio.
+
+  **Design.**
+  - **Ask first (the item's first step):** the technical name (proposed: `rustpg`, as `rustpg2d`
+    followed `rust2d` at 0.5.0), and what happens to what the user and creators already have
+    under the old name. Both are the maintainer's decisions; neither is taken yet.
+  - **Names in the code:** the crates and binaries (`rustpg2d-engine`, `-game`, `-editor`,
+    `-editor-core`), the `RUSTPG2D_*` environment variables, the log prefixes, the test homes.
+  - **Files and folders:** the project file's extension (`.r2dproject`) and the packs', the
+    per-user folders (`~/.config/rustpg2d`, the library under `~/.local/share/rustpg2d`, their
+    Windows and macOS places), the web game's storage keys. An editor under the new name finds
+    what lies under the old one and takes it over as a copy: the user's data is never moved or
+    deleted without a backup, and the folders of the name before (`rust2d`) stay untouched as
+    they are today.
+  - **Packages:** the Flatpak id, the AppImage's, the Windows zip's and the macOS app's names,
+    the starter pack's download, `SHA256SUMS`; the release workflow and `xtask`.
+  - **The repository:** renamed on GitHub by the maintainer (old links redirect); the links in
+    the README, the manual, the editor's *Download it* and the changelog's compare links.
+  - **Texts:** the README and its banner, the manual, architecture, CLAUDE.md and AGENTS.md, the
+    built-in language files, the editor's About, the credits line of exported games.
+  - Compatibility is not kept before 1.0.0, but a project, a save and a library of 0.39 are
+    still opened: the rename changes names, not formats.
+
+  **Engine.** A mechanical change across the workspace; `paths.rs` (the folders, with the take
+  over), `project_file.rs` (the extension: the old one still opened), `packs.rs`, `release.rs`,
+  `crates/packaging`, `crates/xtask`, the workflows.
+
+  **Verify.** The full gate; `scripts/ci/smoke.sh` and `package-smoke.sh`; an editor of the new
+  name started on a scratch home that holds 0.39's settings, library and a project: all found,
+  the old folders unchanged; an exported game for Linux, Windows and the web run; `grep` finds
+  the old name only where history is told (the changelog, architecture's decisions).
+
+- [ ] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
+
+  **Decided (the user, 2026-12-06).** "Sleeping in a bed should count as a long rest, it should
+  take 8 hours instead of sleeping until 7:00".
+
+  **Goal.** The hero lies down in a bed, 8 hours pass from that moment, and the hero wakes with
+  everything a long rest gives by the rules (hit points, half the hit dice, spell slots and
+  class resources, a level of exhaustion less), whatever the hour.
+
+  **Design.**
+  - **Look first** at what a bed does today: every bed of the example and the starter library
+    has `sleep_until: 7.0`, and the script functions `sleep(hours)` and `long_rest()` already
+    are a long rest of 8 hours; say whether a bed's sleep is a long rest at all or only heals.
+  - **A bed's sleep is the long rest** (one code path with `long_rest()`), 8 hours long; the
+    rules' limits hold for it as for any long rest (one in 24 hours, if the rules enforce it;
+    hunger and thirst, upkeep, crops and schedules see 8 hours pass).
+  - **`sleep_until`:** ask the maintainer whether the field goes (a **Breaking:** line) or stays
+    as an option a creator may set, with the example's and the starter's beds on 8 hours.
+  - The *Woke up* trigger, the fade and the companions' rest stay as they are; the text the
+    player reads says how long the hero slept.
+
+  **Engine.** Small: the bed's interaction in the runtime calls the long rest; the field's
+  default or removal; the built-in texts in every language.
+
+  **Example.** The beds of the example and the starter library, sent to the library again.
+
+  **Verify.** Autoplay: a hurt hero without spell slots lies down at 14:00 and wakes at 22:00
+  restored (`status`: the hour, hit points, `resources=`, `effects=`); a second sleep inside 24
+  hours as the rules say; an inn's bed and the hero's own; the players' guide and the manual's
+  gameplay chapter.
 
 ## 0.41.0 — Learning
 

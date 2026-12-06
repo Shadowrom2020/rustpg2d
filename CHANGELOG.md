@@ -52,6 +52,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   and the cave rock, both stalagmites and the purple and the blue crystal, generated from their
   painted pictures (image to 3D) and fitted to them: as large in the world as the pictures were,
   their icons rendered from the models.
+- **The farm, village, cave and mine props are 3D models** the same way: the haystack, the sacks,
+  the flour sacks, the treasure pile, the big cactus, the cat basket, the scarecrow, the toadstools
+  and the glowing mushrooms, the bread oven and the forge (lit and out), the beehive, the campfire
+  (out and lit), the mushroom patch (and picked) and the five ore veins (and mined out). The bones
+  stay a picture: the maps lay them flat.
 - **The Library tab turns an item's 3D model** in an asset's detail (as it lies on the ground), as
   it turns figures and props; it stood still as its icon.
 

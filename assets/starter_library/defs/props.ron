@@ -397,7 +397,7 @@
         id: "vein_copper",
         name: "Copper Vein",
         sprite: (
-            sheet: "vein_copper_painted",
+            sheet: "vein_copper_picture",
             frame: 0,
         ),
         solid: true,
@@ -406,10 +406,11 @@
             (
                 name: "mined out",
                 sprite: (
-                    sheet: "vein_copper_painted",
+                    sheet: "vein_copper_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "vein_copper_mined_out_3d",
             ),
         ],
         hitbox: (48.0, 20.0),
@@ -435,12 +436,13 @@
             hours: 72.0,
         )),
         low: true,
+        model: "vein_copper_3d",
     ),
     (
         id: "vein_iron",
         name: "Iron Vein",
         sprite: (
-            sheet: "vein_iron_painted",
+            sheet: "vein_iron_picture",
             frame: 0,
         ),
         solid: true,
@@ -449,10 +451,11 @@
             (
                 name: "mined out",
                 sprite: (
-                    sheet: "vein_iron_painted",
+                    sheet: "vein_iron_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "vein_iron_mined_out_3d",
             ),
         ],
         hitbox: (48.0, 20.0),
@@ -484,12 +487,13 @@
             hours: 72.0,
         )),
         low: true,
+        model: "vein_iron_3d",
     ),
     (
         id: "vein_silver",
         name: "Silver Vein",
         sprite: (
-            sheet: "vein_silver_painted",
+            sheet: "vein_silver_picture",
             frame: 0,
         ),
         solid: true,
@@ -498,10 +502,11 @@
             (
                 name: "mined out",
                 sprite: (
-                    sheet: "vein_silver_painted",
+                    sheet: "vein_silver_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "vein_silver_mined_out_3d",
             ),
         ],
         hitbox: (48.0, 20.0),
@@ -527,12 +532,13 @@
             hours: 72.0,
         )),
         low: true,
+        model: "vein_silver_3d",
     ),
     (
         id: "vein_gem",
         name: "Gem Vein",
         sprite: (
-            sheet: "vein_gem_painted",
+            sheet: "vein_gem_picture",
             frame: 0,
         ),
         solid: true,
@@ -541,10 +547,11 @@
             (
                 name: "mined out",
                 sprite: (
-                    sheet: "vein_gem_painted",
+                    sheet: "vein_gem_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "vein_gem_mined_out_3d",
             ),
         ],
         hitbox: (48.0, 20.0),
@@ -576,12 +583,13 @@
             hours: 72.0,
         )),
         low: true,
+        model: "vein_gem_3d",
     ),
     (
         id: "vein_coal",
         name: "Coal Vein",
         sprite: (
-            sheet: "vein_coal_painted",
+            sheet: "vein_coal_picture",
             frame: 0,
         ),
         solid: true,
@@ -590,10 +598,11 @@
             (
                 name: "mined out",
                 sprite: (
-                    sheet: "vein_coal_painted",
+                    sheet: "vein_coal_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "vein_coal_mined_out_3d",
             ),
         ],
         hitbox: (48.0, 20.0),
@@ -619,6 +628,7 @@
             hours: 72.0,
         )),
         low: true,
+        model: "vein_coal_3d",
     ),
     (
         id: "herb_bush",
@@ -668,7 +678,7 @@
         id: "mushroom_patch",
         name: "Mushroom Patch",
         sprite: (
-            sheet: "mushroom_patch_painted",
+            sheet: "mushroom_patch_picture",
             frame: 0,
         ),
         solid: false,
@@ -677,10 +687,11 @@
             (
                 name: "picked",
                 sprite: (
-                    sheet: "mushroom_patch_painted",
+                    sheet: "mushroom_patch_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "mushroom_patch_picked_3d",
             ),
         ],
         hitbox: (40.0, 16.0),
@@ -705,12 +716,13 @@
             to: "default",
             hours: 12.0,
         )),
+        model: "mushroom_patch_3d",
     ),
     (
         id: "campfire",
         name: "Campfire",
         sprite: (
-            sheet: "campfire_painted",
+            sheet: "campfire_picture",
             frame: 0,
         ),
         solid: true,
@@ -719,7 +731,7 @@
             (
                 name: "lit",
                 sprite: (
-                    sheet: "campfire_painted",
+                    sheet: "campfire_picture",
                     frame: 1,
                 ),
                 solid: true,
@@ -729,6 +741,7 @@
                     intensity: 0.9,
                     flicker: true,
                 )),
+                model: "campfire_lit_3d",
             ),
         ],
         hitbox: (48.0, 20.0),
@@ -830,6 +843,7 @@
             hours: 4.0,
         )),
         low: true,
+        model: "campfire_3d",
         map_symbol: Campfire,
     ),
     (
@@ -1316,7 +1330,7 @@
         id: "haystack",
         name: "Haystack",
         sprite: (
-            sheet: "haystack_painted",
+            sheet: "haystack_picture",
             frame: 0,
         ),
         solid: true,
@@ -1327,6 +1341,7 @@
         container: None,
         lock: None,
         low: true,
+        model: "haystack_3d",
     ),
     (
         id: "bones",
@@ -1347,7 +1362,7 @@
         id: "treasure",
         name: "Treasure Pile",
         sprite: (
-            sheet: "treasure_painted",
+            sheet: "treasure_picture",
             frame: 0,
         ),
         solid: true,
@@ -1358,6 +1373,7 @@
         container: None,
         lock: None,
         low: true,
+        model: "treasure_3d",
     ),
     (
         id: "wall_torch",
@@ -1421,7 +1437,7 @@
         id: "sack",
         name: "Sack",
         sprite: (
-            sheet: "sack_painted",
+            sheet: "sack_picture",
             frame: 0,
         ),
         solid: true,
@@ -1432,12 +1448,13 @@
         container: None,
         lock: None,
         low: true,
+        model: "sack_3d",
     ),
     (
         id: "cactus_big",
         name: "Big Cactus",
         sprite: (
-            sheet: "cactus_big_painted",
+            sheet: "cactus_big_picture",
             frame: 0,
         ),
         solid: true,
@@ -1447,6 +1464,7 @@
         triggers: [],
         container: None,
         lock: None,
+        model: "cactus_big_3d",
         map_symbol: Bush,
     ),
     (
@@ -1761,7 +1779,7 @@
         id: "oven",
         name: "Bread Oven",
         sprite: (
-            sheet: "oven_painted",
+            sheet: "oven_picture",
             frame: 0,
         ),
         solid: true,
@@ -1770,10 +1788,11 @@
             (
                 name: "out",
                 sprite: (
-                    sheet: "oven_painted",
+                    sheet: "oven_picture",
                     frame: 1,
                 ),
                 solid: true,
+                model: "oven_out_3d",
             ),
         ],
         hitbox: (56.0, 16.0),
@@ -1848,6 +1867,7 @@
             intensity: 0.9,
             flicker: true,
         )),
+        model: "oven_3d",
         map_symbol: Furniture,
     ),
     (
@@ -2035,7 +2055,7 @@
         id: "forge",
         name: "Forge",
         sprite: (
-            sheet: "forge_painted",
+            sheet: "forge_picture",
             frame: 0,
         ),
         solid: true,
@@ -2044,10 +2064,11 @@
             (
                 name: "out",
                 sprite: (
-                    sheet: "forge_painted",
+                    sheet: "forge_picture",
                     frame: 1,
                 ),
                 solid: true,
+                model: "forge_out_3d",
             ),
         ],
         hitbox: (60.0, 18.0),
@@ -2089,6 +2110,7 @@
             intensity: 0.9,
             flicker: true,
         )),
+        model: "forge_3d",
         map_symbol: Furniture,
     ),
     (
@@ -2599,7 +2621,7 @@
         id: "flour_sacks",
         name: "Flour Sacks",
         sprite: (
-            sheet: "flour_sacks_painted",
+            sheet: "flour_sacks_picture",
             frame: 0,
         ),
         solid: true,
@@ -2610,12 +2632,13 @@
         container: None,
         lock: None,
         low: true,
+        model: "flour_sacks_3d",
     ),
     (
         id: "cat_basket",
         name: "Cat Basket",
         sprite: (
-            sheet: "cat_basket_painted",
+            sheet: "cat_basket_picture",
             frame: 0,
         ),
         solid: false,
@@ -2625,6 +2648,7 @@
         triggers: [],
         container: None,
         lock: None,
+        model: "cat_basket_3d",
     ),
     (
         id: "flower_pot",
@@ -2716,7 +2740,7 @@
         id: "beehive",
         name: "Beehive",
         sprite: (
-            sheet: "beehive_painted",
+            sheet: "beehive_picture",
             frame: 0,
         ),
         solid: true,
@@ -2725,7 +2749,7 @@
             (
                 name: "picked",
                 sprite: (
-                    sheet: "beehive_painted",
+                    sheet: "beehive_picture",
                     frame: 1,
                 ),
                 solid: false,
@@ -2754,12 +2778,13 @@
             hours: 24.0,
         )),
         low: true,
+        model: "beehive_3d",
     ),
     (
         id: "scarecrow",
         name: "Scarecrow",
         sprite: (
-            sheet: "scarecrow_painted",
+            sheet: "scarecrow_picture",
             frame: 0,
         ),
         solid: true,
@@ -2770,6 +2795,7 @@
         container: None,
         lock: None,
         low: true,
+        model: "scarecrow_3d",
     ),
     (
         id: "woodpile",
@@ -3593,7 +3619,7 @@
         id: "toadstools",
         name: "Toadstools",
         sprite: (
-            sheet: "toadstools_painted",
+            sheet: "toadstools_picture",
             frame: 0,
         ),
         solid: true,
@@ -3605,6 +3631,7 @@
         lock: None,
         low: true,
         snap: 32,
+        model: "toadstools_3d",
     ),
     (
         id: "timber_frame",
@@ -5809,7 +5836,7 @@
         id: "glow_mushrooms",
         name: "Glowing Mushrooms",
         sprite: (
-            sheet: "glow_mushrooms_painted",
+            sheet: "glow_mushrooms_picture",
             frame: 0,
         ),
         solid: false,
@@ -5825,6 +5852,7 @@
             intensity: 0.6,
             flicker: false,
         )),
+        model: "glow_mushrooms_3d",
     ),
     (
         id: "cave_rock",

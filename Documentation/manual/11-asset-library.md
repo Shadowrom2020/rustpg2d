@@ -53,8 +53,11 @@ ropes, tombstones and grave crosses, the blue door, the dungeon torch) are **3D
 models made from those pictures**, painted with them as the view saw them, their icons rendered
 from the models (the wooden, arched and dungeon doors and the cave entrance stay pictures: they lie
 flat on the floor at exits, as decorations in the *Flat* layer, which shows pictures only); the
-rocks and crystals (boulder, small and cave rock, stalagmites, the purple and the blue crystal) are
-3D models generated from their pictures; and a
+rocks and crystals (boulder, small and cave rock, stalagmites, the purple and the blue crystal) and
+the farm, village, cave and mine props (haystack, sacks, treasure pile, big cactus, cat basket,
+scarecrow, toadstools, glowing mushrooms, bread oven, forge, beehive, campfire, mushroom patch, the
+ore veins) are 3D models generated from their pictures, a model for each state that looked
+different (the forge lit and out, a vein mined out); and a
 **Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are
 **placeholders** ([below](#placeholders)). The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
 shade of folds and hollows baked into the models, a fall when defeated), at the same size on

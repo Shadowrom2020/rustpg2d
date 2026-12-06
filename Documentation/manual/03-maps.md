@@ -397,7 +397,8 @@ the map says otherwise, which keeps a village readable at night; nearly black su
 no moon shines in (the example's interiors: `#05050a`, a room is nearly black at night where no
 lamp reaches, the faintest cool tint left so the lit area's edge isn't cut hard). A room without
 windows (a cellar, a crypt) is *Dark*, dark by day too; *Dark* and *Always bright* maps don't use
-the night colour.
+the night colour. **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
+editor, and the states props show at that hour.
 
 **The sun** (in the world drawn in three dimensions, still a preview behind `RUSTPG2D_3D=1`):
 on an *Outdoor* map it goes round with the clock, rising in the east at 6, high in the south at
@@ -410,8 +411,9 @@ falling east, at every hour (the day and the night still follow the clock); maps
 follow the clock (rooms, caves) always have that light. How soft the shadows' edges are is the
 project's (*Shadows' softness* on the *Look & feel* page: 1 as drawn, 0 sharp, up to 3 hazy).
 Players can switch the shadows off (Options › Graphics › *Shadows*); soft dark patches under
-figures, props and walls ground them then. **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
-editor, and the states props show at that hour.
+figures, props and walls ground them then.
+
+![The example's square drawn in three dimensions at 7, 12, 18 and 23 o'clock](../images/game-3d-day.webp)
 
 ![The village with Light on at 22:00](../images/editor-lighting.webp)
 

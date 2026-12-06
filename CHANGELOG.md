@@ -128,6 +128,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Checks by hand** (`Documentation/dev/hand-tests.md`): what scripts can't reach, a line a check
   with what to look for (Windows and macOS, sound by ear, the web game and tall windows on a real
   graphics card, torn-off windows, the ten tasks).
+- **The script's `packs` line says an update as the page does:** `update=new:N/updated:N/changed:N/dropped:N
+  take=N delete=N` beside the install counts; `mcp_smoke`'s `library_send` check reads how many
+  assets arrived instead of the library's path.
 
 ### Breaking
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps

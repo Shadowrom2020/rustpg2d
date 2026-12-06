@@ -27,6 +27,7 @@ mod cutscene_pointer;
 mod death;
 mod doors;
 mod equip_slot;
+mod fight_cursor;
 mod furniture;
 mod headless;
 mod hero_from_definition;

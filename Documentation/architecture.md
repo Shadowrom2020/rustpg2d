@@ -2267,8 +2267,6 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   baselines*): their atlases of 8x pictures are rendered as poses. Proposed and not made: the
   buildings' atlases at the poses' density (at most 4 pixels a world pixel), or their mipmaps made
   beside the frame; 0.39's scene draws buildings as live meshes, without poses.
-- In a fight the turn's cursor sits on the hero's own tile for exactly one frame at the start of
-  the hero's first turn (seen 2026-12-04; no cause found).
 - The Play tab's `status` showed `interface=auto:0.50:32x32` (seen, not looked into).
 - The map screen has no key of its symbols (the parchment design allowed one where it doesn't
   crowd; not built).

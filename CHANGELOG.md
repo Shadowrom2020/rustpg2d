@@ -20,6 +20,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Script times in the Console:** `times [N]` in the developer console (F4, and the Play tab's
   *Console*) lists the script calls timed since the count began and the `N` functions that took the
   most time (calls, total, longest call); `times clear` counts again.
+- **Narrow forms fit their panel:** a name's field leaves room for its *Pick from N* button, so the
+  map Inspector with a placed container's fields (its *Open state*) and a world map's route no
+  longer scroll sideways.
 
 ### Example
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the

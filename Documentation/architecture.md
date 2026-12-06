@@ -2277,8 +2277,7 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   Pixel): the smooth Noto Serif CJK covers Japanese and Simplified Chinese only.
 - What the ten tasks (§5) left long: a quest step's *done when the player has an item* is only in
   the form, not the quest designer; a house's inside (an interior map, its portals and furniture)
-  wasn't counted; a translation is typed text by text; the map Inspector's panel is small (a
-  container's fields need scrolling).
+  wasn't counted; a translation is typed text by text.
 - The world's painted art (0.37; placeholders aside): the ground's `_b` anti-tiling variants and
   the water's ripple maps are unused (no material field takes a second texture or a detail map); a
   wall block's three painted variants are one per prop (a prop has one picture); the stained-glass

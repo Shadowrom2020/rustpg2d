@@ -372,7 +372,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     for its bounds (`posed`, `shot`: about half a millisecond), without the page budget: a crowd
     coming into view costs up to 15 ms in a frame (the stress map), still less than today's renders.
 
-- [ ] The ground as a mesh — `feature/3d-ground`
+- [x] The ground as a mesh — `feature/3d-ground`
 
   **Goal.** The ground, its blended edges, water and the round shapes the Terrain tool paints
   (circles, ellipses, *Round* edges: 0.38) are part of the scene and receive shadows.
@@ -388,6 +388,44 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   **Engine.** `render/ground.rs`, `fish.rs`, the overlays in the runtime and the map view.
 
   **Verify.** The kept pictures; the pond, the shore and a fight's marks by day and night.
+
+  **Built (2026-12-06, on `feature/three-dimensions`, behind `RUSTPG2D_3D=1`).**
+  - **The ground in the scene:** each chunk in view is a quad of the scene (`gfx::scene`
+    `Kind::Terrain`) whose fragments run the 2D ground shader's own functions (`render/ground.rs`
+    `ground_wgsl!`, shared word for word: the cells' texture, the materials' atlas and table, the
+    noise in the scene's group 3), so materials, soft, straight and round edges, rims, water's flow
+    and the round ground the Terrain tool paints are exactly today's (plain ground differs by under
+    1 of 255 on the square, the stream, the pond, the mine and the Gull Isle's rings); the sun's
+    shadow map darkens it as it did the receiver plane, which is gone when the ground is given.
+    "A mesh by chunk" is one quad a chunk: with the ground flat a finer mesh would carry nothing.
+  - **Two layers of the screen** (`gfx::layer_target`: alpha as coverage; `set_screen_target`):
+    what lies on the ground (flat decorations, the ground shadows, the fish, the map border's fade:
+    `study3d::flats_begin`) is laid into the terrain under everything standing; what is marked on it
+    (a fight's tiles, reach and path, the areas, the pointer's tile, traps; the editor's grid,
+    zones, brush and tools: `marks_begin`) lies on the ground against the scene's depth, in the game
+    inside the scene's pass (under what is see-through), in the editor after it
+    (`Scene::draw_late`); the upright pieces drawn among the marks (bars over heads, a hovered
+    thing's frame, the editor's structure ghost: `study3d::over`) go over everything as today.
+  - **Unchanged:** the switch off draws as before (the kept pictures pass); the minimap, the map
+    screen (identical in both) and the editor's picking (painted cells land on the same tiles).
+  - **Differs from today (pictures `forestfight12`, `forestfight22`, `minefight`, `edpaint`):** the marks
+    were drawn over everything standing; now a wall, a tree crown, a fence or a figure in front of
+    a marked tile hides that part of it, and the marks lie under the feet of who stands on them. In
+    a forest fight the crowns in front of the hero hide much of the reach tiles and the path (the
+    coordinator's choice: hidden by depth); in the mine the troll's and the hero's marks show round
+    their feet; in the editor the brush's circle goes behind a fence.
+  - **Hills and bridges** would need: heights per cell corner in the chunks (a mesh with vertices,
+    normals for the sun), the flats and marks as decals projected onto that mesh instead of
+    pictures of the screen (a flat picture lands wrong on a slope), picking through the heights
+    (`iso::View::to_world` assumes the ground at 0), the shadow map's region fitted to the heights,
+    and walking on them.
+  - **Tests:** `the_ground_lies_in_the_scene_and_takes_the_shadows`, `a_wall_hides_a_mark_behind_it`
+    (GPU: both ways a mark is drawn, a half see-through one covering half).
+  - **Measured** (pictures in `target/3d-ground/` of the main checkout; release builds, 1280x720
+    off screen, the user's NVIDIA card): the square 1.2 ms a frame today, 1.1 to 1.2 ms in 3D
+    (4 chunks, 108 draws); the stress project's 200 x 200 map 2.9 ms today, 3.1 to 3.6 ms in 3D, its
+    slowest frame after loading 18 to 20 ms today, 8.6 ms in 3D; lavapipe on the square 38 ms today,
+    59 ms in 3D (no shadows, no MSAA); the web game on the GPU (no shadows, no MSAA by default) 1.4 ms today, 1.1 ms in 3D.
 
 - [ ] The sun, shadows and lights — `feature/3d-light`
 

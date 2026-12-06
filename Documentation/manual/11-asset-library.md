@@ -56,9 +56,9 @@ flat on the floor at exits, as decorations in the *Flat* layer, which shows pict
 rocks and crystals (boulder, small and cave rock, stalagmites, the purple and the blue crystal) and
 the farm, village, cave and mine props (haystack, sacks, treasure pile, big cactus, cat basket,
 scarecrow, toadstools, glowing mushrooms, bread oven, forge, beehive, campfire, mushroom patch, the
-ore veins) and the herbs and bushes (herb bush, berry bush, feverleaf, bitterroot, moonpetal) are
-3D models generated from their pictures, a model for each state that looked different (the forge
-lit and out, a vein mined out, a herb picked); trees stay pictures; and a
+ore veins) and the herbs and bushes (berry bush, feverleaf, bitterroot, moonpetal) are 3D models
+generated from their pictures, a model for each state that looked different (the forge lit and
+out, a vein mined out, a herb picked); trees and the herb bush stay pictures; and a
 **Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are
 **placeholders** ([below](#placeholders)). The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
 shade of folds and hollows baked into the models, a fall when defeated), at the same size on

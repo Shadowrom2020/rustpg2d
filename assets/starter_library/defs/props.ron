@@ -634,7 +634,7 @@
         id: "herb_bush",
         name: "Herb Bush",
         sprite: (
-            sheet: "herb_bush_picture",
+            sheet: "herb_bush_painted",
             frame: 0,
         ),
         solid: false,
@@ -643,11 +643,10 @@
             (
                 name: "picked",
                 sprite: (
-                    sheet: "herb_bush_picture",
+                    sheet: "herb_bush_painted",
                     frame: 1,
                 ),
                 solid: false,
-                model: "herb_bush_picked_3d",
             ),
         ],
         hitbox: (40.0, 16.0),
@@ -674,7 +673,6 @@
         )),
         difficult: true,
         obscures: true,
-        model: "herb_bush_3d",
     ),
     (
         id: "mushroom_patch",

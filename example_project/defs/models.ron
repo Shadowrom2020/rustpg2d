@@ -31794,18 +31794,6 @@
         height: 12.0,
     ),
     (
-        id: "herb_bush_3d",
-        name: "Herb Bush (3D)",
-        file: "models/herb_bush_3d.glb",
-        height: 22.9,
-    ),
-    (
-        id: "herb_bush_picked_3d",
-        name: "Herb Bush, picked (3D)",
-        file: "models/herb_bush_picked_3d.glb",
-        height: 18.5,
-    ),
-    (
         id: "berry_bush_3d",
         name: "Berry bush (3D)",
         file: "models/berry_bush_3d.glb",

@@ -2287,11 +2287,11 @@
         scale: 2,
     ),
     (
-        id: "herb_bush_picture",
-        image: "sprites/prop_pictures/herb_bush.png",
-        frame_w: 68,
-        frame_h: 44,
-        scale: 2,
+        id: "herb_bush_painted",
+        image: "sprites/painted/herb_bush.png",
+        frame_w: 258,
+        frame_h: 184,
+        scale: 8,
     ),
     (
         id: "berry_bush_picture",

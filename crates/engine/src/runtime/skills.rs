@@ -722,7 +722,7 @@ impl Game {
                 _ => a.badge().split(' ').next().unwrap_or("").to_string(),
             })
             .collect();
-        let text = if names.is_empty() { crate::lang::tr_ui("None").into_owned() } else { names.join(", ") };
+        let text = if names.is_empty() { crate::lang::tr_ui_in("None (conditions)", "None") } else { names.join(", ") };
         for l in wrap_text(&text, 16, mx - lx - 24.0).into_iter().take(2) {
             y += 19.0;
             super::text::draw_plain(&l, lx, y, 16.0, if names.is_empty() { skin::dim() } else { skin::highlight() });

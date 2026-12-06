@@ -47,6 +47,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   window's attack time and reach, food and water on the sheet, the photo mode's zoom, travel hours)
   take the language's decimal mark through one formatter (`lang::number`): German `0,35s`,
   `0,8 Felder`, `Zoom 1,2x`. `status` keeps the point.
+- **One English word, a translation per place:** *None* is said by place (`None (piece)`, `None
+  (background)`, `None (conditions)`: German *Ohne*, *Keiner*, *Keine*) through `lang::tr_ui_in`;
+  English weapons no longer show *Light (weapon)* for a light weapon. German: the weapon property
+  *Reach* is *Weitreichend* (the SRD's word), the attack window's *Strike* *Zuschlagen* beside
+  *Werfen*, the view size *Wider* *Weiter weg* (no longer *Weiter*, the word of *Next*).
 
 ### Editor
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session

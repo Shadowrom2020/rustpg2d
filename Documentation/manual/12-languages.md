@@ -85,6 +85,11 @@ ui: {
 }
 ```
 
+Where one English word is said two ways in a language, its entries carry the place in brackets:
+`"Light (weapon)": "Leicht"` beside `"Light": "Licht"`, and `"None (piece)"`, `"None (background)"`,
+`"None (conditions)"` for the creator's pieces, its background and the sheet's conditions (German
+*Ohne*, *Keiner*, *Keine*). English players read the word without the bracket.
+
 ### Feet or metres
 
 English shows lengths, weights and distances as the SRD writes them: feet, pounds and miles.

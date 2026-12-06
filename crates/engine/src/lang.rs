@@ -301,14 +301,21 @@ fn unit_word(word: &str, english: &str) -> String {
     }
 }
 
+/// A runtime text said differently by place: the ui key `key` (`"None (piece)"`, `"Light
+/// (weapon)"`), else `english` as any runtime text, else the English. English players read
+/// `english`, never the key.
+pub fn tr_ui_in(key: &str, english: &str) -> String {
+    match tr_ui(key) {
+        std::borrow::Cow::Owned(t) => t,
+        std::borrow::Cow::Borrowed(_) => tr_ui(english).into_owned(),
+    }
+}
+
 /// A condition's or boon's badge abbreviation in the current language (`srd::conditions`'s
 /// `badge_in`): the ui key `badge:KEY`, else the English abbreviation as a ui key (`AC`, `STR`
 /// have theirs), else the English.
 pub fn badge(key: &str, english: &str) -> String {
-    match tr_ui(&format!("badge:{key}")) {
-        std::borrow::Cow::Owned(t) => t,
-        std::borrow::Cow::Borrowed(_) => tr_ui(english).into_owned(),
-    }
+    tr_ui_in(&format!("badge:{key}"), english)
 }
 
 /// `x` with at most `decimals` decimals, without trailing zeros, with the current language's
@@ -941,6 +948,23 @@ mod tests {
         // Inside the runtime's templates.
         assert_eq!(tr_ui(&format!("Reach       {} tiles", number(0.8, 1))), "Reichweite  0,8 Felder");
         assert_eq!(tr_ui(&format!("Attack time {}s", number(0.35, 2))), "Angriffszeit 0,35s");
+        set(None);
+    }
+
+    #[test]
+    fn a_word_said_two_ways_has_a_key_per_place() {
+        // English players read the word, never the key.
+        set(None);
+        assert_eq!((tr_ui_in("None (piece)", "None"), tr_ui_in("Light (weapon)", "Light")), ("None".into(), "Light".into()));
+        // German says each place's own word.
+        set(Some(Translations::new("de", None)));
+        let none = ["piece", "background", "conditions"].map(|p| tr_ui_in(&format!("None ({p})"), "None"));
+        assert_eq!(none, ["Ohne".to_string(), "Keiner".into(), "Keine".into()]);
+        assert_eq!((tr_ui_in("Light (weapon)", "Light"), tr_ui("Light").into_owned()), ("Leicht".into(), "Licht".into()));
+        // The SRD's German weapon property, the attack window's verb beside "Werfen", the view size.
+        assert_eq!([tr_ui("Reach"), tr_ui("Strike"), tr_ui("Throw"), tr_ui("Wider"), tr_ui("Next")].map(|c| c.into_owned()), ["Weitreichend", "Zuschlagen", "Werfen", "Weiter weg", "Weiter"].map(String::from));
+        // A key with its place that a language lacks falls back to the word's own translation.
+        assert_eq!(tr_ui_in("Strike (nowhere)", "Strike"), "Zuschlagen");
         set(None);
     }
 

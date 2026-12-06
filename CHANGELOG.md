@@ -38,6 +38,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   the example and the starter library is metric throughout (9 m, 0,5 kg, 4,5 km/h).
 
 ### Editor
+- **The Log tab:** *View › Log* opens beside Problems and History what every command of the session
+  did or said, newest first, refusals in red, with a filter and *Copy*; paths say the home folder as
+  `~` (the terminal's lines keep full paths, for bug reports). The script's `log`.
 - **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the
   Console's `status` and other lines) are read with the game's screen, no longer the window's (it
   said `interface=auto:0.50:32x32`).

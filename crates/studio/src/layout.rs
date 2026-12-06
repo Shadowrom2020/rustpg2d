@@ -78,7 +78,7 @@ pub fn preset(name: &str, project_open: bool) -> Option<DockState<Tab>> {
 /// side), a document's when `by_name` (pinned, or in a torn-off window), else `DOC`.
 fn kept_name(tab: &Tab, by_name: bool) -> String {
     match tab {
-        Tab::Browser | Tab::Problems | Tab::History | Tab::Help => tab.name(),
+        Tab::Browser | Tab::Problems | Tab::History | Tab::Log | Tab::Help => tab.name(),
         _ if by_name => tab.name(),
         _ => DOC.into(),
     }
@@ -144,6 +144,7 @@ fn dock_of(v: serde_json::Value, doc: Option<&Tab>, resolve: &dyn Fn(&str) -> Op
         "project" => Some(Tab::Browser),
         "problems" => Some(Tab::Problems),
         "history" => Some(Tab::History),
+        "log" => Some(Tab::Log),
         "help" => Some(Tab::Help),
         DOC => doc.filter(|_| !std::mem::replace(&mut placed, true)).cloned(),
         other => resolve(other),
@@ -183,7 +184,7 @@ pub fn from_text(text: &str, resolve: &dyn Fn(&str) -> Option<Tab>) -> Option<Ar
 /// `fresh` with the documents that are open in `dock` now in its documents' place (where the
 /// Overview is, else the first group).
 pub fn with_documents(mut fresh: DockState<Tab>, dock: &DockState<Tab>) -> DockState<Tab> {
-    let docs: Vec<Tab> = dock.iter_all_tabs().map(|(_, t)| t.clone()).filter(|t| fresh.find_tab(t).is_none() && !matches!(t, Tab::Browser | Tab::Problems | Tab::History)).collect();
+    let docs: Vec<Tab> = dock.iter_all_tabs().map(|(_, t)| t.clone()).filter(|t| fresh.find_tab(t).is_none() && !matches!(t, Tab::Browser | Tab::Problems | Tab::History | Tab::Log)).collect();
     match fresh.find_tab(&Tab::Overview) {
         Some(at) => fresh.set_focused_node_and_surface(at.node_path()),
         None => {

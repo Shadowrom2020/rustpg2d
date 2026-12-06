@@ -172,6 +172,15 @@ pub const COMMANDS: &[Command] = &[
         run: |_, _| Err(WINDOW_ONLY.into()),
     },
     Command {
+        id: "view.log",
+        title: "Log",
+        keys: "",
+        params: &[],
+        help: "What the commands of this window did and said this session, newest first (the Log tab beside Problems and History).",
+        changes: false,
+        run: |_, _| Err(WINDOW_ONLY.into()),
+    },
+    Command {
         id: "view.commands",
         title: "Command palette",
         keys: "Ctrl+Shift+P",

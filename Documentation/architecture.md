@@ -1580,7 +1580,11 @@ half-written game where the last one was; a Linux export of the example takes ab
 thread. The clean-up of unused files is offered on leaving from the project as it is on disk
 (nothing is saved by the offer); looking through the example takes about 2 s, in which the window
 stands still. Paths the editor shows write the home folder as `~` (`files::said_path`, `said_text`;
-`typed_path` reads it back), not on Windows.
+`typed_path` reads it back), not on Windows. Decided (2026-12-06): what a person reads in the window
+says `~` (the status line, the toasts, the **Log tab**, `logpage.rs`: `Shell::log`, every command's
+line this session, newest first, with a filter and *Copy*), while the editor's terminal lines
+(`[editor] …`, `[models] …`) keep the full paths on purpose: they go into bug reports, where the
+real path tells.
 
 **Pictures of assets** (`thumbs.rs`). Nothing is drawn again for the UI: egui shows the engine's
 own textures with the part that is the asset's: a sheet's frame, the page of the model atlas a
@@ -2269,9 +2273,6 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   of its own, not a fault.
 - The Library tab's asset detail turns characters, models, races and props with a 3D model; an
   item's model stands still (it is drawn by the icon renderer, not as a pose).
-- The editor's terminal lines (`[editor] …`, `[models] …`) print full paths on purpose: they go
-  into bug reports, where the real path tells. (The window's *log*, `Shell::log`, is kept but
-  shown nowhere.)
 - A figure without a `die` clip (the creatures on every rig template but `rig_quadruped`, which
   alone has a *Die*) vanishes in a white burst when defeated; as a corpse it lies as its standing
   pose on its side.

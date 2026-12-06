@@ -65,6 +65,9 @@ written), and then, when they apply:
 - `size W H` the window's size (in points with a saved size other than 100 %).
 - `quit` ends at once, never asks.
 - `closewindow` the window's close button, which asks when something is unsaved.
+- `log [filter TEXT…|-|copy]` opens the Log tab (beside Problems and History) and prints
+  `lines=N shown=N filter=TEXT|- copied=N newest=LINE|-` (the lines newest first, paths with the home
+  folder as `~`); `filter -` shows every line, `copy` puts the lines shown on the clipboard.
 - `leave` prints `-|quit|close|open|new` (what waits for an answer); `leave save|discard|stay`
   answers. The `project …` words refuse while something is unsaved.
 

@@ -97,7 +97,10 @@ project's language file can choose otherwise with `units: Imperial` (or `units: 
 game written in English that wants metres); the words come from `ui` entries such as
 `"unit:m": "м"` and `"unit:decimal": ","`. Dice take the language's letter the same way
 (`"unit:die": "W"`: `1W10` in German), and the abbreviations of the abilities, the armor class, hit
-points and challenge are `ui` entries too (`"STR": "STÄ"`, `"AC": "RK"`).
+points and challenge are `ui` entries too (`"STR": "STÄ"`, `"AC": "RK"`). So are the short badges
+of conditions and boons over heads and on the HUD (`"badge:PSN": "GIF"` for *Poisoned*,
+`"badge:SPD": "TMP"`); a badge made from a damage type, a skill or a spell is the first three
+letters of its name in the player's language (*Feuer*: `FEU`).
 
 The texts of a game's own content are translated as written: write metres into a translation
 (the starter library's German does, `9 m`, `0,5 kg`).

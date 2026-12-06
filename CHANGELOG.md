@@ -39,6 +39,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Hit points come down to a lowered maximum:** a script making the hero a class with a smaller
   hit die (and anything else that lowers the maximum: Constitution, a disease, exhaustion) left
   them above it (`10/6`).
+- **Condition badges in the player's language:** the badges over heads and on the HUD (`PSN`,
+  `SPD`, `FIR`…) come from the language file (`badge:KEY`, in every built-in language: German
+  `GIF`, `TMP`, `FEU`); one cut from a damage type, a skill or a spell takes its translated name's
+  first letters.
 
 ### Editor
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session

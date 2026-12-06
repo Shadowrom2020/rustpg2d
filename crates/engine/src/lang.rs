@@ -301,6 +301,16 @@ fn unit_word(word: &str, english: &str) -> String {
     }
 }
 
+/// A condition's or boon's badge abbreviation in the current language (`srd::conditions`'s
+/// `badge_in`): the ui key `badge:KEY`, else the English abbreviation as a ui key (`AC`, `STR`
+/// have theirs), else the English.
+pub fn badge(key: &str, english: &str) -> String {
+    match tr_ui(&format!("badge:{key}")) {
+        std::borrow::Cow::Owned(t) => t,
+        std::borrow::Cow::Borrowed(_) => tr_ui(english).into_owned(),
+    }
+}
+
 /// `x` with at most `decimals` decimals, without trailing zeros, with the current language's
 /// decimal mark (`ui` entry `unit:decimal`, `,` in German).
 fn number(x: f32, decimals: usize) -> String {
@@ -918,6 +928,28 @@ mod tests {
         for (code, _) in BUILTIN {
             assert!(metric_for(code, None), "{code}: the built-in languages are metric");
         }
+    }
+
+    #[test]
+    fn badges_are_said_in_the_players_language() {
+        use crate::srd::conditions::{apply, apply_buff, badge_cut, BadgeWord, Buff, Condition, ConditionSpec};
+        let mut list = Vec::new();
+        apply(&mut list, &ConditionSpec::new(Condition::Poisoned, 5.0));
+        apply_buff(&mut list, Buff::Speed { feet: 10 }, 60.0, "item:boots@player");
+        apply_buff(&mut list, Buff::Resistance { types: vec!["fire".into()] }, 60.0, "item:potion@player");
+        apply_buff(&mut list, Buff::AbilityScore { ability: crate::srd::Ability::Str, score: 21 }, 60.0, "item:elixir@player");
+        apply_buff(&mut list, Buff::Sense { sense: crate::srd::conditions::Sense::SeeInvisible, feet: 30 }, 60.0, "item:glasses@player");
+        // As the runtime says them: the language file's abbreviations, a damage type's word cut.
+        let shown = |list: &[crate::srd::conditions::ActiveCondition]| -> Vec<String> {
+            list.iter().map(|a| a.badge_in(&|k, e| badge(k, e), &|what, id| badge_cut(&if what == BadgeWord::DamageType { tr_ui(id).into_owned() } else { id.to_string() }))).collect()
+        };
+        set(None);
+        assert_eq!(shown(&list), vec!["PSN 5", "SPD 60", "FIR 60", "STR 60", "INV 60"]);
+        set(Some(Translations::new("de", None)));
+        assert_eq!(shown(&list), vec!["GIF 5", "TMP 60", "FEU 60", "STÄ 60", "USE 60"]);
+        // The English badge stays for tests and the fight log.
+        assert_eq!(list[0].badge(), "PSN 5");
+        set(None);
     }
 
     #[test]

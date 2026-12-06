@@ -455,6 +455,9 @@ struct Group {
     part: Option<std::ops::Range<u32>>,
 }
 
+/// Blocks of one picture: its unit box, its texture, whether they are see-through, their instances.
+type BoxGroup = (Rc<SceneMesh>, Option<Texture2D>, bool, Vec<Instance>);
+
 /// What the last frame drew (`[perf] study3d …`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Stats {
@@ -712,7 +715,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             if *thin { faded.push(g) } else { groups.push(g) }
         }
         // Blocks: a unit box per picture, sized by its instance.
-        let mut boxes: Vec<(Rc<SceneMesh>, Option<Texture2D>, bool, Vec<Instance>)> = Vec::new();
+        let mut boxes: Vec<BoxGroup> = Vec::new();
         let mut box_at: HashMap<(usize, bool), usize> = HashMap::new();
         for b in &cap.blocks {
             let mesh = st.unit_box(b.texture.as_ref(), b.src);
@@ -1228,6 +1231,11 @@ pub fn last_stats() -> Stats {
     STATE.with(|s| s.borrow().as_ref().map(|s| s.last).unwrap_or_default())
 }
 
+/// The last frame's lit panes' marks, when it had any (tests).
+pub fn last_marks() -> Option<Texture2D> {
+    STATE.with(|s| s.borrow().as_ref().and_then(|s| s.marks.clone()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1285,6 +1293,156 @@ mod tests {
             gfx::end_frame();
         });
         done.join().unwrap();
+    }
+
+    /// Runs `f` on a thread with a graphics device of its own and a 320 x 240 screen, its view
+    /// round (176, 176); skipped without a graphics adapter, unless `RUSTPG2D_GPU_TESTS=1`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn on_gpu(f: impl FnOnce(iso::View) + Send + 'static) {
+        let (w, h) = (320u32, 240u32);
+        std::thread::spawn(move || {
+            if let Err(e) = gfx::init_headless(w, h) {
+                assert!(!std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+                return;
+            }
+            gfx::begin_frame();
+            f(iso::View { target: vec2(176.0, 176.0), scale: 1.0, screen: vec2(w as f32, h as f32) });
+            gfx::end_frame();
+        })
+        .join()
+        .unwrap();
+    }
+
+    /// A picture's pixel at screen point `s` (RGBA).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn pixel(t: &Texture2D, v: &iso::View, s: Vec2) -> [i32; 4] {
+        let img = t.get_texture_data();
+        let (x, y) = ((s.x * img.width as f32 / v.screen.x) as usize, (s.y * img.height as f32 / v.screen.y) as usize);
+        let k = (y * img.width as usize + x) * 4;
+        [img.bytes[k], img.bytes[k + 1], img.bytes[k + 2], img.bytes[k + 3]].map(i32::from)
+    }
+
+    /// A card `h` high of one colour standing at `feet`, as a figure's pose is drawn.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn figure(v: &iso::View, feet: Vec2, h: f32, colour: &Texture2D) {
+        set_camera(&v.upright(feet));
+        set_anchor(feet);
+        card(colour, Rect::new(0.0, 0.0, 4.0, 4.0), Rect::new(feet.x - 8.0, feet.y - h, 16.0, h), false, WHITE, false);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn colour(rgba: [u8; 4]) -> Texture2D {
+        Texture2D::from_rgba8(4, 4, &[rgba; 16].concat())
+    }
+
+    /// The depth order's word keeps: a figure standing inside a box drawn before it (a peddler on
+    /// his sack) shows in front of the whole box, and of two cards at the same feet the later shows
+    /// (as the depth order drew them over each other).
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_figure_inside_what_was_drawn_before_stays_in_front() {
+        on_gpu(|v| {
+            let (green, blue) = (colour([40, 220, 60, 255]), colour([30, 40, 230, 255]));
+            begin(v, &[]);
+            // A sack: a box 24 wide, 20 deep, 18 high round the feet; the figure stands in it.
+            let feet = vec2(176.0, 176.0);
+            set_anchor(feet);
+            block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(feet.x - 12.0, feet.y - 16.0, 24.0, 20.0), 18.0, Color::new(0.9, 0.15, 0.1, 1.0));
+            figure(&v, feet, 40.0, &green);
+            // Two cards at the same feet elsewhere: the blue one drawn last.
+            let other = vec2(240.0, 140.0);
+            figure(&v, other, 30.0, &green);
+            figure(&v, other, 30.0, &blue);
+            finish(&super::super::Assets::empty(32.0), Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+            let pic = last_picture().expect("a picture");
+            let up = |f: Vec2, h: f32| v.to_screen(f) - vec2(0.0, h * iso::HEIGHT * v.upright_scale());
+            // Low on the figure, where the sack's front face is: the figure.
+            let low = pixel(&pic, &v, up(feet, 6.0));
+            assert!(low[3] > 200 && low[1] > low[0] + 60, "the sack covers the figure standing in it: {low:?}");
+            let top = pixel(&pic, &v, up(other, 15.0));
+            assert!(top[3] > 200 && top[2] > top[1] + 60, "the card drawn first shows over the later one: {top:?}");
+        });
+    }
+
+    /// What is faded over the hero (a see-through wall) is blended over what stands behind it,
+    /// once, instead of hiding it.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_faded_wall_shows_what_stands_behind_it() {
+        on_gpu(|v| {
+            let green = colour([40, 220, 60, 255]);
+            begin(v, &[]);
+            let behind = vec2(144.0, 164.0);
+            figure(&v, behind, 40.0, &green);
+            set_anchor(vec2(144.0, 188.0));
+            block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(112.0, 176.0, 64.0, 12.0), 48.0, Color::new(0.9, 0.15, 0.1, 0.4));
+            let stats = finish(&super::super::Assets::empty(32.0), Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+            assert_eq!(stats.faded, 1);
+            let pic = last_picture().expect("a picture");
+            let p = pixel(&pic, &v, v.to_screen(behind) - vec2(0.0, 20.0 * iso::HEIGHT * v.upright_scale()));
+            // (The wall's 0.4 of its red over the figure's green.)
+            assert!(p[3] > 200 && p[1] > 90 && p[0] > 40, "the figure behind the faded wall isn't blended with it: {p:?}");
+        });
+    }
+
+    /// What is drawn flat while the scene collects (an arrow, a spell flying) lands where it was
+    /// drawn, in the scene: hidden by a wall in front of what it belongs to, seen in the open.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn flat_drawing_lands_in_the_scene() {
+        on_gpu(|v| {
+            // A material as the hit flash's: kept as a silhouette (its colour where drawn).
+            let flash = load_material(ShaderSource::Wgsl { source: gfx::material::DEFAULT_SHADER }, MaterialParams::default()).expect("a material");
+            begin(v, &[(&flash, gfx::scene::Look::Silhouette)]);
+            set_anchor(vec2(144.0, 188.0));
+            block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(112.0, 176.0, 64.0, 12.0), 48.0, Color::new(0.9, 0.15, 0.1, 1.0));
+            let (behind, open, flashed) = (vec2(144.0, 164.0), vec2(240.0, 150.0), vec2(120.0, 120.0));
+            for feet in [behind, open] {
+                set_camera(&v.upright(feet));
+                set_anchor(feet);
+                draw_rectangle(feet.x - 6.0, feet.y - 30.0, 12.0, 12.0, Color::new(0.1, 0.3, 1.0, 1.0));
+            }
+            set_camera(&v.upright(flashed));
+            set_anchor(flashed);
+            gl_use_material(&flash);
+            draw_rectangle(flashed.x - 6.0, flashed.y - 30.0, 12.0, 12.0, Color::new(1.0, 1.0, 0.2, 1.0));
+            gl_use_default_material();
+            let stats = finish(&super::super::Assets::empty(32.0), Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+            assert!(stats.loose >= 3, "{stats:?}");
+            let pic = last_picture().expect("a picture");
+            let at = |f: Vec2| v.to_screen(f) - vec2(0.0, 24.0 * iso::HEIGHT * v.upright_scale());
+            let (a, b, c) = (pixel(&pic, &v, at(open)), pixel(&pic, &v, at(behind)), pixel(&pic, &v, at(flashed)));
+            assert!(a[3] > 200 && a[2] > a[0] + 100, "the square in the open isn't where it was drawn: {a:?}");
+            assert!(b[3] > 200 && b[0] > b[2] + 30, "the square behind the wall shows through it: {b:?}");
+            assert!(c[3] > 200 && c[0] > 200 && c[1] > 200 && c[2] < 100, "the flash's silhouette isn't drawn in its colour: {c:?}");
+        });
+    }
+
+    /// A lit pane is marked where it shows, not where a wall stands in front of it.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_pane_is_marked_only_where_it_shows() {
+        on_gpu(|v| {
+            let lit = colour([255, 200, 120, 255]);
+            begin(v, &[]);
+            // A pane in the open, and one with a wall in front of its left half.
+            let pane_at = |x: f32, y: f32| [vec3(x - 8.0, 10.0, y), vec3(x + 8.0, 10.0, y), vec3(x - 8.0, 30.0, y)];
+            set_anchor(vec2(144.0, 160.0));
+            pane(pane_at(144.0, 161.5), &lit, Rect::new(0.0, 0.0, 1.0, 1.0), 1.0);
+            // (The screen's x follows x - y: the wall covers 12..30 of it, the pane 12..36.)
+            set_anchor(vec2(223.0, 206.0));
+            block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(218.0, 198.0, 10.0, 8.0), 48.0, Color::new(0.5, 0.5, 0.5, 1.0));
+            pane(pane_at(220.0, 190.0), &lit, Rect::new(0.0, 0.0, 1.0, 1.0), 1.0);
+            let stats = finish(&super::super::Assets::empty(32.0), Sky { hour: 22.0, outdoor: true }).expect("the scene's pass");
+            assert_eq!(stats.panes, 2);
+            let marks = last_marks().expect("the panes' marks");
+            let mid = |x: f32, y: f32, dx: f32| v.to_screen(vec2(x + dx, y)) - vec2(0.0, 20.0 * iso::HEIGHT * v.upright_scale());
+            let seen = pixel(&marks, &v, mid(144.0, 161.5, 0.0));
+            assert!(seen[3] > 200, "the pane in the open isn't marked: {seen:?}");
+            let (hidden, shown) = (pixel(&marks, &v, mid(220.0, 190.0, -5.0)), pixel(&marks, &v, mid(220.0, 190.0, 6.0)));
+            assert!(hidden[3] < 20 && shown[3] > 200, "the wall in front doesn't hide the pane's left half: {hidden:?} {shown:?}");
+        });
     }
 
     /// The study's camera is the isometric view: a point on the ground lands where the ground

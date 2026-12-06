@@ -11,6 +11,16 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The intro's arrival off the world exit:** the cut-scene's first cue places the hero one tile
   east of the village's *World exit* `road_to_the_coast` (tile 1, 30 on the west road; it stood
   inside the zone at 0, 30), from where the hero walks in as before.
+- **One dwarf:** the old mine's trader is the definition `dwarf` (*Dwarf Trader*: the shop of ore
+  and tools, the trader's name and description, the plain dwarf's model), in the example and the
+  starter library; the placed trader *borli* is the same one as before (same uid, now of `dwarf`).
+  The definition `dwarf_merchant` and its model are gone (its model was the dwarf's own file in
+  other colours, so no file went with it).
+
+### Breaking
+- **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps
+  its own copy; taking a dwarf trader from the library now means `dwarf`, whose name, description
+  and shop are the trader's (it was a plain villager).
 
 ## 0.38.0-alpha.1 — 2026-12-04
 

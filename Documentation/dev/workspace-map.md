@@ -404,8 +404,8 @@ assets/starter_library/ the editor's starter asset library: a library folder (pr
                         or *Download it* from the release, checked against its SHA256SUMS)
 example_project/        the example game, plain project files (edit them through the editor / its
                         AI agent server, see *Example content*)
-scripts/fonts/build.py  the built-in fonts (engine/fonts/) and the starter's Noto Serif CJK from the
-                        official downloads: static instances, cut to the scripts and characters needed
+scripts/fonts/build.py  the built-in fonts (engine/fonts/) and the starter's Noto Serif CJK (JP, SC, TC, KR)
+                        from the official downloads: static instances, cut to the scripts and characters needed
 scripts/art/ui/leather_skin.py  the Leather skin's pictures (ui_leather, ui_leather_parts) from two painted originals
 scripts/art/rigs/       templates.py: the rig templates (Blender: skeleton, stand-in mesh, Walk / Idle /
                         Attack / Hurt / Die) -> models/rig_*.glb of the example and the starter library

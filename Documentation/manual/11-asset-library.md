@@ -28,8 +28,9 @@ the **swamp** (reeds, lily pads, a dead tree, a fallen log, a mossy stump, bog m
 also includes the SRD's 159 spells that act in play (the example's with their icons; Fireball with its flying sprite
 and explosion), a **Locked Chest** (DC 12 to
 pick), and
-fonts: **Noto Serif CJK** for Japanese and Simplified Chinese (smooth, cut to the common
-characters: JIS X 0208 and GB 2312), **Fusion Pixel** in its Korean and Traditional Chinese forms
+fonts: **Noto Serif CJK** for Japanese, Simplified Chinese, Traditional Chinese and Korean
+(smooth, cut to the common characters: JIS X 0208, GB 2312, Big5 level 1 and KS X 1001),
+**Fusion Pixel** in its Korean and Traditional Chinese forms
 (pixel fonts that cover all of Chinese, Japanese and Korean) and **monogram** (a pixel font: Latin,
 Cyrillic, Greek), and four UI skins: **Leather** (the example's, painted: dark tooled leather in
 iron and bronze), **Wood**, **Stone** and **Classic** (the built-in look, to copy)

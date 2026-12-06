@@ -607,12 +607,19 @@ struct Cache {
     live: HashMap<PoseKey, (Cell, u64)>,
     /// Live poses made in all.
     live_made: u64,
+    /// Live poses made this frame ([`LIVE_PER_FRAME`]).
+    live_now: u32,
 }
 
 /// Live poses kept at most: past it those not asked for in the last [`LIVE_FRAMES`] frames go
 /// (all of them when that isn't enough: they are cheap to make again).
 const LIVE_KEEP: usize = 2048;
 const LIVE_FRAMES: u64 = 300;
+
+/// New live poses made a frame at most (each skins its mesh once on the CPU, about half a
+/// millisecond); past it a figure shows the nearest moment of the same pose made before, so a crowd
+/// coming into view spreads its cost over a few frames.
+const LIVE_PER_FRAME: u32 = 6;
 
 impl Cache {
     /// A pose is drawn this frame: its page is in use.
@@ -1432,6 +1439,7 @@ impl Models {
         let mut c = self.cache.borrow_mut();
         c.frame += 1;
         c.renders = 0;
+        c.live_now = 0;
     }
 
     /// The rendered pose (rendering it now when needed and the frame's budget allows), at the
@@ -1452,6 +1460,15 @@ impl Models {
     #[cfg(test)]
     pub(crate) fn pose_as(&self, db: &Database, req: &PoseReq, live: bool) -> Option<Cell> {
         self.pose_with(db, req, false, PX, live)
+    }
+
+    /// A live pose within the frame's budget, how many live poses are kept and how many this
+    /// frame made, and the budget (the scene's tests).
+    #[cfg(test)]
+    pub(crate) fn pose_live_budgeted(&self, db: &Database, req: &PoseReq) -> (Option<Cell>, usize, u32, u32) {
+        let cell = self.pose_with(db, req, true, PX, true);
+        let c = self.cache.borrow();
+        (cell, c.live.len(), c.live_now, LIVE_PER_FRAME)
     }
 
     /// Whether a pose asked for now is live: in three dimensions, while the scene is collected or
@@ -1746,6 +1763,17 @@ impl Models {
                 *stamp = now;
                 return Some(cell.clone());
             }
+            if budget && c.live_now >= LIVE_PER_FRAME {
+                // Over budget: the nearest moment of the same animation, else the same look facing
+                // the same way in another one; a figure never seen before is made all the same (it
+                // would be missing for a frame).
+                let look = |k: &PoseKey| k.model == key.model && k.colors == key.colors && k.gear == key.gear && k.parts == key.parts && k.facing == key.facing && k.turn == key.turn && k.px == key.px;
+                let near = |k: &PoseKey| if k.anim == key.anim { k.frame.abs_diff(key.frame) } else { u32::MAX };
+                if let Some(cell) = c.live.iter().filter(|(k, _)| look(k)).min_by_key(|(k, _)| near(k)).map(|(_, (cell, _))| cell.clone()) {
+                    return Some(cell);
+                }
+            }
+            c.live_now += 1;
             drop(c);
             let _t = crate::perf::span("pose_live");
             let p = posed(l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time);

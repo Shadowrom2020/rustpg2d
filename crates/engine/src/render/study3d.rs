@@ -1880,6 +1880,39 @@ mod tests {
         });
     }
 
+    /// New live poses are spread over frames: past the frame's few, a figure stands in its nearest
+    /// moment already made, and the new moment comes in the next frame.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn new_live_poses_wait_for_the_next_frame() {
+        on_gpu(|_| {
+            use crate::defs::{Appearance, Database};
+            use crate::entity::Facing;
+            let db = Database::default();
+            let models = model::Models::load(&db, &|_| Err(std::io::Error::other("none")));
+            let look = Appearance { model: model::MANNEQUIN.into(), ..Default::default() };
+            let gear = Default::default();
+            let at = |time: f32| model::PoseReq { look: &look, gear: &gear, anim: "walk", time, once: false, facing: Facing::Right, turn: 0, bust: false };
+            let times: Vec<f32> = (0..60).map(|i| i as f32 * 0.05).collect();
+            // A frame: every moment of the walk asked for; how many poses are kept after it.
+            let frame = || {
+                models.begin_frame();
+                let mut kept = 0;
+                for &t in &times {
+                    let (cell, n, made, budget) = models.pose_live_budgeted(&db, &at(t));
+                    assert!(cell.is_some_and(|c| c.live.is_some()), "no live pose at {t}");
+                    assert!(made <= budget, "{made} poses made in one frame, the budget is {budget}");
+                    kept = n;
+                }
+                kept
+            };
+            let (first, second) = (frame(), frame());
+            let (_, _, _, budget) = models.pose_live_budgeted(&db, &at(0.0));
+            assert_eq!(first, budget as usize, "the first frame made more or fewer than its budget");
+            assert!(second > first, "the waiting moments aren't made in the next frame: {second} kept, {first} before");
+        });
+    }
+
     /// Where `Models::draw` puts a pose's standard frame at `feet` (scale 1).
     #[cfg(not(target_arch = "wasm32"))]
     fn picture_frame(cell: &model::Cell, feet: Vec2) -> Rect {

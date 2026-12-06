@@ -97,6 +97,17 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   classes, characters, props and every other asset's), and offers German in its `project.ron`; its assets
   bring their German into a German project.
 
+### Development
+- **Checks never made before, made:** a long fight moves the clock by its rounds alone, rain waters
+  crops by them and a day ending in it counts hunger once (a play test, `long_fight`); the editor's
+  agent server on a machine with only a software renderer says it draws no pictures and does the
+  rest; the see-through cover looked at on every map of the example; a library filled by 0.35
+  updated through the starter pack (your changes kept); items on the ground timed in a release
+  build.
+- **Checks by hand** (`Documentation/dev/hand-tests.md`): what scripts can't reach, a line a check
+  with what to look for (Windows and macOS, sound by ear, the web game and tall windows on a real
+  graphics card, torn-off windows, the ten tasks).
+
 ### Breaking
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps
   its own copy; taking a dwarf trader from the library now means `dwarf`, whose name, description

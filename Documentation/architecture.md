@@ -2299,7 +2299,9 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
 - The demo figures: the guard holds his spear level at the hip, as the kit's people do; the dark
   rat and troll are hard to see in the dark mine, under a fight's tile marks and at night.
 
-Never checked (not checked since 0.36.0 unless said):
+Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
+own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there
+leaves this list.
 - a real Windows machine with a graphics card (DirectX 12): the game and the editor ran under
   Wine, in CI's build and test jobs, and (from 0.36.2's release pull request on) as packaged on
   a Windows runner's WARP and a Mac runner's paravirtual Metal (`package-smoke.sh`); no kept picture was compared on DirectX 12 or Metal (those CI jobs have no
@@ -2315,11 +2317,26 @@ Never checked (not checked since 0.36.0 unless said):
   begins in a torn-off window;
 - the Generate art page with a real Meshy job (key, balance, Meshy's progress; agents'
   `generate_art` ran real jobs in 0.36.1) and the figure-sheet job;
-- the headless agent server on a machine with only a software renderer and without
-  `RUSTPG2D_ALLOW_SOFTWARE`; a real user's existing library updated through the starter pack;
-- since 0.36.1: the see-through cover's rule on maps other than the village, a long fight's effect
-  on crops in rain and on hunger (they follow the clock's own code), the items on the ground and
-  their frame times on Windows, macOS and in a release build;
+- a real user's existing library updated through the starter pack (a library as 0.35 filled it,
+  from git history with its `starter.stamp`, was: recorded as the starter, told once, updated
+  asset by asset with the creator's changed potion kept, a new project made from it; 2026-12-06);
+- since 0.36.1: the items on the ground and their frame times on Windows and macOS (in a release
+  build on Linux, 2026-12-06: 80 different items on the village's square drawn as their lying
+  models; the first second there made 141 poses instead of 62, its slowest frame 189 to 276 ms
+  against 189 to 200 ms without them; then 60 fps, a frame's drawing 1.2 to 1.4 ms against 1.5 ms,
+  the slowest frame of ten seconds 17.4 ms against 18.6 to 20.8 ms);
 - since 0.36.2: the loading report and the baselines on the test Mac; `mcp_build` driven by a
   model that knows nothing of the project; the user's own pass over the ten tasks (§5);
 - since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only).
+
+Checked on 2026-12-06 (never checked before): the agent server without a window on a machine whose
+only Vulkan device is lavapipe, without `RUSTPG2D_ALLOW_SOFTWARE` (an Arch Linux container):
+`editor_state` says `Pictures: none` and names the software renderer, `screenshot_map` and
+`screenshot_editor` say why they can't, every other tool of `mcp_smoke` answers; the see-through
+cover on every map of the example (the hero walked a few steps each way on each: on 12 of the 23
+`cover=` went above 0; on 8 of them the picture shows what faded in front of him, a stool, a sack,
+a chair, a crate, a grindstone, nothing faded that shouldn't; on the forest, the wayside, the mill
+and the mine the picture doesn't show it, too dark or what covers someone other than the hero; on
+the other 11 nothing stood in front of where he walked); a long fight's clock, rain and
+hunger (a play test, `long_fight`: forty rounds are four minutes, the rain's half again for the
+crops, one day's hunger).

@@ -668,6 +668,8 @@
         "None (piece)": "Нет",
         "None (background)": "Нет",
         "None (conditions)": "Нет",
+        "R (ritual)": "R",
+        "C (concentration)": "C",
         "Languages:": "Языки:",
         "The race's": "Расовый",
         "Medium": "Средний",

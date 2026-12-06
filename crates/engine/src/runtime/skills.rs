@@ -516,10 +516,10 @@ impl Game {
                 sub += &format!("  -  {}", crate::lang::tr_ui("prepared"));
             }
             if d.ritual {
-                sub += "  -  R";
+                sub += &format!("  -  {}", crate::lang::tr_ui_in("R (ritual)", "R"));
             }
             if d.concentration {
-                sub += "  -  C";
+                sub += &format!("  -  {}", crate::lang::tr_ui_in("C (concentration)", "C"));
             }
             draw_text(&sub, rr.x + 38.0, rr.y + 32.0, 14.0, skin::disabled());
         }
@@ -538,11 +538,12 @@ impl Game {
         if let Some(a) = d.area {
             info.push(a.label());
         }
+        // (Components and duration are the game's own texts, translated as content.)
         if !d.components.is_empty() {
-            info.push(d.components.clone());
+            info.push(crate::lang::tr(&d.components));
         }
         if !d.duration.is_empty() {
-            info.push(d.duration.clone());
+            info.push(crate::lang::tr(&d.duration));
         }
         super::text::draw_plain(&info.join("  -  "), x, y, 17.0, skin::dim());
         y += 22.0;

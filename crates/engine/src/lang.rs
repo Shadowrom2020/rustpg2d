@@ -702,6 +702,13 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for s in &db.spells {
         add(&s.name);
         add(&s.description);
+        // (The header line's components and duration: `V, S, M` is `V, G, M` in German. The
+        // definition keeps the English, which the rules read: `M` asks for a focus.)
+        for t in [&s.components, &s.duration] {
+            if !t.is_empty() {
+                add(t);
+            }
+        }
     }
     for a in &db.achievements {
         add(&a.name);
@@ -996,7 +1003,8 @@ mod tests {
         let project = crate::project::Project::load(&root).unwrap();
         let texts = content_texts(&project);
         // Database (item, quest stage), a map's dialog, a script's say(), the game's name.
-        for t in ["Apple", "Return to Elder Rowan.", "Halt, traveller! ... {player}? Thank the stars, you came!", "Ta-da!", "R(ust)PG2D example"] {
+        // (And a spell's components and duration, from its header line.)
+        for t in ["Apple", "Return to Elder Rowan.", "Halt, traveller! ... {player}? Thank the stars, you came!", "Ta-da!", "R(ust)PG2D example", "V, S, M", "Instantaneous"] {
             assert!(texts.contains(t), "{t}");
         }
         assert!(!texts.iter().any(|t| t.is_empty() || t == "{self}"));

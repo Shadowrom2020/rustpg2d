@@ -52,6 +52,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   English weapons no longer show *Light (weapon)* for a light weapon. German: the weapon property
   *Reach* is *Weitreichend* (the SRD's word), the attack window's *Strike* *Zuschlagen* beside
   *Werfen*, the view size *Wider* *Weiter weg* (no longer *Weiter*, the word of *Next*).
+- **A spell's header line in the player's language:** its components and duration are collected for
+  translation and shown translated (the example and the starter library in German: `V, G, M` by the
+  German SRD's letters, *Unmittelbar*, *Bis zu 1 Minute*); the list's ritual and concentration marks
+  are `R` and `K` in German, and the level-up's spell choice says *Zaubertrick* instead of
+  *cantrip*.
 
 ### Editor
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session

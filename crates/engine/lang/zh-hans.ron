@@ -668,6 +668,8 @@
         "None (piece)": "无",
         "None (background)": "无",
         "None (conditions)": "无",
+        "R (ritual)": "R",
+        "C (concentration)": "C",
         "Languages:": "语言：",
         "The race's": "种族的",
         "Medium": "中型",

@@ -10,7 +10,8 @@ language when the game offers it.
    **written in** (a code like `en`).
 2. **Add a language** by its code (`de`, `fr`, `pt-br`…) and *Add*. It writes `lang/<code>.ron` into
    the project with every text players see, each with an empty translation: names and descriptions
-   of items, props, characters, quests and their stages, spells, classes (with their subclasses and
+   of items, props, characters, quests and their stages, spells (with their components and duration,
+   `V, S, M` and `Instantaneous`: German `V, G, M`, `Unmittelbar`), classes (with their subclasses and
    features) and achievements, the game's name,
    the maps' titles, shops' titles, the menus' own entries and the credits text, the lines and
    choices of every trigger, the lock, container and furniture messages, and the texts scripts (the

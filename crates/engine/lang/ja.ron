@@ -668,6 +668,8 @@
         "None (piece)": "なし",
         "None (background)": "なし",
         "None (conditions)": "なし",
+        "R (ritual)": "R",
+        "C (concentration)": "C",
         "Languages:": "言語:",
         "The race's": "種族の色",
         "Medium": "中型",

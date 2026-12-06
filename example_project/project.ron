@@ -240,7 +240,7 @@
             sheet: "title_logo",
             x: 0.5,
             y: 0.17,
-            scale: 4.0,
+            scale: 0.5,
         )),
         music: "music_village",
         entries: [

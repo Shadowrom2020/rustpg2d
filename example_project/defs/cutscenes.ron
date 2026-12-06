@@ -165,7 +165,7 @@
                             on_map: false,
                             x: 0.0,
                             y: -90.0,
-                            scale: 4.0,
+                            scale: 0.5,
                             opacity: 0.0,
                             rotation: 0.0,
                             tint: (255, 255, 255),

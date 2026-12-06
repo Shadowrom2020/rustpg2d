@@ -2,7 +2,7 @@
 //! (pack, licence, tags: the packs' and the creator's own); what is ticked is added to the
 //! project with everything it needs (a character's model, a prop's pictures and sounds, the
 //! script functions its events call). An asset looked at closely shows a large picture (a
-//! figure turning, a sound to play), its pack, licence and credit line, its tags and what comes
+//! figure or a model turning, a sound to play), its pack, licence and credit line, its tags and what comes
 //! along. A picture dragged onto a map puts the asset there (brought into the project first,
 //! one step), onto the Project browser brings it in. The other way round a definition's tab
 //! sends it to the library.
@@ -197,17 +197,23 @@ impl LibPictures {
         }
         let l = self.look(main, kind, id)?;
         let look = turning_look(&l.0.project.db, kind, id)?;
-        let look = l.0.assets.models.look_of(&look);
+        // (An item's model as it lies on the ground: made when first posed, no model of its own.)
+        let look = if kind == RefKind::Item { look } else { l.0.assets.models.look_of(&look) };
         let facing = [Facing::Down, Facing::Right, Facing::Up, Facing::Left][(time as usize) % 4];
         let gear = rustpg2d_engine::render::model::Gear::default();
         let req = rustpg2d_engine::render::model::PoseReq { look: &look, gear: &gear, anim: "idle", time, once: false, facing, turn: 0, bust: false };
-        l.1.pose(&l.0, rs, &req).map(|p| p.thumb)
+        let posed = l.1.pose(&l.0, rs, &req).map(|p| p.thumb);
+        // (An item whose model didn't load: its icon.)
+        if posed.is_none() && kind == RefKind::Item {
+            return self.of(main, rs, kind, id);
+        }
+        posed
     }
 }
 
 /// The look the Library tab's large picture turns for library asset `kind` `id`: a character's,
-/// a 3D model, a race's first body, a prop's 3D model (its first state's); None for what stands
-/// still (pictures, items, sounds…).
+/// a 3D model, a race's first body, a prop's 3D model (its first state's), an item's 3D model as it
+/// lies on the ground; None for what stands still (pictures, items without a model, sounds…).
 fn turning_look(db: &rustpg2d_engine::defs::Database, kind: RefKind, id: &str) -> Option<rustpg2d_engine::defs::Appearance> {
     use rustpg2d_engine::defs::Appearance;
     let model = match kind {
@@ -218,6 +224,10 @@ fn turning_look(db: &rustpg2d_engine::defs::Database, kind: RefKind, id: &str) -
             r.bodies_male.first().or(r.bodies_female.first())?.clone()
         }
         RefKind::Prop => db.prop(id)?.model_at(0).to_string(),
+        RefKind::Item => {
+            db.item(id)?.model.as_ref()?;
+            rustpg2d_engine::render::model::lying_id(id)
+        }
         _ => return None,
     };
     (!model.is_empty()).then(|| Appearance { model, ..Default::default() })
@@ -918,9 +928,10 @@ mod ui_tests {
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
 
-    /// What the detail's large picture turns: figures, models, races, and props with a 3D model
-    /// (a building's made one too); a picture prop, an item, a sound stand still. (The turning
-    /// itself needs the models loaded: looked at in the window.)
+    /// What the detail's large picture turns: figures, models, races, props with a 3D model (a
+    /// building's made one too) and items with one (as they lie on the ground); a picture prop, an
+    /// item without a model, a sound stand still. (The turning itself needs the models loaded:
+    /// looked at in the window.)
     #[test]
     fn a_props_model_turns_in_the_detail_as_figures_do() {
         use rustpg2d_engine::defs::{CharacterDef, Database, ItemDef, ModelDef, PropDef};
@@ -929,6 +940,7 @@ mod ui_tests {
         db.props.push(PropDef::fresh("sign"));
         db.props.push(PropDef { building: Some(Default::default()), ..PropDef::fresh("hut") });
         db.items.push(ItemDef::fresh("sword"));
+        db.items.push(ItemDef { model: Some(rustpg2d_engine::defs::ItemModel::new("models/axe.glb")), ..ItemDef::fresh("axe") });
         db.models.push(ModelDef::new("body", "models/body.glb"));
         let mut hero = CharacterDef::fresh("hero");
         hero.appearance.model = "body".into();
@@ -939,6 +951,7 @@ mod ui_tests {
         assert_eq!(model(RefKind::Prop, "hut"), Some(rustpg2d_engine::building::model_id("hut")));
         assert_eq!(model(RefKind::Character, "hero").as_deref(), Some("body"));
         assert_eq!(model(RefKind::Model, "body").as_deref(), Some("body"));
+        assert_eq!(model(RefKind::Item, "axe"), Some(rustpg2d_engine::render::model::lying_id("axe")));
         assert_eq!((model(RefKind::Prop, "sign"), model(RefKind::Item, "sword"), model(RefKind::Sound, "x")), (None, None, None));
     }
 

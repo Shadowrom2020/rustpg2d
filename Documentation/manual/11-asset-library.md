@@ -189,7 +189,8 @@ So all the spells of level 3 come into a game with *Spells › Level: 3 › Tick
 the project*.
 
 A click on an asset's picture **looks at it closely** beside the list: a large picture (a character
-or a model turns, a sound can be played), the pack it is from with its version, author,
+or a model turns, a prop's and an item's 3D model too, an item as it lies on the ground; a sound
+can be played), the pack it is from with its version, author,
 **licence** and **credit line**, its tags, what comes along with it (pictures, sounds, models, what
 it uses, script functions) and *Add it to the project*. Tags of your own go on there (*Add the tag*;
 or on everything ticked: *Tag them*) and come off with *TAG (take off)*; they are kept in the

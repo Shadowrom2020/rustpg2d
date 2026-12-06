@@ -30,6 +30,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
   renderers and in the web game, where they cost much).
 - **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).
+- **The Library tab turns an item's 3D model** in an asset's detail (as it lies on the ground), as
+  it turns figures and props; it stood still as its icon.
 
 ### Game
 - **Round trap zones by their round edge:** a trap in a round zone is noticed, searched for and

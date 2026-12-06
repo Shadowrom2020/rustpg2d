@@ -57,6 +57,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   and the glowing mushrooms, the bread oven and the forge (lit and out), the beehive, the campfire
   (out and lit), the mushroom patch (and picked) and the five ore veins (and mined out). The bones
   stay a picture: the maps lay them flat.
+- **The herbs and bushes are 3D models** too: the herb bush, the berry bush, the feverleaf, the
+  bitterroot and the moonpetal, each picked one a model of its own (the bitterroot's dug hole).
+  Trees stay pictures.
 - **The Library tab turns an item's 3D model** in an asset's detail (as it lies on the ground), as
   it turns figures and props; it stood still as its icon.
 

@@ -31793,4 +31793,58 @@
         file: "models/vein_coal_mined_out_3d.glb",
         height: 12.0,
     ),
+    (
+        id: "herb_bush_3d",
+        name: "Herb Bush (3D)",
+        file: "models/herb_bush_3d.glb",
+        height: 22.9,
+    ),
+    (
+        id: "herb_bush_picked_3d",
+        name: "Herb Bush, picked (3D)",
+        file: "models/herb_bush_picked_3d.glb",
+        height: 18.5,
+    ),
+    (
+        id: "berry_bush_3d",
+        name: "Berry bush (3D)",
+        file: "models/berry_bush_3d.glb",
+        height: 26.1,
+    ),
+    (
+        id: "feverleaf_bush_3d",
+        name: "Feverleaf (3D)",
+        file: "models/feverleaf_bush_3d.glb",
+        height: 31.1,
+    ),
+    (
+        id: "feverleaf_bush_picked_3d",
+        name: "Feverleaf, picked (3D)",
+        file: "models/feverleaf_bush_picked_3d.glb",
+        height: 7.6,
+    ),
+    (
+        id: "bitterroot_3d",
+        name: "Bitterroot (3D)",
+        file: "models/bitterroot_3d.glb",
+        height: 23.2,
+    ),
+    (
+        id: "bitterroot_picked_3d",
+        name: "Bitterroot, picked (3D)",
+        file: "models/bitterroot_picked_3d.glb",
+        height: 2.9,
+    ),
+    (
+        id: "moonpetal_3d",
+        name: "Moonpetal (3D)",
+        file: "models/moonpetal_3d.glb",
+        height: 30.1,
+    ),
+    (
+        id: "moonpetal_picked_3d",
+        name: "Moonpetal, picked (3D)",
+        file: "models/moonpetal_picked_3d.glb",
+        height: 16.0,
+    ),
 ]

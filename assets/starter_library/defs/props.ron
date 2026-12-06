@@ -634,7 +634,7 @@
         id: "herb_bush",
         name: "Herb Bush",
         sprite: (
-            sheet: "herb_bush_painted",
+            sheet: "herb_bush_picture",
             frame: 0,
         ),
         solid: false,
@@ -643,10 +643,11 @@
             (
                 name: "picked",
                 sprite: (
-                    sheet: "herb_bush_painted",
+                    sheet: "herb_bush_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "herb_bush_picked_3d",
             ),
         ],
         hitbox: (40.0, 16.0),
@@ -673,6 +674,7 @@
         )),
         difficult: true,
         obscures: true,
+        model: "herb_bush_3d",
     ),
     (
         id: "mushroom_patch",
@@ -3027,7 +3029,7 @@
         id: "moonpetal",
         name: "Moonpetal",
         sprite: (
-            sheet: "moonpetal_painted",
+            sheet: "moonpetal_picture",
             frame: 0,
         ),
         solid: false,
@@ -3036,10 +3038,11 @@
             (
                 name: "picked",
                 sprite: (
-                    sheet: "moonpetal_painted",
+                    sheet: "moonpetal_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "moonpetal_picked_3d",
             ),
         ],
         hitbox: (16.0, 6.0),
@@ -3096,12 +3099,13 @@
             to: "default",
             hours: 24.0,
         )),
+        model: "moonpetal_3d",
     ),
     (
         id: "feverleaf_bush",
         name: "Feverleaf",
         sprite: (
-            sheet: "feverleaf_bush_painted",
+            sheet: "feverleaf_bush_picture",
             frame: 0,
         ),
         solid: false,
@@ -3110,10 +3114,11 @@
             (
                 name: "picked",
                 sprite: (
-                    sheet: "feverleaf_bush_painted",
+                    sheet: "feverleaf_bush_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "feverleaf_bush_picked_3d",
             ),
         ],
         hitbox: (20.0, 8.0),
@@ -3140,12 +3145,13 @@
         )),
         difficult: true,
         obscures: true,
+        model: "feverleaf_bush_3d",
     ),
     (
         id: "bitterroot",
         name: "Bitterroot",
         sprite: (
-            sheet: "bitterroot_painted",
+            sheet: "bitterroot_picture",
             frame: 0,
         ),
         solid: false,
@@ -3154,10 +3160,11 @@
             (
                 name: "picked",
                 sprite: (
-                    sheet: "bitterroot_painted",
+                    sheet: "bitterroot_picture",
                     frame: 1,
                 ),
                 solid: false,
+                model: "bitterroot_picked_3d",
             ),
         ],
         hitbox: (20.0, 8.0),
@@ -3182,6 +3189,7 @@
             to: "default",
             hours: 24.0,
         )),
+        model: "bitterroot_3d",
     ),
     (
         id: "inn_bed",
@@ -3601,7 +3609,7 @@
         id: "berry_bush",
         name: "Berry bush",
         sprite: (
-            sheet: "berry_bush_painted",
+            sheet: "berry_bush_picture",
             frame: 0,
         ),
         solid: true,
@@ -3613,6 +3621,7 @@
         lock: None,
         low: true,
         snap: 32,
+        model: "berry_bush_3d",
         map_symbol: Bush,
     ),
     (

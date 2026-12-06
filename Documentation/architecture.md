@@ -17,6 +17,9 @@ verified, part by part) are in git history too: `ROADMAP.md` before its clean-up
 Those of 0.36.2 (*Solid ground*), 0.37 (*A new look*) and 0.38 (*A world to explore*) are
 `ROADMAP.md` before its clean-up of 2026-12-05 (`git show bf7a69ef:ROADMAP.md`); the names of
 their items (*Loading*, *Scaling*, *Weak spots*, the look study…) used below are found there.
+Those of 0.39 (*In three dimensions*: `3d-scene`, `3d-figures`, `3d-ground`, `3d-light`, the picture
+props as models, `3d-cleanup`, *The weak spots*) are `ROADMAP.md` before its clean-up of 2026-12-06
+(`git show 5105ebea:ROADMAP.md`).
 What is still true of them is written below, beside what it concerns; what is still open is
 under *Known gaps* (§8).
 
@@ -2397,7 +2400,7 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   plants stay pictures, not models, so the sun lights them as cards and not from its side: the herb
   bush (two generated models came out sparser and browner), reeds and tumbleweed (thin, read as
   well as cards); dune grass lies flat. The trees wait for a pilot and a measure of the wilds'
-  60,000 on the card and on lavapipe (ROADMAP, *The picture props become models*).
+  60,000 on the card and on lavapipe (ROADMAP, 0.40.0's *The weak spots that remain*).
 - The glow of a prop's model (emissive texels) is marked by `scripts/art/props/mark_glow.py` with
   thresholds chosen per model by eye (`MARKED`: a warm or a cool rule, `--green` for flames by
   brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model

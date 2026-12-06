@@ -10,7 +10,8 @@ language when the game offers it.
    **written in** (a code like `en`).
 2. **Add a language** by its code (`de`, `fr`, `pt-br`…) and *Add*. It writes `lang/<code>.ron` into
    the project with every text players see, each with an empty translation: names and descriptions
-   of items, props, characters, quests and their stages, spells and achievements, the game's name,
+   of items, props, characters, quests and their stages, spells, classes (with their subclasses and
+   features) and achievements, the game's name,
    the maps' titles, shops' titles, the menus' own entries and the credits text, the lines and
    choices of every trigger, the lock, container and furniture messages, and the texts scripts (the
    project's and its enabled [plugins'](18-plugins.md)) pass to `say`, `choice` and `text`. A script text is found only as one string: write `say("You have {coins} coins.")`
@@ -44,6 +45,21 @@ language when the game offers it.
    (its file stays).
 
 Exported games carry the translation files.
+
+## Translations from the asset library
+
+Library assets bring the translations of their own texts. Taking an asset from the library (*Add N to the
+project* on the Library tab, dragging it onto a map, *In this project* after an update) adds its
+texts' translations into the language files the project already has: a project translated into German gets the German of
+the new chest, item or character at once, and the asset's texts don't show up as untranslated. A
+translation the project already has is never replaced: change one in the table and taking the
+asset again keeps yours. Languages the project doesn't offer are left out (add the language later
+and *Update from the game* lists the asset's texts to translate).
+
+*Send to library* carries the asset's translations back with it, from every language file of the
+project, into the library's own `lang/` folder; packs carry them too. The starter library comes
+with **German** for all its assets (items, spells, classes, characters, props and the rest), so a German game made from it starts translated. The starter's update shows a changed
+translation as a change of the asset, and keeps a translation you changed as your edit.
 
 ## The engine's own texts
 

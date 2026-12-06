@@ -40,8 +40,20 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Narrow forms fit their panel:** a name's field leaves room for its *Pick from N* button, so the
   map Inspector with a placed container's fields (its *Open state*) and a world map's route no
   longer scroll sideways.
+- **Library assets bring their translations:** an asset taken from the library (the Library tab,
+  dragged onto a map, a pack, the agents' `library_add`, a project's update) adds its texts'
+  translations into the language files the project has, never over a translation the project has;
+  *Send to library* (`library_send`) and *Share…* carry them from every language file of the
+  project, and packs hold them in their manifest (an optional part: the pack format is the same, an
+  older editor skips it). The starter library's update compares them too and keeps a translation
+  you changed as your edit. A translated game made from library assets no longer lists their texts
+  as untranslated.
+- **Classes are translated:** a class's name, description, subclass title, subclasses and features
+  are among the texts a language file collects (*Update from the game* adds them).
 
 ### Example
+- **German for the classes:** the twelve classes' names, subclasses and features (564 texts); the
+  example's German has every text.
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
   north of the pond, and the square's edges (ground only; nothing placed has moved). The manual's
   pictures that show them are taken again: the map screen, fishing by the pond, the map tab, a
@@ -57,6 +69,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   other colours, so no file went with it), also from the figure kit's cast (`scripts/art/kit`).
 - **The storm on the coast road knows the horse:** on the horse hired in the village it shies at
   the first thunder (`journey_vehicle()` in `scripts/roads.rhai`; German too).
+
+### Starter library
+- **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
+  classes, characters, props and every other asset's), and offers German in its `project.ron`; its assets
+  bring their German into a German project.
 
 ### Breaking
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps

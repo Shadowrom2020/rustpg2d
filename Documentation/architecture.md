@@ -415,8 +415,18 @@ every export (`release.rs`, the packages) and, with `ProjectConfig::srd`, the Cr
 `srd_attribution()`.
 
 **Translations** (`lang.rs`): `lang/<code>.ron` with `texts` (content: dialogs, names, quest texts,
-collected by `content_texts`) and `ui` (runtime strings; English is the key). The game swaps the
-`Database` for a translated copy (`translate_db`).
+collected by `content_texts`, classes and their features too) and `ui` (runtime strings; English is
+the key). The game swaps the `Database` for a translated copy (`translate_db`).
+
+Library assets carry the translations of their own texts: a `Bundle`'s `lang`
+(`library.rs`, the texts `lang::asset_texts` finds in its definitions and scripts, taken from the
+source's `lang/*.ron`) travels in a pack's manifest (an optional field: older readers skip it, so
+the pack format stayed) and in a library folder as `lang/<code>.ron`. `Bundle::merge_lang` writes
+it into the target's language files: into a project only the languages it has, never over a
+translation the project has (an asset sent back with *replace* or an update overwrites); into a
+library every language (`every_language`). The starter's update compares them too:
+`AssetHistory.lang` keeps each shipped version's fingerprints by language
+(`starter_update::lang_fingerprints`), so a translation the creator changed counts as an edit.
 
 ## 3. The platform layer (`crates/gfx`)
 
@@ -2248,18 +2258,15 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   pictures in a picker's library list were never looked at. Pictures there need the library's
   own workspace drawn beside the project's, as the Library tab does (`LibPictures`): a piece of UI
   of its own, not a fault.
-- Library assets bring no translations (the starter library has no `lang/`), so a translated game
-  keeps warnings for them. Mending it is a redesign: a library asset would carry its texts'
-  translations (a bundle's `lang/` part, merged into the project's language files as scripts are
-  into `library.rhai`), and the starter library's ~700 assets would need their German first.
+- A language added to a project after it took library assets gets none of their translations
+  (they come only with the asset: a project made with *New project* and German added afterwards
+  lists the basics' 44 texts as untranslated). Proposed, not made: adding a language, or
+  *Update from the game*, fills empty translations from the asset library's `lang/` files.
 - The Library tab's asset detail turns characters, models, races and props with a 3D model; an
   item's model stands still (it is drawn by the icon renderer, not as a pose).
 - The editor's terminal lines (`[editor] …`, `[models] …`) print full paths on purpose: they go
   into bug reports, where the real path tells. (The window's *log*, `Shell::log`, is kept but
   shown nowhere.)
-- Class features' texts (`ClassDef`: about 580 of the SRD's) aren't collected for translation
-  (`lang::content_texts`): left for later by the maintainer (2026-12-04, "keep translation for
-  later").
 - A figure without a `die` clip (the creatures on every rig template but `rig_quadruped`, which
   alone has a *Die*) vanishes in a white burst when defeated; as a corpse it lies as its standing
   pose on its side.

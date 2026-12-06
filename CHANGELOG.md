@@ -33,6 +33,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **A quest step done with an item in the quest designer:** under the steps, *Step N is done when
   the player has* a number of an item and *Set* (the script's `quest has N ITEM [COUNT]`), one step
   of the history; before, only the form's conditions did it.
+- **Scripts move a panel's divider by its name:** the editor script's `panel NAME SHARE` gives the
+  group holding a tab (`project`, `problems`, `overview`…) a share of its split, whatever the window's
+  size or the layout before; the manual's shot scripts use it instead of dragging a divider by its
+  pixels (`head.txt`, `nodes.txt`), and the map screen's picture shows its legend.
 - **Narrow forms fit their panel:** a name's field leaves room for its *Pick from N* button, so the
   map Inspector with a placed container's fields (its *Open state*) and a world map's route no
   longer scroll sideways.

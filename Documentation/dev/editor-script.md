@@ -107,6 +107,12 @@ Controls are found by their names in egui's accessibility tree of the running wi
   `kind:item` (everything of a kind as cards or a list, `Tab::Kind`), `map:NAME`, `graph:MAP`,
   `settings:rules`, `settings:hero-party`…, `script:main.rhai`, `overview`, `world`, `names`,
   `publish`, `library`, `art`, `help`, `agents`, `prefs`, `play`, `problems`, `history`.
+- `panel NAME SHARE` gives the group of panels holding the tab `NAME` (named as for `tab`:
+  `project` is the Project browser, `problems`, `overview` the documents' place) `SHARE` of the
+  split it stands in (0.05 to 0.95 of its width or height): the divider beside it moved by name,
+  the same at any window size and after any layout (`layout::set_share`; after
+  `view.reset_layout` the same words give the same panels). Prints `[panel] NAME 0.10 of its
+  split`, or `[panel] NAME failed: …` (not in the main window, alone in it).
 - `palette TEXT…` the command palette with that typed: prints
   its first eight entries as `[palette] K LABEL | DETAIL`.
 - `goto TEXT…` *Go to anything* with that typed (as `palette`).

@@ -124,7 +124,8 @@ pub struct FontRoles {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub title: String,
     /// Tried per character, in order, when a role's font has no glyph for it (e.g. a CJK font);
-    /// the built-in font comes last.
+    /// the built-in fonts come last. A role without a font of the project keeps its built-in
+    /// font for the letters that one has and takes these for the rest.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fallback: Vec<String>,
     /// The lettering of maps drawn on parchment (the UI skin's map look): names of places and

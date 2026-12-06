@@ -22,6 +22,17 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   back (`journey_turn_back`, `journey_vehicle`: the boat ends where it set out), has the boat refuse
   four people and 325 lb, gives and takes vehicles as quests' rewards and asks `has_vehicle`,
   `vehicles`, `vehicle_place` and `journey_vehicle` from a script (nothing changed in the game).
+- **Metres and kilograms in every language but English** (the maintainer's decision of 2026-12-06:
+  the SRD's metric editions, 5 ft = 1.5 m, 1 lb = 0.5 kg, 1 mile = 1.5 km): the game's own texts
+  show lengths, weights and distances in the player's units: the character sheet's speed and
+  *Carried*, the fight's movement line, spell ranges and areas, weapon ranges and thrown ranges, the
+  creator's walking speed, darkvision and item weights, the bestiary's speeds, spell effects (speed,
+  senses, flying), the Ready window and a fall. One formatter does it (`lang::feet`, `pounds`,
+  `miles`, with the language's decimal comma); a language file says its units (`units: Metric`, the
+  eight built-in languages besides English; a project's file may choose `Imperial`), the words come
+  from `unit:` entries. The rules and scripts keep counting in feet and pounds. `status` prints
+  `units=`. The spell window's casting time and range go through the translations too (they were
+  always English).
 
 ### Editor
 - **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the

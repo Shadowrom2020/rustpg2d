@@ -808,10 +808,10 @@ impl Game {
                 rows.push((tr("Armor class"), b.ac.to_string()));
                 let hp = if d.max_hp > 0 { b.hp } else { 0 };
                 rows.push((tr("Hit points"), if b.hit_dice.is_empty() { hp.to_string() } else { format!("{hp} ({})", b.hit_dice) }));
-                let mut speed = vec![crate::lang::tr_ui("{} ft").replacen("{}", &b.speed_ft.to_string(), 1)];
+                let mut speed = vec![crate::lang::feet(b.speed_ft as f32)];
                 for (word, ft) in [("fly", b.speeds.fly), ("swim", b.speeds.swim), ("climb", b.speeds.climb), ("burrow", b.speeds.burrow)] {
                     if ft > 0 {
-                        speed.push(format!("{} {}", tr(word), crate::lang::tr_ui("{} ft").replacen("{}", &ft.to_string(), 1)));
+                        speed.push(format!("{} {}", tr(word), crate::lang::feet(ft as f32)));
                     }
                 }
                 rows.push((tr("Speed"), speed.join(", ")));

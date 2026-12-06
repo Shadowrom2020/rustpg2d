@@ -117,6 +117,7 @@ impl Game {
         });
         out.put("ground", self.ground_status());
         out.put("lang", self.lang_status());
+        out.put("units", self.units_status());
         out.debug("fonts", text::status().0);
         out.put("missing_glyphs", text::status().1);
         out.put("skin", skin::status());

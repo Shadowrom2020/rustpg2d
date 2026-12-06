@@ -416,7 +416,12 @@ every export (`release.rs`, the packages) and, with `ProjectConfig::srd`, the Cr
 
 **Translations** (`lang.rs`): `lang/<code>.ron` with `texts` (content: dialogs, names, quest texts,
 collected by `content_texts`, classes and their features too) and `ui` (runtime strings; English is
-the key). The game swaps the `Database` for a translated copy (`translate_db`).
+the key). The game swaps the `Database` for a translated copy (`translate_db`). Lengths, weights
+and distances the runtime writes go through `lang::feet` / `pounds` / `miles`: feet, pounds and
+miles in English, the SRD's metric editions in every other language (5 ft = 1.5 m, 1 lb = 0.5 kg,
+1 mile = 1.5 km; `LangFile::units`, `lang::metric_for`, set with the language by
+`Game::set_language`), the words and the decimal mark from the `ui` entries `unit:m`… and
+`unit:decimal`. Rules, data and scripts stay in feet and pounds.
 
 Library assets carry the translations of their own texts: a `Bundle`'s `lang`
 (`library.rs`, the texts `lang::asset_texts` finds in its definitions and scripts, taken from the

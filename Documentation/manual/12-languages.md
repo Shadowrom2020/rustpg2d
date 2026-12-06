@@ -85,6 +85,21 @@ ui: {
 }
 ```
 
+### Feet or metres
+
+English shows lengths, weights and distances as the SRD writes them: feet, pounds and miles.
+**Every other language shows them metric**, as the SRD's metric editions do: 5 ft = 1.5 m (a tile
+is 1.5 m by 1.5 m, 30 ft = 9 m), 1 lb = 0.5 kg, 1 mile = 1.5 km. This covers the game's own
+texts: the speed and the carried weight on the character sheet, the fight's movement line, spell
+ranges and areas, weapon ranges, darkvision, a fall. The rules keep counting in feet and pounds
+(and scripts get feet: `npc_stat(target, "speed")` is `30`); only what players read changes. A
+project's language file can choose otherwise with `units: Imperial` (or `units: Metric` for a
+game written in English that wants metres); the words come from `ui` entries such as
+`"unit:m": "м"` and `"unit:decimal": ","`.
+
+The texts of a game's own content are translated as written: write metres into a translation
+(the starter library's German does, `9 m`, `0,5 kg`).
+
 ## Fonts for other scripts
 
 The built-in fonts ([Definitions › Fonts](05-database.md#fonts)) have Latin with every accent,

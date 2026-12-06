@@ -446,11 +446,11 @@ impl Game {
         let me = c.current();
         let reacted = me.reacted;
         let econ = format!(
-            "{}: {} {}/{} ft   {} {}   {} {}   {} {}",
+            "{}: {} {}/{}   {} {}   {} {}   {} {}",
             self.who_name(me.who),
             crate::lang::tr_ui("Move"),
-            t.speed.saturating_sub(t.moved),
-            t.speed,
+            crate::lang::feet_number(t.speed.saturating_sub(t.moved) as f32),
+            crate::lang::feet(t.speed as f32),
             crate::lang::tr_ui("Action"),
             pip(t.action),
             crate::lang::tr_ui("Bonus"),

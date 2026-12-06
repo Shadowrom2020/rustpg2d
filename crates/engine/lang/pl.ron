@@ -4,6 +4,7 @@
 // The built-in fonts have the Polish letters.
 (
     name: "Polski",
+    units: Metric,
     ui: {
         // ---- title, pause and save menus
         "New game": "Nowa gra",
@@ -669,7 +670,7 @@
         "The race's": "Rasowy",
         "Medium": "Średni",
         "Small": "Mały",
-        "darkvision {} ft": "widzenie w ciemności {} ft",
+        "darkvision {}": "widzenie w ciemności {}",
         "Skill": "Umiejętność",
         "Tool": "Narzędzie",
         "Ancestry": "Rodowód",
@@ -701,7 +702,6 @@
         "Languages": "Języki",
         "Proficiencies": "Biegłości",
         "Features and traits": "Cechy i zdolności",
-        "{} ft": "{} ft",
         "{}/{} d{}": "{}/{} k{}",
         "XP {} / {}": "PD {} / {}",
         "Sheet ({key:skills})": "Karta ({key:skills})",
@@ -1024,7 +1024,7 @@
         "massive damage": "potężne obrażenia, natychmiastowa śmierć",
         "Escape": "Uwolnij się",
         "Recovered {} {}": "Odzyskano: {} {}",
-        "You fall {} ft.": "Spadasz z {} stóp.",
+        "You fall {}.": "Spadasz z {}.",
         "You find no hold.": "Nie znajdujesz chwytu.",
         "You carry too much to move.": "Niesiesz za dużo, by się ruszyć.",
         "The march wears you out.": "Marsz cię wyczerpuje.",
@@ -1174,7 +1174,7 @@
         "readied": "przygotowane",
         "readies": "przygotowuje",
         "surprised": "zaskoczeni",
-        "when a foe comes within {} ft": "gdy wróg podejdzie na {} ft",
+        "when a foe comes within {}": "gdy wróg podejdzie na {}",
         "Too big": "Za duży",
         "Takes minutes": "Zajmuje minuty",
         "Nothing to ready": "Nie ma czego przygotować",
@@ -1203,7 +1203,6 @@
         "{key:up}/{key:down}: select  -  Enter / click: pick or drop  -  {key:cancel}: back": "{key:up}/{key:down}: wybór  -  Enter / klik: weź lub odrzuć  -  {key:cancel}: wstecz",
         "{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  Enter: next  -  {key:cancel}: back": "{key:up}/{key:down}: wybór  -  {key:left}/{key:right}: zmień  -  Enter: dalej  -  {key:cancel}: wstecz",
         "{key:up}/{key:down}: select  -  {key:right} / Enter / +: buy one  -  {key:left} / -: put back  -  {key:next_tab} / 1-6: filter  -  {key:cancel}: back": "{key:up}/{key:down}: wybór  -  {key:right} / Enter / +: kup jeden  -  {key:left} / -: odłóż  -  {key:next_tab} / 1-6: filtruj  -  {key:cancel}: wstecz",
-        "{} lb": "{} lb",
         "abjuration": "odpychanie",
         "conjuration": "przywoływanie",
         "divination": "wieszczenie",
@@ -1220,5 +1219,15 @@
         "Click price / {key:confirm}: trade one   {key:run}: ten   {key:up} / {key:down}: select   {key:left} / {key:right}: switch side   {key:next_tab} / 1-6: filter   {key:cancel}: close": "Kliknij cenę / {key:confirm}: wymień jeden   {key:run}: dziesięć   {key:up} / {key:down}: wybierz   {key:left} / {key:right}: zmień stronę   {key:next_tab} / 1-6: filtruj   {key:cancel}: zamknij",
         "Unnoticed": "Niezauważony",
         "No enemy in sight": "Brak wroga w zasięgu wzroku",
+        // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`.)
+        "unit:m": "m",
+        "unit:cm": "cm",
+        "unit:km": "km",
+        "unit:kg": "kg",
+        "unit:ft": "ft",
+        "unit:lb": "lb",
+        "unit:mile": "mila",
+        "unit:mi": "mil",
+        "unit:decimal": ",",
     },
 )

@@ -40,6 +40,29 @@ pub struct LangFile {
     /// Runtime texts: English → translation (adds to / replaces the built-in table).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub ui: BTreeMap<String, String>,
+    /// The units the runtime shows lengths, weights and distances in for this language
+    /// ([`feet`], [`pounds`], [`miles`]).
+    #[serde(skip_serializing_if = "Units::is_auto")]
+    pub units: Units,
+}
+
+/// The units a language shows lengths, weights and travel distances in. The rules and the data
+/// stay in feet and pounds; only what players read is converted (the SRD's metric editions: 5 ft
+/// = 1.5 m, 1 lb = 0.5 kg, 1 mile = 1.5 km).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Units {
+    /// Feet, pounds and miles for English, metres, kilograms and kilometres for every other
+    /// language.
+    #[default]
+    Auto,
+    Imperial,
+    Metric,
+}
+
+impl Units {
+    fn is_auto(&self) -> bool {
+        *self == Units::Auto
+    }
 }
 
 /// Built-in translations of the runtime's texts (the `ui` part of a [`LangFile`]).
@@ -239,6 +262,102 @@ impl Translations {
 
 thread_local! {
     static CURRENT: RefCell<Option<Rc<Translations>>> = const { RefCell::new(None) };
+    /// The units runtime texts show ([`set_units`]): metric when true.
+    static METRIC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the language `code` shows metric units: what its file (`project`, a project's
+/// `lang/<code>.ron`) says, else what its built-in file says, else metric for every language but
+/// English.
+pub fn metric_for(code: &str, project: Option<&LangFile>) -> bool {
+    let builtin = || builtin_src(code).and_then(|src| ron::from_str::<LangFile>(src).ok()).map(|f| f.units);
+    match project.map(|f| f.units).filter(|u| !u.is_auto()).or_else(builtin).unwrap_or_default() {
+        Units::Metric => true,
+        Units::Imperial => false,
+        Units::Auto => {
+            let c = code.to_lowercase();
+            !(c == "en" || c.starts_with("en-") || c.starts_with("en_"))
+        }
+    }
+}
+
+/// Switches the units runtime texts show (metric when `metric`).
+pub fn set_units(metric: bool) {
+    METRIC.with(|m| m.set(metric));
+}
+
+/// Whether runtime texts show metric units now.
+pub fn metric() -> bool {
+    METRIC.with(|m| m.get())
+}
+
+/// A unit's word in the current language: the `ui` entry `unit:WORD` (`"unit:m": "м"`), else
+/// `english`.
+fn unit_word(word: &str, english: &str) -> String {
+    let key = format!("unit:{word}");
+    match tr_ui(&key) {
+        std::borrow::Cow::Owned(t) => t,
+        std::borrow::Cow::Borrowed(_) => english.to_string(),
+    }
+}
+
+/// `x` with at most `decimals` decimals, without trailing zeros, with the current language's
+/// decimal mark (`ui` entry `unit:decimal`, `,` in German).
+fn number(x: f32, decimals: usize) -> String {
+    let mut s = format!("{x:.decimals$}");
+    if s.contains('.') {
+        s = s.trim_end_matches('0').trim_end_matches('.').to_string();
+    }
+    if s == "-0" {
+        s = "0".into();
+    }
+    let mark = unit_word("decimal", ".");
+    if mark != "." {
+        s = s.replace('.', &mark);
+    }
+    s
+}
+
+/// A length given in feet, as players of the current language read it: `30 ft`, or by the SRD's
+/// metric rule (5 ft = 1.5 m) `9 m` (below a metre in centimetres: 1 ft = `30 cm`).
+pub fn feet(ft: f32) -> String {
+    if !metric() {
+        return format!("{} {}", number(ft, 1), unit_word("ft", "ft"));
+    }
+    let m = ft * 0.3;
+    if m != 0.0 && m.abs() < 1.0 {
+        format!("{} {}", number(ft * 30.0, 0), unit_word("cm", "cm"))
+    } else {
+        format!("{} {}", number(m, 1), unit_word("m", "m"))
+    }
+}
+
+/// [`feet`]' number alone, in feet or metres (`6` of `6/18 m`).
+pub fn feet_number(ft: f32) -> String {
+    number(if metric() { ft * 0.3 } else { ft }, 1)
+}
+
+/// A weight given in pounds: `10 lb`, or metric (1 lb = 0.5 kg) `5 kg`.
+pub fn pounds(lb: f32) -> String {
+    format!("{} {}", pounds_number(lb), if metric() { unit_word("kg", "kg") } else { unit_word("lb", "lb") })
+}
+
+/// [`pounds`]' number alone (`6,5` of `6,5 / 120 kg`).
+pub fn pounds_number(lb: f32) -> String {
+    if metric() {
+        number(lb * 0.5, 3)
+    } else {
+        number(lb, 2)
+    }
+}
+
+/// A travel distance given in miles: `24 miles`, or metric (1 mile = 1.5 km) `36 km`.
+pub fn miles(mi: f32) -> String {
+    if metric() {
+        format!("{} {}", number(mi * 1.5, 1), unit_word("km", "km"))
+    } else {
+        format!("{} {}", number(mi, 1), if mi == 1.0 { unit_word("mile", "mile") } else { unit_word("mi", "miles") })
+    }
 }
 
 /// Switches the language (`None` = the game's original language).
@@ -712,6 +831,7 @@ mod tests {
             name: "Deutsch".into(),
             texts: [("Apple".to_string(), "Apfel".to_string()), ("Hello, {player}!".into(), "Hallo, {player}!".into()), ("Unfinished".into(), String::new())].into(),
             ui: [("{} of {} unlocked".to_string(), "{} von {} freigeschaltet".to_string()), ("Lv {}".into(), "Stufe {}".into()), ("{} sold {}".into(), "{1} von {0} verkauft".into()), ("{}: {}".into(), "nope".into())].into(),
+            ..Default::default()
         };
         Translations::new("de", Some(file))
     }
@@ -749,6 +869,33 @@ mod tests {
     }
 
     #[test]
+    fn lengths_weights_and_distances_follow_the_language() {
+        // English: feet, pounds and miles, as the rules count them.
+        set(None);
+        set_units(false);
+        assert_eq!((feet(30.0), feet(5.0), feet(-10.0), pounds(240.0), pounds(0.25), miles(1.0), miles(24.0)), ("30 ft".into(), "5 ft".into(), "-10 ft".into(), "240 lb".into(), "0.25 lb".into(), "1 mile".into(), "24 miles".into()));
+        // German: the SRD's metric edition (5 ft = 1.5 m, 1 lb = 0.5 kg, 1 mile = 1.5 km), its
+        // decimal comma and words.
+        set(Some(Translations::new("de", None)));
+        set_units(metric_for("de", None));
+        assert!(metric());
+        assert_eq!((feet(30.0), feet(5.0), feet(15.0), feet(1.0), feet(0.0), feet(-10.0)), ("9 m".into(), "1,5 m".into(), "4,5 m".into(), "30 cm".into(), "0 m".into(), "-3 m".into()));
+        assert_eq!((pounds(240.0), pounds(1.0), pounds(0.25), miles(1.0), miles(24.0)), ("120 kg".into(), "0,5 kg".into(), "0,125 kg".into(), "1,5 km".into(), "36 km".into()));
+        // A template's value: the runtime fills in the length, the language its words around it.
+        assert_eq!(tr_ui(&format!("You fall {}.", feet(20.0))), "Du stürzt 6 m tief.");
+        set(None);
+        set_units(false);
+        // Which units: a project's file, else the built-in file, else metric but for English.
+        let says = |u: Units| LangFile { units: u, ..Default::default() };
+        assert!(metric_for("de", None) && metric_for("ja", None) && metric_for("nl", None));
+        assert!(!metric_for("en", None) && !metric_for("en-GB", None));
+        assert!(!metric_for("de", Some(&says(Units::Imperial))) && metric_for("en", Some(&says(Units::Metric))) && metric_for("fr", Some(&says(Units::Auto))));
+        for (code, _) in BUILTIN {
+            assert!(metric_for(code, None), "{code}: the built-in languages are metric");
+        }
+    }
+
+    #[test]
     fn template_collects_every_kind_of_text() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
         let project = crate::project::Project::load(&root).unwrap();
@@ -759,7 +906,7 @@ mod tests {
         }
         assert!(!texts.iter().any(|t| t.is_empty() || t == "{self}"));
         // Existing translations stay, unknown keys are reported (and kept).
-        let old = LangFile { name: String::new(), texts: [("Apple".to_string(), "Apfel".to_string()), ("Gone".to_string(), "Weg".to_string())].into(), ui: Default::default() };
+        let old = LangFile { name: String::new(), texts: [("Apple".to_string(), "Apfel".to_string()), ("Gone".to_string(), "Weg".to_string())].into(), ..Default::default() };
         let (file, unused) = template(&project, "de", Some(old));
         assert_eq!(file.name, "Deutsch");
         assert_eq!(file.texts.get("Apple").map(String::as_str), Some("Apfel"));

@@ -1618,9 +1618,9 @@ impl Game {
                 y = wrapped(&crate::lang::tr_ui(&bonus), pr.x, y, pr.w, 17.0, skin::highlight(), room(y, 17.0).min(2)) + 2.0;
             }
             let size = if r.size_category.is_empty() { "Medium".to_string() } else { r.size_category.clone() };
-            let mut facts = format!("{} - {} ft", crate::lang::tr_ui(&size), r.walk_feet());
+            let mut facts = format!("{} - {}", crate::lang::tr_ui(&size), crate::lang::feet(r.walk_feet() as f32));
             if r.darkvision_ft > 0 {
-                facts += &format!(" - {}", crate::lang::tr_ui(&format!("darkvision {} ft", r.darkvision_ft)));
+                facts += &format!(" - {}", crate::lang::tr_ui(&format!("darkvision {}", crate::lang::feet(r.darkvision_ft as f32))));
             }
             y = wrapped(&facts, pr.x, y, pr.w, 18.0, skin::dim(), room(y, 18.0).min(1));
             let traits: Vec<&str> = r.traits.iter().filter(|t| !t.name.is_empty() && t.id != "darkvision").map(|t| t.name.as_str()).collect();
@@ -1897,7 +1897,7 @@ impl Game {
         let school = if d.school.is_empty() { String::new() } else { format!(" - {}", crate::lang::tr_ui(&d.school)) };
         y = wrapped(&format!("{kind}{school}"), x, y, w, 16.0, skin::normal(), 1) + 2.0;
         let mut facts = vec![crate::lang::tr_ui(&d.casting.label()).into_owned(), match d.range {
-            crate::skills::SpellRange::Feet(f) => format!("{f} ft"),
+            crate::skills::SpellRange::Feet(f) => crate::lang::feet(f as f32),
             r => crate::lang::tr_ui(&r.label()).into_owned(),
         }];
         if let Some(a) = d.area {
@@ -1976,7 +1976,7 @@ impl Game {
                 y = wrapped(&stats, x, y, w, 16.0, skin::normal(), room(y, 16.0).min(2));
             }
             if d.weight > 0.0 {
-                y = wrapped(&crate::lang::tr_ui("{} lb").replacen("{}", &format!("{}", d.weight), 1), x, y, w, 15.0, skin::dim(), 1);
+                y = wrapped(&crate::lang::pounds(d.weight), x, y, w, 15.0, skin::dim(), 1);
             }
             if !proficient(d) {
                 y = wrapped(&crate::lang::tr_ui("Your class isn't trained with it."), x, y + 2.0, w, 16.0, skin::text(skin::Text::Negative, Color::new(1.0, 0.55, 0.45, 1.0)), room(y + 2.0, 16.0).min(2));

@@ -189,7 +189,7 @@ impl Game {
         let dmg = if dice.is_empty() { 0 } else { self.world.roll_dice(&dice).map_or(0, |r| r.total as i32) };
         self.moves.last_fall = Some((feet, dmg));
         self.moves.run_up = 0.0;
-        self.ui.toast(crate::lang::tr_ui("You fall {} ft.").replacen("{}", &feet.to_string(), 1));
+        self.ui.toast(crate::lang::tr_ui(&format!("You fall {}.", crate::lang::feet(feet as f32))).into_owned());
         let ts = self.ts();
         if !map.is_empty() && map != self.loaded.map.name {
             self.transition(map, super::Arrival::Spawn(spawn.to_string()));

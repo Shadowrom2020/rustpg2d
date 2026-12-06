@@ -661,14 +661,14 @@ pub(super) fn item_stats_line(d: &crate::defs::ItemDef) -> Option<String> {
     }
     if let Some(w) = &d.weapon {
         return Some(match &w.ranged {
-            Some(r) => format!("{} · {} ft", w.damage_dice(), (r.range * 5.0).round()),
+            Some(r) => format!("{} · {}", w.damage_dice(), crate::lang::feet((r.range * 5.0).round())),
             None => {
                 let mut s = w.damage_dice();
                 if !w.versatile.is_empty() {
                     s.push_str(&format!(" ({})", w.versatile));
                 }
                 if let Some((n, l)) = w.thrown_ft {
-                    s.push_str(&format!(" · {n}/{l} ft"));
+                    s.push_str(&format!(" · {}/{}", crate::lang::feet_number(n as f32), crate::lang::feet(l as f32)));
                 }
                 s
             }

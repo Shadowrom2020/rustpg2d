@@ -4,6 +4,7 @@
 // The built-in fonts draw it (Noto Serif CJK SC, cut to these texts: scripts/fonts/build.py makes it again when they gain characters).
 (
     name: "简体中文",
+    units: Metric,
     ui: {
         // ---- title, pause and save menus
         "New game": "新游戏",
@@ -669,7 +670,7 @@
         "The race's": "种族的",
         "Medium": "中型",
         "Small": "小型",
-        "darkvision {} ft": "黑暗视觉 {} ft",
+        "darkvision {}": "黑暗视觉 {}",
         "Skill": "技能",
         "Tool": "工具",
         "Ancestry": "血统",
@@ -701,7 +702,6 @@
         "Languages": "语言",
         "Proficiencies": "熟练项",
         "Features and traits": "特性与特质",
-        "{} ft": "{} ft",
         "{}/{} d{}": "{}/{} d{}",
         "XP {} / {}": "经验 {} / {}",
         "Sheet ({key:skills})": "角色卡 ({key:skills})",
@@ -1024,7 +1024,7 @@
         "massive damage": "巨量伤害，当场死亡",
         "Escape": "挣脱",
         "Recovered {} {}": "回收了 {} {}",
-        "You fall {} ft.": "你跌落了 {} 英尺。",
+        "You fall {}.": "你跌落了 {}。",
         "You find no hold.": "你找不到抓握点。",
         "You carry too much to move.": "你背负太重，无法移动。",
         "The march wears you out.": "行军让你筋疲力尽。",
@@ -1174,7 +1174,7 @@
         "readied": "预备",
         "readies": "预备了",
         "surprised": "被突袭",
-        "when a foe comes within {} ft": "当敌人进入 {} 尺内",
+        "when a foe comes within {}": "当敌人进入 {} 内",
         "Too big": "体型太大",
         "Takes minutes": "需要几分钟",
         "Nothing to ready": "没有可预备的行动",
@@ -1203,7 +1203,6 @@
         "{key:up}/{key:down}: select  -  Enter / click: pick or drop  -  {key:cancel}: back": "{key:up}/{key:down}：选择  -  Enter / 点击：选取或去掉  -  {key:cancel}：返回",
         "{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  Enter: next  -  {key:cancel}: back": "{key:up}/{key:down}：选择  -  {key:left}/{key:right}：更改  -  Enter：下一步  -  {key:cancel}：返回",
         "{key:up}/{key:down}: select  -  {key:right} / Enter / +: buy one  -  {key:left} / -: put back  -  {key:next_tab} / 1-6: filter  -  {key:cancel}: back": "{key:up}/{key:down}：选择  -  {key:right} / Enter / +：买一个  -  {key:left} / -：放回  -  {key:next_tab} / 1-6：筛选  -  {key:cancel}：返回",
-        "{} lb": "{}磅",
         "abjuration": "防护系",
         "conjuration": "咒法系",
         "divination": "预言系",
@@ -1220,5 +1219,16 @@
         "Click price / {key:confirm}: trade one   {key:run}: ten   {key:up} / {key:down}: select   {key:left} / {key:right}: switch side   {key:next_tab} / 1-6: filter   {key:cancel}: close": "点击价格 / {key:confirm}：交易一个   {key:run}：十个   {key:up} / {key:down}：选择   {key:left} / {key:right}：切换一侧   {key:next_tab} / 1-6：筛选   {key:cancel}：关闭",
         "Unnoticed": "未被察觉",
         "No enemy in sight": "视野内没有敌人",
+        // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`; metric in the Latin
+        // abbreviations, which the built-in fonts have.)
+        "unit:m": "m",
+        "unit:cm": "cm",
+        "unit:km": "km",
+        "unit:kg": "kg",
+        "unit:ft": "英尺",
+        "unit:lb": "磅",
+        "unit:mile": "英里",
+        "unit:mi": "英里",
+        "unit:decimal": ".",
     },
 )

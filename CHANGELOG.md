@@ -65,6 +65,13 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   `walk_carry` walking (the arms around the prop instead of swinging beside it), and out of a fight
   with a spear or polearm in hand `rest_spear` and `walk_spear` (the weapon held upright instead of
   level at the hip), where its model maps them; the editor offers the four names under *+ Animation*.
+- **Runtime texts that stayed English or read wrong, mended in the built-in languages:** the
+  question before leaving downed companions behind and its answers (English in every game until
+  now); the fight log's line when a condition ends, one text with its values so a language puts
+  the condition where it goes; the Controls page's orders, quick save and quick load rows; and
+  words for their place: the Options' switches in Spanish and Italian, an action's *Free* in
+  Russian, Japanese and Chinese, a spell's range *Sight* in Polish, Russian, Japanese and Chinese,
+  the weapon property *Reach* in Japanese, the tabs in Chinese.
 
 ### Editor
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session

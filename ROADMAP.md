@@ -464,6 +464,27 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   that only the old drawing read). `Documentation/architecture.md` (the renderer's sections
   written again), the workspace map, the manual's pictures retaken, CLAUDE.md's notes on poses
   and pages, the perf notes with new numbers.
+  - **The tools move to the live pass** (the coordinator's choice of 2026-12-06, from
+    `3d-figures`): the editor's thumbnails, the character workshop, `model_sheet` /
+    `model_check`, the busts and the bestiary still render poses into pictures; they draw the
+    live figure instead, and their kept pictures are blessed after being looked at.
+  - **Proposal for the user: lighter figure meshes** (not decided; from `3d-figures`'
+    numbers). The kit's figures are about 32,000 triangles each (the square's 10 figures are
+    320,000 of its 377,000 triangles), which a card doesn't feel (the square 1.1 to 1.7 ms) but a
+    software renderer does (lavapipe 138 ms skinned against 61 ms today, the web game on
+    SwiftShader 131 ms). *Made where:* the kit's smoothing (`scripts/art/kit/smooth.py`) already
+    decimates every piece to at most its `faces`; a second decimation of the same smoothed mesh
+    to about an eighth (some 4,000 triangles a figure) written as a second mesh of the same
+    `.glb` (one file, one rig: the skin's weights carry over), and `model::compact` keeps both.
+    A creator's own models (Meshy, imported) get it on import the same way, or none. *Chosen
+    how:* per figure each frame, the low mesh when the figure stands under about 48 pixels high
+    on screen, and always on a software adapter (`gfx` knows it: `RUSTPG2D_ALLOW_SOFTWARE`'s
+    check) or with the Options' quality at its lowest. *What it would save:* the square's
+    triangles from 377,000 to about 100,000; on lavapipe the figures are most of the frame's
+    work, so it should come near today's 61 ms (to be measured, not promised); on a card
+    nothing a player sees. *Costs:* a kit rebuild with Blender (every figure and piece smoothed
+    again), the figures' mesh bytes in the starter pack larger by about an eighth, a pop where a
+    figure crosses the threshold (with the threshold that low it is a few pixels).
 
   **Verify.** Every kept picture blessed after being looked at; the whole gate; the smoke run of
   the packages on their platforms when the release is cut; the stress project's frame times

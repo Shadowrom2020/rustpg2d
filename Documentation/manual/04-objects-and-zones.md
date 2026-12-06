@@ -102,8 +102,8 @@ round clearing's encounter, a pond's fishing spot or a plaza's trigger. Pick *Ro
 kinds in the Zones panel before dragging, or change *Shape* in the Inspector later. A round zone is
 entered and left at its round edge; spawners and encounters put their characters only on tiles
 whose middle is inside it, a fishing spot takes only those tiles as its water, an ambience fades
-from its round edge and characters keep off a round drop's tiles. A round trap springs at its
-round edge but is found, shown and disarmed by its whole rectangle.
+from its round edge and characters keep off a round drop's tiles. A round trap springs, is found
+and disarmed at its round edge, and shows as its circle or ellipse once found.
 
 | Zone | What it does |
 |---|---|

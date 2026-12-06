@@ -5,6 +5,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
+### Game
+- **Round trap zones by their round edge:** a trap in a round zone is noticed, searched for and
+  disarmed by the tiles of its circle or ellipse (where it springs), no longer by its rectangle's
+  corners, and a found one is outlined as its circle or ellipse.
+
 ### Example
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
   north of the pond, and the square's edges (ground only; nothing placed has moved).

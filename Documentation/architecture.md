@@ -2260,8 +2260,6 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
 - Class features' texts (`ClassDef`: about 580 of the SRD's) aren't collected for translation
   (`lang::content_texts`): left for later by the maintainer (2026-12-04, "keep translation for
   later").
-- Traps in a round zone are found and disarmed by its rectangle (`runtime/traps.rs`); they spring
-  at its round edge, as every other zone rule follows the round shape.
 - A figure without a `die` clip (the creatures on every rig template but `rig_quadruped`, which
   alone has a *Die*) vanishes in a white burst when defeated; as a corpse it lies as its standing
   pose on its side.

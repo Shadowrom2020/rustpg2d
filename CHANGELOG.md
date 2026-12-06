@@ -8,6 +8,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 ### Example
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
   north of the pond, and the square's edges (ground only; nothing placed has moved).
+- **The intro's arrival off the world exit:** the cut-scene's first cue places the hero one tile
+  east of the village's *World exit* `road_to_the_coast` (tile 1, 30 on the west road; it stood
+  inside the zone at 0, 30), from where the hero walks in as before.
 
 ## 0.38.0-alpha.1 — 2026-12-04
 

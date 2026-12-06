@@ -2297,8 +2297,6 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   rat and troll are hard to see in the dark mine, under a fight's tile marks and at night.
 
 In the example and the tools:
-- The intro cut-scene's first cue places the hero at tile (0, 30), inside the village's *World
-  exit* zone `road_to_the_coast` (0, 29, one tile by two).
 - The `dwarf` character definition is in the example and the starter library but no longer placed
   anywhere in the example.
 - `scripts/studio/manual-shots/head.txt` drags the Problems divider from y 637 to 820, but the

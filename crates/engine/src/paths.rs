@@ -27,9 +27,39 @@ pub fn under_test() -> Option<PathBuf> {
     static DIR: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
     DIR.get_or_init(|| {
         let exe = std::env::current_exe().ok()?;
-        is_test_binary(&exe).then(|| std::env::temp_dir().join(format!("rustpg2d-under-test-{}", std::process::id())))
+        is_test_binary(&exe).then(|| {
+            sweep_test_homes(&std::env::temp_dir(), std::process::id());
+            std::env::temp_dir().join(format!("{TEST_HOME}{}", std::process::id()))
+        })
     })
     .clone()
+}
+
+/// How a test binary's home is named in the temp folder, before its process id.
+const TEST_HOME: &str = "rustpg2d-under-test-";
+
+/// Removes from `temp` the homes of test binaries that run no longer (`rustpg2d-under-test-PID`):
+/// nothing removes a home when its process ends, and one with a library in it is some 240 MB, so
+/// a day of test runs filled a temp folder kept in memory. A home whose process still runs, and
+/// the one of `own`, stay. Where a process can't be asked for by its id (no `/proc`), a home goes
+/// when nothing in it was written for a day.
+fn sweep_test_homes(temp: &std::path::Path, own: u32) {
+    let Ok(entries) = std::fs::read_dir(temp) else { return };
+    let proc = std::path::Path::new("/proc/self").exists();
+    for e in entries.flatten() {
+        let name = e.file_name();
+        let Some(pid) = name.to_str().and_then(|n| n.strip_prefix(TEST_HOME)).and_then(|p| p.parse::<u32>().ok()) else { continue };
+        let gone = if proc {
+            !std::path::Path::new("/proc").join(pid.to_string()).exists()
+        } else {
+            let day = std::time::Duration::from_secs(24 * 60 * 60);
+            e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age > day)
+        };
+        if pid != own && gone {
+            // (Two test binaries starting together may both try: whoever comes second finds nothing.)
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
 }
 
 /// Whether `exe` lies where cargo puts a test binary: in a `deps` folder (`target/debug/deps/NAME-HASH`,
@@ -131,6 +161,28 @@ mod tests {
 
     /// This test is a test binary itself: when cargo moves its test binaries again (1.100 did, and
     /// for a day the tests wrote the real settings and library), this fails instead.
+    #[test]
+    fn the_homes_of_test_runs_that_ended_are_swept() {
+        use std::path::Path;
+        let temp = std::env::temp_dir().join(format!("rustpg2d-sweep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        let own = std::process::id();
+        // (No process has an id this high: Linux stops at 4,194,304.)
+        let ended = temp.join(format!("{TEST_HOME}4999999"));
+        let mine = temp.join(format!("{TEST_HOME}{own}"));
+        let other = temp.join("rustpg2d-something-else-4999999");
+        for d in [&ended, &mine, &other] {
+            std::fs::create_dir_all(d.join("home")).unwrap();
+        }
+        sweep_test_homes(&temp, own);
+        if Path::new("/proc/self").exists() {
+            assert!(!ended.exists(), "the home of a process that ended is removed");
+        }
+        assert!(mine.exists(), "this run's own home stays");
+        assert!(other.exists(), "only test homes are swept");
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
     #[test]
     fn a_test_binary_has_a_home_of_its_own() {
         let exe = std::env::current_exe().unwrap();

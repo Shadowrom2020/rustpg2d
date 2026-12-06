@@ -7,7 +7,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ### Example
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
-  north of the pond, and the square's edges (ground only; nothing placed has moved).
+  north of the pond, and the square's edges (ground only; nothing placed has moved). The manual's
+  pictures that show them are taken again: the map screen, fishing by the pond, the map tab, a
+  schedule on the map and the light at night (the World view's cards show the paths too small to
+  tell).
 - **The intro's arrival off the world exit:** the cut-scene's first cue places the hero one tile
   east of the village's *World exit* `road_to_the_coast` (tile 1, 30 on the west road; it stood
   inside the zone at 0, 30), from where the hero walks in as before.

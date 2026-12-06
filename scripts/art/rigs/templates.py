@@ -1,6 +1,8 @@
 """Rig templates for unrigged 3D models (animals and creatures; Meshy rigs only people): one
 `.glb` per body plan with a skeleton, a plain stand-in mesh bound to it and the clips Walk, Idle,
-Attack and Hurt (four legs also Die: a fall onto the side, for the demo rat). The editor fits a template's skeleton to a model (*Database > 3D models > Rig
+Attack, Hurt and Die (the fall a defeated creature plays once and lies in: four legs, a bird and a
+dragon roll onto their side, a flyer drops onto its belly, a blob runs out into a puddle, a
+floating body topples over). The editor fits a template's skeleton to a model (*Database > 3D models > Rig
 template*, `Model::fit_rig`), so the stand-in only gives the proportions the fit stretches from.
 
 usage: blender -b -P templates.py -- OUT_DIR [NAME...]
@@ -48,6 +50,8 @@ def build(name, bones, parts, clips, color, out_dir):
             eb.parent = data.edit_bones[parent]
             eb.use_connect = (Vector(data.edit_bones[parent].tail) - Vector(head)).length < 1e-4
     bpy.ops.object.mode_set(mode="OBJECT")
+    REST.clear()
+    REST.update({b.name: b.matrix_local.to_3x3() for b in data.bones})
 
     mat = bpy.data.materials.new(name + "_skin")
     mat.use_nodes = True
@@ -79,6 +83,7 @@ def build(name, bones, parts, clips, color, out_dir):
     for pb in arm.pose.bones:
         pb.rotation_mode = "XYZ"
     for clip, seconds, fn in clips:
+        LAST.clear()
         act = bpy.data.actions.new(clip)
         act.use_fake_user = True
         arm.animation_data.action = act
@@ -97,6 +102,33 @@ def build(name, bones, parts, clips, color, out_dir):
     path = os.path.join(out_dir, f"rig_{name}.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_animation_mode="ACTIONS", export_yup=True, export_force_sampling=True, export_frame_step=2)
     print("WROTE", path)
+
+
+# The bones' rest turns in the armature (`build` fills it before the clips are keyed) and the last
+# key's turn of each bone a clip turned in the world's axes (`about`: the next key's angles stay
+# close to it, so the keys between them don't spin the long way round).
+REST = {}
+LAST = {}
+
+
+def about(bone, turns, move=(0, 0, 0)):
+    """A pose of a bone without a parent (the hips) given in the world's axes: `turns` ((axis,
+    degrees), applied in order) about its joint and a `move` in world units. Blender keys a bone in
+    its own axes, which lean with the bone (a bird's hips point up and forward): rolling a body onto
+    its side is a turn about the world's front axis."""
+    from mathutils import Matrix
+    rest = REST[bone]
+    m = Matrix.Identity(3)
+    for axis, deg in turns:
+        m = Matrix.Rotation(math.radians(deg), 3, Vector(axis)) @ m
+    local = rest.inverted() @ m @ rest
+    e = local.to_euler("XYZ", LAST[bone]) if bone in LAST else local.to_euler("XYZ")
+    LAST[bone] = e
+    return (tuple(math.degrees(a) for a in e), tuple(rest.inverted() @ Vector(move)))
+
+
+# The world's axes (Blender's: the creature faces -Y, its left is +X, up is +Z).
+FRONT, LEFT, UP = (0, -1, 0), (1, 0, 0), (0, 0, 1)
 
 
 def P(**bones):
@@ -248,7 +280,23 @@ def dragon(out_dir):
         p.update(P(Hips=((0, 0, 0), (0, -0.05 * a, 0)), Spine=((-6 * a, 0, 0),), Neck=((18 * a, 0, 0),), Neck2=((10 * a, 0, 0),), Head=((0, 0, 14 * a),), Tail=((-15 * a, 0, 0),)))
         return p
 
-    build("dragon", bones, parts, [("Walk", 1.0, walk), ("Idle", 2.4, idle), ("Attack", 1.0, attack), ("Hurt", 0.5, hurt)], (0.6, 0.25, 0.2, 1), out_dir)
+    def die(t):
+        # A last flare of the wings, the legs give, it rolls onto its side and lies still: the neck
+        # and tail laid down along the ground, the wings slack.
+        flare = curve(t, [(0, 0), (0.2, 1), (0.45, 0), (1, 0)])
+        give = curve(t, [(0, 0), (0.35, 1), (1, 1)])
+        roll = curve(t, [(0, 0), (0.25, 0.08), (0.66, 1.0), (0.74, 0.93), (0.84, 1.0), (1, 1)])
+        p = P(**wings(t, 0, 0, 30 * flare - 25 * roll))
+        p.update(P(Hips=about("Hips", [(FRONT, 82 * roll)], (0, 0, -0.06 * give - 0.12 * roll)), Spine=((4 * roll, 0, 0),), Neck=((-20 * flare + 25 * roll, 0, 12 * roll),),
+                   Neck2=((20 * roll, 0, 10 * roll),), Head=((15 * roll, 0, 0),), Tail=((8 * roll, 0, 10 * roll),), Tail2=((6 * roll, 0, 10 * roll),), TailTip=((4 * roll, 0, 12 * roll),)))
+        for side in ("L", "R"):
+            p[f"FrontLeg_{side}"] = ((-14 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+            p[f"FrontShin_{side}"] = ((30 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+            p[f"BackLeg_{side}"] = ((16 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+            p[f"BackShin_{side}"] = ((-24 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+        return p
+
+    build("dragon", bones, parts, [("Walk", 1.0, walk), ("Idle", 2.4, idle), ("Attack", 1.0, attack), ("Hurt", 0.5, hurt), ("Die", 1.4, die)], (0.6, 0.25, 0.2, 1), out_dir)
 
 
 # ------------------------------------------------------------------ bird (chicken, crow, owl standing)
@@ -285,7 +333,21 @@ def bird(out_dir):
         a = curve(t, [(0, 0), (0.2, 1), (1, 0)])
         return P(Hips=((0, 0, 0), (0, -0.05 * a, 0.03 * a)), Chest=((15 * a, 0, 0),), Neck=((15 * a, 0, 0),), Wing_L=((0, 0, 40 * a),), Wing_R=((0, 0, -40 * a),))
 
-    build("bird", bones, parts, [("Walk", 0.6, walk), ("Idle", 2.0, idle), ("Attack", 0.7, attack), ("Hurt", 0.5, hurt)], (0.6, 0.55, 0.45, 1), out_dir)
+    def die(t):
+        # The legs fold, it flops onto its side and lies still (the game holds the last frame): a
+        # wing thrown up as it falls, then spread on the ground; the neck limp, the head down.
+        give = curve(t, [(0, 0), (0.3, 1), (1, 1)])
+        roll = curve(t, [(0, 0), (0.25, 0.1), (0.62, 1.0), (0.7, 0.92), (0.8, 1.0), (1, 1)])
+        flap = curve(t, [(0, 0), (0.35, 1), (0.6, 0.2), (1, 0.3)])
+        p = P(Hips=about("Hips", [(FRONT, 84 * roll)], (0, 0, -0.08 * give - 0.2 * roll)), Chest=((10 * give, 0, 0),), Neck=((30 * roll, 0, 25 * roll),), Head=((20 * roll, 0, 0),),
+              Tail=((0, 0, 10 * roll),), Wing_L=((0, 0, 50 * flap),), Wing_R=((0, 0, -30 * flap),), WingTip_L=((0, 0, 20 * flap),))
+        for side in ("L", "R"):
+            p[f"Thigh_{side}"] = ((-55 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+            p[f"Shank_{side}"] = ((70 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+            p[f"Toe_{side}"] = ((40 * give, 0, 0), (0, 0, 0), (1, 1, 1))
+        return p
+
+    build("bird", bones, parts, [("Walk", 0.6, walk), ("Idle", 2.0, idle), ("Attack", 0.7, attack), ("Hurt", 0.5, hurt), ("Die", 1.0, die)], (0.6, 0.55, 0.45, 1), out_dir)
 
 
 # ------------------------------------------------------------------ flyer (bat, bird in flight, wyvern)
@@ -327,7 +389,19 @@ def flyer(out_dir):
         a = curve(t, [(0, 0), (0.2, 1), (1, 0)])
         return P(Hips=((-20 * a, 0, 0), (0, -0.08 * a, 0.03 * a)), Wing_L=((-50 * a, 0, 0),), Wing_R=((-50 * a, 0, 0),))
 
-    build("flyer", bones, parts, [("Walk", 0.5, walk), ("Idle", 1.0, idle), ("Attack", 0.8, attack), ("Hurt", 0.5, hurt)], (0.35, 0.3, 0.32, 1), out_dir)
+    def die(t):
+        # The wings stop and fold, it drops out of the air and lies on its belly on the ground, the
+        # wings spread flat beside it (seen from above), the head turned aside.
+        beat = curve(t, [(0, 0), (0.15, 1), (0.3, 0), (1, 0)])
+        drop = curve(t, [(0, 0), (0.2, 0.05), (0.6, 1.0), (0.68, 0.93), (0.78, 1.0), (1, 1)])
+        fold = curve(t, [(0, 0), (0.25, 1), (0.55, 1), (0.75, 0), (1, 0)])
+        p = P(Hips=about("Hips", [(LEFT, 85 * drop), (UP, 15 * drop)], (0, 0, -0.38 * drop)), Head=((0, 0, 35 * drop),), Foot_L=((50 * drop, 0, 0),), Foot_R=((50 * drop, 0, 0),))
+        for side in ("L", "R"):
+            p[f"Wing_{side}"] = ((40 * beat - 45 * fold + 10 * drop, 0, 0), (0, 0, 0), (1, 1, 1))
+            p[f"WingTip_{side}"] = ((-50 * fold + 15 * drop, 0, 0), (0, 0, 0), (1, 1, 1))
+        return p
+
+    build("flyer", bones, parts, [("Walk", 0.5, walk), ("Idle", 1.0, idle), ("Attack", 0.8, attack), ("Hurt", 0.5, hurt), ("Die", 1.0, die)], (0.35, 0.3, 0.32, 1), out_dir)
 
 
 # ------------------------------------------------------------------ blob (slime, jelly, mushroom thing)
@@ -355,7 +429,13 @@ def blob(out_dir):
         a = curve(t, [(0, 0), (0.15, 1), (1, 0)])
         return P(Hips=((0, 0, 0), (0, 0, 0.06 * a), squash(0.3 * a)), Top=((15 * a, 0, 0),))
 
-    build("blob", bones, parts, [("Walk", 0.8, walk), ("Idle", 1.6, idle), ("Attack", 0.8, attack), ("Hurt", 0.5, hurt)], (0.4, 0.7, 0.4, 1), out_dir)
+    def die(t):
+        # A last shudder, then it slumps and runs out into a flat puddle that stays.
+        shake = curve(t, [(0, 0), (0.1, 1), (0.25, -0.6), (0.35, 0.3), (0.45, 0), (1, 0)])
+        melt = curve(t, [(0, 0), (0.3, 0.1), (0.75, 1.0), (0.82, 0.94), (0.9, 1.0), (1, 1)])
+        return P(Hips=((0, 0, 0), (0, 0, 0), squash(0.2 * shake + 0.72 * melt)), Body=((0, 0, 8 * shake), (0, 0, 0), squash(0.3 * melt)), Top=((-12 * melt, 0, 0), (0, 0, 0), squash(0.4 * melt)))
+
+    build("blob", bones, parts, [("Walk", 0.8, walk), ("Idle", 1.6, idle), ("Attack", 0.8, attack), ("Hurt", 0.5, hurt), ("Die", 1.0, die)], (0.4, 0.7, 0.4, 1), out_dir)
 
 
 # ------------------------------------------------------------------ floating (ghost, wisp, floating eye)
@@ -392,7 +472,16 @@ def floating(out_dir):
         a = curve(t, [(0, 0), (0.2, 1), (1, 0)])
         return P(Hips=((-20 * a, 0, 0), (0, -0.08 * a, 0.03 * a)), Head=((15 * a, 0, 0),), Limb_L=((0, 0, 40 * a),), Limb_R=((0, 0, -40 * a),))
 
-    build("floating", bones, parts, [("Walk", 1.0, walk), ("Idle", 2.0, idle), ("Attack", 0.8, attack), ("Hurt", 0.5, hurt)], (0.75, 0.78, 0.85, 1), out_dir)
+    def die(t):
+        # It shudders, sinks and topples onto its side (a tree falls, a fish lies on the bank), the
+        # limbs and the trail gone slack.
+        shake = curve(t, [(0, 0), (0.1, 1), (0.2, -1), (0.3, 0.5), (0.4, 0), (1, 0)])
+        fall = curve(t, [(0, 0), (0.3, 0.1), (0.68, 1.0), (0.76, 0.94), (0.85, 1.0), (1, 1)])
+        p = P(Hips=about("Hips", [(FRONT, 8 * shake + 84 * fall)], (0, 0, -0.12 * fall)), Head=((0, 0, 20 * fall),),
+              Limb_L=((0, 0, -30 * fall),), Limb_R=((0, 0, 30 * fall),), Trail=((-20 * fall, 0, 0),), TrailTip=((-25 * fall, 0, 0),))
+        return p
+
+    build("floating", bones, parts, [("Walk", 1.0, walk), ("Idle", 2.0, idle), ("Attack", 0.8, attack), ("Hurt", 0.5, hurt), ("Die", 1.2, die)], (0.75, 0.78, 0.85, 1), out_dir)
 
 
 TEMPLATES = {"quadruped": quadruped, "dragon": dragon, "bird": bird, "flyer": flyer, "blob": blob, "floating": floating}

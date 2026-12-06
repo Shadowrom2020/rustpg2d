@@ -472,7 +472,8 @@ picture of it:
   Kettle"), other ways out say where they go ("to Whisperwood", with an arrow at the map's edge),
   the active quests are red flags with their titles. Names keep off each other, the title's
   cartouche and the compass; one with no room shows when the pointer is over its place.
-  The map's title stands in a cartouche, a compass rose points north.
+  The map's title stands in a cartouche, a compass rose points north, and a legend under the
+  cartouche names the symbols the map shows (with the player's pin and a quest's flag).
 
 Tick **Fog of war** and it only shows what the player has explored: about six tiles around
 everywhere they have walked; the rest is blank parchment with a soft, smoky inked edge, and exits

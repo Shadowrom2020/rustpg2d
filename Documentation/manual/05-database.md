@@ -598,7 +598,10 @@ Coin, 300 XP"):
 journal line, marker and *Done when* together (in the form below they are three lists); a new
 last step of a given quest is done by talking to the giver again. A quest made new has no steps
 yet (and a giver's lines to offer it): pick its **Giver**, then *Add a step*, and it can be played
-through, the giver offering it and taking it back.
+through, the giver offering it and taking it back. Under the steps, **Step N is done when the
+player has** a number of an item (picked from the project's items) and **Set** make that step move
+on as soon as the player carries them (the form's *Done when › these conditions hold › Has item*;
+it replaces how the step was done).
 
 **Quest:** an id, a **title** and a **description** (shown in the journal).
 

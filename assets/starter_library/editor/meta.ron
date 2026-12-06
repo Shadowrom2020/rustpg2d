@@ -565,11 +565,6 @@
                 "placeholder",
             ],
         ),
-        "character:dwarf_merchant": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:eagle": (
             tags: [
                 "placeholder",
@@ -6051,11 +6046,6 @@
             ],
         ),
         "model:dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:dwarf_merchant": (
             tags: [
                 "placeholder",
             ],

@@ -138,6 +138,39 @@ impl ZoneShape {
     pub fn is_rectangle(&self) -> bool {
         *self == ZoneShape::Rectangle
     }
+
+    /// Whether tile (`tx`, `ty`) is in this shape over the rectangle of tiles `r` (x, y, w, h): a
+    /// round one has the tiles whose middle is in its ellipse.
+    pub fn has_tile(self, r: (i32, i32, i32, i32), tx: i32, ty: i32) -> bool {
+        if tx < r.0 || ty < r.1 || tx >= r.0 + r.2 || ty >= r.1 + r.3 {
+            return false;
+        }
+        match self {
+            ZoneShape::Rectangle => true,
+            ZoneShape::Round => {
+                let (dx, dy) = ((tx as f32 + 0.5 - r.0 as f32 - r.2 as f32 * 0.5) / (r.2 as f32 * 0.5).max(1e-3), (ty as f32 + 0.5 - r.1 as f32 - r.3 as f32 * 0.5) / (r.3 as f32 * 0.5).max(1e-3));
+                dx * dx + dy * dy <= 1.0
+            }
+        }
+    }
+
+    /// Tiles from tile `t` to the nearest tile of this shape over the rectangle `r` (x, y, w, h),
+    /// a diagonal step counting one: 0 = on one of them.
+    pub fn tiles_from(self, r: (i32, i32, i32, i32), t: (i32, i32)) -> i32 {
+        let to_rect = || {
+            let dx = if t.0 < r.0 { r.0 - t.0 } else if t.0 >= r.0 + r.2 { t.0 - (r.0 + r.2 - 1) } else { 0 };
+            let dy = if t.1 < r.1 { r.1 - t.1 } else if t.1 >= r.1 + r.3 { t.1 - (r.1 + r.3 - 1) } else { 0 };
+            dx.max(dy)
+        };
+        match self {
+            ZoneShape::Rectangle => to_rect(),
+            ZoneShape::Round => {
+                let tiles = (r.1..r.1 + r.3).flat_map(|y| (r.0..r.0 + r.2).map(move |x| (x, y))).filter(|&(x, y)| self.has_tile(r, x, y));
+                // (A rectangle too small for its ellipse to hold a tile's middle: the rectangle.)
+                tiles.map(|(x, y)| (x - t.0).abs().max((y - t.1).abs())).min().unwrap_or_else(to_rect)
+            }
+        }
+    }
 }
 
 /// An area in tile coordinates: a rectangle, or the ellipse that fits in it ([`ZoneShape`]).
@@ -178,8 +211,12 @@ impl Zone {
 
     /// Whether tile (`tx`, `ty`) is in the zone (a round one: the tile's middle is in its ellipse).
     pub fn has_tile(&self, tx: i32, ty: i32) -> bool {
-        let inside = tx >= self.x as i32 && ty >= self.y as i32 && tx < (self.x + self.w) as i32 && ty < (self.y + self.h) as i32;
-        inside && (self.shape == ZoneShape::Rectangle || self.contains(vec2(tx as f32 + 0.5, ty as f32 + 0.5), 1.0))
+        self.shape.has_tile(self.tiles(), tx, ty)
+    }
+
+    /// Its rectangle of tiles: x, y, w, h.
+    pub fn tiles(&self) -> (i32, i32, i32, i32) {
+        (self.x as i32, self.y as i32, self.w as i32, self.h as i32)
     }
 
     pub fn pixel_rect(&self, tile_size: f32) -> Rect {
@@ -368,6 +405,25 @@ mod beside_tests {
         assert_eq!(old.shape, ZoneShape::Rectangle);
         assert!(!ron::to_string(&old).unwrap().contains("shape"));
         assert!(ron::to_string(&z).unwrap().contains("shape:Round"));
+    }
+
+    /// The tiles from a tile to a zone follow its shape: beside a round zone's cut-off corner the
+    /// nearest of its tiles is farther than the rectangle's corner.
+    #[test]
+    fn tiles_to_a_round_zone_are_counted_to_its_round_edge() {
+        let r = (10, 10, 9, 9);
+        assert_eq!(ZoneShape::Rectangle.tiles_from(r, (8, 8)), 2);
+        assert_eq!(ZoneShape::Rectangle.tiles_from(r, (10, 10)), 0);
+        // (The 9 x 9 circle's corner: its nearest tile is (11, 11).)
+        assert!(!ZoneShape::Round.has_tile(r, 10, 10) && !ZoneShape::Round.has_tile(r, 11, 10) && ZoneShape::Round.has_tile(r, 11, 11) && ZoneShape::Round.has_tile(r, 12, 10));
+        assert_eq!(ZoneShape::Round.tiles_from(r, (10, 10)), 1);
+        assert_eq!(ZoneShape::Round.tiles_from(r, (8, 8)), 3);
+        // The middles of its sides and inside: as the rectangle.
+        assert_eq!(ZoneShape::Round.tiles_from(r, (14, 8)), 2);
+        assert_eq!(ZoneShape::Round.tiles_from(r, (14, 14)), 0);
+        assert_eq!(ZoneShape::Round.tiles_from(r, (20, 14)), 2);
+        // A zone of one tile is that tile, round or not.
+        assert_eq!(ZoneShape::Round.tiles_from((3, 3, 1, 1), (5, 4)), 2);
     }
 }
 

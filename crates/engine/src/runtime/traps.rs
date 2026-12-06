@@ -10,7 +10,7 @@ use gfx::prelude::*;
 use super::{Game, Source};
 use crate::entity::EntityKind;
 use crate::events::GameEvent;
-use crate::map::ZoneKind;
+use crate::map::{ZoneKind, ZoneShape};
 use crate::srd::traps::{TrapSpec, TrapState};
 use crate::srd::Mode;
 
@@ -19,8 +19,11 @@ const NOTICE_TILES: i32 = 2;
 /// Game hours before another try at disarming one that didn't give.
 const DISARM_RETRY_HOURS: f64 = 10.0 / 60.0;
 
-/// A trap on the map: where, its spec, its tiles (x, y, w, h).
-type TrapHere = (TrapAt, TrapSpec, (i32, i32, i32, i32));
+/// A trap on the map: where, its spec, its tiles (x, y, w, h) and their shape (a zone's).
+type TrapHere = (TrapAt, TrapSpec, Area);
+
+/// A trap's tiles: a rectangle (x, y, w, h), whole or the round area in it.
+type Area = ((i32, i32, i32, i32), ZoneShape);
 
 /// Where a trap is: a zone or a prop, by uid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,18 +46,18 @@ impl Game {
         self.world.traps.insert(key, st);
     }
 
-    /// The traps on this map: where, the spec, its tiles (a zone's rectangle, a prop's tile).
+    /// The traps on this map: where, the spec, its tiles (a zone's, by its shape; a prop's tile).
     fn traps_here(&self) -> Vec<TrapHere> {
         let mut out = Vec::new();
         for z in &self.loaded.map.zones {
             if let ZoneKind::Trap { trap } = &z.kind {
-                out.push((TrapAt::Zone(z.uid), trap.clone(), (z.x as i32, z.y as i32, z.w as i32, z.h as i32)));
+                out.push((TrapAt::Zone(z.uid), trap.clone(), (z.tiles(), z.shape)));
             }
         }
         for e in self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop) {
             if let Some(t) = self.project.db.prop(&e.def).and_then(|d| d.trap.clone()) {
                 let p = self.tile_of(e.body.pos);
-                out.push((TrapAt::Prop(e.uid), t, (p.0, p.1, 1, 1)));
+                out.push((TrapAt::Prop(e.uid), t, ((p.0, p.1, 1, 1), ZoneShape::Rectangle)));
             }
         }
         out
@@ -66,12 +69,10 @@ impl Game {
         }
     }
 
-    /// Tiles between the hero and a rectangle (0 = inside).
-    fn tiles_to(&self, r: (i32, i32, i32, i32)) -> i32 {
-        let (px, py) = self.player_tile();
-        let dx = if px < r.0 { r.0 - px } else if px >= r.0 + r.2 { px - (r.0 + r.2 - 1) } else { 0 };
-        let dy = if py < r.1 { r.1 - py } else if py >= r.1 + r.3 { py - (r.1 + r.3 - 1) } else { 0 };
-        dx.max(dy)
+    /// Tiles between the hero and a trap's tiles (0 = on one): a round zone's by its round edge,
+    /// where it springs.
+    fn tiles_to(&self, (r, shape): Area) -> i32 {
+        shape.tiles_from(r, self.player_tile())
     }
 
     /// Once a second: armed traps within 2 tiles are noticed by the hero's passive Perception or
@@ -326,7 +327,7 @@ impl Game {
     pub(super) fn draw_traps(&self) {
         let ts = self.ts();
         let now = self.world.total_hours();
-        for (at, spec, r) in self.traps_here() {
+        for (at, spec, (r, shape)) in self.traps_here() {
             let st = self.trap_state(Self::uid_of(at));
             if !st.found || !st.armed(spec.reset, now) {
                 continue;
@@ -335,8 +336,15 @@ impl Game {
             match at {
                 TrapAt::Zone(_) => {
                     let (x, y, w, h) = (r.0 as f32 * ts, r.1 as f32 * ts, r.2 as f32 * ts, r.3 as f32 * ts);
-                    draw_rectangle(x, y, w, h, Color::new(0.9, 0.2, 0.15, 0.15));
-                    draw_rectangle_lines(x, y, w, h, 2.0, red);
+                    let fill = Color::new(0.9, 0.2, 0.15, 0.15);
+                    if shape == ZoneShape::Round {
+                        let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+                        draw_ellipse(cx, cy, w / 2.0, h / 2.0, 0.0, fill);
+                        draw_ellipse_lines(cx, cy, w / 2.0, h / 2.0, 0.0, 2.0, red);
+                    } else {
+                        draw_rectangle(x, y, w, h, fill);
+                        draw_rectangle_lines(x, y, w, h, 2.0, red);
+                    }
                 }
                 TrapAt::Prop(_) => {
                     let (cx, cy) = ((r.0 as f32 + 0.5) * ts, r.1 as f32 * ts - ts * 0.4);
@@ -355,7 +363,7 @@ impl Game {
         let now = self.world.total_hours();
         self.traps_here()
             .into_iter()
-            .map(|(at, spec, r)| {
+            .map(|(at, spec, (r, _))| {
                 let uid = Self::uid_of(at);
                 let name = Some(self.trap_name(at)).filter(|n| !n.is_empty()).unwrap_or_else(|| uid.to_string());
                 format!("{name}:{}@{},{}", self.trap_state(uid).word(spec.reset, now), r.0, r.1)

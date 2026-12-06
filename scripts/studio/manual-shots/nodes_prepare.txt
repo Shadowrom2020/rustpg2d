@@ -1,3 +1,4 @@
+#head head.txt
 size 1600 900
 wait 2
 defs.make visual_script force_door

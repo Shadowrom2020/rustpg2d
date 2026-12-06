@@ -206,6 +206,7 @@ impl Game {
                     "teleport MAP SPAWN go to a spawn point of a map",
                     "hp N  xp N         set HP / gain experience",
                     "effects  status    show status effects / the game state",
+                    "times [N] [clear]  the script functions that took the most time",
                     "reload  clear      reload the scripts / clear this log",
                     "anything else runs as Rhai, e.g. double(21) or set_var(\"gold\", 5)",
                     "Up / Down: earlier lines   Esc: clear the line / close   F4: close",
@@ -222,6 +223,18 @@ impl Game {
             "effects" => {
                 let s = self.effects_status();
                 self.dev.print(s);
+            }
+            // The script times (a dev game times every call): the most time first; `clear` counts again.
+            "times" => {
+                if arg(1) == "clear" {
+                    self.scripts.clear_script_times();
+                    self.dev.print("script times counted again from now");
+                } else {
+                    let lines = self.scripts.script_times().map(|t| t.lines(num(1).unwrap_or(10).clamp(1, 100) as usize));
+                    for l in lines.unwrap_or_else(|| vec!["script calls aren't timed in this game (a play-test or --dev times them)".into()]) {
+                        self.dev.print(l);
+                    }
+                }
             }
             "call" if !arg(1).is_empty() => {
                 if self.scripts.has_function(arg(1)) {

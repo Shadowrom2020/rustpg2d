@@ -1,0 +1,282 @@
+//! The world map's paths `roadside` and `vehicles` leave (0.39), on the example's Emberbrook
+//! region: an encounter met by plain chance (the example's coast road, its 25 % a day rolled with
+//! seeded dice: no encounter on a seed that rolls none, the fight on one that rolls it); a route
+//! event by chance that runs a common event and a script function, which asks `journey_vehicle`
+//! and turns the journey back (`journey_turn_back`) on the rowing boat, which ends where it set
+//! out; the boat's seats and load refusing the way; *Give vehicle* and *Take vehicle* as quests'
+//! rewards, and the script functions `give_vehicle`, `take_vehicle`, `has_vehicle`, `vehicles`,
+//! `vehicle_place` and `journey_vehicle` asked by a script.
+
+use rustpg2d_engine::common_events::CommonEventDef;
+use rustpg2d_engine::events::{Action, VarOp};
+use rustpg2d_engine::gfx::prelude::*;
+use rustpg2d_engine::project::Project;
+use rustpg2d_engine::quest::{QuestDef, QuestRewards};
+use rustpg2d_engine::runtime::input::{inject_mouse, MouseInject};
+use rustpg2d_engine::runtime::{Game, RoadEncounters, StartOptions};
+use rustpg2d_engine::state::Companion;
+use rustpg2d_engine::worldmaps::{RouteEvent, When};
+
+use crate::common::{example_copy, frames, until, Scratch};
+
+const WORLD: &str = "emberbrook_region";
+
+/// The test's script functions (the journey's, the quests', the questions asked).
+const SCRIPT: &str = r#"
+fn paths_quiet() {}
+fn paths_coast() { travel_to("emberbrook_region", "harbour"); }
+fn paths_map() { open_world_map("emberbrook_region"); }
+fn paths_boat() { give_vehicle("rowing_boat"); }
+fn paths_turn() {
+    if journey_vehicle() == "rowing_boat" { set_flag("paths_by_boat", true); }
+    journey_turn_back();
+}
+fn paths_gift() { start_quest("paths_gift"); complete_quest("paths_gift"); }
+fn paths_loss() { start_quest("paths_loss"); complete_quest("paths_loss"); }
+fn paths_horse() { give_vehicle("horse", "emberbrook_region", "harbour"); }
+fn paths_sell() { take_vehicle("rowing_boat"); }
+fn paths_ask() {
+    set_flag("paths_has_boat", has_vehicle("rowing_boat"));
+    set_flag("paths_has_horse", has_vehicle("horse"));
+    set_var("paths_owned", vehicles().len());
+    set_flag("paths_boat_first", vehicles().len() > 0 && vehicles()[0] == "rowing_boat");
+    set_flag("paths_boat_village", vehicle_place("rowing_boat") == "village");
+    set_flag("paths_horse_harbour", vehicle_place("horse") == "harbour");
+    set_flag("paths_no_horse_place", vehicle_place("horse") == "");
+    set_flag("paths_on_foot", journey_vehicle() == "");
+}
+"#;
+
+/// A field of the status line, braces and all (`journey={route=… rolls=…}`).
+fn said(game: &Game, name: &str) -> String {
+    let status = game.status();
+    let Some(at) = status.find(&format!(" {name}=")) else { panic!("no {name}= in the status") };
+    let rest = &status[at + name.len() + 2..];
+    let end = if rest.starts_with('{') { rest.find('}').map_or(rest.len(), |i| i + 1) } else { rest.find(' ').unwrap_or(rest.len()) };
+    rest[..end].to_string()
+}
+
+fn click(game: &mut Game, pos: Vec2) {
+    inject_mouse(Some(MouseInject { pos, pressed: vec![MouseButton::Left], down: vec![MouseButton::Left], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(Some(MouseInject { pos, released: vec![MouseButton::Left], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(None);
+    frames(game, 1);
+}
+
+fn settled(game: &mut Game) {
+    assert!(until(game, 400, |g| !g.fading() && !g.status().contains("map= ")), "the map is entered: {}", game.status());
+    frames(game, 5);
+}
+
+/// The example on a scratch copy with the test's script, `change` applied to its project, the game
+/// started in the village (without its intro), the clock at 9.
+fn start(tmp: &Scratch, change: impl FnOnce(&mut Project)) -> Game {
+    example_copy(&tmp.join("proj"));
+    std::fs::write(tmp.join("proj/scripts/paths_test.rhai"), SCRIPT).unwrap();
+    let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
+    change(&mut project);
+    let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("paths_quiet".into()), ..Default::default() }).expect("the game starts");
+    settled(&mut game);
+    game.world.hour = 9.0;
+    game
+}
+
+fn route<'a>(project: &'a mut Project, id: &str) -> &'a mut rustpg2d_engine::worldmaps::Route {
+    let w = project.db.world_maps.iter_mut().find(|w| w.id == WORLD).expect("the example has the Emberbrook region");
+    w.routes.iter_mut().find(|r| r.id == id).unwrap_or_else(|| panic!("the route {id}"))
+}
+
+/// The travel screen opened (by a script) and `place` picked on it, then the way `way`.
+fn pick(game: &mut Game, place: &str, way: &str) {
+    game.run_script("paths_map");
+    assert!(until(game, 60, |g| said(g, "travel").starts_with("{open")), "the travel screen opens: {}", game.status());
+    let at = game.travel_place_pos(place).unwrap_or_else(|| panic!("{place} is shown"));
+    click(game, at);
+    assert!(said(game, "travel").contains(&format!("pick={place}")), "{}", said(game, "travel"));
+    let at = game.travel_button_pos(&format!("way:{way}")).unwrap_or_else(|| panic!("the way {way} is offered: {}", said(game, "travel")));
+    click(game, at);
+    assert!(said(game, "travel").contains(&format!("way={way} ")), "{way} chosen: {}", said(game, "travel"));
+}
+
+/// `rolls=` of the journey: the encounters' roll, `encounter@NEXT/AT` (`AT` `-`: none this stretch).
+fn encounter_roll(game: &Game) -> Option<String> {
+    let j = said(game, "journey");
+    let rolls = j.split(' ').find_map(|f| f.strip_prefix("rolls="))?.trim_end_matches('}').to_string();
+    rolls.split(',').find(|r| r.starts_with("encounter@")).map(str::to_string)
+}
+
+#[test]
+fn an_encounter_comes_up_by_plain_chance_with_seeded_dice() {
+    if !crate::common::start("world_paths::an_encounter_comes_up_by_plain_chance_with_seeded_dice", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("world_paths_chance");
+    // (The coast road as the example has it, without its storm: its table 25 % a day, rolled.)
+    let mut game = start(&tmp, |p| route(p, "coast_road").events.clear());
+    let table = game.project.db.world_map(WORLD).and_then(|w| w.route("coast_road")).map(|r| r.encounters.clone()).unwrap();
+    assert!(table.chance > 0.0 && table.chance < 100.0 && table.every == 24.0, "the coast road's chance: {table:?}");
+    assert_eq!(said(&game, "road_encounters"), "rolled", "encounters are rolled unless a test says otherwise");
+    game.save_game("before").expect("saved");
+    game.finish_writes();
+
+    // Seed after seed (each the same every run) until the dice give the six hours an encounter; the
+    // first seed that gives none is travelled to its end: the harbour, without a fight.
+    let mut quiet_seen = false;
+    let mut met = None;
+    for seed in 1..200u64 {
+        game.load_game("before").expect("the save loads");
+        settled(&mut game);
+        rustpg2d_engine::srd::dice::seed(seed);
+        game.run_script("paths_coast");
+        assert!(until(&mut game, 60, |g| encounter_roll(g).is_some()), "the journey rolls its encounters: {}", said(&game, "journey"));
+        let roll = encounter_roll(&game).unwrap();
+        assert!(roll.starts_with("encounter@24.0/"), "one stretch of a day rolled at the start: {roll}");
+        if roll.ends_with("/-") {
+            if !quiet_seen {
+                quiet_seen = true;
+                assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+                settled(&mut game);
+                assert_eq!(said(&game, "map"), "harbour", "no encounter on seed {seed}: {roll}");
+            }
+            continue;
+        }
+        met = Some((seed, roll));
+        break;
+    }
+    assert!(quiet_seen, "a seed without an encounter");
+    let (seed, roll) = met.expect("a seed with an encounter on the coast road");
+    let at: f32 = roll.rsplit('/').next().unwrap().parse().unwrap();
+    assert!((0.0..6.0).contains(&at), "inside the six hours: {roll} (seed {seed})");
+    assert!(until(&mut game, 1800, |g| said(g, "map") == "wayside" && !g.fading()), "the encounter rolled on seed {seed} ({roll}) takes the party to the battle map: {}", said(&game, "journey"));
+    let j = said(&game, "journey");
+    assert!(j.contains("stop=encounter fight=wayside:easy:"), "{j}");
+    let walked = game.world.journey.as_ref().map(|j| j.done).unwrap();
+    assert!((walked - at).abs() < 0.05, "stopped where the dice said: {walked} h, rolled {at}");
+    let fight = game.world.journey.as_ref().and_then(|j| j.fight.as_ref()).expect("the fight");
+    assert!(!fight.group.is_empty() && fight.group.iter().all(|m| table.monsters.iter().any(|t| t.character == *m)), "the coast road's monsters: {:?}", fight.group);
+}
+
+#[test]
+fn an_event_by_chance_runs_a_common_event_and_turns_the_boat_back() {
+    if !crate::common::start("world_paths::an_event_by_chance_runs_a_common_event_and_turns_the_boat_back", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("world_paths_event");
+    let mut game = start(&tmp, |p| {
+        // A common event that counts, run by an event on the brook (sure to come up in its day's
+        // stretch, where the dice say), which then asks the script function.
+        p.db.common_events.push(CommonEventDef { id: "paths_common".into(), name: "Paths".into(), actions: vec![Action::SetVar { name: "paths_common".into(), op: VarOp::Add, value: 1 }], ..Default::default() });
+        route(p, "brook").events = vec![RouteEvent { id: "eddy".into(), when: When::Chance { chance: 100.0, every: 24.0 }, common: "paths_common".into(), function: "paths_turn".into(), ..Default::default() }];
+    });
+    game.set_road_encounters(RoadEncounters::Never);
+    game.run_script("paths_boat");
+    assert!(until(&mut game, 30, |g| said(g, "vehicles") == format!("rowing_boat@{WORLD}/village")), "the boat lies in the village: {}", said(&game, "vehicles"));
+
+    // Down the brook in the boat: the event comes up on the way, runs the common event, and its
+    // function (the journey made with the boat) turns the journey back.
+    pick(&mut game, "harbour", "own:rowing_boat");
+    assert!(said(&game, "travel").contains("route=brook"), "{}", said(&game, "travel"));
+    let set_out = game.world.total_hours();
+    let button = game.travel_button_pos("travel").unwrap();
+    click(&mut game, button);
+    assert!(said(&game, "journey").contains("vehicle=rowing_boat(own)"), "{}", said(&game, "journey"));
+    assert!(until(&mut game, 800, |g| said(g, "journey").contains(" back")), "the event turns the journey back: {}", said(&game, "journey"));
+    let j = said(&game, "journey");
+    assert!(j.contains("ran=eddy") && j.contains("to=village"), "{j}");
+    assert_eq!(game.world.var("paths_common"), 1, "the common event ran once");
+    assert!(game.world.flags.contains("paths_by_boat"), "journey_vehicle() named the boat");
+    let turned = game.world.journey.as_ref().map(|j| j.done).unwrap();
+    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the way back ends: {}", said(&game, "journey"));
+    settled(&mut game);
+    assert_eq!(said(&game, "map"), "village");
+    assert_eq!(said(&game, "world_place"), format!("{WORLD}/village"));
+    assert_eq!(said(&game, "vehicles"), format!("rowing_boat@{WORLD}/village"), "the boat is back where it set out");
+    assert_eq!(game.world.var("paths_common"), 1, "nothing more on the way back");
+    let away = game.world.total_hours() - set_out;
+    // (The way back takes the hours the way there took.)
+    let there = game.project.db.world_map(WORLD).and_then(|w| w.route("brook")).unwrap().hours() / game.project.db.vehicle("rowing_boat").unwrap().speed;
+    assert!(turned > 0.0 && turned < there && (away - 2.0 * turned as f64).abs() < 0.1, "{away} hours away, turned after {turned} of {there}");
+}
+
+#[test]
+fn the_boat_refuses_too_many_and_too_heavy_a_load() {
+    if !crate::common::start("world_paths::the_boat_refuses_too_many_and_too_heavy_a_load", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("world_paths_refusals");
+    let mut game = start(&tmp, |_| {});
+    game.set_road_encounters(RoadEncounters::Never);
+    let boat = game.project.db.vehicle("rowing_boat").cloned().expect("the boat");
+    assert!(boat.seats == 3 && boat.load == 300.0, "the example's boat: {} seats, {} lb", boat.seats, boat.load);
+    game.run_script("paths_boat");
+    assert!(until(&mut game, 30, |g| said(g, "vehicles") == format!("rowing_boat@{WORLD}/village")), "{}", said(&game, "vehicles"));
+
+    // The hero and three companions: one too many for its three seats. (Counted from the party's
+    // list, as recruiting writes it.)
+    for (k, name) in ["Ada", "Bran", "Cole"].iter().enumerate() {
+        game.world.companions.push(Companion { map: "village".into(), uid: 900_000 + k as u32, name: name.to_string(), ..Default::default() });
+    }
+    pick(&mut game, "harbour", "own:rowing_boat");
+    assert!(said(&game, "travel").contains("closed=\"Too many for Rowing boat.\""), "{}", said(&game, "travel"));
+    let button = game.travel_button_pos("travel").unwrap();
+    click(&mut game, button);
+    assert_eq!(said(&game, "journey"), "-", "no journey for four in the boat");
+    // Two companions: the seats do.
+    game.world.companions.pop();
+    frames(&mut game, 2);
+    assert!(!said(&game, "travel").contains("closed="), "three in the boat: {}", said(&game, "travel"));
+    // Thirteen chests (325 lb): too heavy a load.
+    assert_eq!(game.world.give_item("chest", 13), 0, "the chests fit");
+    frames(&mut game, 2);
+    assert!(said(&game, "travel").contains("closed=\"Too heavy a load for Rowing boat.\""), "{}", said(&game, "travel"));
+    let button = game.travel_button_pos("travel").unwrap();
+    click(&mut game, button);
+    assert_eq!(said(&game, "journey"), "-", "no journey with the load");
+    // On foot the load is the hero's own matter: the road takes it.
+    let foot = game.travel_button_pos("way:foot").expect("on foot is offered");
+    click(&mut game, foot);
+    assert!(said(&game, "travel").contains("way=foot ") && !said(&game, "travel").contains("closed="), "{}", said(&game, "travel"));
+}
+
+#[test]
+fn quests_give_and_take_vehicles_and_scripts_ask_after_them() {
+    if !crate::common::start("world_paths::quests_give_and_take_vehicles_and_scripts_ask_after_them", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("world_paths_rewards");
+    let mut game = start(&tmp, |p| {
+        let quest = |id: &str, reward: Action| QuestDef { id: id.into(), title: id.into(), stages: vec!["Go".into()], rewards: QuestRewards { actions: vec![reward], ..Default::default() }, ..Default::default() };
+        p.db.quests.push(quest("paths_gift", Action::GiveVehicle { vehicle: "rowing_boat".into(), world: String::new(), place: String::new() }));
+        p.db.quests.push(quest("paths_loss", Action::TakeVehicle { vehicle: "horse".into() }));
+    });
+    let flag = |g: &Game, f: &str| g.world.flags.contains(f);
+    // Nothing owned: the script's answers.
+    game.run_script("paths_ask");
+    frames(&mut game, 2);
+    assert!(!flag(&game, "paths_has_boat") && game.world.var("paths_owned") == 0 && flag(&game, "paths_no_horse_place") && flag(&game, "paths_on_foot"));
+
+    // A quest's reward: the boat, where the party is.
+    game.run_script("paths_gift");
+    assert!(until(&mut game, 60, |g| said(g, "vehicles") == format!("rowing_boat@{WORLD}/village")), "the reward gives the boat here: {} {:?}", said(&game, "vehicles"), game.world.quest("paths_gift"));
+    // A script gives the horse at the harbour.
+    game.run_script("paths_horse");
+    assert!(until(&mut game, 30, |g| said(g, "vehicles") == format!("rowing_boat@{WORLD}/village,horse@{WORLD}/harbour")), "{}", said(&game, "vehicles"));
+    game.run_script("paths_ask");
+    frames(&mut game, 2);
+    assert!(flag(&game, "paths_has_boat") && flag(&game, "paths_has_horse"), "has_vehicle");
+    assert_eq!(game.world.var("paths_owned"), 2, "vehicles()");
+    assert!(flag(&game, "paths_boat_first"), "vehicles(): the oldest first");
+    assert!(flag(&game, "paths_boat_village") && flag(&game, "paths_horse_harbour") && !flag(&game, "paths_no_horse_place"), "vehicle_place");
+    assert!(flag(&game, "paths_on_foot"), "journey_vehicle() without a journey");
+
+    // A script sells the boat; another quest's reward takes the horse.
+    game.run_script("paths_sell");
+    assert!(until(&mut game, 30, |g| said(g, "vehicles") == format!("horse@{WORLD}/harbour")), "take_vehicle: {}", said(&game, "vehicles"));
+    game.run_script("paths_loss");
+    assert!(until(&mut game, 60, |g| said(g, "vehicles") == "-"), "the reward takes the horse: {}", said(&game, "vehicles"));
+    game.run_script("paths_ask");
+    frames(&mut game, 2);
+    assert!(!flag(&game, "paths_has_boat") && !flag(&game, "paths_has_horse") && game.world.var("paths_owned") == 0 && flag(&game, "paths_no_horse_place"), "nothing owned again");
+}

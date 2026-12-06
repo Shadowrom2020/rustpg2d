@@ -1,3 +1,4 @@
+#head headc.txt
 # (cropped: 876 x 539 at 14, 19)
 map.open village
 wait 1

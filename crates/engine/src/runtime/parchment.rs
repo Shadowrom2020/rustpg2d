@@ -870,6 +870,12 @@ impl Game {
         let cc = vec2(v.right() - cr - 22.0, v.bottom() - cr - 20.0);
         compass(cc, cr, inks);
         let mut blocked = vec![[cart.x, cart.y, cart.w, cart.h], [cc.x - cr, cc.y - cr - 22.0, 2.0 * cr, 2.0 * cr + 22.0]];
+        // The key of what the map shows, under the cartouche where it fits.
+        let key = self.draw_map_key(look, inks, vec2(cart.x, cart.bottom() + 12.0), v);
+        *self.worldmap.key_drawn.borrow_mut() = key.as_ref().map_or(Vec::new(), |(_, rows)| rows.iter().map(|r| r.id()).collect());
+        if let Some((k, _)) = key {
+            blocked.push([k.x, k.y, k.w, k.h]);
+        }
         let pp = self.map_to_screen(self.player.pos / ts);
         blocked.push([pp.x - 7.0, pp.y - 20.0, 14.0, 22.0]);
         let things = self.worldmap.ink_screen.as_ref().map(|p| p.things.as_slice()).unwrap_or(&[]);
@@ -979,6 +985,119 @@ impl Game {
             draw_triangle(tip, tip - dir * 14.0 + n * 8.0, tip - dir * 14.0 - n * 8.0, inks.red);
         }
         worn_edge(v, inks, 22.0);
+    }
+}
+
+/// A row of the map screen's key: a symbol drawn on the map, the player's pin, a quest's flag.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum KeyRow {
+    Symbol(MapSymbol),
+    You,
+    Quest,
+}
+
+impl KeyRow {
+    /// Its words in the key (English: the language files translate them).
+    fn words(self) -> &'static str {
+        match self {
+            KeyRow::You => "You",
+            KeyRow::Quest => "Quest",
+            KeyRow::Symbol(s) => match s {
+                MapSymbol::Tree => "Tree",
+                MapSymbol::Conifer => "Conifer",
+                MapSymbol::Bush => "Bush",
+                MapSymbol::Rock => "Rock",
+                MapSymbol::Well => "Well",
+                MapSymbol::Sign => "Signpost",
+                MapSymbol::Landmark => "Landmark",
+                MapSymbol::Grave => "Grave",
+                MapSymbol::Tower => "Tower",
+                MapSymbol::Windmill => "Windmill",
+                MapSymbol::Campfire => "Campfire",
+                MapSymbol::Stall => "Market stall",
+                MapSymbol::Cave => "Cave",
+                _ => "",
+            },
+        }
+    }
+
+    /// Its name in `status` (`tree`, `stall`, `you`, `quest`).
+    fn id(self) -> String {
+        match self {
+            KeyRow::You => "you".into(),
+            KeyRow::Quest => "quest".into(),
+            KeyRow::Symbol(s) => format!("{s:?}").to_lowercase(),
+        }
+    }
+}
+
+impl Game {
+    /// The map screen's key: the symbols drawn as pictures on this map where it is explored (in
+    /// the symbol picture's order), the player's pin, and a quest's flag when one shows here.
+    pub(super) fn map_key(&self) -> Vec<KeyRow> {
+        let things = self.worldmap.ink_screen.as_ref().filter(|p| p.map == self.loaded.map.name).map(|p| p.things.as_slice()).unwrap_or(&[]);
+        let ts = self.ts();
+        let explored = self.world.explored.get(&self.loaded.map.name);
+        let seen = |t: &Thing| {
+            let [x, y, w, h] = t.rect;
+            let (tx, ty) = (((x + w / 2.0) / ts).floor() as i32, ((y + h / 2.0) / ts).floor() as i32);
+            !self.loaded.map.fog || explored.is_some_and(|e| e.get(tx, ty))
+        };
+        let mut rows: Vec<KeyRow> = MapSymbol::PICTURES.iter().filter(|s| things.iter().any(|t| t.sym == **s && seen(t))).map(|s| KeyRow::Symbol(*s)).collect();
+        rows.push(KeyRow::You);
+        if self.settings.quest_markers && !self.quest_markers().is_empty() {
+            rows.push(KeyRow::Quest);
+        }
+        rows
+    }
+
+    /// Draws the map screen's key with its top left at `at` in view `v`: a framed list of the
+    /// symbols on this map, the player's pin and a quest's flag, in columns when it is long. Left
+    /// out where it would crowd the map: a view too low or too narrow for it, or a map without
+    /// symbols. Returns where it is and its rows.
+    fn draw_map_key(&self, look: &MapPics, inks: Inks, at: Vec2, v: Rect) -> Option<(Rect, Vec<KeyRow>)> {
+        let rows = self.map_key();
+        if !rows.iter().any(|r| matches!(r, KeyRow::Symbol(_))) {
+            return None;
+        }
+        let (size, row_h, icon) = (15.0, 25.0, 24.0);
+        let title = crate::lang::tr_ui("Legend").into_owned();
+        let words: Vec<String> = rows.iter().map(|r| crate::lang::tr_ui(r.words()).into_owned()).collect();
+        let col_w = words.iter().map(|w| letter_width(w, size)).fold(0.0, f32::max) + icon + 18.0;
+        let per_col = ((v.bottom() - at.y - 24.0 - 34.0) / row_h).floor().max(0.0) as usize;
+        if per_col < 3 {
+            return None;
+        }
+        let cols = rows.len().div_ceil(per_col);
+        let per_col = rows.len().div_ceil(cols);
+        let w = (cols as f32 * col_w + 12.0).max(letter_width(&title, size + 2.0) + 24.0);
+        let r = Rect::new(at.x, at.y, w, 34.0 + per_col as f32 * row_h + 6.0);
+        // (Beside the map, not over the middle of the view.)
+        if cols > 3 || r.right() > v.x + v.w * 0.4 {
+            return None;
+        }
+        let (ink, paper) = (inks.ink, inks.paper);
+        draw_rectangle(r.x, r.y, r.w, r.h, with_alpha(paper, 0.92));
+        draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.4, ink);
+        draw_rectangle_lines(r.x + 3.5, r.y + 3.5, r.w - 7.0, r.h - 7.0, 0.8, ink);
+        letter(&title, r.x + (r.w - letter_width(&title, size + 2.0)) / 2.0, r.y + 24.0, size + 2.0, ink, paper);
+        let (tex, frames) = symbols(look, inks);
+        for (k, (row, word)) in rows.iter().zip(&words).enumerate() {
+            let x = r.x + 10.0 + (k / per_col) as f32 * col_w;
+            let y = r.y + 32.0 + (k % per_col) as f32 * row_h;
+            let mid = vec2(x + icon / 2.0, y + row_h / 2.0);
+            match row {
+                KeyRow::Symbol(s) => {
+                    if let Some(src) = s.frame().and_then(|f| frames.get(f as usize)) {
+                        draw_texture_ex(&tex, mid.x - icon / 2.0, mid.y - icon / 2.0, WHITE, DrawTextureParams { dest_size: Some(vec2(icon, icon)), source: Some(*src), ..Default::default() });
+                    }
+                }
+                KeyRow::You => pin(mid + vec2(0.0, icon * 0.45), 3.6, inks.red, paper),
+                KeyRow::Quest => flag(mid + vec2(-icon * 0.15, icon * 0.45), 15.0, inks.red, ink),
+            }
+            letter(word, x + icon + 6.0, y + row_h / 2.0 + size * 0.35, size, ink, paper);
+        }
+        Some((r, rows))
     }
 }
 

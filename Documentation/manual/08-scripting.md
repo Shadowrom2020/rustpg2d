@@ -313,7 +313,8 @@ Play-tests started from the editor (F5 / F6, the Play tab) run the game with `--
   is fixed.
 - **Console** (F4): pauses the game and takes commands. `call FN` runs a script function,
   `give ITEM [N]` / `take ITEM [N]`, `money CP` / `pay CP`, `flag NAME on|off`, `var NAME V`, `settime H`,
-  `teleport MAP SPAWN`, `hp N`, `xp N`, `effects`, `status`, `reload`, `clear`, `help`. Any other
+  `teleport MAP SPAWN`, `hp N`, `xp N`, `effects`, `status`, `times [N]` (the script functions that
+  took the most time, see *Slow calls* below), `reload`, `clear`, `help`. Any other
   line is run as Rhai with your functions available, and its value is printed:
 
   ```text
@@ -1442,7 +1443,11 @@ strength, seconds)` (`apply_condition(target, condition, seconds, options)`: `"p
   slow call may be the computer's doing and is not listed). Do less in one call (fewer loops over characters, tiles or items, stop a
   loop once it found what it looks for), or spread the work over several calls. With
   `RUSTPG2D_PERF=1` the game also prints the functions that took the most time about once a
-  second: `[perf] scripts calls=N ms=T top: NAME:calls/total/worst ms …`.
+  second: `[perf] scripts calls=N ms=T top: NAME:calls/total/worst ms …`. The console's
+  **`times [N]`** *(since 0.39)* lists them whenever asked (in the Play tab's *Console* too): the
+  calls and milliseconds since the count began, then the `N` (10) functions that took the most
+  time, each with its calls, its total and its longest call; `times clear` counts again from now
+  (with `RUSTPG2D_PERF=1` the count begins again with each `[perf]` line).
 - **Errors never crash the game**. A script error (a typo in a function name, a wrong argument
   type, calling a function that doesn't exist) is printed on the game's console as
   `[script] error: …` and the call is skipped; the game goes on.

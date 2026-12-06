@@ -1,4 +1,8 @@
 size 1600 900
-wait 2
-drag 960 637 960 820
-wait 0.5
+# (the panels as at first, Problems and History below as a low strip: a run before may have moved
+# them, and the editor keeps that. `panel` moves the divider by the panel's name, whatever the
+# layout was. The pictures with a project take headc.txt, the bottom panel closed.)
+view.reset_layout
+wait 1
+panel problems 0.1
+wait 1

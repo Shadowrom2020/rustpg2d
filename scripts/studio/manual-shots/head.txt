@@ -1,4 +1,7 @@
 size 1600 900
+# (the panels as at first, Problems and History below: a run before may have moved them, and the
+# editor keeps that. The pictures with a project take headc.txt, the bottom panel closed: the drag
+# of the Problems divider this header made once missed it as soon as the first layout changed, and
+# no script word finds the divider by name.)
+view.reset_layout
 wait 2
-drag 960 637 960 820
-wait 0.5

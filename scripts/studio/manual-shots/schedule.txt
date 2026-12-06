@@ -1,3 +1,4 @@
+#head headc.txt
 map.open village
 wait 1
 mapselect tomas

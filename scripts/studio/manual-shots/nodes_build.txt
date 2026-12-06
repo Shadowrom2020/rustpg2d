@@ -1,3 +1,4 @@
+#head head.txt
 defs.make visual_script force_door
 wait 0.5
 tab def:visual_script:force_door

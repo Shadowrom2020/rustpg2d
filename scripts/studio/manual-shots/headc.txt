@@ -5,3 +5,11 @@ wait 2
 # the bottom panel (Problems, History) closed: its "Close all tabs", the second (the main area's is the first)
 clickon Close all tabs #2
 wait 0.5
+# (a run before may have left documents open, the manual's Help among them, which the layout's
+# reset keeps: they are closed, and the panels set as at first once more)
+clickon Close all tabs
+wait 0.5
+view.reset_layout
+wait 1
+clickon Close all tabs #2
+wait 0.5

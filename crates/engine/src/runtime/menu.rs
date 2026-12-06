@@ -88,24 +88,15 @@ enum Opt {
 
 /// The tabs of the Options page: name and rows (every tab ends with Reset and Back).
 const TABS: [(&str, &[Opt]); 4] = [
-    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
+    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::Shadows, Opt::Smoothing, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
     ("Sound", &[Opt::Master, Opt::Music, Opt::Effects, Opt::Ambience, Opt::Reset, Opt::Back]),
     ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::Language, Opt::ButtonStyle, Opt::Controls, Opt::Reset, Opt::Back]),
     ("Accessibility", &[Opt::TextSize, Opt::Captions, Opt::HighContrast, Opt::HoldRepeat, Opt::Reset, Opt::Back]),
 ];
 
-/// The Graphics tab when the world is drawn in three dimensions (`render::study3d::on`): with
-/// *Shadows* and *Smoothing*, which mean nothing to today's drawing (hidden without it until the
-/// old drawing leaves).
-const GRAPHICS_3D: &[Opt] = &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::Shadows, Opt::Smoothing, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back];
-
-/// The rows of tab `k` ([`TABS`], the Graphics tab as the drawing has it).
+/// The rows of tab `k` ([`TABS`]).
 fn tab_rows(k: usize) -> &'static [Opt] {
-    let k = k.min(TABS.len() - 1);
-    if k == 0 && crate::render::study3d::on() {
-        return GRAPHICS_3D;
-    }
-    TABS[k].1
+    TABS[k.min(TABS.len() - 1)].1
 }
 /// The tab strip's height on the Options page.
 const TAB_H: f32 = 34.0;
@@ -830,8 +821,8 @@ impl Game {
             Opt::InterfaceSize => format!("{} ({})", crate::lang::tr_ui("Auto"), pct(self.interface_scale())),
             Opt::ShowFps => on(s.show_fps),
             // (What is drawn: the player's choice, else the device's.)
-            Opt::Shadows => on(crate::render::study3d::options().shadows),
-            Opt::Smoothing => on(crate::render::study3d::options().smoothing != gfx::scene::Smoothing::None),
+            Opt::Shadows => on(crate::render::scene3d::options().shadows),
+            Opt::Smoothing => on(crate::render::scene3d::options().smoothing != gfx::scene::Smoothing::None),
             Opt::ScreenEffects => on(s.screen_effects),
             Opt::DamageNumbers => on(s.damage_numbers),
             Opt::QuestMarkers => on(s.quest_markers),
@@ -870,8 +861,8 @@ impl Game {
         match o {
             Opt::Fullscreen => s.fullscreen = !s.fullscreen,
             Opt::ShowFps => s.show_fps = !s.show_fps,
-            Opt::Shadows => s.shadows = Some(!crate::render::study3d::options().shadows),
-            Opt::Smoothing => s.smoothing = Some(crate::render::study3d::options().smoothing == gfx::scene::Smoothing::None),
+            Opt::Shadows => s.shadows = Some(!crate::render::scene3d::options().shadows),
+            Opt::Smoothing => s.smoothing = Some(crate::render::scene3d::options().smoothing == gfx::scene::Smoothing::None),
             Opt::ScreenEffects => s.screen_effects = !s.screen_effects,
             Opt::DamageNumbers => s.damage_numbers = !s.damage_numbers,
             Opt::QuestMarkers => s.quest_markers = !s.quest_markers,
@@ -1030,7 +1021,7 @@ impl Game {
             }
         }
         let s = self.settings.clone();
-        crate::render::study3d::set_choices(s.shadows, s.smoothing);
+        crate::render::scene3d::set_choices(s.shadows, s.smoothing);
         self.audio.set_volumes(s.effects(), s.music());
         self.audio.set_ambience_volume(s.ambience());
         if self.fullscreen != Some(s.fullscreen) {
@@ -1753,19 +1744,14 @@ mod tests {
     #[test]
     fn options_tabs_hold_every_option_once() {
         let mut seen = Vec::new();
-        for (name, rows) in TABS.into_iter().chain([("Graphics in three dimensions", GRAPHICS_3D)]) {
+        for (name, rows) in TABS {
             assert_eq!(rows[rows.len() - 2..], [Opt::Reset, Opt::Back], "{name} ends with Reset and Back");
             for o in &rows[..rows.len() - 2] {
-                if name.ends_with("dimensions") && TABS[0].1.contains(o) {
-                    continue;
-                }
                 assert!(!seen.contains(o), "{o:?} is on two tabs");
                 seen.push(*o);
             }
         }
         assert_eq!(seen.len(), 22, "every option has a tab");
-        // The Graphics tab in three dimensions is today's with Shadows and Smoothing.
-        assert_eq!(GRAPHICS_3D.iter().filter(|o| !matches!(o, Opt::Shadows | Opt::Smoothing)).copied().collect::<Vec<_>>(), TABS[0].1);
         // Resetting a tab touches its own options only.
         let mut s = Settings { music_volume: 0.2, text_size: 2, ..Settings::default() };
         for o in TABS[1].1 {

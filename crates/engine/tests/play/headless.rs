@@ -111,7 +111,7 @@ fn the_example_draws_without_a_window() {
 
     // A pose knows the part of its cell the figure covers (an editor's thumbnails show that
     // part): a standing person, taller than wide; the cell is cut to what is drawn (the frame's
-    // clear room around a person isn't kept in the atlas), so the figure fills most of it.
+    // clear room around a person isn't kept in its picture), so the figure fills most of it.
     {
         use rustpg2d_engine::render::model::{Gear, PoseReq};
         let hero = game.project.db.character(&game.project.config.player).expect("the player's character").appearance.clone();
@@ -120,11 +120,10 @@ fn the_example_draws_without_a_window() {
         let req = PoseReq { look: &look, gear: &Gear::default(), anim: "idle", time: 0.0, once: false, facing: rustpg2d_engine::entity::Facing::Down, turn: 0, bust: false };
         gfx::begin_frame();
         models.begin_frame();
-        // (The game's figures are live in three dimensions: the pose's picture as the editor
-        // asks for one, drawn by the scene's pass into the atlas.)
-        models.set_live(false);
-        let cell = models.pose(&game.project.db, &req).expect("the hero's pose");
-        let (page, uv, _) = models.cell_texture(&cell).expect("the pose's page");
+        // (The game's figures are live: the pose's picture as the editor asks for one, drawn by
+        // the scene's pass into a picture of its own.)
+        let cell = models.picture(&game.project.db, &req, rustpg2d_engine::render::model::PX).expect("the hero's pose");
+        let (page, uv, _) = models.cell_texture(&cell).expect("the pose's picture");
         gfx::end_frame();
         let (cw, ch) = (uv.w * page.width(), uv.h * page.height());
         let d = cell.drawn;

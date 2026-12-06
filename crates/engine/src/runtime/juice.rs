@@ -237,7 +237,7 @@ impl Game {
     }
 
     /// The white-silhouette material ([`Self::draw_white`]), made on first use (the 3D scene
-    /// keeps what is drawn with it: `render::study3d::begin`).
+    /// keeps what is drawn with it: `render::scene3d::begin`).
     pub(super) fn white_material(&self) -> Option<&Material> {
         self.juice
             .white

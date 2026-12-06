@@ -746,10 +746,6 @@ impl Workspace {
                     }
                 }
                 if let Some(m) = db.model(&id).filter(|_| k == RefKind::Model) {
-                    // Too large for one draw: parts of it won't show.
-                    if let Some(w) = self.assets.models.warnings.iter().find(|w| w.starts_with(&format!("model {id}:"))) {
-                        out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: w.split_once(": ").map_or(w.as_str(), |x| x.1).to_string(), target: target.clone() });
-                    }
                     // Pieces: what they fit and what a figure wears must exist and be the right kind.
                     // (A piece made for many bodies fits those the project has: only one that fits
                     // none of them can't be worn. The basics' hair and beards fit every people.)

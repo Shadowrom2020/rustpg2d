@@ -1,4 +1,4 @@
-//! The 3D scene's pass (`RUSTPG2D_3D`, the engine's `render/study3d.rs`): meshes kept on the card
+//! The 3D scene's pass (the engine's `render/scene3d.rs`): meshes kept on the card
 //! ([`SceneMesh`]), each drawn many times in one call ([`Instance`]), into a picture of its own with
 //! a depth buffer, after a depth-only pass from the sun into a shadow map that the picture's
 //! shaders read through a comparison sampler. Edges are smoothed by 4x MSAA or by drawing at twice

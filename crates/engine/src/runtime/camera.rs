@@ -105,17 +105,16 @@ impl Game {
     /// For `status()`: `player`, `tile:X,Y`, `follow:NAME`, plus `@ZOOMx` when zoomed and `>`
     /// while moving.
     /// `view=` for `status`: `iso:ZOOM@x,y` (the isometric view's zoom and the tile in its middle),
-    /// then ` view_size=closer|normal|wider:WxH` (the player's view size and the screen in pixels),
-    /// ` pose_px=N` (the density poses are rendered at) and ` walls=DRAWN/CUT` (walls and counters
-    /// drawn as blocks last frame, cut down in front of the hero).
+    /// then ` view_size=closer|normal|wider:WxH` (the player's view size and the screen in pixels)
+    /// and ` walls=DRAWN/CUT` (walls and counters drawn as blocks last frame, cut down in front of
+    /// the hero).
     pub(super) fn view_status(&self) -> String {
         let v = self.view();
         let ts = self.ts();
         let (n, c) = self.blocks_drawn.get();
         let size = self.settings.view_size.name().to_lowercase();
         let dpi = dpi_scale();
-        let px = self.assets.models.detail();
-        format!("iso:{:.2}@{},{} view_size={size}:{}x{} pose_px={px:.2} walls={n}/{c}", v.scale * ui_scale(), (v.target.x / ts).floor(), (v.target.y / ts).floor(), (v.screen.x * dpi).round(), (v.screen.y * dpi).round())
+        format!("iso:{:.2}@{},{} view_size={size}:{}x{} walls={n}/{c}", v.scale * ui_scale(), (v.target.x / ts).floor(), (v.target.y / ts).floor(), (v.screen.x * dpi).round(), (v.screen.y * dpi).round())
     }
 
     pub(super) fn camera_status(&self) -> String {

@@ -177,9 +177,8 @@ impl Thumbs {
     /// held items and swung limbs reach beyond the figure, the feet keep their place.
     pub fn pose(&mut self, ws: &Workspace, rs: &RenderState, req: &PoseReq) -> Option<Pose> {
         let models = &ws.assets.models;
-        // (Shown a few times larger than in the game at 1080p: rendered finer.)
-        models.set_detail(PREVIEW_DETAIL);
-        let cell = models.pose(&ws.project.db, req)?;
+        // (Shown a few times larger than in the game at 1080p: drawn finer.)
+        let cell = models.picture(&ws.project.db, req, PREVIEW_DETAIL)?;
         let (texture, uv, _) = models.cell_texture(&cell)?;
         let (pw, ph) = (texture.width(), texture.height());
         let thumb = Thumb { texture: self.id(rs, &texture, true), uv: egui::Rect::from_min_size(egui::pos2(uv.x, uv.y), egui::vec2(uv.w, uv.h)), size: egui::vec2(uv.w * pw, uv.h * ph) };

@@ -97,10 +97,6 @@ pub struct ProjectConfig {
     /// without one shows its name with spaces.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub map_titles: std::collections::BTreeMap<String, String>,
-    /// GPU memory for the rendered poses of 3D characters, in MB (the pose atlas: pages of 16 MB;
-    /// 32 to 512, see `render::model::atlas_pages`). Big casts on screen at once need more.
-    #[serde(default = "default_atlas_mb", skip_serializing_if = "is_default_atlas_mb")]
-    pub model_atlas_mb: u32,
     /// Characters walking diagonally are drawn turned diagonally (on by default; off: the four
     /// facings only).
     #[serde(default = "yes", skip_serializing_if = "is_yes")]
@@ -147,14 +143,6 @@ fn default_softness() -> f32 {
 
 fn is_default_softness(s: &f32) -> bool {
     *s == default_softness()
-}
-
-fn default_atlas_mb() -> u32 {
-    crate::render::model::DEFAULT_ATLAS_MB
-}
-
-fn is_default_atlas_mb(mb: &u32) -> bool {
-    *mb == default_atlas_mb()
 }
 
 fn default_language() -> String {
@@ -358,7 +346,6 @@ impl ProjectConfig {
             language: default_language(),
             languages: Vec::new(),
             map_titles: Default::default(),
-            model_atlas_mb: default_atlas_mb(),
             eight_facings: true,
             shadow_softness: default_softness(),
             fonts: Default::default(),
@@ -808,16 +795,26 @@ mod tests {
         assert_eq!(ok.len(), 1);
     }
 
-    /// Projects of earlier versions have no pose atlas size and no eight facings setting: the
-    /// defaults, and saving the defaults leaves project.ron as it was.
+    /// Projects of earlier versions have no eight facings setting: the default, and saving the
+    /// default leaves project.ron as it was. One that still names the pose atlas's size (0.36 to
+    /// 0.38's `model_atlas_mb`, gone in 0.39: the figures are drawn live) loads, the field
+    /// passed over (serde leaves fields it doesn't know alone), and is saved without it.
     #[test]
-    fn the_atlas_size_defaults_and_stays_out_of_the_file() {
+    fn eight_facings_default_and_the_atlas_size_is_passed_over() {
         let c: ProjectConfig = ron::from_str(include_str!("../tests/fixtures/project-0.35.0/project.ron")).unwrap();
-        assert_eq!(c.model_atlas_mb, crate::render::model::DEFAULT_ATLAS_MB);
-        assert!(!ron::to_string(&c).unwrap().contains("model_atlas_mb"));
         assert!(c.eight_facings);
         assert!(!ron::to_string(&c).unwrap().contains("eight_facings"));
-        let big = ProjectConfig { model_atlas_mb: 64, ..c };
-        assert!(ron::to_string(&big).unwrap().contains("model_atlas_mb:64"));
+        let tmp = std::env::temp_dir().join(format!("rustpg2d-atlas-mb-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let mut text = ron::to_string(&c).unwrap();
+        text.insert_str(text.rfind(')').unwrap(), ", model_atlas_mb: 256");
+        assert!(text.contains("model_atlas_mb: 256"));
+        std::fs::write(tmp.join("project.ron"), &text).unwrap();
+        let p = Project::load(&tmp).expect("a project naming the old atlas size loads");
+        assert_eq!(p.config.name, c.name);
+        p.save_config().unwrap();
+        assert!(!std::fs::read_to_string(tmp.join("project.ron")).unwrap().contains("model_atlas_mb"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

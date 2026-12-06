@@ -3193,10 +3193,9 @@ impl MapView {
         view.cam = Some((center, zoom));
         let lift = view.look().pan(vec2(0.0, 1.5 * ts * zoom));
         view.cam = Some((center - lift, zoom));
-        // (3D props and buildings are rendered a few poses a frame: drawn again, with the
-        // frame's budget anew, until every pose in the picture is there. Else what wasn't
-        // rendered yet is missing from it, a magenta square in its place.)
-        let poses = |ws: &Workspace| ws.assets.models.status().split('/').next().and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
+        // (Figures' poses are made a few a frame: drawn again, with the frame's budget anew,
+        // until no new pose was made. Else a figure shows a nearby moment of its pose.)
+        let poses = |ws: &Workspace| ws.assets.models.made().1;
         for _ in 0..16 {
             let before = poses(ws);
             ws.assets.models.begin_frame();
@@ -3248,21 +3247,17 @@ impl MapView {
         }
         let map = &doc.map;
         if !overview && self.layers[0] {
-            // (In three dimensions the ground is part of the scene, with what lies on it: drawn
-            // from here until the scene is collected, `render::study3d::flats_begin`.)
-            if render::study3d::on() {
-                render::study3d::ground(self.ground.scene_ground(map, scene.db, scene.assets, view));
-                render::study3d::flats_begin();
-            } else {
-                self.ground.draw(map, scene.db, scene.assets, view, WHITE);
-            }
+            // (The ground is part of the scene, with what lies on it: drawn from here until the
+            // scene is collected, `render::scene3d::flats_begin`.)
+            render::scene3d::ground(self.ground.scene_ground(map, scene.db, scene.assets, view));
+            render::scene3d::flats_begin();
             for z in map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::FishingSpot { .. })) {
                 render::fish::draw_shadows(z.pixel_rect(ts), z.shape == ZoneShape::Round, z.uid, time as f32, ts);
             }
         }
         // (In three dimensions the lamps light the scene's surfaces from their sides.)
         if let Some((ambient, lights, _)) = &lighting {
-            render::study3d::lamps(*ambient, lights, ts, time);
+            render::scene3d::lamps(*ambient, lights, ts, time);
         }
         scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), &hide);
         if self.opts.parallax {

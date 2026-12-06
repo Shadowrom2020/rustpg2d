@@ -1,4 +1,4 @@
-//! 2D and 3D camera.
+//! The 2D camera, and a 3D camera's matrix (for a scene's pass: nothing is drawn through it here).
 
 use crate::{
     get_context,
@@ -10,7 +10,6 @@ use glam::{vec2, vec3, Mat4, Vec2, Vec3};
 
 pub trait Camera {
     fn matrix(&self) -> Mat4;
-    fn depth_enabled(&self) -> bool;
     fn render_pass(&self) -> Option<RenderTarget>;
     fn viewport(&self) -> Option<(i32, i32, i32, i32)>;
 }
@@ -101,10 +100,6 @@ impl Camera for Camera2D {
         let mat_translation = Mat4::from_translation(vec3(self.offset.x, self.offset.y, 0.0));
 
         mat_translation * ((mat_scale * mat_rotation) * mat_origin)
-    }
-
-    fn depth_enabled(&self) -> bool {
-        false
     }
 
     fn render_pass(&self) -> Option<RenderTarget> {
@@ -200,20 +195,6 @@ pub struct Camera3D {
     /// Camera projection type, perspective or orthographics.
     pub projection: Projection,
 
-    /// If "render_target" is set - camera will render to texture.
-    ///
-    /// Otherwise to the screen.
-    pub render_target: Option<RenderTarget>,
-
-    /// Part of the screen to render to.
-    ///
-    /// None means the whole screen.
-    ///
-    /// Viewport do not affect camera space, just the render position on the screen.
-    ///
-    /// Useful for things like splitscreen.
-    pub viewport: Option<(i32, i32, i32, i32)>,
-
     /// Camera near plane
     pub z_near: f32,
     /// Camera far plane
@@ -229,34 +210,16 @@ impl Default for Camera3D {
             up: vec3(0., 0., 1.),
             fovy: 45.0_f32.to_radians(),
             projection: Projection::Perspective,
-            render_target: None,
-            viewport: None,
             z_near: 0.01,
             z_far: 10000.0,
         }
     }
 }
 
-impl Camera for Camera3D {
-    fn matrix(&self) -> Mat4 {
-        let (width, height) = if let Some(rt) = &self.render_target {
-            (rt.texture.width(), rt.texture.height())
-        } else {
-            (screen_width(), screen_height())
-        };
-        self.matrix_at(self.aspect.unwrap_or(width / height))
-    }
-
-    fn depth_enabled(&self) -> bool {
-        true
-    }
-
-    fn render_pass(&self) -> Option<RenderTarget> {
-        self.render_target.clone()
-    }
-
-    fn viewport(&self) -> Option<(i32, i32, i32, i32)> {
-        self.viewport
+impl Camera3D {
+    /// The camera's projection times its view, for a picture of its `aspect` (else the screen's).
+    pub fn matrix(&self) -> Mat4 {
+        self.matrix_at(self.aspect.unwrap_or(screen_width() / screen_height()))
     }
 }
 
@@ -283,7 +246,6 @@ pub fn set_camera(camera: &dyn Camera) {
     let context = get_context();
     context.gl.render_target(camera.render_pass());
     context.gl.viewport(camera.viewport());
-    context.gl.depth_test(camera.depth_enabled());
     context.gl.camera_matrix = Some(camera.matrix());
 }
 
@@ -292,19 +254,17 @@ pub fn set_default_camera() {
     let context = get_context();
     context.gl.render_target(None);
     context.gl.viewport(None);
-    context.gl.depth_test(false);
     context.gl.camera_matrix = None;
 }
 
 pub(crate) struct CameraState {
     target: Option<RenderTarget>,
-    depth_test: bool,
     matrix: Option<Mat4>,
 }
 
 pub fn push_camera_state() {
     let context = get_context();
-    let camera_state = CameraState { target: context.gl.get_active_target(), depth_test: context.gl.is_depth_test_enabled(), matrix: context.gl.camera_matrix };
+    let camera_state = CameraState { target: context.gl.get_active_target(), matrix: context.gl.camera_matrix };
     context.camera_stack.push(camera_state);
 }
 
@@ -312,7 +272,6 @@ pub fn pop_camera_state() {
     let context = get_context();
     if let Some(camera_state) = context.camera_stack.pop() {
         context.gl.render_target(camera_state.target);
-        context.gl.depth_test(camera_state.depth_test);
         context.gl.camera_matrix = camera_state.matrix;
     }
 }
@@ -327,8 +286,8 @@ mod tests {
         let elevation = 30.0_f32.to_radians();
         let target = vec3(0.1, 0.85, 0.0);
         let back = vec3(0.0, elevation.sin(), elevation.cos());
-        let figure = Camera3D { position: target + back * 50.0, target, up: Vec3::Y, fovy: 2.3, aspect: Some(0.75), projection: Projection::Orthographics, z_near: 0.1, z_far: 100.0, ..Default::default() };
-        let prop = Camera3D { position: vec3(0.0, 0.0, 10.0), target: Vec3::ZERO, up: Vec3::Y, fovy: 1.7, aspect: Some(1.0), projection: Projection::Orthographics, z_near: 0.1, z_far: 50.0, ..Default::default() };
+        let figure = Camera3D { position: target + back * 50.0, target, up: Vec3::Y, fovy: 2.3, aspect: Some(0.75), projection: Projection::Orthographics, z_near: 0.1, z_far: 100.0 };
+        let prop = Camera3D { position: vec3(0.0, 0.0, 10.0), target: Vec3::ZERO, up: Vec3::Y, fovy: 1.7, aspect: Some(1.0), projection: Projection::Orthographics, z_near: 0.1, z_far: 50.0 };
         let seen = Camera3D { position: vec3(3.0, -7.0, 5.0), target: vec3(0.5, 1.0, 0.0), fovy: 60.0_f32.to_radians(), ..Default::default() };
         let turned = Camera2D { rotation: 12.0, zoom: vec2(2.0 / 640.0, 2.0 / 360.0), target: vec2(100.0, 50.0), offset: vec2(0.1, -0.2), ..Default::default() };
         vec![

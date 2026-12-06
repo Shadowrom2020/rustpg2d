@@ -125,7 +125,6 @@ impl Scene<'_> {
     pub fn draw_char(&self, def: &str, inst: Option<&EntityInstance>, facing: Facing, feet: Vec2, tint: Color) -> bool {
         let Some((a, gear)) = self.char_look(def, inst) else { return false };
         let req = PoseReq { look: &a, gear: &gear, anim: "idle", time: 0.0, once: true, facing, turn: 0, bust: false };
-        self.assets.models.set_detail(self.look.zoom);
         let Some(cell) = self.assets.models.pose(self.db, &req) else { return false };
         // (The race's size times the definition's own.)
         let own = self.db.character(def).map_or(1.0, |d| d.appearance.scale());
@@ -288,8 +287,6 @@ impl Scene<'_> {
     /// `hide`: what is left out (layers switched off, things hidden in the Outliner).
     pub fn draw_objects(&self, map: &Map, view: Rect, overview: bool, tint: Color, faint: bool, hide: &Hide) {
         let ts = self.ts();
-        // Poses at the density this view draws them at.
-        self.assets.models.set_detail(self.look.zoom);
         use rustpg2d_engine::decor::DecorLayer;
         let reach = rustpg2d_engine::decor::REACH;
         let near_view = |x: f32, y: f32| x > view.x - reach && x < view.x + view.w + reach && y > view.y - reach && y < view.y + view.h + reach;
@@ -378,8 +375,8 @@ impl Scene<'_> {
             draw_ent(e);
         }
         let order: Vec<usize> = iso::order(&items.iter().map(|it| it.2).collect::<Vec<_>>(), 0.5);
-        // The ground shadows of props: soft patches under 3D ones, then the shadows of those
-        // drawn as pictures, under everything standing.
+        // The ground shadows of props: soft patches under 3D ones and blocks (not under those that
+        // cast no shadow, `PropDef::shadow`), under everything standing.
         {
             for (what, feet, _) in &items {
                 match what {
@@ -402,23 +399,6 @@ impl Scene<'_> {
                     _ => {}
                 }
             }
-            for (what, feet, _) in &items {
-                let (p, state, flip) = match what {
-                    Drawn::Ent(e) if e.kind == EntityKind::Prop => match db.prop(&e.def) {
-                        Some(p) => (p, self.placed_state(p, e), false),
-                        None => continue,
-                    },
-                    Drawn::Decor(i) => {
-                        let d = &map.decor[*i];
-                        match map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) {
-                            Some(p) => (p, self.decor_state(p, d), d.flip),
-                            None => continue,
-                        }
-                    }
-                    _ => continue,
-                };
-                self.standing(*feet, || self.assets.draw_prop_shadow(p, state, *feet, flip, tint.a));
-            }
         }
         // Walls and counters drawn as blocks: boxes on their hitbox, at full height.
         let block = |p: &rustpg2d_engine::defs::PropDef, state: usize, facing, feet: Vec2| -> bool {
@@ -430,16 +410,21 @@ impl Scene<'_> {
             set_camera(&iso.ground());
             true
         };
-        // In three dimensions (`RUSTPG2D_3D=1`): what stands is collected and drawn as a scene,
-        // as the game does (`Game::draw`), on the ground with what lies on it.
-        render::study3d::flats_end();
-        if render::study3d::on() {
-            let premul = self.assets.models.premultiplied_material();
-            render::study3d::begin(iso, &[(&premul, gfx::scene::Look::Premultiplied)]);
-        }
+        // What stands is collected and drawn as a scene, as the game does (`Game::draw`), on the
+        // ground with what lies on it.
+        render::scene3d::flats_end();
+        let premul = self.assets.models.premultiplied_material();
+        render::scene3d::begin(iso, &[(&premul, gfx::scene::Look::Premultiplied)]);
         for k in order {
             let (what, feet, _) = &items[k];
-            render::study3d::set_anchor(*feet);
+            render::scene3d::set_anchor(*feet);
+            let shadowless = match what {
+                Drawn::Ent(e) => e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(|p| !p.shadow),
+                Drawn::Decor(i) => map.decor_defs.get(map.decor[*i].def as usize).and_then(|id| db.prop(id)).is_some_and(|p| !p.shadow),
+            };
+            if shadowless {
+                render::scene3d::casts_no_shadow();
+            }
             let blocked = match what {
                 Drawn::Ent(e) => e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(|d| block(d, self.placed_state(d, e), e.facing, *feet)),
                 Drawn::Decor(i) => {
@@ -455,9 +440,9 @@ impl Scene<'_> {
                 Drawn::Decor(i) => self.draw_decor(map, *i, tint),
             });
         }
-        if render::study3d::capturing() {
-            let sky = render::study3d::Sky::of(map.lighting, self.hour.unwrap_or(12.0), self.softness);
-            render::study3d::finish(self.assets, sky);
+        if render::scene3d::capturing() {
+            let sky = render::scene3d::Sky::of(map.lighting, self.hour.unwrap_or(12.0), self.softness);
+            render::scene3d::finish(self.assets, sky);
             set_camera(&iso.ground());
         }
         if !overview {

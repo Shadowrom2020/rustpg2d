@@ -34,6 +34,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   template's Die squashing an ooze into a puddle) turns its normals as its surface turns (the
   inverse transpose of the skin's matrix, in the figures' shader and in the old drawing's
   skinning); it went nearly black.
+- **Nothing of a figure sinks under the ground:** a pose whose lowest point is below its feet
+  (the flyer template's Die ends there) is lifted onto the ground; the giant bat's corpse was
+  hidden under it, where its picture had been drawn over the ground.
 - **The Library tab turns an item's 3D model** in an asset's detail (as it lies on the ground), as
   it turns figures and props; it stood still as its icon.
 

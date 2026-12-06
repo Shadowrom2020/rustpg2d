@@ -1566,6 +1566,14 @@ fn ground_dir(right: Vec3, up: Vec3, s: Vec2) -> Vec3 {
     vec3((s.x * d - b * s.y) / det, 0.0, (a * s.y - c * s.x) / det).normalize_or(Vec3::X)
 }
 
+/// How far a standing figure is lifted (world pixels) so that nothing of it is under the ground:
+/// its pose's lowest point `lo_y` (the pose's units, `scale` world pixels each). A clip that ends
+/// below its origin (the flyers' fall) hid its corpse under the ground, where its picture had
+/// been drawn over it.
+fn out_of_ground(lo_y: f32, scale: f32) -> f32 {
+    (-lo_y * scale).max(0.0)
+}
+
 /// What [`figures`] gives the frame: the bones' texels, the hit flashes' groups (drawn last) and
 /// each figure's box (its corners, its number in the depth order) for the flat things' depth.
 struct Figures {
@@ -1602,7 +1610,7 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
         let body = mirror * Mat4::from_scale(Vec3::splat(l.scale * f.size)) * unturn;
         let corners = |m: Mat4| Bounds { lo: l.lo, hi: l.hi, scale: 1.0, yaw: 0.0 }.corners(m);
         let (m, cut) = match f.lay {
-            Lay::Stand => (Mat4::from_translation(place(f.anchor, f.feet)) * body, 0.0),
+            Lay::Stand => (Mat4::from_translation(place(f.anchor, f.feet) + Vec3::Y * out_of_ground(l.lo.y, l.scale * f.size)) * body, 0.0),
             Lay::Cut(y) => (Mat4::from_translation(place(f.anchor, f.feet)) * body, place(f.anchor, vec2(f.feet.x, y)).y.max(0.0)),
             Lay::Lie { center, angle } => {
                 // On its back, its front to the sky, its head along the ground where the
@@ -2573,6 +2581,15 @@ mod tests {
             let k = (y * self.w + x) * 4;
             [self.rgba[k], self.rgba[k + 1], self.rgba[k + 2], self.rgba[k + 3]].map(i32::from)
         }
+    }
+
+    /// A pose that sinks under its origin (the flyers' Die ends below it) is lifted until its
+    /// lowest point touches the ground; one on or above the ground (standing, hovering) is not.
+    #[test]
+    fn nothing_of_a_figure_is_under_the_ground() {
+        assert_eq!(out_of_ground(-14.7, 0.71), 14.7 * 0.71);
+        assert_eq!(out_of_ground(0.0, 23.5), 0.0);
+        assert_eq!(out_of_ground(3.0, 0.5), 0.0);
     }
 
     /// A figure squashed flat by its bones (each scaled unevenly, as the blob template's Die

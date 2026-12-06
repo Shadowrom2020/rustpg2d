@@ -127,8 +127,10 @@ Poison and fear give disadvantage on your checks, prone makes you crawl, stunned
 you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
 
 **Resting**: press R on the sheet (gamepad X) for a **short rest** when no enemy is near: spend hit
-dice (each heals d10 + CON) and an hour passes. Sleeping in a bed is a **long rest**: full hit
-points, half your hit dice back and one level of exhaustion less.
+dice (each heals d10 + CON) and an hour passes. Sleeping in a bed is a **long rest** of 8 hours,
+whatever the hour you lie down: full hit points and spell slots, half your hit dice back and one
+level of exhaustion less. Only one long rest a day counts: sleeping again sooner passes the hours
+without them ("You rested less than a day ago.").
 
 **The action bar** at the bottom of the screen is how you do things outside fights: **Use** (potions,
 food, scrolls), **Cast** (your spells), **Class** (Second Wind, Lay on Hands…), **Search** (look around for hidden things: a Perception

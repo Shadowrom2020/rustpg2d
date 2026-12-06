@@ -2560,7 +2560,7 @@ impl Shell {
     pub fn map_act(&mut self, what: &str) {
         let Some(name) = self.ws.doc.as_ref().map(|d| d.map.name.clone()) else { return };
         let view = self.maps.entry(name.clone()).or_default();
-        let mut parts = crate::mapview::Parts { ws: &mut self.ws, rs: None, lists: &self.lists, thumbs: &mut self.thumbs, show_all: self.show_all, link: &mut self.link, scrub: None, asks: Vec::new() };
+        let mut parts = crate::mapview::Parts { ws: &mut self.ws, rs: None, lists: &self.lists, thumbs: &mut self.thumbs, show_all: self.show_all, link: &mut self.link, scrub: None, library: None, asks: Vec::new() };
         view.act(&mut parts, &name, what);
         // (What the script's word asks of the window: an event to try.)
         for ask in parts.asks {
@@ -6026,7 +6026,7 @@ impl Viewer<'_> {
         // (A cut-scene's moment, while its timeline was in view this frame or the last.)
         let frame = ui.ctx().cumulative_frame_nr();
         let scrub = self.scrub.as_ref().filter(|(map, _, seen)| map == name && frame.saturating_sub(*seen) <= 2).map(|(_, p, _)| p);
-        let mut parts = crate::mapview::Parts { ws: &mut *self.ws, rs: self.rs, lists: self.lists, thumbs: &mut *self.thumbs, show_all: *self.show_all, link: &mut *self.link, scrub, asks: Vec::new() };
+        let mut parts = crate::mapview::Parts { ws: &mut *self.ws, rs: self.rs, lists: self.lists, thumbs: &mut *self.thumbs, show_all: *self.show_all, link: &mut *self.link, scrub, library: Some(&mut self.pages.library), asks: Vec::new() };
         view.show(ui, &mut parts, name);
         for ask in parts.asks {
             match ask {

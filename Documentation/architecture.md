@@ -1420,7 +1420,8 @@ that *use* one the project has (a state of that prop, a tool kind, a style: `CHO
 choices. A hand-made editor is plugged into the form by type (`form::body`) or by field
 (`form::hand_made`), so it stands wherever the field stands. A picker's *+ New…* opens the new
 definition's own tab; an asset brought from the library by a picker comes in with the field's
-change as one step; a picker's *Last used* is the editor's, per project (`EditorSettings
+change as one step, with the library's pictures in its list (the Library tab's `LibPictures`,
+lent to definition tabs and to the map Inspector: `mapview::Parts.library`); a picker's *Last used* is the editor's, per project (`EditorSettings
 .recent_picks`), not part of the project. Categories are derived from what a thing is
 (`defs::categories`), so a project never sorted by hand is sorted already; the creator's folders
 (shared across kinds) and tags come on top.
@@ -2264,13 +2265,12 @@ every id field, a turned bed's use spot turns, someone lying keeps their tint, a
 takes its files away, the Problems list writes `~`, the Library tab turns a prop's model):
 - A carried prop has no carry animation (§4): the figure kit's rig has no carrying clip, and one is
   art (a clip made and retargeted onto the kit's rig), not code.
-- Sounds and building models are made again by every game, not shared with the editor (§4): the
-  Play tab's game is made in 0.22 to 0.31 s with the sounds as its longest step (0.1 s beside the
-  models); sharing them is worth it only with numbers that say so.
-- The map Inspector's reference pickers list library assets by name only (no pictures); figure
-  pictures in a picker's library list were never looked at. Pictures there need the library's
-  own workspace drawn beside the project's, as the Library tab does (`LibPictures`): a piece of UI
-  of its own, not a fault.
+- Sounds and building models are made again by every game, not shared with the editor (§4), and
+  that stays: measured on 2026-12-06 (the example, a debug build, `RUSTPG2D_PERF=1`), the sounds
+  take 158 to 172 ms on the first play and 98 to 113 ms on `play again`, all of it beside the
+  models (the game waited 0.0 to 0.6 ms for them; its whole making 204 to 356 ms), and the editor
+  never decodes the project's sounds itself, so sharing them would save under a millisecond of the
+  time a play-test waits. Building models wait for `3d-scene`, which changes what one is.
 - The Library tab's asset detail turns characters, models, races and props with a 3D model; an
   item's model stands still (it is drawn by the icon renderer, not as a pose).
 - A figure without a `die` clip (the creatures on every rig template but `rig_quadruped`, which

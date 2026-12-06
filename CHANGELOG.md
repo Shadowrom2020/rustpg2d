@@ -41,6 +41,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session
   did or said, newest first, refusals in red, with a filter and *Copy*; paths say the home folder as
   `~` (the terminal's lines keep full paths, for bug reports). The script's `log`.
+- **Pictures in the map Inspector's pickers:** a placed thing's pickers (a lock's key, a character's
+  own model…) show the asset library's assets with their pictures in *From library…*, as a
+  definition's form does, figures included (they listed names only).
 - **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the
   Console's `status` and other lines) are read with the game's screen, no longer the window's (it
   said `interface=auto:0.50:32x32`).

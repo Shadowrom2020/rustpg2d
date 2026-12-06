@@ -1,7 +1,7 @@
 //! The world as a 3D scene (0.39.0, *In three dimensions*: the study `feature/3d-study`, then
-//! `3d-scene` on `feature/three-dimensions`), behind the switch `RUSTPG2D_3D=1` (the web game:
-//! `index.html?3d=1`) until the old drawing leaves (`3d-cleanup`). Without the switch nothing
-//! here runs: every hook asks [`capturing`], which is false.
+//! `3d-scene` on `feature/three-dimensions`), the default drawing since `3d-cleanup`'s first half;
+//! `RUSTPG2D_3D=0` (the web game: `index.html?3d=0`) draws the old way until that leaves. Then
+//! nothing here runs: every hook asks [`capturing`], which is false.
 //!
 //! While [`Game::draw`](crate::runtime::Game::draw) (or the editor's map view) walks what stands
 //! on the map in its depth order (between [`begin`] and [`finish`], [`set_anchor`] for each thing),
@@ -30,7 +30,7 @@
 //! order, or standing inside a prop drawn before it (a peddler on his sack), is pushed toward the
 //! camera just far enough to be in front of it ([`card_bias`]), as the order drew it.
 //!
-//! Options (natively the environment; the web game `index.html?3d=1&3d_aa=ss…`):
+//! Options (natively the environment; the web game `index.html?3d_aa=ss…`):
 //! `RUSTPG2D_3D_AA` = `msaa` (4x), `ss` (drawn twice as large each way) or `none`;
 //! `RUSTPG2D_3D_SHADOWS=0` / `1`; `RUSTPG2D_3D_SUN` = `hour` (the default: direction and
 //! height from the clock, the key light with it) or `today` (the direction today's pictures bake
@@ -64,10 +64,11 @@ fn option(name: &str, web: &str) -> Option<String> {
     }
 }
 
-/// Whether the world is drawn the study's way (`RUSTPG2D_3D=1`, the web game's `?3d=1`).
+/// Whether the world is drawn in three dimensions: the default; `RUSTPG2D_3D=0` (the web game's
+/// `?3d=0`) draws it the old way, kept until the maintainer has seen the new default.
 pub fn on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| option("RUSTPG2D_3D", "3d").is_some_and(|v| v != "0"))
+    *ON.get_or_init(|| option("RUSTPG2D_3D", "3d").is_none_or(|v| v != "0"))
 }
 
 /// How the sun is placed.
@@ -108,7 +109,9 @@ type BaseOptions = (Option<Smoothing>, Option<bool>, bool, u32, SunMode);
 pub fn options() -> Options {
     static BASE: std::sync::OnceLock<BaseOptions> = std::sync::OnceLock::new();
     let (aa, shadows, full, shadow_size, sun) = *BASE.get_or_init(|| {
-        let full = !cfg!(target_arch = "wasm32") && !(gfx::ready() && gfx::scene::software_adapter());
+        // (Tests take the card's defaults on any adapter: their kept pictures are the same on a
+        // card and on a software renderer, as CI's.)
+        let full = crate::paths::under_test().is_some() || (!cfg!(target_arch = "wasm32") && !(gfx::ready() && gfx::scene::software_adapter()));
         let aa = match option("RUSTPG2D_3D_AA", "3d_aa").as_deref() {
             Some("ss") => Some(Smoothing::Super2),
             Some("none") => Some(Smoothing::None),
@@ -1533,33 +1536,93 @@ pub fn figure_picture(models: &model::Models, live: &model::Live, dest: Rect, pa
     if w > 4096 || h > 4096 {
         return;
     }
+    let vp = to_part(part) * live.to_cell() * Mat4::from_scale(Vec3::splat(1.0 / live.scale));
+    let Some(picture) = live_draw(models, &live.parts, live.scale, live.near, vp, (w, h), options().smoothing, Still::Lit) else { return };
+    STATE.with(|s| {
+        let s = s.borrow();
+        let Some(st) = s.as_ref() else { return };
+        gl_use_material(&st.composite);
+        draw_texture_ex(&picture, dest.x, dest.y, model::premul(tint), DrawTextureParams { dest_size: Some(dest.size()), ..Default::default() });
+        gl_use_default_material();
+    });
+}
+
+/// The cell's pixels of `part` -> a picture's clip space (wgpu's depth 0..1).
+fn to_part(part: Rect) -> Mat4 {
+    Mat4::from_cols(vec4(2.0 / part.w, 0.0, 0.0, 0.0), vec4(0.0, -2.0 / part.h, 0.0, 0.0), vec4(0.0, 0.0, 0.5, 0.0), vec4(-1.0 - 2.0 * part.x / part.w, 1.0 + 2.0 * part.y / part.h, 0.5, 1.0))
+}
+
+/// The picture of live figure `live` showing `part` of its cell (the cell's pixels), `w` x `h`
+/// pixels, drawn through the scene's pass as [`figure_picture`] draws it, smoothed by drawing it
+/// twice as large: the pictures of poses kept in the atlas (`Models::pose` outside the scene:
+/// the editor's thumbnails and workshops, `Models::sheet`, `bust_image`). Premultiplied; valid
+/// until the next picture of the same size is drawn.
+pub fn live_picture(models: &model::Models, live: &model::Live, part: Rect, w: u32, h: u32) -> Option<Texture2D> {
+    if part.w <= 0.0 || part.h <= 0.0 || w == 0 || h == 0 || w > 4096 || h > 4096 {
+        return None;
+    }
+    let smoothing = if w.max(h) * 2 <= 4096 { Smoothing::Super2 } else { Smoothing::None };
+    let vp = to_part(part) * live.to_cell() * Mat4::from_scale(Vec3::splat(1.0 / live.scale));
+    live_draw(models, &live.parts, live.scale, live.near, vp, (w, h), smoothing, Still::Lit)
+}
+
+/// What a picture of a live pose holds ([`live_draw`]; the scene shader's `g.time.w`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Still {
+    /// Lit as the game's windows light figures.
+    Lit = 0,
+    /// Its colours without light.
+    Colour = 1,
+    /// Its normals (0..1 per axis).
+    Normal = 2,
+    /// Its depth (0..1: red, and the fraction of its 255ths in green).
+    Depth = 3,
+}
+
+/// The pictures a sketch is made from ([`super::sketch`], `Models::still`): the colours, the
+/// normals and the depth of the meshes `parts` (`scale` world pixels per unit) seen through
+/// `view` (GL's depth -1..1), `w` x `h` pixels, read back from the card (rows top first).
+pub fn live_stills(models: &model::Models, parts: &[model::LivePart], scale: f32, view: Mat4, w: u32, h: u32) -> Option<[Image; 3]> {
+    if w == 0 || h == 0 || w > 8192 || h > 8192 {
+        return None;
+    }
+    let depth = Mat4::from_cols(vec4(1.0, 0.0, 0.0, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(0.0, 0.0, 0.5, 0.0), vec4(0.0, 0.0, 0.5, 1.0));
+    let vp = depth * view * Mat4::from_scale(Vec3::splat(1.0 / scale));
+    let read = |what: Still| live_draw(models, parts, scale, false, vp, (w, h), Smoothing::None, what).map(|t| t.get_texture_data());
+    Some([read(Still::Colour)?, read(Still::Normal)?, read(Still::Depth)?])
+}
+
+/// Draws the meshes `parts` of a live pose (`scale` world pixels per unit; `near`: the shade near
+/// the ground) through the figures' scene pass with `vp` (the pose's world pixels -> clip space)
+/// into a picture `size` pixels large: lit with today's light from the north-west and no shadows,
+/// or as `what` says.
+#[allow(clippy::too_many_arguments)]
+fn live_draw(models: &model::Models, parts: &[model::LivePart], scale: f32, near: bool, vp: Mat4, size: (u32, u32), smoothing: Smoothing, what: Still) -> Option<Texture2D> {
+    let (w, h) = size;
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         if s.is_none() {
             *s = State::new();
         }
-        let Some(st) = s.as_mut() else { return };
+        let st = s.as_mut()?;
         if st.pictures.is_none() {
             st.pictures = Scene::new(SHADER).map_err(|e| eprintln!("[3d] the figures' pass: {e}")).ok();
         }
         // The pose's space in world pixels (the shade near the ground is measured in them).
-        let world = Mat4::from_scale(Vec3::splat(live.scale));
+        let world = Mat4::from_scale(Vec3::splat(scale));
         let (mut bones, mut instances, mut list) = (Vec::new(), Vec::new(), Vec::new());
-        for p in &live.parts {
+        for p in parts {
             let Some((mesh, _)) = st.figure_mesh(models, &p.mesh) else { continue };
             let base = (bones.len() / 3) as f32;
             for b in &p.bones {
                 push_bone(&mut bones, b);
             }
-            instances.push(Instance { model: cols(world), tint: [1.0; 4], extra: [live.near as u8 as f32, 0.0, 0.0, 0.0], skin: [base, 0.0, 0.0, 0.0] });
+            instances.push(Instance { model: cols(world), tint: [1.0; 4], extra: [near as u8 as f32, 0.0, 0.0, 0.0], skin: [base, 0.0, 0.0, 0.0] });
             list.push((mesh, p.texture.clone()));
         }
         if list.is_empty() {
-            return;
+            return None;
         }
-        // The cell's pixels of `part` -> the picture's clip space (wgpu's depth 0..1).
-        let to_part = Mat4::from_cols(vec4(2.0 / part.w, 0.0, 0.0, 0.0), vec4(0.0, -2.0 / part.h, 0.0, 0.0), vec4(0.0, 0.0, 0.5, 0.0), vec4(-1.0 - 2.0 * part.x / part.w, 1.0 + 2.0 * part.y / part.h, 0.5, 1.0));
-        let vp = to_part * live.to_cell() * Mat4::from_scale(Vec3::splat(1.0 / live.scale));
         // Today's light of the poses (`model.rs`' `FRAGMENT`).
         let key = vec3(-0.45, 0.75, 0.55).normalize();
         let globals = Globals {
@@ -1572,20 +1635,16 @@ pub fn figure_picture(models: &model::Models, live: &model::Live, dest: Rect, pa
             earth: [0.34, 0.31, 0.28, 0.0],
             key_color: [0.78, 0.72, 0.60, 0.0],
             camera: [0.0, 0.5, 0.866, 0.0],
-            time: [0.0; 4],
+            time: [0.0, 0.0, 0.0, what as u8 as f32],
             ambient: [1.0, 1.0, 1.0, 0.0],
             to_ground: [[0.0; 4]; 2],
             lamps: [[0.0; 4]; 3 * LAMPS],
         };
         let draws: Vec<SceneDraw> = list.iter().enumerate().map(|(i, (m, t))| SceneDraw { mesh: m, texture: t.as_ref(), instances: i as u32..i as u32 + 1, kind: Kind::Solid, casts: false, part: None }).collect();
-        let frame = SceneFrame { width: w, height: h, smoothing: options().smoothing, shadow_size: 0, shadow_redraw: false, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &[] };
-        let Some(scene) = st.pictures.as_mut() else { return };
-        let picture = scene.draw(&frame).picture;
-        drop(draws);
-        gl_use_material(&st.composite);
-        draw_texture_ex(&picture, dest.x, dest.y, model::premul(tint), DrawTextureParams { dest_size: Some(dest.size()), ..Default::default() });
-        gl_use_default_material();
-    });
+        let frame = SceneFrame { width: w, height: h, smoothing, shadow_size: 0, shadow_redraw: false, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &[] };
+        let scene = st.pictures.as_mut()?;
+        Some(scene.draw(&frame).picture)
+    })
 }
 
 /// The scene shader's globals ([`SHADER`]'s `Globals`).
@@ -1945,6 +2004,17 @@ fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
     if (c.a < 0.5 || cut_off(i)) {
         discard;
+    }
+    // (The pictures a sketch is made from, `Still`: its colours, normals or depth.)
+    if (g.time.w > 0.5) {
+        if (g.time.w < 1.5) {
+            return vec4<f32>(c.rgb, 1.0);
+        }
+        if (g.time.w < 2.5) {
+            return vec4<f32>(normalize(i.n) * 0.5 + vec3<f32>(0.5), 1.0);
+        }
+        let z = clamp(i.clip.z, 0.0, 1.0);
+        return vec4<f32>(z, fract(z * 255.0), 0.0, 1.0);
     }
     return vec4<f32>(solid_light(i, c.rgb), 1.0);
 }

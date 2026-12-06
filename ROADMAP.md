@@ -647,9 +647,19 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   market); the starter library's consistency tests; every changed definition's picture in the
   Library tab.
 
-- [ ] The old drawing leaves — `feature/3d-cleanup`
+- [~] The old drawing leaves — `feature/3d-cleanup`
 
   **Goal.** One way of drawing is left, described and measured.
+
+  **Progress.** First half (the coordinator's assignment of 2026-12-06; nothing deleted): the 3D
+  drawing is the default in the game, the editor and the web game (`study3d::on`; `RUSTPG2D_3D=0`,
+  `?3d=0`, the old drawing until the maintainer has seen the new default); the Options' *Shadows*
+  and *Smoothing* shown always (off on software adapters and in the web game, as before); the
+  pictures the editor and the tools keep (thumbnails, the Library tab, the workshops,
+  `Models::sheet` / `bust_image`, `model_sheet`, the bestiary's sketches through `Models::still`)
+  drawn by the scene's pass (`study3d::live_picture`, `live_stills`; the shader's `Still` modes),
+  `Models::check` without the old draws' limit. The second half waits for the maintainer's word on
+  the list of what only the old drawing reads (in the report of 2026-12-06).
 
   **Design.** Removed: the pose cache and its pages (`pose_px`, `PX_STEPS`, the page budget and
   its setting), the depth sort and its special cases, the sheared shadows, the switch between

@@ -5,17 +5,27 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
-### In three dimensions (a preview behind `RUSTPG2D_3D=1`)
+### In three dimensions
+- **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw
+  the map as a 3D scene with a depth buffer: 3D props, buildings and blocks as their meshes, the
+  characters' figures skinned live, props drawn as pictures upright where they stand, the ground
+  with what lies on it as one surface. The editor's pictures of figures (thumbnails, the Library
+  tab, the character, model and item workshops, `model_sheet`), the busts of exported credits and
+  the bestiary's sketches are drawn the same way. The old drawing stays for now behind
+  `RUSTPG2D_3D=0` (the web game: `?3d=0`) and leaves in a later step.
+- **Breaking:** the world looks different: lit from the sun of the hour instead of the fixed light,
+  shadows cast by everything instead of the sheared pictures' shadows; pictures of figures have no
+  ground shadow of their own any more (the scene's sun casts it); `model_check` no longer warns
+  about the old draws' size (the scene draws a mesh whole).
 - **The sun, shadows and lights:** the sun goes round with the clock and its shadows fall on
   everything (drawn again only when something moved or the sun stepped); by night the moon's faint
   one, with the night's light as today; lamps light the faces turned to them; something faded over
   the hero casts as faintly as it is drawn; a faint patch under what stands grounds it beside the
   sun's shadow, at full strength without the sun's shadows. At noon the sun stands 50° high in the
   south, its shadows beside things as dark as today's.
-- **Options › Graphics › Shadows and Smoothing** (shown in three dimensions only; off on software
-  renderers and in the web game).
-- **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields;
-  they change only the drawing in three dimensions).
+- **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
+  renderers and in the web game, where they cost much).
+- **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).
 
 ### Game
 - **Round trap zones by their round edge:** a trap in a round zone is noticed, searched for and

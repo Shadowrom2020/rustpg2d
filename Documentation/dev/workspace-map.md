@@ -261,7 +261,9 @@ crates/engine/src/      library: everything shared by game and editor
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
                         (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
                         parchment with them; crates/engine/tests/play/bestiary.rs fits every starter creature (GPU)
-  render/study3d.rs     the world as a 3D scene behind RUSTPG2D_3D=1 (the web game's `?3d=1`; nothing runs without it):
+  render/study3d.rs     the world as a 3D scene, the default drawing (RUSTPG2D_3D=0, the web game's `?3d=0`: the old
+                        drawing, leaving; nothing here runs then): live_picture / live_stills draw a live pose for
+                        the pose atlas (thumbnails, workshops, Models::sheet, bust_image) and Models::still (sketches);
                         what stands is collected while Game::draw (and the editor's map view, studio's scene.rs) walks
                         it in depth order, set_anchor per thing (prop = a 3D model as its mesh, block = a box, card = a
                         picture or a figure's pose upright at its anchor, pane = a lit window's pane; what else is drawn

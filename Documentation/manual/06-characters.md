@@ -76,8 +76,8 @@ imported in the model workshop.
   vertices, shows in the game as it does there (a model without them looks as before; colour
   features still swap the texture's colours, the vertex colours stay over them).
 - A 3D model's tab has the **model workshop** at the top: the model as the game draws it, turning
-  or seen from one side, playing the animation clicked; beside it what the check found (its size
-  against what one draw takes, colour features that match no colour, a missing clip for one of the
+  or seen from one side, playing the animation clicked; beside it what the check found (its size;
+  against what one draw takes only with the old drawing, `RUSTPG2D_3D=0`; colour features that match no colour, a missing clip for one of the
   four animations every figure plays), with the fixes at hand: **the clip each animation plays**,
   picked from the clips its files hold (with their lengths), and its frames a second (12: drawn
   stepped like pixel animation); *Guess from the clips' names*; *+ Animation* for the kinds the game

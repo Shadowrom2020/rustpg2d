@@ -129,9 +129,9 @@ dialog_log=N
 pad=…
 time=HH:MM
 light=…
-sun=day|moon|fixed|inside@AZIMUTH/HEIGHT|- (the world in three dimensions, `RUSTPG2D_3D=1`: the sun of the hour, the moon by night, `fixed` on a map whose sun stands still, `inside` on a map that doesn't follow the clock; the compass direction toward it, 0 north, 90 east, and its height in degrees; `-` drawn as today)
-shadows=on|off|- (the world in three dimensions: the sun's shadows (Options › Graphics › Shadows), or the soft patches under what stands without them; `-` drawn as today)
-smoothing=msaa|ss|none|- (the world in three dimensions: smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG2D_3D_AA=ss`; `-` drawn as today)
+sun=day|moon|fixed|inside@AZIMUTH/HEIGHT|- (the world in three dimensions: the sun of the hour, the moon by night, `fixed` on a map whose sun stands still, `inside` on a map that doesn't follow the clock; the compass direction toward it, 0 north, 90 east, and its height in degrees; `-` with the old drawing, `RUSTPG2D_3D=0`)
+shadows=on|off|- (the world in three dimensions: the sun's shadows (Options › Graphics › Shadows), or the soft patches under what stands without them; `-` with the old drawing)
+smoothing=msaa|ss|none|- (the world in three dimensions: smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG2D_3D_AA=ss`; `-` with the old drawing)
 weather=kind:intensity …
 companions=[…]
 player="Name|Sex|model"
@@ -303,7 +303,7 @@ measured or printed without it.
 | `mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made, once the poses settled and on entering each map (`at=map:NAME`); `swap_mb=` what of it the system swapped out (a machine short of memory swaps what wasn't used lately: the resident size falls, the game holds it all the same) |
 | `held at=WHEN sheets=N sheets_mb=N materials_mb=N models=N items=N cpu_mb=N gpu_mb=N` | what the loaded pictures and 3D models hold (estimates): the sheets' pictures, the ground materials', the models and item models loaded now, their meshes, clips and pictures, the textures made from them |
 | `let_go map=NAME models=N items=N mb=N kept_mb=N ms=N` | entering a map let go of the 3D models and item models neither it nor the map before shows, because the loaded ones held more than 192 MB (`RUSTPG2D_MODELS_MB=N` sets that for a run): how many went, about how much they held, how much the rest holds; from then on nothing more is loaded beside the frame, a map's models are loaded when it is entered |
-| `atlas pages=N of=N solo=N page_px=N poses=N evictions=N` | the pictures of drawn poses: pages of 1024 x 1024 in use, how many are allowed, big poses with a page of their own; each pose keeps only the part of its frame it draws on, `evictions=` how often a full page was cleared for new poses |
+| `atlas pages=N of=N solo=N page_px=N poses=N evictions=N` | the pictures of drawn poses: pages of 1024 x 1024 in use, how many are allowed, big poses with a page of their own; each pose keeps only the part of its frame it draws on, `evictions=` how often a full page was cleared for new poses (in three dimensions the game's figures are live, `live=`, and the pages stay empty; with `RUSTPG2D_3D=0` they hold the figures) |
 | `map step=read …`, `map step=enter ms=N map=NAME entities=N`, `map step=change ms=N map=NAME` | a map change: taking the map (read while the screen faded out: what was left to wait for), entering it, both together; `map step=enter_PART` its parts (`solid`: the walking grids, `entities`, `decor`, `decor_index`, `hours`, `placed`, `arrive`, `music`) |
 | `map first_second map=NAME frames=N worst_ms=N renders=N` | the first second on a map: its frames, the slowest of them, the poses drawn |
 | `save step=STEP ms=N slot=NAME` (`serialise`, `handed`, `screen_read`, `thumbnail_handed`) | saving (an autosave too), in the frame: the save game made and handed to the writer, then its picture read from the screen and handed over |

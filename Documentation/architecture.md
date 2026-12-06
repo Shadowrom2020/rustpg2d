@@ -990,6 +990,43 @@ the *Quest* action: the old step's done actions, the new step's start actions, t
 
 ### Rendering and assets
 
+**The world in three dimensions** (0.39, *In three dimensions*; the default since `3d-cleanup`'s
+first half, `render/study3d.rs` over `gfx::scene`). The frame still walks what stands on the map in
+its depth order (`Game::draw`, the editor's `scene.rs`), but between `study3d::begin` and `finish`
+nothing standing is drawn: it is collected. 3D props and buildings are their meshes
+(`study3d::prop`, kept on the card once per model, `Models::still_mesh`), blocks are boxes with
+their picture on each face, props drawn as pictures and everything else upright are cards in the
+upright plane at their feet (`card`), figures are their live poses (`figure`: `Cell::live`, the
+pose's bones skinned on the card, `Models::figure_mesh`), lit windows' panes are marks, and what is
+drawn flat then (arrows, spells, the hit flash, a figure in a bed, crops) is captured as triangles
+(`gfx::scene::begin_capture`). `finish` draws them through `gfx::scene` (one draw per model with its
+copies as instances, a depth buffer, 4x MSAA or a picture twice as large) into a picture of its own
+laid over the screen; the camera is the isometric view's own projection (`view_matrix`), so a mesh
+lands where its picture would. The ground is part of the scene (`ground`: its chunks with their
+materials and edges, the 2D ground's own shader functions), and what lies flat on it (flat
+decorations, ground patches, the fish) goes into a picture the screen's size (`flats_begin`) laid
+into the terrain. What is marked on the ground (a fight's tiles, zones, traps, the editor's tools)
+is drawn after the scene, over everything. The depth buffer decides what the depth order decided by
+hand, with two exceptions that keep the old look: what is faded over the hero is drawn after
+everything, blended once, and a card drawn after another one in the depth order is pushed toward
+the camera just far enough to be in front (`card_bias`). **The sun** (`Sky::of`, `sun`): on an
+*Outdoor* map east at 6, 50° high in the south at noon, west at 20, the moon's faint shadow by
+night; a map whose sun stands still (`MapLighting.fixed_sun`) and maps inside keep the direction the
+old pictures bake in (`model::SHADOW_SHEAR`). A shadow map from the sun (2048², drawn again only
+when something in it moved or the sun stepped), the ground under it `GROUND_SHADE` dark; a faint
+patch under what stands beside it (`contact_share`), at full strength without the sun's shadows.
+Lamps light the faces turned to them (`lamps` in the shader, over the light map's circles).
+*Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on with a graphics
+card, off on a software renderer and in the web game. Outside the scene a live pose is drawn
+through a pass of its own (`figure_picture`: the game's windows, portraits, the creator), and the
+pictures the editor and the tools keep (thumbnails, the workshops, `Models::sheet`, `bust_image`,
+the bestiary's sketches through `Models::still`) are drawn by the same pass into the pose atlas or
+read back (`live_picture`, `live_stills`), lit as today's poses were, without a ground shadow.
+**The old drawing** (`RUSTPG2D_3D=0`, the web game's `?3d=0`) is kept until the maintainer has seen
+the new default and leaves with `3d-cleanup`'s second half: the pose atlas's pictures drawn as
+sprites in the depth order, the sheared shadows of pictures and still models, the paragraphs below
+on poses' densities and pages.
+
 **The smooth renderer** (0.37, the look study's variant A with variant C's shadows and grade): no
 texture of the world is sampled nearest any more. Poses (below) are rendered at the view's density,
 supersampled and premultiplied; sprites' and pictures' textures are linear (`render::texture`),
@@ -1049,7 +1086,8 @@ renders do (`posed`: the body, the pieces it wears, what it holds, carried; `ren
 turns it (`sketch_yaw`: by the pose's own extent, animals from the side), takes its drawn bounds
 seen 18° from above, and renders it at twice the shown size, as large as the frame's room allows
 (at most `MAX_SCALE` times the game's size), into three targets read back (unlit colours,
-normals, depth with its own near and far). `sketch::ink` then draws on the CPU: the silhouette
+normals, depth with its own near and far; drawn by the scene's pass, `study3d::live_stills`, the
+shader's `Still` modes, and by the old pose shaders with `RUSTPG2D_3D=0`). `sketch::ink` then draws on the CPU: the silhouette
 smoothed and outlined (wider on the side away from the light), lines where the depth steps
 toward the viewer and between strongly different colour areas, diagonal hatching whose width
 grows with the shadow (crossed where darkest), small dark spots filled, shrunk by two. The fit is
@@ -1176,7 +1214,10 @@ at most 1024 icons so it stays under 2048 px a side), so icon, model and the thi
 skin's joints with their inverse bind matrices and the clips (`add_clips` adds those of other files,
 matched by node name); `pose` samples a clip (stepped at the clip's fps by the caller) into world
 matrices and removes the root's horizontal motion; `skin` deforms the mesh on the CPU (the draw
-list uploads its vertices at every flush anyway). `render::model::Models` renders a pose
+list uploads its vertices at every flush anyway). (What follows up to *Buildings* is the old
+drawing's, `RUSTPG2D_3D=0`, leaving: in three dimensions a pose is live, its bones skinned on the
+card, and the atlas holds only the pictures the editor and the tools keep, drawn by the scene's
+pass; above.) `render::model::Models` renders a pose
 (`PoseReq`: look, `Gear`, animation, time, facing) once: the mesh turned to the facing plus the
 clip's alignment (`facing_of`: square to the hips and shoulders), into a scratch render target with
 depth through an orthographic `Camera3D` 30° above (busts: 20°), turned `ISO_TURN`, with the model

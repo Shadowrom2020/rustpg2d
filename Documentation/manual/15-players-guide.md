@@ -351,8 +351,8 @@ one. *Reset tab to defaults* at the bottom of each tab resets only that tab's op
 | Graphics | Fullscreen | On / off |
 | | View size | *Closer*, *Normal* or *Wider*: how much of the world the view shows (a quarter larger, or a fifth smaller, than normal). The view itself follows the window's size: a tile is 96 × 48 pixels in a window 720 pixels high and 144 × 72 at 1080; from 1440 on a taller window shows more of the world (up to half again as much at 2160), and a wide window shows more at its sides |
 | | Interface size | How large the windows, menus, the dialog box and the HUD are drawn, apart from the world (since 0.37): *Auto* (the default) follows the window, 100 % in a window of 1280 × 720, 150 % at 1920 × 1080, 300 % at 3840 × 2160, down to 60 % in a small window; or 75 % to 400 % chosen. A size too large for the window is drawn at the largest that keeps every window on screen, shown in brackets beside it |
-| | Shadows | On / off, in the world drawn in three dimensions (still a preview, `RUSTPG2D_3D=1`; the tab shows it only then): the sun's and the moon's shadows on everything, or soft dark patches under what stands. On with a graphics card; off on a software renderer and in the web game, where they cost much |
-| | Smoothing | On / off, in the world drawn in three dimensions (as *Shadows*): smooth edges (4x multisampling). On with a graphics card, off on a software renderer and in the web game |
+| | Shadows | On / off: the sun's and the moon's shadows on everything, or soft dark patches under what stands. On with a graphics card; off on a software renderer and in the web game, where they cost much (not shown with the old flat drawing, `RUSTPG2D_3D=0`, which is leaving) |
+| | Smoothing | On / off: smooth edges (4x multisampling). On with a graphics card, off on a software renderer and in the web game (as *Shadows*) |
 | | Shake & flash | The screen shake and red flash when hurt, shakes from explosions, and the short pause when a blow lands |
 | | Show FPS | On / off |
 | Sound | Master, Music, Effects, Ambience volume | In 10 % steps (ambience = the rain and the sounds of places: birds, rivers, a tavern's murmur) |

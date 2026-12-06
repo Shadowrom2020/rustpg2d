@@ -1579,18 +1579,25 @@ impl Models {
         let mid = (lo + hi) / 2.0;
         let target = right * mid.x + down * mid.y + back * hi.z;
         let depth = (hi.z - lo.z).max(1e-3);
-        let cam = |rt: &RenderTarget| Camera3D {
+        let camera = |rt: Option<&RenderTarget>| Camera3D {
             position: target + back * 1.0,
             target,
             up: Vec3::Y,
             fovy: h as f32 / k,
             aspect: Some(w as f32 / h as f32),
             projection: Projection::Orthographics,
-            render_target: Some(rt.clone()),
+            render_target: rt.cloned(),
             viewport: None,
             z_near: 0.5,
             z_far: 1.5 + depth,
         };
+        let feet = vec2((0.0 - mid.x) * k + w as f32 / 2.0, (0.0 - mid.y) * k + h as f32 / 2.0);
+        if super::study3d::on() {
+            // (Through the scene's pass, as the game draws the pose.)
+            let [albedo, normal, depth_px] = super::study3d::live_stills(self, &p.parts, l.def.height.max(4.0) / l.height, camera(None).matrix(), w, h)?;
+            return Some(Still { albedo, normal, depth: depth_px, feet, scale: k * PX / l.ppu, z_px: k * (1.0 + depth) });
+        }
+        let cam = |rt: &RenderTarget| camera(Some(rt));
         let mut c = self.cache.borrow_mut();
         let mats = still_materials(&mut c);
         let body = Mesh { vertices: p.vertices.clone(), indices: l.model.indices.clone(), texture: texture_for(l, req.look, None) };
@@ -1617,7 +1624,6 @@ impl Models {
             let bytes = img.bytes.chunks(row).rev().flatten().copied().collect();
             Image { bytes, ..img }
         };
-        let feet = vec2((0.0 - mid.x) * k + w as f32 / 2.0, (0.0 - mid.y) * k + h as f32 / 2.0);
         Some(Still { albedo: read(&pictures[0]), normal: read(&pictures[1]), depth: read(&pictures[2]), feet, scale: k * PX / l.ppu, z_px: k * (1.0 + depth) })
     }
 
@@ -1670,7 +1676,12 @@ impl Models {
         let m = &l.model;
         let mut out = Vec::new();
         let (v, t) = (m.vertices.len(), m.indices.len() / 3);
-        out.push(format!("{}{v} vertices, {t} triangles (one draw takes {DRAW_VERTICES} vertices and {} triangles{})", if oversize(id, m).is_some() { "! " } else { "" }, DRAW_INDICES / 3, if oversize(id, m).is_some() { ": parts of it will be missing" } else { "" }));
+        // (The scene's pass draws a mesh whole; the old drawing's draws have a size.)
+        if super::study3d::on() {
+            out.push(format!("{v} vertices, {t} triangles"));
+        } else {
+            out.push(format!("{}{v} vertices, {t} triangles (one draw takes {DRAW_VERTICES} vertices and {} triangles{})", if oversize(id, m).is_some() { "! " } else { "" }, DRAW_INDICES / 3, if oversize(id, m).is_some() { ": parts of it will be missing" } else { "" }));
+        }
         let colors: std::collections::HashSet<[u8; 3]> = l.texture.as_ref().map_or_else(Default::default, |t| t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect());
         out.push(match colors.len() {
             0 => "! no texture and no coloured materials".to_string(),
@@ -1811,9 +1822,46 @@ impl Models {
         c.renders += 1;
         c.renders_total += 1;
         let _t = crate::perf::span("pose_render");
-        let cell = render(&mut c, l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time, px);
+        let cell = if super::study3d::on() {
+            drop(c);
+            let cell = self.render_live(l, &parts, carried, db, req, clip_name.as_deref(), time, px);
+            c = self.cache.borrow_mut();
+            cell
+        } else {
+            render(&mut c, l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time, px)
+        };
         c.poses.insert(key, cell.clone());
         Some(cell)
+    }
+
+    /// A pose's picture in the atlas as the scene draws a live pose (three dimensions: the
+    /// editor's thumbnails and workshops, [`Self::sheet`], [`Self::bust_image`]), laid out as
+    /// [`render`] lays it out; without the old pictures' ground shadow (the scene's sun casts it).
+    #[allow(clippy::too_many_arguments)]
+    fn render_live(&self, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32, px: f32) -> Cell {
+        let p = posed(l, parts, carried, &|f: &str| self.item(f), db, req, clip, time);
+        let s = shot(l, req, px, &p);
+        let crop = s.crop;
+        let whole = Rect::new(0.0, 0.0, crop.w, crop.h);
+        let mut cell = cell_of(l, &p, &s, 0, whole);
+        let (lo, hi) = p.points().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), q| (lo.min(q), hi.max(q)));
+        let near = !req.bust && l.lowest < l.height * 0.1;
+        let live = Live { parts: p.parts, scale: l.def.height.max(4.0) / l.height, lo, hi, near, bust: req.bust, view: s.cam(l).matrix(), frame: vec2(s.w as f32, s.h as f32), crop };
+        let (w, h) = (crop.w as u32, crop.h as u32);
+        let picture = super::study3d::live_picture(self, &live, whole, w, h);
+        let mut c = self.cache.borrow_mut();
+        let (page, rect) = alloc(&mut c, w, h);
+        if let Some(picture) = picture {
+            let m = premul_material(&mut c);
+            push_camera_state();
+            set_camera(&page_camera(&c.pages[page].rt));
+            gl_use_material(&m);
+            draw_texture_ex(&picture, rect.x, rect.y, WHITE, DrawTextureParams { dest_size: Some(vec2(crop.w, crop.h)), ..Default::default() });
+            gl_use_default_material();
+            pop_camera_state();
+        }
+        (cell.page, cell.rect) = (page, rect);
+        cell
     }
 
     /// The 3D study: while it collects the scene ([`super::study3d::capturing`]), a pose is an

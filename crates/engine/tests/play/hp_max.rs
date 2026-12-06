@@ -1,5 +1,5 @@
 //! Hit points never stay above a lowered maximum (`Game::keep_hp_within_max`): a script that makes
-//! the example's hero (12 hit points, no class) a wizard (a d6 a level) left them at 12 of 8. On a
+//! the example's hero (10 hit points, no class) a wizard (a d6 a level) left them at 10 of 6. On a
 //! scratch copy of the example, a save in the house.
 
 use rustpg2d_engine::project::Project;

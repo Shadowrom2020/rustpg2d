@@ -9,7 +9,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The sun, shadows and lights:** the sun goes round with the clock and its shadows fall on
   everything (drawn again only when something moved or the sun stepped); by night the moon's faint
   one, with the night's light as today; lamps light the faces turned to them; something faded over
-  the hero casts as faintly as it is drawn; without shadows soft patches ground what stands.
+  the hero casts as faintly as it is drawn; a faint patch under what stands grounds it beside the
+  sun's shadow, at full strength without the sun's shadows. At noon the sun stands 50° high in the
+  south, its shadows beside things as dark as today's.
 - **Options › Graphics › Shadows and Smoothing** (shown in three dimensions only; off on software
   renderers and in the web game).
 - **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields;

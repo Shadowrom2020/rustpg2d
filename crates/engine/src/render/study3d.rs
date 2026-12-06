@@ -495,6 +495,13 @@ const SUN_RISE: f32 = 6.0;
 const SUN_SET: f32 = 20.0;
 /// How strong the moon's shadow is (the sun's at its height: 1).
 const MOON: f32 = 0.35;
+/// How high the sun stands at noon (degrees; due south): low enough that what stands casts a
+/// shadow beside it, as today's pictures do, where a higher sun put it short and behind things
+/// (62° was tried, and 55°; `target/3d-light/noon-sheet.png` of the main checkout).
+const NOON: f32 = 50.0;
+/// How dark the sun's shadow makes the ground at its full strength (today's models' ground shadow
+/// is 0.8 dark: a lighter one read flat at noon).
+const GROUND_SHADE: f32 = 0.78;
 
 /// 0..1 eased (smoothstep over 0..1).
 fn smooth(x: f32) -> f32 {
@@ -524,11 +531,27 @@ pub fn sun_said(sky: Sky) -> String {
     format!("{kind}@{az:.0}/{:.0}", d.y.clamp(-1.0, 1.0).asin().to_degrees())
 }
 
-/// Whether the sun casts the shadows (the 3D scene with *Shadows* on): today's ground patches under
-/// figures, props and items (`iso::blob_shadow`, `contact_shadow`) and the sheared shadows of
-/// pictures are left out then; without them the patches ground what stands.
+/// Whether the sun casts the shadows (the 3D scene with *Shadows* on): the sheared shadows of
+/// pictures are left out then, and the ground patches under figures, props and items
+/// (`iso::blob_shadow`, `contact_shadow`) are kept faint ([`contact_share`]); without the sun's
+/// shadows the patches ground what stands at their full strength.
 pub fn casts() -> bool {
     on() && options().shadows
+}
+
+/// How strong the ground patches under what stands are drawn (of their strength without the sun's
+/// shadows): with the sun's shadows a faint contact shadow is kept, which grounds a thing where the
+/// high noon sun puts its shadow behind it.
+pub const CONTACT_WITH_SUN: f32 = 0.45;
+
+/// The share of the ground patches' strength drawn this frame: [`CONTACT_WITH_SUN`] when the sun
+/// casts ([`casts`]), else all of it.
+pub fn contact_share() -> f32 {
+    if casts() {
+        CONTACT_WITH_SUN
+    } else {
+        1.0
+    }
 }
 
 /// The shadows as the `status` line says them: `on`, `off` (the Options, a software renderer, the
@@ -573,11 +596,11 @@ pub fn sun(sky: Sky, mode: SunMode) -> (Vec3, f32, Vec3, Vec3) {
     if (SUN_RISE..SUN_SET).contains(&h) {
         // East (x+) at sunrise, south (z+) at midday, west at sunset; highest at noon.
         let t = (h - SUN_RISE) / (SUN_SET - SUN_RISE) * std::f32::consts::PI;
-        let elevation = (62f32.to_radians() * t.sin()).max(5f32.to_radians());
+        let elevation = (NOON.to_radians() * t.sin()).max(5f32.to_radians());
         let flat = vec3(t.cos(), 0.0, t.sin());
         let dir = (flat * elevation.cos() + Vec3::Y * elevation.sin()).normalize();
         // Warmer and weaker near the horizon.
-        let low = 1.0 - (elevation / 62f32.to_radians()).clamp(0.0, 1.0);
+        let low = 1.0 - (elevation / NOON.to_radians()).clamp(0.0, 1.0);
         let color = today_color.lerp(vec3(0.95, 0.62, 0.38), low * 0.8) * (0.75 + 0.25 * (1.0 - low));
         // The key light no lower than 20° (walls facing away would go black at dusk).
         let key = (flat * 20f32.to_radians().cos().min(elevation.cos()) + Vec3::Y * elevation.sin().max(20f32.to_radians().sin())).normalize();
@@ -1311,7 +1334,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             key: [key.x, key.y, key.z, strength],
             sun: [sun_dir.x, sun_dir.y, sun_dir.z, shadows as u8 as f32],
             // Ground shadow's darkness, a card's in shadow, the depth bias, a shadow-map texel.
-            shade: [0.62 * strength, 0.45 * strength, 1.5 * depth_px, sky.softness.clamp(0.0, 4.0) / opts.shadow_size as f32],
+            shade: [GROUND_SHADE * strength, 0.45 * strength, 1.5 * depth_px, sky.softness.clamp(0.0, 4.0) / opts.shadow_size as f32],
             sky: [sky_col.x, sky_col.y, sky_col.z, 0.0],
             earth: [earth_col.x, earth_col.y, earth_col.z, 0.0],
             key_color: [key_color.x, key_color.y, key_color.z, 0.0],
@@ -2636,7 +2659,9 @@ mod tests {
         assert!(today.distance(vec3(-0.636, 1.0, 0.141).normalize()) < 0.01, "{today}");
         // By night the key light is today's (the light map makes the night, as today); the
         // shadows fade to the moon's and the light goes over to the night's without a jump.
-        assert!(night_key == today_key && night_color == today_color && noon_key.distance(today_key) > 0.1);
+        // (At noon the sun stands about where today's light comes from; in the morning it doesn't.)
+        let (_, _, morning_key, _) = sun(sky(9.0), SunMode::Hour);
+        assert!(night_key == today_key && night_color == today_color && morning_key.distance(today_key) > 0.1 && noon_key.distance(morning_key) > 0.1);
         for (a, b) in [(19.99, 20.01), (5.99, 6.01)] {
             let ((_, sa, ka, ca), (_, sb, kb, cb)) = (sun(sky(a), SunMode::Hour), sun(sky(b), SunMode::Hour));
             assert!((sa - sb).abs() < 0.01 && ka.distance(kb) < 0.01 && ca.distance(cb) < 0.01, "{a}: {sa} {ka} {ca} / {sb} {kb} {cb}");

@@ -469,8 +469,8 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   the kept pictures at their fixed clock; frame times with every step of the quality setting.
 
   **Built (2026-12-06, on `feature/three-dimensions`, behind `RUSTPG2D_3D=1`).**
-  - **The sun** (`study3d::Sky::of`, `sun`): on an *Outdoor* map east at 6, south and 62° high at
-    noon, west at 20, warmer and weaker low; two hours from rising and setting the key light and
+  - **The sun** (`study3d::Sky::of`, `sun`): on an *Outdoor* map east at 6, south and 50° high at
+    noon (first 62°, see the follow-ups), west at 20, warmer and weaker low; two hours from rising and setting the key light and
     its colour go over to today's and the shadows to the moon's (0.35 strong, from the
     south-west): the night is today's (the moon lighting walls of its own made it brighter and
     bluer). Rooms and caves, and a map with **The sun stands still** (`MapLighting.fixed_sun`,
@@ -509,6 +509,17 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     (`lamp-sheet`), the fixed sun (`fixed-sheet`), shadows off beside on and the Options page
     (`shadowsoff-sheet`), the editor's map view with Light at 7, 12, 18 and 22 o'clock
     (`ed-light-sheet`), the web game (`web-sheet`); the manual's `game-3d-day.webp`.
+  - **Follow-ups** (the coordinator's choices of 2026-12-06, for the maintainer to judge on the
+    pictures `noon-sheet.png` and `contact-sheet.png` in `target/3d-light/`): the noon sun 50° high
+    (`study3d::NOON`; 62° put short shadows behind things, 55° between; 50° turned 30° west of south
+    was tried too and read no better), the ground under the sun's shadow 0.78 dark
+    (`GROUND_SHADE`, was 0.62: today's models' ground shadows are 0.8), and a faint patch under
+    figures, props, items and blocks also with the sun's shadows (`CONTACT_WITH_SUN`, 0.45 of its
+    strength without them). *The sun stands still* keeps 57° from the west-south-west: that is the
+    height `SHADOW_SHEAR` gives (a point `h` upright pixels high goes `SHADOW_SHEAR * h` aside in
+    the upright drawing, `UPRIGHT` = √2 screen pixels a world pixel at zoom 1, `iso::unproject` of
+    that run is (0.636, -0.141) world pixels per world pixel of height: 0.652, atan(1 / 0.652) =
+    56.9°); its shadows read shorter only by being lighter, which the darker ground fixed.
   - **Measured** (release, 1280x720 off screen, the square at noon standing; another session's
     builds shared the machine, so single runs vary by a tenth): the user's NVIDIA card today 1.3 ms
     a frame; in 3D without shadows 1.2 (no smoothing), 1.2 (MSAA), 1.3 ms (drawn twice as large),

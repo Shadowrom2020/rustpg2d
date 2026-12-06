@@ -4324,9 +4324,10 @@ impl Game {
         drop(t);
         let t = crate::perf::span("draw_shadows");
         // Soft shadows under the figures, on the ground under everything standing (in three
-        // dimensions with the sun's shadows the figures cast their own).
+        // dimensions with the sun's shadows the figures cast their own, and these stay faint).
         set_camera(&self.camera());
-        for (drawn, _, _) in items.iter().filter(|_| !render::study3d::casts()) {
+        let share = render::study3d::contact_share();
+        for (drawn, _, _) in items.iter() {
             let (pos, hitbox) = match *drawn {
                 Drawn::Player if !self.on_title() => (self.player.pos, self.player.hitbox),
                 Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.hitbox),
@@ -4334,7 +4335,7 @@ impl Game {
             };
             // (A body fading away takes its shadow with it.)
             let alpha = if let Drawn::Entity(i) = *drawn { self.body_shadow(&self.loaded.entities[i]) } else { 1.0 };
-            render::iso::blob_shadow(pos - vec2(0.0, hitbox.y * 0.45), hitbox.x.max(ts * 0.5) * 0.85, FIGURE_SHADOW * alpha);
+            render::iso::blob_shadow(pos - vec2(0.0, hitbox.y * 0.45), hitbox.x.max(ts * 0.5) * 0.85, FIGURE_SHADOW * alpha * share);
         }
         // The ground shadows of props: under 3D ones a soft patch where they stand, then those of
         // props drawn as pictures (trees, lamps), under everything standing.

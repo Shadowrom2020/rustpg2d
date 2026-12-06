@@ -401,17 +401,19 @@ the night colour. **Light** in the map's bar (with the hour beside it) shows dar
 editor, and the states props show at that hour.
 
 **The sun** (in the world drawn in three dimensions, still a preview behind `RUSTPG2D_3D=1`):
-on an *Outdoor* map it goes round with the clock, rising in the east at 6, high in the south at
-noon (its shadows short), setting in the west at 20, its light warmer and its shadows longer
+on an *Outdoor* map it goes round with the clock, rising in the east at 6, 50° high in the south
+at noon (its shadows falling beside what stands, as the pictures always had them), setting in the
+west at 20, its light warmer and its shadows longer
 near the horizon; by night the moon casts a faint shadow and the darkness, the lamps and the lit
 windows are as described above. Lamps and torches light the faces of what stands near them that
 are turned to them, and less the ones turned away. **The sun stands still** (a tick under the
-lighting) keeps it where the engine's pictures always had it, high in the west with the shadows
-falling east, at every hour (the day and the night still follow the clock); maps that don't
+lighting) keeps it where the engine's pictures always had it, high in the west-south-west with the
+shadows falling east as long as they always were, at every hour (the day and the night still follow the clock); maps that don't
 follow the clock (rooms, caves) always have that light. How soft the shadows' edges are is the
 project's (*Shadows' softness* on the *Look & feel* page: 1 as drawn, 0 sharp, up to 3 hazy).
-Players can switch the shadows off (Options › Graphics › *Shadows*); soft dark patches under
-figures, props and walls ground them then.
+A faint dark patch under figures, props, items and walls grounds them beside the sun's shadow.
+Players can switch the shadows off (Options › Graphics › *Shadows*); the patches ground what
+stands then, at their full strength.
 
 ![The example's square drawn in three dimensions at 7, 12, 18 and 23 o'clock](../images/game-3d-day.webp)
 

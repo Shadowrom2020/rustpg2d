@@ -540,7 +540,7 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
 - `rustpg2d_engine::paths::under_test()`: a cargo test binary (an executable in a `deps` folder, or from cargo 1.100 on in `build/PACKAGE/HASH/out`: `paths::is_test_binary`, with a test that fails when cargo moves them again)
   gets a home of its own under the temp folder (`rustpg2d-under-test-<pid>`) and ignores `HOME`,
   the XDG variables, `APPDATA` and the like, so tests of any crate never reach the real per-user
-  folders (the `RUSTPG2D_*` variables a test sets still count). Scripted runs of the built
+  folders; the homes of test runs that ended are removed when the next test binary starts (`paths::sweep_test_homes`) (the `RUSTPG2D_*` variables a test sets still count). Scripted runs of the built
   binaries (`RUSTPG2D_STUDIO_SCRIPT`, `RUSTPG2D_AUTOPLAY`, `--headless`) are not test binaries:
   they still need the scratch variables.
 - egui's `dnd_release_payload::<T>()` takes the dragged payload whatever its type and eats a drop

@@ -13,6 +13,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   move that started the fight) while the pointer rests, as at every later turn; it jumped to the
   resting pointer one frame into the first turn.
 
+### Editor
+- **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the
+  Console's `status` and other lines) are read with the game's screen, no longer the window's (it
+  said `interface=auto:0.50:32x32`).
+
 ### Example
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
   north of the pond, and the square's edges (ground only; nothing placed has moved).

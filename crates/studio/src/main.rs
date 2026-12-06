@@ -240,7 +240,7 @@ impl Studio {
         match arg(0) {
             "wait" => self.script.wait = arg(1).parse().unwrap_or(1.0),
             "status" => {
-                let game = self.shell.play.as_ref().map(|p| p.status()).unwrap_or_else(|| "play=none".into());
+                let game = self.shell.play.as_mut().map(|p| p.status()).unwrap_or_else(|| "play=none".into());
                 // (`sounding=N`: the playings of sounds heard now, the game's and the editor's.)
                 println!("[status] fps={:.0} {} sounding={} | {}", self.fps, self.shell.status(), gfx::audio::playing(), game.chars().take(300).collect::<String>());
                 // (The running game's own line in full: its clock, flags, variables…)

@@ -130,8 +130,8 @@ The order weighs how many creators each step unlocks against its size:
    2026-11-30), a new look (painted and realistic instead of pixel art, the user's decision of
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
-   hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG and a bed's long rest: 0.40.0), then a way in for new creators,
+   hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -173,6 +173,10 @@ stay as they are; the camera stays orthographic at today's angle (a view that tu
 of this release: "Maybe later, not in 0.39.0", the user, 2026-12-06; *Backlog*).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+**No release of its own** (the user, 2026-12-06: "We won't release 0.39.0. We'll wait until 0.40.0 is
+finished."): its work is on `master` (pull request #419 and the weak spots' #408 to #418) and is
+released with 0.40.0; the CHANGELOG's *Unreleased* carries both until then.
 
 **How it lands.** All at once (the user, 2026-12-06: "Let's do it all at once"): one long-lived
 branch, `feature/three-dimensions` (from the study's branch, AGENTS.md), as *The Studio* was
@@ -734,7 +738,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   the packages on their platforms when the release is cut; the stress project's frame times
   beside 0.38's.
 
-- [~] The weak spots — `feature/weak-spots` (the user's request of 2026-12-05)
+- [x] The weak spots — `feature/weak-spots` (the user's request of 2026-12-05); what was still open on 2026-12-06 went to 0.40.0 (*The weak spots that remain*)
 
   **Goal.** What `Documentation/architecture.md` lists under *Known gaps* as behaviour, and in
   the example and the tools, is mended or looked at again, as 0.36.2's *Weak spots* did for
@@ -902,8 +906,8 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
 
 Round buildings, better heads and more builds for the kit's figures (the user's requests of
 2026-12-06 and 2026-12-04), the engine becomes mouse and keyboard only (the user's requests of
-2026-12-01) and gets its new name, R(ust)PG, and a bed gives a long rest (both the user's requests of
-2026-12-06). *Finer figures and better shading*, planned here first, shipped with *A new look*
+2026-12-01) and gets its new name, R(ust)PG, a bed gives a long rest, and the weak spots 0.39.0 left are mended (the user's requests of
+2026-12-06). 0.39.0 (*In three dimensions*) has no release of its own: 0.40.0 is the release of both. *Finer figures and better shading*, planned here first, shipped with *A new look*
 (0.37.0).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
@@ -1145,6 +1149,61 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   restored (`status`: the hour, hit points, `resources=`, `effects=`); a second sleep inside 24
   hours as the rules say; an inn's bed and the hero's own; the players' guide and the manual's
   gameplay chapter.
+
+- [ ] The weak spots that remain — `feature/weak-spots-2` (the user's request of 2026-12-06)
+
+  **Decided (the user, 2026-12-06).** "add the weak spots to 0.40.0 too. also add a fix for the
+  speech bubble". What 0.39.0's item *The weak spots* left open, and what the 3D work found.
+
+  **Goal.** As 0.39.0's item: *Known gaps* in `Documentation/architecture.md` is shorter when
+  0.40.0 is cut, and each line that stays says why.
+
+  **Design.** A branch a group, each small; the groups as 0.39.0's item describes them, read
+  again now that the world is a 3D scene.
+  - **A speech bubble with the HUD hidden:** with the interface hidden (H, `ui_hidden`) a
+    character's bark is still drawn, half see-through (seen on the town crier at 18:00 while the
+    manual's pictures were taken). Find first whether master before the 3D work did the same;
+    the maintainer asked for a fix: hidden with the HUD, whole when shown. `runtime/barks.rs`.
+  - **The painted world:** a material's second texture and detail map (the ground's `_b`
+    variants, the water's ripple maps); the stained-glass window lighting at night with its
+    colours (a glowing part now: `mark_glow.py`); open water lighter, the mine's depths not
+    black, the shallows' teal; the forest's plank bridge told from the dark path; the dark rat
+    and the troll seen in the mine, by night and under a fight's tile marks; the forest read
+    again with the slimmer oaks; the wall block's three painted variants. Judged on pictures
+    before and after, by the user where the look changes.
+  - **The bestiary's ink sketches:** faces lined, tiny creatures larger in the frame, the striped
+    textures without colour stripes (after *Better heads*, which changes the faces).
+  - **The props the 3D work left:** trees, the herb bush, reeds and tumbleweed stay pictures
+    (generated models came out sparser than the paintings): a pilot of hand-built or
+    script-built models, or a decision that they stay; the lever's two states told apart; the
+    ice block, the frozen bush and the small cactus against their pictures; props that only lie
+    flat drawn from a model too (the Flat layer draws pictures only: doors as exit markers,
+    bones); the glow's thresholds per model looked at again where specks show (forge, hearth,
+    the candle ledge's wax).
+  - **Speed where there is no graphics card:** software renderers and the web game run at about
+    half of 0.38's frame rate (lighter figure meshes, proposed in `3d-cleanup`); the first frame
+    on the village square (about 280 ms).
+  - **Never run on the 3D scene:** the web game, lavapipe and Windows after the glowing parts;
+    macOS at all (the test Mac, when the user provides it); DirectX 12 (Wine's shader compiler
+    can't: a Windows machine with a card, the user's hand test); the Windows editor; exports for
+    Windows and macOS from the Publishing page; the library-only props in a running game;
+    `mcp_build`'s job given to a model that knows nothing of the project.
+  - **The world map's unplayed paths:** read `world_paths` against 0.39.0's list (turning back
+    with a vehicle, seats and load refusals, vehicles as a quest's reward) and add what is
+    missing.
+  - **Small ones noted on the way:** *Drop item* and *Orders (companions)* both on G; the
+    Japanese Controls row *Interact / confirm*; an upright spear's butt at the knees; the web
+    runner not exiting on `quit` when headless; `mcp_build` fragile under load.
+  - **The user's hand tests** (`Documentation/dev/hand-tests.md`): what they tick leaves *Known
+    gaps*, what they find becomes fixes of this item.
+
+  **Engine.** Each group's Rust changes said to the user in a short plan before they are made
+  (CLAUDE.md, *Content first*). `MaterialDef`'s second texture and detail map as 0.39.0's item
+  says; no other format change expected.
+
+  **Verify.** A test or a scripted run with a picture for each line mended; the bubble with the
+  HUD hidden and shown; the checks named under *Never run* with their numbers; *Known gaps*
+  holds only what is still so.
 
 ## 0.41.0 — Learning
 

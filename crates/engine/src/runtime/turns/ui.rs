@@ -490,7 +490,7 @@ impl Game {
             let foe = c.fighter(t).is_some_and(|f| f.side != me.side);
             let mut lines = vec![self.who_name(t)];
             let (hp, max) = self.who_hp(t);
-            lines.push(format!("HP {hp}/{max}  AC {}", self.who_ac(t)));
+            lines.push(format!("{} {hp}/{max}  {} {}", crate::lang::tr_ui("HP"), crate::lang::tr_ui("AC"), self.who_ac(t)));
             if foe && matches!(c.aim, Aim::Move | Aim::Attack | Aim::OffHand) {
                 let throw = c.aim == Aim::Attack && c.attack_mode == Some(true);
                 let specs: Vec<_> = if c.aim == Aim::OffHand { self.offhand_specs(me.who) } else { self.attack_specs(me.who).into_iter().filter(|s| s.thrown == throw || (!throw && !s.thrown)).collect() };

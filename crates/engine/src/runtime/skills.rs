@@ -466,7 +466,7 @@ impl Game {
         let mut head = String::new();
         if self.spellcasting(Who::Player).is_some() {
             let slots: Vec<String> = (0..9).filter(|k| max[*k] > 0).map(|k| format!("{}: {}/{}", k + 1, left[k], max[k])).collect();
-            head = format!("{} {}   DC {}  {:+}", crate::lang::tr_ui("Slots"), if slots.is_empty() { "-".into() } else { slots.join("  ") }, self.spell_dc(Who::Player), self.spell_attack_bonus(Who::Player));
+            head = format!("{} {}   {} {}  {:+}", crate::lang::tr_ui("Slots"), if slots.is_empty() { "-".into() } else { slots.join("  ") }, crate::lang::tr_ui("DC"), self.spell_dc(Who::Player), self.spell_attack_bonus(Who::Player));
             let pm = self.prepare_max(Who::Player);
             if pm > 0 {
                 head += &format!("   {} {}/{pm}", crate::lang::tr_ui("prepared"), self.prepared_of(Who::Player).len());
@@ -695,7 +695,7 @@ impl Game {
             ("Initiative", abilities::signed(abilities::modifier(w.abilities.score(Ability::Dex)) as i64)),
             ("Speed", crate::lang::feet((self.hero_speed_ft() as f32 * cond.speed).round())),
             ("Hit points", if hp_max > 0 { format!("{} / {hp_max}", w.player_hp.unwrap_or(hp_max).max(0)) } else { "-".into() }),
-            ("Hit dice", format!("{}/{} d{}", self.hit_dice_left(), level, self.hit_die())),
+            ("Hit dice", crate::lang::dice(&format!("{}/{} d{}", self.hit_dice_left(), level, self.hit_die()))),
             // (Disadvantage -5, darkness 0, the fast pace -5: WorldState::passive.)
             ("Passive Perception", self.hero_passive_perception().to_string()),
         ];

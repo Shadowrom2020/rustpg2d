@@ -678,14 +678,15 @@ pub(super) fn item_stats_line(d: &crate::defs::ItemDef) -> Option<String> {
         use crate::defs::ArmorCategory as C;
         let mut s = match a.category {
             Some(C::Light | C::Medium | C::Heavy) => {
+                let dex = crate::srd::abilities::Ability::Dex.shown();
                 let dex = match a.dex_max {
                     Some(0) => String::new(),
-                    Some(m) => format!(" + DEX (max {m})"),
-                    None => " + DEX".to_string(),
+                    Some(m) => format!(" + {dex} ({} {m})", crate::lang::tr_ui("max")),
+                    None => format!(" + {dex}"),
                 };
-                format!("{} · AC {}{dex}", crate::lang::tr_ui(a.category.map_or("", |c| c.label())), a.base_ac)
+                format!("{} · {} {}{dex}", crate::lang::tr_ui(a.category.map_or("", |c| c.label())), crate::lang::tr_ui("AC"), a.base_ac)
             }
-            Some(C::Shield) => format!("{} · AC +{}", crate::lang::tr_ui("Shield"), a.base_ac),
+            Some(C::Shield) => format!("{} · {} +{}", crate::lang::tr_ui("Shield"), crate::lang::tr_ui("AC"), a.base_ac),
             _ => crate::lang::tr_ui(a.slot.label()).to_string(),
         };
         if a.str_min > 0 {

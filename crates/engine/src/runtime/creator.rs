@@ -687,7 +687,7 @@ impl Game {
             Row::Feature(k) => self.creator_features(c).into_iter().find(|f| f.0 == k).map_or(String::new(), |f| crate::lang::tr(&f.3)),
             Row::Part(k) => ui(if crate::defs::CHOSEN_SLOTS[k] == "hair" { "Hair style" } else { "Beard" }),
             Row::Method => ui("Scores"),
-            Row::Ability(i) => Ability::ALL[i].short().into(),
+            Row::Ability(i) => Ability::ALL[i].shown(),
             // (Page 1: a choice that colours the model, "Ancestry".)
             Row::Choice(ci, _) if c.page == Page::Who => self.creator_race(c).and_then(|r| r.choices.get(ci).map(|ch| ui(ch.kind.label()))).unwrap_or_default(),
             _ => String::new(),
@@ -1657,9 +1657,9 @@ impl Game {
         }
         let (x, w) = (p.x + 30.0, 380.0);
         let mut y = p.y + 100.0;
-        let saves: Vec<String> = cl.saves.iter().filter_map(|a| Ability::parse(a)).map(|a| a.short().to_string()).collect();
-        y = wrapped(&format!("{} d{}   {} {}", crate::lang::tr_ui("Hit die"), cl.hit_die, crate::lang::tr_ui("Saves"), saves.join(", ")), x, y, w, 18.0, skin::highlight(), 1) + 4.0;
-        let order: Vec<&str> = ability_order(Some(cl)).iter().take(3).map(|a| a.short()).collect();
+        let saves: Vec<String> = cl.saves.iter().filter_map(|a| Ability::parse(a)).map(|a| a.shown()).collect();
+        y = wrapped(&format!("{} {}   {} {}", crate::lang::tr_ui("Hit die"), crate::lang::dice(&format!("d{}", cl.hit_die)), crate::lang::tr_ui("Saves"), saves.join(", ")), x, y, w, 18.0, skin::highlight(), 1) + 4.0;
+        let order: Vec<String> = ability_order(Some(cl)).iter().take(3).map(|a| a.shown()).collect();
         y = wrapped(&format!("{} {}", crate::lang::tr_ui("Best abilities:"), order.join(", ")), x, y, w, 16.0, skin::dim(), 1) + 2.0;
         if !self.creator_store_all(c).is_empty() {
             y = wrapped(&format!("{} {}", crate::lang::tr_ui("Starting gold:"), Self::format_cp(cl.starting_gold_cp())), x, y, w, 16.0, skin::dim(), 1) + 2.0;
@@ -1759,7 +1759,7 @@ impl Game {
         // Under the left column: where the class wants its best scores.
         let left_bottom = choice_rows.iter().zip(&l.rows).filter(|(r, _)| matches!(r, Row::Method | Row::Ability(_) | Row::Reroll)).map(|(_, r)| r.bottom()).fold(p.y + 80.0, f32::max);
         if let Some(cl) = self.creator_class(c) {
-            let order: Vec<&str> = ability_order(Some(cl)).iter().take(3).map(|a| a.short()).collect();
+            let order: Vec<String> = ability_order(Some(cl)).iter().take(3).map(|a| a.shown()).collect();
             let line = crate::lang::tr_ui("Placed for the {}: {} first").replacen("{}", &crate::lang::tr(&cl.name), 1).replacen("{}", &order.join(", "), 1);
             wrapped(&line, p.x + 30.0, left_bottom + 24.0, 370.0, 16.0, skin::dim(), room(left_bottom + 24.0, 16.0).min(2));
         }

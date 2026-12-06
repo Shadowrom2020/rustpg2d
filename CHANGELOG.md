@@ -31,8 +31,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   `miles`, with the language's decimal comma); a language file says its units (`units: Metric`, the
   eight built-in languages besides English; a project's file may choose `Imperial`), the words come
   from `unit:` entries. The rules and scripts keep counting in feet and pounds. `status` prints
-  `units=`. The spell window's casting time and range go through the translations too (they were
-  always English).
+  `units=`. The spell window's casting time, range and area shape go through the translations too
+  (they were always English), and so do the abilities' abbreviations (`STÄ`, `GES` in German), the
+  armor class, hit points, challenge and the difficulty class in spell effects, the fight's target
+  line and the item stats, and the letter of dice (`1W10`, `3/3 W10` on the sheet). The German of
+  the example and the starter library is metric throughout (9 m, 0,5 kg, 4,5 km/h).
 
 ### Editor
 - **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the

@@ -758,23 +758,24 @@ impl Game {
     /// A boon or bane in a few words ("+1d4 to attack rolls", "AC 16").
     fn buff_summary(buff: &crate::srd::conditions::Buff) -> String {
         use crate::srd::conditions::Buff as B;
-        match buff {
+        // (Dice in the player's letters: "+1W4" in German.)
+        let text = match buff {
                 B::AttackDie { dice, minus } => format!("{}{dice} {}", if *minus { "-" } else { "+" }, crate::lang::tr_ui("to attack rolls")),
                 B::SaveDie { dice, minus } => format!("{}{dice} {}", if *minus { "-" } else { "+" }, crate::lang::tr_ui("to saving throws")),
-                B::Ac { bonus } => format!("AC {bonus:+}"),
-                B::AcBase { base } => format!("AC {base} + DEX"),
+                B::Ac { bonus } => format!("{} {bonus:+}", crate::lang::tr_ui("AC")),
+                B::AcBase { base } => format!("{} {base} + {}", crate::lang::tr_ui("AC"), crate::srd::abilities::Ability::Dex.shown()),
                 B::Speed { feet } => format!("{} {}{}", crate::lang::tr_ui("Speed"), if *feet >= 0 { "+" } else { "" }, crate::lang::feet(*feet as f32)),
                 B::Haste => crate::lang::tr_ui("Haste").into_owned(),
                 B::Resistance { types } => format!("{} {}", crate::lang::tr_ui("Resistance"), types.join(", ")),
-                B::AbilityScore { ability, score } => format!("{} {score}", ability.short()),
+                B::AbilityScore { ability, score } => format!("{} {score}", ability.shown()),
                 B::PoisonSaves => crate::lang::tr_ui("Advantage on saves against poison").into_owned(),
                 B::Sense { sense, feet } => if *feet == 0 { crate::lang::tr_ui(sense.label()).into_owned() } else { format!("{} {}", crate::lang::tr_ui(sense.label()), crate::lang::feet(*feet as f32)) },
             B::HitDamage { dice, damage_type, .. } => format!("+{dice}{} {}", damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.name()))), crate::lang::tr_ui("on hits")),
             B::CheckDie { dice } => format!("+{dice} {}", crate::lang::tr_ui("to a check")),
-            B::CheckAdvantage { ability } => format!("{} {}", crate::lang::tr_ui("Advantage on checks"), ability.map_or(String::new(), |a| a.short().to_string())),
+            B::CheckAdvantage { ability } => format!("{} {}", crate::lang::tr_ui("Advantage on checks"), ability.map_or(String::new(), |a| a.shown())),
             B::NextAttack { .. } => crate::lang::tr_ui("Advantage on the next attack").into_owned(),
             B::Hope => crate::lang::tr_ui("Advantage on WIS and death saves, the most healing").into_owned(),
-            B::AcMin { ac } => format!("AC {ac}"),
+            B::AcMin { ac } => format!("{} {ac}", crate::lang::tr_ui("AC")),
             B::WeaponDie { dice } => format!("{} {dice}", crate::lang::tr_ui("Weapon")),
             B::Blur => crate::lang::tr_ui("Attackers have disadvantage").into_owned(),
             B::Images { count } => format!("{count} {}", crate::lang::tr_ui("images")),
@@ -790,7 +791,8 @@ impl Game {
             B::SkillBonus { skill, bonus } => format!("{bonus:+} {skill}"),
             B::Detect { what } => format!("{} {}", crate::lang::tr_ui("Senses"), what.join(", ")),
             B::ConditionImmunity { conditions } => format!("{} {}", crate::lang::tr_ui("Immune to"), conditions.iter().map(|c| crate::lang::tr_ui(c.name()).into_owned()).collect::<Vec<_>>().join(", ")),
-        }
+        };
+        crate::lang::dice(&text)
     }
 
     /// What a spell does, in a line: "Ranged spell attack, 1d10 fire", "DEX save for half, 8d6
@@ -803,20 +805,20 @@ impl Game {
         for p in &d.parts {
             match p {
                 P::Attack { ranged } => out.push(crate::lang::tr_ui(if *ranged { "Ranged spell attack" } else { "Melee spell attack" }).into_owned()),
-                P::Save { ability, half } => out.push(format!("{} {}{}", ability.short(), crate::lang::tr_ui("save"), if *half { format!(" ({})", crate::lang::tr_ui("half")) } else { String::new() })),
+                P::Save { ability, half } => out.push(format!("{} {}{}", ability.shown(), crate::lang::tr_ui("save"), if *half { format!(" ({})", crate::lang::tr_ui("half")) } else { String::new() })),
                 P::Damage { by_level, damage_type } => {
                     if let Some(x) = crate::skills::dice_at(by_level, lvl) {
-                        out.push(format!("{}{}", self.spell_dice(who, x), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.name())))));
+                        out.push(format!("{}{}", crate::lang::dice(&self.spell_dice(who, x)), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.name())))));
                     }
                 }
                 P::Heal { by_level } => {
                     if let Some(x) = crate::skills::dice_at(by_level, lvl) {
-                        out.push(format!("{} {}", crate::lang::tr_ui("Heals"), self.spell_dice(who, x)));
+                        out.push(format!("{} {}", crate::lang::tr_ui("Heals"), crate::lang::dice(&self.spell_dice(who, x))));
                     }
                 }
                 P::TempHp { by_level } => {
                     if let Some(x) = crate::skills::dice_at(by_level, lvl) {
-                        out.push(format!("{} {}", self.spell_dice(who, x), crate::lang::tr_ui("temporary HP")));
+                        out.push(format!("{} {}", crate::lang::dice(&self.spell_dice(who, x)), crate::lang::tr_ui("temporary HP")));
                     }
                 }
                 P::Condition { condition, .. } => out.push(crate::lang::tr_ui(condition.name()).into_owned()),
@@ -834,7 +836,7 @@ impl Game {
                 }
                 P::HpPool { by_level, condition } => {
                     if let Some(x) = crate::skills::dice_at(by_level, lvl) {
-                        out.push(format!("{} HP: {}", self.spell_dice(who, x), crate::lang::tr_ui(condition.name())));
+                        out.push(format!("{} {}: {}", crate::lang::dice(&self.spell_dice(who, x)), crate::lang::tr_ui("HP"), crate::lang::tr_ui(condition.name())));
                     }
                 }
                 P::Light { .. } => out.push(crate::lang::tr_ui("Light").into_owned()),

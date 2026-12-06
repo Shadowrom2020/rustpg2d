@@ -848,7 +848,8 @@ impl Game {
             for (k, a) in crate::srd::abilities::Ability::ALL.iter().enumerate() {
                 let score = b.abilities.0[k];
                 let cx = x + cw * (k as f32 + 0.5);
-                let head = a.short();
+                let head = a.shown();
+                let head = head.as_str();
                 letter(head, cx - measure_plain(head, SMALL - 1.0).width / 2.0, y0 + 16.0, SMALL - 1.0, alpha(inks.ink, 0.8));
                 let v = format!("{score} ({})", crate::srd::abilities::signed(crate::srd::abilities::modifier(score) as i64));
                 letter(&v, cx - measure_plain(&v, TEXT - 1.0).width / 2.0, y0 + 34.0, TEXT - 1.0, inks.ink);

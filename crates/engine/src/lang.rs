@@ -360,6 +360,27 @@ pub fn miles(mi: f32) -> String {
     }
 }
 
+/// Dice as players of the current language write them: the `d` of `1d10`, `d8+3`, `3/3 d10` as
+/// the `ui` entry `unit:die` says (`1W10` in German), other words left alone.
+pub fn dice(text: &str) -> String {
+    let die = unit_word("die", "d");
+    if die == "d" {
+        return text.to_string();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len() + 4);
+    for (i, &c) in chars.iter().enumerate() {
+        let before_ok = i == 0 || !chars[i - 1].is_alphabetic();
+        let after_digit = chars.get(i + 1).is_some_and(|n| n.is_ascii_digit());
+        if c == 'd' && before_ok && after_digit {
+            out.push_str(&die);
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// Switches the language (`None` = the game's original language).
 pub fn set(t: Option<Translations>) {
     CURRENT.with(|c| *c.borrow_mut() = t.map(Rc::new));
@@ -883,7 +904,11 @@ mod tests {
         assert_eq!((pounds(240.0), pounds(1.0), pounds(0.25), miles(1.0), miles(24.0)), ("120 kg".into(), "0,5 kg".into(), "0,125 kg".into(), "1,5 km".into(), "36 km".into()));
         // A template's value: the runtime fills in the length, the language its words around it.
         assert_eq!(tr_ui(&format!("You fall {}.", feet(20.0))), "Du stürzt 6 m tief.");
+        // Dice with the language's letter, the ability scores' abbreviations and the armor class.
+        assert_eq!((dice("1d10 fire"), dice("3/3 d10"), dice("d8+3 and 2d6")), ("1W10 fire".into(), "3/3 W10".into(), "W8+3 and 2W6".into()));
+        assert_eq!((crate::srd::abilities::Ability::Str.shown(), crate::srd::abilities::Ability::Wis.shown(), tr_ui("AC").into_owned()), ("STÄ".into(), "WEI".into(), "RK".into()));
         set(None);
+        assert_eq!(dice("1d10 fire"), "1d10 fire");
         set_units(false);
         // Which units: a project's file, else the built-in file, else metric but for English.
         let says = |u: Units| LangFile { units: u, ..Default::default() };

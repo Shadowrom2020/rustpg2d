@@ -97,10 +97,13 @@ thread_local! {
 /// The thread's context, given back when its thread ends: a test's thread that drew gives up its
 /// graphics device and everything made on it (a test binary's threads each kept theirs until the
 /// binary ended, some gigabytes in all, and a graphics card's memory with them). The device can't
-/// be freed while the thread ends (wgpu asks thread-local state of its own, which may be gone by
-/// then), so the context is handed to [`ENDED`], and the next thread that sets up drawing frees
-/// it ([`free_ended`]). The main thread's stays until the process ends, as it always did: the
-/// window and the driver close in an order of their own there.
+/// be freed on the thread that ends (wgpu asks thread-local state of its own, which may be gone by
+/// then), so the context is handed to [`ENDED`] and freed at once on a thread of its own
+/// ([`free_ended`]): the device is gone before the process ends. (Left for the next thread that
+/// sets up drawing, the last test's device lived until the process exited, and the NVIDIA driver,
+/// still compiling a pipeline on a thread of its own, crashed while the process closed it.) The
+/// main thread's stays until the process ends, as it always did: the window and the driver close
+/// in an order of their own there.
 struct Kept(Cell<*mut Context>);
 
 impl std::ops::Deref for Kept {
@@ -117,6 +120,7 @@ impl Drop for Kept {
             if let Ok(mut ended) = ENDED.lock() {
                 ended.push(Ended(p));
             }
+            let _ = std::thread::Builder::new().name("gfx-ended".into()).spawn(free_ended).map(|t| t.join());
         }
     }
 }
@@ -279,9 +283,10 @@ pub fn device() -> (Arc<wgpu::Device>, Arc<wgpu::Queue>) {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    /// A thread that drew gives its graphics device back once it has ended (a test's thread: the tests
-    /// of a binary each kept theirs until the binary ended). Skipped without a graphics adapter, unless
-    /// `RUSTPG2D_GPU_TESTS=1` asks for it.
+    /// A thread that drew gives its graphics device back as it ends (a test's thread: the tests of a
+    /// binary each kept theirs until the binary ended, and the last one's was still there when the
+    /// process exited, where a driver compiling on a thread of its own crashed). Skipped without a
+    /// graphics adapter, unless `RUSTPG2D_GPU_TESTS=1` asks for it.
     #[test]
     fn a_threads_context_goes_with_its_thread() {
         let made = std::thread::Builder::new()
@@ -298,12 +303,7 @@ mod tests {
             .join()
             .unwrap();
         match made {
-            Ok(device) => {
-                // (What the next thread that sets up drawing does.)
-                assert!(device.upgrade().is_some(), "a thread's context waits for the next one");
-                crate::free_ended();
-                assert!(device.upgrade().is_none(), "the thread ended, its device is still held");
-            }
+            Ok(device) => assert!(device.upgrade().is_none(), "the thread ended, its device is still held"),
             Err(e) => {
                 assert!(!std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG2D_GPU_TESTS=1, but: {e}");
                 eprintln!("skipped (no graphics adapter): {e}");

@@ -43,11 +43,40 @@ struct FontSet {
 }
 
 thread_local! {
-    // Never dropped: at exit the thread's locals go after macroquad has closed the graphics
-    // context, and freeing a font's texture then crashes the game (the system frees it anyway).
-    // [`install`] replacing the set while the game runs still frees the old one.
-    static SET: std::mem::ManuallyDrop<RefCell<FontSet>> = std::mem::ManuallyDrop::new(RefCell::new(FontSet::default()));
+    static SET: Kept = Kept(std::mem::ManuallyDrop::new(RefCell::new(FontSet::default())));
     static ROLE: Cell<Role> = const { Cell::new(Role::Ui) };
+}
+
+/// The thread's font set. The main thread's is never dropped: at exit its locals go after the
+/// window has closed (macroquad's graphics context then; freeing a font's texture crashed the game,
+/// and the system frees it anyway). Another thread's (a test's) goes with it: its textures held
+/// the graphics device until the process exited, where the NVIDIA driver, still compiling a
+/// pipeline on a thread of its own, crashed while the process closed it. [`install`] replacing the
+/// set while the game runs still frees the old one.
+struct Kept(std::mem::ManuallyDrop<RefCell<FontSet>>);
+
+/// The threads whose font sets were dropped (by name; for a test).
+#[cfg(test)]
+static SETS_DROPPED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+impl std::ops::Deref for Kept {
+    type Target = RefCell<FontSet>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Drop for Kept {
+    fn drop(&mut self) {
+        if std::thread::current().name() != Some("main") {
+            // Safety: dropped once, here, as its thread ends; nothing uses it after.
+            unsafe { std::mem::ManuallyDrop::drop(&mut self.0) };
+            #[cfg(test)]
+            if let Ok(mut d) = SETS_DROPPED.lock() {
+                d.push(std::thread::current().name().unwrap_or("").to_string());
+            }
+        }
+    }
 }
 
 fn role_index(r: Role) -> usize {
@@ -412,6 +441,18 @@ fn note_missing(text: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A thread's font set goes with its thread (its textures hold the graphics device, which
+    /// must be gone before the process exits); the main thread's stays.
+    #[test]
+    fn a_threads_font_set_goes_with_it_but_the_mains_stays() {
+        let used = |name: &str| std::thread::Builder::new().name(name.into()).spawn(has_fonts).unwrap().join().unwrap();
+        used("main");
+        used("drawing the fonts' test");
+        let dropped = SETS_DROPPED.lock().unwrap().clone();
+        assert!(!dropped.iter().any(|n| n == "main"), "the main thread's set is kept: {dropped:?}");
+        assert!(dropped.iter().any(|n| n == "drawing the fonts' test"), "another thread's set goes with it: {dropped:?}");
+    }
 
     /// Faces with the given characters, the first as every role's font, the rest as fallbacks.
     fn set_with(covers: &[&str]) -> FontSet {

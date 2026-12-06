@@ -236,7 +236,10 @@ crates/engine/src/      library: everything shared by game and editor
                         OwnedVehicle (WorldState.vehicles, where each waits), JourneyVehicle (Journey.vehicle);
                         runtime/vehicles.rs = the ways to a place (Way: foot, owned, passage; ways_there, pay_way),
                         vehicles given / bought / taken, upkeep at midnight (update_upkeep), status vehicles=
-                        upkeep=; crates/engine/tests/play/vehicles.rs plays the example's horse, boat and ship
+                        upkeep=; crates/engine/tests/play/vehicles.rs plays the example's horse, boat and ship,
+                        crates/engine/tests/play/world_paths.rs the rest (an encounter by chance, an event by
+                        chance turning the boat back, the seats and load refused, vehicles as quests' rewards and
+                        the scripts' vehicle functions)
   mapdraw.rs            maps drawn in ink on parchment, the parts without a GPU: masks (the ground's kinds,
                         MaterialDef::map_kind, as soft masks per band with the depth into water and void),
                         things (props by PropDef::map_symbol, woods thinned), open_edges (wall pieces outlined

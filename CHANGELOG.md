@@ -16,6 +16,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The fight's cursor at the hero's first turn** stays on the hero's tile (or on the target of the
   move that started the fight) while the pointer rests, as at every later turn; it jumped to the
   resting pointer one frame into the first turn.
+- **The world map's untested paths played:** the play test `world_paths` meets an encounter by
+  plain chance (the example's coast road with seeded dice: none on one seed, the fight on another),
+  runs a route event by chance as a common event and a script function that turns the rowing boat
+  back (`journey_turn_back`, `journey_vehicle`: the boat ends where it set out), has the boat refuse
+  four people and 325 lb, gives and takes vehicles as quests' rewards and asks `has_vehicle`,
+  `vehicles`, `vehicle_place` and `journey_vehicle` from a script (nothing changed in the game).
 
 ### Editor
 - **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the

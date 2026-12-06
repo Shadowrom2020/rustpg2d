@@ -2319,9 +2319,4 @@ Never checked (not checked since 0.36.0 unless said):
   their frame times on Windows, macOS and in a release build;
 - since 0.36.2: the loading report and the baselines on the test Mac; `mcp_build` driven by a
   model that knows nothing of the project; the user's own pass over the ten tasks (§5);
-- since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only);
-- since 0.38, the world map in play beyond its play tests: an encounter met by plain chance (the
-  tests force or forbid them, `RoadEncounters`), a route event run as a common event or by chance,
-  `journey_turn_back`, turning back mid-journey with a vehicle, the seats and load refusals, *Give
-  vehicle* / *Take vehicle* as a quest's reward, and the script functions `take_vehicle`,
-  `has_vehicle`, `vehicles`, `vehicle_place` and `journey_vehicle` in a real game's script.
+- since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only).

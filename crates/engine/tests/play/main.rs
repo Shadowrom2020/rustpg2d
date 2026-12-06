@@ -44,3 +44,4 @@ mod scaling;
 mod traps;
 mod travel;
 mod vehicles;
+mod world_paths;

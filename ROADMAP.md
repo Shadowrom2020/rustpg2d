@@ -701,7 +701,8 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   0.36.1: the list is shorter when the release is cut, and each line that stays says why.
 
   **Progress.** A branch a group, stacked in this order: `feature/weak-spots-content`,
-  `feature/weak-spots-behaviour`, `feature/weak-spots-translations`, `feature/weak-spots-editor`.
+  `feature/weak-spots-behaviour`, `feature/weak-spots-translations`, `feature/weak-spots-editor`,
+  `feature/weak-spots-gaps`.
   - *Content and tools*: done (`feature/weak-spots-content`): the intro's first cue one tile east
     of `road_to_the_coast`; `dwarf_merchant` merged into `dwarf` (the plain dwarf's model kept, the
     placed trader *borli* the same uid), gone from the example, the starter library and the figure
@@ -736,6 +737,14 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     checked: the agent server on lavapipe alone, the cover on every map, a long fight's clock
     (a play test, `long_fight`), items on the ground in a release build, a 0.35 library updated
     through the starter pack; what only hands reach is `Documentation/dev/hand-tests.md`.
+  - *The gaps found on the way*: done (`feature/weak-spots-gaps`, the maintainer's "We should
+    close the gaps you find"): a spell's components and duration translated (the example and the
+    starter in German, `V, G, M`); condition badges in every built-in language; decimals in the
+    language's mark (`lang::number`); hit points down to a lowered maximum; one English word said
+    by place (`lang::tr_ui_in`: *None*, *Light*); `mcp_smoke`'s `library_send` check by what
+    arrived; the `packs` line with an update's counts; a game written in German has German menus
+    (a fault: the own language dropped the runtime's translation); `cover=` names what faded, the
+    four maps looked at again (a fade beside the hero, not over him, is in *Known gaps*).
 
   **Design.** One pull request per group, each small; a group that doesn't touch the drawing may
   be built at any time beside the parts above, the others after the part that changes them.

@@ -737,7 +737,7 @@ impl Game {
             .iter()
             .filter(|d| !d.story_only && d.classes.contains(&c.id) && !known.contains(&d.id))
             .filter(|d| if cantrips { d.level == 0 } else { d.level >= 1 && d.level <= max })
-            .map(|d| (d.id.clone(), format!("{} ({})", d.name, if d.level == 0 { "cantrip".to_string() } else { format!("{}", d.level) })))
+            .map(|d| (d.id.clone(), format!("{} ({})", d.name, if d.level == 0 { crate::lang::tr_ui("cantrip").into_owned() } else { format!("{}", d.level) })))
             .collect()
     }
 

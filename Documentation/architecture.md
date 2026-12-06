@@ -2346,6 +2346,11 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   busier than before.
 - The demo figures: the guard holds his spear level at the hip, as the kit's people do; the dark
   rat and troll are hard to see in the dark mine, under a fight's tile marks and at night.
+- The see-through cover fades a prop the hero stands on or beside when its ground's prism
+  (`iso::prism_cover`) covers his body though its model doesn't (the mill's flour sacks at (2,2)
+  with the hero on that tile; a wayside fence section to his right); a dark tree faded to 35 %
+  over grass reads as gone rather than see-through (the forest's pines). Seen on 2026-12-06 with
+  `cover=`'s names; the drawing code it lives in is being rewritten (`3d-scene`).
 
 Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
 own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there
@@ -2383,8 +2388,12 @@ only Vulkan device is lavapipe, without `RUSTPG2D_ALLOW_SOFTWARE` (an Arch Linux
 `screenshot_editor` say why they can't, every other tool of `mcp_smoke` answers; the see-through
 cover on every map of the example (the hero walked a few steps each way on each: on 12 of the 23
 `cover=` went above 0; on 8 of them the picture shows what faded in front of him, a stool, a sack,
-a chair, a crate, a grindstone, nothing faded that shouldn't; on the forest, the wayside, the mill
-and the mine the picture doesn't show it, too dark or what covers someone other than the hero; on
-the other 11 nothing stood in front of where he walked); a long fight's clock, rain and
+a chair, a crate, a grindstone, nothing faded that shouldn't; on the other 11 nothing stood in
+front of where he walked; the forest, the wayside, the mill and the mine again at noon, `cover=`
+naming what faded, a picture in photo mode with the hero and one with him hidden: the forest's two
+pines in front of him fade, which at 35 % over the grass reads as gone, and the mine's walk had
+reached the forest's same pines; the mill's bed and candle stand fade over him; the mill's flour
+sacks and, in the first walk, a wayside fence section faded beside him, not over him, *Known
+gaps*); a long fight's clock, rain and
 hunger (a play test, `long_fight`: forty rounds are four minutes, the rain's half again for the
 crops, one day's hunger).

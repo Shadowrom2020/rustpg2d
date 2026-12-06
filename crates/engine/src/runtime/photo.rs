@@ -151,9 +151,9 @@ impl Game {
         let hour = format!("{:02}:00", self.world.hour.floor() as u32 % 24);
         let lines = [
             if pad {
-                format!("Photo mode   Stick: move   LB / RB: zoom {:.1}x   LT / RT: time {hour}   Y: hide yourself   A: take picture   B: back", self.photo.zoom)
+                format!("Photo mode   Stick: move   LB / RB: zoom {}x   LT / RT: time {hour}   Y: hide yourself   A: take picture   B: back", crate::lang::number(self.photo.zoom, 1))
             } else {
-                format!("Photo mode   Arrows / drag: move   Wheel / + -: zoom {:.1}x   [ ]: time {hour}   H: hide yourself   E / Space: take picture   Esc: back", self.photo.zoom)
+                format!("Photo mode   Arrows / drag: move   Wheel / + -: zoom {}x   [ ]: time {hour}   H: hide yourself   E / Space: take picture   Esc: back", crate::lang::number(self.photo.zoom, 1))
             },
             if self.photo.since < SAVED_LINE && !self.photo.last.is_empty() { format!("Photo: {}", self.photo.last) } else { String::new() },
         ];

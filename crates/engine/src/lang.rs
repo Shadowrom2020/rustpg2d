@@ -89,6 +89,11 @@ fn builtin_src(code: &str) -> Option<&'static str> {
     BUILTIN.iter().find(|(c, _)| *c == code).map(|(_, src)| *src)
 }
 
+/// Whether the runtime's texts are built in for `code` (also `pt`, `zh`, `zh-cn`).
+pub fn is_builtin(code: &str) -> bool {
+    builtin_src(code).is_some()
+}
+
 /// The language codes whose runtime texts (menus, HUD, windows) are built in.
 pub fn builtin_codes() -> impl Iterator<Item = &'static str> {
     BUILTIN.iter().map(|(c, _)| *c)
@@ -301,9 +306,26 @@ fn unit_word(word: &str, english: &str) -> String {
     }
 }
 
+/// A runtime text said differently by place: the ui key `key` (`"None (piece)"`, `"Light
+/// (weapon)"`), else `english` as any runtime text, else the English. English players read
+/// `english`, never the key.
+pub fn tr_ui_in(key: &str, english: &str) -> String {
+    match tr_ui(key) {
+        std::borrow::Cow::Owned(t) => t,
+        std::borrow::Cow::Borrowed(_) => tr_ui(english).into_owned(),
+    }
+}
+
+/// A condition's or boon's badge abbreviation in the current language (`srd::conditions`'s
+/// `badge_in`): the ui key `badge:KEY`, else the English abbreviation as a ui key (`AC`, `STR`
+/// have theirs), else the English.
+pub fn badge(key: &str, english: &str) -> String {
+    tr_ui_in(&format!("badge:{key}"), english)
+}
+
 /// `x` with at most `decimals` decimals, without trailing zeros, with the current language's
 /// decimal mark (`ui` entry `unit:decimal`, `,` in German).
-fn number(x: f32, decimals: usize) -> String {
+pub fn number(x: f32, decimals: usize) -> String {
     let mut s = format!("{x:.decimals$}");
     if s.contains('.') {
         s = s.trim_end_matches('0').trim_end_matches('.').to_string();
@@ -685,6 +707,13 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for s in &db.spells {
         add(&s.name);
         add(&s.description);
+        // (The header line's components and duration: `V, S, M` is `V, G, M` in German. The
+        // definition keeps the English, which the rules read: `M` asks for a focus.)
+        for t in [&s.components, &s.duration] {
+            if !t.is_empty() {
+                add(t);
+            }
+        }
     }
     for a in &db.achievements {
         add(&a.name);
@@ -921,12 +950,66 @@ mod tests {
     }
 
     #[test]
+    fn decimals_take_the_languages_mark() {
+        // The one formatter of numbers players read (the inventory's reach and attack time,
+        // food and water, the photo mode's zoom, travel hours).
+        set(None);
+        assert_eq!((number(0.8, 1), number(0.35, 2), number(1.5, 1), number(6.0, 1), number(-0.01, 1)), ("0.8".into(), "0.35".into(), "1.5".into(), "6".into(), "0".into()));
+        set(Some(Translations::new("de", None)));
+        assert_eq!((number(0.8, 1), number(0.35, 2), number(1.5, 1), number(6.0, 1)), ("0,8".into(), "0,35".into(), "1,5".into(), "6".into()));
+        // Inside the runtime's templates.
+        assert_eq!(tr_ui(&format!("Reach       {} tiles", number(0.8, 1))), "Reichweite  0,8 Felder");
+        assert_eq!(tr_ui(&format!("Attack time {}s", number(0.35, 2))), "Angriffszeit 0,35s");
+        set(None);
+    }
+
+    #[test]
+    fn a_word_said_two_ways_has_a_key_per_place() {
+        // English players read the word, never the key.
+        set(None);
+        assert_eq!((tr_ui_in("None (piece)", "None"), tr_ui_in("Light (weapon)", "Light")), ("None".into(), "Light".into()));
+        // German says each place's own word.
+        set(Some(Translations::new("de", None)));
+        let none = ["piece", "background", "conditions"].map(|p| tr_ui_in(&format!("None ({p})"), "None"));
+        assert_eq!(none, ["Ohne".to_string(), "Keiner".into(), "Keine".into()]);
+        assert_eq!((tr_ui_in("Light (weapon)", "Light"), tr_ui("Light").into_owned()), ("Leicht".into(), "Licht".into()));
+        // The SRD's German weapon property, the attack window's verb beside "Werfen", the view size.
+        assert_eq!([tr_ui("Reach"), tr_ui("Strike"), tr_ui("Throw"), tr_ui("Wider"), tr_ui("Next")].map(|c| c.into_owned()), ["Weitreichend", "Zuschlagen", "Werfen", "Weiter weg", "Weiter"].map(String::from));
+        // A key with its place that a language lacks falls back to the word's own translation.
+        assert_eq!(tr_ui_in("Strike (nowhere)", "Strike"), "Zuschlagen");
+        set(None);
+    }
+
+    #[test]
+    fn badges_are_said_in_the_players_language() {
+        use crate::srd::conditions::{apply, apply_buff, badge_cut, BadgeWord, Buff, Condition, ConditionSpec};
+        let mut list = Vec::new();
+        apply(&mut list, &ConditionSpec::new(Condition::Poisoned, 5.0));
+        apply_buff(&mut list, Buff::Speed { feet: 10 }, 60.0, "item:boots@player");
+        apply_buff(&mut list, Buff::Resistance { types: vec!["fire".into()] }, 60.0, "item:potion@player");
+        apply_buff(&mut list, Buff::AbilityScore { ability: crate::srd::Ability::Str, score: 21 }, 60.0, "item:elixir@player");
+        apply_buff(&mut list, Buff::Sense { sense: crate::srd::conditions::Sense::SeeInvisible, feet: 30 }, 60.0, "item:glasses@player");
+        // As the runtime says them: the language file's abbreviations, a damage type's word cut.
+        let shown = |list: &[crate::srd::conditions::ActiveCondition]| -> Vec<String> {
+            list.iter().map(|a| a.badge_in(&|k, e| badge(k, e), &|what, id| badge_cut(&if what == BadgeWord::DamageType { tr_ui(id).into_owned() } else { id.to_string() }))).collect()
+        };
+        set(None);
+        assert_eq!(shown(&list), vec!["PSN 5", "SPD 60", "FIR 60", "STR 60", "INV 60"]);
+        set(Some(Translations::new("de", None)));
+        assert_eq!(shown(&list), vec!["GIF 5", "TMP 60", "FEU 60", "STÄ 60", "USE 60"]);
+        // The English badge stays for tests and the fight log.
+        assert_eq!(list[0].badge(), "PSN 5");
+        set(None);
+    }
+
+    #[test]
     fn template_collects_every_kind_of_text() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
         let project = crate::project::Project::load(&root).unwrap();
         let texts = content_texts(&project);
         // Database (item, quest stage), a map's dialog, a script's say(), the game's name.
-        for t in ["Apple", "Return to Elder Rowan.", "Halt, traveller! ... {player}? Thank the stars, you came!", "Ta-da!", "R(ust)PG2D example"] {
+        // (And a spell's components and duration, from its header line.)
+        for t in ["Apple", "Return to Elder Rowan.", "Halt, traveller! ... {player}? Thank the stars, you came!", "Ta-da!", "R(ust)PG2D example", "V, S, M", "Instantaneous"] {
             assert!(texts.contains(t), "{t}");
         }
         assert!(!texts.iter().any(|t| t.is_empty() || t == "{self}"));

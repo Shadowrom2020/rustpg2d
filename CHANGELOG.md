@@ -64,6 +64,31 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   armor class, hit points, challenge and the difficulty class in spell effects, the fight's target
   line and the item stats, and the letter of dice (`1W10`, `3/3 W10` on the sheet). The German of
   the example and the starter library is metric throughout (9 m, 0,5 kg, 4,5 km/h).
+- **Hit points come down to a lowered maximum:** a script making the hero a class with a smaller
+  hit die (and anything else that lowers the maximum: Constitution, a disease, exhaustion) left
+  them above it (`10/6`).
+- **Condition badges in the player's language:** the badges over heads and on the HUD (`PSN`,
+  `SPD`, `FIR`…) come from the language file (`badge:KEY`, in every built-in language: German
+  `GIF`, `TMP`, `FEU`); one cut from a damage type, a skill or a spell takes its translated name's
+  first letters.
+- **Decimals in the player's language:** the numbers players read with a decimal (the character
+  window's attack time and reach, food and water on the sheet, the photo mode's zoom, travel hours)
+  take the language's decimal mark through one formatter (`lang::number`): German `0,35s`,
+  `0,8 Felder`, `Zoom 1,2x`. `status` keeps the point.
+- **One English word, a translation per place:** *None* is said by place (`None (piece)`, `None
+  (background)`, `None (conditions)`: German *Ohne*, *Keiner*, *Keine*) through `lang::tr_ui_in`;
+  English weapons no longer show *Light (weapon)* for a light weapon. German: the weapon property
+  *Reach* is *Weitreichend* (the SRD's word), the attack window's *Strike* *Zuschlagen* beside
+  *Werfen*, the view size *Wider* *Weiter weg* (no longer *Weiter*, the word of *Next*).
+- **A spell's header line in the player's language:** its components and duration are collected for
+  translation and shown translated (the example and the starter library in German: `V, G, M` by the
+  German SRD's letters, *Unmittelbar*, *Bis zu 1 Minute*); the list's ritual and concentration marks
+  are `R` and `K` in German, and the level-up's spell choice says *Zaubertrick* instead of
+  *cantrip*.
+- **A game written in German has German menus:** a game played in the language it is written in
+  (the Languages page's *written in*, e.g. `de`) showed the runtime's own texts (menus, HUD,
+  windows) in English; they now come in that language when the engine has it (or the project's
+  file for it has a `ui` part), and the game's own texts stay as written.
 
 ### Editor
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session
@@ -135,6 +160,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Checks by hand** (`Documentation/dev/hand-tests.md`): what scripts can't reach, a line a check
   with what to look for (Windows and macOS, sound by ear, the web game and tall windows on a real
   graphics card, torn-off windows, the ten tasks).
+- **The script's `packs` line says an update as the page does:** `update=new:N/updated:N/changed:N/dropped:N
+  take=N delete=N` beside the install counts; `mcp_smoke`'s `library_send` check reads how many
+  assets arrived instead of the library's path.
+- **`cover=` names what faded:** `cover=2[pine_tree@58,9|pine_tree@59,9]`, each see-through prop
+  or decoration by definition and tile, so a script tells what the see-through cover faded without
+  finding it in a picture.
 
 ### Breaking
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps

@@ -666,7 +666,12 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   map 3.1 ms (2.8 to 3.2); lavapipe without shadows and smoothing 22.7 ms in the house (11.5),
   51 ms on the square (33.5); the web game on SwiftShader 264 ms (130), its figures 341,000
   triangles; the smoke run 111 to 128 s against 77 to 82 s. Skinned normals turn by the inverse
-  transpose (a squashed ooze stays lit). The second half
+  transpose (a squashed ooze stays lit). After the weak spots' figures (#414): each rig template
+  defeated in 3D, the hero carrying and with a spear, the Town Guard, against the old drawing
+  (`target/3d-cleanup/figures/` of the main checkout); a figure is lifted out of the ground
+  (`study3d::out_of_ground`: the flyers' Die ends below the origin and hid the bat's corpse). The
+  rooms' sun shadows in three variants (`target/3d-cleanup/indoor-shadows.png`) wait for the
+  maintainer. The second half
   waits for the maintainer's word on the list of what only the old drawing reads (in the report of
   2026-12-06).
 

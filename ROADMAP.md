@@ -404,10 +404,11 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   the old folders unchanged; an exported game for Linux, Windows and the web run; `grep` finds
   the old name only where history is told (the changelog, architecture's decisions).
 
-- [ ] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
+- [~] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
 
   **Decided (the user, 2026-12-06).** "Sleeping in a bed should count as a long rest, it should
-  take 8 hours instead of sleeping until 7:00".
+  take 8 hours instead of sleeping until 7:00". And (2026-12-07): "Let the sleep until as an
+  option, but make the long rest the default in the example".
 
   **Goal.** The hero lies down in a bed, 8 hours pass from that moment, and the hero wakes with
   everything a long rest gives by the rules (hit points, half the hit dice, spell slots and

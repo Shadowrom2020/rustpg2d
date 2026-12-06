@@ -20,6 +20,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Script times in the Console:** `times [N]` in the developer console (F4, and the Play tab's
   *Console*) lists the script calls timed since the count began and the `N` functions that took the
   most time (calls, total, longest call); `times clear` counts again.
+- **A quest step done with an item in the quest designer:** under the steps, *Step N is done when
+  the player has* a number of an item and *Set* (the script's `quest has N ITEM [COUNT]`), one step
+  of the history; before, only the form's conditions did it.
 - **Narrow forms fit their panel:** a name's field leaves room for its *Pick from N* button, so the
   map Inspector with a placed container's fields (its *Open state*) and a world map's route no
   longer scroll sideways.

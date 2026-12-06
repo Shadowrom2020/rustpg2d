@@ -434,7 +434,8 @@ Each of these works while its tab is in front.
   problems; the status adds `view=X,Y+WxH`.
 - `quest` a quest's designer (`def:quest:ID`): prints
   `ID giver=GIVER@MAP:X,Y offer=asks|says|silent|started|none steps=N[1:has:key 2:flag:NAME 3:talk:WHO …] rewards=ITEM*N,…,Nxp next=IDS problems=E/W said=`;
-  `quest add JOURNAL…`, `quest up N`, `quest remove N`.
+  `quest add JOURNAL…`, `quest up N`, `quest remove N`, `quest has N ITEM [COUNT]` (step N done
+  when the player has COUNT, 1 without it, of item ITEM).
 - The event sheet's dialog-box preview: `status` adds `[dialog]`.
 
 ## The Play tab

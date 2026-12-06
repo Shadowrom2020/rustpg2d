@@ -2267,8 +2267,6 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   baselines*): their atlases of 8x pictures are rendered as poses. Proposed and not made: the
   buildings' atlases at the poses' density (at most 4 pixels a world pixel), or their mipmaps made
   beside the frame; 0.39's scene draws buildings as live meshes, without poses.
-- The map screen has no key of its symbols (the parchment design allowed one where it doesn't
-  crowd; not built).
 - The bestiary's ink sketches: the kit's humans come out as smooth, featureless shapes (their
   faces are texture detail the filter barely lines), tiny creatures (a snake, a sprite) stay small
   in the frame by the size limit, and a texture with strong stripes (the cow) gets stripes of

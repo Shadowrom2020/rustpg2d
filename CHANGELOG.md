@@ -9,6 +9,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Round trap zones by their round edge:** a trap in a round zone is noticed, searched for and
   disarmed by the tiles of its circle or ellipse (where it springs), no longer by its rectangle's
   corners, and a found one is outlined as its circle or ellipse.
+- **A legend on the map screen:** under the title's cartouche it names the symbols the map shows
+  where it is explored, the player's pin and a quest's flag, in the game's language (every built-in
+  language; the runtime's Japanese and Chinese fonts cut again for its words); it is left out where
+  it would crowd the map. `status` prints its rows in `worldmap=` (`key=`).
 - **The fight's cursor at the hero's first turn** stays on the hero's tile (or on the target of the
   move that started the fight) while the pointer rests, as at every later turn; it jumped to the
   resting pointer one frame into the first turn.

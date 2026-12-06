@@ -1826,8 +1826,12 @@ or on the title screen.
 M (or the map button) shows the current map drawn in ink on parchment (since 0.37): the ground,
 buildings, walls and symbols for trees, rocks and the like, the player as a red pin, the active
 quests as red flags with their titles, the doors and ways out named after the maps they lead to
-(map settings, [Maps](03-maps.md)), the map's title in a cartouche and a compass rose. Names keep
-off each other; one without room shows under the pointer. The game pauses meanwhile. Large maps
+(map settings, [Maps](03-maps.md)), the map's title in a cartouche and a compass rose. Under the
+cartouche a **legend** (since 0.39) names the symbols this map shows where it is explored (trees,
+conifers, bushes, rocks, wells, signposts, landmarks, graves, towers, windmills, campfires, market
+stalls, caves), the player's pin and, when a quest leads somewhere here, its flag; it is left out
+where it would crowd the map (a view too low or too narrow for it). Names keep off each other and
+off the legend; one without room shows under the pointer. The game pauses meanwhile. Large maps
 scroll and zoom; the map opens whole and as large as it fits on the sheet (a room large, a very large map at the smallest zoom, scrolling), its names small and kept off each other and off the roofs. On maps with **fog of war** only the explored
 parts show, the rest is blank parchment ([Maps › Map screen and fog of
 war](03-maps.md#map-screen-and-fog-of-war)).

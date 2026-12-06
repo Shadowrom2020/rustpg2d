@@ -53,8 +53,9 @@ project* on the Library tab, dragging it onto a map, *In this project* after an 
 texts' translations into the language files the project already has: a project translated into German gets the German of
 the new chest, item or character at once, and the asset's texts don't show up as untranslated. A
 translation the project already has is never replaced: change one in the table and taking the
-asset again keeps yours. Languages the project doesn't offer are left out (add the language later
-and *Update from the game* lists the asset's texts to translate).
+asset again keeps yours. Languages the project doesn't offer are left out; adding a language later
+(*Add*, or *Update from the game* on its table) fills the empty translations of the assets the project took
+from the library with the library's, and says how many (`41 translated from the asset library`).
 
 *Send to library* carries the asset's translations back with it, from every language file of the
 project, into the library's own `lang/` folder; packs carry them too. The starter library comes

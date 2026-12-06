@@ -151,7 +151,7 @@ bats and a chest".
 ### Languages
 | Tool | Does |
 |---|---|
-| `translation_template {code}` | Adds the language and writes `lang/<code>.ron` with every text (existing translations kept). |
+| `translation_template {code}` | Adds the language and writes `lang/<code>.ron` with every text (existing translations kept; empty ones of assets taken from the library filled with the library's). |
 | `read_translation {code, missing_only, offset}` | Original → translation pairs. |
 | `write_translation {code, texts, ui, name}` | Merges translations in (new texts of the project become keys first). |
 

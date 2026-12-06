@@ -344,7 +344,9 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     stayed; merged into the languages a project has, never over its own; every language into a
     library; the starter's update and history compare them by language); classes and their
     features collected for translation; German for the example's classes and for every asset of
-    the starter library (3209 texts, none left). Both *Known gaps* lines are gone.
+    the starter library (3209 texts, none left); a language added later fills the empty
+    translations of the assets a project took from the library with the library's. Both *Known
+    gaps* lines are gone.
 
   **Design.** One pull request per group, each small; a group that doesn't touch the drawing may
   be built at any time beside the parts above, the others after the part that changes them.

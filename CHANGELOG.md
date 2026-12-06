@@ -47,7 +47,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   project, and packs hold them in their manifest (an optional part: the pack format is the same, an
   older editor skips it). The starter library's update compares them too and keeps a translation
   you changed as your edit. A translated game made from library assets no longer lists their texts
-  as untranslated.
+  as untranslated. A language added later (*Add* on the Languages page, *Update from the game*, the
+  agents' `translation_template`) fills the empty translations of the assets the project took from
+  the library with the library's.
 - **Classes are translated:** a class's name, description, subclass title, subclasses and features
   are among the texts a language file collects (*Update from the game* adds them).
 

@@ -427,6 +427,10 @@ translation the project has (an asset sent back with *replace* or an update over
 library every language (`every_language`). The starter's update compares them too:
 `AssetHistory.lang` keeps each shipped version's fingerprints by language
 (`starter_update::lang_fingerprints`), so a translation the creator changed counts as an edit.
+A language added afterwards (`Workspace::export_translation`: *Add*, *Update from the game*,
+`translation_template`) fills its empty translations from the library's `lang/<code>.ron` for the
+texts of the library assets the project holds (`Workspace::library_translations`, never over one
+the project has; no library is made for it).
 
 ## 3. The platform layer (`crates/gfx`)
 
@@ -2258,10 +2262,6 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   pictures in a picker's library list were never looked at. Pictures there need the library's
   own workspace drawn beside the project's, as the Library tab does (`LibPictures`): a piece of UI
   of its own, not a fault.
-- A language added to a project after it took library assets gets none of their translations
-  (they come only with the asset: a project made with *New project* and German added afterwards
-  lists the basics' 44 texts as untranslated). Proposed, not made: adding a language, or
-  *Update from the game*, fills empty translations from the asset library's `lang/` files.
 - The Library tab's asset detail turns characters, models, races and props with a 3D model; an
   item's model stands still (it is drawn by the icon renderer, not as a pose).
 - The editor's terminal lines (`[editor] …`, `[models] …`) print full paths on purpose: they go

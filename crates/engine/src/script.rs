@@ -185,6 +185,24 @@ impl ScriptTimes {
         v.sort_by(|a, b| b.1.total_ms.total_cmp(&a.1.total_ms).then_with(|| a.0.cmp(b.0)));
         v.iter().take(n).map(|(f, t)| format!("{f}:{}/{:.1}/{:.1}ms", t.calls, t.total_ms, t.worst_ms)).collect::<Vec<_>>().join(" ")
     }
+
+    /// The developer console's `times`: the calls timed since the count began (or, with
+    /// `RUSTPG2D_PERF=1`, since the last `[perf] scripts` line) in a line, then the `n` functions
+    /// that took the most time, a line each.
+    pub fn lines(&self, n: usize) -> Vec<String> {
+        let (calls, total) = self.window.values().fold((0, 0.0), |(c, s), f| (c + f.calls, s + f.total_ms));
+        let mut out = vec![format!("script calls in the last {:.0} s: {calls}, {total:.1} ms", (self.clock)() - self.window_start)];
+        let mut v: Vec<(&String, &FnTime)> = self.window.iter().collect();
+        v.sort_by(|a, b| b.1.total_ms.total_cmp(&a.1.total_ms).then_with(|| a.0.cmp(b.0)));
+        out.extend(v.iter().take(n).map(|(f, t)| format!("{f}: {} call{}, {:.1} ms, the longest {:.1} ms", t.calls, if t.calls == 1 { "" } else { "s" }, t.total_ms, t.worst_ms)));
+        out
+    }
+
+    /// Counts again from now.
+    pub fn clear(&mut self) {
+        self.window.clear();
+        self.window_start = (self.clock)();
+    }
 }
 
 /// Seconds on the real clock (the browser's in a web game).
@@ -446,6 +464,13 @@ impl ScriptHost {
     /// The calls timed since the last `[perf] scripts` line (None: calls aren't timed).
     pub fn script_times(&self) -> Option<&ScriptTimes> {
         self.timing.as_ref()
+    }
+
+    /// The timed calls counted again from now (the console's `times clear`).
+    pub fn clear_script_times(&mut self) {
+        if let Some(t) = &mut self.timing {
+            t.clear();
+        }
     }
 
     /// Notes a call of `function` that began at `t0` (seconds on the timing's clock): its time, a
@@ -1700,6 +1725,12 @@ mod tests {
         assert_eq!((slow.calls, (slow.total_ms * 10.0).round(), (slow.worst_ms * 10.0).round()), (4, 500.0, 125.0));
         assert_eq!(t.window["quick"].calls, 2);
         assert_eq!(t.top(2), "slow:4/50.0/12.5ms hooked:1/20.0/20.0ms");
+        // The console's `times`: a line of all, then the functions that took the most, a line each.
+        let lines = t.lines(2);
+        assert!(lines[0].starts_with("script calls in the last ") && lines[0].ends_with(" s: 7, 72.0 ms"), "{lines:?}");
+        assert_eq!(lines[1..], ["slow: 4 calls, 50.0 ms, the longest 12.5 ms", "hooked: 1 call, 20.0 ms, the longest 20.0 ms"]);
+        host.clear_script_times();
+        assert_eq!(host.script_times().unwrap().lines(5).len(), 1, "counted again from now");
     }
 
     #[test]

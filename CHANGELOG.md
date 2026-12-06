@@ -17,6 +17,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the
   Console's `status` and other lines) are read with the game's screen, no longer the window's (it
   said `interface=auto:0.50:32x32`).
+- **Script times in the Console:** `times [N]` in the developer console (F4, and the Play tab's
+  *Console*) lists the script calls timed since the count began and the `N` functions that took the
+  most time (calls, total, longest call); `times clear` counts again.
 
 ### Example
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the

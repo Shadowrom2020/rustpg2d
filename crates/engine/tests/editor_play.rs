@@ -140,6 +140,16 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     let errors = game.script_errors();
     assert!(errors.len() == 1 && errors[0].starts_with("console boom(): ") && errors[0].contains("it broke") && errors[0].contains("in call to function 'boom'"), "{errors:?}");
     assert_eq!(game.console_lines().iter().filter(|l| l.starts_with("error: console boom()")).count(), 1, "once in the console: {:?}", game.console_lines());
+    // `times`: the calls timed (a dev game times them), the function that took the most below.
+    game.console_command("call fine");
+    game.console_command("times 3");
+    let lines = game.console_lines();
+    let at = lines.iter().rposition(|l| l == "> times 3").expect("the line typed");
+    assert!(lines[at + 1].starts_with("script calls in the last ") && lines[at + 2..].iter().any(|l| l.starts_with("fine: 1 call, ")), "{:?}", &lines[at..]);
+    game.console_command("times clear");
+    game.console_command("times");
+    let lines = game.console_lines();
+    assert!(lines.last().is_some_and(|l| l.starts_with("script calls in the last ") && l.ends_with(": 0, 0.0 ms")), "counted again: {:?}", lines.last());
     drop(game);
 
     // The editor's process: a game takes what the editor has loaded.

@@ -1420,34 +1420,46 @@ impl Models {
     /// A contact sheet of `look` as the game draws it: a row per animation, `moments` moments of
     /// it per facing, on `ground` (image pixels, [`PX`] per world pixel; cells of `cell` pixels
     /// with the feet at the same place in each: the middle, three quarters down). Rendered now, whatever the frame's budget.
+    /// A figure's cells are twice its frame; a still model's (a prop, a building: [`sheet_cell`])
+    /// are at least as large as it draws, so a wide, flat one keeps its sides.
     #[allow(clippy::too_many_arguments)]
     pub fn sheet(&self, db: &Database, look: &Appearance, gear: &Gear, anims: &[String], facings: &[Facing], moments: usize, ground: Color) -> Option<(Image, (u32, u32))> {
         let look = self.look_of(look);
-        let (fw, fh) = self.get(&look.model)?.frame;
+        let l = self.get(&look.model)?;
+        let (fw, fh) = l.frame;
+        let still = l.model.clips.is_empty() && l.model.joints.len() <= 1;
         // Room for swings and for what the figure holds.
         // (Room below the feet too: a building's front corner reaches past them.)
-        let (cw, ch) = (fw * 2, fh * 2);
         let (cols, rows) = ((facings.len() * moments).max(1) as u32, anims.len().max(1) as u32);
-        if cols * cw > 8192 || rows * ch > 8192 {
+        let fits = |(cw, ch): (u32, u32)| cols * cw <= 8192 && rows * ch <= 8192;
+        if !fits((fw * 2, fh * 2)) {
             return None;
         }
-        let mut out = Image::gen_image_color((cols * cw) as u16, (rows * ch) as u16, ground);
+        let mut drawn = Vec::new();
         for (r, anim) in anims.iter().enumerate() {
             for (fi, facing) in facings.iter().enumerate() {
                 for m in 0..moments {
                     let req = PoseReq { look: &look, gear, anim, time: (m as f32 + 0.5) / moments as f32, once: true, facing: *facing, turn: 0, bust: false };
                     let Some(cell) = self.pose_with(db, &req, false, PX, false) else { continue };
                     let Some(all) = cell.picture.as_ref().map(|t| t.get_texture_data()) else { continue };
-                    let feet = ivec2(((fi * moments + m) as u32 * cw + cw / 2) as i32, (r as u32 * ch + ch * 3 / 4) as i32);
-                    let top_left = feet - ivec2(cell.feet.x as i32, cell.feet.y as i32);
-                    for y in 0..cell.rect.h as i32 {
-                        for x in 0..cell.rect.w as i32 {
-                            let (ox, oy) = (top_left.x + x, top_left.y + y);
-                            let px = all.get_pixel(x as u32, y as u32);
-                            if px.a > 0.5 && ox >= 0 && oy >= 0 && (ox as u32) < cols * cw && (oy as u32) < rows * ch {
-                                out.set_pixel(ox as u32, oy as u32, px);
-                            }
-                        }
+                    drawn.push(((fi * moments + m) as u32, r as u32, cell, all));
+                }
+            }
+        }
+        let (cw, ch) = if still { drawn.iter().fold((fw * 2, fh * 2), |size, (_, _, cell, _)| sheet_cell(size, cell)) } else { (fw * 2, fh * 2) };
+        if !fits((cw, ch)) {
+            return None;
+        }
+        let mut out = Image::gen_image_color((cols * cw) as u16, (rows * ch) as u16, ground);
+        for (col, r, cell, all) in &drawn {
+            let feet = ivec2((col * cw + cw / 2) as i32, (r * ch + ch * 3 / 4) as i32);
+            let top_left = feet - ivec2(cell.feet.x as i32, cell.feet.y as i32);
+            for y in 0..cell.rect.h as i32 {
+                for x in 0..cell.rect.w as i32 {
+                    let (ox, oy) = (top_left.x + x, top_left.y + y);
+                    let px = all.get_pixel(x as u32, y as u32);
+                    if px.a > 0.5 && ox >= 0 && oy >= 0 && (ox as u32) < cols * cw && (oy as u32) < rows * ch {
+                        out.set_pixel(ox as u32, oy as u32, px);
                     }
                 }
             }
@@ -2174,6 +2186,18 @@ fn layout(def: &ModelDef, height: f32) -> ((u32, u32), f32, f32) {
     let frame = (((fig * 1.1) as u32 + 1) & !1, ((fig * 1.3) as u32 + 1) & !1);
     let target_y = (frame.1 as f32 / 2.0 - FEET_MARGIN) / (ppu * ELEVATION.to_radians().cos());
     (frame, ppu, target_y)
+}
+
+/// A contact sheet's cell (`size`, even pixels) grown to hold what `cell` draws with its feet where
+/// [`Models::sheet`] puts them: the middle, three quarters down. The frame of [`layout`] is a
+/// figure's, 1.1 times its height wide: a prop much wider or deeper than it is tall (a campfire, a
+/// heap of treasure, an oven) reaches past twice that.
+fn sheet_cell(size: (u32, u32), cell: &Cell) -> (u32, u32) {
+    let (d, f) = (cell.drawn, cell.feet);
+    let half = (f.x - d.x).max(d.x + d.w - f.x).max(0.0);
+    let (up, down) = ((f.y - d.y).max(0.0), (d.y + d.h - f.y).max(0.0));
+    let even = |v: f32| (v.ceil() as u32 + 3) & !1;
+    (size.0.max(even(2.0 * half)), size.1.max(even((up * 4.0 / 3.0).max(down * 4.0))))
 }
 
 /// What a loaded model is made of (the editor's Models tab).

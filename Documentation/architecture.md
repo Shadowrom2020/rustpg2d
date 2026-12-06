@@ -1049,7 +1049,9 @@ creator), and the pictures the editor and the tools keep (thumbnails, the worksh
 `Models::sheet`, `bust_image`, item icons, the bestiary's sketches through `Models::still`) are
 drawn by the same pass into a picture of their own or read back (`live_picture`, `parts_picture`,
 `live_stills`), lit as the game's windows light figures (the shader's `Still::Lit`), without a ground
-shadow. **What left with `3d-cleanup`** (0.39): the old drawing (`RUSTPG2D_3D=0`, the web game's
+shadow. A model's frame (`layout`) is a figure's, 1.1 times its height wide; a pose's picture grows
+past it by what sticks out, and `Models::sheet` (the props' pictures, `model_sheet`) gives a still
+model cells as large as it draws (`sheet_cell`), a figure twice its frame. **What left with `3d-cleanup`** (0.39): the old drawing (`RUSTPG2D_3D=0`, the web game's
 `?3d=0`): poses rendered at the view's density into an atlas of pages drawn as sprites (`pose_px`,
 `PX_STEPS`, the page budget `ProjectConfig::model_atlas_mb`, *Character pose memory*), the sheared
 ground shadows of pictures and still models (`SHADOW_SHEAR`, `draw_prop_shadow`), the joined

@@ -3048,6 +3048,98 @@ mod tests {
         });
     }
 
+    /// A `.glb` of a plain-coloured box of `size` (model units: across, up, front to back),
+    /// standing on the ground round its middle: a still model.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn box_glb(size: Vec3) -> Vec<u8> {
+        let half = vec3(size.x / 2.0, size.y / 2.0, size.z / 2.0);
+        let (mut bin, mut normals, mut indices) = (Vec::new(), Vec::new(), Vec::new());
+        for axis in 0..3 {
+            for sign in [-1.0f32, 1.0] {
+                let n = Vec3::AXES[axis] * sign;
+                let (u, w) = (Vec3::AXES[(axis + 1) % 3], Vec3::AXES[(axis + 2) % 3]);
+                let c = vec3(0.0, half.y, 0.0) + n * half[axis];
+                let base = (bin.len() / 12) as u16;
+                for (a, b) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                    let p = c + u * (a * half[(axis + 1) % 3]) + w * (b * half[(axis + 2) % 3]);
+                    bin.extend(p.to_array().iter().flat_map(|f| f.to_le_bytes()));
+                    normals.extend(n.to_array().iter().flat_map(|f| f.to_le_bytes()));
+                }
+                // (Counter-clockwise seen from outside.)
+                let quad: [u16; 6] = if u.cross(w).dot(n) > 0.0 { [0, 1, 2, 0, 2, 3] } else { [0, 2, 1, 0, 3, 2] };
+                indices.extend(quad.iter().flat_map(|i| (base + i).to_le_bytes()));
+            }
+        }
+        let (np, nn, ni) = (bin.len(), normals.len(), indices.len());
+        bin.extend(normals);
+        bin.extend(indices);
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let mut json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1}},"indices":2,"material":0}}]}}],"materials":[{{"pbrMetallicRoughness":{{"baseColorFactor":[0.8,0.4,0.2,1.0]}}}}],"buffers":[{{"byteLength":{}}}],"bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":{np}}},{{"buffer":0,"byteOffset":{np},"byteLength":{nn}}},{{"buffer":0,"byteOffset":{},"byteLength":{ni}}}],"accessors":[{{"bufferView":0,"componentType":5126,"count":24,"type":"VEC3","min":[{},0,{}],"max":[{},{},{}]}},{{"bufferView":1,"componentType":5126,"count":24,"type":"VEC3"}},{{"bufferView":2,"componentType":5123,"count":36,"type":"SCALAR"}}]}}"#,
+            bin.len(),
+            np + nn,
+            -half.x,
+            -half.z,
+            half.x,
+            size.y,
+            half.z
+        )
+        .into_bytes();
+        while json.len() % 4 != 0 {
+            json.push(b' ');
+        }
+        let mut glb = b"glTF".to_vec();
+        glb.extend(2u32.to_le_bytes());
+        glb.extend(((12 + 8 + json.len() + 8 + bin.len()) as u32).to_le_bytes());
+        glb.extend((json.len() as u32).to_le_bytes());
+        glb.extend(b"JSON");
+        glb.extend(json);
+        glb.extend((bin.len() as u32).to_le_bytes());
+        glb.extend(b"BIN\0");
+        glb.extend(bin);
+        glb
+    }
+
+    /// A contact sheet's cells hold a still model as wide and deep as it is (a heap of treasure, a
+    /// campfire: much wider than tall, where a figure's frame is 1.1 times its height): none of it
+    /// is cut off at a cell's sides or bottom. A figure's cells stay twice its frame.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_wide_flat_model_keeps_its_sides_in_its_picture() {
+        on_gpu(|_| {
+            use crate::defs::{Appearance, Database, ModelDef};
+            use crate::entity::Facing;
+            let mut db = Database::default();
+            db.models.push(ModelDef { height: 8.0, ..ModelDef::new("heap", "models/heap.glb") });
+            db.reindex();
+            let glb = box_glb(vec3(64.0, 8.0, 48.0));
+            let models = model::Models::load(&db, &|_| Ok(glb.clone()));
+            let sheet = |id: &str| {
+                let look = Appearance { model: id.into(), ..Default::default() };
+                let frame = models.frame_size(id).map(|(w, h)| ((w * model::PX) as u32, (h * model::PX) as u32)).expect("loaded");
+                let (img, cell) = models.sheet(&db, &look, &Default::default(), &["idle".to_string()], &[Facing::Down], 1, Color::new(0.0, 0.0, 0.0, 0.0)).expect("the sheet");
+                let (mut lo, mut hi) = ((u32::MAX, u32::MAX), (0, 0));
+                for y in 0..img.height as u32 {
+                    for x in 0..img.width as u32 {
+                        if img.get_pixel(x, y).a > 0.5 {
+                            (lo, hi) = ((lo.0.min(x), lo.1.min(y)), (hi.0.max(x), hi.1.max(y)));
+                        }
+                    }
+                }
+                (frame, cell, lo, hi)
+            };
+            let (frame, (cw, ch), lo, hi) = sheet("heap");
+            // (Seen from above at an angle, the box is wider than its 64 units, at 2 pixels a unit.)
+            assert!(hi.0 - lo.0 > 120, "the heap is drawn {} pixels wide: {lo:?} to {hi:?}", hi.0 - lo.0);
+            assert!(lo.0 > 0 && hi.0 + 1 < cw && hi.1 + 1 < ch, "the heap is cut off by its {cw} x {ch} cell: {lo:?} to {hi:?} (frame {frame:?})");
+            assert!(cw > frame.0 * 2, "the heap's cell grew past twice its frame {frame:?}: {cw} x {ch}");
+            let (frame, cell, ..) = sheet(model::MANNEQUIN);
+            assert_eq!(cell, (frame.0 * 2, frame.1 * 2), "a figure's cells are twice its frame");
+        });
+    }
+
     /// A lamp lights the face of a wall turned to it more than the light map's circle alone
     /// would, and the one turned aside less; without lamps the scene is as before.
     #[cfg(not(target_arch = "wasm32"))]

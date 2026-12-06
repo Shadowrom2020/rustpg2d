@@ -131,6 +131,11 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   the weapon property *Reach* in Japanese, the tabs in Chinese.
 
 ### Editor
+- **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the
+  size the game measures) holds the whole model however wide and flat: a heap of treasure, a cold
+  campfire, a picked mushroom patch or a lit oven were cut off at the sides, in cells made for
+  figures (1.1 times as wide as tall). Render them again with *Render its pictures*
+  (`assets.render_prop`). Figures' contact sheets are as before.
 - **The Log tab:** *View › Log* opens beside Problems and History what every command of the session
   did or said, newest first, refusals in red, with a filter and *Copy*; paths say the home folder as
   `~` (the terminal's lines keep full paths, for bug reports). The script's `log`.

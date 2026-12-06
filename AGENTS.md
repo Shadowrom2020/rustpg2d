@@ -35,12 +35,11 @@ request open from its first push so CI ran on every push. It merged into `master
 are short-lived again.
 
 A second one was agreed on 2026-12-06: `feature/three-dimensions`, the world drawn as a 3D scene
-(0.39.0, *In three dimensions*, in ROADMAP.md). Its parts (`3d-scene`, `3d-figures`, `3d-ground`,
-`3d-light`, the picture props as models, `3d-cleanup`) are commits on that one branch, not pull
-requests of their own; it merges into `master` once, at the end. A draft pull request for CI is
-opened when the maintainer says so. Work that isn't part of it (fixes, *The weak spots*, roadmap
-edits) still goes into `master` by its own short-lived branches, and `master` is merged into the
-long-lived branch from time to time.
+(0.39.0, *In three dimensions*). Its parts (`3d-scene`, `3d-figures`, `3d-ground`, `3d-light`,
+the picture props as models, `3d-cleanup`) were commits on that one branch, not pull requests of
+their own; work that wasn't part of it went into `master` by its own short-lived branches
+meanwhile. It merged into `master` once (pull request #419, 2026-12-06); branches are short-lived
+again.
 
 ### Rules
 

@@ -6,6 +6,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 ## Unreleased
 
 ### Game
+- **A fallback font no longer redraws the Latin text:** a game that added a CJK font only as a
+  fallback (for its Korean, say) drew every text in that font, since it has Latin letters too. A
+  role without a font of the project now keeps its built-in font for what that has and takes the
+  fallbacks for the rest, before the built-in CJK fonts; a role with its own font is as before.
 - **The example's logo redrawn:** *Emberbrook* on the title screen and in the intro is lettered in
   Cinzel, gold over ember with a thin rule, drawn at 800 x 200 and shown at half size (it was a
   pixel sign of 100 x 23 shown four times as big); `scripts/art/ui/emberbrook_logo.py` writes it. The

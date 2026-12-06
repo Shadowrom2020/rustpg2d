@@ -119,7 +119,9 @@ The built-in fonts ([Definitions › Fonts](05-database.md#fonts)) have Latin wi
 Greek and Cyrillic, and the Japanese and Chinese characters of the game's own texts. For a game's
 own Japanese, Chinese or Korean texts, and other scripts, add a font that has them and choose it
 on the *Look & feel* page, as the font of a role or as a **fallback**: each character comes from
-the first font that has it (the role's font, then the fallbacks, then the built-in fonts), so one
+the first font that has it (the role's font, then the fallbacks, then the built-in fonts; a role
+without a font of the project keeps its built-in font for the letters that one has, so a CJK font
+added only as a fallback draws the CJK characters and leaves the Latin text as it was), so one
 line can mix one font's Latin letters with a CJK font's characters. The project check lists the
 characters of each language that no font covers. The starter library has **Noto Serif CJK** in
 four forms, each cut to its language's common characters: `noto_serif_cjk_jp` (Japanese, JIS X

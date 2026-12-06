@@ -1800,7 +1800,8 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   `draw_plain` / `measure_plain` draw content that is translated already. With project fonts
   (`ProjectConfig.fonts`, `defs/fonts.ron`) a string is split into runs: each character goes to the
   first font of the current role's chain (`text::role`: ui, dialog, hud, title, map, number; then the
-  fallbacks; then the role's built-in fonts, `fonts::builtin_chain`; then ProggyClean) whose character map (`fonts::Coverage`, read with ttf-parser
+  fallbacks; then the role's built-in fonts, `fonts::builtin_chain`; then ProggyClean; a role without a font of the project: its built-in fonts,
+  the fallbacks, the built-in CJK fonts: `text::role_chain`) whose character map (`fonts::Coverage`, read with ttf-parser
   once at start) has it, and each run is drawn with `draw_text_ex`. Pixel fonts are drawn at whole
   multiples of their grid (`FontDef::draw_size`) with Nearest filtering. Without project fonts the
   calls go straight to gfx. Wrapping is `text::wrap` / `wrap_counted` (lines and

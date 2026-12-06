@@ -102,7 +102,14 @@ struct Manifest {
     /// Script functions by name (their whole source text).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     scripts: BTreeMap<String, String>,
+    /// (0.39) The translations of the assets' texts ([`Bundle::lang`]); an older editor reads the
+    /// package without them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    lang: Translations,
 }
+
+/// Translations of texts: language code → original text → its translation.
+pub type Translations = BTreeMap<String, BTreeMap<String, String>>;
 
 #[derive(Clone, Debug, Default)]
 pub struct Bundle {
@@ -114,6 +121,14 @@ pub struct Bundle {
     pub files: BTreeMap<String, Vec<u8>>,
     /// Script functions the assets need, by name (whole source text).
     pub scripts: BTreeMap<String, String>,
+    /// (0.39) The translations of the assets' texts ([`crate::lang::asset_texts`]) the store they
+    /// came from has, by language (only texts translated there): merged into the target's
+    /// `lang/<code>.ron` with the assets ([`Bundle::merge_lang`]).
+    pub lang: Translations,
+    /// Merged into a library: every language the bundle has is kept (a library has no languages
+    /// of its own); into a project only the languages it has (`project.ron`'s `languages`, or a
+    /// `lang/<code>.ron` file).
+    pub every_language: bool,
 }
 
 /// What a merge did.
@@ -140,6 +155,8 @@ pub struct MergeReport {
     /// What the assets sent need and the target had already: its own versions were kept
     /// ([`Bundle::leave_theirs`]).
     pub kept_theirs: Vec<AssetRef>,
+    /// The languages whose `lang/<code>.ron` got translations of the assets' texts.
+    pub lang: Vec<String>,
 }
 
 impl MergeReport {
@@ -178,8 +195,28 @@ impl MergeReport {
             let more = if self.kept_theirs.len() > 8 { format!(" and {} more", self.kept_theirs.len() - 8) } else { String::new() };
             s += &format!(", what they need kept as it was there: {}{more}", list.join(", "));
         }
+        if !self.lang.is_empty() {
+            s += &format!(", their translations into {}", self.lang.join(", "));
+        }
         s
     }
+}
+
+/// The languages of the files `lang/<code>.ron` in the store at `root`.
+pub fn lang_files(root: &Path) -> Vec<String> {
+    let mut codes: Vec<String> = std::fs::read_dir(root.join("lang")).into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.strip_suffix(".ron").map(str::to_string)).collect();
+    codes.sort();
+    codes
+}
+
+/// The languages a project at `root` has: those its `project.ron` offers and those it has a file
+/// for.
+fn project_languages(root: &Path) -> BTreeSet<String> {
+    let mut codes: BTreeSet<String> = lang_files(root).into_iter().collect();
+    if let Some(config) = std::fs::read_to_string(root.join("project.ron")).ok().and_then(|t| ron::from_str::<ProjectConfig>(&t).ok()) {
+        codes.extend(config.languages.into_iter().filter(|c| *c != config.language));
+    }
+    codes
 }
 
 /// Do `a` and `b` have the same definition of `asset` (both missing counts as the same)?
@@ -348,7 +385,78 @@ impl Bundle {
             let bytes = std::fs::read(root.join(&rel)).with_context(|| format!("reading {rel}"))?;
             files.insert(rel, bytes);
         }
-        Ok(Bundle { name: name.to_string(), tile_size, db: out, files, scripts: BTreeMap::new() })
+        let mut b = Bundle { name: name.to_string(), tile_size, db: out, files, ..Default::default() };
+        b.take_lang(root);
+        Ok(b)
+    }
+
+    /// The texts of the bundle's assets and script functions that translations hold
+    /// ([`crate::lang::asset_texts`]).
+    pub fn texts(&self) -> BTreeSet<String> {
+        crate::lang::asset_texts(&self.db, self.scripts.values().map(String::as_str))
+    }
+
+    /// Takes the translations of its texts from the `lang/*.ron` files of the store at `root`.
+    fn take_lang(&mut self, root: &Path) {
+        self.lang.clear();
+        let texts = self.texts();
+        for code in lang_files(root) {
+            let Some(file) = crate::lang::load_file(root, &code) else { continue };
+            let have: BTreeMap<String, String> = file.texts.into_iter().filter(|(k, v)| !v.is_empty() && texts.contains(k)).collect();
+            if !have.is_empty() {
+                self.lang.insert(code, have);
+            }
+        }
+    }
+
+    /// Leaves out the translations of texts the bundle no longer has.
+    pub(crate) fn prune_lang(&mut self) {
+        let texts = self.texts();
+        for t in self.lang.values_mut() {
+            t.retain(|k, v| !v.is_empty() && texts.contains(k));
+        }
+        self.lang.retain(|_, t| !t.is_empty());
+    }
+
+    /// Writes the bundle's translations into the `lang/<code>.ron` files of the store at `root`:
+    /// every language it has ([`Bundle::every_language`]: a library), else only those the project
+    /// there has. A translation the file holds already stays, unless `overwrite` (the store's
+    /// version of the assets is replaced: the library a project sends them back to, an update).
+    /// Returns the languages whose files changed.
+    pub fn merge_lang(&self, root: &Path, overwrite: bool) -> Result<Vec<String>> {
+        let wanted = (!self.every_language).then(|| project_languages(root));
+        let mut written = Vec::new();
+        for (code, texts) in &self.lang {
+            if wanted.as_ref().is_some_and(|w| !w.contains(code)) || code.is_empty() || !safe_rel(code) || code.contains('/') {
+                continue;
+            }
+            let path = root.join("lang").join(format!("{code}.ron"));
+            let mut file = match crate::lang::load_file(root, code) {
+                Some(f) => f,
+                // (A file that can't be read is left alone: nothing typed in it is lost.)
+                None if path.exists() => {
+                    eprintln!("[library] {} can't be read: the translations into {code} are left out", path.display());
+                    continue;
+                }
+                None => crate::lang::LangFile::default(),
+            };
+            if file.name.is_empty() {
+                file.name = crate::lang::language_name(code);
+            }
+            let mut changed = false;
+            for (k, v) in texts {
+                let have = file.texts.entry(k.clone()).or_default();
+                if (have.is_empty() || overwrite) && have != v {
+                    *have = v.clone();
+                    changed = true;
+                }
+            }
+            if changed {
+                crate::project::write_ron(&path, &file)?;
+                written.push(code.clone());
+            }
+        }
+        Ok(written)
     }
 
     /// Like [`collect`](Self::collect), plus the script functions `fns` and the assets they
@@ -358,6 +466,8 @@ impl Bundle {
         all.extend(script_asset_refs(fns.iter().map(|f| f.text.as_str())));
         let mut b = Self::collect(db, root, tile_size, name, &all)?;
         b.scripts = fns.iter().map(|f| (f.name.clone(), f.text.clone())).collect();
+        // (The script functions' texts too.)
+        b.take_lang(root);
         Ok(b)
     }
 
@@ -416,6 +526,7 @@ impl Bundle {
         for d in &mut self.db.characters {
             d.triggers.retain(|t| !scripted(t));
         }
+        self.prune_lang();
     }
 
     /// Leaves out the assets `target` has already, except those `named` (what was asked for):
@@ -436,6 +547,7 @@ impl Bundle {
         let roots: Vec<String> = all_assets(&self.db).iter().flat_map(|a| script_roots(&self.db, a)).collect();
         let needed = crate::script_refs::needed_functions(&fns, &roots);
         self.scripts.retain(|name, _| needed.contains(name));
+        self.prune_lang();
         theirs
     }
 
@@ -473,6 +585,7 @@ impl Bundle {
             visual_scripts: self.db.visual_scripts.clone(),
             vehicles: self.db.vehicles.clone(),
             scripts: self.scripts.clone(),
+            lang: self.lang.clone(),
         };
         crate::project::ron_text(&m)
     }
@@ -525,7 +638,8 @@ impl Bundle {
         if !m.tilesets.is_empty() {
             bail!("a package of tiles, made before R(ust)PG2D 0.21: open it with 0.35 first");
         }
-        let b = Bundle { name: m.name, tile_size: tile_size(m.tile_size)?, db, files, scripts: m.scripts };
+        let mut b = Bundle { name: m.name, tile_size: tile_size(m.tile_size)?, db, files, scripts: m.scripts, lang: m.lang, every_language: false };
+        b.prune_lang();
         for rel in asset_files(&b.db) {
             if !rel.is_empty() && !b.files.contains_key(&rel) {
                 bail!("package is missing {rel}");
@@ -570,7 +684,15 @@ impl Bundle {
                 scripts.entry(f.name).or_insert(f.text);
             }
         }
-        Ok(Bundle { name: config.name, tile_size: tile_size(config.tile_size)?, db, files: out, scripts })
+        let mut b = Bundle { name: config.name, tile_size: tile_size(config.tile_size)?, db, files: out, scripts, ..Default::default() };
+        // The translations of its texts (`lang/<code>.ron`).
+        for (rel, bytes) in files {
+            let Some(code) = rel.strip_prefix("lang/").and_then(|r| r.strip_suffix(".ron")).filter(|c| !c.contains('/')) else { continue };
+            let file: crate::lang::LangFile = ron::from_str(std::str::from_utf8(bytes).with_context(|| format!("{rel} is not UTF-8"))?).with_context(|| format!("parsing {rel}"))?;
+            b.lang.insert(code.to_string(), file.texts);
+        }
+        b.prune_lang();
+        Ok(b)
     }
 
     /// The bundle as the files of a library folder (the reverse of [`from_files`](Self::from_files)).
@@ -609,6 +731,10 @@ impl Bundle {
                 src += &format!("\n{}\n", text.trim_end());
             }
             out.push((format!("scripts/{LIBRARY_SCRIPT}"), src.into_bytes()));
+        }
+        for (code, texts) in &self.lang {
+            let file = crate::lang::LangFile { name: crate::lang::language_name(code), texts: texts.clone(), ..Default::default() };
+            out.push((format!("lang/{code}.ron"), crate::project::ron_text(&file)?.into_bytes()));
         }
         out.extend(self.files.iter().map(|(p, b)| (p.clone(), b.clone())));
         out.sort();
@@ -694,6 +820,7 @@ impl Bundle {
         self.db.vehicles.retain(|d| new(RefKind::Vehicle, &d.id));
         let used = files_of(&self.db);
         self.files.retain(|rel, _| used.contains(rel));
+        self.prune_lang();
         let mut report = self.merge_into(db, root)?;
         report.upgraded = upgraded;
         report.files.extend(restored);
@@ -766,6 +893,7 @@ impl Bundle {
                 std::fs::write(&path, src).with_context(|| format!("writing {}", path.display()))?;
             }
         }
+        report.lang = self.merge_lang(root, true)?;
         Ok(report)
     }
 
@@ -878,6 +1006,8 @@ impl Bundle {
                 std::fs::write(&path, src).with_context(|| format!("writing {}", path.display()))?;
             }
         }
+        // 5. Translations of the texts: only where the target has none yet.
+        report.lang = self.merge_lang(root, false)?;
         Ok(report)
     }
 }
@@ -1019,8 +1149,9 @@ pub fn open_library(dir: &Path) -> Result<Project> {
 pub const OLD_STARTER_STAMP: &str = "starter.stamp";
 
 /// Adds a bundle to the library and saves it.
-pub fn add_to_library(lib: &mut Project, bundle: Bundle) -> Result<MergeReport> {
+pub fn add_to_library(lib: &mut Project, mut bundle: Bundle) -> Result<MergeReport> {
     let root = lib.root.clone();
+    bundle.every_language = true;
     let report = bundle.merge_into(&mut lib.db, &root)?;
     lib.save_defs()?;
     Ok(report)
@@ -1126,6 +1257,61 @@ mod tests {
         let b = Bundle::collect_for_library(&db2, &root, 32, "", &all_assets(&db2), true).unwrap();
         assert!(b.db.items.iter().all(|d| d.on_use.is_empty()) && b.scripts.is_empty());
         let _ = (std::fs::remove_dir_all(root), std::fs::remove_dir_all(dst));
+    }
+
+    /// The translations of the assets' texts travel with them: collected from the store's
+    /// `lang/*.ron` (only their own texts), through a package and a library folder, into a
+    /// project's languages only, never over a translation it has; sent back, they replace the
+    /// library's, which keeps every language.
+    #[test]
+    fn translations_travel_with_the_assets() {
+        let (root, mut db) = source("lang");
+        db.items[0].description = "Pointy sticks.".into();
+        let de = |pairs: &[(&str, &str)]| crate::lang::LangFile { name: "Deutsch".into(), texts: pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
+        let write = |dir: &Path, code: &str, f: &crate::lang::LangFile| crate::project::write_ron(&dir.join("lang").join(format!("{code}.ron")), f).unwrap();
+        let read = |dir: &Path, code: &str| crate::lang::load_file(dir, code).map(|f| f.texts);
+        write(&root, "de", &de(&[("arrows", "Pfeile"), ("Pointy sticks.", "Spitze Stöcke."), ("bow", "Bogen"), ("Not ours", "Nicht unseres")]));
+        write(&root, "fr", &de(&[("arrows", "Flèches")]));
+        let b = Bundle::collect(&db, &root, 32, "", &[(RefKind::Item, "arrows".into())]).unwrap();
+        assert_eq!(b.lang["de"].iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>(), ["Pointy sticks.=Spitze Stöcke.", "arrows=Pfeile"], "only its own texts");
+        assert_eq!(b.lang["fr"].len(), 1);
+        // Through a package and a library folder.
+        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        let files = b.to_files().unwrap();
+        assert!(files.iter().any(|(p, _)| p == "lang/de.ron"));
+        let b = Bundle::from_files(&borrowed(&files)).unwrap();
+        assert_eq!((b.lang["de"].len(), b.lang["fr"].len()), (2, 1));
+
+        // Into a project with German only, which translated the arrows' name itself.
+        let proj = tmp("lang_proj");
+        write(&proj, "de", &de(&[("arrows", "Meine Pfeile"), ("Pointy sticks.", "")]));
+        let mut pdb = Database::default();
+        let r = b.clone().merge_into(&mut pdb, &proj).unwrap();
+        assert_eq!(r.lang, ["de"]);
+        let got = read(&proj, "de").unwrap();
+        assert_eq!((got["arrows"].as_str(), got["Pointy sticks."].as_str()), ("Meine Pfeile", "Spitze Stöcke."), "its own stays, the empty one is filled");
+        assert!(!proj.join("lang/fr.ron").exists(), "no language the project lacks");
+        // A project without languages gets no files at all.
+        let plain = tmp("lang_plain");
+        b.clone().merge_into(&mut Database::default(), &plain).unwrap();
+        assert!(!plain.join("lang").exists());
+
+        // Into a library: every language.
+        let lib_dir = tmp("lang_lib");
+        let mut lib = Project { root: lib_dir.clone(), config: ProjectConfig::new("Library"), db: Database::default() };
+        lib.save_config().unwrap();
+        add_to_library(&mut lib, b.clone()).unwrap();
+        assert_eq!((read(&lib_dir, "de").unwrap().len(), read(&lib_dir, "fr").unwrap().len()), (2, 1));
+        // Sent back from the project: its translations replace the library's.
+        let mut back = Bundle::collect(&pdb, &proj, 32, "", &[(RefKind::Item, "arrows".into())]).unwrap();
+        back.every_language = true;
+        let r = back.replace_into(&mut lib.db, &lib_dir).unwrap();
+        assert_eq!(r.lang, ["de"]);
+        assert_eq!(read(&lib_dir, "de").unwrap()["arrows"], "Meine Pfeile");
+        assert_eq!(read(&lib_dir, "fr").unwrap()["arrows"], "Flèches", "the other languages stay");
+        for p in [root, proj, plain, lib_dir] {
+            let _ = std::fs::remove_dir_all(p);
+        }
     }
 
     #[test]

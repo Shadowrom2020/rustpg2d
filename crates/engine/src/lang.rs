@@ -304,7 +304,7 @@ pub fn system_language() -> Option<String> {
 
 /// The database with names and descriptions in the current language (the game keeps the
 /// original to switch back): items, props, characters, quests and their stages' texts, skills,
-/// spells, achievements. Texts inside triggers, locks and containers are translated where they
+/// spells, achievements, classes (their subclasses and features). Texts inside triggers, locks and containers are translated where they
 /// are shown (`WorldState::expand_text`, `tr`).
 pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     let mut d = db.clone();
@@ -362,6 +362,19 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
         t(&mut b.feature);
         t(&mut b.feature_text);
     }
+    for c in &mut d.classes {
+        t(&mut c.name);
+        t(&mut c.description);
+        t(&mut c.subclass_title);
+        for s in &mut c.subclasses {
+            t(&mut s.name);
+            t(&mut s.description);
+        }
+        for f in &mut c.features {
+            t(&mut f.name);
+            t(&mut f.text);
+        }
+    }
     for x in &mut d.diseases {
         t(&mut x.name);
         t(&mut x.description);
@@ -392,64 +405,35 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     d
 }
 
-/// Every player-facing text of a project, for a translation template: names and descriptions
-/// of the database, quest stages, shops' titles, the dialog / choice texts of all triggers
-/// (definitions, maps, map objects, zones) and the texts scripts (the project's and its enabled
-/// plugins') pass to `say` / `choice` / `text`….
-pub fn content_texts(project: &crate::project::Project) -> std::collections::BTreeSet<String> {
-    use crate::events::{Action, Trigger};
-    let mut out = std::collections::BTreeSet::new();
-    let mut add = |s: &str| {
-        // Texts with letters of their own (not "{self}" or "...").
-        let words = crate::dialog_codes::plain(s).replace('{', " {").split_whitespace().filter(|w| !w.starts_with('{')).any(|w| w.chars().any(char::is_alphabetic));
-        if words {
-            out.insert(s.to_string());
+/// Whether `s` is a text worth translating: it has words of its own (not "{self}" or "...").
+fn worth(s: &str) -> bool {
+    crate::dialog_codes::plain(s).replace('{', " {").split_whitespace().filter(|w| !w.starts_with('{')).any(|w| w.chars().any(char::is_alphabetic))
+}
+
+/// The texts players read in a list of actions (dialogs, choices, inputs, barks, a crafting
+/// window's title).
+fn action_texts(list: &[crate::events::Action], add: &mut dyn FnMut(&str)) {
+    use crate::events::Action;
+    crate::events::walk_actions(list, &mut |a| match a {
+        Action::Dialog { speaker, text } => {
+            add(speaker);
+            add(crate::dialog_codes::split_box_at(text).1);
         }
-    };
-    fn actions(list: &[Action], add: &mut dyn FnMut(&str)) {
-        crate::events::walk_actions(list, &mut |a| match a {
-            Action::Dialog { speaker, text } => {
-                add(speaker);
-                add(crate::dialog_codes::split_box_at(text).1);
-            }
-            Action::InputNumber { text, .. } | Action::InputText { text, .. } | Action::ScrollText { text, .. } => add(text),
-            Action::Choice { speaker, text, options, .. } => {
-                add(speaker);
-                add(crate::dialog_codes::split_box_at(text).1);
-                options.iter().for_each(|o| add(o));
-            }
-            Action::OpenCrafting { title, .. } => add(title),
-            Action::Bark { lines, .. } => lines.iter().for_each(|l| add(l)),
-            _ => {}
-        });
-    }
-    let triggers = |list: &[Trigger], add: &mut dyn FnMut(&str)| {
-        for t in list {
-            actions(&t.actions, add);
+        Action::InputNumber { text, .. } | Action::InputText { text, .. } | Action::ScrollText { text, .. } => add(text),
+        Action::Choice { speaker, text, options, .. } => {
+            add(speaker);
+            add(crate::dialog_codes::split_box_at(text).1);
+            options.iter().for_each(|o| add(o));
         }
-    };
-    let db = &project.db;
-    // The game's name (title screen).
-    add(&project.config.name);
-    // The menus' own entries and the Credits page.
-    for e in project.config.title.entries.iter().chain(&project.config.menu.entries) {
-        if let crate::menus::MenuEntry::Custom { label, detail, .. } = e {
-            add(label);
-            add(detail);
-        }
-    }
-    // (The action bar's custom entries.)
-    for e in &project.config.action_bar {
-        if let crate::menus::BarEntry::Custom { label, detail, .. } = e {
-            add(label);
-            add(detail);
-        }
-    }
-    add(&project.config.credits);
-    for i in &db.items {
-        add(&i.name);
-        add(&i.description);
-    }
+        Action::OpenCrafting { title, .. } => add(title),
+        Action::Bark { lines, .. } => lines.iter().for_each(|l| add(l)),
+        _ => {}
+    });
+}
+
+/// The texts of one place's triggers, with the lock, container and trap texts of the prop or
+/// placed thing they belong to.
+fn site_texts(site: crate::events::TriggerSite, ts: &[crate::events::Trigger], add: &mut dyn FnMut(&str)) {
     let lock_texts = |lock: Option<&crate::defs::LockSpec>, container: Option<&crate::defs::ContainerSpec>, add: &mut dyn FnMut(&str)| {
         if let Some(l) = lock {
             add(&l.locked_text);
@@ -459,6 +443,60 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
             add(&c.locked_text);
         }
     };
+    match site {
+        crate::events::TriggerSite::Prop(p) => {
+            lock_texts(p.lock.as_ref(), p.container.as_ref(), add);
+            // (A trap's line when it springs.)
+            if let Some(t) = &p.trap {
+                add(&t.text);
+            }
+        }
+        crate::events::TriggerSite::Zone { zone, .. } => {
+            if let crate::map::ZoneKind::Trap { trap } = &zone.kind {
+                add(&trap.text);
+            }
+        }
+        crate::events::TriggerSite::Entity { entity, .. } => {
+            lock_texts(entity.lock.as_ref(), entity.container.as_ref(), add);
+            // (What a sign says where it stands: `self_text()`; a merchant's own shop's title.)
+            add(&entity.text);
+            if let Some(shop) = &entity.shop {
+                add(&shop.title);
+            }
+        }
+        _ => {}
+    }
+    for t in ts {
+        action_texts(&t.actions, add);
+    }
+}
+
+/// The texts a script shows players: the text arguments of `say` / `choice` / `text`…, a choice's
+/// answers, script windows' lines and buttons, HUD bars' labels.
+pub fn script_texts(src: &str, add: &mut dyn FnMut(&str)) {
+    for a in crate::script_refs::string_args(src) {
+        // say(text) / say(speaker, text) / choice(text, [options], var): the text arguments.
+        if crate::script_api::is_text_arg(&a.func, a.arg) {
+            add(&a.value);
+        }
+    }
+    for l in crate::script_refs::list_args(src) {
+        if l.func == "choice" {
+            l.values.iter().for_each(|v| add(v));
+        }
+    }
+    crate::script_refs::ui_texts(src).iter().for_each(|t| add(t));
+}
+
+/// The player-facing texts of the definitions in `db`: names and descriptions, quest stages and
+/// what the quest editor describes, shops' titles, classes with their subclasses and features,
+/// the dialog / choice texts of the definitions' triggers, common events and cut-scenes, and the
+/// lock, container and trap texts of props.
+pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
+    for i in &db.items {
+        add(&i.name);
+        add(&i.description);
+    }
     for p in &db.props {
         add(&p.name);
         if let Some(spot) = &p.use_spot {
@@ -472,10 +510,6 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
         if let Some(shop) = &c.shop {
             add(&shop.title);
         }
-    }
-    // The maps' titles (the map screen, its exits, the save list).
-    for m in project.list_maps() {
-        add(&project.config.map_title(&m));
     }
     for q in &db.quests {
         add(&q.title);
@@ -493,18 +527,18 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
                 add(speaker);
                 lines.iter().for_each(|l| add(l));
             }
-            actions(&s.on_start, &mut add);
-            actions(&s.on_done, &mut add);
+            action_texts(&s.on_start, add);
+            action_texts(&s.on_done, add);
         }
-        actions(&q.rewards.actions, &mut add);
+        action_texts(&q.rewards.actions, add);
     }
     for c in &db.common_events {
-        actions(&c.actions, &mut add);
+        action_texts(&c.actions, add);
     }
     for c in &db.cutscenes {
         for t in &c.tracks {
             for q in &t.cues {
-                actions(std::slice::from_ref(&q.action), &mut add);
+                action_texts(std::slice::from_ref(&q.action), add);
             }
         }
     }
@@ -536,6 +570,20 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
         add(&b.feature);
         add(&b.feature_text);
     }
+    // (0.39) Classes: what the creator, the character window and the level-up window show.
+    for c in &db.classes {
+        add(&c.name);
+        add(&c.description);
+        add(&c.subclass_title);
+        for s in &c.subclasses {
+            add(&s.name);
+            add(&s.description);
+        }
+        for f in &c.features {
+            add(&f.name);
+            add(&f.text);
+        }
+    }
     for x in &db.diseases {
         add(&x.name);
         add(&x.description);
@@ -566,52 +614,66 @@ pub fn content_texts(project: &crate::project::Project) -> std::collections::BTr
     for p in db.models.iter().filter_map(|m| m.part.as_ref()).filter(|p| p.offer) {
         add(&p.label());
     }
-    // Every trigger of the definitions and the maps, and the lock / container texts of props and
-    // placed entities.
-    project.for_each_trigger(&mut |site, ts| {
-        match site {
-            crate::events::TriggerSite::Prop(p) => {
-                lock_texts(p.lock.as_ref(), p.container.as_ref(), &mut add);
-                // (A trap's line when it springs.)
-                if let Some(t) = &p.trap {
-                    add(&t.text);
-                }
-            }
-            crate::events::TriggerSite::Zone { zone, .. } => {
-                if let crate::map::ZoneKind::Trap { trap } = &zone.kind {
-                    add(&trap.text);
-                }
-            }
-            crate::events::TriggerSite::Entity { entity, .. } => {
-                lock_texts(entity.lock.as_ref(), entity.container.as_ref(), &mut add);
-                // (What a sign says where it stands: `self_text()`; a merchant's own shop's title.)
-                add(&entity.text);
-                if let Some(shop) = &entity.shop {
-                    add(&shop.title);
-                }
-            }
-            _ => {}
+    crate::events::walk_db_triggers(db, &mut |site, ts| site_texts(site, ts, add));
+}
+
+/// The texts of library assets to translate: the definitions in `db` and the script functions
+/// `scripts` (whole source texts), as a translation file's keys.
+pub fn asset_texts<'a>(db: &crate::defs::Database, scripts: impl IntoIterator<Item = &'a str>) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let mut add = |s: &str| {
+        if worth(s) {
+            out.insert(s.to_string());
         }
-        triggers(ts, &mut add);
-    });
+    };
+    db_texts(db, &mut add);
+    for src in scripts {
+        script_texts(src, &mut add);
+    }
+    out
+}
+
+/// Every player-facing text of a project, for a translation template: the game's name, its menus'
+/// own entries and credits, the texts of its definitions ([`db_texts`]), the maps' titles, the
+/// dialog / choice texts of the maps' triggers (maps, map objects, zones) and the texts scripts
+/// (the project's and its enabled plugins') pass to `say` / `choice` / `text`….
+pub fn content_texts(project: &crate::project::Project) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let mut add = |s: &str| {
+        if worth(s) {
+            out.insert(s.to_string());
+        }
+    };
+    // The game's name (title screen).
+    add(&project.config.name);
+    // The menus' own entries and the Credits page.
+    for e in project.config.title.entries.iter().chain(&project.config.menu.entries) {
+        if let crate::menus::MenuEntry::Custom { label, detail, .. } = e {
+            add(label);
+            add(detail);
+        }
+    }
+    // (The action bar's custom entries.)
+    for e in &project.config.action_bar {
+        if let crate::menus::BarEntry::Custom { label, detail, .. } = e {
+            add(label);
+            add(detail);
+        }
+    }
+    add(&project.config.credits);
+    db_texts(&project.db, &mut add);
+    // The maps' titles (the map screen, its exits, the save list) and their triggers.
+    for m in project.list_maps() {
+        add(&project.config.map_title(&m));
+        let Ok(map) = project.load_map(&m) else { continue };
+        crate::events::walk_map_triggers(&m, &map, &mut |site, ts| site_texts(site, ts, &mut add));
+    }
     // The project's scripts and its enabled plugins' (what a plugin's script shows players).
     let plugin_scripts = crate::plugins::enabled(project).0.into_iter().map(|(id, _)| crate::plugins::plugin_dir(&project.root, &id).join("scripts"));
     let script_files = std::iter::once(project.scripts_dir()).chain(plugin_scripts).flat_map(|d| crate::sys::files_in(&d).unwrap_or_default());
     for f in script_files {
         let Ok(src) = crate::sys::read_to_string(&f) else { continue };
-        for a in crate::script_refs::string_args(&src) {
-            // say(text) / say(speaker, text) / choice(text, [options], var): the text arguments.
-            if crate::script_api::is_text_arg(&a.func, a.arg) {
-                add(&a.value);
-            }
-        }
-        for l in crate::script_refs::list_args(&src) {
-            if l.func == "choice" {
-                l.values.iter().for_each(|v| add(v));
-            }
-        }
-        // Script windows' lines and buttons, HUD bars' labels.
-        crate::script_refs::ui_texts(&src).iter().for_each(|t| add(t));
+        script_texts(&src, &mut add);
     }
     out
 }

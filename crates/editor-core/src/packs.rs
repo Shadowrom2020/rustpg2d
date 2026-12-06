@@ -152,14 +152,14 @@ pub(crate) fn compare(lib: &rustpg2d_engine::defs::Database, root: &Path, bundle
 
 /// Before the library at `root` is changed (`what`: "installing Forest props 1.2"): a copy of
 /// what will be overwritten or deleted, beside it as `<folder>.bak-…` with the same paths: the
-/// `files` named that are there, the definitions, the script functions, the record of packs and
-/// `dirs` (a pack's own folder, its plugins). Not the whole library (it is large); copying the
+/// `files` named that are there, the definitions, the script functions, the translations, the
+/// record of packs and `dirs` (a pack's own folder, its plugins). Not the whole library (it is large); copying the
 /// folder's contents back over the library undoes the change (what it added stays, unused).
 /// Returns where.
 pub(crate) fn backup_touched(root: &Path, files: &[String], dirs: &[String], what: &str) -> Result<PathBuf, String> {
     let to = starter_update::backup_path(root);
     std::fs::create_dir_all(&to).map_err(|e| format!("making {}: {e}", to.display()))?;
-    let always = ["project.ron", RECORD, "defs", "scripts"];
+    let always = ["project.ron", RECORD, "defs", "scripts", "lang"];
     for rel in always.iter().map(|s| s.to_string()).chain(dirs.iter().cloned()).chain(files.iter().cloned()) {
         if library::safe_rel(&rel) {
             copy_rel(root, &to, &rel)?;
@@ -435,7 +435,9 @@ pub fn install_into(lib: &mut Project, pack: &Pack, same: SameId, source: &str, 
     } else {
         None
     };
-    let bundle = pack.assets.clone();
+    let mut bundle = pack.assets.clone();
+    // (A library keeps every language the assets' texts are translated into.)
+    bundle.every_language = true;
     let all = library::all_assets(&bundle.db);
     let report = match same {
         SameId::Keep => bundle.add_missing(&mut lib.db, &root),
@@ -488,7 +490,7 @@ pub fn update_in(lib: &mut Project, pack: &Pack, take_edited: &[AssetRef], delet
         // new library filled with the starter library is such a case.)
         let only_new = plan.updated.is_empty() && take.is_empty() && delete.is_empty() && files.is_empty() && pack_dirs(pack).iter().all(|d| !root.join(d).exists());
         let backup = if only_new { PathBuf::new() } else { backup_touched(&root, &files, &pack_dirs(pack), &what)? };
-        let mut report = starter_update::apply_in_place(lib, bundle, &plan, &history, take_edited, delete).map_err(|e| format!("{e:#}"))?;
+        let mut report = starter_update::apply_in_place(lib, bundle, &plan, &history, take_edited, delete, true).map_err(|e| format!("{e:#}"))?;
         lib.save_defs().map_err(|e| format!("{e:#}"))?;
         report.backup = backup;
         report.summary()
@@ -707,7 +709,7 @@ impl Workspace {
                 }
             }
         }
-        let report = starter_update::apply_in_place(&mut self.project, &bundle, &plan, &history, take_edited, &[]).map_err(|e| format!("{e:#}"))?;
+        let report = starter_update::apply_in_place(&mut self.project, &bundle, &plan, &history, take_edited, &[], false).map_err(|e| format!("{e:#}"))?;
         self.project.db.reindex();
         // Everything of the pack that was looked at is this version's now (what was kept, by choice).
         for (kind, id) in library::all_assets(&bundle.db) {

@@ -409,7 +409,7 @@ impl Model {
                     }
                 }
             }
-            (m.transform_point3(v.pos), m.transform_vector3(v.normal).normalize_or_zero())
+            (m.transform_point3(v.pos), skin_normal(&m, v.normal))
         }));
     }
 
@@ -433,7 +433,7 @@ impl Model {
                     }
                 }
             }
-            (m.transform_point3(v.pos), m.transform_vector3(v.normal).normalize_or_zero())
+            (m.transform_point3(v.pos), skin_normal(&m, v.normal))
         }));
     }
 
@@ -1429,6 +1429,17 @@ pub fn downsize(im: &Image, max: u16) -> Image {
         }
     }
     out
+}
+
+/// Normal `n` turned by skin matrix `m` (its bones blended), unit length: by the inverse transpose
+/// of its 3 x 3 part, as the cofactors (the determinant's sign kept, the length dropped), so a bone
+/// scaled unevenly (a squashed ooze) tilts its normals the right way instead of toward the flat
+/// axis. Zero when `m` flattens it to nothing.
+pub fn skin_normal(m: &Mat4, n: Vec3) -> Vec3 {
+    let (c0, c1, c2) = (m.x_axis.truncate(), m.y_axis.truncate(), m.z_axis.truncate());
+    let cof = c1.cross(c2) * n.x + c2.cross(c0) * n.y + c0.cross(c1) * n.z;
+    let flip = if c0.dot(c1.cross(c2)) < 0.0 { -1.0 } else { 1.0 };
+    (cof * flip).normalize_or_zero()
 }
 
 #[cfg(test)]

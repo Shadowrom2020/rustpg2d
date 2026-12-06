@@ -30,6 +30,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
   renderers and in the web game, where they cost much).
 - **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).
+- **Squashed shapes keep their light:** a figure whose bones are scaled unevenly (the blob
+  template's Die squashing an ooze into a puddle) turns its normals as its surface turns (the
+  inverse transpose of the skin's matrix, in the figures' shader and in the old drawing's
+  skinning); it went nearly black.
 - **The Library tab turns an item's 3D model** in an asset's detail (as it lies on the ground), as
   it turns figures and props; it stood still as its icon.
 

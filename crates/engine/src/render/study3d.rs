@@ -1951,6 +1951,17 @@ fn skinning(v: SkinIn) -> mat4x4<f32> {
     return m;
 }
 
+// Normal `n` turned by skin matrix `s` (`model::skin_normal`): by the inverse transpose of its
+// 3 x 3 part as the cofactors, the determinant's sign kept (a bone scaled unevenly, a squashed
+// ooze, tilts it the right way); not unit length.
+fn skin_normal(s: mat4x4<f32>, n: vec3<f32>) -> vec3<f32> {
+    let c0 = s[0].xyz;
+    let c1 = s[1].xyz;
+    let c2 = s[2].xyz;
+    let cof = cross(c1, c2) * n.x + cross(c2, c0) * n.y + cross(c0, c1) * n.z;
+    return select(cof, -cof, dot(c0, cross(c1, c2)) < 0.0);
+}
+
 // A figure: skinned, then placed by its instance. `extra` goes on as the meshes' (x: the shade
 // near the ground), with the skin's cut (z: nothing drawn below that height; 0 none) and flash
 // (w: drawn as the tint's colour, the hit flash).
@@ -1959,7 +1970,7 @@ fn vs_skin(v: SkinIn) -> VertexOut {
     let m = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
     let s = skinning(v);
     let p = m * (s * vec4<f32>(v.position, 1.0));
-    let sn = (s * vec4<f32>(v.normal.xyz, 0.0)).xyz;
+    let sn = skin_normal(s, v.normal.xyz);
     let len = length(sn);
     var o: VertexOut;
     o.clip = g.view_proj * p;
@@ -2562,6 +2573,43 @@ mod tests {
             let k = (y * self.w + x) * 4;
             [self.rgba[k], self.rgba[k + 1], self.rgba[k + 2], self.rgba[k + 3]].map(i32::from)
         }
+    }
+
+    /// A figure squashed flat by its bones (each scaled unevenly, as the blob template's Die
+    /// squashes an ooze into a puddle) has its normals turned up, toward the flat side, by the
+    /// figures' shader, not down toward the ground (then it went dark); the CPU's skinning agrees.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_squashed_figure_faces_up() {
+        let m = Mat4::from_scale(vec3(1.0, 0.2, 1.0));
+        let n = crate::model::skin_normal(&m, vec3(0.6, 0.8, 0.0));
+        assert!(n.y > 0.95, "{n:?}");
+        assert!((crate::model::skin_normal(&(Mat4::from_rotation_y(0.7) * Mat4::from_scale(Vec3::splat(3.0))), Vec3::X) - Mat4::from_rotation_y(0.7).transform_vector3(Vec3::X)).length() < 1e-5);
+        assert!(crate::model::skin_normal(&Mat4::from_scale(vec3(-1.0, 1.0, 1.0)), Vec3::X).x < -0.99, "a mirror turns it with the mesh");
+        on_gpu(move |_| {
+            use crate::defs::{Appearance, Database};
+            use crate::entity::Facing;
+            let db = Database::default();
+            let models = model::Models::load(&db, &|_| Err(std::io::Error::other("none")));
+            let look = Appearance { model: model::MANNEQUIN.into(), ..Default::default() };
+            let gear = Default::default();
+            let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
+            let live = models.pose_as(&db, &req, true).and_then(|c| c.live.clone()).expect("the live pose");
+            // Seen from the front and above, round the box of what it draws.
+            let (c, r) = ((live.lo + live.hi) / 2.0, (live.hi - live.lo).length() * 0.6);
+            let view = glam::camera::rh::proj::opengl::orthographic(-r, r, -r, r, -10.0 * r, 10.0 * r) * glam::camera::rh::view::look_at_mat4(c + vec3(0.0, 1.0, 1.0).normalize() * 3.0 * r, c, Vec3::Y);
+            // The mean of the normals' height over what is drawn.
+            let up = |parts: &[model::LivePart]| {
+                let [_, normal, _] = live_stills(&models, parts, live.scale, view, 96, 96).expect("the stills");
+                let drawn: Vec<f32> = normal.get_image_data().iter().filter(|p| p[3] > 128).map(|p| p[1] as f32 / 255.0 * 2.0 - 1.0).collect();
+                assert!(drawn.len() > 50, "the figure is drawn: {} pixels", drawn.len());
+                drawn.iter().sum::<f32>() / drawn.len() as f32
+            };
+            let upright = up(&live.parts);
+            let squashed: Vec<model::LivePart> = live.parts.iter().map(|p| model::LivePart { mesh: p.mesh.clone(), texture: p.texture.clone(), bones: p.bones.iter().map(|b| m * *b).collect() }).collect();
+            let flat = up(&squashed);
+            assert!(flat > 0.5 && flat > upright + 0.2, "the squashed figure's normals: {flat:.2} up on average (standing: {upright:.2})");
+        });
     }
 
     /// A skinned figure lands where its rendered pose's picture stood (the same pixels, nearly),

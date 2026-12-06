@@ -507,7 +507,8 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     the pond at 7, 12, 18 and 23 o'clock today beside 3D (`*-hours-sheet.png`), the house at noon
     and night and the mine (`inside-sheet`, `lamps2-sheet`), lamps on walls and figures at night
     (`lamp-sheet`), the fixed sun (`fixed-sheet`), shadows off beside on and the Options page
-    (`shadowsoff-sheet`); the manual's `game-3d-day.webp`.
+    (`shadowsoff-sheet`), the editor's map view with Light at 7, 12, 18 and 22 o'clock
+    (`ed-light-sheet`), the web game (`web-sheet`); the manual's `game-3d-day.webp`.
   - **Measured** (release, 1280x720 off screen, the square at noon standing; another session's
     builds shared the machine, so single runs vary by a tenth): the user's NVIDIA card today 1.3 ms
     a frame; in 3D without shadows 1.2 (no smoothing), 1.2 (MSAA), 1.3 ms (drawn twice as large),
@@ -515,6 +516,9 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     to 6.2 ms in 3D with shadows and MSAA (its update alone went from 1.4 to 2.4 ms between runs).
     Lavapipe: today 30 ms, 3D as it starts there (no shadows, no MSAA) 53 ms, with MSAA 139 ms,
     with shadows 89 to 96 ms (somebody walks in view); the house 23 ms without shadows, 28 ms with.
+    The web game (Brave headless, the card through ANGLE): today 1.4 ms, 3D as it starts there
+    (no shadows, no MSAA, the patches under what stands) 1.7 ms, with `3d_shadows=1` 1.9 ms;
+    SwiftShader 3D 223 ms (as it starts: shadows and smoothing off).
 
 - [ ] The picture props become models — `feature/3d-props` (the user's answer of 2026-12-06)
 

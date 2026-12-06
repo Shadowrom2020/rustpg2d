@@ -4751,10 +4751,30 @@ impl Game {
         items.iter().map(|(drawn, _, _)| key(*drawn).and_then(|id| cover.get(&id).copied()).unwrap_or(1.0)).collect()
     }
 
-    /// `cover=`: how many props are see-through now.
+    /// `cover=N[def@x,y|…]`: how many props and decorations are see-through now, and which
+    /// (their definitions and tiles, sorted; nothing in brackets when none).
     fn cover_status(&self) -> String {
         let on = self.on_top.borrow();
-        format!("cover={} on_top={}", self.cover.borrow().len(), if on.is_empty() { "-".to_string() } else { on.join("|") })
+        let ts = self.ts();
+        let mut faded: Vec<String> = self
+            .cover
+            .borrow()
+            .keys()
+            .filter_map(|&(kind, i)| {
+                let (def, feet) = if kind == 0 {
+                    let d = self.loaded.map.decor.get(i)?;
+                    (self.loaded.map.decor_defs.get(d.def as usize)?.as_str(), vec2(d.x as f32, d.y as f32))
+                } else {
+                    let e = self.loaded.entities.get(i)?;
+                    (e.def.as_str(), e.body.pos)
+                };
+                let (x, y) = crate::grid::feet_tile(feet, ts);
+                Some(format!("{def}@{x},{y}"))
+            })
+            .collect();
+        faded.sort();
+        let named = if faded.is_empty() { String::new() } else { format!("[{}]", faded.join("|")) };
+        format!("cover={}{named} on_top={}", faded.len(), if on.is_empty() { "-".to_string() } else { on.join("|") })
     }
 
     fn draw_entity(&self, i: usize, t: f32) {

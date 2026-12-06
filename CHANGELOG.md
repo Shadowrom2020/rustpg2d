@@ -135,6 +135,9 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The script's `packs` line says an update as the page does:** `update=new:N/updated:N/changed:N/dropped:N
   take=N delete=N` beside the install counts; `mcp_smoke`'s `library_send` check reads how many
   assets arrived instead of the library's path.
+- **`cover=` names what faded:** `cover=2[pine_tree@58,9|pine_tree@59,9]`, each see-through prop
+  or decoration by definition and tile, so a script tells what the see-through cover faded without
+  finding it in a picture.
 
 ### Breaking
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps

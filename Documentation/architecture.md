@@ -1854,7 +1854,8 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   `draw_plain` / `measure_plain` draw content that is translated already. With project fonts
   (`ProjectConfig.fonts`, `defs/fonts.ron`) a string is split into runs: each character goes to the
   first font of the current role's chain (`text::role`: ui, dialog, hud, title, map, number; then the
-  fallbacks; then the role's built-in fonts, `fonts::builtin_chain`; then ProggyClean) whose character map (`fonts::Coverage`, read with ttf-parser
+  fallbacks; then the role's built-in fonts, `fonts::builtin_chain`; then ProggyClean; a role without a font of the project: its built-in fonts,
+  the fallbacks, the built-in CJK fonts: `text::role_chain`) whose character map (`fonts::Coverage`, read with ttf-parser
   once at start) has it, and each run is drawn with `draw_text_ex`. Pixel fonts are drawn at whole
   multiples of their grid (`FontDef::draw_size`) with Nearest filtering. Without project fonts the
   calls go straight to gfx. Wrapping is `text::wrap` / `wrap_counted` (lines and
@@ -2364,8 +2365,9 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   faces are texture detail the filter barely lines), tiny creatures (a snake, a sprite) stay small
   in the frame by the size limit, and a texture with strong stripes (the cow) gets stripes of
   colour lines.
-- A game's Korean and Traditional Chinese texts are drawn in the starter's pixel fonts (Fusion
-  Pixel): the smooth Noto Serif CJK covers Japanese and Simplified Chinese only.
+- A project's own fonts carry no language: in a game offering two CJK languages (Japanese and
+  Traditional Chinese, say) the first fallback that has a character draws it in both, so one of
+  them shows the other's forms of the shared characters (the built-in fonts pick by language).
 - What the ten tasks (§5) left long: a house's inside (an interior map, its portals and
   furniture) wasn't counted; a translation is typed text by text.
 - The world's painted art (0.37; placeholders aside): the ground's `_b` anti-tiling variants and

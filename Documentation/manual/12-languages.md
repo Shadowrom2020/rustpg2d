@@ -74,7 +74,7 @@ shows these texts in its language too, its own texts as written. All but German 
 speakers are welcome (the files are `crates/engine/lang/<code>.ron` in the repository).
 
 The game's built-in fonts draw these texts in all nine languages (since 0.37). A project's own
-texts in Japanese or Chinese need a font with their characters (below): the starter library's
+texts in Japanese, Chinese or Korean need a font with their characters (below): the starter library's
 Noto Serif CJK fonts have them. The project check (Problems) checks the built-in texts of each language the project
 offers along with its own.
 
@@ -119,11 +119,17 @@ The built-in fonts ([Definitions › Fonts](05-database.md#fonts)) have Latin wi
 Greek and Cyrillic, and the Japanese and Chinese characters of the game's own texts. For a game's
 own Japanese, Chinese or Korean texts, and other scripts, add a font that has them and choose it
 on the *Look & feel* page, as the font of a role or as a **fallback**: each character comes from
-the first font that has it (the role's font, then the fallbacks, then the built-in fonts), so one
+the first font that has it (the role's font, then the fallbacks, then the built-in fonts; a role
+without a font of the project keeps its built-in font for the letters that one has, so a CJK font
+added only as a fallback draws the CJK characters and leaves the Latin text as it was), so one
 line can mix one font's Latin letters with a CJK font's characters. The project check lists the
-characters of each language that no font covers. The starter library has **Noto Serif CJK** for
-Japanese and Simplified Chinese and **Fusion Pixel** (a pixel font) for Korean and Traditional
-Chinese; the Noto fonts cover them all.
+characters of each language that no font covers. The starter library has **Noto Serif CJK** in
+four forms, each cut to its language's common characters: `noto_serif_cjk_jp` (Japanese, JIS X
+0208), `noto_serif_cjk_sc` (Simplified Chinese, GB 2312), `noto_serif_cjk_tc` (Traditional
+Chinese, Big5 level 1) and `noto_serif_cjk_kr` (Korean, KS X 1001); and **Fusion Pixel** (a pixel
+font) in its Korean and Traditional Chinese forms, which has every CJK character. Chinese,
+Japanese and Korean write many of the same characters in slightly different shapes: the first
+fallback that has a character draws it, so put the font of the game's main CJK language first.
 
 Lines wrap at spaces and, in Chinese and Japanese, between characters, following the usual rules
 (*kinsoku*): a line never starts with a closing mark (、。」！？ ー, small kana) and never ends

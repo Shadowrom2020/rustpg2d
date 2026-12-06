@@ -441,11 +441,15 @@ licences exported games carry in `rustpg2d-LICENSE.txt`:
 | **Noto Serif CJK** JP and SC (Adobe) | Japanese and Chinese, cut to the characters of the game's own texts (menus, windows, messages) |
 
 Together they draw the game's own texts in all nine of its languages, Latin with every accent,
-Greek and Cyrillic. A game's own texts in Japanese or Chinese need a font that has their
-characters: the starter library's **Noto Serif CJK** (Japanese and Simplified Chinese) has the
-common ones (JIS X 0208, GB 2312). A role's own font comes first, then the fallbacks, then the
-built-in fonts of the role, then ProggyClean (the old pixel font, as a last resort). In a Chinese
-translation a character both CJK fonts have takes its Chinese form.
+Greek and Cyrillic. A game's own texts in Japanese, Chinese or Korean need a font that has their
+characters: the starter library's **Noto Serif CJK** has the common ones in four forms, Japanese
+(JIS X 0208), Simplified Chinese (GB 2312), Traditional Chinese (Big5 level 1) and Korean (KS X
+1001: every Hangul syllable of everyday writing and the Hanja). A role's own font comes first, then the fallbacks, then the
+built-in fonts of the role, then ProggyClean (the old pixel font, as a last resort); a role without a font of the project
+draws with its built-in fonts first and takes the fallbacks for the characters those lack (before the built-in CJK fonts). In a Chinese
+translation a character both built-in CJK fonts have takes its Chinese form; among the project's
+own fonts the first in that order that has a character draws it, so a game in Traditional Chinese
+puts `noto_serif_cjk_tc` before the other CJK fonts in its fallbacks.
 
 | Field | Meaning |
 |---|---|

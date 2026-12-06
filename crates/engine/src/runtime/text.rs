@@ -111,25 +111,10 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
             Err(e) => eprintln!("[game] the built-in font {} can't be loaded: {e:?}", b.name),
         }
     }
-    let builtin = |set: &FontSet, id: &str| set.faces[own..].iter().position(|f| f.def.id == id).map(|k| own + k);
+    let ids: Vec<String> = set.faces.iter().map(|f| f.def.id.clone()).collect();
+    let cjk: Vec<bool> = set.faces.iter().map(|f| f.cjk.is_some()).collect();
     for (k, r) in Role::ALL.iter().enumerate() {
-        let mut chain: Vec<usize> = roles.chain(*r).into_iter().filter_map(|id| set.faces[..own].iter().position(|f| f.def.id == id)).collect();
-        let mut tail: Vec<usize> = crate::fonts::builtin_chain(*r).iter().filter_map(|id| builtin(&set, id)).collect();
-        if *r == Role::Map {
-            // The map's lettering: the project's font for it, else the one built in, then the
-            // windows' fonts.
-            let at = usize::from(!roles.map.is_empty() && !chain.is_empty());
-            if let Some(l) = builtin(&set, crate::fonts::LETTERING_ID) {
-                chain.insert(at, l);
-                tail.retain(|&f| f != l);
-            }
-        }
-        for f in tail {
-            if !chain.contains(&f) {
-                chain.push(f);
-            }
-        }
-        set.chains[k] = chain;
+        set.chains[k] = role_chain(roles, *r, &ids, &cjk, own);
     }
     SET.with(|s| *s.borrow_mut() = set);
 }
@@ -183,6 +168,39 @@ pub fn status() -> (Vec<String>, usize) {
 
 /// A run of `text` and the face it is drawn with (`None` = gfx's ProggyClean).
 type Run<'a> = (&'a str, Option<usize>);
+
+/// The faces a role tries in order: `ids` = every face's id, the project's `own` first and the
+/// built-in ones after them, `cjk` = which of them are the built-in CJK fonts. A role with a font
+/// of the project: that font, the project's fallbacks, the built-in fonts. A role without one
+/// keeps its built-in fonts for what they have (Latin, Greek, Cyrillic, digits) and takes the
+/// project's fallbacks before the built-in CJK fonts only: a CJK font added as a fallback has
+/// Latin letters too, and would otherwise redraw the whole game in them.
+fn role_chain(roles: &FontRoles, role: Role, ids: &[String], cjk: &[bool], own: usize) -> Vec<usize> {
+    let builtin = |id: &str| ids[own..].iter().position(|f| f == id).map(|k| own + k);
+    let mut chain: Vec<usize> = roles.chain(role).into_iter().filter_map(|id| ids[..own].iter().position(|f| f == id)).collect();
+    let mut tail: Vec<usize> = crate::fonts::builtin_chain(role).iter().filter_map(|id| builtin(id)).collect();
+    if role == Role::Map {
+        // The map's lettering: the project's font for it, else the one built in, then the
+        // windows' fonts.
+        let at = usize::from(!roles.map.is_empty() && !chain.is_empty());
+        if let Some(l) = builtin(crate::fonts::LETTERING_ID) {
+            chain.insert(at, l);
+            tail.retain(|&f| f != l);
+        }
+    }
+    if roles.resolve(role).is_empty() {
+        // (After the built-in lettering, when that leads the chain.)
+        let at = chain.iter().take_while(|&&f| f >= own).count();
+        let first: Vec<usize> = tail.iter().copied().filter(|&f| !cjk[f]).collect();
+        chain.splice(at..at, first);
+    }
+    for f in tail {
+        if !chain.contains(&f) {
+            chain.push(f);
+        }
+    }
+    chain
+}
 
 /// Splits `text` by font: each character goes to the first face of the role's chain that has
 /// it; spaces and marks stay with the run they are in.
@@ -459,6 +477,31 @@ mod tests {
         let faces = covers.iter().enumerate().map(|(k, c)| Face { font: None, def: FontDef::fresh(&format!("f{k}")), cover: Coverage::from_chars(c.chars()), cjk: None }).collect();
         let chain: Vec<usize> = (0..covers.len()).collect();
         FontSet { faces, chains: std::array::from_fn(|_| chain.clone()), missing: BTreeSet::new() }
+    }
+
+    /// The chain of `role` as ids, for a project with the fonts `own` and the built-in ones.
+    fn chain_ids(roles: &FontRoles, role: Role, own: &[&str]) -> Vec<String> {
+        let ids: Vec<String> = own.iter().map(|s| s.to_string()).chain(crate::fonts::BUILTIN.iter().map(|b| b.id.to_string())).collect();
+        let cjk: Vec<bool> = own.iter().map(|_| false).chain(crate::fonts::BUILTIN.iter().map(|b| b.cjk.is_some())).collect();
+        role_chain(roles, role, &ids, &cjk, own.len()).into_iter().map(|f| ids[f].clone()).collect()
+    }
+
+    #[test]
+    fn a_fallback_alone_leaves_latin_to_the_builtin_fonts() {
+        // A Korean font added as a fallback: the built-in Latin fonts stay first, the fallback
+        // comes before the built-in CJK fonts.
+        let roles = FontRoles { fallback: vec!["kr".into()], ..Default::default() };
+        assert_eq!(chain_ids(&roles, Role::Ui, &["kr"]), ["sans", "numbers", "kr", "cjk_ja", "cjk_zh"]);
+        assert_eq!(chain_ids(&roles, Role::Dialog, &["kr"]), ["serif", "numbers", "kr", "cjk_ja", "cjk_zh"]);
+        assert_eq!(chain_ids(&roles, Role::Number, &["kr"]), ["numbers", "sans_medium", "kr", "cjk_ja", "cjk_zh"]);
+        assert_eq!(chain_ids(&roles, Role::Map, &["kr"]), ["lettering", "serif", "numbers", "kr", "cjk_ja", "cjk_zh"]);
+        // A role with a font of the project: that font, the fallbacks, the built-in ones, as before.
+        let roles = FontRoles { ui: "mine".into(), title: "big".into(), fallback: vec!["kr".into()], ..Default::default() };
+        assert_eq!(chain_ids(&roles, Role::Ui, &["mine", "big", "kr"]), ["mine", "kr", "sans", "numbers", "cjk_ja", "cjk_zh"]);
+        assert_eq!(chain_ids(&roles, Role::Title, &["mine", "big", "kr"]), ["big", "kr", "title", "numbers", "cjk_ja", "cjk_zh"]);
+        assert_eq!(chain_ids(&roles, Role::Map, &["mine", "big", "kr"]), ["lettering", "mine", "kr", "serif", "numbers", "cjk_ja", "cjk_zh"]);
+        // Without fonts of the project nothing changes.
+        assert_eq!(chain_ids(&FontRoles::default(), Role::Hud, &[]), ["sans_medium", "numbers", "cjk_ja", "cjk_zh"]);
     }
 
     #[test]

@@ -17,7 +17,8 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         (the 3D scene's pass, 0.39 on `feature/three-dimensions`: meshes kept on the card, instances, a depth
                         buffer, MSAA or a supersampled picture, a sun's shadow map; see-through meshes blended once, lit panes
                         into marks against the depth; begin_capture / end_capture keep what is drawn flat meanwhile, which
-                        batch.rs hands over as triangles in screen pixels; only the engine's render/study3d.rs uses it)
+                        batch.rs hands over as triangles in screen pixels; skinned meshes (SkinnedVertex) with their bones in a float texture (BONES_WIDE, `vs_skin`); only the
+                        engine's render/study3d.rs uses it)
 crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: project, open maps, selection, view,
                         status), doc.rs (MapDoc + undo), history.rs (definitions' undo: history_frame), timeline.rs (the one history over definitions and maps: `Workspace::begin` names a step), meta.rs (the
                         creator's folders, tags, notes, favourites, and the pack an asset came from with what the project keeps of that pack: editor/meta.ron, `Workspace::meta_edit`, `packs_used`, `add_pack_credits`; a map's things hidden and locked in the Outliner, by `mark_of` (`e12`, `z3`, `s:oak`), no step of the history: `view_marks` / `set_view_marks` / `clear_view_marks`), schema.rs (the
@@ -260,9 +261,17 @@ crates/engine/src/      library: everything shared by game and editor
                         finish draws it through gfx::scene with the iso view as an orthographic camera (view_matrix)
                         and a sun from the hour (sun, light_matrix), lays the picture over the painted ground and the
                         panes' marks into the screen's alpha; Models::still_mesh gives the meshes, drawn_rect a 3D
-                        prop's rectangle (Assets::prop_drawn_rect); tests a_wall_hides_a_card_behind_it,
+                        prop's rectangle (Assets::prop_drawn_rect); figures are live poses (render/model.rs Live: a
+                        pose's bones and its picture's camera instead of an atlas cell, Cell::live, Models::set_live,
+                        figure_mesh = a FigureMesh skinned on the card) collected by `figure` (Lay: standing, cut off
+                        when sitting, lying in a bed) and drawn by `figures` with their bones in one texture
+                        (gfx::scene send_bones); the hit flash and see-through figures are the same meshes drawn
+                        Faded; figure_picture draws one into the game's windows (portraits, the creator, the
+                        character's window); tests a_wall_hides_a_card_behind_it,
                         a_figure_inside_what_was_drawn_before_stays_in_front, a_faded_wall_shows_what_stands_behind_it,
-                        flat_drawing_lands_in_the_scene, a_pane_is_marked_only_where_it_shows (GPU)
+                        flat_drawing_lands_in_the_scene, a_pane_is_marked_only_where_it_shows,
+                        a_skinned_figure_stands_where_its_picture_stood (GPU); examples/figure_sheets.rs = a
+                        project's characters today beside skinned, with the difference
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API
   unused.rs             unused assets: models / sheets / sounds / materials / fonts nothing names (other defs, config,

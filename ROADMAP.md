@@ -307,7 +307,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   props' own shadows without the shadow map (`3d-light`), the editor's picking still by the
   hitbox guess (as today, in both ways), the night's moonlight on walls (`3d-light`).
 
-- [ ] Figures: skinning on the card — `feature/3d-figures` (skinning on the GPU, once a backlog idea)
+- [x] Figures: skinning on the card — `feature/3d-figures` (skinning on the GPU, once a backlog idea)
 
   **Goal.** Characters, monsters and what they wear and hold are skinned meshes in the scene; the
   pose cache is gone.
@@ -325,6 +325,52 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
 
   **Verify.** The contact sheets of every kit figure before and after; a fight with many
   figures timed; memory without the atlas pages.
+
+  **Built (2026-12-06, on `feature/three-dimensions`, behind `RUSTPG2D_3D=1`).**
+  - **The bones' form: a float texture.** wgpu's WebGL2 limits (`Limits::downlevel_webgl2_defaults`)
+    allow no storage buffers, uniform blocks of 16 KiB (256 bones, one figure a draw), 16 vertex
+    attributes; Rgba32Float textures can be read unfiltered in a vertex shader. So every figure's
+    bones go into one texture (`gfx::scene` `send_bones`: three texels a bone, 1024 wide, grown by
+    powers of two), the instance names where its bones start, and the figures of one mesh stay one
+    instanced draw; four joints and weights a vertex (two attributes more).
+  - **What is skinned:** the body, its pieces (hair, outfits: their bind fitted to the body's bones),
+    held, hip and back items and the carried prop (one bone each), each a `FigureMesh` kept on the
+    card; colour features are the figure's texture as before.
+  - **Live poses** (`model::Live`, `Cell::live`) take the atlas cells' place with the switch on: the
+    bones of a pose, its bounds and its picture's camera, cached as the cells were (2,048 kept, 300
+    frames); no pose is rendered into a page (`[perf]`: `atlas=pages=0 … poses=0 live=…`, status
+    `models=0/0`). A tint is the instance's, see-through figures are drawn as faded props, the hit
+    flash is the same mesh again in its colour; sitting without a clip is the figure cut off below
+    the part drawn (`Lay::Cut`), lying in a bed or on the ground without a clip lays it on its back
+    where the picture lay (`Lay::Lie`); corpses play their `die` clip as before. Figures don't ride:
+    vehicles move on the travel screen only. Wild shape and summons are other looks of the same.
+  - **The game's windows** (portraits, the creator, the character window, the journal) draw a live
+    figure through a scene pass of their own into a picture (`study3d::figure_picture`: today's key
+    light, no shadows).
+  - **Kept as today, for `3d-cleanup`:** the editor's thumbnails (`thumbs.rs`), the Library tab's
+    pictures, the character workshop, the bestiary's sketches (`Models::still`), `Models::sheet` /
+    `bust_image` / `check` (the agents' `model_sheet`, `model_check`, a game's exported busts) and
+    the examples `model_sheet` / `model_check` still render poses into pages or pictures with today's
+    renderer, so every kept picture and the default drawing are unchanged (moving them would change
+    the kept pictures).
+  - **Tests:** `a_skinned_figure_stands_where_its_picture_stood` (GPU: the mannequin on the
+    pixels its picture covered, the flash in its colour, sitting cut off, lying down); the
+    example `figure_sheets` draws a project's characters both ways with the difference.
+  - **Measured** (pictures in `target/3d-figures/` of the main checkout; release builds, 1280x720
+    off screen, the user's NVIDIA card, while another agent built beside it, so single frames vary):
+    the starter library's 308 figures and the example's 31 differ from their pictures in at most 1.5 %
+    of the pixels by more than 32 of 255 (edges, the cow's spots); a fight of 30 (the stress
+    project's arena) 0.8 ms a frame today, 0.9 ms skinned; the square 1.5 to 1.9 ms today, 1.1 to
+    1.7 ms skinned, its slowest frames 7 to 23 ms today (poses rendered), 3 to 9 ms skinned; the
+    stress project's 200 x 200 map 14.5 ms today (231 frames over 16 ms, pose renders), 5.7 ms
+    skinned (53); the graphics memory of the square 1,037 MB today (733 poses on 2 pages), 779 MB
+    skinned (688 live poses, 7.5 MB); the web game on the GPU 1.4 ms today, 1.3 ms skinned.
+  - **Found:** the kit figures are heavy meshes (about 32,000 triangles each: the square's 10
+    figures are 320,000 of its 377,000), which a software renderer feels: lavapipe 61 ms today, 138
+    ms skinned on the square (no MSAA, no shadows); a level of detail, or the kit's figures
+    simplified, belongs to `3d-cleanup` or the kit. A new live pose skins its mesh once on the CPU
+    for its bounds (`posed`, `shot`: about half a millisecond), without the page budget: a crowd
+    coming into view costs up to 15 ms in a frame (the stress map), still less than today's renders.
 
 - [ ] The ground as a mesh — `feature/3d-ground`
 

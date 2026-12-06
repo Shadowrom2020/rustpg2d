@@ -55,5 +55,8 @@
     corpse_minutes: 90,
     ground_loot_hours: 24,
     language: "en",
+    languages: [
+        "de",
+    ],
     srd: true,
 )

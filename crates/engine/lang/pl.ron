@@ -819,6 +819,7 @@
         "Class": "Klasa",
         "Hit die": "Kość wytrzymałości",
         "level": "poziom",
+        "level (spell)": "krąg",
         "Saves": "Rzuty obronne",
         "Feat: Grappler": "Atut: Zapaśnik",
         "{}: level {}!": "{}: poziom {}!",

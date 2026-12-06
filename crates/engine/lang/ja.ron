@@ -819,6 +819,7 @@
         "Class": "クラス",
         "Hit die": "ヒット・ダイス",
         "level": "レベル",
+        "level (spell)": "レベル",
         "Saves": "セーヴ",
         "Feat: Grappler": "特技: 組み討ち",
         "{}: level {}!": "{}: レベル{}!",

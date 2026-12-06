@@ -820,6 +820,7 @@
         "Class": "Klasse",
         "Hit die": "Trefferwürfel",
         "level": "Stufe",
+        "level (spell)": "Grad",
         "Saves": "Rettungswürfe",
         "Feat: Grappler": "Talent: Ringer",
         "{}: level {}!": "{}: Stufe {}!",

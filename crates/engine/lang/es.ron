@@ -818,6 +818,7 @@
         "Class": "Clase",
         "Hit die": "Dado de golpe",
         "level": "nivel",
+        "level (spell)": "nivel",
         "Saves": "Salvaciones",
         "Feat: Grappler": "Dote: Luchador",
         "{}: level {}!": "{}: ¡nivel {}!",

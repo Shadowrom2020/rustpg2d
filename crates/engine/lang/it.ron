@@ -818,6 +818,7 @@
         "Class": "Classe",
         "Hit die": "Dado vita",
         "level": "livello",
+        "level (spell)": "livello",
         "Saves": "Tiri salvezza",
         "Feat: Grappler": "Talento: Lottatore",
         "{}: level {}!": "{}: livello {}!",

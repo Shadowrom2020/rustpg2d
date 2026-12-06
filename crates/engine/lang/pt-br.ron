@@ -818,6 +818,7 @@
         "Class": "Classe",
         "Hit die": "Dado de vida",
         "level": "nível",
+        "level (spell)": "nível",
         "Saves": "Salvaguardas",
         "Feat: Grappler": "Talento: Agarrador",
         "{}: level {}!": "{}: nível {}!",

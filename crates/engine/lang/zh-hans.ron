@@ -819,6 +819,7 @@
         "Class": "职业",
         "Hit die": "生命骰",
         "level": "等级",
+        "level (spell)": "环阶",
         "Saves": "豁免",
         "Feat: Grappler": "专长：擒抱者",
         "{}: level {}!": "{}：等级 {}！",

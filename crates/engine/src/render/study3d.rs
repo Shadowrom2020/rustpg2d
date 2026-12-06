@@ -156,6 +156,32 @@ struct Capture {
     blocks: Vec<Block>,
     cards: Vec<CardReq>,
     panes: Vec<PaneReq>,
+    figures: Vec<FigureReq>,
+}
+
+/// How a live figure stands or lies ([`figure`]; places in the coordinates drawn in).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Lay {
+    Stand,
+    /// Standing, nothing of it below the line at `y` (sitting without a clip of its own).
+    Cut(f32),
+    /// Lying on its back, its middle at `center`, its head where the picture's top points when
+    /// turned by `angle` (radians, as `DrawTextureParams::rotation`).
+    Lie { center: Vec2, angle: f32 },
+}
+
+/// A live figure ([`figure`]): its pose, its feet on the screen (pixels) and the anchor it was
+/// drawn at, its size, how it stands or lies (on the screen), mirrored, tinted, as the hit flash.
+struct FigureReq {
+    live: Rc<model::Live>,
+    feet: Vec2,
+    anchor: Vec2,
+    size: f32,
+    flip: bool,
+    tint: Color,
+    flash: bool,
+    lay: Lay,
+    seq: u32,
 }
 
 impl Capture {
@@ -191,7 +217,7 @@ pub fn capturing() -> bool {
 /// pages' premultiplied material, the hit flash's silhouette).
 pub fn begin(view: iso::View, materials: &[(&Material, gfx::scene::Look)]) {
     gfx::scene::begin_capture(materials);
-    let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new() };
+    let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new() };
     c.open_slot();
     CAPTURE.with(|k| *k.borrow_mut() = Some(c));
     CAPTURING.with(|c| c.set(true));
@@ -243,16 +269,39 @@ pub fn pane(corners: [Vec3; 3], texture: &Texture2D, uv: Rect, strength: f32) {
     with_capture(|c| c.panes.push(PaneReq { corners, texture: texture.clone(), uv, strength }));
 }
 
+/// The coordinates drawn in now -> the screen's pixels.
+fn to_screen_now() -> impl Fn(Vec2) -> Vec2 {
+    let m = gfx::scene::current_matrix();
+    let (w, h) = (screen_width(), screen_height());
+    move |p: Vec2| {
+        let c = m * vec4(p.x, p.y, 0.0, 1.0);
+        vec2((c.x / c.w + 1.0) * 0.5 * w, (1.0 - c.y / c.w) * 0.5 * h)
+    }
+}
+
+/// A live figure ([`model::Live`]): its feet at `feet` (the coordinates drawn in now, as a pose's
+/// picture would stand there), `size` times its size, standing or lying as `lay` says, mirrored
+/// when `flip`, tinted `tint` (its alpha: how see-through); `flash`: the hit flash over it, in
+/// `tint`'s colour.
+pub fn figure(live: &Rc<model::Live>, feet: Vec2, size: f32, flip: bool, tint: Color, flash: bool, lay: Lay) {
+    let to_screen = to_screen_now();
+    let lay = match lay {
+        Lay::Stand => Lay::Stand,
+        Lay::Cut(y) => Lay::Cut(to_screen(vec2(feet.x, y)).y),
+        Lay::Lie { center, angle } => Lay::Lie { center: to_screen(center), angle },
+    };
+    let feet = to_screen(feet);
+    with_capture(|c| {
+        let seq = c.seq();
+        c.figures.push(FigureReq { live: live.clone(), feet, anchor: c.anchor, size, flip, tint, flash, lay, seq });
+    });
+}
+
 /// An upright picture: `src` of `texture` (pixels) drawn into `dest` in the coordinates drawn in
 /// now (the upright camera at the anchor), mirrored when `flip`, tinted `tint` (premultiplied);
 /// `straight`: the texture's colours are not premultiplied by their alpha (sheets).
 pub fn card(texture: &Texture2D, src: Rect, dest: Rect, flip: bool, tint: Color, straight: bool) {
-    let m = gfx::scene::current_matrix();
-    let (w, h) = (screen_width(), screen_height());
-    let to_screen = |p: Vec2| {
-        let c = m * vec4(p.x, p.y, 0.0, 1.0);
-        vec2((c.x / c.w + 1.0) * 0.5 * w, (1.0 - c.y / c.w) * 0.5 * h)
-    };
+    let to_screen = to_screen_now();
     let (a, b) = (to_screen(vec2(dest.x, dest.y)), to_screen(vec2(dest.x + dest.w, dest.y + dest.h)));
     let screen = Rect::new(a.x.min(b.x), a.y.min(b.y), (b.x - a.x).abs(), (b.y - a.y).abs());
     let (tw, th) = (texture.width().max(1.0), texture.height().max(1.0));
@@ -436,6 +485,11 @@ struct State {
     ground_quad: Rc<SceneMesh>,
     /// What was drawn flat, placed in the scene: made again each frame.
     loose: Rc<SceneMesh>,
+    /// Live figures' meshes ([`model::FigureMesh`]; None: not loaded) with their triangles.
+    figure_meshes: HashMap<model::FigureMesh, Option<(Rc<SceneMesh>, u64)>>,
+    /// The pass figures are drawn into pictures with (the interface: [`figure_picture`]), with
+    /// pictures of its own.
+    pictures: Option<Scene>,
     composite: Material,
     /// The last frame's pictures (tests read them).
     picture: Option<Texture2D>,
@@ -470,6 +524,9 @@ pub struct Stats {
     /// Props and blocks drawn see-through (faded over the hero).
     pub faded: usize,
     pub panes: usize,
+    /// Live figures (skinned meshes) and their bones.
+    pub figures: usize,
+    pub bones: usize,
     pub draws: usize,
     pub triangles: u64,
     pub mesh_mb: f64,
@@ -501,6 +558,8 @@ impl State {
             card_quad: Rc::new(card_quad),
             ground_quad: Rc::new(ground_quad),
             loose: Rc::new(SceneMesh::new(&[], &[])),
+            figure_meshes: HashMap::new(),
+            pictures: None,
             composite,
             picture: None,
             marks: None,
@@ -516,6 +575,17 @@ impl State {
                 let m = models.still_mesh(id)?;
                 let bounds = Bounds::of(&m)?;
                 Some(Rc::new(Entry { mesh: Rc::new(SceneMesh::new(&m.vertices, &m.indices)), triangles: m.indices.len() as u64 / 3, texture: m.texture, bounds, grounded: m.grounded }))
+            })
+            .clone()
+    }
+
+    /// A live figure's mesh, uploaded when first drawn.
+    fn figure_mesh(&mut self, models: &model::Models, key: &model::FigureMesh) -> Option<(Rc<SceneMesh>, u64)> {
+        self.figure_meshes
+            .entry(key.clone())
+            .or_insert_with(|| {
+                let (vertices, indices) = models.figure_mesh(key)?;
+                Some((Rc::new(SceneMesh::new_skinned(&vertices, &indices)), indices.len() as u64 / 3))
             })
             .clone()
     }
@@ -586,6 +656,9 @@ struct Seen {
     back: f32,
     ground: Rect,
     seq: u32,
+    /// A live figure: what is drawn flat inside it after it (its shadow, what it drops) isn't pushed
+    /// in front of it.
+    figure: bool,
 }
 
 /// A flat thing as [`card_bias`] asks it: its screen rectangle, its anchor (on the ground and on
@@ -626,7 +699,7 @@ fn card_bias(f: &FlatAt, before: &[(Rect, f32)], seen: &[Seen], back: Vec3, k: f
             continue;
         }
         let inside = s.ground.x - 2.0 <= f.anchor.x && f.anchor.x <= s.ground.right() + 2.0 && s.ground.y - 2.0 <= f.anchor.y && f.anchor.y <= s.ground.bottom() + 2.0;
-        if s.seq <= f.seq && inside {
+        if s.seq <= f.seq && inside && !s.figure {
             // (Its lowest row in front of the box's nearest corner.)
             lower = lower.max(s.front + 0.5 - d - back.y * (f.at.y - f.rect.bottom()) / k);
         } else if s.seq > f.seq && !inside {
@@ -657,12 +730,13 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         if st.generation != assets.generation {
             st.meshes.clear();
             st.boxes.clear();
+            st.figure_meshes.clear();
             st.generation = assets.generation;
         }
         let opts = options();
         let v = cap.view;
         let vp = view_matrix(&v);
-        let (right, _, back) = camera_axes();
+        let (right, cam_up, back) = camera_axes();
         let us = v.upright_scale();
         let k = us * model::ELEVATION.to_radians().cos();
         let to_px = |p: Vec3| {
@@ -679,7 +753,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 (glo, ghi) = (glo.min(vec2(p.x, p.z)), ghi.max(vec2(p.x, p.z)));
                 (front, far) = (front.max(p.dot(back)), far.min(p.dot(back)));
             }
-            Seen { rect: Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y), front, back: far, ground: Rect::new(glo.x, glo.y, ghi.x - glo.x, ghi.y - glo.y), seq }
+            Seen { rect: Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y), front, back: far, ground: Rect::new(glo.x, glo.y, ghi.x - glo.x, ghi.y - glo.y), seq, figure: false }
         };
         let mut stats = Stats::default();
         let mut instances: Vec<Instance> = Vec::new();
@@ -705,7 +779,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             for s in list {
                 let m = solid_matrix(s.origin, s.yaw, s.flip, &e.bounds);
                 seen.push(seen_of(&e.bounds.corners(m), s.seq));
-                instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0] });
+                instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], ..Default::default() });
             }
             stats.solids += list.len();
             stats.models += 1;
@@ -724,7 +798,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             let m = Mat4::from_translation(vec3(c.x, 0.0, c.y)) * Mat4::from_scale(vec3(b.footprint.w, b.height, b.footprint.h));
             let unit = Bounds { lo: vec3(-0.5, 0.0, -0.5), hi: vec3(0.5, 1.0, 0.5), scale: 1.0, yaw: 0.0 };
             seen.push(seen_of(&unit.corners(m), b.seq));
-            let inst = Instance { model: cols(m), tint: rgba(b.tint), extra: [0.0, 1.0, 0.0, 0.0] };
+            let inst = Instance { model: cols(m), tint: rgba(b.tint), extra: [0.0, 1.0, 0.0, 0.0], ..Default::default() };
             match box_at.get(&key) {
                 Some(&i) => boxes[i].3.push(inst),
                 None => {
@@ -741,11 +815,15 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             let g = Group { mesh, texture, instances: start..instances.len() as u32, kind: Kind::Solid, casts: !thin, part: None };
             if thin { faded.push(g) } else { groups.push(g) }
         }
+        // Live figures: their meshes skinned by their bones, one draw per mesh and look with its
+        // copies (see-through ones and hit flashes apart).
+        let Figures { bones, flashes, boxes } = figures(st, assets, &cap, v, (right, cam_up), k, &mut instances, &mut groups, &mut faded, &mut stats);
+        seen.extend(boxes.iter().map(|(c, seq)| Seen { figure: true, ..seen_of(c, *seq) }));
         // The ground: a plane over what is seen, receiving the shadows.
         let seen_ground = v.visible();
         let region = Rect::new(seen_ground.x - 6.0 * 32.0, seen_ground.y - 6.0 * 32.0, seen_ground.w + 12.0 * 32.0, seen_ground.h + 12.0 * 32.0);
         let start = instances.len() as u32;
-        instances.push(Instance { model: cols(Mat4::from_translation(vec3(region.x, 0.0, region.y)) * Mat4::from_scale(vec3(region.w, 1.0, region.h))), tint: [1.0; 4], extra: [0.0; 4] });
+        instances.push(Instance { model: cols(Mat4::from_translation(vec3(region.x, 0.0, region.y)) * Mat4::from_scale(vec3(region.w, 1.0, region.h))), tint: [1.0; 4], extra: [0.0; 4], ..Default::default() });
         groups.push(Group { mesh: st.ground_quad.clone(), texture: None, instances: start..start + 1, kind: Kind::Ground, casts: false, part: None });
         // What is flat (the cards, what was drawn flat), in the order it was drawn: in the
         // upright plane through its anchor that faces the view, so it lands where it was drawn,
@@ -801,7 +879,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 let p00 = place(c.anchor, vec2(c.screen.x, c.screen.bottom()));
                 let u = place(c.anchor, vec2(c.screen.right(), c.screen.bottom())) - p00;
                 let up = place(c.anchor, vec2(c.screen.x, c.screen.y)) - p00;
-                instances.push(Instance { model: [[u.x, u.y, u.z, bias], [up.x, up.y, up.z, 0.0], [a3.x, a3.y, a3.z, c.straight as u8 as f32], [p00.x, p00.y, p00.z, 1.0]], tint: rgba(c.tint), extra: c.uv });
+                instances.push(Instance { model: [[u.x, u.y, u.z, bias], [up.x, up.y, up.z, 0.0], [a3.x, a3.y, a3.z, c.straight as u8 as f32], [p00.x, p00.y, p00.z, 1.0]], tint: rgba(c.tint), extra: c.uv, ..Default::default() });
                 let n = instances.len() as u32;
                 match last_card {
                     Some(g) if groups.len() == g + 1 && groups[g].texture.as_ref().map(Texture2D::key) == Some(c.texture.key()) => groups[g].instances.end = n,
@@ -817,7 +895,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                     gfx::scene::Look::Premultiplied => 1.0,
                     gfx::scene::Look::Silhouette => 2.0,
                 };
-                instances.push(Instance { model: [[0.0, 0.0, 0.0, bias], [0.0; 4], [0.0; 4], [0.0, 0.0, 0.0, 1.0]], tint: [1.0; 4], extra: [look, 0.0, 0.0, 0.0] });
+                instances.push(Instance { model: [[0.0, 0.0, 0.0, bias], [0.0; 4], [0.0; 4], [0.0, 0.0, 0.0, 1.0]], tint: [1.0; 4], extra: [look, 0.0, 0.0, 0.0], ..Default::default() });
                 let n = instances.len() as u32;
                 groups.push(Group { mesh: st.loose.clone(), texture: l.texture.clone(), instances: n - 1..n, kind: Kind::Loose, casts: false, part: parts.next() });
             }
@@ -832,6 +910,10 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         for g in faded {
             groups.push(Group { kind: Kind::Faded, ..g });
         }
+        // The hit flashes over the figures they belong to (their depth is there).
+        for g in flashes {
+            groups.push(g);
+        }
         // The lit panes: into the marks.
         let mut pane_at: HashMap<usize, usize> = HashMap::new();
         let mut panes: Vec<(Texture2D, Vec<Instance>)> = Vec::new();
@@ -841,7 +923,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             // (A hair inside the picture: nearest sampling on its edge could take the next one.)
             let r = p.uv;
             let uv = [r.x + r.w * 0.002, r.y + r.h * 0.002, r.x + r.w * 0.998, r.y + r.h * 0.998];
-            let inst = Instance { model: [[u.x, u.y, u.z, 0.0], [up.x, up.y, up.z, 0.0], [0.0; 4], [bl.x, bl.y, bl.z, 1.0]], tint: [1.0, 1.0, 1.0, p.strength.clamp(0.0, 1.0)], extra: uv };
+            let inst = Instance { model: [[u.x, u.y, u.z, 0.0], [up.x, up.y, up.z, 0.0], [0.0; 4], [bl.x, bl.y, bl.z, 1.0]], tint: [1.0, 1.0, 1.0, p.strength.clamp(0.0, 1.0)], extra: uv, ..Default::default() };
             match pane_at.get(&p.texture.key()) {
                 Some(&i) => panes[i].1.push(inst),
                 None => {
@@ -875,9 +957,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         };
         let draws: Vec<SceneDraw> = groups.iter().map(|g| SceneDraw { mesh: &g.mesh, texture: g.texture.as_ref(), instances: g.instances.clone(), kind: g.kind, casts: g.casts && shadows, part: g.part.clone() }).collect();
         stats.draws = draws.len();
-        stats.mesh_mb = st.meshes.values().flatten().map(|e| e.mesh.bytes()).sum::<u64>() as f64 / (1024.0 * 1024.0);
+        stats.mesh_mb = (st.meshes.values().flatten().map(|e| e.mesh.bytes()).sum::<u64>() + st.figure_meshes.values().flatten().map(|(m, _)| m.bytes()).sum::<u64>()) as f64 / (1024.0 * 1024.0);
         let (w, h) = (screen_width().round().max(1.0) as u32, screen_height().round().max(1.0) as u32);
-        let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows { opts.shadow_size } else { 0 }, globals: &globals.bytes(), instances: &instances, draws: &draws };
+        let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows { opts.shadow_size } else { 0 }, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws };
         let pictures = st.scene.draw(&frame);
         drop(draws);
         drop(groups);
@@ -899,12 +981,192 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         if st.frames % 600 == 1 {
             let o = opts;
             crate::perf::say(&format!(
-                "study3d solids={} models={} blocks={} cards={} loose={} faded={} panes={} draws={} triangles={} mesh_mb={:.1} target_mb={:.1} smoothing={:?} shadows={} shadow_size={} sun={:?} atlas={}",
-                stats.solids, stats.models, stats.blocks, stats.cards, stats.loose, stats.faded, stats.panes, stats.draws, stats.triangles, stats.mesh_mb, stats.target_mb, o.smoothing, shadows, o.shadow_size, o.sun, assets.models.atlas_report()
+                "study3d solids={} models={} blocks={} cards={} loose={} faded={} panes={} figures={} bones={} draws={} triangles={} mesh_mb={:.1} target_mb={:.1} smoothing={:?} shadows={} shadow_size={} sun={:?} atlas={}",
+                stats.solids, stats.models, stats.blocks, stats.cards, stats.loose, stats.faded, stats.panes, stats.figures, stats.bones, stats.draws, stats.triangles, stats.mesh_mb, stats.target_mb, o.smoothing, shadows, o.shadow_size, o.sun, assets.models.atlas_report()
             ));
         }
         Some(stats)
     })
+}
+
+/// A bone into the bones' texels: its matrix's first three rows.
+fn push_bone(out: &mut Vec<[f32; 4]>, m: &Mat4) {
+    let c = m.to_cols_array_2d();
+    for r in 0..3 {
+        out.push([c[0][r], c[1][r], c[2][r], c[3][r]]);
+    }
+}
+
+/// The direction on the ground the screen shows going along `s` (pixels, y down), for a camera
+/// with `right` and `up` (a step `g` on the ground goes `g · right` across and `-g · up` down).
+fn ground_dir(right: Vec3, up: Vec3, s: Vec2) -> Vec3 {
+    let (a, b, c, d) = (right.x, right.z, -up.x, -up.z);
+    let det = a * d - b * c;
+    if det.abs() < 1e-6 {
+        return Vec3::X;
+    }
+    vec3((s.x * d - b * s.y) / det, 0.0, (a * s.y - c * s.x) / det).normalize_or(Vec3::X)
+}
+
+/// What [`figures`] gives the frame: the bones' texels, the hit flashes' groups (drawn last) and
+/// each figure's box (its corners, its number in the depth order) for the flat things' depth.
+struct Figures {
+    bones: Vec<[f32; 4]>,
+    flashes: Vec<Group>,
+    boxes: Vec<([Vec3; 8], u32)>,
+}
+
+/// Figures' instances of one mesh and texture drawn one way (0 solid, 1 see-through, 2 the hit
+/// flash).
+type FigureList = (Rc<SceneMesh>, Option<Texture2D>, u8, Vec<Instance>);
+
+/// The figures of `cap` into the frame: a group per mesh, look and how it is drawn (solid ones
+/// into `groups`, see-through ones into `faded`, with their instances), and what else the frame
+/// needs of them ([`Figures`]).
+#[allow(clippy::too_many_arguments)]
+fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, (right, up): (Vec3, Vec3), k: f32, instances: &mut Vec<Instance>, groups: &mut Vec<Group>, faded: &mut Vec<Group>, stats: &mut Stats) -> Figures {
+    let us = v.upright_scale();
+    // (As the cards: a screen point in the upright plane through the anchor.)
+    let place = |anchor: Vec2, s: Vec2| {
+        let sa = v.to_screen(anchor);
+        vec3(anchor.x, 0.0, anchor.y) + right * ((s.x - sa.x) / us) + Vec3::Y * ((sa.y - s.y) / k)
+    };
+    // The pose's space is turned against the world as the pictures were seen ([`model::ISO_TURN`]).
+    let unturn = Mat4::from_rotation_y(-model::ISO_TURN);
+    let mut bones = Vec::new();
+    let mut boxes = Vec::new();
+    // By mesh, texture and how it is drawn (0 solid, 1 see-through, 2 the hit flash).
+    let mut lists: Vec<FigureList> = Vec::new();
+    let mut at: HashMap<(model::FigureMesh, usize, u8), usize> = HashMap::new();
+    for f in &cap.figures {
+        let l = &f.live;
+        let mirror = if f.flip { Mat4::from_cols(Vec4::Z, Vec4::Y, Vec4::X, Vec4::W) } else { Mat4::IDENTITY };
+        let body = mirror * Mat4::from_scale(Vec3::splat(l.scale * f.size)) * unturn;
+        let corners = |m: Mat4| Bounds { lo: l.lo, hi: l.hi, scale: 1.0, yaw: 0.0 }.corners(m);
+        let (m, cut) = match f.lay {
+            Lay::Stand => (Mat4::from_translation(place(f.anchor, f.feet)) * body, 0.0),
+            Lay::Cut(y) => (Mat4::from_translation(place(f.anchor, f.feet)) * body, place(f.anchor, vec2(f.feet.x, y)).y.max(0.0)),
+            Lay::Lie { center, angle } => {
+                // On its back, its front to the sky, its head along the ground where the
+                // picture's top would point.
+                let d = ground_dir(right, up, vec2(angle.sin(), -angle.cos()));
+                let lie = Mat4::from_cols(d.cross(Vec3::Y).extend(0.0), d.extend(0.0), Vec4::Y, Vec4::W) * body;
+                let (lo, hi) = corners(lie).iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+                // Its middle where the picture's would be, no part of it under the ground.
+                let c = place(f.anchor, center);
+                let mid = (lo + hi) / 2.0;
+                let y = c.y.max((hi.y - lo.y) / 2.0);
+                (Mat4::from_translation(vec3(c.x - mid.x, y - mid.y, c.z - mid.z)) * lie, 0.0)
+            }
+        };
+        let class = if f.flash {
+            2
+        } else if see_through(f.tint) {
+            1
+        } else {
+            0
+        };
+        if class != 2 {
+            boxes.push((corners(m), f.seq));
+            stats.figures += 1;
+        }
+        for p in &l.parts {
+            let Some((mesh, triangles)) = st.figure_mesh(&assets.models, &p.mesh) else { continue };
+            let base = (bones.len() / 3) as f32;
+            for b in &p.bones {
+                push_bone(&mut bones, b);
+            }
+            stats.triangles += triangles;
+            let inst = Instance { model: cols(m), tint: rgba(f.tint), extra: [l.near as u8 as f32, 0.0, 0.0, 0.0], skin: [base, cut, (class == 2) as u8 as f32, 0.0] };
+            let key = (p.mesh.clone(), p.texture.as_ref().map_or(0, Texture2D::key), class);
+            match at.get(&key) {
+                Some(&i) => lists[i].3.push(inst),
+                None => {
+                    at.insert(key, lists.len());
+                    lists.push((mesh, p.texture.clone(), class, vec![inst]));
+                }
+            }
+        }
+    }
+    stats.bones = bones.len() / 3;
+    let mut flashes = Vec::new();
+    for (mesh, texture, class, list) in lists {
+        let start = instances.len() as u32;
+        instances.extend(list);
+        let g = Group { mesh, texture, instances: start..instances.len() as u32, kind: if class == 2 { Kind::Faded } else { Kind::Solid }, casts: class == 0, part: None };
+        match class {
+            0 => groups.push(g),
+            1 => faded.push(g),
+            _ => flashes.push(g),
+        }
+    }
+    Figures { bones, flashes, boxes }
+}
+
+/// Draws live figure `live` through the scene's pass into a picture laid over `dest` (the
+/// coordinates drawn in now), showing `part` of its cell (the cell's pixels) as its rendered
+/// picture would have, tinted `tint`: the figures of the game's windows (portraits, the
+/// creator, the character's window) in three dimensions. Today's light from the north-west,
+/// no shadows.
+pub fn figure_picture(models: &model::Models, live: &model::Live, dest: Rect, part: Rect, tint: Color) {
+    if part.w <= 0.0 || part.h <= 0.0 {
+        return;
+    }
+    let to_screen = to_screen_now();
+    let (a, b) = (to_screen(vec2(dest.x, dest.y)), to_screen(vec2(dest.right(), dest.bottom())));
+    let (w, h) = ((b.x - a.x).abs().ceil().max(1.0) as u32, (b.y - a.y).abs().ceil().max(1.0) as u32);
+    if w > 4096 || h > 4096 {
+        return;
+    }
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.is_none() {
+            *s = State::new();
+        }
+        let Some(st) = s.as_mut() else { return };
+        if st.pictures.is_none() {
+            st.pictures = Scene::new(SHADER).map_err(|e| eprintln!("[3d] the figures' pass: {e}")).ok();
+        }
+        // The pose's space in world pixels (the shade near the ground is measured in them).
+        let world = Mat4::from_scale(Vec3::splat(live.scale));
+        let (mut bones, mut instances, mut list) = (Vec::new(), Vec::new(), Vec::new());
+        for p in &live.parts {
+            let Some((mesh, _)) = st.figure_mesh(models, &p.mesh) else { continue };
+            let base = (bones.len() / 3) as f32;
+            for b in &p.bones {
+                push_bone(&mut bones, b);
+            }
+            instances.push(Instance { model: cols(world), tint: [1.0; 4], extra: [live.near as u8 as f32, 0.0, 0.0, 0.0], skin: [base, 0.0, 0.0, 0.0] });
+            list.push((mesh, p.texture.clone()));
+        }
+        if list.is_empty() {
+            return;
+        }
+        // The cell's pixels of `part` -> the picture's clip space (wgpu's depth 0..1).
+        let to_part = Mat4::from_cols(vec4(2.0 / part.w, 0.0, 0.0, 0.0), vec4(0.0, -2.0 / part.h, 0.0, 0.0), vec4(0.0, 0.0, 0.5, 0.0), vec4(-1.0 - 2.0 * part.x / part.w, 1.0 + 2.0 * part.y / part.h, 0.5, 1.0));
+        let vp = to_part * live.to_cell() * Mat4::from_scale(Vec3::splat(1.0 / live.scale));
+        // Today's light of the poses (`model.rs`' `FRAGMENT`).
+        let key = vec3(-0.45, 0.75, 0.55).normalize();
+        let globals = Globals {
+            view_proj: vp.to_cols_array(),
+            light: Mat4::IDENTITY.to_cols_array(),
+            key: [key.x, key.y, key.z, 1.0],
+            sun: [0.0, 1.0, 0.0, 0.0],
+            shade: [0.0; 4],
+            sky: [0.52, 0.56, 0.66, 0.0],
+            earth: [0.34, 0.31, 0.28, 0.0],
+            key_color: [0.78, 0.72, 0.60, 0.0],
+            camera: [0.0, 0.5, 0.866, 0.0],
+        };
+        let draws: Vec<SceneDraw> = list.iter().enumerate().map(|(i, (m, t))| SceneDraw { mesh: m, texture: t.as_ref(), instances: i as u32..i as u32 + 1, kind: Kind::Solid, casts: false, part: None }).collect();
+        let frame = SceneFrame { width: w, height: h, smoothing: options().smoothing, shadow_size: 0, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws };
+        let Some(scene) = st.pictures.as_mut() else { return };
+        let picture = scene.draw(&frame).picture;
+        drop(draws);
+        gl_use_material(&st.composite);
+        draw_texture_ex(&picture, dest.x, dest.y, model::premul(tint), DrawTextureParams { dest_size: Some(dest.size()), ..Default::default() });
+        gl_use_default_material();
+    });
 }
 
 /// The scene shader's globals ([`SHADER`]'s `Globals`).
@@ -945,6 +1207,7 @@ struct Globals {
     camera: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> g: Globals;
+@group(0) @binding(1) var Bones: texture_2d<f32>;
 @group(1) @binding(0) var Texture: texture_2d<f32>;
 @group(1) @binding(1) var TextureSampler: sampler;
 @group(2) @binding(0) var ShadowMap: texture_depth_2d;
@@ -987,6 +1250,93 @@ fn vs_main(v: VertexIn) -> VertexOut {
     o.tint = v.tint;
     o.extra = v.extra;
     return o;
+}
+
+// A skinned mesh's vertex (a figure): the batch's, the instance's and four bones with weights.
+struct SkinIn {
+    @location(0) position: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+    @location(3) normal: vec4<f32>,
+    @location(4) m0: vec4<f32>,
+    @location(5) m1: vec4<f32>,
+    @location(6) m2: vec4<f32>,
+    @location(7) m3: vec4<f32>,
+    @location(8) tint: vec4<f32>,
+    @location(9) extra: vec4<f32>,
+    @location(10) skin: vec4<f32>,
+    @location(11) joints: vec4<u32>,
+    @location(12) weights: vec4<f32>,
+};
+
+// Bone `i` of the frame: three texels, a 3 x 4 matrix's rows.
+fn bone(i: u32) -> mat4x4<f32> {
+    let w = textureDimensions(Bones).x;
+    let k = i * 3u;
+    let a = textureLoad(Bones, vec2<u32>(k % w, k / w), 0);
+    let b = textureLoad(Bones, vec2<u32>((k + 1u) % w, (k + 1u) / w), 0);
+    let c = textureLoad(Bones, vec2<u32>((k + 2u) % w, (k + 2u) / w), 0);
+    return mat4x4<f32>(vec4<f32>(a.x, b.x, c.x, 0.0), vec4<f32>(a.y, b.y, c.y, 0.0), vec4<f32>(a.z, b.z, c.z, 0.0), vec4<f32>(a.w, b.w, c.w, 1.0));
+}
+
+// The vertex's bones blended by their weights (`Model::skin`), from the instance's first bone.
+fn skinning(v: SkinIn) -> mat4x4<f32> {
+    let base = u32(v.skin.x + 0.5);
+    var m = mat4x4<f32>(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0));
+    if (v.weights.x > 0.0) {
+        m = m + bone(base + v.joints.x) * v.weights.x;
+    }
+    if (v.weights.y > 0.0) {
+        m = m + bone(base + v.joints.y) * v.weights.y;
+    }
+    if (v.weights.z > 0.0) {
+        m = m + bone(base + v.joints.z) * v.weights.z;
+    }
+    if (v.weights.w > 0.0) {
+        m = m + bone(base + v.joints.w) * v.weights.w;
+    }
+    return m;
+}
+
+// A figure: skinned, then placed by its instance. `extra` goes on as the meshes' (x: the shade
+// near the ground), with the skin's cut (z: nothing drawn below that height; 0 none) and flash
+// (w: drawn as the tint's colour, the hit flash).
+@vertex
+fn vs_skin(v: SkinIn) -> VertexOut {
+    let m = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+    let s = skinning(v);
+    let p = m * (s * vec4<f32>(v.position, 1.0));
+    let sn = (s * vec4<f32>(v.normal.xyz, 0.0)).xyz;
+    let len = length(sn);
+    var o: VertexOut;
+    o.clip = g.view_proj * p;
+    o.uv = v.uv;
+    o.color = v.color;
+    o.n = (m * vec4<f32>(select(vec3<f32>(0.0), sn / len, len > 0.000001), 0.0)).xyz;
+    o.world = p.xyz;
+    o.tint = v.tint;
+    o.extra = vec4<f32>(v.extra.x, v.extra.y, v.skin.y, v.skin.z);
+    return o;
+}
+
+@vertex
+fn vs_shadow_skin(v: SkinIn) -> VertexOut {
+    let m = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+    let p = m * (skinning(v) * vec4<f32>(v.position, 1.0));
+    var o: VertexOut;
+    o.clip = g.light * p;
+    o.uv = v.uv;
+    o.color = v.color;
+    o.n = vec3<f32>(0.0, 1.0, 0.0);
+    o.world = p.xyz;
+    o.tint = v.tint;
+    o.extra = vec4<f32>(0.0, 0.0, v.skin.y, 0.0);
+    return o;
+}
+
+// Below a figure's cut (sitting without a clip of its own: the legs go).
+fn cut_off(i: VertexOut) -> bool {
+    return i.extra.z > 0.0 && i.world.y < i.extra.z;
 }
 
 // A card: the quad's corner (x along, y up) placed by its instance (m0 along, m1 up, m3 the
@@ -1096,7 +1446,7 @@ fn solid_light(i: VertexOut, c: vec3<f32>) -> vec3<f32> {
 @fragment
 fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
-    if (c.a < 0.5) {
+    if (c.a < 0.5 || cut_off(i)) {
         discard;
     }
     return vec4<f32>(solid_light(i, c.rgb), 1.0);
@@ -1106,20 +1456,24 @@ fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
 @fragment
 fn fs_cut(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
-    if (c.a < 0.5) {
+    if (c.a < 0.5 || cut_off(i)) {
         discard;
     }
     return vec4<f32>(0.0);
 }
 
-// A see-through mesh: its nearest surface (its depth is there already) at the tint's alpha.
+// A see-through mesh: its nearest surface (its depth is there already) at the tint's alpha; a
+// figure's hit flash (extra.w) in the tint's colour over its own surface.
 @fragment
 fn fs_faded(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
-    if (c.a < 0.5) {
+    if (c.a < 0.5 || cut_off(i)) {
         discard;
     }
     let a = clamp(i.tint.a, 0.0, 1.0);
+    if (i.extra.w > 0.5) {
+        return vec4<f32>(i.tint.rgb * a, a);
+    }
     return vec4<f32>(solid_light(i, c.rgb) * a, a);
 }
 
@@ -1216,7 +1570,7 @@ fn vs_shadow_card(v: VertexIn) -> VertexOut {
 @fragment
 fn fs_shadow(i: VertexOut) {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
-    if (c.a < 0.5) {
+    if (c.a < 0.5 || cut_off(i)) {
         discard;
     }
 }
@@ -1382,8 +1736,8 @@ mod tests {
             assert_eq!(stats.faded, 1);
             let pic = last_picture().expect("a picture");
             let p = pixel(&pic, &v, v.to_screen(behind) - vec2(0.0, 20.0 * iso::HEIGHT * v.upright_scale()));
-            // (The wall's 0.4 of its red over the figure's green.)
-            assert!(p[3] > 200 && p[1] > 90 && p[0] > 40, "the figure behind the faded wall isn't blended with it: {p:?}");
+            // (The wall's 0.4 of its red over the figure's green, which is in the wall's shadow: a faded wall still casts.)
+            assert!(p[3] > 200 && p[1] > 60 && p[0] > 40, "the figure behind the faded wall isn't blended with it: {p:?}");
         });
     }
 

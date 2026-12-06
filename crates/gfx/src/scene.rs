@@ -5,20 +5,28 @@
 //! the size each way ([`Smoothing`]). What is drawn flat while the scene is collected (effects,
 //! arrows, a figure lying in a bed) can be kept instead of drawn ([`begin_capture`]) and drawn in
 //! the scene. Lit windows' panes are drawn after the scene into a picture of marks of their own
-//! ([`Kind::Pane`]), tested against the scene's depth.
+//! ([`Kind::Pane`]), tested against the scene's depth. Skinned meshes ([`SceneMesh::new_skinned`],
+//! figures) are deformed in the vertex shader by bones the frame gives ([`SceneFrame::bones`]):
+//! an `Rgba32Float` texture, three texels (a 3 x 4 matrix's rows) a bone, read with `textureLoad`
+//! (WebGL2 has no storage buffers and binds at most 16 KiB of uniforms; one texture holds every
+//! figure's bones in one binding, so figures of one model are still drawn as instances). A pass
+//! keeps pictures of a few sizes ([`Scene::draw`]): figures drawn into the interface have theirs.
 //!
 //! The shader is the caller's (WGSL), one module with these entry points and bindings:
 //!
 //! ```wgsl
 //! @group(0) @binding(0) var<uniform> g: Globals;          // the caller's struct, at most 256 bytes
+//! @group(0) @binding(1) var Bones: texture_2d<f32>;       // the frame's bones, BONES_WIDE texels a row
 //! @group(1) @binding(0) var Texture: texture_2d<f32>;     // the draw's texture (white without one)
 //! @group(1) @binding(1) var TextureSampler: sampler;
 //! @group(2) @binding(0) var ShadowMap: texture_depth_2d;  // the main pass only
 //! @group(2) @binding(1) var ShadowSampler: sampler_comparison;  // less-or-equal: 1 = lit
 //! // vertex: @location(0) position, (1) uv, (2) colour, (3) normal (the batch's `Vertex`);
-//! // instance: @location(4..=7) the matrix's columns, (8) tint, (9) extra (`Instance`)
+//! // instance: @location(4..=7) the matrix's columns, (8) tint, (9) extra, (10) skin (`Instance`)
+//! // a skinned mesh's vertex also: @location(11) joints (vec4<u32>), (12) weights
 //! // the main pass: vs_main + fs_solid / fs_ground / fs_cut / fs_faded, vs_card + fs_card,
-//! // vs_loose + fs_loose; the marks: vs_pane + fs_pane; the shadow pass: vs_shadow / vs_shadow_card + fs_shadow
+//! // vs_loose + fs_loose, skinned meshes vs_skin with the solid kinds' fragments; the marks:
+//! // vs_pane + fs_pane; the shadow pass: vs_shadow / vs_shadow_card / vs_shadow_skin + fs_shadow
 //! ```
 
 use std::ops::Range;
@@ -34,18 +42,45 @@ pub struct SceneMesh {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     count: u32,
+    /// Its vertices are [`SkinnedVertex`]es (drawn through `vs_skin`).
+    skinned: bool,
 }
 
+/// A vertex of a skinned mesh: the batch's [`Vertex`] and the four bones that move it with their
+/// weights (bones counted from the instance's first, [`Instance::skin`]).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct SkinnedVertex {
+    pub position: glam::Vec3,
+    pub uv: glam::Vec2,
+    pub color: [u8; 4],
+    pub normal: glam::Vec4,
+    pub joints: [u16; 4],
+    pub weights: [f32; 4],
+}
+
+/// Texels a row of the bones' texture (three a bone).
+pub const BONES_WIDE: u32 = 1024;
+
 impl SceneMesh {
-    /// Uploaded once.
-    pub fn new(vertices: &[Vertex], indices: &[u32]) -> SceneMesh {
+    fn upload(label: &str, vertices: &[u8], indices: &[u32], skinned: bool) -> SceneMesh {
         let gpu = &get_context().gpu;
-        let buffer = |label, bytes: &[u8], usage: wgpu::BufferUsages| {
+        let buffer = |label: &str, bytes: &[u8], usage: wgpu::BufferUsages| {
             let b = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: (bytes.len() as u64).max(4).next_multiple_of(4), usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
             gpu.queue.write_buffer(&b, 0, bytes);
             b
         };
-        SceneMesh { vertices: buffer("scene vertices", bytemuck::cast_slice(vertices), wgpu::BufferUsages::VERTEX), indices: buffer("scene indices", bytemuck::cast_slice(indices), wgpu::BufferUsages::INDEX), count: indices.len() as u32 }
+        SceneMesh { vertices: buffer(label, vertices, wgpu::BufferUsages::VERTEX), indices: buffer("scene indices", bytemuck::cast_slice(indices), wgpu::BufferUsages::INDEX), count: indices.len() as u32, skinned }
+    }
+
+    /// Uploaded once.
+    pub fn new(vertices: &[Vertex], indices: &[u32]) -> SceneMesh {
+        Self::upload("scene vertices", bytemuck::cast_slice(vertices), indices, false)
+    }
+
+    /// A skinned mesh, uploaded once.
+    pub fn new_skinned(vertices: &[SkinnedVertex], indices: &[u32]) -> SceneMesh {
+        Self::upload("scene skinned vertices", bytemuck::cast_slice(vertices), indices, true)
     }
 
     /// Made again each frame (what was captured flat): the buffers are kept while they are big
@@ -136,13 +171,15 @@ pub fn software_adapter() -> bool {
     info.device_type == wgpu::DeviceType::Cpu || ["llvmpipe", "lavapipe", "swiftshader", "software", "microsoft basic render"].iter().any(|s| name.contains(s))
 }
 
-/// One copy of a mesh: its matrix (columns), a tint and four numbers of the shader's own.
+/// One copy of a mesh: its matrix (columns), a tint, four numbers of the shader's own and four
+/// more for a skinned mesh (`skin.x`: its first bone in the frame's bones).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Instance {
     pub model: [[f32; 4]; 4],
     pub tint: [f32; 4],
     pub extra: [f32; 4],
+    pub skin: [f32; 4],
 }
 
 /// How a draw reaches the picture.
@@ -203,9 +240,10 @@ pub struct SceneDraw<'a> {
 }
 
 /// What a frame draws: a picture of `width` x `height` screen pixels (times the smoothing's
-/// factor), the shadow map's side (0: none), the shader's globals, every instance, the draws in
-/// order (solids first, the ground, the cards and what was captured from back to front, then
-/// what is see-through; the panes go to the marks, in their order).
+/// factor), the shadow map's side (0: none), the shader's globals, every instance, the bones of
+/// its skinned meshes (three texels a bone: a 3 x 4 matrix's rows), the draws in order (solids
+/// first, the ground, the cards and what was captured from back to front, then what is
+/// see-through; the panes go to the marks, in their order).
 pub struct SceneFrame<'a> {
     pub width: u32,
     pub height: u32,
@@ -213,6 +251,7 @@ pub struct SceneFrame<'a> {
     pub shadow_size: u32,
     pub globals: &'a [u8],
     pub instances: &'a [Instance],
+    pub bones: &'a [[f32; 4]],
     pub draws: &'a [SceneDraw<'a>],
 }
 
@@ -241,17 +280,26 @@ struct Shadow {
     bind: wgpu::BindGroup,
 }
 
+/// How many pictures of other sizes a pass keeps beside the one it drew last (figures drawn into
+/// the interface each have a size of their own).
+const KEEP_TARGETS: usize = 6;
+
 /// The pass with its pipelines, targets and buffers (kept between frames).
 pub struct Scene {
     module: wgpu::ShaderModule,
     shadow_layout: wgpu::BindGroupLayout,
+    globals_layout: wgpu::BindGroupLayout,
     main_layout: wgpu::PipelineLayout,
     shadow_pipeline_layout: wgpu::PipelineLayout,
-    pipelines: std::collections::HashMap<(Kind, bool, u32), wgpu::RenderPipeline>,
+    pipelines: std::collections::HashMap<(Kind, bool, u32, bool), wgpu::RenderPipeline>,
     globals: wgpu::Buffer,
     globals_bind: wgpu::BindGroup,
+    /// The bones' texture (`Rgba32Float`, [`BONES_WIDE`] wide) and its rows.
+    bones: (wgpu::Texture, u32),
     instances: Option<wgpu::Buffer>,
     targets: Option<Targets>,
+    /// Pictures of other sizes drawn before (the oldest first).
+    kept: Vec<Targets>,
     shadow: Option<Shadow>,
     /// A 1 x 1 shadow map that says "lit", bound when there is none.
     no_shadow: Shadow,
@@ -272,7 +320,11 @@ impl Scene {
         }
         let globals_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("scene globals"),
-            entries: &[wgpu::BindGroupLayoutEntry { binding: 0, visibility: wgpu::ShaderStages::VERTEX_FRAGMENT, ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None }, count: None }],
+            entries: &[
+                wgpu::BindGroupLayoutEntry { binding: 0, visibility: wgpu::ShaderStages::VERTEX_FRAGMENT, ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None }, count: None },
+                // (Read with `textureLoad` only: 32-bit floats need no filtering.)
+                wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::VERTEX, ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+            ],
         });
         let shadow_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("scene shadow map"),
@@ -284,7 +336,8 @@ impl Scene {
         let main_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene main"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.texture_layout), Some(&shadow_layout)], ..Default::default() });
         let shadow_pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene shadow"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.texture_layout)], ..Default::default() });
         let globals = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene globals"), size: GLOBALS, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
-        let globals_bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("scene globals"), layout: &globals_layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }] });
+        let bones = Self::bones_texture(gpu, 1);
+        let globals_bind = Self::globals_bind(gpu, &globals_layout, &globals, &bones);
         // (Bilinear: four depth comparisons blended, a soft edge a texel wide.)
         let comparison = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("scene shadow"),
@@ -305,7 +358,53 @@ impl Scene {
             ..Default::default()
         }));
         gpu.queue.submit([enc.finish()]);
-        Ok(Scene { module, shadow_layout, main_layout, shadow_pipeline_layout, pipelines: Default::default(), globals, globals_bind, instances: None, targets: None, shadow: None, no_shadow, comparison })
+        Ok(Scene { module, shadow_layout, globals_layout, main_layout, shadow_pipeline_layout, pipelines: Default::default(), globals, globals_bind, bones: (bones, 1), instances: None, targets: None, kept: Vec::new(), shadow: None, no_shadow, comparison })
+    }
+
+    /// A bones' texture of `rows` rows of [`BONES_WIDE`] texels.
+    fn bones_texture(gpu: &Gpu, rows: u32) -> wgpu::Texture {
+        gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("scene bones"),
+            size: wgpu::Extent3d { width: BONES_WIDE, height: rows, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba32Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        })
+    }
+
+    fn globals_bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, globals: &wgpu::Buffer, bones: &wgpu::Texture) -> wgpu::BindGroup {
+        let view = bones.create_view(&wgpu::TextureViewDescriptor::default());
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("scene globals"),
+            layout,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&view) }],
+        })
+    }
+
+    /// Sends a frame's bones (grown to the next power of two of rows when they don't fit).
+    fn send_bones(&mut self, gpu: &Gpu, texels: &[[f32; 4]]) {
+        if texels.is_empty() {
+            return;
+        }
+        let rows = (texels.len() as u32).div_ceil(BONES_WIDE);
+        if rows > self.bones.1 {
+            let rows = rows.next_power_of_two();
+            let texture = Self::bones_texture(gpu, rows);
+            self.globals_bind = Self::globals_bind(gpu, &self.globals_layout, &self.globals, &texture);
+            self.bones = (texture, rows);
+        }
+        // (Whole rows: the last one filled up.)
+        let mut bytes: Vec<u8> = bytemuck::cast_slice(texels).to_vec();
+        bytes.resize((rows * BONES_WIDE * 16) as usize, 0);
+        gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo { texture: &self.bones.0, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            &bytes,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(BONES_WIDE * 16), rows_per_image: Some(rows) },
+            wgpu::Extent3d { width: BONES_WIDE, height: rows, depth_or_array_layers: 1 },
+        );
     }
 
     fn shadow_map(gpu: &Gpu, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, size: u32) -> Shadow {
@@ -328,20 +427,26 @@ impl Scene {
         Shadow { size, view, bind }
     }
 
-    /// The pipeline of `kind` in the main pass with `samples`, or in the shadow pass.
-    fn pipeline(&mut self, gpu: &Gpu, kind: Kind, shadow: bool, samples: u32) -> wgpu::RenderPipeline {
-        if let Some(p) = self.pipelines.get(&(kind, shadow, samples)) {
+    /// The pipeline of `kind` in the main pass with `samples`, or in the shadow pass; `skinned`:
+    /// for a skinned mesh (only the solid kinds: [`Kind::Solid`], [`Kind::FadedDepth`],
+    /// [`Kind::Faded`]).
+    fn pipeline(&mut self, gpu: &Gpu, kind: Kind, shadow: bool, samples: u32, skinned: bool) -> wgpu::RenderPipeline {
+        if let Some(p) = self.pipelines.get(&(kind, shadow, samples, skinned)) {
             return p.clone();
         }
         let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Unorm8x4, 3 => Float32x4];
-        let instance_attrs = wgpu::vertex_attr_array![4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4, 9 => Float32x4];
-        let buffers = [
-            Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Vertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &vertex_attrs }),
-            Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Instance>() as u64, step_mode: wgpu::VertexStepMode::Instance, attributes: &instance_attrs }),
-        ];
+        let skinned_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Unorm8x4, 3 => Float32x4, 11 => Uint16x4, 12 => Float32x4];
+        let instance_attrs = wgpu::vertex_attr_array![4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4];
+        let vertices = if skinned {
+            wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<SkinnedVertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &skinned_attrs }
+        } else {
+            wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Vertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &vertex_attrs }
+        };
+        let buffers = [Some(vertices), Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Instance>() as u64, step_mode: wgpu::VertexStepMode::Instance, attributes: &instance_attrs })];
         let premultiplied = wgpu::BlendState { color: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha, operation: wgpu::BlendOperation::Add }, alpha: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha, operation: wgpu::BlendOperation::Add } };
         use wgpu::CompareFunction::{Less, LessEqual};
         let (vs, fs, blend, write, compare) = match (kind, shadow) {
+            (_, true) if skinned => ("vs_shadow_skin", "fs_shadow", None, true, Less),
             (Kind::Card, true) => ("vs_shadow_card", "fs_shadow", None, true, Less),
             (_, true) => ("vs_shadow", "fs_shadow", None, true, Less),
             (Kind::Solid, false) => ("vs_main", "fs_solid", None, true, Less),
@@ -352,6 +457,7 @@ impl Scene {
             (Kind::Faded, false) => ("vs_main", "fs_faded", Some(premultiplied), false, LessEqual),
             (Kind::Pane, false) => ("vs_pane", "fs_pane", Some(premultiplied), false, LessEqual),
         };
+        let vs = if skinned && !shadow { "vs_skin" } else { vs };
         let mask = if kind == Kind::FadedDepth { wgpu::ColorWrites::empty() } else { wgpu::ColorWrites::ALL };
         let targets = [Some(wgpu::ColorTargetState { format: COLOR_FORMAT, blend, write_mask: mask })];
         let pipeline = gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -365,13 +471,24 @@ impl Scene {
             multiview_mask: None,
             cache: None,
         });
-        self.pipelines.insert((kind, shadow, samples), pipeline.clone());
+        self.pipelines.insert((kind, shadow, samples, skinned), pipeline.clone());
         pipeline
     }
 
     fn targets(&mut self, gpu: &Gpu, w: u32, h: u32, smoothing: Smoothing) {
         let key = (w, h, smoothing);
         if self.targets.as_ref().is_some_and(|t| t.key == key) {
+            return;
+        }
+        // (The pictures of the size drawn before are kept; those of this size come back.)
+        if let Some(old) = self.targets.take() {
+            self.kept.push(old);
+            if self.kept.len() > KEEP_TARGETS {
+                self.kept.remove(0);
+            }
+        }
+        if let Some(i) = self.kept.iter().position(|t| t.key == key) {
+            self.targets = Some(self.kept.remove(i));
             return;
         }
         let k = smoothing.factor();
@@ -405,15 +522,21 @@ impl Scene {
         t.marks = Some((picture, msaa));
     }
 
-    /// Bytes the pass's own pictures take on the card (colour, depth, marks, shadow map).
+    /// Bytes the pass's own pictures take on the card (colour, depth, marks of every size kept,
+    /// the shadow map, the bones).
     pub fn bytes(&self) -> u64 {
-        let t = self.targets.as_ref().map_or(0, |t| {
-            let (w, h, s) = t.key;
-            let px = (w * s.factor()) as u64 * (h * s.factor()) as u64;
-            let marks = if t.marks.is_some() { px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 } } else { 0 };
-            px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 } + px * 4 * s.samples() as u64 + marks
-        });
-        t + self.shadow.as_ref().map_or(0, |s| s.size as u64 * s.size as u64 * 4)
+        let t: u64 = self
+            .targets
+            .iter()
+            .chain(&self.kept)
+            .map(|t| {
+                let (w, h, s) = t.key;
+                let px = (w * s.factor()) as u64 * (h * s.factor()) as u64;
+                let marks = if t.marks.is_some() { px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 } } else { 0 };
+                px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 } + px * 4 * s.samples() as u64 + marks
+            })
+            .sum();
+        t + self.shadow.as_ref().map_or(0, |s| s.size as u64 * s.size as u64 * 4) + self.bones.1 as u64 * BONES_WIDE as u64 * 16
     }
 
     /// Draws `frame` and gives its pictures. Everything drawn before through the draw list is
@@ -437,13 +560,14 @@ impl Scene {
             }
             gpu.queue.write_buffer(self.instances.as_ref().unwrap(), 0, bytes);
         }
+        self.send_bones(gpu, frame.bones);
         let samples = frame.smoothing.samples();
         let panes = frame.draws.iter().any(|d| d.kind == Kind::Pane);
         if panes {
             self.marks(gpu);
         }
-        let shadow_pipes: Vec<Option<wgpu::RenderPipeline>> = frame.draws.iter().map(|d| (d.casts && frame.shadow_size > 0 && matches!(d.kind, Kind::Solid | Kind::Card | Kind::FadedDepth)).then(|| self.pipeline(gpu, d.kind, true, 1))).collect();
-        let pipes: Vec<wgpu::RenderPipeline> = frame.draws.iter().map(|d| self.pipeline(gpu, d.kind, false, samples)).collect();
+        let shadow_pipes: Vec<Option<wgpu::RenderPipeline>> = frame.draws.iter().map(|d| (d.casts && frame.shadow_size > 0 && matches!(d.kind, Kind::Solid | Kind::Card | Kind::FadedDepth)).then(|| self.pipeline(gpu, d.kind, true, 1, d.mesh.skinned))).collect();
+        let pipes: Vec<wgpu::RenderPipeline> = frame.draws.iter().map(|d| self.pipeline(gpu, d.kind, false, samples, d.mesh.skinned)).collect();
         let white = ctx.gl.white_texture.clone();
         let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("scene") });
         let Some(instances) = self.instances.as_ref().filter(|_| !bytes.is_empty()) else {

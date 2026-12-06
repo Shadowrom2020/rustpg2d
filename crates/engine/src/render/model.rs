@@ -281,6 +281,72 @@ pub struct Cell {
     pub drawn: Rect,
     /// Its density: cell pixels per world pixel ([`pose_px`]).
     pub px: f32,
+    /// In three dimensions (`RUSTPG2D_3D`, [`Models::set_live`]): the pose as skinned meshes,
+    /// drawn live into the scene or a picture instead of rendered into the atlas (`page` is then
+    /// [`LIVE`], `rect` the cell at the origin).
+    pub live: Option<std::rc::Rc<Live>>,
+}
+
+/// The page of a live pose's cell ([`Cell::live`]): none.
+pub const LIVE: usize = usize::MAX;
+
+/// A mesh a live pose is made of ([`Models::figure_mesh`]).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum FigureMesh {
+    /// A model's skinned mesh, moved by its own joints (a body, a piece worn on it, an item lying).
+    Model(String),
+    /// A model's mesh at rest, moved as one (a carried prop).
+    Rest(String),
+    /// An item's model by its file, moved as one (what is held, hung at the hip, on the back).
+    Item(String),
+}
+
+/// One mesh of a live pose: its texture (its colours as the look has them) and its bones in the
+/// pose, in the pose's space (model units, turned to its facing): a model's one per joint, the
+/// others one.
+#[derive(Clone)]
+pub struct LivePart {
+    pub mesh: FigureMesh,
+    pub texture: Option<Texture2D>,
+    pub bones: Vec<Mat4>,
+}
+
+/// A pose drawn live ([`Cell::live`]): its meshes, world pixels per model unit, the box round
+/// what it draws (the pose's space), whether it stands on the ground (the ambient shade near
+/// it), and how its picture would have been taken (the camera, the frame's size, the part of it
+/// the cell keeps: [`Live::to_cell`]).
+pub struct Live {
+    pub parts: Vec<LivePart>,
+    pub scale: f32,
+    pub lo: Vec3,
+    pub hi: Vec3,
+    pub near: bool,
+    pub bust: bool,
+    view: Mat4,
+    frame: Vec2,
+    crop: Rect,
+}
+
+impl std::fmt::Debug for Live {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Live({} parts)", self.parts.len())
+    }
+}
+
+impl Live {
+    /// The pose's space -> the cell's pixels (x right, y down; z: OpenGL's depth -1 near .. 1 far),
+    /// as its picture would have been rendered.
+    pub fn to_cell(&self) -> Mat4 {
+        // Clip space of the frame -> its pixels, with the clear pixel round it and the crop.
+        let (w, h) = (self.frame.x, self.frame.y);
+        let px = Mat4::from_cols(vec4(w / 2.0, 0.0, 0.0, 0.0), vec4(0.0, -h / 2.0, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(w / 2.0 + 1.0 - self.crop.x, h / 2.0 + 1.0 - self.crop.y, 0.0, 1.0));
+        px * self.view
+    }
+
+    /// Bytes its bones take (`RUSTPG2D_PERF`).
+    pub fn bytes(&self) -> usize {
+        self.parts.iter().map(|p| p.bones.len() * std::mem::size_of::<Mat4>()).sum::<usize>() + std::mem::size_of::<Live>()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -537,7 +603,16 @@ struct Cache {
     premul: Option<Material>,
     /// The material ground shadows are copied with: their alpha blurred.
     soft: Option<Material>,
+    /// Live poses ([`Cell::live`]) by their key, with the frame they were last asked for.
+    live: HashMap<PoseKey, (Cell, u64)>,
+    /// Live poses made in all.
+    live_made: u64,
 }
+
+/// Live poses kept at most: past it those not asked for in the last [`LIVE_FRAMES`] frames go
+/// (all of them when that isn't enough: they are cheap to make again).
+const LIVE_KEEP: usize = 2048;
+const LIVE_FRAMES: u64 = 300;
 
 impl Cache {
     /// A pose is drawn this frame: its page is in use.
@@ -636,6 +711,8 @@ pub struct Models {
     previous: Vec<Need>,
     /// [`LET_GO_ABOVE_MB`] unless set ([`Models::set_let_go_above`]).
     let_go_above: Option<f64>,
+    /// Poses are live everywhere, not only in the scene ([`Models::set_live`]).
+    live: std::cell::Cell<bool>,
 }
 
 /// What the loaded models hold on the CPU ([`Models::held`]'s estimate, MB) above which entering a
@@ -1149,7 +1226,10 @@ impl Models {
     /// Forgets every rendered pose (an item model's marks changed), and the items lying on the
     /// ground made from them.
     pub fn clear_poses(&self) {
-        self.cache.borrow_mut().poses.clear();
+        let mut c = self.cache.borrow_mut();
+        c.poses.clear();
+        c.live.clear();
+        drop(c);
         self.lying.borrow_mut().clear();
     }
 
@@ -1337,7 +1417,13 @@ impl Models {
     pub fn atlas_report(&self) -> String {
         let c = self.cache.borrow();
         let solo = c.pages.iter().filter(|p| p.solo).count();
-        format!("pages={} of={} solo={solo} page_px={PAGE} poses={} evictions={}", c.pages.len() - solo, page_cap(&c), c.poses.len(), c.evictions)
+        let live = if c.live.is_empty() && c.live_made == 0 {
+            String::new()
+        } else {
+            let kb = c.live.values().filter_map(|(cell, _)| cell.live.as_ref()).map(|l| l.bytes()).sum::<usize>() as f64 / 1024.0;
+            format!(" live={} live_made={} live_kb={kb:.0}", c.live.len(), c.live_made)
+        };
+        format!("pages={} of={} solo={solo} page_px={PAGE} poses={} evictions={}{live}", c.pages.len() - solo, page_cap(&c), c.poses.len(), c.evictions)
     }
 
     /// Call once per frame (resets the per-frame render budget).
@@ -1352,7 +1438,48 @@ impl Models {
     /// density of [`Models::set_detail`].
     pub fn pose(&self, db: &Database, req: &PoseReq) -> Option<Cell> {
         let px = self.detail();
-        self.pose_with(db, req, true, px)
+        self.pose_with(db, req, true, px, self.live_now())
+    }
+
+    /// In three dimensions (`RUSTPG2D_3D`): poses are live everywhere ([`Cell::live`]: the
+    /// game's figures in the scene and in its windows), not only while the scene is collected
+    /// (the editor's map view; its thumbnails and workshops keep the atlas).
+    pub fn set_live(&self, on: bool) {
+        self.live.set(on);
+    }
+
+    /// Whether a pose asked for now is live: in three dimensions, while the scene is collected or
+    /// everywhere ([`Models::set_live`]).
+    fn live_now(&self) -> bool {
+        super::study3d::on() && (self.live.get() || super::study3d::capturing())
+    }
+
+    /// A mesh of live poses ([`FigureMesh`]) for the scene: its vertices with their bones (a
+    /// model's own joints; one bone for what moves as one) and indices. None when it isn't loaded.
+    pub fn figure_mesh(&self, key: &FigureMesh) -> Option<(Vec<gfx::scene::SkinnedVertex>, Vec<u32>)> {
+        use gfx::scene::SkinnedVertex;
+        let one = |position: Vec3, normal: Vec3, uv: Vec2, color: [u8; 4]| SkinnedVertex { position, uv, color, normal: vec4(normal.x, normal.y, normal.z, 0.0), joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0] };
+        match key {
+            FigureMesh::Model(id) => {
+                let lying = self.lying.borrow();
+                let l = self.get(id).or_else(|| lying.get(id))?;
+                let m = &l.model;
+                let vertices = m.vertices.iter().map(|v| SkinnedVertex { position: v.pos, uv: v.uv, color: v.color, normal: vec4(v.normal.x, v.normal.y, v.normal.z, 0.0), joints: v.joints, weights: v.weights }).collect();
+                Some((vertices, m.indices.iter().map(|&i| i as u32).collect()))
+            }
+            FigureMesh::Rest(id) => {
+                let l = self.get(id)?;
+                let mut points = Vec::new();
+                l.model.skin(&l.model.pose(None, 0.0), &mut points);
+                let vertices = points.iter().zip(&l.model.vertices).map(|((p, n), v)| one(*p, *n, v.uv, v.color)).collect();
+                Some((vertices, l.model.indices.iter().map(|&i| i as u32).collect()))
+            }
+            FigureMesh::Item(file) => {
+                let m = self.item(file)?;
+                let vertices = m.points.iter().zip(&m.uvs).zip(&m.colors).map(|(((p, n), uv), color)| one(*p, *n, *uv, *color)).collect();
+                Some((vertices, m.indices.iter().map(|&i| i as u32).collect()))
+            }
+        }
     }
 
     /// Poses from here on are rendered for a view that draws a world pixel of something upright
@@ -1374,7 +1501,7 @@ impl Models {
     pub fn bust_image(&self, db: &Database, look: &Appearance) -> Option<Image> {
         let look = self.look_of(look);
         let req = PoseReq { look: &look, gear: &Gear::default(), anim: "idle", time: 0.0, once: true, facing: Facing::Down, turn: 0, bust: true };
-        let cell = self.pose_with(db, &req, false, PX)?;
+        let cell = self.pose_with(db, &req, false, PX, false)?;
         let c = self.cache.borrow();
         let page = c.pages.get(cell.page)?;
         let all = page.rt.texture.get_texture_data();
@@ -1490,7 +1617,7 @@ impl Models {
             for (fi, facing) in facings.iter().enumerate() {
                 for m in 0..moments {
                     let req = PoseReq { look: &look, gear, anim, time: (m as f32 + 0.5) / moments as f32, once: true, facing: *facing, turn: 0, bust: false };
-                    let Some(cell) = self.pose_with(db, &req, false, PX) else { continue };
+                    let Some(cell) = self.pose_with(db, &req, false, PX, false) else { continue };
                     // (Read at once: a later pose may reuse the page.)
                     let c = self.cache.borrow();
                     let Some(page) = c.pages.get(cell.page) else { continue };
@@ -1591,8 +1718,9 @@ impl Models {
     }
 
     /// [`Self::pose`] at density `px` (a portrait: always [`PX`]), within the frame's render
-    /// budget or (`budget` false) rendering now.
-    fn pose_with(&self, db: &Database, req: &PoseReq, budget: bool, px: f32) -> Option<Cell> {
+    /// budget or (`budget` false) rendering now; `live`: as meshes to draw live ([`Cell::live`]),
+    /// not rendered at all.
+    fn pose_with(&self, db: &Database, req: &PoseReq, budget: bool, px: f32, live: bool) -> Option<Cell> {
         let px = if req.bust { PX } else { px };
         // (An item lying on the ground: its still model, made when first asked for.)
         self.ensure_lying(db, &req.look.model);
@@ -1605,6 +1733,32 @@ impl Models {
         let parts: Vec<&Loaded> = part_ids.iter().filter_map(|id| self.get(id)).collect();
         let carried = crate::hands::carried_model(db, &req.gear.carrying).and_then(|id| self.get(&id));
         let key = PoseKey { model: req.look.model.clone(), colors: hash(&req.look.colors), gear: hash(req.gear), parts: hash(&part_ids), anim: anim.to_string(), frame, facing: req.facing as u8, turn: if req.bust { 0 } else { req.turn }, px: (px * 16.0).round() as u16 };
+        if live {
+            let mut c = self.cache.borrow_mut();
+            let now = c.frame;
+            if let Some((cell, stamp)) = c.live.get_mut(&key) {
+                *stamp = now;
+                return Some(cell.clone());
+            }
+            drop(c);
+            let _t = crate::perf::span("pose_live");
+            let p = posed(l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time);
+            let s = shot(l, req, px, &p);
+            let mut cell = cell_of(l, &p, &s, LIVE, Rect::new(0.0, 0.0, s.crop.w, s.crop.h));
+            let (lo, hi) = p.points().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), q| (lo.min(q), hi.max(q)));
+            let near = !req.bust && l.lowest < l.height * 0.1;
+            cell.live = Some(std::rc::Rc::new(Live { parts: p.parts, scale: l.def.height.max(4.0) / l.height, lo, hi, near, bust: req.bust, view: s.cam(l).matrix(), frame: vec2(s.w as f32, s.h as f32), crop: s.crop }));
+            let mut c = self.cache.borrow_mut();
+            c.live_made += 1;
+            if c.live.len() >= LIVE_KEEP {
+                c.live.retain(|_, (_, stamp)| *stamp + LIVE_FRAMES >= now);
+                if c.live.len() >= LIVE_KEEP {
+                    c.live.clear();
+                }
+            }
+            c.live.insert(key, (cell.clone(), now));
+            return Some(cell);
+        }
         let mut c = self.cache.borrow_mut();
         if let Some(cell) = c.poses.get(&key).cloned() {
             c.touch(&cell);
@@ -1686,10 +1840,26 @@ impl Models {
         })
     }
 
+    /// A live pose ([`Cell::live`]) drawn: into the scene while it is collected (`feet` in the
+    /// coordinates drawn in now, `size` times its size, `lay` how it stands or lies; with another
+    /// material in use, as the hit flash in `tint`), else as a picture over `dest` (`part` of the
+    /// cell, in its pixels; no flash there).
+    #[allow(clippy::too_many_arguments)]
+    fn draw_live(&self, live: &std::rc::Rc<Live>, feet: Vec2, size: f32, flip: bool, tint: Color, lay: super::study3d::Lay, dest: Rect, part: Rect) {
+        if super::study3d::capturing() {
+            super::study3d::figure(live, feet, size, flip, tint, gl_current_material().is_some(), lay);
+        } else if gl_current_material().is_none() {
+            super::study3d::figure_picture(self, live, dest, part, tint);
+        }
+    }
+
     /// Draws a rendered pose with its feet at `feet` (world pixels), `size` times its size.
     pub fn draw(&self, cell: &Cell, feet: Vec2, size: f32, tint: Color) {
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let top_left = feet - cell.feet / cell.px * size;
+        if let Some(live) = &cell.live {
+            return self.draw_live(live, feet, size, false, tint, super::study3d::Lay::Stand, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect);
+        }
         if self.study_card(cell, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect, false, tint) {
             return;
         }
@@ -1703,6 +1873,9 @@ impl Models {
         }
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let top_left = vec2(feet.x - (cell.rect.w - cell.feet.x) / cell.px * size, feet.y - cell.feet.y / cell.px * size);
+        if let Some(live) = &cell.live {
+            return self.draw_live(live, feet, size, true, tint, super::study3d::Lay::Stand, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect);
+        }
         if self.study_card(cell, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect, true, tint) {
             return;
         }
@@ -1722,6 +1895,12 @@ impl Models {
     pub fn draw_in(&self, cell: &Cell, dest: Rect, tint: Color) {
         let (kx, ky) = (dest.w / cell.base.w, dest.h / cell.base.h);
         let at = vec2(dest.x - cell.base.x * kx, dest.y - cell.base.y * ky);
+        if let Some(live) = &cell.live {
+            if gl_current_material().is_none() {
+                super::study3d::figure_picture(self, live, Rect::new(at.x, at.y, cell.rect.w * kx, cell.rect.h * ky), cell.rect, tint);
+            }
+            return;
+        }
         self.drawing(cell.page, tint, |t, tint| draw_texture_ex(t, at.x, at.y, tint, DrawTextureParams { source: Some(cell.rect), dest_size: Some(vec2(cell.rect.w * kx, cell.rect.h * ky)), ..Default::default() }));
     }
 
@@ -1733,6 +1912,11 @@ impl Models {
         let Some(inside) = src.intersect(cell.rect) else { return };
         let (kx, ky) = (dest.w / src.w.max(1e-6), dest.h / src.h.max(1e-6));
         let to = Rect::new(dest.x + (inside.x - src.x) * kx, dest.y + (inside.y - src.y) * ky, inside.w * kx, inside.h * ky);
+        if let Some(live) = &cell.live {
+            // (In the scene: the whole figure where the part puts it, cut off below the part.)
+            let feet = vec2(dest.x + (cell.feet.x - src.x) * kx, dest.y + (cell.feet.y - src.y) * ky);
+            return self.draw_live(live, feet, kx * cell.px, false, tint, super::study3d::Lay::Cut(to.bottom()), to, inside);
+        }
         if self.study_card(cell, to, inside, false, tint) {
             return;
         }
@@ -1745,6 +1929,9 @@ impl Models {
         // The standard frame's middle at `center`, turned about it.
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let mid = vec2(cell.base.x + cell.base.w / 2.0, cell.base.y + cell.base.h / 2.0) / cell.px * size;
+        if let Some(live) = &cell.live {
+            return self.draw_live(live, center, size, false, tint, super::study3d::Lay::Lie { center, angle }, Rect::new(center.x - mid.x, center.y - mid.y, dest.x, dest.y), cell.rect);
+        }
         let params = DrawTextureParams { source: Some(cell.rect), dest_size: Some(dest), rotation: angle, pivot: Some(center), ..Default::default() };
         self.drawing(cell.page, tint, |t, tint| draw_texture_ex(t, center.x - mid.x, center.y - mid.y, tint, params));
     }
@@ -2515,7 +2702,8 @@ fn model_texture(image: Option<&Image>) -> Texture2D {
 
 /// A pose put together for drawing: the body's vertices turned to its facing, the pieces it
 /// wears, what it holds or carries (mesh, item id, its far tip), the ground shadow of a still
-/// model, the turn, the bones' places and where a camera looks (model units).
+/// model, the turn, the bones' places, where a camera looks (model units) and the same as meshes
+/// with their bones (a live pose: [`LivePart`]).
 struct Posed {
     vertices: Vec<Vertex>,
     shadow: Vec<Vertex>,
@@ -2524,6 +2712,7 @@ struct Posed {
     turn: Mat4,
     world: Vec<Mat4>,
     target: Vec3,
+    parts: Vec<LivePart>,
 }
 
 impl Posed {
@@ -2544,6 +2733,9 @@ impl Posed {
         }
         for (_, _, tip) in &mut self.held {
             *tip = m.transform_point3(*tip);
+        }
+        for b in self.parts.iter_mut().flat_map(|p| p.bones.iter_mut()) {
+            *b = m * *b;
         }
         self.turn = m * self.turn;
     }
@@ -2581,6 +2773,9 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
     } else {
         Vec::new()
     };
+    // The same as meshes with their bones (a live pose): the body's joints in the pose.
+    let body_bones = l.model.joints.iter().zip(&l.model.inverse_bind).map(|(&j, ib)| turn * world[j] * *ib).collect();
+    let mut live = vec![LivePart { mesh: FigureMesh::Model(l.def.id.clone()), texture: texture_for(l, req.look, None), bones: body_bones }];
     // The pieces it wears, in the body's pose.
     let pieces: Vec<Mesh> = parts
         .iter()
@@ -2595,7 +2790,11 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
                     Vertex { position: turn.transform_point3(*q), uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }
                 })
                 .collect();
-            Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, req.look, Some(&l.def)) }
+            let texture = texture_for(p, req.look, Some(&l.def));
+            // (As `Model::skin_on`: a joint the body lacks stays where it was bound.)
+            let bones = bind.iter().zip(&p.model.inverse_bind).map(|(b, ib)| turn * b.and_then(|n| world.get(n)).map_or(Mat4::IDENTITY, |w| *w * *ib)).collect();
+            live.push(LivePart { mesh: FigureMesh::Model(p.def.id.clone()), texture: texture.clone(), bones });
+            Mesh { vertices, indices: p.model.indices.clone(), texture }
         })
         .collect();
     // A bust looks at the head (its bone is at the head's base); a pose at the whole figure.
@@ -2674,7 +2873,8 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
                     (Vec3::Y, (forward + out * 0.7).normalize_or(forward))
                 }
             };
-            let (m, far) = placed_item(spec, mesh, anchor, to_axis, to_front, spec.size * PX / l.ppu);
+            let (m, far, bone) = placed_item_at(spec, mesh, anchor, to_axis, to_front, spec.size * PX / l.ppu);
+            live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone] });
             held.push((m, layer.id.clone(), far));
         }
     }
@@ -2686,8 +2886,9 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         let (down, fwd, out) = (v(hb.down), v(hb.fwd), v(hb.out));
         // (Along the thigh: no outward tilt, the leg is narrower below.)
         let axis = (down - fwd * 0.45 - out * 0.05).normalize_or(down);
-        let (mesh, far) = placed_item(spec, mesh, anchor, axis, fwd, spec.size * PX / l.ppu);
-        held.push((mesh, id.to_string(), far));
+        let (m, far, bone) = placed_item_at(spec, mesh, anchor, axis, fwd, spec.size * PX / l.ppu);
+        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone] });
+        held.push((m, id.to_string(), far));
     }
     // A backpack on the upper back: against the back's skin, its top along the spine, its front
     // facing away from the body.
@@ -2697,18 +2898,20 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         let anchor = turn.transform_point3(m.transform_point3(bb.at));
         let up = turn.transform_vector3(m.transform_vector3(bb.up)).normalize_or(Vec3::Y);
         let out = turn.transform_vector3(m.transform_vector3(bb.out)).normalize_or(-Vec3::Z);
-        let (mesh, far) = placed_item(spec, mesh, anchor, up, out, spec.size * PX / l.ppu);
-        held.push((mesh, req.gear.back.clone().unwrap_or_default(), far));
+        let (m, far, bone) = placed_item_at(spec, mesh, anchor, up, out, spec.size * PX / l.ppu);
+        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone] });
+        held.push((m, req.gear.back.clone().unwrap_or_default(), far));
     }
     // A carried prop: its own model, at the figure's scale as it stands on the map, upright in
     // front of the chest between the hands, turned with the figure (the clip's own turn left
     // out: that one only puts the figure's front where `facing` says).
     if let Some(p) = carried.filter(|_| !req.bust) {
         let face = Mat4::from_rotation_y(facing_yaw(req.facing) + extra);
-        let (mesh, middle) = carried_prop(p, l, &vertices, &hands3, face);
+        let (mesh, middle, bone) = carried_prop(p, l, &vertices, &hands3, face);
+        live.push(LivePart { mesh: FigureMesh::Rest(p.def.id.clone()), texture: mesh.texture.clone(), bones: vec![bone] });
         held.push((mesh, req.gear.carrying.clone(), middle));
     }
-    Posed { vertices, shadow, pieces, held, turn, world, target }
+    Posed { vertices, shadow, pieces, held, turn, world, target, parts: live }
 }
 
 /// The screen's right, its down and the direction back toward the camera, for a view `e`
@@ -2721,34 +2924,150 @@ fn view_axes(e: f32) -> (Vec3, Vec3, Vec3) {
 /// the model of the prop the figure carries ([`crate::hands::carried_model`]).
 #[allow(clippy::too_many_arguments)]
 fn render<'a>(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32, px: f32) -> Cell {
-    let Posed { vertices, shadow, pieces, held, turn, world, target } = posed(l, parts, carried, items, db, req, clip, time);
-    let e = if req.bust { BUST_ELEVATION } else { ELEVATION }.to_radians();
+    let posed = posed(l, parts, carried, items, db, req, clip, time);
+    let s = shot(l, req, px, &posed);
+    let Posed { vertices, shadow, pieces, held, turn, .. } = &posed;
+    let Shot { w, h, ss, crop, blur, .. } = s;
+    let scratch = c
+        .scratch
+        .entry((w * ss, h * ss))
+        .or_insert_with(|| render_target_ex(w * ss, h * ss, RenderTargetParams { sample_count: 1, depth: true }))
+        .clone();
+    let cam = Camera3D { render_target: Some(scratch.clone()), ..s.cam(l) };
+    let mat = material(c);
+    push_camera_state();
+    set_camera(&cam);
+    clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
+    draw_occluder(c, &l.model, *turn);
+    gl_use_material(&mat);
+    let light = vec3(-0.45, 0.75, 0.55).normalize();
+    mat.set_uniform("LightDir", light);
+    // The ambient shade near the ground (model units), not on portraits nor on what hangs in the air.
+    let units = l.height / l.def.height.max(1.0);
+    let grounded = !req.bust && l.lowest < l.height * 0.1;
+    mat.set_uniform("Shade", if grounded { vec2(GROUND_SHADE_PX * units, GROUND_SHADE) } else { Vec2::ZERO });
+    draw_mesh(&Mesh { vertices: vertices.clone(), indices: l.model.indices.clone(), texture: texture_for(l, req.look, None) });
+    for m in pieces {
+        draw_mesh(m);
+    }
+    for (mesh, ..) in held {
+        draw_mesh(mesh);
+    }
+    gl_use_default_material();
+    // The shadow, flat black in a target of its own (overlapping triangles stay one shade); a
+    // joined building's neighbour hides what falls under it.
+    let shadow_rt = (!shadow.is_empty()).then(|| {
+        let rt = c
+            .shadow_scratch
+            .entry((w * ss, h * ss))
+            .or_insert_with(|| render_target_ex(w * ss, h * ss, RenderTargetParams { sample_count: 1, depth: true }))
+            .clone();
+        set_camera(&Camera3D { render_target: Some(rt.clone()), ..s.cam(l) });
+        clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
+        let cast = l.model.indices[..l.model.indices.len() - l.model.shadowless.min(l.model.indices.len())].to_vec();
+        if l.model.occluder.is_empty() {
+            draw_mesh(&Mesh { vertices: shadow.clone(), indices: cast, texture: None });
+        } else {
+            draw_occluder(c, &l.model, *turn);
+            gl_use_material(&shadow_material(c));
+            draw_mesh(&Mesh { vertices: shadow.clone(), indices: cast, texture: None });
+            gl_use_default_material();
+        }
+        rt
+    });
+    // Into the atlas, premultiplied: the shadow blurred, then the picture over it, each copied down
+    // from the supersampled picture (filtered: four of its pixels make one).
+    let (page, rect) = alloc(c, crop.w as u32, crop.h as u32);
+    set_camera(&page_camera(&c.pages[page].rt));
+    // The part of the picture (w x h, drawn turned upside down: render targets' rows) that lands
+    // in the crop when its top left corner goes to the cell's `(dx, dy)`, and where it goes.
+    let part = |dx: f32, dy: f32| -> Option<(Rect, Vec2)> {
+        let (x0, y0) = ((crop.x - dx).max(0.0), (crop.y - dy).max(0.0));
+        let (x1, y1) = ((crop.x + crop.w - dx).min(w as f32), (crop.y + crop.h - dy).min(h as f32));
+        (x1 > x0 && y1 > y0).then(|| (Rect::new(x0, h as f32 - y1, x1 - x0, y1 - y0), vec2(rect.x + x0 + dx - crop.x, rect.y + y0 + dy - crop.y)))
+    };
+    let k_ss = ss as f32;
+    let copy = |texture: &Texture2D, tint: Color| {
+        if let Some((source, to)) = part(1.0, 1.0) {
+            let src = Rect::new(source.x * k_ss, source.y * k_ss, source.w * k_ss, source.h * k_ss);
+            draw_texture_ex(texture, to.x, to.y, tint, DrawTextureParams { source: Some(src), dest_size: Some(source.size()), flip_y: true, ..Default::default() });
+        }
+    };
+    if let Some(rt) = &shadow_rt {
+        let soft = soft_material(c);
+        soft.set_uniform("Blur", blur * k_ss);
+        gl_use_material(&soft);
+        copy(&rt.texture, Color::new(0.0, 0.0, 0.0, SHADOW_ALPHA));
+    }
+    gl_use_material(&premul_material(c));
+    copy(&scratch.texture, WHITE);
+    gl_use_default_material();
+    pop_camera_state();
+    cell_of(l, &posed, &s, page, rect)
+}
+
+/// The camera a pose's picture is rendered with ([`render`]): `req`'s view (a portrait's from a
+/// little above at the head) of a frame of `fw` x `fh` pixels at `ppu` pixels per model unit
+/// looking at `target` (model units), the frame's middle `shift` pixels off the standard
+/// frame's: model point -> frame pixel (y down).
+#[allow(clippy::too_many_arguments)]
+fn pose_camera(l: &Loaded, bust: bool, target: Vec3, fw: u32, fh: u32, ppu: f32, shift: Vec2) -> Camera3D {
+    let e = if bust { BUST_ELEVATION } else { ELEVATION }.to_radians();
     let (screen_right, screen_down, back) = view_axes(e);
-    // The camera for a frame of `fw` x `fh` pixels at `ppu` pixels per model unit whose middle is
-    // `shift` pixels off the standard frame's: model point -> frame pixel (y down).
-    let camera = |fw: u32, fh: u32, ppu: f32, shift: Vec2| {
-        let target = target + screen_right * (shift.x / ppu) + screen_down * (shift.y / ppu);
-        let span = if req.bust { l.height * 0.42 } else { fh as f32 / ppu };
-        Camera3D {
-            position: target + back * 50.0,
-            target,
-            up: Vec3::Y,
-            fovy: span,
-            aspect: Some(fw as f32 / fh as f32),
-            projection: Projection::Orthographics,
-            render_target: None,
-            viewport: None,
-            z_near: 0.1,
-            z_far: 100.0,
-        }
-    };
-    let projector = |cam: &Camera3D, fw: u32, fh: u32| {
-        let view = cam.matrix();
-        move |p: Vec3| {
-            let q = view.project_point3(p);
-            vec2((q.x + 1.0) / 2.0 * fw as f32, (1.0 - q.y) / 2.0 * fh as f32)
-        }
-    };
+    let target = target + screen_right * (shift.x / ppu) + screen_down * (shift.y / ppu);
+    let span = if bust { l.height * 0.42 } else { fh as f32 / ppu };
+    Camera3D {
+        position: target + back * 50.0,
+        target,
+        up: Vec3::Y,
+        fovy: span,
+        aspect: Some(fw as f32 / fh as f32),
+        projection: Projection::Orthographics,
+        render_target: None,
+        viewport: None,
+        z_near: 0.1,
+        z_far: 100.0,
+    }
+}
+
+/// Model point -> pixel of a frame of `fw` x `fh` pixels seen through `cam` (y down).
+fn projector(cam: &Camera3D, fw: u32, fh: u32) -> impl Fn(Vec3) -> Vec2 {
+    let view = cam.matrix();
+    move |p: Vec3| {
+        let q = view.project_point3(p);
+        vec2((q.x + 1.0) / 2.0 * fw as f32, (1.0 - q.y) / 2.0 * fh as f32)
+    }
+}
+
+/// How a pose's picture is laid out ([`shot`]): its camera, the frame (`w` x `h` pixels, the
+/// standard frame `w0` x `h0` in it, `left` and `top` of room beside it), how many times larger
+/// it is rendered (`ss`), the part of the cell that is kept (`crop`), the shadow's blur, the
+/// density's factor and what the figure covers in the standard frame.
+#[derive(Clone)]
+struct Shot {
+    target: Vec3,
+    bust: bool,
+    ppu: f32,
+    shift: Vec2,
+    w: u32,
+    h: u32,
+    w0: u32,
+    h0: u32,
+    left: u32,
+    top: u32,
+    ss: u32,
+    crop: Rect,
+    blur: f32,
+    k: f32,
+    flo: Vec2,
+    fhi: Vec2,
+}
+
+/// Lays out pose `p` of `l` at density `px` ([`Shot`]).
+fn shot(l: &Loaded, req: &PoseReq, px: f32, p: &Posed) -> Shot {
+    let Posed { vertices, shadow, pieces, held, target, .. } = p;
+    let target = *target;
+    let camera = |fw: u32, fh: u32, ppu: f32, shift: Vec2| pose_camera(l, req.bust, target, fw, fh, ppu, shift);
     // The frame at `k` times the standard frame's density: its size, pixels per model unit, what the
     // figure itself covers in it (without its shadow) and how much it grows each way (left, right,
     // top, bottom) by whatever sticks out of it (a spear, a swung arm), in steps of 8 pixels and at
@@ -2766,7 +3085,7 @@ fn render<'a>(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loa
             [0, 0, 0, 0]
         } else {
             let (mut lo, mut hi) = (vec2(0.0, 0.0), vec2(w as f32, h as f32));
-            let points = vertices.iter().chain(&shadow).map(|v| v.position).chain(pieces.iter().flat_map(|m| m.vertices.iter().map(|v| v.position))).chain(held.iter().flat_map(|(m, ..)| m.vertices.iter().map(|v| v.position)));
+            let points = vertices.iter().chain(shadow.iter()).map(|v| v.position).chain(pieces.iter().flat_map(|m| m.vertices.iter().map(|v| v.position))).chain(held.iter().flat_map(|(m, ..)| m.vertices.iter().map(|v| v.position)));
             for p in points {
                 let s = to_px0(p);
                 (lo, hi) = (lo.min(s), hi.max(s));
@@ -2807,101 +3126,42 @@ fn render<'a>(c: &mut Cache, l: &Loaded, parts: &[&Loaded], carried: Option<&Loa
         Rect::new(0.0, 0.0, whole.x, whole.y)
     } else {
         let (mut lo, mut hi) = (flo + at, fhi + at + vec2(2.0, 2.0));
-        for v in &shadow {
+        for v in shadow.iter() {
             let s = to_px0(v.position) + at + vec2(1.0, 1.0);
             (lo, hi) = (lo.min(s - Vec2::splat(blur)), hi.max(s + Vec2::splat(blur)));
         }
         let (lo, hi) = ((lo - vec2(1.0, 1.0)).floor().max(Vec2::ZERO), (hi + vec2(1.0, 1.0)).ceil().min(whole));
         if hi.x > lo.x && hi.y > lo.y { Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y) } else { Rect::new(0.0, 0.0, whole.x, whole.y) }
     };
-    let scratch = c
-        .scratch
-        .entry((w * ss, h * ss))
-        .or_insert_with(|| render_target_ex(w * ss, h * ss, RenderTargetParams { sample_count: 1, depth: true }))
-        .clone();
-    let cam = Camera3D { render_target: Some(scratch.clone()), ..camera(w, h, ppu, shift) };
-    let to_px = projector(&cam, w, h);
-    let mat = material(c);
-    push_camera_state();
-    set_camera(&cam);
-    clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-    draw_occluder(c, &l.model, turn);
-    gl_use_material(&mat);
-    let light = vec3(-0.45, 0.75, 0.55).normalize();
-    mat.set_uniform("LightDir", light);
-    // The ambient shade near the ground (model units), not on portraits nor on what hangs in the air.
-    let units = l.height / l.def.height.max(1.0);
-    let grounded = !req.bust && l.lowest < l.height * 0.1;
-    mat.set_uniform("Shade", if grounded { vec2(GROUND_SHADE_PX * units, GROUND_SHADE) } else { Vec2::ZERO });
-    draw_mesh(&Mesh { vertices, indices: l.model.indices.clone(), texture: texture_for(l, req.look, None) });
-    for m in &pieces {
-        draw_mesh(m);
+    Shot { target, bust: req.bust, ppu, shift, w, h, w0, h0, left, top, ss, crop, blur, k, flo, fhi }
+}
+
+impl Shot {
+    /// The camera the whole frame is rendered with.
+    fn cam(&self, l: &Loaded) -> Camera3D {
+        pose_camera(l, self.bust, self.target, self.w, self.h, self.ppu, self.shift)
     }
-    let mut tips = Vec::new();
-    for (mesh, id, tip) in &held {
-        draw_mesh(mesh);
-        tips.push((id.clone(), to_px(*tip)));
-    }
-    gl_use_default_material();
-    // The shadow, flat black in a target of its own (overlapping triangles stay one shade); a
-    // joined building's neighbour hides what falls under it.
-    let shadow_rt = (!shadow.is_empty()).then(|| {
-        let rt = c
-            .shadow_scratch
-            .entry((w * ss, h * ss))
-            .or_insert_with(|| render_target_ex(w * ss, h * ss, RenderTargetParams { sample_count: 1, depth: true }))
-            .clone();
-        set_camera(&Camera3D { render_target: Some(rt.clone()), ..camera(w, h, ppu, shift) });
-        clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-        let cast = l.model.indices[..l.model.indices.len() - l.model.shadowless.min(l.model.indices.len())].to_vec();
-        if l.model.occluder.is_empty() {
-            draw_mesh(&Mesh { vertices: shadow, indices: cast, texture: None });
-        } else {
-            draw_occluder(c, &l.model, turn);
-            gl_use_material(&shadow_material(c));
-            draw_mesh(&Mesh { vertices: shadow, indices: cast, texture: None });
-            gl_use_default_material();
-        }
-        rt
-    });
-    // Into the atlas, premultiplied: the shadow blurred, then the picture over it, each copied down
-    // from the supersampled picture (filtered: four of its pixels make one).
-    let (page, rect) = alloc(c, crop.w as u32, crop.h as u32);
-    set_camera(&page_camera(&c.pages[page].rt));
-    // The part of the picture (w x h, drawn turned upside down: render targets' rows) that lands
-    // in the crop when its top left corner goes to the cell's `(dx, dy)`, and where it goes.
-    let part = |dx: f32, dy: f32| -> Option<(Rect, Vec2)> {
-        let (x0, y0) = ((crop.x - dx).max(0.0), (crop.y - dy).max(0.0));
-        let (x1, y1) = ((crop.x + crop.w - dx).min(w as f32), (crop.y + crop.h - dy).min(h as f32));
-        (x1 > x0 && y1 > y0).then(|| (Rect::new(x0, h as f32 - y1, x1 - x0, y1 - y0), vec2(rect.x + x0 + dx - crop.x, rect.y + y0 + dy - crop.y)))
-    };
-    let k_ss = ss as f32;
-    let copy = |texture: &Texture2D, tint: Color| {
-        if let Some((source, to)) = part(1.0, 1.0) {
-            let src = Rect::new(source.x * k_ss, source.y * k_ss, source.w * k_ss, source.h * k_ss);
-            draw_texture_ex(texture, to.x, to.y, tint, DrawTextureParams { source: Some(src), dest_size: Some(source.size()), flip_y: true, ..Default::default() });
-        }
-    };
-    if let Some(rt) = &shadow_rt {
-        let soft = soft_material(c);
-        soft.set_uniform("Blur", blur * k_ss);
-        gl_use_material(&soft);
-        copy(&rt.texture, Color::new(0.0, 0.0, 0.0, SHADOW_ALPHA));
-    }
-    gl_use_material(&premul_material(c));
-    copy(&scratch.texture, WHITE);
-    gl_use_default_material();
-    pop_camera_state();
+}
+
+/// The cell of pose `p` laid out as `s` says, at `rect` of atlas page `page`: its feet, head,
+/// standard frame, what it covers and the tips of what it holds, in the cell's pixels.
+fn cell_of(l: &Loaded, p: &Posed, s: &Shot, page: usize, rect: Rect) -> Cell {
+    let to_px = projector(&s.cam(l), s.w, s.h);
+    let crop = s.crop;
     // (Places in the cell, then in the crop.)
     let off = vec2(crop.x, crop.y);
     let feet = to_px(Vec3::ZERO) + vec2(1.0, 1.0) - off;
-    let head = l.model.node("head").map(|n| to_px(turn.transform_point3(world[n].w_axis.truncate())) + vec2(1.0, 1.0) - off);
-    let base = Rect::new(left as f32 - crop.x, top as f32 - crop.y, (w0 + 2) as f32, (h0 + 2) as f32);
+    let head = l.model.node("head").map(|n| to_px(p.turn.transform_point3(p.world[n].w_axis.truncate())) + vec2(1.0, 1.0) - off);
+    let base = Rect::new(s.left as f32 - crop.x, s.top as f32 - crop.y, (s.w0 + 2) as f32, (s.h0 + 2) as f32);
     // (With the clear pixel around it, inside the cell.)
-    let (dlo, dhi) = ((flo + at).floor().max(Vec2::ZERO), (fhi + at + vec2(2.0, 2.0)).ceil().min(whole));
+    let whole = vec2((s.w + 2) as f32, (s.h + 2) as f32);
+    let at = vec2(s.left as f32, s.top as f32);
+    let (dlo, dhi) = ((s.flo + at).floor().max(Vec2::ZERO), (s.fhi + at + vec2(2.0, 2.0)).ceil().min(whole));
     let drawn = if dhi.x > dlo.x && dhi.y > dlo.y { Rect::new(dlo.x - crop.x, dlo.y - crop.y, dhi.x - dlo.x, dhi.y - dlo.y) } else { Rect::new(0.0, 0.0, crop.w, crop.h) };
-    Cell { page, rect, base, feet, head, tips: tips.into_iter().map(|(id, p)| (id, p + vec2(1.0, 1.0) - off)).collect(), drawn, px: PX * k }
+    let tips = p.held.iter().map(|(_, id, tip)| (id.clone(), to_px(*tip) + vec2(1.0, 1.0) - off)).collect();
+    Cell { page, rect, base, feet, head, tips, drawn, px: PX * s.k, live: None }
 }
+
 /// How far a still model's shadow reaches per unit of height (across the screen, toward the
 /// viewer): the sun stands high in the north-west.
 const SHADOW_RUN: Vec2 = Vec2::new(0.55, 0.35);
@@ -2932,7 +3192,7 @@ const ARMFUL: f32 = 0.36;
 /// the hands `hands`, the figure's front turn `face`): as large as it stands on the map beside the
 /// figure (at most an [`ARMFUL`]), its middle a little above the hands (its bottom no lower than the knees),
 /// its back against the front of the chest, its front the figure's front. With its middle.
-fn carried_prop(p: &Loaded, l: &Loaded, body: &[Vertex], hands: &[Option<(Vec3, Vec3, Vec3)>; 2], face: Mat4) -> (Mesh, Vec3) {
+fn carried_prop(p: &Loaded, l: &Loaded, body: &[Vertex], hands: &[Option<(Vec3, Vec3, Vec3)>; 2], face: Mat4) -> (Mesh, Vec3, Mat4) {
     let world = p.model.pose(None, 0.0);
     let mut points = Vec::new();
     p.model.skin(&world, &mut points);
@@ -2964,15 +3224,18 @@ fn carried_prop(p: &Loaded, l: &Loaded, body: &[Vertex], hands: &[Option<(Vec3, 
             Vertex { position: place(*q), uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
-    (Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, &Appearance::default(), None) }, centre)
+    let bone = Mat4::from_translation(centre) * face * Mat4::from_scale(Vec3::splat(k)) * Mat4::from_translation(-mid);
+    (Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, &Appearance::default(), None) }, centre, bone)
 }
 
 /// An item's model as a mesh in the pose: its hold point at `anchor`, its handle along `to_axis`
 /// and its front toward `to_front`, `length` model units long; with its far end.
-fn placed_item(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, to_axis: Vec3, to_front: Vec3, length: f32) -> (Mesh, Vec3) {
+/// With the matrix that places the item's own model so (its bone in a live pose).
+fn placed_item_at(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, to_axis: Vec3, to_front: Vec3, length: f32) -> (Mesh, Vec3, Mat4) {
     let k = length / mesh.len;
     let rot = hold_rotation(Vec3::from(spec.axis), item_front(spec, mesh), to_axis, to_front);
     let grip = Vec3::from(spec.grip);
+    let bone = Mat4::from_translation(anchor) * Mat4::from_quat(rot) * Mat4::from_scale(Vec3::splat(k)) * Mat4::from_translation(-grip);
     let place = |p: Vec3| anchor + rot * ((p - grip) * k);
     let vertices: Vec<Vertex> = mesh
         .points
@@ -2986,7 +3249,7 @@ fn placed_item(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, to_
         .collect();
     let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref())).clone();
     let far = mesh.points.iter().map(|p| p.0).max_by(|a, b| (*a - grip).length_squared().total_cmp(&(*b - grip).length_squared())).unwrap_or(grip);
-    (Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) }, place(far))
+    (Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) }, place(far), bone)
 }
 
 /// How an item's model is turned in its inventory icon (the camera looks along -Z, y up), by how

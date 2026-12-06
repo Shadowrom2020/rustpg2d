@@ -4207,6 +4207,8 @@ impl Game {
         self.frame_view.set(None);
         self.frame_view.set(Some((self.view(), ui_scale())));
         self.assets.models.begin_frame();
+        // In three dimensions the game's figures are drawn live, in the world and its windows.
+        self.assets.models.set_live(render::study3d::on());
         // Poses are rendered at the density the view draws them at.
         self.assets.models.set_detail(self.view().upright_scale());
         // (Renders into a texture: before any camera is set.)

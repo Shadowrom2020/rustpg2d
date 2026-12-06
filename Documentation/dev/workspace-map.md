@@ -408,7 +408,7 @@ scripts/fonts/build.py  the built-in fonts (engine/fonts/) and the starter's Not
                         official downloads: static instances, cut to the scripts and characters needed
 scripts/art/ui/leather_skin.py  the Leather skin's pictures (ui_leather, ui_leather_parts) from two painted originals
 scripts/art/rigs/       templates.py: the rig templates (Blender: skeleton, stand-in mesh, Walk / Idle /
-                        Attack / Hurt, four legs also Die) -> models/rig_*.glb of the example and the starter library
+                        Attack / Hurt / Die) -> models/rig_*.glb of the example and the starter library
 scripts/art/meshy_figures.py  a rigged Meshy figure and its bought clip files -> the figure (texture at 1024 px,
                         JPEG) and one file of its clips only (keys it doesn't need dropped): the demo figures
 scripts/art/kit/        the figure kit: the starter library's voxel people built by script (README.md = style
@@ -424,7 +424,8 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
                         different_things_have_different_icons), creatures.py
                         (animals and monsters sculpted in voxels with the joints of their rig template; kit.py CREATURE_MODELS =
                         models over those files by size and colour, MONSTERS / MONSTER_CAST = the library characters that use them), clips.py (the kit's own
-                        clips on rig/human.glb: Read, Sweep_<build>_<m|f>, Die_<build>_<m|f>[_front]), smooth.py (Blender: remesh,
+                        clips on rig/human.glb: Read, Sweep_<build>_<m|f>, Die_<build>_<m|f>[_front], Carry / Walk_carry,
+                        Rest_spear / Walk_spear; `clips.py held` adds the last four to a Meshy figure's clip file), smooth.py (Blender: remesh,
                         smooth, decimate, the occlusion baked into vertex colours; build.py runs it in $KIT_JOBS processes with a
                         cache by hash), look.py (close renders of kit files in Blender, for judging a look), build.py (--out DIR, --check; writes
                         manifest.json, compared by the test the_figure_kit_is_built_and_applied in crates/editor-core/tests/content.rs), apply.py PORT

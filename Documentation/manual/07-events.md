@@ -157,7 +157,9 @@ across map changes and in save games.
 - **Carry prop**: a character (or the player) carries a prop in both hands (empty = puts it
   down); while carrying it holds nothing else and the player can't attack. A prop with a 3D model
   is shown upright in front of the chest, turned with the figure (no side longer than about a
-  third of the figure); a prop drawn from a picture is carried but not shown.
+  third of the figure); a prop drawn from a picture is carried but not shown. A model with the
+  clips `carry` and `walk_carry` (the figure kit's people, since 0.38) holds it in both arms,
+  standing and walking.
 
 **Game state**
 - **Set flag**, **Set variable** (= or +=), **Give item**, **Take item**, **Heal player** (negative

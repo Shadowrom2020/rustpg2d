@@ -5100,154 +5100,6 @@
         )),
     ),
     (
-        id: "dwarf_merchant",
-        name: "Dwarf merchant",
-        file: "models/dwarf.glb",
-        shared_clips: [
-            "models/kit_clips.glb",
-        ],
-        height: 32.5,
-        clips: [
-            (
-                anim: "walk",
-                clip: "Walking",
-                fps: 12.0,
-            ),
-            (
-                anim: "idle",
-                clip: "Idle_3",
-                fps: 8.0,
-            ),
-            (
-                anim: "hurt",
-                clip: "Hit_Reaction",
-                fps: 12.0,
-            ),
-            (
-                anim: "sit",
-                clip: "Chair_Sit_Idle_M",
-                fps: 8.0,
-            ),
-            (
-                anim: "attack",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-            ),
-            (
-                anim: "sneak",
-                clip: "Sneaky_Walk",
-                fps: 12.0,
-            ),
-            (
-                anim: "craft",
-                clip: "Heavy_Hammer_Swing",
-                fps: 12.0,
-            ),
-            (
-                anim: "chop",
-                clip: "Axe_Breathe_and_Look_Around",
-                fps: 12.0,
-            ),
-            (
-                anim: "attack_1h",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-            ),
-            (
-                anim: "attack_2h",
-                clip: "Heavy_Hammer_Swing",
-                fps: 12.0,
-            ),
-            (
-                anim: "attack_thrust",
-                clip: "Thrust_Slash",
-                fps: 12.0,
-            ),
-            (
-                anim: "attack_bow",
-                clip: "Draw_and_Shoot_from_Back",
-                fps: 12.0,
-            ),
-            (
-                anim: "attack_cast",
-                clip: "Right_Jab_from_Guard",
-                fps: 12.0,
-            ),
-            (
-                anim: "attack_unarmed",
-                clip: "Right_Jab_from_Guard",
-                fps: 12.0,
-            ),
-            (
-                anim: "idle_1h",
-                clip: "Axe_Breathe_and_Look_Around",
-                fps: 8.0,
-            ),
-            (
-                anim: "idle_2h",
-                clip: "Axe_Breathe_and_Look_Around",
-                fps: 8.0,
-            ),
-            (
-                anim: "block_shield",
-                clip: "Sword_Parry_Backward_1",
-                fps: 12.0,
-            ),
-            (
-                anim: "block_weapon",
-                clip: "Sword_Parry",
-                fps: 12.0,
-            ),
-            (
-                anim: "block_2h",
-                clip: "Sword_Parry",
-                fps: 12.0,
-            ),
-            (
-                anim: "read",
-                clip: "Read",
-                fps: 8.0,
-            ),
-            (
-                anim: "sweep",
-                clip: "Sweep_dwarf_m",
-                fps: 20.0,
-            ),
-            (
-                anim: "die",
-                clip: "Die_dwarf_m",
-                fps: 12.0,
-            ),
-        ],
-        features: [
-            (
-                name: "skin",
-                shades: [
-                    (224, 172, 132),
-                    (165, 127, 97),
-                ],
-            ),
-            (
-                name: "hair",
-                shades: [
-                    (90, 58, 34),
-                ],
-                default: Some((222, 222, 222)),
-            ),
-            (
-                name: "clothing",
-                shades: [],
-                default: Some((200, 160, 48)),
-            ),
-        ],
-        stand: 1.376,
-        parts: [
-            "kit_doublet_dwarf_m",
-            "kit_hair_short_10",
-            "kit_beard_long_10",
-        ],
-    ),
-    (
         id: "cat",
         name: "Cat",
         file: "models/cat.glb",
@@ -9166,7 +9018,6 @@
             style: "clothes",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -9209,7 +9060,6 @@
             style: "leather_armor",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -9252,7 +9102,6 @@
             style: "chain_mail",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -9268,7 +9117,6 @@
             style: "plate_armor",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -9311,7 +9159,6 @@
             style: "robe",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -9327,7 +9174,6 @@
             style: "cloak",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -11042,7 +10888,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -11186,7 +11031,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -11330,7 +11174,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -11474,7 +11317,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -11618,7 +11460,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -11762,7 +11603,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -11906,7 +11746,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -12030,7 +11869,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -12177,7 +12015,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -13890,7 +13727,6 @@
             style: "apron",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -13933,7 +13769,6 @@
             style: "smith_apron",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -13975,7 +13810,6 @@
             style: "tabard",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -14018,7 +13852,6 @@
             style: "doublet",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -14042,7 +13875,6 @@
             style: "rags",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -15595,7 +15427,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -15729,7 +15560,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -15881,7 +15711,6 @@
                 "blacksmith_f",
                 "farmer",
                 "farmer_f",
-                "dwarf_merchant",
                 "elf_herbalist",
                 "wizard",
                 "wizard_f",
@@ -27543,7 +27372,6 @@
             style: "wings_feather",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],
@@ -27568,7 +27396,6 @@
             style: "wings_bat",
             fits: [
                 "dwarf",
-                "dwarf_merchant",
                 "duergar",
                 "azer",
             ],

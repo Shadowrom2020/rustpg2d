@@ -89,7 +89,6 @@ CAST = {
     "farmer_f": cast("Farmer f", "heroine", "dress", "ponytail", headwear="straw_hat", hair_=BLOND, clothing=YELLOW),
     "child_boy": cast("Child boy", "halfling", hair="short", clothing=BLUE),
     "child_girl": cast("Child girl", "halfling_f", "dress", "ponytail", hair_=BLOND, clothing=RED),
-    "dwarf_merchant": cast("Dwarf merchant", "dwarf", "doublet", "short", "long", hair_=WHITE, clothing=YELLOW),
     "elf_herbalist": cast("Elf herbalist", "elf_f", "robe", "long", hair_="#e6dcc0", clothing=GREEN),
     "wizard": cast("Wizard", "hero", "robe", "short", "long", "wizard_hat", hair_=WHITE, clothing=BLUE),
     "wizard_f": cast("Wizard f", "heroine", "robe", "long", headwear="wizard_hat", hair_=DARK, clothing=PURPLE),

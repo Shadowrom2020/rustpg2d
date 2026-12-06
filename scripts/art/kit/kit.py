@@ -210,7 +210,8 @@ CLIPS = [("walk", "Walking", 12), ("idle", "Idle_3", 8), ("hurt", "Hit_Reaction"
          ("craft", "Heavy_Hammer_Swing", 12), ("chop", "Axe_Breathe_and_Look_Around", 12), ("attack_1h", "Right_Hand_Sword_Slash", 12), ("attack_2h", "Heavy_Hammer_Swing", 12),
          ("attack_thrust", "Thrust_Slash", 12), ("attack_bow", "Draw_and_Shoot_from_Back", 12), ("attack_cast", "Right_Jab_from_Guard", 12), ("attack_unarmed", "Right_Jab_from_Guard", 12),
          ("idle_1h", "Axe_Breathe_and_Look_Around", 8), ("idle_2h", "Axe_Breathe_and_Look_Around", 8), ("block_shield", "Sword_Parry_Backward_1", 12), ("block_weapon", "Sword_Parry", 12),
-         ("block_2h", "Sword_Parry", 12), ("read", "Read", 8)]
+         ("block_2h", "Sword_Parry", 12), ("read", "Read", 8), ("carry", "Carry", 8), ("walk_carry", "Walk_carry", 12), ("rest_spear", "Rest_spear", 8),
+         ("walk_spear", "Walk_spear", 12)]
 CLIP_FILE = "models/kit_clips.glb"
 OUTFIT_NAMES = dict(clothes="Clothes", leather_armor="Leather armour", chain_mail="Chain mail", plate_armor="Plate armour", robe="Robe", apron="Apron", smith_apron="Smith's apron", dress="Dress",
                     tabard="Tabard", doublet="Doublet", rags="Rags", loincloth="Loincloth", bones="Bones")

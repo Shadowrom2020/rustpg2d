@@ -47,7 +47,8 @@ impl Game {
     /// How far a walker is drawn turned from its facing: an eighth towards the diagonal it walks
     /// along (`ProjectConfig::eight_facings`), else none.
     pub(super) fn walk_turn(&self, body: &super::Body, anim: Anim) -> i8 {
-        if !self.project.config.eight_facings || !body.moving || !matches!(anim, Anim::Walking(_)) {
+        // (The walks of what is held, `walk_carry` and `walk_spear`, turn as the plain walk does.)
+        if !self.project.config.eight_facings || !body.moving || !matches!(anim, Anim::Walking(_) | Anim::Extra("walk_carry" | "walk_spear", _)) {
             return 0;
         }
         crate::render::model::diagonal_turn(body.facing, body.heading)
@@ -109,6 +110,24 @@ impl Game {
         ((gfx::time::get_time() * 1.25 + (seed % 97) as f64 * 0.37) as u32) % 2
     }
 
+    /// The clip a figure standing (`moving` false) or walking plays for what it holds, when its
+    /// model has one: carrying a prop `carry` / `walk_carry` (the arms around it); out of combat
+    /// with a long weapon in hand (a spear, a polearm: [`crate::defs::Weapon::long`]) `rest_spear`
+    /// / `walk_spear` (held upright). Else None: the plain idle and walk.
+    /// (`weapon`: the item in the right hand; `ready`: whether it fights.)
+    fn held_anim(&self, a: &Appearance, carrying: &str, weapon: Option<&str>, ready: impl Fn() -> bool, moving: bool) -> Option<Anim> {
+        let long = || weapon.and_then(|w| self.project.db.item(w)).and_then(|d| d.weapon.as_ref()).is_some_and(|w| w.long());
+        let (rest, walk) = if !carrying.is_empty() {
+            ("carry", "walk_carry")
+        } else if long() && !ready() {
+            ("rest_spear", "walk_spear")
+        } else {
+            return None;
+        };
+        let name = if moving { walk } else { rest };
+        self.has_anim(a, name).then_some(Anim::Extra(name, 0))
+    }
+
     /// What the player shows: a strike, blocking, being hurt, sneaking, walking or breathing.
     pub(super) fn player_anim(&self) -> Anim {
         if let Some(a) = self.route_anim(super::routes::Walker::Player) {
@@ -121,6 +140,12 @@ impl Game {
         }
         if c.invuln > super::combat::HURT_INVULN - 0.25 {
             return Anim::Hurt;
+        }
+        // (Sneaking keeps its own clip.)
+        let weapon = self.world.equipment.item(crate::defs::EquipSlot::Weapon);
+        let held = || self.player_appearance().and_then(|a| self.held_anim(&a, &self.world.player_carrying, weapon, || self.player_in_combat(), self.player.moving));
+        if let Some(a) = (!(self.player.moving && self.sneaking())).then(held).flatten() {
+            return a;
         }
         if self.player.moving {
             // Sneaking: the model's sneak clip, else the (slowed) walk.
@@ -146,6 +171,9 @@ impl Game {
         }
         if e.hurt > 0.0 {
             return Anim::Hurt;
+        }
+        if let Some(a) = self.held_anim(&e.appearance, &e.carrying, e.equipment.item(crate::defs::EquipSlot::Weapon), || self.npc_in_combat(i), e.body.moving) {
+            return a;
         }
         if e.body.moving {
             Anim::Walking((e.body.anim * 100.0) as u32)

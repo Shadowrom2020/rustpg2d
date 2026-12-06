@@ -5,6 +5,12 @@ that the rig has no clip for, each built from the rig's idle.
   over it (the activity *Read*: its book, an item with the hold style *Hang*, sits on the right
   hand; `gear.py` `open_book` is built for this pose). It keeps the idle's keys, so the figure
   still breathes.
+- `Carry` and `Walk_carry` (the animations `carry` and `walk_carry`): the idle and the walk with
+  both hands at the sides of a carried prop in front of the chest (`CARRY_GRIP`), the forearms
+  forward. `Rest_spear` and `Walk_spear` (`rest_spear`, `walk_spear`, out of a fight with a spear
+  or polearm in hand): the idle and the walk with the right fist at the hip, its thumb up, so the
+  weapon (a *Grip* item, laid along the thumb) stands upright (`SPEAR_GRIP`). The engine plays them
+  by those names (`runtime/paperdoll.rs`, `held_anim`); they keep their clip's keys otherwise.
 - `Sweep_<build>_<m|f>` (one per build and sex, `sweep_clip`): the activity *Sweep*, a broom in
   both hands. The left hand is the upper one on the shaft, the right one (where the engine puts the
   broom: `broom` in `gear.py`, held at a quarter of its length) lower down; the broom slants down to
@@ -75,6 +81,23 @@ DIE_ARMS = (40.0, 22.0, 10.0)
 DIE_SLUMP = (6.0, 5.0, 4.0)
 DIE_HEAD = (12.0, 8.0, 25.0)
 DIE_TWIST = 12.0
+
+# Carrying a prop (`Carry` standing, `Walk_carry` walking: the animations `carry` and `walk_carry`,
+# which the engine plays for a figure that carries a prop): the grip points at the idle's first
+# frame (x = the figure's left, y up, z forward, as READ_GRIP), at the sides of a prop as
+# `render/model.rs` `carried_prop` stands it (its middle a little above the hands, its back against
+# the chest), the forearms forward, the elbows down at the sides.
+CARRY_GRIP = (0.19, 1.0, 0.25)
+# A spear or polearm held upright at rest (`Rest_spear`, `Walk_spear`: the animations `rest_spear`
+# and `walk_spear`, played out of a fight with a long weapon in hand): the right grip point at the
+# hip, out to the side and in front; the forearm forward and down (no steeper than 30 degrees: the
+# engine turns a *Grip* item that would run back along the forearm round), the thumb (the axis a
+# *Grip* item lies along) up, leaning forward by SPEAR_LEAN degrees. The left hand stays as the
+# clip has it, further than 0.3 of the height from the right one (`SPEAR_APART`): closer, the
+# engine would lay a two-handed weapon along the line between the fists.
+SPEAR_GRIP = (0.25, 0.98, 0.24)
+SPEAR_LEAN = 6.0
+SPEAR_APART = 0.3
 
 
 def quat(m):
@@ -179,9 +202,10 @@ def two_bones(s, g, a, b, pole):
     return s + u * x + p / np.linalg.norm(p) * h
 
 
-def idle_tracks(doc, data):
-    """The rig's idle: its tracks by (node, path) as (input accessor, output accessor, values)."""
-    idle = next(a for a in doc["animations"] if a["name"] == "Idle_3")
+def idle_tracks(doc, data, clip="Idle_3"):
+    """The rig's idle (or another of its clips): its tracks by (node, path) as (input accessor,
+    output accessor, values)."""
+    idle = next(a for a in doc["animations"] if a["name"] == clip)
     tracks = {}
     for ch in idle["channels"]:
         s = idle["samplers"][ch["sampler"]]
@@ -196,7 +220,8 @@ def posed_keys(doc, tracks, frames, shape, changed, body=None):
     shared clip to it (`add_clips_retargeted`: its own bone offsets, the hips moving by the idle's
     offsets scaled to its hip height)."""
     rest = Pose(doc)
-    root = doc["skins"][0]["joints"][0]
+    # (A file of clips alone has no skin: it is never given another body.)
+    root = doc["skins"][0]["joints"][0] if body is not None else None
     if body is not None:
         st, dt = rest.t[root], body[root]
         hip_scale = np.linalg.norm(dt) / np.linalg.norm(st)
@@ -253,6 +278,126 @@ def read_clip(doc, data):
         samplers.append((inp, np.array(out[name], np.float32) if name in out and path == "rotation" else outp))
         channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
     return channels, samplers
+
+
+def held_shape(kind, held, apart=None, scale=1.0):
+    """The `shape` of a clip holding something (`kind`: "carry", both hands at a carried prop's
+    sides; "spear", the right hand holding a long weapon upright), its grip points fixed to the
+    chest as they are at the first key (the arms follow the body as the clip moves it). `apart`: a
+    list that takes the fists' distance at each key (for checks). `scale`: the skeleton's units
+    against the kit rig's (a Meshy figure in centimetres: about 100)."""
+    past = GRIP_PAST_WRIST * scale
+
+    def grip(pose, side):
+        hand, fore = pose.at(f"{side}Hand"), pose.at(f"{side}ForeArm")
+        return hand + (hand - fore) / np.linalg.norm(hand - fore) * past
+
+    def shape(pose, k):
+        chest = pose.world(pose.i("Spine02"))
+        if not held:
+            inv = np.linalg.inv(chest)
+            g = CARRY_GRIP if kind == "carry" else SPEAR_GRIP
+            held["grips"] = [inv @ np.array([x * g[0] * scale, g[1] * scale, g[2] * scale, 1.0]) for x in (1, -1)]
+            held["axes"] = chest[:3, :3].T
+            held["stand"] = pose.at("head_end")[1]
+        left, up, front = (chest[:3, :3] @ held["axes"]).T
+        if kind == "carry":
+            # Elbows down at the sides, out and back a little: the forearms reach forward.
+            for side, local in zip(("Left", "Right"), held["grips"]):
+                out_dir = left if side == "Left" else -left
+                pose.reach(side, (chest @ local)[:3], past, -up + out_dir * 0.4 - front * 0.3)
+        else:
+            # The elbow down and back at the side; the thumb up, leaning toward the front.
+            pose.reach("Right", (chest @ held["grips"][1])[:3], past, -up - left * 0.3 - front * 0.5)
+            i = pose.i("RightHand")
+            rot = pose.world(i)[:3, :3]
+            pose.set_world_rotation(i, swing(rot @ np.array([0.0, 0.0, 1.0]), turn(left, SPEAR_LEAN) @ up) @ rot)
+            # The left arm swinging forward comes near the right fist: it swings a little further
+            # out to the side there (with a tenth to spare for the other builds' proportions).
+            for _ in range(15):
+                if np.linalg.norm(grip(pose, "Left") - grip(pose, "Right")) >= SPEAR_APART * held["stand"] * 1.1:
+                    break
+                pose.turn_world("LeftArm", front, 3.0)
+        if apart is not None:
+            apart.append(float(np.linalg.norm(grip(pose, "Left") - grip(pose, "Right")) / held["stand"]))
+
+    return shape
+
+
+HELD_CHANGED = dict(carry=["LeftArm", "LeftForeArm", "RightArm", "RightForeArm"], spear=["LeftArm", "RightArm", "RightForeArm", "RightHand"])
+# The kit's clips that hold something: name -> (what is held, the rig's clip they are made from).
+HELD_CLIPS = {"Carry": ("carry", "Idle_3"), "Walk_carry": ("carry", "Walking"), "Rest_spear": ("spear", "Idle_3"), "Walk_spear": ("spear", "Walking")}
+
+
+def held_clip(doc, data, name, apart=None, sources=None, scale=1.0):
+    """A clip of HELD_CLIPS: its source clip's keys with the arms holding. Returns (channels,
+    samplers) as `read_clip`. `sources`: another skeleton's own idle and walk (`{"Idle_3": …,
+    "Walking": …}`), `scale` its units (`held_shape`)."""
+    kind, source = HELD_CLIPS[name]
+    tracks = idle_tracks(doc, data, (sources or {}).get(source, source))
+    # The keys of the track with the most (the kit's clips key every track alike; a Meshy file
+    # keeps a still bone with one key): the others sampled at its times.
+    inp = max((t[0] for t in tracks.values()), key=lambda a: doc["accessors"][a]["count"])
+    times = accessor(doc, data, inp)
+    keyed = {k: (inp, outp, sampled(accessor(doc, data, i), values, times, k[1] == "rotation")) for k, (i, outp, values) in tracks.items()}
+    out = posed_keys(doc, keyed, range(len(times)), held_shape(kind, {}, apart, scale), HELD_CHANGED[kind])
+    channels, samplers = [], []
+    for (node, path), (own, outp, _) in tracks.items():
+        bone = doc["nodes"][node].get("name", "")
+        # (A track keyed at the common times keeps its own times' accessor.)
+        same = doc["accessors"][own]["count"] == len(times)
+        samplers.append((own if same else inp, np.array(out[bone], np.float32)) if bone in out and path == "rotation" else (own, outp))
+        channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
+    # (A changed bone the clip doesn't turn gets a track of its own.)
+    names = [n.get("name", "") for n in doc["nodes"]]
+    for bone in out:
+        if (names.index(bone), "rotation") not in tracks:
+            samplers.append((inp, np.array(out[bone], np.float32)))
+            channels.append({"sampler": len(samplers) - 1, "target": {"node": names.index(bone), "path": "rotation"}})
+    return channels, samplers
+
+
+def sampled(own, values, times, rotation):
+    """A track's values (`own`: its key times) at `times`, linearly (rotations normalised)."""
+    own, at = np.asarray(own, float).reshape(-1), np.asarray(times, float).reshape(-1)
+    if len(own) == len(at) and np.allclose(own, at):
+        return values
+    v = np.asarray(values, float)
+    out = np.array([[np.interp(t, own, v[:, c]) for c in range(v.shape[1])] for t in at])
+    if rotation:
+        out /= np.linalg.norm(out, axis=1, keepdims=True)
+    return out
+
+
+def add_held(path, idle, walk, out_path=None):
+    """Adds the clips of HELD_CLIPS to a rigged figure's clip file of the kit's bone names (a Meshy
+    figure's: `scripts/art/meshy_figures.py`), made on its own skeleton from its own idle and walk:
+    a shared clip of the kit, fitted onto another skeleton, turns its hands by that skeleton's rest
+    and its thumb no longer points up. Its units against the kit rig's from the heads' heights at
+    the idles' first keys. Writes `out_path` (the file itself without)."""
+    rig_doc, rig_data = read_glb(RIG)
+    doc, data = read_glb(path)
+
+    def head(d, b, clip):
+        pose = Pose(d)
+        for (node, kind), (_, _, values) in idle_tracks(d, b, clip).items():
+            if kind == "rotation":
+                pose.r[node] = qmat(values[0])
+            elif kind == "translation":
+                pose.t[node] = np.array(values[0], float)
+        return pose.at("head_end")[1]
+    scale = head(doc, data, idle) / head(rig_doc, rig_data, "Idle_3")
+    out = Bin()
+    out.data, out.views, out.accs = bytearray(data), doc["bufferViews"], doc["accessors"]
+    doc["animations"] = [a for a in doc["animations"] if a["name"] not in HELD_CLIPS]
+    for name in HELD_CLIPS:
+        apart = []
+        channels, samplers = held_clip(doc, data, name, apart, {"Idle_3": idle, "Walking": walk}, scale)
+        made = [{"input": inp, "output": out.add(outp, "VEC4", 5126) if isinstance(outp, np.ndarray) else outp, "interpolation": "LINEAR"} for inp, outp in samplers]
+        doc["animations"].append({"name": name, "channels": channels, "samplers": made})
+        print(name, "fists apart (parts of the head's height):", round(min(apart), 3))
+    doc["buffers"] = [{"byteLength": len(out.data)}]
+    write_glb(out_path or path, doc, out.data)
 
 
 def broom_measures(stand):
@@ -518,6 +663,10 @@ def write(path):
             outp = out.add(outp, "VEC4", 5126)
         made.append({"input": inp, "output": outp, "interpolation": "LINEAR"})
     doc["animations"].append({"name": "Read", "channels": channels, "samplers": made})
+    for name in HELD_CLIPS:
+        channels, samplers = held_clip(doc, data, name)
+        made = [{"input": inp, "output": out.add(outp, "VEC4", 5126) if isinstance(outp, np.ndarray) else outp, "interpolation": "LINEAR"} for inp, outp in samplers]
+        doc["animations"].append({"name": name, "channels": channels, "samplers": made})
     for name, (body, stand) in bodies().items():
         channels, samplers = sweep_clip(doc, data, body, stand, out)
         doc["animations"].append({"name": name, "channels": channels, "samplers": [{"input": i, "output": o, "interpolation": "LINEAR"} for i, o in samplers]})
@@ -531,3 +680,12 @@ def write(path):
                 doc["animations"].append({"name": die_name(build, female, front), "channels": channels, "samplers": [{"input": i, "output": o, "interpolation": "LINEAR"} for i, o in samplers]})
     doc["buffers"] = [{"byteLength": len(out.data)}]
     write_glb(path, doc, out.data)
+
+
+if __name__ == "__main__":
+    # clips.py held CLIPS.glb IDLE WALK [OUT.glb]: `add_held` (the demo guard: models/demo_guard_clips.glb Idle_3 walking_2).
+    import sys
+    if sys.argv[1:2] == ["held"] and len(sys.argv) >= 5:
+        add_held(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else None)
+    else:
+        raise SystemExit("usage: clips.py held CLIPS.glb IDLE WALK [OUT.glb]")

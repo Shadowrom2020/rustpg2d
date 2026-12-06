@@ -23,6 +23,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   the hero casts as faintly as it is drawn; a faint patch under what stands grounds it beside the
   sun's shadow, at full strength without the sun's shadows. At noon the sun stands 50° high in the
   south, its shadows beside things as dark as today's.
+- **See-through cover by what is drawn:** a prop or tree turns see-through only where its model or
+  its picture really is in front of the hero, a companion or a foe: a heap of sacks beside the
+  hero, a fence's rails beside him or a picture's clear margin no longer fade (the old drawing
+  keeps the old test while it stays).
 - **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
   renderers and in the web game, where they cost much).
 - **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).

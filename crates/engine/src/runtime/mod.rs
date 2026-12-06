@@ -4713,21 +4713,26 @@ impl Game {
         let body = |feet: Vec2| on_screen(feet, Rect::new(feet.x - ts * 0.3, feet.y - ts * 1.3, ts * 0.6, ts * 1.3));
         let hero = self.player.pos;
         let near = ts * 12.0;
-        let watched: Vec<(usize, Rect)> = items
+        let watched: Vec<(usize, Rect, Vec2)> = items
             .iter()
             .enumerate()
             .filter_map(|(k, (drawn, at, _))| match *drawn {
-                Drawn::Player if !self.on_title() => Some((k, body(*at))),
+                Drawn::Player if !self.on_title() => Some((k, body(*at), *at)),
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
                     // (A body falling near the hero too: its fall is seen through the trees.)
                     let falling = !e.active && e.fall.is_some() && e.body.pos.distance(hero) < near;
                     let shown = e.kind == EntityKind::Character && (e.companion.is_some() || (e.hostile && e.hp > 0 && e.body.pos.distance(hero) < near) || self.fighting(e.uid) || falling);
-                    shown.then(|| (k, body(e.body.pos)))
+                    shown.then(|| (k, body(e.body.pos), e.body.pos))
                 }
                 _ => None,
             })
             .collect();
+        // In three dimensions what covers a figure is asked of what is drawn: its model's
+        // triangles or its picture's pixels nearer the camera than the figure (the body above, as
+        // tall as it stands in the world).
+        let three = render::study3d::on();
+        let tall = ts * 1.3 / render::model::ELEVATION.to_radians().cos();
         let key = |d: Drawn| match d {
             Drawn::Decor(i) => Some((0u8, i)),
             Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Prop => Some((1u8, i)),
@@ -4736,14 +4741,14 @@ impl Game {
         let mut want: std::collections::HashMap<(u8, usize), bool> = std::collections::HashMap::new();
         for (k, (drawn, _, _)) in items.iter().enumerate() {
             let Some(id) = key(*drawn) else { continue };
-            let (prop, state, facing, feet, flip) = match *drawn {
+            let (prop, state, facing, feet, flip, frame) = match *drawn {
                 Drawn::Decor(i) => {
                     let d = &self.loaded.map.decor[i];
-                    (self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)), d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32), d.flip)
+                    (self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)), d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32), d.flip, 0)
                 }
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
-                    (db.prop(&e.def), e.state, e.body.facing, e.body.pos, false)
+                    (db.prop(&e.def), e.state, e.body.facing, e.body.pos, false, e.frame)
                 }
                 _ => continue,
             };
@@ -4752,15 +4757,23 @@ impl Game {
             // (Where it is really drawn: a 3D prop reaches beyond its hitbox, over who stands
             // behind its front, e.g. a market stall's awning over the tiles behind its counter.)
             let r = on_screen(feet, self.assets.prop_drawn_rect(db, p, state, facing, feet, flip, ts));
-            let ground = self.assets.prop_ground(p, state, facing, feet, flip);
-            let covers = watched.iter().any(|(w, b)| {
-                rank[k] > rank[*w]
-                    && match ground {
-                        // (A model: only where it can be, over its ground, not its picture's corners.)
-                        Some(g) => render::iso::prism_cover(iv, g, r, *b) > 0.15,
-                        None => r.intersect(*b).map_or(0.0, |o| o.w * o.h) > b.w * b.h * 0.15,
-                    }
-            });
+            let covers = if three {
+                watched.iter().any(|(_, b, at)| {
+                    r.overlaps(b) && self.assets.prop_cover(p, state, facing, frame, feet, flip, &render::study3d::Body { feet: *at, width: ts * 0.6, height: tall }) > 0.15
+                })
+            } else {
+                // The old drawing: in the order of drawing, over a model's ground (not its
+                // picture's corners) or its picture's frame. (It also fades what stands beside a
+                // figure on the same ground: a heap of sacks, a fence's rails.)
+                let ground = self.assets.prop_ground(p, state, facing, feet, flip);
+                watched.iter().any(|(w, b, _)| {
+                    rank[k] > rank[*w]
+                        && match ground {
+                            Some(g) => render::iso::prism_cover(iv, g, r, *b) > 0.15,
+                            None => r.intersect(*b).map_or(0.0, |o| o.w * o.h) > b.w * b.h * 0.15,
+                        }
+                })
+            };
             want.insert(id, covers);
         }
         let step = get_frame_time().min(0.1) / COVER_FADE;

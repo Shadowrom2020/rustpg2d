@@ -699,9 +699,38 @@ fn solid_matrix(origin: Vec2, yaw: f32, flip: bool, b: &Bounds) -> Mat4 {
     Mat4::from_translation(vec3(origin.x, 0.0, origin.y)) * mirror * Mat4::from_rotation_y(yaw + b.yaw) * Mat4::from_scale(Vec3::splat(b.scale))
 }
 
+/// A model's still mesh as the see-through cover asks about it: its box, its corners' positions
+/// (its own coordinates) and its triangles.
+struct Shape {
+    bounds: Bounds,
+    positions: Vec<Vec3>,
+    triangles: Vec<[u32; 3]>,
+}
+
+/// Models' shapes by id (None: no mesh) for an assets' generation.
+type Shapes = (u64, HashMap<String, Option<Rc<Shape>>>);
+
 thread_local! {
-    /// Models' boxes by id (None: no mesh) for the assets' generation ([`drawn_rect`]).
-    static BOUNDS: RefCell<(u64, HashMap<String, Option<Bounds>>)> = RefCell::new((0, HashMap::new()));
+    /// Models' shapes for the assets' generation ([`drawn_rect`], [`model_cover`]).
+    static SHAPES: RefCell<Shapes> = RefCell::new((0, HashMap::new()));
+}
+
+/// Model `id`'s shape ([`SHAPES`]).
+fn shape_of(models: &model::Models, generation: u64, id: &str) -> Option<Rc<Shape>> {
+    SHAPES.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.0 != generation {
+            *c = (generation, HashMap::new());
+        }
+        c.1.entry(id.to_string())
+            .or_insert_with(|| {
+                let m = models.still_mesh(id)?;
+                let bounds = Bounds::of(&m)?;
+                let triangles = m.indices.as_chunks::<3>().0.iter().copied().filter(|t| t.iter().all(|&i| (i as usize) < m.vertices.len())).collect();
+                Some(Rc::new(Shape { bounds, positions: m.vertices.iter().map(|v| v.position).collect(), triangles }))
+            })
+            .clone()
+    })
 }
 
 /// What 3D model `id` standing at `origin` (turned `yaw`, mirrored when `flip`) covers as the
@@ -709,13 +738,7 @@ thread_local! {
 /// [`Assets::prop_drawn_rect`](super::Assets::prop_drawn_rect) measures a rendered picture): the
 /// screen rectangle round its box. None when the model has no mesh.
 pub fn drawn_rect(models: &model::Models, generation: u64, id: &str, origin: Vec2, yaw: f32, flip: bool, feet: Vec2) -> Option<Rect> {
-    let b = BOUNDS.with(|c| {
-        let mut c = c.borrow_mut();
-        if c.0 != generation {
-            *c = (generation, HashMap::new());
-        }
-        *c.1.entry(id.to_string()).or_insert_with(|| models.still_mesh(id).as_ref().and_then(Bounds::of))
-    })?;
+    let b = shape_of(models, generation, id)?.bounds;
     let (right, up, _) = camera_axes();
     let f = vec3(feet.x, 0.0, feet.y);
     let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
@@ -724,6 +747,123 @@ pub fn drawn_rect(models: &model::Models, generation: u64, id: &str, origin: Vec
         (lo, hi) = (lo.min(q), hi.max(q));
     }
     Some(Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y))
+}
+
+/// A figure the see-through cover keeps in sight: standing at ground point `feet`, `width` wide
+/// and `height` high (world pixels).
+#[derive(Clone, Copy, Debug)]
+pub struct Body {
+    pub feet: Vec2,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// How far a figure's front is nearer the camera than the middle of its feet (world pixels): what
+/// covers it must be nearer than that.
+const BODY_FRONT: f32 = 6.0;
+
+impl Body {
+    /// Points over its front on a grid of 8 x 8, in the view's axes: across, up the screen, and
+    /// nearness to the camera (world pixels).
+    fn points(&self) -> Vec<Vec3> {
+        const N: usize = 8;
+        let (right, up, back) = camera_axes();
+        let f = vec3(self.feet.x, 0.0, self.feet.y);
+        (0..N * N)
+            .map(|k| {
+                let (i, j) = ((k % N) as f32 + 0.5, (k / N) as f32 + 0.5);
+                let p = f + right * (self.width * (i / N as f32 - 0.5)) + Vec3::Y * (self.height * j / N as f32);
+                vec3(p.dot(right), p.dot(up), p.dot(back) + BODY_FRONT)
+            })
+            .collect()
+    }
+}
+
+/// How much of `body` (0 to 1) 3D model `id` standing at `origin` (turned `yaw`, mirrored when
+/// `flip`) covers as the scene draws it: the share of the body's points in front of which, seen
+/// from the camera, one of its triangles lies. (Its box alone also counts the air round a fence's
+/// rails or beside a heap of sacks.) None when the model has no mesh.
+#[allow(clippy::too_many_arguments)]
+pub fn model_cover(models: &model::Models, generation: u64, id: &str, origin: Vec2, yaw: f32, flip: bool, body: &Body) -> Option<f32> {
+    let shape = shape_of(models, generation, id)?;
+    let m = solid_matrix(origin, yaw, flip, &shape.bounds);
+    let (right, up, back) = camera_axes();
+    let to_view = |p: Vec3| {
+        let w = m.transform_point3(p);
+        vec3(w.dot(right), w.dot(up), w.dot(back))
+    };
+    let points = body.points();
+    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for p in &points {
+        (lo, hi) = (lo.min(*p), hi.max(*p));
+    }
+    // (Its box first: beside the body, or all of it behind.)
+    let (mut blo, mut bhi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for c in shape.bounds.corners(Mat4::IDENTITY) {
+        let q = to_view(c);
+        (blo, bhi) = (blo.min(q), bhi.max(q));
+    }
+    if bhi.x < lo.x || blo.x > hi.x || bhi.y < lo.y || blo.y > hi.y || bhi.z <= lo.z {
+        return Some(0.0);
+    }
+    let seen: Vec<Vec3> = shape.positions.iter().map(|p| to_view(*p)).collect();
+    let mut hit = vec![false; points.len()];
+    for t in &shape.triangles {
+        let (a, b, c) = (seen[t[0] as usize], seen[t[1] as usize], seen[t[2] as usize]);
+        let (tlo, thi) = (a.min(b).min(c), a.max(b).max(c));
+        if thi.x < lo.x || tlo.x > hi.x || thi.y < lo.y || tlo.y > hi.y || thi.z <= lo.z {
+            continue;
+        }
+        let (ab, ac) = ((b - a).truncate(), (c - a).truncate());
+        let den = ab.perp_dot(ac);
+        if den.abs() < 1e-6 {
+            continue;
+        }
+        for (k, p) in points.iter().enumerate() {
+            if hit[k] || p.x < tlo.x || p.x > thi.x || p.y < tlo.y || p.y > thi.y || p.z >= thi.z {
+                continue;
+            }
+            let ap = p.truncate() - a.truncate();
+            let (s, r) = (ap.perp_dot(ac) / den, ab.perp_dot(ap) / den);
+            if s >= 0.0 && r >= 0.0 && s + r <= 1.0 && a.z + s * (b.z - a.z) + r * (c.z - a.z) > p.z {
+                hit[k] = true;
+            }
+        }
+    }
+    Some(hit.iter().filter(|h| **h).count() as f32 / points.len() as f32)
+}
+
+/// How much of `body` (0 to 1) an upright picture covers as the scene draws it ([`card`]): `src`
+/// of `image` (pixels) drawn into `dest` in the coordinates of the upright camera at its anchor
+/// `anchor`, mirrored when `flip`. The share of the body's points before which the picture is
+/// nearer the camera (it stands [`CARD_DEPTH`] nearer than its anchor) and not clear there.
+pub fn card_cover(image: &Image, src: Rect, dest: Rect, anchor: Vec2, flip: bool, body: &Body) -> f32 {
+    let (right, up, back) = camera_axes();
+    let a = vec3(anchor.x, 0.0, anchor.y);
+    let (au, av, ad) = (a.dot(right), a.dot(up), a.dot(back));
+    let points = body.points();
+    let (w, h) = (image.width as f32, image.height as f32);
+    if image.bytes.len() != image.width as usize * image.height as usize * 4 || image.bytes.is_empty() {
+        return 0.0;
+    }
+    let hits = points
+        .iter()
+        .filter(|p| {
+            // (The picture stands upright through its anchor: the height on it, its depth there.)
+            let high = (p.y - av) / up.y;
+            if ad + high * back.y + CARD_DEPTH <= p.z {
+                return false;
+            }
+            let (fx, fy) = ((anchor.x + p.x - au - dest.x) / dest.w, (anchor.y - (p.y - av) - dest.y) / dest.h);
+            if !(0.0..1.0).contains(&fx) || !(0.0..1.0).contains(&fy) {
+                return false;
+            }
+            let fx = if flip { 1.0 - fx } else { fx };
+            let (x, y) = ((src.x + fx * src.w).clamp(0.0, w - 1.0), (src.y + fy * src.h).clamp(0.0, h - 1.0));
+            image.get_pixel(x as u32, y as u32).a > 0.5
+        })
+        .count();
+    hits as f32 / points.len() as f32
 }
 
 /// A mesh of the scene: a model's, with its texture and how it stands.
@@ -2189,6 +2329,30 @@ pub fn last_marks() -> Option<Texture2D> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The see-through cover asks a picture what it covers: a figure behind it where it is drawn,
+    /// not one in front of it, nor one beside it where the picture is clear.
+    #[test]
+    fn a_picture_covers_who_stands_behind_its_drawn_pixels() {
+        // A 32 x 32 picture standing at (100, 100): its left half drawn, its right half clear.
+        let mut image = Image::gen_image_color(32, 32, Color::new(0.0, 0.0, 0.0, 0.0));
+        for y in 0..32 {
+            for x in 0..16 {
+                image.set_pixel(x, y, WHITE);
+            }
+        }
+        let (anchor, src, dest) = (vec2(100.0, 100.0), Rect::new(0.0, 0.0, 32.0, 32.0), Rect::new(84.0, 68.0, 32.0, 32.0));
+        let cover = |feet: Vec2, flip: bool| card_cover(&image, src, dest, anchor, flip, &Body { feet, width: 19.2, height: 48.0 });
+        // (The camera looks from the south-east: north-west is behind, along the view's right is beside.)
+        let (right, _, _) = camera_axes();
+        let beside = vec2(right.x, right.z) * 16.0;
+        let behind = cover(anchor - vec2(10.0, 10.0), false);
+        assert!(behind > 0.15 && behind < 1.0, "{behind}");
+        assert_eq!(cover(anchor + vec2(10.0, 10.0), false), 0.0, "in front");
+        assert_eq!(cover(anchor + beside, false), 0.0, "beside, where it is clear");
+        assert!(cover(anchor - beside, false) > 0.15, "beside, where it is drawn: on the same row it stands in front");
+        assert!(cover(anchor + beside, true) > 0.15, "mirrored");
+    }
 
     /// Draws a wall (a block) with an upright card standing behind it and one beside it, through
     /// the study's whole pass: the picture isn't empty, the card beside shows, the one behind is

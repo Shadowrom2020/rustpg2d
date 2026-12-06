@@ -710,12 +710,19 @@ north of the other is farther), so a character beside a building's side is drawn
 footprint has a `base` (how high its underside is: `iso::Footprint::raised`, `PropDef::raised_by`),
 so a roof alone (a building without walls) rests at its height and comes after the wall pieces and
 people under it, which went by their feet before. What stands in front of the hero, their
-companions or nearby foes turns see-through: for a 3D prop the cover asks where the model's picture
-really is (`Assets::prop_drawn_rect`, the rendered pose's `Cell::drawn`) and counts only the part
-that the model over its ground can cover (`Assets::prop_ground`, `iso::prism_cover`: the prism
-from the diamond it stands on up to the picture's top, sampled over the body): someone behind a
-stall's awning, which reaches past the stall's hitbox, fades the stall, and a building's picture
-box doesn't fade over someone beside it. Props drawn as pictures keep their rectangle. Walls and counters drawn as blocks are
+companions or nearby foes turns see-through. In three dimensions (0.39) the cover asks what is
+drawn (`Assets::prop_cover`): points over the figure's front (8 x 8, the body as tall as it stands
+in the world, `study3d::Body`) are covered where one of the model's triangles lies nearer the
+camera (`study3d::model_cover`, the box first, then the still mesh's triangles in the view's axes)
+or where the upright picture stands nearer (its anchor plus `CARD_DEPTH`, as the scene draws it)
+and is not clear there (`study3d::card_cover`, the sheet's image in memory); more than 15 % fades
+it. A heap of sacks beside the hero, the air between a fence's rails, a picture's clear margin
+fade nothing; legs behind the rails do. The old drawing (leaving) asks in the order of drawing: for
+a 3D prop where the model's picture really is (`Assets::prop_drawn_rect`, the rendered pose's
+`Cell::drawn`), only the part that the model over its ground can cover (`Assets::prop_ground`,
+`iso::prism_cover`: the prism from the diamond it stands on up to the picture's top, sampled over
+the body), a picture's whole frame; it fades what stands beside a figure on the same ground (the
+mill's flour sacks) and keeps that fault until it is removed. Walls and counters drawn as blocks are
 cut down to a stub where they hide the hero instead (`iso::hides`, `Game::block_cuts`); there is no see-through option
 for them. Entities
 are picked on the screen (`entity_screen_rect`: the click rect standing at the feet). Keys and the

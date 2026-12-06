@@ -782,6 +782,28 @@ impl Assets {
         Some(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h))
     }
 
+    /// How much of `body` (0 to 1) prop `p` (state `state`, facing `facing`, `frame` frames into
+    /// its sheet) standing at `feet`, mirrored when `flip`, covers in the three-dimensional drawing:
+    /// what of its model's triangles or of its picture's drawn pixels is nearer the camera than the
+    /// figure's front ([`study3d::model_cover`], [`study3d::card_cover`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn prop_cover(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, frame: u32, feet: Vec2, flip: bool, body: &study3d::Body) -> f32 {
+        let model = p.model_at(state);
+        if !model.is_empty() && self.models.has(&model) {
+            let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+            return study3d::model_cover(&self.models, self.generation, &model, feet + off, model::facing_yaw(facing), flip, body).unwrap_or(0.0);
+        }
+        let sp = p.state_look(state).0;
+        let Some(s) = self.sheets.get(&sp.sheet) else { return 0.0 };
+        let (w, h) = sp.cells();
+        let src = s.region(sp.frame + frame, w, h);
+        let size = s.world_of(src);
+        // (As [`Self::draw_sprite_flipped`] places it.)
+        let at = Vec2::from(p.picture_feet(feet.into(), flip));
+        let dest = Rect::new((at.x - size.x / 2.0).round(), (at.y - size.y).round(), size.x, size.y);
+        study3d::card_cover(&s.image, src, dest, feet, flip, body)
+    }
+
     /// World size of a sprite (one frame if the sheet is unknown: `fallback`).
     pub fn sprite_size(&self, sprite: &SpriteRef, fallback: f32) -> Vec2 {
         let (w, h) = sprite.cells();

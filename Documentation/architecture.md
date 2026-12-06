@@ -2343,24 +2343,24 @@ by its module, so that a new system adds one field of its own type instead of se
 
 ### Known gaps
 
-What is known not to work, or was never checked, as of 0.38.0 (each still so in the code or the
-content on 2026-12-06). Behaviour (0.36.2's *Weak spots* mended the others of 0.36.1: renames follow
-every id field, a turned bed's use spot turns, someone lying keeps their tint, an undone library add
-takes its files away, the Problems list writes `~`, the Library tab turns a prop's model):
+What is known not to work, or was never checked, as of 0.38.0 and `feature/three-dimensions` (each
+still so in the code or the content on 2026-12-06). Behaviour (0.36.2's *Weak spots* mended the
+others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
+their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
+tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
 - Sounds and building models are made again by every game, not shared with the editor (§4), and
   that stays: measured on 2026-12-06 (the example, a debug build, `RUSTPG2D_PERF=1`), the sounds
   take 158 to 172 ms on the first play and 98 to 113 ms on `play again`, all of it beside the
   models (the game waited 0.0 to 0.6 ms for them; its whole making 204 to 356 ms), and the editor
   never decodes the project's sounds itself, so sharing them would save under a millisecond of the
-  time a play-test waits. Building models wait for `3d-scene`, which changes what one is.
-- The Library tab's asset detail turns characters, models, races and props with a 3D model; an
-  item's model stands still (it is drawn by the icon renderer, not as a pose).
-- The first sight of the village's buildings stalls one frame for 1.2 to 1.5 s (debug; *Measured
-  baselines*): their atlases of 8x pictures are rendered as poses. Proposed and not made: the
-  buildings' atlases at the poses' density (at most 4 pixels a world pixel), or their mipmaps made
-  beside the frame. 0.39's scene draws buildings as meshes, without poses, and the first frame on
-  the square still takes 270 to 280 ms (release, 2026-12-06; 250 to 280 with 0.38's drawing): the
-  buildings' textures are made then.
+  time a play-test waits. Buildings are meshes of the scene since 0.39, made by every game from
+  their definitions (their textures in the first frame, below), not shared either.
+- The first frame on the square takes 270 to 280 ms (release, 2026-12-06; 250 to 280 with 0.38's
+  drawing): the buildings' textures are made then. The atlases of 8x pictures rendered as poses,
+  which stalled 0.37's first sight of the village (1.2 to 1.5 s in a debug build), left with
+  `3d-cleanup`; the first frame was not measured again in a debug build. Proposed and not made:
+  the buildings' texture images made on the loading thread, handed to the main thread as the
+  models' are.
 - The bestiary's ink sketches: the kit's humans come out as smooth, featureless shapes (their
   faces are texture detail the filter barely lines), tiny creatures (a snake, a sprite) stay small
   in the frame by the size limit, and a texture with strong stripes (the cow) gets stripes of
@@ -2385,6 +2385,23 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   item's grip is a quarter of the way up its shaft and the fist is at the hip.
 - A dark tree faded to 35 % over grass
   reads as gone rather than see-through (the forest's pines).
+
+What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
+- Software renderers and the web game pay for the scene, accepted by the maintainer on 2026-12-06:
+  lavapipe 21 to 22 ms a frame in the house (0.38: 10.5 to 11.5) and 50 ms at the pond and on the
+  square (0.38: 34 to 80), with shadows and smoothing off as a software adapter starts; the web game on
+  SwiftShader 223 ms a frame (on the card through ANGLE 1.7 ms, 1.4 before). The figures' triangles
+  are most of it (320,000 of the square's 377,000): lighter figure meshes are a proposal in the
+  roadmap.
+- The trees (oaks, pines, the apple, palm and dead tree, the snowy pines, `oak_crown`) and four
+  plants stay pictures, not models, so the sun lights them as cards and not from its side: the herb
+  bush (two generated models came out sparser and browner), reeds and tumbleweed (thin, read as
+  well as cards); dune grass lies flat. The trees wait for a pilot and a measure of the wilds'
+  60,000 on the card and on lavapipe (ROADMAP, *The picture props become models*).
+- The glow of a prop's model (emissive texels) is marked by `scripts/art/props/mark_glow.py` with
+  thresholds chosen per model by eye (`MARKED`: a warm or a cool rule, `--green` for flames by
+  brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model
+  glows only if its glTF says so.
 
 Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
 own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there
@@ -2414,7 +2431,10 @@ leaves this list.
   the slowest frame of ten seconds 17.4 ms against 18.6 to 20.8 ms);
 - since 0.36.2: the loading report and the baselines on the test Mac; `mcp_build` driven by a
   model that knows nothing of the project; the user's own pass over the ten tasks (§5);
-- since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only).
+- since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only);
+- since 0.39: the scene (its shadow map, MSAA, the lamps in its shader, live poses) never ran on
+  DirectX 12 or on a Mac: the Windows and macOS package jobs run on release pull requests only, and
+  the test Mac was not used.
 
 Checked on 2026-12-06 (never checked before): the agent server without a window on a machine whose
 only Vulkan device is lavapipe, without `RUSTPG2D_ALLOW_SOFTWARE` (an Arch Linux container):

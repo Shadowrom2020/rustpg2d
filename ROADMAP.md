@@ -531,10 +531,30 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     (no shadows, no MSAA, the patches under what stands) 1.7 ms, with `3d_shadows=1` 1.9 ms;
     SwiftShader 3D 223 ms (as it starts: shadows and smoothing off).
 
-- [ ] The picture props become models — `feature/3d-props` (the user's answer of 2026-12-06)
+- [x] The picture props become models — `feature/3d-props` (the user's answer of 2026-12-06)
 
   **Goal.** Props that stand as upright pictures are models in the scene: lit by the sun from its
   side, casting their own shapes, seen from the view's angle as everything else.
+
+  **Built** (merged into `feature/three-dimensions` on 2026-12-06). Of the example's 196 props 144
+  are models now (11 buildings, 41 drawn from pictures: the trees, the walls' blocks, rugs, doors
+  at exits), of the starter library's 240, 163 (14 buildings, 63 from pictures). By script
+  (`scripts/art/props/painted.py`, turned shapes and slabs painted with the picture itself): the 24
+  painted ones (barrels, pots, keg, signs, lamps, candle stand, brazier, graves, lever, ropes,
+  dungeon torch). By image to 3D from the painted pictures, fitted to their outlines: the rocks and
+  crystals, the farm, village, cave and mine props with a model for each state that looks
+  different (haystack, sacks, treasure, oven, forge, campfire, beehive, the five ore veins…), the
+  herbs and bushes (berry bush brightened to its picture), the library's 17 snow, desert, swamp and
+  ruin props. Stay pictures: the **trees** (60,000 in the wilds, not started: their models wait for
+  a pilot and the wilds' frame time), the **herb bush** (two tries came out sparser and browner),
+  **reeds** and **tumbleweed** (thin, read as well as cards), the cobweb on its wall; and what only
+  lies **flat** (the doors and the cave entrance at exits, which showed nothing as models; bones,
+  animal skull, dune grass, snow drift, lily pads). **Credits:** 2,046 of the 2,500 granted (balance
+  2,280). **Glow:** the lit states' painted flames, lamps, crystals and mushrooms are marked
+  emissive (`scripts/art/props/mark_glow.py`, factor 0.6, a warm and a cool rule, thresholds kept
+  per model in `MARKED`), so they stay bright in the dark as their pictures did. **Pictures:**
+  every prop's picture rendered again from its model (`Models::sheet` sizes a still model's cell by
+  `sheet_cell`: wide models keep their sides; 18 grew).
 
   **Design.**
   - **What there is** (counted by the study, 2026-12-05): of the example's 196 prop
@@ -679,7 +699,7 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   cast, no contact patch; test `what_casts_no_shadow_leaves_the_ground_lit`): the example's doors,
   window glow, torch, windows and wares cast none (pictures before and after:
   `target/3d-cleanup/doors/` of the main checkout). `render/study3d.rs` is `render/scene3d.rs`.
-  Measured (release, 1280 x 720, `architecture.md` §8 *One way of drawing*): the square 1.2 / 1.1 ms a frame (0.38's drawing 1.4 / 1.2), the stress map 3.1 ms (3.2 / 2.8; its worst frame 7.6 to 9.4 ms against 21), memory at the start as before; lavapipe 21 to 22 ms in the house (0.38's 10.5 to 11.5), 50 ms at the pond and on the square (34 to 80). The 23 maps shot again against the first half's: only the windows on walls, the wares on counters and torches differ (they cast no shadow now). The manual's pictures to take again (not yet): the screens that show the world or figures: `banner.webp`; the editor's `editor-map`, `editor-character`, `editor-model`, `editor-prop`, `editor-item`, `editor-library`, `editor-lighting`, `editor-builder`, `editor-round-ground`, `editor-animations`, `editor-play`, `editor-schedule`, `editor-events`, `editor-test-setup`, `editor-world`; the game's `game-3d-day`, `game-night`, `game-combat`, `game-conditions`, `game-class-actions`, `game-spell-area`, `game-dialog`, `game-fishing`, `game-hearth`, `game-items`, `game-title`, `game-character`, `game-creator-*`, `game-road-encounter`, `game-travel*`, `journal-bestiary`.
+  Measured (release, 1280 x 720, `architecture.md` §8 *One way of drawing*): the square 1.2 / 1.1 ms a frame (0.38's drawing 1.4 / 1.2), the stress map 3.1 ms (3.2 / 2.8; its worst frame 7.6 to 9.4 ms against 21), memory at the start as before; lavapipe 21 to 22 ms in the house (0.38's 10.5 to 11.5), 50 ms at the pond and on the square (34 to 80). The 23 maps shot again against the first half's: only the windows on walls, the wares on counters and torches differ (they cast no shadow now). The manual's pictures taken again (done 2026-12-06, after the props, the fonts and the logo were merged in; each looked at beside the one it replaced): 34 of them, `banner.webp`; the editor's `editor-map`, `editor-character`, `editor-model`, `editor-prop`, `editor-item`, `editor-library`, `editor-lighting`, `editor-builder`, `editor-round-ground`, `editor-play`, `editor-schedule`, `editor-test-setup`; the game's `game-3d-day`, `game-night`, `game-combat`, `game-conditions`, `game-class-actions`, `game-spell-area`, `game-dialog`, `game-fishing`, `game-hearth`, `game-items`, `game-title` (the new logo), `game-character`, `game-road-encounter` (now a wolf on the coast road after the storm), `game-levelup`, `game-rest`, `game-sheet`, `game-shop`, `game-shop-coins` (the shop window 18 pixels taller with the new fonts), `game-spells`, `game-crafting`, `journal-bestiary`. New shot scripts for those made by hand before: `game/3d-day.txt` with `day.py`, `game/road-encounter.txt`. Taken and left as they were (nothing this branch draws changed in them): `editor-animations`, `editor-events`, `editor-world`, `game-creator-*`, `game-travel*`, `game-map`.
 
   **Design.** Removed: the pose cache and its pages (`pose_px`, `PX_STEPS`, the page budget and
   its setting), the depth sort and its special cases, the sheared shadows, the switch between
@@ -753,7 +773,8 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     paths as `~`; the terminal's full paths a decision in §5); pictures in the map Inspector's
     pickers' library lists, figures looked at; sounds shared with the Play tab measured (under a
     millisecond of a play-test's wait: not shared, the numbers in *Known gaps*); Korean and
-    Traditional Chinese measured, not taken (the numbers went to the maintainer); the never
+    Traditional Chinese measured (the numbers went to the maintainer), then taken after all (see
+    *Fonts and the logo* below); the never
     checked: the agent server on lavapipe alone, the cover on every map, a long fight's clock
     (a play test, `long_fight`), items on the ground in a release build, a 0.35 library updated
     through the starter pack; what only hands reach is `Documentation/dev/hand-tests.md`.
@@ -772,6 +793,12 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     (`held_anim` in `runtime/paperdoll.rs`), made for the kit's rig and, on its own skeleton, for
     the demo guard (`clips.py held`). The other seven built-in languages got their own words for
     *None* and the concentration mark on the same branch.
+  - *Fonts and the logo*: done. Noto Serif CJK KR and TC in the starter library, named in the
+    manual and the agents' help (#415, `feature/weak-spots-fonts`); a fallback font no longer
+    draws the Latin text again: the project's fonts come before the built-in fallbacks for the
+    characters they have (`text::role_chain`, #416, `bugfix/latin-before-fallbacks`); the
+    example's logo redrawn, *Emberbrook* lettered in Cinzel, on the title screen and in the intro
+    (#417, `feature/emberbrook-logo`).
 
   **Design.** One pull request per group, each small; a group that doesn't touch the drawing may
   be built at any time beside the parts above, the others after the part that changes them.

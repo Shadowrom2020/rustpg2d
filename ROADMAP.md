@@ -170,21 +170,36 @@ around it and the cache go, and shadows and light become the scene's own.
 
 What it is not: the interface, fights, rules, events, scripts and the editor outside the map view
 stay as they are; the camera stays orthographic at today's angle (a view that turns is not part
-of this release: see the study's questions).
+of this release: "Maybe later, not in 0.39.0", the user, 2026-12-06; *Backlog*).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-**How it lands.** The study is one branch and stops for the user. The parts after it replace the
-renderer under a running game: decide with the user after the study whether they go on one
-long-lived branch with a draft pull request, as *The Studio* did (`feature/studio`), or part by
-part into `master` behind a setting that picks the renderer until the last part removes the old
-one. Read wgpu's documentation for what each part uses before writing it (shadow maps, depth
-formats, what WebGL2 lacks): the session's knowledge of it is not to be trusted.
+**How it lands.** All at once (the user, 2026-12-06: "Let's do it all at once"): one long-lived
+branch, `feature/three-dimensions` (from the study's branch, AGENTS.md), as *The Studio* was
+(`feature/studio`). Every part below is a commit on it, not a pull request of its own, and the
+branch merges into `master` once, when `3d-cleanup` is done. A draft pull request for CI is opened
+when the user says so. Until `3d-cleanup` the old drawing stays the default and the new one is
+switched on by the environment variable `RUSTPG2D_3D=1` (the web game: `?3d=1`): the kept
+pictures and the tests hold with it off, nothing of it is a setting that ships. `master` is
+merged into the branch from time to time; what isn't 3D work (*The weak spots*, fixes) still
+reaches `master` by its own short branches. Read wgpu's documentation for what each part uses
+before writing it (shadow maps, depth formats, what WebGL2 lacks): the session's knowledge of it is
+not to be trusted.
+
+**The user's answers to the study** (2026-12-06):
+- **Build the release:** "Yes".
+- **The web game and software adapters** (lavapipe, SwiftShader, WARP) start without smoothing and
+  without shadows; the player's Options offer *Shadows* and *Smoothing* as two settings: "Okay".
+- **Props that are flat pictures** stay upright cards during the drawing parts and are replaced by
+  models afterwards, in this release ("Let's replace them later in 0.39.0": the item *The picture
+  props become models*).
+- **A view that turns:** "Maybe later, not in 0.39.0" (*Backlog*).
+- **How it lands:** "Let's do it all at once" (above).
 
 The last item, *The weak spots*, is not part of the 3D work: it mends what *Known gaps* lists
 (the user's request of 2026-12-05), in small pull requests beside and after the parts.
 
-- [~] A study: the village in 3D beside the village today — `feature/3d-study`
+- [x] A study: the village in 3D beside the village today — `feature/3d-study`
 
   **Goal.** The user sees the same view of the village drawn both ways and decides, with the
   frame times beside the pictures, whether the release is built and how.
@@ -192,8 +207,9 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   **Design.**
   - **A second way of drawing behind a switch** (an environment variable, not a setting; nothing
     of it ships): an orthographic camera at the view's angle and scale, a depth buffer, the
-    ground as a mesh with today's materials, buildings, props and trees as their meshes drawn
-    live, figures as today's cached pictures on upright cards (their skinning is a later part).
+    ground pass of today with a flat shadow receiver over it (the ground as a mesh is its own
+    part), buildings, props and trees as their meshes drawn live, figures as today's cached
+    pictures on upright cards (their skinning is a later part).
   - **The look:** the cel shading, the key light and the colour grade of today's poses as
     shaders on the live meshes; edges as soft as the 2 x 2 supersampled pictures (MSAA or a
     supersampled target: measure both).
@@ -215,29 +231,67 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   **Verify.** The pictures and the table of numbers in `target/3d-study/` and a short report;
   the kept pictures and every test unchanged with the switch off. **Stop here for the user.**
 
-- [ ] The scene: a camera, a depth buffer, still things drawn live — `feature/3d-scene`
+  **What it found** (2026-12-05; the pictures in the main checkout's `target/3d-study/`: the
+  square, the street, the pond, a wall with the faded house, the forest in a fight, old / new /
+  difference, the square at 2560 x 1440, the hours 7, 12, 18 and 23, shadow crops):
+  - **The look is kept:** every mesh lands on its picture's pixel (a test pins the camera against
+    `View::to_screen`); the pictures differ in shadows and light only (> 32 of 255 on 9 % of the
+    square's pixels with the sun of the hour, 3 % with today's sun). Today's key light (from the
+    south) and the baked shadows (from the west) never agreed; with the hour's sun they do.
+  - **Frame times** (release, `RUSTPG2D_PERF=1`, the square): the user's NVIDIA card 1280 x 720
+    0.8 ms in 3D (MSAA 4x, shadows) against 1.3 ms today, 2560 x 1011 2.1 against 1.7 ms; the
+    stress project 3.6 against 3.4 ms (the update dominates); lavapipe 76 ms against 38 (MSAA
+    about 18 ms, the shadow map about 17 ms; both off 42 ms); the web game on the card 1.0 against
+    1.3 ms, on SwiftShader 159 against 102 ms (both off 116 ms). MSAA over a supersampled target:
+    the same edges, 0.3 to 0.7 ms less.
+  - **Memory:** the 3D adds 3.5 to 6.5 MB of meshes and 42 to 48 MB of targets at 720p (with
+    the 2048² shadow map); the atlas pages it frees come with skinned figures (2 to 3 pages of
+    16 MiB).
+  - **Wrong in it:** the fading house drawn as a dither, still casting its shadow; a figure
+    standing inside a prop (an NPC in a sack on the square) hidden by the prop's mesh where
+    today's sort draws it in front; lit windows off; projectiles, effects, the hit flash, crops
+    and beds drawn under the scene; faint stripes on south walls with today's sun; a hanging sign
+    on the bakery's wall shown in 3D and not in 2D. Fight marks, the weather, the light map and
+    the grade work over the scene as today; the editor's map view was untouched.
+  - **The modules** `gfx::scene` (meshes kept on the card, instances, a depth buffer, a shadow
+    map, MSAA or a supersampled target) and `render/study3d.rs` (capturing today's draw calls into
+    the scene) are what `3d-scene` starts from.
+
+- [~] The scene: a camera, a depth buffer, still things drawn live — `feature/3d-scene` (on `feature/three-dimensions`)
 
   **Goal.** Buildings, props, trees, scatter and items on the ground are meshes in one scene; what
   stands in front of what is the depth buffer's answer.
 
   **Design.**
-  - `crates/gfx`: depth targets, mesh buffers kept on the card, instanced drawing (trees,
-    scatter, fences), culling by the view's rectangle.
+  - **Starts from the study's modules:** `gfx::scene` (depth targets, mesh buffers kept on the
+    card, instanced drawing, a shadow map, MSAA) and `render/study3d.rs` (today's draw calls
+    captured into the scene), grown into the engine's scene pass behind `RUSTPG2D_3D=1`; the old
+    drawing stays the default until `3d-cleanup`. Culling stays the runtime's loop over what
+    stands in the view.
   - The engine's scene pass replaces the pictures of still models: no pose, no page, no density
     step for them; zooming draws the same meshes.
   - What the depth order did by hand goes through depth: joined buildings (`Model::occluder`,
     `shadowless`), props behind walls, `PropDef.picture_offset`'s order.
   - Roofs and walls that fade or are cut away when the hero is inside or behind
-    (`iso::hides`, the fade): by clip planes or a fade value in the shader, looking as today.
+    (`iso::hides`, the fade): a fade value per instance; faded solids drawn after the opaque
+    ones, blended, without writing depth, casting no shadow (the study's dither looked heavier
+    than today's fade).
   - Flat pictures (picture props, decorations, held things that stayed pictures) as upright
-    cards in the same scene, writing depth, so nothing is sorted apart.
-  - Lit windows, the light map and the weather keep working over the new pass.
+    cards in the same scene, writing depth, so nothing is sorted apart. A card's depth is its
+    feet's, so a figure standing inside a prop is drawn in front of it as today.
+  - Lit windows, projectiles, effects, the hit flash, crops and beds drawn in the scene, not
+    under it; the light map, the weather, the fight's marks and the grade keep working over it.
+  - The editor's map view and the Play tab draw through the same pass (the switch on), picking
+    by what is drawn.
 
-  **Engine.** `crates/gfx` (depth, meshes, instances), `render/mod.rs`, `render/model.rs` (still
-  models), `render/iso.rs` (order, hiding), `building.rs`, the editor's map view (`scene.rs`).
+  **Engine.** `crates/gfx` (`scene.rs`), `render/study3d.rs` (the scene pass), `render/mod.rs`,
+  `render/model.rs` (still models), `render/iso.rs` (order, hiding), `building.rs`, the
+  editor's map view (`scene.rs`).
 
-  **Verify.** The kept pictures looked at old, new and difference before each is blessed; the
-  smoke run; frame times as in the study; the editor's map view, its picking and its tools.
+  **Verify.** With the switch on, pictures beside today's: the square, the street, behind a
+  house so the fade shows, a fight with a spell's effect, the map view in the editor, the Play
+  tab; frame times on the square as in the study; with the switch off the kept pictures, every
+  test and the smoke run unchanged.
 
 - [ ] Figures: skinning on the card — `feature/3d-figures` (skinning on the GPU, once a backlog idea)
 
@@ -248,7 +302,9 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   attached to their bones; colour features (`recolor.rs`) as today's 32-colour texture per
   figure; the hit flash, fading and tints as shader values; thumbnails, the bestiary, the
   character workshop and `model_sheet` render through the same pass into a picture. WebGL2's
-  limits on bones per draw are read first.
+  limits on bones per draw are read first. It comes right after the scene: figures as cards of
+  cached poses keep the atlas pages (where the memory and `pose_render`'s time go) and are what
+  looks least right under a moving sun (flat light, a turned silhouette as their shadow).
 
   **Engine.** `render/model.rs`, `render/character.rs`, `crates/gfx/src/models.rs`,
   `thumbs.rs`, the examples `model_sheet` / `model_check`.
@@ -265,7 +321,9 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   `GroundChunk`s), receiving the shadow map; water, shore and fish (`fish.rs`) over it; the
   fight's tile marks, zones, paths and the editor's overlays drawn on the ground with depth so
   a wall hides them where it should. Height stays flat: hills and bridges are not part of this
-  release (note what the mesh would need for them).
+  release (note what the mesh would need for them). Until it is done the study's flat shadow
+  receiver over today's painted ground gives the ground its shadows (they looked right in the
+  study): this part is for the marks behind walls and later heights, not for the look.
 
   **Engine.** `render/ground.rs`, `fish.rs`, the overlays in the runtime and the map view.
 
@@ -289,16 +347,51 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
   - **Lamps and torches:** the light map's circles become lights in the scene's shader within
     a budget per screen (the nearest count; the rest stay circles); no shadows from them in
     this release.
-  - **The web game:** shadows are a quality step it may drop (decided by the study's numbers);
-    the player's Options get the step.
+  - **The study already has** the hour's sun, the moon, warmer low light, soft edges (3 x 3
+    PCF) and a slope-scaled offset against acne; what is left is drawing the map only when
+    something moved or the sun stepped (every frame costs nothing on a card, 17 ms on lavapipe)
+    and the map setting: a fixed sun at today's direction (the study's `today` mode) for a
+    creator who wants today's light.
+  - **Two settings in the player's Options:** *Shadows* and *Smoothing* (MSAA 4x). The web game
+    and software adapters (lavapipe, SwiftShader, WARP) start with both off (the user,
+    2026-12-06; the study: both on cost a software renderer twice today's frame, both off 13 %
+    more).
 
   **Engine.** `render/lighting.rs`, the scene's shaders, `MapLighting` (new fields with
-  defaults), the Options menu, `status` fields for the sun and the shadow step.
+  defaults), the Options menu, `status` fields for the sun, shadows and smoothing.
 
   **Example.** The village from dawn to night in the manual's pictures.
 
   **Verify.** Pictures at 7, 12, 18 o'clock and by night, inside the house and in the mine;
   the kept pictures at their fixed clock; frame times with every step of the quality setting.
+
+- [ ] The picture props become models — `feature/3d-props` (the user's answer of 2026-12-06)
+
+  **Goal.** Props that stand as upright pictures are models in the scene: lit by the sun from its
+  side, casting their own shapes, seen from the view's angle as everything else.
+
+  **Design.**
+  - **What there is** (counted by the study, 2026-12-05): of the example's 196 prop
+    definitions 66 are upright pictures (94 models, 17 blocks, 11 buildings, 8 flat); of the
+    starter library's 240, 93 (96 models, 28 blocks, 14 buildings, 9 flat); placed on the
+    village, 374 of 553 props are upright pictures. Most are scatter, plants, sacks, crates,
+    signs and barrels.
+  - **The order:** the definitions most placed and most seen first (the village's scatter and
+    market goods), then the rest of the example's, then the starter library's. Flat props (lying
+    on the ground) stay pictures on the ground.
+  - **How the models are made is proposed to the user when the item starts:** the figure kit's
+    scripts (`scripts/art/`, voxels smoothed in Blender), or Meshy, whose credits need the user's
+    OK each time. Not decided here.
+  - A picture prop that gets no model stays a card: nothing breaks for a creator's own pictures.
+
+  **Engine.** None expected (a model on a definition is what a 3D prop is); the library's and the
+  example's definitions change as content.
+
+  **Example.** The village's picture props as models.
+
+  **Verify.** The village with the switch on before and after (the square, the street, the
+  market); the starter library's consistency tests; every changed definition's picture in the
+  Library tab.
 
 - [ ] The old drawing leaves — `feature/3d-cleanup`
 
@@ -763,6 +856,12 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   full-quality originals of the earlier Meshy art, the look study's models and the painted world
   art are kept in the maintainer's `~/Documents/Meshy/` (the checkout's `scripts/art/meshy/work/`
   is git-ignored).
+- **A view that turns** ("Maybe later, not in 0.39.0", the user, 2026-12-06, answering the 3D
+  study): the camera turned in steps of 90° (or freely). The scene's camera is one matrix with
+  one turn (`ISO_TURN`) and meshes turn without work; what doesn't: the cards (picture props until
+  *The picture props become models*), the painted ground's edges (until *The ground as a mesh*)
+  and the walls cut away by `iso::hides`, which would need the view's direction. Cheapest after
+  0.39.0, when figures, props and the ground are meshes.
 - **Between adventures** (moved from 0.32.0 on 2026-11-20, for later consideration): the SRD's
   *Between Adventures* chapter and the remaining character rules. Its design as planned:
   - **Lifestyle expenses** (wretched to aristocratic, per day) and services (inns, food, a

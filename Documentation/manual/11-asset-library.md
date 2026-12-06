@@ -47,8 +47,23 @@ pixel from the sheets named after them (`wall_plaster_cream`, `wall_fieldstone`,
 brick ones; the **wall blocks** of rooms and dungeons (plaster, timber frame, ashlar, brick,
 rubble, rock, hedge, the window blocks), the doors, rugs and carpet runners and the windows put on
 walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
-pictures of props such as barrels, signs, ore veins and graves, now from their full-quality
-originals) are pictures at 8 pixels a world pixel, as large in the world as before; and a
+pictures of props such as ore veins, now from their full-quality originals) are pictures at 8
+pixels a world pixel, as large in the world as before; the props that were such pictures until
+0.39 (barrels, pots, the keg, street lamps, candelabra, braziers, signs and the signpost, the lever,
+ropes, tombstones and grave crosses, the blue door, the dungeon torch) are **3D
+models made from those pictures**, painted with them as the view saw them, their icons rendered
+from the models (the wooden, arched and dungeon doors and the cave entrance stay pictures: they lie
+flat on the floor at exits, as decorations in the *Flat* layer, which shows pictures only); the
+rocks and crystals (boulder, small and cave rock, stalagmites, the purple and the blue crystal) and
+the farm, village, cave and mine props (haystack, sacks, treasure pile, big cactus, cat basket,
+scarecrow, toadstools, glowing mushrooms, bread oven, forge, beehive, campfire, mushroom patch, the
+ore veins), the herbs and bushes (berry bush, feverleaf, bitterroot, moonpetal) and the library's
+snow, desert, swamp and ruin props (snowy rock, ice block, snowman, frozen bush, cacti, desert rock,
+pillars, swamp stump and log, bog mushrooms, rubble, skull pile, wall lantern, candle ledge, purple
+arched door) are 3D models generated from their pictures, a model for each state that looked
+different (the forge lit and out, a vein mined out, a herb picked); trees, the herb bush, the
+tumbleweed and the reeds stay pictures, as do the props that lie flat (bones, animal skull, dune
+grass, snow drift, lily pads); and a
 **Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are
 **placeholders** ([below](#placeholders)). The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
 shade of folds and hollows baked into the models, a fall when defeated), at the same size on
@@ -190,7 +205,8 @@ So all the spells of level 3 come into a game with *Spells › Level: 3 › Tick
 the project*.
 
 A click on an asset's picture **looks at it closely** beside the list: a large picture (a character
-or a model turns, a sound can be played), the pack it is from with its version, author,
+or a model turns, a prop's and an item's 3D model too, an item as it lies on the ground; a sound
+can be played), the pack it is from with its version, author,
 **licence** and **credit line**, its tags, what comes along with it (pictures, sounds, models, what
 it uses, script functions) and *Add it to the project*. Tags of your own go on there (*Add the tag*;
 or on everything ticked: *Tag them*) and come off with *TAG (take off)*; they are kept in the

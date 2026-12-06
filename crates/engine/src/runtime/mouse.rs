@@ -119,7 +119,7 @@ impl Game {
         let size = match e.kind {
             // (A 3D prop: what its picture covers, not a box guessed from its hitbox.)
             EntityKind::Prop => match db.prop(&e.def) {
-                Some(d) => return self.assets.prop_drawn_rect(db, d, e.state, e.body.facing, e.body.pos, false, ts),
+                Some(d) => return self.assets.prop_drawn_rect(d, e.state, e.body.facing, e.body.pos, false, ts),
                 None => None,
             },
             // (A corpse lies: wider than it is high.)

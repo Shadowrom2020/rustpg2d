@@ -6,7 +6,8 @@ wait 1
 press f9
 wait 3
 press h
-wait 5
+# (when the villagers walking by stand clear of the things)
+wait 8
 status
 shot $S/out/game-items.png
 quit

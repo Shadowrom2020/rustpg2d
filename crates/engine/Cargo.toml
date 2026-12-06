@@ -24,7 +24,7 @@ lewton = "0.10"
 # The script language, with its default features on every target (its clock: `timestamp()`).
 rhai.workspace = true
 # 3D character models (model.rs): glTF binary files from Meshy, Blender and other tools.
-gltf = { version = "1", default-features = false, features = ["utils", "names"] }
+gltf = { version = "1", default-features = false, features = ["utils", "names", "KHR_materials_emissive_strength"] }
 # Which characters a project font has glyphs for (fonts.rs).
 ttf-parser = { version = "0.25", default-features = false, features = ["no-std-float"] }
 # The shapes of definitions for the editor's forms (schema.rs), only with the feature `schema`.

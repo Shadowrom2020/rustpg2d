@@ -1530,8 +1530,8 @@ pub struct PropDef {
     /// [`PropDef::model`] (that one, when set, wins).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub building: Option<BuildingShape>,
-    /// Whether its picture casts a shadow on the ground in the isometric view (as 3D props do);
-    /// off for glows and light-only props.
+    /// Whether it casts a shadow from the sun and has a soft contact shadow where it stands; off
+    /// for a door in its wall, a window's glow and props that are only light.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub shadow: bool,
     /// Where its picture stands: pixels to the right and down from the prop's place (the

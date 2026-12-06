@@ -16,6 +16,7 @@ pub mod recolor;
 pub mod shared;
 pub mod sketch;
 pub mod parallax;
+pub mod scene3d;
 pub mod weather;
 
 use std::collections::HashMap;
@@ -221,11 +222,6 @@ fn average_color(img: &Image, r: Rect) -> Color {
     }
 }
 
-/// How dark a picture's ground shadow is (black, this clear): as strong as the 3D props' (the look
-/// study's variant C), and soft at its edges ([`SHADOW_SOFT`]).
-const PICTURE_SHADOW: f32 = 0.65;
-/// How far a picture's ground shadow is spread to soften its edges (world pixels).
-const SHADOW_SOFT: f32 = 1.5;
 /// How dark the contact shadow under a 3D prop is.
 const CONTACT_SHADOW: f32 = 0.45;
 /// An item lying on the ground is pointed at in a box at least this many tiles wide (three
@@ -234,6 +230,10 @@ pub const ITEM_HIT: f32 = 0.75;
 /// How far north of its feet (the bottom middle of its place, as a hitbox's) an item on the
 /// ground lies, in tiles: the middle of its place, three quarters of a tile square.
 pub const ITEM_LIFT: f32 = 0.375;
+/// How far out from its wall a lit pane is marked in the 3D scene (world pixels): in front of the
+/// model's own pane (a hair out from the wall), not so far that a figure against the wall is
+/// behind it.
+const PANE_OUT: f32 = 1.5;
 
 impl Assets {
     /// What the loaded pictures and models hold, for `RUSTPG2D_PERF`'s memory lines: `sheets=N
@@ -306,7 +306,6 @@ impl Assets {
         }
         let generation = next_generation();
         let models = models();
-        models.set_atlas_mb(project.config.model_atlas_mb);
         errors.extend(models.errors.iter().cloned());
         Assets { tile_size: ts, sheets, materials, material_colors, material_frames, generation, errors, models, lit_sheets: Default::default() }
     }
@@ -478,6 +477,10 @@ impl Assets {
         let src = s.region(sprite.frame, w, h);
         let size = s.world_of(src);
         let pos = vec2((feet.x - size.x / 2.0).round(), (feet.y - size.y).round());
+        if scene3d::capturing() && gl_current_material().is_none() {
+            scene3d::card(&s.texture, inset(src), Rect::new(pos.x, pos.y, size.x, size.y), flip, model::premul(tint), true);
+            return true;
+        }
         draw_texture_ex(&s.texture, pos.x, pos.y, tint, DrawTextureParams { source: Some(inset(src)), dest_size: Some(size), flip_x: flip, ..Default::default() });
         true
     }
@@ -494,8 +497,13 @@ impl Assets {
             let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
             let gear = model::Gear::default();
             let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing, turn: 0, bust: false };
-            let Some(cell) = self.models.pose(db, &req) else { return false };
             let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+            // In the scene: the model itself, standing where its picture would.
+            if scene3d::capturing() && gl_current_material().is_none() {
+                scene3d::prop(&model, feet + off, model::facing_yaw(facing), flip, tint);
+                return true;
+            }
+            let Some(cell) = self.models.pose(db, &req) else { return false };
             self.models.draw_flipped(&cell, feet + iso::lay(off), 1.0, tint, flip);
             return true;
         }
@@ -521,9 +529,22 @@ impl Assets {
         let Some(shape) = p.building.as_ref() else { return };
         let placed = crate::building::Placed { shape, hitbox: p.hitbox, feet, facing };
         let middle = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
+        let scene = scene3d::capturing();
         for w in placed.windows() {
             let w = if flip { w.mirrored(middle) } else { w };
             if !w.faces_view() {
+                continue;
+            }
+            // In three dimensions: the pane in the wall (a little out from it), marked after the
+            // scene where nothing stands in front of it.
+            if scene {
+                if let Some((texture, uv)) = self.lit_picture(w.picture) {
+                    let at = |across: f32, up: f32| {
+                        let g = w.foot + w.along * ((across - 0.5) * w.width) + w.out * PANE_OUT;
+                        vec3(g.x, w.sill + up * w.height, g.y)
+                    };
+                    scene3d::pane([at(0.0, 0.0), at(1.0, 0.0), at(0.0, 1.0)], &texture, uv, strength.min(1.0) * alpha);
+                }
                 continue;
             }
             // (Ground points as the upright drawing at the feet shows them.)
@@ -585,7 +606,8 @@ impl Assets {
     pub fn draw_item_contact(&self, db: &crate::defs::Database, d: &crate::defs::ItemDef, facing: crate::entity::Facing, feet: Vec2, alpha: f32) {
         let Some((g, _)) = self.models.lying_size(db, &d.id, facing) else { return };
         let origin = feet - vec2(0.0, self.tile_size * ITEM_LIFT);
-        iso::contact_shadow(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h), alpha * CONTACT_SHADOW);
+        // (Faint beside the sun's shadows in three dimensions.)
+        iso::contact_shadow(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h), alpha * CONTACT_SHADOW * scene3d::contact_share());
     }
 
     /// Where item `d` lying at `feet` (as [`Assets::draw_item`]) is drawn, in the coordinates of
@@ -613,8 +635,19 @@ impl Assets {
 
     /// Draws the contact shadow of prop `p` (state `state`, facing `facing`) standing at `feet`
     /// when it is a 3D model on the ground: a soft dark patch where it stands
-    /// ([`iso::contact_shadow`]), through the ground camera (the caller sets it).
+    /// ([`iso::contact_shadow`]), through the ground camera (the caller sets it); a block's on its
+    /// hitbox; faint beside the sun's shadows ([`scene3d::contact_share`]). None for a prop that
+    /// casts no shadow ([`crate::defs::PropDef::shadow`]: a door in its wall, a window's glow).
     pub fn draw_prop_contact(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, alpha: f32) {
+        if !p.shadow {
+            return;
+        }
+        let alpha = alpha * scene3d::contact_share();
+        if p.block > 0.0 && !p.flat {
+            let [w, h] = p.hitbox_facing(facing);
+            iso::contact_shadow(Rect::new(feet.x - w / 2.0, feet.y - h, w, h), alpha * CONTACT_SHADOW);
+            return;
+        }
         let model = p.model_at(state);
         if model.is_empty() || p.flat || !self.models.has(&model) {
             return;
@@ -623,44 +656,6 @@ impl Assets {
         // (The model's origin is the middle of the hitbox, as `draw_prop` places it.)
         let origin = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
         iso::contact_shadow(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h), alpha * CONTACT_SHADOW);
-    }
-
-    /// Draws the ground shadow of prop `p` (state `state`) standing at `feet`,
-    /// when it is drawn as a picture (models and blocks have their own; flat ones and those
-    /// without [`crate::defs::PropDef::shadow`] cast none): its picture sheared along the sun
-    /// like a 3D prop's shadow, dark and half clear. In the coordinates of its upright drawing
-    /// (the caller sets that camera); before the things standing there are drawn.
-    pub fn draw_prop_shadow(&self, p: &crate::defs::PropDef, state: usize, feet: Vec2, flip: bool, alpha: f32) {
-        if !p.shadow || p.flat || p.block > 0.0 || p.building.is_some() || (!p.model_at(state).is_empty() && self.models.has(&p.model_at(state))) {
-            return;
-        }
-        let sp = p.state_look(state).0;
-        let Some(s) = self.sheets.get(&sp.sheet) else { return };
-        let (cw, ch) = sp.cells();
-        let src = inset(s.region(sp.frame, cw, ch));
-        let size = s.world_of(src);
-        let (tw, th) = (s.texture.width().max(1.0), s.texture.height().max(1.0));
-        let (u0, u1) = if flip { ((src.x + src.w) / tw, src.x / tw) } else { (src.x / tw, (src.x + src.w) / tw) };
-        let (v0, v1) = (src.y / th, (src.y + src.h) / th);
-        // A point `h` above the feet in the picture lands `h * SHEAR` to the side on the ground.
-        // The feet are the front corner of what is painted: its base reaches back about a quarter
-        // of its width, so the shadow starts there, under it (else it lies in front, the thing
-        // seeming to float above it).
-        let (w, h) = (size.x, size.y);
-        let feet = Vec2::from(p.picture_feet(feet.into(), flip)) - vec2(0.0, (w * 0.25).min(h * 0.35));
-        let top = feet + vec2(model::SHADOW_SHEAR.x * h, model::SHADOW_SHEAR.y * h);
-        // Four copies a little apart, each so clear that together they are as dark as one: the
-        // middle keeps its strength, the edges fade.
-        let c = Color::new(0.0, 0.0, 0.0, 1.0 - (1.0 - alpha * PICTURE_SHADOW).max(0.0).powf(0.25));
-        for d in [vec2(-SHADOW_SOFT, 0.0), vec2(SHADOW_SOFT, 0.0), vec2(0.0, -SHADOW_SOFT), vec2(0.0, SHADOW_SOFT)] {
-            let v = |pos: Vec2, u: f32, vv: f32| Vertex::new(pos.x + d.x, pos.y + d.y, 0.0, u, vv, c);
-            let mesh = Mesh {
-                vertices: vec![v(feet + vec2(-w / 2.0, 0.0), u0, v1), v(feet + vec2(w / 2.0, 0.0), u1, v1), v(top + vec2(w / 2.0, 0.0), u1, v0), v(top + vec2(-w / 2.0, 0.0), u0, v0)],
-                indices: vec![0, 1, 2, 0, 2, 3],
-                texture: Some(s.texture.clone()),
-            };
-            draw_mesh(&mesh);
-        }
     }
 
     /// Draws prop `p` (state `state`, facing `facing`) standing at `feet` as a block `height`
@@ -675,6 +670,10 @@ impl Assets {
             let (cw, ch) = sp.cells();
             (&s.texture, inset(s.region(sp.frame, cw, ch)))
         });
+        if scene3d::capturing() {
+            scene3d::block(tex.map(|t| t.0), tex.map_or(Rect::new(0.0, 0.0, 1.0, 1.0), |t| t.1), r, height, tint);
+            return;
+        }
         iso::draw_block(v, r, height, tex, tint);
     }
 
@@ -697,39 +696,42 @@ impl Assets {
     }
 
     /// Where prop `p` is drawn standing at `feet`, as [`Self::draw_prop`] draws it (the
-    /// coordinates of its upright drawing): a 3D prop's picture as it was rendered, what its
-    /// model covers. A model often reaches beyond its hitbox (a stall's awning and back over the
-    /// tiles behind its counter, a house's roof), which [`Self::prop_rect`]'s guess from the
-    /// hitbox misses; what stands there is hidden by it (the see-through cover asks this).
-    /// Pictures, and models not loaded: [`Self::prop_rect`].
-    #[allow(clippy::too_many_arguments)]
-    pub fn prop_drawn_rect(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, ts: f32) -> Rect {
+    /// coordinates of its upright drawing): for a 3D prop the box round its mesh on the screen. A
+    /// model often reaches beyond its hitbox (a stall's awning and back over the tiles behind its
+    /// counter, a house's roof), which [`Self::prop_rect`]'s guess from the hitbox misses; what
+    /// stands there is hidden by it (the see-through cover asks this). Pictures, and models not
+    /// loaded: [`Self::prop_rect`].
+    pub fn prop_drawn_rect(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, ts: f32) -> Rect {
         let model = p.model_at(state);
         if !model.is_empty() && self.models.has(&model) {
-            let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
-            let gear = model::Gear::default();
-            let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing, turn: 0, bust: false };
-            if let Some(cell) = self.models.pose(db, &req) {
-                let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
-                return self.models.drawn_rect(&cell, feet + iso::lay(off), 1.0, flip);
+            let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+            if let Some(r) = scene3d::drawn_rect(&self.models, self.generation, &model, feet + off, model::facing_yaw(facing), flip, feet) {
+                return r;
             }
         }
         self.prop_rect(p, state, facing, feet, ts)
     }
 
-    /// The ground a 3D prop's model stands over (world pixels: everything it has, roof and awning
-    /// too, seen from above) when it stands at `feet`, mirrored as a decoration placed mirrored
-    /// is drawn; None for pictures and models not standing on the ground.
-    pub fn prop_ground(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool) -> Option<Rect> {
+    /// How much of `body` (0 to 1) prop `p` (state `state`, facing `facing`, `frame` frames into
+    /// its sheet) standing at `feet`, mirrored when `flip`, covers in the three-dimensional drawing:
+    /// what of its model's triangles or of its picture's drawn pixels is nearer the camera than the
+    /// figure's front ([`scene3d::model_cover`], [`scene3d::card_cover`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn prop_cover(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, frame: u32, feet: Vec2, flip: bool, body: &scene3d::Body) -> f32 {
         let model = p.model_at(state);
-        if model.is_empty() || !self.models.has(&model) {
-            return None;
+        if !model.is_empty() && self.models.has(&model) {
+            let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+            return scene3d::model_cover(&self.models, self.generation, &model, feet + off, model::facing_yaw(facing), flip, body).unwrap_or(0.0);
         }
-        let g = self.models.ground_rect(&model, if p.turns() { facing } else { crate::entity::Facing::Down })?;
-        // (A picture mirrored on the screen is the model's x and y swapped about its origin.)
-        let g = if flip { Rect::new(g.y, g.x, g.h, g.w) } else { g };
-        let origin = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
-        Some(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h))
+        let sp = p.state_look(state).0;
+        let Some(s) = self.sheets.get(&sp.sheet) else { return 0.0 };
+        let (w, h) = sp.cells();
+        let src = s.region(sp.frame + frame, w, h);
+        let size = s.world_of(src);
+        // (As [`Self::draw_sprite_flipped`] places it.)
+        let at = Vec2::from(p.picture_feet(feet.into(), flip));
+        let dest = Rect::new((at.x - size.x / 2.0).round(), (at.y - size.y).round(), size.x, size.y);
+        scene3d::card_cover(&s.image, src, dest, feet, flip, body)
     }
 
     /// World size of a sprite (one frame if the sheet is unknown: `fallback`).
@@ -797,6 +799,10 @@ fn next_generation() -> u64 {
 fn draw_at_feet(tex: &Texture2D, s: &SheetTex, src: Rect, feet: Vec2, tint: Color) {
     let size = s.world_of(src);
     let pos = vec2((feet.x - size.x / 2.0).round(), (feet.y - size.y).round());
+    if scene3d::capturing() && gl_current_material().is_none() {
+        scene3d::card(tex, inset(src), Rect::new(pos.x, pos.y, size.x, size.y), false, model::premul(tint), true);
+        return;
+    }
     draw_texture_ex(tex, pos.x, pos.y, tint, DrawTextureParams { source: Some(inset(src)), dest_size: Some(size), ..Default::default() });
 }
 

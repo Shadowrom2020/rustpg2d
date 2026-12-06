@@ -229,19 +229,27 @@ impl Game {
 
     /// Runs `draw` with the white-silhouette material (the hit flash; nothing without shaders).
     pub(super) fn draw_white(&self, draw: impl FnOnce()) {
-        let m = self.juice.white.get_or_init(|| {
-            // Alpha blending like the default material (a material without it draws its quads opaque).
-            let blend = BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
-            let params = MaterialParams { pipeline_params: PipelineParams { color_blend: Some(blend), alpha_blend: Some(blend), ..Default::default() }, ..Default::default() };
-            load_material(ShaderSource::Wgsl { source: WHITE_SHADER }, params)
-                .map_err(|e| eprintln!("[render] hit flash shader: {e}"))
-                .ok()
-        });
-        if let Some(m) = m {
+        if let Some(m) = self.white_material() {
             gl_use_material(m);
             draw();
             gl_use_default_material();
         }
+    }
+
+    /// The white-silhouette material ([`Self::draw_white`]), made on first use (the 3D scene
+    /// keeps what is drawn with it: `render::scene3d::begin`).
+    pub(super) fn white_material(&self) -> Option<&Material> {
+        self.juice
+            .white
+            .get_or_init(|| {
+                // Alpha blending like the default material (a material without it draws its quads opaque).
+                let blend = BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
+                let params = MaterialParams { pipeline_params: PipelineParams { color_blend: Some(blend), alpha_blend: Some(blend), ..Default::default() }, ..Default::default() };
+                load_material(ShaderSource::Wgsl { source: WHITE_SHADER }, params)
+                    .map_err(|e| eprintln!("[render] hit flash shader: {e}"))
+                    .ok()
+            })
+            .as_ref()
     }
 
     /// `numbers=` (the last six; `!` = critical, `-` = the player or a companion hurt) for `status`.

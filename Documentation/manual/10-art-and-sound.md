@@ -96,6 +96,28 @@ file, a `.ttf` / `.otf` font. A file dropped on the window opens *New…* with i
 into the project; the new definition opens in its tab. Characters: [Characters › New
 characters](06-characters.md#new-characters).
 
+### Parts that glow
+
+A model's parts glow when its file says so (since 0.39): the glTF **emissive** colour of a material,
+an `emissiveTexture` (a picture over the same UVs as the colour texture: black where nothing glows,
+the glow's colour where something does) times its `emissiveFactor`, or only an `emissiveFactor` for a
+material without a texture; `KHR_materials_emissive_strength` multiplies it. What glows is added to
+the model's colour after the scene's light: a lit lamp's glass, a fire's flames, a candle or a
+crystal keeps its colour at dusk, at night and in a shadow, where the rest of the model goes dark.
+It is no light of its own (give the prop a *Light* for that, which also brightens the glowing part,
+as it stands in its own light) and no halo; a map's darkness still dims it a little. In Blender: the
+material's *Emission* colour or an emission texture, exported as glTF. A model painted with its glow
+already in the colour texture (a Meshy model, a painted prop) gets one by a mask: copy the bright,
+warm texels (the glass, the flames) into a new texture, black elsewhere, and set it as the
+material's `emissiveTexture` with an `emissiveFactor` of about `0.6` (1 makes the part whiter than it
+was painted). The repository's `scripts/art/props/mark_glow.py` does that (warm texels for fire and
+lamps, `--cool` for crystals, glowing mushrooms or a pale flower; `--mask` writes a picture of what
+it marked, to look at first). Import keeps the emissive texture (made smaller like the colour
+texture); the AI agents' `model_info` says whether a model glows. In the starter library the lit
+states glow: street lamp, brazier, candelabrum, dungeon and wall torch, wall lantern, candle ledge,
+campfire, bread oven, forge, hearth and fireplace (lit), the crystals, the glowing mushrooms, the
+moonpetal and the glowing shrine; what is out or off does not.
+
 ## Generate art with Meshy
 
 **Generate art** (under *Game* in the Project browser) draws new art with your own

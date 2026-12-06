@@ -1,5 +1,5 @@
 # Tilda's shop: prices in gold, silver and copper, a mortar and pestle selected (1 gp 5 sp), the purse at the bottom right
-# (cropped to the window: 808 x 568 at 236, 76)
+# (cropped to the window: 808 x 585 at 236, 67)
 #args --no-title
 #save fighter.ron
 #set current_map "shop"

@@ -143,12 +143,13 @@ for r in range(1, runs + 1):
             put('load: first frame itself (ms)', num(d['took_ms']))
         elif l.startswith('[perf] load poses_settled'):
             put('load: poses settled, since start (ms)', num(d['ms']))
-            put('load: pose renders until settled', num(d.get('renders')))
+            put('load: poses made until settled', num(d.get('made')))
         elif l.startswith('[perf] mem at=poses_settled'):
             put('memory: resident after loading (MB)', num(d['rss_mb']))
             put('memory: peak (MB)', num(d['peak_mb']))
-        elif l.startswith('[perf] atlas '):
-            put('memory: atlas pages (1024 px)', num(d['pages']))
+        elif l.startswith('[perf] poses '):
+            put('memory: live poses kept', num(d['live']))
+            put('memory: pictures of poses (MB)', num(d['pictures_mb']))
         elif l.startswith('[perf] map first_second'):
             put('first second on the start map: worst frame (ms)', num(d['worst_ms']))
             put('first second on the start map: frames', num(d['frames']))

@@ -34,24 +34,14 @@ const INFO_ROWS: u32 = 8;
 /// Cell textures kept (least recently drawn ones go first).
 const MAX_CHUNKS: usize = 256;
 
-/// The ground shader (WGSL; the declarations of uniforms and textures are written in front by
-/// `load_material`).
-const SHADER: &str = r#"
-struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-    @location(1) color: vec4<f32>,
-};
-
-@vertex
-fn vs_main(v: VertexInput) -> VertexOutput {
-    var out: VertexOutput;
-    out.position = u.Projection * u.Model * vec4<f32>(v.position, 1.0);
-    out.color = v.color0;
-    out.uv = v.texcoord;
-    return out;
-}
-
+/// The ground's own functions (WGSL), shared by the 2D shader and the 3D scene's (`scene3d.rs`):
+/// `ground_at(local)`, the ground's colour (not premultiplied; clear where there is none) at
+/// point `local` of a chunk (world pixels from its corner). They read `u.Origin` (the chunk's
+/// corner, world pixels), `u.AtlasPx` (the atlas's size), `u._Time.x` (seconds), the chunk's
+/// cell texture as `Texture` / `TextureSampler` and `Atlas`, `Info`, `Noise` with their samplers.
+macro_rules! ground_wgsl {
+    () => {
+        r#"
 const CELL: f32 = 8.0;
 const CELLS: f32 = 128.0;
 const SIDE: f32 = 132.0;
@@ -201,9 +191,7 @@ fn roundShare(g: vec2<f32>, v: f32) -> f32 {
     return s;
 }
 
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let local = in.uv * CELLS * CELL;
+fn ground_at(local: vec2<f32>) -> vec4<f32> {
     let world = u.Origin + local;
     // World pixels per screen pixel (the textures' mipmap level).
     let fw = sqrt(length(dpdx(world)) * length(dpdy(world)));
@@ -225,9 +213,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     if (same) {
         if (vals[0] == 0.0) {
-            discard;
+            return vec4<f32>(0.0);
         }
-        return texel(vals[0], world, fw) * in.color;
+        return texel(vals[0], world, fw);
     }
     // The materials there with how much of the area round the point each covers (smoothly: the
     // cells' B-spline weights, so the fade between two runs half a tile wide), up to six.
@@ -351,10 +339,56 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         col = mix(col, tex, a);
     }
     if (col.a < 0.01) {
+        return vec4<f32>(0.0);
+    }
+    return vec4<f32>(col.rgb / col.a, col.a);
+}
+"#
+    };
+}
+pub(crate) use ground_wgsl;
+
+/// The ground shader (WGSL; the declarations of uniforms and textures are written in front by
+/// `load_material`): [`ground_wgsl`]'s `ground_at` on a chunk's quad.
+const SHADER: &str = concat!(
+    r#"
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+};
+
+@vertex
+fn vs_main(v: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+    out.position = u.Projection * u.Model * vec4<f32>(v.position, 1.0);
+    out.color = v.color0;
+    out.uv = v.texcoord;
+    return out;
+}
+"#,
+    ground_wgsl!(),
+    r#"
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let c = ground_at(in.uv * CELLS * CELL);
+    if (c.a <= 0.0) {
         discard;
     }
-    return vec4<f32>(col.rgb / col.a, col.a) * in.color;
-}"#;
+    return c * in.color;
+}"#
+);
+
+/// The ground in view for the 3D scene ([`GroundRenderer::scene_ground`]): the materials' atlas
+/// and table, the noise, the atlas's size, and each chunk with its cell texture, its corner and
+/// its size (world pixels).
+pub struct SceneGround {
+    pub atlas: Texture2D,
+    pub info: Texture2D,
+    pub noise: Texture2D,
+    pub atlas_px: Vec2,
+    pub chunks: Vec<(Texture2D, Vec2, Vec2)>,
+}
 
 /// The ground shader, the material atlas and table of the map being drawn, and the chunks'
 /// cell textures.
@@ -590,6 +624,45 @@ impl GroundRenderer {
         self.prepare(map, db, images, generation);
         let noise = self.noise();
         let Some((atlas, info, atlas_px)) = self.atlas.clone() else { return };
+        let chunks = self.chunks_in(map, view);
+        let span = (CHUNK_CELLS * CELL) as f32;
+        mat.set_texture("Atlas", atlas);
+        mat.set_texture("Info", info);
+        mat.set_texture("Noise", noise);
+        mat.set_uniform("AtlasPx", atlas_px);
+        gl_use_material(&mat);
+        for (tex, origin, size) in chunks {
+            mat.set_uniform("Origin", origin);
+            // The last chunks stop at the map's edge (the cells beyond only shape the edge):
+            // a smaller quad over the same fraction of the texture keeps the coordinates.
+            let source = Rect::new(0.0, 0.0, tex.width() * size.x / span, tex.height() * size.y / span);
+            draw_texture_ex(&tex, origin.x, origin.y, tint, DrawTextureParams { dest_size: Some(size), source: Some(source), ..Default::default() });
+        }
+        gl_use_default_material();
+    }
+
+    /// The ground of `map` inside `view` (world pixels) for the 3D scene ([`super::scene3d::ground`]):
+    /// what [`GroundRenderer::draw`] would draw. None without ground or its shader.
+    pub fn scene_ground(&mut self, map: &Map, db: &Database, assets: &super::Assets, view: Rect) -> Option<SceneGround> {
+        if map.ground.is_empty() || self.shader().is_none() {
+            return None;
+        }
+        let key = (map.name.clone(), map.width, map.height);
+        if self.map_key != key {
+            self.chunks.clear();
+            self.map_key = key;
+        }
+        self.prepare(map, db, &assets.materials, assets.generation);
+        let noise = self.noise();
+        let (atlas, info, atlas_px) = self.atlas.clone()?;
+        let chunks = self.chunks_in(map, view);
+        Some(SceneGround { atlas, info, noise, atlas_px, chunks })
+    }
+
+    /// The chunks of `map` with ground in or round them inside `view`: each one's cell texture
+    /// (uploaded again when it changed), its corner and its size (world pixels; the last ones stop
+    /// at the map's edge). Cell textures not asked for in a while are let go.
+    fn chunks_in(&mut self, map: &Map, view: Rect) -> Vec<(Texture2D, Vec2, Vec2)> {
         self.frame += 1;
         let span = (CHUNK_CELLS * CELL) as f32;
         let map_px = vec2(map.width as f32, map.height as f32) * crate::project::TILE_SIZE as f32;
@@ -598,32 +671,24 @@ impl GroundRenderer {
         let cy0 = (view.y / span).floor().max(0.0) as u32;
         let cx1 = ((view.right() / span).ceil().max(0.0) as u32).min(cw);
         let cy1 = ((view.bottom() / span).ceil().max(0.0) as u32).min(ch);
-        mat.set_texture("Atlas", atlas);
-        mat.set_texture("Info", info);
-        mat.set_texture("Noise", noise);
-        mat.set_uniform("AtlasPx", atlas_px);
-        gl_use_material(&mat);
+        let mut out = Vec::new();
         for cy in cy0..cy1 {
             for cx in cx0..cx1 {
                 if self.blank(map, cx, cy) {
                     continue;
                 }
                 let tex = self.cells(map, cx, cy);
-                mat.set_uniform("Origin", vec2(cx as f32 * span, cy as f32 * span));
-                // The last chunks stop at the map's edge (the cells beyond only shape the edge):
-                // a smaller quad over the same fraction of the texture keeps the coordinates.
                 let size = vec2((map_px.x - cx as f32 * span).min(span), (map_px.y - cy as f32 * span).min(span));
-                let source = Rect::new(0.0, 0.0, tex.width() * size.x / span, tex.height() * size.y / span);
-                draw_texture_ex(&tex, cx as f32 * span, cy as f32 * span, tint, DrawTextureParams { dest_size: Some(size), source: Some(source), ..Default::default() });
+                out.push((tex, vec2(cx as f32 * span, cy as f32 * span), size));
             }
         }
-        gl_use_default_material();
         if self.chunks.len() > MAX_CHUNKS {
             let mut ages: Vec<u64> = self.chunks.values().map(|c| c.used).collect();
             ages.sort_unstable();
             let cut = ages[self.chunks.len() - MAX_CHUNKS];
             self.chunks.retain(|_, c| c.used >= cut);
         }
+        out
     }
 
     /// No ground in the chunk nor at its border.

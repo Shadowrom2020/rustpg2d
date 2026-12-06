@@ -1,0 +1,733 @@
+//! The 3D scene's pass (the engine's `render/scene3d.rs`): meshes kept on the card
+//! ([`SceneMesh`]), each drawn many times in one call ([`Instance`]), into a picture of its own with
+//! a depth buffer, after a depth-only pass from the sun into a shadow map that the picture's
+//! shaders read through a comparison sampler. Edges are smoothed by 4x MSAA or by drawing at twice
+//! the size each way ([`Smoothing`]). What is drawn flat while the scene is collected (effects,
+//! arrows, a figure lying in a bed) can be kept instead of drawn ([`begin_capture`]) and drawn in
+//! the scene. Lit windows' panes are drawn after the scene into a picture of marks of their own
+//! ([`Kind::Pane`]), tested against the scene's depth. Skinned meshes ([`SceneMesh::new_skinned`],
+//! figures) are deformed in the vertex shader by bones the frame gives ([`SceneFrame::bones`]):
+//! an `Rgba32Float` texture, three texels (a 3 x 4 matrix's rows) a bone, read with `textureLoad`
+//! (WebGL2 has no storage buffers and binds at most 16 KiB of uniforms; one texture holds every
+//! figure's bones in one binding, so figures of one model are still drawn as instances). A pass
+//! keeps pictures of a few sizes ([`Scene::draw`]): figures drawn into the interface have theirs.
+//! A draw's texture brings its emissive texture along ([`Texture2D::set_emissive`]): the main
+//! pass binds both (group 1), black for a texture without one, so the shader adds nothing there.
+//!
+//! The shader is the caller's (WGSL), one module with these entry points and bindings:
+//!
+//! ```wgsl
+//! @group(0) @binding(0) var<uniform> g: Globals;          // the caller's struct, at most 1024 bytes
+//! @group(0) @binding(1) var Bones: texture_2d<f32>;       // the frame's bones, BONES_WIDE texels a row
+//! @group(1) @binding(0) var Texture: texture_2d<f32>;     // the draw's texture (white without one)
+//! @group(1) @binding(1) var TextureSampler: sampler;
+//! @group(1) @binding(2) var Emissive: texture_2d<f32>;    // the main pass only: what of it glows
+//! @group(1) @binding(3) var EmissiveSampler: sampler;      // (`Texture2D::set_emissive`; black without)
+//! @group(2) @binding(0) var ShadowMap: texture_depth_2d;  // the main pass only
+//! @group(2) @binding(1) var ShadowSampler: sampler_comparison;  // less-or-equal: 1 = lit
+//! @group(3) @binding(2k) var ExtraK: texture_2d<f32>;      // the ground's draws only (k = 0..4):
+//! @group(3) @binding(2k + 1) var ExtraKSampler: sampler;   // the frame's `extras`
+//! // vertex: @location(0) position, (1) uv, (2) colour, (3) normal (the batch's `Vertex`);
+//! // instance: @location(4..=7) the matrix's columns, (8) tint, (9) extra, (10) skin (`Instance`)
+//! // a skinned mesh's vertex also: @location(11) joints (vec4<u32>), (12) weights
+//! // the main pass: vs_main + fs_solid / fs_ground / fs_terrain / fs_cut / fs_faded, vs_card +
+//! // fs_card, vs_loose + fs_loose, skinned meshes vs_skin with the solid kinds' fragments; the
+//! // marks: vs_pane + fs_pane; the shadow pass: vs_shadow / vs_shadow_card / vs_shadow_skin +
+//! // fs_shadow
+//! ```
+
+use std::ops::Range;
+
+use crate::batch::Vertex;
+use crate::gpu::{Gpu, COLOR_FORMAT, DEPTH_FORMAT};
+use crate::material::Material;
+use crate::texture::{FilterMode, RenderTarget, Texture2D};
+use crate::{get_context, Error};
+
+/// A mesh on the graphics card: its vertices and 32-bit indices.
+pub struct SceneMesh {
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    count: u32,
+    /// Its vertices are [`SkinnedVertex`]es (drawn through `vs_skin`).
+    skinned: bool,
+}
+
+/// A vertex of a skinned mesh: the batch's [`Vertex`] and the four bones that move it with their
+/// weights (bones counted from the instance's first, [`Instance::skin`]).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct SkinnedVertex {
+    pub position: glam::Vec3,
+    pub uv: glam::Vec2,
+    pub color: [u8; 4],
+    pub normal: glam::Vec4,
+    pub joints: [u16; 4],
+    pub weights: [f32; 4],
+}
+
+/// Texels a row of the bones' texture (three a bone).
+pub const BONES_WIDE: u32 = 1024;
+
+impl SceneMesh {
+    fn upload(label: &str, vertices: &[u8], indices: &[u32], skinned: bool) -> SceneMesh {
+        let gpu = &get_context().gpu;
+        let buffer = |label: &str, bytes: &[u8], usage: wgpu::BufferUsages| {
+            let b = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: (bytes.len() as u64).max(4).next_multiple_of(4), usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+            gpu.queue.write_buffer(&b, 0, bytes);
+            b
+        };
+        SceneMesh { vertices: buffer(label, vertices, wgpu::BufferUsages::VERTEX), indices: buffer("scene indices", bytemuck::cast_slice(indices), wgpu::BufferUsages::INDEX), count: indices.len() as u32, skinned }
+    }
+
+    /// Uploaded once.
+    pub fn new(vertices: &[Vertex], indices: &[u32]) -> SceneMesh {
+        Self::upload("scene vertices", bytemuck::cast_slice(vertices), indices, false)
+    }
+
+    /// A skinned mesh, uploaded once.
+    pub fn new_skinned(vertices: &[SkinnedVertex], indices: &[u32]) -> SceneMesh {
+        Self::upload("scene skinned vertices", bytemuck::cast_slice(vertices), indices, true)
+    }
+
+    /// Made again each frame (what was captured flat): the buffers are kept while they are big
+    /// enough, grown to the next power of two when not.
+    pub fn set(&mut self, vertices: &[Vertex], indices: &[u32]) {
+        let gpu = &get_context().gpu;
+        let (vb, ib): (&[u8], &[u8]) = (bytemuck::cast_slice(vertices), bytemuck::cast_slice(indices));
+        let grow = |b: &mut wgpu::Buffer, bytes: &[u8], label, usage: wgpu::BufferUsages| {
+            if b.size() < bytes.len() as u64 {
+                let size = (bytes.len() as u64).next_power_of_two().max(4096);
+                *b = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+            }
+            if !bytes.is_empty() {
+                gpu.queue.write_buffer(b, 0, &bytes[..bytes.len() / 4 * 4]);
+            }
+        };
+        grow(&mut self.vertices, vb, "scene loose vertices", wgpu::BufferUsages::VERTEX);
+        grow(&mut self.indices, ib, "scene loose indices", wgpu::BufferUsages::INDEX);
+        self.count = indices.len() as u32;
+    }
+
+    /// Bytes it takes on the card.
+    pub fn bytes(&self) -> u64 {
+        self.vertices.size() + self.indices.size()
+    }
+}
+
+/// How geometry kept by [`begin_capture`] was meant to be drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    /// Plain drawing: the texture's colours times the vertex colour, alpha not premultiplied.
+    Straight,
+    /// Texture and vertex colour premultiplied by their alpha (the pose pages).
+    Premultiplied,
+    /// The vertex colour where the texture isn't clear (the hit flash's silhouette).
+    Silhouette,
+}
+
+/// Triangles kept while a scene collected them: their corners in the screen's pixels (z 0),
+/// their texture, how they were meant to be drawn and the tag set when they came
+/// ([`capture_tag`]: what they belong to).
+pub struct Captured {
+    pub texture: Option<Texture2D>,
+    pub look: Look,
+    pub tag: u32,
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
+}
+
+/// A capture going on (the batch keeps it).
+pub(crate) struct Capture {
+    pub target: Option<RenderTarget>,
+    pub tag: u32,
+    pub materials: Vec<(u64, Look)>,
+    pub out: Vec<Captured>,
+}
+
+/// From now on, triangles drawn into the picture drawn into now are kept instead of drawn
+/// ([`end_capture`] gives them): those drawn plainly (no depth test), and those drawn with one
+/// of `materials` (how each was meant to look). Anything else is drawn as always.
+pub fn begin_capture(materials: &[(&Material, Look)]) {
+    let gl = &mut get_context().gl;
+    let target = gl.get_active_target();
+    gl.capture = Some(Capture { target, tag: 0, materials: materials.iter().map(|(m, l)| (m.id(), *l)).collect(), out: Vec::new() });
+}
+
+/// What is drawn from now on belongs to `tag`.
+pub fn capture_tag(tag: u32) {
+    if let Some(c) = get_context().gl.capture.as_mut() {
+        c.tag = tag;
+    }
+}
+
+/// Is drawing being kept ([`begin_capture`])?
+pub fn capturing() -> bool {
+    crate::ready() && get_context().gl.capture.is_some()
+}
+
+/// Ends a capture: what was kept, in the order it was drawn.
+pub fn end_capture() -> Vec<Captured> {
+    get_context().gl.capture.take().map(|c| c.out).unwrap_or_default()
+}
+
+/// Is the device a software renderer (llvmpipe, lavapipe, WARP, SwiftShader)?
+pub fn software_adapter() -> bool {
+    let info = get_context().gpu.device.adapter_info();
+    let name = info.name.to_lowercase();
+    info.device_type == wgpu::DeviceType::Cpu || ["llvmpipe", "lavapipe", "swiftshader", "software", "microsoft basic render"].iter().any(|s| name.contains(s))
+}
+
+/// One copy of a mesh: its matrix (columns), a tint, four numbers of the shader's own and four
+/// more for a skinned mesh (`skin.x`: its first bone in the frame's bones).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct Instance {
+    pub model: [[f32; 4]; 4],
+    pub tint: [f32; 4],
+    pub extra: [f32; 4],
+    pub skin: [f32; 4],
+}
+
+/// How a draw reaches the picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// Opaque (`fs_solid`): no blending, depth written.
+    Solid,
+    /// A shade over what is drawn (`fs_ground`, premultiplied): depth tested, not written.
+    Ground,
+    /// An upright picture (`fs_card`, premultiplied): depth tested (less or equal: of two at
+    /// the same depth the later wins) and written.
+    Card,
+    /// Triangles captured flat (`vs_loose` + `fs_loose`, premultiplied), as a card.
+    Loose,
+    /// The depth of something see-through (`fs_cut`): no colour, depth written. Drawn before its
+    /// [`Kind::Faded`] draw, so that only its nearest surface is blended once; it may cast a
+    /// shadow (`vs_shadow`).
+    FadedDepth,
+    /// Something see-through (`fs_faded`, premultiplied) over what is drawn: depth tested
+    /// against its own [`Kind::FadedDepth`], not written.
+    Faded,
+    /// A lit window's pane (`vs_pane` + `fs_pane`), drawn after the scene into the marks: where
+    /// nothing stands in front of it, its strength in the alpha.
+    Pane,
+    /// The ground (`fs_terrain`, premultiplied): not blended (what it gives is the picture
+    /// there), depth written; the frame's `extras` bound (group 3).
+    Terrain,
+}
+
+/// How many textures a frame binds for its ground's draws ([`SceneFrame::extras`]).
+pub const EXTRAS: usize = 4;
+
+/// How edges are smoothed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Smoothing {
+    None,
+    /// Four samples a pixel, resolved.
+    Msaa4,
+    /// Drawn at twice the width and height: the picture is shown at half its size, filtered.
+    Super2,
+}
+
+impl Smoothing {
+    fn samples(self) -> u32 {
+        if self == Smoothing::Msaa4 { 4 } else { 1 }
+    }
+
+    /// How many times larger than the screen the picture is drawn each way.
+    pub fn factor(self) -> u32 {
+        if self == Smoothing::Super2 { 2 } else { 1 }
+    }
+}
+
+/// One draw: `instances` of the frame's list with `mesh` and `texture` (`part`: only those of
+/// its indices; all without).
+pub struct SceneDraw<'a> {
+    pub mesh: &'a SceneMesh,
+    pub texture: Option<&'a Texture2D>,
+    pub instances: Range<u32>,
+    pub kind: Kind,
+    /// Drawn into the shadow map too.
+    pub casts: bool,
+    pub part: Option<Range<u32>>,
+}
+
+/// What a frame draws: a picture of `width` x `height` screen pixels (times the smoothing's
+/// factor), the shadow map's side (0: none) and whether it is drawn again (`shadow_redraw`: else
+/// the last frame's map is used, when there is one of that size), the shader's globals, every instance, the bones of
+/// its skinned meshes (three texels a bone: a 3 x 4 matrix's rows), the draws in order (solids
+/// first, the ground, the cards and what was captured from back to front, then what is
+/// see-through; the panes go to the marks, in their order).
+pub struct SceneFrame<'a> {
+    pub width: u32,
+    pub height: u32,
+    pub smoothing: Smoothing,
+    pub shadow_size: u32,
+    /// The shadow map is drawn again (false: nothing that casts, nor the sun, changed since the
+    /// last frame that drew it; a map made new is drawn all the same).
+    pub shadow_redraw: bool,
+    pub globals: &'a [u8],
+    pub instances: &'a [Instance],
+    pub bones: &'a [[f32; 4]],
+    pub draws: &'a [SceneDraw<'a>],
+    /// Up to [`EXTRAS`] textures the ground's draws read ([`Kind::Terrain`]; white for those left out).
+    pub extras: &'a [&'a Texture2D],
+}
+
+/// What a frame gives: its picture (premultiplied, clear where nothing was drawn) and, when it
+/// drew panes, their marks (the screen's size times the smoothing's factor too; a pane's
+/// strength in the alpha where it shows).
+pub struct ScenePictures {
+    pub picture: Texture2D,
+    pub marks: Option<Texture2D>,
+    /// The shadow map was drawn this frame (not the last one's kept).
+    pub shadow_drawn: bool,
+}
+
+struct Targets {
+    key: (u32, u32, Smoothing),
+    /// What is shown: the resolved or supersampled picture.
+    picture: Texture2D,
+    /// The multisampled colour (MSAA only).
+    msaa: Option<wgpu::TextureView>,
+    depth: wgpu::TextureView,
+    /// The panes' marks, made when a frame first draws one (and its multisampled colour).
+    marks: Option<(Texture2D, Option<wgpu::TextureView>)>,
+}
+
+struct Shadow {
+    size: u32,
+    view: wgpu::TextureView,
+    bind: wgpu::BindGroup,
+    /// Something was drawn into it (a map made new holds nothing yet).
+    drawn: bool,
+}
+
+/// How many pictures of other sizes a pass keeps beside the one it drew last (figures drawn into
+/// the interface each have a size of their own).
+const KEEP_TARGETS: usize = 6;
+
+/// The pass with its pipelines, targets and buffers (kept between frames).
+pub struct Scene {
+    module: wgpu::ShaderModule,
+    shadow_layout: wgpu::BindGroupLayout,
+    globals_layout: wgpu::BindGroupLayout,
+    extras_layout: wgpu::BindGroupLayout,
+    main_layout: wgpu::PipelineLayout,
+    /// The main pass's layout with the extras (group 3: [`Kind::Terrain`]).
+    terrain_layout: wgpu::PipelineLayout,
+    shadow_pipeline_layout: wgpu::PipelineLayout,
+    pipelines: std::collections::HashMap<(Kind, bool, u32, bool), wgpu::RenderPipeline>,
+    globals: wgpu::Buffer,
+    globals_bind: wgpu::BindGroup,
+    /// The bones' texture (`Rgba32Float`, [`BONES_WIDE`] wide) and its rows.
+    bones: (wgpu::Texture, u32),
+    instances: Option<wgpu::Buffer>,
+    targets: Option<Targets>,
+    /// Pictures of other sizes drawn before (the oldest first).
+    kept: Vec<Targets>,
+    shadow: Option<Shadow>,
+    /// A 1 x 1 shadow map that says "lit", bound when there is none.
+    no_shadow: Shadow,
+    comparison: wgpu::Sampler,
+    /// One black texel: the emissive texture of a texture without one (adds nothing).
+    no_glow: Texture2D,
+}
+
+const GLOBALS: u64 = 1024;
+
+impl Scene {
+    pub fn new(wgsl: &str) -> Result<Scene, Error> {
+        let gpu = &get_context().gpu;
+        #[cfg(not(target_arch = "wasm32"))]
+        let scope = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("scene"), source: wgpu::ShaderSource::Wgsl(wgsl.into()) });
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(e) = pollster::block_on(scope.pop()) {
+            return Err(Error::Shader(e.to_string()));
+        }
+        let globals_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("scene globals"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry { binding: 0, visibility: wgpu::ShaderStages::VERTEX_FRAGMENT, ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None }, count: None },
+                // (Read with `textureLoad` only: 32-bit floats need no filtering.)
+                wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::VERTEX, ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+            ],
+        });
+        let shadow_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("scene shadow map"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry { binding: 0, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Depth, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+                wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison), count: None },
+            ],
+        });
+        let extras_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("scene extras"),
+            entries: &(0..EXTRAS as u32)
+                .flat_map(|k| {
+                    [
+                        wgpu::BindGroupLayoutEntry { binding: 2 * k, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+                        wgpu::BindGroupLayoutEntry { binding: 2 * k + 1, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+                    ]
+                })
+                .collect::<Vec<_>>(),
+        });
+        let main_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene main"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.scene_layout), Some(&shadow_layout)], ..Default::default() });
+        let terrain_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene terrain"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.scene_layout), Some(&shadow_layout), Some(&extras_layout)], ..Default::default() });
+        let shadow_pipeline_layout = gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("scene shadow"), bind_group_layouts: &[Some(&globals_layout), Some(&gpu.texture_layout)], ..Default::default() });
+        let globals = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene globals"), size: GLOBALS, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let bones = Self::bones_texture(gpu, 1);
+        let globals_bind = Self::globals_bind(gpu, &globals_layout, &globals, &bones);
+        // (Bilinear: four depth comparisons blended, a soft edge a texel wide.)
+        let comparison = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("scene shadow"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            compare: Some(wgpu::CompareFunction::LessEqual),
+            ..Default::default()
+        });
+        let no_shadow = Self::shadow_map(gpu, &shadow_layout, &comparison, 1);
+        // (Cleared to the far end once: everything is lit.)
+        let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("scene no shadow") });
+        drop(enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("scene no shadow"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &no_shadow.view, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }), stencil_ops: None }),
+            ..Default::default()
+        }));
+        gpu.queue.submit([enc.finish()]);
+        let no_glow = Texture2D::create(gpu, 1, 1, false, FilterMode::Nearest);
+        no_glow.write(gpu, 0, 0, 1, 1, &[0, 0, 0, 255]);
+        Ok(Scene { module, shadow_layout, globals_layout, extras_layout, main_layout, terrain_layout, shadow_pipeline_layout, pipelines: Default::default(), globals, globals_bind, bones: (bones, 1), instances: None, targets: None, kept: Vec::new(), shadow: None, no_shadow, comparison, no_glow })
+    }
+
+    /// A bones' texture of `rows` rows of [`BONES_WIDE`] texels.
+    fn bones_texture(gpu: &Gpu, rows: u32) -> wgpu::Texture {
+        gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("scene bones"),
+            size: wgpu::Extent3d { width: BONES_WIDE, height: rows, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba32Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        })
+    }
+
+    fn globals_bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, globals: &wgpu::Buffer, bones: &wgpu::Texture) -> wgpu::BindGroup {
+        let view = bones.create_view(&wgpu::TextureViewDescriptor::default());
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("scene globals"),
+            layout,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&view) }],
+        })
+    }
+
+    /// Sends a frame's bones (grown to the next power of two of rows when they don't fit).
+    fn send_bones(&mut self, gpu: &Gpu, texels: &[[f32; 4]]) {
+        if texels.is_empty() {
+            return;
+        }
+        let rows = (texels.len() as u32).div_ceil(BONES_WIDE);
+        if rows > self.bones.1 {
+            let rows = rows.next_power_of_two();
+            let texture = Self::bones_texture(gpu, rows);
+            self.globals_bind = Self::globals_bind(gpu, &self.globals_layout, &self.globals, &texture);
+            self.bones = (texture, rows);
+        }
+        // (Whole rows: the last one filled up.)
+        let mut bytes: Vec<u8> = bytemuck::cast_slice(texels).to_vec();
+        bytes.resize((rows * BONES_WIDE * 16) as usize, 0);
+        gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo { texture: &self.bones.0, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            &bytes,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(BONES_WIDE * 16), rows_per_image: Some(rows) },
+            wgpu::Extent3d { width: BONES_WIDE, height: rows, depth_or_array_layers: 1 },
+        );
+    }
+
+    fn shadow_map(gpu: &Gpu, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, size: u32) -> Shadow {
+        let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("scene shadow map"),
+            size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: DEPTH_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("scene shadow map"),
+            layout,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) }],
+        });
+        Shadow { size, view, bind, drawn: false }
+    }
+
+    /// The pipeline of `kind` in the main pass with `samples`, or in the shadow pass; `skinned`:
+    /// for a skinned mesh (only the solid kinds: [`Kind::Solid`], [`Kind::FadedDepth`],
+    /// [`Kind::Faded`]).
+    fn pipeline(&mut self, gpu: &Gpu, kind: Kind, shadow: bool, samples: u32, skinned: bool) -> wgpu::RenderPipeline {
+        if let Some(p) = self.pipelines.get(&(kind, shadow, samples, skinned)) {
+            return p.clone();
+        }
+        let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Unorm8x4, 3 => Float32x4];
+        let skinned_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Unorm8x4, 3 => Float32x4, 11 => Uint16x4, 12 => Float32x4];
+        let instance_attrs = wgpu::vertex_attr_array![4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4];
+        let vertices = if skinned {
+            wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<SkinnedVertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &skinned_attrs }
+        } else {
+            wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Vertex>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &vertex_attrs }
+        };
+        let buffers = [Some(vertices), Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Instance>() as u64, step_mode: wgpu::VertexStepMode::Instance, attributes: &instance_attrs })];
+        let premultiplied = wgpu::BlendState { color: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha, operation: wgpu::BlendOperation::Add }, alpha: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha, operation: wgpu::BlendOperation::Add } };
+        use wgpu::CompareFunction::{Less, LessEqual};
+        let (vs, fs, blend, write, compare) = match (kind, shadow) {
+            (_, true) if skinned => ("vs_shadow_skin", "fs_shadow", None, true, Less),
+            (Kind::Card, true) => ("vs_shadow_card", "fs_shadow", None, true, Less),
+            (_, true) => ("vs_shadow", "fs_shadow", None, true, Less),
+            (Kind::Solid, false) => ("vs_main", "fs_solid", None, true, Less),
+            (Kind::Ground, false) => ("vs_main", "fs_ground", Some(premultiplied), false, Less),
+            (Kind::Card, false) => ("vs_card", "fs_card", Some(premultiplied), true, LessEqual),
+            (Kind::Loose, false) => ("vs_loose", "fs_loose", Some(premultiplied), true, LessEqual),
+            (Kind::FadedDepth, false) => ("vs_main", "fs_cut", None, true, LessEqual),
+            (Kind::Faded, false) => ("vs_main", "fs_faded", Some(premultiplied), false, LessEqual),
+            (Kind::Pane, false) => ("vs_pane", "fs_pane", Some(premultiplied), false, LessEqual),
+            (Kind::Terrain, false) => ("vs_main", "fs_terrain", None, true, Less),
+        };
+        let vs = if skinned && !shadow { "vs_skin" } else { vs };
+        let mask = if kind == Kind::FadedDepth { wgpu::ColorWrites::empty() } else { wgpu::ColorWrites::ALL };
+        let targets = [Some(wgpu::ColorTargetState { format: COLOR_FORMAT, blend, write_mask: mask })];
+        let pipeline = gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("scene pipeline"),
+            layout: Some(if shadow {
+                &self.shadow_pipeline_layout
+            } else if kind == Kind::Terrain {
+                &self.terrain_layout
+            } else {
+                &self.main_layout
+            }),
+            vertex: wgpu::VertexState { module: &self.module, entry_point: Some(vs), compilation_options: Default::default(), buffers: &buffers },
+            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, cull_mode: None, ..Default::default() },
+            depth_stencil: Some(wgpu::DepthStencilState { format: DEPTH_FORMAT, depth_write_enabled: Some(write), depth_compare: Some(compare), stencil: Default::default(), bias: Default::default() }),
+            multisample: wgpu::MultisampleState { count: samples, ..Default::default() },
+            fragment: Some(wgpu::FragmentState { module: &self.module, entry_point: Some(fs), compilation_options: Default::default(), targets: if shadow { &[] } else { &targets } }),
+            multiview_mask: None,
+            cache: None,
+        });
+        self.pipelines.insert((kind, shadow, samples, skinned), pipeline.clone());
+        pipeline
+    }
+
+    fn targets(&mut self, gpu: &Gpu, w: u32, h: u32, smoothing: Smoothing) {
+        let key = (w, h, smoothing);
+        if self.targets.as_ref().is_some_and(|t| t.key == key) {
+            return;
+        }
+        // (The pictures of the size drawn before are kept; those of this size come back.)
+        if let Some(old) = self.targets.take() {
+            self.kept.push(old);
+            if self.kept.len() > KEEP_TARGETS {
+                self.kept.remove(0);
+            }
+        }
+        if let Some(i) = self.kept.iter().position(|t| t.key == key) {
+            self.targets = Some(self.kept.remove(i));
+            return;
+        }
+        let k = smoothing.factor();
+        let (tw, th) = (w * k, h * k);
+        let samples = smoothing.samples();
+        let picture = Texture2D::create(gpu, tw, th, true, FilterMode::Linear);
+        let texture = |label, format, samples| {
+            gpu.device
+                .create_texture(&wgpu::TextureDescriptor { label: Some(label), size: wgpu::Extent3d { width: tw, height: th, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: samples, dimension: wgpu::TextureDimension::D2, format, usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[] })
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        };
+        let msaa = (samples > 1).then(|| texture("scene msaa", COLOR_FORMAT, samples));
+        let depth = texture("scene depth", DEPTH_FORMAT, samples);
+        self.targets = Some(Targets { key, picture, msaa, depth, marks: None });
+    }
+
+    /// A picture of the size of the targets made last, and its multisampled colour when they are.
+    fn side_picture(gpu: &Gpu, key: (u32, u32, Smoothing)) -> (Texture2D, Option<wgpu::TextureView>) {
+        let (w, h, s) = key;
+        let (tw, th) = (w * s.factor(), h * s.factor());
+        let picture = Texture2D::create(gpu, tw, th, true, FilterMode::Linear);
+        let msaa = (s.samples() > 1).then(|| {
+            gpu.device
+                .create_texture(&wgpu::TextureDescriptor { label: Some("scene side msaa"), size: wgpu::Extent3d { width: tw, height: th, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: s.samples(), dimension: wgpu::TextureDimension::D2, format: COLOR_FORMAT, usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[] })
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        });
+        (picture, msaa)
+    }
+
+    /// The panes' marks of the targets made last.
+    fn marks(&mut self, gpu: &Gpu) {
+        let Some(t) = self.targets.as_mut() else { return };
+        if t.marks.is_none() {
+            t.marks = Some(Self::side_picture(gpu, t.key));
+        }
+    }
+
+    /// The bind group of a frame's extras (white for those left out).
+    fn extras(&self, gpu: &Gpu, extras: &[&Texture2D], white: &Texture2D) -> wgpu::BindGroup {
+        let pick = |k: usize| extras.get(k).copied().unwrap_or(white);
+        let samplers: Vec<&wgpu::Sampler> = (0..EXTRAS).map(|k| if pick(k).filter() == FilterMode::Nearest { &gpu.nearest } else { &gpu.linear }).collect();
+        let entries: Vec<wgpu::BindGroupEntry> = (0..EXTRAS)
+            .flat_map(|k| [wgpu::BindGroupEntry { binding: 2 * k as u32, resource: wgpu::BindingResource::TextureView(pick(k).view()) }, wgpu::BindGroupEntry { binding: 2 * k as u32 + 1, resource: wgpu::BindingResource::Sampler(samplers[k]) }])
+            .collect();
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("scene extras"), layout: &self.extras_layout, entries: &entries })
+    }
+
+    /// Bytes the pass's own pictures take on the card (colour, depth, marks of every size kept,
+    /// the shadow map, the bones).
+    pub fn bytes(&self) -> u64 {
+        let t: u64 = self
+            .targets
+            .iter()
+            .chain(&self.kept)
+            .map(|t| {
+                let (w, h, s) = t.key;
+                let px = (w * s.factor()) as u64 * (h * s.factor()) as u64;
+                let side = px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 };
+                let marks = if t.marks.is_some() { side } else { 0 };
+                px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 } + px * 4 * s.samples() as u64 + marks
+            })
+            .sum();
+        t + self.shadow.as_ref().map_or(0, |s| s.size as u64 * s.size as u64 * 4) + self.bones.1 as u64 * BONES_WIDE as u64 * 16
+    }
+
+    /// Draws `frame` and gives its pictures (and whether the shadow map was drawn). Everything drawn
+    /// before through the draw list is sent to the card first.
+    pub fn draw(&mut self, frame: &SceneFrame) -> ScenePictures {
+        crate::flush();
+        let ctx = get_context();
+        let gpu = &ctx.gpu;
+        self.targets(gpu, frame.width.max(1), frame.height.max(1), frame.smoothing);
+        if frame.shadow_size > 0 && self.shadow.as_ref().is_none_or(|s| s.size != frame.shadow_size) {
+            self.shadow = Some(Self::shadow_map(gpu, &self.shadow_layout, &self.comparison, frame.shadow_size));
+        }
+        let mut block = [0u8; GLOBALS as usize];
+        let n = frame.globals.len().min(GLOBALS as usize);
+        block[..n].copy_from_slice(&frame.globals[..n]);
+        gpu.queue.write_buffer(&self.globals, 0, &block);
+        let bytes: &[u8] = bytemuck::cast_slice(frame.instances);
+        if !bytes.is_empty() {
+            if self.instances.as_ref().is_none_or(|b| b.size() < bytes.len() as u64) {
+                self.instances = Some(gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene instances"), size: (bytes.len() as u64).next_power_of_two().max(4096), usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false }));
+            }
+            gpu.queue.write_buffer(self.instances.as_ref().unwrap(), 0, bytes);
+        }
+        self.send_bones(gpu, frame.bones);
+        let samples = frame.smoothing.samples();
+        let panes = frame.draws.iter().any(|d| d.kind == Kind::Pane);
+        if panes {
+            self.marks(gpu);
+        }
+        let shadow_pipes: Vec<Option<wgpu::RenderPipeline>> = frame.draws.iter().map(|d| (d.casts && frame.shadow_size > 0 && matches!(d.kind, Kind::Solid | Kind::Card | Kind::FadedDepth)).then(|| self.pipeline(gpu, d.kind, true, 1, d.mesh.skinned))).collect();
+        let pipes: Vec<wgpu::RenderPipeline> = frame.draws.iter().map(|d| self.pipeline(gpu, d.kind, false, samples, d.mesh.skinned)).collect();
+        let white = ctx.gl.white_texture.clone();
+        let extras = frame.draws.iter().any(|d| d.kind == Kind::Terrain).then(|| self.extras(gpu, frame.extras, &white));
+        let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("scene") });
+        let Some(instances) = self.instances.as_ref().filter(|_| !bytes.is_empty()) else {
+            // Nothing to draw: the picture cleared.
+            let t = self.targets.as_ref().unwrap();
+            drop(enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene clear"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: t.picture.view(), depth_slice: None, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store } })],
+                ..Default::default()
+            }));
+            gpu.queue.submit([enc.finish()]);
+            return ScenePictures { picture: t.picture.clone(), marks: None, shadow_drawn: false };
+        };
+        // (The shadow pass binds the texture alone, the main pass and the marks with its emissive one.)
+        let no_glow = &self.no_glow;
+        let draw_all = |pass: &mut wgpu::RenderPass, shadow: bool, pick: &dyn Fn(usize) -> Option<wgpu::RenderPipeline>| {
+            pass.set_vertex_buffer(1, instances.slice(..));
+            for (k, d) in frame.draws.iter().enumerate() {
+                let Some(p) = pick(k) else { continue };
+                if d.instances.is_empty() || d.mesh.count == 0 {
+                    continue;
+                }
+                let part = d.part.clone().unwrap_or(0..d.mesh.count);
+                if part.is_empty() {
+                    continue;
+                }
+                pass.set_pipeline(&p);
+                if let (Kind::Terrain, Some(e)) = (d.kind, &extras) {
+                    pass.set_bind_group(3, e, &[]);
+                }
+                let texture = d.texture.unwrap_or(&white);
+                pass.set_bind_group(1, if shadow { texture.bind_group(gpu) } else { texture.scene_bind_group(gpu, no_glow) }, &[]);
+                pass.set_vertex_buffer(0, d.mesh.vertices.slice(..));
+                pass.set_index_buffer(d.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(part, 0, d.instances.clone());
+            }
+        };
+        let shadow_drawn = frame.shadow_size > 0 && self.shadow.as_ref().is_some_and(|s| frame.shadow_redraw || !s.drawn);
+        if let (Some(shadow), true) = (&mut self.shadow, shadow_drawn) {
+            shadow.drawn = true;
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene shadow"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &shadow.view, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }), stencil_ops: None }),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &self.globals_bind, &[]);
+            draw_all(&mut pass, true, &|k| shadow_pipes[k].clone());
+        }
+        {
+            let t = self.targets.as_ref().unwrap();
+            let (view, resolve) = match &t.msaa {
+                Some(m) => (m, Some(t.picture.view())),
+                None => (t.picture.view(), None),
+            };
+            // (The depth is kept for the panes' marks when there are any.)
+            let keep = if panes { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard };
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene main"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: resolve, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store } })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &t.depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: keep }), stencil_ops: None }),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &self.globals_bind, &[]);
+            let shadow = self.shadow.as_ref().filter(|_| frame.shadow_size > 0).unwrap_or(&self.no_shadow);
+            pass.set_bind_group(2, &shadow.bind, &[]);
+            draw_all(&mut pass, false, &|k| (frame.draws[k].kind != Kind::Pane).then(|| pipes[k].clone()));
+        }
+        let t = self.targets.as_ref().unwrap();
+        let marks = match (&t.marks, panes) {
+            (Some((picture, msaa)), true) => {
+                let (view, resolve) = match msaa {
+                    Some(m) => (m, Some(picture.view())),
+                    None => (picture.view(), None),
+                };
+                let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("scene marks"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: resolve, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store } })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &t.depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Discard }), stencil_ops: None }),
+                    ..Default::default()
+                });
+                pass.set_bind_group(0, &self.globals_bind, &[]);
+                pass.set_bind_group(2, &self.no_shadow.bind, &[]);
+                draw_all(&mut pass, false, &|k| (frame.draws[k].kind == Kind::Pane).then(|| pipes[k].clone()));
+                Some(picture.clone())
+            }
+            _ => None,
+        };
+        gpu.queue.submit([enc.finish()]);
+        ScenePictures { picture: t.picture.clone(), marks, shadow_drawn }
+    }
+}
+
+/// The matrix the draw list draws through now (the camera's, or the screen's pixel grid), in
+/// OpenGL's clip space: where something drawn now lands.
+pub fn current_matrix() -> glam::Mat4 {
+    get_context().gl.projection()
+}

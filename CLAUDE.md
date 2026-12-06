@@ -215,8 +215,9 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
     changes, add the previous release's file as a fixture (its README says how); never edit one.
 - A tile is always 32 world pixels; sizes in code are in world pixels (`Game::u()` = ts/16 scales
   effects), which are no screen pixels: the view's scale follows the window (`render::iso::normal_scale`,
-  the player's *View size*) and poses are rendered at its density (`render::model::pose_px`). Rhai
-  reserves `var`, hence `get_var` / `set_var`.
+  the player's *View size*). The world is drawn in three dimensions (`render/scene3d.rs`: figures are live
+  poses skinned on the card; the editor's and the tools' pictures of poses are drawn by the same pass,
+  `Models::picture`; a prop with `PropDef::shadow` off casts none). Rhai reserves `var`, hence `get_var` / `set_var`.
 - Game UI draws with the fonts built into the engine (`fonts::BUILTIN`, 0.37: Latin with every accent, Greek, Cyrillic, general punctuation, the CJK of the runtime's own texts); no emoji and no `∞` / `✔` in `draw_text`. A new Japanese or Chinese runtime text needs `scripts/fonts/build.py` run again (test `the_builtin_fonts_cover_the_runtime_texts`).
   New runtime texts: draw them with the runtime's `draw_text` (`runtime/text.rs`, already imported in
   the runtime files) and add a line to every built-in language file, `engine/lang/de.ron` and the eight others (whole

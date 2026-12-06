@@ -979,7 +979,7 @@ impl PropStage {
         e.state = if self.state == 0 { String::new() } else { def.state_names()[self.state].clone() };
         e.facing = self.facing;
         map.entities.push(e);
-        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None };
+        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness };
         let mut screen = self.screen.take().unwrap_or_else(|| gfx::Screen::new(size.0, size.1, 1.0));
         screen.resize(size.0, size.1, 1.0);
         let mut input = std::mem::take(&mut self.input);
@@ -1236,8 +1236,12 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        // (The example's lamp is a 3D model: here it is drawn from its picture, which has a foot.)
+        let lamp = ws.project.db.props.iter_mut().find(|p| p.id == "street_lamp").expect("the example has a street lamp");
+        lamp.model.clear();
+        lamp.states.iter_mut().for_each(|s| s.model.clear());
+        let lamp = lamp.clone();
         ws.history_frame(None);
-        let lamp = ws.project.db.prop("street_lamp").expect("the example has a street lamp").clone();
         assert!(lamp.light.as_ref().is_some_and(|l| l.offset.is_none()) && lamp.picture_offset == [0.0, 0.0] && lamp.model.is_empty());
         let mut h = Harness::builder().with_size(egui::vec2(1000.0, 600.0)).build_ui_state(
             |ui, s: &mut State| {

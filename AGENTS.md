@@ -34,6 +34,14 @@ the editor and of the engine's platform layer (*The Studio*, released as 0.36.0-
 request open from its first push so CI ran on every push. It merged into `master` once; branches
 are short-lived again.
 
+A second one was agreed on 2026-12-06: `feature/three-dimensions`, the world drawn as a 3D scene
+(0.39.0, *In three dimensions*, in ROADMAP.md). Its parts (`3d-scene`, `3d-figures`, `3d-ground`,
+`3d-light`, the picture props as models, `3d-cleanup`) are commits on that one branch, not pull
+requests of their own; it merges into `master` once, at the end. A draft pull request for CI is
+opened when the maintainer says so. Work that isn't part of it (fixes, *The weak spots*, roadmap
+edits) still goes into `master` by its own short-lived branches, and `master` is merged into the
+long-lived branch from time to time.
+
 ### Rules
 
 1. **`master` is protected** (a GitHub ruleset, for everyone including admins): no direct pushes,

@@ -400,6 +400,22 @@ windows (a cellar, a crypt) is *Dark*, dark by day too; *Dark* and *Always brigh
 the night colour. **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
 editor, and the states props show at that hour.
 
+**The sun** (the world is drawn in three dimensions): on an *Outdoor* map it goes round with the clock, rising in the east at 6, 50° high in the south
+at noon (its shadows falling beside what stands, as the pictures always had them), setting in the
+west at 20, its light warmer and its shadows longer
+near the horizon; by night the moon casts a faint shadow and the darkness, the lamps and the lit
+windows are as described above. Lamps and torches light the faces of what stands near them that
+are turned to them, and less the ones turned away. **The sun stands still** (a tick under the
+lighting) keeps it where the engine's pictures always had it, high in the west-south-west with the
+shadows falling east as long as they always were, at every hour (the day and the night still follow the clock); maps that don't
+follow the clock (rooms, caves) always have that light. How soft the shadows' edges are is the
+project's (*Shadows' softness* on the *Look & feel* page: 1 as drawn, 0 sharp, up to 3 hazy).
+A faint dark patch under figures, props, items and walls grounds them beside the sun's shadow.
+Players can switch the shadows off (Options › Graphics › *Shadows*); the patches ground what
+stands then, at their full strength.
+
+![The example's square drawn in three dimensions at 7, 12, 18 and 23 o'clock](../images/game-3d-day.webp)
+
 ![The village with Light on at 22:00](../images/editor-lighting.webp)
 
 The clock itself is set on the *World* page (day length, the hour new games start at); see

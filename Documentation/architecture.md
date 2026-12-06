@@ -486,8 +486,8 @@ chose (the UI's half-pixel box outlines). Every picture is `Rgba8Unorm` without 
 and the window's surface is drawn through a format without sRGB encoding, so colours arrive as
 OpenGL drew them.
 
-**Screens.** Everything is drawn into a picture, a `Screen` (`texture.rs`: a render target with a
-depth buffer that is not flipped, and the scale between its pixels and the points `screen_width()`
+**Screens.** Everything is drawn into a picture, a `Screen` (`texture.rs`: a render target that is
+not flipped, and the scale between its pixels and the points `screen_width()`
 answers in). The window copies the context's screen onto its surface after each frame (one
 triangle, nearest filtering). `gfx::with_screen(screen, input, f)` flushes, swaps the given screen
 and input in as the current ones, runs `f`, flushes again and swaps them back: what `f` draws lands
@@ -520,10 +520,11 @@ of a shader's source from what the material declares (the uniform block with `Pr
 `Model`, `_Time` and the material's own uniforms in order; group 1 the draw call's texture and
 sampler; group 2 each of the material's textures; the vertex input with position, texture
 coordinates, colour and a free `normal`), so a shader and its uniform layout can't disagree; a
-shader holds only its output struct and `vs_main` / `fs_main`. Pipelines are made per material,
-draw mode and depth, and dropped with their material. The engine's shaders: the painted ground
-(`render/ground.rs`), the figures' cel shader with its depth-only and shadow variants
-(`render/model.rs`), a picture's shape in white (`runtime/juice.rs`); the light map's multiply
+shader holds only its output struct and `vs_main` / `fs_main`. Pipelines are made per material
+and draw mode, and dropped with their material; the plain drawing has no depth buffer (0.39: the
+3D camera's depth-tested drawing, which only the old pose renderer used, went; `Camera3D` only
+makes a matrix, and depth is the 3D scene's, `gfx::scene`). The engine's shaders: the painted ground
+(`render/ground.rs`), the scene's (`render/scene3d.rs`), a picture's shape in white (`runtime/juice.rs`); the light map's multiply
 (`render/lighting.rs`) and additive pictures (`runtime/pictures.rs`) are blend states over
 `DEFAULT_SHADER`.
 
@@ -710,12 +711,16 @@ north of the other is farther), so a character beside a building's side is drawn
 footprint has a `base` (how high its underside is: `iso::Footprint::raised`, `PropDef::raised_by`),
 so a roof alone (a building without walls) rests at its height and comes after the wall pieces and
 people under it, which went by their feet before. What stands in front of the hero, their
-companions or nearby foes turns see-through: for a 3D prop the cover asks where the model's picture
-really is (`Assets::prop_drawn_rect`, the rendered pose's `Cell::drawn`) and counts only the part
-that the model over its ground can cover (`Assets::prop_ground`, `iso::prism_cover`: the prism
-from the diamond it stands on up to the picture's top, sampled over the body): someone behind a
-stall's awning, which reaches past the stall's hitbox, fades the stall, and a building's picture
-box doesn't fade over someone beside it. Props drawn as pictures keep their rectangle. Walls and counters drawn as blocks are
+companions or nearby foes turns see-through. The cover (0.39) asks what is
+drawn (`Assets::prop_cover`): points over the figure's front (8 x 8, the body as tall as it stands
+in the world, `scene3d::Body`; a body falling or lying, over the visible faces of its pose's box as
+the last frame drew it, `scene3d::drawn_figure`) are covered where one of the model's triangles lies nearer the
+camera (`scene3d::model_cover`, the box first, then the still mesh's triangles in the view's axes)
+or where the upright picture stands nearer (its anchor plus `CARD_DEPTH`, as the scene draws it)
+and is not clear there (`scene3d::card_cover`, the sheet's image in memory); more than 15 % fades
+it. A heap of sacks beside the hero, the air between a fence's rails, a picture's clear margin
+fade nothing; legs behind the rails do (the old drawing's cover, which asked the prism over a
+prop's ground and faded the mill's flour sacks beside the hero, left in 0.39). Walls and counters drawn as blocks are
 cut down to a stub where they hide the hero instead (`iso::hides`, `Game::block_cuts`); there is no see-through option
 for them. Entities
 are picked on the screen (`entity_screen_rect`: the click rect standing at the feet). Keys and the
@@ -727,8 +732,8 @@ coordinates and the pointer's `Look::to_world` need nothing else; `Scene::standi
 what stands in its upright camera, and `Scene::entities_at` picks entities on the screen.
 
 `draw` runs: the view, parallax layers behind, the painted ground, flat decorations, the map
-border's fade, fish shadows, flat props, figures' blob shadows, the contact shadows of 3D props (`Assets::draw_prop_contact`: `iso::contact_shadow` on the model's footprint, `Models::ground_rect`) and the ground shadows of props drawn as pictures (`Assets::draw_prop_shadow`: the picture sheared along the sun as `model::SHADOW_SHEAR` from a quarter of its width behind its feet (the middle of what is painted), dark and half clear, unless `PropDef::shadow` is off), then entities, the player, sorted decorations and what
-flies in depth order (each through its upright camera), combat / the fight's tiles / gathering /
+border's fade, fish shadows, flat props, figures' blob shadows, the contact shadows of 3D props and blocks (`Assets::draw_prop_contact`: `iso::contact_shadow` on the model's footprint, `Models::ground_rect`; none when `PropDef::shadow` is off), then entities, the player, sorted decorations and what
+flies in depth order (collected by the scene, `scene3d::begin` to `finish`: the shadows of what stands are the sun's), combat / the fight's tiles / gathering /
 activity / FX / mouse overlays, decorations above everyone, parallax above, the light pass when it is dark or the weather tints, weather, the save
 thumbnail, the debug overlay, the fade, HUD, windows, dialog, menus, console.
 
@@ -990,9 +995,73 @@ the *Quest* action: the old step's done actions, the new step's start actions, t
 
 ### Rendering and assets
 
+**The world in three dimensions** (0.39, *In three dimensions*; `render/scene3d.rs` over
+`gfx::scene`): the one way the game, the editor's map view and the web game draw. The frame still
+walks what stands on the map in its depth order (`Game::draw`, the editor's `scene.rs`), but between
+`scene3d::begin` and `finish` nothing standing is drawn: it is collected, `set_anchor` numbering each
+thing in that order. 3D props and buildings are their meshes (`scene3d::prop`, kept on the card once
+per model, `Models::still_mesh`), blocks are boxes with their picture on each face, props drawn as
+pictures and everything else upright are cards in the upright plane at their feet (`card`), figures
+and 3D items on the ground are their live poses (`figure`: `Cell::live`, the pose's bones skinned on
+the card, `Models::figure_mesh`), lit windows' panes are marks, and what is drawn flat then (arrows,
+spells, the hit flash, a figure in a bed, crops) is captured as triangles
+(`gfx::scene::begin_capture`). `finish` draws them through `gfx::scene` (one draw per model with its
+copies as instances, 32-bit indices so a mesh of any size is one draw, a depth buffer, 4x MSAA or a
+picture twice as large) into a picture of its own laid over the screen; the camera is the isometric
+view's own projection (`view_matrix`), so a mesh lands where a picture of it would. The ground is part
+of the scene (`ground`: its chunks with their materials and edges, the 2D ground's own shader
+functions), and what lies flat on it (flat decorations, ground patches, the fish) goes into a picture
+the screen's size (`flats_begin`) laid into the terrain. What is marked on the ground (a fight's
+tiles, zones, traps, the editor's tools) is drawn after the scene, over everything. The depth buffer
+decides what the depth order decided by hand, with two exceptions that keep the look of the pictures:
+what is faded over the hero is drawn after everything, blended once, and a card drawn after another
+one in the depth order is pushed toward the camera just far enough to be in front (`card_bias`); that
+is why the depth sort stays (`draw_sort`). **The sun** (`Sky::of`, `sun`): on an *Outdoor* map east
+at 6, 50° high in the south at noon, west at 20, the moon's faint shadow by night; a map whose sun
+stands still (`MapLighting.fixed_sun`) and maps inside have the fixed sun (`FIXED_SUN`: compass 257°,
+57° up, the direction the pictures before 0.39 laid their shadows in; `status`: `inside@257/57`). A
+shadow map from the sun (2048², drawn again only when something in it moved or the sun stepped), the
+ground under it `GROUND_SHADE` dark; a faint patch under what stands beside it (`contact_share`), at
+full strength without the sun's shadows. A prop whose `PropDef::shadow` is off (a door in its wall,
+a window's glow, wares on a stall) casts none: its `set_anchor` is followed by `casts_no_shadow`,
+which keeps its mesh, box or card out of the shadow map, and it gets no contact patch
+(`draw_prop_contact`). Lamps light the faces turned to them (`lamps` in the shader, over the light
+map's circles). **What glows** (glTF emissive): `Model::load` reads a material's
+`emissiveTexture` times its `emissiveFactor` (and `KHR_materials_emissive_strength`, a feature of the
+`gltf` crate) into `Model::emissive`, an image over the same UVs as the colour texture (for a model
+without textures a palette row beside its parts' texels; a model whose materials glow nowhere has
+none), which `model::compact` keeps (the first material with an emissive texture wins, as the colour
+texture's first). The emissive travels with its texture (`Texture2D::set_emissive`, set by
+`model_texture`), so no mesh, instance or draw carries anything new: the scene's main pass binds
+group 1 as the texture and its emissive (`Gpu::scene_layout`, `Texture2D::scene_bind_group`; WebGL2
+allows four groups, all used), a draw without one a black 1 x 1 texture, and `fs_solid` / `fs_faded`
+add `emitted` after `solid_light`: past the sun, the ambient, the lamps' faces and the shadow map, but
+still under the light map's multiply. So a glowing part fares as a prop drawn as a picture does
+(`fs_card`: lit by none of the scene's light, only darkened by the sun's shadow, then multiplied by the
+light map, in whose circle a lit prop stands), which is how the pictures' lamps and fires stayed
+bright. No bloom, no extra pass; adding black leaves a model without emissive byte for byte as
+before. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
+with a graphics card, off on a software renderer and in the web game; `RUSTPG2D_3D_AA`,
+`RUSTPG2D_3D_SHADOWS` and `RUSTPG2D_3D_SHADOW_SIZE` (the web game's `?3d_aa=`, `?3d_shadows=`,
+`?3d_shadow_size=`) override them for a run, to compare on one machine. Outside the scene a live
+pose is drawn through a pass of its own (`figure_picture`: the game's windows, portraits, the
+creator), and the pictures the editor and the tools keep (thumbnails, the workshops,
+`Models::sheet`, `bust_image`, item icons, the bestiary's sketches through `Models::still`) are
+drawn by the same pass into a picture of their own or read back (`live_picture`, `parts_picture`,
+`live_stills`), lit as the game's windows light figures (the shader's `Still::Lit`), without a ground
+shadow. A model's frame (`layout`) is a figure's, 1.1 times its height wide; a pose's picture grows
+past it by what sticks out, and `Models::sheet` (the props' pictures, `model_sheet`) gives a still
+model cells as large as it draws (`sheet_cell`), a figure twice its frame. **What left with `3d-cleanup`** (0.39): the old drawing (`RUSTPG2D_3D=0`, the web game's
+`?3d=0`): poses rendered at the view's density into an atlas of pages drawn as sprites (`pose_px`,
+`PX_STEPS`, the page budget `ProjectConfig::model_atlas_mb`, *Character pose memory*), the sheared
+ground shadows of pictures and still models (`SHADOW_SHEAR`, `draw_prop_shadow`), the joined
+buildings' depth-only occluders (`Model::occluder`, `shadowless`), `iso::prism_cover`, the draw
+limits of one model (`DRAW_VERTICES`, `oversize`), and the developer variables only it used
+(`RUSTPG2D_MODEL_DEBUG`, the atlas shown; `RUSTPG2D_3D_SUN`, the sun's mode; `RUSTPG2D_3D_LAMPS`).
+
 **The smooth renderer** (0.37, the look study's variant A with variant C's shadows and grade): no
-texture of the world is sampled nearest any more. Poses (below) are rendered at the view's density,
-supersampled and premultiplied; sprites' and pictures' textures are linear (`render::texture`),
+texture of the world is sampled nearest any more (since 0.39 figures are meshes in the scene, above);
+sprites' and pictures' textures are linear (`render::texture`),
 their clear pixels given the colour beside them when decoded (`Image::bleed`, so filtering draws no
 fringe), sheets of 2x and more with three mipmap levels (`sheet_texture`; `SheetDef::scale` up to
 `SHEET_SCALE_MAX` 8). The ground (`render/ground.rs`) packs each material's frames into a slot of
@@ -1006,9 +1075,9 @@ material, so a soft edge fades over about half a tile, wobbled by noise only bet
 which keeps it continuous where the cells are all one material and the shader takes its short way);
 *Straight* materials keep the cell under the pixel; *Round* ones (0.38) cut a hard edge at half of a Gaussian-weighted share over the 5 × 5 cells round the nearest cell (σ 0.9 cells: the cubic B-spline share of the 4 × 4 cells, tried first, left circles faceted), anti-aliased by the screen's footprint, their rim a border just outside; a soft material with a rim gets a firmer edge, a
 band of the rim's colour and lighter shallows (the look study's water rim). The cell textures carry
-two cells of the neighbours' border (132 × 132). Ground shadows are stronger and soft: still models'
-at 0.8 blurred in the atlas, pictures' (`Assets::draw_prop_shadow`) four copies 1.5 px apart summing
-to 0.65, figures' blobs 0.55, 3D props' contact patches 0.45. After the light pass and the weather,
+two cells of the neighbours' border (132 × 132). The patches under what stands are soft: figures'
+blobs 0.55, props' contact patches 0.45, both at `CONTACT_WITH_SUN` (0.45) of that beside the sun's
+shadows (0.39: the shadow map casts every other shadow). After the light pass and the weather,
 `render/grade.rs` copies the screen (`gfx::screen_copy`: a texture-to-texture copy into one texture
 kept the screen's size) and draws it back through a grade (a gentle S-curve, warmer lights, cooler
 shadows, 6 % more colour, a vignette of 20 % at the corners), before saves' thumbnails, photos and
@@ -1044,12 +1113,13 @@ window), the pages' names as lettering with the open one in red ink; layout cons
 the heading's sizes fitted per language (`heading_with`, tested against the nine languages' strings
 with the lettering font's own advances). The bestiary's picture is an ink sketch
 (`render/sketch.rs`), made once per creature and look on the main thread and kept as a texture in
-the journal (`Journal::sketches`): `Models::still` puts the idle pose together as the atlas
-renders do (`posed`: the body, the pieces it wears, what it holds, carried; `render` uses the same),
+the journal (`Journal::sketches`): `Models::still` puts the idle pose together as every pose
+is (`posed`: the body, the pieces it wears, what it holds, carried),
 turns it (`sketch_yaw`: by the pose's own extent, animals from the side), takes its drawn bounds
 seen 18° from above, and renders it at twice the shown size, as large as the frame's room allows
 (at most `MAX_SCALE` times the game's size), into three targets read back (unlit colours,
-normals, depth with its own near and far). `sketch::ink` then draws on the CPU: the silhouette
+normals, depth with its own near and far; drawn by the scene's pass, `scene3d::live_stills`, the
+shader's `Still` modes). `sketch::ink` then draws on the CPU: the silhouette
 smoothed and outlined (wider on the side away from the light), lines where the depth steps
 toward the viewer and between strongly different colour areas, diagonal hatching whose width
 grows with the shadow (crossed where darkest), small dark spots filled, shrunk by two. The fit is
@@ -1166,10 +1236,10 @@ sticks out of it (a spear, a swung arm; in steps of 8 px): `Cell::base` is the s
 the cell, so map drawing (anchored at the feet) is unchanged and UI boxes (`draw_in`, `draw_part`,
 the editor's previews) show the standard frame at their size, held items reaching past it.
 **Items on the ground** (dropped, placed, loot) are drawn from their 3D model too, as a still model
-`@lying:<item>` made from the item's mesh when it is first drawn, through the pose atlas with the
-still models' sheared shadow (`Assets::draw_item`, `draw_item_contact`, `item_rect`: the box it is
-pointed at in, at least 0.75 of a tile), shared by the game and the editor's map view; without a
-model, or before its pose is rendered within the frame's budget, the icon is drawn. How an item
+`@lying:<item>` made from the item's mesh when it is first drawn, a live pose in the scene casting
+the sun's shadow, with a faint contact patch (`Assets::draw_item`, `draw_item_contact`, `item_rect`:
+the box it is pointed at in, at least 0.75 of a tile), shared by the game and the editor's map view;
+without a model the icon is drawn. How an item
 lies is derived, not a field (`model::how_it_lies`, `lying_rotation`, from its hold data and its
 mesh): **long** (its length more than twice the rest, not hung or worn on the back: a sword, a key,
 a scroll) along the ground on its widest side; **flat** (its thinnest measure under 0.55 of the
@@ -1177,7 +1247,8 @@ middle one: a shield, a book, a coin) on its face, the front up; **else it stand
 lantern, a backpack), the handle up (a *Hang* item's down), the front to the viewer. It is drawn a
 quarter larger than in the hand (`LYING_SCALE`), its longest side at least 10 px (`LYING_MIN`: a
 ring at hand size can't be seen), turned 20° from the screen's axes; placed items turn with their
-*Facing*. Item icons are rendered from the models by the same rule (`Models::render_item_icon`;
+*Facing*. Item icons are rendered from the models by the same rule (`Models::render_item_icon`,
+through the scene's pass, `scene3d::parts_picture`, outlined and un-premultiplied for the file;
 the command `assets.render_icons SHEET ITEM…` renders a batch onto a sheet of its own, 16 a row,
 at most 1024 icons so it stays under 2048 px a side), so icon, model and the thing on the ground agree; the content test
 `different_things_have_different_icons` lets items share a picture only when they share a model.
@@ -1185,42 +1256,29 @@ at most 1024 icons so it stays under 2048 px a side), so icon, model and the thi
 `ModelDef`. `Model::load` keeps the skinned mesh, the node tree, the
 skin's joints with their inverse bind matrices and the clips (`add_clips` adds those of other files,
 matched by node name); `pose` samples a clip (stepped at the clip's fps by the caller) into world
-matrices and removes the root's horizontal motion; `skin` deforms the mesh on the CPU (the draw
-list uploads its vertices at every flush anyway). `render::model::Models` renders a pose
-(`PoseReq`: look, `Gear`, animation, time, facing) once: the mesh turned to the facing plus the
-clip's alignment (`facing_of`: square to the hips and shoulders), into a scratch render target with
-depth through an orthographic `Camera3D` 30° above (busts: 20°), turned `ISO_TURN`, with the model
-shader (WGSL `FRAGMENT`: a warm key light from the north-west over a sky-and-ground ambient, the
-ambient darker within `GROUND_SHADE_PX` of the ground for models standing on it; `Vertex::normal`
-carries the normals, `Vertex::color` the model's vertex colours: since 0.37 `Model::load` reads a
-primitive's `COLOR_0` into `SkinVertex::color`, white where it has none, and every path that makes
-draw vertices of a model passes it on (a pose's body and pieces, carried props, held and lying
-items through `ItemCore::colors`, item icons, rig fits, still models), so the shader's texture ×
-vertex colour shows a shade baked into the vertices, the figure kit's ambient occlusion, while
-colour features still recolour the texture's exact colours); held items are their models at the hand bones (the grip axis is the hand
-bone's thumb-side axis, found in the rest pose) laid out by `hands::held_with`. **Since 0.37 (the
-smooth renderer)** a pose is rendered at the density the view draws it at: the game calls
-`Models::set_detail(view.upright_scale())` every frame (the editor's map view with its zoom), and
-`pose_px` picks the step of `PX_STEPS` (2 to 11.3, steps of √2) at or just under it; the model's
-standard frame (`layout`, at `PX` = 2) is scaled by `px / PX` (lowered for a pose bigger than
-`RENDER_MAX`, 4096 px). The scratch target is twice the cell's size each way and the picture is
-copied down filtered (2 x 2 supersampling) into an atlas page (2048², shelf-packed, the oldest of
-8 pages reused at the default 128 MB), premultiplied by its alpha: the copy blends with
-`PREMULTIPLIED` (one, one minus source alpha), the ground shadow first, blurred by `FRAGMENT_SOFT`
-at `SHADOW_ALPHA` 0.8, and `Models::draw*` draw pages with the same blending and the tint
-premultiplied (`premul`) unless another material is in use (the hit flash's white silhouette reads
-only the alpha). No outline. Its `Cell` (with its density, `Cell::px`) is cached by (model,
-colours, gear, animation, frame, facing, density); over the frame's budget the same pose at another
-density stands in.
-At most 24 new poses render per frame; `push_camera_state` lets this happen in the middle of the
-world pass (the draw list records each call's target, so the pose's render pass and the world's
-alternate). The world, windows and portraits draw cells like sprites (`draw`, `draw_in`,
-`draw_part`, `draw_rotated`); busts are their own 64 x 64 close-ups of the head bone. A model is one
-mesh drawn in one call: gfx takes up to 65,535 vertices per mesh, and models are checked against
-the engine's own `DRAW_VERTICES` / `DRAW_INDICES` (32,768 / 98,304, the sizes 0.35's windows asked
-macroquad for; `oversize` warns above them). Model textures load in full colour, downsized to
-`model::TEXTURE_MAX` (1024; 0.36 reduced them to 32 colours), and go to the GPU with mipmaps and
-their clear texels bled (`model_texture`); colour features pick exact shades of them
+matrices and removes the root's horizontal motion. `render::model::Models` puts a pose together
+once (`PoseReq`: look, `Gear`, animation, time, facing): the mesh turned to the facing plus the
+clip's alignment (`facing_of`: square to the hips and shoulders) and `ISO_TURN`, the pieces it wears,
+the held items' models at the hand bones (the grip axis is the hand bone's thumb-side axis, found in
+the rest pose; laid out by `hands::held_with`) and a carried prop, seen 30° from above (busts: 20°,
+close-ups of the head bone). What it gives is a `Cell` (`Cell::drawn`, `feet`: the pose's box in
+the model's standard frame, `layout` at `PX` = 2 image pixels per world pixel). **Live** in the
+game (`Models::set_live(true)`) and while the scene captures: `Cell::live` holds the meshes
+(`FigureMesh`: a model's, a piece's, an item's, kept on the card once) and their bones, which the
+scene's shader skins; a live pose is kept by its key (model, colours, gear, animation, frame,
+facing) and costs a few kilobytes of bones. **A picture** for the editor and the tools
+(`Models::picture`, at the density asked; `pose` when not live): the same parts drawn once by the
+scene's pass into a render target of its own (`scene3d::live_picture`), premultiplied by its alpha,
+kept until the pictures take `PICTURES_MB` (96 MB), the one drawn from longest ago going first; at
+most `RENDERS_PER_FRAME` (24) new ones a frame, a pose not drawn yet showing a nearby one. Vertex
+colours: since 0.37 `Model::load` reads a primitive's `COLOR_0` into `SkinVertex::color`, white where
+it has none, and every path that makes vertices of a model passes it on (a pose's body and pieces,
+carried props, held and lying items through `ItemCore::colors`, item icons, rig fits, still models),
+so texture × vertex colour shows a shade baked into the vertices, the figure kit's ambient occlusion,
+while colour features still recolour the texture's exact colours. A model's mesh has 16-bit vertex
+numbers: `Model::load` refuses one of more than 65,535 vertices. Model textures load in full colour,
+downsized to `model::TEXTURE_MAX` (1024; 0.36 reduced them to 32 colours), and go to the GPU with
+mipmaps and their clear texels bled (`model_texture`); colour features pick exact shades of them
 (`recolor.rs`: each shade by its brightness relative to the feature's middle shade), so a model
 with features keeps a texture of few colours (the figure kit's); models without textures get a
 palette texel per material.
@@ -1237,12 +1295,9 @@ A building made with nothing to copy takes editor-core's `build.rs` defaults (`D
 level with the doors', since higher on a 64 px wall the eaves hid them (0.36.2). **Joined buildings** (`BuildingShape.joins`: the
 other prop and its footprint's offset) stay separate props, so each keeps its own hitbox for
 collision and depth order; `building::build_joined` runs a roof whose ridge points into the other
-building on until it meets that one's roof (`roof_ends`), no wider than the other's footprint, and
-puts the other's shape into `Model::occluder`: triangles the pose renderer draws into the depth
-buffer only, before the model. Whichever of the two sprites is drawn later is then transparent
-where the other is nearer the camera, so the pair composes like one model in any order; their
-ground shadows are depth-tested against the same geometry, and the faces inside the other building
-(`Model::shadowless`, the last indices) cast none. A building's atlas (`building::Atlas::pack`)
+building on until it meets that one's roof (`roof_ends`), no wider than the other's footprint; the
+scene's depth buffer hides what of it lies inside the other, so the pair looks like one building
+(before 0.39 each picture carried the other's shape as a depth-only occluder). A building's atlas (`building::Atlas::pack`)
 gives each picture a border of `PAD` (4) pixels, the tiled pictures' (walls, roofs, gables, bases,
 trim) continuing from their other side, so filtered drawing shows no seams. Items' 3D models (`ItemDef.model`) load with the character models and are drawn in the
 pose's scene, turned so their handle lies on the hand's grip axis. Unrigged models with a rig
@@ -1260,11 +1315,10 @@ pieces (`ModelDef.parts`), replaced by the look's choices (`Appearance.parts`: a
 style, or none) and then by worn items whose `ItemDef.wear` names a style (`Gear.worn`); a piece's
 `hides` removes other slots. In `render`, the figure's pose is computed once; each piece is skinned
 with those node transforms through `Model::bind_to` (its joints as the figure's nodes of the same
-names, cached per figure) and drawn in the same pass with its own palette texture, recoloured by
+names, cached per figure) and drawn with the figure, with its own palette texture, recoloured by
 the same feature names (a piece takes the figure's feature default before its own). The pose key
 includes the pieces. A figure whose file is only its head sets `ModelDef.stand`, the whole
-figure's height, which the frame, the scale and the hand grip use. A model with more vertices or
-triangles than one draw takes is listed in `Models.warnings` (`oversize`). The starter library's
+figure's height, which the frame, the scale and the hand grip use. The starter library's
 playable races are built this way by `scripts/art/kit` (the figure kit: voxel blocks on the
 hero's skeleton, one shared clip file fitted to each build by `shared_clips`). The kit's creatures
 are unrigged sculpts with a rig fit (`ModelDef.rig`: a template and where its joints go). Since 0.37
@@ -1286,8 +1340,8 @@ the whole mesh).
 much longer than wide; the 0.35 editor's thumbnails used it, the new editor's figures face the
 viewer).
 
-The editor shows rendered poses without copying them: `studio/src/thumbs.rs` registers the atlas
-page's wgpu texture with egui-wgpu (`register_native_texture`) and paints the pose's part of it
+The editor shows pictures of poses without copying them: `studio/src/thumbs.rs` registers the
+picture's wgpu texture with egui-wgpu (`register_native_texture`) and paints the pose's part of it
 (§5, *Pictures of assets*).
 
 ## 5. The editor (`crates/editor-core`, `crates/studio`)
@@ -1600,8 +1654,8 @@ line this session, newest first, with a filter and *Copy*), while the editor's t
 real path tells.
 
 **Pictures of assets** (`thumbs.rs`). Nothing is drawn again for the UI: egui shows the engine's
-own textures with the part that is the asset's: a sheet's frame, the page of the model atlas a
-pose was rendered into (`Thumbs::figure`, `pose`), a material's texture. One exception: egui
+own textures with the part that is the asset's: a sheet's frame, the picture a pose was drawn
+into by the scene's pass (`Thumbs::figure`, `pose`; `Models::picture`), a material's texture. One exception: egui
 blends colours already multiplied by their alpha and the engine keeps them apart, so a sheet shown
 in the UI gets a multiplied copy the first time (soft edges would get bright fringes). Textures not
 shown for 600 frames are given back to egui-wgpu. Structures are drawn as small maps of their own
@@ -1738,7 +1792,7 @@ where their fields allow it, which is not promised. What the rules mean per form
 | `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/compat.rs` loads files of earlier versions (`tests/fixtures/`); `crates/engine/tests/play/headless.rs` (in the binary `play` with the other tests that start a game, each in a process of its own) plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG2D_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG2D_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG2D_BLESS=1` writing them anew; `crates/editor-core/tests/workspace.rs` also opens 0.35's fixtures as a project, checks, saves and reads it again | CI on every pull request, with Vulkan's software renderer (`RUSTPG2D_GPU_TESTS=1`, `RUSTPG2D_ALLOW_SOFTWARE=1`) |
 | `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight, loading within its kept time: `LOAD_KEPT_MS` x `LOAD_FACTOR`), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
 | `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly; `CHECKS=web`: the editor exports the example for the web and a headless Chrome plays it (`?autoplay=`, the console's status line and picture). A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *Windows package* (the zip, `windows-latest`, WARP), *macOS package* (the signed app, `macos-latest`, paravirtual Metal), *Web game* (Chrome + SwiftShader); locally on any build (bash, curl, Python 3) |
-| `RUSTPG2D_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the pose atlas), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, pose renders, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
+| `RUSTPG2D_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the poses kept), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, live poses and pictures made, the scene, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
 | `scripts/perf/measure.sh` + `stress.py` | a project played the same way each time (standing, walking, a fight's round, a map change there and back with its autosave; three runs, the medians) on the GPU, the integrated GPU (presenting to a headless Weston, `scripts/perf/in-weston.sh`: the desktop's compositor won't take its buffers; it stands in for weak graphics beside lavapipe) or lavapipe, those two in a container (`scripts/perf/measure.Dockerfile`), debug or release; `stress.py` makes the big project through the agent server (a seed; not shipped) | by hand, for the numbers below (§8, *Measured baselines*) |
 | `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG2D_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
 | CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once, the web pair through `xtask web`), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app*, and the packages' smoke runs on their platforms (*Windows package*, *macOS package*, *Web game*: `package-smoke.sh`, advisory) on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
@@ -1894,35 +1948,32 @@ Known properties of the current implementation (see the CHANGELOG for what each 
 - The hot definition lookups (`db.item(id)`, `prop`, `character`, `sheet`) go through
   an id index that verifies its hits and falls back to a scan, so an index left stale by an
   in-place edit is slower, never wrong; `Database::reindex` refreshes it.
-- Characters are 3D models drawn as pictures (`render/model.rs`):
+- Characters are 3D models drawn live in the scene (`render/model.rs`, `render/scene3d.rs`):
   - The game reads a model when something first needs it (*Loading and threads*, §4): the first
     map's before the game starts, side by side, the rest beside the frame while it plays; the
     editor reads all of them when it opens a project, side by side. The example's models are about
     34 MB of GLB in 398 definitions and 224 item models (the village needs 108 of them at the start); a project
     with more assets doesn't start slower, it loads more beside the frame. The web game downloads
     `data.pack` whole and uncompressed before it starts: the models are 29 of the example's 46 MB.
-  - A pose (model, colours, gear, animation frame at the clip's fps, facing and `turn`) is skinned on the CPU
-    and rendered off screen once, then kept in an atlas of 1024 x 1024 pages (4 MB each), as many
-    as `ProjectConfig::model_atlas_mb` allows (8 to 128 MB, default 32 = 8 pages); a pose keeps only
-    the part of its frame it draws on (the figure, its outline and shadow, a pixel round them: a
-    person in the middle of a roomy frame takes about half the room; a portrait and a big pose with
-    a texture of its own keep their whole frame). At most `RENDERS_PER_FRAME` (24) poses render per
-    frame; over that, a character shows another cached frame of the same model and facing
-    meanwhile. Looping animations play on the clock at their clip's fps, so a character standing
-    in view asks for every frame of its idle clip in turn: the kit's idle is 10 s at 8 fps, 80 poses
-    per look and facing (sitting 85 to 128, the axe-holding idle of work 135); when what is in view
-    over one loop is more than the atlas holds, the page drawn from longest ago is cleared and its
-    poses come back a loop later, again and again (0.36.1 on the village: 50 to 90 renders a second
-    for good; cut to what they draw, the village's poses take 4 of the 8 pages).
+  - A pose (model, colours, gear, animation frame at the clip's fps, facing and `turn`) is put
+    together once and kept live: its meshes stay on the card once per model, the pose keeps only its
+    bones (a few kilobytes), and the scene's shader skins them every frame. Looping animations play
+    on the clock at their clip's fps, so a character standing in view asks for every frame of its
+    idle clip in turn (the kit's idle is 10 s at 8 fps, 80 poses per look and facing): each is bones,
+    not a picture. At most `LIVE_PER_FRAME` (6) new ones are made a frame (about half a millisecond
+    each), a figure meanwhile showing the nearest moment of the same pose; `LIVE_KEEP` (2,048) are
+    kept, past it those not asked for in the last 300 frames go (before 0.39 an atlas of rendered
+    pictures, 8 pages at the default, was cleared again and again on the village). Still pictures of poses (the editor's
+    thumbnails and workshops, contact sheets, busts) are drawn through the scene's pass into
+    pictures of their own, at most `RENDERS_PER_FRAME` (24) a frame, kept until they take
+    `PICTURES_MB` (96 MB), the one drawn from longest ago going first.
   - Walkers on a diagonal are drawn turned an eighth from their four-way `Facing` (`PoseReq::turn`,
     from `Body::heading`, the last frame's step; `ProjectConfig::eight_facings`): their walk poses
     double, the facing itself (interaction, maps, saves) stays four-way.
-  - Every pose drawn stamps its page; when all pages are full, the page drawn from longest ago is
-    cleared and its poses render again when needed. In 0.18.2 the example's village filled 8
-    pages after about four minutes of walking; even with 2 pages (8 MB) a frame stayed at 16.7 ms.
   - Recoloured model textures (one per model and colour set, `Loaded::textures`) are never evicted:
-    bounded by the looks actually drawn. `status` prints `models=` poses / pages / most pages /
-    renders this frame / renders in all / pages cleared; `RUSTPG2D_MODEL_DEBUG=1` shows the atlas.
+    bounded by the looks actually drawn. `status` prints `models=` live poses / pictures kept /
+    pictures drawn this frame / in all / let go of; `RUSTPG2D_PERF=1` the `poses` line once they
+    settled.
 - Pathfinding (`path.rs`) runs on the tile grid with a node budget per search and tells "no
   route" from "out of budget"; walkers (`patrol.rs::walk_to_tile`, shared by patrols, schedules,
   companions and chasers walking home) re-plan once per blockage and give up after four seconds.
@@ -1975,6 +2026,26 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   platforms) and refuse one built from another engine.
 
 ### Measured baselines
+
+**One way of drawing** (0.39, `3d-cleanup`, taken 2026-12-06; release builds, the RTX 4060, off screen
+at 1280 x 720 without vsync, `RUSTPG2D_PERF=1`, ten seconds standing after loading, two runs each;
+*0.38's drawing* = the old drawing of the same branch before it left (`RUSTPG2D_3D=0`, the pose
+atlas and the sheared shadows: 0.38's renderer), *3D* = the scene with MSAA and the sun's shadows):
+
+| | 0.38's drawing | 3D, old drawing still there | 3D alone |
+|---|---|---|---|
+| the village square: frame avg / worst (ms) | 1.4 / 4.9, 1.2 / 3.7 | 1.3 / 4.0, 1.2 / 3.8 | 1.2 / 3.5, 1.1 / 3.4 |
+| the stress map (200 x 200, 3,508 entities): frame avg / worst (ms) | 3.2 / 21.2, 2.8 / 21.3 | 3.2 / 11.0, 3.1 / 7.7 | 3.1 / 7.6, 3.1 / 9.4 |
+| the square: game made (ms), resident memory then (MB) | 487, 412; 1,242, 1,242 | 453, 424; 1,230, 1,241 | 372, 416; 1,235, 1,232 |
+| the stress map: game made (ms), resident memory then (MB) | 642, 560; 1,549, 1,540 | 589, 548; 1,550, 1,543 | 615, 550; 1,552, 1,543 |
+| lavapipe (release, Xvfb; 3D without shadows and smoothing, as a software renderer starts): the house / the pond / the square (ms a frame) | 11.5, 10.5 / 33.8, 50.7 / 33.5, 79.8 | 22.7, 23.1 / 50.8, 70.1 / 51.3, 88.6 | 21.2, 22.3 / 50.4, 50.4 / 50.5, 50.0 |
+
+The square's scene: 92 solids of 24 models, 57 blocks, 339 cards, 10 figures (1,605 bones), 108
+draws, 377,000 triangles (the figures 320,000 of them), 14 to 17 MB of meshes on the card, 48 MB of
+the scene's own pictures; its live poses after 20 s: 692 made, 7.6 MB of bones, no picture of a
+pose. On a card the scene costs nothing against 0.38's drawing; a software renderer pays for the
+figures' triangles (the maintainer accepted it on 2026-12-06; lighter figure meshes are a proposal in
+the roadmap).
 
 **The smooth renderer** (0.37, taken 2026-12-02 with `scripts/perf/measure.sh`, three runs each, the
 medians; debug builds on the RTX 4060, load averages about 3; *before* = master's binary of the same
@@ -2162,8 +2233,8 @@ entered (`Models::need`), anything else when asked for. The map before keeps its
 back through a door costs nothing), and below the budget nothing goes, so a game of a few maps
 never reads a model twice. glibc keeps what the loading threads freed in their arenas; `malloc_trim`
 after a let-go (`sys::give_back_memory`) is what makes the resident size fall (without it the tour
-ended at 1,026 MB with 128 MB held). What a pose drew stays in the atlas (bounded by
-`model_atlas_mb`) until its room is needed. Not let go: the sheets' pictures (131 MB on the example,
+ended at 1,026 MB with 128 MB held). Live poses are bones, kept; pictures of poses stay until
+they take `PICTURES_MB`. Not let go: the sheets' pictures (131 MB on the example,
 260 on the stress project, as image and texture: the UI, icons and effects draw from any of them,
 and which a map needs isn't known from its entities) and the ground materials (2 to 3 MB). Not
 measured: a release build's map entry after a let-go (the debug numbers above), the web game.
@@ -2272,22 +2343,24 @@ by its module, so that a new system adds one field of its own type instead of se
 
 ### Known gaps
 
-What is known not to work, or was never checked, as of 0.38.0 (each still so in the code or the
-content on 2026-12-05). Behaviour (0.36.2's *Weak spots* mended the others of 0.36.1: renames follow
-every id field, a turned bed's use spot turns, someone lying keeps their tint, an undone library add
-takes its files away, the Problems list writes `~`, the Library tab turns a prop's model):
+What is known not to work, or was never checked, as of 0.38.0 and `feature/three-dimensions` (each
+still so in the code or the content on 2026-12-06). Behaviour (0.36.2's *Weak spots* mended the
+others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
+their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
+tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
 - Sounds and building models are made again by every game, not shared with the editor (§4), and
   that stays: measured on 2026-12-06 (the example, a debug build, `RUSTPG2D_PERF=1`), the sounds
   take 158 to 172 ms on the first play and 98 to 113 ms on `play again`, all of it beside the
   models (the game waited 0.0 to 0.6 ms for them; its whole making 204 to 356 ms), and the editor
   never decodes the project's sounds itself, so sharing them would save under a millisecond of the
-  time a play-test waits. Building models wait for `3d-scene`, which changes what one is.
-- The Library tab's asset detail turns characters, models, races and props with a 3D model; an
-  item's model stands still (it is drawn by the icon renderer, not as a pose).
-- The first sight of the village's buildings stalls one frame for 1.2 to 1.5 s (debug; *Measured
-  baselines*): their atlases of 8x pictures are rendered as poses. Proposed and not made: the
-  buildings' atlases at the poses' density (at most 4 pixels a world pixel), or their mipmaps made
-  beside the frame; 0.39's scene draws buildings as live meshes, without poses.
+  time a play-test waits. Buildings are meshes of the scene since 0.39, made by every game from
+  their definitions (their textures in the first frame, below), not shared either.
+- The first frame on the square takes 270 to 280 ms (release, 2026-12-06; 250 to 280 with 0.38's
+  drawing): the buildings' textures are made then. The atlases of 8x pictures rendered as poses,
+  which stalled 0.37's first sight of the village (1.2 to 1.5 s in a debug build), left with
+  `3d-cleanup`; the first frame was not measured again in a debug build. Proposed and not made:
+  the buildings' texture images made on the loading thread, handed to the main thread as the
+  models' are.
 - The bestiary's ink sketches: the kit's humans come out as smooth, featureless shapes (their
   faces are texture detail the filter barely lines), tiny creatures (a snake, a sprite) stay small
   in the frame by the size limit, and a texture with strong stripes (the cow) gets stripes of
@@ -2310,14 +2383,25 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   his own skeleton by `clips.py held`; the villager and the troll have no carry clips).
 - A spear held upright at rest (`rest_spear`) ends at the figure's knees, not on the ground: the
   item's grip is a quarter of the way up its shaft and the fist is at the hip.
-- A bone scaled unevenly darkens what it moves: `Model::skin` turns normals by the skin matrix,
-  not its inverse transpose, so a squashed shape's top faces lean sideways (the blob template's
-  *Die* puddle is nearly black on a grey ooze). For `3d-figures`, which skins on the card.
-- The see-through cover fades a prop the hero stands on or beside when its ground's prism
-  (`iso::prism_cover`) covers his body though its model doesn't (the mill's flour sacks at (2,2)
-  with the hero on that tile; a wayside fence section to his right); a dark tree faded to 35 %
-  over grass reads as gone rather than see-through (the forest's pines). Seen on 2026-12-06 with
-  `cover=`'s names; the drawing code it lives in is being rewritten (`3d-scene`).
+- A dark tree faded to 35 % over grass
+  reads as gone rather than see-through (the forest's pines).
+
+What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
+- Software renderers and the web game pay for the scene, accepted by the maintainer on 2026-12-06:
+  lavapipe 21 to 22 ms a frame in the house (0.38: 10.5 to 11.5) and 50 ms at the pond and on the
+  square (0.38: 34 to 80), with shadows and smoothing off as a software adapter starts; the web game on
+  SwiftShader 223 ms a frame (on the card through ANGLE 1.7 ms, 1.4 before). The figures' triangles
+  are most of it (320,000 of the square's 377,000): lighter figure meshes are a proposal in the
+  roadmap.
+- The trees (oaks, pines, the apple, palm and dead tree, the snowy pines, `oak_crown`) and four
+  plants stay pictures, not models, so the sun lights them as cards and not from its side: the herb
+  bush (two generated models came out sparser and browner), reeds and tumbleweed (thin, read as
+  well as cards); dune grass lies flat. The trees wait for a pilot and a measure of the wilds'
+  60,000 on the card and on lavapipe (ROADMAP, *The picture props become models*).
+- The glow of a prop's model (emissive texels) is marked by `scripts/art/props/mark_glow.py` with
+  thresholds chosen per model by eye (`MARKED`: a warm or a cool rule, `--green` for flames by
+  brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model
+  glows only if its glTF says so.
 
 Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
 own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there
@@ -2347,7 +2431,10 @@ leaves this list.
   the slowest frame of ten seconds 17.4 ms against 18.6 to 20.8 ms);
 - since 0.36.2: the loading report and the baselines on the test Mac; `mcp_build` driven by a
   model that knows nothing of the project; the user's own pass over the ten tasks (§5);
-- since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only).
+- since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only);
+- since 0.39: the scene (its shadow map, MSAA, the lamps in its shader, live poses) never ran on
+  DirectX 12 or on a Mac: the Windows and macOS package jobs run on release pull requests only, and
+  the test Mac was not used.
 
 Checked on 2026-12-06 (never checked before): the agent server without a window on a machine whose
 only Vulkan device is lavapipe, without `RUSTPG2D_ALLOW_SOFTWARE` (an Arch Linux container):

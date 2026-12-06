@@ -545,7 +545,7 @@ fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Sc
     let m = editor_core::structdoc::MARGIN as i32;
     let shift = vec2((origin.0 - m) as f32 * ts, (origin.1 - m) as f32 * ts);
     let look = Look { center: scene.look.center - shift, ..scene.look };
-    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour };
+    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness };
     let tint = Color::new(1.0, 1.0, 1.0, 0.55);
     set_camera(&look.ground());
     let view = look.visible();
@@ -2219,7 +2219,7 @@ impl MapView {
     }
 
     fn scene<'a>(&self, ws: &'a Workspace) -> Scene<'a> {
-        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour) }
+        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness }
     }
 
     /// What is under pixel `at` of what the Select tool picks: characters, objects and items in
@@ -3193,10 +3193,9 @@ impl MapView {
         view.cam = Some((center, zoom));
         let lift = view.look().pan(vec2(0.0, 1.5 * ts * zoom));
         view.cam = Some((center - lift, zoom));
-        // (3D props and buildings are rendered a few poses a frame: drawn again, with the
-        // frame's budget anew, until every pose in the picture is there. Else what wasn't
-        // rendered yet is missing from it, a magenta square in its place.)
-        let poses = |ws: &Workspace| ws.assets.models.status().split('/').next().and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
+        // (Figures' poses are made a few a frame: drawn again, with the frame's budget anew,
+        // until no new pose was made. Else a figure shows a nearby moment of its pose.)
+        let poses = |ws: &Workspace| ws.assets.models.made().1;
         for _ in 0..16 {
             let before = poses(ws);
             ws.assets.models.begin_frame();
@@ -3248,10 +3247,17 @@ impl MapView {
         }
         let map = &doc.map;
         if !overview && self.layers[0] {
-            self.ground.draw(map, scene.db, scene.assets, view, WHITE);
+            // (The ground is part of the scene, with what lies on it: drawn from here until the
+            // scene is collected, `render::scene3d::flats_begin`.)
+            render::scene3d::ground(self.ground.scene_ground(map, scene.db, scene.assets, view));
+            render::scene3d::flats_begin();
             for z in map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::FishingSpot { .. })) {
                 render::fish::draw_shadows(z.pixel_rect(ts), z.shape == ZoneShape::Round, z.uid, time as f32, ts);
             }
+        }
+        // (In three dimensions the lamps light the scene's surfaces from their sides.)
+        if let Some((ambient, lights, _)) = &lighting {
+            render::scene3d::lamps(*ambient, lights, ts, time);
         }
         scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), &hide);
         if self.opts.parallax {
@@ -4449,7 +4455,7 @@ mod ui_tests {
             let map = &s.ws.doc.as_ref().unwrap().map;
             let hidden = s.ws.view_marks("village", false);
             let hide = crate::scene::Hide { things: !s.view.layers[2], scenery: !s.view.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(map) };
-            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None }.lights(map, &hide).len()
+            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None, softness: 1.0 }.lights(map, &hide).len()
         };
         let (lamps, pieces) = {
             let s = h.state();

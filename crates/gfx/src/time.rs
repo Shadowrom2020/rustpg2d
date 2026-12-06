@@ -67,6 +67,12 @@ pub fn get_time() -> f64 {
     }
 }
 
+/// What materials read as `_Time.x` this frame (seconds since the start, at the frame's begin):
+/// for a shader of one's own that moves with them.
+pub fn shader_time() -> f32 {
+    get_context().clock.shader_time()
+}
+
 /// Seconds the last frame took.
 pub fn get_frame_time() -> f32 {
     get_context().clock.frame

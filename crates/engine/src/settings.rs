@@ -15,6 +15,14 @@ pub struct Settings {
     /// The size of the windows, the HUD and their texts against the world, as a scale (0 = by the
     /// window's size, [`auto_interface_scale`]; else one of [`INTERFACE_SIZES`]).
     pub interface_size: f32,
+    /// The world in three dimensions: the sun's shadows (None: as the device suits, on with a
+    /// graphics card, off on a software renderer and in the web game).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadows: Option<bool>,
+    /// The world in three dimensions: smooth edges (4x MSAA; None: as the device suits, as
+    /// [`Settings::shadows`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub smoothing: Option<bool>,
     pub show_fps: bool,
     /// Volumes 0..1.
     pub master_volume: f32,
@@ -67,7 +75,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), pad: Default::default(), plugin_keys: Default::default(), pad_style: "auto".into(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
+        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), pad: Default::default(), plugin_keys: Default::default(), pad_style: "auto".into(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
     }
 }
 

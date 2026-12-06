@@ -129,6 +129,9 @@ dialog_log=N
 pad=…
 time=HH:MM
 light=…
+sun=day|moon|fixed|inside@AZIMUTH/HEIGHT (the light the world is drawn in: the sun of the hour, the moon by night, `fixed` on a map whose sun stands still, `inside` on a map that doesn't follow the clock (both in the sun that stands still, `inside@257/57`); the compass direction toward it, 0 north, 90 east, and its height in degrees)
+shadows=on|off (the sun's shadows (Options › Graphics › Shadows), or the soft patches under what stands without them)
+smoothing=msaa|ss|none (smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG2D_3D_AA=ss`)
 weather=kind:intensity …
 companions=[…]
 player="Name|Sex|model"
@@ -167,7 +170,6 @@ camera=player|tile:X,Y|follow:NAME[@ZOOMx][>] (what the camera looks at; `>` whi
 view=iso:ZOOM@X,Y
 view_size=closer|normal|wider:WxH (the player's view size, Options › Graphics, and the screen in pixels: the view's zoom follows the screen's size, `render::iso::normal_scale`)
 interface=auto|chosen:SCALE:WxH (the interface size, Options › Graphics: *Auto* or a chosen one, the scale the windows, menus and HUD are drawn at, and the screen in the interface's points, what their layouts have; at most what keeps the largest windows on screen)
-pose_px=N (the density figures, props and buildings are rendered at: image pixels per world pixel, in steps of √2 from 2 to 11.3, the step at or above what the view draws them at)
 walls=DRAWN/CUT (the isometric view: its zoom, screen pixels per projected pixel, and the tile in its middle; the props drawn as blocks last frame and how many were cut down in front of the hero)
 cover=N[def@x,y|…] (props, trees and buildings see-through now because they cover the hero, a companion or a foe; in brackets which, by definition and tile)
 on_top=-|PROP@X,Y>UNDER:stub|hidden|ALPHA,… (scenery standing on a counter or a stall that follows it now: drawn on the stub of a counter cut down in front of the hero, `hidden` for one on a wall's face (a window) gone with its cut wall, or as see-through as the stall under it; entries separated by `|`)
@@ -204,7 +206,7 @@ numbers=[3 6! -2 miss …]
 anims=[player:walk|idle|attackN|strike|hurt name:… (characters within 8 tiles; `>attack_thrust` etc. when their weapon or shield chose a weapon animation; a diagonal walker adds its direction: walk@se, @sw, @nw, @ne)]
 held=[who:item@R|L|B who:item@back …] (what the player and characters within 8 tiles hold, in which hand (a carried prop too); `@back` = a backpack worn, `@hip` = a one-handed weapon sheathed out of combat, `@hipL` = the left hand's second weapon sheathed at the other hip)
 parts=[who:style+style …] (the pieces the figures of the player and of characters within 8 tiles show: hair, outfit, headwear…, by style; worn equipment that is *Shown as* a style replaces the figure's own piece)
-models=poses/pages/most pages p/renders this frame r/renders in all/pages cleared e
+models=live/pictures/pictures drawn this frame r/pictures drawn in all/pictures let go of d
 rolls=[persuasion:16/12:ok, dex:thieves-tools:9/12:fail:nat1, 2d6:7 …]
 abilities=STR15,DEX14,…
 prof=+2
@@ -225,7 +227,7 @@ charges=ITEM:LEFT/MAX,…|-
 ammo=-|ITEM:COUNT[>ITEM:LEFT(slot|bag)|>none]
 knocked_out=NAME@MAP,…|-
 sight=NAME:clear|dim:REASON|unseen:REASON,…|-`
-(3D characters: `RUSTPG2D_MODEL_DEBUG=1` shows the first atlas page of rendered poses; the most pages come from *Character pose memory*)
+(3D models: `live` = the poses of figures in the world, their bones skinned on the graphics card each frame; `pictures` = still pictures of poses kept for windows, portraits and the editor, drawn at most 24 a frame and let go of, the oldest first, above 96 MB)
 (`numbers=`: the last six damage numbers, `!` = critical, `-` = the player or a companion hurt; the text a `damage_number` hook gave when it changed it)
 (`effects=`: the hero's conditions with the seconds left (none = until removed; `+1d4poison` = damage every round, `ongoing:` = only that);
 `rest=` the short rest's window, open with its hit dice, and the hours since the last long rest;
@@ -276,7 +278,7 @@ a scripted run draws the same frames every time (for comparing pictures). `RUSTP
 draws the game off screen at exactly W x H pixels, without a window (pictures of a window size the
 desktop can't open: `shot` works as usual; since 0.37). With
 `RUSTPG2D_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
-path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: new poses of 3D models drawn in that second)
+path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: poses of 3D models made in that second, live ones and pictures)
 every second; it doesn't change what `status` measures. It also logs the script
 functions that took the most time as `[perf] scripts calls=N ms=T top: NAME:calls/total/worst ms …`
 (chapter 8, *Slow calls*).
@@ -294,21 +296,21 @@ measured or printed without it.
 | `load model id=ID ms=N` | the ten 3D models that took longest to load (of those loaded before the game started) |
 | `models needed=N loaded_now=N ms=N waiting=N` | a map is entered: how many models it shows, how many of them weren't loaded yet and were loaded now (side by side), how long that took, how many are still waiting to be loaded beside the frame |
 | `load window_ready ms=N`, `load loop_start ms=N` | since the program started: the window is there, the game starts running |
-| `load first_frame ms=N took_ms=N renders=N` | the first frame: when it was done, how long it took, how many poses of 3D models it drew |
+| `load first_frame ms=N took_ms=N made=N` | the first frame: when it was done, how long it took, how many poses of 3D models it made (live ones and pictures) |
 | `load frame=K work_ms=N present_ms=N` | the first five frames: the game's own work and the wait for the screen |
-| `load poses_settled ms=N frames=N renders=N` | when the first second began in which at most three new poses had to be drawn: everything in view is drawn (`never` when that doesn't happen within 20 seconds) |
+| `load poses_settled ms=N frames=N made=N` | when the first second began in which at most three new poses had to be made: everything in view is drawn (`never` when that doesn't happen within 20 seconds) |
 | `mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made, once the poses settled and on entering each map (`at=map:NAME`); `swap_mb=` what of it the system swapped out (a machine short of memory swaps what wasn't used lately: the resident size falls, the game holds it all the same) |
 | `held at=WHEN sheets=N sheets_mb=N materials_mb=N models=N items=N cpu_mb=N gpu_mb=N` | what the loaded pictures and 3D models hold (estimates): the sheets' pictures, the ground materials', the models and item models loaded now, their meshes, clips and pictures, the textures made from them |
 | `let_go map=NAME models=N items=N mb=N kept_mb=N ms=N` | entering a map let go of the 3D models and item models neither it nor the map before shows, because the loaded ones held more than 192 MB (`RUSTPG2D_MODELS_MB=N` sets that for a run): how many went, about how much they held, how much the rest holds; from then on nothing more is loaded beside the frame, a map's models are loaded when it is entered |
-| `atlas pages=N of=N solo=N page_px=N poses=N evictions=N` | the pictures of drawn poses: pages of 1024 x 1024 in use, how many are allowed, big poses with a page of their own; each pose keeps only the part of its frame it draws on, `evictions=` how often a full page was cleared for new poses |
+| `poses live=N live_made=N live_kb=N pictures=N pictures_mb=N dropped=N` | once the poses settled: the live poses of 3D models kept (their bones skinned on the graphics card each frame), how many were made in all, what their bones take; the still pictures of poses kept (windows, portraits), what they take and how many were let go of to stay under 96 MB |
 | `map step=read …`, `map step=enter ms=N map=NAME entities=N`, `map step=change ms=N map=NAME` | a map change: taking the map (read while the screen faded out: what was left to wait for), entering it, both together; `map step=enter_PART` its parts (`solid`: the walking grids, `entities`, `decor`, `decor_index`, `hours`, `placed`, `arrive`, `music`) |
-| `map first_second map=NAME frames=N worst_ms=N renders=N` | the first second on a map: its frames, the slowest of them, the poses drawn |
+| `map first_second map=NAME frames=N worst_ms=N made=N` | the first second on a map: its frames, the slowest of them, the poses made |
 | `save step=STEP ms=N slot=NAME` (`serialise`, `handed`, `screen_read`, `thumbnail_handed`) | saving (an autosave too), in the frame: the save game made and handed to the writer, then its picture read from the screen and handed over |
 | `save step=beside_KIND ms=N` (`file`, `thumbnail`, `photo`) | the writer beside the game: a save's file written, a thumbnail made small, encoded and written, a photo encoded and written (no frame waits for these) |
 | `load step=read_back ms=N` | making the game reads the screen back once, so the first save's thumbnail doesn't pay for setting that up |
 | `frame slow ms=N update_ms=N draw_ms=N map=NAME PART=MS …` | a frame over its sixtieth of a second: where its time went, the parts that took 1 ms or more |
 | `fight round=N fighters=N ms=N` | a fight's round is over: how long it took |
-| `systems frames=N NAME=MS/CALLS …` | once a second beside the frame line: how many milliseconds a frame each part of the game took, the largest first, and how often it ran in that second (a part inside another counts in both: `pose_render` inside `draw_standing`, `astar` inside `entities`) |
+| `systems frames=N NAME=MS/CALLS …` | once a second beside the frame line: how many milliseconds a frame each part of the game took, the largest first, and how often it ran in that second (a part inside another counts in both: `pose_live` inside `draw_standing`, `astar` inside `entities`) |
 
 The parts: `occupancy` (who stands where), `entities` (characters moving; inside it `schedule`,
 `patrol`, `chase`, `wander` and `astar`, the path searches), `clock` (the hour's events: who
@@ -317,7 +319,7 @@ waits for them), `events`, `quests`, `player`,
 `draw_minimap_picture` (a minimap's picture of the map, made a few bands a frame after a map
 change), `map_ink_screen` (the map screen's picture, made when it opens or its zoom changes), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
 `draw_sort` (the depth order), `draw_cover` (what fades in front of the hero), `draw_standing`
-(characters, props, items; `pose_render` = new poses of 3D models), `draw_overlays`,
+(characters, props, items; `pose_live` = live poses of 3D models made, `pose_picture` = pictures of poses drawn), `draw_overlays`,
 `draw_lights`, `draw_weather`, `draw_hud`.
 
 The editor says `editor window_ready`, `editor step=project_open` (with the same `load step=`

@@ -1,0 +1,25 @@
+# The market square at 7, 12, 18 and 23 o'clock without the HUD, the hero behind the fish stall
+# (game-3d-day.webp: day.py puts a part of each in a grid)
+#args --no-title
+#save fighter.ron
+#set player_pos (1209.0, 600.0)
+#set hour 7.0
+wait 1
+press f9
+wait 4
+press h
+settime 7
+wait 4
+shot $S/out/day-7.png
+settime 12
+wait 4
+shot $S/out/day-12.png
+settime 18
+# (the crier's bark at dusk gone)
+wait 12
+shot $S/out/day-18.png
+settime 23
+wait 4
+status
+shot $S/out/day-23.png
+quit

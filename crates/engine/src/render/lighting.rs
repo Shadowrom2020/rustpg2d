@@ -138,7 +138,6 @@ pub fn pane_base() -> Option<Material> {
                     color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
                     alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::One)),
                     color_write: (false, false, false, true),
-                    ..Default::default()
                 },
                 ..Default::default()
             },
@@ -163,7 +162,6 @@ pub fn pane_mark() -> Option<Material> {
                     color_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)),
                     alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::OneMinusValue(BlendValue::SourceAlpha))),
                     color_write: (false, false, false, true),
-                    ..Default::default()
                 },
                 ..Default::default()
             },
@@ -188,21 +186,49 @@ pub fn darkvision(ambient: Option<Color>) -> Option<Color> {
 /// A light source in world pixels.
 #[derive(Clone, Debug)]
 pub struct Light {
+    /// Where its circle lies on the ground (the light map's).
     pub pos: Vec2,
     pub spec: LightSpec,
     /// Varies the flicker between sources.
     pub seed: f32,
+    /// Where it shines from in three dimensions (`render::scene3d::lamps`): the ground point under
+    /// it and its height (world pixels). The circle lies north of a lamp's foot by about its
+    /// height, so that it is drawn round the flame; the 3D light stands over the foot.
+    pub under: Vec2,
+    pub height: f32,
 }
+
+/// How high a light without a height of its own shines from (world pixels).
+const LOW_LIGHT: f32 = 16.0;
 
 impl Light {
     pub fn new(pos: Vec2, spec: &LightSpec) -> Self {
-        Light { pos, spec: spec.clone(), seed: (pos.x * 0.37 + pos.y * 0.71).fract() * 100.0 }
+        Light { pos, spec: spec.clone(), seed: (pos.x * 0.37 + pos.y * 0.71).fract() * 100.0, under: pos, height: LOW_LIGHT }
     }
 
     /// The light of something standing at `feet`: where its spec puts it, else `lift` pixels
     /// to the north (the rule for that kind of thing).
     pub fn of(feet: Vec2, lift: f32, spec: &LightSpec) -> Self {
-        Light::new(feet + Vec2::from(spec.offset_or(lift)), spec)
+        let off = Vec2::from(spec.offset_or(lift));
+        let l = Light::new(feet + off, spec);
+        // (Lifted north: as high over the feet; else low where its circle is.)
+        if off.y < 0.0 {
+            return Light { under: vec2(l.pos.x, feet.y), height: -off.y, ..l };
+        }
+        l
+    }
+
+    /// Its radius (world pixels) and strength at time `t` (seconds), flickering as its spec says,
+    /// for tiles `ts` pixels wide.
+    pub fn now(&self, ts: f32, t: f64) -> (f32, f32) {
+        let mut r = self.spec.radius.max(0.1) * ts;
+        let mut i = self.spec.intensity.clamp(0.0, 1.0);
+        if self.spec.flicker {
+            let t = t as f32 + self.seed;
+            r *= 1.0 + 0.05 * (t * 9.1).sin() + 0.03 * (t * 23.7).sin();
+            i *= 0.92 + 0.08 * (t * 15.3).sin();
+        }
+        (r, i)
     }
 }
 
@@ -294,13 +320,7 @@ impl LightPass {
         clear_background(ambient);
         let view = super::camera_view(cam);
         for l in lights {
-            let mut r = l.spec.radius.max(0.1) * ts;
-            let mut i = l.spec.intensity.clamp(0.0, 1.0);
-            if l.spec.flicker {
-                let t = t as f32 + l.seed;
-                r *= 1.0 + 0.05 * (t * 9.1).sin() + 0.03 * (t * 23.7).sin();
-                i *= 0.92 + 0.08 * (t * 15.3).sin();
-            }
+            let (r, i) = l.now(ts, t);
             if l.pos.x + r < view.x || l.pos.x - r > view.right() || l.pos.y + r < view.y || l.pos.y - r > view.bottom() {
                 continue;
             }
@@ -429,7 +449,7 @@ mod tests {
             }
         }
         // A colour of its own: reached at midnight with darkness 1, the day unchanged.
-        let room = MapLighting { mode: LightMode::Outdoor, darkness: 1.0, night_color: crate::skin::SkinColor::rgb(5, 5, 10) };
+        let room = MapLighting { mode: LightMode::Outdoor, darkness: 1.0, night_color: crate::skin::SkinColor::rgb(5, 5, 10), ..Default::default() };
         let (r, g, b) = rgb(ambient(room, 0.0)).unwrap();
         assert!((r - 5.0 / 255.0).abs() < 1e-6 && (g - 5.0 / 255.0).abs() < 1e-6 && (b - 10.0 / 255.0).abs() < 1e-6, "{r} {g} {b}");
         assert_eq!(ambient(room, 12.0), None);
@@ -460,6 +480,8 @@ mod tests {
         // Without a place of its own: north of what carries it by the lift given.
         let plain = LightSpec::torch(3.0);
         assert_eq!(Light::of(feet, 40.0, &plain).pos, vec2(100.0, 160.0));
+        // In three dimensions it shines from over the feet, as high as it was lifted.
+        assert_eq!((Light::of(feet, 40.0, &plain).under, Light::of(feet, 40.0, &plain).height), (feet, 40.0));
         // With one: pixels east and south of it.
         let moved = LightSpec { offset: Some([-12.0, 8.0]), ..plain.clone() };
         assert_eq!(Light::of(feet, 40.0, &moved).pos, vec2(88.0, 208.0));

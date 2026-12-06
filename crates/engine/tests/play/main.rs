@@ -43,5 +43,6 @@ mod save_while_loading;
 mod scaling;
 mod traps;
 mod travel;
+mod units;
 mod vehicles;
 mod world_paths;

@@ -7,7 +7,9 @@
 //! fingerprints of its definitions, of the files it owns and of the script functions. A library
 //! asset whose definition and files are in that history is *untouched* and can be replaced; one
 //! that isn't was changed by the creator, who decides. Ids the history knows but the current
-//! starter set doesn't are *retired*: the creator decides whether to delete them.
+//! starter set doesn't are *retired*: the creator decides whether to delete them. (0.39) The
+//! translations of an asset's texts count as part of it: the history keeps their fingerprints
+//! too, and translations the library lacks come with the update.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -16,7 +18,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::defs::Database;
-use crate::library::{all_assets, dependents, exists, kind_label, remove_assets, script_roots, AssetRef, Bundle, LibraryFiles, KINDS};
+use crate::library::{all_assets, dependents, exists, kind_label, remove_assets, script_roots, AssetRef, Bundle, LibraryFiles, Translations, KINDS};
 use crate::project::Project;
 use crate::refactor::RefKind;
 use crate::script_refs::ScriptFn;
@@ -53,6 +55,41 @@ pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
     f.into_iter().filter(|f| !f.is_empty()).collect()
 }
 
+/// Fingerprints of the translations of an asset's own texts ([`crate::lang::asset_texts`]) in
+/// `lang`, by language: of the texts translated there (a language with none of them has none).
+pub fn lang_fingerprints(db: &Database, a: &AssetRef, lang: &Translations) -> BTreeMap<String, u64> {
+    if lang.is_empty() {
+        return BTreeMap::new();
+    }
+    let mut one = Database::default();
+    one.copy_from(db, a.0, &a.1);
+    let texts = crate::lang::asset_texts(&one, std::iter::empty());
+    let mut out = BTreeMap::new();
+    for (code, t) in lang {
+        let mut text = String::new();
+        for k in &texts {
+            if let Some(v) = t.get(k).filter(|v| !v.is_empty()) {
+                text += &format!("{k}\u{0}{v}\u{0}");
+            }
+        }
+        if !text.is_empty() {
+            out.insert(code.clone(), fnv(text.as_bytes()));
+        }
+    }
+    out
+}
+
+/// The translations in the `lang/<code>.ron` files of a library (or project) at `root`.
+pub fn lang_of(root: &Path) -> Translations {
+    let mut out = Translations::new();
+    for code in crate::library::lang_files(root) {
+        if let Some(f) = crate::lang::load_file(root, &code) {
+            out.insert(code, f.texts);
+        }
+    }
+    out
+}
+
 fn key(a: &AssetRef) -> String {
     format!("{}:{}", a.0.name(), a.1)
 }
@@ -70,6 +107,9 @@ pub struct AssetHistory {
     /// Hashes of the contents of its files, by path.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub files: BTreeMap<String, BTreeSet<u64>>,
+    /// (0.39) Fingerprints of the translations of its texts ([`lang_fingerprints`]), by language.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lang: BTreeMap<String, BTreeSet<u64>>,
 }
 
 /// Everything the starter set ever shipped (`assets/starter_history.ron`).
@@ -103,6 +143,9 @@ impl StarterHistory {
                     h.files.entry(f).or_default().insert(fnv(bytes));
                 }
             }
+            for (code, fp) in lang_fingerprints(&b.db, &a, &b.lang) {
+                h.lang.entry(code).or_default().insert(fp);
+            }
         }
         for (name, text) in &b.scripts {
             self.functions.entry(name.clone()).or_default().insert(fnv(text.trim().as_bytes()));
@@ -118,6 +161,9 @@ impl StarterHistory {
             for (f, hs) in &h.files {
                 mine.files.entry(f.clone()).or_default().extend(hs.iter().copied());
             }
+            for (code, hs) in &h.lang {
+                mine.lang.entry(code.clone()).or_default().extend(hs.iter().copied());
+            }
         }
         for (name, hs) in &other.functions {
             self.functions.entry(name.clone()).or_default().extend(hs.iter().copied());
@@ -131,7 +177,8 @@ impl StarterHistory {
         let mut out = Vec::new();
         for (k, h) in &probe.assets {
             let known = self.assets.get(k);
-            let ok = known.is_some_and(|k| h.defs.is_subset(&k.defs) && h.files.iter().all(|(f, hs)| k.files.get(f).is_some_and(|ks| hs.is_subset(ks))));
+            let subsets = |mine: &BTreeMap<String, BTreeSet<u64>>, known: &BTreeMap<String, BTreeSet<u64>>| mine.iter().all(|(f, hs)| known.get(f).is_some_and(|ks| hs.is_subset(ks)));
+            let ok = known.is_some_and(|k| h.defs.is_subset(&k.defs) && subsets(&h.files, &k.files) && subsets(&h.lang, &k.lang));
             if !ok {
                 out.push(k.clone());
             }
@@ -151,15 +198,23 @@ impl StarterHistory {
 
     /// Is the library's `a` (in `db`, files under `root`) a version the starter set shipped?
     pub fn untouched(&self, db: &Database, root: &Path, a: &AssetRef) -> bool {
+        self.untouched_with(db, root, &lang_of(root), a)
+    }
+
+    /// [`untouched`](Self::untouched) with the library's translations `lang` ([`lang_of`]) read
+    /// already: the translations of its texts the library has must be ones the starter set
+    /// shipped too (none at all is untouched: the update brings them).
+    pub fn untouched_with(&self, db: &Database, root: &Path, lang: &Translations, a: &AssetRef) -> bool {
         let Some(h) = self.assets.get(&key(a)) else { return false };
         if !def_fingerprint(db, a).is_some_and(|fp| h.defs.contains(&fp)) {
             return false;
         }
-        own_files(db, a).iter().all(|f| {
+        let files = own_files(db, a).iter().all(|f| {
             // (A file that isn't there wasn't changed by anyone: the update brings it.)
             let Ok(bytes) = std::fs::read(root.join(f)) else { return true };
             h.files.get(f).is_some_and(|hs| hs.contains(&fnv(&bytes)))
-        })
+        });
+        files && lang_fingerprints(db, a, lang).iter().all(|(code, fp)| h.lang.get(code).is_some_and(|hs| hs.contains(fp)))
     }
 
     /// Is this text of `name` one the starter set shipped?
@@ -210,21 +265,27 @@ impl StarterUpdate {
     }
 }
 
-/// Does the library have `a` exactly as the starter set (definition and own files)?
-fn same_as_starter(lib: &Project, starter: &Bundle, a: &AssetRef) -> bool {
+/// Does the library have `a` exactly as the starter set (definition, own files and the
+/// translations of its texts the starter set has; `lang`: the library's)?
+fn same_as_starter(lib: &Project, lang: &Translations, starter: &Bundle, a: &AssetRef) -> bool {
     lib.db.same(&starter.db, a.0, &a.1)
         && own_files(&starter.db, a).iter().all(|f| starter.files.get(f).is_some_and(|b| std::fs::read(lib.root.join(f)).ok().as_ref() == Some(b)))
+        && {
+            let (theirs, mine) = (lang_fingerprints(&starter.db, a, &starter.lang), lang_fingerprints(&lib.db, a, lang));
+            theirs.iter().all(|(code, fp)| mine.get(code) == Some(fp))
+        }
 }
 
 /// Compares the library with the starter set.
 pub fn plan(lib: &Project, starter: &Bundle, history: &StarterHistory) -> StarterUpdate {
     let mut out = StarterUpdate::default();
+    let lang = lang_of(&lib.root);
     for a in all_assets(&starter.db) {
         if !exists(&lib.db, &a) {
             out.added.push(a);
-        } else if same_as_starter(lib, starter, &a) {
+        } else if same_as_starter(lib, &lang, starter, &a) {
             continue;
-        } else if history.untouched(&lib.db, &lib.root, &a) {
+        } else if history.untouched_with(&lib.db, &lib.root, &lang, &a) {
             out.updated.push(a);
         } else {
             out.edited.push(a);
@@ -264,7 +325,7 @@ pub fn plan(lib: &Project, starter: &Bundle, history: &StarterHistory) -> Starte
             }
             with.sort();
         }
-        out.retired.push(Retired { untouched: history.untouched(&lib.db, &lib.root, a), used_by, with, asset: a.clone() });
+        out.retired.push(Retired { untouched: history.untouched_with(&lib.db, &lib.root, &lang, a), used_by, with, asset: a.clone() });
     }
     out
 }
@@ -285,6 +346,8 @@ pub struct UpdateReport {
     pub scripts_replaced: Vec<String>,
     /// Script functions the creator changed: their version stayed.
     pub scripts_kept: Vec<String>,
+    /// The languages whose `lang/<code>.ron` got the translations of the assets' texts.
+    pub lang: Vec<String>,
 }
 
 impl UpdateReport {
@@ -305,6 +368,9 @@ impl UpdateReport {
         }
         if !self.scripts_kept.is_empty() {
             s += &format!(", kept your script functions {}", self.scripts_kept.join(", "));
+        }
+        if !self.lang.is_empty() {
+            s += &format!(", their translations into {}", self.lang.join(", "));
         }
         if !self.backup.as_os_str().is_empty() {
             s += &format!(". Backup: {}", self.backup.display());
@@ -364,8 +430,8 @@ fn copy_dir(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The starter's definitions of `wanted` (exactly those), their files and the script functions
-/// they need.
+/// The starter's definitions of `wanted` (exactly those), their files, the script functions
+/// they need and the translations of their texts.
 fn subset(starter: &Bundle, wanted: &BTreeSet<AssetRef>) -> Bundle {
     let mut db = Database::default();
     for k in KINDS {
@@ -378,7 +444,9 @@ fn subset(starter: &Bundle, wanted: &BTreeSet<AssetRef>) -> Bundle {
     let roots: Vec<String> = all_assets(&db).iter().flat_map(|a| script_roots(&db, a)).collect();
     let needed = crate::script_refs::needed_functions(&fns, &roots);
     let scripts = starter.scripts.iter().filter(|(n, _)| needed.contains(*n)).map(|(n, t)| (n.clone(), t.clone())).collect();
-    Bundle { name: starter.name.clone(), tile_size: starter.tile_size, db, files, scripts }
+    let mut b = Bundle { name: starter.name.clone(), tile_size: starter.tile_size, db, files, scripts, lang: starter.lang.clone(), every_language: false };
+    b.prune_lang();
+    b
 }
 
 /// Applies an update to the library `lib` (a backup of its folder first): adds the new
@@ -387,7 +455,7 @@ fn subset(starter: &Bundle, wanted: &BTreeSet<AssetRef>) -> Bundle {
 pub fn apply(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate, history: &StarterHistory, take_edited: &[AssetRef], delete: &[AssetRef]) -> Result<UpdateReport> {
     let backup = backup_path(&lib.root);
     copy_dir(&lib.root, &backup).context("backing up the library")?;
-    let mut report = apply_in_place(lib, starter, plan, history, take_edited, delete)?;
+    let mut report = apply_in_place(lib, starter, plan, history, take_edited, delete, true)?;
     lib.save_defs()?;
     report.backup = backup;
     Ok(report)
@@ -395,13 +463,16 @@ pub fn apply(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate, history:
 
 /// [`apply`] without the copy of the folder and without saving the definitions (the caller
 /// keeps what is overwritten some other way and saves when it does: [`UpdateReport::backup`]
-/// stays empty). Files are written right away.
-pub fn apply_in_place(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate, history: &StarterHistory, take_edited: &[AssetRef], delete: &[AssetRef]) -> Result<UpdateReport> {
+/// stays empty). Files are written right away. The translations of the assets' texts go into
+/// every language they come in when `library` (a library has no languages of its own), else
+/// into those the project `lib` has.
+pub fn apply_in_place(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate, history: &StarterHistory, take_edited: &[AssetRef], delete: &[AssetRef], library: bool) -> Result<UpdateReport> {
     let mut report = UpdateReport::default();
     let take: BTreeSet<AssetRef> = take_edited.iter().filter(|a| plan.edited.contains(a)).cloned().collect();
     report.kept = plan.edited.iter().filter(|a| !take.contains(*a)).cloned().collect();
     let wanted: BTreeSet<AssetRef> = plan.added.iter().chain(&plan.updated).chain(&take).cloned().collect();
     let mut sub = subset(starter, &wanted);
+    sub.every_language = library;
     // Script functions the creator changed stay as they are.
     let mine: BTreeMap<String, String> = crate::library::read_scripts(&lib.root).into_iter().map(|f| (f.name, f.text)).collect();
     sub.scripts.retain(|name, text| match mine.get(name) {
@@ -416,6 +487,7 @@ pub fn apply_in_place(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate,
     report.replaced = merged.replaced;
     report.scripts_added = merged.scripts_added;
     report.scripts_replaced = merged.scripts_replaced;
+    report.lang = merged.lang;
     // Deletions: all together (they may need each other), else one by one.
     let chosen: Vec<AssetRef> = delete.iter().filter(|a| plan.retired.iter().any(|r| &r.asset == *a) && exists(&lib.db, a)).cloned().collect();
     if !chosen.is_empty() {
@@ -458,7 +530,7 @@ mod tests {
 
     fn starter(colour: [u8; 4], items: Vec<ItemDef>, script: &str) -> Bundle {
         let db = Database { sheets: vec![SheetDef { id: "items".into(), image: "sprites/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }], items, ..Default::default() };
-        Bundle { name: "starter".into(), tile_size: crate::project::TILE_SIZE, db, files: [("sprites/items.png".to_string(), png(colour))].into(), scripts: [("arrows_used".to_string(), format!("fn arrows_used() {{ say(\"{script}\"); }}"))].into() }
+        Bundle { name: "starter".into(), tile_size: crate::project::TILE_SIZE, db, files: [("sprites/items.png".to_string(), png(colour))].into(), scripts: [("arrows_used".to_string(), format!("fn arrows_used() {{ say(\"{script}\"); }}"))].into(), ..Default::default() }
     }
 
     fn arrows(name: &str) -> ItemDef {
@@ -655,6 +727,49 @@ mod tests {
         let r = apply(&mut lib, &v2, &p, &history, &[], &[a(RefKind::Item, "relic"), a(RefKind::Item, "bow")]).unwrap();
         assert!(r.refused.is_empty() && lib.db.item("relic").is_none() && lib.db.item("bow").is_none(), "{:?}", r.refused);
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
+    }
+
+    /// Translations are part of an asset: new ones come with the update (into every language of
+    /// the library), and an asset whose translation the creator changed is theirs to decide.
+    #[test]
+    fn translations_come_with_the_update() {
+        let a = |id: &str| (RefKind::Item, id.to_string());
+        let de = |pairs: &[(&str, &str)]| -> Translations { [("de".to_string(), pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect())].into() };
+        let v1 = starter([255, 0, 0, 255], vec![item("bow", "Bow"), item("gem", "Gem")], "v1");
+        let v2 = Bundle { lang: de(&[("Bow", "Bogen"), ("Gem", "Edelstein")]), ..v1.clone() };
+        let mut history = StarterHistory::default();
+        history.record(&v1);
+        assert_eq!(history.missing(&v2), ["item:bow", "item:gem"], "the translations are new to the history");
+        history.record(&v2);
+        assert!(history.missing(&v2).is_empty());
+
+        let root = std::env::temp_dir().join(format!("rustpg2d_starter_lang_{}", std::process::id())).join("library");
+        let _ = std::fs::remove_dir_all(root.parent().unwrap());
+        std::fs::create_dir_all(&root).unwrap();
+        let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
+        v1.clone().merge_into(&mut lib.db, &root).unwrap();
+        // The creator translated the gem differently.
+        let mine = crate::lang::LangFile { name: "Deutsch".into(), texts: de(&[("Gem", "Juwel")]).remove("de").unwrap(), ..Default::default() };
+        crate::project::write_ron(&root.join("lang/de.ron"), &mine).unwrap();
+        let plan = plan(&lib, &v2, &history);
+        assert_eq!((plan.updated.clone(), plan.edited.clone()), (vec![a("bow")], vec![a("gem")]));
+        let report = apply_in_place(&mut lib, &v2, &plan, &history, &[], &[], true).unwrap();
+        assert_eq!(report.lang, ["de"]);
+        let got = crate::lang::load_file(&root, "de").unwrap().texts;
+        assert_eq!((got["Bow"].as_str(), got["Gem"].as_str()), ("Bogen", "Juwel"), "the creator's translation stays");
+        assert!(plan_is_settled(&lib, &v2, &history, &[a("gem")]));
+        // Taken after all: the starter's translation replaces theirs.
+        let plan = super::plan(&lib, &v2, &history);
+        apply_in_place(&mut lib, &v2, &plan, &history, &[a("gem")], &[], true).unwrap();
+        assert_eq!(crate::lang::load_file(&root, "de").unwrap().texts["Gem"], "Edelstein");
+        assert!(super::plan(&lib, &v2, &history).is_empty());
+        let _ = std::fs::remove_dir_all(root.parent().unwrap());
+    }
+
+    /// Nothing left to update but `edited`.
+    fn plan_is_settled(lib: &Project, starter: &Bundle, history: &StarterHistory, edited: &[AssetRef]) -> bool {
+        let p = plan(lib, starter, history);
+        p.added.is_empty() && p.updated.is_empty() && p.edited == edited
     }
 
     #[test]

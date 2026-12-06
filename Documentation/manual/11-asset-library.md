@@ -200,7 +200,9 @@ sprite sheets, ammunition, keys, sounds, models and script functions), as **one 
 history: one undo takes all of them back. What the project has under the same id already stays as
 it is and is left out (it says how many). What they need that the project has with identical
 content is reused; a file name or id taken by something different gets a `_2` suffix, and all
-references follow.
+references follow. Their texts' **translations** come along into the languages the project
+offers (the starter library has German for all its assets), without replacing one the project has
+([Languages › Translations from the asset library](12-languages.md#translations-from-the-asset-library)).
 **Drag a picture onto a map** to put a character, prop, item or structure there: it comes into the
 project with what it needs and stands where it was let go, as one step (an undo takes both back);
 one the project has already is placed as the project's. Dragged onto the **Project browser**, any
@@ -217,7 +219,8 @@ is skipped, and what it needs that the library has already stays the library's o
 itself to change it there). When the library has the asset in another version, a window names it
 and asks: **Replace them** (the project's versions take their place; what is overwritten is copied
 beside the library first, as for a pack), **Add as copies** (beside the library's under new ids, such
-as `axe_2`) or **Cancel**. Library assets are always used as
+as `axe_2`) or **Cancel**. The asset's translations go along from every language file of the project
+(into the library's `lang/` folder), and packs carry them too. Library assets are always used as
 last saved. To work on the library's own assets, open its folder as a project (*Open a project* ›
 *A folder…*).
 

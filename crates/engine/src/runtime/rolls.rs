@@ -36,11 +36,11 @@ pub(super) fn roll_label(r: &RollRecord) -> String {
 /// A check's or save's name by its id, translated (`None` = not a check: a dice roll).
 fn check_name(id: &str) -> Option<String> {
     if let Some(a) = id.strip_prefix("save:").and_then(Ability::parse) {
-        return Some(crate::lang::tr_ui(&format!("{} saving throw", a.short())).into_owned());
+        return Some(crate::lang::tr_ui(&format!("{} saving throw", a.shown())).into_owned());
     }
     if let Some((a, tool)) = id.split_once(':') {
         let ab = Ability::parse(a)?;
-        return Some(format!("{} ({})", ab.short(), crate::lang::tr_ui(&abilities::proficiency_name(tool))));
+        return Some(format!("{} ({})", ab.shown(), crate::lang::tr_ui(&abilities::proficiency_name(tool))));
     }
     if let Some((_, name, _)) = abilities::skill(id) {
         return Some(crate::lang::tr_ui(name).into_owned());

@@ -272,6 +272,11 @@ trigger calls; a helper function it calls doesn't see it, so pass it on as an ar
   placeholders**, `say("Mira", "Hi, {player}! You came {visits} times.")`, not glued together
   (`"Hi, " + player_name() + "!"`): a glued text only exists while the game runs, so the
   translation template can't list it and no translation matches it.
+- **Feet and pounds**: functions take and return the rules' units (`fall(20)` is 20 feet,
+  `carried_weight()` pounds, `npc_stat(target, "speed")` feet). What the game itself shows players
+  follows their language (metres and kilograms in every language but English: *Feet or metres* in
+  [Languages](12-languages.md#feet-or-metres)); a number a script puts into a text is shown as it
+  is, so write the unit into each translation of that text.
 
 ## Writing scripts in the editor
 

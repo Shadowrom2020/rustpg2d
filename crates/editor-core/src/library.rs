@@ -391,13 +391,16 @@ impl Workspace {
         let lib_root = lib.root.clone();
         let script = self.project.scripts_dir().join(library::LIBRARY_SCRIPT);
         let script_was = std::fs::read(&script).ok();
+        // (The translation files it may add to.)
+        let lang_was: Vec<(std::path::PathBuf, Option<Vec<u8>>)> = b.lang.keys().map(|code| root.join("lang").join(format!("{code}.ron"))).map(|p| (p.clone(), std::fs::read(&p).ok())).collect();
         let report = b.merge_into(&mut self.project.db, &root)?;
-        // Undone, the files it copied go again (and the script file is as it was): the step's
-        // definitions aren't saved, so nothing else names them.
+        // Undone, the files it copied go again (and the script file and the translations are as
+        // they were): the step's definitions aren't saved, so nothing else names them.
         let mut copied: Vec<(std::path::PathBuf, Option<Vec<u8>>)> = report.files.iter().map(|f| (root.join(f), None)).collect();
         if std::fs::read(&script).ok() != script_was {
             copied.push((script, script_was));
         }
+        copied.extend(lang_was.into_iter().filter(|(p, was)| std::fs::read(p).ok() != *was));
         if !copied.is_empty() {
             self.db_hist.record(crate::history::Extra::Copied(Box::new(crate::history::Written { files: copied, docs: Vec::new() })));
         }
@@ -674,10 +677,12 @@ impl Workspace {
     /// unless `replace_dependencies` (then it is replaced, or copied, as they are);
     /// `drop_script_triggers` leaves triggers that run the project's script functions behind.
     pub fn project_to_library(&mut self, assets: &[AssetRef], replace: bool, drop_script_triggers: bool, replace_dependencies: bool) -> Result<String> {
-        let (b, kept) = self.library_bundle(assets, drop_script_triggers, replace_dependencies)?;
+        let (mut b, kept) = self.library_bundle(assets, drop_script_triggers, replace_dependencies)?;
         let lib = self.lib.lib.as_mut().with_context(|| self.lib.error.clone().unwrap_or_else(|| "library not available".into()))?;
         let mut report = if replace {
             let root = lib.root.clone();
+            // (A library keeps every language the assets' texts are translated into.)
+            b.every_language = true;
             let r = b.replace_into(&mut lib.db, &root)?;
             lib.save_defs()?;
             r
@@ -900,6 +905,50 @@ mod tests {
         let lib = ws.lib.lib.as_ref().unwrap();
         assert_eq!(lib.db.item("coin"), ws.project.db.item("coin"));
         assert!(std::fs::read_to_string(dir.join("library/scripts").join(library::LIBRARY_SCRIPT)).unwrap().contains("fn count_coins"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A library asset brings the translations of its texts into the languages the project has
+    /// (one step with it: undone, the translation file is as it was); sent back, the project's
+    /// translations go into the library.
+    #[test]
+    fn translations_come_and_go_with_library_assets() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-library-lang-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for part in ["library", "game"] {
+            std::fs::create_dir_all(dir.join(part)).unwrap();
+            crate::files::create_project(&dir.join(part)).unwrap();
+        }
+        let file = |pairs: &[(&str, &str)]| rustpg2d_engine::lang::LangFile { name: "Deutsch".into(), texts: pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
+        let de = |part: &str| rustpg2d_engine::lang::load_file(&dir.join(part), "de").map(|f| f.texts).unwrap_or_default();
+        {
+            let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
+            lib.make_def(RefKind::Prop, "Lantern", None).unwrap();
+            lib.save_defs();
+            rustpg2d_engine::project::write_ron(&dir.join("library/lang/de.ron"), &file(&[("Lantern", "Laterne"), ("Barrel", "Fass")])).unwrap();
+        }
+        // The game is in German too, and has a text of its own translated.
+        rustpg2d_engine::project::write_ron(&dir.join("game/lang/de.ron"), &file(&[("Hello", "Hallo")])).unwrap();
+        let was = std::fs::read(dir.join("game/lang/de.ron")).unwrap();
+        let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
+        ws.lib.lib = Some(Project::load(&dir.join("library")).unwrap());
+        ws.history_frame(None);
+        let said = ws.library_add_many(&[(RefKind::Prop, "lantern".into())]).unwrap();
+        ws.history_frame(None);
+        assert!(said.contains("translations into de"), "{said}");
+        assert_eq!(de("game").get("Lantern").map(String::as_str), Some("Laterne"));
+        assert!(!de("game").contains_key("Barrel"), "only the texts of what came");
+        ws.undo().unwrap();
+        assert_eq!(std::fs::read(dir.join("game/lang/de.ron")).unwrap(), was, "undone, as it was");
+        ws.redo().unwrap();
+        assert_eq!(de("game").get("Lantern").map(String::as_str), Some("Laterne"));
+        // The game's own lantern translation, sent back.
+        ws.make_def(RefKind::Prop, "Torch", None).unwrap();
+        ws.save_defs();
+        rustpg2d_engine::project::write_ron(&dir.join("game/lang/de.ron"), &file(&[("Lantern", "Leuchte"), ("Torch", "Fackel")])).unwrap();
+        ws.project_to_library(&[(RefKind::Prop, "lantern".into()), (RefKind::Prop, "torch".into())], true, false, false).unwrap();
+        let lib = de("library");
+        assert_eq!((lib["Lantern"].as_str(), lib["Torch"].as_str(), lib["Barrel"].as_str()), ("Leuchte", "Fackel", "Fass"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

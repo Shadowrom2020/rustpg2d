@@ -2,9 +2,11 @@
 //! language's table: every text players read, its translation beside it, written as
 //! `lang/<code>.ron` (the engine's `lang.rs` reads it; an empty translation shows the original).
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use rustpg2d_engine::lang::{self, LangFile};
+use rustpg2d_engine::library;
 
 use crate::workspace::Workspace;
 
@@ -136,6 +138,39 @@ impl Workspace {
         self.project.config.languages.retain(|c| c != code);
         self.defs_dirty = true;
         Ok(format!("{code} is no longer offered; lang/{code}.ron stays, with what was translated"))
+    }
+
+    /// The asset library's translations into `code` of the texts of the library assets the project
+    /// holds (its definitions as the project has them, the script functions of
+    /// `scripts/library.rhai`): what fills a language's empty translations when it is added or
+    /// updated. Empty when there is no library yet (adding a language doesn't make one).
+    pub fn library_translations(&mut self, code: &str) -> BTreeMap<String, String> {
+        if self.lib.lib.is_none() && !library::library_dir().join("project.ron").is_file() {
+            return BTreeMap::new();
+        }
+        self.lib.ensure_loaded();
+        let Some(lib) = self.lib.lib.as_ref() else { return BTreeMap::new() };
+        let Some(file) = lang::load_file(&lib.root, code) else { return BTreeMap::new() };
+        let mut held = rustpg2d_engine::defs::Database::default();
+        for a in library::all_assets(&self.project.db).iter().filter(|a| library::exists(&lib.db, a)) {
+            held.copy_from(&self.project.db, a.0, &a.1);
+        }
+        let scripts = std::fs::read_to_string(self.project.scripts_dir().join(library::LIBRARY_SCRIPT)).unwrap_or_default();
+        let texts = lang::asset_texts(&held, [scripts.as_str()]);
+        file.texts.into_iter().filter(|(k, v)| !v.is_empty() && texts.contains(k)).collect()
+    }
+
+    /// Fills the empty translations of `file` (a language `code`'s) from the asset library
+    /// ([`Workspace::library_translations`]); never one that has a translation. Returns how many.
+    pub(crate) fn fill_from_library(&mut self, code: &str, file: &mut LangFile) -> usize {
+        let mut n = 0;
+        for (k, v) in self.library_translations(code) {
+            if let Some(have) = file.texts.get_mut(&k).filter(|t| t.is_empty()) {
+                *have = v;
+                n += 1;
+            }
+        }
+        n
     }
 
     /// Writes a table as its language's file.
@@ -306,6 +341,52 @@ mod tests {
         ws.remove_language("de").unwrap();
         assert!(ws.languages().is_empty() && dir.join("lang/de.ron").is_file());
         assert!(ws.remove_language("de").is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_language_added_later_takes_the_librarys_translations_of_its_assets() {
+        let dir = std::env::temp_dir().join(format!("rustpg2d-langs-library-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for part in ["library", "game"] {
+            std::fs::create_dir_all(dir.join(part)).unwrap();
+            crate::files::create_project(&dir.join(part)).unwrap();
+        }
+        {
+            let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
+            lib.make_def(RefKind::Prop, "Lantern", None).unwrap();
+            lib.make_def(RefKind::Prop, "Barrel", None).unwrap();
+            lib.save_defs();
+            let texts = [("Lantern", "Laterne"), ("Barrel", "Fass"), ("Lamp", "Lampe")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            rustpg2d_engine::project::write_ron(&dir.join("library/lang/de.ron"), &LangFile { name: "Deutsch".into(), texts, ..Default::default() }).unwrap();
+        }
+        let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
+        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&dir.join("library")).unwrap());
+        // The lantern taken while the game had no German: no translation came with it.
+        ws.library_add_many(&[(RefKind::Prop, "lantern".into())]).unwrap();
+        ws.make_def(RefKind::Item, "Lamp", None).unwrap();
+        ws.save_all();
+        assert!(!dir.join("game/lang/de.ron").exists());
+        // German added: the lantern's text is translated, the game's own lamp is not (the
+        // library's "Lamp" is no asset the game took), the barrel isn't in the game at all.
+        let said = ws.add_language("de").unwrap();
+        assert!(said.contains("1 translated from the asset library"), "{said}");
+        let table = ws.lang_table("de").unwrap();
+        assert_eq!((table.translation("Lantern"), table.translation("Lamp")), ("Laterne", ""));
+        assert!(!table.file.texts.contains_key("Barrel"));
+        // A translation the game has stays as it is when the table is made again.
+        let mut table = ws.lang_table("de").unwrap();
+        table.set("Lantern", "Leuchte");
+        ws.save_lang_table(&mut table).unwrap();
+        let said = ws.export_translation("de").unwrap();
+        assert!(!said.contains("asset library"), "{said}");
+        assert_eq!(ws.lang_table("de").unwrap().translation("Lantern"), "Leuchte");
+        // One emptied again is filled again.
+        let mut table = ws.lang_table("de").unwrap();
+        table.set("Lantern", "");
+        ws.save_lang_table(&mut table).unwrap();
+        ws.export_translation("de").unwrap();
+        assert_eq!(ws.lang_table("de").unwrap().translation("Lantern"), "Laterne");
         let _ = std::fs::remove_dir_all(dir);
     }
 

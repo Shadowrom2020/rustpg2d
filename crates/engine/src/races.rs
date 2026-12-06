@@ -308,7 +308,7 @@ impl RaceDef {
     pub fn bonus_text(&self) -> String {
         crate::srd::Ability::ALL
             .iter()
-            .filter_map(|a| self.ability_bonuses.get(a.id()).filter(|b| **b != 0).map(|b| format!("{} {}", crate::srd::abilities::signed(*b as i64), a.short())))
+            .filter_map(|a| self.ability_bonuses.get(a.id()).filter(|b| **b != 0).map(|b| format!("{} {}", crate::srd::abilities::signed(*b as i64), a.shown())))
             .collect::<Vec<_>>()
             .join(", ")
     }

@@ -339,6 +339,14 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     (the maintainer's yes of 2026-12-06) in the shot scripts. *The world map's unplayed paths*
     too: `world_paths` (the example's use of `journey_vehicle` is the coast road's storm; the
     other vehicle functions have no natural place in its story).
+  - *Translations*: done (`feature/weak-spots-translations`): library assets carry their texts'
+    translations (a bundle's `lang`, in a pack's manifest as an optional part: the pack format
+    stayed; merged into the languages a project has, never over its own; every language into a
+    library; the starter's update and history compare them by language); classes and their
+    features collected for translation; German for the example's classes and for every asset of
+    the starter library (3209 texts, none left); a language added later fills the empty
+    translations of the assets a project took from the library with the library's. Both *Known
+    gaps* lines are gone.
 
   **Design.** One pull request per group, each small; a group that doesn't touch the drawing may
   be built at any time beside the parts above, the others after the part that changes them.

@@ -2296,13 +2296,6 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
 - The demo figures: the guard holds his spear level at the hip, as the kit's people do; the dark
   rat and troll are hard to see in the dark mine, under a fight's tile marks and at night.
 
-In the example and the tools:
-- The figure kit's cast (`scripts/art/kit/kit.py`, `CAST`) still names `dwarf_merchant`, which
-  left the example and the starter library in 0.39 (merged into `dwarf`): applying the kit again
-  (`apply.py`) would bring its model and its line in the pieces' `fits` back. Taking it out of the
-  cast changes the kit's sources, which `the_figure_kit_is_built_and_applied` holds to the last
-  build: it goes with the next rebuild of the kit (`build.py`, Blender), not alone.
-
 Never checked (not checked since 0.36.0 unless said):
 - a real Windows machine with a graphics card (DirectX 12): the game and the editor ran under
   Wine, in CI's build and test jobs, and (from 0.36.2's release pull request on) as packaged on

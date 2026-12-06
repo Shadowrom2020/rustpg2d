@@ -18,7 +18,7 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   and tools, the trader's name and description, the plain dwarf's model), in the example and the
   starter library; the placed trader *borli* is the same one as before (same uid, now of `dwarf`).
   The definition `dwarf_merchant` and its model are gone (its model was the dwarf's own file in
-  other colours, so no file went with it).
+  other colours, so no file went with it), also from the figure kit's cast (`scripts/art/kit`).
 - **The storm on the coast road knows the horse:** on the horse hired in the village it shies at
   the first thunder (`journey_vehicle()` in `scripts/roads.rhai`; German too).
 

@@ -19,6 +19,8 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   starter library; the placed trader *borli* is the same one as before (same uid, now of `dwarf`).
   The definition `dwarf_merchant` and its model are gone (its model was the dwarf's own file in
   other colours, so no file went with it).
+- **The storm on the coast road knows the horse:** on the horse hired in the village it shies at
+  the first thunder (`journey_vehicle()` in `scripts/roads.rhai`; German too).
 
 ### Breaking
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps

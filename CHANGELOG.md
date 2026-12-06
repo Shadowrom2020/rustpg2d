@@ -5,6 +5,16 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
+### In three dimensions (a preview behind `RUSTPG2D_3D=1`)
+- **The sun, shadows and lights:** the sun goes round with the clock and its shadows fall on
+  everything (drawn again only when something moved or the sun stepped); by night the moon's faint
+  one, with the night's light as today; lamps light the faces turned to them; something faded over
+  the hero casts as faintly as it is drawn; without shadows soft patches ground what stands.
+- **Options › Graphics › Shadows and Smoothing** (shown in three dimensions only; off on software
+  renderers and in the web game).
+- **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields;
+  they change only the drawing in three dimensions).
+
 ### Example
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
   north of the pond, and the square's edges (ground only; nothing placed has moved).

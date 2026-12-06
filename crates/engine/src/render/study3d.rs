@@ -1873,10 +1873,12 @@ fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>) -> vec3<f32> {
         let col = c.rgb;
         let here = s * glow(length(q - m.xy) / a.z);
         flat = mix(flat, col, here);
-        // (Its circle's reach, turned: a quarter more where the surface faces the lamp, less
-        // than a third where it faces away.)
-        let l = normalize(vec3<f32>(a.x, a.w, a.y) - p + vec3<f32>(0.0, 0.001, 0.0));
-        let facing = mix(0.3, 1.25, dot(n, l) * 0.5 + 0.5);
+        // (Its circle's reach, turned: a quarter more where the surface faces the lamp, a little
+        // over half where it faces away, so that a figure with a torch behind it still reads; the
+        // lamp itself, the torch or the lantern it hangs in, as its circle lights it.)
+        let to = vec3<f32>(a.x, a.w, a.y) - p;
+        let l = normalize(to + vec3<f32>(0.0, 0.001, 0.0));
+        let facing = mix(mix(0.55, 1.25, dot(n, l) * 0.5 + 0.5), 1.0, 1.0 - smoothstep(10.0, 28.0, length(to)));
         lit = mix(lit, col, min(here * facing, 1.0));
     }
     return clamp(lit / max(flat, vec3<f32>(0.02)), vec3<f32>(0.0), vec3<f32>(1.6));

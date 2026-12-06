@@ -276,11 +276,23 @@ crates/engine/src/      library: everything shared by game and editor
                         character's window); the ground (`ground`: the chunks as Terrain with its
                         materials, shaded by the sun) with what lies on it (flats_begin / flats_end: a layer of the
                         screen drawn into the terrain); what is marked on the ground is drawn after the scene, over
-                        everything, as today; tests a_wall_hides_a_card_behind_it,
+                        everything, as today; the sun (`Sky::of`: the hour, the map's lighting, MapLighting.fixed_sun,
+                        ProjectConfig.shadow_softness; the moon by night, today's light indoors) and one shadow map
+                        drawn again only when what casts or the sun changed (State.shadow_keys, a hash of the casting
+                        groups; bones every BONES_EVERY frames; gfx::scene SceneFrame.shadow_redraw); faded things
+                        cast through a dither at their fade's strength (fs_shadow); `lamps` hands the nearest LAMPS
+                        of the light map's circles (lighting.rs Light::now, `under` / `height`) to the shader, which
+                        lights the faces turned to them (solid_light); `options` = the environment, then the
+                        player's Options › Graphics › Shadows / Smoothing (set_choices from runtime/menu.rs
+                        apply_settings, shown only with the switch on), then the device (software and web: off);
+                        `casts` says whether the soft patches under what stands (render/mod.rs contact shadows,
+                        the figures' blobs) give way to the shadow map; tests a_wall_hides_a_card_behind_it,
                         a_figure_inside_what_was_drawn_before_stays_in_front, a_faded_wall_shows_what_stands_behind_it,
                         flat_drawing_lands_in_the_scene, a_pane_is_marked_only_where_it_shows,
                         a_skinned_figure_stands_where_its_picture_stood, new_live_poses_wait_for_the_next_frame,
-                        the_ground_lies_in_the_scene_and_takes_the_shadows, marks_go_over_what_stands_and_flats_under_it (GPU); examples/figure_sheets.rs = a
+                        the_ground_lies_in_the_scene_and_takes_the_shadows, marks_go_over_what_stands_and_flats_under_it,
+                        the_shadow_map_is_drawn_when_needed_and_faded_things_cast_faintly,
+                        a_lamp_lights_the_face_turned_to_it (GPU), the_sun_follows_the_clock; examples/figure_sheets.rs = a
                         project's characters today beside skinned, with the difference
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API

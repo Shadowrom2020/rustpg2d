@@ -761,7 +761,8 @@ The game's own settings are pages under *Game* in the Project browser, each a ta
 name, where it starts, credits), **Hero & party** (the player's character and
 portrait, the character creator, the bag, companions, levels), **Rules** (the SRD's options,
 magic), **World** (the day's length, the hour new games start at, factions, the maps' titles),
-**Look & feel** (the UI skin, fonts, dialog portraits, emotions, facings), **Title & menus** (the
+**Look & feel** (the UI skin, fonts, dialog portraits, emotions, facings, the shadows' softness in
+the world drawn in three dimensions), **Title & menus** (the
 title screen, the pause menu, the action bar), **Sound** (the game's own sounds, battle music),
 **Languages** ([Languages](12-languages.md)), **Scripts & plugins** (hooks and plugins) and
 **Publishing** ([Publishing](14-publishing.md)).

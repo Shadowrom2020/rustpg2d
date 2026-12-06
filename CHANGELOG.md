@@ -42,10 +42,12 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 - **The picture props become 3D models** (the example and the starter library, each keeping its id,
   hitbox, states, events and translations; nothing placed moved): barrels, pots, the keg, street
   lamps, candelabra, braziers, the signpost and the shop signs, the lever, the ropes, tombstones and
-  grave crosses, the doors, the cave entrance and the dungeon torch, made from their old pictures by
+  grave crosses, the blue door and the dungeon torch, made from their old pictures by
   `scripts/art/props/painted.py` (simple shapes painted with the picture as the view saw it, a few
   hundred triangles each); each state that looked different has a model of its own (a lit and an
   out brazier, a broken pot). Their icons are rendered from the models; the old pictures are gone.
+  The wooden, arched and dungeon doors and the cave entrance stay pictures: the maps lay them flat
+  on the floor where an exit is, and a flat decoration is drawn from a picture.
 - **The Library tab turns an item's 3D model** in an asset's detail (as it lies on the ground), as
   it turns figures and props; it stood still as its icon.
 

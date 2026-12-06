@@ -49,9 +49,10 @@ walls are painted at the same density; the **trees, bushes, rocks and plants** (
 pictures of props such as ore veins, now from their full-quality originals) are pictures at 8
 pixels a world pixel, as large in the world as before; the props that were such pictures until
 0.39 (barrels, pots, the keg, street lamps, candelabra, braziers, signs and the signpost, the lever,
-ropes, tombstones and grave crosses, the doors, the cave entrance, the dungeon torch) are **3D
+ropes, tombstones and grave crosses, the blue door, the dungeon torch) are **3D
 models made from those pictures**, painted with them as the view saw them, their icons rendered
-from the models; and a
+from the models (the wooden, arched and dungeon doors and the cave entrance stay pictures: they lie
+flat on the floor at exits, as decorations in the *Flat* layer, which shows pictures only); and a
 **Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are
 **placeholders** ([below](#placeholders)). The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
 shade of folds and hollows baked into the models, a fall when defeated), at the same size on

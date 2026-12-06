@@ -614,11 +614,9 @@ PROPS = {
     "climbing_rope": [("", "climbing_rope_3d", lambda: turned("climbing_rope", segments=8, scale=2))],
     "tombstone": [("", "tombstone_3d", lambda: flat("tombstone", 6.0))],
     "grave_cross": [("", "grave_cross_3d", lambda: flat("grave_cross", 3.0))],
-    "wooden_door": [("", "wooden_door_3d", lambda: flat("wooden_door", 4.0, scale=2, turn=0.0))],
     "blue_door": [("", "blue_door_3d", lambda: flat("blue_door", 6.0, scale=2, turn=90.0))],
-    "arched_door": [("", "arched_door_3d", lambda: flat("arched_door", 6.0, scale=2, turn=90.0))],
-    "dungeon_door": [("", "dungeon_door_3d", lambda: flat("dungeon_door", 6.0, scale=2, turn=90.0))],
-    "cave_entrance": [("", "cave_entrance_3d", lambda: turned("cave_entrance", segments=16, scale=2, even=0.5))],
+    # (wooden_door, arched_door, dungeon_door and cave_entrance stay pictures: maps lay them flat on the
+    # floor as exit markers, and a decoration in the Flat layer is drawn from a picture only.)
     "dungeon_torch": [("", "dungeon_torch_3d", lambda: flat("dungeon_torch", 4.0, scale=2))],
 }
 

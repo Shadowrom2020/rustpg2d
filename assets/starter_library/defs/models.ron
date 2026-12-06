@@ -50614,34 +50614,10 @@
         height: 32.3,
     ),
     (
-        id: "wooden_door_3d",
-        name: "Wooden door (3D)",
-        file: "models/wooden_door_3d.glb",
-        height: 32.9,
-    ),
-    (
         id: "blue_door_3d",
         name: "Blue door (3D)",
         file: "models/blue_door_3d.glb",
         height: 34.1,
-    ),
-    (
-        id: "arched_door_3d",
-        name: "Arched door (3D)",
-        file: "models/arched_door_3d.glb",
-        height: 42.1,
-    ),
-    (
-        id: "dungeon_door_3d",
-        name: "Dungeon door (3D)",
-        file: "models/dungeon_door_3d.glb",
-        height: 43.3,
-    ),
-    (
-        id: "cave_entrance_3d",
-        name: "Cave entrance (3D)",
-        file: "models/cave_entrance_3d.glb",
-        height: 22.2,
     ),
     (
         id: "dungeon_torch_3d",

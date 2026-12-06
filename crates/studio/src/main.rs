@@ -240,7 +240,7 @@ impl Studio {
         match arg(0) {
             "wait" => self.script.wait = arg(1).parse().unwrap_or(1.0),
             "status" => {
-                let game = self.shell.play.as_ref().map(|p| p.status()).unwrap_or_else(|| "play=none".into());
+                let game = self.shell.play.as_mut().map(|p| p.status()).unwrap_or_else(|| "play=none".into());
                 // (`sounding=N`: the playings of sounds heard now, the game's and the editor's.)
                 println!("[status] fps={:.0} {} sounding={} | {}", self.fps, self.shell.status(), gfx::audio::playing(), game.chars().take(300).collect::<String>());
                 // (The running game's own line in full: its clock, flags, variables…)
@@ -640,6 +640,17 @@ impl Studio {
                 Some(t) => self.shell.show_tab(t),
                 None => println!("[script] no tab '{}'", arg(1)),
             },
+            // `panel NAME SHARE`: the group holding tab NAME (as `tab` names them: `project`,
+            // `problems`, `overview`…) gets SHARE of the split it stands in (the divider beside it
+            // moved by name, not by pixels).
+            "panel" => {
+                let said = match (self.shell.tab_named(arg(1)), arg(2).parse::<f32>()) {
+                    (Some(t), Ok(share)) => crate::layout::set_share(&mut self.shell.dock, &t, share),
+                    (None, _) => Err(format!("no tab '{}'", arg(1))),
+                    (_, Err(_)) => Err(format!("'{}' is no share (0.05 to 0.95)", arg(2))),
+                };
+                println!("[panel] {} {}", arg(1), said.unwrap_or_else(|e| format!("failed: {e}")));
+            }
             // The palettes: `palette TEXT…` (commands) and `goto TEXT…`; `pick N` = Enter on entry N.
             "palette" | "goto" => {
                 let kind = if arg(0) == "palette" { shell::PaletteKind::Commands } else { shell::PaletteKind::Search };

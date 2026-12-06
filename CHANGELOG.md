@@ -5,6 +5,42 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
 
 ## Unreleased
 
+### Game
+- **Round trap zones by their round edge:** a trap in a round zone is noticed, searched for and
+  disarmed by the tiles of its circle or ellipse (where it springs), no longer by its rectangle's
+  corners, and a found one is outlined as its circle or ellipse.
+- **A legend on the map screen:** under the title's cartouche it names the symbols the map shows
+  where it is explored, the player's pin and a quest's flag, in the game's language (every built-in
+  language; the runtime's Japanese and Chinese fonts cut again for its words); it is left out where
+  it would crowd the map. `status` prints its rows in `worldmap=` (`key=`).
+- **The fight's cursor at the hero's first turn** stays on the hero's tile (or on the target of the
+  move that started the fight) while the pointer rests, as at every later turn; it jumped to the
+  resting pointer one frame into the first turn.
+- **The world map's untested paths played:** the play test `world_paths` meets an encounter by
+  plain chance (the example's coast road with seeded dice: none on one seed, the fight on another),
+  runs a route event by chance as a common event and a script function that turns the rowing boat
+  back (`journey_turn_back`, `journey_vehicle`: the boat ends where it set out), has the boat refuse
+  four people and 325 lb, gives and takes vehicles as quests' rewards and asks `has_vehicle`,
+  `vehicles`, `vehicle_place` and `journey_vehicle` from a script (nothing changed in the game).
+
+### Editor
+- **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the
+  Console's `status` and other lines) are read with the game's screen, no longer the window's (it
+  said `interface=auto:0.50:32x32`).
+- **Script times in the Console:** `times [N]` in the developer console (F4, and the Play tab's
+  *Console*) lists the script calls timed since the count began and the `N` functions that took the
+  most time (calls, total, longest call); `times clear` counts again.
+- **A quest step done with an item in the quest designer:** under the steps, *Step N is done when
+  the player has* a number of an item and *Set* (the script's `quest has N ITEM [COUNT]`), one step
+  of the history; before, only the form's conditions did it.
+- **Scripts move a panel's divider by its name:** the editor script's `panel NAME SHARE` gives the
+  group holding a tab (`project`, `problems`, `overview`…) a share of its split, whatever the window's
+  size or the layout before; the manual's shot scripts use it instead of dragging a divider by its
+  pixels (`head.txt`, `nodes.txt`), and the map screen's picture shows its legend.
+- **Narrow forms fit their panel:** a name's field leaves room for its *Pick from N* button, so the
+  map Inspector with a placed container's fields (its *Open state*) and a world map's route no
+  longer scroll sideways.
+
 ### Example
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
   north of the pond, and the square's edges (ground only; nothing placed has moved). The manual's

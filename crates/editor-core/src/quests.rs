@@ -753,6 +753,22 @@ impl Workspace {
         Ok(format!("Step {n} removed; the later ones moved up"))
     }
 
+    /// Step `n` (from 1) done when the player has `count` of `item` (the form's *Done when › these
+    /// conditions hold › Has item*): the step moves on as soon as they carry them. Replaces how the
+    /// step was done before. One step.
+    pub fn quest_step_has_item(&mut self, id: &str, n: usize, item: &str, count: u32) -> Result<String, String> {
+        let mut q = self.project.db.quest(id).cloned().ok_or_else(|| format!("there is no quest {id}"))?;
+        if n < 1 || n > q.stages.len() {
+            return Err(format!("there is no step {n} (the quest has {})", crate::words::count_of(q.stages.len(), "step")));
+        }
+        let name = self.project.db.item(item).map(|d| d.name.clone()).ok_or_else(|| format!("there is no item {item}"))?;
+        let count = count.max(1);
+        align(&mut q);
+        q.steps[n - 1].done = StepGoal::Conditions(vec![Condition { cond: Cond::HasItem { item: item.to_string(), count }, negate: false }]);
+        self.put_quest(q, &format!("{}: step {n} done with an item", self.def_step_name(RefKind::Quest, id, None).trim_end_matches(" changed")))?;
+        Ok(format!("Step {n} is done when the player has {}", if count == 1 { name } else { format!("{count} x {name}") }))
+    }
+
     fn put_quest(&mut self, mut q: QuestDef, step: &str) -> Result<(), String> {
         // (Trailing empty markers and steps aren't written, as the designer did.)
         while q.targets.last().is_some_and(|t| t.map.is_empty() && t.name.is_empty()) {
@@ -1022,6 +1038,20 @@ mod tests {
         assert!(ws.quest_remove_step("ashes", 5).is_err() && ws.quest_move_step("ashes", 1).is_err());
         ws.undo();
         assert_eq!(ws.project.db.quest("ashes").unwrap().stages, ["Bring them back", "Find the ashes"]);
+        // Step 2 done when the player has two of an item: its conditions, told in the story; one step.
+        ws.history_frame(None);
+        ws.project.db.items.push(rustpg2d_engine::defs::ItemDef { name: "Ash urn".into(), ..rustpg2d_engine::defs::ItemDef::fresh("ash_urn") });
+        ws.project.db.reindex();
+        let item = ("ash_urn".to_string(), "Ash urn".to_string());
+        let before = ws.timeline.done.len();
+        assert_eq!(ws.quest_step_has_item("ashes", 2, &item.0, 2).unwrap(), format!("Step 2 is done when the player has 2 x {}", item.1));
+        ws.history_frame(None);
+        assert_eq!(ws.timeline.done.len(), before + 1);
+        assert_eq!(ws.timeline.done.last().unwrap().label, "Ashes: step 2 done with an item");
+        let q = ws.project.db.quest("ashes").unwrap().clone();
+        assert!(matches!(&q.steps[1].done, StepGoal::Conditions(c) if c.len() == 1 && c[0].cond == Cond::HasItem { item: item.0.clone(), count: 2 }), "{:?}", q.steps[1].done);
+        assert_eq!(ws.quest_story("ashes").unwrap().steps[1].short, format!("has:{}", item.0));
+        assert!(ws.quest_step_has_item("ashes", 3, &item.0, 1).is_err() && ws.quest_step_has_item("ashes", 1, "no_such_item", 1).is_err());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

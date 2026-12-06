@@ -330,6 +330,15 @@ The last item, *The weak spots*, is not part of the 3D work: it mends what *Know
     kit's cast (its sources' hash only: no output changed); the shot scripts' `#head` lines and
     the manual's pictures of the village's new paths taken again; the coast road's storm asks
     `journey_vehicle()` (the horse shies), the example's use of it.
+  - *Behaviour*: done (`feature/weak-spots-behaviour`): round trap zones by their round edge
+    (`ZoneShape::tiles_from`); the fight's cursor (the cause: the pointer's last place began at
+    0,0); the Play tab's `interface=` was a fault (read outside the game's screen); a legend on the
+    map screen (every built-in language, the CJK fonts cut again); the quest designer's step done
+    with an item (`quest has`); `times` in the console; the Inspector's container fields fit by
+    the form's narrow margin (the panel stays 350 px); the editor script's `panel NAME SHARE`
+    (the maintainer's yes of 2026-12-06) in the shot scripts. *The world map's unplayed paths*
+    too: `world_paths` (the example's use of `journey_vehicle` is the coast road's storm; the
+    other vehicle functions have no natural place in its story).
 
   **Design.** One pull request per group, each small; a group that doesn't touch the drawing may
   be built at any time beside the parts above, the others after the part that changes them.

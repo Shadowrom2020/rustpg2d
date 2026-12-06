@@ -597,11 +597,12 @@ fn label_width(ui: &egui::Ui) -> f32 {
 }
 
 /// The width of a text field: `wide` in a form with room, less in a narrow one: never more than
-/// the row has left beside a button (*Pick from 8*, *Browse…*), so a narrow panel doesn't scroll
-/// sideways.
+/// the row has left beside a button (*Pick from 18*, *Browse…*: about 100 points with its gap), so
+/// a narrow panel (the map's Inspector with a placed container's *Open state*, a world map's
+/// route) doesn't scroll sideways.
 fn text_width(ui: &egui::Ui, wide: f32) -> f32 {
     if narrow(ui) {
-        (wide * 0.6).min(190.0).min(ui.available_width() - 80.0).max(60.0)
+        (wide * 0.6).min(190.0).min(ui.available_width() - 110.0).max(60.0)
     } else {
         wide
     }
@@ -2614,5 +2615,31 @@ mod ui_tests {
         h.get_by_label("flag_7").click();
         h.run();
         assert_eq!(h.state(), "flag_7");
+    }
+
+    /// In a narrow form (the map's Inspector) a name's field leaves room for its *Pick from N* in
+    /// the row: a placed container's *Open state* doesn't push the panel sideways.
+    #[test]
+    fn a_narrow_forms_name_field_leaves_room_for_its_pick_button() {
+        let known: Vec<String> = (1..=18).map(|k| format!("state_{k}")).collect();
+        let mut h = Harness::builder().with_size(egui::vec2(600.0, 200.0)).build_ui_state(
+            move |ui, s: &mut String| {
+                set_narrow(ui.ctx(), true);
+                // (A row of the Inspector, 300 points wide: its label, the field, the button.)
+                ui.allocate_ui(egui::vec2(300.0, 40.0), |ui| {
+                    ui.horizontal(|ui| {
+                        let by = ui.add_sized(egui::vec2(100.0, 18.0), egui::Label::new("Open state")).id;
+                        named(ui, &known, s, by)
+                    })
+                });
+                set_narrow(ui.ctx(), false);
+            },
+            "open".to_string(),
+        );
+        h.run();
+        let button = h.get_by_label("Pick from 18").rect();
+        // (The harness's panel starts 8 points in.)
+        let row = 8.0 + 300.0;
+        assert!(button.max.x <= row + 0.5, "the button ends in the row ({row}): {button:?}");
     }
 }

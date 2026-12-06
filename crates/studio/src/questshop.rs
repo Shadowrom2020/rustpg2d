@@ -23,6 +23,10 @@ pub struct QuestShop {
     story: Option<((QuestDef, String, usize), QuestStory)>,
     /// The journal line of a step to add.
     new_step: String,
+    /// *Step N is done when the player has COUNT ITEM*: the step (from 1), the item, how many.
+    has_step: usize,
+    has_item: String,
+    has_count: u32,
     /// What the last button said.
     pub said: String,
 }
@@ -56,7 +60,8 @@ impl QuestShop {
         }
     }
 
-    /// The script's words: `add JOURNAL…`, `up N`, `remove N`; anything else is refused.
+    /// The script's words: `add JOURNAL…`, `up N`, `remove N`, `has N ITEM [COUNT]`; anything
+    /// else is refused.
     pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) -> Result<(), String> {
         let n = || args.get(1).and_then(|a| a.parse::<usize>().ok()).ok_or("a step's number (from 1)");
         self.said = match args.first().map(String::as_str) {
@@ -64,7 +69,15 @@ impl QuestShop {
             Some("add") => ws.quest_add_step(id, &args[1..].join(" "))?,
             Some("up") => ws.quest_move_step(id, n()?)?,
             Some("remove") => ws.quest_remove_step(id, n()?)?,
-            Some(other) => return Err(format!("quest {other}: add JOURNAL…, up N, remove N")),
+            Some("has") => {
+                let item = args.get(2).ok_or("has N ITEM [COUNT]: the item's id")?;
+                let count = match args.get(3) {
+                    Some(c) => c.parse::<u32>().map_err(|_| format!("{c}: how many, a number"))?,
+                    None => 1,
+                };
+                ws.quest_step_has_item(id, n()?, item, count)?
+            }
+            Some(other) => return Err(format!("quest {other}: add JOURNAL…, up N, remove N, has N ITEM [COUNT]")),
         };
         Ok(())
     }
@@ -159,6 +172,45 @@ impl QuestShop {
                     todo = Some(("add", 0));
                 }
             });
+            // A step done when the player carries an item (as the form's *Has item* condition).
+            if n > 0 {
+                self.has_step = self.has_step.clamp(1, n);
+                self.has_count = self.has_count.max(1);
+                ui.horizontal_wrapped(|ui| {
+                    let by = ui.label("Step").id;
+                    egui::ComboBox::from_id_salt(("quest has step", id))
+                        .selected_text(self.has_step.to_string())
+                        .width(40.0)
+                        .show_ui(ui, |ui| {
+                            for k in 1..=n {
+                                ui.selectable_value(&mut self.has_step, k, k.to_string());
+                            }
+                        })
+                        .response
+                        .labelled_by(by);
+                    let by = ui.label("is done when the player has").id;
+                    ui.add(egui::DragValue::new(&mut self.has_count).range(1..=999)).labelled_by(by);
+                    let items = &ws.project.db.items;
+                    let shown = items.iter().find(|d| d.id == self.has_item).map_or("an item…".to_string(), |d| if d.name.is_empty() { d.id.clone() } else { d.name.clone() });
+                    egui::ComboBox::from_id_salt(("quest has item", id))
+                        .selected_text(shown)
+                        .width(160.0)
+                        .show_ui(ui, |ui| {
+                            egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                                for d in items {
+                                    let name = if d.name.is_empty() { d.id.clone() } else { format!("{} ({})", d.name, d.id) };
+                                    ui.selectable_value(&mut self.has_item, d.id.clone(), name);
+                                }
+                            });
+                        })
+                        .response
+                        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "The item the step wants"));
+                    let set = ui.add_enabled(!self.has_item.is_empty(), egui::Button::new("Set")).on_hover_text("The step is done as soon as the player carries them (it replaces how it was done)").widget_info_named("Set the step's item");
+                    if set.clicked() {
+                        todo = Some(("has", self.has_step));
+                    }
+                });
+            }
         });
         if !self.said.is_empty() {
             ui.weak(self.said.as_str());
@@ -167,6 +219,7 @@ impl QuestShop {
             let r = match what {
                 "add" => ws.quest_add_step(id, self.new_step.trim()).inspect(|_| self.new_step.clear()),
                 "up" => ws.quest_move_step(id, n),
+                "has" => ws.quest_step_has_item(id, n, &self.has_item, self.has_count),
                 _ => ws.quest_remove_step(id, n),
             };
             self.said = r.unwrap_or_else(|e| e);
@@ -294,6 +347,24 @@ mod ui_tests {
             s.shop.status(&s.ws, "strange_lights")
         };
         assert!(line.starts_with("strange_lights giver=elder@village:") && line.contains("steps=3[1:has:key 2:flag:shrine_lit 3:talk:elder]"), "{line}");
+        // Step 3 done when the player has an item, picked from the project's items: one step.
+        let before = h.state().ws.timeline.done.len();
+        h.state_mut().shop.has_step = 3;
+        h.get_by_label("The item the step wants").click();
+        h.run();
+        h.get_by_label("Gold Piece (coin)").click();
+        h.run();
+        h.get_by_label("Set the step's item").click();
+        h.run_steps(2);
+        let q = h.state().ws.project.db.quest("strange_lights").unwrap().clone();
+        assert!(matches!(&q.steps[2].done, rustpg2d_engine::quest::StepGoal::Conditions(c) if c.len() == 1 && c[0].cond == rustpg2d_engine::events::Cond::HasItem { item: "coin".into(), count: 1 }), "{:?}", q.steps[2].done);
+        assert_eq!(h.state().ws.timeline.done.len(), before + 1);
+        // The script's word: two of them.
+        let said = {
+            let s = h.state_mut();
+            s.shop.word(&mut s.ws, "strange_lights", &["has".into(), "3".into(), "coin".into(), "2".into()]).map(|_| s.shop.status(&s.ws, "strange_lights"))
+        };
+        assert!(said.as_ref().is_ok_and(|l| l.contains(" 3:has:coin]") && l.ends_with("said=Step 3 is done when the player has 2 x Gold Piece")), "{said:?}");
         // Another quest: Tilda's giant rats, counted.
         h.state_mut().id = "pest_control".into();
         h.run_steps(2);

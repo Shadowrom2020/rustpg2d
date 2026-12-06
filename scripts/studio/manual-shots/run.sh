@@ -5,7 +5,8 @@
 # A script's first line "#head FILE" names its header, so a picture's layout is the same whatever
 # ran before on SCRATCH (the editor keeps the panels and the manual's tab from run to run):
 # headc.txt = the panels as at first with the bottom panel closed and the documents left open
-# closed (the pictures with a project), head.txt (the default) = the panels as at first. nodes.txt runs on what nodes_prepare.txt and
+# closed (the pictures with a project), head.txt (the default) = the panels as at first, Problems
+# and History a low strip (`panel problems 0.1`: script words move dividers by a panel's name). nodes.txt runs on what nodes_prepare.txt and
 # nodes_build.txt made (a visual script the example doesn't have; run those three last or on a
 # SCRATCH of their own: their texts aren't translated, which later pictures would show). Convert the shots to lossless
 # WebP (PIL: save(path, 'WEBP', lossless=True, method=6)); some are cropped: compare with the

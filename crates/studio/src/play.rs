@@ -114,16 +114,21 @@ impl PlayView {
 
     /// The game's own `status` line, and `playsize=WxH` (the size in points the game lays out
     /// in: the Play tab's, or larger when the tab is smaller than [`MIN_SCREEN`]).
-    pub fn status(&self) -> String {
+    pub fn status(&mut self) -> String {
         let (w, h) = self.screen.logical_size();
         let inspected = self.inspected.as_ref().map_or("-".to_string(), |(p, ..)| format!("{}#{}", p.def, p.uid));
-        format!("{} consolelines={} scripterrors={} inspected={inspected} playsize={w:.0}x{h:.0}", self.game.status(), self.game.console_lines().len(), self.game.script_errors().len())
+        // (With the game's screen current: `interface=`, `view=` and the like are its sizes, not
+        // the editor's window's.)
+        let game = &self.game;
+        let status = gfx::with_screen(&mut self.screen, &mut self.input, || game.status());
+        format!("{status} consolelines={} scripterrors={} inspected={inspected} playsize={w:.0}x{h:.0}", self.game.console_lines().len(), self.game.script_errors().len())
     }
 
     /// Runs a line in the game's developer console now (as typed into the Console panel):
     /// `greet()`, `give potion 2`. The panel shows what came back.
     pub fn run_line(&mut self, line: &str) {
-        self.game.console_command(line);
+        let game = &mut self.game;
+        gfx::with_screen(&mut self.screen, &mut self.input, || game.console_command(line));
         self.bar.show_console = true;
     }
 
@@ -246,7 +251,7 @@ impl PlayView {
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if (ui.button("Run").clicked() || enter) && !this.console_input.trim().is_empty() {
                     let line = std::mem::take(&mut this.console_input);
-                    this.game.console_command(&line);
+                    this.run_line(&line);
                     r.request_focus();
                 }
             });
@@ -923,5 +928,51 @@ mod ui_tests {
         h.get_by_label("Forget it").click();
         h.run();
         assert_eq!(said(&h.state().asks).last().map(String::as_str), Some("forget the setup"));
+    }
+
+    /// The Play tab's `status` and its console tell the game's sizes, not the editor window's:
+    /// `interface=` is the game's screen in the interface's points, and the console's `status`
+    /// says the same. (Read with the window's screen current, it said `auto:0.50:32x32`.) Needs a
+    /// graphics adapter: skipped without one, unless `RUSTPG2D_GPU_TESTS=1`.
+    #[test]
+    fn the_status_tells_the_games_own_screen() {
+        // (The editor's own screen: another size than the game's 1280 x 720.)
+        if let Err(e) = gfx::init_headless(320, 200) {
+            assert!(!crate::golden::gpu_required(), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        fn copy(from: &Path, to: &Path) {
+            std::fs::create_dir_all(to).unwrap();
+            for e in std::fs::read_dir(from).unwrap().flatten() {
+                let (p, name) = (e.path(), e.file_name());
+                if name == "saves" {
+                    continue;
+                } else if p.is_dir() {
+                    copy(&p, &to.join(&name));
+                } else {
+                    std::fs::copy(&p, to.join(&name)).unwrap();
+                }
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg2d-play-{}-status", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut play = PlayView::open(&dir, StartOptions { title: false, map: Some("house".into()), dev: true, ..Default::default() }).expect("the example plays");
+        // `interface=auto|chosen:SCALE:WxH`: W x H points of SCALE are the game's screen.
+        let interface = |s: &str| -> (f32, f32, f32) {
+            let v = s.split(' ').find_map(|f| f.strip_prefix("interface=")).expect("interface=");
+            let mut parts = v.split(':').skip(1);
+            let scale: f32 = parts.next().unwrap().parse().unwrap();
+            let (w, h) = parts.next().unwrap().split_once('x').unwrap();
+            (scale, w.parse().unwrap(), h.parse().unwrap())
+        };
+        let status = play.status();
+        let (scale, w, h) = interface(&status);
+        assert!((w * scale - 1280.0).abs() <= 1.0 && (h * scale - 720.0).abs() <= 1.0, "the game's 1280 x 720: {status}");
+        play.run_line("status");
+        let said = play.console_tail(1).join(" ");
+        assert_eq!(interface(&said), (scale, w, h), "the console's status: {said}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

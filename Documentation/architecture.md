@@ -2260,8 +2260,6 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
 - Class features' texts (`ClassDef`: about 580 of the SRD's) aren't collected for translation
   (`lang::content_texts`): left for later by the maintainer (2026-12-04, "keep translation for
   later").
-- Traps in a round zone are found and disarmed by its rectangle (`runtime/traps.rs`); they spring
-  at its round edge, as every other zone rule follows the round shape.
 - A figure without a `die` clip (the creatures on every rig template but `rig_quadruped`, which
   alone has a *Die*) vanishes in a white burst when defeated; as a corpse it lies as its standing
   pose on its side.
@@ -2269,22 +2267,14 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   baselines*): their atlases of 8x pictures are rendered as poses. Proposed and not made: the
   buildings' atlases at the poses' density (at most 4 pixels a world pixel), or their mipmaps made
   beside the frame; 0.39's scene draws buildings as live meshes, without poses.
-- In a fight the turn's cursor sits on the hero's own tile for exactly one frame at the start of
-  the hero's first turn (seen 2026-12-04; no cause found).
-- The Play tab's `status` showed `interface=auto:0.50:32x32` (seen, not looked into).
-- The map screen has no key of its symbols (the parchment design allowed one where it doesn't
-  crowd; not built).
 - The bestiary's ink sketches: the kit's humans come out as smooth, featureless shapes (their
   faces are texture detail the filter barely lines), tiny creatures (a snake, a sprite) stay small
   in the frame by the size limit, and a texture with strong stripes (the cow) gets stripes of
   colour lines.
 - A game's Korean and Traditional Chinese texts are drawn in the starter's pixel fonts (Fusion
   Pixel): the smooth Noto Serif CJK covers Japanese and Simplified Chinese only.
-- What the ten tasks (§5) left long: a quest step's *done when the player has an item* is only in
-  the form, not the quest designer; a house's inside (an interior map, its portals and furniture)
-  wasn't counted; a translation is typed text by text; the map Inspector's panel is small (a
-  container's fields need scrolling). The script times (§4) have no command in the Play tab's
-  Console.
+- What the ten tasks (§5) left long: a house's inside (an interior map, its portals and
+  furniture) wasn't counted; a translation is typed text by text.
 - The world's painted art (0.37; placeholders aside): the ground's `_b` anti-tiling variants and
   the water's ripple maps are unused (no material field takes a second texture or a detail map); a
   wall block's three painted variants are one per prop (a prop has one picture); the stained-glass
@@ -2319,9 +2309,4 @@ Never checked (not checked since 0.36.0 unless said):
   their frame times on Windows, macOS and in a release build;
 - since 0.36.2: the loading report and the baselines on the test Mac; `mcp_build` driven by a
   model that knows nothing of the project; the user's own pass over the ten tasks (§5);
-- since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only);
-- since 0.38, the world map in play beyond its play tests: an encounter met by plain chance (the
-  tests force or forbid them, `RoadEncounters`), a route event run as a common event or by chance,
-  `journey_turn_back`, turning back mid-journey with a vehicle, the seats and load refusals, *Give
-  vehicle* / *Take vehicle* as a quest's reward, and the script functions `take_vehicle`,
-  `has_vehicle`, `vehicles`, `vehicle_place` and `journey_vehicle` in a real game's script.
+- since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only).

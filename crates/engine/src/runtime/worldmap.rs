@@ -59,6 +59,9 @@ pub(super) struct WorldMap {
     pub(super) ink_screen: Option<super::parchment::InkPicture>,
     pub(super) ink_mini: Option<super::parchment::InkPicture>,
     pub(super) ink_drawing: Option<super::parchment::InkPicture>,
+    /// The key the map screen drew last (its rows' names; empty: none, it had no room or no
+    /// symbols), for `status`.
+    pub(super) key_drawn: std::cell::RefCell<Vec<String>>,
 }
 
 /// Bands of the map's picture drawn a frame while it is made for a minimap (the Wilds, 1,024 x
@@ -493,7 +496,8 @@ impl Game {
             return "closed".into();
         }
         let explored = self.world.explored.get(&self.loaded.map.name).map_or(0, |e| e.count());
-        format!("open zoom={} center={:.1},{:.1} fog={} explored={explored}", wm.zoom, wm.center.x, wm.center.y, self.loaded.map.fog)
+        let key = wm.key_drawn.borrow();
+        format!("open zoom={} center={:.1},{:.1} fog={} explored={explored} key={}", wm.zoom, wm.center.x, wm.center.y, self.loaded.map.fog, if key.is_empty() { "-".to_string() } else { key.join(",") })
     }
 }
 

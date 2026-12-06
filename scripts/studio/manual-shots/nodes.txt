@@ -1,6 +1,7 @@
 #head headc.txt
 # runs on game2: a scratch copy of the example with force_door built by nodes_prepare.txt (run.sh scripts/nodes_prepare.txt game2 first)
-drag 320 400 200 400
+# (the Project browser narrower: an eighth of the window)
+panel project 0.125
 wait 0.5
 tab def:visual_script:force_door
 wait 2

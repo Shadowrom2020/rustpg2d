@@ -204,6 +204,26 @@ pub fn reset(dock: &DockState<Tab>, project_open: bool) -> DockState<Tab> {
     with_documents(first(project_open), dock)
 }
 
+/// Gives the group of panels holding `tab` (in the main window) `share` of the split it stands in
+/// (0.05 to 0.95 of that split's width or height): the divider beside it moved by the panel's name,
+/// whatever the window's size (the script's `panel NAME SHARE`). Says what it did, or why not.
+pub fn set_share(dock: &mut DockState<Tab>, tab: &Tab, share: f32) -> Result<String, String> {
+    if !share.is_finite() {
+        return Err("a share is a number from 0.05 to 0.95".into());
+    }
+    let share = share.clamp(0.05, 0.95);
+    let (node, _) = dock.find_main_surface_tab(tab).ok_or("it isn't in the main window")?;
+    let parent = node.parent().ok_or("it fills the main window alone: there is no divider beside it")?;
+    match &mut dock.main_surface_mut()[parent] {
+        egui_dock::Node::Vertical(split) | egui_dock::Node::Horizontal(split) => {
+            // (The fraction is the first side's: left or top.)
+            split.fraction = if node.is_left() { share } else { 1.0 - share };
+            Ok(format!("{share:.2} of its split"))
+        }
+        _ => Err("its group stands in no split".into()),
+    }
+}
+
 /// The arrangements in the editor's settings: the editor's last (the start for a project that
 /// has none of its own), each project's, the creator's named ones, and each project's documents
 /// worked on last.
@@ -419,6 +439,41 @@ mod tests {
         tidy(&mut old);
         let old = old.to_string();
         assert!(from_text(&old, &resolve).is_some_and(|a| a.dock.find_tab(&Tab::Problems).is_some()));
+    }
+
+    /// `panel NAME SHARE`: the divider beside a panel moved by the panel's name, the panel's side of
+    /// its split given the share (left or top, right or bottom alike), the same from any layout.
+    #[test]
+    fn a_panels_share_is_set_by_its_name() {
+        let fraction = |d: &DockState<Tab>, tab: &Tab| {
+            let (node, _) = d.find_main_surface_tab(tab).unwrap();
+            match &d.main_surface()[node.parent().unwrap()] {
+                egui_dock::Node::Vertical(split) | egui_dock::Node::Horizontal(split) => (split.fraction, node.is_left()),
+                _ => panic!("no split"),
+            }
+        };
+        let mut dock = first(true);
+        // Problems below the documents (the right, lower side): the documents keep 0.9.
+        assert_eq!(set_share(&mut dock, &Tab::Problems, 0.1), Ok("0.10 of its split".into()));
+        let (f, left) = fraction(&dock, &Tab::Problems);
+        assert!(!left && (f - 0.9).abs() < 1e-6, "{f}");
+        // The browser at the left (the first side): its own share.
+        set_share(&mut dock, &Tab::Browser, 0.125).unwrap();
+        assert!((fraction(&dock, &Tab::Browser).0 - 0.125).abs() < 1e-6);
+        // Whatever ran before: from another layout's shares the same words give the same dock.
+        let mut other = first(true);
+        set_share(&mut other, &Tab::Browser, 0.4).unwrap();
+        set_share(&mut other, &Tab::Overview, 0.3).unwrap();
+        let mut again = reset(&other, true);
+        set_share(&mut again, &Tab::Problems, 0.1).unwrap();
+        set_share(&mut again, &Tab::Browser, 0.125).unwrap();
+        assert_eq!(to_text(&again, &[], &[]), to_text(&dock, &[], &[]));
+        // Out of range: kept inside; not there, or alone: refused.
+        set_share(&mut dock, &Tab::Problems, 2.0).unwrap();
+        assert!((fraction(&dock, &Tab::Problems).0 - 0.05).abs() < 1e-6);
+        assert!(set_share(&mut dock, &Tab::Help, 0.5).is_err());
+        assert!(set_share(&mut DockState::new(vec![Tab::Overview]), &Tab::Overview, 0.5).is_err());
+        assert!(set_share(&mut dock, &Tab::Problems, f32::NAN).is_err());
     }
 
     #[test]

@@ -1076,7 +1076,7 @@
         id: "boulder",
         name: "Boulder",
         sprite: (
-            sheet: "boulder_painted",
+            sheet: "boulder_picture",
             frame: 0,
         ),
         solid: true,
@@ -1086,6 +1086,7 @@
         triggers: [],
         container: None,
         lock: None,
+        model: "boulder_3d",
         map_symbol: Rock,
     ),
     (
@@ -1396,7 +1397,7 @@
         id: "crystal",
         name: "Crystal Cluster",
         sprite: (
-            sheet: "crystal_painted",
+            sheet: "crystal_picture",
             frame: 0,
         ),
         solid: true,
@@ -1413,6 +1414,7 @@
             flicker: false,
         )),
         low: true,
+        model: "crystal_3d",
         map_symbol: Rock,
     ),
     (
@@ -3589,7 +3591,7 @@
         id: "small_rock",
         name: "Small rock",
         sprite: (
-            sheet: "small_rock_painted",
+            sheet: "small_rock_picture",
             frame: 0,
         ),
         solid: true,
@@ -3601,6 +3603,7 @@
         lock: None,
         low: true,
         snap: 32,
+        model: "small_rock_3d",
         map_symbol: Rock,
     ),
     (
@@ -5230,7 +5233,7 @@
         id: "stalagmite",
         name: "Stalagmite",
         sprite: (
-            sheet: "stalagmite_painted",
+            sheet: "stalagmite_picture",
             frame: 0,
         ),
         solid: true,
@@ -5240,13 +5243,14 @@
         triggers: [],
         container: None,
         lock: None,
+        model: "stalagmite_3d",
         map_symbol: Rock,
     ),
     (
         id: "stalagmite_small",
         name: "Small Stalagmites",
         sprite: (
-            sheet: "stalagmite_small_painted",
+            sheet: "stalagmite_small_picture",
             frame: 0,
         ),
         solid: true,
@@ -5257,6 +5261,7 @@
         container: None,
         lock: None,
         low: true,
+        model: "stalagmite_small_3d",
         map_symbol: Rock,
     ),
     (
@@ -5284,7 +5289,7 @@
         id: "cave_rock",
         name: "Cave Rock",
         sprite: (
-            sheet: "cave_rock_painted",
+            sheet: "cave_rock_picture",
             frame: 0,
         ),
         solid: true,
@@ -5295,13 +5300,14 @@
         container: None,
         lock: None,
         low: true,
+        model: "cave_rock_3d",
         map_symbol: Rock,
     ),
     (
         id: "blue_crystal",
         name: "Blue Crystal Cluster",
         sprite: (
-            sheet: "blue_crystal_painted",
+            sheet: "blue_crystal_picture",
             frame: 0,
         ),
         solid: true,
@@ -5318,6 +5324,7 @@
             flicker: false,
         )),
         low: true,
+        model: "blue_crystal_3d",
         map_symbol: Rock,
     ),
     (

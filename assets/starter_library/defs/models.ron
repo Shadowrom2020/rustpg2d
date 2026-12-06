@@ -50625,4 +50625,46 @@
         file: "models/dungeon_torch_3d.glb",
         height: 35.8,
     ),
+    (
+        id: "boulder_3d",
+        name: "Boulder (3D)",
+        file: "models/boulder_3d.glb",
+        height: 38.7,
+    ),
+    (
+        id: "small_rock_3d",
+        name: "Small rock (3D)",
+        file: "models/small_rock_3d.glb",
+        height: 20.4,
+    ),
+    (
+        id: "cave_rock_3d",
+        name: "Cave Rock (3D)",
+        file: "models/cave_rock_3d.glb",
+        height: 23.9,
+    ),
+    (
+        id: "stalagmite_3d",
+        name: "Stalagmite (3D)",
+        file: "models/stalagmite_3d.glb",
+        height: 86.0,
+    ),
+    (
+        id: "stalagmite_small_3d",
+        name: "Small Stalagmites (3D)",
+        file: "models/stalagmite_small_3d.glb",
+        height: 30.4,
+    ),
+    (
+        id: "crystal_3d",
+        name: "Crystal Cluster (3D)",
+        file: "models/crystal_3d.glb",
+        height: 25.1,
+    ),
+    (
+        id: "blue_crystal_3d",
+        name: "Blue Crystal Cluster (3D)",
+        file: "models/blue_crystal_3d.glb",
+        height: 27.2,
+    ),
 ]

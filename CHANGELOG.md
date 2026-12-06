@@ -48,6 +48,10 @@ All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and edi
   out brazier, a broken pot). Their icons are rendered from the models; the old pictures are gone.
   The wooden, arched and dungeon doors and the cave entrance stay pictures: the maps lay them flat
   on the floor where an exit is, and a flat decoration is drawn from a picture.
+- **Rocks and crystals are 3D models** (the example and the starter library): the boulder, the small
+  and the cave rock, both stalagmites and the purple and the blue crystal, generated from their
+  painted pictures (image to 3D) and fitted to them: as large in the world as the pictures were,
+  their icons rendered from the models.
 - **The Library tab turns an item's 3D model** in an asset's detail (as it lies on the ground), as
   it turns figures and props; it stood still as its icon.
 

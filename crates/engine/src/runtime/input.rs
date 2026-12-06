@@ -695,7 +695,7 @@ impl Act {
             Act::QuickSave => "Quick save",
             Act::QuickLoad => "Quick load",
             Act::Debug => "Debug overlay",
-            Act::Command => "Companion orders",
+            Act::Command => "Orders (companions)",
             Act::EndTurn => "End turn (in a fight)",
             Act::Sneak => "Sneak (on / off)",
         }

@@ -196,6 +196,8 @@
         "N": "北",
         "Fight action {}": "战斗行动 {}",
         "Orders (companions)": "命令（同伴）",
+        "Quick save": "快速存档",
+        "Quick load": "快速读档",
 
         // ---- character creation
         "Create your character": "创建你的角色",

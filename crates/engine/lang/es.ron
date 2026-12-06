@@ -195,6 +195,8 @@
         "N": "N",
         "Fight action {}": "Acción de combate {}",
         "Orders (companions)": "Órdenes (compañeros)",
+        "Quick save": "Guardado rápido",
+        "Quick load": "Carga rápida",
 
         // ---- character creation
         "Create your character": "Crea tu personaje",

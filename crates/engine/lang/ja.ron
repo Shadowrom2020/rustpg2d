@@ -196,6 +196,8 @@
         "N": "北",
         "Fight action {}": "戦闘行動 {}",
         "Orders (companions)": "指示（仲間）",
+        "Quick save": "クイックセーブ",
+        "Quick load": "クイックロード",
 
         // ---- character creation
         "Create your character": "キャラクターを作成",

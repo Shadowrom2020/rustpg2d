@@ -196,6 +196,8 @@
         "N": "С",
         "Fight action {}": "Боевое действие {}",
         "Orders (companions)": "Приказы (спутники)",
+        "Quick save": "Быстрое сохранение",
+        "Quick load": "Быстрая загрузка",
 
         // ---- character creation
         "Create your character": "Создайте персонажа",

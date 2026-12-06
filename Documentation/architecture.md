@@ -2346,11 +2346,13 @@ takes its files away, the Problems list writes `~`, the Library tab turns a prop
   busier than before.
 - The demo figures: the guard holds his spear level at the hip, as the kit's people do; the dark
   rat and troll are hard to see in the dark mine, under a fight's tile marks and at night.
-- The see-through cover fades a prop the hero stands on or beside when its ground's prism
-  (`iso::prism_cover`) covers his body though its model doesn't (the mill's flour sacks at (2,2)
-  with the hero on that tile; a wayside fence section to his right); a dark tree faded to 35 %
-  over grass reads as gone rather than see-through (the forest's pines). Seen on 2026-12-06 with
-  `cover=`'s names; the drawing code it lives in is being rewritten (`3d-scene`).
+- The old drawing's see-through cover (`RUSTPG2D_3D=0`, leaving) fades a prop the hero stands on
+  or beside when its ground's prism (`iso::prism_cover`) or its picture's frame covers his body
+  though the prop doesn't (the mill's flour sacks at (2,2) with the hero on that tile; a wayside
+  fence section to his right); the three-dimensional drawing asks what is drawn instead
+  (`Assets::prop_cover`) and fades neither (checked on 2026-12-06 with `cover=`'s names: the hero at
+  (80,80) and (94,80) on the mill, at (88,232) on the wayside). A dark tree faded to 35 % over grass
+  reads as gone rather than see-through (the forest's pines).
 
 Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
 own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there

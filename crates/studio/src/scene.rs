@@ -84,6 +84,8 @@ pub struct Scene<'a> {
     /// The hour shown (the view's light and darkness on): props with states by the hour show
     /// the one it is in ([`rustpg2d_engine::defs::PropState::hours`]). `None`: as chosen.
     pub hour: Option<f32>,
+    /// How soft the shadows are in three dimensions (`ProjectConfig::shadow_softness`).
+    pub softness: f32,
 }
 
 impl Scene<'_> {
@@ -454,7 +456,7 @@ impl Scene<'_> {
             });
         }
         if render::study3d::capturing() {
-            let sky = render::study3d::Sky { hour: self.hour.unwrap_or(12.0), outdoor: map.lighting.mode == rustpg2d_engine::map::LightMode::Outdoor };
+            let sky = render::study3d::Sky::of(map.lighting, self.hour.unwrap_or(12.0), self.softness);
             render::study3d::finish(self.assets, sky);
             set_camera(&iso.ground());
         }

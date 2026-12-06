@@ -979,7 +979,7 @@ impl PropStage {
         e.state = if self.state == 0 { String::new() } else { def.state_names()[self.state].clone() };
         e.facing = self.facing;
         map.entities.push(e);
-        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None };
+        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness };
         let mut screen = self.screen.take().unwrap_or_else(|| gfx::Screen::new(size.0, size.1, 1.0));
         screen.resize(size.0, size.1, 1.0);
         let mut input = std::mem::take(&mut self.input);

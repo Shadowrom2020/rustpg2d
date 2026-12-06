@@ -1415,6 +1415,7 @@ mod tests {
         languages: vec![],
         model_atlas_mb: 32,
         eight_facings: true,
+        shadow_softness: 1.0,
         map_titles: [("village".to_string(), "Emberbrook".to_string())].into(),
         fonts: crate::fonts::FontRoles { ui: "mono".into(), fallback: vec!["cjk".into()], ..Default::default() },
         skin: "wood".into(),

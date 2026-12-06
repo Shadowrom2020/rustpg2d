@@ -105,6 +105,10 @@ pub struct ProjectConfig {
     /// facings only).
     #[serde(default = "yes", skip_serializing_if = "is_yes")]
     pub eight_facings: bool,
+    /// How soft the edges of the shadows are in the world drawn in three dimensions: 1 as the
+    /// engine draws them, 0 sharp, up to 3 soft (a hazy day).
+    #[serde(default = "default_softness", skip_serializing_if = "is_default_softness")]
+    pub shadow_softness: f32,
     /// The fonts the game draws its texts with (font ids per role, fallbacks); empty = the fonts
     /// built into the game (Latin with every accent, Greek, Cyrillic and the game's own texts in
     /// Japanese and Chinese).
@@ -135,6 +139,14 @@ pub struct ProjectConfig {
 
 fn is_yes(b: &bool) -> bool {
     *b
+}
+
+fn default_softness() -> f32 {
+    1.0
+}
+
+fn is_default_softness(s: &f32) -> bool {
+    *s == default_softness()
 }
 
 fn default_atlas_mb() -> u32 {
@@ -348,6 +360,7 @@ impl ProjectConfig {
             map_titles: Default::default(),
             model_atlas_mb: default_atlas_mb(),
             eight_facings: true,
+            shadow_softness: default_softness(),
             fonts: Default::default(),
             skin: String::new(),
             title: Default::default(),

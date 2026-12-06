@@ -542,7 +542,7 @@ fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Sc
     let m = editor_core::structdoc::MARGIN as i32;
     let shift = vec2((origin.0 - m) as f32 * ts, (origin.1 - m) as f32 * ts);
     let look = Look { center: scene.look.center - shift, ..scene.look };
-    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour };
+    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness };
     let tint = Color::new(1.0, 1.0, 1.0, 0.55);
     set_camera(&look.ground());
     let view = look.visible();
@@ -2206,7 +2206,7 @@ impl MapView {
     }
 
     fn scene<'a>(&self, ws: &'a Workspace) -> Scene<'a> {
-        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour) }
+        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness }
     }
 
     /// What is under pixel `at` of what the Select tool picks: characters, objects and items in
@@ -4443,7 +4443,7 @@ mod ui_tests {
             let map = &s.ws.doc.as_ref().unwrap().map;
             let hidden = s.ws.view_marks("village", false);
             let hide = crate::scene::Hide { things: !s.view.layers[2], scenery: !s.view.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(map) };
-            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None }.lights(map, &hide).len()
+            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None, softness: 1.0 }.lights(map, &hide).len()
         };
         let (lamps, pieces) = {
             let s = h.state();

@@ -194,6 +194,13 @@ pub struct MapLighting {
     /// the way. Always bright and always dark maps don't use it.
     #[serde(default = "MapLighting::moonlight", skip_serializing_if = "MapLighting::is_moonlight")]
     pub night_color: crate::skin::SkinColor,
+    /// The sun stands still (in the world drawn in three dimensions): high in the west, its
+    /// shadows falling to the east as the engine's pictures always had them, at every hour. The
+    /// day and the night still come with the clock. Off: the sun goes round with the clock, east
+    /// in the morning, south at noon, west in the evening, the moon at night. Only maps that
+    /// follow the clock have a sun that moves.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fixed_sun: bool,
 }
 
 fn default_darkness() -> f32 {
@@ -293,7 +300,7 @@ impl Weather {
 
 impl Default for MapLighting {
     fn default() -> Self {
-        MapLighting { mode: LightMode::Bright, darkness: default_darkness(), night_color: MapLighting::MOONLIGHT }
+        MapLighting { mode: LightMode::Bright, darkness: default_darkness(), night_color: MapLighting::MOONLIGHT, fixed_sun: false }
     }
 }
 

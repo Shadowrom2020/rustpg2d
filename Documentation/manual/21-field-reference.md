@@ -555,6 +555,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **Portraits in dialogs** `dialog_portraits` | Look & feel | true or false | Dialog boxes show the speaker's portrait (on by default). Default: true. |
 | **Emotions by themselves** `auto_emotions` | Look & feel | true or false | Characters show emotions by themselves (on by default): enemies noticing the player (surprise), losing them (confused), fleeing (fear); sleepers (sleepy); companions learning a spell (joy). Needs those emotions in an *Emotions* sprite sheet. Default: true. |
 | **Characters face eight ways** `eight_facings` | Look & feel | true or false | Characters walking diagonally are drawn turned diagonally (on by default; off: the four facings only). Default: true. |
+| **Shadows' softness** `shadow_softness` | Look & feel | a number, 0 to 3 | How soft the edges of the shadows are in the world drawn in three dimensions: 1 as the engine draws them, 0 sharp, up to 3 soft (a hazy day). Default: 1.0. |
 | **Fonts** `fonts` | Look & feel | a FontRoles | The fonts the game draws its texts with (font ids per role, fallbacks); empty = the fonts built into the game (Latin with every accent, Greek, Cyrillic and the game's own texts in Japanese and Chinese). |
 | **UI skin** `skin` | Look & feel | the id of a skin | The UI skin the game uses (defs/skins.ron); empty = the built-in look. |
 | **Title screen** `title` | Title & menus | a TitleScreen | The title screen: background, logo, music, entries; empty = the built-in one. |

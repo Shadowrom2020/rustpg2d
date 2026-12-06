@@ -610,6 +610,10 @@ impl Assets {
     /// Draws the contact shadow of item `d` lying at `feet` (as [`Assets::draw_item`]) when it is
     /// drawn from its 3D model, through the ground camera (the caller sets it).
     pub fn draw_item_contact(&self, db: &crate::defs::Database, d: &crate::defs::ItemDef, facing: crate::entity::Facing, feet: Vec2, alpha: f32) {
+        // (The sun's shadows in three dimensions lay it on the ground.)
+        if study3d::casts() {
+            return;
+        }
         let Some((g, _)) = self.models.lying_size(db, &d.id, facing) else { return };
         let origin = feet - vec2(0.0, self.tile_size * ITEM_LIFT);
         iso::contact_shadow(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h), alpha * CONTACT_SHADOW);
@@ -640,8 +644,18 @@ impl Assets {
 
     /// Draws the contact shadow of prop `p` (state `state`, facing `facing`) standing at `feet`
     /// when it is a 3D model on the ground: a soft dark patch where it stands
-    /// ([`iso::contact_shadow`]), through the ground camera (the caller sets it).
+    /// ([`iso::contact_shadow`]), through the ground camera (the caller sets it). In three
+    /// dimensions only without the sun's shadows ([`study3d::casts`]), as what grounds what
+    /// stands then, a block's on its hitbox too.
     pub fn draw_prop_contact(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, alpha: f32) {
+        if study3d::casts() {
+            return;
+        }
+        if study3d::on() && p.block > 0.0 && !p.flat {
+            let [w, h] = p.hitbox_facing(facing);
+            iso::contact_shadow(Rect::new(feet.x - w / 2.0, feet.y - h, w, h), alpha * CONTACT_SHADOW);
+            return;
+        }
         let model = p.model_at(state);
         if model.is_empty() || p.flat || !self.models.has(&model) {
             return;
@@ -658,8 +672,8 @@ impl Assets {
     /// like a 3D prop's shadow, dark and half clear. In the coordinates of its upright drawing
     /// (the caller sets that camera); before the things standing there are drawn.
     pub fn draw_prop_shadow(&self, p: &crate::defs::PropDef, state: usize, feet: Vec2, flip: bool, alpha: f32) {
-        // (The 3D study: its upright card casts its shadow from the sun.)
-        if study3d::on() && study3d::options().shadows {
+        // (In three dimensions its upright card casts its shadow from the sun.)
+        if study3d::casts() {
             return;
         }
         if !p.shadow || p.flat || p.block > 0.0 || p.building.is_some() || (!p.model_at(state).is_empty() && self.models.has(&p.model_at(state))) {

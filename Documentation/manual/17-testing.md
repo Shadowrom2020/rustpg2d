@@ -124,6 +124,9 @@ dialog_log=N
 pad=…
 time=HH:MM
 light=…
+sun=day|moon|fixed|inside@AZIMUTH/HEIGHT|- (the world in three dimensions, `RUSTPG2D_3D=1`: the sun of the hour, the moon by night, `fixed` on a map whose sun stands still, `inside` on a map that doesn't follow the clock; the compass direction toward it, 0 north, 90 east, and its height in degrees; `-` drawn as today)
+shadows=on|off|- (the world in three dimensions: the sun's shadows (Options › Graphics › Shadows), or the soft patches under what stands without them; `-` drawn as today)
+smoothing=msaa|ss|none|- (the world in three dimensions: smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG2D_3D_AA=ss`; `-` drawn as today)
 weather=kind:intensity …
 companions=[…]
 player="Name|Sex|model"

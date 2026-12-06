@@ -249,7 +249,8 @@ pub struct SceneDraw<'a> {
 }
 
 /// What a frame draws: a picture of `width` x `height` screen pixels (times the smoothing's
-/// factor), the shadow map's side (0: none), the shader's globals, every instance, the bones of
+/// factor), the shadow map's side (0: none) and whether it is drawn again (`shadow_redraw`: else
+/// the last frame's map is used, when there is one of that size), the shader's globals, every instance, the bones of
 /// its skinned meshes (three texels a bone: a 3 x 4 matrix's rows), the draws in order (solids
 /// first, the ground, the cards and what was captured from back to front, then what is
 /// see-through; the panes go to the marks, in their order).
@@ -258,6 +259,9 @@ pub struct SceneFrame<'a> {
     pub height: u32,
     pub smoothing: Smoothing,
     pub shadow_size: u32,
+    /// The shadow map is drawn again (false: nothing that casts, nor the sun, changed since the
+    /// last frame that drew it; a map made new is drawn all the same).
+    pub shadow_redraw: bool,
     pub globals: &'a [u8],
     pub instances: &'a [Instance],
     pub bones: &'a [[f32; 4]],
@@ -272,6 +276,8 @@ pub struct SceneFrame<'a> {
 pub struct ScenePictures {
     pub picture: Texture2D,
     pub marks: Option<Texture2D>,
+    /// The shadow map was drawn this frame (not the last one's kept).
+    pub shadow_drawn: bool,
 }
 
 struct Targets {
@@ -289,6 +295,8 @@ struct Shadow {
     size: u32,
     view: wgpu::TextureView,
     bind: wgpu::BindGroup,
+    /// Something was drawn into it (a map made new holds nothing yet).
+    drawn: bool,
 }
 
 /// How many pictures of other sizes a pass keeps beside the one it drew last (figures drawn into
@@ -450,7 +458,7 @@ impl Scene {
             layout,
             entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) }],
         });
-        Shadow { size, view, bind }
+        Shadow { size, view, bind, drawn: false }
     }
 
     /// The pipeline of `kind` in the main pass with `samples`, or in the shadow pass; `skinned`:
@@ -587,8 +595,8 @@ impl Scene {
         t + self.shadow.as_ref().map_or(0, |s| s.size as u64 * s.size as u64 * 4) + self.bones.1 as u64 * BONES_WIDE as u64 * 16
     }
 
-    /// Draws `frame` and gives its pictures. Everything drawn before through the draw list is
-    /// sent to the card first.
+    /// Draws `frame` and gives its pictures (and whether the shadow map was drawn). Everything drawn
+    /// before through the draw list is sent to the card first.
     pub fn draw(&mut self, frame: &SceneFrame) -> ScenePictures {
         crate::flush();
         let ctx = get_context();
@@ -628,7 +636,7 @@ impl Scene {
                 ..Default::default()
             }));
             gpu.queue.submit([enc.finish()]);
-            return ScenePictures { picture: t.picture.clone(), marks: None };
+            return ScenePictures { picture: t.picture.clone(), marks: None, shadow_drawn: false };
         };
         let draw_all = |pass: &mut wgpu::RenderPass, pick: &dyn Fn(usize) -> Option<wgpu::RenderPipeline>| {
             pass.set_vertex_buffer(1, instances.slice(..));
@@ -651,7 +659,9 @@ impl Scene {
                 pass.draw_indexed(part, 0, d.instances.clone());
             }
         };
-        if let (Some(shadow), true) = (&self.shadow, frame.shadow_size > 0) {
+        let shadow_drawn = frame.shadow_size > 0 && self.shadow.as_ref().is_some_and(|s| frame.shadow_redraw || !s.drawn);
+        if let (Some(shadow), true) = (&mut self.shadow, shadow_drawn) {
+            shadow.drawn = true;
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene shadow"),
                 color_attachments: &[],
@@ -701,7 +711,7 @@ impl Scene {
             _ => None,
         };
         gpu.queue.submit([enc.finish()]);
-        ScenePictures { picture: t.picture.clone(), marks }
+        ScenePictures { picture: t.picture.clone(), marks, shadow_drawn }
     }
 }
 

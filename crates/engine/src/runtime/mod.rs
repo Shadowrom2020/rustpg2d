@@ -4323,9 +4323,10 @@ impl Game {
         }
         drop(t);
         let t = crate::perf::span("draw_shadows");
-        // Soft shadows under the figures, on the ground under everything standing.
+        // Soft shadows under the figures, on the ground under everything standing (in three
+        // dimensions with the sun's shadows the figures cast their own).
         set_camera(&self.camera());
-        for (drawn, _, _) in &items {
+        for (drawn, _, _) in items.iter().filter(|_| !render::study3d::casts()) {
             let (pos, hitbox) = match *drawn {
                 Drawn::Player if !self.on_title() => (self.player.pos, self.player.hitbox),
                 Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.hitbox),
@@ -4503,7 +4504,7 @@ impl Game {
         }
 
         if render::study3d::capturing() {
-            let sky = render::study3d::Sky { hour: self.world.hour, outdoor: self.loaded.map.lighting.mode == crate::map::LightMode::Outdoor };
+            let sky = render::study3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
             render::study3d::finish(&self.assets, sky);
         }
         drop(standing);

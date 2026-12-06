@@ -429,7 +429,7 @@ mod tests {
             }
         }
         // A colour of its own: reached at midnight with darkness 1, the day unchanged.
-        let room = MapLighting { mode: LightMode::Outdoor, darkness: 1.0, night_color: crate::skin::SkinColor::rgb(5, 5, 10) };
+        let room = MapLighting { mode: LightMode::Outdoor, darkness: 1.0, night_color: crate::skin::SkinColor::rgb(5, 5, 10), ..Default::default() };
         let (r, g, b) = rgb(ambient(room, 0.0)).unwrap();
         assert!((r - 5.0 / 255.0).abs() < 1e-6 && (g - 5.0 / 255.0).abs() < 1e-6 && (b - 10.0 / 255.0).abs() < 1e-6, "{r} {g} {b}");
         assert_eq!(ambient(room, 12.0), None);

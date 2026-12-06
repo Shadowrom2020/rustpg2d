@@ -35,9 +35,10 @@
 //! `RUSTPG2D_3D_SHADOWS=0` / `1`; `RUSTPG2D_3D_SUN` = `hour` (the default: direction and
 //! height from the clock, the key light with it) or `today` (the direction today's pictures bake
 //! in, `model::SHADOW_SHEAR`, and today's key light: for comparing the look);
-//! `RUSTPG2D_3D_SHADOW_SIZE` (texels a side, 2048). Without them a graphics card draws with MSAA
-//! and shadows; a software renderer and the web game without either (the user's decision of
-//! 2026-12-06: the Options get the two settings in `3d-light`).
+//! `RUSTPG2D_3D_SHADOW_SIZE` (texels a side, 2048). Without them the player's choices in the
+//! Options (*Shadows*, *Smoothing*: [`set_choices`]) count, else a graphics card draws with MSAA
+//! and shadows, a software renderer and the web game without either (the user's decision of
+//! 2026-12-06).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -87,26 +88,45 @@ pub struct Options {
     pub sun: SunMode,
 }
 
-/// The options: the environment's (the web game's address), else a graphics card's defaults
-/// (MSAA, shadows), or none of either on a software renderer and in the web game. Asked once
-/// drawing is set up (the adapter is known then).
+/// The player's choices in the Options (`Settings::shadows`, `smoothing`; None: the device's).
+static CHOICES: std::sync::Mutex<(Option<bool>, Option<bool>)> = std::sync::Mutex::new((None, None));
+
+/// The player's choices of *Shadows* and *Smoothing* (Options › Graphics; None: the device's
+/// default). The environment's options still go first.
+pub fn set_choices(shadows: Option<bool>, smoothing: Option<bool>) {
+    *CHOICES.lock().unwrap_or_else(|e| e.into_inner()) = (shadows, smoothing);
+}
+
+/// The environment's and the device's options: smoothing and shadows (None: not said), whether
+/// the device takes both, the shadow map's size, the sun.
+type BaseOptions = (Option<Smoothing>, Option<bool>, bool, u32, SunMode);
+
+/// The options: the environment's (the web game's address), else the player's choices
+/// ([`set_choices`]), else a graphics card's defaults (MSAA, shadows), or none of either on a
+/// software renderer and in the web game. The device is asked once drawing is set up (the adapter
+/// is known then).
 pub fn options() -> Options {
-    static OPTIONS: std::sync::OnceLock<Options> = std::sync::OnceLock::new();
-    *OPTIONS.get_or_init(|| {
+    static BASE: std::sync::OnceLock<BaseOptions> = std::sync::OnceLock::new();
+    let (aa, shadows, full, shadow_size, sun) = *BASE.get_or_init(|| {
         let full = !cfg!(target_arch = "wasm32") && !(gfx::ready() && gfx::scene::software_adapter());
-        Options {
-            smoothing: match option("RUSTPG2D_3D_AA", "3d_aa").as_deref() {
-                Some("ss") => Smoothing::Super2,
-                Some("none") => Smoothing::None,
-                Some("msaa") => Smoothing::Msaa4,
-                _ if full => Smoothing::Msaa4,
-                _ => Smoothing::None,
-            },
-            shadows: option("RUSTPG2D_3D_SHADOWS", "3d_shadows").map_or(full, |v| v != "0"),
-            shadow_size: option("RUSTPG2D_3D_SHADOW_SIZE", "3d_shadow_size").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096),
-            sun: if option("RUSTPG2D_3D_SUN", "3d_sun").as_deref() == Some("today") { SunMode::Today } else { SunMode::Hour },
-        }
-    })
+        let aa = match option("RUSTPG2D_3D_AA", "3d_aa").as_deref() {
+            Some("ss") => Some(Smoothing::Super2),
+            Some("none") => Some(Smoothing::None),
+            Some("msaa") => Some(Smoothing::Msaa4),
+            _ => None,
+        };
+        let shadows = option("RUSTPG2D_3D_SHADOWS", "3d_shadows").map(|v| v != "0");
+        let size = option("RUSTPG2D_3D_SHADOW_SIZE", "3d_shadow_size").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
+        let sun = if option("RUSTPG2D_3D_SUN", "3d_sun").as_deref() == Some("today") { SunMode::Today } else { SunMode::Hour };
+        (aa, shadows, full, size, sun)
+    });
+    let (chosen_shadows, chosen_smoothing) = *CHOICES.lock().unwrap_or_else(|e| e.into_inner());
+    Options {
+        smoothing: aa.unwrap_or(if chosen_smoothing.unwrap_or(full) { Smoothing::Msaa4 } else { Smoothing::None }),
+        shadows: shadows.or(chosen_shadows).unwrap_or(full),
+        shadow_size,
+        sun,
+    }
 }
 
 /// A 3D prop where it stands.
@@ -409,10 +429,91 @@ pub struct Sky {
     pub hour: f32,
     /// The map follows the clock (outdoors); else a fixed light (indoors, dungeons).
     pub outdoor: bool,
+    /// The map's sun stands still (`MapLighting::fixed_sun`): today's direction at every hour.
+    pub fixed: bool,
+    /// How soft the shadows' edges are (`ProjectConfig::shadow_softness`: 1 as the engine draws them).
+    pub softness: f32,
+}
+
+impl Sky {
+    /// The sky of a map lit `l` at `hour`, the project's shadows `softness` soft.
+    pub fn of(l: crate::map::MapLighting, hour: f32, softness: f32) -> Sky {
+        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness }
+    }
+
+    /// Outdoors at `hour`, the sun moving, the shadows as soft as the engine draws them.
+    pub fn outdoor(hour: f32) -> Sky {
+        Sky { hour, outdoor: true, fixed: false, softness: 1.0 }
+    }
+}
+
+/// When the sun rises and sets on a map that follows the clock (hours).
+const SUN_RISE: f32 = 6.0;
+const SUN_SET: f32 = 20.0;
+/// How strong the moon's shadow is (the sun's at its height: 1).
+const MOON: f32 = 0.35;
+
+/// 0..1 eased (smoothstep over 0..1).
+fn smooth(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+/// The sun of `sky` as the `status` line says it: `day`, `moon`, `fixed` (the map's sun stands
+/// still) or `inside` (a map that doesn't follow the clock), the compass direction toward it and
+/// its height in degrees (`day@135/41`); `-` without the 3D scene.
+pub fn sun_said(sky: Sky) -> String {
+    if !on() {
+        return "-".into();
+    }
+    let mode = options().sun;
+    let (d, ..) = sun(sky, mode);
+    let kind = if !sky.outdoor {
+        "inside"
+    } else if sky.fixed || mode == SunMode::Today {
+        "fixed"
+    } else if (SUN_RISE..SUN_SET).contains(&sky.hour.rem_euclid(24.0)) {
+        "day"
+    } else {
+        "moon"
+    };
+    let az = d.x.atan2(-d.z).to_degrees().rem_euclid(360.0);
+    format!("{kind}@{az:.0}/{:.0}", d.y.clamp(-1.0, 1.0).asin().to_degrees())
+}
+
+/// Whether the sun casts the shadows (the 3D scene with *Shadows* on): today's ground patches under
+/// figures, props and items (`iso::blob_shadow`, `contact_shadow`) and the sheared shadows of
+/// pictures are left out then; without them the patches ground what stands.
+pub fn casts() -> bool {
+    on() && options().shadows
+}
+
+/// The shadows as the `status` line says them: `on`, `off` (the Options, a software renderer, the
+/// web game: the ground patches under what stands instead), `-` without the 3D scene.
+pub fn shadows_said() -> &'static str {
+    match (on(), options().shadows) {
+        (false, _) => "-",
+        (true, true) => "on",
+        (true, false) => "off",
+    }
+}
+
+/// The smoothing as the `status` line says it: `msaa` (4x), `ss` (drawn twice as large),
+/// `none`, `-` without the 3D scene.
+pub fn smoothing_said() -> &'static str {
+    match (on(), options().smoothing) {
+        (false, _) => "-",
+        (true, Smoothing::Msaa4) => "msaa",
+        (true, Smoothing::Super2) => "ss",
+        (true, Smoothing::None) => "none",
+    }
 }
 
 /// The sun of `sky` ([`SunMode`]): the direction toward it (x east, y up, z south), how strong
-/// its shadows are (0..1), the key light's direction and colour.
+/// its shadows are (0..1), the key light's direction and colour. By night the moon casts a faint
+/// shadow and the key light is today's (the light map makes the night as today: the moon lighting
+/// walls of its own made it brighter and bluer than today's); toward the evening the key light
+/// goes over to it and the shadows fade to the moon's, and back in the morning.
 pub fn sun(sky: Sky, mode: SunMode) -> (Vec3, f32, Vec3, Vec3) {
     let today_key = Mat3::from_rotation_y(-model::ISO_TURN) * vec3(-0.45, 0.75, 0.55).normalize();
     let today_color = vec3(0.78, 0.72, 0.60);
@@ -422,14 +523,13 @@ pub fn sun(sky: Sky, mode: SunMode) -> (Vec3, f32, Vec3, Vec3) {
     let k = std::f32::consts::SQRT_2 * iso::HEIGHT;
     let (a, b) = (model::SHADOW_SHEAR.x * k, 2.0 * model::SHADOW_SHEAR.y * k);
     let today_sun = vec3(-(a + b) / 2.0, 1.0, -(b - a) / 2.0).normalize();
-    if mode == SunMode::Today || !sky.outdoor {
+    if mode == SunMode::Today || !sky.outdoor || sky.fixed {
         return (today_sun, 1.0, today_key, today_color);
     }
     let h = sky.hour.rem_euclid(24.0);
-    let (rise, set) = (6.0, 20.0);
-    if (rise..set).contains(&h) {
+    if (SUN_RISE..SUN_SET).contains(&h) {
         // East (x+) at sunrise, south (z+) at midday, west at sunset; highest at noon.
-        let t = (h - rise) / (set - rise) * std::f32::consts::PI;
+        let t = (h - SUN_RISE) / (SUN_SET - SUN_RISE) * std::f32::consts::PI;
         let elevation = (62f32.to_radians() * t.sin()).max(5f32.to_radians());
         let flat = vec3(t.cos(), 0.0, t.sin());
         let dir = (flat * elevation.cos() + Vec3::Y * elevation.sin()).normalize();
@@ -438,11 +538,15 @@ pub fn sun(sky: Sky, mode: SunMode) -> (Vec3, f32, Vec3, Vec3) {
         let color = today_color.lerp(vec3(0.95, 0.62, 0.38), low * 0.8) * (0.75 + 0.25 * (1.0 - low));
         // The key light no lower than 20° (walls facing away would go black at dusk).
         let key = (flat * 20f32.to_radians().cos().min(elevation.cos()) + Vec3::Y * elevation.sin().max(20f32.to_radians().sin())).normalize();
-        (dir, 1.0, key, color)
+        // Two hours from rising or setting the light goes over to the night's, the shadows to the moon's.
+        let ends = (h - SUN_RISE).min(SUN_SET - h);
+        let night = 1.0 - smooth(ends / 2.0);
+        let strength = MOON + (1.0 - MOON) * smooth(ends / 1.5);
+        (dir, strength, key.lerp(today_key, night).normalize(), color.lerp(today_color, night))
     } else {
         // The moon: from the south-west, a faint shadow.
         let dir = vec3(-0.5, 1.1, 0.6).normalize();
-        (dir, 0.35, dir, vec3(0.45, 0.5, 0.65))
+        (dir, MOON, today_key, today_color)
     }
 }
 
@@ -587,6 +691,36 @@ struct State {
     marks: Option<Texture2D>,
     last: Stats,
     frames: u64,
+    /// What the shadow map was last drawn of (what casts and the sun; the bones) and in which frame.
+    shadow_keys: Option<(u64, u64)>,
+    shadow_frame: u64,
+    /// Frames that drew the shadow map since frame `shadow_since` (`[perf]`).
+    shadow_draws: u64,
+    shadow_since: u64,
+}
+
+/// How many frames apart at most the shadow map is drawn again when only figures' bones moved.
+const BONES_EVERY: u64 = 3;
+
+/// FNV-1a over words, turned a little each step (the shadow map's keys: fast, nothing allocated).
+struct Fnv(u64);
+
+impl Fnv {
+    fn new() -> Fnv {
+        Fnv(0xcbf2_9ce4_8422_2325)
+    }
+
+    fn words(&mut self, w: &[u64]) {
+        for &x in w {
+            self.0 = (self.0 ^ x).wrapping_mul(0x0000_0100_0000_01b3).rotate_left(29);
+        }
+    }
+
+    fn floats(&mut self, f: &[f32]) {
+        for x in f {
+            self.words(&[x.to_bits() as u64]);
+        }
+    }
 }
 
 /// One draw of the frame: a mesh (`part`: only those of its indices), its texture, its
@@ -625,6 +759,8 @@ pub struct Stats {
     /// The ground's chunks drawn with their materials (0: the ground was drawn before, on the
     /// screen, and only shaded here).
     pub chunks: usize,
+    /// The shadow map was drawn (not the last one's kept).
+    pub shadow_drawn: bool,
 }
 
 /// Premultiplied alpha (the scene's picture over the screen).
@@ -660,6 +796,10 @@ impl State {
             marks: None,
             last: Stats::default(),
             frames: 0,
+            shadow_keys: None,
+            shadow_frame: 0,
+            shadow_draws: 0,
+            shadow_since: 0,
         })
     }
 
@@ -918,8 +1058,12 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         // plane a hair lower under the rest of what is seen (the flats alone), both receiving the
         // shadows. Without the chunks (the ground drawn on the screen before) a plane that only
         // shades.
+        // (Six tiles round what is seen, in steps of eight tiles: the shadow map's region stays
+        // while the view moves a little, and the map needn't be drawn again.)
         let seen_ground = v.visible();
-        let region = Rect::new(seen_ground.x - 6.0 * 32.0, seen_ground.y - 6.0 * 32.0, seen_ground.w + 12.0 * 32.0, seen_ground.h + 12.0 * 32.0);
+        let step = 8.0 * 32.0;
+        let (lo, hi) = (((vec2(seen_ground.x, seen_ground.y) - 6.0 * 32.0) / step).floor() * step, ((vec2(seen_ground.right(), seen_ground.bottom()) + 6.0 * 32.0) / step).ceil() * step);
+        let region = Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y);
         let (ground, flats) = LAYERS.with(|l| {
             let mut l = l.borrow_mut();
             let flats = l.flats_drawn.then(|| l.flats.clone()).flatten();
@@ -1060,10 +1204,47 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             instances.extend(list);
             groups.push(Group { mesh: st.card_quad.clone(), texture: Some(texture), instances: start..instances.len() as u32, kind: Kind::Pane, casts: false, part: None });
         }
-        // The light.
-        let (sun_dir, strength, key, key_color) = sun(sky, opts.sun);
+        // The light (the sun in steps of two minutes of the clock: the shadow map needn't be drawn
+        // again every frame while the clock runs).
+        let (sun_dir, strength, key, key_color) = sun(Sky { hour: (sky.hour * 30.0).round() / 30.0, ..sky }, opts.sun);
         let (light, depth_px) = light_matrix(sun_dir, region, 12.0 * 32.0);
         let shadows = opts.shadows && strength > 0.0;
+        // The shadow map is drawn again when what casts or the sun changed; when only figures'
+        // bones did (standing and breathing), every few frames.
+        let redraw = shadows && {
+            let mut still = Fnv::new();
+            still.floats(&light.to_cols_array());
+            still.words(&[opts.shadow_size as u64, assets.generation]);
+            for g in groups.iter().filter(|g| g.casts) {
+                let part = g.part.clone().unwrap_or(0..u32::MAX);
+                still.words(&[Rc::as_ptr(&g.mesh) as usize as u64, g.texture.as_ref().map_or(0, |t| t.key() as u64), g.kind as u64, part.start as u64, part.end as u64]);
+                for i in &instances[g.instances.start as usize..g.instances.end as usize] {
+                    for c in &i.model {
+                        still.floats(c);
+                    }
+                    still.floats(&i.tint);
+                    still.floats(&i.extra);
+                    still.floats(&i.skin);
+                }
+            }
+            let mut moving = Fnv::new();
+            for b in &bones {
+                moving.floats(b);
+            }
+            let (still, moving) = (still.0, moving.0);
+            let again = match st.shadow_keys {
+                Some((s, m)) => s != still || (m != moving && st.frames >= st.shadow_frame + BONES_EVERY),
+                None => true,
+            };
+            if again {
+                st.shadow_keys = Some((still, moving));
+                st.shadow_frame = st.frames;
+            }
+            again
+        };
+        if !shadows {
+            st.shadow_keys = None;
+        }
         let (sky_col, earth_col) = (vec3(0.52, 0.56, 0.66), vec3(0.34, 0.31, 0.28));
         let globals = Globals {
             view_proj: vp.to_cols_array(),
@@ -1071,7 +1252,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             key: [key.x, key.y, key.z, 1.0],
             sun: [sun_dir.x, sun_dir.y, sun_dir.z, shadows as u8 as f32],
             // Ground shadow's darkness, a card's in shadow, the depth bias, a shadow-map texel.
-            shade: [0.62 * strength, 0.45 * strength, 1.5 * depth_px, 1.0 / opts.shadow_size as f32],
+            shade: [0.62 * strength, 0.45 * strength, 1.5 * depth_px, sky.softness.clamp(0.0, 4.0) / opts.shadow_size as f32],
             sky: [sky_col.x, sky_col.y, sky_col.z, 0.0],
             earth: [earth_col.x, earth_col.y, earth_col.z, 0.0],
             key_color: [key_color.x, key_color.y, key_color.z, 0.0],
@@ -1086,8 +1267,10 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         stats.mesh_mb = (st.meshes.values().flatten().map(|e| e.mesh.bytes()).sum::<u64>() + st.figure_meshes.values().flatten().map(|(m, _)| m.bytes()).sum::<u64>()) as f64 / (1024.0 * 1024.0);
         let (w, h) = (screen_width().round().max(1.0) as u32, screen_height().round().max(1.0) as u32);
         let extra_refs: Vec<&Texture2D> = extras.iter().collect();
-        let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows { opts.shadow_size } else { 0 }, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &extra_refs };
+        let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows { opts.shadow_size } else { 0 }, shadow_redraw: redraw, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &extra_refs };
         let pictures = st.scene.draw(&frame);
+        stats.shadow_drawn = pictures.shadow_drawn;
+        st.shadow_draws += pictures.shadow_drawn as u64;
         drop(draws);
         drop(groups);
         stats.target_mb = st.scene.bytes() as f64 / (1024.0 * 1024.0);
@@ -1110,10 +1293,13 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         st.frames += 1;
         if st.frames % 600 == 1 {
             let o = opts;
+            // (shadow_draws: the frames that drew the shadow map since the last line, of how many.)
             crate::perf::say(&format!(
-                "study3d solids={} models={} blocks={} cards={} loose={} faded={} panes={} figures={} bones={} chunks={} draws={} triangles={} mesh_mb={:.1} target_mb={:.1} smoothing={:?} shadows={} shadow_size={} sun={:?} atlas={}",
-                stats.solids, stats.models, stats.blocks, stats.cards, stats.loose, stats.faded, stats.panes, stats.figures, stats.bones, stats.chunks, stats.draws, stats.triangles, stats.mesh_mb, stats.target_mb, o.smoothing, shadows, o.shadow_size, o.sun, assets.models.atlas_report()
+                "study3d solids={} models={} blocks={} cards={} loose={} faded={} panes={} figures={} bones={} chunks={} draws={} triangles={} mesh_mb={:.1} target_mb={:.1} smoothing={:?} shadows={} shadow_size={} shadow_draws={}/{} sun={:?} atlas={}",
+                stats.solids, stats.models, stats.blocks, stats.cards, stats.loose, stats.faded, stats.panes, stats.figures, stats.bones, stats.chunks, stats.draws, stats.triangles, stats.mesh_mb, stats.target_mb, o.smoothing, shadows, o.shadow_size, st.shadow_draws, st.frames - st.shadow_since, o.sun, assets.models.atlas_report()
             ));
+            st.shadow_draws = 0;
+            st.shadow_since = st.frames;
         }
         Some(stats)
     })
@@ -1290,7 +1476,7 @@ pub fn figure_picture(models: &model::Models, live: &model::Live, dest: Rect, pa
             time: [0.0; 4],
         };
         let draws: Vec<SceneDraw> = list.iter().enumerate().map(|(i, (m, t))| SceneDraw { mesh: m, texture: t.as_ref(), instances: i as u32..i as u32 + 1, kind: Kind::Solid, casts: false, part: None }).collect();
-        let frame = SceneFrame { width: w, height: h, smoothing: options().smoothing, shadow_size: 0, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &[] };
+        let frame = SceneFrame { width: w, height: h, smoothing: options().smoothing, shadow_size: 0, shadow_redraw: false, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &[] };
         let Some(scene) = st.pictures.as_mut() else { return };
         let picture = scene.draw(&frame).picture;
         drop(draws);
@@ -1735,10 +1921,21 @@ fn vs_shadow_card(v: VertexIn) -> VertexOut {
     return o;
 }
 
+// The ordered dither's threshold (4 x 4 Bayer, 0..1) at shadow-map texel `p`.
+fn bayer(p: vec2<f32>) -> f32 {
+    let x = u32(p.x);
+    let y = u32(p.y);
+    let lo = ((x ^ y) & 1u) * 2u + (y & 1u);
+    let hi = (((x >> 1u) ^ (y >> 1u)) & 1u) * 2u + ((y >> 1u) & 1u);
+    return (f32(lo * 4u + hi) + 0.5) / 16.0;
+}
+
+// What casts: where its picture is; something see-through (faded over the hero) in that share
+// of the map's texels, so the filtered lookups find its shadow as strong as it is drawn.
 @fragment
 fn fs_shadow(i: VertexOut) {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
-    if (c.a < 0.5 || cut_off(i)) {
+    if (c.a < 0.5 || cut_off(i) || (i.tint.a < 0.999 && i.tint.a <= bayer(i.clip.xy))) {
         discard;
     }
 }
@@ -1796,7 +1993,7 @@ mod tests {
             let (behind, open) = (vec2(144.0, 164.0), vec2(240.0, 150.0));
             stand(behind);
             stand(open);
-            let stats = finish(&super::super::Assets::empty(32.0), Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+            let stats = finish(&super::super::Assets::empty(32.0), Sky::outdoor(12.0)).expect("the scene's pass");
             assert_eq!((stats.blocks, stats.cards), (1, 2));
             let img = last_picture().expect("a picture").get_texture_data();
             let (pw, ph) = (img.width as f32 / w as f32, img.height as f32 / h as f32);
@@ -1880,7 +2077,7 @@ mod tests {
             let other = vec2(240.0, 140.0);
             figure(&v, other, 30.0, &green);
             figure(&v, other, 30.0, &blue);
-            finish(&super::super::Assets::empty(32.0), Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+            finish(&super::super::Assets::empty(32.0), Sky::outdoor(12.0)).expect("the scene's pass");
             let pic = last_picture().expect("a picture");
             let up = |f: Vec2, h: f32| v.to_screen(f) - vec2(0.0, h * iso::HEIGHT * v.upright_scale());
             // Low on the figure, where the sack's front face is: the figure.
@@ -1903,7 +2100,7 @@ mod tests {
             figure(&v, behind, 40.0, &green);
             set_anchor(vec2(144.0, 188.0));
             block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(112.0, 176.0, 64.0, 12.0), 48.0, Color::new(0.9, 0.15, 0.1, 0.4));
-            let stats = finish(&super::super::Assets::empty(32.0), Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+            let stats = finish(&super::super::Assets::empty(32.0), Sky::outdoor(12.0)).expect("the scene's pass");
             assert_eq!(stats.faded, 1);
             let pic = last_picture().expect("a picture");
             let p = pixel(&pic, &v, v.to_screen(behind) - vec2(0.0, 20.0 * iso::HEIGHT * v.upright_scale()));
@@ -1934,7 +2131,7 @@ mod tests {
             gl_use_material(&flash);
             draw_rectangle(flashed.x - 6.0, flashed.y - 30.0, 12.0, 12.0, Color::new(1.0, 1.0, 0.2, 1.0));
             gl_use_default_material();
-            let stats = finish(&super::super::Assets::empty(32.0), Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+            let stats = finish(&super::super::Assets::empty(32.0), Sky::outdoor(12.0)).expect("the scene's pass");
             assert!(stats.loose >= 3, "{stats:?}");
             let pic = last_picture().expect("a picture");
             let at = |f: Vec2| v.to_screen(f) - vec2(0.0, 24.0 * iso::HEIGHT * v.upright_scale());
@@ -2000,7 +2197,7 @@ mod tests {
                 set_camera(&v.upright(feet));
                 set_anchor(feet);
                 draw();
-                let stats = finish(&assets, Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+                let stats = finish(&assets, Sky::outdoor(12.0)).expect("the scene's pass");
                 (stats, last_picture().expect("a picture"))
             };
             let (_, card) = frame(&|| models.draw(&picture, feet, 1.0, WHITE));
@@ -2106,7 +2303,7 @@ mod tests {
             set_anchor(vec2(223.0, 206.0));
             block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(218.0, 198.0, 10.0, 8.0), 48.0, Color::new(0.5, 0.5, 0.5, 1.0));
             pane(pane_at(220.0, 190.0), &lit, Rect::new(0.0, 0.0, 1.0, 1.0), 1.0);
-            let stats = finish(&super::super::Assets::empty(32.0), Sky { hour: 22.0, outdoor: true }).expect("the scene's pass");
+            let stats = finish(&super::super::Assets::empty(32.0), Sky::outdoor(22.0)).expect("the scene's pass");
             assert_eq!(stats.panes, 2);
             let marks = last_marks().expect("the panes' marks");
             let mid = |x: f32, y: f32, dx: f32| v.to_screen(vec2(x + dx, y)) - vec2(0.0, 20.0 * iso::HEIGHT * v.upright_scale());
@@ -2168,7 +2365,7 @@ mod tests {
             set_anchor(vec2(100.0, 160.0));
             block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(88.0, 148.0, 24.0, 24.0), 96.0, Color::new(0.1, 0.9, 0.1, 1.0));
             super::ground(Some(ground));
-            let stats = finish(&assets, Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+            let stats = finish(&assets, Sky::outdoor(12.0)).expect("the scene's pass");
             assert!(stats.chunks > 0);
             let pic = last_picture().expect("a picture");
             // Each material where it was painted (in the open).
@@ -2203,7 +2400,7 @@ mod tests {
             begin(v, &[]);
             set_anchor(vec2(144.0, 188.0));
             block(None, Rect::new(0.0, 0.0, 1.0, 1.0), Rect::new(112.0, 176.0, 64.0, 12.0), 48.0, Color::new(0.9, 0.15, 0.1, 1.0));
-            finish(&super::super::Assets::empty(32.0), Sky { hour: 12.0, outdoor: true }).expect("the scene's pass");
+            finish(&super::super::Assets::empty(32.0), Sky::outdoor(12.0)).expect("the scene's pass");
             let screen = |s: Vec2| pixel(&gfx::screen_copy(), &v, s);
             let (b, o) = (screen(v.to_screen(behind)), screen(v.to_screen(open)));
             assert!(b[0] > b[1] + 40, "what lies behind the wall shows through it: {b:?}");
@@ -2218,17 +2415,26 @@ mod tests {
     /// south and high at noon, sets in the west; at night the moon casts a faint shadow.
     #[test]
     fn the_sun_follows_the_clock() {
-        let sky = |hour| Sky { hour, outdoor: true };
+        let sky = Sky::outdoor;
         let (morning, ..) = sun(sky(7.0), SunMode::Hour);
-        let (noon, s, ..) = sun(sky(13.0), SunMode::Hour);
+        let (noon, s, noon_key, _) = sun(sky(13.0), SunMode::Hour);
         let (evening, ..) = sun(sky(19.0), SunMode::Hour);
-        let (_, night, ..) = sun(sky(1.0), SunMode::Hour);
+        let (_, night, night_key, night_color) = sun(sky(1.0), SunMode::Hour);
         assert!(morning.x > 0.5 && evening.x < -0.5 && noon.z > 0.0, "{morning} {noon} {evening}");
         assert!(noon.y > morning.y && noon.y > evening.y && s == 1.0 && night < 0.5);
         // Today's direction: a point h high lies (0.636, -0.141) h aside on the ground (east, a
         // little north), as `draw_prop_shadow` shears the pictures.
-        let (today, ..) = sun(sky(12.0), SunMode::Today);
+        let (today, _, today_key, today_color) = sun(sky(12.0), SunMode::Today);
         assert!(today.distance(vec3(-0.636, 1.0, 0.141).normalize()) < 0.01, "{today}");
+        // By night the key light is today's (the light map makes the night, as today); the
+        // shadows fade to the moon's and the light goes over to the night's without a jump.
+        assert!(night_key == today_key && night_color == today_color && noon_key.distance(today_key) > 0.1);
+        for (a, b) in [(19.99, 20.01), (5.99, 6.01)] {
+            let ((_, sa, ka, ca), (_, sb, kb, cb)) = (sun(sky(a), SunMode::Hour), sun(sky(b), SunMode::Hour));
+            assert!((sa - sb).abs() < 0.01 && ka.distance(kb) < 0.01 && ca.distance(cb) < 0.01, "{a}: {sa} {ka} {ca} / {sb} {kb} {cb}");
+        }
+        // A map whose sun stands still has today's at every hour.
+        assert_eq!(sun(Sky { fixed: true, ..sky(18.0) }, SunMode::Hour).0, today);
         let region = Rect::new(100.0, 200.0, 800.0, 600.0);
         let (l, _) = light_matrix(noon, region, 300.0);
         for p in [vec3(100.0, 0.0, 200.0), vec3(900.0, 300.0, 800.0), vec3(500.0, 150.0, 500.0)] {

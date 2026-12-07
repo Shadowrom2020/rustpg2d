@@ -9,7 +9,14 @@ FEMALE = dict(bulk=.88, rig=dict(legs=.97, torso=.96, arms=.95, shoulders=.86))
 # Proportions. Heads are 10 voxels except the small build's 8, so head pieces come in two sizes.
 BUILDS = {
     "medium": dict(),
-    "dwarf": dict(bulk=1.32, wide=1.24, deep=1.28, rig=dict(legs=.6, torso=.86, arms=.8, shoulders=1.14, hips=1.15)),
+    # (STUDY, round 2) builds of the same skeleton and the same height: separate meshes, widths only. Pushed apart so they read at the game's size.
+    "slim": dict(bulk=.74, wide=.8, deep=.8, neckw=.9, bust=.85),
+    "sturdy": dict(bulk=1.18, wide=1.22, deep=1.3, belly=1.4, neckw=1.1, bust=1.1),
+    "muscular": dict(bulk=1.32, wide=.94, deep=1.12, chest=1.55, neckw=1.25, bust=.95),
+    "dwarf": dict(face="dwarf", bulk=1.32, wide=1.24, deep=1.28, rig=dict(legs=.6, torso=.86, arms=.8, shoulders=1.14, hips=1.15)),
+    # (STUDY) builds on the dwarf's proportions
+    "dwarf_slim": dict(face="dwarf", bulk=1.12, wide=1.04, deep=1.06, bust=.85, rig=dict(legs=.6, torso=.86, arms=.8, shoulders=1.14, hips=1.15)),
+    "dwarf_muscular": dict(face="dwarf", bulk=1.5, wide=1.1, deep=1.28, chest=1.4, bust=.95, rig=dict(legs=.6, torso=.86, arms=.8, shoulders=1.14, hips=1.15)),
     "small": dict(bulk=.8, wide=.76, deep=.82, head=.8, rig=dict(legs=.54, torso=.6, arms=.57, shoulders=.7, hips=.72, neck=.7)),
     "large": dict(bulk=1.2, wide=1.16, deep=1.15, rig=dict(legs=1.06, torso=1.07, arms=1.05, shoulders=1.14, hips=1.06)),
 }
@@ -434,7 +441,7 @@ def everything():
         parts += [f"kit_{'cloak' if f['cloak'] is True else f['cloak']}_{t}"] if f["cloak"] else []
         colors = f["colors"]
         d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS + [("sweep", clips.sweep_name(build, female), clips.SWEEP_FPS), ("die", clips.die_name(build, female, bool(f["race"].get("tail"))), clips.DIE_FPS)]], parts=parts,
-                 _features=[("skin", [F.SKIN, F.MOUTH, F.BELLY], f["skins"] if f["base"] == fid else None, colors.get("skin", f["skin"])), ("hair", [F.HAIR], None, colors.get("hair")),
+                 _features=[("skin", [F.SKIN, F.MOUTH, F.BELLY, F.LIP], f["skins"] if f["base"] == fid else None, colors.get("skin", f["skin"])), ("hair", [F.HAIR], None, colors.get("hair")),
                             ("clothing", [], None, colors.get("clothing")), ("wings", [], None, colors.get("wings"))],
                  _stand=(build, female), _scale=f.get("scale", 1.0) / size_class(fid), _head=(build, female, f["race"]))
         if f["playable"]:

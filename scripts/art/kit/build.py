@@ -41,17 +41,17 @@ import kit  # noqa: E402
 import kitlib  # noqa: E402
 import wares  # noqa: E402
 
-SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "build.py", "smooth.py", "rig/human.glb"]
+SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "build.py", "smooth.py", "face.py", "rig/human.glb"]
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
 REFERENCE_HEADS = {"10": "hero", "8": "halfling"}
 # The plain head of each build and sex (no race's ears, horns or tusks where there is one), that
 # its outfits, cloaks and wings are shaded against.
-PLAIN_HEADS = dict(medium_m="hero", medium_f="heroine", dwarf_m="dwarf", dwarf_f="dwarf_f", small_m="halfling", small_f="halfling_f", large_m="giant", large_f="orc_f")
+PLAIN_HEADS = dict(dwarf_slim_m="dwarf", dwarf_slim_f="dwarf_f", dwarf_muscular_m="dwarf", dwarf_muscular_f="dwarf_f", slim_m="hero", slim_f="heroine", sturdy_m="hero", sturdy_f="heroine", muscular_m="hero", muscular_f="heroine", medium_m="hero", medium_f="heroine", dwarf_m="dwarf", dwarf_f="dwarf_f", small_m="halfling", small_f="halfling_f", large_m="giant", large_f="orc_f")
 # How many faces each kind of smoothed model keeps, and a creature's; how far a creature's vertex
 # looks for its shade (its voxels; a figure's is smooth.REACH).
-FACES = dict(head=6000, outfit=8000, head_piece=5000, cloak=5000)
+FACES = dict(head=int(os.environ.get("KIT_HEAD_FACES", 6000)), outfit=8000, head_piece=5000, cloak=5000)
 CREATURE_FACES = 8000
 CREATURE_REACH = 7.0
 
@@ -109,7 +109,7 @@ def faces_of(name, creature):
 
 def tag_of(name):
     """A piece's build and sex from its name (`kit_dress_medium_f` -> medium_f), or None."""
-    for build in kit.BUILDS:
+    for build in sorted(kit.BUILDS, key=len, reverse=True):
         for s in ("m", "f"):
             if name.endswith(f"_{build}_{s}"):
                 return f"{build}_{s}"
@@ -201,7 +201,10 @@ def smooth(out, files, models, previous=None, full=False):
                        reach=CREATURE_REACH if creature else None, coarse=float(C.GRAIN) if creature else 1.0)
             if job["reach"] is None:
                 del job["reach"]
-            inputs = [sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version, json.dumps({k: job[k] for k in ("scale", "faces", "coarse")} | {"reach": job.get("reach")}, sort_keys=True)]
+            if os.path.exists(f"{out}/.face/{name}.json"):
+                job["face"] = json.load(open(f"{out}/.face/{name}.json"))
+                job["face_min"] = float(os.environ.get("KIT_FACE_MIN", 0.16))
+            inputs = [sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version, json.dumps({k: job[k] for k in ("scale", "faces", "coarse")} | {"reach": job.get("reach"), "face": job.get("face"), "face_min": job.get("face_min")}, sort_keys=True), sha(f"{HERE}/face.py")]
             key = hashlib.sha256(" ".join(inputs + [sha(c) for c in job["context"]]).encode()).hexdigest()
             files[f]["smoothed_from"] = key
             was = previous.get(f, {})
@@ -277,8 +280,14 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         if make:
             # (A creature's file is named after its sculpt, which the first model that uses it builds.)
             path = f"{out}/models/{base}.glb"
-            st = make().export(path, check=voxel)
+            mesh = make()
+            st = mesh.export(path, check=voxel)
             used = st["colors"]
+            face = getattr(mesh, "face", None)
+            os.makedirs(f"{out}/.face", exist_ok=True)
+            if face:
+                json.dump(face, open(f"{out}/.face/{base}.json", "w"))
+                used = used + [kit.F.MOUTH, kit.F.LIP, kit.F.EYE, kit.F.EYE_WHITE, kit.F.HAIR]     # (what face.py draws on the smoothed head)
             files[f"models/{base}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(used), **({"creature": True} if beast else {}))
         elif head:
             # A figure of the cast: it reuses a head's file, so that head's colours are its own.

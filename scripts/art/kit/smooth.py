@@ -36,9 +36,11 @@ import sys
 
 import bmesh
 import bpy
+
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 FACES = 2500
 # The shade: how far a vertex looks (model units of the first grain's figures: about a hand; a
 # creature's are voxels), how strongly what it sees darkens it, how much darker a vertex facing
@@ -217,6 +219,188 @@ def finish(m, s, arm):
         am.object = arm
 
 
+def face_uv(job, k, mw, co, up=None):
+    """(u, v) in the head's cells (u sideways from the middle, v up from the chin's row) of a point of the mesh (Blender's axes: the
+    model's x, y, z are Blender's x, z, -y)."""
+    f = job["face"]
+    w = mw @ co
+    V = f["V"] * k
+    return (w.x - f["o"][0] * k) / V - f["n"] / 2, (w.z - f["o"][1] * k) / V
+
+
+def face_split(s, job, k, m):
+    """Style E: the face's triangles are split where the face map (face.py) has an edge, until they are `face_min` cells across: the
+    shape does not change, only the number of triangles where the map needs them (red-green: a triangle with its three edges split
+    becomes four, with two three, with one two; no triangle gets a crack or no area). Returns how many triangles it added."""
+    import numpy as np
+    import face as FM
+    f = job["face"]
+    sc = f["n"] / 22.0
+    lab = FM.face_map(f)
+    cell = f["V"] * k
+    mw = s.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(s.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.verts.ensure_lookup_table()
+    verts = [mw @ v.co for v in bm.verts]
+    tris = [tuple(v.index for v in fc.verts) for fc in bm.faces]
+    bm.free()
+    # (the colour of the voxel face nearest each triangle before it is split: a split triangle keeps it, so a tusk stays whole)
+    tm = tree(m.data)
+    src = [p.material_index for p in m.data.polygons]
+    mats = []
+    for (a, b, c) in tris:
+        hit = tm.find_nearest((verts[a] + verts[b] + verts[c]) / 3)
+        mats.append(src[hit[2]] if hit[2] is not None else 0)
+    parent = list(range(len(tris)))
+    before = len(tris)
+    tusks = job["face"].get("race") == "orc"
+
+    def odd_colours(a, b, c):
+        """Does the voxel model's colour change inside the triangle (a tusk's edge)? Only for heads with tusks."""
+        pts = [verts[a], verts[b], verts[c], (verts[a] + verts[b] + verts[c]) / 3]
+        ids = {src[tm.find_nearest(p)[2]] for p in pts if tm.find_nearest(p)[2] is not None}
+        return len(ids) > 1
+    mid = {}
+    ouv = {}
+
+    def uv_of(i):
+        if i not in ouv:
+            ouv[i] = face_uv_w(job, k, verts[i])
+        return ouv[i]
+
+    def midpoint(i, j):
+        key = (i, j) if i < j else (j, i)
+        m = mid.get(key)
+        if m is None:
+            m = mid[key] = len(verts)
+            verts.append((verts[i] + verts[j]) / 2)
+        return m
+    min_edge = job.get("face_min", .16) * cell
+    for _ in range(9):
+        want = set()
+        for (a, b, c) in tris:
+            pa, pb, pc = verts[a], verts[b], verts[c]
+            n = (pb - pa).cross(pc - pa)
+            if n.y > -0.15 * n.length:
+                continue
+            uv = [uv_of(a), uv_of(b), uv_of(c)]
+            us, vs = [p[0] for p in uv], [p[1] for p in uv]
+            if max(abs(x) for x in us) > FM.U_MAX * sc or min(vs) < 0 or max(vs) > FM.V_MAX * sc:
+                continue
+            if not (FM.mixed(lab, min(us), max(us), min(vs), max(vs), sc) or (tusks and odd_colours(a, b, c))):
+                continue
+            for i, j in ((a, b), (b, c), (c, a)):
+                if (verts[i] - verts[j]).length > min_edge:
+                    want.add((i, j) if i < j else (j, i))
+        if not want:
+            break
+        out = []
+        par = []
+        key = lambda i, j: (i, j) if i < j else (j, i)  # noqa: E731
+        for t, (a, b, c) in enumerate(tris):
+            before_n = len(out)
+            sa, sb, sc_ = key(a, b) in want, key(b, c) in want, key(c, a) in want
+            cnt = sa + sb + sc_
+            if cnt == 0:
+                out.append((a, b, c))
+                par.append(parent[t])
+                continue
+            # rotate so that the split edges come first: (a, b) is split
+            while not (sa and (cnt == 3 or (cnt == 1) or (cnt == 2 and sb))):
+                a, b, c = b, c, a
+                sa, sb, sc_ = sb, sc_, sa
+            if cnt == 3:
+                x, y, z = midpoint(a, b), midpoint(b, c), midpoint(c, a)
+                out += [(a, x, z), (x, b, y), (z, y, c), (x, y, z)]
+            elif cnt == 1:
+                x = midpoint(a, b)
+                out += [(a, x, c), (x, b, c)]
+            else:
+                x, y = midpoint(a, b), midpoint(b, c)            # a-x-b-y-c, c-a unsplit
+                out += [(x, b, y)]
+                if (verts[a] - verts[y]).length < (verts[x] - verts[c]).length:
+                    out += [(a, x, y), (a, y, c)]
+                else:
+                    out += [(a, x, c), (x, y, c)]
+            par += [parent[t]] * (len(out) - len(par))
+        tris = out
+        parent = par
+    inv = mw.inverted()
+    me = s.data
+    me.clear_geometry()
+    me.from_pydata([tuple(inv @ v) for v in verts], [], tris)
+    me.update()
+    if tusks:
+        # (each small triangle takes the colour of the voxel face nearest it)
+        pmat = []
+        for (a, b, c) in tris:
+            hit = tm.find_nearest((verts[a] + verts[b] + verts[c]) / 3)
+            pmat.append(src[hit[2]] if hit[2] is not None else 0)
+        s["pm"] = pmat
+    else:
+        s["pm"] = [mats[p] for p in parent]
+    return len(tris) - before
+
+
+def face_uv_w(job, k, w):
+    f = job["face"]
+    V = f["V"] * k
+    return (w.x - f["o"][0] * k) / V - f["n"] / 2, (w.z - f["o"][1] * k) / V
+
+
+def face_paint(s, job, k):
+    """Style E, after the colours and weights are carried over: every face of the face region takes the colour the face map has at
+    its centre (the kit's exact EYE, EYE_WHITE, HAIR, MOUTH and LIP colours; a material of each is made when the head has none)."""
+    import face as FM
+    from figure import EYE, EYE_WHITE, HAIR, LIP, MOUTH
+    f = job["face"]
+    sc = f["n"] / 22.0
+    lab = FM.face_map(f)
+    colours = {FM.EYE: EYE, FM.WHITE: EYE_WHITE, FM.BROW: HAIR, FM.MOUTH: MOUTH, FM.LIP: LIP}
+    me = s.data
+    index = {}
+    for i, mt in enumerate(me.materials):
+        index[mt.name.split(".")[0]] = i
+    for name in colours.values():
+        if name not in index:
+            mt = me.materials[0].copy()
+            mt.name = name
+            c = [int(name[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            if mt.use_nodes:
+                for nd in mt.node_tree.nodes:
+                    if nd.type == "BSDF_PRINCIPLED":
+                        nd.inputs["Base Color"].default_value = (c[0], c[1], c[2], 1.0)
+            mt.diffuse_color = (c[0], c[1], c[2], 1.0)
+            me.materials.append(mt)
+            index[name] = len(me.materials) - 1
+    mw = s.matrix_world
+    count = {}
+    pm = s.get("pm")
+    if pm is not None and len(pm) == len(me.polygons):
+        for p in me.polygons:
+            p.material_index = pm[p.index]
+    for p in me.polygons:
+        if p.normal.y > -0.15:
+            continue
+        pts = [me.vertices[i].co for i in p.vertices]
+        c = p.center
+        samples = [c] + [(c + q) / 2 for q in pts] + [(q + pts[(j + 1) % len(pts)]) / 2 for j, q in enumerate(pts)]
+        uv = [face_uv(job, k, mw, q) for q in samples]
+        u, v = uv[0]
+        if abs(u) > FM.U_MAX * sc or not (0 <= v < FM.V_MAX * sc):
+            continue
+        # (the colour most of the face lies in: a sliver whose centre only touches a stroke stays skin)
+        ls = [int(FM.label_at(lab, a, b, sc)) for a, b in uv]
+        top = max(set(ls), key=lambda x: (ls.count(x), x == 0))
+        l = top if ls.count(top) * 2 > len(ls) else 0
+        if l:
+            p.material_index = index[colours[l]]
+            count[l] = count.get(l, 0) + 1
+    return count
+
+
 def directions(n=RAYS):
     """Fixed directions over the sphere (a Fibonacci spiral): the same rays for every vertex."""
     g = math.pi * (3 - math.sqrt(5))
@@ -298,7 +482,10 @@ def smooth(job):
             bpy.data.objects.remove(s, do_unlink=True)
     if got is None:
         return "voxel", len(m.data.vertices), sum(len(p.vertices) - 2 for p in m.data.polygons)
+    added = face_split(got, job, k, m) if job.get("face") else 0
     finish(m, got, arm)
+    if job.get("face"):
+        print("FACE", job["file"], "added", added, face_paint(got, job, k), flush=True)
     # The shade, against the pieces it is worn with (the head of a head piece).
     others = [head] if head is not None else []
     for c in job.get("context", []):

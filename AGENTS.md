@@ -6,27 +6,44 @@ binary `rustpg-editor`, over `crates/editor-core`).
 
 ## Branching concept
 
-GitHub Flow: one long-lived branch, `master`, and short-lived branches that merge into it by
-pull request. A release is a pull request too; merging it tags and publishes the version.
+One long-lived branch, `master`, which holds only what was playtested. A version's features are
+collected on `develop`: each is built on a short-lived branch and merged into `develop` without a
+pull request (so without a CI run of its own, after the checks below passed locally). When
+everything the roadmap plans for the version is on `develop`, the maintainer playtests it; then
+`develop` goes into `master` by ONE pull request, where CI runs, and is deleted; the next
+version's `develop` is created from `master` again. A release is a pull request too; merging it
+tags and publishes the version. So CI runs once for a version's features and once for its release
+(decided on 2026-12-07, to make CI lighter).
 
 ```
-feature/<name>, bugfix/<name>   o---o       o---o
-                               /     \ PR  /     \ PR
-master         ---o-----------o-------o---o-------o-----o---
-                                       \         / PR     tag v0.2.0
-release/0.2.0                           o-------o
+feature/<name>, bugfix/<name>   o---o   o---o
+                               /     \ /     \      (merged locally, no pull request)
+develop                    ---o-------o-------o---o
+                             /                     \ PR (playtested)
+master         ---o---------o-----------------------o-------o---
+                                                     \     / PR   tag v0.2.0
+release/0.2.0                                         o---o
 ```
 
 | Branch | Created from | Pull request into | Purpose |
 |---|---|---|---|
 | `master` | – | – | The trunk: everything finished. Always builds and passes CI. Releases are its tagged commits (`vX.Y.Z`). |
-| `feature/<name>` | `master` | `master` | One feature, e.g. `feature/quest-journal`. |
-| `bugfix/<name>` | `master` | `master` | One fix, e.g. `bugfix/gate-spawn`; an urgent one is followed by a patch release. |
+| `develop` | `master` | `master` | The features and fixes of the version being built. Pushed to GitHub without a pull request until the version is complete and playtested; deleted after its merge, created again for the next version. |
+| `feature/<name>` | `develop` | `develop` (a local merge commit) | One feature, e.g. `feature/quest-journal`. |
+| `bugfix/<name>` | `develop`, or `master` when urgent | `develop` (local merge), or `master` by pull request | One fix, e.g. `bugfix/gate-spawn`; an urgent one goes straight into `master`, is followed by a patch release, and `master` is then merged into `develop`. |
 | `release/X.Y.Z` | `master` | `master` | Prepares a release: version bump, CHANGELOG section, small fixes found while preparing it. No new features. Merging it publishes the release. |
 | `dependabot/*` | – | `master` | Dependency updates opened by Dependabot. |
 
 Note: this repository's main branch is called `master` (not `main`). Until 0.18.2 it used
-git-flow with a `develop` branch, hotfix branches and back-merge pull requests; those are gone.
+git-flow with a permanent `develop` branch, hotfix branches and back-merge pull requests; from
+0.18.2 to 0.39 every feature went into `master` by its own pull request (GitHub Flow). Today's
+`develop` lives for one version and nothing is merged back into it except `master` itself (an
+urgent fix, a Dependabot update).
+
+While a version is being collected, one CI run in between is worth its minutes: open the pull
+request `develop` -> `master` as a draft once (about half way, or before the playtest), so what
+only CI's machine shows (Ubuntu 22.04, its software renderer comparing the kept pictures, the
+pinned toolchain) is found before the end.
 
 One long-lived branch was agreed once: `feature/studio` (2026-11-26 to 2026-11-30), the rewrite of
 the editor and of the engine's platform layer (*The Studio*, released as 0.36.0-alpha.1; see
@@ -48,8 +65,11 @@ again.
    commit** (squash and rebase merges are disabled) once the required CI checks pass and the
    branch is up to date. No review is required (one developer).
 2. **CI decides which branch may go in** (`cargo xtask check-branch`, the *Branch policy*
-   check): `master` takes `feature/*`, `bugfix/*`, `release/X.Y.Z` and `dependabot/*`.
-3. Keep a branch focused on one topic; GitHub deletes it after the merge.
+   check): `master` takes `develop`, `release/X.Y.Z` and `dependabot/*`, and a `feature/*` or
+   `bugfix/*` that can't wait for the version (an urgent fix, a change to CI itself).
+3. Keep a branch focused on one topic. A feature or fix is merged into `develop` with a merge
+   commit (`git merge --no-ff`) once the *Checks before merging* passed locally, and its branch is
+   deleted; GitHub deletes `develop` after its merge into `master`.
 4. **Releases** are cut on demand from `master`. The branch name carries the version, and CI
    (*Version* check, `cargo xtask check-version`) refuses the pull request unless the version is
    valid SemVer, above the latest release, equal to `[workspace.package] version` in
@@ -62,9 +82,12 @@ again.
    builds them again only when they can't be found, e.g. expired), tags the merge commit
    `vX.Y.Z` and publishes a GitHub Release (notes = the CHANGELOG section, with the packages and
    SHA256SUMS). There is nothing to merge back.
-6. Push and open pull requests only when asked to; merge only when asked to.
+6. Push and open pull requests only when asked to; merge only when asked to. `develop` goes into
+   `master` only after the maintainer has playtested it and said so.
 7. Before starting work, check which branch is checked out (`git branch --show-current`) and
-   that the working tree is clean. If the current branch is `master`, create a branch first.
+   that the working tree is clean. If the current branch is `master` or `develop`, create a
+   branch first (from `develop`; when there is none, create `develop` from an up-to-date `master`
+   and push it).
 
 ### Versions: Semantic Versioning 2.0
 
@@ -84,13 +107,17 @@ version` of the root `Cargo.toml`, tagged `vX.Y.Z`:
 
 ```sh
 # Start a feature or bugfix
-git checkout master && git pull --ff-only
+git fetch && git checkout develop && git pull --ff-only   # (no develop yet: git checkout -b develop origin/master && git push -u origin develop)
 git checkout -b feature/<name>               # or bugfix/<name>
-# ... commit, then publish and open the pull request
-git push -u origin feature/<name>
-gh pr create --base master --fill
+# ... commit, run the checks before merging, then
+git checkout develop && git merge --no-ff feature/<name> && git push
+git branch -d feature/<name>
+
+# A version's features are complete and playtested: develop goes into master
+gh pr create --base master --head develop --title "<version name>" --fill
 gh pr checks --watch                         # wait for CI
-gh pr merge --merge                          # (--auto: merge as soon as CI passes)
+gh pr merge --merge                          # GitHub deletes develop
+git checkout master && git pull --ff-only && git fetch --prune
 
 # Cut a release (MINOR for features, PATCH for fixes only)
 git checkout master && git pull --ff-only
@@ -136,7 +163,7 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | *macOS package* | the signed app's zip unpacked on `macos-latest`, `codesign --verify --deep --strict`, then the same smoke run on its game and editor (the runner's paravirtual Metal device) | release PRs, manual runs (advisory) |
 | *Web game* | the AppImage's editor exports the example for the web (Publishing page), a headless Chrome with SwiftShader's WebGL plays it from a local server with `?autoplay=` (title screen, its picture from the browser console) | release PRs, manual runs (advisory) |
 
-A feature or fix pull request therefore costs one compile-and-test job (about 8 to 14 minutes with a warm
+A pull request into `master` (a version on `develop`, or an urgent fix) therefore costs one compile-and-test job (about 8 to 14 minutes with a warm
 cache, as fast as the runner is) and the smoke run on its binaries (2 minutes more); the platform and package
 builds happen when a release branch asks to enter `master`, and with them the smoke runs of the
 packages where their players are (*Windows package*, *macOS package*, *Web game*: advisory, not in
@@ -161,7 +188,7 @@ first; refuses binaries that need glibc > 2.35).
 
 ## Checks before merging
 
-CI runs them on every pull request; run them locally before pushing:
+CI runs them only on pull requests into `master` (once for a version, on `develop`): run them locally before merging a branch into `develop`, they are its only check:
 
 ```sh
 cargo build --workspace                      # also rebuilds rustpg-game for editor play-tests

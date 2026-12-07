@@ -240,17 +240,18 @@ fn release_notes(changelog: &str, version: &str) -> Result<String> {
 
 // ------------------------------------------------------------------ branch policy
 
-/// Which branches may open pull requests into `master` (GitHub Flow: everything goes into
-/// `master`; merging a `release/X.Y.Z` publishes that version). Returns a short verdict.
+/// Which branches may open pull requests into `master`: `develop` (a version's features, collected
+/// and playtested, in one pull request), a `feature/` or `bugfix/` that can't wait for it, Dependabot's
+/// updates and `release/X.Y.Z` (merging it publishes that version). Returns a short verdict.
 fn check_branch(head: &str, base: &str) -> Result<String> {
     let named = |prefix: &str| head.strip_prefix(prefix).is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c)));
     let versioned = |prefix: &str| head.strip_prefix(prefix).is_some_and(|v| Version::parse(v).is_ok());
     let ok = match base {
-        "master" => named("feature/") || named("bugfix/") || named("dependabot/") || versioned("release/"),
+        "master" => head == "develop" || named("feature/") || named("bugfix/") || named("dependabot/") || versioned("release/"),
         _ => true,
     };
     if !ok {
-        bail!("'{head}' may not be merged into '{base}'. master takes feature/<name>, bugfix/<name>, release/X.Y.Z and dependabot/*");
+        bail!("'{head}' may not be merged into '{base}'. master takes develop, feature/<name>, bugfix/<name>, release/X.Y.Z and dependabot/*");
     }
     Ok(format!("ok: {head} -> {base}"))
 }
@@ -343,6 +344,7 @@ mod tests {
     #[test]
     fn branch_policy() {
         for (h, b) in [
+            ("develop", "master"),
             ("feature/linux-packages", "master"),
             ("bugfix/gate-spawn", "master"),
             ("dependabot/cargo/rhai-1.28", "master"),
@@ -352,7 +354,7 @@ mod tests {
         ] {
             assert!(check_branch(h, b).is_ok(), "{h} -> {b}");
         }
-        for (h, b) in [("develop", "master"), ("hotfix/0.1.1", "master"), ("release/next", "master"), ("fix-it", "master"), ("feature/", "master"), ("feature/a b", "master")] {
+        for (h, b) in [("develop/x", "master"), ("development", "master"), ("hotfix/0.1.1", "master"), ("release/next", "master"), ("fix-it", "master"), ("feature/", "master"), ("feature/a b", "master")] {
             assert!(check_branch(h, b).is_err(), "{h} -> {b}");
         }
     }

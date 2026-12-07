@@ -102,8 +102,7 @@ def make_map_special(spec):
             put(eye, YELLOW)
             put(eye & ((lu / .5) ** 2 + (lv / 1.5) ** 2 < 1), EYE)                                                   # a slit pupil
             put(stroke(lu, lv, [(3.0, 2.3), (0.5, 2.1), (-2.6, 1.5)], [.5, .8, .6]) < 0, MOUTH)                     # the brow, slanting down to the nose
-            put(ellipse(U, V, sg * 2.0, 9.4, .6, .45), EYE)                                                           # the nostrils on the snout's end
-        put((np.abs(V - 7.0) < .28) & (cu < 4.9), MOUTH)                                                              # the mouth's seam
+        put((np.abs(V - 7.0) < .28) & (cu < 2.4), MOUTH)                                                              # the mouth's seam on the snout's end (the rest runs along its side: figure.py)
     return lab, us, vs
 
 

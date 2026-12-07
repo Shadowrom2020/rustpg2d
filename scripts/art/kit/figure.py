@@ -434,24 +434,53 @@ class Figure:
             # A muzzle: a tapering box, rounded in section, its top sloping down from the brow to a nose pad with nostrils, its lower jaw
             # lighter; brow ridges over the eyes and a heavy cheek.
             a, b = u(1), n - u(1)
-            long = u(2.7)
+            long = u(3.2)
             k0, k1 = rnd(c) - 1, n + long
-            top0, top1, bot0, bot1 = u(3.2), u(2.7), u(.45), u(.7)
+            top0, top1, bot0, bot1 = u(3.3), u(2.8), u(.45), u(.8)
+            cap = u(1.6)                                         # (the last rows round off: a blunt rounded tip, no disc)
+            half = {}
+            line = {}                                            # the mouth's seam along the muzzle's side: row by depth
             for k in range(k0, k1):
                 t = (k - k0) / max(1, k1 - 1 - k0)
-                hw = (b - a) / 2 * (1 - .30 * t ** 1.4)
-                jt, jb = top0 + (top1 - top0) * t, bot0 + (bot1 - bot0) * t
+                hw = (b - a) / 2 * (1 - .60 * t)                 # a wedge seen from above
+                tail = k - (k1 - cap)
+                if tail > 0:
+                    hw *= max(.0, 1 - (tail / cap) ** 2) ** .5 * .8 + .2 * (1 - tail / cap)
+                drop = u(.6) * t ** 3                           # the tip turns slightly down
+                jt, jb = top0 + (top1 - top0) * t - drop, bot0 + (bot1 - bot0) * t - drop * .6
                 cj, hj = (jt + jb) / 2, (jt - jb) / 2
                 for i in range(a, b):
                     for j in range(int(jb) - 1, int(jt) + 2):
-                        if ell(i - c, j + .5 - cj, 0, 0, hw + .3, hj, 2.6) <= 1.0 and (i, j, k) not in v.cells:
+                        if ell(i - c, j + .5 - cj, 0, 0, hw + .3, hj, 2.2) <= 1.0 and (i, j, k) not in v.cells:
                             v.set(i, j, k, BELLY if j < jb + (jt - jb) * .42 else SKIN)
-            # the nose pad at the muzzle's end, a little proud, with the nostrils drawn on it (face.py)
-            self.blob(v, 0, top1 - 1.2, k1 - c - 2.2, 3.4, 1.9, 3.0)
+                line[k] = int(jb + (jt - jb) * .42)
+                half[k] = hw
+            # the mouth's seam along the muzzle's side from the tip back to under the eye, and the nostrils, two small slits on TOP of the muzzle near the
+            # tip pointing up and out: thin dark tubes half sunk into the finished mesh (crisp where painted voxels would break up when smoothed)
+            def at(i, j, k):
+                return [float(x) for x in hd["v"].o + V * (np.array([i, j, k], float) + .5)]
+            for sg in (-1, 1):
+                pts = []
+                for k in range(n - u(1.2), k1 - cap + u(.6), 2):
+                    cols = [i for (i, j, kk) in v.cells if kk == k and j == line[k] and 0 < (i - c) * sg <= half[k] + 1.2]
+                    if cols:
+                        i = max(cols, key=lambda x: (x - c) * sg)
+                        pts.append(at(i + sg * .35, line[k] + .5, k))
+                if len(pts) > 1:
+                    cones.append(dict(path=pts, radii=[.75 * V] * len(pts), color=MOUTH))
+                k0n = k1 - cap - u(1.6)
+                pn = []
+                for st in range(4):
+                    i, k = rnd(c + sg * (u(.6) + st * .5)), k0n + st
+                    tops = [j for (ii, j, kk) in v.cells if ii == i and kk == k]
+                    if tops:
+                        pn.append(at(c + sg * (u(.6) + st * .5), max(tops) + .75, k))
+                if len(pn) > 1:
+                    cones.append(dict(path=pn, radii=[.8 * V, .85 * V, .8 * V, .6 * V][:len(pn)], color=EYE))
             # brow ridges over the eyes, and cheeks
             f = n / 22
             for sg in (-1, 1):
-                self.blob(v, 6.6 * f * sg, 14.4 * f, 5.4 * f, 3.4 * f, 1.5 * f, 2.2 * f)
+                self.blob(v, 6.6 * f * sg, 14.6 * f, 5.6 * f, 4.0 * f, 2.2 * f, 3.0 * f)
                 self.blob(v, 7.6 * f * sg, 9.6 * f, 3.2 * f, 2.4 * f, 2.2 * f, 2.8 * f)
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1.5)), rnd(c))
